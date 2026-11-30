@@ -19,3 +19,4 @@ trap 'status=$?; python3 scripts/trace_check.py || status=1; exit "$status"' EXI
 #   Go:            test -z "$(gofmt -l .)" && go vet ./... &&
 #                  go run gotest.tools/gotestsum@latest --junitfile reports/junit/go.xml ./...
 echo "No app yet: nothing to lint or test. Replace this block once the stack is chosen."
+exit 1  # ruleset check: a failing check
