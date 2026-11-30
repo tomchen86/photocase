@@ -1,6 +1,6 @@
 # AGENTS.md
 
-One folder is one photo library: photos stay in your own folder, tags are written into the files, and categories and search find them.
+One folder is one photo library: photos stay in your own folder, tags are kept in small open files beside them, and categories and search find them.
 
 ## Commands
 
