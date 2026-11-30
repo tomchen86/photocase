@@ -1,0 +1,22 @@
+# photocase
+
+One folder is one photo library: photos stay in your own folder, tags are written into the files, and categories and search find them. Photos are never imported or locked into the app, so the photos and their tags stay yours, in your own folder, whichever app you use next.
+
+## Develop
+
+```bash
+bash scripts/check.sh            # lint, format check, typecheck, tests, requirement trace
+```
+
+## Where things are
+
+| What | Where |
+|---|---|
+| What the system does | `docs/specs/` |
+| How the parts fit together | `docs/architecture.md` |
+| Why it is built this way | `docs/adr/` |
+| Where it is going | `docs/roadmap.md` |
+| Plan for each phase | `docs/proposals/` |
+| Plans, progress, discussion | GitHub Issues and the Project board |
+| Rules for AI agents | `AGENTS.md` |
+| Step-by-step procedures for AI agents | `skills/` |
