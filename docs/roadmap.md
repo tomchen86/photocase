@@ -8,11 +8,11 @@ photocase is for people who keep photos and saved illustrations in folders of th
 
 ## Now
 
-No phase has started.
+- **Replace the prototype**: the prototype has the features the owner uses every day but is unstable, so a specified and tested rebuild comes before anything new. Proposal: [2026-12-01-replace-the-prototype](proposals/2026-12-01-replace-the-prototype.md) · Milestone: [Replace the prototype](https://github.com/tomchen86/photocase/milestone/1)
 
 ## Next
 
-- **Replace the prototype**: the prototype has the features the owner uses every day but is unstable, so a specified and tested rebuild comes before anything new. Proposal: [2026-12-01-replace-the-prototype](proposals/2026-12-01-replace-the-prototype.md)
+Nothing yet.
 
 ## Later
 
