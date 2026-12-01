@@ -1,0 +1,12 @@
+{
+  "sourceLanguage" : "zh-Hant",
+  "strings" : {
+    "版本 %@" : {
+      "comment" : "First screen, below the title: the app's version number, e.g. 版本 0.1.0."
+    },
+    "還沒有照片庫" : {
+      "comment" : "First screen title, shown while the app has no photo library."
+    }
+  },
+  "version" : "1.0"
+}

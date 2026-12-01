@@ -13,10 +13,12 @@ flowchart LR
 
 | Part | Responsibility | Where |
 |---|---|---|
-| Core package | The library's file formats and every rule about them | not in the repository yet (#5) |
-| App | Browsing, viewing, filtering, searching, and editing on Mac, iPhone, and iPad | not in the repository yet (#5) |
-| Command-line tool | What an agent needs to organize photos: list, preview, plan, apply, undo | not in the repository yet (#5) |
+| Core package | The library's file formats and every rule about them | `Sources/` |
+| App | Browsing, viewing, filtering, searching, and editing on Mac, iPhone, and iPad | `App/` |
+| Command-line tool | What an agent needs to organize photos: list, preview, plan, apply, undo | `Sources/` |
 | Library folder | The user's photos, and beside them the settings, the tag list, and the tag files | outside the repository |
+
+The core and the tool are one Swift package; their tests, the acceptance tests among them, are in `Tests/`. The app is an Xcode project that uses the core through that package.
 
 Name top-level directories only. File paths go stale.
 

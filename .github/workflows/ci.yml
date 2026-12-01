@@ -18,9 +18,11 @@ jobs:
     name: check
     # A template repository has no project to check yet.
     if: ${{ !github.event.repository.is_template }}
-    runs-on: ubuntu-latest
+    # Xcode 27, as sessions use locally: swift format comes with the toolchain, so CI and local runs must agree.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
-      # Add your toolchain setup here, e.g. actions/setup-node, actions/setup-python, actions/setup-go.
+      - name: Toolchain
+        run: xcodebuild -version && swift --version
       - name: Lint, format check, typecheck, tests, requirement trace
         run: bash scripts/check.sh
