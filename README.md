@@ -4,8 +4,12 @@ One folder is one photo library: photos stay in your own folder, tags are kept i
 
 ## Develop
 
+Needs Xcode 26 or later.
+
 ```bash
 bash scripts/check.sh            # lint, format check, typecheck, tests, requirement trace
+swift run photocase              # the command-line tool
+open App/Photocase.xcodeproj     # the app, for Mac, iPhone, and iPad
 ```
 
 ## Where things are

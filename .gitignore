@@ -1,2 +1,5 @@
 reports/
 .DS_Store
+.build/
+.swiftpm/
+xcuserdata/

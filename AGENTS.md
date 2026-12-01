@@ -4,20 +4,22 @@ One folder is one photo library: photos stay in your own folder, tags are kept i
 
 ## Commands
 
-- `bash scripts/check.sh`: lint, format check, typecheck, tests, then the requirement trace, which runs even when a step fails. Tests write JUnit XML to `reports/junit/`.
+- `bash scripts/check.sh`: lint, format check, typecheck, tests, then the requirement trace, which runs even when a step fails. Tests write JUnit XML to `reports/junit/`. Needs Xcode 26 or later: it also builds the app for Mac and for the iOS Simulator.
 - `gh pr checks <N> --watch --fail-fast`: wait for CI; returns at the first failure.
 - `gh run view <run-id> --log-failed`: read only the failed steps. `gh run rerun <run-id> --failed` reruns failed jobs; use it for flaky infrastructure, never to retry a real test failure.
 - `gh pr update-branch <N>`: bring a PR branch up to date with the default branch.
-- `<command>`: traced coverage. Runs only the tests that cite requirement IDs, with branch coverage on (review-pr step 6). Fill this in once the stack is chosen.
-- `<command>`: lint, format check, and typecheck alone; `<command>`: one test file. Fill these in once the stack is chosen: sessions run only these locally and leave `bash scripts/check.sh` to CI.
-- <Stack-specific commands you use often.>
+- `bash scripts/traced-coverage.sh`: traced coverage. Runs only the tests that cite requirement IDs, with coverage on (review-pr step 6), and lists what they leave unexecuted in `Sources/`. Swift records no branch coverage: read regions instead, where a region with count 0 is a branch no acceptance test runs.
+- `swift format lint --strict --recursive Package.swift Sources Tests App && swift build --build-tests`: lint, format check, and typecheck alone, for the core, the tool, and the tests. For the app: `xcodebuild build -quiet -project App/Photocase.xcodeproj -scheme Photocase -destination 'generic/platform=macOS' -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO`, and again with `'generic/platform=iOS Simulator'`. `swift test --filter <Target>.<Suite>`: one test file, since each test file holds one suite named after the file. Sessions run only these locally and leave `bash scripts/check.sh` to CI.
+- `swift format --in-place --recursive Package.swift Sources Tests App`: fix formatting.
+- `swift run photocase`: run the command-line tool. Open `App/Photocase.xcodeproj` in Xcode to run the app.
 
 ## Where facts live
 
 - Structure (fields, types, API shapes, database constraints): the code, or files generated from it. Never restate it in prose.
 - Behavior: `docs/specs/<capability>/spec.md`, one `### Requirement:` per rule.
-- Acceptance tests: `tests/acceptance`
+- Acceptance tests: `Tests/AcceptanceTests`
   The tests that cite requirement IDs, as literal paths from the repo root; `scripts/spec-check.sh` reads this line from main's copy of this file. Keep a listed directory tracked with a `.gitkeep` when empty. All other tests live elsewhere and cite no IDs.
+  Put the ID in the test function's name, for example `@Test func LIBRARY_1_1_addsAFolder()`: the JUnit report carries function names, not `@Test("…")` display names.
 - Reasons: `docs/adr/`. Overview: `docs/architecture.md`.
 - Direction: `docs/roadmap.md`. The owner decides it; do not edit it unless asked.
 - Future plans: `docs/proposals/`. An accepted proposal is decided direction for work not started yet: not current behavior, not a work order.

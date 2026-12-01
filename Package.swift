@@ -1,0 +1,20 @@
+// swift-tools-version: 6.2
+import PackageDescription
+
+let package = Package(
+    name: "Photocase",
+    platforms: [.macOS(.v26), .iOS(.v26)],
+    products: [
+        .library(name: "PhotocaseCore", targets: ["PhotocaseCore"]),
+        .executable(name: "photocase", targets: ["photocase"]),
+    ],
+    targets: [
+        // The library's file formats and every rule about them. Imports no interface framework (ADR-0002).
+        .target(name: "PhotocaseCore"),
+        // The command-line tool an agent uses to organize a library.
+        .executableTarget(name: "photocase", dependencies: ["PhotocaseCore"]),
+        .testTarget(name: "PhotocaseCoreTests", dependencies: ["PhotocaseCore"]),
+        // The tests that cite requirement IDs (AGENTS.md, "Acceptance tests").
+        .testTarget(name: "AcceptanceTests", dependencies: ["PhotocaseCore"]),
+    ]
+)
