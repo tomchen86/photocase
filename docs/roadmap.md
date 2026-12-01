@@ -4,7 +4,7 @@ What we are building toward, and in what order. One line per phase: why it sits 
 
 ## Goal
 
-<Who it is for and what problem it solves, in a few sentences.>
+photocase is for people who keep photos and saved illustrations in folders of their own and want to find them again. One folder is one photo library: the app never imports or locks the photos, tags are written into the files themselves so they go with the photos to any other app, and categories and search find what you are looking for. A collector of illustrations, for example, sorts them by work, character, and artist, and finds any one of them in moments.
 
 ## Now
 
@@ -20,4 +20,5 @@ What we are building toward, and in what order. One line per phase: why it sits 
 
 ## Not doing
 
-- **<Thing>**: <why not>.
+- **Importing photos into a library of the app's own**: the user's folder is the library, and the photos never leave it.
+- **Tags kept only in the app's own database**: tags are written into the files, so they stay with the photos whichever app opens them next.
