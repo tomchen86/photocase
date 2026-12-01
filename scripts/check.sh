@@ -13,8 +13,13 @@ trap 'status=$?; python3 scripts/trace_check.py || status=1; exit "$status"' EXI
 
 # Lint and format check: swift-format, which comes with the Swift toolchain. Settings: .swift-format.
 swift format lint --strict --recursive Package.swift Sources Tests App
-# The core imports no interface framework (ADR-0002).
-if grep -rnE '^[[:space:]]*(@testable[[:space:]]+)?import[[:space:]]+(SwiftUI|SwiftUICore|UIKit|AppKit|WatchKit|WidgetKit)([[:space:]]|$)' Sources/PhotocaseCore; then
+# The core imports no interface framework (ADR-0002). An import may follow attributes (@preconcurrency, @_exported,
+# @_spi(…)) and an access level, and may name a kind (import struct SwiftUI.Color). The list is the common
+# interface frameworks; review catches any other.
+ui_frameworks='SwiftUI|SwiftUICore|UIKit|AppKit|Cocoa|AVKit|PhotosUI|QuickLookUI|MapKit|Charts|WebKit|WatchKit|WidgetKit'
+ui_import="^[[:space:]]*((@[A-Za-z_][A-Za-z0-9_]*(\\([^)]*\\))?|open|public|package|internal|fileprivate|private)[[:space:]]+)*"
+ui_import+="import[[:space:]]+((typealias|struct|class|enum|protocol|let|var|func)[[:space:]]+)?($ui_frameworks)([.;[:space:]]|$)"
+if grep -rnE "$ui_import" Sources/PhotocaseCore; then
   echo "Sources/PhotocaseCore imports an interface framework (ADR-0002)." >&2
   exit 1
 fi
