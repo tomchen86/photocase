@@ -1,6 +1,6 @@
 # photocase
 
-One folder is one photo library: photos stay in your own folder, tags are written into the files, and categories and search find them. Photos are never imported or locked into the app, so the photos and their tags stay yours, in your own folder, whichever app you use next.
+One folder is one photo library: photos stay in your own folder, tags are kept in small open files beside them, and categories and search find them. Photos are never imported or locked into the app, so the photos and their tags stay yours, in your own folder, whichever app you use next.
 
 ## Develop
 
