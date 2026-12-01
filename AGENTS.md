@@ -4,7 +4,7 @@ One folder is one photo library: photos stay in your own folder, tags are kept i
 
 ## Commands
 
-- `bash scripts/check.sh`: lint, format check, typecheck, tests, then the requirement trace, which runs even when a step fails. Tests write JUnit XML to `reports/junit/`. Needs Xcode 26 or later: it also builds the app for Mac and for the iOS Simulator.
+- `bash scripts/check.sh`: lint, format check, typecheck, tests, then the requirement trace, which runs even when a step fails. Tests write JUnit XML to `reports/junit/`. Needs Xcode 27 or later: it also builds the app for Mac and for the iOS Simulator.
 - `gh pr checks <N> --watch --fail-fast`: wait for CI; returns at the first failure.
 - `gh run view <run-id> --log-failed`: read only the failed steps. `gh run rerun <run-id> --failed` reruns failed jobs; use it for flaky infrastructure, never to retry a real test failure.
 - `gh pr update-branch <N>`: bring a PR branch up to date with the default branch.

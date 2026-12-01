@@ -18,8 +18,8 @@ jobs:
     name: check
     # A template repository has no project to check yet.
     if: ${{ !github.event.repository.is_template }}
-    # The app is built for macOS 26 and iOS 26, which needs the Xcode that comes with this image.
-    runs-on: macos-26
+    # Xcode 27, as sessions use locally: swift format comes with the toolchain, so CI and local runs must agree.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
       - name: Toolchain

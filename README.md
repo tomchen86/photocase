@@ -4,7 +4,7 @@ One folder is one photo library: photos stay in your own folder, tags are kept i
 
 ## Develop
 
-Needs Xcode 26 or later.
+Needs Xcode 27 or later.
 
 ```bash
 bash scripts/check.sh            # lint, format check, typecheck, tests, requirement trace
