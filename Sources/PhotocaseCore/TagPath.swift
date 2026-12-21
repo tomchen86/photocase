@@ -9,12 +9,12 @@ public struct TagPath: Hashable, Sendable {
 
     /// Reads a path as the library's files write it, with `|` between the names: `角色|原神|雷電將軍`.
     public init(_ text: String) {
-        names = []
+        names = text.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
     }
 
     /// The path as the library's files write it, with `|` between the names.
     public var text: String {
-        ""
+        names.joined(separator: "|")
     }
 }
 
