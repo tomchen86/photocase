@@ -1,0 +1,56 @@
+import Testing
+
+@testable import PhotocaseCore
+
+@Suite struct JSONTests {
+    @Test(arguments: [
+        #"{"a": 1, "b": [true, false, null], "c": {"d": "e"}}"#,
+        #"{"number": -12.5e+3, "zero": 0, "fraction": 1.0}"#,
+        #"{"escaped": "line\nbreak \"quoted\" back\\slash é 😀 \/"}"#,
+        #"[]"#,
+        #""text""#,
+    ])
+    func parsesWhatItWrites(text: String) throws {
+        let value = try JSONValue.parse(text)
+        #expect(try JSONValue.parse(value.text) == value)
+    }
+
+    @Test(arguments: [
+        #"{"a": 1,}"#,
+        #"{"a" 1}"#,
+        #"[1, 2"#,
+        #"{"a": 01}"#,
+        #"{"a": .5}"#,
+        #"{"a": "\x"}"#,
+        #"{"a": tru}"#,
+        #"{} {}"#,
+        "{\"a\": \"tab\there\"}",
+        "",
+    ])
+    func refusesWhatIsNotJSON(text: String) {
+        #expect(throws: JSONSyntaxError.self) {
+            try JSONValue.parse(text)
+        }
+    }
+
+    @Test func keepsTheOrderOfKeysAndTheTextOfNumbers() throws {
+        let value = try JSONValue.parse(#"{"z": 1.50, "a": 2, "m": 3e2}"#)
+        guard case .object(let object) = value else {
+            Issue.record("not an object")
+            return
+        }
+        #expect(object.keys == ["z", "a", "m"])
+        #expect(object["z"] == .number("1.50"))
+        #expect(value.text.contains("3e2"))
+    }
+
+    @Test func keepsTheLastOfAKeyWrittenTwice() throws {
+        let value = try JSONValue.parse(#"{"a": 1, "b": 2, "a": 3}"#)
+        guard case .object(let object) = value else {
+            Issue.record("not an object")
+            return
+        }
+        #expect(object.keys == ["a", "b"])
+        #expect(object["a"] == .number("3"))
+    }
+}
