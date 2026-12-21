@@ -166,6 +166,35 @@ import Testing
         #expect(folder.writtenRecord("旅行/IMG_0001.jpg")?["changed"] as? String == "2026-12-20T09:30:00.000Z")
     }
 
+    // MARK: - A change starts from what the logs hold
+
+    @Test func RECORDS_7_1_startsFromANewerChangeThatOnlyALogHolds() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
+        // The tag file lost these changes, and the library was not brought up to date since. The first was made
+        // with a clock that is ahead of this device's.
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("09:05"),
+                    [
+                        logged("旅行/IMG_0001.jpg", size: 1200, changed: at("09:05"), after: ["tags": ["地點|京都"]]),
+                        logged("旅行/IMG_0002.jpg", size: 800, changed: at("09:05"), after: ["title": "夜景"]),
+                    ])
+            ]
+        )
+        let library = try folder.library(as: macBook)
+
+        let change = try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 }
+
+        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(tags: ["地點|京都"], rating: 5))
+        #expect(try library.record(of: "旅行/IMG_0001.jpg")?.changed.map(stamp) == "2026-12-20T09:05:00.001Z")
+        #expect(change?.records.first?.before == RecordValues(tags: ["地點|京都"]))
+        #expect(change?.records.first?.after == RecordValues(tags: ["地點|京都"], rating: 5))
+        #expect(try folder.logLines(macBook).count == 1)
+    }
+
     // MARK: - A change that changes nothing
 
     @Test func RECORDS_9_1_leavesARecordThatIsGivenTheValuesItHolds() throws {
@@ -174,6 +203,7 @@ import Testing
         try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0 = RecordValues(tags: ["地點|京都"], rating: 4) }
         #expect(try library.record(of: "旅行/IMG_0001.jpg")?.changed == at("09:00"))
         let before = try #require(folder.data("旅行/_photocase.json"))
+        let number = try #require(folder.fileNumber("旅行/_photocase.json"))
 
         let again = try library.set("旅行/IMG_0001.jpg", at: at("10:00")) {
             $0 = RecordValues(tags: ["地點|京都"], rating: 4)
@@ -181,6 +211,7 @@ import Testing
 
         #expect(again == nil)
         #expect(folder.data("旅行/_photocase.json") == before)
+        #expect(folder.fileNumber("旅行/_photocase.json") == number)
         #expect(try library.record(of: "旅行/IMG_0001.jpg")?.changed == at("09:00"))
         #expect(try folder.logLines(macBook).count == 1)
     }
@@ -314,12 +345,18 @@ import Testing
         try folder.write("{}", to: "_photocase/settings.json")
         try folder.write(#"{"records": []}"#, to: "旅行/_photocase.json")
         try folder.write("", to: "旅行/.DS_Store")
+        try folder.photo(".隱藏/IMG_0001.jpg", bytes: 1200)
+        try folder.photo("旅行/.快取/縮圖/IMG_0001.jpg", bytes: 1200)
+        try folder.write(exiftoolXMP(Carried(rating: "3")), to: "旅行/IMG_0001.xmp")
+        try folder.photo("旅行/孤單.XMP", bytes: 300)
         let library = try folder.library()
+        try library.set("旅行/IMG_0001.jpg", at: at("08:00")) { $0.rating = 1 }
+        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 1))
         let before = folder.allFiles
 
         let paths = [
             "旅行/IMG_0009.jpg", "旅行", "_photocase/settings.json", "旅行/_photocase.json", "旅行/.DS_Store",
-            "../\(outside)",
+            "../\(outside)", ".隱藏/IMG_0001.jpg", "旅行/.快取/縮圖/IMG_0001.jpg", "旅行/IMG_0001.xmp", "旅行/孤單.XMP",
         ]
         for path in paths {
             #expect(throws: RecordsError.notAPhoto(PhotoPath(path))) {

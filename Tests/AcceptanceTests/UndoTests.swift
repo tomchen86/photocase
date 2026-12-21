@@ -80,7 +80,7 @@ import Testing
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
         let phone = try folder.library(as: iPhone)
         let change = try #require(try phone.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
-        let phoneLogs = folder.files(under: "_photocase/logs/iPhone")
+        let phoneLogs = folder.files(under: folder.logFolder(iPhone))
         let mac = try folder.library(as: macBook)
 
         try mac.undo(change.id, at: at("10:00"))
@@ -90,7 +90,7 @@ import Testing
         #expect(lines.count == 1)
         #expect(lines.first?["undoes"] as? String == change.id)
         #expect(!phoneLogs.isEmpty)
-        #expect(folder.files(under: "_photocase/logs/iPhone") == phoneLogs)
+        #expect(folder.files(under: folder.logFolder(iPhone)) == phoneLogs)
     }
 
     @Test func RECORDS_20_1_undoesAnUndo() throws {
@@ -126,6 +126,28 @@ import Testing
 
         try library.bringUpToDate()
         #expect(try library.record(of: "旅行/IMG_0001.jpg") == expected)
+    }
+
+    @Test func RECORDS_20_1_givesAnUndoATimeAfterTheOneTheRecordHasWhenTheClockIsBehind() throws {
+        // A device whose clock is ahead wrote the record at 09:05; this device's clock says 09:00.
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:05"), ["rating": 2])])
+        var library = try folder.library(as: macBook)
+        let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
+        #expect(try library.record(of: "旅行/IMG_0001.jpg")?.changed.map(stamp) == "2026-12-20T09:05:00.001Z")
+
+        let report = try library.undo(change.id, at: at("09:01"))
+
+        #expect(report.left.isEmpty)
+        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 2))
+        #expect(try library.record(of: "旅行/IMG_0001.jpg")?.changed.map(stamp) == "2026-12-20T09:05:00.002Z")
+        let undo = try #require(try folder.logLines(macBook).last)
+        #expect(undo["time"] as? String == "2026-12-20T09:01:00.000Z")
+        #expect((undo["records"] as? [[String: Any]])?.first?["changed"] as? String == "2026-12-20T09:05:00.002Z")
+
+        // The undone change is in the log with 09:05:00.001: it must not come back.
+        try library.bringUpToDate()
+        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 2))
+        #expect(try library.record(of: "旅行/IMG_0001.jpg")?.changed.map(stamp) == "2026-12-20T09:05:00.002Z")
     }
 
     // MARK: - A record that changed again
@@ -190,12 +212,14 @@ import Testing
         try library.undo(change.id, at: at("10:00"))
         #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 2))
         let before = folder.allFiles
+        let numbers = folder.fileNumbers
 
         let report = try library.undo(change.id, at: at("11:00"))
 
         #expect(report.left == ["旅行/IMG_0001.jpg"])
         #expect(report.undo == nil)
         #expect(folder.allFiles == before)
+        #expect(folder.fileNumbers == numbers)
     }
 
     @Test func RECORDS_21_1_leavesARecordThatAnotherDevicesLogChangedAgain() throws {
@@ -224,6 +248,68 @@ import Testing
         #expect(report.undo == nil)
     }
 
+    @Test func RECORDS_21_1_leavesARecordThatAnotherDeviceChangedAtTheSameTime() throws {
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
+        let library = try folder.library(as: macBook)
+        let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
+        // The drive made another device's record the file: the same time, other values.
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 3])])
+
+        let report = try library.undo(change.id, at: at("10:00"))
+
+        let expected = Record(
+            filename: "IMG_0001.jpg", size: 1200, values: RecordValues(rating: 3), changed: at("09:00"))
+        #expect(try library.record(of: "旅行/IMG_0001.jpg") == expected)
+        #expect(report.left == ["旅行/IMG_0001.jpg"])
+        #expect(report.undo == nil)
+        #expect(try folder.logLines(macBook).count == 1)
+    }
+
+    @Test(arguments: [true, false])
+    func RECORDS_21_1_leavesTheRecordOfAPhotoThatIsNoLongerThereBeforeTheLibraryIsBroughtUpToDate(
+        renamed: Bool
+    ) throws {
+        let library = try folder.library(as: macBook)
+        let change = try #require(
+            try library.change(["旅行/IMG_0001.jpg", "旅行/IMG_0002.jpg"], at: at("09:00")) { _, values in
+                values.rating = 5
+            })
+        if renamed {
+            try folder.move("旅行/IMG_0001.jpg", to: "旅行/清水寺.jpg")
+        } else {
+            // Another file under the same name: its size differs.
+            try folder.photo("旅行/IMG_0001.jpg", bytes: 1500)
+        }
+
+        let report = try library.undo(change.id, at: at("10:00"))
+
+        #expect(report.left == ["旅行/IMG_0001.jpg"])
+        let left = try #require(folder.writtenRecord("旅行/IMG_0001.jpg"))
+        #expect(number(left, "rating") == 5)
+        #expect(left["changed"] as? String == "2026-12-20T09:00:00.000Z")
+        #expect(try library.values(of: "旅行/IMG_0002.jpg") == RecordValues())
+        let entries = try #require(try folder.logLines(macBook).last?["records"] as? [[String: Any]])
+        #expect(entries.map { $0["filename"] as? String } == ["IMG_0002.jpg"])
+    }
+
+    @Test func RECORDS_5_1_refusesAnUndoThatNamesARecordOfAFolderWhoseTagFileCannotBeRead() throws {
+        let library = try folder.library(as: macBook)
+        let change = try #require(
+            try library.change(["旅行/IMG_0001.jpg", "京都/IMG_0002.jpg"], at: at("09:00")) { _, values in
+                values.rating = 5
+            })
+        try folder.write("not json", to: "旅行/_photocase.json")
+        let logs = folder.files(under: "_photocase/logs")
+
+        #expect(throws: LibraryError.unreadable(file: "旅行/_photocase.json")) {
+            try library.undo(change.id, at: at("10:00"))
+        }
+        #expect(try library.values(of: "京都/IMG_0002.jpg") == RecordValues(rating: 5))
+        #expect(folder.text("旅行/_photocase.json") == "not json")
+        #expect(!logs.isEmpty)
+        #expect(folder.files(under: "_photocase/logs") == logs)
+    }
+
     @Test func RECORDS_21_1_leavesTheRecordOfAPhotoThatWasRenamed() throws {
         var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
@@ -243,7 +329,7 @@ import Testing
         let library = try folder.library(as: macBook)
         try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 }
         let before = folder.allFiles
-        #expect(before.keys.contains("_photocase/logs/MacBook/2026-12-20.jsonl"))
+        #expect(before.keys.contains("_photocase/logs/\(macBookID)/2026-12-20.jsonl"))
 
         #expect(throws: RecordsError.noLoggedChange(id: "no-such-change")) {
             try library.undo("no-such-change", at: at("10:00"))

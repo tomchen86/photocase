@@ -46,8 +46,9 @@ public struct Library: Sendable {
         return library
     }
 
-    /// Changes the organizing rules and writes the settings.
-    public mutating func save(_ rules: OrganizingRules) throws {
+    /// Changes the organizing rules and writes the settings. Where a device changes the restricted tags, the change
+    /// goes to its log first, with `time` as the time of the change (LIBRARY-22.1); that part is not implemented yet.
+    public mutating func save(_ rules: OrganizingRules, at time: Date = Date()) throws {
         guard rules != self.rules else { return }
         var settings = self.settings ?? JSONObject()
         rules.write(into: &settings)

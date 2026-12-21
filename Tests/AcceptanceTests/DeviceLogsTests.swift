@@ -30,10 +30,11 @@ import Testing
             }
         }
 
-        #expect(Set(folder.files(under: "_photocase/logs").keys) == ["_photocase/logs/MacBook/2026-12-20.jsonl"])
+        #expect(Set(folder.files(under: "_photocase/logs").keys) == ["_photocase/logs/\(macBookID)/2026-12-20.jsonl"])
         let lines = try folder.logLines(macBook)
         #expect(lines.count == 1)
         let line = try #require(lines.first)
+        #expect(line["device"] as? String == "MacBook")
         #expect(line["time"] as? String == "2026-12-20T09:00:00.000Z")
         let id = try #require(line["id"] as? String)
         #expect(!id.isEmpty)
@@ -55,6 +56,13 @@ import Testing
         #expect(tagTexts(second["before"]).isEmpty)
         #expect(textValue(second["before"], "title").isEmpty)
         #expect(textValue(second["after"], "title") == "封面")
+        // Each side states every value, also the empty ones.
+        for entry in entries {
+            for side in ["before", "after"] {
+                let stated = Set((entry[side] as? [String: Any] ?? [:]).keys)
+                #expect(stated == ["tags", "title", "description", "rating", "source"])
+            }
+        }
 
         let logged = try library.loggedChanges()
         #expect(logged.count == 1)
@@ -73,7 +81,8 @@ import Testing
     @Test func RECORDS_15_1_appendsASecondChangeOfTheDayToTheSameFile() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         let library = try folder.library(as: macBook)
-        try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 4 }
+        // 00:30 and 23:59 UTC are on two days in every time zone an hour or more from UTC.
+        try library.set("旅行/IMG_0001.jpg", at: at("00:30")) { $0.rating = 4 }
         let firstLine = try #require(folder.text(folder.logFile(macBook)))
 
         try library.set("旅行/IMG_0001.jpg", at: at("23:59:59.999")) { $0.rating = 5 }
@@ -85,7 +94,22 @@ import Testing
         #expect(lines.count == 2)
         #expect(lines.first?["id"] as? String != lines.last?["id"] as? String)
         #expect(lines.last?["time"] as? String == "2026-12-20T23:59:59.999Z")
-        #expect(Set(folder.files(under: "_photocase/logs").keys) == ["_photocase/logs/MacBook/2026-12-20.jsonl"])
+        #expect(Set(folder.files(under: "_photocase/logs").keys) == ["_photocase/logs/\(macBookID)/2026-12-20.jsonl"])
+    }
+
+    @Test func RECORDS_15_1_givesTheChangesOfTwoDevicesDifferentIds() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
+        let mac = try folder.library(as: macBook)
+        let phone = try folder.library(as: iPhone)
+
+        let first = try #require(try mac.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 4 })
+        let second = try #require(try phone.set("旅行/IMG_0002.jpg", at: at("09:00")) { $0.rating = 5 })
+
+        #expect(first.id != second.id)
+        #expect(try folder.logLines(macBook).first?["id"] as? String == first.id)
+        #expect(try folder.logLines(iPhone).first?["id"] as? String == second.id)
+        #expect(try mac.loggedChanges().map(\.id).sorted() == [first.id, second.id].sorted())
     }
 
     @Test func RECORDS_15_1_startsAFileForTheNextDayInUTC() throws {
@@ -149,7 +173,7 @@ import Testing
         try mac.save(try makeTagList(tags: ["人物|家人"]))
         let first = try #require(try mac.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["人物|家人"] })
         try mac.set("旅行/IMG_0002.jpg", at: at("09:10")) { $0.rating = 5 }
-        let macLogs = folder.files(under: "_photocase/logs/MacBook")
+        let macLogs = folder.files(under: folder.logFolder(macBook))
         #expect(!macLogs.isEmpty)
         // The cloud drive drops the MacBook's second change from the tag file.
         try folder.writeTagFile(
@@ -163,7 +187,7 @@ import Testing
         try phone.save(tags, at: at("10:20"))
         try phone.bringUpToDate()
 
-        #expect(folder.files(under: "_photocase/logs/MacBook") == macLogs)
+        #expect(folder.files(under: folder.logFolder(macBook)) == macLogs)
         let lines = try folder.logLines(iPhone)
         #expect(lines.count == 3)
         #expect(lines.dropFirst().first?["undoes"] as? String == first.id)
@@ -172,26 +196,106 @@ import Testing
         #expect(try phone.values(of: "旅行/IMG_0003.jpg") == RecordValues(tags: ["人物|親人"]))
         #expect(
             Set(folder.files(under: "_photocase/logs").keys)
-                == Set(macLogs.keys).union(["_photocase/logs/iPhone/2026-12-20.jsonl"]))
+                == Set(macLogs.keys).union(["_photocase/logs/\(iPhoneID)/2026-12-20.jsonl"]))
     }
 
-    // MARK: - A device's name
+    // MARK: - A device's identifier and name
 
-    @Test(arguments: ["", "   ", ".MacBook", "家裡/MacBook"])
-    func RECORDS_17_1_refusesADeviceNameThatCannotBeAFoldersName(name: String) throws {
-        #expect(throws: RecordsError.invalidDeviceName(name)) {
-            try Device(name)
+    /// A folder of its own for an install's data, removed by the caller. It is not made here: the core makes it.
+    func installFolder() -> URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("photocase-test-install-\(UUID().uuidString)/Photocase", isDirectory: true)
+    }
+
+    /// The identifier an install's folder keeps, without white space around it.
+    func keptIdentifier(in install: URL) -> String? {
+        let text = try? String(contentsOf: install.appendingPathComponent(deviceIdentifierFile), encoding: .utf8)
+        return text?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func isLowercaseUUID(_ text: String) -> Bool {
+        text.wholeMatch(of: /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/) != nil
+    }
+
+    @Test func RECORDS_17_1_makesAnIdentifierOnceForAnInstall() throws {
+        let install = installFolder()
+        let other = installFolder()
+        defer {
+            try? FileManager.default.removeItem(at: install.deletingLastPathComponent())
+            try? FileManager.default.removeItem(at: other.deletingLastPathComponent())
         }
+
+        let first = try Device.ofInstall(keptIn: install, name: "Tom 的 MacBook Air")
+        let again = try Device.ofInstall(keptIn: install, name: "書房的 Mac")
+        let another = try Device.ofInstall(keptIn: other, name: "Tom 的 MacBook Air")
+
+        #expect(isLowercaseUUID(first.id))
+        #expect(keptIdentifier(in: install) == first.id)
+        #expect(again.id == first.id)
+        #expect(first.name == "Tom 的 MacBook Air")
+        #expect(again.name == "書房的 Mac")
+        #expect(isLowercaseUUID(another.id))
+        #expect(another.id != first.id)
     }
 
-    @Test func RECORDS_17_1_namesTheFolderOfTheLogAfterTheDevice() throws {
+    @Test func RECORDS_17_1_usesTheIdentifierThatTheInstallKeeps() throws {
+        let install = installFolder()
+        defer { try? FileManager.default.removeItem(at: install.deletingLastPathComponent()) }
+        try FileManager.default.createDirectory(at: install, withIntermediateDirectories: true)
+        let kept = "0f8fad5b-d9cb-469f-a165-70867728950e"
+        try Data((kept + "\n").utf8).write(to: install.appendingPathComponent(deviceIdentifierFile))
+
+        let device = try Device.ofInstall(keptIn: install, name: "MacBook")
+
+        #expect(device.id == kept)
+        #expect(keptIdentifier(in: install) == kept)
+    }
+
+    @Test(arguments: ["", "MacBook", "../../外面", "0F8FAD5B-D9CB-469F-A165-70867728950E"])
+    func RECORDS_17_1_makesANewIdentifierWhereTheFileHoldsAnythingElse(kept: String) throws {
+        let install = installFolder()
+        defer { try? FileManager.default.removeItem(at: install.deletingLastPathComponent()) }
+        try FileManager.default.createDirectory(at: install, withIntermediateDirectories: true)
+        try Data(kept.utf8).write(to: install.appendingPathComponent(deviceIdentifierFile))
+
+        let device = try Device.ofInstall(keptIn: install, name: "MacBook")
+
+        #expect(isLowercaseUUID(device.id))
+        #expect(device.id != kept)
+        #expect(keptIdentifier(in: install) == device.id)
+    }
+
+    @Test(arguments: ["", "   "])
+    func RECORDS_17_1_refusesADeviceWithoutAName(name: String) throws {
+        let install = installFolder()
+        defer { try? FileManager.default.removeItem(at: install.deletingLastPathComponent()) }
+
+        #expect(throws: RecordsError.invalidDeviceName(name)) {
+            try Device.ofInstall(keptIn: install, name: name)
+        }
+        #expect(keptIdentifier(in: install) == nil)
+    }
+
+    @Test func RECORDS_17_1_namesTheFolderOfTheLogByTheIdentifierAndWritesTheNameInTheLog() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
-        let library = try folder.library(as: try Device("Tom 的 MacBook Air"))
+        let install = installFolder()
+        defer { try? FileManager.default.removeItem(at: install.deletingLastPathComponent()) }
+        // Two installs that were given the same name, one with `/` in it.
+        let air = try Device.ofInstall(keptIn: install, name: "家裡/MacBook Air")
+        let library = try folder.library(as: air)
+        let other = try folder.library(as: device("家裡/MacBook Air", id: macBookID))
 
-        try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 }
+        let change = try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 }
+        try other.set("旅行/IMG_0001.jpg", at: at("09:10")) { $0.rating = 4 }
 
+        #expect(isLowercaseUUID(air.id))
         #expect(
-            Set(folder.files(under: "_photocase/logs").keys) == ["_photocase/logs/Tom 的 MacBook Air/2026-12-20.jsonl"])
+            Set(folder.files(under: "_photocase/logs").keys)
+                == ["_photocase/logs/\(air.id)/2026-12-20.jsonl", "_photocase/logs/\(macBookID)/2026-12-20.jsonl"])
+        #expect(try folder.logLines(air).first?["device"] as? String == "家裡/MacBook Air")
+        #expect(change?.device == air)
+        #expect(try library.loggedChanges().map(\.device.id) == [air.id, macBookID])
+        #expect(try library.loggedChanges().map(\.device.name) == ["家裡/MacBook Air", "家裡/MacBook Air"])
     }
 
     // MARK: - A newer change in a log
@@ -321,7 +425,7 @@ import Testing
         #expect(try library.record(of: "旅行/IMG_0001.jpg") == expected)
     }
 
-    @Test func RECORDS_18_1_takesTheDeviceWhoseNameComesFirstWhenTwoChangedAtTheSameTime() throws {
+    @Test func RECORDS_18_1_takesTheDeviceWhoseIdentifierComesFirstWhenTwoChangedAtTheSameTime() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.writeLog(
             iPhone,
@@ -343,7 +447,44 @@ import Testing
 
         try library.bringUpToDate()
 
-        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 4))
+        // The iPhone's identifier comes first; by name the MacBook would.
+        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 3))
+    }
+
+    @Test func RECORDS_18_1_ordersChangesByTheTimeTheyGaveTheRecordNotByTheTimeOfTheLine() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
+        // Both devices changed a record of 09:05 with clocks that are behind, so both gave it 09:05:00.001.
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("09:02"),
+                    [
+                        logged("旅行/IMG_0001.jpg", size: 1200, changed: at("09:05:00.001"), after: ["rating": 3]),
+                        logged("旅行/IMG_0002.jpg", size: 800, changed: at("09:07"), after: ["rating": 3]),
+                    ])
+            ]
+        )
+        try folder.writeLog(
+            macBook,
+            [
+                logLine(
+                    id: "m1", time: at("09:00"),
+                    [logged("旅行/IMG_0001.jpg", size: 1200, changed: at("09:05:00.001"), after: ["rating": 4])]),
+                logLine(
+                    id: "m2", time: at("09:03"),
+                    [logged("旅行/IMG_0002.jpg", size: 800, changed: at("09:06"), after: ["rating": 4])]),
+            ]
+        )
+        var library = try folder.library(as: iPhone)
+
+        try library.bringUpToDate()
+
+        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 3))
+        #expect(try library.record(of: "旅行/IMG_0001.jpg")?.changed.map(stamp) == "2026-12-20T09:05:00.001Z")
+        #expect(try library.values(of: "旅行/IMG_0002.jpg") == RecordValues(rating: 3))
+        #expect(try library.record(of: "旅行/IMG_0002.jpg")?.changed == at("09:07"))
     }
 
     @Test func RECORDS_18_1_appliesAChangeThatClearedARecord() throws {
@@ -373,6 +514,8 @@ import Testing
     @Test func RECORDS_18_1_appliesNothingForAPhotoThatIsNotThere() throws {
         try folder.photo("京都/IMG_0001.jpg", bytes: 1500)
         try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
+        // A file of the logged name and size, in another folder than the logged one.
+        try folder.photo("備份/IMG_0001.jpg", bytes: 1200)
         try folder.writeLog(
             macBook,
             [
@@ -392,8 +535,45 @@ import Testing
         #expect(try library.values(of: "旅行/IMG_0002.jpg") == RecordValues(rating: 3))
         #expect(try library.record(of: "旅行/IMG_0001.jpg") == nil)
         #expect(try library.record(of: "京都/IMG_0001.jpg") == nil)
+        #expect(try library.record(of: "備份/IMG_0001.jpg") == nil)
         #expect(folder.writtenRecords(in: "旅行").count == 1)
         #expect(folder.tagFiles == ["旅行/_photocase.json"])
+    }
+
+    @Test func RECORDS_18_1_appliesAChangeToTheRecordOfAFileThatWentMissingSoItFollowsTheFile() throws {
+        // The tag file lost the change, and the photo was renamed before any device brought the library up to date.
+        try folder.photo("旅行/清水寺.jpg", bytes: 1200)
+        try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
+        try folder.writeTagFile(
+            in: "旅行",
+            [
+                written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2]),
+                written("IMG_0009.jpg", size: 700, changed: at("08:00"), ["rating": 2]),
+            ]
+        )
+        try folder.writeLog(
+            macBook,
+            [
+                logLine(
+                    id: "m1", time: at("09:00"),
+                    [
+                        logged(
+                            "旅行/IMG_0001.jpg", size: 1200, changed: at("09:00"), before: ["rating": 2],
+                            after: ["rating": 5, "tags": ["地點|京都"]]),
+                        // The record of this name states another size than the logged one: it stays as it is.
+                        logged("旅行/IMG_0009.jpg", size: 900, changed: at("09:00"), after: ["rating": 5]),
+                    ])
+            ]
+        )
+        var library = try folder.library(as: iPhone)
+
+        try library.bringUpToDate()
+
+        let expected = Record(
+            filename: "清水寺.jpg", size: 1200, values: RecordValues(tags: ["地點|京都"], rating: 5), changed: at("09:00"))
+        #expect(try library.record(of: "旅行/清水寺.jpg") == expected)
+        #expect(number(folder.writtenRecord("旅行/IMG_0009.jpg"), "rating") == 2)
+        #expect(folder.writtenRecords(in: "旅行").count == 2)
     }
 
     @Test func RECORDS_18_1_appliesWhatTheDevicesOwnLogHolds() throws {
@@ -423,10 +603,12 @@ import Testing
         try library.bringUpToDate()
         #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 3))
         let before = folder.allFiles
+        let numbers = folder.fileNumbers
 
         try library.bringUpToDate()
 
         #expect(folder.allFiles == before)
+        #expect(folder.fileNumbers == numbers)
     }
 
     // MARK: - A line that cannot be read
@@ -443,7 +625,7 @@ import Testing
         let report = try library.bringUpToDate()
 
         #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 5))
-        #expect(report.unreadable == ["_photocase/logs/iPhone/2026-12-20.jsonl"])
+        #expect(report.unreadable == ["_photocase/logs/\(iPhoneID)/2026-12-20.jsonl"])
         #expect(folder.text(folder.logFile(iPhone)) == text)
         #expect(try library.loggedChanges().map(\.id) == ["p1"])
     }
@@ -556,6 +738,37 @@ import Testing
         #expect(changes.last == undo)
         let after = RecordValues(tags: ["地點|京都"], title: "清水寺", rating: 3)
         #expect(changes.dropFirst(2).first?.records.first?.after == after)
+    }
+
+    @Test func RECORDS_35_1_listsChangesOfTheSameTimeInTheOrderOfTheDevicesIdentifiers() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try folder.writeLog(
+            macBook,
+            [
+                logLine(
+                    id: "m1", time: at("09:00"),
+                    [logged("旅行/IMG_0001.jpg", size: 1200, changed: at("09:00"), after: ["rating": 4])]),
+                logLine(
+                    id: "m2", time: at("09:00"),
+                    [logged("旅行/IMG_0001.jpg", size: 1200, changed: at("09:00:00.001"), after: ["rating": 5])]),
+            ]
+        )
+        // An entry that states no `before`, and an `after` that states one value.
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("09:00"),
+                    [logged("旅行/IMG_0001.jpg", size: 1200, changed: at("09:00"), before: nil, after: ["title": "夜景"])])
+            ]
+        )
+
+        let changes = try folder.library(as: nil).loggedChanges()
+
+        #expect(changes.map(\.id) == ["p1", "m1", "m2"])
+        #expect(changes.first?.device == iPhone)
+        #expect(changes.first?.records.first?.before == RecordValues())
+        #expect(changes.first?.records.first?.after == RecordValues(title: "夜景"))
     }
 
     @Test func RECORDS_35_1_listsNoChangeForALibraryWithoutLogs() throws {

@@ -29,5 +29,6 @@ for destination in 'generic/platform=macOS' 'generic/platform=iOS Simulator'; do
   xcodebuild build -quiet -project App/Photocase.xcodeproj -scheme Photocase -destination "$destination" \
     -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO
 done
-# Tests. Swift Testing writes reports/junit/swift-swift-testing.xml; XCTest, if any, writes swift.xml.
-swift test --skip-build --xunit-output reports/junit/swift.xml
+# Tests. Swift Testing writes reports/junit/swift-swift-testing.xml; XCTest, if any, writes swift.xml. The time zone
+# is one far from UTC, so a test of a day in UTC fails code that takes the machine's day.
+TZ=Pacific/Kiritimati swift test --skip-build --xunit-output reports/junit/swift.xml

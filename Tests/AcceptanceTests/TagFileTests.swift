@@ -195,7 +195,7 @@ import Testing
         try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["地點|京都"] }
         try library.set("旅行/IMG_0002.jpg", at: at("09:01")) { $0.tags = ["地點|奈良"] }
 
-        let inFolder = folder.contents.filter { $0.hasPrefix("旅行/") }
+        let inFolder = folder.contents.filter { $0.hasPrefix("旅行/") && $0 != "旅行/" }
         #expect(inFolder == ["旅行/IMG_0001.jpg", "旅行/IMG_0002.jpg", "旅行/_photocase.json"])
     }
 
@@ -264,6 +264,7 @@ import Testing
         drive.keep(
             jsonText([
                 "x-folder": "theirs",
+                "x-theirs": ["n": 1],
                 "records": [
                     written("IMG_0001.jpg", size: 1200, changed: at("10:00"), ["x-agent": "new", "rating": 2])
                 ],
@@ -277,6 +278,7 @@ import Testing
 
         #expect(folder.writtenRecord("旅行/IMG_0001.jpg")?["x-agent"] as? String == "new")
         #expect(folder.json("旅行/_photocase.json")?["x-folder"] as? String == "mine")
+        #expect(number(folder.json("旅行/_photocase.json")?["x-theirs"], "n") == 1)
     }
 
     // MARK: - A tag file that cannot be read
@@ -353,12 +355,33 @@ import Testing
         try folder.write("not json", to: "旅行/_photocase.json")
         try folder.photo("京都/金閣寺.jpg", bytes: 1200)
         try folder.writeTagFile(in: "京都", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
-        var library = try folder.library()
+        // What would otherwise change the folder whose tag file cannot be read: an other version of the tag file, a
+        // logged change, a record elsewhere whose file is now here, and a file that carries tags.
+        let drive = TestCloudDrive(folder)
+        drive.keep(
+            jsonText(["records": [written("IMG_0001.jpg", changed: at("09:00"), ["rating": 5])]]),
+            asVersion: "v1", of: "旅行/_photocase.json")
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("09:30"),
+                    [logged("旅行/IMG_0001.jpg", size: 900, changed: at("09:30"), after: ["rating": 3])])
+            ]
+        )
+        try folder.photo("旅行/IMG_0007.jpg", bytes: 700)
+        try folder.writeTagFile(in: "奈良", [written("IMG_0007.jpg", size: 700, changed: at("09:00"), ["rating": 2])])
+        let moved = try #require(folder.data("奈良/_photocase.json"))
+        try folder.fixture("tagged.jpg", to: "旅行/雷電將軍.jpg")
+        var library = try folder.library(in: drive)
 
         let report = try library.bringUpToDate()
 
         #expect(report.unreadable == ["旅行/_photocase.json"])
         #expect(folder.text("旅行/_photocase.json") == "not json")
         #expect(try library.values(of: "京都/金閣寺.jpg") == RecordValues(rating: 4))
+        #expect(drive.versions(of: "旅行/_photocase.json") == ["v1"])
+        #expect(folder.data("奈良/_photocase.json") == moved)
+        #expect(report.notMoved.isEmpty)
     }
 }

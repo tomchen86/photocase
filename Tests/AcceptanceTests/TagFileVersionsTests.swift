@@ -53,12 +53,14 @@ import Testing
     @Test func RECORDS_13_1_keepsTheTagFilesRecordWhenItChangedLater() throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", changed: at("10:00"), ["rating": 5])])
         let before = try #require(folder.data(tagFile))
+        let number = try #require(folder.fileNumber(tagFile))
         keep([written("IMG_0001.jpg", changed: at("09:00"), ["rating": 3])])
         var library = try folder.library(in: drive)
 
         try library.bringUpToDate()
 
         #expect(folder.data(tagFile) == before)
+        #expect(folder.fileNumber(tagFile) == number)
         #expect(drive.versions(of: tagFile).isEmpty)
         #expect(drive.removals.map(\.ids) == [["v1"]])
     }
@@ -134,6 +136,30 @@ import Testing
         #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 2))
         #expect(try library.values(of: "旅行/IMG_0002.jpg") == RecordValues(rating: 5))
         #expect(try library.record(of: "旅行/IMG_0002.jpg")?.changed == at("09:30"))
+        #expect(drive.versions(of: tagFile).isEmpty)
+    }
+
+    @Test func RECORDS_13_1_addsAFieldAtTheTopThatOnlyAnOtherVersionHas() throws {
+        try folder.writeTagFile(
+            in: "旅行", [written("IMG_0001.jpg", changed: at("10:00"), ["rating": 5])], top: ["x-folder": "mine"])
+        drive.keep(
+            jsonText([
+                "x-folder": "theirs", "x-cover": "IMG_0001.jpg",
+                "records": [written("IMG_0001.jpg", changed: at("09:00"), ["rating": 3])],
+            ]),
+            asVersion: "v1", of: tagFile)
+        drive.keep(
+            jsonText(["x-cover": "IMG_0002.jpg", "x-note": ["n": 2], "records": [[String: Any]]()]),
+            asVersion: "v2", of: tagFile)
+        var library = try folder.library(in: drive)
+
+        try library.bringUpToDate()
+
+        let top = try #require(folder.json(tagFile))
+        #expect(top["x-folder"] as? String == "mine")
+        #expect(top["x-cover"] as? String == "IMG_0001.jpg")
+        #expect(number(top["x-note"], "n") == 2)
+        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 5))
         #expect(drive.versions(of: tagFile).isEmpty)
     }
 

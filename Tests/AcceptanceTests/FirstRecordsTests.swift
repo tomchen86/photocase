@@ -55,6 +55,7 @@ import Testing
 
         try library.bringUpToDate()
 
+        // The IPTC keyword 沙灘 is not in the XMP: the core reads the XMP and nothing else.
         #expect(try library.values(of: "收藏/IMG_0001.jpg") == RecordValues(tags: ["海邊"], title: "稻妻的雷"))
     }
 
@@ -62,6 +63,8 @@ import Testing
         try folder.fixture("plain.jpg", to: "旅行/IMG_0001.jpg")
         try folder.write("要整理的照片", to: "筆記.txt")
         try folder.fixture("tagged.jpg", to: "收藏/雷電將軍.jpg")
+        try folder.fixture("tagged.jpg", to: ".隱藏/雷電將軍.jpg")
+        try folder.fixture("tagged.jpg", to: "收藏/.快取/雷電將軍.jpg")
         var library = try library()
 
         try library.bringUpToDate()
@@ -146,6 +149,21 @@ import Testing
             filename: "IMG_0002.CR2", size: 2000, values: RecordValues(tags: ["地點|京都"], rating: 3), changed: nil)
         #expect(try library.record(of: "收藏/IMG_0002.CR2") == expected)
         #expect(try library.record(of: "收藏/IMG_0002.xmp") == nil)
+        #expect(folder.writtenRecords(in: "收藏").count == 1)
+    }
+
+    @Test func RECORDS_29_1_readsAnXMPFileWhoseExtensionIsWrittenInCapitals() throws {
+        try folder.photo("收藏/IMG_0002.CR2", bytes: 2000)
+        try folder.write(lightroomXMP(Carried(hierarchical: ["地點|京都"], rating: "3")), to: "收藏/IMG_0002.XMP")
+        // Another name than the photo's, as written: not this photo's.
+        try folder.photo("收藏/IMG_0003.CR2", bytes: 2100)
+        try folder.write(lightroomXMP(Carried(rating: "5")), to: "收藏/img_0003.xmp")
+        var library = try library()
+
+        try library.bringUpToDate()
+
+        #expect(try library.values(of: "收藏/IMG_0002.CR2") == RecordValues(tags: ["地點|京都"], rating: 3))
+        #expect(try library.record(of: "收藏/IMG_0003.CR2") == nil)
         #expect(folder.writtenRecords(in: "收藏").count == 1)
     }
 
@@ -287,11 +305,18 @@ import Testing
         let drive = TestCloudDrive(folder)
         drive.setNotDownloaded(["旅行/IMG_0001.jpg"])
         var library = try library(in: drive)
+        try folder.markNotRead("旅行/IMG_0001.jpg")
+        try folder.markNotRead("旅行/IMG_0002.png")
 
         try library.bringUpToDate()
 
         #expect(try library.values(of: "旅行/IMG_0002.png") == carriedByTaggedFiles)
         #expect(try library.record(of: "旅行/IMG_0001.jpg") == nil)
+        // On a real drive, reading the file's bytes is what downloads it.
+        if TestFolder.volumeShowsReads {
+            #expect(folder.wasRead("旅行/IMG_0002.png"))
+            #expect(!folder.wasRead("旅行/IMG_0001.jpg"))
+        }
 
         drive.setNotDownloaded([])
         try library.bringUpToDate()
@@ -304,8 +329,13 @@ import Testing
         let drive = TestCloudDrive(folder)
         drive.setNotDownloaded(["旅行/IMG_0002.CR2"])
         var library = try library(in: drive)
+        try folder.markNotRead("旅行/IMG_0002.CR2")
 
         try library.bringUpToDate()
+
+        if TestFolder.volumeShowsReads {
+            #expect(!folder.wasRead("旅行/IMG_0002.CR2"))
+        }
 
         let expected = Record(
             filename: "IMG_0002.CR2", size: 2000, values: RecordValues(tags: ["地點|京都"]), changed: nil)
@@ -319,11 +349,15 @@ import Testing
         let drive = TestCloudDrive(folder)
         drive.setNotDownloaded(["旅行/IMG_0001.xmp"])
         var library = try library(in: drive)
+        try folder.markNotRead("旅行/IMG_0001.xmp")
 
         try library.bringUpToDate()
 
         #expect(try library.values(of: "旅行/IMG_0002.png") == carriedByTaggedFiles)
         #expect(try library.record(of: "旅行/IMG_0001.jpg") == nil)
+        if TestFolder.volumeShowsReads {
+            #expect(!folder.wasRead("旅行/IMG_0001.xmp"))
+        }
 
         drive.setNotDownloaded([])
         try library.bringUpToDate()

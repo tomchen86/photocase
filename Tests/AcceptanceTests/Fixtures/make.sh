@@ -9,7 +9,8 @@
 #   dc:description          官方插畫
 #   xmp:Rating              4
 #   dc:source               https://example.com/art/1
-# `iptc-keywords.jpg` carries the XMP title 稻妻的雷 and the tag 海邊, and IPTC keywords without an IPTC title.
+# `iptc-keywords.jpg` carries the XMP title 稻妻的雷 and the XMP subject 海邊, and the IPTC keyword 沙灘, which the
+# XMP does not have, without an IPTC title.
 # `plain.jpg` carries no tags, title, description, rating, or source.
 set -euo pipefail
 work=$(mktemp -d)
@@ -41,4 +42,4 @@ done
 
 cp plain.jpg iptc-keywords.jpg
 exiftool -q -overwrite_original -charset utf8 -charset iptc=utf8 \
-  '-XMP-dc:Title=稻妻的雷' '-XMP-dc:Subject=海邊' '-IPTC:Keywords=海邊' iptc-keywords.jpg
+  '-XMP-dc:Title=稻妻的雷' '-XMP-dc:Subject=海邊' '-IPTC:Keywords=沙灘' iptc-keywords.jpg

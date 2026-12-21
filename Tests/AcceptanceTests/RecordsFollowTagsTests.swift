@@ -153,10 +153,83 @@ import Testing
         #expect(tagTexts(entry["after"]) == ["其他|分級|R18"])
     }
 
+    @Test func RECORDS_26_1_followsEachChangeOfOneSaveOnce() throws {
+        var library = try library(tags: ["人物|家人", "人物|朋友"])
+        try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["人物|朋友"] }
+        try library.set("京都/IMG_0002.jpg", at: at("09:00")) { $0.tags = ["人物|家人"] }
+
+        var tags = library.tagList
+        try tags.rename("人物|家人", to: "親人")
+        try tags.rename("人物|朋友", to: "家人")
+        try library.save(tags, at: at("10:00"))
+
+        // The tag that became 家人 in this save does not go on to 親人.
+        #expect(try library.values(of: "旅行/IMG_0001.jpg")?.tags == ["人物|家人"])
+        #expect(try library.values(of: "京都/IMG_0002.jpg")?.tags == ["人物|親人"])
+    }
+
+    @Test func RECORDS_26_1_followsInARecordThatOnlyALogHolds() throws {
+        var library = try library(tags: ["人物|家人"])
+        // The tag file lost another device's change, and the library was not brought up to date since.
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("09:00"),
+                    [
+                        logged(
+                            "旅行/IMG_0001.jpg", size: 1200, changed: at("09:00"),
+                            after: ["tags": ["人物|家人"], "rating": 4])
+                    ])
+            ]
+        )
+
+        var tags = library.tagList
+        try tags.rename("人物|家人", to: "親人")
+        let report = try library.save(tags, at: at("10:00"))
+
+        let expected = Record(
+            filename: "IMG_0001.jpg", size: 1200, values: RecordValues(tags: ["人物|親人"], rating: 4),
+            changed: at("10:00"))
+        #expect(try library.record(of: "旅行/IMG_0001.jpg") == expected)
+        #expect(report.change?.records.first?.before == RecordValues(tags: ["人物|家人"], rating: 4))
+    }
+
+    @Test func RECORDS_26_1_followsInTheRecordOfAFileThatIsMissingAndKeepsItsSize() throws {
+        var library = try library(tags: ["人物|家人"])
+        try folder.writeTagFile(
+            in: "旅行",
+            [
+                written("不見了.jpg", size: 700, changed: at("09:00"), ["tags": ["人物|家人"]]),
+                written("沒大小.jpg", changed: at("09:00"), ["tags": ["人物|家人"]]),
+            ]
+        )
+
+        var tags = library.tagList
+        try tags.rename("人物|家人", to: "親人")
+        let report = try library.save(tags, at: at("10:00"))
+
+        let gone = try #require(folder.writtenRecord("旅行/不見了.jpg"))
+        #expect(tagTexts(gone) == ["人物|親人"])
+        #expect(number(gone, "size") == 700)
+        #expect(gone["changed"] as? String == "2026-12-20T10:00:00.000Z")
+        let sizeless = try #require(folder.writtenRecord("旅行/沒大小.jpg"))
+        #expect(tagTexts(sizeless) == ["人物|親人"])
+        #expect(sizeless["size"] == nil)
+        let entries = try #require(try folder.logLines(macBook).last?["records"] as? [[String: Any]])
+        let goneEntry = try #require(entries.first { $0["filename"] as? String == "不見了.jpg" })
+        let sizelessEntry = try #require(entries.first { $0["filename"] as? String == "沒大小.jpg" })
+        #expect(number(goneEntry, "size") == 700)
+        #expect(sizelessEntry["size"] == nil)
+        #expect(report.change?.records.first { $0.photo == "旅行/不見了.jpg" }?.size == 700)
+        #expect(report.change?.records.contains { $0.photo == "旅行/沒大小.jpg" && $0.size == nil } == true)
+    }
+
     @Test func RECORDS_26_1_changesNothingWhenNoRecordCarriesTheTag() throws {
         var library = try library(tags: ["人物|同事", "人物|家人"])
         try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["人物|家人"] }
         let before = try #require(folder.data("旅行/_photocase.json"))
+        let number = try #require(folder.fileNumber("旅行/_photocase.json"))
 
         var tags = library.tagList
         try tags.rename("人物|同事", to: "同仁")
@@ -164,6 +237,7 @@ import Testing
 
         #expect(report.change == nil)
         #expect(folder.data("旅行/_photocase.json") == before)
+        #expect(folder.fileNumber("旅行/_photocase.json") == number)
         #expect(try folder.logLines(macBook).count == 1)
 
         try tags.rename("人物|家人", to: "親人")

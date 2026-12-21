@@ -91,7 +91,7 @@ import Testing
         #expect(library.tagList.tags == ["人物|親人", "人物|家人", "人物|朋友"])
     }
 
-    @Test func LIBRARY_18_1_leavesTheTagListWhenAVersionCannotBeAdded() throws {
+    @Test func LIBRARY_18_1_keepsAndReportsAVersionThatCannotBeAdded() throws {
         let text = #"{"categories": [{"name": "角色", "tags": ["原神"]}]}"#
         try folder.write(text, to: tagListFile)
         drive.keep(
@@ -106,11 +106,30 @@ import Testing
 
         let report = try library.bringUpToDate()
 
+        #expect(report.unreadable == [tagListFile])
         #expect(folder.text(tagListFile) == text)
         #expect(library.tagList.tags == ["角色|原神"])
-        #expect(drive.versions(of: tagListFile).isEmpty)
-        #expect(drive.removals.map(\.ids) == [["v1"]])
-        #expect(report.unreadable.isEmpty)
+        #expect(drive.versions(of: tagListFile) == ["v1"])
+        #expect(drive.removals.isEmpty)
+    }
+
+    @Test func LIBRARY_18_1_stillAddsTheOtherVersionsWhenOneCannotBeAdded() throws {
+        try folder.write(#"{"categories": [{"name": "角色", "tags": ["原神"]}]}"#, to: tagListFile)
+        drive.keep(
+            #"{"categories": [{"name": "角色", "categories": [{"name": "原神", "tags": ["胡桃"]}]}]}"#,
+            asVersion: "v1",
+            of: tagListFile
+        )
+        drive.keep(#"{"categories": [{"name": "角色", "tags": ["原神", "鍾離"]}]}"#, asVersion: "v2", of: tagListFile)
+        var library = try folder.library(in: drive)
+
+        let report = try library.bringUpToDate()
+
+        #expect(report.unreadable == [tagListFile])
+        #expect(library.tagList.tags == ["角色|原神", "角色|鍾離"])
+        #expect(try folder.library().tagList.tags == ["角色|原神", "角色|鍾離"])
+        #expect(drive.versions(of: tagListFile) == ["v1"])
+        #expect(drive.removals.map(\.ids) == [["v2"]])
     }
 
     @Test func LIBRARY_18_1_addsWhatTwoOtherVersionsHave() throws {
@@ -210,9 +229,10 @@ import Testing
 
     // MARK: - A version that cannot be read
 
-    @Test func LIBRARY_21_1_keepsAndReportsAVersionOfTheTagListThatCannotBeRead() throws {
+    @Test(arguments: [#"{"categories": ["#, #"{"categories": 5}"#])
+    func LIBRARY_21_1_keepsAndReportsAVersionOfTheTagListThatCannotBeRead(version: String) throws {
         try folder.write(#"{"categories": [{"name": "人物", "tags": ["家人"]}]}"#, to: tagListFile)
-        drive.keep(#"{"categories": ["#, asVersion: "v1", of: tagListFile)
+        drive.keep(version, asVersion: "v1", of: tagListFile)
         drive.keep(#"{"categories": [{"name": "人物", "tags": ["家人", "朋友"]}]}"#, asVersion: "v2", of: tagListFile)
         var library = try folder.library(in: drive)
 
@@ -229,7 +249,7 @@ import Testing
         try folder.write(settings, to: settingsFile)
         try folder.write(template, to: templateFile)
         drive.keep(#"{"renaming": "yes"}"#, asVersion: "s1", of: settingsFile)
-        drive.keep("not json", asVersion: "t1", of: templateFile)
+        drive.keep(#"{"tagList": 5, "rules": {}}"#, asVersion: "t1", of: templateFile)
         var library = try folder.library(in: drive)
 
         let report = try library.bringUpToDate()

@@ -78,15 +78,20 @@ public struct Record: Equatable, Sendable {
     }
 }
 
-/// A device that changes records. Its name is the name of the folder of its log, `_photocase/logs/<name>`, so the
-/// app and the tool have to give each device a name that no other device of the library has.
+/// A device that changes records: one install of the app or of the tool. Its identifier names the folder of its
+/// log, `_photocase/logs/<identifier>`; its name is what a person calls it, written in each line of the log.
 public struct Device: Hashable, Sendable {
+    /// The identifier the core made for the install: a random UUID in lowercase.
+    public let id: String
+    /// The name the app or the tool gave, such as `Tom 的 MacBook Air`. Two devices may have the same name.
     public let name: String
 
-    /// Refuses, with `RecordsError.invalidDeviceName`, a name that is empty, is only white space, starts with `.`,
-    /// or contains `/`.
-    public init(_ name: String) throws {
-        self.name = name
+    /// The device of this install. `folder` is where the app or the tool keeps its own data on this device, outside
+    /// every library and every cloud drive. The identifier is in its file `device-id`; the core makes one, and the
+    /// folder, where the file is missing or holds anything else. Refuses, with `RecordsError.invalidDeviceName`, a
+    /// name that is empty or only white space. Not implemented yet.
+    public static func ofInstall(keptIn folder: URL, name: String) throws -> Device {
+        Device(id: "", name: name)
     }
 }
 
@@ -99,27 +104,54 @@ public struct LoggedChange: Equatable, Sendable {
     /// The `id` of the change this one undoes, or nil.
     public var undoes: String?
     public var records: [LoggedRecord]
+    /// What the change did to the restricted tags of the settings, or nil when it left them as they were.
+    public var restrictedTags: LoggedRestrictedTags?
 
-    public init(id: String, device: Device, time: Date, undoes: String?, records: [LoggedRecord]) {
+    public init(
+        id: String,
+        device: Device,
+        time: Date,
+        undoes: String?,
+        records: [LoggedRecord],
+        restrictedTags: LoggedRestrictedTags? = nil
+    ) {
         self.id = id
         self.device = device
         self.time = time
         self.undoes = undoes
         self.records = records
+        self.restrictedTags = restrictedTags
+    }
+}
+
+/// What a logged change did to the restricted tags of the settings.
+public struct LoggedRestrictedTags: Equatable, Sendable {
+    /// The time the change gave the restricted tags.
+    public var changed: Date
+    /// The tags that became restricted.
+    public var added: [TagPath]
+    /// The tags that stopped being restricted.
+    public var removed: [TagPath]
+
+    public init(changed: Date, added: [TagPath], removed: [TagPath]) {
+        self.changed = changed
+        self.added = added
+        self.removed = removed
     }
 }
 
 /// What a logged change did to one record.
 public struct LoggedRecord: Equatable, Sendable {
     public var photo: PhotoPath
-    /// The size of the photo's file at the time of the change.
-    public var size: Int
+    /// The size of the photo's file at the time of the change, or nil where the file was missing and its record
+    /// stated none.
+    public var size: Int?
     /// The time the change gave the record.
     public var changed: Date
     public var before: RecordValues
     public var after: RecordValues
 
-    public init(photo: PhotoPath, size: Int, changed: Date, before: RecordValues, after: RecordValues) {
+    public init(photo: PhotoPath, size: Int?, changed: Date, before: RecordValues, after: RecordValues) {
         self.photo = photo
         self.size = size
         self.changed = changed
@@ -156,8 +188,8 @@ public struct UndoReport: Equatable, Sendable {
 
 /// What bringing a library up to date found that it could not settle.
 public struct UpToDateReport: Equatable, Sendable {
-    /// The files that could not be read, or that have an other version that could not be read, as paths from the
-    /// library's folder, each once.
+    /// The files that could not be read, or that have an other version that could not be read or could not be
+    /// added, as paths from the library's folder, each once.
     public var unreadable: [String]
     /// The records whose file is missing and that stayed where they are because more than one file could take
     /// them, or more than one record could take the same file.
@@ -183,12 +215,13 @@ public struct RecordWithoutFile: Equatable, Sendable {
 
 /// Why the core refused to change or undo records. A tag file that cannot be read is `LibraryError.unreadable`.
 public enum RecordsError: Error, Equatable, Sendable {
-    /// A device's name cannot be empty, be only white space, start with `.`, or contain `/`.
+    /// A device's name cannot be empty or only white space.
     case invalidDeviceName(String)
     /// The library was opened without a device, so it has no log to write a change to.
     case noDevice
     /// The path names nothing that can have a record: no file is there, or it is a folder, one of the library's
-    /// own files, a file whose name starts with `.`, or outside the library.
+    /// own files, an `.xmp` file, a file whose name starts with `.` or that is inside such a folder, or outside the
+    /// library.
     case notAPhoto(PhotoPath)
     /// A rating is from 0 to 5.
     case invalidRating(Int)
@@ -272,19 +305,21 @@ extension Library {
         nil
     }
 
-    /// The changes that the logs of every device hold, in the order of their times.
+    /// The changes that the logs of every device hold, in the order of their times; those of the same time in the
+    /// order of the devices' identifiers, then of the lines.
     public func loggedChanges() throws -> [LoggedChange] {
         []
     }
 
-    /// Undoes a change that a log holds, and logs the undo.
+    /// Undoes what a change that a log holds did to records, and logs the undo. The restricted tags stay.
     @discardableResult
     public func undo(_ id: String, at time: Date = Date()) throws -> UndoReport {
         UndoReport()
     }
 
-    /// Brings the library up to date: joins the versions a cloud drive kept of a file, applies the logs, lets
-    /// records follow files that moved, and reads first records, in this order. Afterwards this library has the
+    /// Brings the library up to date: joins the versions a cloud drive kept of a file, applies the logs to the
+    /// records and to the restricted tags, lets records follow files that moved, and reads first records, in this
+    /// order. Afterwards this library has the
     /// rules and the tag list that its files hold.
     @discardableResult
     public mutating func bringUpToDate() throws -> UpToDateReport {

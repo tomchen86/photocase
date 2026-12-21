@@ -38,15 +38,28 @@ func stamp(_ date: Date) -> String {
     return String(seconds.dropLast()) + "." + fraction + "Z"
 }
 
-func device(_ name: String) -> Device {
-    guard let device = try? Device(name) else {
-        fatalError("the core refused the device name \(name)")
+/// The device of an install that already keeps this identifier.
+func device(_ name: String, id: String) -> Device {
+    let install = FileManager.default.temporaryDirectory
+        .appendingPathComponent("photocase-test-install-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: install) }
+    do {
+        try FileManager.default.createDirectory(at: install, withIntermediateDirectories: true)
+        try Data(id.utf8).write(to: install.appendingPathComponent(deviceIdentifierFile))
+        return try Device.ofInstall(keptIn: install, name: name)
+    } catch {
+        fatalError("the core refused the device \(name): \(error)")
     }
-    return device
 }
 
-let macBook = device("MacBook")
-let iPhone = device("iPhone")
+/// The file in an install's folder that keeps the device's identifier.
+let deviceIdentifierFile = "device-id"
+
+/// The identifiers come in the other order than the names: `iPhone`'s is first, and `MacBook` is first by name.
+let macBookID = "22222222-2222-4222-8222-222222222222"
+let iPhoneID = "11111111-1111-4111-8111-111111111111"
+let macBook = device("MacBook", id: macBookID)
+let iPhone = device("iPhone", id: iPhoneID)
 
 // MARK: - Changing records
 
@@ -76,27 +89,57 @@ func jsonText(_ value: Any) -> String {
     return text
 }
 
-/// One entry of a log line's `records`, written by hand.
+/// JSON text with line breaks and indentation, and white space after it, which the core does not write: a file
+/// written this way and rewritten by the core no longer has the same bytes.
+func looseJSONText(_ value: Any) -> String {
+    let options: JSONSerialization.WritingOptions = [.sortedKeys, .withoutEscapingSlashes, .prettyPrinted]
+    guard
+        let data = try? JSONSerialization.data(withJSONObject: value, options: options),
+        let text = String(data: data, encoding: .utf8)
+    else {
+        fatalError("cannot write as JSON: \(value)")
+    }
+    return text + "\n  \n"
+}
+
+/// One entry of a log line's `records`, written by hand. Without `before`, the entry states none.
 func logged(
     _ photo: PhotoPath,
     size: Int,
     changed: Date,
-    before: [String: Any] = [:],
+    before: [String: Any]? = [:],
     after: [String: Any]
 ) -> [String: Any] {
-    [
-        "folder": photo.folder, "filename": photo.filename, "size": size, "changed": stamp(changed),
-        "before": before, "after": after,
+    var entry: [String: Any] = [
+        "folder": photo.folder, "filename": photo.filename, "size": size, "changed": stamp(changed), "after": after,
     ]
+    if let before {
+        entry["before"] = before
+    }
+    return entry
 }
 
-/// One line of a log, written by hand: a change with the given entries.
-func logLine(id: String, time: Date, undoes: String? = nil, _ records: [[String: Any]]) -> String {
+/// One line of a log, written by hand: a change with the given entries. `writeLog` adds the device's name.
+func logLine(
+    id: String,
+    time: Date,
+    undoes: String? = nil,
+    _ records: [[String: Any]],
+    restrictedTags: [String: Any]? = nil
+) -> String {
     var line: [String: Any] = ["id": id, "time": stamp(time), "records": records]
     if let undoes {
         line["undoes"] = undoes
     }
+    if let restrictedTags {
+        line["restrictedTags"] = restrictedTags
+    }
     return jsonText(line)
+}
+
+/// What a log line states about the restricted tags, written by hand.
+func loggedRestricted(changed: Date, added: [String] = [], removed: [String] = []) -> [String: Any] {
+    ["changed": stamp(changed), "added": added, "removed": removed]
 }
 
 extension TestFolder {
@@ -130,11 +173,12 @@ extension TestFolder {
         try FileManager.default.moveItem(at: url.appendingPathComponent(path), to: target)
     }
 
-    /// Writes a tag file by hand: the records, and any other fields at the top.
+    /// Writes a tag file by hand, in a way the core does not write it: the records, and any other fields at the
+    /// top.
     func writeTagFile(in folder: String = "", _ records: [[String: Any]], top: [String: Any] = [:]) throws {
         var object = top
         object["records"] = records
-        try write(jsonText(object), to: tagFile(in: folder))
+        try write(looseJSONText(object), to: tagFile(in: folder))
     }
 
     /// Where a folder's tag file is.
@@ -159,13 +203,27 @@ extension TestFolder {
 
     /// Where a device's log of a day is.
     func logFile(_ device: Device, day: String = "2026-12-20") -> String {
-        "_photocase/logs/\(device.name)/\(day).jsonl"
+        "\(logFolder(device))/\(day).jsonl"
     }
 
-    /// Appends lines to a device's log of a day, by hand.
+    /// The folder of a device's log.
+    func logFolder(_ device: Device) -> String {
+        "_photocase/logs/\(device.id)"
+    }
+
+    /// Appends lines to a device's log of a day, by hand. A line that is a JSON object and states no `device` gets
+    /// the device's name.
     func writeLog(_ device: Device, day: String = "2026-12-20", _ lines: [String]) throws {
         let existing = text(logFile(device, day: day)) ?? ""
-        try write(existing + lines.map { $0 + "\n" }.joined(), to: logFile(device, day: day))
+        let named = lines.map { line -> String in
+            guard
+                var object = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
+                object["device"] == nil
+            else { return line }
+            object["device"] = device.name
+            return jsonText(object)
+        }
+        try write(existing + named.map { $0 + "\n" }.joined(), to: logFile(device, day: day))
     }
 
     /// The lines of a device's log of a day, each as the JSON object it holds. Empty when there is no such file.
@@ -194,6 +252,51 @@ extension TestFolder {
         }
         return result
     }
+
+    /// The file number of every file of the library. A file that was replaced, also by one with the same bytes, has
+    /// another number.
+    var fileNumbers: [String: Int] {
+        var result: [String: Int] = [:]
+        for item in contents where !item.hasSuffix("/") {
+            result[item] = fileNumber(item)
+        }
+        return result
+    }
+
+    /// A file's number in its volume, or nil when there is no such file.
+    func fileNumber(_ path: String) -> Int? {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.appendingPathComponent(path).path)
+        return (attributes?[.systemFileNumber] as? NSNumber)?.intValue
+    }
+
+    /// Sets a file's access time to long ago, without reading the file.
+    func markNotRead(_ path: String) throws {
+        let file = url.appendingPathComponent(path).path
+        var status = stat()
+        try #require(stat(file, &status) == 0)
+        let times = [
+            timeval(tv_sec: 1_000_000_000, tv_usec: 0), timeval(tv_sec: status.st_mtimespec.tv_sec, tv_usec: 0),
+        ]
+        try #require(utimes(file, times) == 0)
+    }
+
+    /// Whether a file's bytes were read since `markNotRead`: its access time moved. Listing the folder, or asking
+    /// for the file's size, does not move it.
+    func wasRead(_ path: String) -> Bool {
+        var status = stat()
+        guard stat(url.appendingPathComponent(path).path, &status) == 0 else { return false }
+        return status.st_atimespec.tv_sec != 1_000_000_000
+    }
+
+    /// Whether the volume the test folders are on moves a file's access time when the file is read. Where it does
+    /// not, the tests cannot see a read.
+    static let volumeShowsReads: Bool = {
+        guard let folder = try? TestFolder(), (try? folder.photo("probe.jpg", bytes: 100)) != nil,
+            (try? folder.markNotRead("probe.jpg")) != nil
+        else { return false }
+        _ = folder.data("probe.jpg")
+        return folder.wasRead("probe.jpg")
+    }()
 
     /// Whether the library has any log.
     var hasLogs: Bool {
@@ -254,7 +357,7 @@ final class TestCloudDrive: CloudDrive, @unchecked Sendable {
         lock.withLock { kept[path, default: []].map(\.id) }
     }
 
-    /// Every removal of versions, in order.
+    /// Every removal of versions, in order. A call that names no version is not one.
     var removals: [Removal] {
         lock.withLock { removed }
     }
@@ -272,6 +375,7 @@ final class TestCloudDrive: CloudDrive, @unchecked Sendable {
     func remove(_ versions: [FileVersion], of file: URL) throws {
         let path = relative(file)
         let fileThen = try? String(contentsOf: file, encoding: .utf8)
+        guard !versions.isEmpty else { return }
         lock.withLock {
             let ids = Set(versions.map(\.id))
             kept[path]?.removeAll { ids.contains($0.id) }
