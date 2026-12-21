@@ -32,14 +32,21 @@ final class TestFolder {
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
-    /// Every file in the folder and the folders inside it, sorted.
-    var files: [String] {
+    /// Every file and every folder inside the folder, at every depth. A folder's path ends with `/`.
+    var contents: Set<String> {
         let paths = (try? FileManager.default.subpathsOfDirectory(atPath: url.path)) ?? []
-        return paths.filter { path in
-            var isFolder: ObjCBool = false
-            FileManager.default.fileExists(atPath: url.appendingPathComponent(path).path, isDirectory: &isFolder)
-            return !isFolder.boolValue
-        }.sorted()
+        return Set(
+            paths.map { path in
+                var isFolder: ObjCBool = false
+                FileManager.default.fileExists(atPath: url.appendingPathComponent(path).path, isDirectory: &isFolder)
+                return isFolder.boolValue ? path + "/" : path
+            }
+        )
+    }
+
+    /// Whether a file or a folder is hidden, or nil when there is none at that path.
+    func isHidden(_ path: String) -> Bool? {
+        try? url.appendingPathComponent(path).resourceValues(forKeys: [.isHiddenKey]).isHidden
     }
 }
 

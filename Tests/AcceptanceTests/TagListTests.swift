@@ -18,6 +18,21 @@ import Testing
         #expect(Set(tags.tags) == ["角色|原神|雷電將軍", "角色|路人", "待整理"])
     }
 
+    @Test func TAGS_1_1_keepsWhatACategoryHoldsInOrder() throws {
+        var tags = TagList()
+        try tags.addCategory("地點", in: nil)
+        try tags.addCategory("人物", in: nil)
+        try tags.addCategory("主題", in: nil)
+        #expect(tags.categories == ["地點", "人物", "主題"])
+
+        try tags.rename("人物", to: "People")
+        #expect(tags.categories == ["地點", "People", "主題"])
+
+        try tags.move("地點", to: "主題")
+        try tags.move("主題|地點", to: nil)
+        #expect(tags.categories == ["People", "主題", "地點"])
+    }
+
     @Test func TAGS_1_1_refusesToPutAnythingInATag() throws {
         var tags = try makeTagList(tags: ["人物|家人", "人物|朋友"])
 
@@ -63,6 +78,35 @@ import Testing
         try tags.delete("主題|海邊")
 
         #expect(tags.tags == ["場景|海邊"])
+    }
+
+    @Test func TAGS_19_1_aChangeFindsATagHoweverItsPathIsWritten() throws {
+        var tags = try makeTagList(tags: ["類型|Cosplay"])
+
+        let report = try tags.rename("类型|cosplay", to: "角色扮演")
+
+        #expect(tags.tags == ["類型|角色扮演"])
+        #expect(report.tagChanges == [TagChange(from: "類型|Cosplay", to: "類型|角色扮演")])
+    }
+
+    @Test func TAGS_19_1_addsToACategoryHoweverItsPathIsWritten() throws {
+        var tags = try makeTagList(categories: ["類型"])
+
+        try tags.addTag("插畫", in: "类型")
+
+        #expect(tags.tags == ["類型|插畫"])
+        #expect(tags.categories == ["類型"])
+    }
+
+    @Test func TAGS_19_1_reportsAPinAndAColourByTheNamesInTheTagList() throws {
+        var tags = try makeTagList(tags: ["類型|Cosplay"])
+
+        try tags.setPins(["類型|ｃｏｓｐｌａｙ"])
+        try tags.setStyle(CategoryStyle(color: "blue", icon: nil), of: "类型")
+
+        #expect(tags.pins == ["類型|Cosplay"])
+        #expect(tags.style(of: "類型") == CategoryStyle(color: "blue", icon: nil))
+        #expect(tags.style(of: "类型") == CategoryStyle(color: "blue", icon: nil))
     }
 
     // MARK: - Names

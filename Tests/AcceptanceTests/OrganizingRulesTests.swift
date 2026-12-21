@@ -1,3 +1,4 @@
+import Foundation
 import PhotocaseCore
 import Testing
 
@@ -23,8 +24,9 @@ import Testing
         try library.save(rules)
 
         #expect(library.rules == rules)
-        #expect(folder.files == ["_photocase/settings.json"])
+        #expect(folder.contents == ["_photocase/", "_photocase/settings.json"])
         #expect(try Library.open(folder.url).rules == rules)
+        #expect(folder.json(settingsFile)?["restrictedTags"] as? [String] == ["分級|限制級", "人物|家人"])
     }
 
     @Test func LIBRARY_5_1_readsRulesWrittenByHand() throws {
@@ -80,5 +82,14 @@ import Testing
 
         try folder.write(#"{"renaming": true}"#, to: settingsFile)
         #expect(try Library.open(folder.url).rules.renaming == true)
+    }
+
+    @Test func LIBRARY_7_1_renamingIsOffWhenTheSettingsSayItIsOff() throws {
+        try folder.write(#"{"renaming": false, "folderRule": "{yyyy}"}"#, to: settingsFile)
+
+        let rules = try Library.open(folder.url).rules
+
+        #expect(rules.renaming == false)
+        #expect(rules.folderRule == "{yyyy}")
     }
 }

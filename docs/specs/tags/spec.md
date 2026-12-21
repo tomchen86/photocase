@@ -8,13 +8,18 @@ The tag list of a library: categories, the tags in them, their names and paths, 
 
 ### Requirement: TAGS-1.1 Categories hold categories and tags, and tags hold nothing
 
-The core SHALL let a category, and the top level of the tag list, hold categories and tags, and SHALL NOT let a tag hold anything.
+The core SHALL let a category, and the top level of the tag list, hold categories and tags in order, where one that is added or moved in comes after those of its kind already there and a renamed one keeps its place, and SHALL NOT let a tag hold anything.
 
 #### Scenario: a category in a category, and tags at every level
 
 - **WHEN** the category `角色` is added at the top level, the category `原神` to `角色`, the tag `雷電將軍` to `角色|原神`, the tag `路人` to `角色`, and the tag `待整理` at the top level
 - **THEN** the tag list has the categories `角色` and `角色|原神`
 - **AND** it has the tags `角色|原神|雷電將軍`, `角色|路人`, and `待整理`
+
+#### Scenario: the order of what a category holds
+
+- **WHEN** the categories `地點`, `人物`, and `主題` are added at the top level in this order, `人物` is renamed to `People`, and `地點` is moved into `主題` and then back to the top level
+- **THEN** the top-level categories are `People`, `主題`, `地點`, in this order
 
 #### Scenario: something is put in a tag
 
@@ -70,7 +75,7 @@ IF the name given to a category or a tag is empty, is only white space, or conta
 
 ### Requirement: TAGS-5.1 Names that differ only in case, width, or Chinese script are the same name
 
-The core SHALL treat two names as the same when they differ only in letter case, in full-width versus half-width characters, or in Simplified versus Traditional Chinese characters, and as different names when they differ in anything else.
+The core SHALL treat two names as the same name when they are equal after each full-width character is made half-width, each letter lower case, and each Traditional Chinese character Simplified, and as different names otherwise.
 
 #### Scenario: the same name
 
@@ -78,13 +83,19 @@ The core SHALL treat two names as the same when they differ only in letter case,
 - **THEN** `Cosplay` and `cosplay` are the same name
 - **AND** `Ｃｏｓｐｌａｙ` and `Cosplay` are the same name, as are `２Ｂ` and `2b`, and `ﾐｸ` and `ミク`
 - **AND** `雷电将军` and `雷電將軍` are the same name, as are `鬼灭之刃` and `鬼滅之刃`
-- **AND** `头发` and `頭髮` are the same name, although `发` is the Simplified form of both `發` and `髮`
+
+#### Scenario: Traditional characters with one Simplified form
+
+- **WHEN** two names are compared
+- **THEN** `頭髮` and `頭發` are the same name, and each is the same name as `头发`, because `髮` and `發` are both `发` in Simplified Chinese
+- **AND** `之後` and `之后` are the same name, as are `皇后` and `皇後`
 
 #### Scenario: different names
 
 - **WHEN** two names are compared
 - **THEN** `Pokémon` and `Pokemon` are different names
 - **AND** `ミク` and `みく` are different names, as are `原神` and `原神2`
+- **AND** `①` and `1` are different names
 
 ### Requirement: TAGS-6.1 A category and a tag with the same parent cannot share a name
 
@@ -106,15 +117,26 @@ IF a category and a tag with the same parent would share a name, THEN the core S
 - **WHEN** the top level holds the tag `待整理`, and the category `待整理` is added at the top level
 - **THEN** the core refuses and names the tag `待整理`
 
+#### Scenario: two Traditional characters with one Simplified form
+
+- **WHEN** `時間` holds the tag `之後`, and the category `之后` is added to `時間`
+- **THEN** the core refuses and names the tag `時間|之後`
+
 #### Scenario: a rename
 
-- **WHEN** `角色` holds the category `原神` and the tag `路人`, and the tag is renamed to `原神`
-- **THEN** the core refuses and names the category `角色|原神`
+- **WHEN** `角色` holds the category `原神` and the tag `路人`, and the tag is renamed to `原神`, or the category is renamed to `路人`
+- **THEN** the core refuses and names the category `角色|原神`, or the tag `角色|路人`
+- **AND** the tag list is unchanged
 
 #### Scenario: a move
 
 - **WHEN** `作品` holds the tag `原神` and `角色` holds the category `原神`, and the tag `作品|原神` is moved into `角色`
 - **THEN** the core refuses and names the category `角色|原神`
+
+#### Scenario: a category is moved to where a tag has its name
+
+- **WHEN** `作品` holds the tag `原神` and `角色` holds the category `原神`, and the category `角色|原神` is moved into `作品`
+- **THEN** the core refuses and names the tag `作品|原神`
 
 #### Scenario: a merge of two categories
 
@@ -122,9 +144,21 @@ IF a category and a tag with the same parent would share a name, THEN the core S
 - **THEN** the core refuses and names the category `角色|原神|璃月`
 - **AND** the tag list is unchanged
 
+#### Scenario: a merge of two categories, the other way round
+
+- **WHEN** `角色|Genshin` holds the category `璃月` and `角色|原神` holds the tag `璃月`, and `角色|Genshin` is merged into `角色|原神`
+- **THEN** the core refuses and names the tag `角色|原神|璃月`
+- **AND** the tag list is unchanged
+
+#### Scenario: a merge, one category further in
+
+- **WHEN** `角色|Genshin|璃月` holds the tag `七星`, `角色|原神|璃月` holds the category `七星`, and `角色|Genshin` is merged into `角色|原神`
+- **THEN** the core refuses and names the category `角色|原神|璃月|七星`
+- **AND** the tag list is unchanged
+
 ### Requirement: TAGS-7.1 A second one of the same name and kind under one parent is a merge
 
-WHEN a tag would get the name of another tag with the same parent, or a category the name of another category with the same parent, the core SHALL report the pair as something to merge and SHALL NOT create a second one.
+WHEN adding, renaming, or moving a tag would give it the name of another tag with the same parent, or a category the name of another category with the same parent, the core SHALL report the pair as something to merge and SHALL leave the tag list unchanged.
 
 #### Scenario: a tag is added twice, written differently
 
@@ -144,6 +178,18 @@ WHEN a tag would get the name of another tag with the same parent, or a category
 - **THEN** the core reports `主題|戶外` as something to merge into `場景|戶外`
 - **AND** both categories are where they were
 
+#### Scenario: a tag is moved to where another has its name
+
+- **WHEN** the tag list has the tags `主題|海边` and `場景|海邊`, and `主題|海边` is moved into `場景`
+- **THEN** the core reports `主題|海边` as something to merge into `場景|海邊`
+- **AND** both tags are where they were
+
+#### Scenario: a category is renamed to its neighbour's name
+
+- **WHEN** `角色` holds the categories `Genshin` and `原神`, and `角色|Genshin` is renamed to `原神`
+- **THEN** the core reports `角色|Genshin` as something to merge into `角色|原神`
+- **AND** `角色` still holds both categories
+
 #### Scenario: a category is added twice
 
 - **WHEN** the top level holds the category `人物`, and the category `人物` is added at the top level
@@ -156,7 +202,7 @@ WHEN a tag would get the name of another tag with the same parent, or a category
 
 ### Requirement: TAGS-8.1 The same name elsewhere is reported, and the change is made
 
-WHEN a name is added, renamed, or moved and the same name exists elsewhere in the tag list, the core SHALL report every place it exists and SHALL allow the change.
+WHEN a category or a tag is added, renamed, or moved and its name exists elsewhere in the tag list, the core SHALL report every place it exists and SHALL allow the change.
 
 #### Scenario: a tag is added
 
@@ -176,6 +222,24 @@ WHEN a name is added, renamed, or moved and the same name exists elsewhere in th
 - **THEN** the tag list has the category `場景|戶外`
 - **AND** the core reports the category `主題|戶外` and the tag `運動|戶外`
 
+#### Scenario: a category is added
+
+- **WHEN** the tag list has the tag `作品|原神`, and the category `原神` is added to `角色`
+- **THEN** the tag list has the category `角色|原神`
+- **AND** the core reports the tag `作品|原神`
+
+#### Scenario: a category is renamed
+
+- **WHEN** the tag list has the tag `作品|原神` and the category `角色|Genshin`, and that category is renamed to `原神`
+- **THEN** the tag list has the category `角色|原神`
+- **AND** the core reports the tag `作品|原神`
+
+#### Scenario: a tag is moved
+
+- **WHEN** the tag list has the tags `主題|海邊` and `海邊`, and the category `場景`, and the tag `海邊` is moved into `場景`
+- **THEN** the tag list has the tag `場景|海邊`
+- **AND** the core reports the tag `主題|海邊`
+
 #### Scenario: the name exists nowhere else
 
 - **WHEN** the tag `胡桃` is added to `角色|原神`, and no other category or tag has that name
@@ -190,6 +254,11 @@ The core SHALL list every group of categories and tags that share a name.
 - **WHEN** the tag list has the tags `作品|原神`, `作品|原創`, `主題|海邊`, `場景|海边`, and `角色|原神|胡桃`, and the categories `作品`, `主題`, `場景`, `角色`, and `角色|原神`
 - **THEN** the core lists two groups: the tag `作品|原神` with the category `角色|原神`, and the tag `主題|海邊` with the tag `場景|海边`
 
+#### Scenario: three ways to write one name
+
+- **WHEN** the tag list has the tags `外觀|頭髮`, `造型|頭發`, and `特徵|头发`
+- **THEN** the core lists one group, with all three tags
+
 #### Scenario: no shared name
 
 - **WHEN** the tag list is empty, or has only the tags `人物|家人` and `人物|朋友`
@@ -197,7 +266,7 @@ The core SHALL list every group of categories and tags that share a name.
 
 ### Requirement: TAGS-10.1 A change reports where each tag went
 
-WHEN a tag or category is renamed, moved, merged into another, or deleted, the core SHALL report each tag's old path and new path, so the photos that carry it can follow.
+WHEN a tag or category is renamed, moved, merged into another, or deleted, the core SHALL report the old path and the new path of each tag whose path changed, so the photos that carry it can follow.
 
 #### Scenario: a tag is renamed
 
@@ -272,7 +341,7 @@ IF a change names a category or a tag that the tag list does not have, THEN the 
 
 #### Scenario: a path that is not there
 
-- **WHEN** `人物|同事` is renamed, moved, merged, deleted, or pinned in a tag list whose only tag is `人物|家人`
+- **WHEN** `人物|同事` is renamed, moved, merged, deleted, or pinned, or the category `地點` is given a colour, in a tag list whose only tag is `人物|家人`
 - **THEN** the core refuses, and the tag list is unchanged
 
 #### Scenario: a category that is not there
@@ -282,13 +351,14 @@ IF a change names a category or a tag that the tag list does not have, THEN the 
 
 ### Requirement: TAGS-14.1 The tag list holds the pins, in order
 
-The core SHALL keep an ordered list of pinned categories and tags in the tag list.
+The core SHALL keep an ordered list of pinned categories and tags in the tag list, with each category or tag in it once, at its earliest place.
 
 #### Scenario: pins are set
 
 - **WHEN** the pins of a library are set to the tag `人物|家人`, then the category `地點`
 - **THEN** the core reports the pins `人物|家人`, `地點`, in that order
 - **AND** opening the folder again reports the same pins in the same order
+- **AND** the `pinned` of `_photocase/tag-list.json` are the two texts `人物|家人` and `地點`, in that order
 
 #### Scenario: pins written by hand
 
@@ -300,9 +370,14 @@ The core SHALL keep an ordered list of pinned categories and tags in the tag lis
 - **WHEN** the pins of a library with the top-level category `人物` are set to an empty list
 - **THEN** the core reports no pins, also after the folder is opened again
 
+#### Scenario: the same one is pinned twice
+
+- **WHEN** the pins are set to `地點`, `人物|家人`, `地點`
+- **THEN** the core reports the pins `地點`, `人物|家人`
+
 ### Requirement: TAGS-15.1 Without a list of pins, the top-level categories are pinned
 
-WHERE a library has no list of pins, the core SHALL report its top-level categories as pinned.
+WHERE a library has no list of pins, the core SHALL report its top-level categories as pinned, and SHALL give it no list of pins until its pins are set.
 
 #### Scenario: a tag list written by hand without pins
 
@@ -314,9 +389,15 @@ WHERE a library has no list of pins, the core SHALL report its top-level categor
 - **WHEN** a library has no tag list
 - **THEN** the core reports no pins
 
+#### Scenario: the tag list is changed without setting the pins
+
+- **WHEN** a library whose tag list file has the top-level category `人物` and no `pinned` gets the tag `人物|家人`, is opened again, and gets the top-level category `地點`
+- **THEN** the core reports the pins `人物`, `地點`, also after the folder is opened once more
+- **AND** `_photocase/tag-list.json` has no `pinned`
+
 ### Requirement: TAGS-16.1 Pins follow what they name
 
-WHEN a category or a tag is renamed, moved, merged into another, or deleted, the core SHALL change each pin that names it, or anything inside it, to the new path, and SHALL remove the pins of what was deleted.
+WHEN a category or a tag is renamed, moved, merged into another, or deleted, the core SHALL change each pin that names it, or anything inside it, to the new path, SHALL keep only the earliest of the pins that then name the same category or tag, and SHALL remove the pins of what was deleted.
 
 #### Scenario: a pinned category is renamed
 
@@ -328,10 +409,20 @@ WHEN a category or a tag is renamed, moved, merged into another, or deleted, the
 - **WHEN** the pins are `人物|小明`, `地點`, and the tag `人物|小明` is moved into `朋友`
 - **THEN** the pins are `朋友|小明`, `地點`
 
+#### Scenario: a category with pins inside it is moved
+
+- **WHEN** the pins are `場景|戶外|海邊`, `場景|戶外`, `人物`, and the category `場景|戶外` is moved into `主題`
+- **THEN** the pins are `主題|戶外|海邊`, `主題|戶外`, `人物`
+
 #### Scenario: a pinned tag is merged into another pinned tag
 
 - **WHEN** the pins are `人物|小明`, `地點`, `朋友|阿明`, and `人物|小明` is merged into `朋友|阿明`
 - **THEN** the pins are `朋友|阿明`, `地點`
+
+#### Scenario: a category with pins inside it is merged into another
+
+- **WHEN** `角色|Genshin` holds the tags `雷电将军` and `鍾離`, `角色|原神` holds the tag `雷電將軍`, the pins are `角色|Genshin|鍾離`, `角色|Genshin`, `角色|原神|雷電將軍`, `角色|Genshin|雷电将军`, `角色|原神`, and `角色|Genshin` is merged into `角色|原神`
+- **THEN** the pins are `角色|原神|鍾離`, `角色|原神`, `角色|原神|雷電將軍`
 
 #### Scenario: a pinned category is deleted
 
@@ -340,7 +431,7 @@ WHEN a category or a tag is renamed, moved, merged into another, or deleted, the
 
 ### Requirement: TAGS-17.1 A top-level category has a colour and an icon
 
-The core SHALL keep a colour and an icon for each top-level category.
+The core SHALL keep a colour and an icon for each top-level category, SHALL refuse to give either to a tag or to a category inside another, and SHALL keep neither for a category once it is moved into another.
 
 #### Scenario: a colour and an icon are set
 
@@ -357,3 +448,81 @@ The core SHALL keep a colour and an icon for each top-level category.
 
 - **WHEN** the category `人物`, with the colour `orange` and the icon `person.2.fill`, is renamed to `People`
 - **THEN** the core reports that colour and that icon for `People`
+
+#### Scenario: a category inside another, or a tag
+
+- **WHEN** the category `人物|家人`, or the tag `人物|小明`, is given the colour `orange`
+- **THEN** the core refuses, and reports neither a colour nor an icon for it
+
+#### Scenario: the category is moved into another and back
+
+- **WHEN** the category `人物`, with the colour `orange` and the icon `person.2.fill`, is moved into `主題`, and then back to the top level
+- **THEN** the core reports neither a colour nor an icon for `主題|人物`, and neither for `人物` once it is back
+
+### Requirement: TAGS-18.1 A merge puts what one holds into the other
+
+WHEN a tag or a category is merged into another of its kind, the core SHALL remove it, SHALL keep the other with its own name, colour, icon, and unrecognized fields, and SHALL put what a merged category holds into the other, where each tag or category that has the name of one of its kind already there is merged into that one in the same way.
+
+#### Scenario: a tag is merged into another
+
+- **WHEN** the tag `人物|小明` is merged into the tag `朋友|阿明`
+- **THEN** the tag list no longer has `人物|小明`, and still has `朋友|阿明`
+
+#### Scenario: categories that hold the same names
+
+- **WHEN** `角色|Genshin` holds the tag `鍾離` and the category `璃月` with the tags `刻晴` and `凝光`, `角色|原神` holds the tag `胡桃` and the category `璃月` with the tags `刻晴` and `香菱`, and `角色|Genshin` is merged into `角色|原神`
+- **THEN** the tag list has the categories `角色`, `角色|原神`, and one `角色|原神|璃月`, and no other
+- **AND** `角色|原神` holds the tags `胡桃` and `鍾離`
+- **AND** `角色|原神|璃月` holds the tags `刻晴`, `香菱`, and `凝光`, each once
+- **AND** the core reports `角色|Genshin|鍾離` → `角色|原神|鍾離`, `角色|Genshin|璃月|刻晴` → `角色|原神|璃月|刻晴`, and `角色|Genshin|璃月|凝光` → `角色|原神|璃月|凝光`
+
+#### Scenario: the other keeps its name, its colour, and its icon
+
+- **WHEN** the top-level category `People`, with the colour `blue` and the icon `person.fill`, is merged into the top-level category `人物`, with the colour `orange` and the icon `person.2.fill`
+- **THEN** the tag list has the category `人物` and no `People`
+- **AND** the core reports the colour `orange` and the icon `person.2.fill` for `人物`
+
+#### Scenario: fields the core does not recognize
+
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "People", "x-sort": "name", "tags": ["小明"]}, {"name": "人物", "x-sort": "manual"}]}`, and `People` is merged into `人物`
+- **THEN** the file has one category, `人物`, with `x-sort` of the value `manual` and the tag `小明`
+
+### Requirement: TAGS-19.1 A path names a category or a tag however its names are written
+
+WHEN a path is given to name a category or a tag, the core SHALL take it as naming the one whose names are, from the outermost on, the same names as the path's, and SHALL report that one by the names it has in the tag list.
+
+#### Scenario: a change names a tag in another case and script
+
+- **WHEN** the tag list has the tag `類型|Cosplay`, and `类型|cosplay` is renamed to `角色扮演`
+- **THEN** the tag list has the tag `類型|角色扮演`
+- **AND** the core reports `類型|Cosplay` → `類型|角色扮演`
+
+#### Scenario: a tag is added to a category named in another script
+
+- **WHEN** the tag list has the category `類型`, and the tag `插畫` is added to `类型`
+- **THEN** the tag list has the tag `類型|插畫`, and one category `類型`
+
+#### Scenario: a pin
+
+- **WHEN** the tag list has the tag `類型|Cosplay`, and the pins are set to `類型|ｃｏｓｐｌａｙ`
+- **THEN** the core reports the pin `類型|Cosplay`
+
+#### Scenario: a colour
+
+- **WHEN** the tag list has the category `類型`, and `类型` is given the colour `blue`
+- **THEN** the core reports the colour `blue` for `類型`
+
+### Requirement: TAGS-20.1 A pin that names nothing is not reported
+
+WHERE the list of pins in a library's tag list file has a pin that names no category or tag of the tag list, the core SHALL leave that pin out of the pins it reports and SHALL keep it in the file until the pins are set.
+
+#### Scenario: a pin written by hand for a tag that is not there
+
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "地點"}, {"name": "人物"}], "pinned": ["人物|同事", "地點"]}`
+- **THEN** the core reports the pin `地點`
+- **AND** after the tag `人物|家人` is added, the `pinned` of the file are still `人物|同事` and `地點`
+
+#### Scenario: the pins are set
+
+- **WHEN** the pins of that library are then set to `人物`
+- **THEN** the `pinned` of the file is `人物` alone

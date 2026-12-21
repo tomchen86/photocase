@@ -1,4 +1,6 @@
 /// A library's categories and tags, and its pins. Changing a tag list changes no file: `Library.save(_:)` writes it.
+/// A path given to name a category or a tag finds it however its names are written (`類型|cosplay` finds
+/// `類型|Cosplay`).
 public struct TagList: Sendable {
     /// An empty tag list.
     public init() {}
@@ -15,12 +17,13 @@ public struct TagList: Sendable {
         []
     }
 
-    /// The pinned categories and tags, in order. Without a list of pins, the top-level categories.
+    /// The pinned categories and tags, in order, each by the names it has in the tag list. Without a list of pins,
+    /// the top-level categories.
     public var pins: [TagPath] {
         []
     }
 
-    /// The colour and the icon of a top-level category.
+    /// The colour and the icon of a top-level category. Neither for anything else.
     public func style(of category: TagPath) -> CategoryStyle {
         CategoryStyle(color: nil, icon: nil)
     }
@@ -61,7 +64,8 @@ public struct TagList: Sendable {
         TagListReport()
     }
 
-    /// Merges a tag into another tag, or a category and everything in it into another category.
+    /// Merges a tag into another tag, or a category and everything in it into another category. The target keeps its
+    /// name, colour, and icon.
     @discardableResult
     public mutating func merge(_ item: TagPath, into target: TagPath) throws -> TagListReport {
         TagListReport()
@@ -73,7 +77,7 @@ public struct TagList: Sendable {
         TagListReport()
     }
 
-    /// Replaces the list of pins. An empty list pins nothing.
+    /// Replaces the list of pins. An empty list pins nothing. One that is named twice is pinned once.
     public mutating func setPins(_ pins: [TagPath]) throws {
     }
 
@@ -151,7 +155,9 @@ public enum TagListError: Error, Equatable, Sendable {
     case mergeInstead(item: TagPath?, existing: TagPath)
     /// A category cannot be moved into itself or into a category inside it, or merged with itself, with a category
     /// inside it, or with a category it is inside.
-    case insideItself(TagPath)
+    case insideItself
+    /// Only a top-level category has a colour and an icon, and this path is a tag or a category inside another.
+    case notATopLevelCategory(TagPath)
     /// A tag merges only into a tag, and a category only into a category.
     case differentKinds
 }

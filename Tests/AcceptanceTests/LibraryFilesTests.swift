@@ -22,7 +22,7 @@ import Testing
         #expect(library.tagList.categories.isEmpty)
         #expect(library.tagList.tags.isEmpty)
         #expect(try library.templateNames().isEmpty)
-        #expect(folder.files == ["IMG_0001.jpg", "旅行/IMG_0002.jpg"])
+        #expect(folder.contents == ["IMG_0001.jpg", "旅行/", "旅行/IMG_0002.jpg"])
     }
 
     @Test func LIBRARY_1_1_writesItsFirstFileAtTheFirstChange() throws {
@@ -33,7 +33,7 @@ import Testing
         rules.folderRule = "{yyyy}"
         try library.save(rules)
 
-        #expect(folder.files == ["IMG_0001.jpg", "_photocase/settings.json"])
+        #expect(folder.contents == ["IMG_0001.jpg", "_photocase/", "_photocase/settings.json"])
     }
 
     @Test func LIBRARY_1_1_opensSettingsWithoutATagList() throws {
@@ -44,7 +44,7 @@ import Testing
         #expect(library.rules.folderRule == "{yyyy}")
         #expect(library.tagList.categories.isEmpty)
         #expect(library.tagList.tags.isEmpty)
-        #expect(folder.files == ["_photocase/settings.json"])
+        #expect(folder.contents == ["_photocase/", "_photocase/settings.json"])
     }
 
     // MARK: - Where the files are
@@ -79,6 +79,7 @@ import Testing
         let reopened = try Library.open(folder.url)
         #expect(reopened.rules.folderRule == "{yyyy}")
         #expect(reopened.tagList.tags == ["人物|家人"])
+        #expect(folder.isHidden("_photocase") == false)
     }
 
     @Test func LIBRARY_2_1_readsATemplateWrittenByHand() throws {
@@ -143,8 +144,33 @@ import Testing
         #expect(Set(category["tags"] as? [String] ?? []) == ["家人", "朋友"])
     }
 
+    @Test func LIBRARY_3_1_keepsACategorysUnrecognizedFieldsWhenItIsRenamedAndMoved() throws {
+        try folder.write(
+            #"{"categories": [{"name": "人物", "x-sort": "manual", "tags": ["家人"]}, {"name": "主題"}]}"#,
+            to: tagListFile
+        )
+        var library = try Library.open(folder.url)
+
+        var tags = library.tagList
+        try tags.rename("人物", to: "People")
+        try tags.move("People", to: "主題")
+        try library.save(tags)
+
+        let written = try #require(folder.json(tagListFile))
+        let topLevel = try #require(written["categories"] as? [[String: Any]])
+        #expect(topLevel.map { $0["name"] as? String } == ["主題"])
+        let inside = try #require(topLevel.first?["categories"] as? [[String: Any]])
+        #expect(inside.count == 1)
+        #expect(inside.first?["name"] as? String == "People")
+        #expect(inside.first?["x-sort"] as? String == "manual")
+        #expect(inside.first?["tags"] as? [String] == ["家人"])
+    }
+
     @Test func LIBRARY_3_1_keepsUnrecognizedFieldsInATemplateSavedAgain() throws {
-        try folder.write(#"{"x-author": "小明", "tagList": {}, "rules": {}}"#, to: "_photocase/templates/旅行.json")
+        try folder.write(
+            #"{"x-author": "小明", "tagList": {"x-old": 1}, "rules": {"x-old": 1}}"#,
+            to: "_photocase/templates/旅行.json"
+        )
         var library = try Library.open(folder.url)
         var tags = library.tagList
         try tags.addTag("京都", in: nil)
@@ -155,6 +181,11 @@ import Testing
         let written = try #require(folder.json("_photocase/templates/旅行.json"))
         #expect(written["x-author"] as? String == "小明")
         #expect(try library.template(named: "旅行").tagList.tags == ["京都"])
+        let tagList = try #require(written["tagList"] as? [String: Any])
+        #expect(tagList["tags"] as? [String] == ["京都"])
+        #expect(tagList["x-old"] == nil)
+        let rules = try #require(written["rules"] as? [String: Any])
+        #expect(rules["x-old"] == nil)
     }
 
     // MARK: - A file that cannot be read
@@ -167,14 +198,20 @@ import Testing
             try Library.open(folder.url)
         }
         #expect(folder.text(file) == #"{"folderRule": "#)
-        #expect(folder.files == [file])
+        #expect(folder.contents == ["_photocase/", file])
     }
 
     @Test(arguments: [
         (settingsFile, #"{"renaming": "yes"}"#),
         (settingsFile, #"["folderRule", "{yyyy}"]"#),
+        (settingsFile, #"{"restrictedTags": "分級|限制級"}"#),
+        (settingsFile, #"{"folderRule": null}"#),
         (tagListFile, #"{"categories": "人物"}"#),
         (tagListFile, #"{"categories": [{"name": "人物", "tags": [1, 2]}]}"#),
+        (tagListFile, #"{"categories": [{"name": "人物", "categories": "家人"}]}"#),
+        (tagListFile, #"{"categories": [{"name": "人物", "color": 3}]}"#),
+        (tagListFile, #"{"categories": [{"name": "人物", "icon": ["person"]}]}"#),
+        (tagListFile, #"{"pinned": "人物"}"#),
     ])
     func LIBRARY_4_1_reportsAValueOfTheWrongKindAndLeavesTheFile(file: String, content: String) throws {
         try folder.write(content, to: file)
@@ -183,7 +220,7 @@ import Testing
             try Library.open(folder.url)
         }
         #expect(folder.text(file) == content)
-        #expect(folder.files == [file])
+        #expect(folder.contents == ["_photocase/", file])
     }
 
     @Test func LIBRARY_4_1_reportsATemplateThatIsNotJSONAndStillReadsTheOthers() throws {
@@ -197,5 +234,73 @@ import Testing
         }
         #expect(folder.text("_photocase/templates/壞掉的.json") == "not json")
         #expect(try library.template(named: "旅行").tagList.tags == ["京都"])
+    }
+
+    @Test(arguments: [
+        #"{"tagList": "人物", "rules": {}}"#,
+        #"{"tagList": {}, "rules": {"renaming": 1}}"#,
+    ])
+    func LIBRARY_4_1_reportsAValueOfTheWrongKindInATemplate(content: String) throws {
+        try folder.write(content, to: "_photocase/templates/旅行.json")
+        let library = try Library.open(folder.url)
+
+        #expect(throws: LibraryError.unreadable(file: "_photocase/templates/旅行.json")) {
+            try library.template(named: "旅行")
+        }
+        #expect(folder.text("_photocase/templates/旅行.json") == content)
+    }
+
+    @Test func LIBRARY_4_1_doesNotSaveOverATemplateThatCannotBeRead() throws {
+        try folder.write("not json", to: "_photocase/templates/壞掉的.json")
+        let library = try Library.open(folder.url)
+
+        #expect(throws: LibraryError.unreadable(file: "_photocase/templates/壞掉的.json")) {
+            try library.saveAsTemplate(named: "壞掉的")
+        }
+        #expect(folder.text("_photocase/templates/壞掉的.json") == "not json")
+    }
+
+    // MARK: - A tag list that breaks the rules for names
+
+    @Test(arguments: [
+        #"{"categories": [{"tags": ["家人"]}]}"#,
+        #"{"tags": [""]}"#,
+        #"{"tags": ["A|B"]}"#,
+        #"{"categories": [{"name": " 人物"}]}"#,
+    ])
+    func LIBRARY_15_1_reportsATagListWithANameTheTagListWouldRefuse(content: String) throws {
+        try folder.write(content, to: tagListFile)
+
+        #expect(throws: LibraryError.unreadable(file: tagListFile)) {
+            try Library.open(folder.url)
+        }
+        #expect(folder.text(tagListFile) == content)
+        #expect(folder.contents == ["_photocase/", tagListFile])
+    }
+
+    @Test(arguments: [
+        #"{"categories": [{"name": "類型", "tags": ["Cosplay", "cosplay"]}]}"#,
+        #"{"categories": [{"name": "人物"}, {"name": "人物"}]}"#,
+        #"{"categories": [{"name": "待整理"}], "tags": ["待整理"]}"#,
+    ])
+    func LIBRARY_15_1_reportsATagListWithTheSameNameTwiceUnderOneParent(content: String) throws {
+        try folder.write(content, to: tagListFile)
+
+        #expect(throws: LibraryError.unreadable(file: tagListFile)) {
+            try Library.open(folder.url)
+        }
+        #expect(folder.text(tagListFile) == content)
+        #expect(folder.contents == ["_photocase/", tagListFile])
+    }
+
+    @Test func LIBRARY_15_1_reportsATemplateWhoseTagListBreaksTheRulesForNames() throws {
+        let content = #"{"tagList": {"tags": ["京都", "京都"]}, "rules": {}}"#
+        try folder.write(content, to: "_photocase/templates/旅行.json")
+        let library = try Library.open(folder.url)
+
+        #expect(throws: LibraryError.unreadable(file: "_photocase/templates/旅行.json")) {
+            try library.template(named: "旅行")
+        }
+        #expect(folder.text("_photocase/templates/旅行.json") == content)
     }
 }

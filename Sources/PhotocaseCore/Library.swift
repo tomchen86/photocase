@@ -42,19 +42,19 @@ public struct Library: Sendable {
     }
 
     /// Adds the template's categories and tags that this library lacks, and replaces the organizing rules only when
-    /// `replacingRules` is true.
+    /// `replacingRules` is true. Writes what it changed.
     public mutating func apply(_ template: Template, replacingRules: Bool) throws {
     }
 }
 
 /// Why the core could not read or write a library's own files.
 public enum LibraryError: Error, Equatable, Sendable {
-    /// A file is not valid JSON, or holds a value of another kind than expected. `file` is its path inside the
-    /// library, such as `_photocase/settings.json`.
+    /// A file is not valid JSON, holds a value of another kind than expected, or holds a tag list that breaks the
+    /// rules for names. `file` is its path inside the library, such as `_photocase/settings.json`.
     case unreadable(file: String)
     /// The folder already has settings or a tag list, so no library is created there from a template.
     case alreadyALibrary
-    /// A template's name cannot be empty or contain `/`.
+    /// A template's name cannot be empty, be only white space, start with `.`, or contain `/`.
     case invalidTemplateName(String)
     /// The library has no template with this name.
     case noTemplate(named: String)

@@ -14,22 +14,23 @@ WHEN the core opens a folder, the core SHALL treat it as a library, with the def
 
 - **WHEN** the core opens a folder that holds only `IMG_0001.jpg` and `旅行/IMG_0002.jpg`
 - **THEN** the library has the default organizing rules, no categories, no tags, and no templates
-- **AND** the folder still holds exactly those two files
+- **AND** the folder still holds exactly those two files and the folder `旅行`, and no `_photocase`
 
 #### Scenario: the first change writes the first file
 
-- **WHEN** the folder rule of that library is changed to `{yyyy}`
-- **THEN** the folder holds `_photocase/settings.json` beside the two photos
+- **WHEN** the folder rule of a library whose folder holds only `IMG_0001.jpg` is changed to `{yyyy}`
+- **THEN** the folder holds `_photocase/settings.json` beside the photo
+- **AND** it holds no `_photocase/tag-list.json` and no `_photocase/templates`
 
 #### Scenario: settings without a tag list
 
 - **WHEN** the core opens a folder whose only library file is `_photocase/settings.json`
 - **THEN** the library has the rules from that file and an empty tag list
-- **AND** the folder holds no `_photocase/tag-list.json`
+- **AND** the folder holds no `_photocase/tag-list.json` and no `_photocase/templates`
 
 ### Requirement: LIBRARY-2.1 A library keeps its own files in `_photocase`
 
-The core SHALL keep a library's settings in `_photocase/settings.json`, its tag list in `_photocase/tag-list.json`, and each of its templates in `_photocase/templates/<the template's name>.json`, as JSON files in the library's folder.
+The core SHALL keep a library's settings in `_photocase/settings.json`, its tag list in `_photocase/tag-list.json`, and each of its templates in `_photocase/templates/<the template's name>.json`, as JSON files in a folder of the library's folder that is not hidden.
 
 #### Scenario: files written by hand
 
@@ -42,6 +43,7 @@ The core SHALL keep a library's settings in `_photocase/settings.json`, its tag 
 - **WHEN** a library that has no files of its own gets the folder rule `{yyyy}` and the tag `人物|家人`
 - **THEN** `_photocase/settings.json` and `_photocase/tag-list.json` each hold one JSON object
 - **AND** opening the folder again gives the folder rule `{yyyy}` and the tag `人物|家人`
+- **AND** the folder `_photocase` is not hidden
 
 #### Scenario: a template written by hand
 
@@ -56,7 +58,7 @@ The core SHALL keep a library's settings in `_photocase/settings.json`, its tag 
 
 ### Requirement: LIBRARY-3.1 Fields the core does not recognize are kept
 
-WHEN the core rewrites the settings, the tag list, or a template, the core SHALL keep every field of that file it does not recognize.
+WHEN the core rewrites the settings, the tag list, or a template, the core SHALL keep every field it does not recognize at the top of that file and in each category of the tag list, also when the category is renamed or moved.
 
 #### Scenario: the settings
 
@@ -70,15 +72,21 @@ WHEN the core rewrites the settings, the tag list, or a template, the core SHALL
 - **THEN** the file's `x-note` is still `手動整理過`
 - **AND** the category `人物` in the file still has `x-sort` with the value `manual`, and holds the tags `家人` and `朋友`
 
+#### Scenario: a category that is renamed and moved
+
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "人物", "x-sort": "manual", "tags": ["家人"]}, {"name": "主題"}]}`, and the category `人物` is renamed to `People` and then moved into `主題`
+- **THEN** the category `People` inside `主題` in the file has `x-sort` with the value `manual`, and holds the tag `家人`
+
 #### Scenario: a template saved again under its name
 
-- **WHEN** `_photocase/templates/旅行.json` holds `{"x-author": "小明", "tagList": {}, "rules": {}}` and the library is saved as the template `旅行`
+- **WHEN** `_photocase/templates/旅行.json` holds `{"x-author": "小明", "tagList": {"x-old": 1}, "rules": {"x-old": 1}}` and the library is saved as the template `旅行`
 - **THEN** the file's `x-author` is still `小明`
 - **AND** the template `旅行` has the library's tags
+- **AND** the file's `tagList` and `rules` are the library's, without `x-old`
 
 ### Requirement: LIBRARY-4.1 A file that cannot be read is reported and left alone
 
-IF the settings, the tag list, or a template is not valid JSON, or holds a value of another kind than the core expects there, THEN the core SHALL report which file and SHALL leave it unchanged.
+IF the settings, the tag list, or a template is not valid JSON, or holds a value of another kind than the core expects there, `null` included, THEN the core SHALL report which file and SHALL leave it unchanged.
 
 #### Scenario: a file cut off in the middle
 
@@ -88,7 +96,13 @@ IF the settings, the tag list, or a template is not valid JSON, or holds a value
 
 #### Scenario: a value of the wrong kind
 
-- **WHEN** `_photocase/settings.json` holds `{"renaming": "yes"}` or `["folderRule", "{yyyy}"]`, or `_photocase/tag-list.json` holds `{"categories": "人物"}` or `{"categories": [{"name": "人物", "tags": [1, 2]}]}`, and the core opens the folder
+- **WHEN** `_photocase/settings.json` holds `{"renaming": "yes"}`, `["folderRule", "{yyyy}"]`, `{"restrictedTags": "分級|限制級"}`, or `{"folderRule": null}`, and the core opens the folder
+- **THEN** the core reports that file and opens no library
+- **AND** the file is unchanged, and nothing else is written
+
+#### Scenario: a value of the wrong kind in the tag list
+
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": "人物"}`, `{"categories": [{"name": "人物", "tags": [1, 2]}]}`, `{"categories": [{"name": "人物", "categories": "家人"}]}`, `{"categories": [{"name": "人物", "color": 3}]}`, `{"categories": [{"name": "人物", "icon": ["person"]}]}`, or `{"pinned": "人物"}`, and the core opens the folder
 - **THEN** the core reports that file and opens no library
 - **AND** the file is unchanged, and nothing else is written
 
@@ -98,6 +112,16 @@ IF the settings, the tag list, or a template is not valid JSON, or holds a value
 - **THEN** reading the template `壞掉的` reports `_photocase/templates/壞掉的.json` and leaves it unchanged
 - **AND** the library opens, and the template `旅行` can be read
 
+#### Scenario: a value of the wrong kind in a template
+
+- **WHEN** `_photocase/templates/旅行.json` holds `{"tagList": "人物", "rules": {}}` or `{"tagList": {}, "rules": {"renaming": 1}}`
+- **THEN** reading the template `旅行` reports `_photocase/templates/旅行.json` and leaves it unchanged
+
+#### Scenario: saving over a template that cannot be read
+
+- **WHEN** `_photocase/templates/壞掉的.json` holds `not json` and the library is saved as the template `壞掉的`
+- **THEN** the core reports `_photocase/templates/壞掉的.json` and leaves it unchanged
+
 ### Requirement: LIBRARY-5.1 The settings hold the organizing rules
 
 The core SHALL keep these organizing rules in a library's settings: the folder rule, the folder rule for screenshots and documents, whether renaming is on, the filename rule, the instructions for the agent, and the tags that count as restricted.
@@ -106,6 +130,7 @@ The core SHALL keep these organizing rules in a library's settings: the folder r
 
 - **WHEN** a library's rules are changed to the folder rule `{yyyy}/{mm}`, the folder rule for screenshots and documents `截圖/{yyyy}`, renaming on, the filename rule `{date} {original}`, the instructions `同一趟旅行放在一起。`, and the restricted tags `分級|限制級` and `人物|家人`
 - **THEN** opening the folder again gives exactly these six rules
+- **AND** the `restrictedTags` of `_photocase/settings.json` are the two texts `分級|限制級` and `人物|家人`
 
 #### Scenario: settings written by hand
 
@@ -149,9 +174,14 @@ WHERE a library's settings do not say whether renaming is on, the core SHALL tre
 - **WHEN** `_photocase/settings.json` holds `{"renaming": true}`
 - **THEN** renaming is on
 
+#### Scenario: the library says it is off
+
+- **WHEN** `_photocase/settings.json` holds `{"renaming": false, "folderRule": "{yyyy}"}`
+- **THEN** renaming is off, and the folder rule is `{yyyy}`
+
 ### Requirement: LIBRARY-8.1 Two templates are built in
 
-The core SHALL offer two built-in templates: `生活照片` for everyday photos, and `插畫與動漫收藏` for illustration and anime collections.
+The core SHALL offer two built-in templates, in this order: `生活照片` for everyday photos, and `插畫與動漫收藏` for illustration and anime collections.
 
 #### Scenario: everyday photos
 
@@ -180,13 +210,18 @@ The core SHALL offer two built-in templates: `生活照片` for everyday photos,
 
 ### Requirement: LIBRARY-9.1 A library is created from a template
 
-WHEN a library is created from a template, the core SHALL write the template's categories, tags, and organizing rules into it.
+WHEN a library is created from a template, the core SHALL write the template's categories, with their colours and icons, its tags, and each of its organizing rules into it.
 
 #### Scenario: a new library for illustrations
 
 - **WHEN** a library is created from `插畫與動漫收藏` in a folder that holds only `封面.png`
 - **THEN** the folder holds `_photocase/settings.json`, `_photocase/tag-list.json`, and `封面.png`
 - **AND** opening the folder gives that template's categories, with their colours and icons, its tags, and its rules, with the restricted tag `分級|限制級`
+
+#### Scenario: a template with rules of its own
+
+- **WHEN** a library is created from a template with the tag `人物|家人`, the folder rule `{yyyy}/{mm}`, the folder rule for screenshots and documents `截圖/{yyyy}`, renaming on, the filename rule `{date} {original}`, the instructions `同一趟旅行放在一起。`, and the restricted tag `人物|家人`
+- **THEN** opening the folder gives exactly these six rules
 
 ### Requirement: LIBRARY-10.1 Creating from a template never replaces a library's files
 
@@ -206,7 +241,7 @@ IF a folder already has settings or a tag list, THEN the core SHALL refuse to cr
 
 ### Requirement: LIBRARY-11.1 A library is saved as a template
 
-WHEN a library is saved as a template, the core SHALL write its categories, tags, and organizing rules to the one file that has the template's name among the library's templates.
+WHEN a library is saved as a template, the core SHALL write its categories, with their colours and icons, its tags, and each of its organizing rules, and nothing else of the library, to the one file that has the template's name among the library's templates.
 
 #### Scenario: saved under a new name
 
@@ -214,6 +249,16 @@ WHEN a library is saved as a template, the core SHALL write its categories, tags
 - **THEN** the folder holds `_photocase/templates/我的收藏.json`
 - **AND** the library's templates are `我的收藏`
 - **AND** that template has the category `人物` with its colour and icon, the tags `人物|家人` and `待整理`, and the folder rule `{yyyy}`
+
+#### Scenario: all six rules
+
+- **WHEN** a library with the folder rule `{yyyy}/{mm}`, the folder rule for screenshots and documents `截圖/{yyyy}`, renaming on, the filename rule `{date} {original}`, the instructions `同一趟旅行放在一起。`, and the restricted tag `人物|家人` is saved as a template
+- **THEN** that template has exactly these six rules
+
+#### Scenario: fields the core does not recognize stay in the library
+
+- **WHEN** a library whose settings hold `"x-agent": 1`, and whose tag list holds `"x-note": "手動整理過"` at the top and `"x-sort": "manual"` in the category `人物`, is saved as the template `我的收藏`
+- **THEN** `_photocase/templates/我的收藏.json` has no `x-agent`, `x-note`, or `x-sort` anywhere
 
 #### Scenario: saved again under the same name
 
@@ -228,37 +273,86 @@ WHEN a library is saved as a template, the core SHALL write its categories, tags
 
 ### Requirement: LIBRARY-12.1 A template's name can be a file's name
 
-IF the name given for a template is empty or contains `/`, THEN the core SHALL refuse to save the template and SHALL write nothing.
+IF the name given for a template is empty, is only white space, starts with `.`, or contains `/`, THEN the core SHALL refuse to save the template and SHALL write nothing.
 
 #### Scenario: names that are refused
 
-- **WHEN** a library is saved as a template with an empty name, or with the name `旅行/2026`
-- **THEN** the core refuses, and the folder holds no `_photocase/templates`
+- **WHEN** a library is saved as a template with an empty name, or with the name `   ` (three spaces), `.旅行`, or `旅行/2026`
+- **THEN** the core refuses, and the folder holds no `_photocase`
 
 ### Requirement: LIBRARY-13.1 A template is applied to a library
 
-WHEN a template is applied to a library, the core SHALL add the categories and tags the library lacks, and SHALL replace the organizing rules only when asked to.
+WHEN a template is applied to a library, the core SHALL add each category and tag of the template that the library lacks, after what its parent already holds and in the template's order, SHALL give each top-level category it adds the template's colour and icon, SHALL replace the organizing rules only when asked to, and SHALL write what it changed to the library's files.
 
 #### Scenario: the library has some of the template's names
 
-- **WHEN** a library with the category `類型` holding the tags `cosplay` and `照片`, the top-level category `我的最愛`, and the folder rule `{yyyy}` gets `插畫與動漫收藏` applied without replacing the rules
-- **THEN** `類型` holds `cosplay`, `照片`, `插畫`, `漫畫`, `寫真`, `影片`, `動圖`, and `設定集`, and no `Cosplay`
-- **AND** the tag list has nine top-level categories: its own `類型` and `我的最愛`, and the template's `作品`, `角色`, `作者`, `人物`, `服裝`, `主題`, and `分級`
-- **AND** the tag list has `角色|原神|胡桃` and `分級|限制級`
+- **WHEN** a library with the top-level category `我的最愛`, the category `類型` (no colour, no icon) holding the tags `cosplay` and `照片`, the tag `角色|原神|刻晴`, and the folder rule `{yyyy}` gets `插畫與動漫收藏` applied without replacing the rules
+- **THEN** `類型` holds `cosplay`, `照片`, `插畫`, `漫畫`, `寫真`, `影片`, `動圖`, and `設定集`, in this order, and no `Cosplay`
+- **AND** its top-level categories are, in this order, its own `我的最愛`, `類型`, and `角色`, then the template's `作品`, `作者`, `人物`, `服裝`, `主題`, and `分級`
+- **AND** the tag list has one category `角色|原神`, which holds `刻晴`, `雷電將軍`, and `胡桃`
+- **AND** `類型` still has no colour and no icon, and `作品` has the colour `purple` and the icon `books.vertical.fill`
 - **AND** the folder rule is still `{yyyy}`, and no tag counts as restricted
+- **AND** opening the folder again gives the same tag list and rules
+
+#### Scenario: tags outside every category
+
+- **WHEN** a library with the tags `待整理` and `人物|朋友` gets a template applied that has the tags `待整理`, `精選`, and `人物|家人`
+- **THEN** the library's tags are `待整理`, `人物|朋友`, `精選`, and `人物|家人`
 
 #### Scenario: asked to replace the rules
 
-- **WHEN** the same template is applied to that library, replacing the rules
-- **THEN** the folder rule is `{yyyy}/{yyyy}-{mm} {event}`, and the restricted tag is `分級|限制級`
+- **WHEN** a template with the folder rule `{yyyy}/{mm}`, the folder rule for screenshots and documents `截圖/{yyyy}`, renaming on, the filename rule `{date} {original}`, the instructions `同一趟旅行放在一起。`, and the restricted tag `人物|家人` is applied to a library with the folder rule `{yyyy}`, replacing the rules
+- **THEN** the library has exactly the template's six rules, also after the folder is opened again
+
+#### Scenario: names that are also used elsewhere
+
+- **WHEN** `插畫與動漫收藏`, which has the tag `作品|原神` and the category `角色|原神`, is applied to a library
+- **THEN** both are added, and the core reports no name used elsewhere and nothing to merge
 
 ### Requirement: LIBRARY-14.1 A template that cannot be applied changes nothing
 
-IF applying a template would give a category and a tag with the same parent the same name, THEN the core SHALL refuse to apply it, SHALL say which name in the library it collides with, and SHALL leave the library unchanged.
+IF applying a template would give a category and a tag with the same parent the same name, THEN the core SHALL refuse to apply it, SHALL say which name in the library it collides with, and SHALL leave the library's categories, tags, and organizing rules unchanged.
 
 #### Scenario: the library's tag meets the template's category
 
-- **WHEN** a library whose only tag is `角色|原神`, and which has no settings, gets a template applied that has the tags `角色|原神|胡桃` and `作品|原神`, replacing the rules
+- **WHEN** a library whose only tag is `角色|原神`, and which has no settings, gets a template applied that has the tags `作品|原神` and `角色|原神|胡桃` and the folder rule `{yyyy}/{mm}`, replacing the rules
 - **THEN** the core refuses and names the tag `角色|原神`
-- **AND** the tag list still has only the category `角色` and the tag `角色|原神`
+- **AND** the tag list still has only the category `角色` and the tag `角色|原神`, and no `作品`
+- **AND** the library's rules are still the defaults
 - **AND** `_photocase/tag-list.json` is unchanged, and no settings are written
+
+#### Scenario: the library's category meets the template's tag
+
+- **WHEN** a library whose only tag is `角色|原神|胡桃` gets a template applied that has the tags `作品|原神` and `角色|原神`
+- **THEN** the core refuses and names the category `角色|原神`
+- **AND** the tag list still has only the categories `角色` and `角色|原神` and the tag `角色|原神|胡桃`
+
+### Requirement: LIBRARY-15.1 A tag list that breaks the rules for names is reported and left alone
+
+IF the tag list, or the tag list in a template, holds a category without a name, a name that is empty, contains `|`, or has white space around it, or two categories or tags with the same parent and the same name, THEN the core SHALL report which file and SHALL leave it unchanged.
+
+#### Scenario: names the tag list would refuse
+
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"tags": ["家人"]}]}`, `{"tags": [""]}`, `{"tags": ["A|B"]}`, or `{"categories": [{"name": " 人物"}]}`, and the core opens the folder
+- **THEN** the core reports `_photocase/tag-list.json` and opens no library
+- **AND** the file is unchanged, and nothing else is written
+
+#### Scenario: the same name twice under one parent
+
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "類型", "tags": ["Cosplay", "cosplay"]}]}`, `{"categories": [{"name": "人物"}, {"name": "人物"}]}`, or `{"categories": [{"name": "待整理"}], "tags": ["待整理"]}`, and the core opens the folder
+- **THEN** the core reports `_photocase/tag-list.json` and opens no library
+- **AND** the file is unchanged, and nothing else is written
+
+#### Scenario: in a template
+
+- **WHEN** `_photocase/templates/旅行.json` holds `{"tagList": {"tags": ["京都", "京都"]}, "rules": {}}`
+- **THEN** reading the template `旅行` reports `_photocase/templates/旅行.json` and leaves it unchanged
+
+### Requirement: LIBRARY-16.1 A template the library does not have is reported
+
+IF a template is read by a name that no template of the library has, THEN the core SHALL report that the library has no template of that name.
+
+#### Scenario: a name with no file
+
+- **WHEN** the template `旅行` is read in a library whose only template is `我的收藏`
+- **THEN** the core reports that the library has no template `旅行`, and writes nothing

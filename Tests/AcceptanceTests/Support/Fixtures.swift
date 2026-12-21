@@ -50,6 +50,19 @@ let defaultRules = OrganizingRules(
     restrictedTags: []
 )
 
+/// Organizing rules in which every rule differs from its default.
+let rulesOfTheirOwn = OrganizingRules(
+    folderRule: "{yyyy}/{mm}",
+    screenshotsFolderRule: "截圖/{yyyy}",
+    renaming: true,
+    filenameRule: "{date} {original}",
+    agentInstructions: "同一趟旅行放在一起。",
+    restrictedTags: ["人物|家人"]
+)
+
+/// A category that has neither a colour nor an icon.
+let noStyle = CategoryStyle(color: nil, icon: nil)
+
 /// What the built-in template 生活照片 holds.
 enum EverydayPhotos {
     static let topLevelCategories: [TagPath] = ["地點", "人物", "主題", "場景", "活動", "類型"]

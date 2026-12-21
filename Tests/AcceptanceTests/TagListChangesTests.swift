@@ -112,10 +112,10 @@ import Testing
     @Test func TAGS_11_1_refusesToMoveACategoryIntoItselfOrACategoryInsideIt() throws {
         var tags = try makeTagList(tags: ["場景|戶外|海邊"])
 
-        #expect(throws: TagListError.insideItself("場景")) {
+        #expect(throws: TagListError.insideItself) {
             try tags.move("場景", to: "場景|戶外")
         }
-        #expect(throws: TagListError.insideItself("場景")) {
+        #expect(throws: TagListError.insideItself) {
             try tags.move("場景", to: "場景")
         }
         #expect(Set(tags.categories) == ["場景", "場景|戶外"])
@@ -125,13 +125,13 @@ import Testing
     @Test func TAGS_11_1_refusesToMergeACategoryWithItselfOrOneAboveOrBelowIt() throws {
         var tags = try makeTagList(tags: ["場景|戶外|海邊"])
 
-        #expect(throws: TagListError.insideItself("場景")) {
+        #expect(throws: TagListError.insideItself) {
             try tags.merge("場景", into: "場景|戶外")
         }
-        #expect(throws: TagListError.insideItself("場景|戶外")) {
+        #expect(throws: TagListError.insideItself) {
             try tags.merge("場景|戶外", into: "場景")
         }
-        #expect(throws: TagListError.insideItself("場景")) {
+        #expect(throws: TagListError.insideItself) {
             try tags.merge("場景", into: "場景")
         }
         #expect(Set(tags.categories) == ["場景", "場景|戶外"])
@@ -171,6 +171,9 @@ import Testing
         }
         #expect(throws: TagListError.notInTagList("人物|同事")) {
             try tags.setPins(["人物|同事"])
+        }
+        #expect(throws: TagListError.notInTagList("地點")) {
+            try tags.setStyle(CategoryStyle(color: "red", icon: nil), of: "地點")
         }
         #expect(tags.categories == ["人物"])
         #expect(tags.tags == ["人物|家人"])
