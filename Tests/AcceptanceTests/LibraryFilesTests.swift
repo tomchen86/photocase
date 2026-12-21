@@ -267,6 +267,10 @@ import Testing
         #"{"tags": [""]}"#,
         #"{"tags": ["A|B"]}"#,
         #"{"categories": [{"name": " 人物"}]}"#,
+        #"{"categories": [{"name": "人物", "tags": [" 家人"]}]}"#,
+        #"{"categories": [{"name": "人物", "tags": [""]}]}"#,
+        #"{"categories": [{"name": "人物", "categories": [{"name": "A|B"}]}]}"#,
+        #"{"categories": [{"name": "人物", "categories": [{"tags": ["家人"]}]}]}"#,
     ])
     func LIBRARY_15_1_reportsATagListWithANameTheTagListWouldRefuse(content: String) throws {
         try folder.write(content, to: tagListFile)
@@ -282,6 +286,9 @@ import Testing
         #"{"categories": [{"name": "類型", "tags": ["Cosplay", "cosplay"]}]}"#,
         #"{"categories": [{"name": "人物"}, {"name": "人物"}]}"#,
         #"{"categories": [{"name": "待整理"}], "tags": ["待整理"]}"#,
+        #"{"categories": [{"name": "外觀", "tags": ["頭髮", "头发"]}]}"#,
+        #"{"tags": ["ＡＢＣ", "abc"]}"#,
+        #"{"categories": [{"name": "角色", "categories": [{"name": "原神"}, {"name": "原神"}]}]}"#,
     ])
     func LIBRARY_15_1_reportsATagListWithTheSameNameTwiceUnderOneParent(content: String) throws {
         try folder.write(content, to: tagListFile)

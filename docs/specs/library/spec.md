@@ -329,7 +329,7 @@ IF applying a template would give a category and a tag with the same parent the 
 
 ### Requirement: LIBRARY-15.1 A tag list that breaks the rules for names is reported and left alone
 
-IF the tag list, or the tag list in a template, holds a category without a name, a name that is empty, contains `|`, or has white space around it, or two categories or tags with the same parent and the same name, THEN the core SHALL report which file and SHALL leave it unchanged.
+IF the tag list, or the tag list in a template, holds at any depth a category without a name, a name that is empty, contains `|`, or has white space around it, or two categories or tags with the same parent and the same name, THEN the core SHALL report which file and SHALL leave it unchanged.
 
 #### Scenario: names the tag list would refuse
 
@@ -337,9 +337,21 @@ IF the tag list, or the tag list in a template, holds a category without a name,
 - **THEN** the core reports `_photocase/tag-list.json` and opens no library
 - **AND** the file is unchanged, and nothing else is written
 
+#### Scenario: such a name inside a category
+
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "人物", "tags": [" 家人"]}]}`, `{"categories": [{"name": "人物", "tags": [""]}]}`, `{"categories": [{"name": "人物", "categories": [{"name": "A|B"}]}]}`, or `{"categories": [{"name": "人物", "categories": [{"tags": ["家人"]}]}]}`, and the core opens the folder
+- **THEN** the core reports `_photocase/tag-list.json` and opens no library
+- **AND** the file is unchanged, and nothing else is written
+
 #### Scenario: the same name twice under one parent
 
 - **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "類型", "tags": ["Cosplay", "cosplay"]}]}`, `{"categories": [{"name": "人物"}, {"name": "人物"}]}`, or `{"categories": [{"name": "待整理"}], "tags": ["待整理"]}`, and the core opens the folder
+- **THEN** the core reports `_photocase/tag-list.json` and opens no library
+- **AND** the file is unchanged, and nothing else is written
+
+#### Scenario: the same name written another way, or deeper
+
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "外觀", "tags": ["頭髮", "头发"]}]}`, `{"tags": ["ＡＢＣ", "abc"]}`, or `{"categories": [{"name": "角色", "categories": [{"name": "原神"}, {"name": "原神"}]}]}`, and the core opens the folder
 - **THEN** the core reports `_photocase/tag-list.json` and opens no library
 - **AND** the file is unchanged, and nothing else is written
 
@@ -359,7 +371,7 @@ IF a template is read by a name that no template of the library has, THEN the co
 
 ### Requirement: LIBRARY-17.1 Restricted tags follow what they name
 
-WHEN a tag list is saved in which a category or a tag was renamed, moved, merged into another, or deleted, the core SHALL change each restricted tag in the settings that names it, or anything inside it, to the new path, SHALL keep only the earliest of the restricted tags that then name the same category or tag, SHALL remove the restricted tags of what was deleted, and SHALL write the settings only when a restricted tag changed.
+WHEN a tag list is saved in which a category or a tag was renamed, moved, merged into another, or deleted since the library opened the tag list or last saved it, the core SHALL change each restricted tag in the settings that names it, or anything inside it, to the new path, SHALL keep only the earliest of the restricted tags that then name the same category or tag, SHALL remove the restricted tags of what was deleted, SHALL leave every other restricted tag as it is written, and SHALL write the settings only when a restricted tag changed.
 
 #### Scenario: a restricted tag is renamed
 
@@ -412,6 +424,22 @@ WHEN a tag list is saved in which a category or a tag was renamed, moved, merged
 
 - **WHEN** `_photocase/settings.json` holds `{"restrictedTags": ["分級|限制级"]}`, the tag list has the tag `分級|限制級`, the category `分級` is renamed to `Rating`, and the tag list is saved
 - **THEN** the restricted tag is `Rating|限制級`
+
+#### Scenario: a change is applied once
+
+- **WHEN** the restricted tag is `分級|限制級`, the tag is renamed to `R18` and the tag list is saved, a tag `限制級` is then added to `分級` and the tag list is saved, the restricted tags are set to `分級|R18` and `分級|限制級`, a tag `朋友` is then added to `人物`, and the tag list is saved
+- **THEN** the restricted tags are `分級|R18` and `分級|限制級`, also after the folder is opened again
+- **AND** this holds whether each change is made to the tag list that was saved before or to the one the library has after the save
+
+#### Scenario: deleted and saved, then added and restricted again
+
+- **WHEN** the restricted tag is `分級|限制級`, the tag is deleted and the tag list is saved, a tag `限制級` is then added to `分級` and the tag list is saved, the restricted tag is set to `分級|限制級`, a tag `朋友` is then added to `人物`, and the tag list is saved
+- **THEN** the restricted tag is `分級|限制級`
+
+#### Scenario: the restricted tags beside one that follows
+
+- **WHEN** `_photocase/settings.json` holds `{"restrictedTags": ["分級|限制级", "舊的|標籤", "人物|家人"]}`, the tag list has the tags `分級|限制級` and `人物|家人`, the tag `人物|家人` is renamed to `親人`, and the tag list is saved
+- **THEN** the `restrictedTags` of `_photocase/settings.json` are the three texts `分級|限制级`, `舊的|標籤`, `人物|親人`
 
 #### Scenario: a change that names no restricted tag
 

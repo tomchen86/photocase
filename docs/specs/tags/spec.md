@@ -8,7 +8,7 @@ The tag list of a library: categories, the tags in them, their names and paths, 
 
 ### Requirement: TAGS-1.1 Categories hold categories and tags, and tags hold nothing
 
-The core SHALL let a category, and the top level of the tag list, hold categories and tags in order, where one that is added or moved in comes after those of its kind already there and a renamed one keeps its place, and SHALL NOT let a tag hold anything.
+The core SHALL let a category, and the top level of the tag list, hold categories and tags in order, where one that is added, moved in, or put in by a merge comes after those of its kind already there and a renamed one keeps its place, and SHALL NOT let a tag hold anything.
 
 #### Scenario: a category in a category, and tags at every level
 
@@ -20,6 +20,11 @@ The core SHALL let a category, and the top level of the tag list, hold categorie
 
 - **WHEN** the categories `地點`, `人物`, and `主題` are added at the top level in this order, `人物` is renamed to `People`, and `地點` is moved into `主題` and then back to the top level
 - **THEN** the top-level categories are `People`, `主題`, `地點`, in this order
+
+#### Scenario: the order of what a merge puts in
+
+- **WHEN** `角色|Genshin` holds the tags `鍾離` and `胡桃` and the categories `蒙德` and `璃月`, in this order, `角色|原神` holds the tags `胡桃` and `雷電將軍` and the categories `璃月` and `稻妻`, and `角色|Genshin` is merged into `角色|原神`
+- **THEN** `角色|原神` holds the tags `胡桃`, `雷電將軍`, `鍾離`, and the categories `璃月`, `稻妻`, `蒙德`, in this order
 
 #### Scenario: something is put in a tag
 
@@ -461,7 +466,7 @@ The core SHALL keep a colour and an icon for each top-level category, SHALL refu
 
 ### Requirement: TAGS-18.1 A merge puts what one holds into the other
 
-WHEN a tag or a category is merged into another of its kind, the core SHALL remove it, SHALL keep the other with its own name, colour, icon, and unrecognized fields, and SHALL put what a merged category holds into the other, where each tag or category that has the name of one of its kind already there is merged into that one in the same way.
+WHEN a tag or a category is merged into another of its kind, the core SHALL remove it, SHALL keep the other with its own name, colour, icon, and unrecognized fields and with none of the removed one's, and SHALL put what a merged category holds into the other, where each tag or category that has the name of one of its kind already there is merged into that one in the same way.
 
 #### Scenario: a tag is merged into another
 
@@ -476,16 +481,29 @@ WHEN a tag or a category is merged into another of its kind, the core SHALL remo
 - **AND** `角色|原神|璃月` holds the tags `刻晴`, `香菱`, and `凝光`, each once
 - **AND** the core reports `角色|Genshin|鍾離` → `角色|原神|鍾離`, `角色|Genshin|璃月|刻晴` → `角色|原神|璃月|刻晴`, and `角色|Genshin|璃月|凝光` → `角色|原神|璃月|凝光`
 
+#### Scenario: categories that hold the same names two levels down
+
+- **WHEN** `角色|Genshin|璃月|七星` holds the tags `刻晴` and `凝光`, `角色|原神|璃月|七星` holds the tags `刻晴` and `甘雨`, and `角色|Genshin` is merged into `角色|原神`
+- **THEN** the tag list has the categories `角色`, `角色|原神`, `角色|原神|璃月`, and one `角色|原神|璃月|七星`, and no other
+- **AND** `角色|原神|璃月|七星` holds the tags `刻晴`, `甘雨`, and `凝光`, each once
+- **AND** the core reports `角色|Genshin|璃月|七星|刻晴` → `角色|原神|璃月|七星|刻晴` and `角色|Genshin|璃月|七星|凝光` → `角色|原神|璃月|七星|凝光`
+- **AND** the tag list is the same after it is saved and the folder is opened again
+
 #### Scenario: the other keeps its name, its colour, and its icon
 
 - **WHEN** the top-level category `People`, with the colour `blue` and the icon `person.fill`, is merged into the top-level category `人物`, with the colour `orange` and the icon `person.2.fill`
 - **THEN** the tag list has the category `人物` and no `People`
 - **AND** the core reports the colour `orange` and the icon `person.2.fill` for `人物`
 
+#### Scenario: the other has neither a colour nor an icon
+
+- **WHEN** the top-level category `People`, with the colour `blue` and the icon `person.fill`, is merged into the top-level category `人物`, which has neither
+- **THEN** the core reports neither a colour nor an icon for `人物`
+
 #### Scenario: fields the core does not recognize
 
-- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "People", "x-sort": "name", "tags": ["小明"]}, {"name": "人物", "x-sort": "manual"}]}`, and `People` is merged into `人物`
-- **THEN** the file has one category, `人物`, with `x-sort` of the value `manual` and the tag `小明`
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "People", "x-sort": "name", "x-note": "old", "tags": ["小明"]}, {"name": "人物", "x-sort": "manual"}]}`, `People` is merged into `人物`, and the tag list is saved
+- **THEN** the file has one category, `人物`, with `x-sort` of the value `manual`, no `x-note`, and the tag `小明`
 
 ### Requirement: TAGS-19.1 A path names a category or a tag however its names are written
 

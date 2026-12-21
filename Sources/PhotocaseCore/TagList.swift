@@ -1,5 +1,5 @@
 /// A library's categories and tags, and its pins. Changing a tag list changes no file: `Library.save(_:)` writes it,
-/// and a tag list carries what was renamed, moved, merged, and deleted in it until then.
+/// and a tag list carries what was renamed, moved, merged, and deleted in it, which a save applies once.
 /// A path given to name a category or a tag finds it however its names are written (`類型|cosplay` finds
 /// `類型|Cosplay`).
 public struct TagList: Sendable {
