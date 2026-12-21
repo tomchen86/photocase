@@ -141,12 +141,23 @@ struct TagFile {
     private var extras = JSONObject()
     private(set) var names: [String] = []
     private var entries: [String: StoredRecord] = [:]
+    private var baseline: JSONObject?
     private var dirty = false
+
+    // Written atomically with the records so a failed cleanup of the tag list cannot repeat a rename.
+    var lastFollowed: String? {
+        get { try? extras["lastFollowedChange"]?.stringValue() }
+        set {
+            extras["lastFollowedChange"] = newValue.map(JSONValue.string)
+            dirty = true
+        }
+    }
 
     init() {}
 
     init(json: JSONObject) throws {
         guard case .array(let values) = json["records"] else { throw UnexpectedContent() }
+        baseline = json
         extras = json.removingKeys(["records"])
         for value in values {
             let stored = try StoredRecord(json: value.objectValue())
@@ -191,11 +202,45 @@ struct TagFile {
         }
     }
 
+    private var object: JSONObject {
+        var result = extras
+        result["records"] = .array(names.compactMap { entries[$0]?.json })
+        return result
+    }
+
     mutating func writeIfChanged(in library: Library, folder: String) throws {
         guard dirty else { return }
-        var object = extras
-        object["records"] = .array(names.compactMap { entries[$0]?.json })
-        try library.write(.object(object), to: Self.path(in: folder))
-        dirty = false
+        let path = Self.path(in: folder)
+        let file = try library.metadataURL(path)
+        try coordinatedWrite(to: file) { target in
+            // Planning may span many folders. Read the current file again under the write claim.
+            // Carry over concurrent edits to other records and to fields the core doesn't own.
+            let latest: JSONObject?
+            if FileManager.default.fileExists(atPath: target.path) {
+                let data = try Data(contentsOf: target)
+                latest = try Library.parse(path) { try JSONObject(data: data) }
+            } else {
+                latest = nil
+            }
+            if latest != baseline {
+                guard let latest else { throw CocoaError(.fileNoSuchFile) }
+                let old = try baseline.map(Self.init(json:)) ?? TagFile()
+                var merged = try Library.parse(path) { try TagFile(json: latest) }
+                for name in names + old.names.filter({ entries[$0] == nil }) {
+                    guard old[name]?.json != self[name]?.json else { continue }
+                    // Never resolve a concurrent edit to the same record by overwriting it.
+                    guard old[name]?.json == merged[name]?.json else { throw CocoaError(.fileWriteFileExists) }
+                    merged[name] = self[name]
+                }
+                for (key, value) in extras.entries where old.extras[key] != value {
+                    if merged.extras[key] == old.extras[key] { merged.extras[key] = value }
+                }
+                self = merged
+            }
+            let result = object
+            try Data(JSONValue.object(result).text.utf8).write(to: target, options: .atomic)
+            baseline = result
+            dirty = false
+        }
     }
 }

@@ -1,11 +1,12 @@
 import Foundation
 
-/// iCloud reports its download status. File Provider placeholders, including Google Drive's, can instead
-/// be regular files with a logical size and the dataless flag. Neither check opens the file.
+/// The system's answers: iCloud Drive's unresolved conflict versions, and whether a file is downloaded.
 public struct SystemCloudDrive: CloudDrive {
     public init() {}
 
     public func isDownloaded(_ file: URL) -> Bool {
+        // iCloud reports its download status. File Provider placeholders, including Google Drive's, can instead
+        // be regular files with a logical size and the dataless flag. Neither check opens the file.
         var info = stat()
         guard lstat(file.path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return false }
         do {
@@ -24,26 +25,30 @@ public struct SystemCloudDrive: CloudDrive {
             // Leave unavailable versions unresolved. The same validation as for an invalid file reports them.
             let local = version.hasLocalContents && isDownloaded(version.url)
             let contents = local ? try? Data(contentsOf: version.url) : nil
-            return FileVersion(id: try identifier(version), contents: contents ?? Data())
+            let archive = try NSKeyedArchiver.archivedData(
+                withRootObject: version.persistentIdentifier, requiringSecureCoding: false)
+            var result = FileVersion(id: archive.base64EncodedString(), contents: contents ?? Data())
+            result.systemArchive = archive
+            return result
         }
     }
 
     public func remove(_ versions: [FileVersion], of file: URL) throws {
         guard !versions.isEmpty else { return }
-        let accepted = Set(versions.map(\.id))
         try coordinatedWrite(to: file) { url in
-            // A conflict arriving between the merge and removal must survive for the next pass.
-            for version in NSFileVersion.unresolvedConflictVersionsOfItem(at: url) ?? [] {
-                guard accepted.contains(try identifier(version)) else { continue }
+            for accepted in versions {
+                guard let data = accepted.systemArchive, data.base64EncodedString() == accepted.id else { continue }
+                let decoder = try NSKeyedUnarchiver(forReadingFrom: data)
+                decoder.requiresSecureCoding = false
+                defer { decoder.finishDecoding() }
+                guard let id = decoder.decodeObject(forKey: NSKeyedArchiveRootObjectKey),
+                    let version = NSFileVersion.version(itemAt: url, forPersistentIdentifier: id),
+                    version.isConflict, !version.isResolved
+                else { continue }
                 version.isResolved = true
                 try version.remove()
             }
         }
-    }
-
-    private func identifier(_ version: NSFileVersion) throws -> String {
-        try NSKeyedArchiver.archivedData(withRootObject: version.persistentIdentifier, requiringSecureCoding: false)
-            .base64EncodedString()
     }
 }
 
@@ -83,18 +88,35 @@ extension Library {
         return url
     }
 
+    // A coordinated read requests the provider's copy of metadata. Never use this for a photo or sidecar.
+    func readMetadata(_ file: String, at url: URL) throws -> Data {
+        var result: Result<Data, Error>?
+        var coordinationError: NSError?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { source in
+            result = Result { try Data(contentsOf: source) }
+        }
+        do {
+            if let coordinationError { throw coordinationError }
+            guard let result else { throw LibraryError.notDownloaded(file: file) }
+            return try result.get()
+        } catch CocoaError.fileReadNoPermission, CocoaError.fileReadUnsupportedScheme {
+            throw LibraryError.unreadable(file: file)
+        } catch {
+            throw LibraryError.notDownloaded(file: file)
+        }
+    }
+
     func readObject(_ file: String) throws -> JSONObject? {
         let url = try metadataURL(file)
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        guard cloudDrive.isDownloaded(url) else { throw LibraryError.unreadable(file: file) }
-        return try Self.parse(file) { try JSONObject(data: Data(contentsOf: url)) }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return nil }
+        guard !isDirectory.boolValue else { throw LibraryError.unreadable(file: file) }
+        let data = try readMetadata(file, at: url)
+        return try Self.parse(file) { try JSONObject(data: data) }
     }
 
     func write(_ value: JSONValue, to file: String) throws {
         let url = try metadataURL(file)
-        if FileManager.default.fileExists(atPath: url.path), !cloudDrive.isDownloaded(url) {
-            throw LibraryError.unreadable(file: file)
-        }
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try coordinatedWrite(to: url) { target in
             try Data(value.text.utf8).write(to: target, options: .atomic)

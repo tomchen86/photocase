@@ -19,14 +19,17 @@ extension PhotoFolder {
 }
 
 extension Library {
-    /// Edits the latest values of each distinct photo in the order requested. Throws before writing anything
-    /// if any photo, tag file or edit is invalid.
+    /// Changes what is recorded for photos, as one change in the device's log. `edit` is given each photo's values
+    /// as its record holds them at that moment, empty where it has no record, and changes them. Returns the change
+    /// as the log holds it, or nil when no record changed.
     @discardableResult
     public func change(
         _ photos: [PhotoPath],
         at time: Date = Date(),
         _ edit: (PhotoPath, inout RecordValues) throws -> Void
     ) throws -> LoggedChange? {
+        // Edits the latest values of each distinct photo in the order requested. Throws before writing anything
+        // if any photo, tag file or edit is invalid.
         guard device != nil else { throw RecordsError.noDevice }
         var seen = Set<PhotoPath>()
         let distinct = photos.filter { seen.insert($0).inserted }
@@ -49,9 +52,10 @@ extension Library {
         return change
     }
 
-    /// An undo is itself a new record change. Neither the original line nor restrictions are modified.
+    /// Undoes what a change that a log holds did to records, and logs the undo. The restricted tags stay.
     @discardableResult
     public func undo(_ id: String, at time: Date = Date()) throws -> UndoReport {
+        // An undo is itself a new record change. Neither the original line nor restrictions are modified.
         guard device != nil else { throw RecordsError.noDevice }
         let logs = try DeviceLogs(in: self)
         guard let original = logs.lines.first(where: { $0.id == id }) else {

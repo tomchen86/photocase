@@ -17,12 +17,15 @@ extension PhotoPath {
 }
 
 extension Library {
-    /// A lookup sees the current file, including a record whose photo is temporarily missing.
+    /// The record of a photo as its folder's tag file holds it now, or nil when the photo has none.
     public func record(of photo: PhotoPath) throws -> Record? {
+        // A lookup sees the current file, including a record whose photo is temporarily missing.
         guard photo.isValid, try hasFolder(photo.folder) else { return nil }
         return try readTagFile(in: photo.folder)[photo.filename]?.record
     }
 
+    /// The records in a folder's tag file, in the file's order. `folder` is a path from the library's folder, empty
+    /// for the library's folder.
     public func records(in folder: String) throws -> [Record] {
         guard PhotoPath.isFolder(folder), try hasFolder(folder) else { return [] }
         let file = try readTagFile(in: folder)
@@ -73,6 +76,7 @@ final class PhotoFolder {
 struct PhotoFolders {
     private(set) var folders: [String: PhotoFolder] = [:]
     private(set) var unreadable: [String] = []
+    private(set) var inaccessibleDirectories = Set<String>()
 
     var ordered: [PhotoFolder] { folders.values.sorted { $0.path < $1.path } }
 
@@ -84,8 +88,17 @@ struct PhotoFolders {
         while let path = pending.popLast() {
             let directory = library.folder.appendingPathComponent(path, isDirectory: true)
             let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
-            let files = try FileManager.default.contentsOfDirectory(
-                at: directory, includingPropertiesForKeys: Array(keys))
+            let files: [URL]
+            do {
+                files = try FileManager.default.contentsOfDirectory(
+                    at: directory, includingPropertiesForKeys: Array(keys))
+            } catch CocoaError.fileReadNoPermission where !path.isEmpty {
+                let file = TagFile.path(in: path)
+                if photos != nil { throw LibraryError.unreadable(file: file) }
+                unreadable.append(file)
+                inaccessibleDirectories.insert(path)
+                continue
+            }
             if wanted?.contains(path) != false {
                 do {
                     // An ordinary file with a case variant of the reserved name must never be replaced.

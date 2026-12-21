@@ -61,21 +61,3 @@ struct Settings {
         return result != rules.restrictedTags
     }
 }
-
-extension PhotoFolders {
-    func followTags(_ changes: [[PathMove]], at time: Date) throws -> [LoggedRecord] {
-        let moves = changes.map(PathChanges.init)
-        var entries: [LoggedRecord] = []
-        for folder in ordered {
-            for name in folder.tags.names {
-                guard let old = folder.tags[name]?.record.values.tags, !old.isEmpty else { continue }
-                let new = moves.reduce(old) { $1.follow($0).paths }
-                guard new != old else { continue }
-                if let entry = try folder.edit(name, at: time, { $0.tags = new }) {
-                    entries.append(entry)
-                }
-            }
-        }
-        return entries
-    }
-}

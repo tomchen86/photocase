@@ -22,10 +22,12 @@ public struct Library: Sendable {
         try open(folder, as: nil)
     }
 
-    /// Without a device, records can be read and the library brought up to date, but not edited.
+    /// Opens a folder as a library on a device. Without a device, records can be read and the library brought up
+    /// to date, and a change to records is refused with `RecordsError.noDevice`.
     public static func open(_ folder: URL, as device: Device?, cloudDrive: any CloudDrive = SystemCloudDrive()) throws
         -> Library
     {
+        // Without a device, records can be read and the library brought up to date, but not edited.
         var library = Library(
             folder: folder, rules: .defaults, tagList: TagList(), device: device, cloudDrive: cloudDrive)
         library.rules = try Settings(in: library).rules
@@ -48,8 +50,10 @@ public struct Library: Sendable {
         return library
     }
 
-    /// A device logs changes to the restricted tags before writing the settings.
+    /// Changes the organizing rules and writes the settings. Where a device changes the restricted tags, the change
+    /// goes to its log first, with `time` as the time of the change (LIBRARY-22.1).
     public mutating func save(_ rules: OrganizingRules, at time: Date = Date()) throws {
+        // A device logs changes to the restricted tags before writing the settings.
         guard rules != self.rules else { return }
         var settings = try Settings(in: self)
         if device != nil, rules.restrictedTags != self.rules.restrictedTags {
@@ -62,23 +66,62 @@ public struct Library: Sendable {
         self.rules = rules
     }
 
-    /// The same pending changes follow through to records and restrictions once, even when several copies
-    /// of a tag list are saved. Both parts of the save share a single log line.
+    /// Changes the tag list and writes it. The restricted tags in the settings follow each category and tag that was
+    /// renamed, moved, merged, or deleted in `tagList`, and the settings are written when one of them changed. A
+    /// change follows once, at the first save after it, whichever `Library` value of the folder saves it: a later
+    /// save does not apply it again, through this value or another, whether it saves the value saved before, changed
+    /// further, or one read from `tagList` since. The records follow the same changes (RECORDS-26.1, RECORDS-27.1),
+    /// with `time` as the time of the change.
     @discardableResult
     public mutating func save(_ tagList: TagList, at time: Date = Date()) throws -> TagListSaveReport {
-        let pending = tagList.pendingChanges
+        // The same pending changes follow through to records and restrictions once, even when several copies
+        // of a tag list are saved. Both parts of the save share a single log line.
+        var pending: [TagListChange] = []
+        var interrupted: [TagListChange] = []
+        var committed: [String: LoggedChange] = [:]
+        var deferred = try DeferredFollow.read(readObject(Self.tagListFile))
+        var queued = Set(deferred.map(\.id))
+        for edit in tagList.changes {
+            switch edit.progress {
+            case .pending: pending.append(edit)
+            case .logged(let change, let waiting):
+                interrupted.append(edit)
+                if committed.updateValue(change, forKey: change.id) == nil {
+                    // The log can succeed before the tag list carrying the deferred edits reaches disk.
+                    deferred += waiting.filter { queued.insert($0.id).inserted }
+                }
+            case .applied: continue
+            }
+        }
+        let retryPhotos = Set(committed.values.flatMap(\.records).map(\.photo))
+        let retrySettings = committed.values.contains { $0.restrictedTags != nil }
+        if retrySettings {
+            var current = try Settings(in: self)
+            if try current.replay(DeviceLogs(in: self).restrictions) {
+                try write(.object(current.object), to: Self.settingsFile)
+            }
+            rules = try Settings(in: self).rules
+        }
         let restricted = pending.reduce(rules.restrictedTags) { TagList.follow($0, $1.moves).paths }
         let tagMoves = pending.map { $0.moves.filter { !$0.isCategory } }.filter { !$0.isEmpty }
         let needsSettings = restricted != rules.restrictedTags
-        let snapshot = tagMoves.isEmpty ? nil : try PhotoFolders(in: self)
+        let needFolders = !tagMoves.isEmpty || !retryPhotos.isEmpty || !deferred.isEmpty
+        let snapshot = needFolders ? try PhotoFolders(in: self) : nil
         var settings = needsSettings ? try Settings(in: self) : nil
+        var newWork: [DeferredFollow] = []
         var entries: [LoggedRecord] = []
         var delta: LoggedRestrictedTags?
         if snapshot != nil || (needsSettings && device != nil) {
             let logs = try DeviceLogs(in: self)
             if let snapshot {
-                snapshot.replay(logs)
-                entries = try snapshot.followTags(tagMoves, at: time)
+                if !retryPhotos.isEmpty { snapshot.replay(logs, only: retryPhotos) }
+                deferred = try snapshot.finish(deferred, in: self, replaying: logs)
+                entries = try snapshot.followTags(tagMoves, logs: logs, at: time)
+                if !tagMoves.isEmpty {
+                    newWork = snapshot.unreadableTargets.map {
+                        DeferredFollow(id: UUID(), file: $0, time: time.timestamp, moves: tagMoves)
+                    }
+                }
             }
             if device != nil {
                 delta = settings?.change(from: rules.restrictedTags, to: restricted, logs: logs, at: time)
@@ -87,7 +130,11 @@ public struct Library: Sendable {
 
         var saved = tagList
         saved.changes = []
+        try DeferredFollow.write(deferred + newWork, into: &saved.root.extras)
         let change = try log(entries, restrictions: delta, at: time)
+        if let change {
+            for edit in pending { edit.didLog(change, waiting: newWork) }
+        }
         try writeTagListIfChanged(saved)
         if var settings {
             OrganizingRules.writeRestrictedTags(restricted, into: &settings.object)
@@ -95,7 +142,7 @@ public struct Library: Sendable {
             rules.restrictedTags = restricted
         }
         try snapshot?.writeChanges(in: self)
-        for change in pending { change.markApplied() }
+        for edit in pending + interrupted { edit.markApplied() }
         self.tagList = saved
         return TagListSaveReport(change: entries.isEmpty ? nil : change, unreadable: snapshot?.unreadable ?? [])
     }
@@ -194,7 +241,10 @@ public struct Library: Sendable {
 public enum LibraryError: Error, Equatable, Sendable {
     /// A file is not valid JSON, holds a value of another kind than expected, or holds a tag list that breaks the
     /// rules for names. `file` is its path inside the library, such as `_photocase/settings.json`.
+    /// This also covers a path through a link or a metadata file that is not a regular file.
     case unreadable(file: String)
+    /// The provider could not supply a library file during a coordinated read.
+    case notDownloaded(file: String)
     /// The folder already has settings or a tag list, so no library is created there from a template.
     case alreadyALibrary
     /// A template's name cannot be empty, be only white space, start with `.`, or contain `/`.

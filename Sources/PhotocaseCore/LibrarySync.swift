@@ -1,10 +1,13 @@
 import Foundation
 
 extension Library {
-    /// Reconcile the drive's versions first, then replay, match missing files, and finally read XMP.
-    /// None of these steps appends to a log or assigns a new time.
+    /// Brings the library up to date: joins the versions a cloud drive kept of a file, applies the logs to the
+    /// records and to the restricted tags, lets records follow files that moved, and reads first records, in this
+    /// order. Afterwards this library has the rules and the tag list that its files hold.
     @discardableResult
     public mutating func bringUpToDate() throws -> UpToDateReport {
+        // Reconcile the drive's versions first, then replay, match missing files, and finally read XMP.
+        // Deferred renames use the time of the original save. No step appends to a log.
         let logs = try DeviceLogs(in: self)
         let snapshot = try PhotoFolders(in: self)
         var report = UpToDateReport(unreadable: logs.unreadable + snapshot.unreadable)
@@ -26,6 +29,15 @@ extension Library {
         }
         self = try Self.open(folder, as: device, cloudDrive: cloudDrive)
         snapshot.replay(logs)
+        if var object = try readObject(Self.tagListFile) {
+            let pending = try DeferredFollow.read(object)
+            let remaining = try snapshot.finish(pending, in: self)
+            if remaining.map(\.file) != pending.map(\.file) {
+                try DeferredFollow.write(remaining, into: &object)
+                try write(.object(object), to: Self.tagListFile)
+                self = try Self.open(folder, as: device, cloudDrive: cloudDrive)
+            }
+        }
         report.notMoved = try snapshot.followFiles(in: self)
         snapshot.readFirstRecords(in: self)
         try snapshot.writeChanges(in: self)
@@ -68,7 +80,7 @@ extension Library {
             let path = Self.templateFile(name)
             do {
                 _ = try template(named: name)
-            } catch {
+            } catch LibraryError.unreadable {
                 report.unreadable.append(path)
                 continue
             }

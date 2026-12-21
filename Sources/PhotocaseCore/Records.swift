@@ -248,6 +248,8 @@ public struct FileVersion: Hashable, Sendable {
     /// What the drive calls the version, so it can be removed.
     public var id: String
     public var contents: Data
+    // Only unarchive data produced here by the system drive, never a caller-supplied public id.
+    var systemArchive: Data?
 
     public init(id: String, contents: Data) {
         self.id = id

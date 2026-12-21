@@ -1,8 +1,12 @@
 import Foundation
 
 extension Device {
-    /// The app or tool supplies a local folder outside every library and cloud drive.
+    /// The device of this install. `folder` is where the app or the tool keeps its own data on this device, outside
+    /// every library and every cloud drive. The identifier is in its file `device-id`, which the core marks as
+    /// excluded from backups; the core makes one, and the folder, where the file is missing or holds anything else.
+    /// Refuses, with `RecordsError.invalidDeviceName`, a name that is empty or only white space.
     public static func ofInstall(keptIn folder: URL, name: String) throws -> Device {
+        // The app or tool supplies a local folder outside every library and cloud drive.
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw RecordsError.invalidDeviceName(name)
         }
@@ -54,8 +58,7 @@ struct DeviceLogs {
                 guard day.wholeMatch(of: /[0-9]{4}-[0-9]{2}-[0-9]{2}\.jsonl/) != nil else { continue }
                 let path = "\(Self.directory)/\(id)/\(day)"
                 let file = try library.metadataURL(path)
-                guard library.cloudDrive.isDownloaded(file) else { throw LibraryError.unreadable(file: path) }
-                let data = try Data(contentsOf: file)
+                let data = try library.readMetadata(path, at: file)
                 // Split bytes first so even a torn UTF-8 character cannot hide the rest of the log.
                 guard !data.isEmpty else { continue }
                 var badLine = false
@@ -74,8 +77,10 @@ struct DeviceLogs {
 }
 
 extension Library {
-    /// All changes ordered by the device's clock, then identifier and position in the log.
+    /// The changes that the logs of every device hold, in the order of their times; those of the same time in the
+    /// order of the devices' identifiers, then of the lines.
     public func loggedChanges() throws -> [LoggedChange] {
+        // All changes ordered by the device's clock, then identifier and position in the log.
         try DeviceLogs(in: self).lines.sorted { $0.time < $1.time }
     }
 
@@ -101,7 +106,6 @@ extension Library {
                 try line.write(to: url, options: .withoutOverwriting)
                 return
             }
-            guard cloudDrive.isDownloaded(url) else { throw LibraryError.unreadable(file: path) }
             // Do not open a log that is also a hard link to another file, possibly a photo.
             var info = stat()
             guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else {

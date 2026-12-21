@@ -291,7 +291,7 @@ enum Location {
 }
 
 /// One category or tag that a change gave a new path, or none when it was deleted.
-struct PathMove: Sendable {
+struct PathMove: Sendable, Codable {
     var from: [String]
     var to: [String]?
     var isCategory = false
@@ -326,18 +326,26 @@ struct PathChanges {
 /// One change to a tag list that the restricted tags follow, at most once, whichever library value saves it.
 final class TagListChange: Sendable {
     let moves: [PathMove]
-    private let applied = Mutex(false)
+    enum State {
+        case pending
+        case logged(LoggedChange, [DeferredFollow])
+        case applied
+    }
+
+    private let state = Mutex<State>(.pending)
 
     init(moves: [PathMove]) {
         self.moves = moves
     }
 
-    var isApplied: Bool {
-        applied.withLock { $0 }
+    var progress: State { state.withLock { $0 } }
+
+    func didLog(_ change: LoggedChange, waiting: [DeferredFollow]) {
+        state.withLock { $0 = .logged(change, waiting) }
     }
 
     func markApplied() {
-        applied.withLock { $0 = true }
+        state.withLock { $0 = .applied }
     }
 }
 
@@ -575,7 +583,10 @@ extension TagList {
         if let pinned {
             self.pinned = Self.follow(pinned, moves).paths
         }
-        changes.removeAll { $0.isApplied }
+        changes.removeAll {
+            if case .applied = $0.progress { return true }
+            return false
+        }
         changes.append(TagListChange(moves: moves))
     }
 
@@ -584,11 +595,6 @@ extension TagList {
     /// same one stays.
     static func follow(_ paths: [TagPath], _ moves: [PathMove]) -> (paths: [TagPath], followed: Bool) {
         PathChanges(moves).follow(paths)
-    }
-
-    /// The changes no save has applied yet.
-    var pendingChanges: [TagListChange] {
-        changes.filter { !$0.isApplied }
     }
 
     /// Adds each category and tag of `other` that this tag list lacks, after what its parent holds, in `other`'s
