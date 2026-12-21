@@ -23,7 +23,9 @@ public struct Library: Sendable {
     public mutating func save(_ rules: OrganizingRules) throws {
     }
 
-    /// Changes the tag list and writes it.
+    /// Changes the tag list and writes it. The restricted tags in the settings follow each category and tag that was
+    /// renamed, moved, merged, or deleted in `tagList` since it was read from this library, and the settings are
+    /// written when one of them changed.
     public mutating func save(_ tagList: TagList) throws {
     }
 

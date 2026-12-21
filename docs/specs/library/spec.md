@@ -356,3 +356,69 @@ IF a template is read by a name that no template of the library has, THEN the co
 
 - **WHEN** the template `旅行` is read in a library whose only template is `我的收藏`
 - **THEN** the core reports that the library has no template `旅行`, and writes nothing
+
+### Requirement: LIBRARY-17.1 Restricted tags follow what they name
+
+WHEN a tag list is saved in which a category or a tag was renamed, moved, merged into another, or deleted, the core SHALL change each restricted tag in the settings that names it, or anything inside it, to the new path, SHALL keep only the earliest of the restricted tags that then name the same category or tag, SHALL remove the restricted tags of what was deleted, and SHALL write the settings only when a restricted tag changed.
+
+#### Scenario: a restricted tag is renamed
+
+- **WHEN** the restricted tags are `分級|限制級` and `人物|家人`, the tag `分級|限制級` is renamed to `R18`, and the tag list is saved
+- **THEN** the restricted tags are `分級|R18` and `人物|家人`, also after the folder is opened again
+- **AND** the `restrictedTags` of `_photocase/settings.json` are the two texts `分級|R18` and `人物|家人`
+- **AND** every other rule, and every field of the settings the core does not recognize, is as it was
+
+#### Scenario: a restricted category is renamed
+
+- **WHEN** the restricted tags are `角色|原神`, `角色|原神|胡桃`, `人物|家人`, the category `角色|原神` is renamed to `Genshin`, and the tag list is saved
+- **THEN** the restricted tags are `角色|Genshin`, `角色|Genshin|胡桃`, `人物|家人`
+
+#### Scenario: a restricted tag is moved
+
+- **WHEN** the restricted tags are `人物|家人` and `分級|限制級`, the tag `人物|家人` is moved into `私人`, and the tag list is saved
+- **THEN** the restricted tags are `私人|家人` and `分級|限制級`
+
+#### Scenario: a restricted tag inside a moved category
+
+- **WHEN** the restricted tags are `分級|成人|限制級` and `人物|家人`, the category `分級` is moved into `其他`, and the tag list is saved
+- **THEN** the restricted tags are `其他|分級|成人|限制級` and `人物|家人`
+
+#### Scenario: a restricted tag is merged into another restricted tag
+
+- **WHEN** the restricted tags are `分級|R18`, `人物|家人`, `分級|限制級`, the tag `分級|R18` is merged into `分級|限制級`, and the tag list is saved
+- **THEN** the restricted tags are `分級|限制級` and `人物|家人`
+
+#### Scenario: a category with restricted tags inside it is merged into another
+
+- **WHEN** `角色|Genshin` holds the tags `雷电将军` and `鍾離`, `角色|原神` holds the tag `雷電將軍`, the restricted tags are `角色|Genshin|鍾離`, `角色|Genshin`, `角色|原神|雷電將軍`, `角色|Genshin|雷电将军`, `角色|原神`, `角色|Genshin` is merged into `角色|原神`, and the tag list is saved
+- **THEN** the restricted tags are `角色|原神|鍾離`, `角色|原神`, `角色|原神|雷電將軍`
+
+#### Scenario: a restricted tag is deleted
+
+- **WHEN** the restricted tags are `分級|限制級`, `人物|家人`, `分級`, the category `分級` is deleted, and the tag list is saved
+- **THEN** the restricted tag is `人物|家人`
+
+#### Scenario: deleted, then added again
+
+- **WHEN** the restricted tags are `分級|限制級` and `人物|家人`, the tag `分級|限制級` is deleted, a tag `限制級` is added to `分級`, and the tag list is saved
+- **THEN** the restricted tag is `人物|家人`, and the tag list has the tag `分級|限制級`
+
+#### Scenario: two changes before one save
+
+- **WHEN** the restricted tags are `分級|限制級` and `人物|家人`, the tag `分級|限制級` is renamed to `R18`, the category `分級` is then moved into `其他`, and the tag list is saved once
+- **THEN** the restricted tags are `其他|分級|R18` and `人物|家人`
+
+#### Scenario: a restricted tag written another way
+
+- **WHEN** `_photocase/settings.json` holds `{"restrictedTags": ["分級|限制级"]}`, the tag list has the tag `分級|限制級`, the category `分級` is renamed to `Rating`, and the tag list is saved
+- **THEN** the restricted tag is `Rating|限制級`
+
+#### Scenario: a change that names no restricted tag
+
+- **WHEN** `_photocase/settings.json` holds `{"restrictedTags": ["分級|限制级", "舊的|標籤"],   "folderRule": "{yyyy}"}`, the tag list has the tags `分級|限制級` and `人物|家人`, the tag `人物|家人` is renamed to `親人`, and the tag list is saved
+- **THEN** `_photocase/settings.json` is unchanged, and the restricted tags are `分級|限制级` and `舊的|標籤`
+
+#### Scenario: a library without settings
+
+- **WHEN** a library without settings has the tag `人物|家人`, the tag is renamed to `親人`, and the tag list is saved
+- **THEN** the core writes no settings
