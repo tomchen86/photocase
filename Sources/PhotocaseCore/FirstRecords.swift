@@ -1,0 +1,148 @@
+import Foundation
+
+extension PhotoFolders {
+    func readFirstRecords(in library: Library) {
+        let paths = Dictionary(grouping: library.tagList.tags) { Names.key($0.names.last ?? "") }
+        for folder in ordered {
+            for name in folder.unrecorded {
+                let photo = library.folder.appendingPathComponent(folder.photo(name).path)
+                let stem = photo.deletingPathExtension().lastPathComponent
+                let sidecars = folder.sidecars[stem] ?? []
+                guard let xmp = library.firstPacket(photo: photo, sidecars: sidecars) else { continue }
+                var values = xmp
+                values.tags =
+                    values.tags.map { path in
+                        guard path.names.count == 1, let name = path.names.first,
+                            let matches = paths[Names.key(name)], matches.count == 1
+                        else { return path }
+                        return matches[0]
+                    }.distinct
+                folder.tags.put(Record(filename: name, size: folder.sizes[name], values: values, changed: nil))
+            }
+        }
+    }
+}
+
+extension Library {
+    /// Check availability before even opening a file. An unavailable higher-priority sidecar means wait.
+    fileprivate func firstPacket(photo: URL, sidecars: [URL]) -> RecordValues? {
+        for file in sidecars.sorted(by: {
+            $0.lastPathComponent.utf8.lexicographicallyPrecedes($1.lastPathComponent.utf8)
+        }) {
+            guard cloudDrive.isDownloaded(file), let data = try? Data(contentsOf: file) else { return nil }
+            if let values = XMPReader.read(data) { return values }
+        }
+        guard cloudDrive.isDownloaded(photo),
+            let packet = try? EmbeddedXMP.packet(in: photo)
+        else { return nil }
+        return XMPReader.read(packet)
+    }
+}
+
+/// The RDF properties used for a first record. A property can be an attribute on rdf:Description,
+/// a simple element, or a container of rdf:li elements. Read namespace URIs independently of prefixes.
+private final class XMPReader: NSObject, XMLParserDelegate {
+    private static let rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    private enum Property {
+        case title, description, source, rating, path, subject
+
+        init?(_ name: String, in namespace: String?) {
+            switch (namespace, name) {
+            case ("http://purl.org/dc/elements/1.1/", "title"): self = .title
+            case ("http://purl.org/dc/elements/1.1/", "description"): self = .description
+            case ("http://purl.org/dc/elements/1.1/", "source"): self = .source
+            case ("http://purl.org/dc/elements/1.1/", "subject"): self = .subject
+            case ("http://ns.adobe.com/lightroom/1.0/", "hierarchicalSubject"): self = .path
+            case ("http://ns.adobe.com/xap/1.0/", "Rating"): self = .rating
+            default: return nil
+            }
+        }
+    }
+
+    private var namespaces: [String: [String]] = [:]
+    private var elements: [(property: Property?, text: String, preferred: Bool)] = []
+    private var fields: [Property: [String]] = [:]
+
+    static func read(_ data: Data) -> RecordValues? {
+        let parser = XMLParser(data: data)
+        let reader = XMPReader()
+        parser.delegate = reader
+        parser.shouldProcessNamespaces = true
+        parser.shouldReportNamespacePrefixes = true
+        parser.externalEntityResolvingPolicy = .never
+        guard parser.parse() else { return nil }
+        let values = reader.values
+        return values == RecordValues() ? nil : values
+    }
+
+    private var values: RecordValues {
+        func path(_ text: String) -> TagPath? {
+            let names = text.split(separator: "|").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            return names.isEmpty ? nil : TagPath(names: names)
+        }
+        let paths = (fields[.path] ?? []).compactMap(path)
+        let covered = Set(paths.flatMap(\.key))
+        let subjects = (fields[.subject] ?? []).filter { !covered.contains(Names.key($0)) }.compactMap(path)
+        let rating = Double(fields[.rating]?.first ?? "") ?? 0
+        return RecordValues(
+            tags: paths + subjects,
+            title: fields[.title]?.first ?? "",
+            description: fields[.description]?.first ?? "",
+            rating: rating.isFinite ? Int(min(5, max(0, rating))) : 0,
+            source: fields[.source]?.first ?? "")
+    }
+
+    private func add(_ text: String, to property: Property, preferred: Bool = false) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if preferred {
+            fields[property, default: []].insert(trimmed, at: 0)
+        } else {
+            fields[property, default: []].append(trimmed)
+        }
+    }
+
+    func parser(_ parser: XMLParser, didStartMappingPrefix prefix: String, toURI namespaceURI: String) {
+        namespaces[prefix, default: []].append(namespaceURI)
+    }
+
+    func parser(_ parser: XMLParser, didEndMappingPrefix prefix: String) {
+        _ = namespaces[prefix]?.popLast()
+    }
+
+    func parser(
+        _ parser: XMLParser, didStartElement name: String, namespaceURI: String?,
+        qualifiedName: String?, attributes: [String: String]
+    ) {
+        var property = Property(name, in: namespaceURI)
+        if namespaceURI == Self.rdf, name == "Description" {
+            for (key, value) in attributes {
+                let parts = key.split(separator: ":", maxSplits: 1)
+                guard parts.count == 2, let uri = namespaces[String(parts[0])]?.last,
+                    let field = Property(String(parts[1]), in: uri)
+                else { continue }
+                add(value, to: field)
+            }
+        } else if namespaceURI == Self.rdf, name == "li", elements.count >= 2 {
+            property = elements[elements.count - 2].property
+        }
+        elements.append((property, "", attributes["xml:lang"] == "x-default"))
+    }
+
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        guard elements.last?.property != nil else { return }
+        elements[elements.count - 1].text += string
+    }
+
+    func parser(_ parser: XMLParser, foundCDATA data: Data) {
+        self.parser(parser, foundCharacters: String(decoding: data, as: UTF8.self))
+    }
+
+    func parser(
+        _ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?
+    ) {
+        guard let element = elements.popLast(), let property = element.property else { return }
+        add(element.text, to: property, preferred: element.preferred)
+    }
+}

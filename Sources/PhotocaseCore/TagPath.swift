@@ -23,3 +23,14 @@ extension TagPath: ExpressibleByStringLiteral {
         self.init(value)
     }
 }
+
+extension TagPath {
+    var key: [String] { Names.keys(names) }
+}
+
+extension [TagPath] {
+    var distinct: [TagPath] {
+        var seen = Set<[String]>()
+        return filter { seen.insert($0.key).inserted }
+    }
+}

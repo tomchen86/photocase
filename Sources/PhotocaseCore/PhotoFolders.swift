@@ -1,0 +1,194 @@
+import Foundation
+
+extension PhotoPath {
+    static func isFilename(_ name: String) -> Bool {
+        !name.isEmpty && !name.hasPrefix(".") && !name.contains("/") && !name.contains("\0")
+            && name != TagFile.name && !name.lowercased().hasSuffix(".xmp")
+    }
+
+    static func isFolder(_ folder: String) -> Bool {
+        if folder.isEmpty { return true }
+        let parts = folder.split(separator: "/", omittingEmptySubsequences: false)
+        return parts.first != "_photocase"
+            && parts.allSatisfy { !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("\0") }
+    }
+
+    var isValid: Bool { Self.isFolder(folder) && Self.isFilename(filename) }
+}
+
+extension Library {
+    /// A lookup sees the current file, including a record whose photo is temporarily missing.
+    public func record(of photo: PhotoPath) throws -> Record? {
+        guard photo.isValid, try hasFolder(photo.folder) else { return nil }
+        return try readTagFile(in: photo.folder)[photo.filename]?.record
+    }
+
+    public func records(in folder: String) throws -> [Record] {
+        guard PhotoPath.isFolder(folder), try hasFolder(folder) else { return [] }
+        let file = try readTagFile(in: folder)
+        return file.names.compactMap { file[$0]?.record }
+    }
+
+    // A case-insensitive volume may otherwise find the tag file of a differently named folder.
+    private func hasFolder(_ path: String) throws -> Bool {
+        if path.isEmpty { return true }
+        _ = try metadataURL(path)
+        var parent = folder
+        for component in path.split(separator: "/") {
+            let names = try FileManager.default.contentsOfDirectory(atPath: parent.path)
+            guard names.contains(String(component)) else { return false }
+            parent.appendPathComponent(String(component), isDirectory: true)
+        }
+        return true
+    }
+
+    fileprivate func readTagFile(in folder: String) throws -> TagFile {
+        let path = TagFile.path(in: folder)
+        guard let json = try readObject(path) else { return TagFile() }
+        return try Self.parse(path) { try TagFile(json: json) }
+    }
+}
+
+/// The file listing and records of a single operation. Never cache either on a Library.
+final class PhotoFolder {
+    let path: String
+    var tags: TagFile
+    var sizes: [String: Int] = [:]
+    var sidecars: [String: [URL]] = [:]
+
+    init(path: String, tags: TagFile) {
+        self.path = path
+        self.tags = tags
+    }
+
+    func photo(_ filename: String) -> PhotoPath {
+        PhotoPath(folder: path, filename: filename)
+    }
+
+    var unrecorded: [String] {
+        sizes.keys.filter { tags[$0] == nil }.sorted()
+    }
+}
+
+struct PhotoFolders {
+    private(set) var folders: [String: PhotoFolder] = [:]
+    private(set) var unreadable: [String] = []
+
+    var ordered: [PhotoFolder] { folders.values.sorted { $0.path < $1.path } }
+
+    /// An edit or undo looks only in the requested folders. A library-wide pass skips an unreadable
+    /// folder's records but still descends into its children.
+    init(in library: Library, only photos: Set<PhotoPath>? = nil) throws {
+        let wanted = photos.map { Set($0.map(\.folder)) }
+        var pending = [""]
+        while let path = pending.popLast() {
+            let directory = library.folder.appendingPathComponent(path, isDirectory: true)
+            let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
+            let files = try FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: Array(keys))
+            if wanted?.contains(path) != false {
+                do {
+                    // An ordinary file with a case variant of the reserved name must never be replaced.
+                    if !files.contains(where: { $0.lastPathComponent == TagFile.name }),
+                        FileManager.default.fileExists(atPath: directory.appendingPathComponent(TagFile.name).path)
+                    {
+                        throw LibraryError.unreadable(file: TagFile.path(in: path))
+                    }
+                    let tags = try library.readTagFile(in: path)
+                    folders[path] = PhotoFolder(path: path, tags: tags)
+                } catch LibraryError.unreadable(let file) {
+                    if photos != nil { throw LibraryError.unreadable(file: file) }
+                    unreadable.append(file)
+                }
+            }
+
+            for file in files {
+                let name = file.lastPathComponent
+                guard !name.hasPrefix("."), name != TagFile.name else { continue }
+                let info = try file.resourceValues(forKeys: keys)
+                guard info.isSymbolicLink != true else { continue }
+                if info.isDirectory == true {
+                    let child = PhotoPath(folder: path, filename: name).path
+                    guard child != "_photocase" else { continue }
+                    if let wanted, !wanted.contains(where: { $0 == child || $0.hasPrefix(child + "/") }) { continue }
+                    pending.append(child)
+                } else if let folder = folders[path], info.isRegularFile == true {
+                    if name.lowercased().hasSuffix(".xmp") {
+                        folder.sidecars[String(name.dropLast(4)), default: []].append(file)
+                    } else if let size = info.fileSize {
+                        folder.sizes[name] = size
+                    }
+                }
+            }
+        }
+        unreadable.sort()
+    }
+
+    func writeChanges(in library: Library) throws {
+        for folder in ordered {
+            try folder.tags.writeIfChanged(in: library, folder: folder.path)
+        }
+    }
+
+    func replay(_ logs: DeviceLogs, only photos: Set<PhotoPath>? = nil) {
+        for entry in logs.records {
+            let photo = entry.photo
+            guard photos?.contains(photo) != false, let folder = folders[photo.folder], let size = entry.size else {
+                continue
+            }
+            let current = folder.tags[photo.filename]?.record
+            // A present file always decides the size. Only a missing file can fall back to its old record.
+            guard (folder.sizes[photo.filename] ?? current?.size) == size else { continue }
+            if let time = current?.changed, time >= entry.changed { continue }
+            folder.tags.put(Record(filename: photo.filename, size: size, values: entry.after, changed: entry.changed))
+        }
+    }
+
+    /// Compute the entire set of candidates before moving anything. Both ends of a match must be unique.
+    func followFiles(in library: Library) throws -> [RecordWithoutFile] {
+        var available: [Int: [PhotoPath]] = [:]
+        for folder in ordered {
+            for name in folder.unrecorded {
+                if let size = folder.sizes[name] { available[size, default: []].append(folder.photo(name)) }
+            }
+        }
+
+        var matches: [RecordWithoutFile] = []
+        var claims: [PhotoPath: Int] = [:]
+        for folder in ordered {
+            for name in folder.tags.names where folder.sizes[name] == nil {
+                guard let size = folder.tags[name]?.record.size, let files = available[size] else { continue }
+                let candidates = files.filter { $0.folder == folder.path || $0.filename == name }
+                guard !candidates.isEmpty else { continue }
+                matches.append(RecordWithoutFile(record: folder.photo(name), couldTake: candidates))
+                for candidate in candidates { claims[candidate, default: 0] += 1 }
+            }
+        }
+
+        var ambiguous: [RecordWithoutFile] = []
+        var moved: [PhotoPath] = []
+        var destinations = Set<String>()
+        for match in matches {
+            let source = match.record
+            guard match.couldTake.count == 1, let target = match.couldTake.first, claims[target] == 1 else {
+                ambiguous.append(match)
+                continue
+            }
+            guard var stored = folders[source.folder]?.tags[source.filename] else { continue }
+            stored.record.filename = target.filename
+            folders[target.folder]?.tags[target.filename] = stored
+            if source.folder == target.folder {
+                folders[source.folder]?.tags[source.filename] = nil
+            } else {
+                moved.append(source)
+                destinations.insert(target.folder)
+            }
+        }
+        // Even when two folders exchange records, a failed write must never delete the only copy.
+        for path in destinations.sorted() {
+            try folders[path]?.tags.writeIfChanged(in: library, folder: path)
+        }
+        for source in moved { folders[source.folder]?.tags[source.filename] = nil }
+        return ambiguous
+    }
+}

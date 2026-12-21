@@ -1,7 +1,6 @@
 import Foundation
 
 // What is recorded for each photo, in the tag file of its folder (`docs/specs/records/spec.md`).
-// The types here are the boundary the acceptance tests use. Nothing in this file is implemented yet.
 
 /// A file in a library: the folder it is in and its name.
 public struct PhotoPath: Hashable, Sendable {
@@ -17,7 +16,7 @@ public struct PhotoPath: Hashable, Sendable {
     /// Reads a path from the library's folder, such as `旅行/京都/IMG_0001.jpg`.
     public init(_ path: String) {
         if let slash = path.lastIndex(of: "/") {
-            folder = String(path[..<slash])
+            folder = slash == path.startIndex ? "/" : String(path[..<slash])
             filename = String(path[path.index(after: slash)...])
         } else {
             folder = ""
@@ -86,14 +85,6 @@ public struct Device: Hashable, Sendable {
     /// The name the app or the tool gave, such as `Tom 的 MacBook Air`. Two devices may have the same name.
     public let name: String
 
-    /// The device of this install. `folder` is where the app or the tool keeps its own data on this device, outside
-    /// every library and every cloud drive. The identifier is in its file `device-id`, which the core marks as
-    /// excluded from backups; the core makes one, and the folder, where the file is missing or holds anything else.
-    /// Refuses, with `RecordsError.invalidDeviceName`, a
-    /// name that is empty or only white space. Not implemented yet.
-    public static func ofInstall(keptIn folder: URL, name: String) throws -> Device {
-        Device(id: "", name: name)
-    }
 }
 
 /// One change that a device's log holds: one line of the log.
@@ -261,77 +252,5 @@ public struct FileVersion: Hashable, Sendable {
     public init(id: String, contents: Data) {
         self.id = id
         self.contents = contents
-    }
-}
-
-/// The system's answers: iCloud Drive's unresolved conflict versions, and whether a file is downloaded.
-public struct SystemCloudDrive: CloudDrive {
-    public init() {}
-
-    public func isDownloaded(_ file: URL) -> Bool {
-        true
-    }
-
-    public func otherVersions(of file: URL) throws -> [FileVersion] {
-        []
-    }
-
-    public func remove(_ versions: [FileVersion], of file: URL) throws {}
-}
-
-extension Library {
-    /// Opens a folder as a library on a device. Without a device, records can be read and the library brought up
-    /// to date, and a change to records is refused with `RecordsError.noDevice`.
-    public static func open(_ folder: URL, as device: Device?, cloudDrive: any CloudDrive = SystemCloudDrive()) throws
-        -> Library
-    {
-        var library = try open(folder)
-        library.device = device
-        library.cloudDrive = cloudDrive
-        return library
-    }
-
-    /// The record of a photo as its folder's tag file holds it now, or nil when the photo has none.
-    public func record(of photo: PhotoPath) throws -> Record? {
-        nil
-    }
-
-    /// The records in a folder's tag file, in the file's order. `folder` is a path from the library's folder, empty
-    /// for the library's folder.
-    public func records(in folder: String) throws -> [Record] {
-        []
-    }
-
-    /// Changes what is recorded for photos, as one change in the device's log. `edit` is given each photo's values
-    /// as its record holds them at that moment, empty where it has no record, and changes them. Returns the change
-    /// as the log holds it, or nil when no record changed.
-    @discardableResult
-    public func change(
-        _ photos: [PhotoPath],
-        at time: Date = Date(),
-        _ edit: (PhotoPath, inout RecordValues) throws -> Void
-    ) throws -> LoggedChange? {
-        nil
-    }
-
-    /// The changes that the logs of every device hold, in the order of their times; those of the same time in the
-    /// order of the devices' identifiers, then of the lines.
-    public func loggedChanges() throws -> [LoggedChange] {
-        []
-    }
-
-    /// Undoes what a change that a log holds did to records, and logs the undo. The restricted tags stay.
-    @discardableResult
-    public func undo(_ id: String, at time: Date = Date()) throws -> UndoReport {
-        UndoReport()
-    }
-
-    /// Brings the library up to date: joins the versions a cloud drive kept of a file, applies the logs to the
-    /// records and to the restricted tags, lets records follow files that moved, and reads first records, in this
-    /// order. Afterwards this library has the
-    /// rules and the tag list that its files hold.
-    @discardableResult
-    public mutating func bringUpToDate() throws -> UpToDateReport {
-        UpToDateReport()
     }
 }
