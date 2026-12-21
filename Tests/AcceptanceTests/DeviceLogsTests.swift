@@ -231,6 +231,7 @@ import Testing
 
         #expect(isLowercaseUUID(first.id))
         #expect(keptIdentifier(in: install) == first.id)
+        #expect(identifierIsExcludedFromBackups(in: install))
         #expect(again.id == first.id)
         #expect(first.name == "Tom 的 MacBook Air")
         #expect(again.name == "書房的 Mac")
@@ -249,6 +250,7 @@ import Testing
 
         #expect(device.id == kept)
         #expect(keptIdentifier(in: install) == kept)
+        #expect(identifierIsExcludedFromBackups(in: install))
     }
 
     @Test(arguments: ["", "MacBook", "../../外面", "0F8FAD5B-D9CB-469F-A165-70867728950E"])
@@ -263,6 +265,7 @@ import Testing
         #expect(isLowercaseUUID(device.id))
         #expect(device.id != kept)
         #expect(keptIdentifier(in: install) == device.id)
+        #expect(identifierIsExcludedFromBackups(in: install))
     }
 
     @Test(arguments: ["", "   "])

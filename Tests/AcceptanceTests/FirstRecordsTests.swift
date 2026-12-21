@@ -313,7 +313,7 @@ import Testing
         #expect(try library.values(of: "旅行/IMG_0002.png") == carriedByTaggedFiles)
         #expect(try library.record(of: "旅行/IMG_0001.jpg") == nil)
         // On a real drive, reading the file's bytes is what downloads it.
-        if TestFolder.volumeShowsReads {
+        if TestFolder.showsReads() {
             #expect(folder.wasRead("旅行/IMG_0002.png"))
             #expect(!folder.wasRead("旅行/IMG_0001.jpg"))
         }
@@ -333,7 +333,7 @@ import Testing
 
         try library.bringUpToDate()
 
-        if TestFolder.volumeShowsReads {
+        if TestFolder.showsReads() {
             #expect(!folder.wasRead("旅行/IMG_0002.CR2"))
         }
 
@@ -355,7 +355,7 @@ import Testing
 
         #expect(try library.values(of: "旅行/IMG_0002.png") == carriedByTaggedFiles)
         #expect(try library.record(of: "旅行/IMG_0001.jpg") == nil)
-        if TestFolder.volumeShowsReads {
+        if TestFolder.showsReads() {
             #expect(!folder.wasRead("旅行/IMG_0001.xmp"))
         }
 

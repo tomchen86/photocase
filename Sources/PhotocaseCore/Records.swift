@@ -87,8 +87,9 @@ public struct Device: Hashable, Sendable {
     public let name: String
 
     /// The device of this install. `folder` is where the app or the tool keeps its own data on this device, outside
-    /// every library and every cloud drive. The identifier is in its file `device-id`; the core makes one, and the
-    /// folder, where the file is missing or holds anything else. Refuses, with `RecordsError.invalidDeviceName`, a
+    /// every library and every cloud drive. The identifier is in its file `device-id`, which the core marks as
+    /// excluded from backups; the core makes one, and the folder, where the file is missing or holds anything else.
+    /// Refuses, with `RecordsError.invalidDeviceName`, a
     /// name that is empty or only white space. Not implemented yet.
     public static func ofInstall(keptIn folder: URL, name: String) throws -> Device {
         Device(id: "", name: name)
@@ -188,15 +189,23 @@ public struct UndoReport: Equatable, Sendable {
 
 /// What bringing a library up to date found that it could not settle.
 public struct UpToDateReport: Equatable, Sendable {
-    /// The files that could not be read, or that have an other version that could not be read or could not be
-    /// added, as paths from the library's folder, each once.
+    /// The files that could not be read, or that have an other version that could not be read, as paths from the
+    /// library's folder, each once.
     public var unreadable: [String]
+    /// The names in the tag list that an other version of it collides with, each once. Such a version was not
+    /// added and is kept until the user renames what collides.
+    public var tagListCollisions: [TagListItem]
     /// The records whose file is missing and that stayed where they are because more than one file could take
     /// them, or more than one record could take the same file.
     public var notMoved: [RecordWithoutFile]
 
-    public init(unreadable: [String] = [], notMoved: [RecordWithoutFile] = []) {
+    public init(
+        unreadable: [String] = [],
+        tagListCollisions: [TagListItem] = [],
+        notMoved: [RecordWithoutFile] = []
+    ) {
         self.unreadable = unreadable
+        self.tagListCollisions = tagListCollisions
         self.notMoved = notMoved
     }
 }

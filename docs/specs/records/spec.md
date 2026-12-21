@@ -417,24 +417,24 @@ The core SHALL NOT write to, rename, or remove a log of another device.
 
 ### Requirement: RECORDS-17.1 A device has an identifier of its install and a name
 
-The core SHALL name a device by an identifier, a random UUID written in lowercase that the core makes once for an install and keeps in the file `device-id` in the folder that the app or the tool gives it for its own data on that device, outside every library, making that folder and a new identifier where the file is missing or holds anything else, and by the name that the app or the tool gives it, and SHALL refuse a name that is empty or only white space.
+The core SHALL name a device by an identifier, a random UUID written in lowercase that the core makes once for an install and keeps in the file `device-id`, which it marks as excluded from backups, in the folder that the app or the tool gives it for its own data on that device, outside every library and every cloud drive, making that folder and a new identifier where the file is missing or holds anything else, and by the name that the app or the tool gives it, and SHALL refuse a name that is empty or only white space.
 
 #### Scenario: an install's first device
 
 - **WHEN** the core is asked for the device of an install whose folder is not there yet, with the name `Tom 的 MacBook Air`, then again with the name `書房的 Mac`, and then for the device of another install with the name `Tom 的 MacBook Air`
-- **THEN** the first device's identifier is a UUID in lowercase, and the install's `device-id` holds it
+- **THEN** the first device's identifier is a UUID in lowercase, and the install's `device-id` holds it and is marked as excluded from backups
 - **AND** the second device has the same identifier and the name `書房的 Mac`
 - **AND** the other install's device has another identifier
 
 #### Scenario: an install that keeps an identifier
 
 - **WHEN** an install's `device-id` holds `0f8fad5b-d9cb-469f-a165-70867728950e` and a line break
-- **THEN** the device's identifier is `0f8fad5b-d9cb-469f-a165-70867728950e`, and the file is unchanged
+- **THEN** the device's identifier is `0f8fad5b-d9cb-469f-a165-70867728950e`, and the file holds what it held and is marked as excluded from backups
 
 #### Scenario: a file that holds anything else
 
 - **WHEN** an install's `device-id` is empty, or holds `MacBook`, `../../外面`, or `0F8FAD5B-D9CB-469F-A165-70867728950E`
-- **THEN** the device's identifier is a new UUID in lowercase, and the file holds it
+- **THEN** the device's identifier is a new UUID in lowercase, and the file holds it and is marked as excluded from backups
 
 #### Scenario: a device without a name
 

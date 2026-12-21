@@ -106,7 +106,8 @@ import Testing
 
         let report = try library.bringUpToDate()
 
-        #expect(report.unreadable == [tagListFile])
+        #expect(report.tagListCollisions == [TagListItem(.tag, "角色|原神")])
+        #expect(report.unreadable.isEmpty)
         #expect(folder.text(tagListFile) == text)
         #expect(library.tagList.tags == ["角色|原神"])
         #expect(drive.versions(of: tagListFile) == ["v1"])
@@ -125,7 +126,8 @@ import Testing
 
         let report = try library.bringUpToDate()
 
-        #expect(report.unreadable == [tagListFile])
+        #expect(report.tagListCollisions == [TagListItem(.tag, "角色|原神")])
+        #expect(report.unreadable.isEmpty)
         #expect(library.tagList.tags == ["角色|原神", "角色|鍾離"])
         #expect(try folder.library().tagList.tags == ["角色|原神", "角色|鍾離"])
         #expect(drive.versions(of: tagListFile) == ["v1"])

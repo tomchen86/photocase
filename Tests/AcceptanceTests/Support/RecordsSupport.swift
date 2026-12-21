@@ -55,6 +55,13 @@ func device(_ name: String, id: String) -> Device {
 /// The file in an install's folder that keeps the device's identifier.
 let deviceIdentifierFile = "device-id"
 
+/// Whether an install's `device-id` is marked as excluded from backups.
+func identifierIsExcludedFromBackups(in install: URL) -> Bool {
+    // A new URL: a URL keeps the resource values it has read.
+    let file = URL(fileURLWithPath: install.appendingPathComponent(deviceIdentifierFile).path)
+    return (try? file.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup == true
+}
+
 /// The identifiers come in the other order than the names: `iPhone`'s is first, and `MacBook` is first by name.
 let macBookID = "22222222-2222-4222-8222-222222222222"
 let iPhoneID = "11111111-1111-4111-8111-111111111111"
@@ -288,9 +295,22 @@ extension TestFolder {
         return status.st_atimespec.tv_sec != 1_000_000_000
     }
 
-    /// Whether the volume the test folders are on moves a file's access time when the file is read. Where it does
-    /// not, the tests cannot see a read.
-    static let volumeShowsReads: Bool = {
+    /// Whether a test can see a read. Where the volume does not show reads, the expectations about them are left
+    /// out; on CI that fails the test, so a change of runner cannot turn them off unseen.
+    static func showsReads(sourceLocation: SourceLocation = #_sourceLocation) -> Bool {
+        if volumeShowsReads {
+            return true
+        }
+        if ProcessInfo.processInfo.environment["CI"] != nil {
+            Issue.record(
+                "the volume of the test folders does not move access times, so no test sees a read",
+                sourceLocation: sourceLocation)
+        }
+        return false
+    }
+
+    /// Whether the volume the test folders are on moves a file's access time when the file is read.
+    private static let volumeShowsReads: Bool = {
         guard let folder = try? TestFolder(), (try? folder.photo("probe.jpg", bytes: 100)) != nil,
             (try? folder.markNotRead("probe.jpg")) != nil
         else { return false }

@@ -465,7 +465,7 @@ WHEN a tag list is saved in which a category or a tag was renamed, moved, merged
 
 ### Requirement: LIBRARY-18.1 Two versions of the tag list become one
 
-WHEN a library is brought up to date and the cloud drive keeps other versions of the tag list, the core SHALL add to the tag list each category and tag of each other version that it lacks, as it adds those of a template (LIBRARY-13.1), SHALL take nothing from a version that cannot be added (LIBRARY-14.1), report the tag list, and keep that version, SHALL write the tag list only where something was added, and SHALL then remove the versions it added.
+WHEN a library is brought up to date and the cloud drive keeps other versions of the tag list, the core SHALL add to the tag list each category and tag of each other version that it lacks, as it adds those of a template (LIBRARY-13.1), SHALL take nothing from a version that cannot be added (LIBRARY-14.1), SHALL keep that version and say which name in the tag list it collides with, without reporting the tag list as a file that cannot be read, SHALL write the tag list only where something was added, and SHALL then remove the versions it added.
 
 #### Scenario: each device added a tag
 
@@ -489,12 +489,13 @@ WHEN a library is brought up to date and the cloud drive keeps other versions of
 #### Scenario: a version that cannot be added
 
 - **WHEN** the tag list holds only the tag `角色|原神`, and the other version holds the tags `作品|原神` and `角色|原神|胡桃`
-- **THEN** the core reports `_photocase/tag-list.json`, which is unchanged, and the cloud drive still keeps that version
+- **THEN** the core names the tag `角色|原神` as what a version collides with, and reports no file as one that cannot be read
+- **AND** `_photocase/tag-list.json` is unchanged, and the cloud drive still keeps that version
 
 #### Scenario: one version cannot be added, and another can
 
 - **WHEN** the tag list holds only the tag `角色|原神`, the first other version holds the tag `角色|原神|胡桃`, and the second holds the tags `角色|原神` and `角色|鍾離`
-- **THEN** the tag list has the tags `角色|原神` and `角色|鍾離`, and the core reports `_photocase/tag-list.json`
+- **THEN** the tag list has the tags `角色|原神` and `角色|鍾離`, and the core names the tag `角色|原神` as what a version collides with
 - **AND** the cloud drive still keeps the first version, and no longer the second
 
 #### Scenario: two other versions
@@ -557,7 +558,7 @@ IF an other version of the settings, the tag list, a template, or a tag file is 
 
 ### Requirement: LIBRARY-22.1 A device's change to the restricted tags goes to its log first
 
-WHEN a device changes the restricted tags, by saving the rules or by saving a tag list that they follow (LIBRARY-17.2), the core SHALL give them the time of the change, or the time one millisecond after the one the settings state where the time of the change is not later than that, SHALL append to the device's log, in the line of that change (RECORDS-15.1) and before it writes the settings, a `restrictedTags` with that time as `changed`, the tags that became restricted as `added`, and the tags that stopped being restricted as `removed`, and SHALL write that time to the settings as `restrictedTagsChanged`.
+WHEN a device changes the restricted tags, by saving the rules or by saving a tag list that they follow (LIBRARY-17.2), the core SHALL give them the time of the change, or the time one millisecond after the one that the settings file states at that moment where the time of the change is not later than that, SHALL append to the device's log, in the line of that change (RECORDS-15.1) and before it writes the settings, a `restrictedTags` with that time as `changed`, the tags that the change added to the restricted tags that library had as `added`, and the tags that it took from them as `removed`, and SHALL write that time to the settings as `restrictedTagsChanged`.
 
 #### Scenario: one tag is restricted, and another no longer is
 
@@ -593,9 +594,9 @@ WHEN a device changes the restricted tags, by saving the rules or by saving a ta
 - **WHEN** the settings state the `restrictedTagsChanged` `2026-12-20T09:00:00.000Z`, and a library opened without naming a device restricts the tag `私人` at 10:00
 - **THEN** `私人` is a restricted tag, no log has a new line, and the `restrictedTagsChanged` is as it was
 
-### Requirement: LIBRARY-23.1 A newer change to the restricted tags in a log is applied to the settings
+### Requirement: LIBRARY-23.1 Every change to the restricted tags in a log is applied to the settings
 
-WHEN a library is brought up to date, the core SHALL take the changes to the restricted tags that the devices' logs hold, in the order of the times they gave (`changed`), those of the same time in the order of the code points of the devices' identifiers and then of the lines of the log, and for each one whose time is later than the time the settings state, where no time is before every time, SHALL add, after the restricted tags of the settings, each tag it made restricted whose path has the same names (TAGS-5.1) as none of them, SHALL remove each restricted tag whose path has the same names as one it stopped restricting, SHALL write the settings with that time, and SHALL log nothing.
+WHEN a library is brought up to date, the core SHALL take the changes to the restricted tags that the devices' logs hold, whatever time the settings state, in the order of the times they gave (`changed`), those of the same time in the order of the code points of the devices' identifiers and then of the lines of the log, and, taking two paths with the same names (TAGS-5.1) as one tag, SHALL remove each restricted tag that the last of the changes that name it stopped restricting, SHALL add, after the restricted tags of the settings and in the order of those changes, each tag that the last of the changes that name it made restricted and that the settings lack, SHALL leave every other restricted tag where it is, SHALL state the latest of those times as `restrictedTagsChanged` where it is later than the one the settings state, SHALL write the settings only where the restricted tags or that time changed, and SHALL log nothing.
 
 #### Scenario: another device's upload replaced the settings
 
@@ -604,20 +605,33 @@ WHEN a library is brought up to date, the core SHALL take the changes to the res
 - **AND** the `restrictedTagsChanged` of the settings is `2026-12-20T09:00:00.000Z`, and every other rule and field of the settings is as it was
 - **AND** no log has a new line, and bringing the library up to date a second time changes no file
 
+#### Scenario: the settings that replaced the file are the later ones
+
+- **WHEN** the `iPhone` restricted `私人` at 09:00 and the `MacBook` restricted `工作` at 10:00, which their logs hold, the settings are the `MacBook`'s, with the restricted tags `人物|家人` and `工作` and the `restrictedTagsChanged` 10:00, and the library is brought up to date
+- **THEN** the restricted tags are `人物|家人`, `工作`, `私人`, in this order, and the `restrictedTagsChanged` is still `2026-12-20T10:00:00.000Z`
+- **AND** bringing the library up to date a second time changes no file
+
 #### Scenario: several changes
 
-- **WHEN** the settings hold the restricted tags `人物|家人` and `分級|限制級` with the `restrictedTagsChanged` 08:00, and the logs hold changes that restricted `舊的` at 07:00, restricted `工作` and stopped restricting `分級|限制级` at 09:00, restricted `私人` and stopped restricting `工作` at 10:00, and restricted `工作` at 11:00
-- **THEN** the restricted tags are `人物|家人`, `私人`, `工作`, in this order, and the `restrictedTagsChanged` is `2026-12-20T11:00:00.000Z`
-
-#### Scenario: the same time
-
-- **WHEN** the settings state the `restrictedTagsChanged` 09:00:00.000, and a log holds a change of 09:00:00.000 to the restricted tags
-- **THEN** `_photocase/settings.json` is unchanged
+- **WHEN** the settings hold the restricted tags `人物|家人` and `分級|限制級` with the `restrictedTagsChanged` 08:00, and the logs hold changes that restricted `舊的` at 07:00, restricted `工作` and stopped restricting `分級|限制级` at 09:00, restricted `私人` and stopped restricting `工作` at 10:00, restricted `工作` at 11:00, and restricted `晚的` at 12:00
+- **THEN** the restricted tags are `人物|家人`, `舊的`, `私人`, `工作`, `晚的`, in this order, and the `restrictedTagsChanged` is `2026-12-20T12:00:00.000Z`
+- **AND** bringing the library up to date a second time changes no file
 
 #### Scenario: two devices at the same time
 
-- **WHEN** the settings hold the restricted tag `人物|家人` with the `restrictedTagsChanged` 08:00, the log of the `iPhone`, whose identifier comes first, holds a change of 09:00:00.000 that restricted `私人`, and the `MacBook`'s log holds one of 09:00:00.000 that stopped restricting `人物|家人`
-- **THEN** the restricted tags are `人物|家人` and `私人`
+- **WHEN** the settings hold the restricted tag `人物|家人` with the `restrictedTagsChanged` 08:00, the log of the `iPhone`, whose identifier comes first, holds a change of 09:00:00.000 that restricted `工作` and `相簿`, and the `MacBook`'s log holds one of 09:00:00.000 that restricted `私人` and stopped restricting `工作`
+- **THEN** the restricted tags are `人物|家人`, `相簿`, `私人`, in this order
+
+#### Scenario: a clock that is behind
+
+- **WHEN** the settings hold the restricted tag `人物|家人` with the `restrictedTagsChanged` 09:02, the `iPhone`'s log holds a line with the `time` 09:00 whose `restrictedTags` has the `changed` 09:05:00.001, restricted `私人`, and stopped restricting `工作`, and the `MacBook`'s log holds a line with the `time` 09:03 whose `restrictedTags` has the `changed` 09:03, restricted `工作`, and stopped restricting `私人`
+- **THEN** the restricted tags are `人物|家人` and `私人`, and the `restrictedTagsChanged` is `2026-12-20T09:05:00.001Z`
+
+#### Scenario: a save from an older copy
+
+- **WHEN** the settings hold the restricted tag `人物|家人`, the `MacBook` opens the library, the `iPhone` then restricts `私人` at 09:00, and the `MacBook` sets the restricted tags of the library it opened to `人物|家人` and `工作` at 10:00
+- **THEN** the `MacBook`'s line in the log has the `added` `工作` and nothing in `removed`
+- **AND** once the library is brought up to date, the restricted tags are `人物|家人`, `工作`, `私人`
 
 #### Scenario: a library without settings
 
