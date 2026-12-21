@@ -4,6 +4,8 @@
 
 A folder opened as a photo library: where its own files are, its organizing rules, and its templates. The rules for categories and tags are in `docs/specs/tags/spec.md`.
 
+Bringing a library up to date is one step that the app and the tool ask for (`docs/specs/records/spec.md`). The other versions of a file are the ones a cloud drive keeps beside it when two devices changed it before they synced.
+
 ## Requirements
 
 ### Requirement: LIBRARY-1.1 Any folder opens as a library
@@ -460,3 +462,89 @@ WHEN a tag list is saved in which a category or a tag was renamed, moved, merged
 
 - **WHEN** a library without settings has the tag `人物|家人`, the tag is renamed to `親人`, and the tag list is saved
 - **THEN** the core writes no settings
+
+### Requirement: LIBRARY-18.1 Two versions of the tag list become one
+
+WHEN a library is brought up to date and the cloud drive keeps other versions of the tag list, the core SHALL add to the tag list each category and tag of each other version that it lacks, as it adds those of a template (LIBRARY-13.1), SHALL leave the tag list as it is where a version cannot be added (LIBRARY-14.1), SHALL write the tag list only where something was added, and SHALL then remove the other versions.
+
+#### Scenario: each device added a tag
+
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "人物", "tags": ["家人", "朋友"]}]}`, the cloud drive keeps another version that holds `{"categories": [{"name": "人物", "tags": ["家人", "同事"]}, {"name": "地點", "color": "red", "icon": "mappin.and.ellipse", "tags": ["京都"]}]}`, and the library is brought up to date
+- **THEN** `人物` holds the tags `家人`, `朋友`, `同事`, in this order, and the top-level categories are `人物`, `地點`
+- **AND** `地點` has the colour `red` and the icon `mappin.and.ellipse`, and holds the tag `京都`
+- **AND** the library that was brought up to date has this tag list, and so has the folder when it is opened again
+- **AND** the cloud drive keeps no other version of the tag list, and at the moment the other version was removed, the file already held the tags `同事` and `京都`
+
+#### Scenario: what the tag list has stays as it is
+
+- **WHEN** `_photocase/tag-list.json` holds `{"x-note": "手動整理過", "categories": [{"name": "人物", "color": "orange", "x-sort": "manual", "tags": ["家人"]}, {"name": "地點"}], "pinned": ["人物|家人"]}`, and the other version holds `{"x-note": "另一台", "categories": [{"name": "地點", "color": "red"}, {"name": "人物", "color": "blue", "tags": ["朋友"]}], "pinned": ["地點"]}`
+- **THEN** the top-level categories are `人物`, `地點`, in this order, and `人物` holds the tags `家人`, `朋友`
+- **AND** `人物` has the colour `orange` and `x-sort` with the value `manual`, `地點` has no colour, the pin is `人物|家人`, and the file's `x-note` is `手動整理過`
+
+#### Scenario: one device renamed a tag
+
+- **WHEN** the tag list holds the tag `人物|親人`, which one device renamed from `家人`, and the other version holds the tags `人物|家人` and `人物|朋友`
+- **THEN** `人物` holds the tags `親人`, `家人`, `朋友`, in this order
+
+#### Scenario: a version that cannot be added
+
+- **WHEN** the tag list holds only the tag `角色|原神`, and the other version holds the tags `作品|原神` and `角色|原神|胡桃`
+- **THEN** `_photocase/tag-list.json` is unchanged, and the cloud drive keeps no other version of it
+
+#### Scenario: two other versions
+
+- **WHEN** the tag list holds the tag `人物|家人`, one other version holds the tags `人物|家人` and `人物|朋友`, and a second holds the tags `人物|家人` and `地點|京都`
+- **THEN** the tag list has the tags `人物|家人`, `人物|朋友`, `地點|京都`, and the cloud drive keeps neither version
+
+#### Scenario: the other version has nothing more
+
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "人物", "tags": ["家人", "朋友"]}],   "pinned": []}`, and the other version holds `{"categories": [{"name": "人物", "tags": ["朋友"]}]}`
+- **THEN** `_photocase/tag-list.json` is unchanged, and the cloud drive keeps no other version of it
+
+### Requirement: LIBRARY-19.1 Two versions of the settings become one
+
+WHEN a library is brought up to date and the cloud drive keeps other versions of the settings, the core SHALL keep every rule as the settings have it, SHALL add, after the restricted tags of the settings and in each version's order, each restricted tag of an other version whose path has the same names (TAGS-5.1) as none of them, SHALL write the settings only where a restricted tag was added, and SHALL then remove the other versions.
+
+#### Scenario: each device changed the settings
+
+- **WHEN** `_photocase/settings.json` holds `{"folderRule": "{yyyy}", "restrictedTags": ["分級|限制級"], "x-agent": 1}`, the cloud drive keeps another version that holds `{"folderRule": "{yyyy}/{mm}", "renaming": true, "restrictedTags": ["人物|家人", "分級|限制级", "私人"], "x-agent": 2}`, and the library is brought up to date
+- **THEN** the folder rule is `{yyyy}`, renaming is off, and the restricted tags are `分級|限制級`, `人物|家人`, `私人`, in this order
+- **AND** the library that was brought up to date has these rules, and so has the folder when it is opened again
+- **AND** the file's `x-agent` is 1
+- **AND** the cloud drive keeps no other version of the settings, and at the moment the other version was removed, the file already held the restricted tag `人物|家人`
+
+#### Scenario: the other version restricts nothing more
+
+- **WHEN** `_photocase/settings.json` holds `{"restrictedTags": ["分級|限制級"],   "folderRule": "{yyyy}"}`, and the other version holds `{"folderRule": "{yyyy}/{mm}", "restrictedTags": ["分級|限制級"]}`
+- **THEN** `_photocase/settings.json` is unchanged, and the cloud drive keeps no other version of it
+
+### Requirement: LIBRARY-20.1 Of two versions of a template, the file stays
+
+WHEN a library is brought up to date and the cloud drive keeps other versions of a template, the core SHALL leave the template as it is and SHALL remove the other versions.
+
+#### Scenario: a template saved on two devices
+
+- **WHEN** `_photocase/templates/旅行.json` holds a template with the tag `地點|京都`, the cloud drive keeps another version with the tag `地點|奈良`, and the library is brought up to date
+- **THEN** `_photocase/templates/旅行.json` is unchanged, and the template `旅行` has the tag `地點|京都` and no `地點|奈良`
+- **AND** the cloud drive keeps no other version of it
+
+### Requirement: LIBRARY-21.1 A version that cannot be read is kept and reported
+
+IF an other version of the settings, the tag list, a template, or a tag file is not valid JSON, or holds what the core would report in that file, THEN the core SHALL report the file it is a version of, SHALL take nothing from that version, and SHALL NOT remove it.
+
+#### Scenario: a version of the tag list
+
+- **WHEN** `_photocase/tag-list.json` holds the tag `人物|家人`, the cloud drive keeps one other version that holds `{"categories": [` and a second that holds the tags `人物|家人` and `人物|朋友`, and the library is brought up to date
+- **THEN** the core reports `_photocase/tag-list.json`
+- **AND** the tag list has the tags `人物|家人` and `人物|朋友`
+- **AND** the cloud drive still keeps the first version, and no longer the second
+
+#### Scenario: a version of the settings, and of a template
+
+- **WHEN** the cloud drive keeps another version of `_photocase/settings.json` that holds `{"renaming": "yes"}`, and another version of `_photocase/templates/旅行.json` that holds `not json`
+- **THEN** the core reports both files, leaves both unchanged, and the cloud drive still keeps both versions
+
+#### Scenario: a version of a tag file
+
+- **WHEN** `旅行/_photocase.json` holds a record for `IMG_0001.jpg` with the rating 5, and the cloud drive keeps another version that holds `{"records": [{"filename": "IMG_0001.jpg", "rating": 6}]}`
+- **THEN** the core reports `旅行/_photocase.json`, the record still has the rating 5, and the cloud drive still keeps that version

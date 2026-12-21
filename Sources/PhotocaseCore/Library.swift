@@ -10,6 +10,10 @@ public struct Library: Sendable {
     public private(set) var tagList: TagList
     /// The settings file's object as it was read or last written, or nil when the library has no settings file.
     private var settings: JSONObject?
+    /// The device this library was opened on, whose log takes its changes to records, or nil.
+    public internal(set) var device: Device? = nil
+    /// What the core asks about the cloud drive the library is in.
+    var cloudDrive: any CloudDrive = SystemCloudDrive()
 
     static let settingsFile = "_photocase/settings.json"
     static let tagListFile = "_photocase/tag-list.json"
@@ -56,8 +60,10 @@ public struct Library: Sendable {
     /// renamed, moved, merged, or deleted in `tagList`, and the settings are written when one of them changed. A
     /// change follows once, at the first save after it, whichever `Library` value of the folder saves it: a later
     /// save does not apply it again, through this value or another, whether it saves the value saved before, changed
-    /// further, or one read from `tagList` since.
-    public mutating func save(_ tagList: TagList) throws {
+    /// further, or one read from `tagList` since. The records follow the same changes (RECORDS-26.1, RECORDS-27.1),
+    /// with `time` as the time of the change; that part is not implemented yet.
+    @discardableResult
+    public mutating func save(_ tagList: TagList, at time: Date = Date()) throws -> TagListSaveReport {
         let pending = tagList.pendingChanges
         var restricted = rules.restrictedTags
         for change in pending {
@@ -77,6 +83,7 @@ public struct Library: Sendable {
             change.markApplied()
         }
         self.tagList = saved
+        return TagListSaveReport()
     }
 
     /// The names of the templates saved in this library.

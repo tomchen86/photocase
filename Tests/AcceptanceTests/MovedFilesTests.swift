@@ -1,0 +1,236 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// A record follows its file when the file was renamed or moved outside the app.
+@Suite struct MovedFilesTests {
+    let folder: TestFolder
+
+    init() throws {
+        folder = try TestFolder()
+    }
+
+    /// A record that must follow its file in every test, so a test that expects another record to stay where it
+    /// is also shows that the library was brought up to date.
+    func addControl() throws {
+        try folder.photo("對照/新名.jpg", bytes: 4321)
+        try folder.writeTagFile(in: "對照", [written("舊名.jpg", size: 4321, changed: at("08:00"), ["rating": 1])])
+    }
+
+    func controlFollowed(_ library: Library) throws -> Bool {
+        try library.values(of: "對照/新名.jpg") == RecordValues(rating: 1)
+    }
+
+    // MARK: - Another name in the folder
+
+    @Test func RECORDS_23_1_givesTheRecordToTheFileThatWasRenamed() throws {
+        try folder.photo("旅行/清水寺.jpg", bytes: 1200)
+        try folder.photo("旅行/IMG_0002.jpg", bytes: 1500)
+        try folder.writeTagFile(
+            in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["tags": ["地點|京都"]])])
+        var library = try folder.library(as: macBook)
+
+        let report = try library.bringUpToDate()
+
+        let expected = Record(
+            filename: "清水寺.jpg", size: 1200, values: RecordValues(tags: ["地點|京都"]), changed: at("09:00"))
+        #expect(try library.record(of: "旅行/清水寺.jpg") == expected)
+        #expect(folder.writtenRecords(in: "旅行").map { $0["filename"] as? String } == ["清水寺.jpg"])
+        #expect(try library.record(of: "旅行/IMG_0002.jpg") == nil)
+        #expect(report.notMoved.isEmpty)
+        #expect(!folder.hasLogs)
+    }
+
+    @Test func RECORDS_23_1_leavesTheRecordWhenTheOnlyFileOfThatSizeHasARecord() throws {
+        try addControl()
+        try folder.photo("旅行/清水寺.jpg", bytes: 1200)
+        try folder.writeTagFile(
+            in: "旅行",
+            [
+                written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4]),
+                written("清水寺.jpg", size: 1200, changed: at("09:00"), ["rating": 5]),
+            ]
+        )
+        let before = try #require(folder.data("旅行/_photocase.json"))
+        var library = try folder.library(as: macBook)
+
+        let report = try library.bringUpToDate()
+
+        #expect(try controlFollowed(library))
+        #expect(folder.data("旅行/_photocase.json") == before)
+        #expect(report.notMoved.isEmpty)
+    }
+
+    @Test func RECORDS_23_1_leavesARecordThatStatesNoSize() throws {
+        try addControl()
+        try folder.photo("旅行/清水寺.jpg", bytes: 1200)
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", changed: at("09:00"), ["rating": 4])])
+        let before = try #require(folder.data("旅行/_photocase.json"))
+        var library = try folder.library(as: macBook)
+
+        let report = try library.bringUpToDate()
+
+        #expect(try controlFollowed(library))
+        #expect(folder.data("旅行/_photocase.json") == before)
+        #expect(try library.record(of: "旅行/清水寺.jpg") == nil)
+        #expect(report.notMoved.isEmpty)
+    }
+
+    @Test func RECORDS_23_1_givesTheRecordToAFileThatIsNotDownloaded() throws {
+        try folder.photo("旅行/清水寺.jpg", bytes: 1200)
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(["旅行/清水寺.jpg"])
+        var library = try folder.library(as: macBook, in: drive)
+
+        try library.bringUpToDate()
+
+        let expected = Record(filename: "清水寺.jpg", size: 1200, values: RecordValues(rating: 4), changed: at("09:00"))
+        #expect(try library.record(of: "旅行/清水寺.jpg") == expected)
+    }
+
+    @Test func RECORDS_23_1_doesNotCountAFileWhoseNameStartsWithADot() throws {
+        try folder.photo("旅行/清水寺.jpg", bytes: 1200)
+        try folder.photo("旅行/.暫存.jpg", bytes: 1200)
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
+        var library = try folder.library(as: macBook)
+
+        let report = try library.bringUpToDate()
+
+        #expect(try library.values(of: "旅行/清水寺.jpg") == RecordValues(rating: 4))
+        #expect(folder.writtenRecords(in: "旅行").map { $0["filename"] as? String } == ["清水寺.jpg"])
+        #expect(report.notMoved.isEmpty)
+    }
+
+    // MARK: - Another folder
+
+    @Test func RECORDS_24_1_movesTheRecordToTheFolderTheFileWasMovedTo() throws {
+        try folder.photo("旅行/京都/IMG_0001.jpg", bytes: 1200)
+        try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["tags": ["地點|京都"]])])
+        var library = try folder.library(as: macBook)
+
+        let report = try library.bringUpToDate()
+
+        let expected = Record(
+            filename: "IMG_0001.jpg", size: 1200, values: RecordValues(tags: ["地點|京都"]), changed: at("09:00"))
+        #expect(try library.record(of: "旅行/京都/IMG_0001.jpg") == expected)
+        #expect(folder.tagFiles == ["_photocase.json", "旅行/京都/_photocase.json"])
+        #expect(folder.json("_photocase.json") != nil)
+        #expect(folder.writtenRecords().isEmpty)
+        #expect(report.notMoved.isEmpty)
+        #expect(!folder.hasLogs)
+    }
+
+    @Test func RECORDS_24_1_leavesTheRecordWhenTheFileElsewhereHasAnotherName() throws {
+        try addControl()
+        try folder.photo("旅行/清水寺.jpg", bytes: 1200)
+        try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
+        let before = try #require(folder.data("_photocase.json"))
+        var library = try folder.library(as: macBook)
+
+        let report = try library.bringUpToDate()
+
+        #expect(try controlFollowed(library))
+        #expect(folder.data("_photocase.json") == before)
+        #expect(try library.record(of: "旅行/清水寺.jpg") == nil)
+        #expect(report.notMoved.isEmpty)
+    }
+
+    @Test func RECORDS_24_1_leavesTheRecordWhenTheFileElsewhereHasARecord() throws {
+        try addControl()
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 3])])
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 5])])
+        let top = try #require(folder.data("_photocase.json"))
+        let travel = try #require(folder.data("旅行/_photocase.json"))
+        var library = try folder.library(as: macBook)
+
+        let report = try library.bringUpToDate()
+
+        #expect(try controlFollowed(library))
+        #expect(folder.data("_photocase.json") == top)
+        #expect(folder.data("旅行/_photocase.json") == travel)
+        #expect(report.notMoved.isEmpty)
+    }
+
+    @Test func RECORDS_24_1_prefersAFileInTheSameFolder() throws {
+        try folder.photo("封面.jpg", bytes: 1200)
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
+        var library = try folder.library(as: macBook)
+
+        let report = try library.bringUpToDate()
+
+        #expect(try library.values(of: "封面.jpg") == RecordValues(rating: 4))
+        #expect(try library.record(of: "旅行/IMG_0001.jpg") == nil)
+        #expect(folder.tagFiles == ["_photocase.json"])
+        #expect(report.notMoved.isEmpty)
+    }
+
+    // MARK: - More than one file could take the record
+
+    @Test func RECORDS_25_1_leavesAndReportsARecordThatTwoFilesInTheFolderCouldTake() throws {
+        try folder.photo("旅行/a.jpg", bytes: 1200)
+        try folder.photo("旅行/b.jpg", bytes: 1200)
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
+        let before = try #require(folder.data("旅行/_photocase.json"))
+        var library = try folder.library(as: macBook)
+
+        let report = try library.bringUpToDate()
+
+        #expect(report.notMoved.count == 1)
+        #expect(report.notMoved.first?.record == "旅行/IMG_0001.jpg")
+        #expect(Set(report.notMoved.first?.couldTake ?? []) == ["旅行/a.jpg", "旅行/b.jpg"])
+        #expect(folder.data("旅行/_photocase.json") == before)
+    }
+
+    @Test func RECORDS_25_1_leavesAndReportsARecordThatTwoFilesElsewhereCouldTake() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try folder.photo("備份/IMG_0001.jpg", bytes: 1200)
+        try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
+        let before = try #require(folder.data("_photocase.json"))
+        var library = try folder.library(as: macBook)
+
+        let report = try library.bringUpToDate()
+
+        #expect(report.notMoved.count == 1)
+        #expect(report.notMoved.first?.record == "IMG_0001.jpg")
+        #expect(Set(report.notMoved.first?.couldTake ?? []) == ["旅行/IMG_0001.jpg", "備份/IMG_0001.jpg"])
+        #expect(folder.data("_photocase.json") == before)
+        #expect(folder.tagFiles == ["_photocase.json"])
+    }
+
+    @Test func RECORDS_25_1_leavesAndReportsTwoRecordsThatCouldTakeOneFile() throws {
+        try folder.photo("旅行/清水寺.jpg", bytes: 1200)
+        try folder.writeTagFile(
+            in: "旅行",
+            [
+                written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4]),
+                written("IMG_0002.jpg", size: 1200, changed: at("09:00"), ["rating": 5]),
+            ]
+        )
+        let before = try #require(folder.data("旅行/_photocase.json"))
+        var library = try folder.library(as: macBook)
+
+        let report = try library.bringUpToDate()
+
+        #expect(Set(report.notMoved.map(\.record)) == ["旅行/IMG_0001.jpg", "旅行/IMG_0002.jpg"])
+        #expect(report.notMoved.count == 2)
+        #expect(report.notMoved.allSatisfy { $0.couldTake == ["旅行/清水寺.jpg"] })
+        #expect(folder.data("旅行/_photocase.json") == before)
+    }
+
+    @Test func RECORDS_25_1_reportsNothingWhenNoFileCouldTakeTheRecord() throws {
+        try addControl()
+        try folder.photo("旅行/清水寺.jpg", bytes: 1500)
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
+        let before = try #require(folder.data("旅行/_photocase.json"))
+        var library = try folder.library(as: macBook)
+
+        let report = try library.bringUpToDate()
+
+        #expect(try controlFollowed(library))
+        #expect(folder.data("旅行/_photocase.json") == before)
+        #expect(report.notMoved.isEmpty)
+    }
+}
