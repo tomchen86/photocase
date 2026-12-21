@@ -55,31 +55,6 @@ import Testing
         try body()
     }
 
-    @Test(arguments: [true, false])
-    func unreadableFolderFollowsAfterReopening(onSave: Bool) throws {
-        defer { try? FileManager.default.removeItem(at: root) }
-        var library = try setup()
-        let nested: PhotoPath = "b/nested/IMG_3.jpg"
-        try FileManager.default.createDirectory(
-            at: folder.appendingPathComponent("b/nested"), withIntermediateDirectories: true)
-        try Data([3]).write(to: folder.appendingPathComponent(nested.path))
-        try library.change([nested], at: time) { _, values in values.tags = ["人物|乙"] }
-        let list = try renamed(library)
-        try withPermissions(0, on: "b") {
-            let report = try library.save(list, at: time)
-            #expect(report.unreadable == ["b/_photocase.json"])
-        }
-        var reopened = try Library.open(folder, as: library.device)
-        #expect(try reopened.record(of: second)?.values.tags == ["人物|乙"])
-        if onSave { try reopened.save(reopened.tagList) } else { try reopened.bringUpToDate() }
-        #expect(reopened.rules.restrictedTags == ["人物|甲"])
-        #expect(try reopened.record(of: second)?.values.tags == reopened.rules.restrictedTags)
-        #expect(try reopened.record(of: nested)?.values.tags == reopened.rules.restrictedTags)
-        try reopened.bringUpToDate()
-        #expect(try reopened.record(of: second)?.values.tags == ["人物|甲"])
-        #expect(try reopened.record(of: first)?.values.tags == ["人物|丙"])
-    }
-
     @Test func aRetriedSaveFollowsTheRenamesOnce() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         var library = try setup()
@@ -94,23 +69,6 @@ import Testing
         try library.save(list, at: time.addingTimeInterval(60))
         #expect(try library.record(of: first)?.values.tags == ["人物|丙"])
         #expect(try library.record(of: second)?.values.tags == ["人物|甲"])
-        #expect(try library.loggedChanges().count == count + 1)
-    }
-
-    @Test func retryRetainsUnreadableFoldersIfTagListWriteFailed() throws {
-        defer { try? FileManager.default.removeItem(at: root) }
-        var library = try setup()
-        let list = try renamed(library)
-        let count = try library.loggedChanges().count
-        try withPermissions(0, on: "b") {
-            try withPermissions(0o555, on: "_photocase") {
-                #expect(throws: (any Error).self) { try library.save(list, at: time) }
-            }
-        }
-        #expect(try library.loggedChanges().count == count + 1)
-        try library.save(list)
-        #expect(try library.record(of: second)?.values.tags == ["人物|甲"])
-        #expect(library.rules.restrictedTags == ["人物|甲"])
         #expect(try library.loggedChanges().count == count + 1)
     }
 

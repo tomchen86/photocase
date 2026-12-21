@@ -79,17 +79,12 @@ public struct Library: Sendable {
         var pending: [TagListChange] = []
         var interrupted: [TagListChange] = []
         var committed: [String: LoggedChange] = [:]
-        var deferred = try DeferredFollow.read(readObject(Self.tagListFile))
-        var queued = Set(deferred.map(\.id))
         for edit in tagList.changes {
             switch edit.progress {
             case .pending: pending.append(edit)
-            case .logged(let change, let waiting):
+            case .logged(let change):
                 interrupted.append(edit)
-                if committed.updateValue(change, forKey: change.id) == nil {
-                    // The log can succeed before the tag list carrying the deferred edits reaches disk.
-                    deferred += waiting.filter { queued.insert($0.id).inserted }
-                }
+                committed[change.id] = change
             case .applied: continue
             }
         }
@@ -105,23 +100,16 @@ public struct Library: Sendable {
         let restricted = pending.reduce(rules.restrictedTags) { TagList.follow($0, $1.moves).paths }
         let tagMoves = pending.map { $0.moves.filter { !$0.isCategory } }.filter { !$0.isEmpty }
         let needsSettings = restricted != rules.restrictedTags
-        let needFolders = !tagMoves.isEmpty || !retryPhotos.isEmpty || !deferred.isEmpty
+        let needFolders = !tagMoves.isEmpty || !retryPhotos.isEmpty
         let snapshot = needFolders ? try PhotoFolders(in: self) : nil
         var settings = needsSettings ? try Settings(in: self) : nil
-        var newWork: [DeferredFollow] = []
         var entries: [LoggedRecord] = []
         var delta: LoggedRestrictedTags?
         if snapshot != nil || (needsSettings && device != nil) {
             let logs = try DeviceLogs(in: self)
             if let snapshot {
                 if !retryPhotos.isEmpty { snapshot.replay(logs, only: retryPhotos) }
-                deferred = try snapshot.finish(deferred, in: self, replaying: logs)
                 entries = try snapshot.followTags(tagMoves, logs: logs, at: time)
-                if !tagMoves.isEmpty {
-                    newWork = snapshot.unreadableTargets.map {
-                        DeferredFollow(id: UUID(), file: $0, time: time.timestamp, moves: tagMoves)
-                    }
-                }
             }
             if device != nil {
                 delta = settings?.change(from: rules.restrictedTags, to: restricted, logs: logs, at: time)
@@ -130,10 +118,9 @@ public struct Library: Sendable {
 
         var saved = tagList
         saved.changes = []
-        try DeferredFollow.write(deferred + newWork, into: &saved.root.extras)
         let change = try log(entries, restrictions: delta, at: time)
         if let change {
-            for edit in pending { edit.didLog(change, waiting: newWork) }
+            for edit in pending { edit.didLog(change) }
         }
         try writeTagListIfChanged(saved)
         if var settings {

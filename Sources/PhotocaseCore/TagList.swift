@@ -291,7 +291,7 @@ enum Location {
 }
 
 /// One category or tag that a change gave a new path, or none when it was deleted.
-struct PathMove: Sendable, Codable {
+struct PathMove: Sendable {
     var from: [String]
     var to: [String]?
     var isCategory = false
@@ -328,7 +328,7 @@ final class TagListChange: Sendable {
     let moves: [PathMove]
     enum State {
         case pending
-        case logged(LoggedChange, [DeferredFollow])
+        case logged(LoggedChange)
         case applied
     }
 
@@ -340,8 +340,8 @@ final class TagListChange: Sendable {
 
     var progress: State { state.withLock { $0 } }
 
-    func didLog(_ change: LoggedChange, waiting: [DeferredFollow]) {
-        state.withLock { $0 = .logged(change, waiting) }
+    func didLog(_ change: LoggedChange) {
+        state.withLock { $0 = .logged(change) }
     }
 
     func markApplied() {

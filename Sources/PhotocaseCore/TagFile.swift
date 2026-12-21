@@ -144,15 +144,6 @@ struct TagFile {
     private var baseline: JSONObject?
     private var dirty = false
 
-    // Written atomically with the records so a failed cleanup of the tag list cannot repeat a rename.
-    var lastFollowed: String? {
-        get { try? extras["lastFollowedChange"]?.stringValue() }
-        set {
-            extras["lastFollowedChange"] = newValue.map(JSONValue.string)
-            dirty = true
-        }
-    }
-
     init() {}
 
     init(json: JSONObject) throws {

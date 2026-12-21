@@ -76,7 +76,6 @@ final class PhotoFolder {
 struct PhotoFolders {
     private(set) var folders: [String: PhotoFolder] = [:]
     private(set) var unreadable: [String] = []
-    private(set) var inaccessibleDirectories = Set<String>()
 
     var ordered: [PhotoFolder] { folders.values.sorted { $0.path < $1.path } }
 
@@ -88,17 +87,8 @@ struct PhotoFolders {
         while let path = pending.popLast() {
             let directory = library.folder.appendingPathComponent(path, isDirectory: true)
             let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
-            let files: [URL]
-            do {
-                files = try FileManager.default.contentsOfDirectory(
-                    at: directory, includingPropertiesForKeys: Array(keys))
-            } catch CocoaError.fileReadNoPermission where !path.isEmpty {
-                let file = TagFile.path(in: path)
-                if photos != nil { throw LibraryError.unreadable(file: file) }
-                unreadable.append(file)
-                inaccessibleDirectories.insert(path)
-                continue
-            }
+            let files = try FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: Array(keys))
             if wanted?.contains(path) != false {
                 do {
                     // An ordinary file with a case variant of the reserved name must never be replaced.
