@@ -19,6 +19,7 @@ Nothing yet.
 - **Release**: on the App Store for Mac, iPhone, and iPad, in Traditional Chinese and English. It waits until the rebuilt app holds up in daily use.
 - **Tags written into the photo files**: an optional background step that copies tags into the photos, so other apps see them. It waits until the writer has proven safe on the owner's own libraries.
 - **New features**: saved filters, filter counts that follow the other conditions, filters for what is missing, and more of Apple Photos' interactions. They wait for the rebuild.
+- **Google Drive libraries on iPhone and iPad**: undecided. The folder picker on iPhone and iPad cannot open a folder in Google Drive, so the app would sign in to Google Drive and read and write the library through Google's API. It waits for the rebuild, and the owner decides then whether to build it.
 - **Windows and Android**: undecided. Starting them is when the core's language is decided again: Swift or Rust.
 
 ## Not doing
