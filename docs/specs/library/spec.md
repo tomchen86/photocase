@@ -369,9 +369,9 @@ IF a template is read by a name that no template of the library has, THEN the co
 - **WHEN** the template `旅行` is read in a library whose only template is `我的收藏`
 - **THEN** the core reports that the library has no template `旅行`, and writes nothing
 
-### Requirement: LIBRARY-17.1 Restricted tags follow what they name
+### Requirement: LIBRARY-17.2 Restricted tags follow what they name
 
-WHEN a tag list is saved in which a category or a tag was renamed, moved, merged into another, or deleted since the library opened the tag list or last saved it, the core SHALL change each restricted tag in the settings that names it, or anything inside it, to the new path, SHALL keep only the earliest of the restricted tags that then name the same category or tag, SHALL remove the restricted tags of what was deleted, SHALL leave every other restricted tag as it is written, and SHALL write the settings only when a restricted tag changed.
+WHEN a tag list is saved in which a category or a tag was renamed, moved, merged into another, or deleted, and no earlier save, through any library value, applied that change, the core SHALL change each restricted tag in the settings that names it, or anything inside it, to the new path, SHALL keep only the earliest of the restricted tags that then name the same category or tag, SHALL remove the restricted tags of what was deleted, SHALL leave every other restricted tag as it is written, and SHALL write the settings only when a restricted tag changed.
 
 #### Scenario: a restricted tag is renamed
 
@@ -430,6 +430,16 @@ WHEN a tag list is saved in which a category or a tag was renamed, moved, merged
 - **WHEN** the restricted tag is `分級|限制級`, the tag is renamed to `R18` and the tag list is saved, a tag `限制級` is then added to `分級` and the tag list is saved, the restricted tags are set to `分級|R18` and `分級|限制級`, a tag `朋友` is then added to `人物`, and the tag list is saved
 - **THEN** the restricted tags are `分級|R18` and `分級|限制級`, also after the folder is opened again
 - **AND** this holds whether each change is made to the tag list that was saved before or to the one the library has after the save
+
+#### Scenario: a change saved through a library opened after it
+
+- **WHEN** the restricted tag is `分級|限制級`, the tag is renamed to `R18` in the tag list a library has, the folder is opened again as a second library, and the second library saves that tag list
+- **THEN** the restricted tag is `分級|R18`, also after the folder is opened again
+
+#### Scenario: a change one library saved is not applied again by another
+
+- **WHEN** the restricted tag is `分級|限制級`, the tag is renamed to `R18` and a library saves the tag list, a tag `限制級` is then added to `分級` and the library saves the tag list, the restricted tags are set to `分級|R18` and `分級|限制級`, the folder is opened again as a second library, a tag `朋友` is then added to `人物` in the same tag list, and the second library saves it
+- **THEN** the restricted tags are `分級|R18` and `分級|限制級`, also after the folder is opened again
 
 #### Scenario: deleted and saved, then added and restricted again
 

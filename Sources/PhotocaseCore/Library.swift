@@ -24,9 +24,10 @@ public struct Library: Sendable {
     }
 
     /// Changes the tag list and writes it. The restricted tags in the settings follow each category and tag that was
-    /// renamed, moved, merged, or deleted in `tagList` since this library opened its tag list or last saved one, and
-    /// the settings are written when one of them changed. A change follows once: a later save does not apply it
-    /// again, whether it saves the value saved before, changed further, or one read from `tagList` since.
+    /// renamed, moved, merged, or deleted in `tagList`, and the settings are written when one of them changed. A
+    /// change follows once, at the first save after it, whichever `Library` value of the folder saves it: a later
+    /// save does not apply it again, through this value or another, whether it saves the value saved before, changed
+    /// further, or one read from `tagList` since.
     public mutating func save(_ tagList: TagList) throws {
     }
 
