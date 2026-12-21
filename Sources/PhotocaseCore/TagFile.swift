@@ -214,13 +214,15 @@ struct TagFile {
                 latest = nil
             }
             if latest != baseline {
-                guard let latest else { throw CocoaError(.fileNoSuchFile) }
+                guard let latest else { throw LibraryError.concurrentChange(file: path) }
                 let old = try baseline.map(Self.init(json:)) ?? TagFile()
                 var merged = try Library.parse(path) { try TagFile(json: latest) }
                 for name in names + old.names.filter({ entries[$0] == nil }) {
                     guard old[name]?.json != self[name]?.json else { continue }
                     // Never resolve a concurrent edit to the same record by overwriting it.
-                    guard old[name]?.json == merged[name]?.json else { throw CocoaError(.fileWriteFileExists) }
+                    guard old[name]?.json == merged[name]?.json else {
+                        throw LibraryError.concurrentChange(file: path)
+                    }
                     merged[name] = self[name]
                 }
                 for (key, value) in extras.entries where old.extras[key] != value {

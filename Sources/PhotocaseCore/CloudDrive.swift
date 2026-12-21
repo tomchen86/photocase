@@ -97,11 +97,11 @@ extension Library {
         }
         do {
             if let coordinationError { throw coordinationError }
-            guard let result else { throw LibraryError.notDownloaded(file: file) }
+            guard let result else { throw CocoaError(.fileReadUnknown) }
             return try result.get()
         } catch CocoaError.fileReadNoPermission, CocoaError.fileReadUnsupportedScheme {
             throw LibraryError.unreadable(file: file)
-        } catch {
+        } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile, POSIXError.ENOENT {
             throw LibraryError.notDownloaded(file: file)
         }
     }

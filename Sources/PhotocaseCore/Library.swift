@@ -230,8 +230,10 @@ public enum LibraryError: Error, Equatable, Sendable {
     /// rules for names. `file` is its path inside the library, such as `_photocase/settings.json`.
     /// This also covers a path through a link or a metadata file that is not a regular file.
     case unreadable(file: String)
-    /// The provider could not supply a library file during a coordinated read.
+    /// A library file was missing during a coordinated read.
     case notDownloaded(file: String)
+    /// The tag file disappeared or another writer changed the same record before the write.
+    case concurrentChange(file: String)
     /// The folder already has settings or a tag list, so no library is created there from a template.
     case alreadyALibrary
     /// A template's name cannot be empty, be only white space, start with `.`, or contain `/`.
