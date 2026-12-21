@@ -558,7 +558,7 @@ IF an other version of the settings, the tag list, a template, or a tag file is 
 
 ### Requirement: LIBRARY-22.1 A device's change to the restricted tags goes to its log first
 
-WHEN a device changes the restricted tags, by saving the rules or by saving a tag list that they follow (LIBRARY-17.2), the core SHALL give them the time of the change, or the time one millisecond after the one that the settings file states at that moment where the time of the change is not later than that, SHALL append to the device's log, in the line of that change (RECORDS-15.1) and before it writes the settings, a `restrictedTags` with that time as `changed`, the tags that the change added to the restricted tags that library had as `added`, and the tags that it took from them as `removed`, and SHALL write that time to the settings as `restrictedTagsChanged`.
+WHEN a device changes the restricted tags, by saving the rules or by saving a tag list that they follow (LIBRARY-17.2), the core SHALL give them the time of the change, or the time one millisecond after the latest of the one that the settings file states at that moment and the times (`changed`) of the changes to the restricted tags that the logs hold, where the time of the change is not later than that, SHALL append to the device's log, in the line of that change (RECORDS-15.1) and before it writes the settings, a `restrictedTags` with that time as `changed`, the tags that the change added to the restricted tags that library had as `added`, and the tags that it took from them as `removed`, and SHALL write that time to the settings as `restrictedTagsChanged`.
 
 #### Scenario: one tag is restricted, and another no longer is
 
@@ -571,6 +571,12 @@ WHEN a device changes the restricted tags, by saving the rules or by saving a ta
 
 - **WHEN** the settings state the `restrictedTagsChanged` `2026-12-20T09:05:00.000Z`, and a device changes the restricted tags at 09:00:00.000 by its own clock, and again at 09:30:00.000
 - **THEN** the `changed` of the two lines are `2026-12-20T09:05:00.001Z` and `2026-12-20T09:30:00.000Z`, and the settings state the second
+
+#### Scenario: a logged change later than the settings
+
+- **WHEN** the settings hold the restricted tag `人物|家人` with the `restrictedTagsChanged` 08:00, the `iPhone`'s log holds a change that restricted `私人` at 08:50 and one that stopped restricting it at 09:00, and the `MacBook` restricts `私人` at 08:30 by its own clock
+- **THEN** the `MacBook`'s line has the `changed` `2026-12-20T09:00:00.001Z`
+- **AND** once the library is brought up to date, the restricted tags are `人物|家人` and `私人`
 
 #### Scenario: another rule changes
 
@@ -611,6 +617,11 @@ WHEN a library is brought up to date, the core SHALL take the changes to the res
 - **THEN** the restricted tags are `人物|家人`, `工作`, `私人`, in this order, and the `restrictedTagsChanged` is still `2026-12-20T10:00:00.000Z`
 - **AND** bringing the library up to date a second time changes no file
 
+#### Scenario: the settings are later than every logged change
+
+- **WHEN** the settings hold `人物|家人` with the `restrictedTagsChanged` 11:00, because the `MacBook`'s settings arrived before its log, and the `iPhone`'s log holds a change that restricted `私人` at 09:00
+- **THEN** the restricted tags are `人物|家人` and `私人`, and the `restrictedTagsChanged` is still `2026-12-20T11:00:00.000Z`
+
 #### Scenario: several changes
 
 - **WHEN** the settings hold the restricted tags `人物|家人` and `分級|限制級` with the `restrictedTagsChanged` 08:00, and the logs hold changes that restricted `舊的` at 07:00, restricted `工作` and stopped restricting `分級|限制级` at 09:00, restricted `私人` and stopped restricting `工作` at 10:00, restricted `工作` at 11:00, and restricted `晚的` at 12:00
@@ -629,8 +640,8 @@ WHEN a library is brought up to date, the core SHALL take the changes to the res
 
 #### Scenario: a save from an older copy
 
-- **WHEN** the settings hold the restricted tag `人物|家人`, the `MacBook` opens the library, the `iPhone` then restricts `私人` at 09:00, and the `MacBook` sets the restricted tags of the library it opened to `人物|家人` and `工作` at 10:00
-- **THEN** the `MacBook`'s line in the log has the `added` `工作` and nothing in `removed`
+- **WHEN** the settings hold the restricted tag `人物|家人`, the `MacBook` opens the library, the `iPhone` then restricts `私人` at 09:00, and the `MacBook` sets the restricted tags of the library it opened to `人物|家人` and `工作` at 08:30 by its own clock
+- **THEN** the `MacBook`'s line in the log has the `added` `工作` and nothing in `removed` and the `changed` `2026-12-20T09:00:00.001Z`
 - **AND** once the library is brought up to date, the restricted tags are `人物|家人`, `工作`, `私人`
 
 #### Scenario: a library without settings
