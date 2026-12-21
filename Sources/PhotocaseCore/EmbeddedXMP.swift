@@ -20,7 +20,9 @@ enum EmbeddedXMP {
         if data.starts(with: "GIF89a".utf8) || data.starts(with: "GIF87a".utf8) {
             return try gif(&data)
         }
-        if data.dropFirst(4).starts(with: "ftyp".utf8) || data.dropFirst(4).starts(with: "moov".utf8) {
+        if ["ftyp", "moov", "wide", "free", "mdat"].contains(
+            String(decoding: data.dropFirst(4).prefix(4), as: UTF8.self))
+        {
             return try movieOrHEIC(data)
         }
         return nil
@@ -51,7 +53,11 @@ enum EmbeddedXMP {
             _ = try chunk.cString()  // Language
             _ = try chunk.cString()  // Translated keyword
             if compressed == 0 { return chunk }
-            if compressed == 1 { return try (chunk as NSData).decompressed(using: .zlib) as Data }
+            if compressed == 1 {
+                // PNG wraps raw DEFLATE in a zlib header and Adler-32 trailer.
+                guard chunk.count > 6 else { throw UnexpectedContent() }
+                return try (chunk.dropFirst(2).dropLast(4) as NSData).decompressed(using: .zlib) as Data
+            }
         }
         return nil
     }

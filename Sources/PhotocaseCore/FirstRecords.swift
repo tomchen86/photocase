@@ -61,10 +61,13 @@ private final class XMPReader: NSObject, XMLParserDelegate {
 
     private var namespaces: [String: [String]] = [:]
     private var elements: [(property: Property?, text: String, preferred: Bool)] = []
+    private var rdfDepth: Int?
+    private var descriptionDepth: Int?
     private var fields: [Property: [String]] = [:]
 
     static func read(_ data: Data) -> RecordValues? {
-        let parser = XMLParser(data: data)
+        guard let end = data.lastIndex(where: { $0 != 0 }) else { return nil }
+        let parser = XMLParser(data: data[...end])
         let reader = XMPReader()
         parser.delegate = reader
         parser.shouldProcessNamespaces = true
@@ -115,8 +118,12 @@ private final class XMPReader: NSObject, XMLParserDelegate {
         _ parser: XMLParser, didStartElement name: String, namespaceURI: String?,
         qualifiedName: String?, attributes: [String: String]
     ) {
-        var property = Property(name, in: namespaceURI)
-        if namespaceURI == Self.rdf, name == "Description" {
+        let depth = elements.count
+        var property: Property?
+        if namespaceURI == Self.rdf, name == "RDF", rdfDepth == nil, depth <= 1 {
+            rdfDepth = depth
+        } else if namespaceURI == Self.rdf, name == "Description", rdfDepth == depth - 1 {
+            descriptionDepth = depth
             for (key, value) in attributes {
                 let parts = key.split(separator: ":", maxSplits: 1)
                 guard parts.count == 2, let uri = namespaces[String(parts[0])]?.last,
@@ -124,7 +131,9 @@ private final class XMPReader: NSObject, XMLParserDelegate {
                 else { continue }
                 add(value, to: field)
             }
-        } else if namespaceURI == Self.rdf, name == "li", elements.count >= 2 {
+        } else if descriptionDepth == depth - 1 {
+            property = Property(name, in: namespaceURI)
+        } else if namespaceURI == Self.rdf, name == "li", descriptionDepth == depth - 3 {
             property = elements[elements.count - 2].property
         }
         elements.append((property, "", attributes["xml:lang"] == "x-default"))
@@ -142,7 +151,10 @@ private final class XMPReader: NSObject, XMLParserDelegate {
     func parser(
         _ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?
     ) {
-        guard let element = elements.popLast(), let property = element.property else { return }
+        guard let element = elements.popLast() else { return }
+        if elements.count == descriptionDepth { descriptionDepth = nil }
+        if elements.count == rdfDepth { rdfDepth = nil }
+        guard let property = element.property else { return }
         add(element.text, to: property, preferred: element.preferred)
     }
 }
