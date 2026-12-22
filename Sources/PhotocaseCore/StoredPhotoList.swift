@@ -211,16 +211,33 @@ extension Playback {
 // MARK: - Times
 
 extension LocalTime {
-    /// The date and the time that a clock in a time zone shows at a moment. Nil where `init(text:)` would not read it
-    /// again, as in a year after 9999: a video can state any moment, and one such date would spoil the whole list.
+    /// The date and the time that a clock in a time zone shows at a moment. Nil outside the years 1 to 9999: a video can
+    /// state any moment, and `init(text:)` could not read such a date again, nor with it the whole list.
     init?(_ moment: Date, in zone: TimeZone = .current) {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        let parts = calendar.dateComponents([.era, .year, .month, .day, .hour, .minute, .second], from: moment)
+        let shown = moment.addingTimeInterval(TimeInterval(zone.secondsFromGMT(for: moment)) + Self.shift)
+        let parts = Self.calendar.dateComponents(
+            [.era, .year, .month, .day, .hour, .minute, .second], from: shown)
         self.init(
-            year: parts.year ?? 0, month: parts.month ?? 0, day: parts.day ?? 0, hour: parts.hour ?? 0,
-            minute: parts.minute ?? 0, second: parts.second ?? 0)
-        guard parts.era == 1, LocalTime(text: text) == self else { return nil }
+            year: (parts.year ?? 0) - Self.shiftedYears, month: parts.month ?? 0, day: parts.day ?? 0,
+            hour: parts.hour ?? 0, minute: parts.minute ?? 0, second: parts.second ?? 0)
+        guard parts.era == 1, (1...9999).contains(year) else { return nil }
+    }
+
+    /// The moment at which a clock in UTC shows this time.
+    var momentInUTC: Date? {
+        let parts = DateComponents(
+            year: year + Self.shiftedYears, month: month, day: day, hour: hour, minute: minute, second: second)
+        return Self.calendar.date(from: parts)?.addingTimeInterval(-Self.shift)
+    }
+
+    /// Before October 1582 the system's calendar is the Julian one, whose days have other dates than those that files
+    /// state (ISO 8601). The Gregorian one repeats itself every 400 years, so all dates are looked up 2000 years later.
+    private static let shiftedYears = 2000
+    private static let shift = TimeInterval(5 * 146_097 * 86_400)
+    private static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
     }
 
     /// Reads the first 19 characters of `2026-08-14T23:30:05`, or of `2026:08:14 23:30:05` as EXIF writes it. Nil for

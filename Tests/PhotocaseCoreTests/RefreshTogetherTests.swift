@@ -48,6 +48,24 @@ import Testing
         #expect(record.size == items["舊/a.jpg"]?.size)
     }
 
+    /// The app gives a tag once the refresh has listed the folders, and before it takes the photo's first record from the
+    /// file. `other` has a record already in the second case, so that there is a tag file from the start.
+    @Test(arguments: [false, true])
+    func doesNotFailWhereAPhotoGetsATagBeforeItsFirstRecord(withATagFile: Bool) async throws {
+        try put("tagged.jpg", at: "a.jpg")
+        let app = try Library.open(root, as: Device(id: "app", name: "app"))
+        if withATagFile {
+            try put("plain.jpg", at: "other.jpg")
+            try app.change(["other.jpg"]) { $1.rating = 3 }
+        }
+        let items = try await refresh {
+            _ = try? app.change(["a.jpg"]) { $1.tags = ["地點|京都"] }
+        }
+        #expect(items["a.jpg"]?.record == .values(RecordValues(tags: ["地點|京都"])))
+        #expect(try app.record(of: "a.jpg")?.values == RecordValues(tags: ["地點|京都"]))
+        if withATagFile { #expect(items["other.jpg"]?.record == .values(RecordValues(rating: 3))) }
+    }
+
     /// A photo without its records could show what its restricted tags hide.
     @Test func keepsTheRecordsOfAFolderThatIsMovedAwayMeanwhile() async throws {
         try put("tagged.jpg", at: "舊/a.jpg")

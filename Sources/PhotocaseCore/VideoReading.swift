@@ -162,7 +162,7 @@ enum VideoFile {
             break
         }
 
-        let stated = try await texts(.commonKeyCreationDate).lazy.compactMap(LocalTime.init(ofVideo:)).first
+        let stated = try await texts(.commonKeyCreationDate).lazy.compactMap { LocalTime(ofVideo: $0) }.first
         let moment = try await created?.load(.dateValue)
         return FileReading(facts: facts, taken: stated ?? moment.flatMap { LocalTime($0) })
     }
@@ -237,15 +237,11 @@ private actor Places {
 extension LocalTime {
     /// Reads a video's date with its time zone: `2026-08-14T23:30:00+0900` is what a clock at that place showed. One in
     /// UTC becomes the time of this device.
-    fileprivate init?(ofVideo text: String) {
+    init?(ofVideo text: String, in zone: TimeZone = .current) {
         guard let time = LocalTime(text: text) else { return nil }
         self = time
         guard text.hasSuffix("Z") else { return }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        let parts = DateComponents(
-            year: year, month: month, day: day, hour: hour, minute: minute, second: second)
-        guard let moment = calendar.date(from: parts), let here = LocalTime(moment) else { return nil }
+        guard let moment = momentInUTC, let here = LocalTime(moment, in: zone) else { return nil }
         self = here
     }
 }

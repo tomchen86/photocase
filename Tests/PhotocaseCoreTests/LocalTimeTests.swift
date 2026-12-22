@@ -38,17 +38,31 @@ import Testing
         #expect(LocalTime(moment, in: tokyo)?.text == "1970-01-01T09:00:00")
     }
 
-    /// Written, such a time could not be read again, and with it the whole photo list. The second one is 29 February
-    /// 1500, which the system's calendar has: before 1582 it is the Julian one.
-    @Test(arguments: [-62_135_769_601, -14_825_894_400, 253_402_300_800, 0x1p62])
-    func isNilWhereItsTextCouldNotBeRead(seconds: Double) {
+    /// Written, such a time could not be read again, and with it the whole photo list.
+    @Test(arguments: [-0x1p62, -200_000_000_000, -62_135_596_801, 253_402_300_800, 0x1p62])
+    func isNilOutsideTheYearsThatCanBeWritten(seconds: Double) {
         #expect(LocalTime(Date(timeIntervalSince1970: seconds), in: .gmt) == nil)
     }
 
-    @Test(arguments: [(-62_135_769_600, "0001-01-01T00:00:00"), (253_402_300_799, "9999-12-31T23:59:59")])
-    func readsWhatItWritesOfTheFirstAndTheLastYear(seconds: Double, text: String) throws {
-        let time = try #require(LocalTime(Date(timeIntervalSince1970: seconds), in: .gmt))
+    /// The third is 29 February 1500 in the system's calendar, which is the Julian one before 1582.
+    @Test(arguments: [
+        (-62_135_596_800, "0001-01-01T00:00:00"), (253_402_300_799, "9999-12-31T23:59:59"),
+        (-14_825_894_400, "1500-03-10T00:00:00"), (-12_219_292_801, "1582-10-14T23:59:59"),
+    ])
+    func readsWhatItWritesOfAnOldAndOfALateMoment(seconds: Double, text: String) throws {
+        let moment = Date(timeIntervalSince1970: seconds)
+        let time = try #require(LocalTime(moment, in: .gmt))
         #expect(time.text == text)
         #expect(LocalTime(text: text) == time)
+        #expect(time.momentInUTC == moment)
+    }
+
+    @Test(arguments: [
+        ("2026-08-14T23:30:05Z", "2026-08-15T01:30:05"), ("2026-08-14T23:30:05+0900", "2026-08-14T23:30:05"),
+        ("1500-02-28T23:00:00Z", "1500-03-01T01:00:00"),
+    ])
+    func turnsAVideosDateInUTCIntoTheTimeOfTheDevice(text: String, here: String) throws {
+        let zone = try #require(TimeZone(secondsFromGMT: 7200))
+        #expect(LocalTime(ofVideo: text, in: zone)?.text == here)
     }
 }
