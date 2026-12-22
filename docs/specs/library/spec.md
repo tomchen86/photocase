@@ -849,9 +849,9 @@ WHEN an undo gives a record back a tag that the undone change had replaced (RECO
 
 #### Scenario: a restriction that the library which undoes the change lacks
 
-- **WHEN** a save of the tag list renamed `分級|限制級`, which a record has, to `R18`, no tag was restricted, the `MacBook` opens the library, the `iPhone` then restricts `分級|R18`, which its log holds and the settings hold or have lost, and the `MacBook` undoes the rename
+- **WHEN** the restricted tag is `人物|家人`, a save of the tag list renamed `分級|限制級`, which a record has, to `R18`, the `MacBook` opens the library, the `iPhone` then also restricts `分級|R18`, which its log holds and the settings hold or have lost, and the `MacBook` undoes the rename
 - **THEN** `分級|限制級` is restricted, in that library and in the folder when it is opened again
-- **AND** once the library is brought up to date, the restricted tags are `分級|R18` and `分級|限制級`, in any order
+- **AND** once the library is brought up to date, the restricted tags are `人物|家人`, `分級|R18`, and `分級|限制級`, in any order
 
 #### Scenario: a restriction that only the library which undoes the change has
 
