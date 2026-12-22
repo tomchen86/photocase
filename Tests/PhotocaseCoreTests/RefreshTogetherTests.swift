@@ -248,9 +248,9 @@ import Testing
 
     enum Arrival: CaseIterable { case before, withTheLog, later }
 
-    /// Two other devices renamed the tag, one after the other, the second with a clock that is behind. A person took its
-    /// old names off there. The logs arrive while the refresh runs, before or after the library is brought up to date,
-    /// and the tag file does not yet.
+    /// Two other devices renamed the tag, one after the other, the second with a clock that is behind. A person took
+    /// its old names off there. The logs arrive while the refresh runs, before or after the library is brought up to
+    /// date, and the tag file does not yet.
     @Test(arguments: [0, 1], Arrival.allCases)
     func keepsTheOldNameThatAnotherDeviceTookOffWhileARecordHasIt(after done: Int, settings: Arrival) async throws {
         try library(restricting: [Self.old])
@@ -286,6 +286,45 @@ import Testing
         let (next, last) = try await refreshed {}
         #expect(next == ["分級|成人"])
         #expect(last.rules.restrictedTags == next)
+    }
+
+    /// Both before the refresh, whose rule for the old name is only for what comes while it runs.
+    @Test func doesNotRestrictAnOldNameThatAPersonTookOffAndGaveAPhotoAgain() async throws {
+        var app = try library(restricting: [Self.old])
+        var tagList = app.tagList
+        _ = try tagList.rename(Self.old, to: "R18")
+        try app.save(tagList)
+        var rules = app.rules
+        rules.restrictedTags = ["分級|R18"]
+        try app.save(rules)
+        try app.change(["a.jpg"]) { $1.tags = [Self.old] }
+        let (tags, library) = try await refreshed {}
+        #expect(tags == [Self.old])
+        #expect(library.rules.restrictedTags == ["分級|R18"])
+    }
+
+    /// Keeps another version of the tag list, which an update joins before it comes to the settings.
+    private struct WithoutSettings: CloudDrive {
+        func isDownloaded(_ file: URL) -> Bool { file.lastPathComponent != "settings.json" }
+        func otherVersions(of file: URL) throws -> [FileVersion] {
+            guard file.lastPathComponent == "tag-list.json" else { return [] }
+            return [FileVersion(id: "1", contents: Data(#"{"tags": ["乙"]}"#.utf8))]
+        }
+        func remove(_ versions: [FileVersion], of file: URL) throws {}
+    }
+
+    @Test func writesNothingWhereTheDriveCannotFetchTheSettings() async throws {
+        let app = try library(restricting: [Self.old])
+        var library = try Library.open(root, as: app.device, cloudDrive: WithoutSettings())
+        let before = try Data(contentsOf: file(Library.tagListFile))
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o000], ofItemAtPath: file(Library.settingsFile).path)
+        let error = await #expect(throws: LibraryError.self) { try await library.refresh() }
+        guard case .notDownloaded(Library.settingsFile, _)? = error else {
+            Issue.record("\(String(describing: error))")
+            return
+        }
+        #expect(try Data(contentsOf: file(Library.tagListFile)) == before)
     }
 
     /// A photo without its records could show what its restricted tags hide.

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import PhotocaseCore
@@ -9,11 +10,13 @@ import Testing
     /// Does something while an update asks for the other versions of a file.
     private struct Meanwhile: CloudDrive {
         let file: String
+        var version: String?
         let act: @Sendable () throws -> Void
         func isDownloaded(_ file: URL) -> Bool { true }
         func otherVersions(of file: URL) throws -> [FileVersion] {
-            if file.lastPathComponent == self.file { try act() }
-            return []
+            guard file.lastPathComponent == self.file else { return [] }
+            try act()
+            return version.map { [FileVersion(id: "1", contents: Data($0.utf8))] } ?? []
         }
         func remove(_ versions: [FileVersion], of file: URL) throws {}
     }
@@ -55,6 +58,28 @@ import Testing
         try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file)
         defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file) }
         #expect(throws: (any Error).self) { try library.save(list, at: after(2)) }
+    }
+
+    /// Does `first` in a thread of its own, and each of the others 0.3 s later, while `file` is held. Waits for all.
+    private func hold(
+        _ file: URL, during first: @escaping @Sendable () throws -> Void, and others: [@Sendable () throws -> Void]
+    ) throws {
+        let failure = Mutex<(any Error)?>(nil)
+        let done = DispatchSemaphore(value: 0)
+        func start(_ work: @escaping @Sendable () throws -> Void) {
+            Thread.detachNewThread {
+                do { try work() } catch { failure.withLock { $0 = error } }
+                done.signal()
+            }
+        }
+        try coordinatedWrite(to: file) { _ in
+            start(first)
+            Thread.sleep(forTimeInterval: 0.3)
+            others.forEach(start)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        for _ in 0...others.count { #expect(done.wait(timeout: .now() + 20) == .success) }
+        if let failure = failure.withLock({ $0 }) { throw failure }
     }
 
     // MARK: - During an update
@@ -172,6 +197,83 @@ import Testing
     }
 
     // MARK: - Two saves
+
+    enum Saver: CaseIterable { case rules, renamedTag, undo, template, update, otherSettings, otherTagList }
+
+    /// Each of these reads the settings or the tag list, waits for a log that is held here, and then writes what it
+    /// read with its own change. Two other libraries save a rule and a tag meanwhile.
+    @Test(arguments: Saver.allCases) func whatIsSavedBetweenTheReadingAndTheWritingStays(_ saver: Saver) throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        nonisolated(unsafe) var library = try makeLibrary()
+        let device = try #require(library.device)
+        let logs = folder.appendingPathComponent("_photocase/logs")
+        var log = logs.appendingPathComponent("\(device.id)/2027-01-17.jsonl")
+        let later = after(2 * 24 * 60)
+        var (list, rules) = (library.tagList, library.rules)
+        rules.filenameRule = "{original}"
+        try library.save(rules)
+        let save: @Sendable () throws -> Void
+        switch saver {
+        case .rules:
+            rules.restrictedTags = ["人物|甲"]
+            save = { [rules] in try library.save(rules, at: later) }
+        case .renamedTag:
+            try restrict(["人物|甲"], in: &library, after: 1)
+            try list.rename("人物|甲", to: "乙")
+            save = { [list] in try library.save(list, at: later) }
+        case .undo:
+            try list.rename("人物|甲", to: "乙")
+            let id = try #require(try library.save(list, at: after(1)).change).id
+            try restrict(["人物|乙"], in: &library, after: 2)
+            save = { _ = try library.undo(id, at: later) }
+        case .template:
+            log = logs.appendingPathComponent("\(device.id)/\(Date().timestamp.prefix(10)).jsonl")
+            try list.addTag("丙", in: "人物")
+            rules.restrictedTags = ["人物|甲"]
+            let template = Template(name: "限", tagList: list, rules: rules)
+            save = { try library.apply(template, replacingRules: true) }
+        case .update:
+            // The line comes after the update read the logs.
+            let (before, folders) = (try DeviceLogs(in: library), try PhotoFolders(in: library))
+            log = logs.appendingPathComponent("\(Self.phone)/2027-01-15.jsonl")
+            try FileManager.default.createDirectory(
+                at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let line =
+                #"{"id": "1", "time": "2027-01-15T08:02:00Z", "records": [], "#
+                + #""restrictedTags": {"changed": "2027-01-15T08:02:00Z", "added": ["人物|甲"], "removed": []}}"#
+            try Data((line + "\n").utf8).write(to: log)
+            nonisolated(unsafe) var files = KnownFiles(folders.files)
+            nonisolated(unsafe) let snapshot = folders
+            save = { _ = try library.bringUpToDate(logs: before, folders: snapshot, files: &files) }
+        case .otherSettings, .otherTagList:
+            let isSettings = saver == .otherSettings
+            let version =
+                isSettings ? #"{"restrictedTags": ["人物|甲"]}"# : #"{"categories": [{"name": "人物", "tags": ["丙"]}]}"#
+            let drive = Meanwhile(file: isSettings ? "settings.json" : "tag-list.json", version: version) { [log] in
+                try coordinatedWrite(to: log) { _ in }
+            }
+            library = try Library.open(folder, as: device, cloudDrive: drive)
+            save = { try library.bringUpToDate() }
+        }
+        nonisolated(unsafe) var (second, third) = (try Library.open(folder), try Library.open(folder))
+        var (otherRules, otherList) = (second.rules, third.tagList)
+        otherRules.folderRule = "{yyyy}"
+        try otherList.addTag("丁", in: "人物")
+
+        try hold(
+            log, during: save,
+            and: [
+                { [otherRules] in try second.save(otherRules) },
+                { [otherList] in try third.save(otherList) },
+            ])
+
+        let result = try Library.open(folder)
+        #expect(result.rules.folderRule == "{yyyy}" && result.rules.filenameRule == "{original}")
+        #expect(result.rules.restrictedTags.contains("人物|甲") == (saver != .otherTagList))
+        let isRenamed = [.renamedTag, .undo].contains(saver)
+        let added: [TagPath] = [.template, .otherTagList].contains(saver) ? ["人物|丙"] : []
+        #expect(Set(result.tagList.tags) == Set([isRenamed ? "人物|乙" : "人物|甲", "人物|丁"] + added))
+    }
 
     @Test func savesAtTheSameTimeKeepEachOthersChanges() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
