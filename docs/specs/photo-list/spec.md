@@ -4,7 +4,7 @@
 
 One list of the photos and videos in a library, with what is known about each and a thumbnail: what the list holds, how it stays current without reading files again, and how the Mac notices changes. Why the list and the thumbnails are in the library is in ADR-0010.
 
-A refresh is one step that the app and the tool ask for. The files it looks at are the ones that can have a record (`docs/specs/records/spec.md`, Purpose) and the `.xmp` files beside them. So the library's own files, those of a library inside it, whatever is hidden behind a name that starts with `.`, and symbolic links are never in the list.
+A refresh is one step that the app and the tool ask for. The files it looks at are the ones that can have a record (`docs/specs/records/spec.md`, Purpose) and the `.xmp` files beside them. So the library's own files, those of a library inside it, whatever is in a folder whose name is `_photocase` in any mix of capital and small letters, whatever is hidden behind a name that starts with `.`, and symbolic links are never in the list.
 
 A photo or a video is such a file whose name ends in one of these, in any case:
 
@@ -47,6 +47,11 @@ WHEN asked to refresh a library, the core SHALL list every photo and video under
 
 - **WHEN** a library holds `封面.png` and `內/b.png`, `內` is a library of its own, whose `_photocase` holds the thumbnail `cache/thumbnails/b.jpg` and `旅行/c.jpg`, and the outer library is refreshed
 - **THEN** the items are `封面.png` and `內/b.png`
+
+#### Scenario: the core's own folder in other letters
+
+- **WHEN** a library holds `封面.png`, `旅行/c.png`, `_PHOTOCASE/a.jpg`, and `旅行/_Photocase/b.jpg`, and is refreshed twice
+- **THEN** the items are `封面.png` and `旅行/c.png` each time, and neither of the other two has a record
 
 #### Scenario: a library without photos
 
@@ -93,7 +98,7 @@ The core SHALL record for each item that it can read the width and the height in
 
 ### Requirement: PHOTOLIST-4.1 When a photo was taken, and what says so
 
-The core SHALL record for each item that is not pending the date and the time it was taken as a clock at that place showed them, without a time zone and to the second, with what says so: the photo, where its file states the original date of EXIF, or else the date of TIFF, or for a video the date it was created, and otherwise the file, whose modification time it takes, and SHALL turn a time that is known only in UTC, or only as the file's, into the time zone of the device that first records it.
+The core SHALL record for each item that is not pending the date and the time it was taken as a clock at that place showed them, without a time zone and to the second, with what says so: the photo, where its file states the original date of EXIF, or else the date of TIFF, or for a video the date it was created, each only where its year is 1 to 9999, and otherwise the file, whose modification time it takes, and SHALL turn a time that is known only in UTC, or only as the file's, into the time zone of the device that first records it.
 
 #### Scenario: a photo's date is kept as it is written
 
@@ -120,6 +125,12 @@ The core SHALL record for each item that is not pending the date and the time it
 - **WHEN** a PNG, an MP4, and an MKV that state no date, and a JPEG that states the original date `0000:00:00 00:00:00`, were last modified at 2026-03-05 20:15:30 UTC
 - **THEN** each was taken at that moment's date and time in the time zone of the device that refreshes the library, and the file says so
 
+#### Scenario: a video that states a year past 9999
+
+- **WHEN** an MP4 that states that it was created in the year 36746 was last modified at 2026-03-05 20:15:30 UTC, and the library is refreshed
+- **THEN** it was taken at that moment's date and time in the time zone of the device that refreshes the library, and the file says so
+- **AND** the list can be read afterwards
+
 #### Scenario: another device in another time zone
 
 - **WHEN** a library that holds a PNG and an MKV that state no date, a video that states only UTC, and a damaged JPEG is refreshed, and is then refreshed in another time zone
@@ -136,7 +147,7 @@ WHERE an item's file states coordinates, the core SHALL record the latitude and 
 
 ### Requirement: PHOTOLIST-6.1 An item has what its record holds
 
-The core SHALL give each item the tags, title, description, rating, and source of its main file's record, SHALL say so where the file has no record, and SHALL say that the record is not known where the folder's tag file cannot be read.
+The core SHALL give each item the tags, title, description, rating, and source of its main file's record, as the tag file holds it when the core makes the list, SHALL say so where the file has no record, and SHALL say that the record is not known where the folder's tag file cannot be read.
 
 #### Scenario: a record, and none
 
@@ -147,6 +158,11 @@ The core SHALL give each item the tags, title, description, rating, and source o
 
 - **WHEN** the record of `a.CR2` has the title `清水寺`, the tag `地點|京都`, and the rating 4, and `a.jpg` beside it has no record
 - **THEN** the item `a.jpg` has no record
+
+#### Scenario: a tag that is given during a refresh
+
+- **WHEN** a library that holds `a.png` and `旅行/b.png` is refreshed, and both get the tag `地點|京都` once the first of the two items is done
+- **THEN** both items have the tag in the list of that refresh
 
 #### Scenario: a tag file that cannot be read
 
@@ -184,7 +200,7 @@ The core SHALL make one item of the files in a folder whose names are the same u
 
 ### Requirement: PHOTOLIST-8.1 Which file of an item is the main file
 
-The core SHALL take as an item's main file a photo that is not raw, or else a raw, or else a video, of several raws the first in the order of the code points of their names, and of several videos one that the system plays before one that is not known yet, that before one it does not play, that before one whose format it does not support, and otherwise the first in the same order, and SHALL keep the main file that the list names until a file of the item comes, goes, or changes, or is read for the first time.
+The core SHALL take as an item's main file a photo that is not raw, or else a raw, or else a video, of several raws the first in the order of the code points of their names, and of several videos one that the system plays before one that is not known yet, that before one it does not play, that before one whose format it does not support, and otherwise the first in the same order, and SHALL keep the main file that the list names until a file of the item comes, goes, or changes, except that all its files are moved to one folder together (PHOTOLIST-19.1), or is read for the first time.
 
 #### Scenario: a raw with its JPEG and a video
 
@@ -206,6 +222,11 @@ The core SHALL take as an item's main file a photo that is not raw, or else a ra
 
 - **WHEN** a library that holds `a.mkv`, and `b.m4v` in VP9, is refreshed, an `a.mp4` and a `b.mp4` that the system plays are put beside them, and the library is refreshed
 - **THEN** the main files are `a.mp4` and `b.mp4`
+
+#### Scenario: a good video beside an empty one
+
+- **WHEN** a library holds `c.m2ts` of 0 bytes and a `c.mp4` that the system plays
+- **THEN** the main file is `c.mp4`
 
 #### Scenario: two videos in the cloud, one of a format without support
 
@@ -229,7 +250,7 @@ IF files whose names differ only in the extension hold more than one photo that 
 
 ### Requirement: PHOTOLIST-10.1 A file that cannot be opened is listed, and the list says why
 
-IF no device has read an item's file, and the system does not support its format or finds the file damaged, THEN the core SHALL list the item with everything that needs no opening, SHALL leave out the width, the height, the duration, and the thumbnail, and SHALL say which of the two it is.
+IF no device has read an item's file, and the system does not support its format or finds the file damaged, which includes a video in which it finds neither pictures nor sound, THEN the core SHALL list the item with everything that needs no opening, SHALL leave out the width, the height, the duration, and the thumbnail, and SHALL say which of the two it is.
 
 #### Scenario: videos the system has no support for
 
@@ -250,12 +271,12 @@ IF no device has read an item's file, and the system does not support its format
 
 #### Scenario: damaged files
 
-- **WHEN** a library holds a JPEG and an MP4 whose bytes are neither
-- **THEN** both are items without a width, a height, a duration, or a thumbnail, and the list says for both that the file is damaged
+- **WHEN** a library holds a JPEG and an MP4 whose bytes are neither, and an MPG and an MTS of 0 bytes
+- **THEN** all four are items without a width, a height, a duration, or a thumbnail, and the list says for each that the file is damaged
 
 ### Requirement: PHOTOLIST-11.1 Whether the system plays a video
 
-WHERE an item's main file is a video that is not pending, the core SHALL report whether the system plays it, and where it does not, that the system does not support the format, that it cannot decode the codec, with the name the file gives the codec, or that the file is damaged.
+WHERE an item's main file is a video that is not pending, the core SHALL report whether the system plays it, and where it does not, that the system does not support the format, that it cannot decode the codec, with the name the file gives the codec, or that the file is damaged, also where its data can be read and a device that has a decoder for it gets no picture from it.
 
 #### Scenario: videos that play
 
@@ -273,6 +294,11 @@ WHERE an item's main file is a video that is not pending, the core SHALL report 
 
 - **WHEN** a library holds an MKV file, a WebM file, and an MP4 whose bytes are not a video
 - **THEN** the core reports that the system does not support the format of the first two, and that the third is damaged
+
+#### Scenario: a video that was broken off
+
+- **WHEN** a library holds an MP4 in H.264 that was broken off while it was copied, so that its header is whole and its first picture is not
+- **THEN** the item has the width, the height, and the duration that the header states, and no thumbnail, and the core reports that the file is damaged
 
 #### Scenario: a photo
 
@@ -292,6 +318,11 @@ WHILE two devices use one library, the core SHALL report on each whether that de
 
 - **WHEN** `a.mov` in AV1, which has the rating 4, and `a.mp4` in H.264 are in that library, the Mac refreshes it, and then the iPhone does
 - **THEN** the main file is `a.mov` on both, with the rating 4 and the same thumbnail, and the iPhone's refresh writes no file of the cache
+
+#### Scenario: AV1 and H.264 under one name are moved together
+
+- **WHEN** the Mac has refreshed that library, both files are then moved to `旅行`, and the iPhone refreshes the library
+- **THEN** the main file is `旅行/a.mov`, with the rating 4 and the thumbnail it had
 
 #### Scenario: a format that only the newer system supports
 
@@ -451,7 +482,7 @@ WHEN a library is refreshed, the core SHALL reuse what it knows of each unchange
 
 ### Requirement: PHOTOLIST-18.1 A file that changed is read again
 
-WHEN a library is refreshed and the main file of an item is downloaded, has another size or another modification time than at the last refresh, and is not a file that was moved there (PHOTOLIST-19.1), the core SHALL read it again, SHALL make its thumbnail again, and SHALL keep both under the size and the modification time that the file had before it was read.
+WHEN a library is refreshed and the main file of an item is downloaded, has another size or another modification time than at the last refresh, and is not a file that was moved there (PHOTOLIST-19.1), the core SHALL read it again, SHALL make its thumbnail again, SHALL keep both under the size and the modification time that the file had before it was read, and SHALL keep nothing of what it read where the file has another size or modification time after it was read.
 
 #### Scenario: another modification time
 
@@ -467,6 +498,11 @@ WHEN a library is refreshed and the main file of an item is downloaded, has anot
 
 - **WHEN** `a.jpg` in red is replaced by a photo in blue with another modification time while a refresh reads it, and the library is refreshed again
 - **THEN** its thumbnail is blue
+
+#### Scenario: two photos change places during a refresh
+
+- **WHEN** `甲/001.jpg`, 80 x 60 pixels in red, and `乙/001.jpg`, 60 x 80 pixels in blue, have other modification times, and once a refresh has found them the first is moved to `丙` and the second takes its place in `甲`
+- **THEN** after the next refresh `丙/001.jpg` is 80 wide and 60 high with a red thumbnail, and `甲/001.jpg` is 60 wide and 80 high with a blue one
 
 ### Requirement: PHOTOLIST-19.1 A file that appears at another path is not read again
 
@@ -550,9 +586,9 @@ WHEN a library is refreshed and only the record of an item changed, the core SHA
 - **WHEN** a library is refreshed, `旅行/IMG_0001.jpg` gets the tag `地點|京都` and the rating 5, and the library is refreshed
 - **THEN** the item has the tag and the rating, its thumbnail is the same file as before, and the photo was not read
 
-### Requirement: PHOTOLIST-22.1 A file that is not downloaded is pending
+### Requirement: PHOTOLIST-22.1 A file that is not downloaded, or cannot be read, is pending
 
-IF an item's main file is in a cloud drive and not downloaded, the system supports its format, and the core knows neither facts of it that can be reused (PHOTOLIST-17.1, PHOTOLIST-19.1) nor that it is damaged, THEN the core SHALL list the item with its folder, filename, kind, format, size, and record, and with the thumbnail that the cache has of the file as it is now (PHOTOLIST-35.1), SHALL mark the rest as pending, with a kind that is a photo where only the file could tell that it is animated, and SHALL NOT read or download the file.
+IF an item's main file is in a cloud drive and not downloaded, or is here and cannot be read at the moment, the system supports its format, and the core knows neither facts of it that can be reused (PHOTOLIST-17.1, PHOTOLIST-19.1) nor that it is damaged, THEN the core SHALL list the item with its folder, filename, kind, format, size, and record, and with the thumbnail that the cache has of the file as it is now (PHOTOLIST-35.1), SHALL mark the rest as pending, with a kind that is a photo where only the file could tell that it is animated, SHALL NOT read or download the file in this refresh, and SHALL read it at the next refresh at which it can be read.
 
 #### Scenario: photos and videos that are not downloaded
 
@@ -581,6 +617,12 @@ IF an item's main file is in a cloud drive and not downloaded, the system suppor
 - **WHEN** `a.jpg` in red is refreshed, the photo list is removed, is damaged, or is removed while `photo-list-9999.json` is in the cache, the photo is not downloaded, and the library is refreshed
 - **THEN** the item is pending, without a date, a width, or a height, and has the red thumbnail
 - **AND** it is the same after the photo is moved to `旅行`, still not downloaded, and the library is refreshed again
+
+#### Scenario: a photo that may not be read
+
+- **WHEN** nobody has the right to read `a.jpg`, 80 x 60 pixels in red, and the library is refreshed
+- **THEN** the item is pending, not damaged, without a width, a height, or a thumbnail
+- **AND** after the right is back, the first refresh gives it its width, height, and thumbnail
 
 #### Scenario: the other files of an item
 
@@ -683,7 +725,7 @@ WHILE a refresh runs, the core SHALL report how many items there are and how man
 
 ### Requirement: PHOTOLIST-30.1 A watched library is refreshed when its files change
 
-WHILE a library is watched on a Mac, the core SHALL refresh it once at the start, and SHALL start to refresh it again within 5 seconds of the last change that another program, or a cloud drive, made to a file of an item, a folder, the settings, the tag list, a tag file, or a log, also of a change made during a refresh and after a refresh that failed, which it reports.
+WHILE a library is watched on a Mac, the core SHALL refresh it once at the start, and SHALL start to refresh it again within 5 seconds of the last change that another program, or a cloud drive, made to a file of an item, a folder, the settings, the tag list, a tag file, or a log, or, where a refresh runs at the time of that change, within 5 seconds of the end of that refresh, also after a refresh that failed, which it reports.
 
 #### Scenario: files are added, removed, moved, renamed, and changed
 
@@ -714,6 +756,11 @@ WHILE a library is watched on a Mac, the core SHALL refresh it once at the start
 
 - **WHEN** a library is watched, and another program adds `晚到.png` while a refresh is at its last item
 - **THEN** the core refreshes the library again, and the list has `晚到.png`
+
+#### Scenario: a change long before a refresh ends
+
+- **WHEN** a library is watched, and another program adds `晚到.png` more than 5 seconds before the refresh at the start ends
+- **THEN** that refresh ends and gives its list, and the next one, which lists `晚到.png`, starts less than 5 seconds after that end
 
 #### Scenario: a refresh that fails
 

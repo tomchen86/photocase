@@ -64,6 +64,22 @@ import Testing
         #expect(list.paths == ["封面.png", "內/b.png"].sorted())
     }
 
+    /// Where the volume ignores case, `_PHOTOCASE` is the folder that the core keeps its own files in.
+    @Test func PHOTOLIST_1_1_leavesOutTheOwnFolderInOtherLetters() async throws {
+        try folder.image("封面.png")
+        try folder.image("旅行/c.png")
+        try folder.image("_PHOTOCASE/a.jpg", .blue)
+        try folder.image("旅行/_Photocase/b.jpg", .blue)
+
+        for _ in 1...2 {
+            let after = try await folder.refresh()
+
+            #expect(after.list.paths == ["封面.png", "旅行/c.png"].sorted())
+            #expect(try after.library.record(of: "_PHOTOCASE/a.jpg") == nil)
+            #expect(try after.library.record(of: "旅行/_Photocase/b.jpg") == nil)
+        }
+    }
+
     @Test func PHOTOLIST_1_1_listsNothingOnceTheLastPhotoIsGone() async throws {
         try folder.image("封面.png")
         #expect(try await folder.refresh().list.paths == ["封面.png"])
@@ -154,6 +170,25 @@ import Testing
 
         #expect(list.paths == ["a.jpg"])
         #expect(list["a.jpg"]?.record == ItemRecord.none)
+    }
+
+    @Test func PHOTOLIST_6_1_hasATagThatIsGivenDuringTheRefresh() async throws {
+        let photos: [PhotoPath] = ["a.png", "旅行/b.png"]
+        try folder.image("a.png")
+        try folder.image("旅行/b.png", .blue)
+        var library = try folder.library()
+
+        let list = try await library.refresh { [app = library] step in
+            guard step.done == 1 else { return }
+            for photo in photos {
+                _ = try? app.set(photo, at: at("09:00")) { $0.tags = ["地點|京都"] }
+            }
+        }.list
+
+        for photo in photos {
+            try #require(try library.values(of: photo) == RecordValues(tags: ["地點|京都"]))
+            #expect(list[photo.path]?.record == .values(RecordValues(tags: ["地點|京都"])))
+        }
     }
 
     @Test func PHOTOLIST_6_1_saysThatTheRecordIsNotKnown() async throws {

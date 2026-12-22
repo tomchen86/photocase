@@ -192,6 +192,34 @@ import Testing
         #expect(best < .seconds(5))
     }
 
+    /// The refresh at the start is held up at its beginning, for longer than the five seconds after a change. Up to
+    /// three libraries are watched one after another, so that a machine that is slow for a moment does not fail it.
+    @Test func PHOTOLIST_30_1_refreshesWithinFiveSecondsOfTheEndOfARefresh() async throws {
+        try outside.image("new.png", .blue)
+        let photo = outside.url.appendingPathComponent("new.png").path
+
+        var best = Duration.seconds(60)
+        for _ in 1...3 where best >= .seconds(5) {
+            let folder = try TestFolder()
+            try folder.image("a.png")
+            let steps = ProgressLog()
+            let log = WatchLog(try folder.library()) { [url = folder.url] step in
+                steps.add(step)
+                guard steps.steps.count == 1 else { return }
+                try? otherProgram(in: url, #"cp "$1" 晚到.png; sleep 6"#, [photo])
+            }
+
+            try #require(try await log.wait { $0.refreshes.count > 1 })
+            #expect(log.refreshes[0].report.list.paths == ["a.png"])
+            #expect(log.refreshes[1].report.list.paths == ["a.png", "晚到.png"])
+            // The first refresh ends after its last step, and the second starts before its first one.
+            try #require(steps.steps.prefix(3).map(\.done) == [0, 1, 0])
+            best = min(best, steps.times[2] - steps.times[1])
+        }
+
+        #expect(best < .seconds(5))
+    }
+
     /// The copying takes longer than the five seconds in which a refresh has to start, so a core that looks at the
     /// files on a beat refreshes in the middle of it. A slow machine can hold up the copying, or this program, for
     /// more than a second, and then two refreshes are right. So the photos are copied up to five times: a core that

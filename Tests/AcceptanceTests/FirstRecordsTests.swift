@@ -86,6 +86,18 @@ import Testing
         #expect(folder.tagFiles == ["內/_photocase.json"])
     }
 
+    @Test func RECORDS_28_2_doesNotReadTheFilesInTheOwnFolderInOtherLetters() throws {
+        try folder.fixture("tagged.jpg", to: "旅行/c.jpg")
+        try folder.fixture("tagged.jpg", to: "_PHOTOCASE/a.jpg")
+        try folder.fixture("tagged.jpg", to: "旅行/_Photocase/b.jpg")
+        var library = try library()
+
+        try library.bringUpToDate()
+
+        #expect(try library.values(of: "旅行/c.jpg") == carriedByTaggedFiles)
+        #expect(folder.tagFiles == ["旅行/_photocase.json"])
+    }
+
     @Test func RECORDS_28_2_doesNotReadAPhotoThatHasARecord() throws {
         try folder.fixture("tagged.jpg", to: "收藏/IMG_0001.jpg")
         try folder.writeTagFile(in: "收藏", [written("IMG_0001.jpg", changed: at("09:00"), ["rating": 2])])

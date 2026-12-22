@@ -176,6 +176,29 @@ import Testing
         #expect(after.thumbnail("a.jpg")?.color == .blue)
     }
 
+    /// The files change places once the refresh has found them, and before it reads them.
+    @Test func PHOTOLIST_18_1_keepsNothingOfAFileThatChangedWhileItWasRead() async throws {
+        try folder.image("甲/001.jpg", .red, width: 80, height: 60, modified: modified)
+        try folder.image("乙/001.jpg", .blue, width: 60, height: 80, modified: modified.addingTimeInterval(60))
+        var library = try folder.library()
+
+        try await library.refresh { [url = folder.url] step in
+            guard step.done == 0 else { return }
+            let files = FileManager.default
+            try? files.moveItem(at: url.appendingPathComponent("甲"), to: url.appendingPathComponent("丙"))
+            try? files.moveItem(at: url.appendingPathComponent("乙"), to: url.appendingPathComponent("甲"))
+        }
+        let after = try await folder.refresh()
+
+        #expect(after.list.paths == ["丙/001.jpg", "甲/001.jpg"].sorted())
+        let first = try #require(after.list["丙/001.jpg"])
+        #expect(first.width == 80 && first.height == 60)
+        #expect(after.thumbnail("丙/001.jpg")?.color == .red)
+        let second = try #require(after.list["甲/001.jpg"])
+        #expect(second.width == 60 && second.height == 80)
+        #expect(after.thumbnail("甲/001.jpg")?.color == .blue)
+    }
+
     // MARK: - Files at another path
 
     @Test func PHOTOLIST_19_1_doesNotReadAFileThatWasMoved() async throws {

@@ -384,6 +384,19 @@ import Testing
         #expect(try library.values(of: "內/b.jpg") == RecordValues(tags: ["地點|京都"]))
     }
 
+    @Test(arguments: ["_PHOTOCASE/a.jpg", "旅行/_Photocase/b.jpg"])
+    func RECORDS_12_2_refusesAFileInTheOwnFolderInOtherLetters(path: String) throws {
+        try folder.photo("_PHOTOCASE/a.jpg", bytes: 1200)
+        try folder.photo("旅行/_Photocase/b.jpg", bytes: 800)
+        let library = try folder.library()
+        let before = folder.allFiles
+
+        #expect(throws: RecordsError.notAPhoto(PhotoPath(path))) {
+            try library.set(PhotoPath(path), at: at("09:00")) { $0.tags = ["地點|京都"] }
+        }
+        #expect(folder.allFiles == before)
+    }
+
     @Test func RECORDS_12_2_refusesTheWholeChangeWhenOnePhotosValuesAreRefused() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.photo("旅行/IMG_0002.jpg", bytes: 800)

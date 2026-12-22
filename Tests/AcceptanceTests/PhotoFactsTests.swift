@@ -144,6 +144,20 @@ import Testing
             ])
     }
 
+    @Test func PHOTOLIST_4_1_takesTheFilesTimeWhereAVideoStatesAYearPast9999() async throws {
+        try folder.fixture("utc.mp4", to: "a.mp4")
+        // In the year 36746.
+        try folder.stateVideoCreated("a.mp4", secondsSince1904: 1 << 40)
+        try folder.setModified("a.mp4", modified)
+
+        let list = try await folder.refresh().list
+
+        let item = try #require(list["a.mp4"])
+        #expect(item.contents == .read)
+        #expect(item.taken == DateTaken(time: onThisDevice(modified), source: .file))
+        #expect(try folder.library().photoList() == list)
+    }
+
     // MARK: - Places
 
     @Test func PHOTOLIST_5_1_recordsWhereAPhotoWasTaken() async throws {
@@ -245,6 +259,21 @@ import Testing
         }
     }
 
+    // The system opens these, and finds nothing in them.
+    @Test(arguments: ["a.mpg", "b.mts"])
+    func PHOTOLIST_10_1_listsAnEmptyVideoAsDamaged(name: String) async throws {
+        try folder.photo(name, bytes: 0)
+
+        let after = try await folder.refresh()
+
+        let item = try #require(after.list[name])
+        #expect(item.contents == .damaged)
+        #expect(item.playback == .damaged)
+        #expect(item.size == 0)
+        #expect(item.width == nil && item.height == nil && item.duration == nil)
+        #expect(after.library.thumbnail(of: item) == nil)
+    }
+
     // MARK: - Whether a video plays
 
     @Test(arguments: ["phone.mov", "nodate.mp4"])
@@ -271,6 +300,21 @@ import Testing
         // The cache has to hold enough for the same answer, without the file.
         #expect(try folder.library().photoList()?[fixture] == item)
         #expect(try await folder.refresh().list[fixture] == item)
+    }
+
+    @Test func PHOTOLIST_11_1_saysThatAVideoThatWasBrokenOffIsDamaged() async throws {
+        try folder.fixture("utc.mp4", to: "a.mp4")
+        let whole = try #require(folder.data("a.mp4"))
+        // The header comes first in this file, and is whole. The first picture is not.
+        try whole.prefix(whole.count * 60 / 100).write(to: folder.url.appendingPathComponent("a.mp4"))
+
+        let after = try await folder.refresh()
+
+        let item = try #require(after.list["a.mp4"])
+        #expect(item.width == 64 && item.height == 48)
+        #expect(abs(try #require(item.duration) - 1.5) < 0.05)
+        #expect(after.library.thumbnail(of: item) == nil)
+        #expect(item.playback == .damaged)
     }
 
     @Test func PHOTOLIST_11_1_tellsAFormatWithoutSupportFromADamagedFile() async throws {

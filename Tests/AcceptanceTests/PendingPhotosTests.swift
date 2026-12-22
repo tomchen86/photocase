@@ -122,6 +122,25 @@ import Testing
         #expect(folder.thumbnailFiles.count == 1)
     }
 
+    @Test func PHOTOLIST_22_1_waitsForAPhotoThatCannotBeRead() async throws {
+        try folder.image("a.jpg", .red, width: 80, height: 60)
+        try folder.setReadable("a.jpg", false)
+
+        let before = try await folder.refresh()
+
+        let item = try #require(before.list["a.jpg"])
+        #expect(item.contents == .pending)
+        #expect(item.width == nil && item.height == nil && item.taken == nil)
+        #expect(before.library.thumbnail(of: item) == nil)
+
+        try folder.setReadable("a.jpg", true)
+        let after = try await folder.refresh()
+        let read = try #require(after.list["a.jpg"])
+        #expect(read.contents == .read)
+        #expect(read.width == 80 && read.height == 60)
+        #expect(after.thumbnail("a.jpg")?.color == .red)
+    }
+
     @Test func PHOTOLIST_22_1_doesNotReadTheOtherFilesOfAnItem() async throws {
         try folder.fixture("tagged.heic", to: "IMG_0001.HEIC")
         try folder.fixture("phone.mov", to: "IMG_0001.MOV")
