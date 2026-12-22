@@ -199,8 +199,10 @@ import Testing
 
         try folder.withPermissions(0o555, on: "旅行") {
             #expect(throws: (any Error).self) { try library.bringUpToDate() }
-            #expect(try library.values(of: "旅行/IMG_0001.jpg")?.tags == ["分級|限制級"])
-            #expect(Set(try folder.library().rules.restrictedTags) == ["分級|限制級", "分級|R18"])
+            let tags = try library.values(of: "旅行/IMG_0001.jpg")?.tags
+            #expect(tags == ["分級|限制級"])
+            let restricted = try folder.library().rules.restrictedTags
+            #expect(Set(restricted) == ["分級|限制級", "分級|R18"])
         }
         try library.bringUpToDate()
 
@@ -215,7 +217,8 @@ import Testing
 
         try folder.withLibraryFilesThatCannotBeWritten {
             #expect(throws: (any Error).self) { try library.undo(change.id, at: at("10:00")) }
-            #expect(try library.values(of: "旅行/IMG_0001.jpg")?.tags == ["分級|R18"])
+            let tags = try library.values(of: "旅行/IMG_0001.jpg")?.tags
+            #expect(tags == ["分級|R18"])
         }
         try library.bringUpToDate()
 
