@@ -381,6 +381,7 @@ import Testing
         #expect(folder.tagFiles.isEmpty)
         #expect(!folder.hasLogs)
     }
+
     // MARK: - Another program changes the same record meanwhile
 
     @Test func RECORDS_37_1_reportsARecordThatAnotherProgramChangesDuringTheChange() throws {

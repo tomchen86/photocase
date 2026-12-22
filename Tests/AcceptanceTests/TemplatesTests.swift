@@ -330,6 +330,7 @@ import Testing
             #expect(refused.tagList.tags == ["角色|原神|胡桃"])
         }
     }
+
     // MARK: - What a template does not bring
 
     /// The names of all fields in a JSON file, at every depth.

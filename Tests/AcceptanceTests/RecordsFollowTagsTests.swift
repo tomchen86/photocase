@@ -321,6 +321,7 @@ import Testing
         #expect(try library.values(of: "旅行/IMG_0001.jpg")?.tags == [])
         #expect(library.tagList.tags == ["分級|限制級"])
     }
+
     // MARK: - Which tag took the place of which
 
     /// The `tagChanges` of the last line of the MacBook's log, or nil when the line states none.
