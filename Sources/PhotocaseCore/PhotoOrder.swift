@@ -45,11 +45,73 @@ extension [PhotoItem] {
     /// The items in an order.
     /// - Parameter locale: The language whose order names follow, the person's own unless given.
     public func sorted(in order: PhotoOrder, locale: Locale = .current) -> [PhotoItem] {
-        []
+        switch order.key {
+        case .taken:
+            let items = ascending(locale, by: { $0.taken?.time.number ?? .max })
+            // Those without a date are last in both directions.
+            let end = items.firstIndex { $0.taken == nil } ?? items.count
+            return order.ascending ? items : items[..<end].reversed() + items[end...].reversed()
+        case .filename:
+            let items = ascending(locale)
+            return order.ascending ? items : items.reversed()
+        case .title:
+            let items = ascending(
+                locale,
+                names: { item in
+                    let title = item.record.values.title
+                    return [title.isEmpty ? item.photo.filename : title]
+                })
+            return order.ascending ? items : items.reversed()
+        case .rating:
+            func place(_ item: PhotoItem) -> Int {
+                let rating = item.record.values.rating
+                return rating == 0 ? .max : order.ascending ? rating : -rating
+            }
+            // Those of the same rating stay as they are, the newest first.
+            return sorted(in: PhotoOrder(.taken, ascending: false), locale: locale).sorted { place($0) < place($1) }
+        }
     }
 
     /// The items sorted by date taken, in groups of a year, a month, or a day.
     public func grouped(by period: DatePeriod, ascending: Bool, locale: Locale = .current) -> [DateGroup] {
-        []
+        var groups: [DateGroup] = []
+        for item in sorted(in: PhotoOrder(.taken, ascending: ascending), locale: locale) {
+            let time = item.taken?.time
+            let month = period == .year ? nil : time?.month
+            let day = period == .day ? time?.day : nil
+            if groups.last.map({ ($0.year, $0.month, $0.day) == (time?.year, month, day) }) == true {
+                groups[groups.count - 1].items.append(item)
+            } else {
+                groups.append(DateGroup(year: time?.year, month: month, day: day, items: [item]))
+            }
+        }
+        return groups
+    }
+
+    /// The items by a number, then by names, then by their filenames and their folders, in the order that the Finder has.
+    private func ascending(
+        _ locale: Locale, by number: (PhotoItem) -> Int = { _ in 0 }, names: (PhotoItem) -> [String] = { _ in [] }
+    ) -> [PhotoItem] {
+        let rows = indices.map { index in
+            let item = self[index]
+            return (index: index, number: number(item), names: names(item) + [item.photo.filename, item.photo.folder])
+        }
+        return rows.sorted { one, other in
+            if one.number != other.number { return one.number < other.number }
+            for (name, next) in zip(one.names, other.names) {
+                // The options of `localizedStandardCompare`, which takes no language.
+                let options: String.CompareOptions = [.caseInsensitive, .numeric, .widthInsensitive, .forcedOrdering]
+                let result = name.compare(next, options: options, locale: locale)
+                if result != .orderedSame { return result == .orderedAscending }
+            }
+            return false
+        }.map { self[$0.index] }
+    }
+}
+
+extension LocalTime {
+    /// The time as a number, in the order of the times.
+    fileprivate var number: Int {
+        [month, day, hour, minute, second].reduce(year) { $0 * 100 + $1 }
     }
 }

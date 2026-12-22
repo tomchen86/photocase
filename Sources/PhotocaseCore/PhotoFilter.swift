@@ -44,7 +44,33 @@ public struct PhotoFilter: Equatable, Sendable {
     }
 
     public func matches(_ item: PhotoItem) -> Bool {
-        false
+        if item.isHidden(by: hiddenTags) { return false }
+        let values = item.record.values
+        func has(_ tag: TagPath) -> Bool { values.tags.contains { $0.isWithin(tag) } }
+        return (kinds.isEmpty && formats.isEmpty || kinds.contains(item.kind) || formats.contains(item.format))
+            && values.rating >= minimumRating
+            && (requiredTags.isEmpty
+                || (requirement == .all ? requiredTags.allSatisfy(has) : requiredTags.contains(where: has)))
+            && !excludedTags.contains(where: has)
+            && (!untaggedOnly || item.isUntagged)
+    }
+}
+
+extension PhotoItem {
+    /// Whether the item is hidden while these restricted tags are: also for a tag of another of its files, and where
+    /// nobody knows its tags.
+    fileprivate func isHidden(by restrictedTags: [TagPath]) -> Bool {
+        if restrictedTags.isEmpty { return false }
+        if case .unreadable = record { return true }
+        func isRestricted(_ tag: TagPath) -> Bool { restrictedTags.contains { tag.isWithin($0) } }
+        return record.values.tags.contains(where: isRestricted) || otherTags.contains(where: isRestricted)
+    }
+}
+
+extension TagPath {
+    /// Whether this is a category or a tag, or inside it.
+    fileprivate func isWithin(_ other: TagPath) -> Bool {
+        names.count >= other.names.count && zip(names, other.names).allSatisfy(TagList.isSameName)
     }
 }
 
@@ -61,12 +87,35 @@ public enum FilterOption: Hashable, Sendable {
 
 /// How many of the given items each option of a filter finds, whatever else is chosen.
 public struct FilterCounts: Sendable {
+    private var kinds: [PhotoKind: Int] = [:]
+    private var formats: [String: Int] = [:]
+    private var ratings: [Int: Int] = [:]
+    /// By the key of each tag and each category.
+    private var tags: [[String]: Int] = [:]
+    private var untagged = 0
+
     /// - Parameter hiddenTags: The library's restricted tags while restricted items are hidden, which are then not
     ///   counted. Empty while they are shown.
     public init(of items: [PhotoItem], hiddenTags: [TagPath] = []) {
+        for item in items where !item.isHidden(by: hiddenTags) {
+            let values = item.record.values
+            kinds[item.kind, default: 0] += 1
+            formats[item.format, default: 0] += 1
+            ratings[values.rating, default: 0] += 1
+            if item.isUntagged { untagged += 1 }
+            // An item counts once in a category, however many of its tags are in it.
+            let keys = values.tags.map(\.key).flatMap { key in key.indices.map { Array(key[...$0]) } }
+            for key in Set(keys) { tags[key, default: 0] += 1 }
+        }
     }
 
     public func count(_ option: FilterOption) -> Int {
-        0
+        switch option {
+        case .kind(let kind): kinds[kind] ?? 0
+        case .format(let format): formats[format] ?? 0
+        case .minimumRating(let rating): ratings.reduce(0) { $1.key >= rating ? $0 + $1.value : $0 }
+        case .tag(let tag): tags[tag.key] ?? 0
+        case .untagged: untagged
+        }
     }
 }
