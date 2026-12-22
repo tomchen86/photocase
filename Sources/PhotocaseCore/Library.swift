@@ -5,13 +5,22 @@ public struct Library: Sendable {
     /// The library's folder.
     public let folder: URL
     /// The organizing rules in the library's settings.
-    public private(set) var rules: OrganizingRules
+    public internal(set) var rules: OrganizingRules
     /// The library's categories, tags, and pins.
-    public private(set) var tagList: TagList
+    public internal(set) var tagList: TagList
     /// The device this library was opened on, whose log takes its changes to records, or nil.
     public internal(set) var device: Device? = nil
     /// What the core asks about the cloud drive the library is in.
     var cloudDrive: any CloudDrive = SystemCloudDrive()
+
+    /// The name of the folder with a library's own files.
+    static let ownFolder = "_photocase"
+
+    /// Whether a folder of this name is a library's own, in this library or in one inside it. In capitals or not: on
+    /// most Macs `_PHOTOCASE` is the same folder.
+    static func isOwnFolder(_ name: some StringProtocol) -> Bool {
+        name.compare(ownFolder, options: .caseInsensitive) == .orderedSame
+    }
 
     static let settingsFile = "_photocase/settings.json"
     static let tagListFile = "_photocase/tag-list.json"

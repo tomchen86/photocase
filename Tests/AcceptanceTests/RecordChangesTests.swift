@@ -312,7 +312,7 @@ import Testing
     // MARK: - What is refused
 
     @Test(arguments: [6, -1])
-    func RECORDS_12_1_refusesARatingOutsideZeroToFive(rating: Int) throws {
+    func RECORDS_12_2_refusesARatingOutsideZeroToFive(rating: Int) throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         let library = try folder.library()
 
@@ -325,7 +325,7 @@ import Testing
     }
 
     @Test(arguments: ["人物||家人", "人物|   ", ""])
-    func RECORDS_12_1_refusesATagWithAnEmptyName(tag: String) throws {
+    func RECORDS_12_2_refusesATagWithAnEmptyName(tag: String) throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         let library = try folder.library()
 
@@ -336,7 +336,7 @@ import Testing
         #expect(folder.tagFiles.isEmpty)
     }
 
-    @Test func RECORDS_12_1_refusesWhatIsNotAPhotoOfTheLibrary() throws {
+    @Test func RECORDS_12_2_refusesWhatIsNotAPhotoOfTheLibrary() throws {
         let outside = "外面-\(UUID().uuidString).jpg"
         let outsideFile = folder.url.deletingLastPathComponent().appendingPathComponent(outside)
         try Data(repeating: 1, count: 100).write(to: outsideFile)
@@ -366,7 +366,38 @@ import Testing
         #expect(folder.allFiles == before)
     }
 
-    @Test func RECORDS_12_1_refusesTheWholeChangeWhenOnePhotosValuesAreRefused() throws {
+    @Test func RECORDS_12_2_refusesTheFilesOfALibraryInsideTheLibrary() throws {
+        try folder.photo("內/b.jpg", bytes: 1200)
+        try folder.photo("內/_photocase/cache/thumbnails/b.jpg", bytes: 300)
+        try folder.write("{}", to: "內/_photocase/settings.json")
+        let library = try folder.library()
+        let before = folder.allFiles
+
+        for path in ["內/_photocase/cache/thumbnails/b.jpg", "內/_photocase/settings.json"] {
+            #expect(throws: RecordsError.notAPhoto(PhotoPath(path))) {
+                try library.set(PhotoPath(path), at: at("09:00")) { $0.tags = ["地點|京都"] }
+            }
+        }
+        #expect(folder.allFiles == before)
+
+        try library.set("內/b.jpg", at: at("09:00")) { $0.tags = ["地點|京都"] }
+        #expect(try library.values(of: "內/b.jpg") == RecordValues(tags: ["地點|京都"]))
+    }
+
+    @Test(arguments: ["_PHOTOCASE/a.jpg", "旅行/_Photocase/b.jpg"])
+    func RECORDS_12_2_refusesAFileInTheOwnFolderInOtherLetters(path: String) throws {
+        try folder.photo("_PHOTOCASE/a.jpg", bytes: 1200)
+        try folder.photo("旅行/_Photocase/b.jpg", bytes: 800)
+        let library = try folder.library()
+        let before = folder.allFiles
+
+        #expect(throws: RecordsError.notAPhoto(PhotoPath(path))) {
+            try library.set(PhotoPath(path), at: at("09:00")) { $0.tags = ["地點|京都"] }
+        }
+        #expect(folder.allFiles == before)
+    }
+
+    @Test func RECORDS_12_2_refusesTheWholeChangeWhenOnePhotosValuesAreRefused() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
         let library = try folder.library()

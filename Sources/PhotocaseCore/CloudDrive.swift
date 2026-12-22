@@ -10,6 +10,9 @@ public struct SystemCloudDrive: CloudDrive {
         var info = stat()
         guard lstat(file.path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return false }
         do {
+            // A URL keeps what it was told before.
+            var file = file
+            file.removeAllCachedResourceValues()
             let values = try file.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
             guard values.isUbiquitousItem == true else { return true }
             return values.ubiquitousItemDownloadingStatus == .current

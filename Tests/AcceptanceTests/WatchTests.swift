@@ -1,0 +1,297 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// Noticing changes on a Mac. Every change that has to be noticed is made by another program (`otherProgram`).
+@Suite struct WatchTests {
+    let folder: TestFolder
+    /// Files that a test makes beforehand, for another program to copy into the library.
+    let outside: TestFolder
+
+    init() throws {
+        folder = try TestFolder()
+        outside = try TestFolder()
+    }
+
+    /// Watches the library, and waits for the refresh at the start.
+    func watch(progress: (@Sendable (RefreshProgress) -> Void)? = nil) async throws -> WatchLog {
+        let log = WatchLog(try folder.library(), progress: progress)
+        try #require(try await log.wait { !$0.refreshes.isEmpty }, "watching did not refresh the library at the start")
+        return log
+    }
+
+    // MARK: - What is noticed
+
+    @Test func PHOTOLIST_30_1_refreshesOnceAtTheStart() async throws {
+        try folder.image("a.png")
+
+        let log = try await watch()
+
+        #expect(log.refreshes.first?.report.list.paths == ["a.png"])
+    }
+
+    @Test(arguments: [
+        (#"cp "$1/new.png" 旅行/new.png"#, ["a.png", "旅行/b.png", "旅行/new.png"]),
+        ("rm a.png", ["旅行/b.png"]),
+        ("mv a.png 旅行/a.png", ["旅行/a.png", "旅行/b.png"]),
+        ("mv 旅行 京都", ["a.png", "京都/b.png"]),
+    ])
+    func PHOTOLIST_30_1_noticesFilesThatComeGoAndMove(script: String, paths: [String]) async throws {
+        try folder.image("a.png")
+        try folder.image("旅行/b.png")
+        try outside.image("new.png", .blue)
+        let log = try await watch()
+
+        try otherProgram(in: folder.url, script, [outside.url.path])
+
+        #expect(try await log.wait { $0.refreshes.last?.report.list.paths == paths.sorted() })
+    }
+
+    @Test func PHOTOLIST_30_1_noticesAPhotoThatWasReplaced() async throws {
+        try folder.image("a.png", .red, modified: utc("2026-03-05T20:15:30.000Z"))
+        try outside.image("a.png", .blue, width: 60, height: 80)
+        let log = try await watch()
+
+        try otherProgram(in: folder.url, #"cp "$1/a.png" a.png"#, [outside.url.path])
+
+        #expect(try await log.wait { $0.refreshes.last?.report.list["a.png"]?.height == 80 })
+        let last = try #require(log.refreshes.last)
+        #expect(Refreshed(library: last.library, report: last.report).thumbnail("a.png")?.color == .blue)
+    }
+
+    @Test(arguments: ["xmp", "aae", "srt"])
+    func PHOTOLIST_30_1_noticesAFileThatBelongsToAPhoto(ending: String) async throws {
+        try folder.fixture("plain.jpg", to: "a.jpg")
+        try outside.write(lightroomXMP(Carried(rating: "3")), to: "a.\(ending)")
+        let log = try await watch()
+
+        try otherProgram(in: folder.url, #"cp "$1/a.$2" ."#, [outside.url.path, ending])
+
+        let record = ending == "xmp" ? ItemRecord.values(RecordValues(rating: 3)) : .none
+        #expect(
+            try await log.wait {
+                guard let item = $0.refreshes.last?.report.list["a.jpg"] else { return false }
+                return Set(item.files) == ["a.jpg", "a.\(ending)"] && item.record == record
+            })
+    }
+
+    @Test func PHOTOLIST_30_1_noticesAChangeOfATagFileThatTheCoreWrote() async throws {
+        try folder.fixture("tagged.jpg", to: "旅行/a.jpg")
+        try outside.writeTagFile([written("a.jpg", changed: at("09:00"), ["rating": 2])])
+        let log = try await watch()
+        #expect(folder.tagFiles == ["旅行/_photocase.json"])
+
+        try otherProgram(in: folder.url, #"cp "$1/_photocase.json" 旅行/_photocase.json"#, [outside.url.path])
+
+        #expect(
+            try await log.wait {
+                $0.refreshes.last?.report.list["旅行/a.jpg"]?.record == .values(RecordValues(rating: 2))
+            })
+    }
+
+    @Test func PHOTOLIST_30_1_noticesARecordThatAnotherDeviceWrote() async throws {
+        try folder.image("旅行/a.png")
+        try outside.writeTagFile([written("a.png", changed: at("09:00"), ["rating": 4])])
+        let log = try await watch()
+
+        try otherProgram(in: folder.url, #"cp "$1/_photocase.json" 旅行/_photocase.json"#, [outside.url.path])
+
+        #expect(
+            try await log.wait {
+                $0.refreshes.last?.report.list["旅行/a.png"]?.record == .values(RecordValues(rating: 4))
+            })
+    }
+
+    @Test func PHOTOLIST_30_1_noticesALogThatAnotherDeviceWrote() async throws {
+        let size = try folder.image("旅行/a.png")
+        try outside.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("10:00"),
+                    [logged("旅行/a.png", size: size, changed: at("10:00"), after: ["rating": 5])])
+            ])
+        let log = try await watch()
+
+        try otherProgram(
+            in: folder.url, #"mkdir -p _photocase; cp -R "$1/_photocase/logs" _photocase/"#, [outside.url.path])
+
+        #expect(
+            try await log.wait {
+                $0.refreshes.last?.report.list["旅行/a.png"]?.record == .values(RecordValues(rating: 5))
+            })
+    }
+
+    @Test func PHOTOLIST_30_1_noticesSettingsAndATagListThatAnotherDeviceWrote() async throws {
+        try folder.image("a.png")
+        try outside.write(#"{"folderRule": "{yyyy}"}"#, to: "settings.json")
+        try outside.write(#"{"tags": ["待整理"]}"#, to: "tag-list.json")
+        let log = try await watch()
+
+        try otherProgram(
+            in: folder.url, #"mkdir -p _photocase; cp "$1/settings.json" _photocase/"#, [outside.url.path])
+        #expect(try await log.wait { $0.refreshes.last?.library.rules.folderRule == "{yyyy}" })
+
+        try otherProgram(in: folder.url, #"cp "$1/tag-list.json" _photocase/"#, [outside.url.path])
+        #expect(try await log.wait { $0.refreshes.last?.library.tagList.tags == ["待整理"] })
+    }
+
+    @Test func PHOTOLIST_30_1_noticesAChangeMadeDuringARefresh() async throws {
+        try folder.image("a.png")
+        try outside.image("晚到.png", .blue)
+        // At the last item of the first refresh the files were listed already, so only another refresh finds the
+        // one that comes now.
+        let (library, photo) = (folder.url, outside.url.appendingPathComponent("晚到.png").path)
+        let first = ProgressLog()
+        let log = try await watch { step in
+            guard step.done == step.total, first.steps.isEmpty else { return }
+            first.add(step)
+            try? otherProgram(in: library, #"cp "$1" ."#, [photo])
+        }
+        #expect(log.refreshes.first?.report.list.paths == ["a.png"])
+
+        #expect(try await log.wait { $0.refreshes.last?.report.list.paths == ["a.png", "晚到.png"] })
+    }
+
+    @Test func PHOTOLIST_30_1_goesOnAfterARefreshThatFailed() async throws {
+        try folder.image("a.png")
+        try outside.write(#"{"folderRule": "{yyyy}"}"#, to: "settings.json")
+        let log = try await watch()
+
+        try otherProgram(in: folder.url, #"mkdir -p _photocase; printf '{"folderRule": ' > _photocase/settings.json"#)
+        #expect(
+            try await log.wait { log in
+                log.results.contains { result in
+                    guard case .failure(let error) = result else { return false }
+                    return error as? LibraryError == .unreadable(file: settingsFile)
+                }
+            })
+
+        try otherProgram(in: folder.url, #"cp "$1/settings.json" _photocase/settings.json"#, [outside.url.path])
+        #expect(try await log.wait { $0.refreshes.last?.library.rules.folderRule == "{yyyy}" })
+    }
+
+    // MARK: - How soon, and how often
+
+    /// The best of five tries counts, so that a machine that is slow for a moment does not fail it. A core needs one
+    /// second of quiet and the time of a small refresh. One that waits longer, or looks at the files on a slow beat,
+    /// is late every time: each photo comes right after the refresh for the one before.
+    @Test func PHOTOLIST_30_1_refreshesWithinFiveSeconds() async throws {
+        try folder.image("a.png")
+        try outside.image("new.png", .blue)
+        let log = try await watch()
+
+        var best = Duration.seconds(60)
+        for round in 1...5 where best >= .seconds(5) {
+            try otherProgram(in: folder.url, #"cp "$1/new.png" "$2.png""#, [outside.url.path, "\(round)"])
+            let start = ContinuousClock.now
+            try #require(try await log.wait { $0.refreshes.last?.report.list.items.count == 1 + round })
+            best = min(best, ContinuousClock.now - start)
+        }
+
+        #expect(best < .seconds(5))
+    }
+
+    /// The refresh at the start is held up at its beginning, for longer than the five seconds after a change. Up to
+    /// three libraries are watched one after another, so that a machine that is slow for a moment does not fail it.
+    @Test func PHOTOLIST_30_1_refreshesWithinFiveSecondsOfTheEndOfARefresh() async throws {
+        try outside.image("new.png", .blue)
+        let photo = outside.url.appendingPathComponent("new.png").path
+
+        var best = Duration.seconds(60)
+        for _ in 1...3 where best >= .seconds(5) {
+            let folder = try TestFolder()
+            try folder.image("a.png")
+            let steps = ProgressLog()
+            let log = WatchLog(try folder.library()) { [url = folder.url] step in
+                steps.add(step)
+                guard steps.steps.count == 1 else { return }
+                try? otherProgram(in: url, #"cp "$1" 晚到.png; sleep 6"#, [photo])
+            }
+
+            try #require(try await log.wait { $0.refreshes.count > 1 })
+            #expect(log.refreshes[0].report.list.paths == ["a.png"])
+            #expect(log.refreshes[1].report.list.paths == ["a.png", "晚到.png"])
+            // The first refresh ends after its last step, and the second starts before its first one.
+            try #require(steps.steps.prefix(3).map(\.done) == [0, 1, 0])
+            best = min(best, steps.times[2] - steps.times[1])
+        }
+
+        #expect(best < .seconds(5))
+    }
+
+    /// The copying takes longer than the five seconds in which a refresh has to start, so a core that looks at the
+    /// files on a beat refreshes in the middle of it. A slow machine can hold up the copying, or this program, for
+    /// more than a second, and then two refreshes are right. So the photos are copied up to five times: a core that
+    /// refreshes for each photo, on a beat, or once more afterwards never does it once.
+    @Test func PHOTOLIST_31_1_refreshesOnceForPhotosThatComeTogether() async throws {
+        try folder.image("a.png")
+        try outside.image("new.png", .blue)
+        let log = try await watch()
+
+        var refreshes: [Int] = []
+        for round in 1...5 where !refreshes.contains(1) {
+            let before = log.results.count
+            try otherProgram(
+                in: folder.url,
+                #"mkdir "$2"; i=0; while [ $i -lt 28 ]; do cp "$1/new.png" "$2/$i.png"; i=$((i+1)); sleep 0.2; done"#,
+                [outside.url.path, "\(round)"])
+            let all = 1 + round * 28
+            try #require(try await log.wait { $0.refreshes.last?.report.list.items.count == all })
+            // A refresh too many would come now.
+            _ = try await log.wait(seconds: 3) { _ in false }
+            refreshes.append(log.results.count - before)
+        }
+
+        #expect(refreshes.contains(1), "refreshes for each time that 28 photos were copied: \(refreshes)")
+    }
+
+    @Test func PHOTOLIST_31_1_doesNotRefreshForWhatTheCoreWrites() async throws {
+        // The first refresh writes the photo list, a thumbnail, and the first record.
+        try folder.fixture("tagged.jpg", to: "旅行/a.jpg")
+        try outside.image("new.png", .blue)
+        let log = try await watch()
+        #expect(folder.tagFiles == ["旅行/_photocase.json"])
+        try #require(log.refreshes.last).library.set("旅行/a.jpg", at: at("09:00")) { $0.tags = ["地點|京都"] }
+
+        // Waits for what must not come: five seconds is the time in which the core has to notice a change.
+        let refreshedAgain = try await log.wait(seconds: 7) { $0.results.count > 1 }
+        #expect(!refreshedAgain)
+
+        try otherProgram(in: folder.url, #"cp "$1/new.png" ."#, [outside.url.path])
+        #expect(try await log.wait { $0.refreshes.last?.report.list.paths == ["new.png", "旅行/a.jpg"] })
+    }
+
+    @Test func PHOTOLIST_31_1_doesNotRefreshForAChangeOfTheCache() async throws {
+        try folder.image("a.png")
+        try outside.image("new.png", .blue)
+        let log = try await watch()
+
+        try otherProgram(in: folder.url, #"rm -r "$1"; printf '{}' > "$2""#, [thumbnailsFolder, otherFormatList])
+
+        // Waits for what must not come, as above.
+        let refreshedAgain = try await log.wait(seconds: 7) { $0.results.count > 1 }
+        #expect(!refreshedAgain)
+
+        try otherProgram(in: folder.url, #"cp "$1/new.png" ."#, [outside.url.path])
+        #expect(try await log.wait { $0.refreshes.last?.report.list.paths == ["a.png", "new.png"] })
+    }
+
+    /// Without the right to read it, reading the list fails, as it does without a connection.
+    @Test func PHOTOLIST_31_1_refreshesOnceTheListHasComeThatCouldNotBeFetched() async throws {
+        try folder.image("a.png")
+        try await folder.refresh()
+        let list = try folder.photoListFile()
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded([list])
+        try folder.setReadable(list, false)
+        let log = WatchLog(try folder.library(in: drive))
+        try #require(try await log.wait { !$0.results.isEmpty })
+        #expect(log.refreshes.isEmpty)
+
+        drive.setNotDownloaded([])
+        try otherProgram(in: folder.url, #"chmod 644 "$1"; cp -p "$1" "$1.x"; mv "$1.x" "$1""#, [list])
+
+        #expect(try await log.wait { $0.refreshes.last?.report.list.paths == ["a.png"] })
+    }
+}

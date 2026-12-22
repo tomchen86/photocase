@@ -4,7 +4,7 @@
 
 What is recorded for each photo, its tags, title, description, rating, and source, in the tag file of its folder: how a record is changed, how the changes of two devices meet, what each device's log is for, and how a record follows its file and the tag list.
 
-A photo here is any file under the library's folder, at any depth, other than the library's own files (the folder `_photocase` with what it holds, and every tag file), a file whose name ends in `.xmp`, in any case, and a file or a folder whose name starts with `.`, with everything inside such a folder. A photo is named by its path from the library's folder, with `/` between the names: `旅行/京都/IMG_0001.jpg`. A name is a file's when it is written as the folder lists the file, canonical equivalence aside: a name that differs in case is another name, also on a volume that ignores case.
+A photo here is any file under the library's folder, at any depth, other than the library's own files and those of a library inside it (every folder whose name is `_photocase` in any mix of capital and small letters, at any depth, with what it holds, and every tag file), a file whose name ends in `.xmp`, in any case, and a file or a folder whose name starts with `.`, with everything inside such a folder. A symbolic link is not a photo, and nothing is looked for behind one. A photo is named by its path from the library's folder, with `/` between the names: `旅行/京都/IMG_0001.jpg`. A name is a file's when it is written as the folder lists the file, canonical equivalence aside: a name that differs in case is another name, also on a volume that ignores case.
 
 A device is one install of the app or of the tool.
 
@@ -276,7 +276,7 @@ WHEN the core writes a record's tags, the core SHALL keep only the earliest of t
 - **WHEN** a photo is given the tags `類型|Cosplay`, `地點|京都`, `类型|ｃｏｓｐｌａｙ`
 - **THEN** its record has the tags `類型|Cosplay`, `地點|京都`
 
-### Requirement: RECORDS-12.1 A change the core cannot record is refused as a whole
+### Requirement: RECORDS-12.2 A change the core cannot record is refused as a whole
 
 IF a change gives a rating below 0 or above 5, gives a tag whose path has a name that is empty or only white space, or names something that is not a photo of the library (Purpose), THEN the core SHALL refuse the whole change and SHALL write nothing.
 
@@ -293,6 +293,17 @@ IF a change gives a rating below 0 or above 5, gives a tag whose path has a name
 #### Scenario: not a photo of the library
 
 - **WHEN** a tag is put on `旅行/IMG_0009.jpg`, which is not there, on the folder `旅行`, on `_photocase/settings.json`, on `旅行/_photocase.json`, on `旅行/.DS_Store`, on `.隱藏/IMG_0001.jpg`, on `旅行/.快取/縮圖/IMG_0001.jpg`, on `旅行/IMG_0001.xmp`, on `旅行/孤單.XMP`, or on `../外面.jpg`, a file beside the library's folder
+- **THEN** the core refuses and names that path, and writes nothing
+
+#### Scenario: a file of a library inside the library
+
+- **WHEN** `內` is a library of its own, and a tag is put on `內/_photocase/cache/thumbnails/b.jpg`, or on `內/_photocase/settings.json`
+- **THEN** the core refuses and names that path, and writes nothing
+- **AND** the tag can be put on `內/b.jpg`
+
+#### Scenario: a file in the core's own folder in other letters
+
+- **WHEN** a library holds `_PHOTOCASE/a.jpg` and `旅行/_Photocase/b.jpg`, and a tag is put on one of them
 - **THEN** the core refuses and names that path, and writes nothing
 
 #### Scenario: one photo of two
@@ -821,7 +832,7 @@ WHEN a tag list is saved in which a tag was deleted, by itself or with a categor
 - **WHEN** a record has the tag `分級|限制級`, the tag is deleted, a tag `限制級` is added to `分級`, and the tag list is saved
 - **THEN** the record has no tags, and the tag list has the tag `分級|限制級`
 
-### Requirement: RECORDS-28.1 A photo without a record takes its first record from what its file carries
+### Requirement: RECORDS-28.2 A photo without a record takes its first record from what its file carries
 
 WHEN a library is brought up to date and a photo has no record and takes none from a file that went missing, the core SHALL read the tags, title, description, rating, and source that the photo's file carries as XMP, from a JPEG, PNG, HEIC, WebP, GIF, MP4, or MOV file, SHALL keep what it read, where that is anything, as the photo's first record, with the size of the file and without a time, and SHALL log nothing.
 
@@ -846,6 +857,16 @@ WHEN a library is brought up to date and a photo has no record and takes none fr
 
 - **WHEN** `.隱藏/雷電將軍.jpg` and `收藏/.快取/雷電將軍.jpg` carry tags, and the library is brought up to date
 - **THEN** neither folder has a tag file
+
+#### Scenario: a library inside the library
+
+- **WHEN** `內` is a library of its own, `內/b.jpg` and `內/_photocase/cache/thumbnails/b.jpg` carry tags, and the outer library is brought up to date
+- **THEN** `內/b.jpg` has its first record, and `內/_photocase` holds no tag file at any depth
+
+#### Scenario: the core's own folder in other letters
+
+- **WHEN** `旅行/c.jpg`, `_PHOTOCASE/a.jpg`, and `旅行/_Photocase/b.jpg` carry tags, and the library is brought up to date
+- **THEN** `旅行/c.jpg` has its first record, and the only tag file is that of `旅行`
 
 #### Scenario: a photo that has a record
 
