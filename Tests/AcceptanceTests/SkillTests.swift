@@ -33,7 +33,9 @@ import Testing
         let text = try skill()
         let help = try Tool().run(["--help"]).output
 
-        let commands = Set(text.matches(of: /photocase ([a-z][a-z-]*)/).map { String($0.output.1) })
+        // Only in code marks: "the photocase command-line tool" names no command.
+        let code = text.matches(of: /```[\s\S]*?```|`[^`\n]+`/).map { String($0.output) }.joined(separator: "\n")
+        let commands = Set(code.matches(of: /photocase ([a-z][a-z-]*)/).map { String($0.output.1) })
         let options = Set(text.matches(of: /(?:^|[^-\w])(--[a-z][a-z-]*)/).map { String($0.output.1) })
 
         #expect(commands.isSuperset(of: ["list", "apply", "undo", "add-tags"]))

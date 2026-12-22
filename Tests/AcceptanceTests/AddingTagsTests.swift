@@ -13,8 +13,8 @@ import Testing
 
         try library.save(tags, at: at("09:00"))
         for list in [tags, try folder.library().tagList] {
-            #expect(list.tags == ["作品|原神", "角色|原神|雷電將軍", "場景|海邊"])
-            #expect(list.categories == ["作品", "角色", "角色|原神", "場景"])
+            #expect(list.tags == ["角色|原神|雷電將軍", "作品|原神", "場景|海邊"])
+            #expect(list.categories == ["角色", "角色|原神", "作品", "場景"])
         }
         #expect(report.sameNameElsewhere == [TagListItem(.tag, "作品|原神")])
     }
@@ -36,7 +36,7 @@ import Testing
                 RefusedTag(tag: "類型|Cosplay|服裝", reason: .nameTaken(by: TagListItem(.tag, "類型|Cosplay"))),
             ])
         #expect(tags.tags == ["類型|Cosplay"])
-        #expect(tags.categories == ["類型", "角色", "角色|原神"])
+        #expect(tags.categories == ["角色", "角色|原神", "類型"])
         #expect(folder.data(tagListFile) == file)
     }
 

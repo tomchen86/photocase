@@ -142,8 +142,8 @@ import Testing
         let report = try await folder.organize(toTravel("IMG_0001.HEIC", "IMG_0002.jpg"))
 
         try expectOnlyTheSecond(of: before, report, .failed)
-        #expect(
-            folder.contents.filter { $0.hasPrefix("旅行/") } == ["旅行/", "旅行/IMG_0002.jpg", "旅行/_photocase.json"])
+        let there = folder.contents.filter { $0.hasPrefix("旅行/") }
+        #expect(there == ["旅行/", "旅行/IMG_0002.jpg", "旅行/_photocase.json"])
     }
 
     @Test(arguments: [true, false])

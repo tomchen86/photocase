@@ -1168,7 +1168,7 @@ The core SHALL give what a log or a tag file holds for a place where a logged mo
 | another change logged for a place where moves of files of that size start | the photo's that the first of these moves after the change is about, or else that of the file that is there, or else the photo's that the last of these moves is about, in each case only one with the `modified` that the change states, where it states one |
 | another change logged for a place where such moves only end, while no file is there | the photo's that the last of these moves is about, in the same way |
 | a record with the size, the time, and the values of the one that a move from its place states, once the photo that this move is about has gone from there, and, where a file is there, only one that states a time | that photo's |
-| another record with the size, the time, and the values that a logged change gave it under this place | the photo's whose this change is |
+| another record with the size, the time, and the values that a logged change gave it under this place, or else gave, under another place, a photo that a move from or to this one is about | the photo's whose this change is |
 | any other record of the size that the last move which starts or ends there states, while no file is there, with no time or one before that move | the photo's that this move is about |
 
 #### Scenario: a folder for imports that is used again

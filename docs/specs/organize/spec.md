@@ -751,7 +751,7 @@ The skill SHALL be the file `organize-photos/SKILL.md` at the top of the reposit
 
 #### Scenario: the commands and the options
 
-- **WHEN** the text of the skill is searched for `photocase` followed by a command, and for words that begin with `--`
+- **WHEN** the text of the skill is searched for `photocase` followed by a command in code marks, and for words that begin with `--`
 - **THEN** it names at least `list`, `apply`, `--dry-run`, `undo`, `add-tags`, and `--restricted-previews`, and `photocase --help` names every command and every option that it names
 
 #### Scenario: the fields
