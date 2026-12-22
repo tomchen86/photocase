@@ -71,7 +71,8 @@ struct FileKnowledge: Codable, Equatable, Sendable {
     var carriesNothing: Bool?
     /// The system opens files of this format, and not this one.
     var isDamaged: Bool?
-    /// No thumbnail can be made of the file, though the system of the device that tried has a decoder for it.
+    /// No thumbnail can be made of the file, though the system of the device that tried has a decoder for it: that is
+    /// so on every device.
     var hasNoThumbnail: Bool?
     var facts: FileFacts?
     /// When the photo was taken, as `2026-08-14T23:30:05`. It is recorded once, also for a file that cannot be opened:
@@ -193,11 +194,11 @@ extension Playback {
         } else if known.isDamaged == true {
             self = .damaged
         } else if let facts = known.facts {
-            // A decoder can be there and still give no frame, as for H.264 with 10 bits in a small picture.
-            if let coding = facts.coding, known.hasNoThumbnail == true || !coding.hasDecoder {
+            if let coding = facts.coding, !coding.hasDecoder {
                 self = .unsupportedCodec(coding.codec)
             } else {
-                self = .plays
+                // Where there is a decoder and no picture comes of it, the video in the file is broken off or garbled.
+                self = facts.coding != nil && known.hasNoThumbnail == true ? .damaged : .plays
             }
         } else {
             return nil

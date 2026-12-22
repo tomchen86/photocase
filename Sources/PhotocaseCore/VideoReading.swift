@@ -47,18 +47,30 @@ struct VideoCoding: Codable, Hashable, Sendable {
     var hasDecoder: Bool {
         if let answer = Self.answers.withLock({ $0[self] }) { return answer }
         guard let description else { return false }
+        // The decoder that needs no hardware accepts every H.264 video, and gives no picture of one beyond High.
+        let specification =
+            isBeyondHigh ? [kVTVideoDecoderSpecification_RequireHardwareAcceleratedVideoDecoder: true] : nil
         var session: VTDecompressionSession?
         let status = VTDecompressionSessionCreate(
-            allocator: nil, formatDescription: description, decoderSpecification: nil, imageBufferAttributes: nil,
-            outputCallback: nil, decompressionSessionOut: &session)
+            allocator: nil, formatDescription: description, decoderSpecification: specification as CFDictionary?,
+            imageBufferAttributes: nil, outputCallback: nil, decompressionSessionOut: &session)
         if let session { VTDecompressionSessionInvalidate(session) }
         let noes = [
             kVTCouldNotFindVideoDecoderErr, kVTVideoDecoderUnsupportedDataFormatErr, kVTVideoDecoderBadDataErr,
+            // Hardware says this of a video that is too small for it.
+            kVTVideoDecoderMalfunctionErr,
         ]
         let answer = !noes.contains(status)
         // Any other error is one of the moment, such as too many videos at once.
         if status == noErr || !answer { Self.answers.withLock { $0[self] = answer } }
         return answer
+    }
+
+    /// Whether this is H.264 with more than 8 bits, or with finer colours than 4:2:0.
+    private var isBeyondHigh: Bool {
+        // The second byte is the profile: 100 is High, and 44 is another one of 4:4:4.
+        guard let profile = settings?["avcC"]?.first?.dropFirst().first else { return false }
+        return profile > 100 || profile == 44
     }
 }
 
