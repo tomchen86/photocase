@@ -124,6 +124,8 @@ private struct CharacterKeys {
     private mutating func key(of character: Character) -> [UInt32] {
         if let key = ofCharacters[character] { return key }
         let key = Self.findKey(of: character)
+        // Scalars can make any number of characters.
+        if ofCharacters.count > 20_000 { ofCharacters.removeAll() }
         ofCharacters[character] = key
         return key
     }

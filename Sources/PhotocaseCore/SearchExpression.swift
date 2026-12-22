@@ -45,7 +45,7 @@ public struct SearchExpression: Sendable {
 public struct SearchProblem: Equatable, Sendable {
     /// The part as it was typed, such as `#rating>=9`, without a `-` before it.
     public var part: String
-    /// Whether something still has to follow, so that the person may be typing it. Otherwise the part is a mistake.
+    /// Whether something is still missing, so that the person may be typing it. Otherwise the part is a mistake.
     public var isUnfinished: Bool
     /// What is wrong with the part and how to write it, in Traditional Chinese.
     public var explanation: String

@@ -73,6 +73,7 @@ import Testing
         #"{"folders":[{"path":"../b","files":[],"items":[]}]}"#,
         #"{"folders":[{"path":"b","files":[],"items":[]},{"path":"b","files":[],"items":[]}]}"#,
         #"{"folders":[{"path":"","files":[{"name":"a.jpg","size":1,"modified":1,"known":{"taken":"soon"}}],"items":[]}]}"#,
+        #"{"folders":[{"path":"","files":[{"name":"a.jpg","size":1,"modified":1}],"items":[{"main":"a.jpg","record":{"rating":92234}}]}]}"#,
     ])
     func refusesAListThatCannotBeRight(text: String) {
         #expect(throws: (any Error).self) { try StoredPhotoList(data: Data(text.utf8)) }

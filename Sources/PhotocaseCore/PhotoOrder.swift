@@ -43,7 +43,7 @@ public struct DateGroup: Equatable, Sendable {
 
 extension [PhotoItem] {
     /// The items in an order. Names take long to compare, so sort a list once and search in the sorted one, which keeps
-    /// the order, rather than sort what each search finds. Items that are in the order already take a fifth of the time.
+    /// the order, rather than sort what each search finds. Items that are in the order already take much less time.
     /// - Parameter locale: The language whose order names follow, the person's own unless given.
     public func sorted(in order: PhotoOrder, locale: Locale = .current) -> [PhotoItem] {
         switch order.key {

@@ -121,6 +121,7 @@ extension StoredPhotoList {
             guard PhotoPath.isFolder(folder.path), names.count == folder.files.count,
                 names.allSatisfy({ !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("/") && !$0.contains("\0") }),
                 folder.items.allSatisfy({ PhotoFormat(filename: $0.main) != nil && names.isSuperset(of: $0.files) }),
+                folder.items.allSatisfy({ (0...5).contains($0.record?.rating ?? 0) }),
                 folder.files.allSatisfy({ $0.known?.taken == nil || $0.known?.dateTaken != nil })
             else { throw UnexpectedContent() }
         }
