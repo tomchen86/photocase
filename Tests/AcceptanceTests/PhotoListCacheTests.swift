@@ -179,6 +179,18 @@ import Testing
         #expect(after.report.upToDate.unreadable.isEmpty)
     }
 
+    @Test func PHOTOLIST_16_1_leavesTheVersionsOfAListOfAnotherFormat() async throws {
+        try folder.image("a.png", .red)
+        try folder.write(#"{"items": 5}"#, to: otherFormatList)
+        let drive = TestCloudDrive(folder)
+        drive.keep(#"{"items": 6}"#, asVersion: "v1", of: otherFormatList)
+
+        let after = try await folder.refresh(in: drive)
+
+        #expect(after.list.paths == ["a.png"])
+        #expect(drive.versions(of: otherFormatList) == ["v1"])
+    }
+
     // MARK: - Nothing changed
 
     @Test func PHOTOLIST_25_1_doesNotWriteTheCacheWhenNothingChanged() async throws {
@@ -333,12 +345,13 @@ import Testing
 
     // MARK: - Which file a thumbnail was made from
 
-    @Test func PHOTOLIST_35_1_doesNotShowTheThumbnailOfAnOlderStateOfTheFile() async throws {
+    @Test(arguments: [(20_000, 60.0), (20_001, 0.0)])
+    func PHOTOLIST_35_1_doesNotShowTheThumbnailOfAnOlderStateOfTheFile(bytes: Int, later: Double) async throws {
         let modified = utc("2026-03-05T20:15:30.000Z")
-        try folder.image("a.jpg", .red, modified: modified)
+        try folder.image("a.jpg", .red, bytes: 20_000, modified: modified)
         #expect(try await folder.refresh().thumbnail("a.jpg")?.color == .red)
         let old = folder.files(under: thumbnailsFolder)
-        try folder.image("a.jpg", .blue, modified: modified.addingTimeInterval(60))
+        try folder.image("a.jpg", .blue, bytes: bytes, modified: modified.addingTimeInterval(later))
         try #require(try await folder.refresh().thumbnail("a.jpg")?.color == .blue)
 
         // The drive has brought the second list, and still has the first thumbnail.

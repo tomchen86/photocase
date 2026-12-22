@@ -248,4 +248,22 @@ import Testing
         try otherProgram(in: folder.url, #"cp "$1/new.png" ."#, [outside.url.path])
         #expect(try await log.wait { $0.refreshes.last?.report.list.paths == ["a.png", "new.png"] })
     }
+
+    /// Without the right to read it, reading the list fails, as it does without a connection.
+    @Test func PHOTOLIST_31_1_refreshesOnceTheListHasComeThatCouldNotBeFetched() async throws {
+        try folder.image("a.png")
+        try await folder.refresh()
+        let list = try folder.photoListFile()
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded([list])
+        try folder.setReadable(list, false)
+        let log = WatchLog(try folder.library(in: drive))
+        try #require(try await log.wait { !$0.results.isEmpty })
+        #expect(log.refreshes.isEmpty)
+
+        drive.setNotDownloaded([])
+        try otherProgram(in: folder.url, #"chmod 644 "$1"; cp -p "$1" "$1.x"; mv "$1.x" "$1""#, [list])
+
+        #expect(try await log.wait { $0.refreshes.last?.report.list.paths == ["a.png"] })
+    }
 }

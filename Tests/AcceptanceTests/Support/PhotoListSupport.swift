@@ -146,6 +146,21 @@ extension TestFolder {
     }
 }
 
+extension TestFolder {
+    /// Fills an MP4 file up to a size with a box that no reader looks at, and sets its modification time.
+    func fillUpVideo(_ path: String, to bytes: Int, modified: Date) throws {
+        let file = url.appendingPathComponent(path)
+        var data = try Data(contentsOf: file)
+        let free = bytes - data.count
+        try #require(free >= 8, "the video is larger than the size to fill up to")
+        data.append(contentsOf: [24, 16, 8, 0].map { UInt8(free >> $0 & 255) })
+        data.append(Data("free".utf8))
+        data.append(Data(count: free - 8))
+        try data.write(to: file)
+        try setModified(path, modified)
+    }
+}
+
 // MARK: - Photos made by a test
 
 enum TestColor: Equatable {

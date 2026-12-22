@@ -98,6 +98,35 @@ import Testing
         #expect(item.taken == DateTaken(time: time, source: .photo))
     }
 
+    /// The second refresh is in a process of its own, so that no other test sees another time zone.
+    @Test func PHOTOLIST_4_1_keepsTheDatesThatADeviceInAnotherTimeZoneRecorded() async throws {
+        try folder.image("a.png", modified: modified)
+        try folder.fixture("clip.mkv", to: "b.mkv")
+        try folder.setModified("b.mkv", modified)
+        try folder.fixture("utc.mp4", to: "c.mp4")
+        try folder.photo("d.jpg", bytes: 1200)
+        try folder.setModified("d.jpg", modified)
+        let before = try await folder.refresh().list
+        #expect(before.items.count == 4)
+        #expect(before["a.png"]?.taken == DateTaken(time: onThisDevice(modified), source: .file))
+        let cache = folder.cacheState
+
+        let here = TimeZone.current.secondsFromGMT()
+        // In TZ, "UTC+4" is four hours behind UTC: some hours away from here, wherever that is.
+        let elsewhere = here > 0 ? "UTC+4" : "UTC-9"
+        await #expect(processExitsWith: .success) {
+            [path = folder.url.path as String, here = here as Int, elsewhere = elsewhere as String] in
+            setenv("TZ", elsewhere, 1)
+            tzset()
+            #expect(TimeZone.current.secondsFromGMT() != here)
+            var library = try Library.open(URL(fileURLWithPath: path), as: iPhone)
+            try await library.refresh()
+        }
+
+        #expect(try folder.library().photoList() == before)
+        #expect(folder.cacheState == cache)
+    }
+
     @Test func PHOTOLIST_4_1_takesTheFilesTimeWhereNoDateIsStated() async throws {
         try folder.image("a.png", modified: modified)
         try folder.fixture("nodate.mp4", to: "b.mp4")

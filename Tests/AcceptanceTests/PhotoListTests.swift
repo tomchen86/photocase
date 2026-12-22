@@ -197,6 +197,14 @@ import Testing
         #expect(list["b.jpg"]?.otherTags == [])
     }
 
+    @Test func PHOTOLIST_34_1_givesTheTagOfAFileThatIsNoPhoto() async throws {
+        try folder.image("a.jpg")
+        try folder.write("<plist/>", to: "a.AAE")
+        try folder.library().set("a.AAE", at: at("09:00")) { $0.tags = ["分級|限制級"] }
+
+        #expect(try await folder.refresh().list["a.jpg"]?.otherTags == ["分級|限制級"])
+    }
+
     @Test func PHOTOLIST_34_1_noticesATagThatComesLater() async throws {
         try folder.fixture("plain.jpg", to: "a.CR2")
         try folder.image("a.jpg")

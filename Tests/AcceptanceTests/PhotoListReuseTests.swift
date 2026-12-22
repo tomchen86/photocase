@@ -113,6 +113,40 @@ import Testing
         #expect(after["a.jpg"]?.record == .values(RecordValues(rating: 3)))
     }
 
+    @Test func PHOTOLIST_17_1_readsTagsThatAnotherProgramWritesLater() async throws {
+        try folder.fixture("plain.jpg", to: "a.jpg")
+        try folder.fixture("plain.jpg", to: "b.jpg")
+        try folder.write("not xmp", to: "b.xmp")
+        let before = try await folder.refresh().list
+        #expect(before["a.jpg"]?.record == ItemRecord.none)
+        #expect(before["b.jpg"]?.record == ItemRecord.none)
+        try folder.remove("a.jpg")
+        try folder.fixture("tagged.jpg", to: "a.jpg")
+        try folder.setModified("a.jpg", Date().addingTimeInterval(60))
+        try folder.write(lightroomXMP(Carried(rating: "3")), to: "b.xmp")
+        try folder.setModified("b.xmp", Date().addingTimeInterval(60))
+
+        let after = try await folder.refresh().list
+
+        #expect(after["a.jpg"]?.record == .values(carriedByTaggedFiles))
+        #expect(after["b.jpg"]?.record == .values(RecordValues(rating: 3)))
+    }
+
+    @Test func PHOTOLIST_17_1_stillKnowsARawThatWasReadBeforeItsJPEGCame() async throws {
+        try folder.fixture("plain.jpg", to: "a.CR2")
+        #expect(try await folder.refresh().list["a.CR2"]?.width == 16)
+        try folder.image("a.jpg")
+        #expect(try await folder.refresh().list.paths == ["a.jpg"])
+        try folder.remove("a.jpg")
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(["a.CR2"])
+
+        let raw = try #require(try await folder.refresh(in: drive).list["a.CR2"])
+
+        #expect(raw.contents == .read)
+        #expect(raw.width == 16 && raw.height == 16)
+    }
+
     // MARK: - Files that changed
 
     @Test(arguments: [1.0, -1.0])
@@ -202,6 +236,27 @@ import Testing
         expected.photo = "旅行/a.png"
         #expect(after.list["旅行/a.png"] == expected)
         #expect(after.list["旅行/a.png"]?.contents == .read)
+        #expect(after.thumbnail("旅行/a.png")?.color == .red)
+    }
+
+    /// Without the right to read it, reading the thumbnail fails, as it does without a connection.
+    @Test(arguments: [true, false])
+    func PHOTOLIST_19_1_keepsAThumbnailThatIsNotDownloadedEither(canBeFetched: Bool) async throws {
+        try folder.image("a.png", .red)
+        try #require(try await folder.refresh().thumbnail("a.png")?.color == .red)
+        try folder.move("a.png", to: "旅行/a.png")
+        let old = try #require(folder.thumbnailFiles.first)
+        try folder.setReadable(old, canBeFetched)
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded([old, "旅行/a.png"])
+
+        let after = try await folder.refresh(in: drive)
+
+        #expect(after.list["旅行/a.png"]?.contents == .read)
+        #expect(folder.thumbnailFiles.count == 1)
+        for file in folder.thumbnailFiles {
+            try folder.setReadable(file, true)
+        }
         #expect(after.thumbnail("旅行/a.png")?.color == .red)
     }
 

@@ -80,6 +80,48 @@ import Testing
         #expect(after.library.thumbnail(of: item) == nil)
     }
 
+    @Test func PHOTOLIST_22_1_stillSaysThatAPhotoIsDamaged() async throws {
+        try folder.photo("a.jpg", bytes: 1200)
+        let first = try await folder.refresh(as: macBook)
+        #expect(first.list["a.jpg"]?.contents == .damaged)
+        let cache = folder.cacheState
+        drive.setNotDownloaded(["a.jpg"])
+
+        let second = try await folder.refresh(as: iPhone, in: drive)
+
+        #expect(second.list == first.list)
+        #expect(folder.cacheState == cache)
+    }
+
+    @Test(arguments: ["removed", "damaged", "of another format"])
+    func PHOTOLIST_22_1_showsAThumbnailThatIsThereWithoutAList(list: String) async throws {
+        try folder.image("a.jpg", .red)
+        try #require(try await folder.refresh().thumbnail("a.jpg")?.color == .red)
+        let file = try folder.photoListFile()
+        if list == "damaged" {
+            try folder.write("[]", to: file)
+        } else {
+            try folder.remove(file)
+        }
+        if list == "of another format" {
+            try folder.write(#"{"items": 5}"#, to: otherFormatList)
+        }
+        drive.setNotDownloaded(["a.jpg"])
+
+        let after = try await folder.refresh(as: iPhone, in: drive)
+        let item = try #require(after.list["a.jpg"])
+        #expect(item.contents == .pending)
+        #expect(item.width == nil && item.height == nil && item.taken == nil)
+        #expect(after.thumbnail("a.jpg")?.color == .red)
+
+        try folder.move("a.jpg", to: "旅行/a.jpg")
+        drive.setNotDownloaded(["旅行/a.jpg"])
+        let moved = try await folder.refresh(as: iPhone, in: drive)
+        #expect(moved.list["旅行/a.jpg"]?.contents == .pending)
+        #expect(moved.thumbnail("旅行/a.jpg")?.color == .red)
+        #expect(folder.thumbnailFiles.count == 1)
+    }
+
     @Test func PHOTOLIST_22_1_doesNotReadTheOtherFilesOfAnItem() async throws {
         try folder.fixture("tagged.heic", to: "IMG_0001.HEIC")
         try folder.fixture("phone.mov", to: "IMG_0001.MOV")

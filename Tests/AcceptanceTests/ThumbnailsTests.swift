@@ -75,6 +75,26 @@ import Testing
         #expect(folder.thumbnailFiles.count == 2)
     }
 
+    /// Another device's thumbnail of a video that this one cannot decode. That of a video that it can decode stands
+    /// for it: the other video then takes the first one's place, with the same size and modification time.
+    @Test func PHOTOLIST_13_1_staysWhereThisDeviceCannotDecodeTheVideo() async throws {
+        let modified = utc("2026-03-05T20:15:30.000Z")
+        try folder.fixture("nodate.mp4", to: "a.mp4")
+        try folder.fillUpVideo("a.mp4", to: 60_000, modified: modified)
+        let before = try await folder.refresh()
+        let shown = try #require(before.thumbnail("a.mp4"))
+        try folder.remove(try folder.photoListFile())
+        try folder.remove("a.mp4")
+        try folder.fixture("vp9.mp4", to: "a.mp4")
+        try folder.fillUpVideo("a.mp4", to: 60_000, modified: modified)
+
+        let after = try await folder.refresh()
+
+        #expect(after.list["a.mp4"]?.playback == .unsupportedCodec("vp09"))
+        #expect(after.thumbnail("a.mp4") == shown)
+        #expect(folder.thumbnailFiles.count == 1)
+    }
+
     @Test func PHOTOLIST_13_1_goesWithItsPhoto() async throws {
         try folder.image("a.png", .red)
         try folder.image("b.png", .blue)

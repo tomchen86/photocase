@@ -121,6 +121,19 @@ import Testing
             ])
     }
 
+    @Test(arguments: [("clip.mkv", "a.mkv"), ("vp9.mp4", "a.m4v")])
+    func PHOTOLIST_8_1_takesAConvertedCopyThatComesLater(fixture: String, name: String) async throws {
+        try folder.fixture(fixture, to: name)
+        #expect(files(try await folder.refresh().list) == [name: [name]])
+        try folder.fixture("nodate.mp4", to: "a.mp4")
+
+        let after = try await folder.refresh()
+
+        #expect(files(after.list) == ["a.mp4": [name, "a.mp4"]])
+        #expect(after.list["a.mp4"]?.playback == .plays)
+        #expect(after.thumbnail("a.mp4") != nil)
+    }
+
     @Test func PHOTOLIST_8_1_takesAVideoThatIsNotKnownYetBeforeOneThatDoesNotPlay() async throws {
         try folder.photo("a.3gp", bytes: 1200)
         try folder.fixture("vp9.mp4", to: "a.m4v")
