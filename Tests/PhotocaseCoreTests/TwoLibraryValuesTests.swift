@@ -74,6 +74,28 @@ import Testing
         #expect(library.rules.restrictedTags == ["分級|限制級", "人物|家人"])
     }
 
+    /// A tag that another library restricted is then restricted in this one too.
+    @Test(arguments: [false, true])
+    func rulesThatAreSavedAsTheyWereBringTheOnesInTheFile(throughATemplate: Bool) throws {
+        var second = try makeLibrary()
+        var first = second
+        var rules = first.rules
+        rules.restrictedTags.append("人物|家人")
+        try first.save(rules)
+        let file = folder.appendingPathComponent("_photocase/settings.json")
+        let saved = try Data(contentsOf: file)
+
+        if throughATemplate {
+            let template = Template(name: "旅行", tagList: second.tagList, rules: second.rules)
+            try second.apply(template, replacingRules: true)
+        } else {
+            try second.save(second.rules)
+        }
+
+        #expect(second.rules.restrictedTags == ["分級|限制級", "人物|家人"])
+        #expect(try Data(contentsOf: file) == saved)
+    }
+
     @Test func savingAnUnchangedTagListWritesNothing() throws {
         var library = try Library.open(folder)
 

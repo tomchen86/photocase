@@ -50,15 +50,18 @@ public struct Library: Sendable {
 
     /// Changes, in the settings as they are now, the organizing rules in which `rules` differ from those that this
     /// library has, and writes nothing where they do not differ. Of the restricted tags it adds and takes off those in
-    /// which the two differ. Where a device changes the restricted tags, the change goes to its log first, with `time`
-    /// as the time of the change (LIBRARY-22.2).
+    /// which the two differ. This library then has the rules that the settings hold. Where a device changes the
+    /// restricted tags, the change goes to its log first, with `time` as the time of the change (LIBRARY-22.2).
     public mutating func save(_ rules: OrganizingRules, at time: Date = Date()) throws {
-        guard rules != self.rules else { return }
+        try save(rules, changedFrom: self.rules, at: time)
+    }
+
+    private mutating func save(_ rules: OrganizingRules, changedFrom old: OrganizingRules, at time: Date) throws {
         var settings = try Settings(in: self)
         let file = settings.object
-        try settings.change(from: self.rules, to: rules)
-        let added = rules.restrictedTags.distinct.without(self.rules.restrictedTags)
-        let removed = self.rules.restrictedTags.distinct.without(rules.restrictedTags)
+        try settings.change(from: old, to: rules)
+        let added = rules.restrictedTags.distinct.without(old.restrictedTags)
+        let removed = old.restrictedTags.distinct.without(rules.restrictedTags)
         if !added.isEmpty || !removed.isEmpty {
             let logs = try device.map { _ in try DeviceLogs(in: self) }
             let changed = logs.map { settings.nextChange(after: $0, at: time) }
@@ -190,10 +193,9 @@ public struct Library: Sendable {
         try applied.addMissing(from: template.tagList.forTemplate)
         if replacingRules {
             // Each rule becomes the template's, also one that only the file has different.
-            var current = try Settings(in: self).rules
-            current.restrictedTags = rules.restrictedTags
-            rules = current
-            try save(template.rules)
+            var old = try Settings(in: self).rules
+            old.restrictedTags = rules.restrictedTags
+            try save(template.rules, changedFrom: old, at: Date())
         }
         try write(applied, over: file)
     }
