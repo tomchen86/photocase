@@ -8,7 +8,7 @@ A photo here is any file under the library's folder, at any depth, other than th
 
 A device is one install of the app or of the tool.
 
-A file could take a record whose file is missing when the file is a photo that has no record, or one that states no time, such as a first record (RECORDS-28.1), has the size the record states, and is in the record's folder under any name, or elsewhere in the library under the record's filename. No file in a folder whose tag file cannot be read could take a record.
+A file could take a record whose file is missing when the file is a photo that has no record, or one that states no time, such as a first record, has the size the record states, and is in the record's folder under any name, or elsewhere in the library under the record's filename. No file in a folder whose tag file cannot be read could take a record.
 
 A change in a log leads to a later one when it gave a file of the same size the values from which the later one started (`before`); where one to a file of the later one's own folder and name does, only that one leads to it. The logs show that a record whose file is missing is a copy's, and not that of the photo that could take it, when they hold the change that gave the record its time and its values, and the changes that lead to it, each to the next, go back to one that started from no values, or from the values from which the photo's first change started, and none of them is a change to the photo.
 
