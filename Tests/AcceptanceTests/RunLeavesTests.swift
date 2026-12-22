@@ -23,10 +23,12 @@ import Testing
         try folder.writeTagFile([written("IMG_0001.HEIC", size: 1200, changed: at("08:00"), ["title": "清水寺"])])
     }
 
-    /// Expects that the Live Photo is where it was, with its record, and that `旅行/IMG_0002.jpg` is done.
+    /// Expects that the Live Photo is where it was, with its record, and that `旅行/IMG_0002.jpg` is done. What is
+    /// recorded for `copy` is not looked at.
     func expectOnlyTheSecond(
         of before: [String: FileFacts], _ report: OrganizingReport, _ reason: LeftItem.Reason,
-        and others: [String: FileFacts] = [:], sourceLocation: SourceLocation = #_sourceLocation
+        and others: [String: FileFacts] = [:], butFor copy: String? = nil,
+        sourceLocation: SourceLocation = #_sourceLocation
     ) throws {
         var expected = others
         expected["IMG_0001.HEIC"] = before["IMG_0001.HEIC"]
@@ -35,7 +37,7 @@ import Testing
         #expect(folder.photoFiles == expected, sourceLocation: sourceLocation)
         for _ in 1...2 {
             #expect(
-                try folder.allRecords() == [
+                try folder.allRecords().filter { $0.key != copy } == [
                     "IMG_0001.HEIC": Record(
                         filename: "IMG_0001.HEIC", size: 1200, values: RecordValues(title: "清水寺"), changed: at("08:00")),
                     "旅行/IMG_0002.jpg": Record(
@@ -117,20 +119,23 @@ import Testing
         #expect(report.left == (change == .touched ? [] : [LeftItem(photo: "封面.png", reason: .changed)]))
     }
 
-    @Test(arguments: ["IMG_0001.HEIC", "IMG_0001.MOV"])
-    func ORGANIZE_9_1_replacesNoFileThatTakesThePlace(name: String) async throws {
+    /// `isCopy` is whether the file that comes is a copy of the one that would get this name.
+    @Test(arguments: ["IMG_0001.HEIC", "IMG_0001.MOV"], [false, true])
+    func ORGANIZE_9_1_replacesNoFileThatTakesThePlace(name: String, isCopy: Bool) async throws {
         try addLivePhoto()
         let (folder, before) = (folder, folder.photoFiles)
+        let place = "旅行/" + name
         let other = Meanwhile(before: { $0.moves(PhotoPath(name)) }) {
-            try folder.photo("旅行/" + name, bytes: 55)
+            if isCopy { try folder.copy(name, to: place) } else { try folder.photo(place, bytes: 55) }
         }
 
         let report = try await folder.organize(toTravel("IMG_0001.HEIC", "IMG_0002.jpg"), onStep: { other.add($0) })
 
         #expect(other.happened)
-        let came = folder.photoFiles["旅行/" + name]
-        #expect(came?.bytes.count == 55)
-        try expectOnlyTheSecond(of: before, report, .nameTaken, and: came.map { ["旅行/" + name: $0] } ?? [:])
+        let came = try #require(folder.photoFiles[place])
+        #expect(isCopy ? came.bytes == before[name]?.bytes : came.bytes.count == 55)
+        #expect(came.number != before[name]?.number)
+        try expectOnlyTheSecond(of: before, report, .nameTaken, and: [place: came], butFor: isCopy ? place : nil)
     }
 
     @Test func ORGANIZE_9_1_leavesAnItemOfWhichOneFileCannotBeMoved() async throws {
@@ -146,18 +151,28 @@ import Testing
         #expect(there == ["旅行/", "旅行/IMG_0002.jpg", "旅行/_photocase.json"])
     }
 
-    @Test(arguments: [true, false])
-    func ORGANIZE_9_1_leavesAPhotoWhoseRecordChangedInTheApp(beforeTheLog: Bool) async throws {
+    /// Who gives a photo the title 夜景. The other program leaves the time in the record as it was.
+    enum Writer: String, Sendable, CaseIterable {
+        case app, anotherProgram
+    }
+
+    @Test(arguments: Writer.allCases, [true, false])
+    func ORGANIZE_9_1_leavesAPhotoWhoseRecordChanged(by writer: Writer, beforeTheLog: Bool) async throws {
         try folder.photo("IMG_0001.jpg", bytes: 1200)
         try folder.photo("IMG_0002.jpg", bytes: 800)
+        try folder.writeTagFile([written("IMG_0002.jpg", size: 800, changed: at("08:00"), ["title": "清水寺"])])
         let folder = folder
-        let app = Meanwhile(before: { beforeTheLog ? $0 == .log : $0.moves("IMG_0001.jpg") }) {
-            try folder.library(as: iPhone).set("IMG_0002.jpg", at: at("10:00:01")) { $0.title = "夜景" }
+        let other = Meanwhile(before: { beforeTheLog ? $0 == .log : $0.moves("IMG_0001.jpg") }) {
+            switch writer {
+            case .app: try folder.library(as: iPhone).set("IMG_0002.jpg", at: at("10:00:01")) { $0.title = "夜景" }
+            case .anotherProgram:
+                try folder.writeTagFile([written("IMG_0002.jpg", size: 800, changed: at("08:00"), ["title": "夜景"])])
+            }
         }
 
-        let report = try await folder.organize(toTravel("IMG_0001.jpg", "IMG_0002.jpg"), onStep: { app.add($0) })
+        let report = try await folder.organize(toTravel("IMG_0001.jpg", "IMG_0002.jpg"), onStep: { other.add($0) })
 
-        #expect(app.happened)
+        #expect(other.happened)
         #expect(Set(folder.photoFiles.keys) == ["旅行/IMG_0001.jpg", "IMG_0002.jpg"])
         for _ in 1...2 {
             #expect(

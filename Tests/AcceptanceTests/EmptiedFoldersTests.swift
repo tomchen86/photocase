@@ -43,9 +43,13 @@ import Testing
                 at: folder.url.appendingPathComponent("匯入/空的"), withIntermediateDirectories: true)
         }
         let before = folder.contents.filter { $0.hasPrefix("匯入/") }
+        let items = [["path": "匯入/IMG_0001.jpg", "folder": "旅行"]]
 
-        try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行"]], in: drive)
+        let preview = try await folder.dryRun(items, in: drive)
+        try await folder.organize(items, in: drive)
 
+        #expect(preview.items.count == 1)
+        #expect(preview.removedFolders == (content.goes ? ["匯入"] : []))
         #expect(folder.contents.contains("旅行/IMG_0001.jpg"))
         let after = folder.contents.filter { $0.hasPrefix("匯入/") }
         if content.goes {

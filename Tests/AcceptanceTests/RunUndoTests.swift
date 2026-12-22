@@ -68,13 +68,17 @@ import Testing
         #expect(try folder.library().loggedChanges().last == report.undo)
     }
 
-    @Test func ORGANIZE_12_1_undoesARunOfAnotherDevice() async throws {
+    /// The app's `undo(_:at:)` puts back the whole run as well, and not only what it did to records.
+    @Test(arguments: [true, false])
+    func ORGANIZE_12_1_undoesARunOfAnotherDevice(asAnyChange: Bool) async throws {
         try addPhotos()
         let before = folder.photoFiles
         let run = try #require(try await folder.organize(items, as: macBook).run)
         let logs = folder.files(under: folder.logFolder(macBook))
 
-        let report = try folder.undo(run.id, as: iPhone)
+        let report =
+            asAnyChange
+            ? try folder.library(as: iPhone).undo(run.id, at: at("11:00")) : try folder.undo(run.id, as: iPhone)
 
         try expectAsBefore(before)
         #expect(report.left == [])
@@ -100,6 +104,26 @@ import Testing
         let third = try folder.undo(try #require(report.undo).id, at: at("13:00"))
         #expect(third.left == [])
         #expect(folder.photoFolders == ["匯入/"])
+    }
+
+    @Test func ORGANIZE_12_1_undoesARunWithAClockThatIsBehind() async throws {
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200)
+        let first: [String: Any] = ["path": "匯入/IMG_0001.jpg", "folder": "旅行", "rating": 5]
+        try await folder.organize([first], at: at("10:00"))
+        let files = folder.photoFiles
+        let second: [String: Any] = ["path": "旅行/IMG_0001.jpg", "folder": "京都", "rating": 3]
+        let run = try #require(try await folder.organize([second], at: at("10:02")).run)
+
+        // By the clock of the `iPhone`, it undoes the second run before the first one began.
+        let report = try folder.undo(run.id, at: at("09:59"), as: iPhone)
+
+        #expect(report.left == [])
+        for device in [macBook, iPhone] {
+            #expect(folder.photoFiles == files)
+            #expect(folder.photoFolders == ["旅行/"])
+            #expect(try folder.allRecords().mapValues(\.values) == ["旅行/IMG_0001.jpg": RecordValues(rating: 5)])
+            try folder.bringUpToDate(as: device)
+        }
     }
 
     @Test func ORGANIZE_12_1_takesWhatAPhotoGotAfterTheRunAlong() async throws {
@@ -133,8 +157,9 @@ import Testing
 
     /// What happened after the run to the Live Photo that it moved.
     enum Change: String, Sendable, CaseIterable {
-        case placeTaken, placeTakenInSmallLetters, replaced, replacedByOneOfTheSameSize, videoMoved, recordChanged
-        case fileJoined, locked
+        case placeTaken, placeTakenInSmallLetters, placeTakenByACopy, replaced, replacedByOneOfTheSameSize, videoMoved,
+            recordChanged
+        case recordChangedWithoutItsTime, fileJoined, locked
     }
 
     /// A run that moved a Live Photo and another photo to `旅行`, each with the rating 5.
@@ -157,12 +182,23 @@ import Testing
         switch change {
         case .placeTaken: try folder.photo("IMG_0001.HEIC", bytes: 55)
         case .placeTakenInSmallLetters: try folder.photo("img_0001.mov", bytes: 55)
+        case .placeTakenByACopy:
+            try folder.photo("IMG_0001.HEIC", bytes: 1000, modified: utc("2026-08-14T15:30:05.000Z"))
         case .replaced: try folder.photo("旅行/IMG_0001.HEIC", bytes: 55, modified: utc("2026-08-14T15:30:05.000Z"))
         case .replacedByOneOfTheSameSize:
             try folder.photo("旅行/IMG_0001.HEIC", bytes: 1000, modified: utc("2026-09-01T08:00:00.000Z"))
         case .videoMoved: try folder.move("旅行/IMG_0001.MOV", to: "京都/IMG_0001.MOV")
         case .recordChanged:
             try folder.library(as: iPhone).set("旅行/IMG_0001.HEIC", at: at("10:30")) { $0.title = "夜景" }
+            rating.title = "夜景"
+        case .recordChangedWithoutItsTime:
+            // Another program did it, in the tag file.
+            try folder.writeTagFile(
+                in: "旅行",
+                [
+                    written("IMG_0001.HEIC", size: 1000, changed: at("10:00"), ["title": "夜景", "rating": 5]),
+                    written("IMG_0002.jpg", size: 1002, changed: at("10:00"), ["rating": 5]),
+                ])
             rating.title = "夜景"
         case .fileJoined: try folder.photo("旅行/IMG_0001.xmp", bytes: 55)
         case .locked: try folder.setLocked("旅行/IMG_0001.MOV", true)
@@ -176,6 +212,12 @@ import Testing
         var expected = before
         expected["IMG_0002.jpg"] = expected.removeValue(forKey: "旅行/IMG_0002.jpg")
         #expect(folder.photoFiles == expected)
+        // Only what it tried to do is logged.
+        let line = try folder.logLines(macBook).last
+        if change != .locked {
+            #expect(moves(line).map { $0["filename"] as? String } == ["IMG_0002.jpg"])
+            #expect(entries(line).map { $0["filename"] as? String } == ["IMG_0002.jpg"])
+        }
         let values = try folder.allValues()
         #expect(values["IMG_0002.jpg"] == nil)
         // The record of a photo that another one replaced is nobody's business here.
@@ -186,12 +228,34 @@ import Testing
         }
     }
 
-    @Test(arguments: ["IMG_0001.HEIC", "IMG_0001.MOV"])
-    func ORGANIZE_13_1_replacesNoFileThatComesAtTheLastMoment(name: String) async throws {
+    @Test func ORGANIZE_13_1_givesACopyInTheOldPlaceNothing() async throws {
+        let shot = utc("2026-08-14T15:30:05.000Z")
+        try folder.photo("IMG_0001.jpg", bytes: 1200, modified: shot)
+        try folder.library().set("IMG_0001.jpg", at: at("08:00")) { $0.title = "清水寺" }
+        let run = try #require(
+            try await folder.organize([["path": "IMG_0001.jpg", "folder": "旅行", "rating": 5]]).run)
+        // The same card is imported again.
+        try folder.photo("IMG_0001.jpg", bytes: 1200, modified: shot)
+
+        let report = try folder.undo(run.id)
+
+        #expect(report == UndoReport(undo: nil, left: ["旅行/IMG_0001.jpg"]))
+        #expect(try folder.library().loggedChanges().last == run)
+        #expect(Set(folder.photoFiles.keys) == ["IMG_0001.jpg", "旅行/IMG_0001.jpg"])
+        for _ in 1...2 {
+            #expect(try folder.allValues() == ["旅行/IMG_0001.jpg": RecordValues(title: "清水寺", rating: 5)])
+            try folder.bringUpToDate(as: iPhone)
+        }
+    }
+
+    /// `isCopy` is whether the file that comes is a copy of the one that would go there.
+    @Test(arguments: ["IMG_0001.HEIC", "IMG_0001.MOV"], [false, true])
+    func ORGANIZE_13_1_replacesNoFileThatComesAtTheLastMoment(name: String, isCopy: Bool) async throws {
         let run = try await moveTwoItems()
         let (folder, before) = (folder, folder.photoFiles)
-        let other = Meanwhile(before: { $0.moves(PhotoPath("旅行/" + name)) }) {
-            try folder.photo(name, bytes: 55)
+        let place = "旅行/" + name
+        let other = Meanwhile(before: { $0.moves(PhotoPath(place)) }) {
+            if isCopy { try folder.copy(place, to: name) } else { try folder.photo(name, bytes: 55) }
         }
 
         let report = try folder.undo(run.id, onStep: { other.add($0) })
@@ -200,8 +264,9 @@ import Testing
         #expect(report.left == ["旅行/IMG_0001.HEIC"])
         var expected = before
         expected["IMG_0002.jpg"] = expected.removeValue(forKey: "旅行/IMG_0002.jpg")
-        let came = folder.photoFiles[name]
-        #expect(came?.bytes.count == 55)
+        let came = try #require(folder.photoFiles[name])
+        #expect(isCopy ? came.bytes == before[place]?.bytes : came.bytes.count == 55)
+        #expect(came.number != before[place]?.number)
         expected[name] = came
         #expect(folder.photoFiles == expected)
         for _ in 1...2 {

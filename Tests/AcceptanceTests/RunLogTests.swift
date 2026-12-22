@@ -181,6 +181,25 @@ import Testing
             ])
     }
 
+    /// Logs a second run, at 11:00, that moves the photo on to `京都/夕陽.jpg`.
+    func logSecondRun() throws {
+        try folder.writeLog(
+            macBook,
+            [
+                runLine(
+                    id: "aaaaaaaa-0000-4000-8000-000000000012", time: at("11:00"),
+                    moves: [
+                        loggedMove(
+                            "旅行/海邊.jpg", to: "京都/夕陽.jpg", size: 1200, modified: shot, record: newRecord)
+                    ])
+            ])
+    }
+
+    /// The record that the first run gave the photo, with this filename.
+    func newRecord(as filename: String) -> [String: Any] {
+        newRecord.merging(["filename": filename]) { $1 }
+    }
+
     /// The library in which that run was cut off between the photo and its record.
     func cutOff(rating: Int? = 5) throws {
         try folder.photo("旅行/海邊.jpg", bytes: 1200, modified: shot)
@@ -219,20 +238,23 @@ import Testing
         #expect(folder.fileNumbers == numbers)
     }
 
-    @Test func RECORDS_39_1_keepsTheRecordWithAPhotoThatTheDriveBringsLater() throws {
+    @Test(arguments: [false, true])
+    func RECORDS_39_1_keepsTheRecordWithAPhotoThatTheDriveBringsLater(movedAgain: Bool) throws {
+        let photo: PhotoPath = movedAgain ? "京都/夕陽.jpg" : "旅行/海邊.jpg"
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
-        try folder.writeTagFile(in: "旅行", [newRecord])
+        try folder.writeTagFile(in: photo.folder, [newRecord(as: photo.filename)])
         try folder.writeTagFile(in: "匯入", [])
         try logRun()
+        if movedAgain { try logSecondRun() }
         let values = RecordValues(tags: ["地點|京都"], rating: 5)
 
         try folder.bringUpToDate(as: iPhone)
         try expectRecord(of: "匯入/IMG_0001.jpg", values, changed: at("10:00"))
-        #expect(folder.writtenRecords(in: "旅行").isEmpty)
+        #expect(folder.writtenRecords(in: photo.folder).isEmpty)
 
-        try folder.move("匯入/IMG_0001.jpg", to: "旅行/海邊.jpg")
+        try folder.move("匯入/IMG_0001.jpg", to: photo.path)
         try folder.bringUpToDate(as: iPhone)
-        try expectRecord(of: "旅行/海邊.jpg", values, changed: at("10:00"))
+        try expectRecord(of: photo, values, changed: at("10:00"))
     }
 
     @Test func RECORDS_39_1_restoresARecordThatTheDriveDropped() throws {
@@ -272,20 +294,8 @@ import Testing
         let photo: PhotoPath = movedAgain ? "京都/夕陽.jpg" : "旅行/海邊.jpg"
         try folder.photo(photo.path, bytes: 1200, modified: shot)
         try logRun()
-        var there = newRecord
-        there["filename"] = photo.filename
-        try folder.writeTagFile(in: photo.folder, [there])
-        if movedAgain {
-            try folder.writeLog(
-                macBook,
-                [
-                    runLine(
-                        id: "aaaaaaaa-0000-4000-8000-000000000012", time: at("11:00"),
-                        moves: [
-                            loggedMove("旅行/海邊.jpg", to: photo, size: 1200, modified: shot, record: newRecord)
-                        ])
-                ])
-        }
+        if movedAgain { try logSecondRun() }
+        try folder.writeTagFile(in: photo.folder, [newRecord(as: photo.filename)])
         // The tag file of the old folder came from the `iPhone`, with the change that its log holds.
         let title: [String: Any] = ["tags": ["地點|京都"], "title": "清水寺"]
         try folder.writeTagFile(

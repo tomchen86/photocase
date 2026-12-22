@@ -231,10 +231,53 @@ import Testing
         try folder.bringUpToDate(as: iPhone)
         #expect(try folder.allValues() == ["旅行/夕陽.ARW": RecordValues(rating: 4)])
 
+        // The `iPhone` had not heard of the runs when it changed the first photo under its old name.
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: phoneChangeID, time: at("10:30"),
+                    [
+                        logged(
+                            "旅行/海邊.ARW", size: 1200, modified: shot, changed: at("10:30"),
+                            before: ["rating": 4], after: ["rating": 2])
+                    ])
+            ])
+        try folder.bringUpToDate(as: macBook)
+        #expect(try folder.allValues() == ["旅行/夕陽.ARW": RecordValues(rating: 2)])
+
         // The one that is left is still the second, although the first was once there and was like it.
         try folder.remove("旅行/夕陽.ARW")
         try folder.bringUpToDate(as: iPhone)
-        #expect(try folder.allValues() == ["旅行/夕陽.ARW": RecordValues(rating: 4)])
+        #expect(try folder.allValues() == ["旅行/夕陽.ARW": RecordValues(rating: 2)])
+    }
+
+    /// `stated` is whether the log says when the file was last modified, which it did not always.
+    @Test(arguments: [true, false])
+    func RECORDS_41_1_givesAPhotoNothingThatWasLoggedInItsPlaceBefore(stated: Bool) async throws {
+        // A photo of that name was rated in `旅行`, and then renamed in Finder. It took its record along.
+        try folder.photo("旅行/夕陽.ARW", bytes: 1200, modified: another)
+        try folder.writeTagFile(in: "旅行", [written("夕陽.ARW", size: 1200, changed: at("09:00"), ["rating": 4])])
+        try folder.writeLog(
+            macBook,
+            [
+                logLine(
+                    id: changeID, time: at("09:00"),
+                    [
+                        logged(
+                            "旅行/DSC00001.ARW", size: 1200, modified: stated ? another : nil, changed: at("09:00"),
+                            after: ["rating": 4])
+                    ])
+            ])
+        try folder.photo("匯入/DSC00001.ARW", bytes: 1200, modified: shot)
+
+        try await folder.organize([["path": "匯入/DSC00001.ARW", "folder": "旅行"]])
+
+        #expect(Set(folder.photoFiles.keys) == ["旅行/夕陽.ARW", "旅行/DSC00001.ARW"])
+        for _ in 1...2 {
+            #expect(try folder.allRecords() == ["旅行/夕陽.ARW": rated("夕陽.ARW", 4, changed: at("09:00"))])
+            try folder.bringUpToDate(as: iPhone)
+        }
     }
 
     /// How the second of two photos got the name that the first had, and its size.
@@ -285,6 +328,60 @@ import Testing
                         filename: "海邊.jpg", size: size, values: RecordValues(rating: 4), changed: at("09:00")),
                 ])
         }
+    }
+
+    // MARK: - The same photo, imported twice
+
+    /// `匯入/IMG_0001.jpg`, which had the rating 4, went to `旅行` at 10:00 in a run that gave it the title 清水寺. Then
+    /// the same photo was copied to `匯入` again, as from a card that nobody had emptied.
+    func importAgain() async throws {
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
+        try folder.library().set("匯入/IMG_0001.jpg", at: at("08:00")) { $0.rating = 4 }
+        let item = ["path": "匯入/IMG_0001.jpg", "folder": "旅行", "title": "清水寺"]
+        let report = try await folder.organize([item], at: at("10:00"))
+        try #require(report.run != nil)
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
+    }
+
+    /// Expects that the first of the two still has its values, and the copy these, now and once the library is brought
+    /// up to date.
+    func expectBoth(_ copy: String, _ values: RecordValues?, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        var expected = ["旅行/IMG_0001.jpg": RecordValues(title: "清水寺", rating: 4)]
+        expected[copy] = values
+        for device in [macBook, iPhone] {
+            #expect(folder.photoFiles.keys.contains(copy), sourceLocation: sourceLocation)
+            #expect(try folder.allValues() == expected, sourceLocation: sourceLocation)
+            try folder.bringUpToDate(as: device)
+        }
+    }
+
+    /// Whether the run that moves the copy rates it.
+    @Test(arguments: [2, nil])
+    func RECORDS_41_1_tellsAPhotoFromACopyThatIsOrganizedToo(rating: Int?) async throws {
+        try await importAgain()
+        try folder.bringUpToDate(as: iPhone)
+        try expectBoth("匯入/IMG_0001.jpg", nil)
+        var item: [String: Any] = ["path": "匯入/IMG_0001.jpg", "folder": "旅行"]
+        item["rating"] = rating
+
+        let run = try #require(try await folder.organize([item], at: at("12:00")).run)
+
+        let values = rating.map { RecordValues(rating: $0) }
+        try expectBoth("旅行/IMG_0001 (2).jpg", values)
+        try folder.undo(run.id, at: at("13:00"))
+        try expectBoth("匯入/IMG_0001.jpg", nil)
+    }
+
+    @Test func RECORDS_41_1_givesAPhotoNothingOfACopyThatIsRemoved() async throws {
+        try await importAgain()
+        let item: [String: Any] = ["path": "匯入/IMG_0001.jpg", "folder": "旅行", "rating": 2]
+        try await folder.organize([item], at: at("12:00"))
+        try folder.remove("旅行/IMG_0001 (2).jpg")
+
+        try folder.bringUpToDate(as: iPhone)
+
+        #expect(
+            try folder.library().values(of: "旅行/IMG_0001.jpg") == RecordValues(title: "清水寺", rating: 4))
     }
 
     // MARK: - One photo in the place of another
@@ -452,6 +549,68 @@ import Testing
 
         #expect(before.count == 1)
         #expect(try folder.allRecords() == before)
+    }
+
+    @Test func RECORDS_41_1_givesAChangedPhotoWhatALogHoldsForItSince() throws {
+        // Another program changed the photo after the run, and kept its size. Then the photo got the rating 2, and the
+        // drive dropped its record.
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: another)
+        try folder.writeTagFile(in: "旅行", [])
+        try logRun(record: nil, rating: 5)
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: phoneChangeID, time: at("12:00"),
+                    [
+                        logged(
+                            "旅行/IMG_0001.jpg", size: 1200, modified: another, changed: at("12:00"),
+                            before: ["rating": 5], after: ["rating": 2])
+                    ])
+            ])
+
+        try folder.bringUpToDate(as: macBook)
+
+        #expect(try folder.allRecords() == ["旅行/IMG_0001.jpg": rated("IMG_0001.jpg", 2, changed: at("12:00"))])
+    }
+
+    /// `movedOn` is whether a run of 10:01, of which the `iPhone` had not heard, has moved the photo to `京都`.
+    @Test(arguments: [false, true])
+    func RECORDS_41_1_givesAPhotoAChangeOfADeviceWhoseClockIsBehind(movedOn: Bool) throws {
+        // The `iPhone` saw the first run and its rating, and so gave the record a later time than its own.
+        let changed = utc("2026-12-20T10:00:00.001Z")
+        let place: PhotoPath = movedOn ? "京都/IMG_0001.jpg" : "旅行/IMG_0001.jpg"
+        try folder.photo(place.path, bytes: 1200, modified: shot)
+        try folder.writeTagFile(in: "旅行", [])
+        try logRun(record: nil, rating: 5)
+        if movedOn {
+            try folder.writeLog(
+                macBook,
+                [
+                    runLine(
+                        id: secondRunID, time: at("10:01"),
+                        moves: [
+                            loggedMove(
+                                "旅行/IMG_0001.jpg", to: place, size: 1200, modified: shot,
+                                record: written("IMG_0001.jpg", size: 1200, changed: at("10:00"), ["rating": 5]))
+                        ])
+                ])
+        }
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: phoneChangeID, time: at("09:56"),
+                    [
+                        logged(
+                            "旅行/IMG_0001.jpg", size: 1200, modified: shot, changed: changed, before: ["rating": 5],
+                            after: ["rating": 2])
+                    ])
+            ])
+
+        try folder.bringUpToDate(as: macBook)
+
+        #expect(try folder.allRecords() == [place.path: rated("IMG_0001.jpg", 2, changed: changed)])
     }
 
     // MARK: - Photos of one size

@@ -283,7 +283,7 @@ IF, at an item's turn, its record has other values or another time than when the
 
 #### Scenario: a file that takes the place
 
-- **WHEN** a plan moves `IMG_0001.HEIC`, with `IMG_0001.MOV`, and `IMG_0002.jpg` to `旅行`, and at the last moment before the first file, or before the second, another program puts a file of that name there
+- **WHEN** a plan moves `IMG_0001.HEIC`, with `IMG_0001.MOV`, and `IMG_0002.jpg` to `旅行`, and at the last moment before the first file, or before the second, another program puts a file of that name there, or a copy of the one that would get this name
 - **THEN** that file is as the other program wrote it, `IMG_0001.HEIC` and `IMG_0001.MOV` are both at their old place with their record, `旅行/IMG_0002.jpg` is done, and the core reports `IMG_0001.HEIC`
 
 #### Scenario: one file of an item that cannot be moved
@@ -291,10 +291,10 @@ IF, at an item's turn, its record has other values or another time than when the
 - **WHEN** a plan moves `IMG_0001.HEIC`, with `IMG_0001.MOV`, and `IMG_0002.jpg` to `旅行`, and `IMG_0001.MOV` is locked in Finder
 - **THEN** both files of the first item are at their old place with their record, `旅行` holds only `IMG_0002.jpg` and its tag file, and the core reports `IMG_0001.HEIC`
 
-#### Scenario: a record that changed in the app
+#### Scenario: a record that changed
 
-- **WHEN** a plan moves `IMG_0001.jpg` and `IMG_0002.jpg` to `旅行` and gives each the rating 5, and once the run has begun, `IMG_0002.jpg` gets the title `夜景` through another library value of the folder
-- **THEN** `IMG_0002.jpg` is at its old place with that title and without a rating, also after the library is brought up to date, and the core reports it
+- **WHEN** a plan moves `IMG_0001.jpg` and `IMG_0002.jpg` to `旅行` and gives each the rating 5, the second has the title `清水寺`, and once the run has begun, it gets the title `夜景` instead, through another library value of the folder, or from another program that writes it into the tag file and leaves the time of the record as it was
+- **THEN** `IMG_0002.jpg` is at its old place with the title `夜景` and without a rating, also after the library is brought up to date, and the core reports it
 
 #### Scenario: a folder that cannot be written
 
@@ -325,6 +325,7 @@ WHEN a run or an undo has moved an item out of a folder, or an undo is of a run 
 
 - **WHEN** a run moves the only photo of `匯入` to `旅行`, and `匯入` then holds what a row of the table says
 - **THEN** `匯入` is gone, or is still there with everything that the row names, as the row says
+- **AND** a dry run before it names `匯入` as a folder that would go where it then goes, and no folder where it stays
 
 #### Scenario: folders in folders
 
@@ -387,8 +388,13 @@ WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichev
 
 #### Scenario: on another device
 
-- **WHEN** the `MacBook` ran a plan, and the `iPhone` undoes the run
+- **WHEN** the `MacBook` ran a plan, and the `iPhone` undoes the run, in the way in which it undoes any change that a log holds (RECORDS-20.1)
 - **THEN** the files and the records are as before the run, the undo is in the `iPhone`'s log, and the `MacBook`'s log is unchanged
+
+#### Scenario: on a device whose clock is behind
+
+- **WHEN** a run of the `MacBook` at 10:00 moved `匯入/IMG_0001.jpg` to `旅行` with the rating 5, one at 10:02 moved it on to `京都` with the rating 3, and the `iPhone` undoes the second at 09:59 by its own clock
+- **THEN** the photo is in `旅行` with the rating 5, no tag file holds another record, and `京都` is gone, also once the library is brought up to date
 
 #### Scenario: an undo is undone
 
@@ -402,14 +408,14 @@ WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichev
 
 ### Requirement: ORGANIZE-13.1 An undo leaves what changed since
 
-IF a file that a run moved is no longer where the run put it, or has another size or modification time, the item has got another file, something has the name that one of its files would get back, a file or a record cannot be moved or written, or the record no longer has the values and the time that the run gave it, THEN the core SHALL leave the whole item as it is, SHALL replace no file, SHALL report the item, unless the run never came to it or an undo of the run has put it back already, and SHALL undo the rest of the run.
+IF a file that a run moved is no longer where the run put it, or has another size or modification time, the item has got another file, something has the name that one of its files would get back, a file or a record cannot be moved or written, or the record no longer has the values and the time that the run gave it, THEN the core SHALL leave the whole item as it is, SHALL replace no file, SHALL state nothing of the item in the log where it finds this before it logs the undo, SHALL report the item, unless the run never came to it or an undo of the run has put it back already, and SHALL undo the rest of the run.
 
 | After a run moved `IMG_0001.HEIC`, with its `.MOV`, and `IMG_0002.jpg` to `旅行` and gave each the rating 5 | When it is undone |
 |---|---|
-| another photo came to the library's folder as `IMG_0001.HEIC`, or as `img_0001.mov` | the first item stays in `旅行` with the rating 5 |
+| another photo, or a copy of the same one, came to the library's folder as `IMG_0001.HEIC`, or another file as `img_0001.mov` | the first item stays in `旅行` with the rating 5 |
 | `旅行/IMG_0001.HEIC` was replaced by a file of another size, or by one of the same size with another modification time | the first item stays |
 | `旅行/IMG_0001.MOV` was moved to `京都` | the first item stays, and the `.MOV` is still in `京都` |
-| `旅行/IMG_0001.HEIC` got the title `夜景` | the first item stays, with that title and the rating 5 |
+| `旅行/IMG_0001.HEIC` got the title `夜景`, in the app, or in the tag file from another program that left the time of the record as it was | the first item stays, with that title and the rating 5 |
 | another program put `IMG_0001.xmp` beside them in `旅行` | the first item stays, all three files |
 | `旅行/IMG_0001.MOV` is locked in Finder | the first item stays |
 
@@ -418,11 +424,17 @@ IF a file that a run moved is no longer where the run put it, or has another siz
 - **WHEN** what a row of the table says happened after the run, and the run is undone
 - **THEN** the first item is as the row says, and the core reports `旅行/IMG_0001.HEIC` and nothing else
 - **AND** `IMG_0002.jpg` is in the library's folder again, without a rating, and a file that came is as it was, with its bytes
+- **AND** the undo's line of the log states the move and the values of `IMG_0002.jpg` and of no other photo, but where the `.MOV` is locked
+
+#### Scenario: a card that is imported again
+
+- **WHEN** a run moved `IMG_0001.jpg`, whose record has the title `清水寺`, to `旅行` with the rating 5, the same photo, with the same size and modification time, is then copied to the library's folder again, and the run is undone
+- **THEN** `旅行/IMG_0001.jpg` still has the title and the rating 5, the copy has no record, also once the library is brought up to date, the log has no new line, and the core reports `旅行/IMG_0001.jpg`
 
 #### Scenario: a file that comes at the last moment
 
-- **WHEN** another program puts a file at `IMG_0001.HEIC`, or at `IMG_0001.MOV`, just before the undo moves the file that would go there
-- **THEN** that file is as the other program wrote it, both files of the item are in `旅行` with their record, and the core reports the item
+- **WHEN** another program puts a file, or a copy of the one that would go there, at `IMG_0001.HEIC`, or at `IMG_0001.MOV`, just before the undo moves the file that would go there
+- **THEN** that file is as the other program wrote it, both files of the item are in `旅行` with their record, also once the library is brought up to date, and the core reports the item
 
 #### Scenario: an item that the run did not move
 
