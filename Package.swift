@@ -15,6 +15,11 @@ let package = Package(
         .executableTarget(name: "photocase", dependencies: ["PhotocaseCore"]),
         .testTarget(name: "PhotocaseCoreTests", dependencies: ["PhotocaseCore"]),
         // The tests that cite requirement IDs (AGENTS.md, "Acceptance tests").
-        .testTarget(name: "AcceptanceTests", dependencies: ["PhotocaseCore"]),
+        .testTarget(
+            name: "AcceptanceTests",
+            dependencies: ["PhotocaseCore"],
+            // Small photo files that carry tags (RECORDS-28.1). How they were made: Fixtures/make.sh.
+            resources: [.copy("Fixtures")]
+        ),
     ]
 )

@@ -264,7 +264,14 @@ extension JSONValue {
         return out
     }
 
-    private func write(to out: inout String, indent: String) {
+    /// One complete JSON Lines entry, including its terminating newline.
+    var line: String {
+        var out = ""
+        write(to: &out, indent: nil)
+        return out + "\n"
+    }
+
+    private func write(to out: inout String, indent: String?) {
         switch self {
         case .null: out += "null"
         case .bool(let value): out += value ? "true" : "false"
@@ -275,29 +282,31 @@ extension JSONValue {
                 out += "[]"
                 return
             }
-            let inner = indent + "  "
-            out += "[\n"
+            let inner = indent.map { $0 + "  " }
+            out += indent == nil ? "[" : "[\n"
             for (offset, value) in values.enumerated() {
-                out += inner
+                out += inner ?? ""
                 value.write(to: &out, indent: inner)
-                out += offset == values.count - 1 ? "\n" : ",\n"
+                if offset + 1 < values.count { out += "," }
+                if indent != nil { out += "\n" }
             }
-            out += indent + "]"
+            out += (indent ?? "") + "]"
         case .object(let object):
             guard !object.entries.isEmpty else {
                 out += "{}"
                 return
             }
-            let inner = indent + "  "
-            out += "{\n"
+            let inner = indent.map { $0 + "  " }
+            out += indent == nil ? "{" : "{\n"
             for (offset, entry) in object.entries.enumerated() {
-                out += inner
+                out += inner ?? ""
                 JSONValue.writeString(entry.key, to: &out)
-                out += ": "
+                out += indent == nil ? ":" : ": "
                 entry.value.write(to: &out, indent: inner)
-                out += offset == object.entries.count - 1 ? "\n" : ",\n"
+                if offset + 1 < object.entries.count { out += "," }
+                if indent != nil { out += "\n" }
             }
-            out += indent + "}"
+            out += (indent ?? "") + "}"
         }
     }
 

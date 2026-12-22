@@ -192,7 +192,7 @@ public struct TagList: Sendable {
             var changed = self
             let merged = changed.removeCategory(at: sourceIndex)
             let newDestinationIndex = try changed.categoryIndex(TagPath(names: destinationNames))
-            var moves = [PathMove(from: sourceNames, to: destinationNames)]
+            var moves = [PathMove(from: sourceNames, to: destinationNames, isCategory: true)]
             var tagChanges: [TagChange] = []
             try changed.update(at: newDestinationIndex) { into in
                 try Self.mergeContents(
@@ -294,23 +294,58 @@ enum Location {
 struct PathMove: Sendable {
     var from: [String]
     var to: [String]?
+    var isCategory = false
+}
+
+/// Resolve a batch of moves against its original names. Build the table once for all photos in a save.
+struct PathChanges {
+    private var table: [[String]: [String]?] = [:]
+
+    init(_ moves: [PathMove]) {
+        for move in moves {
+            let key = Names.keys(move.from)
+            if table[key] == nil { table[key] = move.to }
+        }
+    }
+
+    func follow(_ paths: [TagPath]) -> (paths: [TagPath], followed: Bool) {
+        var followed = false
+        var result: [TagPath] = []
+        for path in paths {
+            if let to = table[path.key] {
+                followed = true
+                if let to { result.append(TagPath(names: to)) }
+            } else {
+                result.append(path)
+            }
+        }
+        return followed ? (result.distinct, true) : (paths, false)
+    }
 }
 
 /// One change to a tag list that the restricted tags follow, at most once, whichever library value saves it.
 final class TagListChange: Sendable {
     let moves: [PathMove]
-    private let applied = Mutex(false)
+    enum State {
+        case pending
+        case logged(LoggedChange)
+        case applied
+    }
+
+    private let state = Mutex<State>(.pending)
 
     init(moves: [PathMove]) {
         self.moves = moves
     }
 
-    var isApplied: Bool {
-        applied.withLock { $0 }
+    var progress: State { state.withLock { $0 } }
+
+    func didLog(_ change: LoggedChange) {
+        state.withLock { $0 = .logged(change) }
     }
 
     func markApplied() {
-        applied.withLock { $0 = true }
+        state.withLock { $0 = .applied }
     }
 }
 
@@ -476,7 +511,7 @@ extension TagList {
         from old: [String],
         to new: [String]?
     ) -> (moves: [PathMove], tagChanges: [TagChange]) {
-        var moves = [PathMove(from: old, to: new)]
+        var moves = [PathMove(from: old, to: new, isCategory: true)]
         var tagChanges: [TagChange] = []
         for tag in node.tags {
             let to = new.map { $0 + [tag] }
@@ -521,7 +556,7 @@ extension TagList {
             let from = sourceNames + [category.name]
             if let index = target.categories.firstIndex(where: { Names.key($0.name) == key }) {
                 let to = targetNames + [target.categories[index].name]
-                moves.append(PathMove(from: from, to: to))
+                moves.append(PathMove(from: from, to: to, isCategory: true))
                 try mergeContents(
                     of: category,
                     at: from,
@@ -548,7 +583,10 @@ extension TagList {
         if let pinned {
             self.pinned = Self.follow(pinned, moves).paths
         }
-        changes.removeAll { $0.isApplied }
+        changes.removeAll {
+            if case .applied = $0.progress { return true }
+            return false
+        }
         changes.append(TagListChange(moves: moves))
     }
 
@@ -556,30 +594,7 @@ extension TagList {
     /// was deleted go, and the others stay as written. When one followed, only the earliest of those that name the
     /// same one stays.
     static func follow(_ paths: [TagPath], _ moves: [PathMove]) -> (paths: [TagPath], followed: Bool) {
-        var table: [[String]: [String]?] = [:]
-        for move in moves where table[Names.keys(move.from)] == nil {
-            table[Names.keys(move.from)] = move.to
-        }
-        var followed = false
-        var result: [TagPath] = []
-        for path in paths {
-            if let to = table[Names.keys(path.names)] {
-                followed = true
-                if let to {
-                    result.append(TagPath(names: to))
-                }
-            } else {
-                result.append(path)
-            }
-        }
-        guard followed else { return (paths, false) }
-        var seen = Set<[String]>()
-        return (result.filter { seen.insert(Names.keys($0.names)).inserted }, true)
-    }
-
-    /// The changes no save has applied yet.
-    var pendingChanges: [TagListChange] {
-        changes.filter { !$0.isApplied }
+        PathChanges(moves).follow(paths)
     }
 
     /// Adds each category and tag of `other` that this tag list lacks, after what its parent holds, in `other`'s

@@ -4,6 +4,8 @@
 
 A folder opened as a photo library: where its own files are, its organizing rules, and its templates. The rules for categories and tags are in `docs/specs/tags/spec.md`.
 
+Bringing a library up to date is one step that the app and the tool ask for (`docs/specs/records/spec.md`). The other versions of a file are the ones a cloud drive keeps beside it when two devices changed it before they synced. A device, and its log, are described in `docs/specs/records/spec.md`.
+
 ## Requirements
 
 ### Requirement: LIBRARY-1.1 Any folder opens as a library
@@ -460,3 +462,195 @@ WHEN a tag list is saved in which a category or a tag was renamed, moved, merged
 
 - **WHEN** a library without settings has the tag `人物|家人`, the tag is renamed to `親人`, and the tag list is saved
 - **THEN** the core writes no settings
+
+### Requirement: LIBRARY-18.1 Two versions of the tag list become one
+
+WHEN a library is brought up to date and the cloud drive keeps other versions of the tag list, the core SHALL add to the tag list each category and tag of each other version that it lacks, as it adds those of a template (LIBRARY-13.1), SHALL take nothing from a version that cannot be added (LIBRARY-14.1), SHALL keep that version and say which name in the tag list it collides with, without reporting the tag list as a file that cannot be read, SHALL write the tag list only where something was added, and SHALL then remove the versions it added.
+
+#### Scenario: each device added a tag
+
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "人物", "tags": ["家人", "朋友"]}]}`, the cloud drive keeps another version that holds `{"categories": [{"name": "人物", "tags": ["家人", "同事"]}, {"name": "地點", "color": "red", "icon": "mappin.and.ellipse", "tags": ["京都"]}]}`, and the library is brought up to date
+- **THEN** `人物` holds the tags `家人`, `朋友`, `同事`, in this order, and the top-level categories are `人物`, `地點`
+- **AND** `地點` has the colour `red` and the icon `mappin.and.ellipse`, and holds the tag `京都`
+- **AND** the library that was brought up to date has this tag list, and so has the folder when it is opened again
+- **AND** the cloud drive keeps no other version of the tag list, and at the moment the other version was removed, the file already held the tags `同事` and `京都`
+
+#### Scenario: what the tag list has stays as it is
+
+- **WHEN** `_photocase/tag-list.json` holds `{"x-note": "手動整理過", "categories": [{"name": "人物", "color": "orange", "x-sort": "manual", "tags": ["家人"]}, {"name": "地點"}], "pinned": ["人物|家人"]}`, and the other version holds `{"x-note": "另一台", "categories": [{"name": "地點", "color": "red"}, {"name": "人物", "color": "blue", "tags": ["朋友"]}], "pinned": ["地點"]}`
+- **THEN** the top-level categories are `人物`, `地點`, in this order, and `人物` holds the tags `家人`, `朋友`
+- **AND** `人物` has the colour `orange` and `x-sort` with the value `manual`, `地點` has no colour, the pin is `人物|家人`, and the file's `x-note` is `手動整理過`
+
+#### Scenario: one device renamed a tag
+
+- **WHEN** the tag list holds the tag `人物|親人`, which one device renamed from `家人`, and the other version holds the tags `人物|家人` and `人物|朋友`
+- **THEN** `人物` holds the tags `親人`, `家人`, `朋友`, in this order
+
+#### Scenario: a version that cannot be added
+
+- **WHEN** the tag list holds only the tag `角色|原神`, and the other version holds the tags `作品|原神` and `角色|原神|胡桃`
+- **THEN** the core names the tag `角色|原神` as what a version collides with, and reports no file as one that cannot be read
+- **AND** `_photocase/tag-list.json` is unchanged, and the cloud drive still keeps that version
+
+#### Scenario: one version cannot be added, and another can
+
+- **WHEN** the tag list holds only the tag `角色|原神`, the first other version holds the tag `角色|原神|胡桃`, and the second holds the tags `角色|原神` and `角色|鍾離`
+- **THEN** the tag list has the tags `角色|原神` and `角色|鍾離`, and the core names the tag `角色|原神` as what a version collides with
+- **AND** the cloud drive still keeps the first version, and no longer the second
+
+#### Scenario: two other versions
+
+- **WHEN** the tag list holds the tag `人物|家人`, one other version holds the tags `人物|家人` and `人物|朋友`, and a second holds the tags `人物|家人` and `地點|京都`
+- **THEN** the tag list has the tags `人物|家人`, `人物|朋友`, `地點|京都`, and the cloud drive keeps neither version
+
+#### Scenario: the other version has nothing more
+
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "人物", "tags": ["家人", "朋友"]}],   "pinned": []}`, and the other version holds `{"categories": [{"name": "人物", "tags": ["朋友"]}]}`
+- **THEN** `_photocase/tag-list.json` is unchanged, and the cloud drive keeps no other version of it
+
+### Requirement: LIBRARY-19.1 Two versions of the settings become one
+
+WHEN a library is brought up to date and the cloud drive keeps other versions of the settings, the core SHALL keep every rule as the settings have it, SHALL add, after the restricted tags of the settings and in each version's order, each restricted tag of an other version whose path has the same names (TAGS-5.1) as none of them, SHALL write the settings only where a restricted tag was added, and SHALL then remove the other versions.
+
+#### Scenario: each device changed the settings
+
+- **WHEN** `_photocase/settings.json` holds `{"folderRule": "{yyyy}", "restrictedTags": ["分級|限制級"], "x-agent": 1}`, the cloud drive keeps another version that holds `{"folderRule": "{yyyy}/{mm}", "renaming": true, "restrictedTags": ["人物|家人", "分級|限制级", "私人"], "x-agent": 2}`, and the library is brought up to date
+- **THEN** the folder rule is `{yyyy}`, renaming is off, and the restricted tags are `分級|限制級`, `人物|家人`, `私人`, in this order
+- **AND** the library that was brought up to date has these rules, and so has the folder when it is opened again
+- **AND** the file's `x-agent` is 1
+- **AND** the cloud drive keeps no other version of the settings, and at the moment the other version was removed, the file already held the restricted tag `人物|家人`
+
+#### Scenario: the other version restricts nothing more
+
+- **WHEN** `_photocase/settings.json` holds `{"restrictedTags": ["分級|限制級"],   "folderRule": "{yyyy}"}`, and the other version holds `{"folderRule": "{yyyy}/{mm}", "restrictedTags": ["分級|限制級"]}`
+- **THEN** `_photocase/settings.json` is unchanged, and the cloud drive keeps no other version of it
+
+### Requirement: LIBRARY-20.1 Of two versions of a template, the file stays
+
+WHEN a library is brought up to date and the cloud drive keeps other versions of a template, the core SHALL leave the template as it is and SHALL remove the other versions.
+
+#### Scenario: a template saved on two devices
+
+- **WHEN** `_photocase/templates/旅行.json` holds a template with the tag `地點|京都`, the cloud drive keeps another version with the tag `地點|奈良`, and the library is brought up to date
+- **THEN** `_photocase/templates/旅行.json` is unchanged, and the template `旅行` has the tag `地點|京都` and no `地點|奈良`
+- **AND** the cloud drive keeps no other version of it
+
+### Requirement: LIBRARY-21.1 A version that cannot be read is kept and reported
+
+IF an other version of the settings, the tag list, a template, or a tag file is not valid JSON, or holds what the core would report in that file, THEN the core SHALL report the file it is a version of, SHALL take nothing from that version, and SHALL NOT remove it.
+
+#### Scenario: a version of the tag list
+
+- **WHEN** `_photocase/tag-list.json` holds the tag `人物|家人`, the cloud drive keeps one other version that holds `{"categories": [`, or `{"categories": 5}`, and a second that holds the tags `人物|家人` and `人物|朋友`, and the library is brought up to date
+- **THEN** the core reports `_photocase/tag-list.json`
+- **AND** the tag list has the tags `人物|家人` and `人物|朋友`
+- **AND** the cloud drive still keeps the first version, and no longer the second
+
+#### Scenario: a version of the settings, and of a template
+
+- **WHEN** the cloud drive keeps another version of `_photocase/settings.json` that holds `{"renaming": "yes"}`, and another version of `_photocase/templates/旅行.json` that holds `{"tagList": 5, "rules": {}}`
+- **THEN** the core reports both files, leaves both unchanged, and the cloud drive still keeps both versions
+
+#### Scenario: a version of a tag file
+
+- **WHEN** `旅行/_photocase.json` holds a record for `IMG_0001.jpg` with the rating 5, and the cloud drive keeps another version that holds `{"records": [{"filename": "IMG_0001.jpg", "rating": 6}]}`
+- **THEN** the core reports `旅行/_photocase.json`, the record still has the rating 5, and the cloud drive still keeps that version
+
+### Requirement: LIBRARY-22.1 A device's change to the restricted tags goes to its log first
+
+WHEN a device changes the restricted tags, by saving the rules or by saving a tag list that they follow (LIBRARY-17.2), the core SHALL give them the time of the change, or the time one millisecond after the latest of the one that the settings file states at that moment and the times (`changed`) of the changes to the restricted tags that the logs hold, where the time of the change is not later than that, SHALL append to the device's log, in the line of that change (RECORDS-15.1) and before it writes the settings, a `restrictedTags` with that time as `changed`, the tags that the change added to the restricted tags that library had as `added`, and the tags that it took from them as `removed`, and SHALL write that time to the settings as `restrictedTagsChanged`.
+
+#### Scenario: one tag is restricted, and another no longer is
+
+- **WHEN** the restricted tags are `分級|限制級` and `人物|家人`, the settings state no time for them, and the device `MacBook` sets them to `分級|限制級` and `私人` at 2026-12-20 09:00:00.000 UTC
+- **THEN** the device's log holds one line, with the `device` `MacBook`, the `time` `2026-12-20T09:00:00.000Z`, no entry in `records`, and a `restrictedTags` with the `changed` `2026-12-20T09:00:00.000Z`, the `added` `私人`, and the `removed` `人物|家人`
+- **AND** the `restrictedTagsChanged` of `_photocase/settings.json` is `2026-12-20T09:00:00.000Z`, and every other rule and field of the settings is as it was
+- **AND** the core lists that change with what it did to the restricted tags
+
+#### Scenario: a clock that is behind
+
+- **WHEN** the settings state the `restrictedTagsChanged` `2026-12-20T09:05:00.000Z`, and a device changes the restricted tags at 09:00:00.000 by its own clock, and again at 09:30:00.000
+- **THEN** the `changed` of the two lines are `2026-12-20T09:05:00.001Z` and `2026-12-20T09:30:00.000Z`, and the settings state the second
+
+#### Scenario: a logged change later than the settings
+
+- **WHEN** the settings hold the restricted tag `人物|家人` with the `restrictedTagsChanged` 08:00, the `iPhone`'s log holds a change that restricted `私人` at 08:50 and one that stopped restricting it at 09:00, and the `MacBook` restricts `私人` at 08:30 by its own clock
+- **THEN** the `MacBook`'s line has the `changed` `2026-12-20T09:00:00.001Z`
+- **AND** once the library is brought up to date, the restricted tags are `人物|家人` and `私人`
+
+#### Scenario: another rule changes
+
+- **WHEN** a device saves rules with another folder rule and the same restricted tags
+- **THEN** the log has no new line, and the `restrictedTagsChanged` of the settings is as it was
+
+#### Scenario: a restricted tag follows the tag list
+
+- **WHEN** the restricted tags are `分級|限制級` and `人物|家人`, a record has the tag `分級|限制級`, the tag is renamed to `R18`, and a device saves the tag list at 09:00
+- **THEN** the log has one new line, with one entry in `records` and a `restrictedTags` with the `added` `分級|R18` and the `removed` `分級|限制級`
+- **AND** the settings state the `restrictedTagsChanged` `2026-12-20T09:00:00.000Z`
+
+#### Scenario: the settings cannot be written
+
+- **WHEN** nothing can be written in `_photocase` but the device's log, and the device restricts the tag `私人`
+- **THEN** the core reports that the change failed, the device's log holds the change, and the settings are unchanged
+- **AND** once the settings can be written again and the library is brought up to date, `私人` is a restricted tag
+
+#### Scenario: a library opened without a device
+
+- **WHEN** the settings state the `restrictedTagsChanged` `2026-12-20T09:00:00.000Z`, and a library opened without naming a device restricts the tag `私人` at 10:00
+- **THEN** `私人` is a restricted tag, no log has a new line, and the `restrictedTagsChanged` is as it was
+
+### Requirement: LIBRARY-23.1 Every change to the restricted tags in a log is applied to the settings
+
+WHEN a library is brought up to date, the core SHALL take the changes to the restricted tags that the devices' logs hold, whatever time the settings state, in the order of the times they gave (`changed`), those of the same time in the order of the code points of the devices' identifiers and then of the lines of the log, and, taking two paths with the same names (TAGS-5.1) as one tag, SHALL remove each restricted tag that the last of the changes that name it stopped restricting, SHALL add, after the restricted tags of the settings and in the order of those changes, each tag that the last of the changes that name it made restricted and that the settings lack, SHALL leave every other restricted tag where it is, SHALL state the latest of those times as `restrictedTagsChanged` where it is later than the one the settings state, SHALL write the settings only where the restricted tags or that time changed, and SHALL log nothing.
+
+#### Scenario: another device's upload replaced the settings
+
+- **WHEN** the `iPhone` restricted the tags `分級|限制級` and `人物|家人` at 09:00, which its log holds, the cloud drive then replaced the settings with a version whose restricted tag is `人物|家人` and whose `restrictedTagsChanged` is 08:00, and the library is brought up to date
+- **THEN** the restricted tags are `人物|家人` and `分級|限制級`, in the library that was brought up to date and in the folder when it is opened again
+- **AND** the `restrictedTagsChanged` of the settings is `2026-12-20T09:00:00.000Z`, and every other rule and field of the settings is as it was
+- **AND** no log has a new line, and bringing the library up to date a second time changes no file
+
+#### Scenario: the settings that replaced the file are the later ones
+
+- **WHEN** the `iPhone` restricted `私人` at 09:00 and the `MacBook` restricted `工作` at 10:00, which their logs hold, the settings are the `MacBook`'s, with the restricted tags `人物|家人` and `工作` and the `restrictedTagsChanged` 10:00, and the library is brought up to date
+- **THEN** the restricted tags are `人物|家人`, `工作`, `私人`, in this order, and the `restrictedTagsChanged` is still `2026-12-20T10:00:00.000Z`
+- **AND** bringing the library up to date a second time changes no file
+
+#### Scenario: the settings are later than every logged change
+
+- **WHEN** the settings hold `人物|家人` with the `restrictedTagsChanged` 11:00, because the `MacBook`'s settings arrived before its log, and the `iPhone`'s log holds a change that restricted `私人` at 09:00
+- **THEN** the restricted tags are `人物|家人` and `私人`, and the `restrictedTagsChanged` is still `2026-12-20T11:00:00.000Z`
+
+#### Scenario: several changes
+
+- **WHEN** the settings hold the restricted tags `人物|家人` and `分級|限制級` with the `restrictedTagsChanged` 08:00, and the logs hold changes that restricted `舊的` at 07:00, restricted `工作` and stopped restricting `分級|限制级` at 09:00, restricted `私人` and stopped restricting `工作` at 10:00, restricted `工作` at 11:00, and restricted `晚的` at 12:00
+- **THEN** the restricted tags are `人物|家人`, `舊的`, `私人`, `工作`, `晚的`, in this order, and the `restrictedTagsChanged` is `2026-12-20T12:00:00.000Z`
+- **AND** bringing the library up to date a second time changes no file
+
+#### Scenario: two devices at the same time
+
+- **WHEN** the settings hold the restricted tag `人物|家人` with the `restrictedTagsChanged` 08:00, the log of the `iPhone`, whose identifier comes first, holds a change of 09:00:00.000 that restricted `工作` and `相簿`, and the `MacBook`'s log holds one of 09:00:00.000 that restricted `私人` and stopped restricting `工作`
+- **THEN** the restricted tags are `人物|家人`, `相簿`, `私人`, in this order
+
+#### Scenario: a clock that is behind
+
+- **WHEN** the settings hold the restricted tag `人物|家人` with the `restrictedTagsChanged` 09:02, the `iPhone`'s log holds a line with the `time` 09:00 whose `restrictedTags` has the `changed` 09:05:00.001, restricted `私人`, and stopped restricting `工作`, and the `MacBook`'s log holds a line with the `time` 09:03 whose `restrictedTags` has the `changed` 09:03, restricted `工作`, and stopped restricting `私人`
+- **THEN** the restricted tags are `人物|家人` and `私人`, and the `restrictedTagsChanged` is `2026-12-20T09:05:00.001Z`
+
+#### Scenario: a save from an older copy
+
+- **WHEN** the settings hold the restricted tag `人物|家人`, the `MacBook` opens the library, the `iPhone` then restricts `私人` at 09:00, and the `MacBook` sets the restricted tags of the library it opened to `人物|家人` and `工作` at 08:30 by its own clock
+- **THEN** the `MacBook`'s line in the log has the `added` `工作` and nothing in `removed` and the `changed` `2026-12-20T09:00:00.001Z`
+- **AND** once the library is brought up to date, the restricted tags are `人物|家人`, `工作`, `私人`
+
+#### Scenario: a library without settings
+
+- **WHEN** a library has no settings, and a log holds a change of 09:00 that restricted `私人`
+- **THEN** the core writes settings with the restricted tag `私人` and the `restrictedTagsChanged` `2026-12-20T09:00:00.000Z`
+
+#### Scenario: the change is undone
+
+- **WHEN** a save of the tag list renamed the tag `分級|限制級`, which a record has and which is restricted, to `R18`, and that change is undone
+- **THEN** the record has the tag `分級|限制級` again
+- **AND** the restricted tag is still `分級|R18`, with the time it had, and the undo in the log states no `restrictedTags`

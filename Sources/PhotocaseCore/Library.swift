@@ -8,8 +8,10 @@ public struct Library: Sendable {
     public private(set) var rules: OrganizingRules
     /// The library's categories, tags, and pins.
     public private(set) var tagList: TagList
-    /// The settings file's object as it was read or last written, or nil when the library has no settings file.
-    private var settings: JSONObject?
+    /// The device this library was opened on, whose log takes its changes to records, or nil.
+    public internal(set) var device: Device? = nil
+    /// What the core asks about the cloud drive the library is in.
+    var cloudDrive: any CloudDrive = SystemCloudDrive()
 
     static let settingsFile = "_photocase/settings.json"
     static let tagListFile = "_photocase/tag-list.json"
@@ -17,14 +19,22 @@ public struct Library: Sendable {
 
     /// Opens a folder as a library. Writes nothing.
     public static func open(_ folder: URL) throws -> Library {
-        let settings = try readObject(settingsFile, in: folder)
-        let rules = try settings.map { object in
-            try parse(settingsFile) { try OrganizingRules(json: object) }
+        try open(folder, as: nil)
+    }
+
+    /// Opens a folder as a library on a device. Without a device, records can be read and the library brought up
+    /// to date, and a change to records is refused with `RecordsError.noDevice`.
+    public static func open(_ folder: URL, as device: Device?, cloudDrive: any CloudDrive = SystemCloudDrive()) throws
+        -> Library
+    {
+        // Without a device, records can be read and the library brought up to date, but not edited.
+        var library = Library(
+            folder: folder, rules: .defaults, tagList: TagList(), device: device, cloudDrive: cloudDrive)
+        library.rules = try Settings(in: library).rules
+        if let object = try library.readObject(tagListFile) {
+            library.tagList = try parse(tagListFile) { try TagList(json: object) }
         }
-        let tagList = try readObject(tagListFile, in: folder).map { object in
-            try parse(tagListFile) { try TagList(json: object) }
-        }
-        return Library(folder: folder, rules: rules ?? .defaults, tagList: tagList ?? TagList(), settings: settings)
+        return library
     }
 
     /// Creates a library in a folder from a template.
@@ -32,23 +42,27 @@ public struct Library: Sendable {
         guard !exists(settingsFile, in: folder), !exists(tagListFile, in: folder) else {
             throw LibraryError.alreadyALibrary
         }
-        var library = Library(
-            folder: folder, rules: template.rules, tagList: template.tagList.forTemplate, settings: nil)
+        let library = Library(folder: folder, rules: template.rules, tagList: template.tagList.forTemplate)
         var settings = JSONObject()
         template.rules.write(into: &settings)
         try library.write(.object(settings), to: settingsFile)
-        library.settings = settings
         try library.write(.object(library.tagList.json(forTemplate: false)), to: tagListFile)
         return library
     }
 
-    /// Changes the organizing rules and writes the settings.
-    public mutating func save(_ rules: OrganizingRules) throws {
+    /// Changes the organizing rules and writes the settings. Where a device changes the restricted tags, the change
+    /// goes to its log first, with `time` as the time of the change (LIBRARY-22.1).
+    public mutating func save(_ rules: OrganizingRules, at time: Date = Date()) throws {
+        // A device logs changes to the restricted tags before writing the settings.
         guard rules != self.rules else { return }
-        var settings = self.settings ?? JSONObject()
-        rules.write(into: &settings)
-        try write(.object(settings), to: Self.settingsFile)
-        self.settings = settings
+        var settings = try Settings(in: self)
+        if device != nil, rules.restrictedTags != self.rules.restrictedTags {
+            let logs = try DeviceLogs(in: self)
+            let delta = settings.change(from: self.rules.restrictedTags, to: rules.restrictedTags, logs: logs, at: time)
+            try log([], restrictions: delta, at: time)
+        }
+        rules.write(into: &settings.object)
+        try write(.object(settings.object), to: Self.settingsFile)
         self.rules = rules
     }
 
@@ -56,32 +70,73 @@ public struct Library: Sendable {
     /// renamed, moved, merged, or deleted in `tagList`, and the settings are written when one of them changed. A
     /// change follows once, at the first save after it, whichever `Library` value of the folder saves it: a later
     /// save does not apply it again, through this value or another, whether it saves the value saved before, changed
-    /// further, or one read from `tagList` since.
-    public mutating func save(_ tagList: TagList) throws {
-        let pending = tagList.pendingChanges
-        var restricted = rules.restrictedTags
-        for change in pending {
-            restricted = TagList.follow(restricted, change.moves).paths
+    /// further, or one read from `tagList` since. The records follow the same changes (RECORDS-26.1, RECORDS-27.1),
+    /// with `time` as the time of the change.
+    @discardableResult
+    public mutating func save(_ tagList: TagList, at time: Date = Date()) throws -> TagListSaveReport {
+        // The same pending changes follow through to records and restrictions once, even when several copies
+        // of a tag list are saved. Both parts of the save share a single log line.
+        var pending: [TagListChange] = []
+        var interrupted: [TagListChange] = []
+        var committed: [String: LoggedChange] = [:]
+        for edit in tagList.changes {
+            switch edit.progress {
+            case .pending: pending.append(edit)
+            case .logged(let change):
+                interrupted.append(edit)
+                committed[change.id] = change
+            case .applied: continue
+            }
         }
+        let retryPhotos = Set(committed.values.flatMap(\.records).map(\.photo))
+        let retrySettings = committed.values.contains { $0.restrictedTags != nil }
+        if retrySettings {
+            var current = try Settings(in: self)
+            if try current.replay(DeviceLogs(in: self).restrictions) {
+                try write(.object(current.object), to: Self.settingsFile)
+            }
+            rules = try Settings(in: self).rules
+        }
+        let restricted = pending.reduce(rules.restrictedTags) { TagList.follow($0, $1.moves).paths }
+        let tagMoves = pending.map { $0.moves.filter { !$0.isCategory } }.filter { !$0.isEmpty }
+        let needsSettings = restricted != rules.restrictedTags
+        let needFolders = !tagMoves.isEmpty || !retryPhotos.isEmpty
+        let snapshot = needFolders ? try PhotoFolders(in: self) : nil
+        var settings = needsSettings ? try Settings(in: self) : nil
+        var entries: [LoggedRecord] = []
+        var delta: LoggedRestrictedTags?
+        if snapshot != nil || (needsSettings && device != nil) {
+            let logs = try DeviceLogs(in: self)
+            if let snapshot {
+                if !retryPhotos.isEmpty { snapshot.replay(logs, only: retryPhotos) }
+                entries = try snapshot.followTags(tagMoves, logs: logs, at: time)
+            }
+            if device != nil {
+                delta = settings?.change(from: rules.restrictedTags, to: restricted, logs: logs, at: time)
+            }
+        }
+
         var saved = tagList
         saved.changes = []
+        let change = try log(entries, restrictions: delta, at: time)
+        if let change {
+            for edit in pending { edit.didLog(change) }
+        }
         try writeTagListIfChanged(saved)
-        if restricted != rules.restrictedTags {
-            var settings = self.settings ?? JSONObject()
-            OrganizingRules.writeRestrictedTags(restricted, into: &settings)
-            try write(.object(settings), to: Self.settingsFile)
-            self.settings = settings
+        if var settings {
+            OrganizingRules.writeRestrictedTags(restricted, into: &settings.object)
+            try write(.object(settings.object), to: Self.settingsFile)
             rules.restrictedTags = restricted
         }
-        for change in pending {
-            change.markApplied()
-        }
+        try snapshot?.writeChanges(in: self)
+        for edit in pending + interrupted { edit.markApplied() }
         self.tagList = saved
+        return TagListSaveReport(change: entries.isEmpty ? nil : change, unreadable: snapshot?.unreadable ?? [])
     }
 
     /// The names of the templates saved in this library.
     public func templateNames() throws -> [String] {
-        let templates = folder.appendingPathComponent(Self.templatesFolder, isDirectory: true)
+        let templates = try metadataURL(Self.templatesFolder)
         guard
             let files = try? FileManager.default.contentsOfDirectory(
                 at: templates,
@@ -101,7 +156,7 @@ public struct Library: Sendable {
 
     /// Reads one of the templates saved in this library.
     public func template(named name: String) throws -> Template {
-        guard Self.isTemplateName(name), let object = try Self.readObject(Self.templateFile(name), in: folder) else {
+        guard Self.isTemplateName(name), let object = try readObject(Self.templateFile(name)) else {
             throw LibraryError.noTemplate(named: name)
         }
         return try Self.parse(Self.templateFile(name)) { try Template(name: name, json: object) }
@@ -112,7 +167,7 @@ public struct Library: Sendable {
         guard Self.isTemplateName(name) else { throw LibraryError.invalidTemplateName(name) }
         let file = Self.templateFile(name)
         var object = JSONObject()
-        if let existing = try Self.readObject(file, in: folder) {
+        if let existing = try readObject(file) {
             _ = try Self.parse(file) { try Template(name: name, json: existing) }
             object = existing
         }
@@ -134,7 +189,7 @@ public struct Library: Sendable {
 
     // MARK: - Files
 
-    private static func templateFile(_ name: String) -> String {
+    static func templateFile(_ name: String) -> String {
         "\(templatesFolder)/\(name).json"
     }
 
@@ -147,23 +202,8 @@ public struct Library: Sendable {
         FileManager.default.fileExists(atPath: folder.appendingPathComponent(file).path)
     }
 
-    /// The JSON object in one of the library's files, or nil when there is no such file.
-    private static func readObject(_ file: String, in folder: URL) throws -> JSONObject? {
-        let url = folder.appendingPathComponent(file)
-        var isFolder: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), !isFolder.boolValue else {
-            return nil
-        }
-        guard
-            let data = try? Data(contentsOf: url),
-            let text = String(data: data, encoding: .utf8),
-            case .object(let object) = try? JSONValue.parse(text)
-        else { throw LibraryError.unreadable(file: file) }
-        return object
-    }
-
     /// Reports `file` as unreadable when its content is not what the core expects.
-    private static func parse<Value>(_ file: String, _ body: () throws -> Value) throws -> Value {
+    static func parse<Value>(_ file: String, _ body: () throws -> Value) throws -> Value {
         do {
             return try body()
         } catch {
@@ -182,19 +222,18 @@ public struct Library: Sendable {
         guard !unchanged else { return }
         try write(.object(newTagList.json(forTemplate: false)), to: Self.tagListFile)
     }
-
-    private func write(_ value: JSONValue, to file: String) throws {
-        let url = folder.appendingPathComponent(file)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(value.text.utf8).write(to: url, options: .atomic)
-    }
 }
 
 /// Why the core could not read or write a library's own files.
 public enum LibraryError: Error, Equatable, Sendable {
     /// A file is not valid JSON, holds a value of another kind than expected, or holds a tag list that breaks the
     /// rules for names. `file` is its path inside the library, such as `_photocase/settings.json`.
+    /// This also covers a path through a link or a metadata file that is not a regular file.
     case unreadable(file: String)
+    /// A library file was missing during a coordinated read.
+    case notDownloaded(file: String)
+    /// The tag file disappeared or another writer changed the same record before the write.
+    case concurrentChange(file: String)
     /// The folder already has settings or a tag list, so no library is created there from a template.
     case alreadyALibrary
     /// A template's name cannot be empty, be only white space, start with `.`, or contain `/`.
