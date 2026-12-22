@@ -45,6 +45,7 @@ import Testing
         try folder.image("b.jpg", stating: Stated(maker: "Canon", model: "Canon EOS R5"))
         try folder.fixture("phone.mov", to: "c.mov")
         try folder.image("d.jpg")
+        try folder.image("e.jpg", stating: Stated(maker: "samsung", model: "SAMSUNG SM-G991B"))
 
         let list = try await folder.refresh().list
 
@@ -52,6 +53,7 @@ import Testing
         #expect(list["b.jpg"]?.camera == "Canon EOS R5")
         #expect(list["c.mov"]?.camera == "Apple iPhone 15 Pro")
         #expect(try #require(list["d.jpg"]).camera == nil)
+        #expect(list["e.jpg"]?.camera == "SAMSUNG SM-G991B")
     }
 
     // MARK: - Dates
@@ -134,6 +136,9 @@ import Testing
     }
 
     // MARK: - Files that cannot be opened
+    //
+    // Which formats and codecs are supported is the system's answer. These hold on macOS 27; a runner with another
+    // system can change them.
 
     @Test func PHOTOLIST_10_1_listsVideosOfAFormatTheSystemDoesNotSupport() async throws {
         let size = try folder.fixture("clip.mkv", to: "旅行/a.mkv")
@@ -154,6 +159,45 @@ import Testing
         #expect(webm.taken?.source == .file)
         #expect(after.library.thumbnail(of: webm) == nil)
         #expect(after.library.thumbnail(of: expected) == nil)
+    }
+
+    @Test func PHOTOLIST_10_1_knowsAFormatWithoutSupportByItsNameAlone() async throws {
+        let supported = [
+            "jpg", "jpeg", "heic", "heif", "hif", "png", "apng", "tif", "tiff", "gif", "webp", "avif", "jxl", "bmp",
+            "psd", "dng", "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2", "mov", "mp4", "m4v", "3gp", "3g2", "avi",
+            "mpg", "mpeg", "mts", "m2ts",
+        ]
+        let others = ["mkv", "webm", "wmv", "flv"]
+        for name in supported + others {
+            try folder.photo("\(name).\(name)", bytes: 1200)
+            try folder.setModified("\(name).\(name)", modified)
+        }
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(folder.contents)
+
+        let list = try await folder.refresh(in: drive).list
+
+        #expect(list.items.count == 37)
+        #expect(supported.filter { list["\($0).\($0)"]?.contents != .pending } == [])
+        for name in others {
+            let item = try #require(list["\(name).\(name)"])
+            #expect(item.contents == .unsupportedFormat, "\(name)")
+            #expect(item.playback == .unsupportedFormat, "\(name)")
+            #expect(item.taken == DateTaken(time: onThisDevice(modified), source: .file), "\(name)")
+        }
+    }
+
+    // The system has no type for this extension, and reads the file.
+    @Test func PHOTOLIST_10_1_readsAnAPNG() async throws {
+        try folder.image("a.png")
+        try folder.move("a.png", to: "a.apng")
+
+        let after = try await folder.refresh()
+
+        let item = try #require(after.list["a.apng"])
+        #expect(item.contents == .read)
+        #expect(item.width == 80 && item.height == 60)
+        #expect(after.thumbnail("a.apng")?.color == .red)
     }
 
     @Test func PHOTOLIST_10_1_listsDamagedFiles() async throws {
@@ -194,6 +238,10 @@ import Testing
         #expect(item.contents == .read)
         #expect(item.width == 64 && item.height == 48)
         #expect(abs(try #require(item.duration) - 1.5) < 0.05)
+
+        // The cache has to hold enough for the same answer, without the file.
+        #expect(try folder.library().photoList()?[fixture] == item)
+        #expect(try await folder.refresh().list[fixture] == item)
     }
 
     @Test func PHOTOLIST_11_1_tellsAFormatWithoutSupportFromADamagedFile() async throws {

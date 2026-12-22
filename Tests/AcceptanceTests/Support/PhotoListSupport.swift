@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -64,10 +65,21 @@ final class ProgressLog: @unchecked Sendable {
 // MARK: - The cache
 
 let cacheFolder = "_photocase/cache"
-let photoListFile = "_photocase/cache/photo-list.json"
 let thumbnailsFolder = "_photocase/cache/thumbnails"
+/// The photo list of another version of the app. No core has a format of this number.
+let otherFormatList = "_photocase/cache/photo-list-9999.json"
 
 extension TestFolder {
+    /// The file with the photo list of the core that is tested. The number in its name is the core's own affair.
+    func photoListFile(sourceLocation: SourceLocation = #_sourceLocation) throws -> String {
+        let lists = contents.filter {
+            $0 != otherFormatList && $0.wholeMatch(of: /_photocase\/cache\/photo-list-[0-9]+\.json/) != nil
+        }
+        return try #require(
+            lists.count == 1 ? lists.first : nil, "not one photo list in the cache: \(lists)",
+            sourceLocation: sourceLocation)
+    }
+
     /// The files in the thumbnails' folder.
     var thumbnailFiles: Set<String> {
         contents.filter { $0.hasPrefix(thumbnailsFolder + "/") && !$0.hasSuffix("/") }
@@ -92,6 +104,20 @@ extension TestFolder {
 
     func remove(_ path: String) throws {
         try FileManager.default.removeItem(at: url.appendingPathComponent(path))
+    }
+
+    /// Copies a file with its modification time, as Finder would.
+    func copy(_ path: String, to newPath: String) throws {
+        let target = url.appendingPathComponent(newPath)
+        try FileManager.default.createDirectory(
+            at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: url.appendingPathComponent(path), to: target)
+    }
+
+    /// Lets nobody read a file, or lets everybody read it again.
+    func setReadable(_ path: String, _ readable: Bool) throws {
+        try FileManager.default.setAttributes(
+            [.posixPermissions: readable ? 0o644 : 0], ofItemAtPath: url.appendingPathComponent(path).path)
     }
 }
 
@@ -171,11 +197,13 @@ extension TestFolder {
     /// - Parameters:
     ///   - redCorner: Whether the top left quarter, as the file stores it, is red.
     ///   - frames: How many frames or pages the file has, each of the same colour.
+    ///   - ownThumbnail: Whether the file carries a small thumbnail of itself, as a camera's does.
     ///   - bytes: The size to fill the file up to, with bytes after the end of the photo that no reader looks at.
     @discardableResult
     func image(
         _ path: String, _ color: TestColor = .red, width: Int = 80, height: Int = 60, redCorner: Bool = false,
-        frames: Int = 1, stating stated: Stated = Stated(), bytes: Int? = nil, modified: Date? = nil
+        frames: Int = 1, ownThumbnail: Bool = false, stating stated: Stated = Stated(), bytes: Int? = nil,
+        modified: Date? = nil
     ) throws -> Int {
         let file = url.appendingPathComponent(path)
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
@@ -201,6 +229,9 @@ extension TestFolder {
         if frames > 1 {
             properties[kCGImagePropertyGIFDictionary] = [kCGImagePropertyGIFDelayTime: 0.1]
             properties[kCGImagePropertyPNGDictionary] = [kCGImagePropertyAPNGDelayTime: 0.1]
+        }
+        if ownThumbnail {
+            properties[kCGImageDestinationEmbedThumbnail] = true
         }
         for _ in 0..<frames {
             CGImageDestinationAddImage(destination, picture, properties as CFDictionary)
@@ -230,9 +261,14 @@ struct Thumbnail: Equatable {
     var height: Int
     /// The orientation that the file states. 1, upright, when it states none.
     var orientation: Int
-    /// The colours in the middle of the four quarters, as the file stores them: top left, top right, bottom left,
-    /// bottom right. Nil is a colour that is neither red nor blue.
-    var quarters: [TestColor?]
+    /// Red, green, and blue in the middle of the four quarters, as the file stores them: top left, top right, bottom
+    /// left, bottom right.
+    var samples: [[Int]]
+
+    /// The same four as colours. Nil is a colour that is neither red nor blue.
+    var quarters: [TestColor?] {
+        samples.map { abs($0[0] - $0[2]) < 80 ? nil : $0[0] > $0[2] ? .red : .blue }
+    }
 
     /// The colour of the whole thumbnail, or nil when it has more than one.
     var color: TestColor? {
@@ -241,30 +277,44 @@ struct Thumbnail: Equatable {
 
     init?(_ file: URL?) {
         guard let file, let source = CGImageSourceCreateWithURL(file as CFURL, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-            let space = CGColorSpace(name: CGColorSpace.sRGB),
-            let context = CGContext(
-                data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+            let image = CGImageSourceCreateImageAtIndex(source, 0, nil), let samples = colorSamples(of: image)
         else { return nil }
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         isJPEG = CGImageSourceGetType(source) as String? == UTType.jpeg.identifier
         width = image.width
         height = image.height
         orientation = properties?[kCGImagePropertyOrientation] as? Int ?? 1
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        guard let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
-        let (rowLength, width, height) = (context.bytesPerRow, image.width, image.height)
-        // The first row in memory is the top one.
-        func color(_ x: Int, _ y: Int) -> TestColor? {
-            let pixel = pixels + y * rowLength + x * 4
-            let (red, blue) = (Int(pixel[0]), Int(pixel[2]))
-            return abs(red - blue) < 80 ? nil : red > blue ? .red : .blue
-        }
-        quarters = [
-            color(width / 4, height / 4), color(width * 3 / 4, height / 4), color(width / 4, height * 3 / 4),
-            color(width * 3 / 4, height * 3 / 4),
-        ]
+        self.samples = samples
+    }
+
+    /// Whether the thumbnail shows what a picture shows, but for what making a JPEG file changes.
+    func shows(_ picture: [[Int]]) -> Bool {
+        zip(samples.joined(), picture.joined()).allSatisfy { abs($0 - $1) < 40 }
+    }
+}
+
+/// Red, green, and blue in the middle of the four quarters of a picture, in the order of `Thumbnail.samples`.
+func colorSamples(of image: CGImage) -> [[Int]]? {
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+        let context = CGContext(
+            data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    else { return nil }
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    guard let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+    // The first row in memory is the top one.
+    return [(1, 1), (3, 1), (1, 3), (3, 3)].map { x, y in
+        let pixel = pixels + image.height * y / 4 * context.bytesPerRow + image.width * x / 4 * 4
+        return (0..<3).map { Int(pixel[$0]) }
+    }
+}
+
+extension TestFolder {
+    /// What the first frame of a video shows when the system plays it.
+    func firstFrame(_ path: String) async throws -> [[Int]] {
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url.appendingPathComponent(path)))
+        generator.appliesPreferredTrackTransform = true
+        return try #require(colorSamples(of: try await generator.image(at: .zero).image))
     }
 }
 

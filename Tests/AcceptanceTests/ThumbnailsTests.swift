@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import PhotocaseCore
 import Testing
 
@@ -11,7 +12,7 @@ import Testing
     }
 
     @Test(arguments: [(800, 600, 400, 300), (600, 1200, 200, 400), (80, 60, 80, 60)])
-    func PHOTOLIST_13_1_isAtMost400PixelsAndNeverLarger(
+    func PHOTOLIST_13_1_has400PixelsOrThePhotosOwnSize(
         width: Int, height: Int, thumbnailWidth: Int, thumbnailHeight: Int
     ) async throws {
         try folder.image("a.png", .blue, width: width, height: height)
@@ -21,6 +22,22 @@ import Testing
         #expect(thumbnail.isJPEG)
         #expect(thumbnail.width == thumbnailWidth && thumbnail.height == thumbnailHeight)
         #expect(thumbnail.color == .blue)
+    }
+
+    @Test func PHOTOLIST_13_1_isNotTheSmallOneThatThePhotoCarries() async throws {
+        try folder.image("a.jpg", .blue, width: 1600, height: 1200, ownThumbnail: true)
+        let file = folder.url.appendingPathComponent("a.jpg") as CFURL
+        let source = try #require(CGImageSourceCreateWithURL(file, nil))
+        // What a core gets that takes the small one where there is one.
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageIfAbsent: true, kCGImageSourceThumbnailMaxPixelSize: 400,
+        ]
+        let carried = try #require(CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary))
+        try #require(carried.width == 160 && carried.height == 120)
+
+        let thumbnail = try #require(try await folder.refresh().thumbnail("a.jpg"))
+
+        #expect(thumbnail.width == 400 && thumbnail.height == 300)
     }
 
     @Test func PHOTOLIST_13_1_isStoredUpright() async throws {
@@ -41,6 +58,9 @@ import Testing
         #expect(thumbnail.isJPEG)
         #expect(thumbnail.width == 48 && thumbnail.height == 64)
         #expect(thumbnail.orientation == 1)
+        // The middle of each quarter hardly changes in this video, so any frame will do.
+        let frame = try await folder.firstFrame("a.mov")
+        #expect(thumbnail.shows(frame), "the thumbnail has \(thumbnail.samples), the video \(frame)")
     }
 
     @Test func PHOTOLIST_13_1_isOneForAnItemOfSeveralFiles() async throws {
@@ -60,6 +80,20 @@ import Testing
         try folder.image("b.png", .blue)
         try await folder.refresh()
         #expect(folder.thumbnailFiles.count == 2)
+        try folder.remove("a.png")
+
+        let after = try await folder.refresh()
+
+        #expect(folder.thumbnailFiles.count == 1)
+        #expect(after.thumbnail("b.png")?.color == .blue)
+    }
+
+    @Test func PHOTOLIST_13_1_goesWithAPhotoThatWentTogetherWithTheList() async throws {
+        try folder.image("a.png", .red)
+        try folder.image("b.png", .blue)
+        try await folder.refresh()
+        #expect(folder.thumbnailFiles.count == 2)
+        try folder.remove(try folder.photoListFile())
         try folder.remove("a.png")
 
         let after = try await folder.refresh()

@@ -53,6 +53,17 @@ import Testing
         #expect(list.paths == ["旅行/IMG_0001.jpg"])
     }
 
+    @Test func PHOTOLIST_1_1_leavesOutTheFilesOfALibraryInsideTheLibrary() async throws {
+        try folder.image("封面.png")
+        try folder.image("內/b.png")
+        try folder.image("內/\(thumbnailsFolder)/b.jpg")
+        try folder.image("內/_photocase/旅行/c.jpg")
+
+        let list = try await folder.refresh().list
+
+        #expect(list.paths == ["封面.png", "內/b.png"].sorted())
+    }
+
     @Test func PHOTOLIST_1_1_listsNothingOnceTheLastPhotoIsGone() async throws {
         try folder.image("封面.png")
         #expect(try await folder.refresh().list.paths == ["封面.png"])
@@ -132,6 +143,19 @@ import Testing
         #expect(list["旅行/IMG_0002.jpg"]?.record == ItemRecord.none)
     }
 
+    @Test func PHOTOLIST_6_1_takesTheRecordOfTheMainFileAlone() async throws {
+        try folder.fixture("plain.jpg", to: "a.CR2")
+        try folder.image("a.jpg")
+        try folder.library().set("a.CR2", at: at("09:00")) {
+            $0 = RecordValues(tags: ["地點|京都"], title: "清水寺", rating: 4)
+        }
+
+        let list = try await folder.refresh().list
+
+        #expect(list.paths == ["a.jpg"])
+        #expect(list["a.jpg"]?.record == ItemRecord.none)
+    }
+
     @Test func PHOTOLIST_6_1_saysThatTheRecordIsNotKnown() async throws {
         try folder.image("旅行/IMG_0001.jpg")
         try folder.image("封面.jpg")
@@ -141,6 +165,59 @@ import Testing
 
         #expect(list["旅行/IMG_0001.jpg"]?.record == .unreadable)
         #expect(list["封面.jpg"]?.record == ItemRecord.none)
+    }
+
+    // MARK: - The tags of an item's other files
+
+    @Test func PHOTOLIST_34_1_givesTheTagsThatOnlyTheOtherFilesHave() async throws {
+        try folder.fixture("plain.jpg", to: "a.CR2")
+        try folder.image("a.jpg")
+        try folder.fixture("nodate.mp4", to: "a.mov")
+        let library = try folder.library()
+        try library.set("a.CR2", at: at("09:00")) { $0.tags = ["分級|限制級", "地點|京都", "类型|ｃｏｓｐｌａｙ"] }
+        try library.set("a.mov", at: at("09:00")) { $0.tags = ["分級|限制級"] }
+        try library.set("a.jpg", at: at("09:00")) { $0.tags = ["地點|京都", "類型|Cosplay"] }
+
+        let item = try #require(try await folder.refresh().list["a.jpg"])
+
+        #expect(item.record == .values(RecordValues(tags: ["地點|京都", "類型|Cosplay"])))
+        #expect(item.otherTags == ["分級|限制級"])
+    }
+
+    @Test func PHOTOLIST_34_1_givesThemWhereTheMainFileHasNoRecord() async throws {
+        try folder.fixture("plain.jpg", to: "a.CR2")
+        try folder.image("a.jpg")
+        try folder.image("b.jpg", .blue)
+        try folder.library().set("a.CR2", at: at("09:00")) { $0.tags = ["分級|限制級"] }
+
+        let list = try await folder.refresh().list
+
+        #expect(list["a.jpg"]?.record == ItemRecord.none)
+        #expect(list["a.jpg"]?.otherTags == ["分級|限制級"])
+        #expect(list["b.jpg"]?.otherTags == [])
+    }
+
+    @Test func PHOTOLIST_34_1_noticesATagThatComesLater() async throws {
+        try folder.fixture("plain.jpg", to: "a.CR2")
+        try folder.image("a.jpg")
+        #expect(try await folder.refresh().list["a.jpg"]?.otherTags == [])
+        try folder.library().set("a.CR2", at: at("09:00")) { $0.tags = ["分級|限制級"] }
+
+        let list = try await folder.refresh().list
+
+        #expect(list["a.jpg"]?.otherTags == ["分級|限制級"])
+        #expect(try folder.library().photoList() == list)
+    }
+
+    @Test func PHOTOLIST_34_1_keepsTheTagsOfTwoPhotosApart() async throws {
+        try folder.image("a.png", .blue)
+        try folder.image("a.jpg")
+        try folder.library().set("a.png", at: at("09:00")) { $0.tags = ["分級|限制級"] }
+
+        let list = try await folder.refresh().list
+
+        #expect(list["a.png"]?.record == .values(RecordValues(tags: ["分級|限制級"])))
+        #expect(list["a.jpg"]?.otherTags == [])
     }
 
     // MARK: - Unfiled, untagged, and folders
@@ -169,6 +246,16 @@ import Testing
         let list = try await folder.refresh().list
 
         #expect(sorted(list.untagged) == ["d.png", "旅行/b.png", "旅行/c.png"].sorted())
+    }
+
+    @Test func PHOTOLIST_27_1_goesByTheRecordOfTheMainFile() async throws {
+        try folder.fixture("plain.jpg", to: "a.CR2")
+        try folder.image("a.jpg")
+        try folder.library().set("a.CR2", at: at("09:00")) { $0.tags = ["地點|京都"] }
+
+        let list = try await folder.refresh().list
+
+        #expect(sorted(list.untagged) == ["a.jpg"])
     }
 
     @Test func PHOTOLIST_28_1_countsTheItemsOfEachFolder() async throws {

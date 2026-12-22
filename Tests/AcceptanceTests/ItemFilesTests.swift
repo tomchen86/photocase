@@ -55,6 +55,15 @@ import Testing
             ])
     }
 
+    @Test func PHOTOLIST_7_1_givesAFileWithoutAnExtensionToNoItem() async throws {
+        try folder.image("旅行/IMG_0001.jpg")
+        try folder.write("1", to: "旅行/IMG_0001")
+
+        let list = try await folder.refresh().list
+
+        #expect(files(list) == ["旅行/IMG_0001.jpg": ["IMG_0001.jpg"]])
+    }
+
     @Test func PHOTOLIST_7_1_doesNotGiveTheTagFileToAPhoto() async throws {
         try folder.image("旅行/_photocase.jpg")
         try folder.library().set("旅行/_photocase.jpg", at: at("09:00")) { $0.rating = 4 }
@@ -128,6 +137,22 @@ import Testing
         #expect(after["a.mp4"]?.playback == .plays)
     }
 
+    @Test func PHOTOLIST_8_1_takesAFormatWithoutSupportLast() async throws {
+        try folder.fixture("clip.mkv", to: "影片.mkv")
+        try folder.fixture("nodate.mp4", to: "影片.mp4")
+        let library = try folder.library()
+        try library.set("影片.mkv", at: at("09:00")) { $0.rating = 2 }
+        try library.set("影片.mp4", at: at("09:00")) { $0.rating = 5 }
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(["影片.mkv", "影片.mp4"])
+
+        let list = try await folder.refresh(in: drive).list
+
+        #expect(files(list) == ["影片.mp4": ["影片.mkv", "影片.mp4"]])
+        #expect(list["影片.mp4"]?.contents == .pending)
+        #expect(list["影片.mp4"]?.record == .values(RecordValues(rating: 5)))
+    }
+
     // MARK: - Two photos
 
     @Test func PHOTOLIST_9_1_makesTwoItemsOfAJPEGAndAnotherPhoto() async throws {
@@ -143,14 +168,18 @@ import Testing
         #expect(files(list) == ["a.jpg": ["a.jpg", "a.mov", "a.CR2"], "a.apng": ["a.apng"]])
     }
 
-    @Test func PHOTOLIST_9_1_givesTheVideoToTheHEIC() async throws {
-        try folder.fixture("tagged.heic", to: "IMG_0001.HEIC")
+    // By name alone, a HEIC in small letters comes after a JPEG in capitals.
+    @Test(arguments: ["HEIC", "heic", "hif"])
+    func PHOTOLIST_9_1_givesTheVideoToTheHEIC(ending: String) async throws {
+        try folder.fixture("tagged.heic", to: "IMG_0001.\(ending)")
         try folder.image("IMG_0001.JPG")
         try folder.fixture("phone.mov", to: "IMG_0001.MOV")
 
         let list = try await folder.refresh().list
 
         #expect(
-            files(list) == ["IMG_0001.HEIC": ["IMG_0001.HEIC", "IMG_0001.MOV"], "IMG_0001.JPG": ["IMG_0001.JPG"]])
+            files(list) == [
+                "IMG_0001.\(ending)": ["IMG_0001.\(ending)", "IMG_0001.MOV"], "IMG_0001.JPG": ["IMG_0001.JPG"],
+            ])
     }
 }

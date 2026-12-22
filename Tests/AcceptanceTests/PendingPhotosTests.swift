@@ -118,4 +118,15 @@ import Testing
         #expect(abs(try #require(video.duration) - 1.5) < 0.05)
         #expect(after.thumbnail("b.mov")?.width == 48)
     }
+
+    @Test func PHOTOLIST_24_1_readsTheFirstRecordOnceThePhotoIsDownloaded() async throws {
+        try folder.fixture("tagged.jpg", to: "a.jpg")
+        drive.setNotDownloaded(["a.jpg"])
+        #expect(try await folder.refresh(in: drive).list["a.jpg"]?.record == ItemRecord.none)
+        drive.setNotDownloaded([])
+
+        let after = try await folder.refresh(in: drive).list
+
+        #expect(after["a.jpg"]?.record == .values(carriedByTaggedFiles))
+    }
 }

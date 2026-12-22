@@ -65,4 +65,19 @@ import Testing
             #expect(log.steps == (0...3).map { RefreshProgress(done: $0, total: 3) })
         }
     }
+
+    @Test func PHOTOLIST_29_1_countsTheItemsBeforeItReadsFirstRecords() async throws {
+        try folder.fixture("tagged.jpg", to: "a.jpg")
+        let tagFile = folder.url.appendingPathComponent("_photocase.json").path
+        let (before, after) = (ProgressLog(), ProgressLog())
+        var library = try folder.library()
+
+        let list = try await library.refresh { step in
+            (FileManager.default.fileExists(atPath: tagFile) ? after : before).add(step)
+        }.list
+
+        #expect(list["a.jpg"]?.record == .values(carriedByTaggedFiles))
+        #expect(before.steps == [RefreshProgress(done: 0, total: 1)])
+        #expect(after.steps == [RefreshProgress(done: 1, total: 1)])
+    }
 }

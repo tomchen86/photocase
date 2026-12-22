@@ -69,6 +69,8 @@ public struct PhotoItem: Equatable, Sendable {
     public var playback: Playback?
     /// What the main file's record holds.
     public var record: ItemRecord
+    /// The tags that the records of the item's other files have and the main file's record does not, each once.
+    public var otherTags: [TagPath]
 
     public init(
         photo: PhotoPath,
@@ -84,7 +86,8 @@ public struct PhotoItem: Equatable, Sendable {
         camera: String? = nil,
         place: Coordinates? = nil,
         playback: Playback? = nil,
-        record: ItemRecord = .none
+        record: ItemRecord = .none,
+        otherTags: [TagPath] = []
     ) {
         self.photo = photo
         self.files = files
@@ -100,6 +103,7 @@ public struct PhotoItem: Equatable, Sendable {
         self.place = place
         self.playback = playback
         self.record = record
+        self.otherTags = otherTags
     }
 }
 
@@ -109,16 +113,17 @@ public enum PhotoKind: String, Sendable, CaseIterable {
 
 /// Whether an item's main file was read, and if not, why.
 public enum ItemContents: Equatable, Sendable {
+    /// This device or another one read the file.
     case read
     /// The file is in a cloud drive and not downloaded.
     case pending
-    /// The system cannot open files of this format.
+    /// No device read the file, and the system of this one cannot open files of its format, downloaded or not.
     case unsupportedFormat
     /// The system opens files of this format, and not this one.
     case damaged
 }
 
-/// Whether the system plays a video.
+/// Whether the system of this device plays a video.
 public enum Playback: Equatable, Sendable {
     case plays
     /// The system cannot open files of this format.
@@ -226,19 +231,20 @@ public struct WatchedRefresh: Sendable {
 extension Library {
     /// Brings the library up to date, builds the photo list and the thumbnails, and keeps both in the cache.
     /// Afterwards this library has the rules and the tag list that its files hold. `progress` is called when the
-    /// items are found and after each of them, one call at a time.
+    /// items are found, before the library is brought up to date, and after each item, one call at a time. Throws
+    /// `LibraryError.notDownloaded` when the photo list is in the cloud and cannot be fetched.
     @discardableResult
     public mutating func refresh(progress: (@Sendable (RefreshProgress) -> Void)? = nil) async throws -> RefreshReport {
         RefreshReport(list: PhotoList(), upToDate: UpToDateReport())
     }
 
     /// The photo list of the last refresh, as the cache holds it, or nil when the cache has none that the core can
-    /// read. Reads no photo.
+    /// read. Fetches a list that is not downloaded. Reads no photo.
     public func photoList() throws -> PhotoList? {
         nil
     }
 
-    /// The JPEG file with an item's thumbnail, or nil when the item has none.
+    /// The JPEG file with an item's thumbnail, which may not be downloaded, or nil when the item has none.
     public func thumbnail(of item: PhotoItem) -> URL? {
         nil
     }

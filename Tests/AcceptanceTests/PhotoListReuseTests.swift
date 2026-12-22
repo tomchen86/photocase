@@ -26,15 +26,21 @@ import Testing
         try folder.fixture("plain.jpg", to: "e.CR2")
         try folder.fixture("vp9.mp4", to: "f.m4v")
         try folder.fixture("nodate.mp4", to: "f.mp4")
+        // A main file without a thumbnail, and files that are only looked into for a first record.
+        try folder.fixture("vp9.mp4", to: "g.mp4")
+        try folder.write("not xmp", to: "旅行/沒有.xmp")
+        try folder.write("筆記", to: "筆記.txt")
         let files = folder.contents.filter { !$0.hasSuffix("/") }
-        #expect(files.count == 11)
+        #expect(files.count == 14)
         for file in files {
             try folder.markNotRead(file)
         }
         let before = try await folder.refresh().list
-        #expect(before.items.count == 9)
+        #expect(before.items.count == 10)
         if TestFolder.showsReads() {
-            for file in ["旅行/標籤.jpg", "旅行/沒有.jpg", "a.png", "c.mov", "f.m4v", "f.mp4"] {
+            for file in [
+                "旅行/標籤.jpg", "旅行/沒有.jpg", "旅行/沒有.xmp", "a.png", "c.mov", "f.m4v", "f.mp4", "g.mp4",
+            ] {
                 #expect(folder.wasRead(file), "the first refresh did not read \(file)")
             }
         }
@@ -81,6 +87,32 @@ import Testing
         #expect(after["旅行/IMG_0001.jpg"]?.record == .values(carriedByTaggedFiles))
     }
 
+    // MARK: - Files that are not known in full
+
+    @Test func PHOTOLIST_17_1_readsARawOnceItsJPEGIsGone() async throws {
+        try folder.fixture("plain.jpg", to: "a.CR2")
+        try folder.image("a.jpg")
+        #expect(try await folder.refresh().list.paths == ["a.jpg"])
+        try folder.remove("a.jpg")
+
+        let after = try await folder.refresh()
+
+        let raw = try #require(after.list["a.CR2"])
+        #expect(raw.contents == .read)
+        #expect(raw.width == 16 && raw.height == 16)
+        #expect(after.thumbnail("a.CR2")?.width == 16)
+    }
+
+    @Test func PHOTOLIST_17_1_readsAnXMPFileThatComesLater() async throws {
+        try folder.fixture("plain.jpg", to: "a.jpg")
+        #expect(try await folder.refresh().list["a.jpg"]?.record == ItemRecord.none)
+        try folder.write(lightroomXMP(Carried(rating: "3")), to: "a.xmp")
+
+        let after = try await folder.refresh().list
+
+        #expect(after["a.jpg"]?.record == .values(RecordValues(rating: 3)))
+    }
+
     // MARK: - Files that changed
 
     @Test(arguments: [1.0, -1.0])
@@ -100,11 +132,13 @@ import Testing
     @Test func PHOTOLIST_18_1_readsAFileWithAnotherSize() async throws {
         try folder.image("a.jpg", .red, bytes: 20_000, modified: modified)
         #expect(try await folder.refresh().thumbnail("a.jpg")?.color == .red)
-        try folder.image("a.jpg", .blue, bytes: 20_001, modified: modified)
+        try folder.image("a.jpg", .blue, width: 60, height: 80, bytes: 20_001, modified: modified)
 
         let after = try await folder.refresh()
 
-        #expect(after.list["a.jpg"]?.size == 20_001)
+        let item = try #require(after.list["a.jpg"])
+        #expect(item.size == 20_001)
+        #expect(item.width == 60 && item.height == 80)
         #expect(after.thumbnail("a.jpg")?.color == .blue)
     }
 
@@ -171,6 +205,73 @@ import Testing
         #expect(after.thumbnail("旅行/a.png")?.color == .red)
     }
 
+    @Test func PHOTOLIST_19_1_letsTwoPhotosChangePlaces() async throws {
+        try folder.image("甲/001.jpg", .red, modified: modified)
+        try folder.image("乙/001.jpg", .blue, modified: modified.addingTimeInterval(60))
+        let before = try await folder.refresh()
+        #expect(before.thumbnail("甲/001.jpg")?.color == .red)
+        try folder.move("甲/001.jpg", to: "丙/001.jpg")
+        try folder.move("乙/001.jpg", to: "甲/001.jpg")
+        try folder.move("丙/001.jpg", to: "乙/001.jpg")
+
+        let after = try await folder.refresh()
+
+        #expect(after.thumbnail("甲/001.jpg")?.color == .blue)
+        #expect(after.thumbnail("乙/001.jpg")?.color == .red)
+    }
+
+    @Test func PHOTOLIST_19_1_doesNotTakeAPhotoOfAnotherNameForTheSame() async throws {
+        try folder.image("a.jpg", .red, bytes: 20_000, modified: modified)
+        #expect(try await folder.refresh().thumbnail("a.jpg")?.color == .red)
+        try folder.image("b.jpg", .blue, bytes: 20_000, modified: modified)
+
+        let after = try await folder.refresh()
+
+        #expect(after.thumbnail("a.jpg")?.color == .red)
+        #expect(after.thumbnail("b.jpg")?.color == .blue)
+    }
+
+    @Test func PHOTOLIST_19_1_readsTheFirstRecordOfACopy() async throws {
+        try folder.fixture("tagged.jpg", to: "a.jpg")
+        #expect(try await folder.refresh().list["a.jpg"]?.record == .values(carriedByTaggedFiles))
+        try folder.copy("a.jpg", to: "旅行/a.jpg")
+
+        let after = try await folder.refresh().list
+
+        #expect(after["旅行/a.jpg"]?.record == .values(carriedByTaggedFiles))
+    }
+
+    @Test func PHOTOLIST_19_1_readsTheVideoOfALivePhotoThatIsMovedAwayAlone() async throws {
+        try folder.fixture("tagged.heic", to: "IMG_0001.HEIC")
+        try folder.fixture("phone.mov", to: "IMG_0001.MOV")
+        #expect(try await folder.refresh().list.paths == ["IMG_0001.HEIC"])
+        try folder.move("IMG_0001.MOV", to: "旅行/IMG_0001.MOV")
+
+        let after = try await folder.refresh()
+
+        let video = try #require(after.list["旅行/IMG_0001.MOV"])
+        #expect(video.contents == .read)
+        #expect(video.width == 48 && video.height == 64)
+        #expect(abs(try #require(video.duration) - 1.5) < 0.05)
+        #expect(after.thumbnail("旅行/IMG_0001.MOV")?.width == 48)
+    }
+
+    @Test func PHOTOLIST_19_1_readsAPendingPhotoThatWasMovedAndDownloaded() async throws {
+        try folder.image("a.jpg", .red)
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(["a.jpg"])
+        #expect(try await folder.refresh(in: drive).list["a.jpg"]?.contents == .pending)
+        try folder.move("a.jpg", to: "旅行/a.jpg")
+        drive.setNotDownloaded([])
+
+        let after = try await folder.refresh(in: drive)
+
+        let item = try #require(after.list["旅行/a.jpg"])
+        #expect(item.contents == .read)
+        #expect(item.width == 80 && item.height == 60)
+        #expect(after.thumbnail("旅行/a.jpg")?.color == .red)
+    }
+
     @Test func PHOTOLIST_19_1_showsAFileThatWasMovedIntoThePlaceOfAnother() async throws {
         try folder.image("a.png", .red, modified: modified)
         try folder.image("旅行/a.png", .blue, modified: modified.addingTimeInterval(60))
@@ -207,6 +308,36 @@ import Testing
         #expect(after.thumbnail("\(other)/001.jpg")?.color == otherColor)
     }
 
+    // The photo that is gone is not the one that was copied, though all three look the same.
+    @Test func PHOTOLIST_20_1_doesNotTakeACopyForThePhotoThatWent() async throws {
+        try folder.image("甲/001.jpg", .red, bytes: 20_000, modified: modified)
+        try folder.image("乙/001.jpg", .blue, bytes: 20_000, modified: modified)
+        #expect(try await folder.refresh().thumbnail("乙/001.jpg")?.color == .blue)
+        try folder.copy("乙/001.jpg", to: "丙/001.jpg")
+        try folder.remove("甲/001.jpg")
+
+        let after = try await folder.refresh()
+
+        #expect(after.thumbnail("乙/001.jpg")?.color == .blue)
+        #expect(after.thumbnail("丙/001.jpg")?.color == .blue)
+    }
+
+    @Test func PHOTOLIST_20_1_reusesWhatTwoCopiesHaveInCommon() async throws {
+        try folder.image("甲/a.png", .red, modified: modified)
+        try folder.copy("甲/a.png", to: "乙/a.png")
+        #expect(try await folder.refresh().thumbnail("甲/a.png")?.color == .red)
+        try folder.markNotRead("甲/a.png")
+        try folder.move("甲/a.png", to: "丙/a.png")
+
+        let after = try await folder.refresh()
+
+        #expect(after.list["丙/a.png"]?.width == 80)
+        #expect(after.thumbnail("丙/a.png")?.color == .red)
+        if TestFolder.showsReads() {
+            #expect(!folder.wasRead("丙/a.png"))
+        }
+    }
+
     // MARK: - Records
 
     @Test func PHOTOLIST_21_1_keepsTheThumbnailWhenOnlyTheRecordChanged() async throws {
@@ -224,8 +355,9 @@ import Testing
         #expect(after.list["旅行/IMG_0001.jpg"]?.record == .values(RecordValues(tags: ["地點|京都"], rating: 5)))
         #expect(try folder.library().photoList() == after.list)
         var state = folder.cacheState
-        state[photoListFile] = nil
-        before[photoListFile] = nil
+        let list = try folder.photoListFile()
+        state[list] = nil
+        before[list] = nil
         #expect(state == before && !state.isEmpty)
         if TestFolder.showsReads() {
             #expect(!folder.wasRead("旅行/IMG_0001.jpg"))
