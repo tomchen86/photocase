@@ -36,7 +36,7 @@ extension Library {
         guard !distinct.isEmpty else { return nil }
         for photo in distinct where !photo.isValid { throw RecordsError.notAPhoto(photo) }
         let snapshot = try PhotoFolders(in: self, only: seen)
-        try snapshot.replay(DeviceLogs(in: self), only: seen)
+        try snapshot.replay(RecordHistory(DeviceLogs(in: self)), only: seen, yielding: false)
 
         var entries: [LoggedRecord] = []
         for photo in distinct {
@@ -56,18 +56,23 @@ extension Library {
     /// restricted again where the undone change had replaced it by a restricted one (LIBRARY-25.1).
     @discardableResult
     public mutating func undo(_ id: String, at time: Date = Date()) throws -> UndoReport {
-        // An undo is itself a new record change. Neither the original line nor restrictions are modified.
+        // An undo is itself a new change: the line that it undoes stays as it is.
         guard device != nil else { throw RecordsError.noDevice }
         let logs = try DeviceLogs(in: self)
         guard let original = logs.lines.first(where: { $0.id == id }) else {
             throw RecordsError.noLoggedChange(id: id)
         }
-        let photos = Set(original.records.map(\.photo))
-        let snapshot = try PhotoFolders(in: self, only: photos)
-        snapshot.replay(logs, only: photos)
+        // A newer record of one of these photos can wait in any folder.
+        let snapshot = try PhotoFolders(in: self)
+        for file in original.records.map({ TagFile.path(in: $0.photo.folder) }) where snapshot.unreadable.contains(file)
+        {
+            throw LibraryError.unreadable(file: file)
+        }
+        snapshot.replay(RecordHistory(logs), only: Set(original.records.map(\.photo)))
 
         var left: [PhotoPath] = []
         var entries: [LoggedRecord] = []
+        var tagChanges: [LoggedTagChange] = []
         for entry in original.records {
             let photo = entry.photo
             guard let folder = snapshot.folders[photo.folder],
@@ -80,10 +85,34 @@ extension Library {
             }
             if let undo = try folder.edit(photo.filename, at: time, { $0 = entry.before }) {
                 entries.append(undo)
+                let (gone, back) = (TagSet(undo.before.tags), TagSet(undo.after.tags))
+                tagChanges += original.tagChanges.filter { back.contains($0.from) && gone.contains($0.to) }
+                    .map { LoggedTagChange(from: $0.to, to: $0.from) }
             }
         }
-        let undo = try log(entries, undoing: id, at: time)
+        let restricted = try restrict(entries.flatMap(\.after.tags).distinct, givenBackSince: original, logs, at: time)
+        let undo = try log(
+            entries, tagChanges: tagChanges.distinct, restrictions: restricted?.change, undoing: id, at: time)
+        if let settings = restricted?.settings { try write(settings) }
         try snapshot.writeChanges(in: self)
         return UndoReport(undo: undo, left: left)
+    }
+
+    /// Restricts each of the tags that records have after an undo and in whose place the undone change, or a later one,
+    /// had put a restricted one (LIBRARY-25.1). Returns nil where that is none of them. Only a tag that was replaced
+    /// needs the settings.
+    private func restrict(_ tags: [TagPath], givenBackSince undone: LoggedChange, _ logs: DeviceLogs, at time: Date)
+        throws -> (change: LoggedRestrictedTags, settings: Settings)?
+    {
+        let names = TagNames(logs)
+        let replaced = tags.map { ($0, by: names.replacements(of: $0, since: undone.time)) }.filter { !$0.by.isEmpty }
+        guard !replaced.isEmpty else { return nil }
+        var settings = try Settings(in: self)
+        let restricted = restrictedTags(in: settings, logs)
+        let added = replaced.filter { $0.by.contains(where: restricted.covers) }.map(\.0)
+        guard !added.isEmpty else { return nil }
+        let changed = settings.nextChange(after: logs, at: time)
+        settings.restrict(settings.restrictedTags + added.without(settings.restrictedTags), changed: changed)
+        return (LoggedRestrictedTags(changed: changed, added: added, removed: []), settings)
     }
 }

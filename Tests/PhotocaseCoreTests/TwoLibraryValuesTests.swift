@@ -37,8 +37,8 @@ import Testing
         var second = try Library.open(folder)
         try second.save(tags)
 
-        #expect(second.rules.restrictedTags == ["分級|R18"])
-        #expect(try Library.open(folder).rules.restrictedTags == ["分級|R18"])
+        #expect(second.rules.restrictedTags == ["分級|限制級", "分級|R18"])
+        #expect(try Library.open(folder).rules.restrictedTags == ["分級|限制級", "分級|R18"])
     }
 
     @Test func aChangeSavedThroughOneValueIsNotAppliedAgainThroughAnother() throws {
@@ -48,16 +48,30 @@ import Testing
         try first.save(tags)
         try tags.addTag("限制級", in: "分級")
         try first.save(tags)
-        var rules = first.rules
-        rules.restrictedTags = ["分級|R18", "分級|限制級"]
-        try first.save(rules)
 
         var second = try Library.open(folder)
         try tags.addTag("朋友", in: "人物")
         try second.save(tags)
 
-        #expect(second.rules.restrictedTags == ["分級|R18", "分級|限制級"])
-        #expect(try Library.open(folder).rules.restrictedTags == ["分級|R18", "分級|限制級"])
+        #expect(second.tagList.tags == ["分級|R18", "分級|限制級", "人物|家人", "人物|朋友"])
+        #expect(second.rules.restrictedTags == ["分級|限制級", "分級|R18"])
+        #expect(try Library.open(folder).rules.restrictedTags == ["分級|限制級", "分級|R18"])
+    }
+
+    @Test func restrictedTagsInAnotherOrderAreNoChange() throws {
+        var library = try makeLibrary()
+        var rules = library.rules
+        rules.restrictedTags = ["分級|限制級", "人物|家人"]
+        try library.save(rules)
+        let file = folder.appendingPathComponent("_photocase/settings.json")
+        let byHand = Data(#"{"restrictedTags": ["分級|限制級",   "人物|家人"]}"#.utf8)
+        try byHand.write(to: file)
+
+        rules.restrictedTags = ["人物|家人", "分級|限制級"]
+        try library.save(rules)
+
+        #expect(try Data(contentsOf: file) == byHand)
+        #expect(library.rules.restrictedTags == ["分級|限制級", "人物|家人"])
     }
 
     @Test func savingAnUnchangedTagListWritesNothing() throws {
@@ -79,5 +93,39 @@ import Testing
 
         #expect(tags.tags == ["人物|家人", "人物|朋友"])
         #expect(report == TagListReport())
+    }
+
+    @Test func mergingATagIntoItselfChangesNothing() throws {
+        var library = try makeLibrary()
+        var tags = library.tagList
+
+        let report = try tags.merge("分級|限制級", into: "分級|限制级")
+        try library.save(tags)
+
+        #expect(tags.tags == ["分級|限制級", "人物|家人"])
+        #expect(report == TagListReport())
+        #expect(try Library.open(folder).tagList.tags == ["分級|限制級", "人物|家人"])
+        #expect(library.rules.restrictedTags == ["分級|限制級"])
+    }
+
+    @Test func aTemplateFileWithoutATagListOrRulesHasNoTagsAndTheDefaultRules() throws {
+        let library = try makeLibrary()
+        let templates = folder.appendingPathComponent("_photocase/templates", isDirectory: true)
+        try FileManager.default.createDirectory(at: templates, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: templates.appendingPathComponent("空的.json"))
+
+        let template = try library.template(named: "空的")
+
+        #expect(template.tagList.items.isEmpty)
+        #expect(template.rules == .defaults)
+    }
+
+    @Test func aFileWhoseNameNoTemplateCanHaveIsNotListed() throws {
+        let library = try makeLibrary()
+        try library.saveAsTemplate(named: "旅行")
+        let templates = folder.appendingPathComponent("_photocase/templates", isDirectory: true)
+        try Data("{}".utf8).write(to: templates.appendingPathComponent("   .json"))
+
+        #expect(try library.templateNames() == ["旅行"])
     }
 }

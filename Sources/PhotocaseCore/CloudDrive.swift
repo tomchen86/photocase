@@ -99,10 +99,12 @@ extension Library {
             if let coordinationError { throw coordinationError }
             guard let result else { throw CocoaError(.fileReadUnknown) }
             return try result.get()
-        } catch CocoaError.fileReadNoPermission, CocoaError.fileReadUnsupportedScheme {
+        } catch {
+            // The error alone does not tell a file that the drive could not fetch from one that cannot be read.
+            guard cloudDrive.isDownloaded(url) else {
+                throw LibraryError.notDownloaded(file: file, error: error as NSError)
+            }
             throw LibraryError.unreadable(file: file)
-        } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile, POSIXError.ENOENT {
-            throw LibraryError.notDownloaded(file: file)
         }
     }
 

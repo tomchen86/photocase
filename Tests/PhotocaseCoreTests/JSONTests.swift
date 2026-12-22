@@ -33,6 +33,18 @@ import Testing
         }
     }
 
+    @Test(arguments: [(#""\u0041\u7d1a""#, "A級"), (#""\ud83d\uDE00""#, "😀")])
+    func readsEscapedCharacters(text: String, expected: String) throws {
+        #expect(try JSONValue.parse(text) == .string(expected))
+    }
+
+    @Test(arguments: [#""\ud83d""#, #""\ud83dx""#, #""\ud83d\u0041""#, #""\ude00""#, #""\u12""#])
+    func refusesHalfACharacter(text: String) {
+        #expect(throws: JSONSyntaxError.self) {
+            try JSONValue.parse(text)
+        }
+    }
+
     @Test func keepsTheOrderOfKeysAndTheTextOfNumbers() throws {
         let value = try JSONValue.parse(#"{"z": 1.50, "a": 2, "m": 3e2}"#)
         guard case .object(let object) = value else {
