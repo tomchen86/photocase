@@ -837,6 +837,11 @@ WHEN an undo gives a record back a tag that the undone change had replaced (RECO
 - **WHEN** a record has the tag `角色|原神|胡桃`, no tag is restricted, a save of the tag list renames the category `角色|原神` to `Genshin`, `角色|Genshin` is then restricted, and the rename is undone
 - **THEN** the record has the tag `角色|原神|胡桃` again, and the restricted tags are `角色|Genshin` and `角色|原神|胡桃`
 
+#### Scenario: tags that are written another way
+
+- **WHEN** a record has the tag `分級|限制级`, the tag list has the tag `分級|限制級`, no tag is restricted, a save of the tag list renames that tag to `R18`, `分級|r18` is then restricted, and the rename is undone
+- **THEN** the record has the tag `分級|限制级` again, and the restricted tags are `分級|r18` and one with the names of `分級|限制級` (TAGS-5.1)
+
 #### Scenario: two renames in one save
 
 - **WHEN** a record has the tags `分級|限制級` and `人物|家人`, no tag is restricted, one save of the tag list renames them to `分級|R18` and `人物|親人`, `分級|R18` is then restricted, and that save is undone

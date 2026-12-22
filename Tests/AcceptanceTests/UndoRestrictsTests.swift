@@ -139,6 +139,24 @@ import Testing
         try folder.expectRestricted(["角色|Genshin", "角色|原神|胡桃"], in: library)
     }
 
+    @Test func LIBRARY_25_1_restrictsATagThatTheRecordAndTheSettingsWriteAnotherWay() throws {
+        var library = try makeLibrary(tags: ["分級|限制級"], restricted: [], photo: ["分級|限制级"])
+        let id = try change(&library) { try $0.rename("分級|限制級", to: "R18") }
+        #expect(try tags(library) == ["分級|R18"])
+        try library.restrict(["分級|r18"], at: at("09:30"))
+
+        try library.undo(id, at: at("10:00"))
+
+        #expect(try tags(library) == ["分級|限制级"])
+        try library.bringUpToDate()
+        for restricted in [library.rules.restrictedTags, try folder.library().rules.restrictedTags] {
+            // The two ways to write 限制級 name one tag, so either will do.
+            #expect(restricted.count == 2)
+            #expect(restricted.contains("分級|r18"))
+            #expect(restricted.contains("分級|限制级") || restricted.contains("分級|限制級"))
+        }
+    }
+
     @Test(arguments: [false, true])
     func LIBRARY_25_1_restrictsTheOldNameWhenAnotherDeviceRestrictedTheNewOne(onlyInTheLog: Bool) throws {
         var first = try makeLibrary(tags: ["分級|限制級", "人物|家人"], restricted: ["人物|家人"], photo: ["分級|限制級"])
