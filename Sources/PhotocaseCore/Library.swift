@@ -51,7 +51,7 @@ public struct Library: Sendable {
     }
 
     /// Changes the organizing rules and writes the settings. Where a device changes the restricted tags, the change
-    /// goes to its log first, with `time` as the time of the change (LIBRARY-22.1).
+    /// goes to its log first, with `time` as the time of the change (LIBRARY-22.2).
     public mutating func save(_ rules: OrganizingRules, at time: Date = Date()) throws {
         // A device logs changes to the restricted tags before writing the settings.
         guard rules != self.rules else { return }
@@ -230,8 +230,8 @@ public enum LibraryError: Error, Equatable, Sendable {
     /// rules for names. `file` is its path inside the library, such as `_photocase/settings.json`.
     /// This also covers a path through a link or a metadata file that is not a regular file.
     case unreadable(file: String)
-    /// A library file was missing during a coordinated read.
-    case notDownloaded(file: String)
+    /// A library file is not downloaded and reading it failed, with the error that the system gave (LIBRARY-31.1).
+    case notDownloaded(file: String, error: NSError? = nil)
     /// The tag file disappeared or another writer changed the same record before the write.
     case concurrentChange(file: String)
     /// The folder already has settings or a tag list, so no library is created there from a template.

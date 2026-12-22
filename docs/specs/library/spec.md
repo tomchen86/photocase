@@ -348,6 +348,11 @@ IF applying a template would give a category and a tag with the same parent the 
 - **THEN** the core refuses and names the category `角色|原神`
 - **AND** the tag list still has only the categories `角色` and `角色|原神` and the tag `角色|原神|胡桃`
 
+#### Scenario: a tag that another library added meanwhile
+
+- **WHEN** two libraries are opened on one folder with the category `角色`, the first adds the tag `角色|原神`, and a template with the tag `地點|京都` and the category `角色|原神` is applied to the second, replacing the rules
+- **THEN** the core refuses the template and names the tag `角色|原神`, and no file has changed since the first library saved
+
 ### Requirement: LIBRARY-15.1 A tag list that breaks the rules for names is reported and left alone
 
 IF the tag list, or the tag list in a template, holds at any depth a category without a name, a name that is empty, contains `|`, or has white space around it, or two categories or tags with the same parent and the same name, THEN the core SHALL report which file and SHALL leave it unchanged.
@@ -832,6 +837,12 @@ WHEN a saved tag list, an undo, or bringing a library up to date changes both re
 - **AND** bringing the library up to date while nothing can be written in `旅行` fails and leaves both restricted
 - **AND** once `旅行` can be written again and the library is brought up to date, the record has the tag `分級|R18`, and the restricted tag is `分級|R18`
 
+#### Scenario: another device's rename, and a tag file that cannot be replaced
+
+- **WHEN** a record in `旅行` has the restricted tag `分級|限制級`, the `iPhone`'s log holds a save of 10:00 that renamed the tag to `R18`, in that record and in the restricted tags, nothing can be written in the folder `旅行`, and the `MacBook` brings the library up to date
+- **THEN** the core reports that this failed, and the settings hold the restricted tags `分級|限制級` and `分級|R18`, in any order
+- **AND** once `旅行` can be written again and the library is brought up to date, the record has the tag `分級|R18`, and the restricted tag is `分級|R18`
+
 #### Scenario: an undo, and settings that cannot be written
 
 - **WHEN** a save of the tag list renamed the restricted tag `分級|限制級`, which a record has, to `R18`, nothing can then be written in `_photocase` but the device's log, and that change is undone
@@ -980,10 +991,15 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 
 #### Scenario: the library is brought up to date
 
-- **WHEN** `旅行/_photocase.json`, the `iPhone`'s log, or `_photocase/templates/旅行.json` is not downloaded, reading it fails, the cloud drive keeps another version of the tag list with a tag that the tag list lacks, and the library is brought up to date
+- **WHEN** `旅行/_photocase.json`, or the `iPhone`'s log, is not downloaded, reading it fails, the cloud drive keeps another version of the tag list with a tag that the tag list lacks, and the library is brought up to date
 - **THEN** the core reports that file as not downloaded, with the system's error, no file has changed, and the cloud drive still keeps that version
 
 #### Scenario: a file that is downloaded
 
 - **WHEN** `旅行/_photocase.json` is downloaded, may not be read, and the record of `旅行/IMG_0001.jpg` is read
 - **THEN** the core reports it as a file that cannot be read
+
+#### Scenario: a file that the drive fetches
+
+- **WHEN** no file of the library is downloaded, and the cloud drive fetches each one that is read
+- **THEN** the folder opens, its template, records, and logged changes are read, and it is brought up to date, and nothing is reported

@@ -1,3 +1,4 @@
+import Foundation
 import PhotocaseCore
 import Testing
 
@@ -328,5 +329,108 @@ import Testing
             #expect(Set(refused.tagList.categories) == ["角色", "角色|原神"])
             #expect(refused.tagList.tags == ["角色|原神|胡桃"])
         }
+    }
+    // MARK: - What a template does not bring
+
+    /// The names of all fields in a JSON file, at every depth.
+    func fieldNames(_ file: String, in folder: TestFolder) throws -> Set<String> {
+        func names(_ value: Any) -> Set<String> {
+            if let object = value as? [String: Any] {
+                return object.reduce(into: Set(object.keys)) { $0.formUnion(names($1.value)) }
+            }
+            return (value as? [Any] ?? []).reduce(into: []) { $0.formUnion(names($1)) }
+        }
+        return names(try #require(folder.json(file)))
+    }
+
+    @Test(arguments: [false, true])
+    func LIBRARY_29_1_leavesOutUnrecognizedFieldsAndTheStylesOfInnerCategories(applied: Bool) throws {
+        let file = templatesFolder + "/旅行.json"
+        let text = """
+            {"x-author": "小明",
+             "tagList": {"x-old": 1, "categories": [{"name": "地點", "color": "red", "x-sort": "manual", "categories": [
+               {"name": "日本", "color": "blue", "icon": "flag", "x-sort": "name", "tags": ["京都"]}]}]},
+             "rules": {"x-old": 1, "folderRule": "{yyyy}"}}
+            """
+        try folder.write(text, to: file)
+        let template = try folder.library().template(named: "旅行")
+        let other = try TestFolder()
+
+        if applied {
+            var library = try other.library(as: nil)
+            try library.apply(template, replacingRules: true)
+        } else {
+            _ = try Library.create(in: other.url, from: template)
+        }
+
+        let library = try other.library()
+        #expect(library.tagList.categories == ["地點", "地點|日本"])
+        #expect(library.tagList.tags == ["地點|日本|京都"])
+        #expect(library.tagList.style(of: "地點") == CategoryStyle(color: "red", icon: nil))
+        #expect(library.rules.folderRule == "{yyyy}")
+        for written in [tagListFile, settingsFile] {
+            #expect(try fieldNames(written, in: other).isDisjoint(with: ["x-author", "x-old", "x-sort"]))
+        }
+        let place = try #require((other.json(tagListFile)?["categories"] as? [[String: Any]])?.first)
+        let japan = try #require((place["categories"] as? [[String: Any]])?.first)
+        #expect(japan["name"] as? String == "日本")
+        #expect(japan["color"] == nil)
+        #expect(japan["icon"] == nil)
+        #expect(folder.text(file) == text)
+    }
+
+    @Test func LIBRARY_29_1_leavesOutTheUnrecognizedFieldsOfTheLibraryATemplateWasMadeFrom() throws {
+        try folder.write(
+            #"{"x-note": "手動整理過", "categories": [{"name": "人物", "x-sort": "manual", "tags": ["家人"]}]}"#,
+            to: tagListFile)
+        let library = try folder.library()
+        let other = try TestFolder()
+
+        _ = try Library.create(
+            in: other.url, from: Template(name: "拷貝", tagList: library.tagList, rules: library.rules))
+
+        #expect(try other.library().tagList.tags == ["人物|家人"])
+        #expect(try fieldNames(tagListFile, in: other).isDisjoint(with: ["x-note", "x-sort"]))
+    }
+
+    // MARK: - A templates' folder that cannot be read
+
+    @Test func LIBRARY_30_1_reportsTheFolderWhenTheTemplatesAreListed() throws {
+        try folder.write(#"{"tagList": {}, "rules": {}}"#, to: templatesFolder + "/旅行.json")
+        let library = try folder.library()
+
+        try folder.withPermissions(0o000, on: templatesFolder) {
+            #expect(throws: LibraryError.unreadable(file: templatesFolder)) { try library.templateNames() }
+        }
+        #expect(try library.templateNames() == ["旅行"])
+    }
+
+    @Test func LIBRARY_30_1_reportsTheFolderAndStillBringsTheLibraryUpToDate() throws {
+        try folder.write(#"{"tagList": {}, "rules": {}}"#, to: templatesFolder + "/旅行.json")
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("09:00"), [],
+                    restrictedTags: loggedRestricted(changed: at("09:00"), added: ["私人"]))
+            ]
+        )
+        var library = try folder.library(as: macBook)
+
+        try folder.withPermissions(0o000, on: templatesFolder) {
+            let report = try library.bringUpToDate()
+            #expect(report.unreadable == [templatesFolder])
+        }
+
+        #expect(library.rules.restrictedTags == ["私人"])
+        #expect(try folder.library().rules.restrictedTags == ["私人"])
+    }
+
+    @Test func LIBRARY_30_1_reportsNothingForALibraryWithoutTemplates() throws {
+        try folder.write(#"{"folderRule": "{yyyy}"}"#, to: settingsFile)
+        var library = try folder.library(as: macBook)
+
+        #expect(try library.templateNames().isEmpty)
+        #expect(try library.bringUpToDate().unreadable.isEmpty)
     }
 }

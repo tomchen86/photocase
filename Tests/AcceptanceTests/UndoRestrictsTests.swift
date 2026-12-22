@@ -1,0 +1,200 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// An undo restricts the tag that it gives back to a record.
+@Suite struct UndoRestrictsTests {
+    let folder: TestFolder
+
+    init() throws {
+        folder = try TestFolder()
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+    }
+
+    /// A library on the MacBook with these tags and categories, restricted tags, and tags of `旅行/IMG_0001.jpg`.
+    func makeLibrary(
+        tags: [TagPath],
+        categories: [TagPath] = [],
+        restricted: [TagPath],
+        photo: [TagPath]
+    ) throws -> Library {
+        var library = try folder.library(as: macBook)
+        try library.save(try makeTagList(tags: tags, categories: categories))
+        if !restricted.isEmpty {
+            try library.restrict(restricted, at: at("08:00"))
+        }
+        try library.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = photo }
+        return library
+    }
+
+    /// Changes the tag list at 09:00 and saves it. Returns the `id` of the change in the log.
+    func change(_ library: inout Library, _ edit: (inout TagList) throws -> Void) throws -> String {
+        try #require(try library.editTagList(at: at("09:00"), edit).change).id
+    }
+
+    func tags(_ library: Library) throws -> [TagPath]? {
+        try library.values(of: "旅行/IMG_0001.jpg")?.tags
+    }
+
+    // MARK: - The tag that took its place is restricted
+
+    @Test func LIBRARY_25_1_restrictsTheOldNameOfARenamedTag() throws {
+        var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
+        let id = try change(&library) { try $0.rename("分級|限制級", to: "R18") }
+        try folder.expectRestricted(["分級|R18"], in: library)
+
+        try library.undo(id, at: at("10:00"))
+
+        #expect(try tags(library) == ["分級|限制級"])
+        try folder.expectRestricted(["分級|R18", "分級|限制級"], in: library)
+        for tagList in [library.tagList, try folder.library().tagList] {
+            #expect(tagList.tags == ["分級|R18"])
+        }
+        try library.bringUpToDate()
+        try folder.expectRestricted(["分級|R18", "分級|限制級"], in: library)
+    }
+
+    @Test(arguments: [true, false])
+    func LIBRARY_25_1_restrictsATagThatWasMovedOrMergedIntoARestrictedOne(moved: Bool) throws {
+        var library = try makeLibrary(
+            tags: ["人物|小明", "朋友|阿明"], categories: ["私人"], restricted: [moved ? "私人" : "朋友|阿明"],
+            photo: ["人物|小明"])
+        let id = try change(&library) { tags in
+            if moved {
+                try tags.move("人物|小明", to: "私人")
+            } else {
+                try tags.merge("人物|小明", into: "朋友|阿明")
+            }
+        }
+        #expect(try tags(library) == [moved ? "私人|小明" : "朋友|阿明"])
+
+        try library.undo(id, at: at("10:00"))
+
+        #expect(try tags(library) == ["人物|小明"])
+        try folder.expectRestricted([moved ? "私人" : "朋友|阿明", "人物|小明"], in: library)
+    }
+
+    @Test func LIBRARY_25_1_restrictsATagOfARenamedCategoryThatIsRestricted() throws {
+        var library = try makeLibrary(tags: ["角色|原神|胡桃"], restricted: ["角色|原神"], photo: ["角色|原神|胡桃"])
+        let id = try change(&library) { try $0.rename("角色|原神", to: "Genshin") }
+        try folder.expectRestricted(["角色|Genshin"], in: library)
+
+        try library.undo(id, at: at("10:00"))
+
+        #expect(try tags(library) == ["角色|原神|胡桃"])
+        try folder.expectRestricted(["角色|Genshin", "角色|原神|胡桃"], in: library)
+    }
+
+    @Test func LIBRARY_25_1_restrictsTheOldNameWhenTheNewOneWasRestrictedLater() throws {
+        var library = try makeLibrary(tags: ["分級|限制級"], restricted: [], photo: ["分級|限制級"])
+        let id = try change(&library) { try $0.rename("分級|限制級", to: "R18") }
+        try library.restrict(["分級|R18"], at: at("09:30"))
+
+        try library.undo(id, at: at("10:00"))
+
+        #expect(try tags(library) == ["分級|限制級"])
+        try folder.expectRestricted(["分級|R18", "分級|限制級"], in: library)
+    }
+
+    @Test(arguments: [false, true])
+    func LIBRARY_25_1_restrictsTheOldNameWhenAnotherDeviceRestrictedTheNewOne(onlyInTheLog: Bool) throws {
+        var first = try makeLibrary(tags: ["分級|限制級", "人物|家人"], restricted: ["人物|家人"], photo: ["分級|限制級"])
+        let id = try change(&first) { try $0.rename("分級|限制級", to: "R18") }
+        let settings = try #require(folder.text(settingsFile))
+        var mac = try folder.library(as: macBook)
+        var phone = try folder.library(as: iPhone)
+        try phone.restrict(["人物|家人", "分級|R18"], at: at("09:30"))
+        if onlyInTheLog {
+            try folder.write(settings, to: settingsFile)
+        }
+
+        try mac.undo(id, at: at("10:00"))
+
+        #expect(try tags(mac) == ["分級|限制級"])
+        #expect(mac.rules.restrictedTags.contains("分級|限制級"))
+        #expect(try folder.library().rules.restrictedTags.contains("分級|限制級"))
+        try mac.bringUpToDate()
+        try folder.expectRestricted(["人物|家人", "分級|R18", "分級|限制級"], in: mac)
+    }
+
+    @Test func LIBRARY_25_1_restrictsOnlyWhatARestrictedTagHadReplaced() throws {
+        var library = try makeLibrary(
+            tags: ["分級|限制級", "人物|家人"], restricted: ["分級|限制級"], photo: ["分級|限制級", "人物|家人"])
+        let id = try change(&library) { tags in
+            try tags.rename("分級|限制級", to: "R18")
+            try tags.rename("人物|家人", to: "親人")
+        }
+        #expect(try tags(library) == ["分級|R18", "人物|親人"])
+
+        try library.undo(id, at: at("10:00"))
+
+        #expect(try tags(library) == ["分級|限制級", "人物|家人"])
+        try folder.expectRestricted(["分級|R18", "分級|限制級"], in: library)
+    }
+
+    // MARK: - A deletion, and an undo that is undone
+
+    @Test(arguments: [false, true])
+    func LIBRARY_25_1_restrictsADeletedTagThatWasRestricted(byItsCategory: Bool) throws {
+        var library = try makeLibrary(
+            tags: ["分級|限制級"], restricted: [byItsCategory ? "分級" : "分級|限制級"], photo: ["分級|限制級"])
+        let id = try change(&library) { try $0.delete(byItsCategory ? "分級" : "分級|限制級") }
+        #expect(try tags(library) == [])
+        try folder.expectRestricted([], in: library)
+
+        try library.undo(id, at: at("10:00"))
+
+        #expect(try tags(library) == ["分級|限制級"])
+        try folder.expectRestricted(["分級|限制級"], in: library)
+    }
+
+    @Test func LIBRARY_25_1_restrictsTheNewNameAgainWhenTheUndoIsUndone() throws {
+        var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
+        let id = try change(&library) { try $0.rename("分級|限制級", to: "R18") }
+        let undo = try #require(try library.undo(id, at: at("10:00")).undo)
+        try library.restrict(library.rules.restrictedTags.filter { $0 != "分級|R18" }, at: at("10:30"))
+        try folder.expectRestricted(["分級|限制級"], in: library)
+
+        try library.undo(undo.id, at: at("11:00"))
+
+        #expect(try tags(library) == ["分級|R18"])
+        try folder.expectRestricted(["分級|限制級", "分級|R18"], in: library)
+    }
+
+    // MARK: - Nothing to restrict
+
+    @Test func LIBRARY_25_1_restrictsNoTagThatAPersonReplaced() throws {
+        var library = try makeLibrary(tags: ["分級|限制級", "地點|京都"], restricted: ["分級|限制級"], photo: ["地點|京都"])
+        let settings = try #require(folder.data(settingsFile))
+        let replaced = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["分級|限制級"] })
+
+        try library.undo(replaced.id, at: at("10:00"))
+
+        #expect(try tags(library) == ["地點|京都"])
+        #expect(folder.data(settingsFile) == settings)
+        #expect(library.rules.restrictedTags == ["分級|限制級"])
+    }
+
+    @Test func LIBRARY_25_1_restrictsNothingWhenTheNewNameIsNoLongerRestricted() throws {
+        var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
+        let id = try change(&library) { try $0.rename("分級|限制級", to: "R18") }
+        try library.restrict([], at: at("09:30"))
+
+        try library.undo(id, at: at("10:00"))
+
+        #expect(try tags(library) == ["分級|限制級"])
+        try folder.expectRestricted([], in: library)
+    }
+
+    @Test func LIBRARY_25_1_restrictsNothingWhenNoRecordGetsATagBack() throws {
+        var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
+        let id = try change(&library) { try $0.rename("分級|限制級", to: "R18") }
+        try library.set("旅行/IMG_0001.jpg", at: at("09:30")) { $0.rating = 5 }
+
+        let report = try library.undo(id, at: at("10:00"))
+
+        #expect(report.left == ["旅行/IMG_0001.jpg"])
+        #expect(try tags(library) == ["分級|R18"])
+        try folder.expectRestricted(["分級|R18"], in: library)
+    }
+}

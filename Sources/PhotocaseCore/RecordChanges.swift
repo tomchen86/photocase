@@ -52,9 +52,10 @@ extension Library {
         return change
     }
 
-    /// Undoes what a change that a log holds did to records, and logs the undo. The restricted tags stay.
+    /// Undoes what a change that a log holds did to records, and logs the undo. A tag that a record gets back is
+    /// restricted again where the undone change had replaced it by a restricted one (LIBRARY-25.1).
     @discardableResult
-    public func undo(_ id: String, at time: Date = Date()) throws -> UndoReport {
+    public mutating func undo(_ id: String, at time: Date = Date()) throws -> UndoReport {
         // An undo is itself a new record change. Neither the original line nor restrictions are modified.
         guard device != nil else { throw RecordsError.noDevice }
         let logs = try DeviceLogs(in: self)
