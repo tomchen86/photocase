@@ -41,16 +41,17 @@ struct Settings {
 
     /// Restricts what a saved tag list does (`TagList.following`), and returns the change for the log. `time` is nil
     /// where no device logs it. What a save that was cut off logged is `finishing`: it restricts that too, unless a
-    /// later change took it off.
+    /// later change took it off, and does not log it again.
     mutating func follow(
         _ paths: (old: [TagPath], new: [TagPath]), finishing: [LoggedChange], _ logs: DeviceLogs, at time: Date?
     ) -> LoggedRestrictedTags? {
         let restricted = TagSet(logs.restrictedTags.restricted)
+        var logged: [TagPath] = []
         for change in finishing.compactMap(\.restrictedTags) {
-            let added = change.added.filter(restricted.contains).without(restrictedTags)
-            restrict(restrictedTags + added, changed: change.changed)
+            logged += change.added.filter(restricted.contains)
+            restrict(restrictedTags + logged.without(restrictedTags), changed: change.changed)
         }
-        let added = (paths.old.without(restrictedTags) + paths.new).distinct
+        let added = (paths.old.without(restrictedTags) + paths.new.without(logged)).distinct
         guard !added.isEmpty else { return nil }
         let changed = time.map { nextChange(after: logs, at: $0) }
         restrict((restrictedTags + added).distinct, changed: changed)
@@ -62,6 +63,13 @@ struct Settings {
     func nextChange(after logs: DeviceLogs, at time: Date) -> Date {
         let renames = logs.lines.filter { !$0.tagChanges.isEmpty }.map(\.time)
         return time.following((logs.restrictions.map(\.changed) + renames + [changed].compactMap { $0 }).max())
+    }
+
+    /// Applies the logs to the restricted tags. Of those that they ended, only the ones in `ended` leave.
+    mutating func apply(_ logs: DeviceLogs, takingOff ended: [TagPath]) {
+        let staying = restrictedTags.without(logs.restrictedTags.ended.filter(TagSet(ended).contains))
+        restrict(
+            staying + restrictedTags(after: logs).without(staying), changed: logs.restrictions.last?.changed)
     }
 
     /// The restricted tags once the logs are applied to them (LIBRARY-23.2), with their other names (LIBRARY-32.1).
@@ -91,28 +99,37 @@ extension TagList {
     /// each path from before a change that is one of the restricted tags, as `old` (LIBRARY-24.1), and, as `new`, the
     /// path that a category or a tag has now, where it had such a path before, or was inside a restricted category and
     /// no longer is (LIBRARY-17.3).
-    func following(_ changes: [[PathMove]], restricted: TagSet) -> (old: [TagPath], new: [TagPath]) {
+    ///
+    /// A save that was cut off has restricted some names already. For a change that it logged, these do not count: the
+    /// name that it gave to a restricted tag can be the one that another tag had before.
+    func following(_ changes: [(change: TagListChange, moves: [PathMove])], restricted: TagSet)
+        -> (old: [TagPath], new: [TagPath])
+    {
         var old: [TagPath] = []
-        // The paths that each category and tag had, by the one it has. A change moves all that it moves at once.
-        var earlier: [[String]: [TagPath]] = [:]
-        for moves in changes {
-            let before = earlier
+        // Whether each category and tag was restricted, and whether inside a category that was, by the path it has now.
+        // A change moves all that it moves at once.
+        var earlier: [[String]: (wasRestricted: Bool, wasInside: Bool)] = [:]
+        for (change, moves) in changes {
+            var before = restricted
+            for tag in change.logged.compactMap(\.restrictedTags).flatMap(\.added) { before.remove(tag) }
+            let last = earlier
             for move in moves { earlier[Names.keys(move.from)] = nil }
             for move in moves {
                 let from = TagPath(names: move.from)
-                if restricted.contains(from) { old.append(from) }
-                guard let to = move.to else { continue }
-                earlier[Names.keys(to), default: []] += (before[from.key] ?? []) + [from]
+                if before.contains(from) { old.append(from) }
+                guard let to = move.to.map(Names.keys) else { continue }
+                for was in [last[from.key], (before.contains(from), before.holds(from))].compactMap({ $0 }) {
+                    let now = earlier[to] ?? (false, false)
+                    earlier[to] = (now.wasRestricted || was.wasRestricted, now.wasInside || was.wasInside)
+                }
             }
         }
         var new: [TagPath] = []
         var known = restricted
         // A category comes before what it holds, so what leaves with it is inside it.
         for item in items {
-            guard let paths = earlier[item.path.key] else { continue }
-            let wasRestricted = paths.contains(where: restricted.contains)
-            let leftACategory = paths.contains(where: restricted.holds) && !known.holds(item.path)
-            if wasRestricted || leftACategory {
+            guard let (wasRestricted, wasInside) = earlier[item.path.key] else { continue }
+            if wasRestricted || wasInside && !known.holds(item.path) {
                 new.append(item.path)
                 known.insert(item.path)
             }

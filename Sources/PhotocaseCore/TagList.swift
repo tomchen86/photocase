@@ -362,10 +362,11 @@ final class TagListChange: Sendable {
     let edit: TagListEdit
     /// What it gave a new path in the tag list that it was made in.
     let moves: [PathMove]
-    /// How far a save got with it. One that was cut off goes on from its line in the log.
+    /// How far a save got with it. One that was cut off goes on from the lines that it wrote in the log. `moves` are
+    /// those in the tag list of the last of these.
     private enum State {
         case pending
-        case logged(LoggedChange, inTagList: Bool)
+        case logged([LoggedChange], moves: [PathMove], inTagList: Bool)
         case applied
     }
 
@@ -380,17 +381,39 @@ final class TagListChange: Sendable {
         state.withLock { if case .applied = $0 { true } else { false } }
     }
 
-    /// The line that a save wrote for it before it was cut off.
-    var logged: LoggedChange? {
-        state.withLock { if case .logged(let change, _) = $0 { change } else { nil } }
+    /// The lines that saves wrote for it before they were cut off.
+    var logged: [LoggedChange] {
+        state.withLock { if case .logged(let lines, _, _) = $0 { lines } else { [] } }
     }
 
     var isInTagList: Bool {
-        state.withLock { if case .logged(_, let inTagList) = $0 { inTagList } else { false } }
+        state.withLock {
+            switch $0 {
+            case .pending: false
+            case .logged(_, _, let inTagList): inTagList
+            case .applied: true
+            }
+        }
     }
 
-    func didLog(_ change: LoggedChange) {
-        state.withLock { if case .pending = $0 { $0 = .logged(change, inTagList: false) } }
+    /// Those of its moves that the lines in the log do not hold: of what came into the tag list after them.
+    func notLogged(of moves: [PathMove]) -> [PathMove] {
+        state.withLock {
+            guard case .logged(_, let logged, _) = $0 else { return moves }
+            let known = Set(logged.map { Names.keys($0.from) })
+            return moves.filter { !known.contains(Names.keys($0.from)) }
+        }
+    }
+
+    func didLog(_ line: LoggedChange, moves: [PathMove]) {
+        state.withLock { state in
+            switch state {
+            case .pending: state = .logged([line], moves: moves, inTagList: false)
+            case .logged(let lines, _, let inTagList):
+                state = .logged(lines + [line], moves: moves, inTagList: inTagList)
+            case .applied: break
+            }
+        }
     }
 
     /// Without a line in the log, no record follows, and nothing is left to do.
@@ -398,7 +421,7 @@ final class TagListChange: Sendable {
         state.withLock { state in
             switch state {
             case .pending: state = .applied
-            case .logged(let change, _): state = .logged(change, inTagList: true)
+            case .logged(let lines, let moves, _): state = .logged(lines, moves: moves, inTagList: true)
             case .applied: break
             }
         }

@@ -53,7 +53,7 @@ extension Library {
     }
 
     /// Undoes what a change that a log holds did to records, and logs the undo. A tag that a record gets back is
-    /// restricted again where the undone change had replaced it by a restricted one (LIBRARY-25.1).
+    /// restricted where the undone change, or a later one, had replaced it by a restricted one (LIBRARY-25.1).
     @discardableResult
     public mutating func undo(_ id: String, at time: Date = Date()) throws -> UndoReport {
         // An undo is itself a new change: the line that it undoes stays as it is.
@@ -90,10 +90,14 @@ extension Library {
                     .map { LoggedTagChange(from: $0.to, to: $0.from) }
             }
         }
-        let restricted = try restrict(entries.flatMap(\.after.tags).distinct, givenBackSince: original, logs, at: time)
-        let undo = try log(
-            entries, tagChanges: tagChanges.distinct, restrictions: restricted?.change, undoing: id, at: time)
-        if let settings = restricted?.settings { try write(settings) }
+        let undo = try holding(Self.settingsFile) {
+            let restricted = try restrict(
+                entries.flatMap(\.after.tags).distinct, givenBackSince: original, logs, at: time)
+            let undo = try log(
+                entries, tagChanges: tagChanges.distinct, restrictions: restricted?.change, undoing: id, at: time)
+            if let settings = restricted?.settings { try write(settings) }
+            return undo
+        }
         try snapshot.writeChanges(in: self)
         return UndoReport(undo: undo, left: left)
     }
@@ -107,6 +111,7 @@ extension Library {
         let names = TagNames(logs)
         let replaced = tags.map { ($0, by: names.replacements(of: $0, since: undone.time)) }.filter { !$0.by.isEmpty }
         guard !replaced.isEmpty else { return nil }
+        let logs = try logs.current(in: self)
         var settings = try Settings(in: self)
         let restricted = restrictedTags(in: settings, logs)
         let added = replaced.filter { $0.by.contains(where: restricted.covers) }.map(\.0)

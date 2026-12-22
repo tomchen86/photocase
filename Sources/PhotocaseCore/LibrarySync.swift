@@ -10,11 +10,11 @@ extension Library {
         // None of these steps appends to a log or assigns a new time.
         let logs = try DeviceLogs(in: self)
         let snapshot = try PhotoFolders(in: self)
-        let tagListInFile = try readTagList()
-        let settingsInFile = try Settings(in: self)
+        _ = try readTagList()
+        _ = try Settings(in: self)
         var report = UpToDateReport(unreadable: logs.unreadable + snapshot.unreadable)
-        try mergeTagList(tagListInFile, report: &report)
-        try mergeSettings(settingsInFile, report: &report)
+        try mergeTagList(report: &report)
+        try mergeSettings(report: &report)
         try mergeTemplates(report: &report)
 
         // What is restricted is in the settings before a record changes, and what no longer is stays there until
@@ -33,43 +33,47 @@ extension Library {
         snapshot.readFirstRecords(in: self)
         try snapshot.writeChanges(in: self)
         try applyRestrictions(of: logs, takingOff: true)
+        tagList = try readTagList()
         return report
     }
 
-    /// Applies the logs to the restricted tags of the settings as they are now (LIBRARY-23.2). Those that are no longer
-    /// restricted stay in them, and the update goes on, unless `takingOff` is true.
+    /// Applies the logs, with what came to them since the update read them, to the restricted tags of the settings as
+    /// they are now. Those that are no longer restricted stay in them, unless `takingOff` is true. One that only a later
+    /// line ended stays even then: records can still have it that another line gives its new name.
     private mutating func applyRestrictions(of logs: DeviceLogs, takingOff: Bool) throws {
-        var settings = try Settings(in: self)
-        let file = settings.object
-        let restricted = settings.restrictedTags(after: logs)
-        let added = restricted.without(settings.restrictedTags)
-        guard takingOff || !added.isEmpty else { return }
-        settings.restrict(
-            takingOff ? restricted : settings.restrictedTags + added, changed: logs.restrictions.last?.changed)
-        if settings.object != file { try write(settings) }
-        rules = settings.rules
+        try holding(Self.settingsFile) {
+            var settings = try Settings(in: self)
+            let file = settings.object
+            settings.apply(try logs.current(in: self), takingOff: takingOff ? logs.restrictedTags.ended : [])
+            if settings.object != file { try write(settings) }
+            rules = settings.rules
+        }
     }
 
-    private mutating func mergeTagList(_ current: TagList, report: inout UpToDateReport) throws {
-        var merged = current
-        try mergeVersions(of: Self.tagListFile, report: &report) { object in
-            try merged.addMissing(from: TagList(json: object))
-        } save: {
-            try write(merged, over: current)
+    private mutating func mergeTagList(report: inout UpToDateReport) throws {
+        try holding(Self.tagListFile) {
+            let current = try readTagList()
+            var merged = current
+            try mergeVersions(of: Self.tagListFile, report: &report) { object in
+                try merged.addMissing(from: TagList(json: object))
+            } save: {
+                try write(merged, over: current)
+            }
         }
-        tagList = merged
     }
 
-    private mutating func mergeSettings(_ current: Settings, report: inout UpToDateReport) throws {
-        var merged = current
-        try mergeVersions(of: Self.settingsFile, report: &report) { object in
-            let other = try Settings(json: object)
-            let added = other.restrictedTags.distinct.without(merged.restrictedTags)
-            merged.restrict(merged.restrictedTags + added, changed: nil)
-        } save: {
-            if merged.object != current.object { try write(merged) }
+    private mutating func mergeSettings(report: inout UpToDateReport) throws {
+        try holding(Self.settingsFile) {
+            let current = try Settings(in: self)
+            var merged = current
+            try mergeVersions(of: Self.settingsFile, report: &report) { object in
+                let other = try Settings(json: object)
+                let added = other.restrictedTags.distinct.without(merged.restrictedTags)
+                merged.restrict(merged.restrictedTags + added, changed: nil)
+            } save: {
+                if merged.object != current.object { try write(merged) }
+            }
         }
-        rules = merged.rules
     }
 
     /// A template holds nothing up: the core reports one that it cannot read, with the folder of them all, and goes on
@@ -88,6 +92,9 @@ extension Library {
                 _ = try template(named: name)
             } catch LibraryError.unreadable, LibraryError.notDownloaded {
                 report.unreadable.append(path)
+                continue
+            } catch LibraryError.noTemplate {
+                // Somebody deleted it just now.
                 continue
             }
             try mergeVersions(of: path, report: &report) { object in

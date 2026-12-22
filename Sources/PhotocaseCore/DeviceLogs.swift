@@ -38,6 +38,8 @@ struct DeviceLogs {
 
     private(set) var lines: [LoggedChange] = []
     private(set) var unreadable: [String] = []
+    /// How long each log was when it was read. A log only grows.
+    private var sizes: [String: Int] = [:]
 
     var records: [LoggedRecord] {
         lines.flatMap(\.records).sorted { $0.changed < $1.changed }
@@ -61,31 +63,49 @@ struct DeviceLogs {
     }
 
     init(in library: Library) throws {
-        let root = try library.metadataURL(Self.directory)
+        for (id, path, file) in try Self.files(in: library) {
+            let data = try library.readMetadata(path, at: file)
+            sizes[path] = data.count
+            // Split bytes first so even a torn UTF-8 character cannot hide the rest of the log.
+            guard !data.isEmpty else { continue }
+            var badLine = false
+            let body = data.last == 0x0A ? data.dropLast() : data
+            for line in body.split(separator: 0x0A, omittingEmptySubsequences: false) {
+                do {
+                    try lines.append(LoggedChange(json: JSONObject(data: line), deviceID: id))
+                } catch {
+                    badLine = true
+                }
+            }
+            if badLine { unreadable.append(path) }
+        }
+    }
+
+    /// The logs as they are now: these ones where nothing came to them since they were read.
+    func current(in library: Library) throws -> DeviceLogs {
+        var now: [String: Int] = [:]
+        for (_, path, file) in try Self.files(in: library) {
+            now[path] = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize
+        }
+        return try now == sizes ? self : DeviceLogs(in: library)
+    }
+
+    /// Every log, in the order of the devices' identifiers and then of the days.
+    private static func files(in library: Library) throws -> [(device: String, path: String, url: URL)] {
+        let root = try library.metadataURL(directory)
         let manager = FileManager.default
-        guard manager.fileExists(atPath: root.path) else { return }
+        guard manager.fileExists(atPath: root.path) else { return [] }
+        var files: [(device: String, path: String, url: URL)] = []
         for id in try manager.contentsOfDirectory(atPath: root.path).sorted() {
             guard UUID(uuidString: id)?.uuidString.lowercased() == id else { continue }
-            let directory = try library.metadataURL("\(Self.directory)/\(id)")
-            for day in try manager.contentsOfDirectory(atPath: directory.path).sorted() {
+            let folder = try library.metadataURL("\(directory)/\(id)")
+            for day in try manager.contentsOfDirectory(atPath: folder.path).sorted() {
                 guard day.wholeMatch(of: /[0-9]{4}-[0-9]{2}-[0-9]{2}\.jsonl/) != nil else { continue }
-                let path = "\(Self.directory)/\(id)/\(day)"
-                let file = try library.metadataURL(path)
-                let data = try library.readMetadata(path, at: file)
-                // Split bytes first so even a torn UTF-8 character cannot hide the rest of the log.
-                guard !data.isEmpty else { continue }
-                var badLine = false
-                let body = data.last == 0x0A ? data.dropLast() : data
-                for line in body.split(separator: 0x0A, omittingEmptySubsequences: false) {
-                    do {
-                        try lines.append(LoggedChange(json: JSONObject(data: line), deviceID: id))
-                    } catch {
-                        badLine = true
-                    }
-                }
-                if badLine { unreadable.append(path) }
+                let path = "\(directory)/\(id)/\(day)"
+                files.append((id, path, try library.metadataURL(path)))
             }
         }
+        return files
     }
 }
 

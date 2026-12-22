@@ -96,7 +96,7 @@ public struct LoggedChange: Equatable, Sendable {
     /// The `id` of the change this one undoes, or nil.
     public var undoes: String?
     public var records: [LoggedRecord]
-    /// What the change did to the restricted tags of the settings, or nil when it left them as they were.
+    /// What the change says about the restricted tags, or nil when it says nothing.
     public var restrictedTags: LoggedRestrictedTags?
     /// The tags that a save of the tag list, or its undo, put in the place of others in the records.
     var tagChanges: [LoggedTagChange] = []
@@ -122,7 +122,8 @@ public struct LoggedChange: Equatable, Sendable {
 public struct LoggedRestrictedTags: Equatable, Sendable {
     /// The time the change gave the restricted tags.
     public var changed: Date
-    /// The tags that became restricted.
+    /// The tags that the change restricts, also those that were restricted before, and the other names that stay of a
+    /// tag in `removed` (LIBRARY-22.2).
     public var added: [TagPath]
     /// The tags that stopped being restricted.
     public var removed: [TagPath]
