@@ -43,9 +43,10 @@ struct VideoCoding: Codable, Hashable, Sendable {
     private static let answers = Mutex<[VideoCoding: Bool]>([:])
 
     /// What decides whether there is a decoder. H.264, HEVC, and AV1 state the profile, the colours, and the bits of a
-    /// pixel first, and then what is another in almost every video: a decoder takes any of that, and any size.
+    /// pixel first, and then what is another in almost every video: a decoder takes any of that, and any size, but for
+    /// an AV1 video with a side under 64 pixels, which the hardware refuses.
     var kind: VideoCoding {
-        guard !isBeyondHigh else { return self }
+        guard !isBeyondHigh, settings?["av1C"] == nil || min(width, height) >= 64 else { return self }
         var kind = self
         for (name, length) in [("avcC", 4), ("hvcC", 19), ("av1C", 3)] {
             guard let data = settings?[name] else { continue }

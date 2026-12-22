@@ -2,9 +2,10 @@ import Foundation
 
 extension Library {
     /// Brings the library up to date, builds the photo list and the thumbnails, and keeps both in the cache.
-    /// Afterwards this library has the rules and the tag list that its files hold. `progress` is called when the
-    /// items are found, before the library is brought up to date, and after each item, one call at a time. A record that
-    /// changes meanwhile is in the list as its tag file holds it at the end; any other change needs another refresh.
+    /// `progress` is called when the items are found, before the library is brought up to date, and after each item, one
+    /// call at a time. Afterwards the list has the records, and this library the rules and the tag list, that the files
+    /// hold at the end; any other change meanwhile needs another refresh. Where files that belong together did not all
+    /// change yet, a restricted tag stays restricted until the next refresh.
     /// Where a record changes just as the refresh writes it, the refresh starts over once, and tells `progress` so.
     /// Throws `LibraryError.notDownloaded` when the photo list is in the cloud and cannot be fetched.
     @discardableResult
@@ -32,7 +33,9 @@ extension Library {
         let upToDate = try bringUpToDate(logs: logs, folders: folders, files: &files)
         let mains = try await read(items, files: &files, thumbnails: thumbnails, progress: progress)
 
-        let list = StoredPhotoList(items: mains, files: files, tags: tagFiles(of: files, asListed: folders))
+        let tags = tagFiles(of: files, asListed: folders)
+        readRulesAgain(after: tags, since: logs)
+        let list = StoredPhotoList(items: mains, files: files, tags: tags)
         if list != last { try write(list) }
         cloudDrive.removeOtherVersions(of: try metadataURL(PhotoListCache.list))
         let needed = Set(
@@ -65,6 +68,37 @@ extension Library {
             }
         }
         return result
+    }
+
+    /// Takes the rules and the tag list as the files hold them now, so that they are not older than `tags`, which were
+    /// just read. What is not there or cannot be read stays as it was.
+    ///
+    /// A tag that was restricted stays so unless a log says that it no longer is: the drive can have put older settings
+    /// here. It also stays while a record still has it that the same change takes it from. A rename writes the log,
+    /// then the settings, and then the tag files, so that `tags` can still have the old name.
+    private mutating func readRulesAgain(after tags: [String: TagFile], since before: DeviceLogs) {
+        var restricted = rules.restrictedTags
+        let known = Set(before.lines.map(\.id))
+        let logs = (try? DeviceLogs(in: self))?.lines ?? []
+        var stated: [TagPath] = []
+        if let object = try? readObject(Self.settingsFile), let now = try? Settings(json: object) {
+            rules = now.rules
+            stated = now.rules.restrictedTags
+        }
+        if let object = try? readObject(Self.tagListFile), let now = try? TagList(json: object) { tagList = now }
+
+        lazy var used = Set(
+            tags.values.flatMap { file in file.names.flatMap { file[$0]?.record.values.tags ?? [] } }.map(\.key))
+        let changes = logs.compactMap { line in line.restrictedTags.map { (line, $0) } }
+        for (line, change) in changes.sorted(by: { $0.1.changed < $1.1.changed }) {
+            let isUnderWay = !known.contains(line.id) && !line.records.isEmpty
+            let removed = Set(change.removed.map(\.key))
+            restricted.removeAll { tag in
+                removed.contains(tag.key) && !(isUnderWay && used.contains { $0.starts(with: tag.key) })
+            }
+            restricted += change.added
+        }
+        rules.restrictedTags = (stated + restricted).distinct
     }
 
     /// Finds the main file of each item, and reads what is not known yet, a few files at a time.

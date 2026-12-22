@@ -5,10 +5,12 @@ import Testing
 @testable import PhotocaseCore
 
 @Suite struct VideoCodingTests {
-    func video(_ codec: FourCharCode, _ name: String, _ bytes: [UInt8], width: Int32 = 64) throws -> VideoCoding {
+    func video(_ codec: FourCharCode, _ name: String, _ bytes: [UInt8], width: Int32 = 64, height: Int32 = 48)
+        throws -> VideoCoding
+    {
         var description: CMFormatDescription?
         CMVideoFormatDescriptionCreate(
-            allocator: nil, codecType: codec, width: width, height: 48,
+            allocator: nil, codecType: codec, width: width, height: height,
             extensions: [kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms: [name: Data(bytes)]]
                 as CFDictionary,
             formatDescriptionOut: &description)
@@ -31,5 +33,18 @@ import Testing
     @Test func isOfAKindOfItsOwnBeyondHigh() throws {
         let video = try video(0x6176_6331, "avcC", [1, 110, 0, 30, 255, 1])
         #expect(video.kind == video)
+    }
+
+    /// The hardware refuses a small one, which says nothing about the others.
+    @Test func isOfAKindOfItsOwnAsASmallAV1() throws {
+        func av1(_ width: Int32, _ height: Int32, _ last: UInt8 = 1) throws -> VideoCoding {
+            try video(0x6176_3031, "av1C", [0x81, 0, 12, last], width: width, height: height)
+        }
+        let large = try av1(256, 144).kind
+        #expect(try av1(64, 64, 2).kind == large)
+        for (width, height) in [(64, 48), (48, 64), (63, 63)] as [(Int32, Int32)] {
+            let small = try av1(width, height)
+            #expect(small.kind == small)
+        }
     }
 }

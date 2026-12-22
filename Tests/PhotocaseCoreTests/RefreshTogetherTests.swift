@@ -66,6 +66,143 @@ import Testing
         if withATagFile { #expect(items["other.jpg"]?.record == .values(RecordValues(rating: 3))) }
     }
 
+    // MARK: - Restricted tags
+
+    static let old: TagPath = "分級|限制級"
+
+    /// A library with one photo that has the tag `old`, and the app that has it open.
+    @discardableResult
+    func library(restricting restricted: [TagPath]) throws -> Library {
+        try put("plain.jpg", at: "a.jpg")
+        var app = try Library.open(root, as: Device(id: UUID().uuidString.lowercased(), name: "app"))
+        var tagList = app.tagList
+        _ = try tagList.addCategory("分級", in: nil)
+        _ = try tagList.addTag("限制級", in: "分級")
+        try app.save(tagList)
+        var rules = app.rules
+        rules.restrictedTags = restricted
+        try app.save(rules)
+        try app.change(["a.jpg"]) { $1.tags = [Self.old] }
+        return app
+    }
+
+    /// Refreshes the library, and changes it with `meanwhile` once its one photo was read, when only the records and
+    /// the rules are still to be read. Gives the tags of the photo and the library's restricted tags.
+    func refreshed(_ meanwhile: @escaping @Sendable () throws -> Void) async throws -> (
+        tags: [TagPath], library: Library
+    ) {
+        var library = try Library.open(root)
+        let report = try await library.refresh {
+            guard $0.done == 1 else { return }
+            do { try meanwhile() } catch { Issue.record(error) }
+        }
+        guard case .values(let values)? = report.list.items.first?.record else { return ([], library) }
+        return (values.tags, library)
+    }
+
+    enum Change: CaseIterable { case renamed, movedOut }
+
+    /// The rules that come with the list are not older than its records.
+    @Test(arguments: Change.allCases)
+    func hasTheRestrictedTagThatFollowedMeanwhile(_ change: Change) async throws {
+        let app = try library(restricting: [Self.old])
+        let (tags, library) = try await refreshed {
+            var app = app
+            var tagList = app.tagList
+            switch change {
+            case .renamed: _ = try tagList.rename(Self.old, to: "R18")
+            case .movedOut: _ = try tagList.move(Self.old, to: nil)
+            }
+            try app.save(tagList)
+        }
+        #expect(tags == [change == .renamed ? "分級|R18" : "限制級"])
+        #expect(library.rules.restrictedTags == tags)
+        #expect(library.rules == (try Library.open(root).rules))
+        #expect(library.tagList.root == (try Library.open(root).tagList.root))
+    }
+
+    @Test func hasTheTagThatWasRestrictedMeanwhile() async throws {
+        let app = try library(restricting: [])
+        let (tags, library) = try await refreshed {
+            var app = app
+            var rules = app.rules
+            rules.restrictedTags = [Self.old]
+            try app.save(rules)
+        }
+        #expect(tags == [Self.old])
+        #expect(library.rules.restrictedTags == [Self.old])
+    }
+
+    @Test func doesNotKeepATagRestrictedThatWasFreedMeanwhile() async throws {
+        let app = try library(restricting: [Self.old])
+        let (tags, library) = try await refreshed {
+            var app = app
+            var rules = app.rules
+            rules.restrictedTags = []
+            try app.save(rules)
+        }
+        #expect(tags == [Self.old])
+        #expect(library.rules.restrictedTags.isEmpty)
+    }
+
+    /// The settings cannot be read after the app renamed the tag. Its log says so all the same.
+    @Test func keepsTheRulesWhereTheSettingsCannotBeRead() async throws {
+        var app = try library(restricting: [Self.old, "人物|家人"])
+        var rules = app.rules
+        rules.folderRule = "{yyyy}"
+        try app.save(rules)
+        let settings = file(Library.settingsFile)
+        let (tags, library) = try await refreshed { [app] in
+            var app = app
+            var tagList = app.tagList
+            _ = try tagList.rename(Self.old, to: "R18")
+            try app.save(tagList)
+            try Data("{".utf8).write(to: settings)
+        }
+        #expect(tags == ["分級|R18"])
+        #expect(Set(library.rules.restrictedTags) == ["人物|家人", "分級|R18"])
+        #expect(library.rules.folderRule == "{yyyy}")
+    }
+
+    /// The drive takes the settings away, or puts older ones in their place, which are the only file that says that the
+    /// tag is restricted: no device logged it.
+    @Test(arguments: [nil, "{}"])
+    func keepsARestrictedTagThatOnlyTheOpenLibraryHas(_ older: String?) async throws {
+        try library(restricting: [])
+        var library = try Library.open(root)
+        var rules = library.rules
+        rules.restrictedTags = [Self.old]
+        try library.save(rules)
+        let (settings, tagList) = (file(Library.settingsFile), file(Library.tagListFile))
+        let (tags, refreshed) = try await refreshed {
+            if let older {
+                try Data(older.utf8).write(to: settings)
+            } else {
+                try FileManager.default.removeItem(at: settings)
+                try FileManager.default.removeItem(at: tagList)
+            }
+        }
+        #expect(tags == [Self.old])
+        #expect(refreshed.rules.restrictedTags == [Self.old])
+        #expect(refreshed.tagList.root == library.tagList.root)
+    }
+
+    /// A rename writes the log, the settings, and then the tag files. Here the refresh ends before the last of them.
+    @Test func keepsTheOldNameRestrictedWhileARecordHasIt() async throws {
+        let app = try library(restricting: [Self.old])
+        let tagFile = file(TagFile.name)
+        let (tags, library) = try await refreshed {
+            var app = app
+            let before = try Data(contentsOf: tagFile)
+            var tagList = app.tagList
+            _ = try tagList.rename(Self.old, to: "R18")
+            try app.save(tagList)
+            try before.write(to: tagFile)
+        }
+        #expect(tags == [Self.old])
+        #expect(Set(library.rules.restrictedTags) == [Self.old, "分級|R18"])
+    }
+
     /// A photo without its records could show what its restricted tags hide.
     @Test func keepsTheRecordsOfAFolderThatIsMovedAwayMeanwhile() async throws {
         try put("tagged.jpg", at: "舊/a.jpg")
