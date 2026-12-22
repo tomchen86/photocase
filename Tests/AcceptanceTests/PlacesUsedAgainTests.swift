@@ -281,8 +281,12 @@ import Testing
     }
 
     /// How the second of two photos got the name that the first had, and its size.
-    @Test(arguments: [true, false], [1200, 900])
-    func RECORDS_41_1_tellsPhotosApartThatOneChangeGaveTheSameValues(byARun: Bool, size: Int) throws {
+    /// `size` is that of the second photo. Without `isLogged`, both records were written by hand, with one time.
+    @Test(arguments: [
+        (true, 1200, true), (true, 900, true), (false, 1200, true), (false, 900, true), (true, 1200, false),
+        (false, 900, false),
+    ])
+    func RECORDS_41_1_tellsPhotosApartThatOneChangeGaveTheSameValues(byARun: Bool, size: Int, isLogged: Bool) throws {
         try folder.photo("旅行/夕陽.jpg", bytes: 1200, modified: shot)
         try folder.photo("旅行/海邊.jpg", bytes: size, modified: another)
         let first = written("海邊.jpg", size: 1200, changed: at("09:00"), ["rating": 4])
@@ -297,17 +301,20 @@ import Testing
                         ["rating": 4, "originalFilename": "海邊 (2).jpg"]) : second,
             ])
         var lines = [
-            logLine(
+            runLine(
+                id: runID, time: at("10:00"),
+                moves: [loggedMove("旅行/海邊.jpg", to: "旅行/夕陽.jpg", size: 1200, modified: shot, record: first)])
+        ]
+        if isLogged {
+            let change = logLine(
                 id: changeID, time: at("09:00"),
                 [
                     logged("旅行/海邊.jpg", size: 1200, modified: shot, changed: at("09:00"), after: ["rating": 4]),
                     logged(
                         "旅行/海邊 (2).jpg", size: size, modified: another, changed: at("09:00"), after: ["rating": 4]),
-                ]),
-            runLine(
-                id: runID, time: at("10:00"),
-                moves: [loggedMove("旅行/海邊.jpg", to: "旅行/夕陽.jpg", size: 1200, modified: shot, record: first)]),
-        ]
+                ])
+            lines.insert(change, at: 0)
+        }
         if byARun {
             lines.append(
                 runLine(

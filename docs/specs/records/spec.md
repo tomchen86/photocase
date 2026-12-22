@@ -1228,6 +1228,7 @@ The core SHALL give what a log or a tag file holds for a place where a logged mo
 
 - **WHEN** `旅行/海邊.jpg` and `旅行/海邊 (2).jpg` got the rating 4 in one change at 09:00, a run of 10:00 renamed the first to `夕陽.jpg`, the second is then renamed to `海邊.jpg`, by a run of 11:00 or in Finder, and the library is brought up to date
 - **THEN** both still have the rating 4 and the time 09:00
+- **AND** it is the same where no log holds that change, as when both records were written by hand, if a run renamed the second or its size is another than that of the first
 
 #### Scenario: two cards whose photos have the same names
 
