@@ -196,7 +196,8 @@ import Testing
         #expect(logged.added == ["分級|限制級"])
         #expect(logged.removed == [])
         #expect(writtenTime == "2026-12-20T10:00:00.000Z")
-        #expect(report.undo?.restrictedTags == LoggedRestrictedTags(changed: at("10:00"), added: ["分級|限制級"], removed: []))
+        let expected = LoggedRestrictedTags(changed: at("10:00"), added: ["分級|限制級"], removed: [])
+        #expect(report.undo?.restrictedTags == expected)
     }
 
     @Test func LIBRARY_22_2_logsTheChangeBeforeItWritesTheSettings() throws {

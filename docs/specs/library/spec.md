@@ -772,7 +772,7 @@ IF a restricted category or tag (Purpose) is renamed, moved, merged into another
 
 ### Requirement: LIBRARY-25.1 An undo restricts the tag that it gives back
 
-WHEN an undo gives a record back a tag that the undone change had replaced (RECORDS-36.1) by one that is restricted (Purpose), or had deleted and stopped restricting, the core SHALL restrict that tag again and SHALL leave every other restricted tag as it is.
+WHEN an undo gives a record back a tag that the undone change had replaced (RECORDS-36.1) by one that is restricted (Purpose), or had deleted and stopped restricting, the core SHALL restrict that tag and SHALL leave every other restricted tag as it is.
 
 #### Scenario: a rename is undone
 
