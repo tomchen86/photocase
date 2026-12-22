@@ -47,6 +47,19 @@ struct DeviceLogs {
         lines.compactMap(\.restrictedTags).sorted { $0.changed < $1.changed }
     }
 
+    /// The tags that the last of the changes that name them restricted, in the order of those changes, and those that
+    /// it stopped restricting.
+    var restrictedTags: (restricted: [TagPath], ended: [TagPath]) {
+        var seen = Set<[String]>()
+        var restricted: [TagPath] = []
+        var ended: [TagPath] = []
+        for change in restrictions.reversed() {
+            for tag in change.added.reversed() where seen.insert(tag.key).inserted { restricted.append(tag) }
+            for tag in change.removed where seen.insert(tag.key).inserted { ended.append(tag) }
+        }
+        return (restricted.reversed(), ended)
+    }
+
     init(in library: Library) throws {
         let root = try library.metadataURL(Self.directory)
         let manager = FileManager.default
@@ -88,13 +101,15 @@ extension Library {
     /// replay can finish the operation. The log day belongs to the clock, not a record's adjusted time.
     @discardableResult
     func log(
-        _ records: [LoggedRecord], restrictions: LoggedRestrictedTags? = nil, undoing: String? = nil, at time: Date
+        _ records: [LoggedRecord], tagChanges: [LoggedTagChange] = [], restrictions: LoggedRestrictedTags? = nil,
+        undoing: String? = nil, at time: Date
     ) throws -> LoggedChange? {
         guard !records.isEmpty || restrictions != nil else { return nil }
         guard let device else { throw RecordsError.noDevice }
-        let change = LoggedChange(
+        var change = LoggedChange(
             id: UUID().uuidString.lowercased(), device: device, time: time.atMillisecond, undoes: undoing,
             records: records, restrictedTags: restrictions)
+        change.tagChanges = tagChanges
         let day = change.time.timestamp.prefix(10)
         let path = "\(DeviceLogs.directory)/\(device.id)/\(day).jsonl"
         let file = try metadataURL(path)
@@ -139,6 +154,11 @@ extension LoggedChange {
         guard !id.isEmpty, case .array(let entries) = json["records"] else { throw UnexpectedContent() }
         records = try entries.map { try LoggedRecord(json: $0.objectValue()) }
         restrictedTags = try json["restrictedTags"].map { try LoggedRestrictedTags(json: $0.objectValue()) }
+        switch json["tagChanges"] {
+        case nil: break
+        case .array(let changes): tagChanges = try changes.map { try LoggedTagChange(json: $0.objectValue()) }
+        default: throw UnexpectedContent()
+        }
     }
 
     fileprivate var json: JSONValue {
@@ -148,7 +168,19 @@ extension LoggedChange {
         ])
         line["undoes"] = undoes.map(JSONValue.string)
         line["restrictedTags"] = restrictedTags?.json
+        if !tagChanges.isEmpty { line["tagChanges"] = .array(tagChanges.map(\.json)) }
         return .object(line)
+    }
+}
+
+extension LoggedTagChange {
+    fileprivate init(json: JSONObject) throws {
+        from = TagPath(try json.required("from").stringValue())
+        to = TagPath(try json.required("to").stringValue())
+    }
+
+    fileprivate var json: JSONValue {
+        .object(JSONObject([("from", .string(from.text)), ("to", .string(to.text))]))
     }
 }
 

@@ -381,4 +381,32 @@ import Testing
         #expect(folder.tagFiles.isEmpty)
         #expect(!folder.hasLogs)
     }
+
+    // MARK: - Another program changes the same record meanwhile
+
+    @Test func RECORDS_37_1_reportsARecordThatAnotherProgramChangesDuringTheChange() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
+        let others = written("IMG_0001.jpg", size: 1200, changed: at("08:30"), ["rating": 3])
+        var library = try folder.library(as: macBook)
+
+        #expect(throws: LibraryError.concurrentChange(file: "旅行/_photocase.json")) {
+            try library.change(["旅行/IMG_0001.jpg"], at: at("09:00")) { _, values in
+                // The core has read the tag file by now, and has not replaced it yet.
+                try folder.writeTagFile(in: "旅行", [others])
+                values.rating = 5
+            }
+        }
+
+        let record = try #require(folder.writtenRecord("旅行/IMG_0001.jpg"))
+        #expect(number(record, "rating") == 3)
+        #expect(record["changed"] as? String == "2026-12-20T08:30:00.000Z")
+        let lines = try folder.logLines(macBook)
+        #expect(lines.count == 1)
+        #expect(number((lines.first?["records"] as? [[String: Any]])?.first?["after"], "rating") == 5)
+
+        try library.bringUpToDate()
+        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 5))
+        #expect(try library.record(of: "旅行/IMG_0001.jpg")?.changed == at("09:00"))
+    }
 }

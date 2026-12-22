@@ -98,6 +98,8 @@ public struct LoggedChange: Equatable, Sendable {
     public var records: [LoggedRecord]
     /// What the change did to the restricted tags of the settings, or nil when it left them as they were.
     public var restrictedTags: LoggedRestrictedTags?
+    /// The tags that a save of the tag list, or its undo, put in the place of others in the records.
+    var tagChanges: [LoggedTagChange] = []
 
     public init(
         id: String,
@@ -130,6 +132,12 @@ public struct LoggedRestrictedTags: Equatable, Sendable {
         self.added = added
         self.removed = removed
     }
+}
+
+/// One tag whose place another took in records.
+struct LoggedTagChange: Equatable, Sendable {
+    var from: TagPath
+    var to: TagPath
 }
 
 /// What a logged change did to one record.
@@ -181,13 +189,13 @@ public struct UndoReport: Equatable, Sendable {
 /// What bringing a library up to date found that it could not settle.
 public struct UpToDateReport: Equatable, Sendable {
     /// The files that could not be read, or that have an other version that could not be read, as paths from the
-    /// library's folder, each once.
+    /// library's folder, each once. Among them are the folder of the templates, and a template that is not downloaded.
     public var unreadable: [String]
     /// The names in the tag list that an other version of it collides with, each once. Such a version was not
     /// added and is kept until the user renames what collides.
     public var tagListCollisions: [TagListItem]
     /// The records whose file is missing and that stayed where they are because more than one file could take
-    /// them, or more than one record could take the same file.
+    /// them, a file could take more than one of them, or the only file that could take them has a first record.
     public var notMoved: [RecordWithoutFile]
 
     public init(
