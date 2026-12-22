@@ -30,7 +30,14 @@ import Testing
         ].map { ($0, $0) }
 
     @Test func SEARCH_6_1_findsAFormatByEachOfItsExtensions() {
-        let items = Set(Self.formats.map(\.format)).sorted().map { item("\($0) 1", format: $0) }
+        let raws = ["dng", "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2"]
+        let videos = [
+            "mov", "mp4", "m4v", "3gp", "3g2", "avi", "mkv", "webm", "mpg", "wmv", "flv", "mts",
+        ]
+        let items = Set(Self.formats.map(\.format)).sorted().map { format in
+            let kind: PhotoKind = raws.contains(format) ? .raw : videos.contains(format) ? .video : .photo
+            return item("\(format) 1", kind: kind, format: format)
+        }
         #expect(Self.formats.count == 37)
 
         for (ending, format) in Self.formats {
@@ -74,6 +81,7 @@ import Testing
         ("#rating=3", ["3"]),
         ("#rating=2-4", ["2", "3", "4"]),
         ("#rating=4-2", ["2", "3", "4"]),
+        ("#rating=\"2－4\"", ["2", "3", "4"]),
         ("#rating=0", ["0", "no record"]),
         ("#rating<=0", ["0", "no record"]),
         ("#rating=0-2", ["0", "no record", "1", "2"]),
@@ -100,6 +108,7 @@ import Testing
         ("#duration=30m-1h", [1800, 3600]),
         ("#duration=1h-30m", [1800, 3600]),
         ("#duration=1:30:50", [5450]),
+        ("#duration>=90:00", [5450]),
     ])
     func SEARCH_8_1_comparesDurations(condition: String, seconds: [Double]) {
         let items = [59.9, 60, 89.2, 90.7, 91, 1800, 3600, 5450].map { (length: Double) in
@@ -125,6 +134,17 @@ import Testing
         let items = [999, 1000, 1_500_000, 8_200_000, 150_000_000, 2_000_000_000].map { item("\($0)", size: $0) }
 
         #expect(found(condition, in: items) == sizes.map { "\($0)" })
+    }
+
+    @Test(arguments: [("#duration", "h"), ("#duration", ":00"), ("#filesize", "gb"), ("#width", "")])
+    func SEARCH_8_1_comparesWithNumbersLargerThanAnyItemHas(name: String, unit: String) {
+        let items = [item("a", kind: .video, format: "mov", size: 1000, width: 800, height: 600, duration: 60)]
+
+        for (sign, paths) in [("<", ["a"]), (">", [])] {
+            let expression = SearchExpression("\(name)\(sign)99999999999999999999\(unit)")
+            #expect(expression.problems.isEmpty)
+            #expect(items.filter(expression.matches).map(\.photo.path) == paths)
+        }
     }
 
     @Test(arguments: [
@@ -158,6 +178,8 @@ import Testing
         ("@2025/1-2025/3", "2025-01-01 00:00:00", "2025-03-31 23:59:59"),
         ("@2025/3-2025/1", "2025-01-01 00:00:00", "2025-03-31 23:59:59"),
         ("@2024-2025/3/14", "2024-01-01 00:00:00", "2025-03-14 23:59:59"),
+        ("@2025-2025/3", "2025-01-01 00:00:00", "2025-03-31 23:59:59"),
+        ("@2025/3-2025", "2025-03-01 00:00:00", "2025-12-31 23:59:59"),
     ])
     func SEARCH_9_1_findsWhatWasTakenInADate(date: String, from: String, to: String) {
         // Only the first one's date is the file's.

@@ -41,6 +41,14 @@ import Testing
         #expect(found("京都 夜景", in: items) == ["a.jpg"])
     }
 
+    @Test(arguments: ["\"京都 夜景\"", "京都夜景", "\"海邊 地點\"", "海邊地點", "#tag:\"海邊 地點\""])
+    func SEARCH_4_1_doesNotFindOneTextInTwoPlaces(expression: String) {
+        let items = [item("a.jpg", record: .holding(["主題|海邊", "地點|日本"], title: "京都", description: "夜景"))]
+
+        #expect(found(expression, in: items).isEmpty)
+        #expect(found("京都 夜景 海邊 地點", in: items) == ["a.jpg"])
+    }
+
     @Test func SEARCH_4_1_looksInThePathOfATagAsItIsWritten() {
         let items = [item("a.jpg", record: .holding(["角色|原神|雷電將軍"]))]
 

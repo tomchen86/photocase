@@ -20,7 +20,9 @@ import Testing
         #expect(found(PhotoFilter(kinds: [.video, .photo]), in: items) == ["1", "4", "5"])
         #expect(found(PhotoFilter(formats: ["webp"]), in: items) == ["3", "5"])
         #expect(found(PhotoFilter(kinds: [.video], formats: ["gif"]), in: items) == ["1", "2"])
-        #expect(found(PhotoFilter(), in: items) == ["1", "2", "3", "4", "5"])
+        for requirement in PhotoFilter.TagRequirement.allCases {
+            #expect(found(PhotoFilter(requirement: requirement), in: items) == ["1", "2", "3", "4", "5"])
+        }
     }
 
     @Test func SEARCH_15_1_findsARatingOrAHigherOne() {
@@ -77,32 +79,46 @@ import Testing
 
     // MARK: - Hiding restricted items
 
-    @Test(
-        arguments: [
-            (["分級|限制級"], ["全年齡", "分級說明", "no record"]),
-            (["分級"], ["分級說明", "no record"]),
-            (
-                [],
-                [
-                    "限制級", "限制级", "R18", "全年齡", "分級說明", "no record, other", "插畫, other", "not known",
-                    "no record",
-                ]
-            ),
-        ] as [([TagPath], [String])])
-    func SEARCH_16_1_hidesWhatIsOrMayBeRestricted(restricted: [TagPath], shown: [String]) {
-        let items = [
-            item("限制級", record: .holding(["分級|限制級", "類型|插畫"])),
-            item("限制级", record: .holding(["分级|限制级"])),
-            item("R18", record: .holding(["分級|限制級|R18"])),
-            item("全年齡", record: .holding(["分級|全年齡"])),
-            item("分級說明", record: .holding(["分級說明|限制級"])),
-            item("no record, other", otherTags: ["分級|限制級"]),
-            item("插畫, other", record: .holding(["類型|插畫"]), otherTags: ["地點|京都", "分級|限制級"]),
-            item("not known", record: .unreadable),
-            item("no record"),
+    static let restrictedOrNot: [PhotoItem] = [
+        item("限制級", record: .holding(["類型|插畫", "分級|限制級"])),
+        item("限制级", record: .holding(["分级|限制级"])),
+        item("R18", record: .holding(["分級|限制級|R18"])),
+        item("全年齡", record: .holding(["分級|全年齡"])),
+        item("分級說明", record: .holding(["分級說明|限制級"])),
+        item("no record, other", otherTags: ["分級|限制級"]),
+        item("插畫, other", record: .holding(["類型|插畫"], rating: 5), otherTags: ["地點|京都", "分級|限制級"]),
+        item("not known", record: .unreadable),
+        item("no record"),
+    ]
+
+    /// What is shown with each of the restricted tags.
+    static let shown: [(restricted: [TagPath], paths: [String])] = [
+        (["分級|限制級"], ["全年齡", "分級說明", "no record"]),
+        (["人物|家人", "分級|限制級"], ["全年齡", "分級說明", "no record"]),
+        (["分級"], ["分級說明", "no record"]),
+        ([], restrictedOrNot.map(\.photo.path)),
+    ]
+
+    @Test(arguments: shown)
+    func SEARCH_16_1_hidesWhatIsOrMayBeRestricted(restricted: [TagPath], paths: [String]) {
+        #expect(found(PhotoFilter(hiddenTags: restricted), in: Self.restrictedOrNot) == paths)
+    }
+
+    @Test(arguments: shown)
+    func SEARCH_16_1_hidesWithEachOption(restricted: [TagPath], paths: [String]) {
+        let options = [
+            PhotoFilter(kinds: [.photo]), PhotoFilter(formats: ["jpg"]), PhotoFilter(minimumRating: 1),
+            PhotoFilter(requiredTags: ["類型"]), PhotoFilter(requiredTags: ["分級"], requirement: .any),
+            PhotoFilter(excludedTags: ["地點"]), PhotoFilter(untaggedOnly: true),
         ]
 
-        #expect(found(PhotoFilter(hiddenTags: restricted), in: items) == shown)
+        for option in options {
+            var hiding = option
+            hiding.hiddenTags = restricted
+            let withoutHiding = found(option, in: Self.restrictedOrNot)
+            #expect(!withoutHiding.isEmpty)
+            #expect(found(hiding, in: Self.restrictedOrNot) == withoutHiding.filter(paths.contains), "\(option)")
+        }
     }
 
     @Test func SEARCH_16_1_hidesWhateverElseIsChosen() {
@@ -124,25 +140,29 @@ import Testing
         item("3", kind: .video, format: "mp4", record: .holding(["角色|崩壞|符華"])),
         item("4", kind: .animated, format: "png"),
         item("5", record: .holding(rating: 1), otherTags: ["分級|限制級"]),
+        item("6", record: .unreadable),
+        item("7", record: .holding(["類型|插畫"]), otherTags: ["分級|限制級"]),
     ]
 
     static let numbers: [(option: FilterOption, all: Int, hiding: Int)] = [
-        (.kind(.photo), 3, 1), (.kind(.video), 1, 1), (.kind(.animated), 1, 1), (.kind(.raw), 0, 0),
-        (.format("jpg"), 2, 1), (.format("png"), 2, 1), (.format("mp4"), 1, 1), (.format("gif"), 0, 0),
+        (.kind(.photo), 5, 1), (.kind(.video), 1, 1), (.kind(.animated), 1, 1), (.kind(.raw), 0, 0),
+        (.format("jpg"), 4, 1), (.format("png"), 2, 1), (.format("mp4"), 1, 1), (.format("gif"), 0, 0),
         (.minimumRating(1), 3, 1), (.minimumRating(2), 2, 1), (.minimumRating(3), 2, 1), (.minimumRating(4), 1, 1),
         (.minimumRating(5), 1, 1),
         (.tag("角色"), 3, 2), (.tag("角色|原神"), 2, 1), (.tag("角色|原神|胡桃"), 2, 1),
         (.tag("角色|原神|鍾離"), 1, 1), (.tag("角色|原神|钟离"), 1, 1), (.tag("分級|限制級"), 1, 0),
-        (.tag("地點"), 0, 0), (.untagged, 2, 1),
+        (.tag("類型|插畫"), 1, 0), (.tag("地點"), 0, 0), (.untagged, 2, 1),
     ]
 
     @Test func SEARCH_17_1_countsTheItemsOfEachOption() {
         let all = FilterCounts(of: Self.counted)
-        let hiding = FilterCounts(of: Self.counted, hiddenTags: ["分級|限制級"])
+        let hiding = [["分級|限制級"], ["分級"]].map { FilterCounts(of: Self.counted, hiddenTags: $0) }
 
         for (option, number, numberWhileHiding) in Self.numbers {
             #expect(all.count(option) == number, "\(option)")
-            #expect(hiding.count(option) == numberWhileHiding, "\(option), while restricted items are hidden")
+            #expect(
+                hiding.map { $0.count(option) } == [numberWhileHiding, numberWhileHiding],
+                "\(option), while restricted items are hidden")
         }
     }
 }

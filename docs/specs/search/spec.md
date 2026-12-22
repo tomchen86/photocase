@@ -8,7 +8,7 @@ What an item is, and its kind, format, date, and other data, is in `docs/specs/p
 
 An expression is what a person types to search. Its terms stand between white space, brackets, `|`, and `&`, and a text in quotes is part of the term it stands in (SEARCH-3.1). A term that starts with `#` is a condition, one that starts with `@` is a date, and any other is a word. A group is what stands in brackets.
 
-A tag is within a category when the category holds it at any depth, and within a tag when it is that tag, where names are compared as TAGS-5.1 says. A category or a tag is restricted when it is one of the restricted tags of the library's organizing rules, or inside one of them.
+A tag is within a category or another tag when it has the same path, or a path that goes on from that one, where names are compared as TAGS-5.1 says. The restricted tags are those that the caller gives, which are the library's (`docs/specs/library/spec.md`), and an item has a restricted tag when one of its tags is within one of them.
 
 ## Requirements
 
@@ -38,12 +38,12 @@ The core SHALL find by an expression the items that match both of two terms or g
 
 ### Requirement: SEARCH-2.1 How operators and signs are written
 
-The core SHALL read `AND` and `OR` as operators only in capitals and only as a whole term, and `-` as "not" only at the start of a term or a group, SHALL take any white space between terms, and SHALL read each of `(`, `)`, `|`, `&`, and `-`, and in a condition or a date also `#`, `@`, `:`, `>`, `<`, and `=`, the same in its full-width form.
+The core SHALL read `AND` and `OR` as operators only in capitals and only as a whole term, and `-` as "not" only right before a term or a group and not inside or at the end of a term, SHALL take any white space between terms, and SHALL read each of `(`, `)`, `|`, `&`, and `-`, and in a condition or a date also `#`, `@`, `:`, `>`, `<`, and `=`, and besides the quotes of SEARCH-3.1 no other character, the same in its full-width form.
 
 #### Scenario: words that look like operators
 
 - **WHEN** the titles are `海 山`, `海 and 山`, `海 or 山`, `ORANGE 海`, `海-山`, and `夜`, and each expression is asked for
-- **THEN** `海 and 山` finds only `海 and 山`, `海 or 山` only `海 or 山`, `ORANGE` only `ORANGE 海`, and `海-山` only `海-山`
+- **THEN** `海 and 山` finds only `海 and 山`, `海 or 山` and `海 ＯＲ 山` only `海 or 山`, `ORANGE` only `ORANGE 海`, and `海-山`, `海-(山)`, and `#title:海-(山)` only `海-山`
 
 #### Scenario: full-width signs
 
@@ -63,7 +63,7 @@ The core SHALL read `AND` and `OR` as operators only in capitals and only as a w
 
 ### Requirement: SEARCH-3.1 A text in quotes is kept together
 
-WHERE a text stands in double quotes, straight, curly, or full-width, any of which opens and any closes it, the core SHALL look for that whole text, with its white space, SHALL read nothing in it as an operator, a bracket, a condition, or a date, and SHALL take it also as the value of a condition.
+WHERE a text stands in double quotes, straight, curly, or full-width, any of which opens and any closes it, the core SHALL look for that whole text, with its white space, SHALL read nothing in it as an operator, a bracket, a condition, or a date, SHALL compare it as any other text (SEARCH-5.1), and SHALL take it also as a piece of a longer word and as the value of a condition or a date, where a number or a date is read as it is without the quotes.
 
 #### Scenario: quoted texts
 
@@ -73,7 +73,8 @@ WHERE a text stands in double quotes, straight, curly, or full-width, any of whi
 | Expression | Finds the titles |
 |---|---|
 | `"海 邊"`, `“海 邊”`, `＂海 邊＂`, `"海 邊”` | `海 邊` |
-| `海 "OR" 山` | `海 OR 山` |
+| `海" "邊` | `海 邊` |
+| `海 "OR" 山`, `"ｏｒ 山"` | `海 OR 山` |
 | `"#video"` | `#video` |
 | `"@2025"` | `@2025` |
 | `"(1)"` | `(1)` |
@@ -100,6 +101,11 @@ The core SHALL find an item by a word that is in its filename, title, descriptio
 
 - **WHEN** one item has the title `京都` and the tag `主題|夜景`, another has only the title, and `京都 夜景` is asked for
 - **THEN** only the first is found
+
+#### Scenario: one text in two places
+
+- **WHEN** an item has the title `京都`, the description `夜景`, and the tags `主題|海邊` and `地點|日本`
+- **THEN** none of `"京都 夜景"`, `京都夜景`, `"海邊 地點"`, `海邊地點`, and `#tag:"海邊 地點"` finds it
 
 #### Scenario: the path of a tag
 
@@ -173,7 +179,7 @@ The core SHALL support these conditions, with their names in capitals or not, an
 
 ### Requirement: SEARCH-7.1 Conditions on the text of one field
 
-WHEN a condition is `#title`, `#caption`, `#source`, `#filename`, `#tag`, `#folder`, or `#camera` with `:` and a text, the core SHALL find the items that have the text in their title, description, source, filename, the path of a tag, the path of the folder, or camera, and SHALL take everything after the first `:` as the text.
+WHEN a condition is `#title`, `#caption`, `#source`, `#filename`, `#tag`, `#folder`, or `#camera` with `:` and a text, the core SHALL find the items that have the text in their title, description, source, filename, the path of a tag, the path of the folder, or camera, and SHALL take everything in the term after the first `:` as the text.
 
 #### Scenario: the same word in each field
 
@@ -197,11 +203,11 @@ WHEN a condition is `#rating`, `#duration`, `#filesize`, `#width`, or `#height` 
 | Condition | Value | Number of an item |
 |---|---|---|
 | `#rating` | a whole number from 0 to 5 | its rating; that of an item with no rating, as far as its record is known, is 0, and counts only where a value is 0 |
-| `#duration` | a number of seconds, or of `s`, `m`, or `h`, such as `90s` or `1.5m`, or `1:30` or `1:30:50` | its duration in whole seconds, without the rest |
-| `#filesize` | a number of bytes, or of `kb`, `mb`, or `gb`, with or without the `b`, such as `1.5mb` or `800k`, where 1 kB is 1,000 bytes, 1 MB 1,000,000, and 1 GB 1,000,000,000 | its file size |
+| `#duration` | a number of seconds, or of `s`, `m`, or `h`, such as `90s` or `1.5m`, or minutes and seconds such as `1:30` and `90:00`, or hours, minutes, and seconds such as `1:30:50`, where what follows a `:` has two digits and is at most 59 | its duration in whole seconds, without the rest |
+| `#filesize` | a number of bytes, or of `kb`, `mb`, or `gb`, also written `k`, `m`, or `g`, such as `1.5mb` or `800k`, where 1 kB is 1,000 bytes, 1 MB 1,000,000, and 1 GB 1,000,000,000 | its file size |
 | `#width`, `#height` | a whole number of pixels | its width, its height |
 
-A unit is read in capitals or not.
+A unit is read in capitals or not. A number is written with the digits 0 to 9, and that of a duration or a file size can also have a `.` with digits on both sides. It can be larger than that of any item.
 
 #### Scenario: ratings
 
@@ -214,7 +220,7 @@ A unit is read in capitals or not.
 | `#rating>4` | 5 |
 | `#rating<3`, `#rating<=2` | 1, 2 |
 | `#rating=3` | 3 |
-| `#rating=2-4`, `#rating=4-2` | 2, 3, 4 |
+| `#rating=2-4`, `#rating=4-2`, `#rating="2－4"` | 2, 3, 4 |
 | `#rating=0`, `#rating<=0` | the record with 0, and no record |
 | `#rating=0-2`, `#rating=2-0` | the record with 0, no record, 1, 2 |
 | `-#rating>=3` | the record with 0, no record, the record that is not known, 1, 2 |
@@ -231,7 +237,7 @@ A unit is read in capitals or not.
 | `#duration<=1:30` | 59.9, 60, 89.2, 90.7 |
 | `#duration>1:30` | 91, 1800, 3600, 5450 |
 | `#duration=30m-1h`, `#duration=1h-30m` | 1800, 3600 |
-| `#duration=1:30:50` | 5450 |
+| `#duration=1:30:50`, `#duration>=90:00` | 5450 |
 
 #### Scenario: file sizes
 
@@ -246,6 +252,11 @@ A unit is read in capitals or not.
 | `#filesize=1m-8.2m` | 1,500,000, 8,200,000 |
 | `#filesize>150MB`, `#filesize>=2gb`, `#filesize>1g` | 2,000,000,000 |
 
+#### Scenario: numbers larger than any item has
+
+- **WHEN** a video of 60 seconds, 1,000 bytes, and 800 x 600 pixels is in the list
+- **THEN** `#duration<99999999999999999999h`, `#duration<99999999999999999999:00`, `#filesize<99999999999999999999gb`, and `#width<99999999999999999999` find it, and the same with `>` do not
+
 #### Scenario: pixels
 
 - **WHEN** items are 3000 x 2000, 2999 x 3000, and 800 x 600 pixels
@@ -253,7 +264,7 @@ A unit is read in capitals or not.
 
 ### Requirement: SEARCH-9.1 Dates
 
-WHEN a term is `@` with a year in four digits, a month of a year, or a day of a month, written `@2025`, `@2025/3`, and `@2025/3/14`, or two of these with a `-` between them, the core SHALL find the items whose date taken in the list, whatever says so (PHOTOLIST-4.1), is in that year, month, or day, or from the start of the earlier of the two to the end of the later.
+WHEN a term is `@` with a year from 0001 to 9999 in four digits, a month of a year, or a day of a month, written `@2025`, `@2025/3`, and `@2025/3/14`, or two of these with a `-` between them, the core SHALL find the items whose date taken in the list, whatever says so (PHOTOLIST-4.1), is in that year, month, or day, or from the start of the first of the two to the end of the second, or, where the first starts after the second ends, from the start of the second to the end of the first.
 
 #### Scenario: years, months, days, and ranges
 
@@ -269,6 +280,8 @@ WHEN a term is `@` with a year in four digits, a month of a year, or a day of a 
 | `@2024/2/29` | 2024-02-29 00:00:00 | 2024-02-29 23:59:59 |
 | `@2025/1-2025/3`, `@2025/3-2025/1` | 2025-01-01 00:00:00 | 2025-03-31 23:59:59 |
 | `@2024-2025/3/14` | 2024-01-01 00:00:00 | 2025-03-14 23:59:59 |
+| `@2025-2025/3` | 2025-01-01 00:00:00 | 2025-03-31 23:59:59 |
+| `@2025/3-2025` | 2025-03-01 00:00:00 | 2025-12-31 23:59:59 |
 
 ### Requirement: SEARCH-10.1 An item without the data does not match
 
@@ -281,7 +294,7 @@ IF an item lacks what a condition or a date needs, THEN the core SHALL NOT take 
 
 ### Requirement: SEARCH-11.1 A part that is wrong or unfinished is left out and reported
 
-IF a part of an expression cannot be understood, or is unfinished (SEARCH-12.1), THEN the core SHALL leave it out with the `-` before it, SHALL apply the rest as though the part had not been typed, and find every item where nothing is left, and SHALL report each such part in the order they were typed, with the part as it was typed without that `-`, whether it is unfinished, and in Traditional Chinese what is wrong, where the text has the part in it and, for a condition or a date, an example of how to write it.
+IF a part of an expression cannot be understood, or is unfinished (SEARCH-12.1), THEN the core SHALL leave it out with the `-` before it, except a quote that is not closed (SEARCH-12.1) and a `(` (SEARCH-13.1), SHALL apply the rest as though the part had not been typed, where of the operators that then have no term and no group between them an OR counts and not an AND, and find every item where nothing is left, and SHALL report each such part in the order they were typed, with the part as it was typed without that `-`, whether it is unfinished, and in Traditional Chinese what is wrong, where the text has the part in it and, for a condition or a date, an example of how to write it.
 
 #### Scenario: the rest applies
 
@@ -292,37 +305,37 @@ IF a part of an expression cannot be understood, or is unfinished (SEARCH-12.1),
 |---|---|
 | `海 #nosuch`, `海 OR #nosuch`, `#nosuch OR 海`, `海 -#nosuch`, `海 OR -#nosuch` | `海` |
 | `海 (#nosuch OR 山)`, `海 -(#nosuch OR -山)` | `海 山` |
-| `海 OR #nosuch 山` | `海 OR 山` |
+| `海 OR #nosuch 山`, `海 OR #nosuch AND 山`, `海 AND #nosuch OR 山` | `海 OR 山` |
 | `海 OR -(#nosuch)`, `海 OR (@2025/13 -#nosuch)` | `海` |
 | `#nosuch`, `-#nosuch`, `#nosuch OR @2025/13`, `-(#nosuch)`, an empty expression, and one of white space | every item |
 
 #### Scenario: what cannot be understood
 
 - **WHEN** each of these is asked for, alone and as `海 -` with the part right after it
-- **THEN** the core reports the part, not as unfinished, with an example that it understands of the same condition, or of a date, or of any condition where no condition has the name
+- **THEN** alone it finds every item, and after `海 -` what `海` finds, and the core reports the part, not as unfinished, with an example that it understands of the same condition, or of a date, or of any condition where no condition has the name
 
 | Part | Why |
 |---|---|
-| `#nosuch`, `#nosuch:海`, `#nosuch>=3`, `#nosuch:`, `#影片`, `#animated`, `#size>3` | no condition has the name |
+| `#nosuch`, `#nosuch:海`, `#nosuch>=3`, `#nosuch:`, `#影片`, `#animated`, `#size>3`, `＃ｖｉｄｅｏ`, `#nosuch:"海` | no condition has the name |
 | `#title>3`, `#title=海`, `#rating:3`, `#video:海`, `#video=1` | the sign is not one for this condition |
-| `#rating>=6`, `#rating>=2.5`, `#rating=a`, `#rating>2-4`, `#rating=1-2-3` | the value is not one for this condition |
-| `#duration>abc`, `#duration>5x`, `#filesize>5tb`, `#width>=3m` | the value is not one for this condition |
-| `@2025/13`, `@2025/0`, `@2025/2/29`, `@2025/4/31` | there is no such month or day |
-| `@25`, `@abc`, `@2025.3`, `@2025-03`, `@2025-03-14`, `@2025/1/2/3` | it is not how a date is written |
+| `#rating>=6`, `#rating>=2.5`, `#rating=a`, `#rating>2-4`, `#rating=1-2-3`, `#rating>=３`, `#rating=9-`, `#rating>2-`, `#rating>="9` | the value is not one for this condition |
+| `#duration>abc`, `#duration>5x`, `#duration>1:75`, `#duration>1:5`, `#duration>1e3`, `#duration>nan`, `#filesize>5tb`, `#filesize>5b`, `#width>=3m`, `#width>=+3` | the value is not one for this condition |
+| `@2025/13`, `@2025/0`, `@2025/2/29`, `@2025/4/31`, `@0000`, `@2025/13/`, `@2025/13-` | there is no such year, month, or day |
+| `@25`, `@abc`, `@2025.3`, `@2025-03`, `@2025-03-14`, `@2025/1/2/3`, `@2025/3/14/`, `＠２０２５`, `@2025／3` | it is not how a date is written |
 
 #### Scenario: several parts
 
-- **WHEN** `#nosuch (海 OR @2025/13) -#rating>=9 ＃title＞3 山 OR` is asked for
-- **THEN** the core reports `#nosuch`, `@2025/13`, `#rating>=9`, and `＃title＞3`, and then `OR` as unfinished, in this order
+- **WHEN** `#nosuch (海 OR @2025/13) -#rating>=9 ＃title＞3 山 OR -` is asked for
+- **THEN** the core reports `#nosuch`, `@2025/13`, `#rating>=9`, and `＃title＞3`, and then `OR` and `-` as unfinished, in this order
 
 #### Scenario: nothing is wrong
 
-- **WHEN** `(海 OR "山 夜") -#video #title:夜 @2025/1-2025/3` or an empty expression is asked for
+- **WHEN** `(海"" OR "山 夜") -#video #title:夜 @2025/1-2025/3` or an empty expression is asked for
 - **THEN** the core reports nothing
 
 ### Requirement: SEARCH-12.1 What is unfinished
 
-The core SHALL take as unfinished, and not as wrong, `AND`, `&`, `OR`, or `|` with nothing before it or nothing after it, a `-` with nothing right after it, brackets and quotes with nothing in them, `#` or `@` alone, a condition of SEARCH-7.1 or SEARCH-8.1 with nothing after its sign or after the `-` of a range, or with its name alone where that is no condition of SEARCH-6.1, a date that ends with `/` or `-`, and a quote that is not closed, whose text it SHALL look for as though the quote closed at the end of the expression.
+The core SHALL take as unfinished, and not as wrong, `AND`, `&`, `OR`, or `|` with no term and no group, not even one that is left out, before it or after it in its group, and, of several with none between them, each but the last `OR` or `|`, or, where there is neither, each but the last; a `-` with no term and no group right after it, as before white space, an operator, or another `-`; brackets with nothing but white space in them, and a term that is only quotes with nothing in them; `#` or `@` alone; a condition of SEARCH-7.1 or SEARCH-8.1 with nothing after its sign, with nothing after the `-` of a range that starts with a value of the condition, or with its name alone where that is no condition of SEARCH-6.1; a date, or a range of dates, that ends with `/` or `-` where a month, a day, or a date can follow; and a term with a quote that is not closed, which it SHALL apply as though the quote closed at the end of the expression, unless the term could not be understood then either.
 
 #### Scenario: a part that is still being typed
 
@@ -333,13 +346,18 @@ The core SHALL take as unfinished, and not as wrong, `AND`, `&`, `OR`, or `|` wi
 |---|---|---|
 | `海 OR`, `OR 海`, `(海 OR)`, `海 AND` | `海` | `OR`, `OR`, `OR`, `AND` |
 | `海 \|`, `海 &` | `海` | `\|`, `&` |
+| `海 AND OR 山`, `海 OR AND 山`, `海 & \| 山` | `海 OR 山` | `AND`, `AND`, `&` |
+| `海 AND & 山` | `海 山` | `AND` |
 | `海 -` | `海` | `-` |
 | `海 - 山` | `海 山` | `-` |
-| `海 ()`, `海 ""`, `海 -()` | `海` | `()`, `""`, `()` |
+| `海 --山` | `海 -山` | `-` |
+| `海 -OR 山` | `海 OR 山` | `-` |
+| `海 ()`, `海 ( )`, `海 ""`, `海 -()`, `海 OR ()` | `海` | `()`, `( )`, `""`, `()`, `()` |
 | `海 #`, `海 OR @`, `海 -#` | `海` | `#`, `@`, `#` |
 | `海 #title:`, `海 -#rating>=`, `海 #duration=30m-`, `海 #TITLE：`, `海 #width`, `海 #folder` | `海` | the condition |
 | `海 @2025/`, `海 @2025/3/`, `海 @2025/1-` | `海` | the date |
-| `海 "山`, `海 “山` | `海 山` | `"山`, `“山` |
+| `海 "山`, `海 “山`, `海 #title:"山` | `海 山` | `"山`, `“山`, `#title:"山` |
+| `海 -"山` | `海 -山` | `"山` |
 
 #### Scenario: a quote that is not closed
 
@@ -348,7 +366,7 @@ The core SHALL take as unfinished, and not as wrong, `AND`, `&`, `OR`, or `|` wi
 
 ### Requirement: SEARCH-13.1 A bracket that is missing or too many
 
-IF a bracket has no other that belongs to it, THEN the core SHALL report the bracket as wrong, not as unfinished, SHALL take a `(` as closed at the end of the expression, and SHALL leave out a `)`.
+IF a bracket has no other that belongs to it, THEN the core SHALL report the bracket as wrong, not as unfinished, SHALL take a `(` as closed at the end of the expression, and SHALL leave out a `)`, which still ends the term before it.
 
 #### Scenario: brackets without the other
 
@@ -360,14 +378,16 @@ IF a bracket has no other that belongs to it, THEN the core SHALL report the bra
 | `(海 OR 山` | `海 OR 山` | `(` |
 | `夜 (海 OR 山` | `夜 (海 OR 山)` | `(` |
 | `夜 -((海 OR 山)` | `夜 -(海 OR 山)` | `(` |
+| `海 (` | `海` | `(` |
 | `海 OR 山) 夜` | `海 OR 山 夜` | `)` |
-| `海) OR 山` | `海 OR 山` | `)` |
+| `海)山` | `海 山` | `)` |
+| `海) OR 山`, `海 OR) 山` | `海 OR 山` | `)` |
 | `（海 OR 山` | `海 OR 山` | `（` |
 | `海） 山` | `海 山` | `）` |
 
 ### Requirement: SEARCH-14.1 How an expression was understood, in words
 
-The core SHALL say in Traditional Chinese what it applies of an expression, with ` 且 ` for AND, ` 或 ` for OR, `不含 ` before a term and `不是` before a group that is not to match, `（` and `）` around a group that stands beside something else or after `不是`, without a space next to these two, a word, a condition, and a date as they were typed, and a word in quotes as its text between `「` and `」`, SHALL put brackets around an AND beside an OR, SHALL put none around a single term, or around an AND in an AND or an OR in an OR, and SHALL say nothing where nothing applies.
+The core SHALL say in Traditional Chinese what it applies of an expression, with ` 且 ` for AND, ` 或 ` for OR, `不含 ` before a term and `不是` before a group that is not to match, `（` and `）` around a group that stands beside something else or after `不是`, without a space next to these two, a word, a condition, and a date as they were typed, and a word with quotes in it as its whole text between `「` and `」`, SHALL put brackets around an AND beside an OR, SHALL put none around a single term, except for a term with a `-` after `不是`, or around an AND in an AND or an OR in an OR, and SHALL say nothing where nothing applies.
 
 #### Scenario: expressions in words
 
@@ -387,6 +407,10 @@ The core SHALL say in Traditional Chinese what it applies of an expression, with
 | `-(原神)` | `不含 原神` |
 | `“雷電 將軍” -"a OR b"` | `「雷電 將軍」 且 不含 「a OR b」` |
 | `"（a） b" 原神` | `「（a） b」 且 原神` |
+| `原神－崩壞` | `原神－崩壞` |
+| `原神"崩壞 插畫"` | `「原神崩壞 插畫」` |
+| `原神 "插畫` | `原神 且 「插畫」` |
+| `-(-原神)` | `不是（不含 原神）` |
 | `#video OR -＠2025/1－2025/3` | `#video 或 不含 ＠2025/1－2025/3` |
 | `#title:"雷電 將軍"` | `#title:"雷電 將軍"` |
 | `(原神 OR #nosuch) 漫畫` | `原神 且 漫畫` |
@@ -400,7 +424,7 @@ The core SHALL find by a filter the items that meet each condition that is set i
 #### Scenario: kinds and formats
 
 - **WHEN** the items are a video of the format `mp4`, an animated image of the format `gif`, one of the format `webp`, and photos of the formats `jpg` and `webp`
-- **THEN** the kind video finds the first, the kinds video and photo find the first and the last two, the format `webp` finds the third and the last, the kind video with the format `gif` finds the first two, and a filter with nothing set finds all
+- **THEN** the kind video finds the first, the kinds video and photo find the first and the last two, the format `webp` finds the third and the last, the kind video with the format `gif` finds the first two, and a filter with nothing set finds all, whether all or any of the required tags are asked for
 
 #### Scenario: ratings
 
@@ -447,18 +471,18 @@ WHILE restricted items are hidden, the core SHALL leave out of what a filter fin
 
 #### Scenario: which items are hidden
 
-- **WHEN** the items below are filtered, once with the restricted tag `分級|限制級`, once with the restricted category `分級`, and once with no restricted tag
+- **WHEN** the items below are filtered, once with the restricted tag `分級|限制級`, alone and after the restricted tag `人物|家人`, once with the restricted category `分級`, and once with no restricted tag
 - **THEN** the items of each column are hidden
 
 | Item | `分級\|限制級` | `分級` | none |
 |---|---|---|---|
-| the tags `分級\|限制級` and `類型\|插畫` | hidden | hidden | |
+| the tags `類型\|插畫` and `分級\|限制級` | hidden | hidden | |
 | the tag `分级\|限制级` | hidden | hidden | |
 | the tag `分級\|限制級\|R18` | hidden | hidden | |
 | the tag `分級\|全年齡` | | hidden | |
 | the tag `分級說明\|限制級` | | | |
 | no record, and `分級\|限制級` on another file | hidden | hidden | |
-| the tag `類型\|插畫`, and `分級\|限制級` on another file | hidden | hidden | |
+| the tag `類型\|插畫` and the rating 5, and `分級\|限制級` on another file | hidden | hidden | |
 | a record that is not known | hidden | hidden | |
 | no record | | | |
 
@@ -467,13 +491,18 @@ WHILE restricted items are hidden, the core SHALL leave out of what a filter fin
 - **WHEN** an item has the tags `分級|限制級` and `類型|插畫`, another only `類型|插畫`, `分級|限制級` is restricted and hidden, and `類型|插畫` is required, or any of `分級|限制級` and `類型|插畫`
 - **THEN** only the second is found
 
+#### Scenario: hidden, with each option
+
+- **WHEN** the items above are filtered by a kind, a format, a rating, a required tag, a required category, an excluded tag, and untagged only, each with each of the restricted tags above
+- **THEN** each filter finds what it finds with nothing hidden, without the items that are hidden
+
 ### Requirement: SEARCH-17.1 The number beside each option
 
 The core SHALL report for each kind, each format, each rating from 1 to 5 as the lowest, each tag, each category, and untagged how many of the items that the caller gives a filter with only that option finds, without the items that are hidden (SEARCH-16.1), and whatever else is chosen.
 
 #### Scenario: numbers
 
-- **WHEN** the items below are given, once with nothing hidden, and once with `分級|限制級` restricted and hidden
+- **WHEN** the items below are given, once with nothing hidden, and once with `分級|限制級`, or the category `分級`, restricted and hidden
 - **THEN** each option has the numbers of its row
 
 | Item | Kind and format | Rating | Tags |
@@ -483,17 +512,20 @@ The core SHALL report for each kind, each format, each rating from 1 to 5 as the
 | 3 | video, `mp4` | none | `角色\|崩壞\|符華` |
 | 4 | animated image, `png` | none | no record |
 | 5 | photo, `jpg` | 1 | none, and `分級\|限制級` on another file |
+| 6 | photo, `jpg` | not known | a record that is not known |
+| 7 | photo, `jpg` | none | `類型\|插畫`, and `分級\|限制級` on another file |
 
 | Option | Nothing hidden | Hidden |
 |---|---|---|
-| photo, video, animated image, raw | 3, 1, 1, 0 | 1, 1, 1, 0 |
-| `jpg`, `png`, `mp4`, `gif` | 2, 2, 1, 0 | 1, 1, 1, 0 |
+| photo, video, animated image, raw | 5, 1, 1, 0 | 1, 1, 1, 0 |
+| `jpg`, `png`, `mp4`, `gif` | 4, 2, 1, 0 | 1, 1, 1, 0 |
 | the rating 1, 2, 3, 4, 5 | 3, 2, 2, 1, 1 | 1, 1, 1, 1, 1 |
 | `角色` | 3 | 2 |
 | `角色\|原神` | 2 | 1 |
 | `角色\|原神\|胡桃` | 2 | 1 |
 | `角色\|原神\|鍾離`, `角色\|原神\|钟离` | 1 | 1 |
 | `分級\|限制級` | 1 | 0 |
+| `類型\|插畫` | 1 | 0 |
 | `地點` | 0 | 0 |
 | untagged | 2 | 1 |
 
@@ -509,8 +541,8 @@ The core SHALL sort items by date taken, by filename, by title, where an item wi
 
 #### Scenario: by filename
 
-- **WHEN** the items are `f1/IMG_10.jpg`, `f10/IMG_2.jpg`, `f2/IMG_2.jpg`, `f3/img_3.jpg`, `f4/B.jpg`, and `f5/a.jpg`
-- **THEN** ascending they are `f5/a.jpg`, `f4/B.jpg`, `f2/IMG_2.jpg`, `f10/IMG_2.jpg`, `f3/img_3.jpg`, `f1/IMG_10.jpg`, and descending the other way round
+- **WHEN** the items are `f1/IMG_10.jpg`, `f10/IMG_2.jpg`, `f2/IMG_2.jpg`, `f3/img_3.jpg`, `f4/B.jpg`, `f5/a.jpg`, `f6/１.jpg`, and `f6/1.jpg`
+- **THEN** ascending they are `f6/1.jpg`, `f6/１.jpg`, `f5/a.jpg`, `f4/B.jpg`, `f2/IMG_2.jpg`, `f10/IMG_2.jpg`, `f3/img_3.jpg`, `f1/IMG_10.jpg`, and descending the other way round
 
 #### Scenario: by title
 
@@ -519,9 +551,9 @@ The core SHALL sort items by date taken, by filename, by title, where an item wi
 
 #### Scenario: by rating
 
-- **WHEN** `a.jpg` has the rating 5, `b.jpg`, `c.jpg`, and `d.jpg` the rating 3 and were taken in 2024, in 2026, and at no known date, `e.jpg` has the rating 1, and `f.jpg` with a record, `g.jpg` without one, and `h.jpg`, whose record is not known, have no rating and were taken in 2023, 2025, and 2024
-- **THEN** ascending they are `e.jpg`, `c.jpg`, `b.jpg`, `d.jpg`, `a.jpg`, `g.jpg`, `h.jpg`, `f.jpg`
-- **AND** descending they are `a.jpg`, `c.jpg`, `b.jpg`, `d.jpg`, `e.jpg`, `g.jpg`, `h.jpg`, `f.jpg`
+- **WHEN** `a.jpg` has the rating 5, `b.jpg`, `c.jpg`, `c10.jpg`, and `d.jpg` the rating 3 and were taken in 2024, both `c` in one second of 2026, and at no known date, `e.jpg` has the rating 1, and `f.jpg` with a record, `g.jpg` without one, and `h.jpg`, whose record is not known, have no rating and were taken in 2023, 2025, and 2024
+- **THEN** ascending they are `e.jpg`, `c10.jpg`, `c.jpg`, `b.jpg`, `d.jpg`, `a.jpg`, `g.jpg`, `h.jpg`, `f.jpg`
+- **AND** descending they are `a.jpg`, `c10.jpg`, `c.jpg`, `b.jpg`, `d.jpg`, `e.jpg`, `g.jpg`, `h.jpg`, `f.jpg`
 
 #### Scenario: the person's language
 

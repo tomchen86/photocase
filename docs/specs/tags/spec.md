@@ -99,6 +99,7 @@ The core SHALL treat two names as the same name when they are equal after each f
 
 - **WHEN** two names are compared
 - **THEN** `銀髮` and `银发` are the same name, as are `著作` and `着作`, and `乾坤` and `干坤`, because the characters beside one do not change its Simplified form
+- **AND** the tag `银发` is not added to a category that has the tag `銀髮` (TAGS-7.1)
 
 #### Scenario: different names
 

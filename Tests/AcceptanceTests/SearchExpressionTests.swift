@@ -28,7 +28,8 @@ import Testing
     // MARK: - How operators and signs are written
 
     @Test(arguments: [
-        ("海 and 山", "海 and 山"), ("海 or 山", "海 or 山"), ("ORANGE", "ORANGE 海"), ("海-山", "海-山"),
+        ("海 and 山", "海 and 山"), ("海 or 山", "海 or 山"), ("海 ＯＲ 山", "海 or 山"), ("ORANGE", "ORANGE 海"),
+        ("海-山", "海-山"), ("海-(山)", "海-山"), ("#title:海-(山)", "海-山"),
     ])
     func SEARCH_2_1_takesWordsThatLookLikeOperatorsAsWords(expression: String, title: String) {
         let titles = ["海 山", "海 and 山", "海 or 山", "ORANGE 海", "海-山", "夜"]
@@ -77,7 +78,9 @@ import Testing
         ("“海 邊”", ["海 邊"]),
         ("＂海 邊＂", ["海 邊"]),
         ("\"海 邊”", ["海 邊"]),
+        ("海\" \"邊", ["海 邊"]),
         ("海 \"OR\" 山", ["海 OR 山"]),
+        ("\"ｏｒ 山\"", ["海 OR 山"]),
         ("\"#video\"", ["#video"]),
         ("\"@2025\"", ["@2025"]),
         ("\"(1)\"", ["(1)"]),

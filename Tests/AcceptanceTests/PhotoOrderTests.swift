@@ -39,10 +39,13 @@ import Testing
     }
 
     @Test func SEARCH_18_1_sortsByFilename() {
-        let items = ["f1/IMG_10.jpg", "f10/IMG_2.jpg", "f2/IMG_2.jpg", "f3/img_3.jpg", "f4/B.jpg", "f5/a.jpg"]
-            .map { item($0) }
+        let items = [
+            "f1/IMG_10.jpg", "f10/IMG_2.jpg", "f2/IMG_2.jpg", "f3/img_3.jpg", "f4/B.jpg", "f5/a.jpg", "f6/１.jpg",
+            "f6/1.jpg",
+        ].map { item($0) }
         let ascending = [
-            "f5/a.jpg", "f4/B.jpg", "f2/IMG_2.jpg", "f10/IMG_2.jpg", "f3/img_3.jpg", "f1/IMG_10.jpg",
+            "f6/1.jpg", "f6/１.jpg", "f5/a.jpg", "f4/B.jpg", "f2/IMG_2.jpg", "f10/IMG_2.jpg", "f3/img_3.jpg",
+            "f1/IMG_10.jpg",
         ]
 
         expect(items, in: PhotoOrder(.filename, ascending: true), are: ascending)
@@ -66,6 +69,7 @@ import Testing
             item("a.jpg", record: .holding(rating: 5)),
             item("b.jpg", taken: "2024-08-14 12:00:00", record: .holding(rating: 3)),
             item("c.jpg", taken: "2026-08-14 12:00:00", record: .holding(rating: 3)),
+            item("c10.jpg", taken: "2026-08-14 12:00:00", record: .holding(rating: 3)),
             item("d.jpg", contents: .pending, record: .holding(rating: 3)),
             item("e.jpg", record: .holding(rating: 1)),
             item("f.jpg", taken: "2023-08-14 12:00:00", record: .holding()),
@@ -75,10 +79,10 @@ import Testing
 
         expect(
             items, in: PhotoOrder(.rating, ascending: true),
-            are: ["e.jpg", "c.jpg", "b.jpg", "d.jpg", "a.jpg", "g.jpg", "h.jpg", "f.jpg"])
+            are: ["e.jpg", "c10.jpg", "c.jpg", "b.jpg", "d.jpg", "a.jpg", "g.jpg", "h.jpg", "f.jpg"])
         expect(
             items, in: PhotoOrder(.rating, ascending: false),
-            are: ["a.jpg", "c.jpg", "b.jpg", "d.jpg", "e.jpg", "g.jpg", "h.jpg", "f.jpg"])
+            are: ["a.jpg", "c10.jpg", "c.jpg", "b.jpg", "d.jpg", "e.jpg", "g.jpg", "h.jpg", "f.jpg"])
     }
 
     @Test(arguments: [
@@ -95,18 +99,18 @@ import Testing
     // MARK: - Groups by date
 
     static let days: [(period: DatePeriod, groups: [String])] = [
-        (.year, ["2024: a", "2025: b c d e", "none: f g"]),
-        (.month, ["2024-3: a", "2025-3: b c d", "2025-4: e", "none: f g"]),
-        (.day, ["2024-3-14: a", "2025-3-14: b c", "2025-3-15: d", "2025-4-14: e", "none: f g"]),
+        (.year, ["2024: a", "2025: c b d e", "none: f g"]),
+        (.month, ["2024-3: a", "2025-3: c b d", "2025-4: e", "none: f g"]),
+        (.day, ["2024-3-14: a", "2025-3-14: c b", "2025-3-15: d", "2025-4-14: e", "none: f g"]),
     ]
 
     @Test(arguments: days)
     func SEARCH_19_1_groupsByYearMonthOrDay(period: DatePeriod, groups: [String]) {
         let items = [
             item("g", contents: .pending), item("e", taken: "2025-04-14 12:00:00"),
-            item("c", taken: "2025-03-14 18:00:00"), item("a", taken: "2024-03-14 12:00:00"),
+            item("b", taken: "2025-03-14 18:00:00"), item("a", taken: "2024-03-14 12:00:00"),
             item("f", contents: .pending), item("d", taken: "2025-03-15 12:00:00"),
-            item("b", taken: "2025-03-14 12:00:00"),
+            item("c", taken: "2025-03-14 12:00:00"),
         ]
         /// A group as its date and the paths of its items.
         func text(_ group: DateGroup) -> String {

@@ -29,6 +29,15 @@ import Testing
         #expect(TagList.isSameName(other, one))
     }
 
+    @Test func TAGS_5_1_comparesEachCharacterForItselfInTheTagList() throws {
+        var tags = try makeTagList(tags: ["外觀|銀髮"])
+
+        #expect(throws: TagListError.mergeInstead(item: nil, existing: "外觀|銀髮")) {
+            try tags.addTag("银发", in: "外觀")
+        }
+        #expect(tags.tags.map(\.names) == [["外觀", "銀髮"]])
+    }
+
     @Test(arguments: [
         ("Pokémon", "Pokemon"),
         ("ミク", "みく"),
