@@ -59,7 +59,7 @@ private struct CharacterKeys {
         return result
     }
 
-    /// The same for a text in which some characters are several scalars, which takes three times as long.
+    /// The same for a text in which some characters are several scalars, which takes longer.
     private mutating func scalarsByCharacter(of text: String) -> [UInt32] {
         var result: [UInt32] = []
         result.reserveCapacity(text.utf8.count)

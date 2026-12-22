@@ -110,7 +110,7 @@ extension [PhotoItem] {
                 one, other, CFRange(location: 0, length: CFStringGetLength(one)),
                 [
                     .compareCaseInsensitive, .compareNumerically, .compareWidthInsensitive, .compareForcedOrdering,
-                    .compareLocalized,
+                    .compareLocalized, .compareNonliteral,
                 ], language)
         }
         let rows = indices.map { index in
