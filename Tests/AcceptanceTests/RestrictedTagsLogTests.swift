@@ -160,6 +160,21 @@ import Testing
         #expect(logged.removed == [])
     }
 
+    @Test func LIBRARY_22_2_logsATagThatIsMergedIntoOneTheSettingsHoldAlready() throws {
+        var library = try folder.library(as: macBook)
+        try library.save(try makeTagList(tags: ["分級|R18", "分級|限制級"]))
+        try restrict(["分級|R18", "分級|限制級"], through: &library, at: at("08:00"))
+
+        try library.editTagList(at: at("09:00")) { try $0.merge("分級|R18", into: "分級|限制級") }
+
+        let logged = try #require(folder.loggedRestrictedTags(try folder.logLines(macBook).last))
+        #expect(logged.changed == "2026-12-20T09:00:00.000Z")
+        #expect(logged.added == ["分級|限制級"])
+        #expect(logged.removed == [])
+        #expect(writtenTime == "2026-12-20T09:00:00.000Z")
+        #expect(writtenRestricted == ["分級|R18", "分級|限制級"])
+    }
+
     @Test func LIBRARY_22_2_logsBothNamesOfARestrictedTagThatOnlyThisLibraryHas() throws {
         var first = try folder.library(as: nil)
         try first.save(try makeTagList(tags: ["人物|家人"]))

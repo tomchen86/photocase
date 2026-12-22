@@ -73,6 +73,55 @@ import Testing
         try expectRestricted(["人物|家人", "地點|京都", moved ? "私人|家人" : "朋友|阿明"], in: &mac)
     }
 
+    // MARK: - A name that the tag list does not have
+
+    @Test(arguments: [true, false])
+    func LIBRARY_17_3_aRestrictedNameThatTheTagListDoesNotHaveFollows(added: Bool) throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try writeTagList(tags: ["分級|輔導級"], categories: ["其他"])
+        var mac = try folder.library(as: macBook)
+        try mac.restrict(["分級|限制級"], at: at("08:00"))
+        try mac.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = ["分級|限制級"] }
+
+        // For one of the two changes, the tag list has a tag of that name, and the record follows it (RECORDS-26.1).
+        try mac.editTagList(at: at("09:00")) { tags in
+            if added {
+                try tags.addTag("限制級", in: "分級")
+                try tags.rename("分級|限制級", to: "R18")
+            } else {
+                try tags.rename("分級|輔導級", to: "限制級")
+                try tags.move("分級", to: "其他")
+            }
+        }
+
+        let path: TagPath = added ? "分級|R18" : "其他|分級|限制級"
+        #expect(try mac.values(of: "旅行/IMG_0001.jpg")?.tags == [path])
+        try expectRestricted(["分級|限制級", path], in: &mac)
+    }
+
+    @Test func LIBRARY_17_3_aTagThatGetsBackANameIsRestrictedThoughAnotherDeviceTookThatNameOff() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try writeTagList(tags: ["分級|限制級"])
+        var mac = try folder.library(as: macBook)
+        try mac.restrict(["分級|限制級"], at: at("08:00"))
+        try mac.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = ["分級|限制級"] }
+        try mac.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
+        try mac.editTagList(at: at("10:00")) { try $0.rename("分級|R18", to: "限制級") }
+
+        // Between the two, a person took the old name off on the iPhone. That arrives only now.
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("09:30"), [],
+                    restrictedTags: loggedRestricted(changed: at("09:30"), removed: ["分級|限制級"]))
+            ]
+        )
+
+        try expectRestricted(["分級|限制級", "分級|R18"], in: &mac)
+        #expect(try mac.values(of: "旅行/IMG_0001.jpg")?.tags == ["分級|限制級"])
+    }
+
     // MARK: - Restricted only in a log
 
     @Test func LIBRARY_17_3_aRestrictionThatOnlyALogHoldsFollows() throws {

@@ -397,7 +397,7 @@ IF a template is read by a name that no template of the library has, THEN the co
 
 ### Requirement: LIBRARY-17.3 Restricted tags follow what they name
 
-WHEN a tag list is saved in which a category or a tag was renamed, moved, or merged into another, by itself or with a category it was in, and no earlier save, through any library value, saved that change, whether or not a restricted tag named it then, the core SHALL add its path in the saved tag list to the restricted tags of the settings where its path from before the save is one of the restricted tags in any of the three places (Purpose), SHALL put the paths that it adds last, in the order of the restricted tags that they come from, SHALL keep, of all the restricted tags with the same names (TAGS-5.1), only the first, SHALL leave every other restricted tag of the settings as it is written, and SHALL write the settings only when a restricted tag was added.
+WHEN a tag list is saved in which a category or a tag was renamed, moved, or merged into another, by itself or with a category it was in, and no earlier save, through any library value, saved that change, whether or not a restricted tag named it then, the core SHALL restrict its path in the saved tag list where a path that it had before such a change is one of the restricted tags in any of the three places (Purpose), SHALL put the paths that it adds to the restricted tags of the settings last, in the order of the restricted tags that they come from, SHALL keep, of all the restricted tags with the same names (TAGS-5.1), only the first, SHALL leave every other restricted tag of the settings as it is written, and SHALL write the settings only when the save restricts a path.
 
 #### Scenario: a restricted tag is renamed
 
@@ -424,7 +424,7 @@ WHEN a tag list is saved in which a category or a tag was renamed, moved, or mer
 #### Scenario: a restricted tag is merged into another restricted tag
 
 - **WHEN** the restricted tags are `分級|R18`, `人物|家人`, `分級|限制級`, the tag `分級|R18` is merged into `分級|限制級`, and the tag list is saved
-- **THEN** the restricted tags are still these three, and `_photocase/settings.json` is unchanged
+- **THEN** the restricted tags are still these three, in this order
 
 #### Scenario: a category with restricted tags inside it is merged into another
 
@@ -440,6 +440,16 @@ WHEN a tag list is saved in which a category or a tag was renamed, moved, or mer
 
 - **WHEN** the restricted tag is `分級|限制級`, the tag is renamed to `R18` and the tag list is saved, the category `分級` is then renamed to `Rating`, and the tag list is saved
 - **THEN** the restricted tags are `分級|限制級`, `分級|R18`, `Rating|R18`, in this order
+
+#### Scenario: a restricted name that the tag list does not have
+
+- **WHEN** a record has the restricted tag `分級|限制級`, which the tag list does not have, a tag `限制級` is added to `分級` and then renamed to `R18`, or the tag `分級|輔導級` is renamed to `限制級` and the category `分級` then moved into `其他`, and the tag list is saved once
+- **THEN** the record has the tag `分級|R18`, or `其他|分級|限制級`, and that tag is restricted, as is `分級|限制級`
+
+#### Scenario: a tag gets back a name that another device took off the restricted tags
+
+- **WHEN** the `MacBook` renames the restricted tag `分級|限制級`, which a record has, to `R18` at 09:00 and back to `限制級` at 10:00, and saves the tag list each time, the `iPhone`'s log then arrives with a change of 09:30 that took `分級|限制級` off the restricted tags, and the library is brought up to date
+- **THEN** the record has the tag `分級|限制級`, and the restricted tags are `分級|限制級` and `分級|R18`
 
 #### Scenario: a restricted tag written another way
 
@@ -623,7 +633,7 @@ IF an other version of the settings, the tag list, a template, or a tag file is 
 
 ### Requirement: LIBRARY-22.2 A device's change to the restricted tags goes to its log first
 
-WHEN a device changes the restricted tags, by saving the rules, by saving a tag list (LIBRARY-17.3, LIBRARY-24.1), or by an undo (LIBRARY-25.1), the core SHALL give them the time of the change, or the time one millisecond after the latest of the one that the settings file states at that moment and the times (`changed`) of the changes to the restricted tags that the logs hold, where the time of the change is not later than that, SHALL append to the device's log, in the line of that change (RECORDS-15.1) and before it writes the settings, a `restrictedTags` with that time as `changed`, the tags that the change adds to those of the settings as `added`, and the tags that it takes out as `removed`, which for a save of the rules are those in which they differ from the rules that library had, and SHALL write that time to the settings as `restrictedTagsChanged`.
+WHEN a device changes the restricted tags, by saving the rules, by saving a tag list (LIBRARY-17.3, LIBRARY-24.1), or by an undo (LIBRARY-25.1), the core SHALL give them the time of the change, or the time one millisecond after the latest of the one that the settings file states at that moment and the times (`changed`) of the changes to the restricted tags that the logs hold, where the time of the change is not later than that, SHALL append to the device's log, in the line of that change (RECORDS-15.1) and before it writes the settings, a `restrictedTags` with that time as `changed`, the tags that the change restricts as `added`, also one that the settings hold already, and the tags that it stops restricting as `removed`, which for a save of the rules are those in which they differ from the rules that library had, and SHALL write that time to the settings as `restrictedTagsChanged`.
 
 #### Scenario: one tag is restricted, and another no longer is
 
@@ -653,6 +663,12 @@ WHEN a device changes the restricted tags, by saving the rules, by saving a tag 
 - **WHEN** the restricted tags are `分級|限制級` and `人物|家人`, a record has the tag `分級|限制級`, the tag is renamed to `R18`, and a device saves the tag list at 09:00
 - **THEN** the log has one new line, with one entry in `records` and a `restrictedTags` with the `added` `分級|R18` and nothing in `removed`
 - **AND** the settings state the `restrictedTagsChanged` `2026-12-20T09:00:00.000Z`
+
+#### Scenario: a restricted tag is merged into one that the settings hold already
+
+- **WHEN** the restricted tags are `分級|R18` and `分級|限制級`, `分級|R18` is merged into `分級|限制級`, and a device saves the tag list at 09:00
+- **THEN** the log's new line has a `restrictedTags` with the `added` `分級|限制級`, and nothing in `removed`
+- **AND** the settings state the `restrictedTagsChanged` `2026-12-20T09:00:00.000Z`, and hold the same two restricted tags
 
 #### Scenario: a restricted tag that this library lacks follows the tag list
 
@@ -737,7 +753,7 @@ WHEN a library is brought up to date, the core SHALL take the changes to the res
 
 ### Requirement: LIBRARY-24.1 The old path of a restricted tag stays restricted
 
-WHEN a tag list is saved in which a category or a tag was renamed, moved, merged into another, or deleted, by itself or with a category it was in, and its path from before the save is one of the restricted tags in any of the three places (Purpose), the core SHALL keep that path restricted until a person takes it off the restricted tags, also where another category or tag has it in the saved tag list, and SHALL add it to the restricted tags of the settings where they lack it.
+WHEN a tag list is saved in which a category or a tag was renamed, moved, merged into another, or deleted, by itself or with a category it was in, no earlier save, through any library value, saved that change, and a path that it had before such a change is one of the restricted tags in any of the three places (Purpose), the core SHALL keep that path restricted until a person takes it off the restricted tags, also where another category or tag has it in the saved tag list, and SHALL add it to the restricted tags of the settings where they lack it.
 
 #### Scenario: a restricted category is deleted
 
@@ -788,7 +804,7 @@ WHEN a tag list is saved in which a category or a tag was renamed, moved, merged
 
 ### Requirement: LIBRARY-25.1 An undo restricts the tag that it gives back
 
-WHEN an undo gives a record back a tag that the undone change had replaced (RECORDS-36.1) by one that is restricted (Purpose), the core SHALL restrict that tag where the settings do not restrict it already, and SHALL leave every other restricted tag as it is.
+WHEN an undo gives a record back a tag that the undone change had replaced (RECORDS-36.1) by one that is restricted (Purpose), the core SHALL restrict that tag, also where a category that it is in is restricted, and SHALL leave every other restricted tag as it is.
 
 #### Scenario: the new name was restricted after the rename
 
@@ -804,7 +820,12 @@ WHEN an undo gives a record back a tag that the undone change had replaced (RECO
 #### Scenario: the old name is still restricted
 
 - **WHEN** a record has the tag `分級|限制級`, a save of the tag list renames that tag, which is restricted, to `R18`, or its category, which is restricted, to `Rating`, and that change is undone
-- **THEN** the record has the tag `分級|限制級` again, and the undo has not changed `_photocase/settings.json`
+- **THEN** the record has the tag `分級|限制級` again, and the restricted tags are `分級|限制級` and `分級|R18`, or `分級`, `Rating`, and `分級|限制級`
+
+#### Scenario: another device took the old name off the restricted tags
+
+- **WHEN** the `MacBook` renames the restricted tag `分級|限制級`, which a record has, to `R18` and saves the tag list at 09:00, and undoes that at 10:00, the `iPhone`'s log then arrives with a change of 09:30 that took `分級|限制級` off the restricted tags, and the library is brought up to date
+- **THEN** the record has the tag `分級|限制級`, and the restricted tags are `分級|限制級` and `分級|R18`
 
 #### Scenario: a move into a restricted category, or a merge into a restricted tag
 

@@ -128,22 +128,18 @@ import Testing
 
     // MARK: - Merged
 
-    @Test func LIBRARY_17_3_leavesTheSettingsWhenARestrictedTagIsMergedIntoAnother() throws {
+    @Test func LIBRARY_17_3_twoRestrictedTagsThatMergeBothStay() throws {
         var library = try makeLibrary(
             tags: ["分級|R18", "人物|家人", "分級|限制級"],
             restricted: ["分級|R18", "人物|家人", "分級|限制級"]
         )
-        let settings = try #require(folder.data(settingsFile))
-        let number = try #require(folder.fileNumber(settingsFile))
         var tags = library.tagList
 
         try tags.merge("分級|R18", into: "分級|限制級")
         try library.save(tags)
 
-        #expect(try Library.open(folder.url).tagList.tags == ["分級|限制級", "人物|家人"])
         try expectRestricted(["分級|R18", "人物|家人", "分級|限制級"], in: library)
-        #expect(folder.data(settingsFile) == settings)
-        #expect(folder.fileNumber(settingsFile) == number)
+        #expect(try Library.open(folder.url).tagList.tags == ["分級|限制級", "人物|家人"])
     }
 
     @Test func LIBRARY_17_3_restrictedTagsFollowAMergedCategoryAndWhatIsInIt() throws {
