@@ -39,13 +39,27 @@ struct VideoCoding: Codable, Hashable, Sendable {
         return result
     }
 
-    /// Kept while the program runs: to ask takes some hundredths of a second, and the videos of one camera are alike.
+    /// The answers by `kind`, kept while the program runs: to ask takes up to some hundredths of a second.
     private static let answers = Mutex<[VideoCoding: Bool]>([:])
+
+    /// What decides whether there is a decoder. H.264, HEVC, and AV1 state the profile, the colours, and the bits of a
+    /// pixel first, and then what is another in almost every video: a decoder takes any of that, and any size.
+    var kind: VideoCoding {
+        guard !isBeyondHigh else { return self }
+        var kind = self
+        for (name, length) in [("avcC", 4), ("hvcC", 19), ("av1C", 3)] {
+            guard let data = settings?[name] else { continue }
+            kind.settings?[name] = data.map { Data($0.prefix(length)) }
+            (kind.width, kind.height) = (0, 0)
+        }
+        return kind
+    }
 
     /// Whether the system of this device has a decoder for the video. Keep the answer in no file: another device can have
     /// another one.
     var hasDecoder: Bool {
-        if let answer = Self.answers.withLock({ $0[self] }) { return answer }
+        let kind = kind
+        if let answer = Self.answers.withLock({ $0[kind] }) { return answer }
         guard let description else { return false }
         // The decoder that needs no hardware accepts every H.264 video, and gives no picture of one beyond High.
         let specification =
@@ -61,8 +75,10 @@ struct VideoCoding: Codable, Hashable, Sendable {
             kVTVideoDecoderMalfunctionErr,
         ]
         let answer = !noes.contains(status)
-        // Any other error is one of the moment, such as too many videos at once.
-        if status == noErr || !answer { Self.answers.withLock { $0[self] = answer } }
+        // Bad data is that of this video alone. Any other error is one of the moment, such as too many videos at once.
+        if status == noErr || !answer && status != kVTVideoDecoderBadDataErr {
+            Self.answers.withLock { $0[kind] = answer }
+        }
         return answer
     }
 
@@ -75,14 +91,19 @@ struct VideoCoding: Codable, Hashable, Sendable {
 }
 
 enum VideoFile {
-    static func read(_ file: URL, withThumbnail: Bool) async throws -> FileReading {
+    /// Throws `CannotReadNow` where the file is not downloaded or cannot be read at the moment.
+    static func read(_ file: OpenableFile, withThumbnail: Bool) async throws -> FileReading {
+        try file.checkIsDownloaded()
         var reading: FileReading
         do {
-            reading = try await facts(of: asset(file))
+            reading = try await facts(of: asset(file.url))
         } catch {
             try Task.checkCancellation()
             guard isAboutTheFile(error) else { throw CannotReadNow() }
-            try checkCanBeRead(file)
+            reading = .damaged
+        }
+        guard reading.facts != nil else {
+            try file.checkCanBeRead()
             return .damaged
         }
         if withThumbnail, reading.facts?.coding?.hasDecoder != false {
@@ -101,6 +122,8 @@ enum VideoFile {
     private static func facts(of asset: AVURLAsset) async throws -> FileReading {
         let (tracks, duration, created, metadata) = try await asset.load(
             .tracks, .duration, .creationDate, .commonMetadata)
+        // The system opens an empty MPG or MTS without an error, and finds neither pictures nor sound in it.
+        guard tracks.contains(where: { [.video, .audio, .muxed].contains($0.mediaType) }) else { return .damaged }
         var facts = FileFacts()
         if duration.seconds.isFinite { facts.duration = duration.seconds }
         var videos: [AVAssetTrack] = []
@@ -141,15 +164,17 @@ enum VideoFile {
 
         let stated = try await texts(.commonKeyCreationDate).lazy.compactMap(LocalTime.init(ofVideo:)).first
         let moment = try await created?.load(.dateValue)
-        return FileReading(facts: facts, taken: stated ?? moment.map { LocalTime($0) })
+        return FileReading(facts: facts, taken: stated ?? moment.flatMap { LocalTime($0) })
     }
 
-    private static func thumbnail(of file: URL) async throws -> ThumbnailReading {
-        let picture = try await patiently { () -> Data? in
+    private static func thumbnail(of file: OpenableFile) async throws -> ThumbnailReading {
+        try await file.thumbnail {
             await decoders.take()
             let result: Result<CGImage, any Error>
             do {
-                let generator = AVAssetImageGenerator(asset: asset(file))
+                // To wait for a decoder can take long.
+                try file.checkIsDownloaded()
+                let generator = AVAssetImageGenerator(asset: asset(file.url))
                 generator.appliesPreferredTrackTransform = true
                 generator.maximumSize = CGSize(width: thumbnailLength, height: thumbnailLength)
                 result = .success(try await generator.image(at: .zero).image)
@@ -165,9 +190,6 @@ enum VideoFile {
                 return nil
             }
         }
-        if let picture { return .jpeg(picture) }
-        try checkCanBeRead(file)
-        return .impossible
     }
 
     /// Whether an error is about the file, and not one of the moment or of this device.
@@ -223,7 +245,7 @@ extension LocalTime {
         calendar.timeZone = .gmt
         let parts = DateComponents(
             year: year, month: month, day: day, hour: hour, minute: minute, second: second)
-        guard let moment = calendar.date(from: parts) else { return nil }
-        self = LocalTime(moment)
+        guard let moment = calendar.date(from: parts), let here = LocalTime(moment) else { return nil }
+        self = here
     }
 }

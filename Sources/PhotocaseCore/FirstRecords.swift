@@ -26,10 +26,15 @@ extension PhotoFolders {
 
 extension Library {
     /// What the first of the `.xmp` files that carries anything holds, or else the photo itself. Check availability
-    /// before even opening a file. One that cannot be read now means wait, unless it is known to carry nothing.
+    /// before even opening a file. One that cannot be read now means wait, unless it is known to carry nothing. So does
+    /// one that is no longer the file that was listed: what it holds would be recorded for another one.
     fileprivate func carried(by photo: String, sidecars: [String], in folder: String, files: inout KnownFiles)
         -> RecordValues?
     {
+        func isAsListed(_ name: String) -> Bool {
+            let path = PhotoPath(folder: folder, filename: name)
+            return files[path]?.stamp == FileStamp(of: self.folder.appendingPathComponent(path.path))
+        }
         for name in sidecars + [photo] {
             let path = PhotoPath(folder: folder, filename: name)
             if files[path]?.known.carriesNothing == true { continue }
@@ -39,7 +44,10 @@ extension Library {
             }
             // A container that is broken carries nothing, however often it is read.
             let packet = name == photo ? (try? EmbeddedXMP.packet(in: data)) ?? nil : data
-            if let values = packet.flatMap(XMPReader.read) { return values }
+            let values = packet.flatMap(XMPReader.read)
+            // After it was read, since it can be replaced until then.
+            guard isAsListed(name), values == nil || isAsListed(photo) else { return nil }
+            if let values { return values }
             files[path]?.known.carriesNothing = true
         }
         return nil

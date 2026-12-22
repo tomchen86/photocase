@@ -37,12 +37,68 @@ import Testing
     @Test func reusesWhatTwoFilesWithTheSameThumbnailHaveInCommon() throws {
         let file = try found(in: SystemCloudDrive(), thumbnails: [Data([1]), Data([1])])
         #expect(file?.known.facts?.width == 80)
-        #expect(file?.origins.count == 2)
+        #expect(file?.origin?.isGone == true)
     }
 
     @Test func guessesNothingFromTwoFilesWithOtherThumbnails() throws {
         #expect(try found(in: SystemCloudDrive(), thumbnails: [Data([1]), Data([2])])?.known == FileKnowledge())
         #expect(try found(in: SystemCloudDrive(), thumbnails: [Data([1])])?.known == FileKnowledge())
+    }
+
+    /// Every folder has the same cover, and the folder with all of them is renamed.
+    @Test func givesEachOfManyFilesThatAreTheSameAPlaceOfItsOwn() throws {
+        let known = FileKnowledge(facts: FileFacts(width: 80, height: 60))
+        let last = list((0..<500).map { "舊/\($0)" }, files: ["a.jpg"], main: "a.jpg", known: known)
+        func origins(_ folders: [String]) throws -> [KnownFiles.Origin] {
+            let listing = Dictionary(uniqueKeysWithValues: folders.map { ($0, ["a.jpg": stamp]) })
+            let thumbnails = try Thumbnails(in: Library.open(root))
+            let files = KnownFiles(listing, last: last, thumbnails: thumbnails)
+            return folders.filter { $0.hasPrefix("新") }.compactMap {
+                files[PhotoPath(folder: $0, filename: "a.jpg")]?.origin
+            }
+        }
+        let new = (0..<500).map { "新/\($0)" }
+        let moved = try origins(new)
+        #expect(Set(moved.map(\.photo)).count == 500)
+        #expect(moved.allSatisfy { $0.isGone && !$0.isShared })
+        // More files than places: two of them share one.
+        let more = try origins(new + ["新/500"])
+        #expect(more.count == 501)
+        #expect(more.filter(\.isShared).count == 501)
+        // One of the old ones is still there, for the two that have no place of their own.
+        let copied = try origins(new + ["新/500", "舊/7"])
+        #expect(copied.filter { !$0.isGone }.map(\.photo) == ["舊/7/a.jpg", "舊/7/a.jpg"])
+        #expect(copied.allSatisfy { !$0.isShared })
+    }
+
+    /// A list with an item of these files in each of the folders.
+    func list(_ folders: [String], files: [String], main: String, known: FileKnowledge? = nil) -> StoredPhotoList {
+        StoredPhotoList(
+            folders: folders.map {
+                .init(
+                    path: $0,
+                    files: files.map { .init(name: $0, size: stamp.size, modified: stamp.modified, known: known) },
+                    items: [.init(main: main, others: files.filter { $0 != main })])
+            })
+    }
+
+    @Test func keepsTheMainFileOfAnItemThatWasMovedAsAWhole() throws {
+        let names = ["a.m4v", "a.mp4", "a.txt"]
+        let last = list(["甲"], files: names, main: "a.mp4")
+        func main(_ listing: [String: [String]]) throws -> String? {
+            let files = KnownFiles(
+                listing.mapValues { Dictionary(uniqueKeysWithValues: $0.map { ($0, stamp) }) }, last: last,
+                thumbnails: try Thumbnails(in: Library.open(root)))
+            let item = try #require(ItemFiles.items(in: "乙", names: listing["乙"] ?? []).first)
+            #expect(item.candidates == ["a.m4v", "a.mp4"])
+            return files.lastMain(of: item)
+        }
+        #expect(try main(["乙": names]) == "a.mp4")
+        // One of its files stayed behind, or did not come from there.
+        #expect(try main(["甲": ["a.txt"], "乙": ["a.m4v", "a.mp4"]]) == nil)
+        #expect(try main(["乙": names + ["a.srt"]]) == nil)
+        // A copy is another item.
+        #expect(try main(["甲": names, "乙": names]) == nil)
     }
 
     /// To compare them would fetch them.

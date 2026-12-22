@@ -4,12 +4,19 @@
     import Synchronization
 
     extension Library {
-        /// Refreshes the library once, and again after its files changed, until the task that iterates ends. A refresh
+        /// Refreshes the library once, and again after another program or a cloud drive changed its files. A refresh
         /// that failed is given as its error, and the watching goes on. `progress` is told about each refresh.
+        ///
+        /// It does not refresh for what this program writes, such as a tag that the app gives: show that yourself, or
+        /// refresh. On a network share the system does not tell what another computer changes.
+        ///
+        /// The watching ends when the task that iterates is cancelled, or the stream is let go. Until then it goes on,
+        /// also while nobody reads the stream, which then keeps only the newest result.
+        /// Where the folder cannot be watched, the one result is an error that names it.
         public func watch(progress: (@Sendable (RefreshProgress) -> Void)? = nil)
             -> AsyncStream<Result<WatchedRefresh, any Error>>
         {
-            AsyncStream { results in
+            AsyncStream(bufferingPolicy: .bufferingNewest(1)) { results in
                 let task = Task {
                     await watch(giving: results, progress: progress)
                     results.finish()
@@ -24,7 +31,8 @@
         ) async {
             // From before the first refresh, so that no change during it is missed.
             guard let changes = FolderChanges(of: folder) else {
-                results.yield(.failure(CocoaError(.fileReadUnknown)))
+                results.yield(
+                    .failure(CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: folder.path])))
                 return
             }
             var library = self
@@ -102,10 +110,11 @@
         static func matters(_ path: String) -> Bool {
             let names = path.split(separator: "/")
             guard !names.contains(where: { $0.hasPrefix(".") }) else { return false }
-            guard names.first.map(String.init) == Library.ownFolder else {
+            guard let first = names.first, Library.isOwnFolder(first) else {
                 // The files of a library inside this one are its own affair.
-                return !names.contains { $0 == Library.ownFolder }
+                return !names.contains(where: Library.isOwnFolder)
             }
+            let path = path.lowercased()
             // Of the library's own files: not the cache, which is the core's, nor the templates.
             return names.count == 1 || path == Library.settingsFile || path == Library.tagListFile
                 || path == DeviceLogs.directory || path.hasPrefix(DeviceLogs.directory + "/")

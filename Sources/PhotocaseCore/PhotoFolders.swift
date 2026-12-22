@@ -9,7 +9,7 @@ extension PhotoPath {
     static func isFolder(_ folder: String) -> Bool {
         if folder.isEmpty { return true }
         return folder.split(separator: "/", omittingEmptySubsequences: false)
-            .allSatisfy { !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("\0") && $0 != Library.ownFolder }
+            .allSatisfy { !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("\0") && !Library.isOwnFolder($0) }
     }
 
     var isValid: Bool { Self.isFolder(folder) && Self.isFilename(filename) }
@@ -44,7 +44,19 @@ extension Library {
         return true
     }
 
-    fileprivate func readTagFile(in folder: String) throws -> TagFile {
+    /// The tag file of a folder as it is now. `names` are what the folder holds.
+    func readTagFile(in folder: String, listing names: some Sequence<String>) throws -> TagFile {
+        let path = TagFile.path(in: folder)
+        // An ordinary file with a case variant of the reserved name must never be replaced.
+        if !names.contains(TagFile.name),
+            FileManager.default.fileExists(atPath: self.folder.appendingPathComponent(path).path)
+        {
+            throw LibraryError.unreadable(file: path)
+        }
+        return try readTagFile(in: folder)
+    }
+
+    private func readTagFile(in folder: String) throws -> TagFile {
         let path = TagFile.path(in: folder)
         guard let json = try readObject(path) else { return TagFile() }
         return try Self.parse(path) { try TagFile(json: json) }
@@ -90,6 +102,15 @@ struct FileStamp: Hashable, Sendable {
         guard let size = values.fileSize, let modified = values.contentModificationDate else { return nil }
         self.init(size: size, modified: Int(modified.timeIntervalSince1970.rounded(.down)))
     }
+
+    /// The state of a file at this moment, or nil when there is none.
+    init?(of file: URL) {
+        // A URL keeps what it was told before.
+        var file = file
+        file.removeAllCachedResourceValues()
+        guard let values = try? file.resourceValues(forKeys: Self.keys) else { return nil }
+        self.init(values)
+    }
 }
 
 struct PhotoFolders {
@@ -113,13 +134,7 @@ struct PhotoFolders {
                 at: directory, includingPropertiesForKeys: Array(keys))
             if wanted?.contains(path) != false {
                 do {
-                    // An ordinary file with a case variant of the reserved name must never be replaced.
-                    if !files.contains(where: { $0.lastPathComponent == TagFile.name }),
-                        FileManager.default.fileExists(atPath: directory.appendingPathComponent(TagFile.name).path)
-                    {
-                        throw LibraryError.unreadable(file: TagFile.path(in: path))
-                    }
-                    let tags = try library.readTagFile(in: path)
+                    let tags = try library.readTagFile(in: path, listing: files.lazy.map(\.lastPathComponent))
                     folders[path] = PhotoFolder(path: path, tags: tags)
                 } catch LibraryError.unreadable(let file) {
                     if photos != nil { throw LibraryError.unreadable(file: file) }
@@ -136,7 +151,7 @@ struct PhotoFolders {
                 guard info.isSymbolicLink != true else { continue }
                 if info.isDirectory == true {
                     // The library's own folder, or that of a library inside it.
-                    guard name != Library.ownFolder else { continue }
+                    guard !Library.isOwnFolder(name) else { continue }
                     let child = PhotoPath(folder: path, filename: name).path
                     if let wanted, !wanted.contains(where: { $0 == child || $0.hasPrefix(child + "/") }) { continue }
                     pending.append(child)

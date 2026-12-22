@@ -23,8 +23,50 @@ enum ThumbnailReading: Sendable {
     case impossible
 }
 
-/// A file cannot be read at the moment, as when a cloud drive just took it away. Nothing is recorded of it then.
+/// A file cannot be read at the moment, as when a cloud drive just took it away. What was not read is not recorded.
 struct CannotReadNow: Error {}
+
+/// A photo or a video that is opened for what it holds. A cloud drive can take it away at any time, and whoever opens
+/// it then fetches it. So ask again before each time that it is opened, also after a wait.
+struct OpenableFile: Sendable {
+    let url: URL
+    let cloudDrive: any CloudDrive
+
+    func checkIsDownloaded() throws {
+        guard cloudDrive.isDownloaded(url) else { throw CannotReadNow() }
+    }
+
+    /// Throws unless both ends of the file can be read, so that none counts as damaged for want of access to it.
+    func checkCanBeRead() throws {
+        try checkIsDownloaded()
+        do {
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            _ = try handle.read(upToCount: 4096)
+            let end = try handle.seekToEnd()
+            try handle.seek(toOffset: end - min(end, 4096))
+            _ = try handle.read(upToCount: 4096)
+        } catch {
+            throw CannotReadNow()
+        }
+    }
+
+    /// The file's thumbnail by `attempt`, which gives nil where the file seems to have no picture.
+    func thumbnail(_ attempt: () async throws -> Data?) async throws -> ThumbnailReading {
+        do {
+            let jpeg = try await patiently {
+                try checkIsDownloaded()
+                return try await attempt()
+            }
+            if let jpeg { return .jpeg(jpeg) }
+            try checkCanBeRead()
+            return .impossible
+        } catch is CannotReadNow {
+            // What was read of the file before is good all the same.
+            return .notMade
+        }
+    }
+}
 
 /// Tries again for a while before it takes no for an answer. The system can refuse a decoder for a moment, as when many
 /// pictures are decoded at once, with the same error as for a file that it can never decode. What is recorded then
@@ -37,36 +79,17 @@ func patiently<Value>(_ attempt: () async throws -> Value?) async throws -> Valu
     return nil
 }
 
-/// Throws unless both ends of a file can be read, so that no file counts as damaged for want of access to it.
-func checkCanBeRead(_ file: URL) throws {
-    do {
-        let handle = try FileHandle(forReadingFrom: file)
-        defer { try? handle.close() }
-        _ = try handle.read(upToCount: 4096)
-        let end = try handle.seekToEnd()
-        try handle.seek(toOffset: end - min(end, 4096))
-        _ = try handle.read(upToCount: 4096)
-    } catch {
-        throw CannotReadNow()
-    }
-}
-
 // MARK: - Photos
 
 enum PhotoFile {
-    static func read(_ file: URL, as format: PhotoFormat, withThumbnail: Bool) async throws -> FileReading {
-        guard var reading = facts(of: file, as: format) else {
-            try checkCanBeRead(file)
+    /// Throws `CannotReadNow` where the file is not downloaded or cannot be read at the moment.
+    static func read(_ file: OpenableFile, as format: PhotoFormat, withThumbnail: Bool) async throws -> FileReading {
+        try file.checkIsDownloaded()
+        guard var reading = facts(of: file.url, as: format) else {
+            try file.checkCanBeRead()
             return .damaged
         }
-        if withThumbnail {
-            if let jpeg = try await patiently({ thumbnail(of: file) }) {
-                reading.thumbnail = .jpeg(jpeg)
-            } else {
-                try checkCanBeRead(file)
-                reading.thumbnail = .impossible
-            }
-        }
+        if withThumbnail { reading.thumbnail = try await file.thumbnail { thumbnail(of: file.url) } }
         return reading
     }
 

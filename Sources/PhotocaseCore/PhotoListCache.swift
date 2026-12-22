@@ -92,15 +92,16 @@ struct Thumbnails: Sendable {
         names.contains(Self.name(of: photo, stamp))
     }
 
-    /// Whether two files with one stamp have the same thumbnail, or neither has one. False where that cannot be told
+    /// Whether files with one stamp all have the same thumbnail, or none has one. False where that cannot be told
     /// without fetching one of them.
-    func areSame(_ one: PhotoPath, _ other: PhotoPath, _ stamp: FileStamp) -> Bool {
-        let files = [one, other].map { Self.name(of: $0, stamp) }.filter(names.contains).map(file)
-        guard files.count == 2 else { return files.isEmpty }
+    func areSame(_ photos: [PhotoPath], _ stamp: FileStamp) -> Bool {
+        guard photos.count > 1 else { return true }
+        let files = photos.map { Self.name(of: $0, stamp) }.filter(names.contains).map(file)
+        guard files.count == photos.count else { return files.isEmpty }
         guard files.allSatisfy(cloudDrive.isDownloaded), let first = try? Data(contentsOf: files[0]) else {
             return false
         }
-        return first == (try? Data(contentsOf: files[1]))
+        return files.dropFirst().allSatisfy { first == (try? Data(contentsOf: $0)) }
     }
 
     func write(_ jpeg: Data, of photo: PhotoPath, _ stamp: FileStamp) throws {
@@ -110,16 +111,15 @@ struct Thumbnails: Sendable {
 
     /// Gives a file the thumbnail it had where it was before. Returns whether it has one now. Renaming needs no
     /// download; a copy is made only of a thumbnail that is here.
-    func bring(to photo: PhotoPath, _ stamp: FileStamp, from origins: [KnownFiles.Origin]) -> Bool {
+    func bring(to photo: PhotoPath, _ stamp: FileStamp, from origin: KnownFiles.Origin?) -> Bool {
+        guard let origin, has(origin.photo, stamp) else { return false }
+        let source = file(Self.name(of: origin.photo, stamp))
         let target = file(Self.name(of: photo, stamp))
-        for origin in origins where has(origin.photo, stamp) {
-            let source = file(Self.name(of: origin.photo, stamp))
-            // The other version of the app, or the tool, can be doing the same: then this fails, and the next is tried.
-            if origin.isGone, !origin.isShared || !cloudDrive.isDownloaded(source) {
-                if (try? FileManager.default.moveItem(at: source, to: target)) != nil { return true }
-            } else if cloudDrive.isDownloaded(source) {
-                if (try? FileManager.default.copyItem(at: source, to: target)) != nil { return true }
-            }
+        // Another version of the app, or the tool, can be doing the same: then this fails, and the file is there.
+        if origin.isGone, !origin.isShared || !cloudDrive.isDownloaded(source) {
+            try? FileManager.default.moveItem(at: source, to: target)
+        } else if cloudDrive.isDownloaded(source) {
+            try? FileManager.default.copyItem(at: source, to: target)
         }
         return FileManager.default.fileExists(atPath: target.path)
     }

@@ -15,6 +15,13 @@ public struct Library: Sendable {
 
     /// The name of the folder with a library's own files.
     static let ownFolder = "_photocase"
+
+    /// Whether a folder of this name is a library's own, in this library or in one inside it. In capitals or not: on
+    /// most Macs `_PHOTOCASE` is the same folder.
+    static func isOwnFolder(_ name: some StringProtocol) -> Bool {
+        name.compare(ownFolder, options: .caseInsensitive) == .orderedSame
+    }
+
     static let settingsFile = "_photocase/settings.json"
     static let tagListFile = "_photocase/tag-list.json"
     static let templatesFolder = "_photocase/templates"

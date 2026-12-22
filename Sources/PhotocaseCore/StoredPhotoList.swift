@@ -119,6 +119,7 @@ extension StoredPhotoList {
         for folder in folders {
             let names = Set(folder.files.map(\.name))
             guard PhotoPath.isFolder(folder.path), names.count == folder.files.count,
+                names.allSatisfy({ !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("/") && !$0.contains("\0") }),
                 folder.items.allSatisfy({ PhotoFormat(filename: $0.main) != nil && names.isSuperset(of: $0.files) }),
                 folder.files.allSatisfy({ $0.known?.taken == nil || $0.known?.dateTaken != nil })
             else { throw UnexpectedContent() }
@@ -171,6 +172,7 @@ extension PhotoItem {
             playback: format.family == .video ? Playback(known, format: format) : nil,
             record: item.recordIsUnreadable == true ? .unreadable : item.record.map { .values($0.values) } ?? .none,
             otherTags: (item.otherTags ?? []).map { TagPath($0) })
+        state.stamp = main.stamp
     }
 }
 
@@ -209,13 +211,15 @@ extension Playback {
 // MARK: - Times
 
 extension LocalTime {
-    /// The date and the time that a clock in a time zone shows at a moment.
-    init(_ moment: Date, in zone: TimeZone = .current) {
+    /// The date and the time that a clock in a time zone shows at a moment. Nil where the year is not one from 1 to
+    /// 9999, which `text` cannot hold: a video can state a moment of any year.
+    init?(_ moment: Date, in zone: TimeZone = .current) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
-        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: moment)
+        let parts = calendar.dateComponents([.era, .year, .month, .day, .hour, .minute, .second], from: moment)
+        guard parts.era == 1, let year = parts.year, (1...9999).contains(year) else { return nil }
         self.init(
-            year: parts.year ?? 0, month: parts.month ?? 0, day: parts.day ?? 0, hour: parts.hour ?? 0,
+            year: year, month: parts.month ?? 0, day: parts.day ?? 0, hour: parts.hour ?? 0,
             minute: parts.minute ?? 0, second: parts.second ?? 0)
     }
 

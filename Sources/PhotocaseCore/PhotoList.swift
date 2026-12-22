@@ -65,7 +65,8 @@ public struct FolderCount: Equatable, Sendable {
     }
 }
 
-/// One photo or video, with the files that belong to it.
+/// One photo or video, with the files that belong to it. Two items are equal when they say the same. The thumbnail is
+/// not a part of that: ask for it again after each refresh.
 public struct PhotoItem: Equatable, Sendable {
     /// The main file: the one that is shown, and whose record is the item's.
     public var photo: PhotoPath
@@ -96,7 +97,10 @@ public struct PhotoItem: Equatable, Sendable {
     public var record: ItemRecord
     /// The tags that the records of the item's other files have and the main file's record does not, each once.
     public var otherTags: [TagPath]
+    /// Which state of the main file all this is about.
+    var state = FileState()
 
+    /// Makes an item for a test or a preview. Only an item that the core gives has a thumbnail.
     public init(
         photo: PhotoPath,
         files: [String],
@@ -132,6 +136,14 @@ public struct PhotoItem: Equatable, Sendable {
     }
 }
 
+/// Tells an item's thumbnail, and says nothing about the item.
+struct FileState: Equatable, Sendable {
+    /// Nil in an item that is not the core's.
+    var stamp: FileStamp?
+
+    static func == (_: FileState, _: FileState) -> Bool { true }
+}
+
 public enum PhotoKind: String, Sendable, CaseIterable {
     case photo, animated, video, raw
 }
@@ -140,7 +152,8 @@ public enum PhotoKind: String, Sendable, CaseIterable {
 public enum ItemContents: Equatable, Sendable {
     /// This device or another one read the file.
     case read
-    /// The file is in a cloud drive and not downloaded.
+    /// The file is in a cloud drive and not downloaded, or it is here and cannot be read at the moment, as for want of
+    /// the right to read it. Each refresh tries again.
     case pending
     /// No device read the file, and the system of this one cannot open files of its format, downloaded or not.
     case unsupportedFormat

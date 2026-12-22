@@ -5,8 +5,9 @@ struct KnownFiles {
         var known = FileKnowledge()
         /// Whether the last refresh found the file at this path as it is now.
         fileprivate(set) var isUnchanged = false
-        /// Where the last refresh found the file, when that was at another path. More than one where all are the same.
-        fileprivate(set) var origins: [Origin] = []
+        /// Where the last refresh found the file, when that was at another path. One of them where it could be several
+        /// that are all the same.
+        fileprivate(set) var origin: Origin?
     }
 
     struct Origin: Sendable {
@@ -59,36 +60,49 @@ struct KnownFiles {
             var name: String
             var stamp: FileStamp
         }
-        let looks = Dictionary(grouping: lastFiles.keys) { photo in
-            lastFiles[photo].map { Look(name: photo.filename, stamp: $0.stamp) }
+        let appeared = Dictionary(grouping: others) { photo in
+            self[photo].map { Look(name: photo.filename, stamp: $0.stamp) }
         }
-        var claims: [PhotoPath: Int] = [:]
-        for photo in others {
-            guard let stamp = self[photo]?.stamp, let found = looks[Look(name: photo.filename, stamp: stamp)],
-                let first = found.first, let known = lastFiles[first],
-                found.dropFirst().allSatisfy({
-                    lastFiles[$0]?.known == known.known && thumbnails.areSame(first, $0, stamp)
-                })
+        var places: [Look: [PhotoPath]] = [:]
+        for (photo, file) in lastFiles {
+            let look = Look(name: photo.filename, stamp: file.stamp)
+            if appeared[look] != nil { places[look, default: []].append(photo) }
+        }
+        // Many files can look the same, such as one cover in each folder, so all of them are looked at together.
+        for (look, found) in places {
+            let known = found.first.flatMap { lastFiles[$0]?.known }
+            guard let photos = appeared[look], found.allSatisfy({ lastFiles[$0]?.known == known }),
+                thumbnails.areSame(found, look.stamp)
             else { continue }
-            self[photo]?.known = known.known ?? FileKnowledge()
-            let origins = found.map { Origin(photo: $0, isGone: self[$0]?.stamp != stamp) }
-            self[photo]?.origins = origins.filter(\.isGone) + origins.filter { !$0.isGone }
-            for origin in found { claims[origin, default: 0] += 1 }
-        }
-        for photo in others {
-            guard var file = self[photo], !file.origins.isEmpty else { continue }
-            for index in file.origins.indices {
-                file.origins[index].isShared = claims[file.origins[index].photo, default: 0] > 1
+            let found = found.inOrder(of: \.folder)
+            let gone = found.filter { self[$0]?.stamp != look.stamp }
+            let kept = found.first { self[$0]?.stamp == look.stamp }
+            // In one order, so that files that moved together come from one folder.
+            for (index, photo) in photos.inOrder(of: \.folder).enumerated() {
+                self[photo]?.known = known ?? FileKnowledge()
+                self[photo]?.origin =
+                    if index >= gone.count, let kept {
+                        Origin(photo: kept, isGone: false)
+                    } else {
+                        Origin(
+                            photo: gone[index % gone.count], isGone: true,
+                            isShared: kept == nil && photos.count > gone.count)
+                    }
             }
-            self[photo] = file
         }
     }
 
-    /// The main file that the last list names for an item, unless one of its files came, went, or changed since.
+    /// The main file that the last list names for an item, unless one of its files came, went, or changed since. An item
+    /// whose files were all moved to one folder together is still the same item.
     func lastMain(of item: ItemFiles) -> String? {
-        guard item.files.allSatisfy({ folders[item.folder]?[$0]?.isUnchanged == true }) else { return nil }
+        let cameFrom = item.files.map { name -> String? in
+            guard let file = folders[item.folder]?[name] else { return nil }
+            if file.isUnchanged { return item.folder }
+            return file.origin.flatMap { $0.isGone ? $0.photo.folder : nil }
+        }
+        guard let folder = cameFrom[0], cameFrom.allSatisfy({ $0 == folder }) else { return nil }
         return item.candidates.first { name in
-            lastItems[PhotoPath(folder: item.folder, filename: name)]?.files == item.files
+            lastItems[PhotoPath(folder: folder, filename: name)]?.files == item.files
         }
     }
 }

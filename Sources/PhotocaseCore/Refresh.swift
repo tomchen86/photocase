@@ -3,13 +3,13 @@ import Foundation
 extension Library {
     /// Brings the library up to date, builds the photo list and the thumbnails, and keeps both in the cache.
     /// Afterwards this library has the rules and the tag list that its files hold. `progress` is called when the
-    /// items are found, before the library is brought up to date, and after each item, one call at a time. Throws
-    /// `LibraryError.notDownloaded` when the photo list is in the cloud and cannot be fetched.
+    /// items are found, before the library is brought up to date, and after each item, one call at a time. A record that
+    /// changes meanwhile is in the list as its tag file holds it at the end; any other change needs another refresh.
+    /// Throws `LibraryError.notDownloaded` when the photo list is in the cloud and cannot be fetched.
     @discardableResult
     public mutating func refresh(progress: (@Sendable (RefreshProgress) -> Void)? = nil) async throws -> RefreshReport {
         // The list comes first: without it, nothing may be written. The folders are listed once, and what is read
-        // later is kept under the size and the time that a file has here. So a file that is replaced meanwhile is
-        // read again by the next refresh.
+        // later is kept under the size and the time that a file has here, where it still has them after it was read.
         let last = try storedPhotoList()
         let thumbnails = try Thumbnails(in: self)
         let logs = try DeviceLogs(in: self)
@@ -21,7 +21,7 @@ extension Library {
         let upToDate = try bringUpToDate(logs: logs, folders: folders, files: &files)
         let mains = try await read(items, files: &files, thumbnails: thumbnails, progress: progress)
 
-        let list = StoredPhotoList(items: mains, files: files, records: folders)
+        let list = StoredPhotoList(items: mains, files: files, tags: tagFiles(of: files, asListed: folders))
         if list != last { try write(list) }
         cloudDrive.removeOtherVersions(of: try metadataURL(PhotoListCache.list))
         let needed = Set(
@@ -34,6 +34,26 @@ extension Library {
         }
         await thumbnails.removeOtherVersions(of: needed)
         return RefreshReport(list: PhotoList(list), upToDate: upToDate)
+    }
+
+    /// The tag files as they are now, which can be minutes after the folders were listed: nobody else tells the list what
+    /// the app changed meanwhile. Without those that cannot be read.
+    private func tagFiles(of files: KnownFiles, asListed listed: PhotoFolders) -> [String: TagFile] {
+        var result: [String: TagFile] = [:]
+        for path in files.folders.keys {
+            do {
+                let folder = folder.appendingPathComponent(path, isDirectory: true)
+                let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                result[path] = try readTagFile(in: path, listing: names)
+            } catch LibraryError.unreadable {
+                continue
+            } catch {
+                // The folder was just moved, or the drive took the file away. Without its records, a photo would lose
+                // its restricted tags until the next refresh.
+                result[path] = listed.folders[path]?.tags
+            }
+        }
+        return result
     }
 
     /// Finds the main file of each item, and reads what is not known yet, a few files at a time.
@@ -71,18 +91,17 @@ extension Library {
     }
 
     /// The photo list of the last refresh, as the cache holds it, or nil when the cache has none that the core can
-    /// read. Fetches a list that is not downloaded. Reads no photo.
+    /// read. Reads no photo. Do not call it where an interface waits: it reads a file of some megabytes for tens of
+    /// thousands of photos, asks the system about each kind of video in it, and fetches a list that is not downloaded.
+    /// Throws `LibraryError.notDownloaded` when that one cannot be fetched.
     public func photoList() throws -> PhotoList? {
         try storedPhotoList().map(PhotoList.init)
     }
 
-    /// The JPEG file with an item's thumbnail, which may not be downloaded, or nil when the item has none.
+    /// The JPEG file with an item's thumbnail, which may not be downloaded, or nil when the item has none. It is that of
+    /// the photo that the item tells about, also where the photo here is an older or a newer one.
     public func thumbnail(of item: PhotoItem) -> URL? {
-        // Goes by the photo as it is now: the thumbnail of an older state of it is another photo's.
-        let photo = folder.appendingPathComponent(item.photo.path, isDirectory: false)
-        guard let values = try? photo.resourceValues(forKeys: FileStamp.keys), let stamp = FileStamp(values),
-            stamp.size == item.size
-        else { return nil }
+        guard let stamp = item.state.stamp else { return nil }
         let file = folder.appendingPathComponent(PhotoListCache.thumbnails, isDirectory: true)
             .appendingPathComponent(Thumbnails.name(of: item.photo, stamp), isDirectory: false)
         return FileManager.default.fileExists(atPath: file.path) ? file : nil
@@ -96,7 +115,8 @@ private struct MainFile {
 }
 
 extension StoredPhotoList {
-    fileprivate init(items: [MainFile], files: KnownFiles, records: PhotoFolders) {
+    /// `tags` has no folder whose tag file cannot be read.
+    fileprivate init(items: [MainFile], files: KnownFiles, tags: [String: TagFile]) {
         let items = Dictionary(grouping: items, by: \.photo.folder)
         folders = files.folders.inOrder(of: \.key).map { path, files in
             Folder(
@@ -107,7 +127,7 @@ extension StoredPhotoList {
                         known: file.known == FileKnowledge() ? nil : file.known)
                 },
                 items: (items[path] ?? []).inOrder(of: \.photo.filename).map { item in
-                    Item(item, tags: records.folders[path]?.tags)
+                    Item(item, tags: tags[path])
                 })
         }
     }
@@ -185,7 +205,8 @@ private struct ItemReader: Sendable {
     /// none is read for that once the main file is.
     private mutating func chooseVideo() async throws -> String {
         if let lastMain, files[lastMain]?.known.isRead == true { return lastMain }
-        var hasRead = false
+        // The last choice comes first. Read later, it would stay the main file even if it were damaged.
+        var hasRead = if let lastMain { try await open(lastMain, withThumbnail: true) } else { false }
         var best = item.candidates[0]
         for name in item.candidates {
             if rank(name) == .isNotKnown, try await open(name, withThumbnail: true) { hasRead = true }
@@ -202,7 +223,7 @@ private struct ItemReader: Sendable {
         guard let file = files[main], let format = PhotoFormat(filename: main) else { return }
         let photo = photo(main)
         let hasThumbnail =
-            thumbnails.has(photo, file.stamp) || thumbnails.bring(to: photo, file.stamp, from: file.origins)
+            thumbnails.has(photo, file.stamp) || thumbnails.bring(to: photo, file.stamp, from: file.origin)
         let canMakeOne =
             !file.known.isRead
             || file.known.facts != nil && file.known.hasNoThumbnail != true
@@ -216,21 +237,23 @@ private struct ItemReader: Sendable {
     }
 
     /// Opens a file and records what it tells. Returns false, and records nothing, where the file is not here, the
-    /// system does not support its format, or it cannot be read at the moment.
+    /// system does not support its format, it cannot be read at the moment, or it is no longer the one that was listed.
     @discardableResult
     private mutating func open(_ name: String, withThumbnail: Bool) async throws -> Bool {
         guard var file = files[name], let format = PhotoFormat(filename: name), format.isSupported else { return false }
         let url = library.folder.appendingPathComponent(photo(name).path, isDirectory: false)
-        guard library.cloudDrive.isDownloaded(url) else { return false }
+        let openable = OpenableFile(url: url, cloudDrive: library.cloudDrive)
         let reading: FileReading
         do {
             reading =
                 format.family == .video
-                ? try await VideoFile.read(url, withThumbnail: withThumbnail)
-                : try await PhotoFile.read(url, as: format, withThumbnail: withThumbnail)
+                ? try await VideoFile.read(openable, withThumbnail: withThumbnail)
+                : try await PhotoFile.read(openable, as: format, withThumbnail: withThumbnail)
         } catch is CannotReadNow {
             return false
         }
+        // Another file can have taken its place, and it that of another one: then all of this would go along with it.
+        guard FileStamp(of: url) == file.stamp else { return false }
         // The facts that another device recorded stay: read here, a date in UTC could be another one.
         if !file.known.isRead {
             file.known.facts = reading.facts
@@ -254,6 +277,7 @@ private struct ItemReader: Sendable {
 extension FileKnowledge {
     /// Takes the file's modification time as the date.
     fileprivate mutating func takeOwnTime(of stamp: FileStamp) {
-        take(LocalTime(Date(timeIntervalSince1970: TimeInterval(stamp.modified))), isStated: false)
+        guard let time = LocalTime(Date(timeIntervalSince1970: TimeInterval(stamp.modified))) else { return }
+        take(time, isStated: false)
     }
 }
