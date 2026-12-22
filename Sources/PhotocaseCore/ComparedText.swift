@@ -1,7 +1,7 @@
 import Foundation
 import Synchronization
 
-/// A text to look for in others, compared as the names of tags are (TAGS-5.1).
+/// A text that is compared as the names of tags are (TAGS-5.1), to look for it in others or for others in it.
 struct ComparedText: Sendable {
     /// The scalars of the key of each character. The first of each character has `start` added.
     private let scalars: [UInt32]
@@ -10,9 +10,9 @@ struct ComparedText: Sendable {
         scalars = Self.keys.withLock { $0.scalars(of: text) }
     }
 
-    /// Whether this is the same name as one or more characters of a text that follow each other.
-    func isIn(_ text: String) -> Bool {
-        let others = Self.keys.withLock { $0.scalars(of: text) }
+    /// Whether this is the same name as one or more characters of another text that follow each other.
+    func isIn(_ other: ComparedText) -> Bool {
+        let others = other.scalars
         let count = scalars.count
         guard count > 0, count <= others.count else { return false }
         let first = scalars[0]
@@ -51,14 +51,25 @@ private struct CharacterKeys {
     mutating func scalars(of text: String) -> [UInt32] {
         var result: [UInt32] = []
         result.reserveCapacity(text.utf8.count)
+        for scalar in text.unicodeScalars {
+            let key = key(of: scalar)
+            if key == Self.special { return scalarsByCharacter(of: text) }
+            Self.append(key, to: &result)
+        }
+        return result
+    }
+
+    /// The same for a text in which some characters are several scalars, which takes three times as long.
+    private mutating func scalarsByCharacter(of text: String) -> [UInt32] {
+        var result: [UInt32] = []
+        result.reserveCapacity(text.utf8.count)
         var index = text.startIndex
         var key = self.key(at: index, in: text)
         while index < text.endIndex {
             let next = text.unicodeScalars.index(after: index)
             let nextKey = self.key(at: next, in: text)
             if key != Self.special, nextKey != Self.special {
-                result.append(UInt32(truncatingIfNeeded: key))
-                if key >> 32 != 0 { result.append(UInt32(key >> 32)) }
+                Self.append(key, to: &result)
                 (index, key) = (next, nextKey)
             } else {
                 result += self.key(of: text[index])
@@ -67,6 +78,11 @@ private struct CharacterKeys {
             }
         }
         return result
+    }
+
+    private static func append(_ key: UInt64, to scalars: inout [UInt32]) {
+        scalars.append(UInt32(truncatingIfNeeded: key))
+        if key >> 32 != 0 { scalars.append(UInt32(key >> 32)) }
     }
 
     /// Whether two names have to be looked at closely. Those that differ in a character that stands alone in both do not.

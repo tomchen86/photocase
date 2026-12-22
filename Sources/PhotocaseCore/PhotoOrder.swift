@@ -42,7 +42,8 @@ public struct DateGroup: Equatable, Sendable {
 }
 
 extension [PhotoItem] {
-    /// The items in an order.
+    /// The items in an order. Names take long to compare, so sort a list once and search in the sorted one, which keeps
+    /// the order, rather than sort what each search finds. Items that are in the order already take a tenth of the time.
     /// - Parameter locale: The language whose order names follow, the person's own unless given.
     public func sorted(in order: PhotoOrder, locale: Locale = .current) -> [PhotoItem] {
         switch order.key {
@@ -57,18 +58,22 @@ extension [PhotoItem] {
         case .title:
             let items = ascending(
                 locale,
-                names: { item in
+                name: { item in
                     let title = item.record.values.title
-                    return [title.isEmpty ? item.photo.filename : title]
+                    return title.isEmpty ? item.photo.filename : title
                 })
             return order.ascending ? items : items.reversed()
         case .rating:
-            func place(_ item: PhotoItem) -> Int {
-                let rating = item.record.values.rating
-                return rating == 0 ? .max : order.ascending ? rating : -rating
-            }
-            // Those of the same rating stay as they are, the newest first.
-            return sorted(in: PhotoOrder(.taken, ascending: false), locale: locale).sorted { place($0) < place($1) }
+            // The newest first in both directions, and those without a date or without a rating last: so all of it is
+            // the reverse of an order in which these are 0.
+            return ascending(
+                locale,
+                by: { item in
+                    let rating = item.record.values.rating
+                    let place = order.ascending && rating > 0 ? 6 - rating : rating
+                    return place * 100_000_000_000_000 + (item.taken?.time.number ?? 0)
+                }
+            ).reversed()
         }
     }
 
@@ -88,65 +93,41 @@ extension [PhotoItem] {
         return groups
     }
 
-    /// The items by a number, then by names, then by their filenames and their folders, in the order that the Finder has.
+    /// The items by a number, then by a name, then by their filenames and their folders, with names in the order that the
+    /// Finder has.
     private func ascending(
-        _ locale: Locale, by number: (PhotoItem) -> Int = { _ in 0 }, names: (PhotoItem) -> [String] = { _ in [] }
+        _ locale: Locale, by number: (PhotoItem) -> Int = { _ in 0 }, name: (PhotoItem) -> String = \.photo.filename
     ) -> [PhotoItem] {
-        let rows = indices.map { index in
-            let item = self[index]
-            return OrderedRow(
-                index: index, number: number(item),
-                names: (names(item) + [item.photo.filename, item.photo.folder]).map { name in
-                    let characters = [UInt16](name.utf16)
-                    return CFStringCreateWithCharacters(nil, characters, characters.count)
-                })
-        }
         let language = locale as CFLocale
-        return rows.sortedInParts { $0.precedes($1, language) }.map { self[$0.index] }
-    }
-}
-
-/// What tells the place of an item.
-private struct OrderedRow {
-    var index: Int
-    var number: Int
-    /// As the system's own strings, which take a third of the time to compare.
-    var names: [CFString]
-
-    func precedes(_ other: OrderedRow, _ language: CFLocale) -> Bool {
-        if number != other.number { return number < other.number }
-        for (name, otherName) in zip(names, other.names) {
-            // As `localizedStandardCompare` compares, which takes no language.
-            let result = CFStringCompareWithOptionsAndLocale(
-                name, otherName, CFRange(location: 0, length: CFStringGetLength(name)),
+        // The system's own strings take less than half the time to compare that Swift's do.
+        func systemString(_ text: String) -> CFString {
+            let characters = [UInt16](text.utf16)
+            return CFStringCreateWithCharacters(nil, characters, characters.count)
+        }
+        func compare(_ one: CFString, _ other: CFString) -> CFComparisonResult {
+            // As `localizedStandardCompare` does, which takes no language.
+            CFStringCompareWithOptionsAndLocale(
+                one, other, CFRange(location: 0, length: CFStringGetLength(one)),
                 [
                     .compareCaseInsensitive, .compareNumerically, .compareWidthInsensitive, .compareForcedOrdering,
                     .compareLocalized,
                 ], language)
-            if result != .compareEqualTo { return result == .compareLessThan }
         }
-        return false
-    }
-}
-
-extension Array {
-    /// The elements in order. Several parts are sorted at the same time first, since names take long to compare. Sorting
-    /// the whole then only puts these together.
-    fileprivate func sortedInParts(by precedes: (Element, Element) -> Bool) -> [Element] {
-        let (count, size) = (count, 4000)
-        var elements = self
-        withoutActuallyEscaping(precedes) { precedes in
-            elements.withUnsafeMutableBufferPointer { buffer in
-                // Each part is only one thread's, and all are done before this returns.
-                nonisolated(unsafe) let (buffer, precedes) = (buffer, precedes)
-                DispatchQueue.concurrentPerform(iterations: (count + size - 1) / size) { part in
-                    let range = part * size..<Swift.min(count, (part + 1) * size)
-                    var elements = UnsafeMutableBufferPointer(rebasing: buffer[range])
-                    elements.sort(by: precedes)
+        let rows = indices.map { index in
+            (index: index, number: number(self[index]), name: systemString(name(self[index])))
+        }
+        return rows.sorted { one, other in
+            if one.number != other.number { return one.number < other.number }
+            var result = compare(one.name, other.name)
+            if result == .compareEqualTo {
+                let (photo, otherPhoto) = (self[one.index].photo, self[other.index].photo)
+                result = compare(systemString(photo.filename), systemString(otherPhoto.filename))
+                if result == .compareEqualTo {
+                    result = compare(systemString(photo.folder), systemString(otherPhoto.folder))
                 }
             }
-        }
-        return elements.sorted(by: precedes)
+            return result == .compareLessThan
+        }.map { self[$0.index] }
     }
 }
 

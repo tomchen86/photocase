@@ -20,9 +20,12 @@ public struct SearchExpression: Sendable {
     /// Whether the expression finds an item. Where no part of it applies, it finds every item.
     public func matches(_ item: PhotoItem) -> Bool {
         var results: [Bool] = []
+        // Made ready once for all words of the expression.
+        lazy var texts = item.searchedTexts.map { ComparedText($0) }
         for step in steps {
             switch step {
-            case .term(let finds): results.append(finds(item))
+            case .term(.word(let word)): results.append(texts.contains { word.isIn($0) })
+            case .term(.condition(let finds)): results.append(finds(item))
             case .not: results.append(!results.removeLast())
             case .all(let count):
                 let all = results.suffix(count).allSatisfy(\.self)
@@ -59,7 +62,7 @@ private struct SearchPart {
     /// The expression without brackets: each step after what it works on. Groups can be of any depth, and going down
     /// into them would use up the stack.
     enum Step: Sendable {
-        case term(SearchTerm.Test)
+        case term(SearchTerm.Meaning)
         case not
         case all(Int)
         case any(Int)
@@ -183,7 +186,7 @@ private struct ExpressionReader {
             case .term:
                 let term = SearchTerm(token.text)
                 problems[index] = term.problem
-                let part = term.finds.map { SearchPart(form: .term, words: term.words, steps: [.term($0)]) }
+                let part = term.meaning.map { SearchPart(form: .term, words: term.words, steps: [.term($0)]) }
                 add(part, not: minus != nil)
             case .open: groups.append(Group(start: index, isExcluded: minus != nil))
             case .close:

@@ -6,8 +6,14 @@ import Foundation
 struct SearchTerm {
     typealias Test = @Sendable (PhotoItem) -> Bool
 
-    /// Whether an item matches. Nil where the term is left out.
-    private(set) var finds: Test?
+    enum Meaning: Sendable {
+        case word(ComparedText)
+        /// A condition or a date, with whether an item matches it.
+        case condition(Test)
+    }
+
+    /// Nil where the term is left out.
+    private(set) var meaning: Meaning?
     private(set) var problem: SearchProblem?
     /// The term as a description of the expression has it.
     private(set) var words: String
@@ -25,13 +31,13 @@ struct SearchTerm {
         }
         do throws(Refusal) {
             if let condition {
-                finds = try condition.test()
+                meaning = .condition(try condition.test())
             } else if sign == "@" {
-                finds = try Self.dateTest(String(text.dropFirst()))
+                meaning = .condition(try Self.dateTest(String(text.dropFirst())))
             } else {
                 if text.isEmpty { throw .unfinished }
                 if text != typed { words = "「\(text)」" }
-                finds = Self.wordTest(ComparedText(text))
+                meaning = .word(ComparedText(text))
             }
             if typed.count(where: \.isQuote) % 2 == 1 {
                 problem = report("少了後面的引號", isUnfinished: true)
@@ -42,14 +48,6 @@ struct SearchTerm {
                 case .unfinished: report(example == nil ? "裡面還沒有要找的字" : "還沒寫完", isUnfinished: true)
                 case .wrong(let reason): report("看不懂：\(reason)", isUnfinished: false)
                 }
-        }
-    }
-
-    private static func wordTest(_ word: ComparedText) -> Test {
-        { item in
-            let values = item.record.values
-            return word.isIn(item.photo.filename) || word.isIn(values.title) || word.isIn(values.description)
-                || word.isIn(values.source) || values.tags.contains { word.isIn($0.text) }
         }
     }
 
@@ -139,7 +137,7 @@ private struct Condition {
         if let texts = Self.texts[name], sign == ":" {
             if value.isEmpty { throw .unfinished }
             let text = ComparedText(value)
-            return { item in texts(item).contains { text.isIn($0) } }
+            return { item in texts(item).contains { text.isIn(ComparedText($0)) } }
         }
         if let number = Self.numbers[name], !sign.isEmpty, sign != ":" {
             return try number.test(sign, String(value.map(\.halfWidthSign)))
@@ -297,6 +295,12 @@ extension ItemRecord {
 }
 
 extension PhotoItem {
+    /// The texts in which a word is looked for.
+    var searchedTexts: [String] {
+        let values = record.values
+        return [photo.filename, values.title, values.description, values.source] + values.tags.map(\.text)
+    }
+
     fileprivate var pixels: (width: Int, height: Int)? {
         guard let width, let height else { return nil }
         return (width, height)

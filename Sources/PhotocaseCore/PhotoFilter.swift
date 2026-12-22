@@ -102,6 +102,19 @@ public struct FilterCounts: Sendable {
         var placeOfKey: [[String]: Int] = [:]
         // How many items each has, and the last of them: an item counts once, however many of its tags are in a category.
         var numbers: [(count: Int, last: Int)] = []
+        func findPlaces(of tag: TagPath) -> [Int] {
+            let key = tag.key
+            let found = key.indices.map { end in
+                let place = placeOfKey[Array(key[...end]), default: numbers.count]
+                if place == numbers.count {
+                    placeOfKey[Array(key[...end])] = place
+                    numbers.append((count: 0, last: -1))
+                }
+                return place
+            }
+            places[tag] = found
+            return found
+        }
         for (index, item) in items.enumerated() where !item.isHidden(by: hiddenTags) {
             let values = item.record.values
             kinds[item.kind, default: 0] += 1
@@ -109,18 +122,7 @@ public struct FilterCounts: Sendable {
             ratings[values.rating, default: 0] += 1
             if item.isUntagged { untagged += 1 }
             for tag in values.tags {
-                if places[tag] == nil {
-                    let key = tag.key
-                    places[tag] = key.indices.map { end in
-                        let place = placeOfKey[Array(key[...end]), default: numbers.count]
-                        if place == numbers.count {
-                            placeOfKey[Array(key[...end])] = place
-                            numbers.append((count: 0, last: -1))
-                        }
-                        return place
-                    }
-                }
-                for place in places[tag] ?? [] where numbers[place].last != index {
+                for place in places[tag] ?? findPlaces(of: tag) where numbers[place].last != index {
                     numbers[place] = (numbers[place].count + 1, index)
                 }
             }

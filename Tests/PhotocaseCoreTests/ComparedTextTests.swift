@@ -27,7 +27,7 @@ import Testing
                         TagList.isSameName(String(characters[start...end]), word)
                     }
                 }
-                #expect(compared.isIn(text) == isFound, "\(word) in \(text)")
+                #expect(compared.isIn(ComparedText(text)) == isFound, "\(word) in \(text)")
                 #expect(ComparedText.areSame(word, text) == TagList.isSameName(word, text), "\(word) and \(text)")
             }
         }
