@@ -503,6 +503,11 @@ WHEN a tag list is saved in which a category or a tag was renamed, moved, merged
 - **WHEN** a library is open, another device then restricts `人物|家人` and `地點|京都`, and through the library that was open `人物|家人` is moved into `私人`, or merged into `朋友|阿明`, or deleted, and the tag list saved
 - **THEN** the restricted tags are `私人|家人` and `地點|京都`, or `朋友|阿明` and `地點|京都`, or `地點|京都` alone, also once the library is brought up to date
 
+#### Scenario: a restriction that only a log holds, and a merge into a restricted tag
+
+- **WHEN** the restricted tags of the settings are `朋友|阿明` and `私人`, the `iPhone`'s log holds a change that restricted `人物|家人`, which the settings lack, the tag `人物|家人` is merged into `朋友|阿明`, and the tag list is saved
+- **THEN** the restricted tags are `朋友|阿明` and `私人`, also once the library is brought up to date
+
 #### Scenario: a restriction that only a log holds
 
 - **WHEN** the settings hold the restricted tag `私人`, the `iPhone`'s log holds a change of 09:00 that restricted `人物|家人`, which the settings lost, and the `MacBook` renames `人物|家人` to `親人` and saves the tag list at 10:00
@@ -674,6 +679,12 @@ WHEN a device changes the restricted tags, by saving the rules, by saving a tag 
 - **WHEN** the settings hold the restricted tag `人物|家人`, the `MacBook` opens the library, the `iPhone` then restricts `私人` at 09:00, and the `MacBook` sets the restricted tags of the library it opened to `人物|家人` and `工作` at 08:30 by its own clock
 - **THEN** the `MacBook`'s line in the log has the `changed` `2026-12-20T09:00:00.001Z`, the `added` `工作`, and nothing in `removed`
 
+#### Scenario: an undo by a clock that is behind
+
+- **WHEN** a save of the tag list at 09:00 renamed the restricted tag `分級|限制級`, which a record has, to `R18`, and the device undoes that change at 08:30 by its own clock
+- **THEN** the line of the undo has a `restrictedTags` with the `changed` `2026-12-20T09:00:00.001Z`
+- **AND** once the library is brought up to date, the restricted tags are `分級|R18` and `分級|限制級`
+
 #### Scenario: an undo restricts a tag again
 
 - **WHEN** a save of the tag list at 09:00 renamed the restricted tag `分級|限制級`, which a record has, to `R18`, and the device undoes that change at 10:00
@@ -760,6 +771,11 @@ IF a restricted category or tag (Purpose) is renamed, moved, merged into another
 - **THEN** the record has the tags `角色|Genshin|胡桃` and `角色|原神|新角色` (RECORDS-26.1), and the restricted tags are `角色|Genshin` and `角色|原神`, in any order
 - **AND** where the category is deleted instead, the record has the tag `角色|原神|新角色`, and the restricted tag is still `角色|原神`
 
+#### Scenario: two changes of one tag in one save, and a tag file that cannot be read
+
+- **WHEN** the restricted tag is `分級|限制級`, `旅行/_photocase.json` holds `not json`, the tag is renamed to `R18` and then moved into the category `其他`, and the tag list is saved once
+- **THEN** `其他|R18` and `分級|限制級` are restricted
+
 #### Scenario: a tag file that cannot be read, and a tag that is not restricted
 
 - **WHEN** the restricted tag is `分級|限制級`, `旅行/_photocase.json` holds `not json`, the tag `人物|家人` is renamed to `親人`, and the tag list is saved
@@ -825,6 +841,7 @@ WHEN an undo gives a record back a tag that the undone change had replaced (RECO
 
 - **WHEN** a save of the tag list renamed the restricted tag `分級|限制級`, which a record has, to `R18`, the record then changed again, and the rename is undone
 - **THEN** the core leaves the record and reports it (RECORDS-21.1), and the restricted tag is `分級|R18` alone
+- **AND** where the same save also renamed the restricted tag `人物|家人`, which another record has, to `親人`, that record has the tag `人物|家人` again, and the restricted tags are `分級|R18`, `人物|親人`, and `人物|家人`, in any order
 
 ### Requirement: LIBRARY-26.1 A tag is restricted before the records change, and stops being so only after
 
@@ -878,6 +895,11 @@ WHEN the rules, the tag list, or a template is saved, or a template is applied, 
 - **WHEN** the tag list has the tags `分級|限制級` and `人物|家人`, `分級|限制級` is renamed to `R18` in one copy of it, `人物|家人` is renamed to `親人` in another, and a library saves the second copy, and then the first
 - **THEN** the tag list has the tags `分級|R18` and `人物|親人`, and no other
 
+#### Scenario: a tag list to which nothing was done
+
+- **WHEN** two libraries are opened on one folder, the first adds the tag `人物|朋友`, and the second saves the tag list that it has, to which nothing was done
+- **THEN** no file has changed since the first library saved
+
 #### Scenario: a tag that another program added to a category that is renamed
 
 - **WHEN** a library with the tag `人物|家人` is open, another library adds the tag `人物|朋友`, a record gets that tag, and through the first library the category `人物` is renamed to `People` and the tag list saved
@@ -912,6 +934,7 @@ IF a saved tag list holds a change that the tag list file as it is at that momen
 - **WHEN** the restricted tag is `人物|家人`, a record has the tags `人物|家人` and `人物|同事`, two libraries are opened on the folder, the first deletes the tag `人物|家人`, and the second renames it to `親人` and saves the tag list
 - **THEN** the core refuses the save and says that `人物|家人` is not there
 - **AND** no file has changed since the first library saved, and the second library then has the tag `人物|同事` alone and no restricted tag
+- **AND** it refuses in the same way when the second instead deletes that tag, moves it, merges it into another or another into it, or pins it, or adds a tag to a category that the first deleted, or gives that category a colour
 
 #### Scenario: the name is taken
 

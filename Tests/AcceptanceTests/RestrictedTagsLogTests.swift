@@ -200,6 +200,24 @@ import Testing
         #expect(report.undo?.restrictedTags == expected)
     }
 
+    @Test func LIBRARY_22_2_givesAnUndoATimeLaterThanTheChangeThatItUndoes() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        var library = try folder.library(as: macBook)
+        try library.save(try makeTagList(tags: ["分級|限制級"]))
+        try restrict(["分級|限制級"], through: &library, at: at("08:00"))
+        try library.set("旅行/IMG_0001.jpg", at: at("08:10")) { $0.tags = ["分級|限制級"] }
+        let saved = try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
+        let change = try #require(saved.change)
+
+        // By a clock that is behind. Logged with that time, the save of 09:00 would take the restriction back again.
+        try library.undo(change.id, at: at("08:30"))
+
+        let logged = try #require(folder.loggedRestrictedTags(try folder.logLines(macBook).last))
+        #expect(logged.changed == "2026-12-20T09:00:00.001Z")
+        try library.bringUpToDate()
+        try folder.expectRestricted(["分級|R18", "分級|限制級"], in: library)
+    }
+
     @Test func LIBRARY_22_2_logsTheChangeBeforeItWritesTheSettings() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try writeSettings(restricted: ["人物|家人"])

@@ -103,6 +103,26 @@ import Testing
         try expectRestricted(["私人", "人物|親人"], in: &mac)
     }
 
+    @Test func LIBRARY_17_3_aRestrictionThatOnlyALogHoldsIsKeptOnceWithTheTagItIsMergedInto() throws {
+        try writeTagList(tags: ["人物|家人", "朋友|阿明"])
+        try folder.write(
+            #"{"restrictedTags": ["朋友|阿明", "私人"], "restrictedTagsChanged": "2026-12-20T08:00:00.000Z"}"#,
+            to: settingsFile)
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("09:00"), [],
+                    restrictedTags: loggedRestricted(changed: at("09:00"), added: ["人物|家人"]))
+            ]
+        )
+        var mac = try folder.library(as: macBook)
+
+        try mac.editTagList(at: at("10:00")) { try $0.merge("人物|家人", into: "朋友|阿明") }
+
+        try expectRestricted(["朋友|阿明", "私人"], in: &mac)
+    }
+
     @Test func LIBRARY_17_3_aRestrictionThatALogTookBackDoesNotFollow() throws {
         try writeTagList(tags: ["人物|家人"])
         let settings = #"{"restrictedTags": ["私人"],   "restrictedTagsChanged": "2026-12-20T09:00:00.000Z"}"#

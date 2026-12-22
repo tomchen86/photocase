@@ -29,6 +29,28 @@ import Testing
 
     // MARK: - Brought up to date
 
+    /// The library is brought up to date each time the file has another name.
+    @Test(arguments: ["旅行/清水寺.jpg", "京都/IMG_0001.jpg"], [false, true])
+    func RECORDS_18_2_keepsOneRecordOfAFileThatIsRenamedAndRenamedBack(other: String, changedThere: Bool) throws {
+        var library = try folder.library(as: macBook)
+        try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 3 }
+        try folder.move("旅行/IMG_0001.jpg", to: other)
+        try library.bringUpToDate()
+        if changedThere {
+            try library.set(PhotoPath(other), at: at("10:00")) { $0.rating = 5 }
+        }
+        try folder.move(other, to: "旅行/IMG_0001.jpg")
+
+        let report = try library.bringUpToDate()
+
+        let first = record(RecordValues(rating: 3), changed: at("09:00"))
+        let second = record(RecordValues(rating: 5), changed: at("10:00"))
+        #expect(try library.record(of: "旅行/IMG_0001.jpg") == (changedThere ? second : first))
+        #expect(folder.writtenRecords(in: "旅行").count == 1)
+        #expect(folder.writtenRecords(in: "京都").isEmpty)
+        #expect(report.notMoved.isEmpty)
+    }
+
     @Test func RECORDS_18_2_buildsNoOlderRecordWhileANewerOneWaitsUnderAnotherName() throws {
         try writeLoggedChange("m1", to: "旅行/IMG_0001.jpg", at: at("09:00"), ["rating": 3])
         try writeWaitingRecord(changed: at("10:00"), ["rating": 5])

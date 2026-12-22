@@ -115,6 +115,18 @@ import Testing
         }
     }
 
+    @Test func LIBRARY_27_1_leavesTheTagListWhenNothingWasDoneToTheCopyThatIsSaved() throws {
+        try writeTagList(tags: ["人物|家人"])
+        var first = try folder.library(as: macBook)
+        var second = try folder.library(as: iPhone)
+        try first.editTagList(at: at("09:00")) { try $0.addTag("朋友", in: "人物") }
+        let files = folder.allFiles
+
+        try second.save(second.tagList, at: at("09:10"))
+
+        #expect(folder.allFiles == files)
+    }
+
     @Test func LIBRARY_27_1_renamesWithACategoryATagThatAnotherLibraryAddedToIt() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try writeTagList(tags: ["人物|家人"])
@@ -242,6 +254,51 @@ import Testing
         #expect(folder.allFiles == files)
         #expect(second.tagList.tags == ["人物|同事"])
         #expect(second.rules.restrictedTags == [])
+    }
+
+    /// A change that names the tag 人物|家人, or the category 朋友, which another library deleted meanwhile.
+    enum Late: CaseIterable, Sendable {
+        case deletion, move, merge, mergeIntoIt, pin, style, newTag
+
+        func change(_ tags: inout TagList) throws {
+            switch self {
+            case .deletion: try tags.delete("人物|家人")
+            case .move: try tags.move("人物|家人", to: "私人")
+            case .merge: try tags.merge("人物|家人", into: "人物|同事")
+            case .mergeIntoIt: try tags.merge("人物|同事", into: "人物|家人")
+            case .pin: try tags.setPins(["人物|同事", "人物|家人"])
+            case .style: try tags.setStyle(CategoryStyle(color: "orange", icon: nil), of: "朋友")
+            case .newTag: try tags.addTag("小明", in: "朋友")
+            }
+        }
+
+        var gone: TagPath {
+            switch self {
+            case .deletion, .move, .merge, .mergeIntoIt, .pin: "人物|家人"
+            case .style, .newTag: "朋友"
+            }
+        }
+    }
+
+    @Test(arguments: Late.allCases)
+    func LIBRARY_28_1_refusesEveryChangeThatNamesSomethingGone(late: Late) throws {
+        try writeTagList(tags: ["人物|家人", "人物|同事", "朋友|阿明"], categories: ["私人"])
+        var first = try folder.library(as: macBook)
+        var second = try folder.library(as: iPhone)
+        try first.editTagList(at: at("09:00")) { tags in
+            try tags.delete("人物|家人")
+            try tags.delete("朋友")
+        }
+        let files = folder.allFiles
+
+        #expect(throws: TagListError.notInTagList(late.gone)) {
+            try second.editTagList(at: at("09:10")) { try late.change(&$0) }
+        }
+
+        #expect(folder.allFiles == files)
+        #expect(second.tagList.tags == ["人物|同事"])
+        #expect(Set(second.tagList.categories) == ["私人", "人物"])
+        #expect(second.tagList.pins == first.tagList.pins)
     }
 
     enum Naming: CaseIterable, Sendable {

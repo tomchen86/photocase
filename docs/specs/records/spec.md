@@ -508,6 +508,11 @@ WHEN a library is brought up to date, the core SHALL take each record of every c
 - **WHEN** a log holds a change that gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, the rating 3 at 09:00, the tag file holds only the record of `清水寺.jpg`, a file that is missing, which states the `size` 1200 and has the rating 5, changed at 10:00, and the library is brought up to date
 - **THEN** the record of `旅行/IMG_0001.jpg` has the rating 5 and the time 10:00, and the tag file holds no other record
 
+#### Scenario: a file that was renamed and renamed back without a change
+
+- **WHEN** a photo `旅行/IMG_0001.jpg` gets the rating 3 at 09:00, the file is renamed to `清水寺.jpg`, the library is brought up to date, the file gets its old name back, and the library is brought up to date again
+- **THEN** the tag file holds one record, that of `IMG_0001.jpg`, with the rating 3 and the time 09:00
+
 #### Scenario: a file that was moved to another folder and back
 
 - **WHEN** a log holds a change that gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, the rating 3 at 09:00, `旅行` has no tag file, `京都/_photocase.json` holds a record of `IMG_0001.jpg`, a file that is missing there, which states the `size` 1200 and has the rating 5, changed at 10:00, and the library is brought up to date

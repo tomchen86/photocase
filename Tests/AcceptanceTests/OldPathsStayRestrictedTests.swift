@@ -84,15 +84,37 @@ import Testing
         try folder.expectRestricted(["分級|限制級"], in: library)
     }
 
-    @Test func LIBRARY_24_1_keepsTheOldNameOfACategoryThatHoldsNothing() throws {
-        // A photo may have a tag in the category that the tag list does not have.
-        var library = try makeLibrary(tags: [], categories: ["私人"], restricted: ["私人"])
+    @Test(arguments: [false, true])
+    func LIBRARY_24_1_keepsTheOldNameOfARenamedCategory(holdingATag: Bool) throws {
+        // Whatever the category holds, a photo may have a tag in it that the tag list does not have.
+        var library = try makeLibrary(
+            tags: holdingATag ? ["私人|家人"] : [], categories: ["私人"], restricted: ["私人"])
         try folder.write("not json", to: "旅行/_photocase.json")
 
         try library.editTagList(at: at("09:00")) { try $0.rename("私人", to: "不公開") }
 
         #expect(library.tagList.categories == ["不公開"])
         try folder.expectRestricted(["不公開", "私人"], in: library)
+        try library.bringUpToDate()
+        try folder.expectRestricted(["不公開", "私人"], in: library)
+    }
+
+    @Test func LIBRARY_24_1_keepsThePathFromBeforeASaveThatChangesATagTwice() throws {
+        var library = try makeLibrary(tags: ["分級|限制級"], categories: ["其他"], restricted: ["分級|限制級"])
+        try folder.write("not json", to: "旅行/_photocase.json")
+
+        try library.editTagList(at: at("09:00")) { tags in
+            try tags.rename("分級|限制級", to: "R18")
+            try tags.move("分級|R18", to: "其他")
+        }
+
+        // No photo can have the path between the two changes, so nothing is said about that one.
+        let expected: Set<TagPath> = ["其他|R18", "分級|限制級"]
+        #expect(expected.isSubset(of: library.rules.restrictedTags))
+        try library.bringUpToDate()
+        for library in [library, try folder.library()] {
+            #expect(expected.isSubset(of: library.rules.restrictedTags))
+        }
     }
 
     @Test func LIBRARY_24_1_keepsTheOldNameOfATagThatAnotherDeviceRestricted() throws {

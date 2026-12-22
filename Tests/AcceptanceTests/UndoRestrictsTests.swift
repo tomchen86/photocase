@@ -198,4 +198,23 @@ import Testing
         #expect(try tags(library) == ["分級|R18"])
         try folder.expectRestricted(["分級|R18"], in: library)
     }
+
+    @Test func LIBRARY_25_1_restrictsOnlyTheTagsThatRecordsGetBack() throws {
+        try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
+        var library = try makeLibrary(
+            tags: ["分級|限制級", "人物|家人"], restricted: ["分級|限制級", "人物|家人"], photo: ["分級|限制級"])
+        try library.set("旅行/IMG_0002.jpg", at: at("08:40")) { $0.tags = ["人物|家人"] }
+        let id = try change(&library) { tags in
+            try tags.rename("分級|限制級", to: "R18")
+            try tags.rename("人物|家人", to: "親人")
+        }
+        try library.set("旅行/IMG_0001.jpg", at: at("09:30")) { $0.rating = 5 }
+
+        let report = try library.undo(id, at: at("10:00"))
+
+        #expect(report.left == ["旅行/IMG_0001.jpg"])
+        #expect(try tags(library) == ["分級|R18"])
+        #expect(try library.values(of: "旅行/IMG_0002.jpg")?.tags == ["人物|家人"])
+        try folder.expectRestricted(["分級|R18", "人物|親人", "人物|家人"], in: library)
+    }
 }
