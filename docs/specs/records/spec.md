@@ -4,7 +4,7 @@
 
 What is recorded for each photo, its tags, title, description, rating, and source, in the tag file of its folder: how a record is changed, how the changes of two devices meet, what each device's log is for, and how a record follows its file and the tag list.
 
-A photo here is any file under the library's folder, at any depth, other than the library's own files (the folder `_photocase` with what it holds, and every tag file), a file whose name ends in `.xmp`, in any case, and a file or a folder whose name starts with `.`, with everything inside such a folder. A photo is named by its path from the library's folder, with `/` between the names: `旅行/京都/IMG_0001.jpg`. A name is a file's when it is written as the folder lists the file, canonical equivalence aside: a name that differs in case is another name, also on a volume that ignores case.
+A photo here is any file under the library's folder, at any depth, other than the library's own files (the folder `_photocase` with what it holds, and every tag file), a file whose name ends in `.xmp`, in any case, and a file or a folder whose name starts with `.`, with everything inside such a folder. A symbolic link is not a photo, and nothing is looked for behind one. A photo is named by its path from the library's folder, with `/` between the names: `旅行/京都/IMG_0001.jpg`. A name is a file's when it is written as the folder lists the file, canonical equivalence aside: a name that differs in case is another name, also on a volume that ignores case.
 
 A device is one install of the app or of the tool.
 

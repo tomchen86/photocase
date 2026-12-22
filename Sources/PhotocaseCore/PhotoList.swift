@@ -1,0 +1,255 @@
+import Foundation
+
+// The photo list of a library (`docs/specs/photo-list/spec.md`).
+
+/// Everything in a library, as the last refresh found it.
+public struct PhotoList: Equatable, Sendable {
+    /// The items, each once.
+    public var items: [PhotoItem]
+
+    public init(items: [PhotoItem] = []) {
+        self.items = items
+    }
+
+    /// The items at the top of the library, in no folder.
+    public var unfiled: [PhotoItem] { [] }
+
+    /// The items without tags.
+    public var untagged: [PhotoItem] { [] }
+
+    /// The library's folder, with the folders that hold items inside it.
+    public var folders: FolderCount { FolderCount(path: "", own: 0, total: 0, folders: []) }
+}
+
+/// A folder of a library, with how many items it holds.
+public struct FolderCount: Equatable, Sendable {
+    /// The path from the library's folder. Empty for the library's folder.
+    public var path: String
+    /// The number of items in the folder itself.
+    public var own: Int
+    /// The number of items in the folder and in every folder inside it.
+    public var total: Int
+    /// The folders in this one that hold an item at any depth.
+    public var folders: [FolderCount]
+
+    public init(path: String, own: Int, total: Int, folders: [FolderCount]) {
+        self.path = path
+        self.own = own
+        self.total = total
+        self.folders = folders
+    }
+}
+
+/// One photo or video, with the files that belong to it.
+public struct PhotoItem: Equatable, Sendable {
+    /// The main file: the one that is shown, and whose record is the item's.
+    public var photo: PhotoPath
+    /// The names of all files of the item, the main file's among them. They are in the main file's folder.
+    public var files: [String]
+    public var kind: PhotoKind
+    /// The main file's format, such as `jpg`.
+    public var format: String
+    /// The main file's size in bytes.
+    public var size: Int
+    /// Whether the main file was read, and if not, why.
+    public var contents: ItemContents
+    /// When the photo was taken, or nil while the main file is pending.
+    public var taken: DateTaken?
+    /// The width in pixels as the photo is shown, or nil where it could not be read.
+    public var width: Int?
+    /// The height in pixels as the photo is shown, or nil where it could not be read.
+    public var height: Int?
+    /// How long a video is, in seconds, or nil.
+    public var duration: Double?
+    /// The maker and the model of the camera, or nil.
+    public var camera: String?
+    /// Where the photo was taken, or nil.
+    public var place: Coordinates?
+    /// Whether the system of this device plays a video. Nil for a photo, and while the main file is pending.
+    public var playback: Playback?
+    /// What the main file's record holds.
+    public var record: ItemRecord
+
+    public init(
+        photo: PhotoPath,
+        files: [String],
+        kind: PhotoKind,
+        format: String,
+        size: Int,
+        contents: ItemContents,
+        taken: DateTaken? = nil,
+        width: Int? = nil,
+        height: Int? = nil,
+        duration: Double? = nil,
+        camera: String? = nil,
+        place: Coordinates? = nil,
+        playback: Playback? = nil,
+        record: ItemRecord = .none
+    ) {
+        self.photo = photo
+        self.files = files
+        self.kind = kind
+        self.format = format
+        self.size = size
+        self.contents = contents
+        self.taken = taken
+        self.width = width
+        self.height = height
+        self.duration = duration
+        self.camera = camera
+        self.place = place
+        self.playback = playback
+        self.record = record
+    }
+}
+
+public enum PhotoKind: String, Sendable, CaseIterable {
+    case photo, animated, video, raw
+}
+
+/// Whether an item's main file was read, and if not, why.
+public enum ItemContents: Equatable, Sendable {
+    case read
+    /// The file is in a cloud drive and not downloaded.
+    case pending
+    /// The system cannot open files of this format.
+    case unsupportedFormat
+    /// The system opens files of this format, and not this one.
+    case damaged
+}
+
+/// Whether the system plays a video.
+public enum Playback: Equatable, Sendable {
+    case plays
+    /// The system cannot open files of this format.
+    case unsupportedFormat
+    /// The system opens the file and cannot decode the video in it. `codec` is the four characters that the file
+    /// names it by, such as `vp09`.
+    case unsupportedCodec(String)
+    /// The system opens files of this format, and not this one.
+    case damaged
+}
+
+/// What an item's record holds.
+public enum ItemRecord: Equatable, Sendable {
+    /// The photo has no record.
+    case none
+    case values(RecordValues)
+    /// The folder's tag file cannot be read, so nobody knows what is recorded.
+    case unreadable
+}
+
+/// When a photo was taken, and what says so.
+public struct DateTaken: Equatable, Sendable {
+    public enum Source: Equatable, Sendable {
+        /// The date is written in the photo or the video.
+        case photo
+        /// The date is the file's modification time.
+        case file
+    }
+
+    public var time: LocalTime
+    public var source: Source
+
+    public init(time: LocalTime, source: Source) {
+        self.time = time
+        self.source = source
+    }
+}
+
+/// A day and a time as a clock on the wall shows them, without a time zone.
+public struct LocalTime: Hashable, Sendable {
+    public var year: Int
+    public var month: Int
+    public var day: Int
+    public var hour: Int
+    public var minute: Int
+    public var second: Int
+
+    public init(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int) {
+        self.year = year
+        self.month = month
+        self.day = day
+        self.hour = hour
+        self.minute = minute
+        self.second = second
+    }
+}
+
+/// A place on the earth, in degrees. South and west are negative.
+public struct Coordinates: Equatable, Sendable {
+    public var latitude: Double
+    public var longitude: Double
+
+    public init(latitude: Double, longitude: Double) {
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+}
+
+/// How far a refresh is.
+public struct RefreshProgress: Equatable, Sendable {
+    /// How many items are done.
+    public var done: Int
+    /// How many items there are.
+    public var total: Int
+
+    public init(done: Int, total: Int) {
+        self.done = done
+        self.total = total
+    }
+}
+
+/// What a refresh gives.
+public struct RefreshReport: Equatable, Sendable {
+    public var list: PhotoList
+    /// What bringing the library up to date could not settle.
+    public var upToDate: UpToDateReport
+
+    public init(list: PhotoList, upToDate: UpToDateReport) {
+        self.list = list
+        self.upToDate = upToDate
+    }
+}
+
+/// One refresh that watching a library made: the library as its files hold it then, and what the refresh gave.
+public struct WatchedRefresh: Sendable {
+    public var library: Library
+    public var report: RefreshReport
+
+    public init(library: Library, report: RefreshReport) {
+        self.library = library
+        self.report = report
+    }
+}
+
+extension Library {
+    /// Brings the library up to date, builds the photo list and the thumbnails, and keeps both in the cache.
+    /// Afterwards this library has the rules and the tag list that its files hold. `progress` is called when the
+    /// items are found and after each of them, one call at a time.
+    @discardableResult
+    public mutating func refresh(progress: (@Sendable (RefreshProgress) -> Void)? = nil) async throws -> RefreshReport {
+        RefreshReport(list: PhotoList(), upToDate: UpToDateReport())
+    }
+
+    /// The photo list of the last refresh, as the cache holds it, or nil when the cache has none that the core can
+    /// read. Reads no photo.
+    public func photoList() throws -> PhotoList? {
+        nil
+    }
+
+    /// The JPEG file with an item's thumbnail, or nil when the item has none.
+    public func thumbnail(of item: PhotoItem) -> URL? {
+        nil
+    }
+
+    #if os(macOS)
+        /// Refreshes the library once, and again after its files changed, until the task that iterates ends. A refresh
+        /// that failed is given as its error, and the watching goes on. `progress` is told about each refresh.
+        public func watch(progress: (@Sendable (RefreshProgress) -> Void)? = nil)
+            -> AsyncStream<Result<WatchedRefresh, any Error>>
+        {
+            AsyncStream { $0.finish() }
+        }
+    #endif
+}
