@@ -37,7 +37,7 @@ public struct PhotoList: Equatable, Sendable {
             }
         }
         func count(_ path: String) -> FolderCount {
-            let folders = (inside[path] ?? []).sorted().map(count)
+            let folders = (inside[path] ?? []).inOrder.map(count)
             let own = own[path] ?? 0
             return FolderCount(
                 path: path, own: own, total: folders.reduce(own) { $0 + $1.total }, folders: folders)

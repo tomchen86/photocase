@@ -108,7 +108,7 @@ struct ItemFiles: Sendable {
             name[..<(name.lastIndex(of: ".") ?? name.endIndex)]
         }
         return groups.values.flatMap { names -> [ItemFiles] in
-            let names = names.sorted()
+            let names = names.inOrder
             func members(_ family: PhotoFormat.Family) -> [String] {
                 names.filter { PhotoFormat(filename: $0)?.family == family }
             }
@@ -119,7 +119,8 @@ struct ItemFiles: Sendable {
                 default: 2
                 }
             }
-            let photos = members(.photo).sorted { (rank($0), $0) < (rank($1), $1) }
+            let all = members(.photo)
+            let photos = (0...2).flatMap { wanted in all.filter { rank($0) == wanted } }
             if let first = photos.first {
                 let others = photos.dropFirst()
                 return [ItemFiles(folder: folder, files: names.filter { !others.contains($0) }, candidates: [first])]

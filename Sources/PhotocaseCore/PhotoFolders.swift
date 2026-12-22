@@ -128,7 +128,9 @@ struct PhotoFolders {
             }
 
             for file in files {
-                let name = file.lastPathComponent
+                var name = file.lastPathComponent
+                // Swift orders names wrongly where the system's own strings are among them.
+                name.makeContiguousUTF8()
                 guard !name.hasPrefix("."), name != TagFile.name else { continue }
                 let info = try file.resourceValues(forKeys: keys)
                 guard info.isSymbolicLink != true else { continue }

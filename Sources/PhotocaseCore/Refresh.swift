@@ -98,15 +98,15 @@ private struct MainFile {
 extension StoredPhotoList {
     fileprivate init(items: [MainFile], files: KnownFiles, records: PhotoFolders) {
         let items = Dictionary(grouping: items, by: \.photo.folder)
-        folders = files.folders.sorted { $0.key < $1.key }.map { path, files in
+        folders = files.folders.inOrder(of: \.key).map { path, files in
             Folder(
                 path: path,
-                files: files.sorted { $0.key < $1.key }.map { name, file in
+                files: files.inOrder(of: \.key).map { name, file in
                     File(
                         name: name, size: file.stamp.size, modified: file.stamp.modified,
                         known: file.known == FileKnowledge() ? nil : file.known)
                 },
-                items: (items[path] ?? []).sorted { $0.photo.filename < $1.photo.filename }.map { item in
+                items: (items[path] ?? []).inOrder(of: \.photo.filename).map { item in
                     Item(item, tags: records.folders[path]?.tags)
                 })
         }

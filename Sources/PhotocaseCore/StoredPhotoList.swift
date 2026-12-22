@@ -37,7 +37,7 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var recordIsUnreadable: Bool?
         var otherTags: [String]?
 
-        var files: [String] { ((others ?? []) + [main]).sorted() }
+        var files: [String] { ((others ?? []) + [main]).inOrder }
     }
 
     /// What a record holds. Nil is an empty value.
