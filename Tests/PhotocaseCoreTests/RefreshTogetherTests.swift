@@ -87,13 +87,14 @@ import Testing
     }
 
     /// Refreshes the library, and changes it with `meanwhile` once its one photo was read, when only the records and
-    /// the rules are still to be read. Gives the tags of the photo and the library's restricted tags.
-    func refreshed(_ meanwhile: @escaping @Sendable () throws -> Void) async throws -> (
+    /// the rules are still to be read, or, after 0, once the logs and the tag files were read, and not yet the settings.
+    /// Gives the tags of the photo and the library's restricted tags.
+    func refreshed(after done: Int = 1, _ meanwhile: @escaping @Sendable () throws -> Void) async throws -> (
         tags: [TagPath], library: Library
     ) {
         var library = try Library.open(root)
         let report = try await library.refresh {
-            guard $0.done == 1 else { return }
+            guard $0.done == done else { return }
             do { try meanwhile() } catch { Issue.record(error) }
         }
         guard case .values(let values)? = report.list.items.first?.record else { return ([], library) }
@@ -201,6 +202,28 @@ import Testing
         }
         #expect(tags == [Self.old])
         #expect(Set(library.rules.restrictedTags) == [Self.old, "分級|R18"])
+    }
+
+    /// The same in a library from a template, where only the settings say that the tag is restricted. The app writes the
+    /// new ones before the refresh reads them, and after it read the logs.
+    @Test func keepsTheOldNameRestrictedThatOnlyTheSettingsHad() async throws {
+        try library(restricting: [])
+        var library = try Library.open(root)
+        var rules = library.rules
+        rules.restrictedTags = [Self.old]
+        try library.save(rules)
+        let app = try Library.open(root, as: Device(id: UUID().uuidString.lowercased(), name: "app"))
+        let tagFile = file(TagFile.name)
+        let (tags, refreshed) = try await refreshed(after: 0) {
+            var app = app
+            let before = try Data(contentsOf: tagFile)
+            var tagList = app.tagList
+            _ = try tagList.rename(Self.old, to: "R18")
+            try app.save(tagList)
+            try before.write(to: tagFile)
+        }
+        #expect(tags == [Self.old])
+        #expect(Set(refreshed.rules.restrictedTags) == [Self.old, "分級|R18"])
     }
 
     /// A photo without its records could show what its restricted tags hide.

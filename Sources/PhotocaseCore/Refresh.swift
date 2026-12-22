@@ -74,8 +74,9 @@ extension Library {
     /// just read. What is not there or cannot be read stays as it was.
     ///
     /// A tag that was restricted stays so unless a log says that it no longer is: the drive can have put older settings
-    /// here. It also stays while a record still has it that the same change takes it from. A rename writes the log,
-    /// then the settings, and then the tag files, so that `tags` can still have the old name.
+    /// here. One that a change meanwhile takes from the restricted tags and from records is restricted while a record
+    /// still has it. A rename writes the log, then the settings, and then the tag files, so that `tags` can still have
+    /// the old name where this library already has the new one alone.
     private mutating func readRulesAgain(after tags: [String: TagFile], since before: DeviceLogs) {
         var restricted = rules.restrictedTags
         let known = Set(before.lines.map(\.id))
@@ -93,8 +94,9 @@ extension Library {
         for (line, change) in changes.sorted(by: { $0.1.changed < $1.1.changed }) {
             let isUnderWay = !known.contains(line.id) && !line.records.isEmpty
             let removed = Set(change.removed.map(\.key))
-            restricted.removeAll { tag in
-                removed.contains(tag.key) && !(isUnderWay && used.contains { $0.starts(with: tag.key) })
+            restricted.removeAll { removed.contains($0.key) }
+            if isUnderWay {
+                restricted += change.removed.filter { tag in used.contains { $0.starts(with: tag.key) } }
             }
             restricted += change.added
         }
