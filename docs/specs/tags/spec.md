@@ -95,6 +95,11 @@ The core SHALL treat two names as the same name when they are equal after each f
 - **THEN** `頭髮` and `頭發` are the same name, and each is the same name as `头发`, because `髮` and `發` are both `发` in Simplified Chinese
 - **AND** `之後` and `之后` are the same name, as are `皇后` and `皇後`
 
+#### Scenario: each character for itself
+
+- **WHEN** two names are compared
+- **THEN** `銀髮` and `银发` are the same name, as are `著作` and `着作`, and `乾坤` and `干坤`, because the characters beside one do not change its Simplified form
+
 #### Scenario: different names
 
 - **WHEN** two names are compared

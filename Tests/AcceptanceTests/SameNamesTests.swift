@@ -23,6 +23,12 @@ import Testing
         #expect(TagList.isSameName(other, one))
     }
 
+    @Test(arguments: [("銀髮", "银发"), ("著作", "着作"), ("乾坤", "干坤")])
+    func TAGS_5_1_comparesEachCharacterForItself(one: String, other: String) {
+        #expect(TagList.isSameName(one, other))
+        #expect(TagList.isSameName(other, one))
+    }
+
     @Test(arguments: [
         ("Pokémon", "Pokemon"),
         ("ミク", "みく"),
