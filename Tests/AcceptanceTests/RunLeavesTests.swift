@@ -90,6 +90,33 @@ import Testing
         #expect(report.left == [LeftItem(photo: "IMG_0002.jpg", reason: .changed)])
     }
 
+    @Test(arguments: [Change.removed, .replaced, .touched])
+    func ORGANIZE_9_1_givesAPhotoThatStaysItsValuesUnlessItIsGoneOrHasAnotherSize(change: Change) async throws {
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+        try folder.photo("封面.png", bytes: 700, modified: utc("2026-08-14T15:30:05.000Z"))
+        let folder = folder
+        let other = Meanwhile(before: { $0.moves("IMG_0001.jpg") }) {
+            switch change {
+            case .removed: try folder.remove("封面.png")
+            case .replaced: try folder.photo("封面.png", bytes: 77, modified: utc("2026-08-14T15:30:05.000Z"))
+            default: try folder.setModified("封面.png", utc("2026-09-01T08:00:00.000Z"))
+            }
+        }
+
+        let report = try await folder.organize(
+            toTravel("IMG_0001.jpg") + [["path": "封面.png", "title": "封面"]], onStep: { other.add($0) })
+
+        #expect(other.happened)
+        var expected = ["旅行/IMG_0001.jpg": RecordValues(rating: 5)]
+        expected["封面.png"] = change == .touched ? RecordValues(title: "封面") : nil
+        for _ in 1...2 {
+            #expect(try folder.allValues() == expected)
+            // It stays so when the logs are applied.
+            try folder.bringUpToDate()
+        }
+        #expect(report.left == (change == .touched ? [] : [LeftItem(photo: "封面.png", reason: .changed)]))
+    }
+
     @Test(arguments: ["IMG_0001.HEIC", "IMG_0001.MOV"])
     func ORGANIZE_9_1_replacesNoFileThatTakesThePlace(name: String) async throws {
         try addLivePhoto()
@@ -166,16 +193,18 @@ import Testing
         #expect(report.left == [LeftItem(photo: "IMG_0001.jpg", reason: .failed)])
     }
 
-    @Test func ORGANIZE_9_1_putsAPhotoBackWhoseRecordCannotBeWritten() async throws {
+    /// The record goes into the tag file of the new folder first, and then out of that of the old one.
+    @Test(arguments: ["旅行", "匯入"])
+    func ORGANIZE_9_1_putsAPhotoBackWhoseRecordCannotBeWritten(locked: String) async throws {
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200)
         try folder.photo("旅行/a.jpg", bytes: 700)
         try folder.library().set("匯入/IMG_0001.jpg", at: at("08:00")) { $0.title = "清水寺" }
         try folder.library().set("旅行/a.jpg", at: at("08:00")) { $0.title = "夜景" }
         let (folder, before) = (folder, folder.photoFiles)
         let other = Meanwhile(before: { $0.moves("匯入/IMG_0001.jpg") }) {
-            try folder.setLocked("旅行/_photocase.json", true)
+            try folder.setLocked(locked + "/_photocase.json", true)
         }
-        defer { try? folder.setLocked("旅行/_photocase.json", false) }
+        defer { try? folder.setLocked(locked + "/_photocase.json", false) }
 
         let report = try await folder.organize(toTravel("匯入/IMG_0001.jpg"), onStep: { other.add($0) })
 

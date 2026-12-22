@@ -6,7 +6,7 @@ How an agent organizes the photos of a library through the command-line tool: wh
 
 An item, its main file, and the files that belong to it are those of the photo list (PHOTOLIST-7.1 to PHOTOLIST-9.1). An item's name is the filename of its main file up to the last `.`, which all its files share. A folder is written as its path from the library's folder, with `/` between the names, and the library's folder itself as an empty text. A photo is named by its path as `docs/specs/records/spec.md` has it, in the case in which its folder lists it. Whether something else has a name already is asked less strictly: there, two names of files or folders are the same when they differ only in case or in how their characters are composed, on every volume.
 
-A plan is a JSON object whose `items` are objects, each about one item. A run is what the core does with a plan, from the check to the last folder. An item's turn is the moment at which the run comes to it. A run that moves no file is a change like any other, in the log and when it is undone (RECORDS-15.1, RECORDS-20.1, RECORDS-21.1).
+A plan is a JSON object whose `items` are objects, each about one item. A run is what the core does with a plan, from the check to the last folder. An item's turn is the moment at which the run comes to it. A run that moves no file is a change like any other, in the log and when it is undone (RECORDS-15.2, RECORDS-20.1, RECORDS-21.1).
 
 A name is taken in a folder when one of these has it there:
 
@@ -268,13 +268,18 @@ The core SHALL write in a name that it makes by the filename rule a space in the
 
 ### Requirement: ORGANIZE-9.1 What changed since the check is left
 
-IF, at an item's turn, a file of it has come or gone since the plan was checked, or has another size or modification time, its record has other values or another time, something has the name that one of its files would get, or a file, a record, or the folder cannot be moved, written, or made, THEN the core SHALL leave the whole item as it is then, with every file at its old place, SHALL do the other items, and SHALL say at the end which items it left and why.
+IF, at an item's turn, its record has other values or another time than when the plan was checked, its main file is gone or has another size, or, where the run moves the item, a file of it has come or gone since, or has another size or modification time, something has the name that one of its files would get, or a file, a record, or the folder cannot be moved, written, or made, THEN the core SHALL leave the whole item as it is then, with every file at its old place, SHALL do the other items, and SHALL say at the end which items it left and why.
 
 #### Scenario: a photo that is gone, or changed
 
 - **WHEN** a plan moves `IMG_0001.jpg`, `IMG_0002.jpg`, and `IMG_0003.jpg` to `旅行` and gives each the rating 5, and once the run has begun, `IMG_0002.jpg` is removed, is replaced by a file of another size, gets another modification time, or gets an `IMG_0002.mov` beside it
 - **THEN** the other two photos are in `旅行` with the rating 5
 - **AND** `旅行` holds no `IMG_0002.jpg`, what is at its old place is as the other program left it, and the core reports `IMG_0002.jpg`
+
+#### Scenario: a photo that the run does not move
+
+- **WHEN** a plan moves `IMG_0001.jpg` to `旅行` and gives `封面.png` the title `封面` where it is, and once the run has begun, `封面.png` is removed, is replaced by a file of another size, or gets another modification time
+- **THEN** in the first two cases it gets no record and the core reports it, and in the third it has the title
 
 #### Scenario: a file that takes the place
 
@@ -295,6 +300,11 @@ IF, at an item's turn, a file of it has come or gone since the plan was checked,
 
 - **WHEN** a plan moves `IMG_0001.jpg` to `唯讀`, in which nothing can be written, and `IMG_0002.jpg` to `旅行`
 - **THEN** `IMG_0001.jpg` is at its old place with its record, `旅行/IMG_0002.jpg` is done, and the core reports `IMG_0001.jpg`
+
+#### Scenario: a tag file that cannot be written
+
+- **WHEN** a plan moves `匯入/IMG_0001.jpg`, which has a record, to `旅行`, and once the run has begun, the tag file of `旅行`, or that of `匯入`, is locked in Finder
+- **THEN** the photo is at its old place with its record, the tag file of `旅行` holds nothing of it, and the core reports it
 
 ### Requirement: ORGANIZE-10.1 A folder that a run empties goes
 

@@ -140,14 +140,20 @@ public struct LoggedRecord: Equatable, Sendable {
     /// The size of the photo's file at the time of the change, or nil where the file was missing and its record
     /// stated none.
     public var size: Int?
+    /// When the photo's file was last modified, cut to whole seconds, or nil where the file was missing or the log
+    /// does not say.
+    public var modified: Date?
     /// The time the change gave the record.
     public var changed: Date
     public var before: RecordValues
     public var after: RecordValues
 
-    public init(photo: PhotoPath, size: Int?, changed: Date, before: RecordValues, after: RecordValues) {
+    public init(
+        photo: PhotoPath, size: Int?, modified: Date? = nil, changed: Date, before: RecordValues, after: RecordValues
+    ) {
         self.photo = photo
         self.size = size
+        self.modified = modified
         self.changed = changed
         self.before = before
         self.after = after

@@ -109,10 +109,11 @@ func looseJSONText(_ value: Any) -> String {
     return text + "\n  \n"
 }
 
-/// One entry of a log line's `records`, written by hand. Without `before`, the entry states none.
+/// One entry of a log line's `records`, written by hand. Without `modified` or `before`, the entry states none.
 func logged(
     _ photo: PhotoPath,
     size: Int,
+    modified: Date? = nil,
     changed: Date,
     before: [String: Any]? = [:],
     after: [String: Any]
@@ -120,6 +121,9 @@ func logged(
     var entry: [String: Any] = [
         "folder": photo.folder, "filename": photo.filename, "size": size, "changed": stamp(changed), "after": after,
     ]
+    if let modified {
+        entry["modified"] = stamp(modified)
+    }
     if let before {
         entry["before"] = before
     }

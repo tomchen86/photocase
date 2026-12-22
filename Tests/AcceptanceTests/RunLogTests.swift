@@ -61,6 +61,7 @@ import Testing
         #expect(entry["folder"] as? String == "旅行")
         #expect(entry["filename"] as? String == "海邊.HEIC")
         #expect(number(entry, "size") == 1200)
+        #expect(entry["modified"] as? String == "2026-08-14T15:30:05.000Z")
         #expect(entry["changed"] as? String == "2026-12-20T10:00:00.000Z")
         #expect(tagTexts(entry["before"]) == ["地點|京都"])
         #expect(number(entry["before"], "rating") ?? 0 == 0)
@@ -297,8 +298,8 @@ import Testing
                     id: "bbbbbbbb-0000-4000-8000-000000000001", time: at("10:30"),
                     [
                         logged(
-                            "匯入/IMG_0001.jpg", size: 1200, changed: at("10:30"), before: ["tags": ["地點|京都"]],
-                            after: title)
+                            "匯入/IMG_0001.jpg", size: 1200, modified: shot, changed: at("10:30"),
+                            before: ["tags": ["地點|京都"]], after: title)
                     ])
             ])
 
