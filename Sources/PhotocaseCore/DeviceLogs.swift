@@ -90,6 +90,17 @@ struct DeviceLogs {
         return try now == sizes ? self : DeviceLogs(in: library)
     }
 
+    /// Only the lines that came to them since `before` was read.
+    func since(_ before: DeviceLogs) -> DeviceLogs {
+        var result = self
+        result.lines = []
+        if lines.count > before.lines.count {
+            let known = Set(before.lines.map(\.id))
+            result.lines = lines.filter { !known.contains($0.id) }
+        }
+        return result
+    }
+
     /// Every log, in the order of the devices' identifiers and then of the days.
     private static func files(in library: Library) throws -> [(device: String, path: String, url: URL)] {
         let root = try library.metadataURL(directory)

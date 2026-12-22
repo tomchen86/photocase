@@ -75,23 +75,24 @@ extension Library {
     /// just read. What is not there or cannot be read stays as it was.
     ///
     /// A tag that was restricted stays so unless a log says that it no longer is: the drive can have put older settings
-    /// here. It stays even then while a record has it that a line since `before` gives another name: the tag file of
-    /// another device can come after its log.
+    /// here. A tag that a record still has, and that lines since `before` gave another name, is restricted while that
+    /// name is: the tag file of another device can come after its log.
     private mutating func readRulesAgain(after tags: [String: TagFile], since before: DeviceLogs) {
         let last = rules.restrictedTags
         if let object = try? readObject(Self.tagListFile), let now = try? TagList(json: object) { tagList = now }
         if let object = try? readObject(Self.settingsFile), let now = try? Settings(json: object) { rules = now.rules }
-        let restricted = rules.restrictedTags + last.without(rules.restrictedTags)
-        rules.restrictedTags = restricted
+        rules.restrictedTags += last.without(rules.restrictedTags)
         guard let logs = try? before.current(in: self) else { return }
         rules.restrictedTags = rules.restrictedTags(after: logs)
 
-        let known = Set(before.lines.map(\.id))
-        let renamed = TagSet(logs.lines.filter { !known.contains($0.id) }.flatMap(\.tagChanges).map(\.from))
-        lazy var left = tags.values.flatMap { file in file.names.flatMap { file[$0]?.record.values.tags ?? [] } }
-            .filter(renamed.contains)
-        rules.restrictedTags += restricted.without(rules.restrictedTags)
-            .filter { left.contains(where: TagSet([$0]).covers) }
+        let since = logs.since(before)
+        let (names, restricted) = (TagNames(since), TagSet(rules.restrictedTags))
+        let older = since.lines.flatMap(\.tagChanges).map(\.from).distinct.filter { tag in
+            !restricted.covers(tag) && names.replacements(of: tag).contains(where: restricted.covers)
+        }
+        guard !older.isEmpty else { return }
+        let left = TagSet(tags.values.flatMap { file in file.names.flatMap { file[$0]?.record.values.tags ?? [] } })
+        rules.restrictedTags += older.filter(left.contains)
     }
 
     /// Finds the main file of each item, and reads what is not known yet, a few files at a time.

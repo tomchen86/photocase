@@ -246,29 +246,46 @@ import Testing
         #expect(library.rules.restrictedTags == [Self.old, "分級|R18"])
     }
 
-    /// Another device renamed the tag, and a person took its old name off there. The log arrives while the refresh runs,
-    /// with the settings or without them, and before the tag file.
-    @Test(arguments: [false, true])
-    func keepsTheOldNameThatAnotherDeviceTookOffWhileARecordHasIt(withTheSettings: Bool) async throws {
+    enum Arrival: CaseIterable { case before, withTheLog, later }
+
+    /// Two other devices renamed the tag, one after the other, the second with a clock that is behind. A person took its
+    /// old names off there. The logs arrive while the refresh runs, before or after the library is brought up to date,
+    /// and the tag file does not yet.
+    @Test(arguments: [0, 1], Arrival.allCases)
+    func keepsTheOldNameThatAnotherDeviceTookOffWhileARecordHasIt(after done: Int, settings: Arrival) async throws {
         try library(restricting: [Self.old])
-        let (settings, tagFile) = (file(Library.settingsFile), file(TagFile.name))
-        let (tags, library) = try await refreshed { [root] in
-            let before = (settings: try Data(contentsOf: settings), tagFile: try Data(contentsOf: tagFile))
-            var phone = try Library.open(root, as: Device(id: UUID().uuidString.lowercased(), name: "iPhone"))
-            var tagList = phone.tagList
-            _ = try tagList.rename(Self.old, to: "R18")
-            try phone.save(tagList)
-            var rules = phone.rules
-            rules.restrictedTags = ["分級|R18"]
-            try phone.save(rules)
-            if !withTheSettings { try before.settings.write(to: settings) }
-            try before.tagFile.write(to: tagFile)
+        let (settingsFile, tagFile) = (file(Library.settingsFile), file(TagFile.name))
+        let before = (settings: try Data(contentsOf: settingsFile), tags: try Data(contentsOf: tagFile))
+        let renames: [(id: String, from: TagPath, to: String, clock: Double)] = [
+            ("22222222-2222-4222-8222-222222222222", Self.old, "R18", 0),
+            ("11111111-1111-4111-8111-111111111111", "分級|R18", "成人", -7200),
+        ]
+        try FileManager.default.createDirectory(at: file("_photocase/aside"), withIntermediateDirectories: true)
+        let logs = renames.map { (file("_photocase/logs/\($0.id)"), aside: file("_photocase/aside/\($0.id)")) }
+        for rename in renames {
+            var other = try Library.open(root, as: Device(id: rename.id, name: "other"))
+            var tagList = other.tagList
+            _ = try tagList.rename(rename.from, to: rename.to)
+            try other.save(tagList, at: Date().addingTimeInterval(rename.clock))
+            guard rename.to == "成人" else { continue }
+            var rules = other.rules
+            rules.restrictedTags = ["分級|成人"]
+            try other.save(rules, at: Date().addingTimeInterval(rename.clock))
+        }
+
+        let after = try Data(contentsOf: settingsFile)
+        for (log, aside) in logs { try FileManager.default.moveItem(at: log, to: aside) }
+        if settings != .before { try before.settings.write(to: settingsFile) }
+        try before.tags.write(to: tagFile)
+        let (tags, library) = try await refreshed(after: done) {
+            if settings == .withTheLog { try after.write(to: settingsFile) }
+            for (log, aside) in logs { try FileManager.default.moveItem(at: aside, to: log) }
         }
         #expect(tags == [Self.old])
-        #expect(Set(library.rules.restrictedTags) == [Self.old, "分級|R18"])
-        let (next, after) = try await refreshed {}
-        #expect(next == ["分級|R18"])
-        #expect(after.rules.restrictedTags == next)
+        #expect(Set(library.rules.restrictedTags) == [Self.old, "分級|成人"])
+        let (next, last) = try await refreshed {}
+        #expect(next == ["分級|成人"])
+        #expect(last.rules.restrictedTags == next)
     }
 
     /// A photo without its records could show what its restricted tags hide.

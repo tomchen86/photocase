@@ -99,7 +99,7 @@ struct TagNames {
     }
 
     /// The tags that changes since `time` put in the place of a tag, one after another.
-    func replacements(of tag: TagPath, since time: Date) -> [TagPath] {
+    func replacements(of tag: TagPath, since time: Date = .distantPast) -> [TagPath] {
         reached(from: tag) { $0.tookThePlace && $0.time >= time }
     }
 
