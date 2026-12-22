@@ -1,0 +1,293 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// What a plan can say about an item, and what makes the core refuse a plan.
+@Suite struct PlanTests {
+    let folder: TestFolder
+
+    init() throws {
+        folder = try TestFolder()
+    }
+
+    // MARK: - What a plan says
+
+    @Test func ORGANIZE_1_1_givesAPhotoAFolderAndEveryValue() async throws {
+        try folder.setTags(["地點|美國|加州", "活動|旅行"])
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+
+        try await folder.organize([
+            [
+                "path": "IMG_0001.jpg", "folder": "2026/2026-08 加州海岸旅行", "tags": ["地點|美國|加州", "活動|旅行"],
+                "title": "大蘇爾", "description": "一號公路", "rating": 4, "source": "https://example.com/1",
+            ]
+        ])
+
+        #expect(Set(folder.photoFiles.keys) == ["2026/2026-08 加州海岸旅行/IMG_0001.jpg"])
+        let expected = Record(
+            filename: "IMG_0001.jpg", size: 1200,
+            values: RecordValues(
+                tags: ["地點|美國|加州", "活動|旅行"], title: "大蘇爾", description: "一號公路", rating: 4,
+                source: "https://example.com/1"),
+            changed: at("10:00"))
+        #expect(try folder.allRecords() == ["2026/2026-08 加州海岸旅行/IMG_0001.jpg": expected])
+    }
+
+    /// `旅行/IMG_0001.jpg` with a record in which every value is set.
+    func addPhotoWithEveryValue() throws {
+        try folder.setTags(["地點|京都"])
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try folder.writeTagFile(
+            in: "旅行",
+            [
+                written(
+                    "IMG_0001.jpg", size: 1200, changed: at("08:00"),
+                    [
+                        "tags": ["地點|京都"], "title": "清水寺", "description": "清晨", "rating": 4,
+                        "source": "https://example.com/1",
+                    ])
+            ])
+    }
+
+    @Test func ORGANIZE_1_1_leavesWhatThePlanDoesNotName() async throws {
+        try addPhotoWithEveryValue()
+
+        try await folder.organize([["path": "旅行/IMG_0001.jpg", "rating": 5]])
+
+        let values = RecordValues(
+            tags: ["地點|京都"], title: "清水寺", description: "清晨", rating: 5, source: "https://example.com/1")
+        #expect(try folder.allValues() == ["旅行/IMG_0001.jpg": values])
+        #expect(Set(folder.photoFiles.keys) == ["旅行/IMG_0001.jpg"])
+    }
+
+    @Test func ORGANIZE_1_1_clearsWhatThePlanGivesAsEmpty() async throws {
+        try addPhotoWithEveryValue()
+
+        try await folder.organize([
+            [
+                "path": "旅行/IMG_0001.jpg", "tags": [String](), "title": "", "description": "", "rating": 0,
+                "source": "",
+            ]
+        ])
+
+        #expect(try folder.library().values(of: "旅行/IMG_0001.jpg") == RecordValues())
+    }
+
+    @Test func ORGANIZE_1_1_takesTheTagsAsTheWholeSet() async throws {
+        try folder.setTags(["地點|京都", "人物|家人", "活動|旅行"])
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+        try folder.library().set("IMG_0001.jpg", at: at("08:00")) { $0.tags = ["地點|京都", "人物|家人"] }
+
+        try await folder.organize([["path": "IMG_0001.jpg", "tags": ["活動|旅行", "地點|京都"]]])
+
+        #expect(try folder.library().values(of: "IMG_0001.jpg")?.tags == ["活動|旅行", "地點|京都"])
+    }
+
+    @Test func ORGANIZE_1_1_writesATagAsTheTagListDoes() async throws {
+        try folder.setTags(["類型|Cosplay"])
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+
+        try await folder.organize([["path": "IMG_0001.jpg", "tags": ["类型|ｃｏｓｐｌａｙ"]]])
+
+        #expect(try folder.library().values(of: "IMG_0001.jpg")?.tags == ["類型|Cosplay"])
+    }
+
+    @Test func ORGANIZE_1_1_keepsATagOfThePhotoThatTheTagListDoesNotHave() async throws {
+        try folder.setTags(["地點|京都"])
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+        try folder.library().set("IMG_0001.jpg", at: at("08:00")) { $0.tags = ["海邊"] }
+
+        try await folder.organize([["path": "IMG_0001.jpg", "tags": ["海邊", "地點|京都"]]])
+
+        #expect(try folder.library().values(of: "IMG_0001.jpg")?.tags == ["海邊", "地點|京都"])
+    }
+
+    @Test func ORGANIZE_1_1_writesNothingWhereThePlanChangesNothing() async throws {
+        try addPhotoWithEveryValue()
+        try await folder.refresh()
+        let (files, numbers) = (folder.allFiles, folder.fileNumbers)
+
+        let same = try await folder.organize([["path": "旅行/IMG_0001.jpg", "folder": "旅行", "rating": 4]])
+        let empty = try await folder.organize([])
+
+        #expect(same == OrganizingReport() && empty == OrganizingReport())
+        #expect(folder.allFiles == files)
+        #expect(folder.fileNumbers == numbers)
+        #expect(!folder.hasLogs)
+
+        // The same plan with another rating does change the record.
+        let other = try await folder.organize([["path": "旅行/IMG_0001.jpg", "folder": "旅行", "rating": 5]])
+        #expect(other.run?.records.count == 1)
+    }
+
+    // MARK: - Mistakes
+
+    /// A plan with one mistake, and what the core has to say about it.
+    struct Mistake: Sendable, CustomTestStringConvertible {
+        var plan: String
+        var item: Int?
+        var path: String?
+        var field: String?
+        /// What the explanation has to name.
+        var names: [String]
+
+        var testDescription: String { plan }
+
+        /// A mistake in the plan itself.
+        init(plan: String, item: Int? = nil, field: String? = nil) {
+            self.plan = plan
+            self.item = item
+            self.field = field
+            names = []
+        }
+
+        /// A mistake in a field of the only item. `fields` is what the item has beside its `path`.
+        init(_ field: String, path: String? = "IMG_0001.HEIC", _ fields: String = "", names: [String] = []) {
+            let stated = [path.map { #""path": "\#($0)""# }, fields.isEmpty ? nil : fields].compactMap(\.self)
+            plan = #"{"items": [{\#(stated.joined(separator: ", "))}]}"#
+            item = 0
+            self.path = path
+            self.field = field
+            self.names = names
+        }
+    }
+
+    /// The library that every plan with a mistake is given to.
+    func addPhotos() throws {
+        try folder.setTags(["地點|京都"])
+        try folder.photo("IMG_0001.HEIC", bytes: 1200)
+        try folder.photo("IMG_0001.MOV", bytes: 900)
+        try folder.photo("封面.png", bytes: 700)
+        try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
+        try folder.photo(".隱藏/IMG_0004.jpg", bytes: 400)
+        try folder.photo("壞/IMG_0003.jpg", bytes: 300)
+        try folder.write("not json", to: "壞/_photocase.json")
+        try FileManager.default.createSymbolicLink(
+            at: folder.url.appendingPathComponent("捷徑"), withDestinationURL: folder.url.appendingPathComponent("旅行"))
+    }
+
+    /// Runs a plan that the core has to refuse, and returns its mistakes. Expects that nothing changed.
+    func mistakes(in plan: String, sourceLocation: SourceLocation = #_sourceLocation) async throws -> [PlanMistake] {
+        let (contents, files, numbers) = (folder.contents, folder.allFiles, folder.fileNumbers)
+        let error = await #expect(throws: PlanError.self, sourceLocation: sourceLocation) {
+            try await folder.organize(by: Data(plan.utf8))
+        }
+        #expect(folder.contents == contents, sourceLocation: sourceLocation)
+        #expect(folder.allFiles == files, sourceLocation: sourceLocation)
+        #expect(folder.fileNumbers == numbers, sourceLocation: sourceLocation)
+        return error?.mistakes ?? []
+    }
+
+    @Test(arguments: [
+        Mistake(plan: #"{"items": ["#),
+        Mistake(plan: "[]"),
+        Mistake(plan: "{}", field: "items"),
+        Mistake(plan: #"{"items": {}}"#, field: "items"),
+        Mistake(plan: #"{"items": ["IMG_0001.HEIC"]}"#, item: 0),
+        Mistake(plan: #"{"items": [], "note": 1}"#, field: "note"),
+        Mistake("path", path: nil, #""title": "清水寺""#),
+        Mistake("tag", #""tag": "地點|京都""#),
+        Mistake("title", #""title": null"#),
+        Mistake("tags", #""tags": "地點|京都""#),
+        Mistake("rating", #""rating": 2.5"#),
+        Mistake("folder", #""folder": 5"#),
+        Mistake("path", path: "IMG_0009.jpg", names: ["IMG_0009.jpg"]),
+        Mistake("path", path: "旅行", names: ["旅行"]),
+        Mistake("path", path: "../外面.jpg", names: ["../外面.jpg"]),
+        Mistake("path", path: ".隱藏/IMG_0004.jpg", names: [".隱藏/IMG_0004.jpg"]),
+        Mistake("path", path: "壞/IMG_0003.jpg", names: ["壞"]),
+        Mistake("path", path: "IMG_0001.MOV", names: ["IMG_0001.MOV", "IMG_0001.HEIC"]),
+        Mistake("date", #""keywords": "海邊", "date": "2026-02-30""#, names: ["2026-02-30"]),
+        Mistake("date", #""keywords": "海邊", "date": "2026/08/14""#, names: ["2026/08/14"]),
+        Mistake("date", #""date": "昨天""#, names: ["昨天"]),
+        Mistake("tags", #""tags": ["地點|京都", "地點|大阪"]"#, names: ["地點|大阪"]),
+        Mistake("tags", #""tags": ["地點"]"#, names: ["地點"]),
+        Mistake("tags", #""tags": ["地點||京都"]"#, names: ["地點||京都"]),
+        Mistake("tags", #""tags": [""]"#),
+        Mistake("rating", #""rating": -1"#, names: ["-1"]),
+        Mistake("rating", #""rating": 6"#, names: ["6"]),
+    ])
+    func ORGANIZE_2_1_refusesAPlanWithAMistake(mistake: Mistake) async throws {
+        try addPhotos()
+
+        let mistakes = try await mistakes(in: mistake.plan)
+
+        #expect(mistakes.count == 1)
+        let named = try #require(mistakes.first)
+        #expect(named.item == mistake.item)
+        #expect(named.path == mistake.path)
+        #expect(named.field == mistake.field)
+        #expect(mistake.names.allSatisfy { named.explanation.contains($0) }, "\(named.explanation)")
+    }
+
+    @Test(arguments: [
+        "_photocase", "旅行/_PHOTOCASE", ".隱藏", "旅行/.快取", "..", "../外面", "/tmp", "旅行//京都", "旅行/", "捷徑",
+        "捷徑/京都", "封面.png", "壞",
+    ])
+    func ORGANIZE_2_1_refusesAFolderThatCannotHoldPhotos(name: String) async throws {
+        try addPhotos()
+
+        let mistakes = try await mistakes(in: jsonText(["items": [["path": "IMG_0001.HEIC", "folder": name]]]))
+
+        #expect(mistakes.map(\.item) == [0])
+        #expect(mistakes.map(\.path) == ["IMG_0001.HEIC"])
+        #expect(mistakes.map(\.field) == ["folder"])
+        #expect(mistakes.first?.explanation.contains(name) == true)
+        // Nor does a photo that is there already make such a folder a good one.
+        #expect(!folder.contents.contains { $0.hasPrefix("旅行/京都") })
+    }
+
+    @Test func ORGANIZE_2_1_namesEveryMistake() async throws {
+        try addPhotos()
+
+        let mistakes = try await mistakes(
+            in: jsonText([
+                "items": [
+                    ["path": "IMG_0001.HEIC", "rating": 7, "folder": "_photocase"], ["path": "IMG_0009.jpg"],
+                    ["path": "封面.png", "tags": ["地點|大阪"]], ["path": "旅行/IMG_0002.jpg", "rating": 5],
+                ]
+            ]))
+
+        #expect(mistakes.count == 4)
+        #expect(mistakes.map(\.item) == [0, 0, 1, 2])
+        #expect(Set(mistakes.prefix(2).map(\.field)) == ["rating", "folder"])
+        #expect(mistakes.dropFirst(2).map(\.field) == ["path", "tags"])
+        #expect(try folder.library().record(of: "旅行/IMG_0002.jpg") == nil)
+        #expect(!folder.hasLogs)
+    }
+
+    @Test func ORGANIZE_2_1_refusesAPhotoThatIsNamedTwice() async throws {
+        try addPhotos()
+
+        let mistakes = try await mistakes(
+            in: jsonText(["items": [["path": "封面.png", "rating": 4], ["path": "封面.png", "title": "封面"]]]))
+
+        #expect(mistakes.map(\.item) == [1])
+        #expect(mistakes.map(\.path) == ["封面.png"])
+        #expect(mistakes.map(\.field) == ["path"])
+    }
+
+    @Test func ORGANIZE_2_1_asksForADateThatItDoesNotKnow() async throws {
+        try folder.nameBy("{date} {keywords} {original}")
+        try folder.image("IMG_0005.jpg", stating: Stated(original: "2026:08:20 12:00:00"))
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(["IMG_0005.jpg", "2026-08-14 海邊 IMG_0005.jpg"])
+        try folder.markNotRead("IMG_0005.jpg")
+
+        let error = await #expect(throws: PlanError.self) {
+            try await folder.organize([["path": "IMG_0005.jpg", "keywords": "海邊"]], in: drive)
+        }
+        #expect(error?.mistakes.map(\.item) == [0])
+        #expect(error?.mistakes.map(\.field) == ["keywords"])
+        #expect(Set(folder.photoFiles.keys) == ["IMG_0005.jpg"])
+
+        try folder.markNotRead("IMG_0005.jpg")
+        try await folder.organize([["path": "IMG_0005.jpg", "keywords": "海邊", "date": "2026-08-14"]], in: drive)
+        #expect(folder.contents.contains("2026-08-14 海邊 IMG_0005.jpg"))
+        #expect(!folder.contents.contains("IMG_0005.jpg"))
+        #expect(drive.downloads == [])
+        if TestFolder.showsReads() {
+            #expect(!folder.wasRead("2026-08-14 海邊 IMG_0005.jpg"))
+        }
+    }
+}

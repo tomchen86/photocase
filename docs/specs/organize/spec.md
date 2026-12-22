@@ -148,6 +148,11 @@ WHEN a run moves or renames an item, the core SHALL move every file of the item 
 - **WHEN** a library's folder holds `IMG_0001.HEIC`, `IMG_0001.JPG`, and `IMG_0001.MOV`, and a plan moves `IMG_0001.HEIC` to `旅行`
 - **THEN** `旅行` holds `IMG_0001.HEIC` and `IMG_0001.MOV`, and `IMG_0001.JPG` is where it was
 
+#### Scenario: a video and its converted copy
+
+- **WHEN** a library that was never refreshed holds `影片.mkv` and `影片.mp4`, which the system plays, and a plan moves `影片.mp4`, the main file, to `旅行`
+- **THEN** `旅行` holds both
+
 #### Scenario: to the library's folder
 
 - **WHEN** a plan gives `旅行/京都/IMG_0001.jpg` the folder `""`
@@ -559,7 +564,7 @@ WHEN asked to add tags to the tag list, the core SHALL add each of them with eve
 
 ### Requirement: ORGANIZE-23.1 Which videos the app plays, and how the others would be converted
 
-WHEN asked to check the videos of a library or of a folder, the core SHALL say of each item whose main file is a video whether the app plays it (Purpose), and of one that it does not play whether the file is damaged or how it would be converted, by the table below, or, where only a converter can read the format and there is none on this Mac, that it cannot tell how without one.
+WHEN asked to check the videos of a library or of a folder, the core SHALL say of each item whose main file is a video whether the app plays it (Purpose), or that the file is not downloaded, which it SHALL NOT change, and of one that the app does not play whether the file is damaged or how it would be converted, by the table below, or, where only a converter can read the format and there is none on this Mac, that it cannot tell how without one.
 
 | The picture is in | The sound is in | What is made new |
 |---|---|---|
@@ -582,10 +587,10 @@ WHEN asked to check the videos of a library or of a folder, the core SHALL say o
 - **WHEN** the same videos are checked and there is no converter
 - **THEN** the core says of each that the app does not play it, says the same as before of the three MP4 files, and of the three MKV files that it cannot tell how they would be converted
 
-#### Scenario: a damaged video
+#### Scenario: a damaged video, and one that is not here
 
-- **WHEN** a library holds an MP4 whose bytes are not a video, and is checked
-- **THEN** the core says that the file is damaged
+- **WHEN** a library holds an MP4 whose bytes are not a video and one that is not downloaded, and is checked
+- **THEN** the core says that the first is damaged and that the second is not downloaded, and the drive was asked for no file
 
 ### Requirement: ORGANIZE-24.1 A converted video is a new file with the original's record
 
@@ -596,14 +601,15 @@ WHEN asked to convert a video that the app does not play, the core SHALL have it
 - **WHEN** `旅行/a.mkv` in H.264, last modified on 2026-03-05, has a record with the tag `地點|京都` and the rating 4, `旅行/b.mp4`, with the tag `hev1`, has none, and both are converted
 - **THEN** `旅行` holds `a.mkv` and `b.mp4` as they were, and `a.mp4` and `b.mov`, which the system plays, `a.mp4` last modified on 2026-03-05
 - **AND** the record of `a.mp4` has the tag `地點|京都` and the rating 4, `b.mov` has no record, and after a refresh the items are `旅行/a.mp4` and `旅行/b.mov`
+- **AND** when the change that gave `a.mp4` its values is undone, `a.mp4` is still there, without them
 
 ### Requirement: ORGANIZE-25.1 A conversion that cannot be done leaves nothing behind
 
-IF the app plays the video, its file is damaged or not downloaded, its picture would be made new and nobody asked for that, there is no converter on this Mac, a file has the name that the new one would get, or the converter fails or gives a file that the system does not play, THEN the core SHALL refuse, SHALL say which of these it is, and SHALL leave the library as it was.
+IF the library has no video at the path, the app plays it, its file is damaged or not downloaded, its picture would be made new and nobody asked for that, there is no converter on this Mac, a file has the name that the new one would get, or the converter fails or gives a file that the system does not play, THEN the core SHALL refuse, SHALL say which of these it is, and SHALL leave the library as it was.
 
 #### Scenario: each reason
 
-- **WHEN** a library holds `plays.mp4`, `damaged.mp4`, `cloud.mkv`, which is not downloaded, `vp9.mp4`, and `a.mkv`, and one of these is asked for: to convert one of the first three; to convert `vp9.mp4` without asking for a new picture; to convert `a.mkv` without a converter, while the folder holds `A.MP4`, with a converter that fails after it wrote a part of the file, or with one that gives a file that the system does not play
+- **WHEN** a library holds `photo.jpg`, `plays.mp4`, `damaged.mp4`, `cloud.mkv`, which is not downloaded, `vp9.mp4`, and `a.mkv`, and one of these is asked for: to convert one of the first four; to convert `vp9.mp4` without asking for a new picture; to convert `a.mkv` without a converter, while the folder holds `A.MP4`, with a converter that fails after it wrote a part of the file, or with one that gives a file that the system does not play
 - **THEN** the core refuses with a reason of its own for each of these, and every file of the library is as it was, and no other is there
 
 #### Scenario: a picture that is made new

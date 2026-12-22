@@ -1,0 +1,228 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// Undoing a run: what goes back, and what is left because it changed since.
+@Suite struct RunUndoTests {
+    let folder: TestFolder
+
+    init() throws {
+        folder = try TestFolder()
+    }
+
+    // MARK: - Everything goes back
+
+    /// `匯入` with a Live Photo and another photo, each with a record, and `封面.png` without one.
+    func addPhotos() throws {
+        try folder.nameBy("{date} {keywords} {original}")
+        try folder.photo("匯入/IMG_0001.HEIC", bytes: 1200)
+        try folder.photo("匯入/IMG_0001.MOV", bytes: 900)
+        try folder.photo("匯入/IMG_0002.jpg", bytes: 800)
+        try folder.photo("封面.png", bytes: 700)
+        try folder.writeTagFile(
+            in: "匯入",
+            [
+                written("IMG_0001.HEIC", size: 1200, changed: at("08:00"), ["tags": ["地點|京都"]]),
+                written("IMG_0002.jpg", size: 800, changed: at("08:00"), ["title": "清水寺"]),
+            ])
+    }
+
+    let items: [[String: Any]] = [
+        ["path": "匯入/IMG_0001.HEIC", "folder": "旅行", "keywords": "海邊", "date": "2026-08-14", "rating": 5],
+        ["path": "匯入/IMG_0002.jpg", "folder": "旅行"], ["path": "封面.png", "title": "封面"],
+    ]
+
+    /// Expects the files and the records from before the run, once it was undone at 11:00.
+    func expectAsBefore(_ before: [String: FileFacts], sourceLocation: SourceLocation = #_sourceLocation) throws {
+        #expect(folder.photoFiles == before, sourceLocation: sourceLocation)
+        #expect(folder.photoFolders == ["匯入/"], sourceLocation: sourceLocation)
+        let records = try folder.allRecords()
+        #expect(
+            records["匯入/IMG_0001.HEIC"]
+                == Record(
+                    filename: "IMG_0001.HEIC", size: 1200, values: RecordValues(tags: ["地點|京都"]), changed: at("11:00")),
+            sourceLocation: sourceLocation)
+        #expect(
+            records["匯入/IMG_0002.jpg"]
+                == Record(
+                    filename: "IMG_0002.jpg", size: 800, values: RecordValues(title: "清水寺"), changed: at("08:00")),
+            sourceLocation: sourceLocation)
+        #expect(try folder.allValues().count == 2, sourceLocation: sourceLocation)
+        #expect(folder.originalFilename("匯入/IMG_0001.HEIC") == nil, sourceLocation: sourceLocation)
+    }
+
+    @Test func ORGANIZE_12_1_putsBackEveryItemOfARun() async throws {
+        try addPhotos()
+        let before = folder.photoFiles
+        let run = try #require(try await folder.organize(items).run)
+        try #require(folder.photoFolders == ["旅行/"])
+
+        let report = try folder.undo(run.id)
+
+        try expectAsBefore(before)
+        #expect(report.left == [])
+        let lines = try folder.logLines(macBook)
+        #expect(lines.count == 2)
+        #expect(lines.last?["undoes"] as? String == run.id)
+        #expect(report.undo?.undoes == run.id)
+        #expect(try folder.library().loggedChanges().last == report.undo)
+    }
+
+    @Test func ORGANIZE_12_1_undoesARunOfAnotherDevice() async throws {
+        try addPhotos()
+        let before = folder.photoFiles
+        let run = try #require(try await folder.organize(items, as: macBook).run)
+        let logs = folder.files(under: folder.logFolder(macBook))
+
+        let report = try folder.undo(run.id, as: iPhone)
+
+        try expectAsBefore(before)
+        #expect(report.left == [])
+        #expect(try folder.logLines(iPhone).map { $0["undoes"] as? String } == [run.id])
+        #expect(folder.files(under: folder.logFolder(macBook)) == logs)
+    }
+
+    @Test func ORGANIZE_12_1_undoesAnUndo() async throws {
+        try addPhotos()
+        let run = try #require(try await folder.organize(items).run)
+        let (files, folders, values) = (folder.photoFiles, folder.photoFolders, try folder.allValues())
+        #expect(values["旅行/2026-08-14 海邊 IMG_0001.HEIC"] == RecordValues(tags: ["地點|京都"], rating: 5))
+        let undo = try #require(try folder.undo(run.id).undo)
+
+        let report = try folder.undo(undo.id, at: at("12:00"))
+
+        #expect(report.left == [])
+        #expect(folder.photoFiles == files)
+        #expect(folder.photoFolders == folders)
+        #expect(try folder.allValues() == values)
+        #expect(folder.originalFilename("旅行/2026-08-14 海邊 IMG_0001.HEIC") == "IMG_0001.HEIC")
+        // And so on: that undo can be undone too.
+        let third = try folder.undo(try #require(report.undo).id, at: at("13:00"))
+        #expect(third.left == [])
+        #expect(folder.photoFolders == ["匯入/"])
+    }
+
+    @Test func ORGANIZE_12_1_takesWhatAPhotoGotAfterTheRunAlong() async throws {
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+        let run = try #require(try await folder.organize([["path": "IMG_0001.jpg", "folder": "旅行"]]).run)
+        try folder.library(as: iPhone).set("旅行/IMG_0001.jpg", at: at("10:30")) { $0.rating = 5 }
+
+        let report = try folder.undo(run.id)
+
+        #expect(report.left == [])
+        #expect(Set(folder.photoFiles.keys) == ["IMG_0001.jpg"])
+        #expect(
+            try folder.allRecords() == [
+                "IMG_0001.jpg": Record(
+                    filename: "IMG_0001.jpg", size: 1200, values: RecordValues(rating: 5), changed: at("10:30"))
+            ])
+    }
+
+    @Test func ORGANIZE_12_1_removesOnlyFoldersThatItEmpties() async throws {
+        try addPhotos()
+        try folder.photo("旅行/a.jpg", bytes: 600)
+        let run = try #require(try await folder.organize(items).run)
+
+        #expect(try folder.undo(run.id).left == [])
+
+        #expect(folder.photoFolders == ["匯入/", "旅行/"])
+        #expect(folder.contents.contains("旅行/a.jpg"))
+    }
+
+    // MARK: - What changed since
+
+    /// What happened after the run to the Live Photo that it moved.
+    enum Change: String, Sendable, CaseIterable {
+        case placeTaken, placeTakenInSmallLetters, replaced, replacedByOneOfTheSameSize, videoMoved, recordChanged
+        case fileJoined, locked
+    }
+
+    /// A run that moved a Live Photo and another photo to `旅行`, each with the rating 5.
+    func moveTwoItems() async throws -> LoggedChange {
+        for (index, name) in ["IMG_0001.HEIC", "IMG_0001.MOV", "IMG_0002.jpg"].enumerated() {
+            try folder.photo(name, bytes: 1000 + index, modified: utc("2026-08-14T15:30:05.000Z"))
+        }
+        let report = try await folder.organize([
+            ["path": "IMG_0001.HEIC", "folder": "旅行", "rating": 5],
+            ["path": "IMG_0002.jpg", "folder": "旅行", "rating": 5],
+        ])
+        return try #require(report.run)
+    }
+
+    @Test(arguments: Change.allCases)
+    func ORGANIZE_13_1_leavesAnItemThatChanged(change: Change) async throws {
+        let run = try await moveTwoItems()
+        try #require(Set(folder.photoFiles.keys) == ["旅行/IMG_0001.HEIC", "旅行/IMG_0001.MOV", "旅行/IMG_0002.jpg"])
+        var rating = RecordValues(rating: 5)
+        switch change {
+        case .placeTaken: try folder.photo("IMG_0001.HEIC", bytes: 55)
+        case .placeTakenInSmallLetters: try folder.photo("img_0001.mov", bytes: 55)
+        case .replaced: try folder.photo("旅行/IMG_0001.HEIC", bytes: 55, modified: utc("2026-08-14T15:30:05.000Z"))
+        case .replacedByOneOfTheSameSize:
+            try folder.photo("旅行/IMG_0001.HEIC", bytes: 1000, modified: utc("2026-09-01T08:00:00.000Z"))
+        case .videoMoved: try folder.move("旅行/IMG_0001.MOV", to: "京都/IMG_0001.MOV")
+        case .recordChanged:
+            try folder.library(as: iPhone).set("旅行/IMG_0001.HEIC", at: at("10:30")) { $0.title = "夜景" }
+            rating.title = "夜景"
+        case .fileJoined: try folder.photo("旅行/IMG_0001.xmp", bytes: 55)
+        case .locked: try folder.setLocked("旅行/IMG_0001.MOV", true)
+        }
+        defer { try? folder.setLocked("旅行/IMG_0001.MOV", false) }
+        let before = folder.photoFiles
+
+        let report = try folder.undo(run.id)
+
+        #expect(report.left == ["旅行/IMG_0001.HEIC"])
+        var expected = before
+        expected["IMG_0002.jpg"] = expected.removeValue(forKey: "旅行/IMG_0002.jpg")
+        #expect(folder.photoFiles == expected)
+        let values = try folder.allValues()
+        #expect(values["IMG_0002.jpg"] == nil)
+        // The record of a photo that another one replaced is nobody's business here.
+        if change != .replaced && change != .replacedByOneOfTheSameSize {
+            #expect(values == ["旅行/IMG_0001.HEIC": rating])
+            try folder.bringUpToDate()
+            #expect(try folder.allValues() == values)
+        }
+    }
+
+    @Test(arguments: ["IMG_0001.HEIC", "IMG_0001.MOV"])
+    func ORGANIZE_13_1_replacesNoFileThatComesAtTheLastMoment(name: String) async throws {
+        let run = try await moveTwoItems()
+        let (folder, before) = (folder, folder.photoFiles)
+        let other = Meanwhile(before: { $0.moves(PhotoPath("旅行/" + name)) }) {
+            try folder.photo(name, bytes: 55)
+        }
+
+        let report = try folder.undo(run.id, onStep: { other.add($0) })
+
+        #expect(other.happened)
+        #expect(report.left == ["旅行/IMG_0001.HEIC"])
+        var expected = before
+        expected["IMG_0002.jpg"] = expected.removeValue(forKey: "旅行/IMG_0002.jpg")
+        let came = folder.photoFiles[name]
+        #expect(came?.bytes.count == 55)
+        expected[name] = came
+        #expect(folder.photoFiles == expected)
+        for _ in 1...2 {
+            #expect(try folder.allValues() == ["旅行/IMG_0001.HEIC": RecordValues(rating: 5)])
+            try folder.bringUpToDate()
+        }
+    }
+
+    @Test func ORGANIZE_13_1_doesNothingWhenARunIsUndoneTwice() async throws {
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+        let run = try #require(
+            try await folder.organize([["path": "IMG_0001.jpg", "folder": "旅行", "rating": 5]]).run)
+        let first = try folder.undo(run.id)
+        #expect(first.undo != nil)
+        #expect(Set(folder.photoFiles.keys) == ["IMG_0001.jpg"])
+        let (state, records) = (folder.state, try folder.allRecords())
+
+        let second = try folder.undo(run.id, at: at("12:00"))
+
+        #expect(second.undo == nil)
+        #expect(folder.state == state)
+        #expect(try folder.allRecords() == records)
+    }
+}

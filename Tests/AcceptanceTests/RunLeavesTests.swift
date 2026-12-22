@@ -1,0 +1,190 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// What a run does with an item that is no longer as it was when the plan was checked, or that cannot be moved.
+@Suite struct RunLeavesTests {
+    let folder: TestFolder
+
+    init() throws {
+        folder = try TestFolder()
+    }
+
+    /// Items that go to `旅行`, each with the rating 5.
+    func toTravel(_ paths: String...) -> [[String: Any]] {
+        paths.map { ["path": $0, "folder": "旅行", "rating": 5] }
+    }
+
+    /// `IMG_0001.HEIC` with its video and a record with the title 清水寺, and `IMG_0002.jpg`.
+    func addLivePhoto() throws {
+        try folder.photo("IMG_0001.HEIC", bytes: 1200)
+        try folder.photo("IMG_0001.MOV", bytes: 900)
+        try folder.photo("IMG_0002.jpg", bytes: 800)
+        try folder.writeTagFile([written("IMG_0001.HEIC", size: 1200, changed: at("08:00"), ["title": "清水寺"])])
+    }
+
+    /// Expects that the Live Photo is where it was, with its record, and that `旅行/IMG_0002.jpg` is done.
+    func expectOnlyTheSecond(
+        of before: [String: FileFacts], _ report: OrganizingReport, _ reason: LeftItem.Reason,
+        and others: [String: FileFacts] = [:], sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        var expected = others
+        expected["IMG_0001.HEIC"] = before["IMG_0001.HEIC"]
+        expected["IMG_0001.MOV"] = before["IMG_0001.MOV"]
+        expected["旅行/IMG_0002.jpg"] = before["IMG_0002.jpg"]
+        #expect(folder.photoFiles == expected, sourceLocation: sourceLocation)
+        for _ in 1...2 {
+            #expect(
+                try folder.allRecords() == [
+                    "IMG_0001.HEIC": Record(
+                        filename: "IMG_0001.HEIC", size: 1200, values: RecordValues(title: "清水寺"), changed: at("08:00")),
+                    "旅行/IMG_0002.jpg": Record(
+                        filename: "IMG_0002.jpg", size: 800, values: RecordValues(rating: 5), changed: at("10:00")),
+                ], sourceLocation: sourceLocation)
+            // It stays so when the logs are applied.
+            try folder.bringUpToDate()
+        }
+        #expect(report.left == [LeftItem(photo: "IMG_0001.HEIC", reason: reason)], sourceLocation: sourceLocation)
+    }
+
+    // MARK: - What another program did
+
+    enum Change: String, Sendable, CaseIterable {
+        case removed, replaced, touched, joined
+    }
+
+    @Test(arguments: Change.allCases, [true, false])
+    func ORGANIZE_9_1_leavesAPhotoThatChanged(change: Change, beforeTheLog: Bool) async throws {
+        for (index, name) in ["IMG_0001.jpg", "IMG_0002.jpg", "IMG_0003.jpg"].enumerated() {
+            try folder.photo(name, bytes: 1000 + index, modified: utc("2026-08-14T15:30:05.000Z"))
+        }
+        let folder = folder
+        let other = Meanwhile(before: { beforeTheLog ? $0 == .log : $0.moves("IMG_0001.jpg") }) {
+            switch change {
+            case .removed: try folder.remove("IMG_0002.jpg")
+            case .replaced: try folder.photo("IMG_0002.jpg", bytes: 77, modified: utc("2026-08-14T15:30:05.000Z"))
+            case .touched: try folder.setModified("IMG_0002.jpg", utc("2026-09-01T08:00:00.000Z"))
+            case .joined: try folder.photo("IMG_0002.mov", bytes: 66)
+            }
+        }
+
+        let report = try await folder.organize(
+            toTravel("IMG_0001.jpg", "IMG_0002.jpg", "IMG_0003.jpg"), onStep: { other.add($0) })
+
+        #expect(other.happened)
+        var expected = ["旅行/IMG_0001.jpg": 1000, "IMG_0002.jpg": 1001, "旅行/IMG_0003.jpg": 1002]
+        switch change {
+        case .removed: expected["IMG_0002.jpg"] = nil
+        case .replaced: expected["IMG_0002.jpg"] = 77
+        case .touched: break
+        case .joined: expected["IMG_0002.mov"] = 66
+        }
+        #expect(folder.photoFiles.mapValues(\.bytes.count) == expected)
+        for _ in 1...2 {
+            #expect(
+                try folder.allValues() == [
+                    "旅行/IMG_0001.jpg": RecordValues(rating: 5), "旅行/IMG_0003.jpg": RecordValues(rating: 5),
+                ])
+            try folder.bringUpToDate()
+        }
+        #expect(report.left == [LeftItem(photo: "IMG_0002.jpg", reason: .changed)])
+    }
+
+    @Test(arguments: ["IMG_0001.HEIC", "IMG_0001.MOV"])
+    func ORGANIZE_9_1_replacesNoFileThatTakesThePlace(name: String) async throws {
+        try addLivePhoto()
+        let (folder, before) = (folder, folder.photoFiles)
+        let other = Meanwhile(before: { $0.moves(PhotoPath(name)) }) {
+            try folder.photo("旅行/" + name, bytes: 55)
+        }
+
+        let report = try await folder.organize(toTravel("IMG_0001.HEIC", "IMG_0002.jpg"), onStep: { other.add($0) })
+
+        #expect(other.happened)
+        let came = folder.photoFiles["旅行/" + name]
+        #expect(came?.bytes.count == 55)
+        try expectOnlyTheSecond(of: before, report, .nameTaken, and: came.map { ["旅行/" + name: $0] } ?? [:])
+    }
+
+    @Test func ORGANIZE_9_1_leavesAnItemOfWhichOneFileCannotBeMoved() async throws {
+        try addLivePhoto()
+        try folder.setLocked("IMG_0001.MOV", true)
+        defer { try? folder.setLocked("IMG_0001.MOV", false) }
+        let before = folder.photoFiles
+
+        let report = try await folder.organize(toTravel("IMG_0001.HEIC", "IMG_0002.jpg"))
+
+        try expectOnlyTheSecond(of: before, report, .failed)
+        #expect(
+            folder.contents.filter { $0.hasPrefix("旅行/") } == ["旅行/", "旅行/IMG_0002.jpg", "旅行/_photocase.json"])
+    }
+
+    @Test(arguments: [true, false])
+    func ORGANIZE_9_1_leavesAPhotoWhoseRecordChangedInTheApp(beforeTheLog: Bool) async throws {
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+        try folder.photo("IMG_0002.jpg", bytes: 800)
+        let folder = folder
+        let app = Meanwhile(before: { beforeTheLog ? $0 == .log : $0.moves("IMG_0001.jpg") }) {
+            try folder.library(as: iPhone).set("IMG_0002.jpg", at: at("10:00:01")) { $0.title = "夜景" }
+        }
+
+        let report = try await folder.organize(toTravel("IMG_0001.jpg", "IMG_0002.jpg"), onStep: { app.add($0) })
+
+        #expect(app.happened)
+        #expect(Set(folder.photoFiles.keys) == ["旅行/IMG_0001.jpg", "IMG_0002.jpg"])
+        for _ in 1...2 {
+            #expect(
+                try folder.allValues() == [
+                    "旅行/IMG_0001.jpg": RecordValues(rating: 5), "IMG_0002.jpg": RecordValues(title: "夜景"),
+                ])
+            try folder.bringUpToDate()
+        }
+        #expect(report.left == [LeftItem(photo: "IMG_0002.jpg", reason: .changed)])
+    }
+
+    @Test func ORGANIZE_9_1_leavesAPhotoWhoseFolderCannotBeWritten() async throws {
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+        try folder.photo("IMG_0002.jpg", bytes: 800)
+        try folder.photo("唯讀/a.jpg", bytes: 700)
+        try folder.library().set("IMG_0001.jpg", at: at("08:00")) { $0.title = "清水寺" }
+        try folder.setRights(0o555, of: "唯讀")
+        defer { try? folder.setRights(0o755, of: "唯讀") }
+
+        let report = try await folder.organize([
+            ["path": "IMG_0001.jpg", "folder": "唯讀", "rating": 5],
+            ["path": "IMG_0002.jpg", "folder": "旅行", "rating": 5],
+        ])
+
+        #expect(Set(folder.photoFiles.keys) == ["IMG_0001.jpg", "唯讀/a.jpg", "旅行/IMG_0002.jpg"])
+        #expect(
+            try folder.allRecords() == [
+                "IMG_0001.jpg": Record(
+                    filename: "IMG_0001.jpg", size: 1200, values: RecordValues(title: "清水寺"), changed: at("08:00")),
+                "旅行/IMG_0002.jpg": Record(
+                    filename: "IMG_0002.jpg", size: 800, values: RecordValues(rating: 5), changed: at("10:00")),
+            ])
+        #expect(report.left == [LeftItem(photo: "IMG_0001.jpg", reason: .failed)])
+    }
+
+    @Test func ORGANIZE_9_1_putsAPhotoBackWhoseRecordCannotBeWritten() async throws {
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200)
+        try folder.photo("旅行/a.jpg", bytes: 700)
+        try folder.library().set("匯入/IMG_0001.jpg", at: at("08:00")) { $0.title = "清水寺" }
+        try folder.library().set("旅行/a.jpg", at: at("08:00")) { $0.title = "夜景" }
+        let (folder, before) = (folder, folder.photoFiles)
+        let other = Meanwhile(before: { $0.moves("匯入/IMG_0001.jpg") }) {
+            try folder.setLocked("旅行/_photocase.json", true)
+        }
+        defer { try? folder.setLocked("旅行/_photocase.json", false) }
+
+        let report = try await folder.organize(toTravel("匯入/IMG_0001.jpg"), onStep: { other.add($0) })
+
+        #expect(other.happened)
+        #expect(folder.photoFiles == before)
+        #expect(
+            try folder.allValues() == [
+                "匯入/IMG_0001.jpg": RecordValues(title: "清水寺"), "旅行/a.jpg": RecordValues(title: "夜景"),
+            ])
+        #expect(report.left == [LeftItem(photo: "匯入/IMG_0001.jpg", reason: .failed)])
+    }
+}

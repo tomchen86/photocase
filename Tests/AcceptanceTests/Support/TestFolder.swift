@@ -1,7 +1,7 @@
 import Foundation
 
 /// An empty folder of its own for one test, removed when the test ends. Paths are written from the folder, with `/`.
-final class TestFolder {
+final class TestFolder: Sendable {
     let url: URL
 
     init() throws {

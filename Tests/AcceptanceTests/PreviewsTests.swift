@@ -1,0 +1,81 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// The small pictures that an agent looks at in the place of the photos.
+@Suite struct PreviewsTests {
+    let folder: TestFolder
+    /// Stands in for the tool's folder in this Mac's caches.
+    let cache: TestFolder
+
+    init() throws {
+        folder = try TestFolder()
+        cache = try TestFolder()
+    }
+
+    /// The previews of the unfiled items, by the paths of the items.
+    func previews(_ choice: PreviewChoice = .unrestricted) async throws -> [String: Preview] {
+        var library = try folder.library()
+        let items = try await library.list(.unfiled, previews: choice, cache: cache.url)
+        return Dictionary(items.map { ($0.item.photo.path, $0.preview) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    @Test func ORGANIZE_17_1_showsPhotosUprightAndWhole() async throws {
+        try folder.image("wide.jpg", width: 1600, height: 1200)
+        try folder.image("tall.png", width: 900, height: 1800)
+        try folder.image("small.jpg", width: 80, height: 60)
+        try folder.image(
+            "turned.jpg", .blue, width: 1600, height: 1200, redCorner: true, stating: Stated(orientation: 6))
+        try folder.fixture("phone.mov", to: "phone.mov")
+
+        let previews = try await previews()
+
+        let sizes = [
+            "wide.jpg": (768, 576), "tall.png": (384, 768), "small.jpg": (80, 60), "turned.jpg": (576, 768),
+            "phone.mov": (48, 64),
+        ]
+        #expect(previews.count == sizes.count)
+        for (path, size) in sizes {
+            let file = try #require(previews[path]?.file, "\(path)")
+            let picture = try #require(Thumbnail(file), "\(path)")
+            #expect(picture.isJPEG && picture.orientation == 1, "\(path)")
+            #expect((picture.width, picture.height) == size, "\(path)")
+            #expect(file.path.hasPrefix(cache.url.path + "/"), "\(path)")
+        }
+        #expect(Thumbnail(previews["turned.jpg"]?.file)?.quarters == [.blue, .red, .blue, .blue])
+        // The library holds what a refresh writes, and nothing else.
+        let contents = folder.contents
+        try await folder.refresh()
+        #expect(folder.contents == contents)
+        #expect(!contents.contains { $0.contains("preview") })
+    }
+
+    @Test func ORGANIZE_17_1_makesAPreviewOnceAndAnotherOfAnotherPhoto() async throws {
+        let modified = utc("2026-03-05T20:15:30.000Z")
+        try folder.image("a.jpg", .red, modified: modified)
+
+        let first = try #require(try await previews()["a.jpg"]?.file)
+        #expect(Thumbnail(first)?.color == .red)
+        let numbers = cache.fileNumbers
+        let second = try await previews()["a.jpg"]?.file
+        #expect(second == first)
+        #expect(cache.fileNumbers == numbers)
+
+        try folder.image("a.jpg", .blue, modified: modified.addingTimeInterval(60))
+        #expect(Thumbnail(try await previews()["a.jpg"]?.file)?.color == .blue)
+    }
+
+    @Test func ORGANIZE_17_1_saysWhyThereIsNoPreview() async throws {
+        try folder.fixture("clip.mkv", to: "clip.mkv")
+        try folder.photo("damaged.jpg", bytes: 1200)
+        try folder.image("a.png")
+
+        let with = try await previews()
+        let without = try await previews(.none)
+
+        #expect(with.filter { $0.key != "a.png" } == ["clip.mkv": .cannotOpen, "damaged.jpg": .cannotOpen])
+        #expect(with["a.png"]?.file != nil)
+        #expect(without.count == 3)
+        #expect(without["a.png"] == .notAskedFor)
+    }
+}
