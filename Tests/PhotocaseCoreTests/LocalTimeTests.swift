@@ -38,13 +38,14 @@ import Testing
         #expect(LocalTime(moment, in: tokyo)?.text == "1970-01-01T09:00:00")
     }
 
-    /// Written, such a time could not be read again, and with it the whole photo list.
-    @Test(arguments: [-62_135_596_801, 253_402_300_800, 0x1p62])
-    func hasNoTextForAYearBeforeOneOrAfter9999(seconds: Double) {
+    /// Written, such a time could not be read again, and with it the whole photo list. The second one is 29 February
+    /// 1500, which the system's calendar has: before 1582 it is the Julian one.
+    @Test(arguments: [-62_135_769_601, -14_825_894_400, 253_402_300_800, 0x1p62])
+    func isNilWhereItsTextCouldNotBeRead(seconds: Double) {
         #expect(LocalTime(Date(timeIntervalSince1970: seconds), in: .gmt) == nil)
     }
 
-    @Test(arguments: [(-62_135_596_800, "0001-01-01T00:00:00"), (253_402_300_799, "9999-12-31T23:59:59")])
+    @Test(arguments: [(-62_135_769_600, "0001-01-01T00:00:00"), (253_402_300_799, "9999-12-31T23:59:59")])
     func readsWhatItWritesOfTheFirstAndTheLastYear(seconds: Double, text: String) throws {
         let time = try #require(LocalTime(Date(timeIntervalSince1970: seconds), in: .gmt))
         #expect(time.text == text)

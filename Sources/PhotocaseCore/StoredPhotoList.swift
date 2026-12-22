@@ -211,16 +211,16 @@ extension Playback {
 // MARK: - Times
 
 extension LocalTime {
-    /// The date and the time that a clock in a time zone shows at a moment. Nil where the year is not one from 1 to
-    /// 9999, which `text` cannot hold: a video can state a moment of any year.
+    /// The date and the time that a clock in a time zone shows at a moment. Nil where `init(text:)` would not read it
+    /// again, as in a year after 9999: a video can state any moment, and one such date would spoil the whole list.
     init?(_ moment: Date, in zone: TimeZone = .current) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         let parts = calendar.dateComponents([.era, .year, .month, .day, .hour, .minute, .second], from: moment)
-        guard parts.era == 1, let year = parts.year, (1...9999).contains(year) else { return nil }
         self.init(
-            year: year, month: parts.month ?? 0, day: parts.day ?? 0, hour: parts.hour ?? 0,
+            year: parts.year ?? 0, month: parts.month ?? 0, day: parts.day ?? 0, hour: parts.hour ?? 0,
             minute: parts.minute ?? 0, second: parts.second ?? 0)
+        guard parts.era == 1, LocalTime(text: text) == self else { return nil }
     }
 
     /// Reads the first 19 characters of `2026-08-14T23:30:05`, or of `2026:08:14 23:30:05` as EXIF writes it. Nil for
