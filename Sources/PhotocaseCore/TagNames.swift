@@ -3,21 +3,51 @@ import Foundation
 /// Which tags are names of one tag: those that changes in the logs put in each other's place (`tagChanges`), directly
 /// or one after another.
 struct TagNames {
-    /// `to` took the place of `from`, at the time of the line that says so.
-    private struct Link {
-        let from: TagPath
-        let to: TagPath
+    /// A tag beside another one: a change put it in the place of that one, or that one in its place.
+    private struct Neighbor {
+        let tag: TagPath
+        let tookThePlace: Bool
         let time: Date
     }
 
-    private let links: [Link]
-    private let restrictions: [LoggedRestrictedTags]
+    /// A change to the restricted tags, with all that the logs restrict after it.
+    private struct Restriction {
+        let time: Date
+        let added: TagSet
+        let removed: TagSet
+        let all: TagSet
+
+        /// Whether it left a tag unrestricted that it, or a category that the tag is in, stopped restricting.
+        func tookOff(_ tag: TagPath) -> Bool {
+            removed.covers(tag) && !all.covers(tag)
+        }
+    }
+
+    private var neighbors: [[String]: [Neighbor]] = [:]
+    /// The tags that have neighbors, each once.
+    private var tags: [TagPath] = []
+    private var restrictions: [Restriction] = []
 
     init(_ logs: DeviceLogs) {
-        links = logs.lines.flatMap { line in
-            line.tagChanges.map { Link(from: $0.from, to: $0.to, time: line.time) }
+        for line in logs.lines {
+            for change in line.tagChanges {
+                add(Neighbor(tag: change.to, tookThePlace: true, time: line.time), beside: change.from)
+                add(Neighbor(tag: change.from, tookThePlace: false, time: line.time), beside: change.to)
+            }
         }
-        restrictions = logs.restrictions
+        var all = TagSet([])
+        for change in logs.restrictions {
+            for tag in change.removed { all.remove(tag) }
+            for tag in change.added { all.insert(tag) }
+            restrictions.append(
+                Restriction(
+                    time: change.changed, added: TagSet(change.added), removed: TagSet(change.removed), all: all))
+        }
+    }
+
+    private mutating func add(_ neighbor: Neighbor, beside tag: TagPath) {
+        if neighbors[tag.key] == nil { tags.append(tag) }
+        neighbors[tag.key, default: []].append(neighbor)
     }
 
     /// The names that are restricted beside these restricted tags (LIBRARY-32.1): from each name that is one of them,
@@ -29,9 +59,9 @@ struct TagNames {
         var isComplete = false
         while !isComplete {
             isComplete = true
-            for link in links {
-                for (name, other) in [(link.from, link.to), (link.to, link.from)]
-                where known.covers(name) && !known.covers(other) && !isOff(other, beside: name) {
+            for name in tags where known.covers(name) {
+                for other in neighbors[name.key, default: []].map(\.tag)
+                where !known.covers(other) && !isOff(other, beside: name) {
                     known.insert(other)
                     found.append(other)
                     isComplete = false
@@ -43,54 +73,45 @@ struct TagNames {
 
     /// Whether a person took `name` off after a change put one of the two in the other's place, and left `other`
     /// restricted (LIBRARY-33.1). This ends when a person takes `other` off too, or when a later change puts `name` in
-    /// its place.
+    /// its place. Of two changes at the same time, neither keeps a name off.
     private func isOff(_ name: TagPath, beside other: TagPath) -> Bool {
-        let one = TagSet([name])
-        let two = TagSet([other])
-        let between = links.filter {
-            one.contains($0.from) && two.contains($0.to) || two.contains($0.from) && one.contains($0.to)
-        }
-        guard let first = between.map(\.time).min() else { return false }
+        let key = name.key
+        let changes = neighbors[other.key, default: []].filter { $0.tag.key == key }
+        guard let first = changes.map(\.time).min() else { return false }
         var off: Date?
-        for change in restrictions {
-            let removed = TagSet(change.removed)
-            let added = TagSet(change.added)
-            if removed.covers(other), !added.covers(other) {
+        for restriction in restrictions where restriction.time > first {
+            if restriction.tookOff(other) {
                 off = nil
-            } else if change.changed > first, removed.covers(name), !added.covers(name), added.covers(other) {
-                off = change.changed
+            } else if restriction.tookOff(name), restriction.added.covers(other) {
+                off = restriction.time
             }
         }
         guard let off else { return false }
-        return !between.contains { one.contains($0.to) && $0.time >= off }
+        return !changes.contains { $0.tookThePlace && $0.time >= off }
     }
 
     /// Those of `staying` that are, or hold, another name of a tag that is taken off, or of a tag inside a category
     /// that is (LIBRARY-22.2).
     func naming(_ removed: [TagPath], among staying: [TagPath]) -> [TagPath] {
         let removed = TagSet(removed)
-        let steps = links.map { ($0.from, $0.to) } + links.map { ($0.to, $0.from) }
-        let others = steps.map(\.0).distinct.filter(removed.covers).flatMap { reached(from: $0, by: steps) }
-        return staying.filter { tag in
-            let tag = TagSet([tag])
-            return others.contains(where: tag.covers)
-        }
+        let others = tags.filter(removed.covers).flatMap { reached(from: $0) { _ in true } }.distinct
+        return staying.filter { others.contains(where: TagSet([$0]).covers) }
     }
 
     /// The tags that changes since `time` put in the place of a tag, one after another.
     func replacements(of tag: TagPath, since time: Date) -> [TagPath] {
-        reached(from: tag, by: links.filter { $0.time >= time }.map { ($0.from, $0.to) })
+        reached(from: tag) { $0.tookThePlace && $0.time >= time }
     }
 
-    private func reached(from tag: TagPath, by steps: [(from: TagPath, to: TagPath)]) -> [TagPath] {
+    private func reached(from tag: TagPath, by leads: (Neighbor) -> Bool) -> [TagPath] {
         var known = TagSet([tag])
         var found = [tag]
         var next = 0
         while next < found.count {
-            let current = TagSet([found[next]])
-            for step in steps where current.contains(step.from) && !known.contains(step.to) {
-                known.insert(step.to)
-                found.append(step.to)
+            for neighbor in neighbors[found[next].key, default: []]
+            where leads(neighbor) && !known.contains(neighbor.tag) {
+                known.insert(neighbor.tag)
+                found.append(neighbor.tag)
             }
             next += 1
         }

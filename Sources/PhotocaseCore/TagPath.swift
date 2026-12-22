@@ -53,6 +53,10 @@ struct TagSet {
         keys.insert(tag.key)
     }
 
+    mutating func remove(_ tag: TagPath) {
+        keys.remove(tag.key)
+    }
+
     /// Whether a path is one of them.
     func contains(_ tag: TagPath) -> Bool {
         keys.contains(tag.key)
