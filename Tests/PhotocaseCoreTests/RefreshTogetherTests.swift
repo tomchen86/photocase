@@ -88,6 +88,21 @@ import Testing
         #expect(newer == item)
     }
 
+    /// On most Macs `_PHOTOCASE` is the library's own folder, and a person can have pictures in one of that name.
+    @Test func removesOnlyThumbnailsThatItNamed() async throws {
+        try put("plain.jpg", at: "a.jpg")
+        try await refresh()
+        let folder = file(PhotoListCache.thumbnails)
+        let thumbnail = try #require(try FileManager.default.contentsOfDirectory(atPath: folder.path).first)
+        let copy = thumbnail.replacingOccurrences(of: ".jpg", with: " 2.jpg")
+        for name in ["mine.png", "mine.jpg", copy] {
+            try Data("a".utf8).write(to: folder.appendingPathComponent(name))
+        }
+        try await refresh()
+        let left = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        #expect(Set(left) == [thumbnail, "mine.png", "mine.jpg"])
+    }
+
     /// Another device does not play `a.m4v`, and took `a.mp4` without having it. Here it is, and it is damaged.
     @Test func looksFirstIntoTheVideoThatAnotherDeviceChose() async throws {
         try put("utc.mp4", at: "a.m4v")
