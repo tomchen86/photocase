@@ -1166,6 +1166,17 @@ WHEN a save of a tag list replaces tags in records by others (RECORDS-26.1), or 
 - **THEN** the line of the save has the `tagChanges` `[{"from": "分級|限制級", "to": "分級|成人"}]`
 - **AND** the line of the undo has the `tagChanges` `[{"from": "分級|成人", "to": "分級|限制級"}]`
 
+#### Scenario: an undo that leaves a record
+
+- **WHEN** one record has the tag `人物|家人` and another the tag `地點|京都`, one save of the tag list renames them to `人物|親人` and `地點|奈良`, the second record then gets the rating 3, and that save is undone
+- **THEN** the undo leaves the second record (RECORDS-21.1), and its line has the `tagChanges` `[{"from": "人物|親人", "to": "人物|家人"}]`
+
+#### Scenario: a tag that a record writes another way
+
+- **WHEN** a record has the tag `分級|限制级`, the tag list has the tag `分級|限制級`, that tag is renamed to `R18`, the tag list is saved, and that change is undone
+- **THEN** the line of the save has one entry in `tagChanges`, with one of the two ways to write that tag (TAGS-5.1) as `from`, and `分級|R18` as `to`
+- **AND** the line of the undo has one entry, with `from` and `to` exchanged
+
 #### Scenario: a tag that a person replaced
 
 - **WHEN** a person replaces the tag `地點|京都` of a photo by `地點|奈良`

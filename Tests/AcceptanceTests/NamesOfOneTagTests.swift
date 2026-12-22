@@ -124,14 +124,16 @@ import Testing
         var mac = try makeLibrary(tags: ["分級|限制級"], photo: ["分級|限制級"])
         try mac.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
         try mac.editTagList(at: at("09:10")) { try $0.rename("分級|R18", to: "成人") }
-        try mac.restrict(["分級|成人"], at: at("09:30"))
+        try mac.editTagList(at: at("09:20")) { try $0.rename("分級|成人", to: "大人") }
+        try mac.restrict(["分級|大人"], at: at("09:30"))
+        let everyName: Set<TagPath> = ["分級|大人", "分級|成人", "分級|R18", "分級|限制級"]
 
-        try expectUpToDate(["分級|成人", "分級|R18", "分級|限制級"], in: &mac)
+        try expectUpToDate(everyName, in: &mac)
 
         // The iPhone gave another photo the first name before the rename. That arrives only now.
         let late = logged(otherPhoto, size: 800, changed: at("08:50"), after: ["tags": ["分級|限制級"]])
         try folder.writeLog(iPhone, [logLine(id: "p1", time: at("08:50"), [late])])
-        try expectUpToDate(["分級|成人", "分級|R18", "分級|限制級"], in: &mac)
+        try expectUpToDate(everyName, in: &mac)
         #expect(try mac.values(of: otherPhoto)?.tags == ["分級|限制級"])
     }
 

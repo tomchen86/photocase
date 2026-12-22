@@ -88,18 +88,19 @@ import Testing
         try folder.expectRestricted(expected, in: library)
     }
 
-    @Test func LIBRARY_25_1_restrictsTheOldNameThoughAnotherDeviceTookItOffBeforeTheUndo() throws {
+    @Test(arguments: [["分級|限制級"], ["分級|限制級", "分級|R18"]])
+    func LIBRARY_25_1_restrictsTheOldNameThoughAnotherDeviceTookItOffBeforeTheUndo(takenOff: [String]) throws {
         var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
         let id = try change(&library) { try $0.rename("分級|限制級", to: "R18") }
         try library.undo(id, at: at("10:00"))
 
-        // Between the two, a person took the old name off on the iPhone. That arrives only now.
+        // Between the two, a person took the old name off on the iPhone, or both names. That arrives only now.
         try folder.writeLog(
             iPhone,
             [
                 logLine(
                     id: "p1", time: at("09:30"), [],
-                    restrictedTags: loggedRestricted(changed: at("09:30"), removed: ["分級|限制級"]))
+                    restrictedTags: loggedRestricted(changed: at("09:30"), removed: takenOff))
             ]
         )
         try library.bringUpToDate()

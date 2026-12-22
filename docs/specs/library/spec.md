@@ -891,7 +891,7 @@ WHEN a record that an undo changed then has a tag in whose place the undone chan
 
 #### Scenario: another device took the old name off the restricted tags
 
-- **WHEN** the `MacBook` renames the restricted tag `分級|限制級`, which a record has, to `R18` and saves the tag list at 09:00, and undoes that at 10:00, the `iPhone`'s log then arrives with a change of 09:30 that took `分級|限制級` off the restricted tags, and the library is brought up to date
+- **WHEN** the `MacBook` renames the restricted tag `分級|限制級`, which a record has, to `R18` and saves the tag list at 09:00, and undoes that at 10:00, the `iPhone`'s log then arrives with a change of 09:30 that took `分級|限制級`, or both names, off the restricted tags, and the library is brought up to date
 - **THEN** the record has the tag `分級|限制級`, and the restricted tags are `分級|限制級` and `分級|R18`
 
 #### Scenario: a move into a restricted category, or a merge into a restricted tag
@@ -1201,8 +1201,8 @@ WHEN a library is brought up to date, the core SHALL, once the changes in the lo
 
 #### Scenario: a tag that was restricted only after its rename
 
-- **WHEN** a record has the tag `分級|限制級`, the tag is renamed to `R18` at 09:00 and that to `成人` at 09:10, the tag list is saved each time, `分級|成人` is restricted at 09:30, and the library is brought up to date
-- **THEN** the restricted tags are `分級|成人`, `分級|R18`, and `分級|限制級`, in any order
+- **WHEN** a record has the tag `分級|限制級`, the tag is renamed to `R18` at 09:00, that to `成人` at 09:10, and that to `大人` at 09:20, the tag list is saved each time, `分級|大人` is restricted at 09:30, and the library is brought up to date
+- **THEN** the restricted tags are `分級|大人`, `分級|成人`, `分級|R18`, and `分級|限制級`, in any order
 - **AND** they still are when the `iPhone`'s log then arrives with a change of 08:50 that gave another photo the tag `分級|限制級`, which that photo then has
 
 #### Scenario: a tag that moved to a restricted place

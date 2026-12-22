@@ -386,6 +386,41 @@ import Testing
         #expect(try loggedTagChanges() == [["from": "分級|成人", "to": "分級|限制級"]])
     }
 
+    @Test func RECORDS_36_1_logsOnlyWhatAnUndoGaveBack() throws {
+        var library = try library(tags: ["人物|家人", "地點|京都"])
+        try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["人物|家人"] }
+        try library.set("京都/IMG_0002.jpg", at: at("09:10")) { $0.tags = ["地點|京都"] }
+        let saved = try library.editTagList(at: at("10:00")) { tags in
+            try tags.rename("人物|家人", to: "親人")
+            try tags.rename("地點|京都", to: "奈良")
+        }
+        try library.set("京都/IMG_0002.jpg", at: at("10:30")) { $0.rating = 3 }
+
+        let report = try library.undo(try #require(saved.change).id, at: at("11:00"))
+
+        // The second record changed again, so the undo leaves it.
+        #expect(report.left == ["京都/IMG_0002.jpg"])
+        #expect(try library.values(of: "京都/IMG_0002.jpg")?.tags == ["地點|奈良"])
+        #expect(try loggedTagChanges() == [["from": "人物|親人", "to": "人物|家人"]])
+    }
+
+    @Test func RECORDS_36_1_logsATagThatTheRecordWritesAnotherWay() throws {
+        // The two ways to write 限制級 name one tag, so either will do in the log.
+        let ways = ["分級|限制級", "分級|限制级"]
+        var library = try library(tags: ["分級|限制級"])
+        try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["分級|限制级"] }
+
+        let saved = try library.editTagList(at: at("10:00")) { try $0.rename("分級|限制級", to: "R18") }
+        let made = try #require(try loggedTagChanges())
+        #expect(made.count == 1)
+        #expect(made.allSatisfy { ways.contains($0["from"] ?? "") && $0["to"] == "分級|R18" })
+
+        try library.undo(try #require(saved.change).id, at: at("11:00"))
+        let undone = try #require(try loggedTagChanges())
+        #expect(undone.count == 1)
+        #expect(undone.allSatisfy { $0["from"] == "分級|R18" && ways.contains($0["to"] ?? "") })
+    }
+
     @Test func RECORDS_36_1_saysNothingOfATagThatAPersonReplaced() throws {
         let library = try library(tags: ["地點|京都", "地點|奈良"])
         try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["地點|京都"] }
