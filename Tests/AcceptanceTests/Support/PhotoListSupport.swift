@@ -51,14 +51,19 @@ func sorted(_ items: [PhotoItem]) -> [String] {
 /// Keeps what a refresh says about how far it is.
 final class ProgressLog: @unchecked Sendable {
     private let lock = NSLock()
-    private var kept: [RefreshProgress] = []
+    private var kept: [(step: RefreshProgress, time: ContinuousClock.Instant)] = []
 
     var steps: [RefreshProgress] {
-        lock.withLock { kept }
+        lock.withLock { kept.map(\.step) }
+    }
+
+    /// When each of the steps was told.
+    var times: [ContinuousClock.Instant] {
+        lock.withLock { kept.map(\.time) }
     }
 
     func add(_ step: RefreshProgress) {
-        lock.withLock { kept.append(step) }
+        lock.withLock { kept.append((step, .now)) }
     }
 }
 
@@ -158,6 +163,36 @@ extension TestFolder {
         data.append(Data(count: free - 8))
         try data.write(to: file)
         try setModified(path, modified)
+    }
+}
+
+extension TestFolder {
+    /// Makes an MP4 file state when it was created in 64 bits, which can say a year that 32 bits cannot. `utc.mp4` and
+    /// `nodate.mp4` can take it: the header (`mvhd`) grows by 12 bytes, which come off the note at the end of the
+    /// movie's box (`udta`), so that the pictures stay where the file says they are.
+    func stateVideoCreated(_ path: String, secondsSince1904 seconds: UInt64) throws {
+        func bytes(_ value: some FixedWidthInteger) -> Data {
+            withUnsafeBytes(of: value.bigEndian) { Data($0) }
+        }
+        let file = url.appendingPathComponent(path)
+        var data = try Data(contentsOf: file)
+        // A box is its size in 4 bytes, its name in 4, and what it holds.
+        let header = try #require(data.range(of: Data("mvhd".utf8))).lowerBound - 4
+        let note = try #require(data.range(of: Data("udta".utf8))).lowerBound - 4
+        let noteEnd = note + data[note..<note + 4].reduce(0) { $0 << 8 | Int($1) }
+        try #require(header < note && data[header + 8] == 0, "not a header with times in 32 bits")
+        try #require(noteEnd - note >= 20)
+
+        data.replaceSubrange(
+            note..<noteEnd,
+            with: bytes(UInt32(noteEnd - note - 12)) + Data("free".utf8) + Data(count: noteEnd - note - 20))
+        // The version and the flags, when it was created and changed, the time scale, and the duration.
+        let (scale, duration) = (data[header + 20..<header + 24], data[header + 24..<header + 28])
+        let grown =
+            bytes(UInt32(120)) + Data("mvhd".utf8) + bytes(UInt32(1) << 24) + bytes(seconds) + bytes(seconds) + scale
+            + bytes(UInt32(0)) + duration
+        data.replaceSubrange(header..<header + 28, with: grown)
+        try data.write(to: file)
     }
 }
 

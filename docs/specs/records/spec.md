@@ -4,7 +4,7 @@
 
 What is recorded for each photo, its tags, title, description, rating, and source, in the tag file of its folder: how a record is changed, how the changes of two devices meet, what each device's log is for, and how a record follows its file and the tag list.
 
-A photo here is any file under the library's folder, at any depth, other than the library's own files and those of a library inside it (every folder named `_photocase`, at any depth, with what it holds, and every tag file), a file whose name ends in `.xmp`, in any case, and a file or a folder whose name starts with `.`, with everything inside such a folder. A symbolic link is not a photo, and nothing is looked for behind one. A photo is named by its path from the library's folder, with `/` between the names: `旅行/京都/IMG_0001.jpg`. A name is a file's when it is written as the folder lists the file, canonical equivalence aside: a name that differs in case is another name, also on a volume that ignores case.
+A photo here is any file under the library's folder, at any depth, other than the library's own files and those of a library inside it (every folder whose name is `_photocase` in any mix of capital and small letters, at any depth, with what it holds, and every tag file), a file whose name ends in `.xmp`, in any case, and a file or a folder whose name starts with `.`, with everything inside such a folder. A symbolic link is not a photo, and nothing is looked for behind one. A photo is named by its path from the library's folder, with `/` between the names: `旅行/京都/IMG_0001.jpg`. A name is a file's when it is written as the folder lists the file, canonical equivalence aside: a name that differs in case is another name, also on a volume that ignores case.
 
 A device is one install of the app or of the tool.
 
@@ -300,6 +300,11 @@ IF a change gives a rating below 0 or above 5, gives a tag whose path has a name
 - **WHEN** `內` is a library of its own, and a tag is put on `內/_photocase/cache/thumbnails/b.jpg`, or on `內/_photocase/settings.json`
 - **THEN** the core refuses and names that path, and writes nothing
 - **AND** the tag can be put on `內/b.jpg`
+
+#### Scenario: a file in the core's own folder in other letters
+
+- **WHEN** a library holds `_PHOTOCASE/a.jpg` and `旅行/_Photocase/b.jpg`, and a tag is put on one of them
+- **THEN** the core refuses and names that path, and writes nothing
 
 #### Scenario: one photo of two
 
@@ -857,6 +862,11 @@ WHEN a library is brought up to date and a photo has no record and takes none fr
 
 - **WHEN** `內` is a library of its own, `內/b.jpg` and `內/_photocase/cache/thumbnails/b.jpg` carry tags, and the outer library is brought up to date
 - **THEN** `內/b.jpg` has its first record, and `內/_photocase` holds no tag file at any depth
+
+#### Scenario: the core's own folder in other letters
+
+- **WHEN** `旅行/c.jpg`, `_PHOTOCASE/a.jpg`, and `旅行/_Photocase/b.jpg` carry tags, and the library is brought up to date
+- **THEN** `旅行/c.jpg` has its first record, and the only tag file is that of `旅行`
 
 #### Scenario: a photo that has a record
 

@@ -150,6 +150,17 @@ import Testing
         #expect(after["a.mp4"]?.playback == .plays)
     }
 
+    @Test func PHOTOLIST_8_1_takesAGoodVideoBeforeAnEmptyOne() async throws {
+        try folder.photo("c.m2ts", bytes: 0)
+        try folder.fixture("nodate.mp4", to: "c.mp4")
+
+        let after = try await folder.refresh()
+
+        #expect(files(after.list) == ["c.mp4": ["c.m2ts", "c.mp4"]])
+        #expect(after.list["c.mp4"]?.playback == .plays)
+        #expect(after.thumbnail("c.mp4") != nil)
+    }
+
     @Test func PHOTOLIST_8_1_takesAFormatWithoutSupportLast() async throws {
         try folder.fixture("clip.mkv", to: "影片.mkv")
         try folder.fixture("nodate.mp4", to: "影片.mp4")
