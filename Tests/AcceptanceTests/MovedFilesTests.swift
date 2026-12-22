@@ -169,6 +169,22 @@ import Testing
         #expect(!folder.hasLogs)
     }
 
+    @Test func RECORDS_24_2_keepsTheRecordWhenTheOtherTagFileCannotBeWritten() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
+        let before = try #require(folder.data("_photocase.json"))
+        var library = try folder.library(as: macBook)
+
+        try folder.withPermissions(0o555, on: "旅行") {
+            #expect(throws: (any Error).self) { try library.bringUpToDate() }
+        }
+        #expect(folder.data("_photocase.json") == before)
+
+        try library.bringUpToDate()
+        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 4))
+        #expect(folder.writtenRecords().isEmpty)
+    }
+
     @Test func RECORDS_24_2_leavesTheRecordWhenTheFileElsewhereHasAnotherName() throws {
         try addControl()
         try folder.photo("旅行/清水寺.jpg", bytes: 1200)

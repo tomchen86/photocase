@@ -13,9 +13,15 @@ import Testing
     }
 
     /// A change in the MacBook's log that gave a photo, then of 1,200 bytes, these values.
-    func writeLoggedChange(_ id: String, to photo: PhotoPath, at time: Date, _ after: [String: Any]) throws {
-        let line = logLine(id: id, time: time, [logged(photo, size: 1200, changed: time, after: after)])
-        try folder.writeLog(macBook, [line])
+    func writeLoggedChange(
+        _ id: String,
+        to photo: PhotoPath,
+        at time: Date,
+        from before: [String: Any] = [:],
+        _ after: [String: Any]
+    ) throws {
+        let entry = logged(photo, size: 1200, changed: time, before: before, after: after)
+        try folder.writeLog(macBook, [logLine(id: id, time: time, [entry])])
     }
 
     /// The one record that `旅行/_photocase.json` holds: that of `清水寺.jpg`, a file that is missing.
@@ -77,7 +83,7 @@ import Testing
     @Test func RECORDS_18_2_comparesWithTheOtherRecordOnceTheLogsAreAppliedToIt() throws {
         // The tag file lost the change of 10:00 to 清水寺.jpg.
         try writeLoggedChange("m1", to: "旅行/IMG_0001.jpg", at: at("09:45"), ["rating": 3])
-        try writeLoggedChange("m2", to: "旅行/清水寺.jpg", at: at("10:00"), ["rating": 5])
+        try writeLoggedChange("m2", to: "旅行/清水寺.jpg", at: at("10:00"), from: ["rating": 4], ["rating": 5])
         try writeWaitingRecord(changed: at("09:30"), ["rating": 4])
         var library = try folder.library(as: macBook)
 
@@ -111,18 +117,66 @@ import Testing
         #expect(Set(report.notMoved.first?.couldTake ?? []) == ["旅行/IMG_0001.jpg", "旅行/b.jpg"])
     }
 
+    /// The file was renamed twice, changed under each name, and then got its first name back.
+    @Test func RECORDS_18_2_buildsNoOlderRecordWhenTheNewerOneWentThroughTwoNames() throws {
+        try writeLoggedChange("m1", to: "旅行/IMG_0001.jpg", at: at("09:00"), ["rating": 3])
+        try writeLoggedChange("m2", to: "旅行/a.jpg", at: at("09:30"), from: ["rating": 3], ["rating": 4])
+        try writeLoggedChange("m3", to: "旅行/清水寺.jpg", at: at("10:00"), from: ["rating": 4], ["rating": 5])
+        try writeWaitingRecord(changed: at("10:00"), ["rating": 5])
+        var library = try folder.library(as: macBook)
+
+        try library.bringUpToDate()
+
+        #expect(try library.record(of: "旅行/IMG_0001.jpg") == record(RecordValues(rating: 5), changed: at("10:00")))
+    }
+
+    // MARK: - A newer record that is not the file's
+
+    /// One of another size, and one of another name in another folder.
+    @Test(arguments: ["旅行", "京都"])
+    func RECORDS_18_2_appliesAChangeBesideANewerRecordThatTheFileCouldNotTake(other: String) throws {
+        try writeLoggedChange("m1", to: "旅行/IMG_0001.jpg", at: at("09:00"), ["rating": 3])
+        try folder.writeTagFile(
+            in: other,
+            [written("清水寺.jpg", size: other == "旅行" ? 1500 : 1200, changed: at("10:00"), ["rating": 5])])
+        var library = try folder.library(as: macBook)
+
+        try library.bringUpToDate()
+
+        #expect(try library.record(of: "旅行/IMG_0001.jpg") == record(RecordValues(rating: 3), changed: at("09:00")))
+    }
+
+    @Test func RECORDS_18_2_appliesAChangeToAFileThatHasARecordOfItsOwnBesideANewerOne() throws {
+        try writeLoggedChange("m1", to: "旅行/IMG_0001.jpg", at: at("09:00"), ["rating": 3])
+        try folder.writeTagFile(
+            in: "旅行",
+            [
+                written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 1]),
+                written("清水寺.jpg", size: 1200, changed: at("10:00"), ["rating": 5]),
+            ])
+        var library = try folder.library(as: macBook)
+
+        try library.bringUpToDate()
+
+        #expect(try library.record(of: "旅行/IMG_0001.jpg") == record(RecordValues(rating: 3), changed: at("09:00")))
+    }
+
     // MARK: - Before the library is brought up to date
 
-    @Test func RECORDS_21_1_leavesAPhotoWhoseNewerRecordWaitsUnderAnotherName() throws {
+    @Test(arguments: ["旅行/清水寺.jpg", "京都/IMG_0001.jpg"])
+    func RECORDS_21_1_leavesAPhotoWhoseNewerRecordWaitsUnderAnotherName(other: String) throws {
         try writeLoggedChange("m1", to: "旅行/IMG_0001.jpg", at: at("09:00"), ["rating": 3])
-        try writeWaitingRecord(changed: at("10:00"), ["rating": 5])
-        let before = try #require(folder.data("旅行/_photocase.json"))
+        let waiting = PhotoPath(other)
+        try folder.writeTagFile(
+            in: waiting.folder, [written(waiting.filename, size: 1200, changed: at("10:00"), ["rating": 5])])
+        let before = try #require(folder.data(folder.tagFile(in: waiting.folder)))
         var library = try folder.library(as: macBook)
 
         let report = try library.undo("m1", at: at("11:00"))
 
         #expect(report == UndoReport(undo: nil, left: ["旅行/IMG_0001.jpg"]))
-        #expect(folder.data("旅行/_photocase.json") == before)
+        #expect(folder.data(folder.tagFile(in: waiting.folder)) == before)
+        #expect(folder.tagFiles.count == 1)
         #expect(try folder.logLines(macBook).count == 1)
 
         try library.bringUpToDate()

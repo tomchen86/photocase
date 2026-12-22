@@ -77,8 +77,9 @@ import Testing
         #expect(try library.values(of: "旅行/IMG_0001.jpg")?.tags == ["人物|親人"])
         #expect(try library.values(of: "京都/IMG_0002.jpg")?.tags == ["人物|家人"])
         try folder.expectRestricted(["人物|家人", "人物|親人"], in: library)
+        // The restricted 人物|家人 took the place of 人物|朋友, so the two are names of one tag (LIBRARY-32.1).
         try library.bringUpToDate()
-        try folder.expectRestricted(["人物|家人", "人物|親人"], in: library)
+        try folder.expectRestricted(["人物|家人", "人物|親人", "人物|朋友"], in: library)
     }
 
     // MARK: - A photo that has the old name after the rename
@@ -275,7 +276,7 @@ import Testing
 
     @Test func LIBRARY_26_1_keepsATagThatAnotherDeviceTookOffUntilNoRecordHasIt() throws {
         var library = try makeLibrary(tags: ["朋友|阿明", "私人"], restricted: ["朋友|阿明", "私人"], photo: ["朋友|阿明"])
-        // On the iPhone, a person gave the photo 私人 in place of 朋友|阿明, and then took 朋友|阿明 off.
+        // On the iPhone, a person merged 朋友|阿明 into 私人, and then took 朋友|阿明 off and left 私人.
         try folder.writeLog(
             iPhone,
             [
@@ -288,7 +289,7 @@ import Testing
                     ]),
                 logLine(
                     id: "p2", time: at("10:05"), [],
-                    restrictedTags: loggedRestricted(changed: at("10:05"), removed: ["朋友|阿明"])),
+                    restrictedTags: loggedRestricted(changed: at("10:05"), added: ["私人"], removed: ["朋友|阿明"])),
             ]
         )
 

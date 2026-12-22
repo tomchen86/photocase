@@ -120,6 +120,17 @@ import Testing
         #expect(library.tagList.tags == ["人物|家人"])
     }
 
+    @Test func LIBRARY_31_1_changesNoRecordWithoutOneOfTheLogs() throws {
+        let library = try folder.library(as: macBook, in: drive)
+        let files = folder.allFiles
+        try withoutFetching(Self.phoneLog) {
+            expectNotDownloaded(Self.phoneLog) {
+                try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 }
+            }
+        }
+        #expect(folder.allFiles == files)
+    }
+
     @Test(arguments: [NotDownloadedFilesTests.tagFile, NotDownloadedFilesTests.phoneLog])
     func LIBRARY_31_1_bringsNothingUpToDate(file: String) throws {
         drive.keep(#"{"categories": [{"name": "人物", "tags": ["朋友"]}]}"#, asVersion: "v1", of: tagListFile)
@@ -130,5 +141,54 @@ import Testing
         }
         #expect(folder.allFiles == files)
         #expect(drive.versions(of: tagListFile) == ["v1"])
+    }
+
+    /// The settings and the tag list, once the library is open: a log holds a rating that the tag file lacks, and the
+    /// drive keeps another version of the tag list, so there is something to write before either is needed.
+    @Test(arguments: [settingsFile, tagListFile])
+    func LIBRARY_31_1_bringsNothingUpToDateWithoutTheSettingsOrTheTagList(file: String) throws {
+        drive.keep(#"{"categories": [{"name": "人物", "tags": ["朋友"]}]}"#, asVersion: "v1", of: tagListFile)
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("09:00"),
+                    [
+                        logged(
+                            "旅行/IMG_0001.jpg", size: 1200, changed: at("09:00"), before: ["rating": 4],
+                            after: ["rating": 5])
+                    ])
+            ])
+        var library = try folder.library(in: drive)
+        let files = folder.allFiles
+        try withoutFetching(file) {
+            expectNotDownloaded(file) { try library.bringUpToDate() }
+        }
+        #expect(folder.allFiles == files)
+        #expect(drive.versions(of: tagListFile) == ["v1"])
+    }
+
+    // MARK: - A template holds nothing up
+
+    @Test func LIBRARY_31_1_bringsTheRestUpToDateWithoutATemplate() throws {
+        drive.keep(#"{"tagList": {"tags": ["精選"]}, "rules": {}}"#, asVersion: "v1", of: Self.template)
+        try folder.writeLog(
+            macBook,
+            [
+                logLine(
+                    id: "m1", time: at("09:00"), [],
+                    restrictedTags: loggedRestricted(changed: at("09:00"), added: ["人物|家人"]))
+            ])
+        var library = try folder.library(in: drive)
+        let template = try #require(folder.data(Self.template))
+
+        try withoutFetching(Self.template) {
+            let report = try library.bringUpToDate()
+            #expect(report.unreadable == [Self.template])
+        }
+
+        try folder.expectRestricted(["私人", "人物|家人"], in: library)
+        #expect(folder.data(Self.template) == template)
+        #expect(drive.versions(of: Self.template) == ["v1"])
     }
 }

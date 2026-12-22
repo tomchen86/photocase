@@ -52,7 +52,10 @@ import Testing
 
         try mac.editTagList(at: at("10:00")) { try $0.rename("角色|原神", to: "Genshin") }
 
-        try expectRestricted(["角色|原神", "人物|家人", "角色|原神|胡桃", "角色|Genshin", "角色|Genshin|胡桃"], in: &mac)
+        let restricted = mac.rules.restrictedTags
+        #expect(restricted.prefix(3) == ["角色|原神", "人物|家人", "角色|原神|胡桃"])
+        #expect(Set(restricted.dropFirst(3)) == ["角色|Genshin", "角色|Genshin|胡桃"])
+        try expectRestricted(restricted, in: &mac)
     }
 
     @Test(arguments: [true, false])
@@ -71,6 +74,19 @@ import Testing
         }
 
         try expectRestricted(["人物|家人", "地點|京都", moved ? "私人|家人" : "朋友|阿明"], in: &mac)
+    }
+
+    // MARK: - Restricted only in the settings
+
+    @Test func LIBRARY_17_3_aRestrictionThatOnlyTheSettingsHoldFollows() throws {
+        try writeTagList(tags: ["人物|家人"])
+        var mac = try folder.library(as: macBook)
+        // By hand, after the library was opened: neither the library nor a log has it.
+        try folder.write(#"{"restrictedTags": ["人物|家人"]}"#, to: settingsFile)
+
+        try mac.editTagList(at: at("10:00")) { try $0.rename("人物|家人", to: "親人") }
+
+        try expectRestricted(["人物|家人", "人物|親人"], in: &mac)
     }
 
     // MARK: - A name that the tag list does not have

@@ -374,6 +374,18 @@ import Testing
         #expect(try loggedTagChanges() == expected)
     }
 
+    @Test func RECORDS_36_1_logsAMergeOfTwoTagsOfOneRecordAndItsUndo() throws {
+        var library = try library(tags: ["分級|限制級", "分級|成人"])
+        try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["分級|限制級", "分級|成人"] }
+
+        let saved = try library.editTagList(at: at("10:00")) { try $0.merge("分級|限制級", into: "分級|成人") }
+        #expect(try loggedTagChanges() == [["from": "分級|限制級", "to": "分級|成人"]])
+
+        try library.undo(try #require(saved.change).id, at: at("11:00"))
+        #expect(try library.values(of: "旅行/IMG_0001.jpg")?.tags == ["分級|限制級", "分級|成人"])
+        #expect(try loggedTagChanges() == [["from": "分級|成人", "to": "分級|限制級"]])
+    }
+
     @Test func RECORDS_36_1_saysNothingOfATagThatAPersonReplaced() throws {
         let library = try library(tags: ["地點|京都", "地點|奈良"])
         try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["地點|京都"] }

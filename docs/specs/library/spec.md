@@ -942,7 +942,7 @@ WHEN a record that an undo changed then has a tag in whose place the undone chan
 
 #### Scenario: a tag that was removed before the rename
 
-- **WHEN** two records have the tag `分級|限制級`, a person removes it from the first at 08:30, a save of the tag list renames it to `R18` at 09:00, the restricted tag is set to `分級|R18` at 09:30, and the change of 08:30 is undone at 10:00
+- **WHEN** two records have the tag `分級|限制級`, a person removes it from the first at 08:40, a save of the tag list renames it to `R18` at 09:00, the restricted tag is set to `分級|R18` at 09:30, and the change of 08:40 is undone at 10:00
 - **THEN** the first record has the tag `分級|限制級` again, and the restricted tags are `分級|R18` and `分級|限制級`
 - **AND** the same holds where the tag was renamed to `成人` at 09:00 and that to `R18` at 09:10
 

@@ -47,7 +47,7 @@ import Testing
 
     // MARK: - Creating a library
 
-    @Test func LIBRARY_9_1_createsALibraryFromATemplate() throws {
+    @Test func LIBRARY_9_2_createsALibraryFromATemplate() throws {
         try folder.write("an image", to: "封面.png")
         let template = try builtInTemplate("插畫與動漫收藏")
 
@@ -65,7 +65,7 @@ import Testing
         #expect(library.rules == IllustrationAndAnime.rules)
     }
 
-    @Test func LIBRARY_9_1_createsALibraryWithEachOfTheTemplatesRules() throws {
+    @Test func LIBRARY_9_2_createsALibraryWithEachOfTheTemplatesRules() throws {
         let created = try Library.create(in: folder.url, from: try smallTemplate())
 
         #expect(created.rules == rulesOfTheirOwn)
@@ -214,7 +214,7 @@ import Testing
         return library
     }
 
-    @Test func LIBRARY_13_1_addsWhatTheLibraryLacksAndKeepsItsRules() throws {
+    @Test func LIBRARY_13_2_addsWhatTheLibraryLacksAndKeepsItsRules() throws {
         var library = try libraryToApplyTo()
 
         try library.apply(try builtInTemplate("插畫與動漫收藏"), replacingRules: false)
@@ -233,7 +233,7 @@ import Testing
         }
     }
 
-    @Test func LIBRARY_13_1_addsAfterWhatTheLibraryHasInTheTemplatesOrder() throws {
+    @Test func LIBRARY_13_2_addsAfterWhatTheLibraryHasInTheTemplatesOrder() throws {
         var library = try libraryToApplyTo()
 
         try library.apply(try builtInTemplate("插畫與動漫收藏"), replacingRules: false)
@@ -254,7 +254,7 @@ import Testing
         }
     }
 
-    @Test func LIBRARY_13_1_givesTheCategoriesItAddsTheirColoursAndIcons() throws {
+    @Test func LIBRARY_13_2_givesTheCategoriesItAddsTheirColoursAndIcons() throws {
         var library = try libraryToApplyTo()
 
         try library.apply(try builtInTemplate("插畫與動漫收藏"), replacingRules: false)
@@ -265,7 +265,7 @@ import Testing
         }
     }
 
-    @Test func LIBRARY_13_1_addsTheTagsOutsideEveryCategory() throws {
+    @Test func LIBRARY_13_2_addsTheTagsOutsideEveryCategory() throws {
         var library = try Library.open(folder.url)
         try library.save(try makeTagList(tags: ["待整理", "人物|朋友"]))
         let template = Template(
@@ -283,7 +283,7 @@ import Testing
         }
     }
 
-    @Test func LIBRARY_13_1_replacesEachOfTheRulesWhenAskedTo() throws {
+    @Test func LIBRARY_13_2_replacesEachOfTheRulesWhenAskedTo() throws {
         var library = try libraryToApplyTo()
 
         try library.apply(try smallTemplate(), replacingRules: true)
@@ -344,8 +344,9 @@ import Testing
         return names(try #require(folder.json(file)))
     }
 
-    @Test(arguments: [false, true])
-    func LIBRARY_29_1_leavesOutUnrecognizedFieldsAndTheStylesOfInnerCategories(applied: Bool) throws {
+    /// Writes a template by hand, with fields that the core does not recognize and with styles of inner categories, lets
+    /// `bring` bring it into the library of another folder, and expects there only what a template brings.
+    func expectNothingElse(_ bring: (Template, TestFolder) throws -> Void) throws {
         let file = templatesFolder + "/旅行.json"
         let text = """
             {"x-author": "小明",
@@ -354,15 +355,9 @@ import Testing
              "rules": {"x-old": 1, "folderRule": "{yyyy}"}}
             """
         try folder.write(text, to: file)
-        let template = try folder.library().template(named: "旅行")
         let other = try TestFolder()
 
-        if applied {
-            var library = try other.library(as: nil)
-            try library.apply(template, replacingRules: true)
-        } else {
-            _ = try Library.create(in: other.url, from: template)
-        }
+        try bring(try folder.library().template(named: "旅行"), other)
 
         let library = try other.library()
         #expect(library.tagList.categories == ["地點", "地點|日本"])
@@ -380,7 +375,33 @@ import Testing
         #expect(folder.text(file) == text)
     }
 
-    @Test func LIBRARY_29_1_leavesOutTheUnrecognizedFieldsOfTheLibraryATemplateWasMadeFrom() throws {
+    @Test func LIBRARY_9_2_createsNothingElseFromATemplateWrittenByHand() throws {
+        try expectNothingElse { template, other in _ = try Library.create(in: other.url, from: template) }
+    }
+
+    @Test func LIBRARY_13_2_bringsNothingElseOfATemplateWrittenByHand() throws {
+        try expectNothingElse { template, other in
+            var library = try other.library(as: nil)
+            try library.apply(template, replacingRules: true)
+        }
+    }
+
+    @Test func LIBRARY_13_2_bringsNothingElseOfACategoryInsideOneThatTheLibraryHas() throws {
+        let other = try TestFolder()
+        try other.write(
+            #"{"categories": [{"name": "地點", "categories": [{"name": "日本", "color": "blue", "x-sort": "name"}]}]}"#,
+            to: tagListFile)
+        let source = try other.library()
+        try folder.write(#"{"categories": [{"name": "地點"}]}"#, to: tagListFile)
+        var library = try folder.library(as: nil)
+
+        try library.apply(Template(name: "拷貝", tagList: source.tagList, rules: source.rules), replacingRules: false)
+
+        #expect(try folder.library().tagList.categories == ["地點", "地點|日本"])
+        #expect(try fieldNames(tagListFile, in: folder).isDisjoint(with: ["color", "x-sort"]))
+    }
+
+    @Test func LIBRARY_9_2_leavesOutTheUnrecognizedFieldsOfTheLibraryATemplateWasMadeFrom() throws {
         try folder.write(
             #"{"x-note": "手動整理過", "categories": [{"name": "人物", "x-sort": "manual", "tags": ["家人"]}]}"#,
             to: tagListFile)

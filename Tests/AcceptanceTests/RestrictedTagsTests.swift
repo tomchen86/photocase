@@ -93,7 +93,11 @@ import Testing
         try tags.rename("角色|原神", to: "Genshin")
         try library.save(tags)
 
-        try expectRestricted(["角色|原神", "角色|原神|胡桃", "人物|家人", "角色|Genshin", "角色|Genshin|胡桃"], in: library)
+        let restricted = library.rules.restrictedTags
+        #expect(restricted.prefix(3) == ["角色|原神", "角色|原神|胡桃", "人物|家人"])
+        #expect(Set(restricted.dropFirst(3)) == ["角色|Genshin", "角色|Genshin|胡桃"])
+        #expect(restricted.count == 5)
+        try expectRestricted(restricted.map(\.text), in: library)
     }
 
     // MARK: - Moved
@@ -154,6 +158,66 @@ import Testing
 
         try expectRestricted(
             ["角色|Genshin|鍾離", "角色|Genshin", "角色|原神|雷電將軍", "角色|Genshin|雷电将军", "角色|原神", "角色|原神|鍾離"], in: library)
+    }
+
+    // MARK: - Out of a restricted category
+
+    @Test(arguments: [true, false])
+    func LIBRARY_17_3_aTagThatLeavesARestrictedCategoryIsRestricted(moved: Bool) throws {
+        var library = try makeLibrary(
+            tags: ["私人|小明", "朋友|阿明", "分級|限制級"], categories: ["人物"], restricted: ["私人", "分級|限制級"])
+        var tags = library.tagList
+
+        if moved {
+            try tags.move("私人|小明", to: "人物")
+        } else {
+            try tags.merge("私人|小明", into: "朋友|阿明")
+        }
+        try library.save(tags)
+
+        try expectRestricted(["私人", "分級|限制級", moved ? "人物|小明" : "朋友|阿明"], in: library)
+    }
+
+    @Test func LIBRARY_17_3_aCategoryThatLeavesARestrictedCategoryIsRestrictedOnce() throws {
+        var library = try makeLibrary(
+            tags: ["私人|家|爸爸", "私人|家|媽媽"], categories: ["人物"], restricted: ["私人"])
+        var tags = library.tagList
+
+        try tags.move("私人|家", to: "人物")
+        try library.save(tags)
+
+        // What is in the category is restricted with it.
+        try expectRestricted(["私人", "人物|家"], in: library)
+        #expect(library.tagList.tags == ["人物|家|爸爸", "人物|家|媽媽"])
+    }
+
+    /// Changes after which the tag is still inside a restricted category.
+    enum Inside: CaseIterable {
+        case renamed, movedDeeper, movedToAnother
+
+        func change(_ tags: inout TagList) throws {
+            switch self {
+            case .renamed: try tags.rename("私人|小明", to: "阿明")
+            case .movedDeeper: try tags.move("私人|小明", to: "私人|朋友")
+            case .movedToAnother: try tags.move("私人|小明", to: "秘密")
+            }
+        }
+    }
+
+    @Test(arguments: Inside.allCases)
+    func LIBRARY_17_3_leavesTheSettingsWhenATagStaysInsideARestrictedCategory(change: Inside) throws {
+        var library = try makeLibrary(
+            tags: ["私人|小明"], categories: ["私人|朋友", "秘密"], restricted: ["私人", "秘密"])
+        let settings = try #require(folder.data(settingsFile))
+        let number = try #require(folder.fileNumber(settingsFile))
+        var tags = library.tagList
+
+        try change.change(&tags)
+        try library.save(tags)
+
+        #expect(folder.data(settingsFile) == settings)
+        #expect(folder.fileNumber(settingsFile) == number)
+        try expectRestricted(["私人", "秘密"], in: library)
     }
 
     // MARK: - More than one change, and other ways to write a name

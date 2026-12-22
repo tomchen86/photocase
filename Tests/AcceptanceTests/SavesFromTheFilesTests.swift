@@ -159,6 +159,53 @@ import Testing
         #expect(category["tags"] as? [String] == ["家人", "朋友"])
     }
 
+    // MARK: - A tag that a tag list or an undo restricts
+
+    @Test(arguments: [false, true])
+    func LIBRARY_27_1_keepsARuleThatAnotherLibraryChangedWhenATagIsRestricted(undoing: Bool) throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try writeTagList(tags: ["分級|限制級"])
+        var first = try folder.library(as: macBook)
+        try first.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = ["分級|限制級"] }
+        var renamed: String?
+        if undoing {
+            renamed = try first.editTagList(at: at("08:40")) { try $0.rename("分級|限制級", to: "R18") }.change?.id
+        }
+        try first.restrict([undoing ? "分級|R18" : "分級|限制級"], at: at("08:50"))
+        var second = try folder.library(as: iPhone)
+        var rules = second.rules
+        rules.folderRule = "{yyyy}/{mm}"
+        try second.save(rules, at: at("09:00"))
+
+        if undoing {
+            try first.undo(try #require(renamed), at: at("10:00"))
+        } else {
+            try first.editTagList(at: at("10:00")) { try $0.rename("分級|限制級", to: "R18") }
+        }
+
+        try folder.expectRestricted(["分級|限制級", "分級|R18"], in: first)
+        for library in try both(first) {
+            #expect(library.rules.folderRule == "{yyyy}/{mm}")
+        }
+    }
+
+    @Test func LIBRARY_27_1_undoesBesideATagThatWasRestrictedByHand() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try writeTagList(tags: ["分級|限制級"])
+        var library = try folder.library(as: macBook)
+        try library.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = ["分級|限制級"] }
+        let saved = try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
+        try library.restrict(["分級|R18"], at: at("09:30"))
+        // No log holds 私人, so nothing could put it back.
+        try folder.write(#"{"restrictedTags": ["分級|R18", "私人"]}"#, to: settingsFile)
+
+        try library.undo(try #require(saved.change).id, at: at("10:00"))
+
+        for library in try both(library) {
+            #expect(library.rules.restrictedTags == ["分級|R18", "私人", "分級|限制級"])
+        }
+    }
+
     // MARK: - A template
 
     @Test func LIBRARY_27_1_appliesATemplateToTheFilesAsTheyAre() throws {
@@ -340,6 +387,54 @@ import Testing
         #expect(second.tagList.categories == ["人物"])
     }
 
+    /// What another library adds to the category 人物 before this one deletes that category.
+    @Test(arguments: [TagListItem(.tag, "人物|朋友"), TagListItem(.category, "人物|同事")])
+    func LIBRARY_28_1_refusesToDeleteACategoryThatHoldsMoreThanThisLibraryKnew(added: TagListItem) throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try writeTagList(tags: ["人物|家人"])
+        var first = try folder.library(as: macBook)
+        var second = try folder.library(as: iPhone)
+        let tag: TagPath = added.kind == .tag ? "人物|朋友" : "人物|同事|小明"
+        try first.editTagList(at: at("09:00")) { tags in
+            if added.kind == .tag {
+                try tags.addTag("朋友", in: "人物")
+            } else {
+                try tags.addCategory("同事", in: "人物")
+                try tags.addTag("小明", in: "人物|同事")
+            }
+        }
+        try first.set("旅行/IMG_0001.jpg", at: at("09:05")) { $0.tags = [tag] }
+        let files = folder.allFiles
+
+        #expect(throws: TagListError.holdsUnknown(added)) {
+            try second.editTagList(at: at("09:10")) { try $0.delete("人物") }
+        }
+        #expect(folder.allFiles == files)
+        #expect(Set(second.tagList.tags) == ["人物|家人", tag])
+
+        // Now that library knows what the category holds.
+        try second.editTagList(at: at("09:20")) { try $0.delete("人物") }
+        for library in try both(second) {
+            #expect(library.tagList.tags.isEmpty)
+            #expect(library.tagList.categories.isEmpty)
+        }
+        #expect(try second.values(of: "旅行/IMG_0001.jpg")?.tags == [])
+    }
+
+    @Test func LIBRARY_28_1_deletesACategoryThatLostATagMeanwhile() throws {
+        try writeTagList(tags: ["人物|家人", "人物|朋友"])
+        var first = try folder.library(as: macBook)
+        var second = try folder.library(as: iPhone)
+        try first.editTagList(at: at("09:00")) { try $0.delete("人物|朋友") }
+
+        try second.editTagList(at: at("09:10")) { try $0.delete("人物") }
+
+        for library in try both(second) {
+            #expect(library.tagList.tags.isEmpty)
+            #expect(library.tagList.categories.isEmpty)
+        }
+    }
+
     @Test func LIBRARY_28_1_refusesAllChangesOfASaveWhenOneDoesNotFit() throws {
         try writeTagList(tags: ["人物|家人", "人物|同事"])
         var first = try folder.library(as: macBook)
@@ -401,30 +496,36 @@ import Testing
         #expect(folder.allFiles == files)
     }
 
-    @Test(arguments: [false, true])
-    func LIBRARY_4_1_leavesSettingsThatCanNoLongerBeRead(undoing: Bool) throws {
+    /// What needs the settings that can no longer be read.
+    enum NeedsSettings: CaseIterable {
+        case rename, undo, template
+    }
+
+    @Test(arguments: NeedsSettings.allCases)
+    func LIBRARY_4_1_leavesSettingsThatCanNoLongerBeRead(change: NeedsSettings) throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try writeTagList(tags: ["人物|家人"])
         var library = try folder.library(as: macBook)
         try library.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = ["人物|家人"] }
         var renamed: String?
-        if undoing {
+        if change == .undo {
             let saved = try library.editTagList(at: at("09:00")) { try $0.rename("人物|家人", to: "親人") }
             renamed = try #require(saved.change).id
         }
+        let template = Template(name: "旅行", tagList: try makeTagList(tags: ["地點|京都"]), rules: rulesOfTheirOwn)
         try folder.write("not json", to: settingsFile)
         let files = folder.allFiles
 
         // The settings may restrict the tag, and nobody can tell.
         #expect(throws: LibraryError.unreadable(file: settingsFile)) {
-            if let renamed {
-                try library.undo(renamed, at: at("10:00"))
-            } else {
-                try library.editTagList(at: at("10:00")) { try $0.rename("人物|家人", to: "親人") }
+            switch change {
+            case .rename: try library.editTagList(at: at("10:00")) { try $0.rename("人物|家人", to: "親人") }
+            case .undo: try library.undo(try #require(renamed), at: at("10:00"))
+            case .template: try library.apply(template, replacingRules: true)
             }
         }
 
         #expect(folder.allFiles == files)
-        #expect(library.tagList.tags == [undoing ? "人物|親人" : "人物|家人"])
+        #expect(library.tagList.tags == [change == .undo ? "人物|親人" : "人物|家人"])
     }
 }

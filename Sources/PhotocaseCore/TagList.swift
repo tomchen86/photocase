@@ -763,4 +763,7 @@ public enum TagListError: Error, Equatable, Sendable {
     case notATopLevelCategory(TagPath)
     /// A tag merges only into a tag, and a category only into a category.
     case differentKinds
+    /// The category that a saved change deletes holds this category or tag, which it did not hold where the change was
+    /// made.
+    case holdsUnknown(TagListItem)
 }

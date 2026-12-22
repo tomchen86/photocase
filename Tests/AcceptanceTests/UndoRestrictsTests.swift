@@ -193,6 +193,18 @@ import Testing
         #expect(try folder.library().rules.restrictedTags.contains("分級|限制級"))
     }
 
+    @Test func LIBRARY_25_1_restrictsTheOldNameWhenOnlyTheSettingsRestrictTheNewOne() throws {
+        var library = try makeLibrary(tags: ["人物|家人"], restricted: [], photo: ["人物|家人"])
+        let id = try change(&library) { try $0.rename("人物|家人", to: "親人") }
+        // By hand, after the library was opened: neither the library nor a log has it.
+        try folder.write(#"{"restrictedTags": ["人物|親人"]}"#, to: settingsFile)
+
+        try library.undo(id, at: at("10:00"))
+
+        #expect(try tags(library) == ["人物|家人"])
+        try folder.expectRestricted(["人物|親人", "人物|家人"], in: library)
+    }
+
     @Test func LIBRARY_25_1_restrictsOnlyWhatARestrictedTagHadReplaced() throws {
         var library = try makeLibrary(
             tags: ["分級|限制級", "人物|家人"], restricted: [], photo: ["分級|限制級", "人物|家人"])
@@ -220,6 +232,41 @@ import Testing
 
         #expect(try tags(library) == ["分級|R18"])
         try folder.expectRestricted(["分級|限制級", "分級|R18"], in: library)
+    }
+
+    @Test func LIBRARY_25_1_restrictsATagThatTheRecordHadBesideTheOther() throws {
+        var library = try makeLibrary(
+            tags: ["分級|限制級", "分級|成人"], restricted: [], photo: ["分級|限制級", "分級|成人"])
+        let id = try change(&library) { try $0.merge("分級|限制級", into: "分級|成人") }
+        let undo = try #require(try library.undo(id, at: at("09:10")).undo)
+        #expect(try tags(library) == ["分級|限制級", "分級|成人"])
+        try library.restrict(["分級|限制級"], at: at("09:20"))
+
+        try library.undo(undo.id, at: at("09:30"))
+
+        #expect(try tags(library) == ["分級|成人"])
+        try folder.expectRestricted(["分級|限制級", "分級|成人"], in: library)
+    }
+
+    @Test(arguments: [false, true])
+    func LIBRARY_25_1_restrictsATagThatWasRemovedBeforeItWasRenamed(twice: Bool) throws {
+        try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
+        var library = try makeLibrary(tags: ["分級|限制級"], restricted: [], photo: ["分級|限制級"])
+        try library.set("旅行/IMG_0002.jpg", at: at("08:35")) { $0.tags = ["分級|限制級"] }
+        let removed = try #require(try library.set("旅行/IMG_0001.jpg", at: at("08:40")) { $0.tags = [] })
+        if twice {
+            try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "成人") }
+            try library.editTagList(at: at("09:10")) { try $0.rename("分級|成人", to: "R18") }
+        } else {
+            try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
+        }
+        try library.restrict(["分級|R18"], at: at("09:30"))
+
+        try library.undo(removed.id, at: at("10:00"))
+
+        #expect(try tags(library) == ["分級|限制級"])
+        #expect(try library.values(of: "旅行/IMG_0002.jpg")?.tags == ["分級|R18"])
+        try folder.expectRestricted(["分級|R18", "分級|限制級"], in: library)
     }
 
     // MARK: - Nothing to restrict
