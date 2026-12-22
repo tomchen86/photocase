@@ -160,6 +160,25 @@ import Testing
         try expectRestricted(["私人", "人物|家人", "人物|親人"], in: &mac)
     }
 
+    @Test(arguments: [true, false])
+    func LIBRARY_17_3_aTagThatLeavesACategoryRestrictedElsewhereIsRestricted(onlyInALog: Bool) throws {
+        try writeTagList(tags: ["私人|小明"], categories: ["人物"])
+        // Without a device, no log holds what the library restricts.
+        var library = try folder.library(as: onlyInALog ? macBook : nil)
+        if onlyInALog {
+            let restricted = loggedRestricted(changed: at("09:00"), added: ["私人"])
+            try folder.writeLog(iPhone, [logLine(id: "p1", time: at("09:00"), [], restrictedTags: restricted)])
+        } else {
+            try library.restrict(["私人"], at: at("09:00"))
+        }
+        try folder.write(#"{"restrictedTags": ["分級|限制級"]}"#, to: settingsFile)
+
+        try library.editTagList(at: at("10:00")) { try $0.move("私人|小明", to: "人物") }
+
+        #expect(library.rules.restrictedTags == ["分級|限制級", "人物|小明"])
+        #expect(try folder.library().rules.restrictedTags == ["分級|限制級", "人物|小明"])
+    }
+
     @Test func LIBRARY_17_3_aRestrictionThatALogTookBackDoesNotFollow() throws {
         try writeTagList(tags: ["人物|家人"])
         let settings = #"{"restrictedTags": ["私人"],   "restrictedTagsChanged": "2026-12-20T09:00:00.000Z"}"#

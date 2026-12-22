@@ -153,6 +153,21 @@ import Testing
         try expectUpToDate([place, "人物|小明"], in: &mac)
     }
 
+    /// As in a library made from a template: no log says that the tag is restricted. The second way to write it is not
+    /// that of the log, and names the same tag (TAGS-5.1).
+    @Test(arguments: ["分級|限制級", "分級|限制级"])
+    func LIBRARY_32_1_restrictsTheNewNameOfATagThatOnlyTheSettingsRestrict(written: String) throws {
+        try folder.write(#"{"restrictedTags": ["\#(written)"]}"#, to: settingsFile)
+        let entry = logged(
+            photo, size: 1200, changed: at("09:00"), before: ["tags": ["分級|限制級"]], after: ["tags": ["分級|R18"]])
+        try folder.writeLog(
+            iPhone, [logLine(id: "p1", time: at("09:00"), [entry], tagChanges: ["分級|限制級": "分級|R18"])])
+        var mac = try folder.library(as: macBook)
+
+        try expectUpToDate([TagPath(written), "分級|R18"], in: &mac)
+        #expect(try tags(mac) == ["分級|R18"])
+    }
+
     @Test func LIBRARY_32_1_doesNotBringBackARestrictionThatEnded() throws {
         try folder.write(#"{"restrictedTags": ["分級|限制級"]}"#, to: settingsFile)
         let entry = logged(
@@ -173,6 +188,8 @@ import Testing
         try mac.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
         try mac.restrict(["分級|R18"], at: at("09:30"))
         try expectUpToDate(["分級|R18"], in: &mac)
+        var phone = try folder.library(as: iPhone)
+        try expectUpToDate(["分級|R18"], in: &phone)
 
         try mac.editTagList(at: at("10:00")) { try $0.rename("分級|R18", to: "成人") }
 
@@ -196,6 +213,33 @@ import Testing
 
         try expectUpToDate([restricted], in: &mac)
         #expect(try tags(mac) == [ofACategory ? "Rating|限制級" : "分級|R18"])
+    }
+
+    /// The iPhone does not know the new name, so its log does not state it.
+    @Test func LIBRARY_33_1_aNameThatTwoDevicesTookOffStaysOff() throws {
+        var mac = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
+        try mac.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
+        try mac.restrict(["分級|R18"], at: at("09:10"))
+        try writeRestrictions(at: at("09:20"), removed: ["分級|限制級"])
+
+        try expectUpToDate(["分級|R18"], in: &mac)
+    }
+
+    /// The second change states 分級|成人 again, which does not end the first.
+    @Test func LIBRARY_33_1_twoOldNamesStayOffWhenTheyAreTakenOffOneAfterTheOther() throws {
+        var mac = try makeLibrary(
+            tags: ["分級|限制級", "分級|輔導級", "分級|成人"], restricted: ["分級|限制級", "分級|輔導級"],
+            photo: ["分級|限制級"], otherPhoto: ["分級|輔導級"])
+        try mac.editTagList(at: at("09:00")) { tags in
+            try tags.merge("分級|限制級", into: "分級|成人")
+            try tags.merge("分級|輔導級", into: "分級|成人")
+        }
+        try expectUpToDate(["分級|限制級", "分級|輔導級", "分級|成人"], in: &mac)
+
+        try mac.restrict(["分級|輔導級", "分級|成人"], at: at("09:30"))
+        try mac.restrict(["分級|成人"], at: at("09:40"))
+
+        try expectUpToDate(["分級|成人"], in: &mac)
     }
 
     @Test func LIBRARY_33_1_aNewTagWithTheOldNameStaysOff() throws {

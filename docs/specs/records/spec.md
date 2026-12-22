@@ -552,14 +552,29 @@ WHEN a library is brought up to date, the core SHALL take each record of every c
 
 #### Scenario: the record of a copy that was deleted
 
-- **WHEN** the `MacBook`'s log holds a change that gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, the tag `分級|限制級` and the rating 5 at 09:00, the `iPhone`'s log holds one that gave `旅行/IMG_0001 2.jpg`, or `備份/IMG_0001.jpg`, then a copy of it, the rating 1 at 10:00, and only that copy's record is in a tag file, which states the `size` 1200, and its file is missing
+- **WHEN** the `MacBook`'s log holds changes that gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, the tag `分級|限制級` at 08:50 and the rating 5 at 09:00, the `iPhone`'s log holds one that gave `旅行/IMG_0001 2.jpg`, or `備份/IMG_0001.jpg`, then a copy of it, the rating 1 at 10:00, and only that copy's record is in a tag file, which states the `size` 1200, and its file is missing
 - **THEN** the record of `旅行/IMG_0001.jpg` has the tag `分級|限制級`, the rating 5, and the time 09:00, and the copy's record stays as it is
-- **AND** this also holds where both changes started from the tag `地點|京都`, which the photo and its copy had as their first records, and where the copy was renamed to `清水寺.jpg`, and its record followed it, before it was deleted
+- **AND** this also holds where the first change to each of them started from the tag `地點|京都`, which the photo and its copy had as their first records, and where the copy was renamed to `清水寺.jpg`, and its record followed it, before it was deleted
 
 #### Scenario: a copy that was tagged together with the photo
 
 - **WHEN** one change gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, and its copy `備份/IMG_0001.jpg` the tag `地點|京都` at 09:00, the photo then got the tag `分級|限制級` at 09:30 and the copy the rating 1 at 10:00, only the copy's record is in a tag file, and its file is missing
 - **THEN** the record of `旅行/IMG_0001.jpg` has the tags `地點|京都` and `分級|限制級` and the time 09:30
+
+#### Scenario: a record that a change to the photo or one to its copy could have led to
+
+- **WHEN** a log holds changes that gave the tag `地點|京都` to `旅行/IMG_0001.jpg`, a file of 1,200 bytes, at 09:00 and to its copy `備份/IMG_0001.jpg` at 09:10, and one that gave `旅行/清水寺.jpg`, then a file of 1,200 bytes with the tag `地點|京都`, also the tag `分級|限制級` at 10:00, only the record of `清水寺.jpg` is in a tag file, and its file is missing
+- **THEN** the record of `旅行/IMG_0001.jpg` has the tags `地點|京都` and `分級|限制級` and the time 10:00
+
+#### Scenario: a file that was cleared, renamed, tagged, and renamed back
+
+- **WHEN** `旅行/IMG_0001.jpg` gets the tag `地點|京都` at 09:00 and has it cleared at 09:30, is renamed to `清水寺.jpg` outside the app, gets the tag `分級|限制級` at 10:00, is renamed back to `IMG_0001.jpg`, and the library is brought up to date after each rename
+- **THEN** its record has the tag `分級|限制級` and the time 10:00
+
+#### Scenario: an undo and a rename beside the record of a deleted copy
+
+- **WHEN** a log holds changes that gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, the tag `分級|限制級` at 08:00 and the rating 5 at 09:00, and one that gave its copy `備份/IMG_0001.jpg` the rating 1 at 10:00, only the copy's record is in a tag file, its file is missing, and before the library is brought up to date the change of 09:00 is undone, or `分級|限制級` is renamed to `R18` and the tag list saved
+- **THEN** the record of `旅行/IMG_0001.jpg` has the tag `分級|限制級` and no rating, or the tag `分級|R18` and the rating 5
 
 #### Scenario: one change gave a photo and its copy their values
 

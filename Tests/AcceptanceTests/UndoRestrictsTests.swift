@@ -249,19 +249,23 @@ import Testing
         try folder.expectRestricted(["分級|限制級", "分級|成人"], in: library)
     }
 
-    @Test(arguments: [false, true])
-    func LIBRARY_25_1_restrictsATagThatWasRemovedBeforeItWasRenamed(twice: Bool) throws {
+    @Test(arguments: [false, true], [false, true])
+    func LIBRARY_25_1_restrictsATagThatWasRemovedBeforeItWasRenamed(twice: Bool, onThePhone: Bool) throws {
         try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
         var library = try makeLibrary(tags: ["分級|限制級"], restricted: [], photo: ["分級|限制級"])
         try library.set("旅行/IMG_0002.jpg", at: at("08:35")) { $0.tags = ["分級|限制級"] }
         let removed = try #require(try library.set("旅行/IMG_0001.jpg", at: at("08:40")) { $0.tags = [] })
-        if twice {
-            try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "成人") }
-            try library.editTagList(at: at("09:10")) { try $0.rename("分級|成人", to: "R18") }
-        } else {
-            try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
+        func renameAndRestrict(in library: inout Library) throws {
+            if twice {
+                try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "成人") }
+                try library.editTagList(at: at("09:10")) { try $0.rename("分級|成人", to: "R18") }
+            } else {
+                try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
+            }
+            try library.restrict(["分級|R18"], at: at("09:30"))
         }
-        try library.restrict(["分級|R18"], at: at("09:30"))
+        var phone = try folder.library(as: iPhone)
+        if onThePhone { try renameAndRestrict(in: &phone) } else { try renameAndRestrict(in: &library) }
 
         try library.undo(removed.id, at: at("10:00"))
 

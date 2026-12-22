@@ -218,7 +218,9 @@ import Testing
         try folder.expectRestricted(["分級|限制級", "分級|R18"], in: library)
     }
 
-    @Test func LIBRARY_26_1_restrictsAnotherDevicesNewNameBeforeARecordHasIt() throws {
+    /// Where the iPhone did not have the restriction, only the rename connects the two names (LIBRARY-32.1).
+    @Test(arguments: [true, false])
+    func LIBRARY_26_1_restrictsAnotherDevicesNewNameBeforeARecordHasIt(restrictedByThePhone: Bool) throws {
         var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
         try folder.writeLog(
             iPhone,
@@ -230,7 +232,9 @@ import Testing
                             "旅行/IMG_0001.jpg", size: 1200, changed: at("10:00"), before: ["tags": ["分級|限制級"]],
                             after: ["tags": ["分級|R18"]])
                     ],
-                    restrictedTags: loggedRestricted(changed: at("10:00"), added: ["分級|R18"]))
+                    restrictedTags: restrictedByThePhone
+                        ? loggedRestricted(changed: at("10:00"), added: ["分級|R18"]) : nil,
+                    tagChanges: restrictedByThePhone ? nil : ["分級|限制級": "分級|R18"])
             ]
         )
 

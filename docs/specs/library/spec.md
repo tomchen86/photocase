@@ -553,6 +553,11 @@ WHEN a tag list is saved in which a category or a tag was renamed, moved, or mer
 - **WHEN** the settings hold the restricted tag `私人`, the `iPhone`'s log holds a change of 09:00 that restricted `人物|家人`, which the settings lost, and the `MacBook` renames `人物|家人` to `親人` and saves the tag list at 10:00
 - **THEN** the restricted tags are `私人`, `人物|家人`, `人物|親人`, in this order, also once the library is brought up to date
 
+#### Scenario: a tag that leaves a category that is restricted elsewhere
+
+- **WHEN** the settings hold the restricted tag `分級|限制級`, the category `私人` is restricted only by a change in the `iPhone`'s log, or only in a library that is open, and through the library that is open the tag `私人|小明` is moved into `人物` and the tag list saved
+- **THEN** the restricted tags are `分級|限制級` and `人物|小明`, in this order, in that library and in the folder when it is opened again
+
 #### Scenario: a restriction that a log took back
 
 - **WHEN** the settings hold the restricted tag `私人`, a log holds a change of 08:00 that restricted `人物|家人` and one of 09:00 that stopped restricting it, and `人物|家人` is renamed to `親人` and the tag list saved
@@ -944,7 +949,7 @@ WHEN a record that an undo changed then has a tag in whose place the undone chan
 
 - **WHEN** two records have the tag `分級|限制級`, a person removes it from the first at 08:40, a save of the tag list renames it to `R18` at 09:00, the restricted tag is set to `分級|R18` at 09:30, and the change of 08:40 is undone at 10:00
 - **THEN** the first record has the tag `分級|限制級` again, and the restricted tags are `分級|R18` and `分級|限制級`
-- **AND** the same holds where the tag was renamed to `成人` at 09:00 and that to `R18` at 09:10
+- **AND** the same holds where the tag was renamed to `成人` at 09:00 and that to `R18` at 09:10, and where the `iPhone` renamed it and restricted `分級|R18`
 
 #### Scenario: a tag that a person replaced
 
@@ -977,6 +982,7 @@ WHEN a saved tag list, an undo, or bringing a library up to date changes both re
 - **WHEN** a record in `旅行` has the restricted tag `分級|限制級`, the `iPhone`'s log holds a save of 10:00 that renamed the tag to `R18` in that record and restricted `分級|R18`, which the settings lack, nothing can be written in the folder `旅行`, and the `MacBook` brings the library up to date
 - **THEN** the core reports that this failed, and the settings hold the restricted tags `分級|限制級` and `分級|R18`
 - **AND** once `旅行` can be written again and the library is brought up to date, the record has the tag `分級|R18`
+- **AND** both hold as well where the `iPhone`'s save changed no restricted tag, because its library did not have the restriction (LIBRARY-32.1)
 
 #### Scenario: another version of a tag file, and settings that cannot be written
 
@@ -1181,7 +1187,7 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 
 ### Requirement: LIBRARY-32.1 Every name of a restricted tag is restricted
 
-WHEN a library is brought up to date, the core SHALL, once the changes in the logs are applied to the restricted tags (LIBRARY-23.2), go from each tag that is restricted (Purpose) to each tag that a change in a log put in its place or whose place that change gave it (`tagChanges`, RECORDS-36.1), SHALL restrict that tag where it is not restricted, unless a person took it off (LIBRARY-33.1), and SHALL go on in the same way from each tag that it restricts.
+WHEN a library is brought up to date, the core SHALL, once the changes in the logs are applied to the restricted tags (LIBRARY-23.2), go from each tag that is then one of the restricted tags of the settings, or inside one of them, to each tag that a change in a log put in its place or whose place that change gave it (`tagChanges`, RECORDS-36.1), SHALL add that tag after them where it is neither, unless a person took it off (LIBRARY-33.1), and SHALL go on in the same way from each tag that it adds.
 
 #### Scenario: the restriction arrives after the rename
 
@@ -1210,6 +1216,12 @@ WHEN a library is brought up to date, the core SHALL, once the changes in the lo
 - **WHEN** a record has the tag `人物|小明`, which is not restricted, the tag is moved into the restricted category `私人`, or merged into the restricted tag `朋友|阿明`, the tag list is saved, and the library is brought up to date
 - **THEN** `人物|小明` is restricted as well
 
+#### Scenario: a restriction that only the settings hold
+
+- **WHEN** the settings hold the restricted tag `分級|限制級`, as those of a library made from a template do, and no log holds it, the `iPhone`'s log holds a save of the tag list of 09:00 that renamed it to `R18` in a record and changed no restricted tag, and the library is brought up to date
+- **THEN** the record has the tag `分級|R18`, and the restricted tags are `分級|限制級` and `分級|R18`
+- **AND** `分級|R18` is restricted as well where the settings write the tag `分級|限制级` (TAGS-5.1)
+
 #### Scenario: a restriction that ended
 
 - **WHEN** the settings hold the restricted tag `分級|限制級`, the `iPhone`'s log holds a save of the tag list of 09:00 that renamed it to `R18` in a record and changed no restricted tag, and a change of 10:00 that took `分級|限制級` off the restricted tags, and the library is brought up to date
@@ -1222,13 +1234,19 @@ WHEN one of two tags, of which a change in a log put one in the place of the oth
 #### Scenario: the old name is taken off
 
 - **WHEN** the restricted tag `分級|限制級`, which a record has, is renamed to `R18`, the tag list is saved, the restricted tags are set to `分級|R18` alone, and the library is brought up to date
-- **THEN** the restricted tag is `分級|R18` alone
+- **THEN** the restricted tag is `分級|R18` alone, also once the `iPhone` brings the library up to date
+- **AND** the same holds where the `iPhone`, which does not know the new name yet, takes `分級|限制級` off as well after that, and the library is brought up to date once its log has arrived
 - **AND** once that tag is renamed to `成人`, the tag list is saved, and the library is brought up to date, the restricted tags are `分級|R18` and `分級|成人`
 
 #### Scenario: the new name is taken off
 
 - **WHEN** the restricted tag `分級|限制級`, which a record has, is renamed to `R18`, or the restricted category `分級` to `Rating`, the tag list is saved, the restricted tags are set to `分級|限制級`, or `分級`, alone, and the library is brought up to date
 - **THEN** the restricted tags are still that one alone, and the tag that the record has is not restricted
+
+#### Scenario: two old names are taken off one after the other
+
+- **WHEN** the restricted tags `分級|限制級` and `分級|輔導級`, which records have, are merged into `分級|成人`, the tag list is saved, `分級|限制級` is taken off the restricted tags, and then `分級|輔導級`, and the library is brought up to date
+- **THEN** the restricted tag is `分級|成人` alone
 
 #### Scenario: a new tag has the old name
 
