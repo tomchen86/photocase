@@ -177,10 +177,11 @@ extension TestFolder {
         frames: Int = 1, stating stated: Stated = Stated(), bytes: Int? = nil, modified: Date? = nil
     ) throws -> Int {
         let file = url.appendingPathComponent(path)
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try #require(
             CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                space: try #require(CGColorSpace(name: CGColorSpace.sRGB)),
+                space: space,
                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
         context.setFillColor(color.cgColor)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
