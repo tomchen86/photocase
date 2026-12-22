@@ -274,7 +274,7 @@ WHEN a term is `@` with a year from 0001 to 9999 in four digits, a month of a ye
 | Date | From | To |
 |---|---|---|
 | `@2025` | 2025-01-01 00:00:00 | 2025-12-31 23:59:59 |
-| `@2025/3`, `@2025/03` | 2025-03-01 00:00:00 | 2025-03-31 23:59:59 |
+| `@2025/3`, `@2025/03`, `@"2025/3"` | 2025-03-01 00:00:00 | 2025-03-31 23:59:59 |
 | `@2025/1` | 2025-01-01 00:00:00 | 2025-01-31 23:59:59 |
 | `@2025/3/14` | 2025-03-14 00:00:00 | 2025-03-14 23:59:59 |
 | `@2024/2/29` | 2024-02-29 00:00:00 | 2024-02-29 23:59:59 |
@@ -335,7 +335,7 @@ IF a part of an expression cannot be understood, or is unfinished (SEARCH-12.1),
 
 ### Requirement: SEARCH-12.1 What is unfinished
 
-The core SHALL take as unfinished, and not as wrong, `AND`, `&`, `OR`, or `|` with no term and no group, not even one that is left out, before it or after it in its group, and, of several with none between them, each but the last `OR` or `|`, or, where there is neither, each but the last; a `-` with no term and no group right after it, as before white space, an operator, or another `-`; brackets with nothing but white space in them, and a term that is only quotes with nothing in them; `#` or `@` alone; a condition of SEARCH-7.1 or SEARCH-8.1 with nothing after its sign, with nothing after the `-` of a range that starts with a value of the condition, or with its name alone where that is no condition of SEARCH-6.1; a date, or a range of dates, that ends with `/` or `-` where a month, a day, or a date can follow; and a term with a quote that is not closed, which it SHALL apply as though the quote closed at the end of the expression, unless the term could not be understood then either.
+The core SHALL take as unfinished, and not as wrong, `AND`, `&`, `OR`, or `|` with no term and no group, not even one that is left out, before it or after it in its group, and, of several with none between them, each but the last `OR` or `|`, or, where there is neither, each but the last; a `-` with no term and no group right after it, as before white space, an operator, or another `-`; brackets with nothing but white space in them, and a term that is only quotes with nothing in them; `#` or `@` alone; a condition of SEARCH-7.1 or SEARCH-8.1 with nothing, or only quotes with nothing in them, after its sign, with nothing after the `-` of a range that starts with a value of the condition, or with its name alone where that is no condition of SEARCH-6.1; a date, or a range of dates, that ends with `/` or `-` where a month, a day, or a date can follow; and a term with a quote that is not closed, which it SHALL apply as though the quote closed at the end of the expression, unless the term could not be understood then either.
 
 #### Scenario: a part that is still being typed
 
@@ -352,9 +352,9 @@ The core SHALL take as unfinished, and not as wrong, `AND`, `&`, `OR`, or `|` wi
 | `海 - 山` | `海 山` | `-` |
 | `海 --山` | `海 -山` | `-` |
 | `海 -OR 山` | `海 OR 山` | `-` |
-| `海 ()`, `海 ( )`, `海 ""`, `海 -()`, `海 OR ()` | `海` | `()`, `( )`, `""`, `()`, `()` |
+| `海 ()`, `海 ( )`, `海 ""`, `海 "`, `海 -()`, `海 OR ()` | `海` | `()`, `( )`, `""`, `"`, `()`, `()` |
 | `海 #`, `海 OR @`, `海 -#` | `海` | `#`, `@`, `#` |
-| `海 #title:`, `海 -#rating>=`, `海 #duration=30m-`, `海 #TITLE：`, `海 #width`, `海 #folder` | `海` | the condition |
+| `海 #title:`, `海 -#rating>=`, `海 #duration=30m-`, `海 #TITLE：`, `海 #width`, `海 #folder`, `海 #title:""`, `海 #title:"`, `海 -#rating>="` | `海` | the condition |
 | `海 @2025/`, `海 @2025/3/`, `海 @2025/1-` | `海` | the date |
 | `海 "山`, `海 “山`, `海 #title:"山` | `海 山` | `"山`, `“山`, `#title:"山` |
 | `海 -"山` | `海 -山` | `"山` |
