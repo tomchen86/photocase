@@ -28,6 +28,7 @@ import Testing
                     }
                 }
                 #expect(compared.isIn(text) == isFound, "\(word) in \(text)")
+                #expect(ComparedText.areSame(word, text) == TagList.isSameName(word, text), "\(word) and \(text)")
             }
         }
     }

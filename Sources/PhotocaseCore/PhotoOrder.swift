@@ -94,18 +94,59 @@ extension [PhotoItem] {
     ) -> [PhotoItem] {
         let rows = indices.map { index in
             let item = self[index]
-            return (index: index, number: number(item), names: names(item) + [item.photo.filename, item.photo.folder])
+            return OrderedRow(
+                index: index, number: number(item),
+                names: (names(item) + [item.photo.filename, item.photo.folder]).map { name in
+                    let characters = [UInt16](name.utf16)
+                    return CFStringCreateWithCharacters(nil, characters, characters.count)
+                })
         }
-        return rows.sorted { one, other in
-            if one.number != other.number { return one.number < other.number }
-            for (name, next) in zip(one.names, other.names) {
-                // The options of `localizedStandardCompare`, which takes no language.
-                let options: String.CompareOptions = [.caseInsensitive, .numeric, .widthInsensitive, .forcedOrdering]
-                let result = name.compare(next, options: options, locale: locale)
-                if result != .orderedSame { return result == .orderedAscending }
+        let language = locale as CFLocale
+        return rows.sortedInParts { $0.precedes($1, language) }.map { self[$0.index] }
+    }
+}
+
+/// What tells the place of an item.
+private struct OrderedRow {
+    var index: Int
+    var number: Int
+    /// As the system's own strings, which take a third of the time to compare.
+    var names: [CFString]
+
+    func precedes(_ other: OrderedRow, _ language: CFLocale) -> Bool {
+        if number != other.number { return number < other.number }
+        for (name, otherName) in zip(names, other.names) {
+            // As `localizedStandardCompare` compares, which takes no language.
+            let result = CFStringCompareWithOptionsAndLocale(
+                name, otherName, CFRange(location: 0, length: CFStringGetLength(name)),
+                [
+                    .compareCaseInsensitive, .compareNumerically, .compareWidthInsensitive, .compareForcedOrdering,
+                    .compareLocalized,
+                ], language)
+            if result != .compareEqualTo { return result == .compareLessThan }
+        }
+        return false
+    }
+}
+
+extension Array {
+    /// The elements in order. Several parts are sorted at the same time first, since names take long to compare. Sorting
+    /// the whole then only puts these together.
+    fileprivate func sortedInParts(by precedes: (Element, Element) -> Bool) -> [Element] {
+        let (count, size) = (count, 4000)
+        var elements = self
+        withoutActuallyEscaping(precedes) { precedes in
+            elements.withUnsafeMutableBufferPointer { buffer in
+                // Each part is only one thread's, and all are done before this returns.
+                nonisolated(unsafe) let (buffer, precedes) = (buffer, precedes)
+                DispatchQueue.concurrentPerform(iterations: (count + size - 1) / size) { part in
+                    let range = part * size..<Swift.min(count, (part + 1) * size)
+                    var elements = UnsafeMutableBufferPointer(rebasing: buffer[range])
+                    elements.sort(by: precedes)
+                }
             }
-            return false
-        }.map { self[$0.index] }
+        }
+        return elements.sorted(by: precedes)
     }
 }
 
