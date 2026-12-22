@@ -10,6 +10,18 @@ import Testing
         func remove(_ versions: [FileVersion], of file: URL) throws {}
     }
 
+    /// Brings a new version of the settings while an update looks at the tag files.
+    private struct LateSettings: CloudDrive {
+        let file: URL
+        let contents: Data
+        func isDownloaded(_ file: URL) -> Bool { true }
+        func otherVersions(of file: URL) throws -> [FileVersion] {
+            if file.lastPathComponent == "_photocase.json" { try contents.write(to: self.file) }
+            return []
+        }
+        func remove(_ versions: [FileVersion], of file: URL) throws {}
+    }
+
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     var folder: URL { root.appendingPathComponent("library") }
     let first: PhotoPath = "a/IMG_1.jpg"
@@ -53,6 +65,21 @@ import Testing
         try manager.setAttributes([.posixPermissions: permissions], ofItemAtPath: path)
         defer { try? manager.setAttributes([.posixPermissions: original[.posixPermissions]!], ofItemAtPath: path) }
         try body()
+    }
+
+    @Test func settingsThatArriveDuringAnUpdateAreTheLibrarysAfterIt() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        _ = try setup()
+        let settings = folder.appendingPathComponent("_photocase/settings.json")
+        let late = try String(contentsOf: settings, encoding: .utf8)
+            .replacingOccurrences(of: #""人物|乙""#, with: #""人物|乙", "人物|甲""#)
+        let drive = LateSettings(file: settings, contents: Data(late.utf8))
+        var library = try Library.open(folder, as: nil, cloudDrive: drive)
+
+        try library.bringUpToDate()
+
+        #expect(library.rules.restrictedTags == ["人物|乙", "人物|甲"])
+        #expect(try String(contentsOf: settings, encoding: .utf8) == late)
     }
 
     @Test func aRetriedSaveFollowsTheRenamesOnce() throws {

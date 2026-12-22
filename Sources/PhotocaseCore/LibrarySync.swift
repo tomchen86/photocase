@@ -47,6 +47,7 @@ extension Library {
         settings.restrict(
             takingOff ? restricted : settings.restrictedTags + added, changed: logs.restrictions.last?.changed)
         if settings.object != file { try write(settings) }
+        rules = settings.rules
     }
 
     private mutating func mergeTagList(_ current: TagList, report: inout UpToDateReport) throws {
