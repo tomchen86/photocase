@@ -95,6 +95,36 @@ import Testing
         #expect(folder.thumbnailFiles.count == 1)
     }
 
+    /// Another device's thumbnail of a video that this one cannot decode comes after the list. That of a video that it can
+    /// decode stands for it, made of a file with the same size and modification time.
+    @Test func PHOTOLIST_13_1_comesFromAnotherDeviceAfterTheList() async throws {
+        let modified = utc("2026-03-05T20:15:30.000Z")
+        try folder.fixture("nodate.mp4", to: "a.mp4")
+        try folder.fillUpVideo("a.mp4", to: 60_000, modified: modified)
+        let shown = try #require(try await folder.refresh().thumbnail("a.mp4"))
+        let file = try #require(folder.thumbnailFiles.first)
+        let theirs = try Data(contentsOf: folder.url.appendingPathComponent(file))
+        try folder.remove(cacheFolder)
+        try folder.remove("a.mp4")
+        try folder.fixture("vp9.mp4", to: "a.mp4")
+        try folder.fillUpVideo("a.mp4", to: 60_000, modified: modified)
+        try #require(try await folder.refresh().thumbnail("a.mp4") == nil)
+
+        try FileManager.default.createDirectory(
+            at: folder.url.appendingPathComponent(thumbnailsFolder), withIntermediateDirectories: true)
+        try theirs.write(to: folder.url.appendingPathComponent(file))
+        let cache = folder.cacheState
+        let after = try await folder.refresh()
+
+        #expect(after.list["a.mp4"]?.playback == .unsupportedCodec("vp09"))
+        #expect(after.thumbnail("a.mp4") == shown)
+        #expect(folder.cacheState == cache)
+
+        try folder.move("a.mp4", to: "旅行/a.mp4")
+        #expect(try await folder.refresh().thumbnail("旅行/a.mp4") == shown)
+        #expect(folder.thumbnailFiles.count == 1)
+    }
+
     @Test func PHOTOLIST_13_1_goesWithItsPhoto() async throws {
         try folder.image("a.png", .red)
         try folder.image("b.png", .blue)

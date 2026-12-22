@@ -344,6 +344,7 @@ The core SHALL make for each item whose file it can decode one thumbnail, a JPEG
 
 - **WHEN** the cache has a thumbnail of `a.mp4` as the file is now, but no photo list, the system cannot decode the video, and the library is refreshed
 - **THEN** the item has this thumbnail
+- **AND** it is the same where the thumbnail comes after a list that was made without it, and after the video is then moved to `旅行` and the library is refreshed again
 
 ### Requirement: PHOTOLIST-14.1 The list and the thumbnails are kept in the library
 
@@ -611,7 +612,7 @@ WHEN a library is refreshed and the file of a pending item has been downloaded, 
 
 ### Requirement: PHOTOLIST-25.1 A list that did not change is not written
 
-WHEN a library is refreshed and nothing changed since the last refresh, the core SHALL NOT write the photo list or a thumbnail.
+WHEN a library is refreshed, nothing changed since the last refresh, and this device can add nothing to what the core knows (PHOTOLIST-17.1), the core SHALL NOT write the photo list or a thumbnail.
 
 #### Scenario: nothing changed
 
