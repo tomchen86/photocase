@@ -54,7 +54,7 @@ import Testing
         try tags.rename("分級|限制級", to: "R18")
         try library.save(tags)
 
-        try expectRestricted(["分級|R18", "人物|家人"], in: library)
+        try expectRestricted(["分級|限制級", "人物|家人", "分級|R18"], in: library)
         #expect(try Library.open(folder.url).tagList.tags == ["分級|R18", "人物|家人"])
     }
 
@@ -73,11 +73,11 @@ import Testing
         var expected = defaultRules
         expected.folderRule = "{yyyy}"
         expected.renaming = true
-        expected.restrictedTags = ["分級|R18"]
+        expected.restrictedTags = ["分級|限制級", "分級|R18"]
         #expect(library.rules == expected)
         #expect(try Library.open(folder.url).rules == expected)
         let written = folder.json(settingsFile)
-        #expect(written?["restrictedTags"] as? [String] == ["分級|R18"])
+        #expect(written?["restrictedTags"] as? [String] == ["分級|限制級", "分級|R18"])
         #expect(written?["folderRule"] as? String == "{yyyy}")
         #expect(written?["renaming"] as? Bool == true)
         #expect(written?["x-note"] as? String == "mine")
@@ -93,7 +93,7 @@ import Testing
         try tags.rename("角色|原神", to: "Genshin")
         try library.save(tags)
 
-        try expectRestricted(["角色|Genshin", "角色|Genshin|胡桃", "人物|家人"], in: library)
+        try expectRestricted(["角色|原神", "角色|原神|胡桃", "人物|家人", "角色|Genshin", "角色|Genshin|胡桃"], in: library)
     }
 
     // MARK: - Moved
@@ -109,7 +109,7 @@ import Testing
         try tags.move("人物|家人", to: "私人")
         try library.save(tags)
 
-        try expectRestricted(["私人|家人", "分級|限制級"], in: library)
+        try expectRestricted(["人物|家人", "分級|限制級", "私人|家人"], in: library)
     }
 
     @Test func LIBRARY_17_3_aRestrictedTagInsideAMovedCategoryFollows() throws {
@@ -123,22 +123,27 @@ import Testing
         try tags.move("分級", to: "其他")
         try library.save(tags)
 
-        try expectRestricted(["其他|分級|成人|限制級", "人物|家人"], in: library)
+        try expectRestricted(["分級|成人|限制級", "人物|家人", "其他|分級|成人|限制級"], in: library)
     }
 
     // MARK: - Merged
 
-    @Test func LIBRARY_17_3_twoRestrictedTagsThatMergeBecomeOneAtTheEarliestPlace() throws {
+    @Test func LIBRARY_17_3_leavesTheSettingsWhenARestrictedTagIsMergedIntoAnother() throws {
         var library = try makeLibrary(
             tags: ["分級|R18", "人物|家人", "分級|限制級"],
             restricted: ["分級|R18", "人物|家人", "分級|限制級"]
         )
+        let settings = try #require(folder.data(settingsFile))
+        let number = try #require(folder.fileNumber(settingsFile))
         var tags = library.tagList
 
         try tags.merge("分級|R18", into: "分級|限制級")
         try library.save(tags)
 
-        try expectRestricted(["分級|限制級", "人物|家人"], in: library)
+        #expect(try Library.open(folder.url).tagList.tags == ["分級|限制級", "人物|家人"])
+        try expectRestricted(["分級|R18", "人物|家人", "分級|限制級"], in: library)
+        #expect(folder.data(settingsFile) == settings)
+        #expect(folder.fileNumber(settingsFile) == number)
     }
 
     @Test func LIBRARY_17_3_restrictedTagsFollowAMergedCategoryAndWhatIsInIt() throws {
@@ -151,34 +156,8 @@ import Testing
         try tags.merge("角色|Genshin", into: "角色|原神")
         try library.save(tags)
 
-        try expectRestricted(["角色|原神|鍾離", "角色|原神", "角色|原神|雷電將軍"], in: library)
-    }
-
-    // MARK: - Deleted
-
-    @Test func LIBRARY_17_3_restrictedTagsOfADeletedCategoryAndWhatWasInItAreRemoved() throws {
-        var library = try makeLibrary(
-            tags: ["分級|限制級", "人物|家人"],
-            restricted: ["分級|限制級", "人物|家人", "分級"]
-        )
-        var tags = library.tagList
-
-        try tags.delete("分級")
-        try library.save(tags)
-
-        try expectRestricted(["人物|家人"], in: library)
-    }
-
-    @Test func LIBRARY_17_3_aTagDeletedAndAddedAgainIsNotRestricted() throws {
-        var library = try makeLibrary(tags: ["分級|限制級", "人物|家人"], restricted: ["分級|限制級", "人物|家人"])
-        var tags = library.tagList
-
-        try tags.delete("分級|限制級")
-        try tags.addTag("限制級", in: "分級")
-        try library.save(tags)
-
-        try expectRestricted(["人物|家人"], in: library)
-        #expect(try Library.open(folder.url).tagList.tags == ["分級|限制級", "人物|家人"])
+        try expectRestricted(
+            ["角色|Genshin|鍾離", "角色|Genshin", "角色|原神|雷電將軍", "角色|Genshin|雷电将军", "角色|原神", "角色|原神|鍾離"], in: library)
     }
 
     // MARK: - More than one change, and other ways to write a name
@@ -195,7 +174,21 @@ import Testing
         try tags.move("分級", to: "其他")
         try library.save(tags)
 
-        try expectRestricted(["其他|分級|R18", "人物|家人"], in: library)
+        try expectRestricted(["分級|限制級", "人物|家人", "其他|分級|R18"], in: library)
+    }
+
+    @Test func LIBRARY_17_3_onlyTheNewNameFollowsTheChangeOfALaterSave() throws {
+        var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
+        var tags = library.tagList
+        try tags.rename("分級|限制級", to: "R18")
+        try library.save(tags)
+
+        tags = library.tagList
+        try tags.rename("分級", to: "Rating")
+        try library.save(tags)
+
+        // Nothing is called 分級|限制級 any more, so nothing of that name goes into Rating.
+        try expectRestricted(["分級|限制級", "分級|R18", "Rating|R18"], in: library)
     }
 
     @Test func LIBRARY_17_3_aRestrictedTagWrittenAnotherWayFollowsAndTakesTheTagListsNames() throws {
@@ -207,9 +200,9 @@ import Testing
         try tags.rename("分級", to: "Rating")
         try library.save(tags)
 
-        #expect(library.rules.restrictedTags == ["Rating|限制級"])
-        #expect(try Library.open(folder.url).rules.restrictedTags == ["Rating|限制級"])
-        #expect(folder.json(settingsFile)?["restrictedTags"] as? [String] == ["Rating|限制級"])
+        #expect(library.rules.restrictedTags == ["分級|限制级", "Rating|限制級"])
+        #expect(try Library.open(folder.url).rules.restrictedTags == ["分級|限制级", "Rating|限制級"])
+        #expect(folder.json(settingsFile)?["restrictedTags"] as? [String] == ["分級|限制级", "Rating|限制級"])
     }
 
     // MARK: - A change follows once
@@ -221,12 +214,12 @@ import Testing
         try library.save(tags)
         try tags.addTag("限制級", in: "分級")
         try library.save(tags)
-        try library.save(rules(restricted: ["分級|R18", "分級|限制級"]))
+        try library.save(rules(restricted: ["分級|限制級"]))
 
         try tags.addTag("朋友", in: "人物")
         try library.save(tags)
 
-        try expectRestricted(["分級|R18", "分級|限制級"], in: library)
+        try expectRestricted(["分級|限制級"], in: library)
         #expect(try Library.open(folder.url).tagList.tags == ["分級|R18", "分級|限制級", "人物|家人", "人物|朋友"])
     }
 
@@ -238,13 +231,13 @@ import Testing
         tags = library.tagList
         try tags.addTag("限制級", in: "分級")
         try library.save(tags)
-        try library.save(rules(restricted: ["分級|R18", "分級|限制級"]))
+        try library.save(rules(restricted: ["分級|限制級"]))
 
         tags = library.tagList
         try tags.addTag("朋友", in: "人物")
         try library.save(tags)
 
-        try expectRestricted(["分級|R18", "分級|限制級"], in: library)
+        try expectRestricted(["分級|限制級"], in: library)
     }
 
     @Test func LIBRARY_17_3_aChangeFollowsWhenALibraryOpenedAfterItSavesTheTagList() throws {
@@ -255,7 +248,7 @@ import Testing
         var second = try Library.open(folder.url)
         try second.save(tags)
 
-        try expectRestricted(["分級|R18"], in: second)
+        try expectRestricted(["分級|限制級", "分級|R18"], in: second)
         #expect(try Library.open(folder.url).tagList.tags == ["分級|R18", "人物|家人"])
     }
 
@@ -266,30 +259,14 @@ import Testing
         try first.save(tags)
         try tags.addTag("限制級", in: "分級")
         try first.save(tags)
-        try first.save(rules(restricted: ["分級|R18", "分級|限制級"]))
+        try first.save(rules(restricted: ["分級|限制級"]))
 
         var second = try Library.open(folder.url)
         try tags.addTag("朋友", in: "人物")
         try second.save(tags)
 
-        try expectRestricted(["分級|R18", "分級|限制級"], in: second)
+        try expectRestricted(["分級|限制級"], in: second)
         #expect(try Library.open(folder.url).tagList.tags == ["分級|R18", "分級|限制級", "人物|家人", "人物|朋友"])
-    }
-
-    @Test func LIBRARY_17_3_aTagDeletedAndSavedThenAddedAndRestrictedAgainStaysRestricted() throws {
-        var library = try makeLibrary(tags: ["分級|限制級", "人物|家人"], restricted: ["分級|限制級"])
-        var tags = library.tagList
-        try tags.delete("分級|限制級")
-        try library.save(tags)
-        try expectRestricted([], in: library)
-        try tags.addTag("限制級", in: "分級")
-        try library.save(tags)
-        try library.save(rules(restricted: ["分級|限制級"]))
-
-        try tags.addTag("朋友", in: "人物")
-        try library.save(tags)
-
-        try expectRestricted(["分級|限制級"], in: library)
     }
 
     @Test func LIBRARY_17_3_followsAChangeOfACopyAfterAnotherCopyWasSaved() throws {
@@ -302,7 +279,7 @@ import Testing
         try library.save(second)
         try library.save(first)
 
-        try expectRestricted(["分級|R18"], in: library)
+        try expectRestricted(["分級|限制級", "分級|R18"], in: library)
     }
 
     @Test func LIBRARY_17_3_aSavedChangeIsNotAppliedLaterToATagRestrictedUnderTheOldName() throws {
@@ -333,7 +310,7 @@ import Testing
         try tags.rename("人物|家人", to: "親人")
         try library.save(tags)
 
-        let expected = ["分級|限制级", "舊的|標籤", "人物|親人"]
+        let expected = ["分級|限制级", "舊的|標籤", "人物|家人", "人物|親人"]
         #expect(library.rules.restrictedTags == expected.map { TagPath($0) })
         #expect(try Library.open(folder.url).rules.restrictedTags == expected.map { TagPath($0) })
         #expect(folder.json(settingsFile)?["restrictedTags"] as? [String] == expected)
@@ -348,8 +325,8 @@ import Testing
         try tags.rename("人物|家人", to: "親人")
         try library.save(tags)
 
-        #expect(folder.json(settingsFile)?["restrictedTags"] as? [String] == ["分級|限制级", "人物|親人"])
-        #expect(library.rules.restrictedTags == ["分級|限制级", "人物|親人"])
+        #expect(folder.json(settingsFile)?["restrictedTags"] as? [String] == ["分級|限制级", "人物|家人", "人物|親人"])
+        #expect(library.rules.restrictedTags == ["分級|限制级", "人物|家人", "人物|親人"])
     }
 
     // MARK: - Nothing to follow

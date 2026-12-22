@@ -365,7 +365,7 @@ import Testing
         }
 
         #expect(try library.values(of: "旅行/IMG_0001.jpg")?.tags == ["其他|分級|R18"])
-        #expect(try loggedTagChanges() == [["from": "分級|限制級", "to": "其他|分級|R18"], ["from": "人物|同事"]])
+        #expect(try loggedTagChanges() == [["from": "分級|限制級", "to": "其他|分級|R18"]])
     }
 
     @Test func RECORDS_36_1_saysNothingOfATagThatAPersonReplaced() throws {

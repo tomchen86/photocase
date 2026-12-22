@@ -1102,7 +1102,7 @@ The core SHALL list the changes that the logs of every device hold, in the order
 
 ### Requirement: RECORDS-36.1 The log says which tag took the place of which
 
-WHEN a save of a tag list changes records (RECORDS-26.1, RECORDS-27.1), or an undo of such a save does, the core SHALL state in the line of that change (RECORDS-15.1), as `tagChanges`, each tag that it replaced in those records or took from them, with its path from before as `from` and, where another tag took its place, that tag's path as `to`.
+WHEN a save of a tag list replaces tags in records by others (RECORDS-26.1), or an undo of such a save does, the core SHALL state in the line of that change (RECORDS-15.1), as `tagChanges`, each tag that it replaced in those records, with its path from before as `from` and the path of the tag that took its place as `to`.
 
 #### Scenario: a tag is renamed, and that is undone
 
@@ -1118,7 +1118,7 @@ WHEN a save of a tag list changes records (RECORDS-26.1, RECORDS-27.1), or an un
 #### Scenario: several changes in one save
 
 - **WHEN** a record has the tags `分級|限制級` and `人物|同事`, no record has the tag `地點|京都`, the tag `分級|限制級` is renamed to `R18`, the category `分級` is moved into `其他`, the tag `人物|同事` is deleted, the tag `地點|京都` is renamed to `奈良`, and the tag list is saved once
-- **THEN** the line's `tagChanges` hold `{"from": "分級|限制級", "to": "其他|分級|R18"}` and `{"from": "人物|同事"}`, in any order, and nothing else
+- **THEN** the line has the `tagChanges` `[{"from": "分級|限制級", "to": "其他|分級|R18"}]`
 
 #### Scenario: a tag that a person replaced
 

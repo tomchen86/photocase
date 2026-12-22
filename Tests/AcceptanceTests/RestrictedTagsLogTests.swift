@@ -137,12 +137,11 @@ import Testing
         let logged = try #require(line["restrictedTags"] as? [String: Any])
         #expect(logged["changed"] as? String == "2026-12-20T09:00:00.000Z")
         #expect(logged["added"] as? [String] == ["分級|R18"])
-        #expect(logged["removed"] as? [String] == ["分級|限制級"])
-        #expect(writtenRestricted == ["分級|R18", "人物|家人"])
+        #expect(logged["removed"] as? [String] == [])
+        #expect(writtenRestricted == ["分級|限制級", "人物|家人", "分級|R18"])
         #expect(writtenTime == "2026-12-20T09:00:00.000Z")
         let change = try #require(report.change)
-        #expect(
-            change.restrictedTags == LoggedRestrictedTags(changed: at("09:00"), added: ["分級|R18"], removed: ["分級|限制級"]))
+        #expect(change.restrictedTags == LoggedRestrictedTags(changed: at("09:00"), added: ["分級|R18"], removed: []))
         #expect(change.records.count == 1)
     }
 
@@ -158,7 +157,23 @@ import Testing
         let logged = try #require(folder.loggedRestrictedTags(try folder.logLines(macBook).last))
         #expect(logged.changed == "2026-12-20T09:00:00.001Z")
         #expect(logged.added == ["人物|親人"])
-        #expect(logged.removed == ["人物|家人"])
+        #expect(logged.removed == [])
+    }
+
+    @Test func LIBRARY_22_2_logsBothNamesOfARestrictedTagThatOnlyThisLibraryHas() throws {
+        var first = try folder.library(as: nil)
+        try first.save(try makeTagList(tags: ["人物|家人"]))
+        try writeSettings(restricted: ["人物|家人"])
+        var mac = try folder.library(as: macBook)
+        try writeSettings(restricted: [])
+
+        try mac.editTagList(at: at("09:00")) { try $0.rename("人物|家人", to: "親人") }
+
+        // Without 人物|家人 in the log, no device could put it back once a drive replaces the settings again.
+        let logged = try #require(folder.loggedRestrictedTags(try folder.logLines(macBook).last))
+        #expect(logged.added.map { Set($0) } == ["人物|家人", "人物|親人"])
+        #expect(logged.added?.count == 2)
+        #expect(logged.removed == [])
     }
 
     @Test func LIBRARY_22_2_logsOnlyWhatDiffersFromTheRulesTheLibraryHad() throws {
@@ -177,14 +192,14 @@ import Testing
         #expect(writtenTime == "2026-12-20T09:00:00.001Z")
     }
 
-    @Test func LIBRARY_22_2_logsTheTagThatAnUndoRestrictsAgain() throws {
+    @Test func LIBRARY_22_2_logsTheTagThatAnUndoRestricts() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         var library = try folder.library(as: macBook)
         try library.save(try makeTagList(tags: ["分級|限制級"]))
-        try restrict(["分級|限制級"], through: &library, at: at("08:00"))
         try library.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = ["分級|限制級"] }
         let saved = try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
         let change = try #require(saved.change)
+        try restrict(["分級|R18"], through: &library, at: at("09:30"))
 
         let report = try library.undo(change.id, at: at("10:00"))
 
@@ -200,7 +215,7 @@ import Testing
         #expect(report.undo?.restrictedTags == expected)
     }
 
-    @Test func LIBRARY_22_2_givesAnUndoATimeLaterThanTheChangeThatItUndoes() throws {
+    @Test func LIBRARY_22_2_givesAnUndoATimeLaterThanTheLastChangeOfTheRestrictedTags() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         var library = try folder.library(as: macBook)
         try library.save(try makeTagList(tags: ["分級|限制級"]))
@@ -208,12 +223,13 @@ import Testing
         try library.set("旅行/IMG_0001.jpg", at: at("08:10")) { $0.tags = ["分級|限制級"] }
         let saved = try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
         let change = try #require(saved.change)
+        try restrict(["分級|R18"], through: &library, at: at("09:30"))
 
-        // By a clock that is behind. Logged with that time, the save of 09:00 would take the restriction back again.
-        try library.undo(change.id, at: at("08:30"))
+        // By a clock that is behind. Logged with that time, the change of 09:30 would take the restriction off again.
+        try library.undo(change.id, at: at("08:45"))
 
         let logged = try #require(folder.loggedRestrictedTags(try folder.logLines(macBook).last))
-        #expect(logged.changed == "2026-12-20T09:00:00.001Z")
+        #expect(logged.changed == "2026-12-20T09:30:00.001Z")
         try library.bringUpToDate()
         try folder.expectRestricted(["分級|R18", "分級|限制級"], in: library)
     }

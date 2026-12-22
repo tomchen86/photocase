@@ -41,7 +41,7 @@ import Testing
 
         try mac.editTagList(at: at("10:00")) { try $0.rename("人物|家人", to: "親人") }
 
-        try expectRestricted(["人物|親人"], in: &mac)
+        try expectRestricted(["人物|家人", "人物|親人"], in: &mac)
     }
 
     @Test func LIBRARY_17_3_whatIsInACategoryThatAnotherDeviceRestrictedFollows() throws {
@@ -52,33 +52,25 @@ import Testing
 
         try mac.editTagList(at: at("10:00")) { try $0.rename("角色|原神", to: "Genshin") }
 
-        try expectRestricted(["角色|Genshin", "人物|家人", "角色|Genshin|胡桃"], in: &mac)
+        try expectRestricted(["角色|原神", "人物|家人", "角色|原神|胡桃", "角色|Genshin", "角色|Genshin|胡桃"], in: &mac)
     }
 
-    enum Change: CaseIterable, Sendable {
-        case moved, merged, deleted
-    }
-
-    @Test(arguments: Change.allCases)
-    func LIBRARY_17_3_aTagThatAnotherDeviceRestrictedFollowsAMoveAMergeAndADeletion(change: Change) throws {
+    @Test(arguments: [true, false])
+    func LIBRARY_17_3_aTagThatAnotherDeviceRestrictedFollowsAMoveAndAMerge(moved: Bool) throws {
         try writeTagList(tags: ["人物|家人", "朋友|阿明", "地點|京都"], categories: ["私人"])
         var mac = try folder.library(as: macBook)
         var phone = try folder.library(as: iPhone)
         try phone.restrict(["人物|家人", "地點|京都"], at: at("09:00"))
 
         try mac.editTagList(at: at("10:00")) { tags in
-            switch change {
-            case .moved: try tags.move("人物|家人", to: "私人")
-            case .merged: try tags.merge("人物|家人", into: "朋友|阿明")
-            case .deleted: try tags.delete("人物|家人")
+            if moved {
+                try tags.move("人物|家人", to: "私人")
+            } else {
+                try tags.merge("人物|家人", into: "朋友|阿明")
             }
         }
 
-        switch change {
-        case .moved: try expectRestricted(["私人|家人", "地點|京都"], in: &mac)
-        case .merged: try expectRestricted(["朋友|阿明", "地點|京都"], in: &mac)
-        case .deleted: try expectRestricted(["地點|京都"], in: &mac)
-        }
+        try expectRestricted(["人物|家人", "地點|京都", moved ? "私人|家人" : "朋友|阿明"], in: &mac)
     }
 
     // MARK: - Restricted only in a log
@@ -100,27 +92,7 @@ import Testing
 
         try mac.editTagList(at: at("10:00")) { try $0.rename("人物|家人", to: "親人") }
 
-        try expectRestricted(["私人", "人物|親人"], in: &mac)
-    }
-
-    @Test func LIBRARY_17_3_aRestrictionThatOnlyALogHoldsIsKeptOnceWithTheTagItIsMergedInto() throws {
-        try writeTagList(tags: ["人物|家人", "朋友|阿明"])
-        try folder.write(
-            #"{"restrictedTags": ["朋友|阿明", "私人"], "restrictedTagsChanged": "2026-12-20T08:00:00.000Z"}"#,
-            to: settingsFile)
-        try folder.writeLog(
-            iPhone,
-            [
-                logLine(
-                    id: "p1", time: at("09:00"), [],
-                    restrictedTags: loggedRestricted(changed: at("09:00"), added: ["人物|家人"]))
-            ]
-        )
-        var mac = try folder.library(as: macBook)
-
-        try mac.editTagList(at: at("10:00")) { try $0.merge("人物|家人", into: "朋友|阿明") }
-
-        try expectRestricted(["朋友|阿明", "私人"], in: &mac)
+        try expectRestricted(["私人", "人物|家人", "人物|親人"], in: &mac)
     }
 
     @Test func LIBRARY_17_3_aRestrictionThatALogTookBackDoesNotFollow() throws {
@@ -158,6 +130,6 @@ import Testing
 
         try library.editTagList(at: at("10:00")) { try $0.rename("人物|家人", to: "親人") }
 
-        try expectRestricted(["私人", "人物|親人"], in: &library)
+        try expectRestricted(["私人", "人物|家人", "人物|親人"], in: &library)
     }
 }

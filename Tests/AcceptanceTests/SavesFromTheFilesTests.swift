@@ -245,6 +245,7 @@ import Testing
         try first.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = ["人物|家人", "人物|同事"] }
         var second = try folder.library(as: iPhone)
         try first.editTagList(at: at("09:00")) { try $0.delete("人物|家人") }
+        try first.restrict(["人物|家人", "私人"], at: at("09:05"))
         let files = folder.allFiles
 
         #expect(throws: TagListError.notInTagList("人物|家人")) {
@@ -253,7 +254,7 @@ import Testing
 
         #expect(folder.allFiles == files)
         #expect(second.tagList.tags == ["人物|同事"])
-        #expect(second.rules.restrictedTags == [])
+        #expect(second.rules.restrictedTags == ["人物|家人", "私人"])
     }
 
     /// A change that names the tag 人物|家人, or the category 朋友, which another library deleted meanwhile.
