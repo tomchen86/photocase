@@ -431,6 +431,7 @@ import Testing
         var library = try folder.library(as: macBook)
 
         #expect(try library.templateNames().isEmpty)
-        #expect(try library.bringUpToDate().unreadable.isEmpty)
+        let report = try library.bringUpToDate()
+        #expect(report.unreadable.isEmpty)
     }
 }

@@ -29,7 +29,8 @@ import Testing
 
     /// Changes the tag list at 09:00 and saves it. Returns the `id` of the change in the log.
     func change(_ library: inout Library, _ edit: (inout TagList) throws -> Void) throws -> String {
-        try #require(try library.editTagList(at: at("09:00"), edit).change).id
+        let report = try library.editTagList(at: at("09:00"), edit)
+        return try #require(report.change).id
     }
 
     func tags(_ library: Library) throws -> [TagPath]? {

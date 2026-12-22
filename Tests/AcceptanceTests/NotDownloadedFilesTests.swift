@@ -91,7 +91,8 @@ import Testing
         #expect(try library.template(named: "旅行").tagList.tags == ["待整理"])
         #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 4))
         #expect(try library.loggedChanges().count == 3)
-        #expect(try library.bringUpToDate() == UpToDateReport())
+        let report = try library.bringUpToDate()
+        #expect(report == UpToDateReport())
     }
 
     // MARK: - Nothing is written
