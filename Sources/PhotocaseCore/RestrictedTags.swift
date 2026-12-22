@@ -69,9 +69,11 @@ struct Settings {
     mutating func apply(_ logs: DeviceLogs, takingOff ended: [TagPath]) {
         let staying = restrictedTags.without(logs.restrictedTags.ended.filter(TagSet(ended).contains))
         restrict(
-            staying + restrictedTags(after: logs).without(staying), changed: logs.restrictions.last?.changed)
+            staying + rules.restrictedTags(after: logs).without(staying), changed: logs.restrictions.last?.changed)
     }
+}
 
+extension OrganizingRules {
     /// The restricted tags once the logs are applied to them (LIBRARY-23.2), with their other names (LIBRARY-32.1).
     func restrictedTags(after logs: DeviceLogs) -> [TagPath] {
         let last = logs.restrictedTags

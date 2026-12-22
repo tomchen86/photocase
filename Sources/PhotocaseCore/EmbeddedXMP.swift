@@ -3,8 +3,8 @@ import Foundation
 /// Locate the XMP packet in the container. Skip image and movie payloads rather than searching them
 /// for arbitrary XML (which could belong to a preview or another embedded file).
 enum EmbeddedXMP {
-    static func packet(in file: URL) throws -> Data? {
-        var data = try Data(contentsOf: file, options: .mappedIfSafe)
+    static func packet(in file: Data) throws -> Data? {
+        var data = file
         if data.starts(with: [0xFF, 0xD8]) {
             data = data.dropFirst(2)
             return try jpeg(&data)

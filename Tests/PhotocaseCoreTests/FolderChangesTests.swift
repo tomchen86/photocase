@@ -1,0 +1,35 @@
+#if os(macOS)
+    import Foundation
+    import Testing
+
+    @testable import PhotocaseCore
+
+    @Suite struct FolderChangesTests {
+        @Test(arguments: [
+            "", "a.jpg", "旅行", "旅行/a.jpg", "旅行/_photocase.json", "_photocase", "_photocase/settings.json",
+            "_photocase/tag-list.json", "_photocase/logs", "_photocase/logs/iPhone/1.jsonl",
+            "_PHOTOCASE/settings.json",
+        ])
+        func mattersToTheList(path: String) {
+            #expect(FolderChanges.matters(path))
+        }
+
+        @Test(arguments: [
+            ".DS_Store", "旅行/.DS_Store", ".git/index", "_photocase/cache", "_photocase/cache/photo-list-1.json",
+            "_photocase/cache/thumbnails/a.jpg", "_photocase/templates/a.json", "旅行/_photocase/settings.json",
+            "_PHOTOCASE/cache/photo-list-1.json", "旅行/_Photocase/settings.json",
+        ])
+        func doesNotMatterToTheList(path: String) {
+            #expect(!FolderChanges.matters(path))
+        }
+
+        @Test func namesTheFolderThatCannotBeWatched() async throws {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            var errors: [CocoaError] = []
+            for await result in try Library.open(folder).watch() {
+                if case .failure(let error as CocoaError) = result { errors.append(error) }
+            }
+            #expect(errors.map(\.filePath) == [folder.path])
+        }
+    }
+#endif

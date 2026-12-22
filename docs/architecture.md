@@ -16,7 +16,7 @@ flowchart LR
 | Core package | The library's file formats and every rule about them | `Sources/` |
 | App | Browsing, viewing, filtering, searching, and editing on Mac, iPhone, and iPad | `App/` |
 | Command-line tool | What an agent needs to organize photos: list, preview, plan, apply, undo | `Sources/` |
-| Library folder | The user's photos, and beside them the settings, the tag list, and the tag files | outside the repository |
+| Library folder | The user's photos, and beside them the settings, the tag list, and the tag files, with the photo list and the thumbnails as caches | outside the repository |
 
 The core and the tool are one Swift package; their tests, the acceptance tests among them, are in `Tests/`. The app is an Xcode project that uses the core through that package.
 
@@ -27,7 +27,7 @@ Name top-level directories only. File paths go stale.
 Cross-cutting rules every part follows. At most ten, each linking the ADR that explains it.
 
 - The app and the tool never delete a photo (ADR-0003), and never change the contents of a photo file (ADR-0004).
-- The tag files, the tag list, and the settings are the source of truth. The photo list and the thumbnails are caches (ADR-0003).
+- The tag files, the tag list, and the settings are the source of truth. The photo list and the thumbnails are caches (ADR-0003, ADR-0010).
 - Everything in a library is a documented file that a person can read. No database file is a source of truth (ADR-0003).
 - A rule is implemented once, in the core package (ADR-0002).
 - Whoever writes one of the library's JSON files keeps the fields it does not recognize (ADR-0003).

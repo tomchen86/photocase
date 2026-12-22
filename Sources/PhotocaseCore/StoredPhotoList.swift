@@ -1,0 +1,273 @@
+import Foundation
+
+/// The photo list as the cache keeps it (ADR-0010). It holds what every device can use, and no answer that is only this
+/// device's: whether the system supports a format, plays a video, or can make a thumbnail of one. `PhotoList` is what
+/// a device makes of it. Any change of what is here is another `format`.
+struct StoredPhotoList: Codable, Equatable, Sendable {
+    static let format = 1
+
+    /// Each folder that holds a file, in the order of the paths.
+    var folders: [Folder]
+
+    struct Folder: Codable, Equatable, Sendable {
+        var path: String
+        /// Every file that a refresh looks at, in no item too, in the order of the names.
+        var files: [File]
+        /// In the order of the main files' names.
+        var items: [Item]
+    }
+
+    struct File: Codable, Equatable, Sendable {
+        var name: String
+        var size: Int
+        var modified: Int
+        /// Nil when nothing is known.
+        var known: FileKnowledge?
+
+        var stamp: FileStamp { FileStamp(size: size, modified: modified) }
+    }
+
+    struct Item: Codable, Equatable, Sendable {
+        var main: String
+        /// The other files. Nil when there are none.
+        var others: [String]?
+        /// Nil when the main file has no record, or nobody knows whether it has one.
+        var record: Values?
+        /// True when the folder's tag file cannot be read, or else nil.
+        var recordIsUnreadable: Bool?
+        var otherTags: [String]?
+
+        var files: [String] { ((others ?? []) + [main]).inOrder }
+    }
+
+    /// What a record holds. Nil is an empty value.
+    struct Values: Codable, Equatable, Sendable {
+        var tags: [String]?
+        var title: String?
+        var description: String?
+        var rating: Int?
+        var source: String?
+
+        init(_ values: RecordValues) {
+            tags = values.tags.isEmpty ? nil : values.tags.map(\.text)
+            title = values.title.isEmpty ? nil : values.title
+            description = values.description.isEmpty ? nil : values.description
+            rating = values.rating == 0 ? nil : values.rating
+            source = values.source.isEmpty ? nil : values.source
+        }
+
+        var values: RecordValues {
+            RecordValues(
+                tags: (tags ?? []).map { TagPath($0) }, title: title ?? "", description: description ?? "",
+                rating: rating ?? 0, source: source ?? "")
+        }
+    }
+}
+
+/// What refreshes have recorded of a file, on whichever device, for as long as the file is unchanged. What is nil is not
+/// known; the flags are true or nil.
+struct FileKnowledge: Codable, Equatable, Sendable {
+    /// The file was looked into for a first record and carries nothing.
+    var carriesNothing: Bool?
+    /// The system opens files of this format, and not this one.
+    var isDamaged: Bool?
+    /// No thumbnail can be made of the file, though the system of the device that tried has a decoder for it: that is
+    /// so on every device.
+    var hasNoThumbnail: Bool?
+    var facts: FileFacts?
+    /// When the photo was taken, as `2026-08-14T23:30:05`. It is recorded once, also for a file that cannot be opened:
+    /// read again in another time zone, a time in UTC would give another date.
+    var taken: String?
+    /// True when the file states the date, or nil when it is the file's modification time.
+    var takenIsStated: Bool?
+
+    /// Whether some device has opened the file, or found that it cannot be.
+    var isRead: Bool { facts != nil || isDamaged == true }
+
+    mutating func take(_ time: LocalTime, isStated: Bool) {
+        taken = time.text
+        takenIsStated = isStated ? true : nil
+    }
+
+    var dateTaken: DateTaken? {
+        taken.flatMap(LocalTime.init(text:)).map { DateTaken(time: $0, source: takenIsStated == true ? .photo : .file) }
+    }
+}
+
+/// What a photo or a video tells about itself once it is opened.
+struct FileFacts: Codable, Equatable, Sendable {
+    /// In pixels, as the photo is shown.
+    var width: Int?
+    var height: Int?
+    var duration: Double?
+    var camera: String?
+    var latitude: Double?
+    var longitude: Double?
+    /// True for a photo with more than one frame, or else nil.
+    var isAnimated: Bool?
+    /// How a video is coded. Nil for a photo, and for a file without a picture.
+    var coding: VideoCoding?
+}
+
+// MARK: - As a file
+
+extension StoredPhotoList {
+    /// Throws for a list that is damaged: anything but what `data()` writes.
+    init(data: Data) throws {
+        self = try JSONDecoder().decode(Self.self, from: data)
+        guard Set(folders.map(\.path)).count == folders.count else { throw UnexpectedContent() }
+        for folder in folders {
+            let names = Set(folder.files.map(\.name))
+            guard PhotoPath.isFolder(folder.path), names.count == folder.files.count,
+                names.allSatisfy({ !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("/") && !$0.contains("\0") }),
+                folder.items.allSatisfy({ PhotoFormat(filename: $0.main) != nil && names.isSuperset(of: $0.files) }),
+                folder.files.allSatisfy({ $0.known?.taken == nil || $0.known?.dateTaken != nil })
+            else { throw UnexpectedContent() }
+        }
+    }
+
+    func data() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(self)
+    }
+}
+
+// MARK: - As this device gives it
+
+extension PhotoList {
+    init(_ stored: StoredPhotoList) {
+        items = stored.folders.flatMap { folder in
+            let files = Dictionary(uniqueKeysWithValues: folder.files.map { ($0.name, $0) })
+            return folder.items.compactMap { item in
+                files[item.main].flatMap { PhotoItem(item, main: $0, in: folder.path) }
+            }
+        }
+    }
+}
+
+extension PhotoItem {
+    fileprivate init?(_ item: StoredPhotoList.Item, main: StoredPhotoList.File, in folder: String) {
+        guard let format = PhotoFormat(filename: main.name) else { return nil }
+        let known = main.known ?? FileKnowledge()
+        let facts = known.facts
+        let contents = ItemContents(known, format: format)
+        self.init(
+            photo: PhotoPath(folder: folder, filename: main.name),
+            files: item.files,
+            kind: format.kind(isAnimated: facts?.isAnimated == true),
+            format: format.name,
+            size: main.size,
+            contents: contents,
+            // Another device, whose system does not support the format, can have recorded the file's own time.
+            taken: contents == .pending ? nil : known.dateTaken,
+            width: facts?.width,
+            height: facts?.height,
+            duration: facts?.duration,
+            camera: facts?.camera,
+            place: facts.flatMap { facts in
+                guard let latitude = facts.latitude, let longitude = facts.longitude else { return nil }
+                return Coordinates(latitude: latitude, longitude: longitude)
+            },
+            playback: format.family == .video ? Playback(known, format: format) : nil,
+            record: item.recordIsUnreadable == true ? .unreadable : item.record.map { .values($0.values) } ?? .none,
+            otherTags: (item.otherTags ?? []).map { TagPath($0) })
+        state.stamp = main.stamp
+    }
+}
+
+extension ItemContents {
+    fileprivate init(_ known: FileKnowledge, format: PhotoFormat) {
+        if known.facts != nil {
+            self = .read
+        } else if !format.isSupported {
+            self = .unsupportedFormat
+        } else {
+            self = known.isDamaged == true ? .damaged : .pending
+        }
+    }
+}
+
+extension Playback {
+    /// Whether the system of this device plays a video, or nil when nobody knows how it is coded yet.
+    init?(_ known: FileKnowledge, format: PhotoFormat) {
+        if !format.isSupported {
+            self = .unsupportedFormat
+        } else if known.isDamaged == true || known.facts?.coding != nil && known.hasNoThumbnail == true {
+            // The latter is a video that is broken off or garbled: a device that has a decoder got no picture from it.
+            // It is so on a device without one too, where the codec would be the wrong thing to blame.
+            self = .damaged
+        } else if let facts = known.facts {
+            if let coding = facts.coding, !coding.hasDecoder {
+                self = .unsupportedCodec(coding.codec)
+            } else {
+                self = .plays
+            }
+        } else {
+            return nil
+        }
+    }
+}
+
+// MARK: - Times
+
+extension LocalTime {
+    /// The date and the time that a clock in a time zone shows at a moment. Nil outside the years 1 to 9999: a video can
+    /// state any moment, and `init(text:)` could not read such a date again, nor with it the whole list.
+    init?(_ moment: Date, in zone: TimeZone = .current) {
+        let shown = moment.addingTimeInterval(TimeInterval(zone.secondsFromGMT(for: moment)) + Self.shift)
+        let parts = Self.calendar.dateComponents(
+            [.era, .year, .month, .day, .hour, .minute, .second], from: shown)
+        self.init(
+            year: (parts.year ?? 0) - Self.shiftedYears, month: parts.month ?? 0, day: parts.day ?? 0,
+            hour: parts.hour ?? 0, minute: parts.minute ?? 0, second: parts.second ?? 0)
+        guard parts.era == 1, (1...9999).contains(year) else { return nil }
+    }
+
+    /// The moment at which a clock in UTC shows this time.
+    var momentInUTC: Date? {
+        let parts = DateComponents(
+            year: year + Self.shiftedYears, month: month, day: day, hour: hour, minute: minute, second: second)
+        return Self.calendar.date(from: parts)?.addingTimeInterval(-Self.shift)
+    }
+
+    /// Before October 1582 the system's calendar is the Julian one, whose days have other dates than those that files
+    /// state (ISO 8601). The Gregorian one repeats itself every 400 years, so all dates are looked up 2000 years later.
+    private static let shiftedYears = 2000
+    private static let shift = TimeInterval(5 * 146_097 * 86_400)
+    private static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }
+
+    /// Reads the first 19 characters of `2026-08-14T23:30:05`, or of `2026:08:14 23:30:05` as EXIF writes it. Nil for
+    /// anything that no clock shows, such as the zeros of a camera whose clock was never set.
+    init?(text: String) {
+        let bytes = Array(text.utf8.prefix(19))
+        func number(_ range: Range<Int>) -> Int? {
+            bytes[range].reduce(0 as Int?) { value, byte in
+                guard let value, (48...57).contains(byte) else { return nil }
+                return value * 10 + Int(byte) - 48
+            }
+        }
+        guard bytes.count == 19, bytes[4] == bytes[7], [45, 58].contains(bytes[4]), [32, 84].contains(bytes[10]),
+            bytes[13] == 58, bytes[16] == 58,
+            let year = number(0..<4), let month = number(5..<7), let day = number(8..<10),
+            let hour = number(11..<13), let minute = number(14..<16), let second = number(17..<19),
+            year > 0, (1...12).contains(month), hour < 24, minute < 60, second < 60
+        else { return nil }
+        let isLeapYear = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+        let days = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
+        guard (1...days).contains(day) else { return nil }
+        self.init(year: year, month: month, day: day, hour: hour, minute: minute, second: second)
+    }
+
+    /// The time as `2026-08-14T23:30:05`.
+    var text: String {
+        func digits(_ value: Int, _ count: Int = 2) -> String {
+            String(repeating: "0", count: max(0, count - String(value).count)) + String(value)
+        }
+        return "\(digits(year, 4))-\(digits(month))-\(digits(day))T\(digits(hour)):\(digits(minute)):\(digits(second))"
+    }
+}
