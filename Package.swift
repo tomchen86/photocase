@@ -17,7 +17,8 @@ let package = Package(
         // The tests that cite requirement IDs (AGENTS.md, "Acceptance tests").
         .testTarget(
             name: "AcceptanceTests",
-            dependencies: ["PhotocaseCore"],
+            // The tool too: some tests run it as a person would.
+            dependencies: ["PhotocaseCore", "photocase"],
             // Small photo files that carry tags (RECORDS-28.2). How they were made: Fixtures/make.sh.
             resources: [.copy("Fixtures")]
         ),

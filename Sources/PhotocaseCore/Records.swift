@@ -98,6 +98,8 @@ public struct LoggedChange: Equatable, Sendable {
     public var records: [LoggedRecord]
     /// What the change did to the restricted tags of the settings, or nil when it left them as they were.
     public var restrictedTags: LoggedRestrictedTags?
+    /// The files that a run or its undo moves, item by item, the main file first. Empty for any other change.
+    public var moves: [LoggedMove] = []
 
     public init(
         id: String,
@@ -241,6 +243,8 @@ public protocol CloudDrive: Sendable {
     func otherVersions(of file: URL) throws -> [FileVersion]
     /// Removes other versions of a file, once what they held is in the file.
     func remove(_ versions: [FileVersion], of file: URL) throws
+    /// Asks the drive to download a file, and does not wait for it.
+    func download(_ file: URL) throws
 }
 
 /// One of the other versions a cloud drive keeps of a file.
