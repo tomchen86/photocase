@@ -7,9 +7,6 @@ import Testing
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 
     @Test func compressedPNGText() throws {
-        defer { try? FileManager.default.removeItem(at: root) }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let url = root.appendingPathComponent("test.png")
         var chunk = Data("XML:com.adobe.xmp\0".utf8)
         chunk.append(contentsOf: [1, 0, 0, 0])
         // A zlib stream for <x/>, including header and checksum.
@@ -18,8 +15,7 @@ import Testing
         png.append(contentsOf: "iTXt".utf8)
         png.append(chunk)
         png.append(contentsOf: [143, 170, 0, 3])
-        try png.write(to: url)
-        #expect(try EmbeddedXMP.packet(in: url) == Data("<x/>".utf8))
+        #expect(try EmbeddedXMP.packet(in: png) == Data("<x/>".utf8))
     }
 
     @Test(arguments: ["wide", "free", "mdat"])

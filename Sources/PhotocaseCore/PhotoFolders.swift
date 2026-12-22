@@ -8,9 +8,8 @@ extension PhotoPath {
 
     static func isFolder(_ folder: String) -> Bool {
         if folder.isEmpty { return true }
-        let parts = folder.split(separator: "/", omittingEmptySubsequences: false)
-        return parts.first != "_photocase"
-            && parts.allSatisfy { !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("\0") }
+        return folder.split(separator: "/", omittingEmptySubsequences: false)
+            .allSatisfy { !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("\0") && $0 != Library.ownFolder }
     }
 
     var isValid: Bool { Self.isFolder(folder) && Self.isFilename(filename) }
@@ -57,7 +56,8 @@ final class PhotoFolder {
     let path: String
     var tags: TagFile
     var sizes: [String: Int] = [:]
-    var sidecars: [String: [URL]] = [:]
+    /// The names of the `.xmp` files, by their names without the extension.
+    var sidecars: [String: [String]] = [:]
 
     init(path: String, tags: TagFile) {
         self.path = path
@@ -73,8 +73,30 @@ final class PhotoFolder {
     }
 }
 
+/// What tells a state of a file from another one: its size, and its modification time in whole seconds, since cloud
+/// drives and volumes keep different fractions of one.
+struct FileStamp: Hashable, Sendable {
+    var size: Int
+    var modified: Int
+
+    static let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+
+    init(size: Int, modified: Int) {
+        self.size = size
+        self.modified = modified
+    }
+
+    init?(_ values: URLResourceValues) {
+        guard let size = values.fileSize, let modified = values.contentModificationDate else { return nil }
+        self.init(size: size, modified: Int(modified.timeIntervalSince1970.rounded(.down)))
+    }
+}
+
 struct PhotoFolders {
     private(set) var folders: [String: PhotoFolder] = [:]
+    /// Every file that was looked at, by folder and name: those that can have a record and the `.xmp` files, also in
+    /// a folder whose tag file cannot be read. As the folders listed them, before any of them was opened.
+    private(set) var files: [String: [String: FileStamp]] = [:]
     private(set) var unreadable: [String] = []
 
     var ordered: [PhotoFolder] { folders.values.sorted { $0.path < $1.path } }
@@ -86,7 +108,7 @@ struct PhotoFolders {
         var pending = [""]
         while let path = pending.popLast() {
             let directory = library.folder.appendingPathComponent(path, isDirectory: true)
-            let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
+            let keys = FileStamp.keys.union([.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
             let files = try FileManager.default.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: Array(keys))
             if wanted?.contains(path) != false {
@@ -111,13 +133,16 @@ struct PhotoFolders {
                 let info = try file.resourceValues(forKeys: keys)
                 guard info.isSymbolicLink != true else { continue }
                 if info.isDirectory == true {
+                    // The library's own folder, or that of a library inside it.
+                    guard name != Library.ownFolder else { continue }
                     let child = PhotoPath(folder: path, filename: name).path
-                    guard child != "_photocase" else { continue }
                     if let wanted, !wanted.contains(where: { $0 == child || $0.hasPrefix(child + "/") }) { continue }
                     pending.append(child)
-                } else if let folder = folders[path], info.isRegularFile == true {
+                } else if info.isRegularFile == true {
+                    if let stamp = FileStamp(info) { self.files[path, default: [:]][name] = stamp }
+                    guard let folder = folders[path] else { continue }
                     if name.lowercased().hasSuffix(".xmp") {
-                        folder.sidecars[String(name.dropLast(4)), default: []].append(file)
+                        folder.sidecars[String(name.dropLast(4)), default: []].append(name)
                     } else if let size = info.fileSize {
                         folder.sizes[name] = size
                     }

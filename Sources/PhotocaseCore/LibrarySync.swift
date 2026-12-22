@@ -6,10 +6,20 @@ extension Library {
     /// order. Afterwards this library has the rules and the tag list that its files hold.
     @discardableResult
     public mutating func bringUpToDate() throws -> UpToDateReport {
-        // Reconcile the drive's versions first, then replay, match missing files, and finally read XMP.
-        // None of these steps appends to a log or assigns a new time.
+        // The logs first: a change that is written meanwhile is then in neither, or in the tag files alone.
         let logs = try DeviceLogs(in: self)
         let snapshot = try PhotoFolders(in: self)
+        var files = KnownFiles(snapshot.files)
+        return try bringUpToDate(logs: logs, folders: snapshot, files: &files)
+    }
+
+    /// Does the same with folders that were listed already. Opens no file that is known to carry nothing, and keeps in
+    /// `files` which ones carry nothing.
+    mutating func bringUpToDate(logs: DeviceLogs, folders snapshot: PhotoFolders, files: inout KnownFiles) throws
+        -> UpToDateReport
+    {
+        // Reconcile the drive's versions first, then replay, match missing files, and finally read XMP.
+        // None of these steps appends to a log or assigns a new time.
         var report = UpToDateReport(unreadable: logs.unreadable + snapshot.unreadable)
         try mergeTagList(report: &report)
         try mergeSettings(report: &report)
@@ -30,7 +40,7 @@ extension Library {
         self = try Self.open(folder, as: device, cloudDrive: cloudDrive)
         snapshot.replay(logs)
         report.notMoved = try snapshot.followFiles(in: self)
-        snapshot.readFirstRecords(in: self)
+        snapshot.readFirstRecords(in: self, files: &files)
         try snapshot.writeChanges(in: self)
         return report
     }

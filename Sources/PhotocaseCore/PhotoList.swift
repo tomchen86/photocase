@@ -1,5 +1,3 @@
-import Foundation
-
 // The photo list of a library (`docs/specs/photo-list/spec.md`).
 
 /// Everything in a library, as the last refresh found it.
@@ -12,13 +10,40 @@ public struct PhotoList: Equatable, Sendable {
     }
 
     /// The items at the top of the library, in no folder.
-    public var unfiled: [PhotoItem] { [] }
+    public var unfiled: [PhotoItem] { items.filter { $0.photo.folder.isEmpty } }
 
-    /// The items without tags.
-    public var untagged: [PhotoItem] { [] }
+    /// The items without tags, by the main file's record. One whose record is not known is not among them.
+    public var untagged: [PhotoItem] {
+        items.filter { item in
+            switch item.record {
+            case .none: true
+            case .values(let values): values.tags.isEmpty
+            case .unreadable: false
+            }
+        }
+    }
 
     /// The library's folder, with the folders that hold items inside it.
-    public var folders: FolderCount { FolderCount(path: "", own: 0, total: 0, folders: []) }
+    public var folders: FolderCount {
+        let own = Dictionary(grouping: items, by: \.photo.folder).mapValues(\.count)
+        var inside: [String: Set<String>] = [:]
+        for folder in own.keys {
+            var path = folder
+            // Up to a folder that is in the tree already.
+            while !path.isEmpty {
+                let parent = PhotoPath(path).folder
+                guard inside[parent, default: []].insert(path).inserted else { break }
+                path = parent
+            }
+        }
+        func count(_ path: String) -> FolderCount {
+            let folders = (inside[path] ?? []).sorted().map(count)
+            let own = own[path] ?? 0
+            return FolderCount(
+                path: path, own: own, total: folders.reduce(own) { $0 + $1.total }, folders: folders)
+        }
+        return count("")
+    }
 }
 
 /// A folder of a library, with how many items it holds.
@@ -226,36 +251,4 @@ public struct WatchedRefresh: Sendable {
         self.library = library
         self.report = report
     }
-}
-
-extension Library {
-    /// Brings the library up to date, builds the photo list and the thumbnails, and keeps both in the cache.
-    /// Afterwards this library has the rules and the tag list that its files hold. `progress` is called when the
-    /// items are found, before the library is brought up to date, and after each item, one call at a time. Throws
-    /// `LibraryError.notDownloaded` when the photo list is in the cloud and cannot be fetched.
-    @discardableResult
-    public mutating func refresh(progress: (@Sendable (RefreshProgress) -> Void)? = nil) async throws -> RefreshReport {
-        RefreshReport(list: PhotoList(), upToDate: UpToDateReport())
-    }
-
-    /// The photo list of the last refresh, as the cache holds it, or nil when the cache has none that the core can
-    /// read. Fetches a list that is not downloaded. Reads no photo.
-    public func photoList() throws -> PhotoList? {
-        nil
-    }
-
-    /// The JPEG file with an item's thumbnail, which may not be downloaded, or nil when the item has none.
-    public func thumbnail(of item: PhotoItem) -> URL? {
-        nil
-    }
-
-    #if os(macOS)
-        /// Refreshes the library once, and again after its files changed, until the task that iterates ends. A refresh
-        /// that failed is given as its error, and the watching goes on. `progress` is told about each refresh.
-        public func watch(progress: (@Sendable (RefreshProgress) -> Void)? = nil)
-            -> AsyncStream<Result<WatchedRefresh, any Error>>
-        {
-            AsyncStream { $0.finish() }
-        }
-    #endif
 }

@@ -1,14 +1,15 @@
 import Foundation
 
 extension PhotoFolders {
-    func readFirstRecords(in library: Library) {
+    func readFirstRecords(in library: Library, files: inout KnownFiles) {
         let paths = Dictionary(grouping: library.tagList.tags) { Names.key($0.names.last ?? "") }
         for folder in ordered {
             for name in folder.unrecorded {
-                let photo = library.folder.appendingPathComponent(folder.photo(name).path)
-                let stem = photo.deletingPathExtension().lastPathComponent
-                let sidecars = folder.sidecars[stem] ?? []
-                guard let xmp = library.firstPacket(photo: photo, sidecars: sidecars) else { continue }
+                let stem = (name as NSString).deletingPathExtension
+                let sidecars = (folder.sidecars[stem] ?? []).sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+                guard let xmp = library.carried(by: name, sidecars: sidecars, in: folder.path, files: &files) else {
+                    continue
+                }
                 var values = xmp
                 values.tags =
                     values.tags.map { path in
@@ -24,18 +25,24 @@ extension PhotoFolders {
 }
 
 extension Library {
-    /// Check availability before even opening a file. An unavailable higher-priority sidecar means wait.
-    fileprivate func firstPacket(photo: URL, sidecars: [URL]) -> RecordValues? {
-        for file in sidecars.sorted(by: {
-            $0.lastPathComponent.utf8.lexicographicallyPrecedes($1.lastPathComponent.utf8)
-        }) {
-            guard cloudDrive.isDownloaded(file), let data = try? Data(contentsOf: file) else { return nil }
-            if let values = XMPReader.read(data) { return values }
+    /// What the first of the `.xmp` files that carries anything holds, or else the photo itself. Check availability
+    /// before even opening a file. One that cannot be read now means wait, unless it is known to carry nothing.
+    fileprivate func carried(by photo: String, sidecars: [String], in folder: String, files: inout KnownFiles)
+        -> RecordValues?
+    {
+        for name in sidecars + [photo] {
+            let path = PhotoPath(folder: folder, filename: name)
+            if files[path]?.known.carriesNothing == true { continue }
+            let file = self.folder.appendingPathComponent(path.path)
+            guard cloudDrive.isDownloaded(file), let data = try? Data(contentsOf: file, options: .mappedIfSafe) else {
+                return nil
+            }
+            // A container that is broken carries nothing, however often it is read.
+            let packet = name == photo ? (try? EmbeddedXMP.packet(in: data)) ?? nil : data
+            if let values = packet.flatMap(XMPReader.read) { return values }
+            files[path]?.known.carriesNothing = true
         }
-        guard cloudDrive.isDownloaded(photo),
-            let packet = try? EmbeddedXMP.packet(in: photo)
-        else { return nil }
-        return XMPReader.read(packet)
+        return nil
     }
 }
 

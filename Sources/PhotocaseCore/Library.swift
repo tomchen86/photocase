@@ -13,6 +13,8 @@ public struct Library: Sendable {
     /// What the core asks about the cloud drive the library is in.
     var cloudDrive: any CloudDrive = SystemCloudDrive()
 
+    /// The name of the folder with a library's own files.
+    static let ownFolder = "_photocase"
     static let settingsFile = "_photocase/settings.json"
     static let tagListFile = "_photocase/tag-list.json"
     static let templatesFolder = "_photocase/templates"

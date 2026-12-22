@@ -1,0 +1,189 @@
+#if os(macOS)
+    import CoreServices
+    import Foundation
+    import Synchronization
+
+    extension Library {
+        /// Refreshes the library once, and again after its files changed, until the task that iterates ends. A refresh
+        /// that failed is given as its error, and the watching goes on. `progress` is told about each refresh.
+        public func watch(progress: (@Sendable (RefreshProgress) -> Void)? = nil)
+            -> AsyncStream<Result<WatchedRefresh, any Error>>
+        {
+            AsyncStream { results in
+                let task = Task {
+                    await watch(giving: results, progress: progress)
+                    results.finish()
+                }
+                results.onTermination = { _ in task.cancel() }
+            }
+        }
+
+        private func watch(
+            giving results: AsyncStream<Result<WatchedRefresh, any Error>>.Continuation,
+            progress: (@Sendable (RefreshProgress) -> Void)?
+        ) async {
+            // From before the first refresh, so that no change during it is missed.
+            guard let changes = FolderChanges(of: folder) else {
+                results.yield(.failure(CocoaError(.fileReadUnknown)))
+                return
+            }
+            var library = self
+            while !Task.isCancelled {
+                changes.forget()
+                var lookout: Task<Void, Never>?
+                do {
+                    let report = try await library.refresh(progress: progress)
+                    results.yield(.success(WatchedRefresh(library: library, report: report)))
+                } catch {
+                    if Task.isCancelled { return }
+                    results.yield(.failure(error))
+                    if error as? LibraryError == .notDownloaded(file: PhotoListCache.list) {
+                        lookout = library.lookOutForTheList(telling: changes)
+                    }
+                }
+                defer { lookout?.cancel() }
+                guard await changes.haveSettled() else { return }
+            }
+        }
+
+        /// Looks for the photo list after a refresh that failed for want of it: at once, since it can have come while
+        /// the refresh still ran, and then every two seconds. A drive that brings a file need not change the folder in
+        /// a way that the system reports, and the attempt to fetch the list can itself be reported as a change of it.
+        private func lookOutForTheList(telling changes: FolderChanges) -> Task<Void, Never> {
+            Task { [cloudDrive, file = folder.appendingPathComponent(PhotoListCache.list)] in
+                while !Task.isCancelled {
+                    if cloudDrive.isDownloaded(file) { return changes.note() }
+                    try? await Task.sleep(for: .seconds(2))
+                }
+            }
+        }
+    }
+
+    /// Notices what other programs and cloud drives change in a library.
+    final class FolderChanges: Sendable {
+        /// A burst of changes is over once this much time went by without another. Changes that follow each other by less
+        /// than a second belong together, and the system tells of them with some delay.
+        private static let quiet = Duration.seconds(1.5)
+
+        private let latest: Latest
+        private let stream: Stream
+
+        /// Nil when the system cannot watch the folder.
+        init?(of folder: URL) {
+            guard let path = realpath(folder.path, nil) else { return nil }
+            defer { free(path) }
+            let latest = Latest()
+            guard let stream = Stream(of: String(cString: path), telling: latest) else { return nil }
+            self.latest = latest
+            self.stream = stream
+        }
+
+        func note() { latest.note() }
+
+        /// Forgets the changes so far. The refresh that starts now finds them.
+        func forget() { latest.time.withLock { $0 = nil } }
+
+        /// Waits for a change, and then until a burst of them is over. Returns false when the task is cancelled.
+        func haveSettled() async -> Bool {
+            var signals = latest.signals.makeAsyncIterator()
+            while !Task.isCancelled {
+                guard let time = latest.time.withLock({ $0 }) else {
+                    await signals.next()
+                    continue
+                }
+                let rest = time + Self.quiet - .now
+                if rest <= .zero { return true }
+                try? await Task.sleep(for: rest)
+            }
+            return false
+        }
+
+        /// Whether a change at a path, written from the library's folder, can change the photo list.
+        static func matters(_ path: String) -> Bool {
+            let names = path.split(separator: "/")
+            guard !names.contains(where: { $0.hasPrefix(".") }) else { return false }
+            guard names.first.map(String.init) == Library.ownFolder else {
+                // The files of a library inside this one are its own affair.
+                return !names.contains { $0 == Library.ownFolder }
+            }
+            // Of the library's own files: not the cache, which is the core's, nor the templates.
+            return names.count == 1 || path == Library.settingsFile || path == Library.tagListFile
+                || path == DeviceLogs.directory || path.hasPrefix(DeviceLogs.directory + "/")
+        }
+
+        /// When the last change came that matters.
+        fileprivate final class Latest: Sendable {
+            let time = Mutex<ContinuousClock.Instant?>(nil)
+            let signals: AsyncStream<Void>
+            private let signal: AsyncStream<Void>.Continuation
+
+            init() {
+                (signals, signal) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+            }
+
+            func note() {
+                time.withLock { $0 = .now }
+                signal.yield()
+            }
+        }
+
+        /// The system's file events for a folder and everything in it, without those of this program's own writes.
+        private final class Stream: @unchecked Sendable {
+            private let events: FSEventStreamRef
+
+            private final class Listener {
+                let root: String
+                let latest: Latest
+
+                init(root: String, latest: Latest) {
+                    self.root = root
+                    self.latest = latest
+                }
+
+                func hear(_ paths: [String]) {
+                    let isRelevant = paths.contains { path in
+                        // A path that is not under the folder as it is written here: better a refresh too many.
+                        guard path.hasPrefix(root) else { return true }
+                        return FolderChanges.matters(String(path.dropFirst(root.count).drop { $0 == "/" }))
+                    }
+                    if isRelevant { latest.note() }
+                }
+            }
+
+            init?(of root: String, telling latest: Latest) {
+                let listener = Listener(root: root, latest: latest)
+                var context = FSEventStreamContext(
+                    version: 0, info: Unmanaged.passUnretained(listener).toOpaque(),
+                    retain: { info in
+                        info.map { UnsafeRawPointer(Unmanaged<Listener>.fromOpaque($0).retain().toOpaque()) }
+                    },
+                    release: { info in
+                        if let info { Unmanaged<Listener>.fromOpaque(info).release() }
+                    },
+                    copyDescription: nil)
+                let flags =
+                    kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagFileEvents
+                    | kFSEventStreamCreateFlagIgnoreSelf
+                guard
+                    let events = FSEventStreamCreate(
+                        nil,
+                        { _, info, _, paths, _, _ in
+                            guard let info else { return }
+                            let paths = Unmanaged<CFArray>.fromOpaque(paths).takeUnretainedValue() as? [String] ?? []
+                            Unmanaged<Listener>.fromOpaque(info).takeUnretainedValue().hear(paths)
+                        }, &context, [root] as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.1,
+                        FSEventStreamCreateFlags(flags))
+                else { return nil }
+                FSEventStreamSetDispatchQueue(events, DispatchQueue(label: "photocase.watch"))
+                self.events = events
+                guard FSEventStreamStart(events) else { return nil }
+            }
+
+            deinit {
+                FSEventStreamStop(events)
+                FSEventStreamInvalidate(events)
+                FSEventStreamRelease(events)
+            }
+        }
+    }
+#endif
