@@ -62,7 +62,7 @@ import Testing
 
     @Test func PHOTOLIST_17_1_readsAFirstRecordAgainWhenTheTagFileIsGone() async throws {
         try folder.fixture("tagged.jpg", to: "旅行/IMG_0001.jpg")
-        #expect(try await folder.refresh().list["旅行/IMG_0001.jpg"]?.record == .values(carriedByTaggedFiles))
+        try #require(try await folder.refresh().list["旅行/IMG_0001.jpg"]?.record == .values(carriedByTaggedFiles))
         try folder.remove("旅行/_photocase.json")
 
         let after = try await folder.refresh().list

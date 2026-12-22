@@ -136,7 +136,7 @@ import Testing
 
     @Test func PHOTOLIST_15_1_doesNotKeepTheThumbnailOfAPhotoReplacedMeanwhile() async throws {
         try folder.image("a.png", .red, modified: utc("2026-03-05T20:15:30.000Z"))
-        #expect(try await folder.refresh().thumbnail("a.png")?.color == .red)
+        try #require(try await folder.refresh().thumbnail("a.png")?.color == .red)
         try folder.remove(photoListFile)
         try folder.image("a.png", .blue, modified: utc("2026-03-06T20:15:30.000Z"))
 

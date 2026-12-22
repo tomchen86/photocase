@@ -152,7 +152,8 @@ struct Stated {
         tiff[kCGImagePropertyTIFFMake] = maker
         tiff[kCGImagePropertyTIFFModel] = model
         var result: [CFString: Any] = [:]
-        result[kCGImagePropertyOrientation] = orientation
+        // The system leaves a TIFF date out of a file that states nothing else of TIFF. 1 is upright, as without it.
+        result[kCGImagePropertyOrientation] = orientation ?? (tiffDate == nil ? nil : 1)
         result[kCGImagePropertyExifDictionary] = exif.isEmpty ? nil : exif
         result[kCGImagePropertyTIFFDictionary] = tiff.isEmpty ? nil : tiff
         if let place {
