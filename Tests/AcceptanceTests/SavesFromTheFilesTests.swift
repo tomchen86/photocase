@@ -387,30 +387,33 @@ import Testing
         #expect(second.tagList.categories == ["人物"])
     }
 
-    /// What another library adds to the category 人物 before this one deletes that category.
-    @Test(arguments: [TagListItem(.tag, "人物|朋友"), TagListItem(.category, "人物|同事")])
+    /// What another library adds to the category 人物, at any depth, before this one deletes that category.
+    @Test(arguments: [
+        TagListItem(.tag, "人物|朋友"), TagListItem(.tag, "人物|同事|小明"), TagListItem(.category, "人物|同學"),
+    ])
     func LIBRARY_28_1_refusesToDeleteACategoryThatHoldsMoreThanThisLibraryKnew(added: TagListItem) throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
-        try writeTagList(tags: ["人物|家人"])
+        try writeTagList(tags: ["人物|家人", "人物|同事|小華"])
         var first = try folder.library(as: macBook)
         var second = try folder.library(as: iPhone)
-        let tag: TagPath = added.kind == .tag ? "人物|朋友" : "人物|同事|小明"
+        let tag: TagPath = added.kind == .tag ? added.path : "人物|同學|小明"
         try first.editTagList(at: at("09:00")) { tags in
-            if added.kind == .tag {
-                try tags.addTag("朋友", in: "人物")
-            } else {
-                try tags.addCategory("同事", in: "人物")
-                try tags.addTag("小明", in: "人物|同事")
+            switch added.path {
+            case "人物|朋友": try tags.addTag("朋友", in: "人物")
+            case "人物|同事|小明": try tags.addTag("小明", in: "人物|同事")
+            default:
+                try tags.addCategory("同學", in: "人物")
+                try tags.addTag("小明", in: "人物|同學")
             }
         }
         try first.set("旅行/IMG_0001.jpg", at: at("09:05")) { $0.tags = [tag] }
         let files = folder.allFiles
 
-        #expect(throws: TagListError.holdsUnknown(added)) {
+        try #require(throws: TagListError.holdsUnknown(added)) {
             try second.editTagList(at: at("09:10")) { try $0.delete("人物") }
         }
         #expect(folder.allFiles == files)
-        #expect(Set(second.tagList.tags) == ["人物|家人", tag])
+        #expect(Set(second.tagList.tags) == ["人物|家人", "人物|同事|小華", tag])
 
         // Now that library knows what the category holds.
         try second.editTagList(at: at("09:20")) { try $0.delete("人物") }

@@ -1084,8 +1084,8 @@ IF a saved tag list holds a change that the tag list file as it is at that momen
 
 #### Scenario: a deleted category holds a tag that this library did not know
 
-- **WHEN** two libraries are opened on a folder whose tag list has the tag `人物|家人`, the first adds the tag `人物|朋友`, or the category `人物|同事` with the tag `小明`, which a record then gets, and the second deletes the category `人物` and saves the tag list
-- **THEN** the core refuses the save and names the tag `人物|朋友`, or the category `人物|同事`
+- **WHEN** two libraries are opened on a folder whose tag list has the tags `人物|家人` and `人物|同事|小華`, the first adds a tag, which a record then gets, and the second deletes the category `人物` and saves the tag list
+- **THEN** the core refuses the save and names what the second did not know: the tag `人物|朋友`, the tag `人物|同事|小明`, or, when the tag came with a new category, the category `人物|同學`
 - **AND** no file has changed since the record got the tag, and the second library then has the tag list that the file holds
 - **AND** once that library deletes the category `人物` again and saves the tag list, the tag list is empty, and the record has no tags
 
