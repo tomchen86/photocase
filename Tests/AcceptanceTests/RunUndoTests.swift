@@ -210,6 +210,22 @@ import Testing
         }
     }
 
+    @Test func ORGANIZE_13_1_leavesARecordThatChangedWhereThePhotoStayed() async throws {
+        try folder.photo("IMG_0002.jpg", bytes: 800)
+        try folder.photo("封面.png", bytes: 700)
+        let report = try await folder.organize([
+            ["path": "IMG_0002.jpg", "folder": "旅行"], ["path": "封面.png", "title": "封面"],
+        ])
+        let run = try #require(report.run)
+        try folder.library(as: iPhone).set("封面.png", at: at("10:30")) { $0.title = "夜景" }
+
+        let undo = try folder.undo(run.id)
+
+        #expect(undo.left == ["封面.png"])
+        #expect(Set(folder.photoFiles.keys) == ["IMG_0002.jpg", "封面.png"])
+        #expect(try folder.allValues() == ["封面.png": RecordValues(title: "夜景")])
+    }
+
     @Test func ORGANIZE_13_1_doesNothingWhenARunIsUndoneTwice() async throws {
         try folder.photo("IMG_0001.jpg", bytes: 1200)
         let run = try #require(
@@ -221,7 +237,7 @@ import Testing
 
         let second = try folder.undo(run.id, at: at("12:00"))
 
-        #expect(second.undo == nil)
+        #expect(second == UndoReport())
         #expect(folder.state == state)
         #expect(try folder.allRecords() == records)
     }

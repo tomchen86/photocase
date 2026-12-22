@@ -42,6 +42,27 @@ import Testing
         #expect(commands.union(options).subtracting(known) == [])
     }
 
+    @Test func ORGANIZE_31_1_namesOnlyFieldsThatAreThere() throws {
+        let words = Set(try skill().matches(of: /`([A-Za-z]+)`/).map { String($0.output.1) })
+
+        let plan: Set = [
+            "items", "path", "folder", "keywords", "date", "tags", "title", "description", "source", "rating",
+        ]
+        let list: Set = [
+            "library", "rules", "taken", "takenFrom", "place", "coordinates", "latitude", "longitude", "camera",
+            "record", "restricted", "downloaded", "preview", "noPreview",
+        ]
+        let rules: Set = [
+            "folderRule", "screenshotsFolderRule", "renaming", "filenameRule", "agentInstructions", "restrictedTags",
+        ]
+        let commands: Set = [
+            "photocase", "create", "use", "list", "show", "apply", "undo", "history", "refresh", "videos", "convert",
+        ]
+        #expect(words.isSuperset(of: plan.union(["agentInstructions", "takenFrom", "restricted"])))
+        let values: Set = ["photo", "file", "true", "false", "null"]
+        #expect(words.subtracting(plan.union(list).union(rules).union(commands).union(values)) == [])
+    }
+
     @Test func ORGANIZE_31_1_showsAPlanThatTheCoreTakes() async throws {
         let blocks = try skill().matches(of: /```json\n(?<json>[\s\S]*?)```/).map { String($0.output.json) }
         let example = try #require(

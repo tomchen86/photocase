@@ -128,8 +128,9 @@ import Testing
         #expect(files.filter { before[$0.key] != nil } == before)
         #expect(files["旅行/a.mp4"]?.modified.first == Int(modified.timeIntervalSince1970))
         #expect(converter.calls.map(\.conversion) == [.container, .container])
-        // Nobody sees a file that is not whole yet.
-        #expect(converter.calls.allSatisfy { !$0.wasInLibrary })
+        // Nobody sees a file that is not whole yet, wherever in the library it would be.
+        let library = folder.url.resolvingSymlinksInPath().path
+        #expect(converter.calls.allSatisfy { !($0.folder + "/").hasPrefix(library + "/") })
         var expected = records
         expected["旅行/a.mp4"] = Record(
             filename: "a.mp4", size: files["旅行/a.mp4"]?.bytes.count, values: RecordValues(tags: ["地點|京都"], rating: 4),
@@ -226,8 +227,8 @@ final class TestConverter: VideoConverter, @unchecked Sendable {
 
     struct Call {
         var conversion: VideoConversion
-        /// Whether the copy was written beside the original, where it can be seen before it is whole.
-        var wasInLibrary: Bool
+        /// The folder in which the copy was to be written.
+        var folder: String
     }
 
     private let known: [String: VideoCodecs]
@@ -250,9 +251,8 @@ final class TestConverter: VideoConverter, @unchecked Sendable {
     }
 
     func convert(_ video: URL, to copy: URL, making conversion: VideoConversion) async throws {
-        let library = video.deletingLastPathComponent().resolvingSymlinksInPath().path
-        let isInLibrary = copy.deletingLastPathComponent().resolvingSymlinksInPath().path.hasPrefix(library)
-        lock.withLock { kept.append(Call(conversion: conversion, wasInLibrary: isInLibrary)) }
+        let folder = copy.deletingLastPathComponent().resolvingSymlinksInPath().path
+        lock.withLock { kept.append(Call(conversion: conversion, folder: folder)) }
         if result == .broken {
             try Data(repeating: 0, count: 100).write(to: copy)
             throw CocoaError(.fileWriteUnknown)

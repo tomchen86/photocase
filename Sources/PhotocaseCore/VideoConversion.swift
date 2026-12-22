@@ -91,7 +91,7 @@ public enum ConversionError: Error, Equatable, Sendable {
     case needsNewPicture(PhotoPath)
     /// This device has no converter.
     case noConverter
-    /// A file has the name that the new one would get.
+    /// This file, which is there already, has the name that the new one would get.
     case nameTaken(PhotoPath)
     /// The converter failed.
     case failed(PhotoPath)

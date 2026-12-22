@@ -4,9 +4,9 @@
 
 How an agent organizes the photos of a library through the command-line tool: what it is shown, the plan it hands in, what a run of that plan does to files and records, and how a run is undone. Beside a run, the tool adds tags, checks and converts videos, and chooses and creates libraries. The core has every rule; the tool reads its arguments and prints (ADR-0002). How a run is logged, and in which order it works, is in `docs/specs/records/spec.md` and ADR-0012.
 
-An item, its main file, and the files that belong to it are those of the photo list (PHOTOLIST-7.1 to PHOTOLIST-9.1). An item's name is the filename of its main file up to the last `.`, which all its files share. A folder is written as its path from the library's folder, with `/` between the names, and the library's folder itself as an empty text. Two names of files or folders are the same when they differ only in case or in how their characters are composed, on every volume.
+An item, its main file, and the files that belong to it are those of the photo list (PHOTOLIST-7.1 to PHOTOLIST-9.1). An item's name is the filename of its main file up to the last `.`, which all its files share. A folder is written as its path from the library's folder, with `/` between the names, and the library's folder itself as an empty text. A photo is named by its path as `docs/specs/records/spec.md` has it, in the case in which its folder lists it. Whether something else has a name already is asked less strictly: there, two names of files or folders are the same when they differ only in case or in how their characters are composed, on every volume.
 
-A plan is a JSON object whose `items` are objects, each about one item. A run is what the core does with a plan, from the check to the last folder. An item's turn is the moment at which the run comes to it.
+A plan is a JSON object whose `items` are objects, each about one item. A run is what the core does with a plan, from the check to the last folder. An item's turn is the moment at which the run comes to it. A run that moves no file is a change like any other, in the log and when it is undone (RECORDS-15.1, RECORDS-20.1, RECORDS-21.1).
 
 A name is taken in a folder when one of these has it there:
 
@@ -90,7 +90,7 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 - **THEN** the core refuses it and names the item and the field, and no file or folder of the library has changed:
   - the plan is `{"items": [`, `[]`, `{}`, `{"items": {}}`, `{"items": ["IMG_0001.HEIC"]}`, or `{"items": [], "note": 1}`
   - an item has no `path`, or a field `tag`, `"title": null`, `"tags": "地點|京都"`, `"rating": 2.5`, or `"folder": 5`
-  - `path` is `IMG_0009.jpg`, `旅行`, `../外面.jpg`, `.隱藏/IMG_0004.jpg`, `壞/IMG_0003.jpg`, or `IMG_0001.MOV`, whose mistake names `IMG_0001.HEIC`
+  - `path` is `IMG_0009.jpg`, `img_0001.heic`, `旅行`, `../外面.jpg`, `.隱藏/IMG_0004.jpg`, `壞/IMG_0003.jpg`, or `IMG_0001.MOV`, whose mistake names `IMG_0001.HEIC`
   - `folder` is `_photocase`, `旅行/_PHOTOCASE`, `.隱藏`, `旅行/.快取`, `..`, `../外面`, `/tmp`, `旅行//京都`, `旅行/`, `捷徑`, `捷徑/京都`, `封面.png`, or `壞`
   - `date` is `2026-02-30`, `2026/08/14`, or `昨天`
   - `tags` holds `地點|大阪`, `地點`, `地點||京都`, or an empty text
@@ -297,7 +297,7 @@ IF, at an item's turn, a file of it has come or gone since the plan was checked,
 
 ### Requirement: ORGANIZE-10.1 A folder that a run empties goes
 
-WHEN a run or an undo has moved an item out of a folder and nothing is left in it but a `.DS_Store` and a tag file that holds neither a record nor a field that the core does not recognize, and of which the cloud drive keeps no other version, the core SHALL remove that folder, and then in the same way each folder that it was in, and SHALL remove no other folder, never the library's own, and never one that holds anything else.
+WHEN a run or an undo has moved an item out of a folder, or an undo is of a run that was to move one into it, and nothing is left in that folder but a `.DS_Store` and a tag file that holds neither a record nor a field that the core does not recognize, and of which the cloud drive keeps no other version, the core SHALL remove that folder, and then in the same way each folder that it was in, and SHALL remove no other folder, never the library's own, and never one that holds anything else.
 
 | `匯入`, once its only photo has been moved to `旅行`, holds | `匯入` |
 |---|---|
@@ -320,6 +320,11 @@ WHEN a run or an undo has moved an item out of a folder and nothing is left in i
 - **WHEN** a run moves the only photo of `匯入/相機/2026` to `旅行`, and `匯入` holds nothing but `相機`, and that nothing but `2026`
 - **THEN** all three folders are gone
 - **AND** where `匯入` also holds `a.jpg`, which the plan does not name, only `匯入/相機` and `匯入/相機/2026` are gone
+
+#### Scenario: two folders that exchange their photos
+
+- **WHEN** a run moves the only photo of `匯入` to `旅行`, and then the only other one of `旅行` to `匯入`
+- **THEN** both folders are still there, each with the photo of the other, and a dry run names no folder that would go
 
 #### Scenario: a folder that was empty before
 
@@ -360,7 +365,7 @@ IF a run or an undo is cut off at any moment, by a crash, a full disk, or a Mac 
 
 ### Requirement: ORGANIZE-12.1 An undo puts back a run
 
-WHEN asked to undo a run that a log holds, whichever device ran it, the core SHALL move every file of its items back to the folder and the name from before the run, with its record, which gets the values from before the run (RECORDS-20.1), SHALL make again a folder that the run removed, SHALL remove the folders that this empties (ORGANIZE-10.1), and SHALL log this as one change of its own, which can be undone in the same way.
+WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichever device ran it, the core SHALL move every file of its items back to the folder and the name from before the run, with its record, which gets the values from before the run (RECORDS-20.1), SHALL make again a folder that the run removed, SHALL remove the folders that this empties (ORGANIZE-10.1), and SHALL log this as one change of its own, which can be undone in the same way.
 
 #### Scenario: a run of several items
 
@@ -386,7 +391,7 @@ WHEN asked to undo a run that a log holds, whichever device ran it, the core SHA
 
 ### Requirement: ORGANIZE-13.1 An undo leaves what changed since
 
-IF a file that a run moved is no longer where the run put it, or has another size or modification time, the item has got another file, something has the name that one of its files would get back, a file or a record cannot be moved or written, or the record no longer has the values and the time that the run gave it, THEN the core SHALL leave the whole item as it is, SHALL replace no file, SHALL report the item, and SHALL undo the rest of the run.
+IF a file that a run moved is no longer where the run put it, or has another size or modification time, the item has got another file, something has the name that one of its files would get back, a file or a record cannot be moved or written, or the record no longer has the values and the time that the run gave it, THEN the core SHALL leave the whole item as it is, SHALL replace no file, SHALL report the item, unless the run never came to it or an undo of the run has put it back already, and SHALL undo the rest of the run.
 
 | After a run moved `IMG_0001.HEIC`, with its `.MOV`, and `IMG_0002.jpg` to `旅行` and gave each the rating 5 | When it is undone |
 |---|---|
@@ -408,10 +413,15 @@ IF a file that a run moved is no longer where the run put it, or has another siz
 - **WHEN** another program puts a file at `IMG_0001.HEIC`, or at `IMG_0001.MOV`, just before the undo moves the file that would go there
 - **THEN** that file is as the other program wrote it, both files of the item are in `旅行` with their record, and the core reports the item
 
+#### Scenario: an item that the run did not move
+
+- **WHEN** a run moved `IMG_0002.jpg` to `旅行` and gave `封面.png` the title `封面`, `封面.png` then got the title `夜景`, and the run is undone
+- **THEN** `IMG_0002.jpg` is in the library's folder again, `封面.png` still has the title `夜景`, and the core reports `封面.png` and nothing else
+
 #### Scenario: undone twice
 
 - **WHEN** a run that moved a photo and gave it the rating 5 is undone, and then undone a second time
-- **THEN** the second time changes no file, and logs nothing
+- **THEN** the second time changes no file, logs nothing, and reports nothing
 
 ### Requirement: ORGANIZE-14.1 No photo is deleted, replaced, or changed
 
@@ -472,8 +482,8 @@ WHEN an item is listed with previews and its main file is in a cloud drive and n
 
 #### Scenario: a photo that arrives
 
-- **WHEN** `a.jpg`, 800 x 600 pixels, taken at 2026-08-14 23:30:05, which carries the title `稻妻的雷`, and its `a.mov` are not downloaded, `旅行/b.jpg` neither, and the unfiled items are listed
-- **THEN** the drive was asked for `a.jpg` and for no other file, and the item has its date, its title, and a preview
+- **WHEN** `a.jpg`, which states no date, was last modified on 2026-03-05, and carries the title `稻妻的雷`, and its `a.mov` are not downloaded, `旅行/b.jpg` neither, and the unfiled items are listed
+- **THEN** the drive was asked for `a.jpg` and for no other file, and the item is listed as downloaded, taken on 2026-03-05 as the file says, with its title and a preview
 
 #### Scenario: a photo that does not arrive
 
@@ -726,12 +736,18 @@ The core SHALL give each error that it reports a text in Traditional Chinese tha
 
 ### Requirement: ORGANIZE-31.1 The skill names only what the tool has
 
-The skill SHALL be the file `organize-photos/SKILL.md` at the top of the repository, in English, with a header that has the `name` `organize-photos` and a `description` of at most 1,024 characters, and SHALL name only commands, options, plan fields, and fields of the list that the tool has.
+The skill SHALL be the file `organize-photos/SKILL.md` at the top of the repository, in English, with a header that has the `name` `organize-photos` and a `description` of at most 1,024 characters, and SHALL name only commands, options, fields of a plan, and fields of the list that the tool has, each in code marks.
 
 #### Scenario: the commands and the options
 
 - **WHEN** the text of the skill is searched for `photocase` followed by a command, and for words that begin with `--`
 - **THEN** it names at least `list`, `apply`, `--dry-run`, `undo`, `add-tags`, and `--restricted-previews`, and `photocase --help` names every command and every option that it names
+
+#### Scenario: the fields
+
+- **WHEN** the text of the skill is searched for words in code marks that are made of letters alone
+- **THEN** each is `photocase`, a command, a field of a plan (ORGANIZE-1.1), a field that `list` prints (ORGANIZE-29.1), those of the `rules` included, or one of the values `photo`, `file`, `true`, `false`, and `null`
+- **AND** every field of a plan is among them, and so are `agentInstructions`, `takenFrom`, and `restricted`
 
 #### Scenario: the example of a plan
 

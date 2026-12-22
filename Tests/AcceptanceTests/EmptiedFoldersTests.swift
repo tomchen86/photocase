@@ -78,6 +78,20 @@ import Testing
         #expect(Set(folder.photoFiles.keys) == (anotherPhoto ? ["旅行/IMG_0001.jpg", "匯入/a.jpg"] : ["旅行/IMG_0001.jpg"]))
     }
 
+    @Test func ORGANIZE_10_1_leavesFoldersThatExchangeTheirPhotos() async throws {
+        try folder.photo("匯入/a.jpg", bytes: 1200)
+        try folder.photo("旅行/b.jpg", bytes: 700)
+        let items = [["path": "匯入/a.jpg", "folder": "旅行"], ["path": "旅行/b.jpg", "folder": "匯入"]]
+
+        let preview = try await folder.dryRun(items)
+        try await folder.organize(items)
+
+        #expect(preview.items.count == 2)
+        #expect(preview.removedFolders == [])
+        #expect(folder.photoFolders == ["匯入/", "旅行/"])
+        #expect(folder.photoFiles.mapValues(\.bytes.count) == ["旅行/a.jpg": 1200, "匯入/b.jpg": 700])
+    }
+
     @Test func ORGANIZE_10_1_leavesAFolderThatWasEmptyBefore() async throws {
         try folder.photo("IMG_0001.jpg", bytes: 1200)
         for path in ["空的", "旅行/空的"] {

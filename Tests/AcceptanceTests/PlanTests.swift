@@ -192,6 +192,7 @@ import Testing
         Mistake("rating", #""rating": 2.5"#),
         Mistake("folder", #""folder": 5"#),
         Mistake("path", path: "IMG_0009.jpg", names: ["IMG_0009.jpg"]),
+        Mistake("path", path: "img_0001.heic", names: ["img_0001.heic"]),
         Mistake("path", path: "旅行", names: ["旅行"]),
         Mistake("path", path: "../外面.jpg", names: ["../外面.jpg"]),
         Mistake("path", path: ".隱藏/IMG_0004.jpg", names: [".隱藏/IMG_0004.jpg"]),

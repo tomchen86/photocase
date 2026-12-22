@@ -215,6 +215,8 @@ import Testing
 
             #expect(again.left == [], "\(step)")
             try expectAsBefore(moment.copy, before, at: step)
+            try moment.copy.bringUpToDate(as: iPhone)
+            try expectAsBefore(moment.copy, before, at: step)
         }
     }
 

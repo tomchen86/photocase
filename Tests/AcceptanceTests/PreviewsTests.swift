@@ -40,7 +40,8 @@ import Testing
             let picture = try #require(Thumbnail(file), "\(path)")
             #expect(picture.isJPEG && picture.orientation == 1, "\(path)")
             #expect((picture.width, picture.height) == size, "\(path)")
-            #expect(file.path.hasPrefix(cache.url.path + "/"), "\(path)")
+            let folders = [file, cache.url].map { $0.resolvingSymlinksInPath().path }
+            #expect(folders[0].hasPrefix(folders[1] + "/"), "\(path)")
         }
         #expect(Thumbnail(previews["turned.jpg"]?.file)?.quarters == [.blue, .red, .blue, .blue])
         // The library holds what a refresh writes, and nothing else.
