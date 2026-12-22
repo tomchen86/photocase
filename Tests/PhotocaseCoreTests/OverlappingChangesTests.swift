@@ -127,6 +127,37 @@ import Testing
         #expect(library.tagList.tags == ["人物|甲", "人物|乙"])
     }
 
+    /// Both have something to write for the same photo: the save the new name of its tag, and the update a rating.
+    @Test func anUpdateThatStartsDuringASaveWaitsForItsRecords() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var library = try makeLibrary()
+        let log = folder.appendingPathComponent("_photocase/logs/\(Self.phone)/2027-01-15.jsonl")
+        try FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let line =
+            #"{"id": "1", "time": "2027-01-15T08:02:00Z", "records": [{"folder": "a", "filename": "IMG_1.jpg", "#
+            + #""size": 100, "changed": "2027-01-15T08:02:00Z", "before": {"tags": ["人物|甲"]}, "#
+            + #""after": {"tags": ["人物|甲"], "rating": 3}}]}"#
+        try Data((line + "\n").utf8).write(to: log)
+        var list = library.tagList
+        try list.rename("人物|甲", to: "乙")
+        let isUpdated = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var other = try Library.open(folder)
+        nonisolated(unsafe) var refusal: (any Error)?
+        try library.holding(Library.tagListFile) {
+            Thread.detachNewThread {
+                do { try other.bringUpToDate() } catch { refusal = error }
+                isUpdated.signal()
+            }
+            Thread.sleep(forTimeInterval: 0.3)
+            try library.save(list, at: after(3))
+        }
+        isUpdated.wait()
+
+        #expect(refusal == nil)
+        #expect(try library.record(of: photo)?.values == RecordValues(tags: ["人物|乙"], rating: 3))
+        #expect(other.tagList.tags == ["人物|乙"])
+    }
+
     @Test func aTemplateThatIsDeletedDuringAnUpdateHoldsNothingUp() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let first = try makeLibrary()

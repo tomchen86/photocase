@@ -24,6 +24,7 @@ extension Library {
         // later is kept under the size and the time that a file has here, where it still has them after it was read.
         let last = try storedPhotoList()
         let thumbnails = try Thumbnails(in: self)
+        try checkFiles()
         let logs = try DeviceLogs(in: self)
         let folders = try PhotoFolders(in: self)
         var files = KnownFiles(folders.files, last: last, thumbnails: thumbnails)

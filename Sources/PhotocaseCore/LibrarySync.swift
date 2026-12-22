@@ -6,6 +6,7 @@ extension Library {
     /// order. Afterwards this library has the rules and the tag list that its files hold.
     @discardableResult
     public mutating func bringUpToDate() throws -> UpToDateReport {
+        try checkFiles()
         // The logs first: a change that is written meanwhile is then in neither, or in the tag files alone.
         let logs = try DeviceLogs(in: self)
         let snapshot = try PhotoFolders(in: self)
@@ -13,15 +14,20 @@ extension Library {
         return try bringUpToDate(logs: logs, folders: snapshot, files: &files)
     }
 
-    /// Does the same with folders that were listed already. Opens no file that is known to carry nothing, and keeps in
-    /// `files` which ones carry nothing.
+    /// Reads the tag list and the settings before an update writes anything: one that the drive cannot fetch stops all
+    /// of it (LIBRARY-31.1). While somebody saves a tag list, this waits, and the update then reads the records that
+    /// this save wrote.
+    func checkFiles() throws {
+        _ = try readTagList()
+        _ = try Settings(in: self)
+    }
+
+    /// Does the same, after `checkFiles`, with folders that were listed already. Opens no file that is known to carry
+    /// nothing, and keeps in `files` which ones carry nothing.
     mutating func bringUpToDate(logs: DeviceLogs, folders snapshot: PhotoFolders, files: inout KnownFiles) throws
         -> UpToDateReport
     {
-        // Read every file before writing any: one that the drive cannot fetch stops all of it (LIBRARY-31.1).
         // None of these steps appends to a log or assigns a new time.
-        _ = try readTagList()
-        _ = try Settings(in: self)
         var report = UpToDateReport(unreadable: logs.unreadable + snapshot.unreadable)
         try mergeTagList(report: &report)
         try mergeSettings(report: &report)
