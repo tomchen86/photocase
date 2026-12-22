@@ -140,6 +140,10 @@ import Testing
         Row(
             "{keywords} " + String(repeating: "{original}", count: 30), "海邊",
             name: String(("海邊 " + String(repeating: "IMG_0001", count: 30)).prefix(200)) + ".jpg"),
+        // One character that a file's name counts as eleven.
+        Row(
+            "{keywords} {original}", String(repeating: "👨‍👩‍👧‍👦", count: 60),
+            name: String(repeating: "👨‍👩‍👧‍👦", count: 18) + ".jpg"),
     ])
     func ORGANIZE_8_1_makesANameThatAFileCanHave(row: Row) async throws {
         try await expectName(row)

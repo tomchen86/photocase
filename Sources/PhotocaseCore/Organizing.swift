@@ -23,7 +23,8 @@ extension Library {
         OrganizingReport()
     }
 
-    /// Undoes a change as `undo(_:at:)` does. `onStep` is called as in a run.
+    /// Undoes a change as `undo(_:at:)` does. `onStep` is called as in a run. Where the change is a run, the report
+    /// names of each item that was left the main file, where the run had put it.
     @discardableResult
     public mutating func undo(
         _ id: String, at time: Date = Date(), onStep: (@Sendable (OrganizingStep) -> Void)?

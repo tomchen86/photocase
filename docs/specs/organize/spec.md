@@ -249,7 +249,7 @@ WHERE a library has renaming on, the core SHALL name each item for which the pla
 
 ### Requirement: ORGANIZE-8.1 A name that the filename rule makes can be a file's
 
-The core SHALL write in a name that it makes by the filename rule a space in the place of each `\`, `/`, `:`, `*`, `?`, `"`, `<`, `>`, `|`, and control character, one space in the place of white space of any length, none at its start or its end, and no `.` at its start, SHALL take at most 60 characters of the keywords and 200 of the name, and SHALL take the name of `{original}` where nothing is left.
+The core SHALL write in a name that it makes by the filename rule a space in the place of each `\`, `/`, `:`, `*`, `?`, `"`, `<`, `>`, `|`, and control character, one space in the place of white space of any length, none at its start or its end, and no `.` at its start, SHALL take at most 60 characters of the keywords and as many whole characters of the name as 200 UTF-16 code units hold, of which a file's name can have 255, and SHALL take the name of `{original}` where nothing is left.
 
 | Filename rule | Keywords for `IMG_0001.jpg` | Its name |
 |---|---|---|
@@ -259,6 +259,7 @@ The core SHALL write in a name that it makes by the filename rule a space in the
 | `{keywords} {original}` | 70 times `海` | 60 times `海`, then ` IMG_0001.jpg` |
 | `{keywords}` | `???` | `IMG_0001.jpg` |
 | `{keywords} {original}{original}` and on, 30 times `{original}` | `海邊` | the first 200 characters of `海邊 IMG_0001IMG_0001…`, then `.jpg` |
+| `{keywords} {original}` | 60 times `👨‍👩‍👧‍👦`, one character of 11 units | 18 times `👨‍👩‍👧‍👦`, then `.jpg` |
 
 #### Scenario: each row
 
