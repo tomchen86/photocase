@@ -42,8 +42,8 @@ extension Library {
         report.notMoved = try snapshot.followFiles(in: self)
         snapshot.readFirstRecords(in: self, files: &files)
         try snapshot.writeChanges(in: self)
-        try applyRestrictions(of: logs, takingOff: true)
         tagList = try readTagList()
+        try applyRestrictions(of: logs, takingOff: true)
         return report
     }
 

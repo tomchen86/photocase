@@ -39,8 +39,9 @@ public struct Library: Sendable {
         // Without a device, records can be read and the library brought up to date, but not edited.
         var library = Library(
             folder: folder, rules: .defaults, tagList: TagList(), device: device, cloudDrive: cloudDrive)
-        library.rules = try Settings(in: library).rules
+        // In this order, what is restricted is never older than the names, also while somebody renames a tag.
         library.tagList = try library.readTagList()
+        library.rules = try Settings(in: library).rules
         return library
     }
 

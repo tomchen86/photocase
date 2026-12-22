@@ -200,6 +200,31 @@ import Testing
         #expect(isDone.wait(timeout: .now() + 10) == .success)
     }
 
+    /// Whoever saves a tag list writes the settings first, and holds the tag list until the end.
+    @Test func aLibraryThatIsOpenedDuringASaveRestrictsTheNewName() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var library = try makeLibrary()
+        try restrict(["人物|甲"], in: &library, after: 1)
+        var renamed = library.tagList
+        try renamed.rename("人物|甲", to: "乙")
+        let (folder, settings) = (folder, folder.appendingPathComponent("_photocase/settings.json"))
+        let opened = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var other: Library?
+        try library.holding(Library.tagListFile) {
+            Thread.detachNewThread {
+                other = try? Library.open(folder)
+                opened.signal()
+            }
+            Thread.sleep(forTimeInterval: 0.3)
+            try Data(#"{"restrictedTags": ["人物|甲", "人物|乙"]}"#.utf8).write(to: settings)
+            try library.write(.object(renamed.json), to: Library.tagListFile)
+        }
+        opened.wait()
+
+        #expect(other?.tagList.tags == ["人物|乙"])
+        #expect(other?.rules.restrictedTags == ["人物|甲", "人物|乙"])
+    }
+
     // MARK: - A template
 
     /// `isLogged`: another device took the tag off, and the settings do not have that yet.
