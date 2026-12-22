@@ -126,12 +126,14 @@ struct Thumbnails: Sendable {
 
     /// Removes what no list can need. `mains` are the thumbnails of this list's main files, and `all` those of every
     /// file the library has, which a list of another format can still name. What cannot be removed now, a later
-    /// refresh removes. What this core did not name stays: it can be a picture that a person put there, or a thumbnail
-    /// of another format. A cloud drive adds something before the ending when it keeps a second copy.
+    /// refresh removes.
     func clean(keeping mains: Set<String>, all: () -> Set<String>) {
         var unneeded = names.subtracting(mains)
-            .filter { $0.wholeMatch(of: /[0-9a-f]{32}_[0-9]+_-?[0-9]+([ (].*)?\.jpg/) != nil }
-        if isSharedWithAnotherFormat, !unneeded.isEmpty { unneeded.subtract(all()) }
+        if isSharedWithAnotherFormat {
+            // What does not look like a thumbnail of this core can be one of the other's.
+            unneeded = unneeded.filter { $0.wholeMatch(of: /[0-9a-f]{32}_[0-9]+_-?[0-9]+\.jpg/) != nil }
+            if !unneeded.isEmpty { unneeded.subtract(all()) }
+        }
         for name in unneeded { try? FileManager.default.removeItem(at: file(name)) }
     }
 
