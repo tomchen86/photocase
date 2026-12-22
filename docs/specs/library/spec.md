@@ -139,9 +139,9 @@ IF the settings, the tag list, or a template is not valid JSON, or holds a value
 
 #### Scenario: settings that can no longer be read once the library is open
 
-- **WHEN** a library with the tag `人物|家人`, which a record has, is open, `_photocase/settings.json` then holds `not json`, and through that library the tag is renamed to `親人` and the tag list saved
+- **WHEN** a library with the tag `人物|家人`, which a record has, is open, `_photocase/settings.json` then holds `not json`, and through that library the tag is renamed to `親人` and the tag list saved, or an earlier rename of that kind is undone
 - **THEN** the core reports `_photocase/settings.json`, since the settings may restrict that tag
-- **AND** the tag list still has the tag `人物|家人`, and no file has changed
+- **AND** the tag list and the record are as they were, and no file has changed
 
 ### Requirement: LIBRARY-5.1 The settings hold the organizing rules
 
@@ -852,6 +852,11 @@ WHEN an undo gives a record back a tag that the undone change had replaced (RECO
 - **WHEN** a save of the tag list renamed `分級|限制級`, which a record has, to `R18`, no tag was restricted, the `MacBook` opens the library, the `iPhone` then restricts `分級|R18`, which its log holds and the settings hold or have lost, and the `MacBook` undoes the rename
 - **THEN** `分級|限制級` is restricted, in that library and in the folder when it is opened again
 - **AND** once the library is brought up to date, the restricted tags are `分級|R18` and `分級|限制級`, in any order
+
+#### Scenario: a restriction that only the library which undoes the change has
+
+- **WHEN** a save of the tag list renamed `分級|限制級`, which a record has, to `R18`, a library is opened whose settings restrict `分級|R18`, which no log holds, the settings are then replaced by ones whose only restricted tag is `私人`, and through that library the rename is undone
+- **THEN** `分級|限制級` is restricted, in that library and in the folder when it is opened again
 
 #### Scenario: an undo is undone
 

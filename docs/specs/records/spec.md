@@ -1117,8 +1117,8 @@ WHEN a save of a tag list replaces tags in records by others (RECORDS-26.1), or 
 
 #### Scenario: several changes in one save
 
-- **WHEN** a record has the tags `分級|限制級` and `人物|同事`, no record has the tag `地點|京都`, the tag `分級|限制級` is renamed to `R18`, the category `分級` is moved into `其他`, the tag `人物|同事` is deleted, the tag `地點|京都` is renamed to `奈良`, and the tag list is saved once
-- **THEN** the line has the `tagChanges` `[{"from": "分級|限制級", "to": "其他|分級|R18"}]`
+- **WHEN** a record has the tags `分級|限制級` and `人物|同事`, another has the tag `分級|R18`, which the tag list does not have, none has the tag `地點|京都`, the tag `分級|限制級` is renamed to `R18`, the category `分級` is moved into `其他`, the tag `人物|同事` is deleted, the tag `地點|京都` is renamed to `奈良`, and the tag list is saved once
+- **THEN** the line's `tagChanges` hold `{"from": "分級|限制級", "to": "其他|分級|R18"}` and `{"from": "分級|R18", "to": "其他|分級|R18"}`, in any order, and nothing else
 
 #### Scenario: a tag that a person replaced
 

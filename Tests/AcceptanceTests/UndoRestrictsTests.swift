@@ -178,6 +178,21 @@ import Testing
         try folder.expectRestricted(["人物|家人", "分級|R18", "分級|限制級"], in: mac)
     }
 
+    @Test func LIBRARY_25_1_restrictsTheOldNameWhenOnlyThisLibraryRestrictsTheNewOne() throws {
+        var first = try makeLibrary(tags: ["分級|限制級"], restricted: [], photo: ["分級|限制級"])
+        let id = try change(&first) { try $0.rename("分級|限制級", to: "R18") }
+        // Written by hand, so that no log holds the restriction.
+        try folder.write(#"{"restrictedTags": ["分級|R18"]}"#, to: settingsFile)
+        var library = try folder.library(as: macBook)
+        try folder.write(#"{"restrictedTags": ["私人"]}"#, to: settingsFile)
+
+        try library.undo(id, at: at("10:00"))
+
+        #expect(try tags(library) == ["分級|限制級"])
+        #expect(library.rules.restrictedTags.contains("分級|限制級"))
+        #expect(try folder.library().rules.restrictedTags.contains("分級|限制級"))
+    }
+
     @Test func LIBRARY_25_1_restrictsOnlyWhatARestrictedTagHadReplaced() throws {
         var library = try makeLibrary(
             tags: ["分級|限制級", "人物|家人"], restricted: [], photo: ["分級|限制級", "人物|家人"])

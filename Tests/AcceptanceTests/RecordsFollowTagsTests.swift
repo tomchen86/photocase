@@ -355,6 +355,8 @@ import Testing
     @Test func RECORDS_36_1_logsWhatSeveralChangesOfOneSaveDidToTheTagsOfRecords() throws {
         var library = try library(tags: ["分級|限制級", "人物|同事", "地點|京都"], categories: ["其他"])
         try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["分級|限制級", "人物|同事"] }
+        // The tag list has no such tag, until the first change below.
+        try library.set("京都/IMG_0002.jpg", at: at("09:10")) { $0.tags = ["分級|R18"] }
 
         try library.editTagList(at: at("10:00")) { tags in
             try tags.rename("分級|限制級", to: "R18")
@@ -365,7 +367,11 @@ import Testing
         }
 
         #expect(try library.values(of: "旅行/IMG_0001.jpg")?.tags == ["其他|分級|R18"])
-        #expect(try loggedTagChanges() == [["from": "分級|限制級", "to": "其他|分級|R18"]])
+        #expect(try library.values(of: "京都/IMG_0002.jpg")?.tags == ["其他|分級|R18"])
+        let expected: Set = [
+            ["from": "分級|限制級", "to": "其他|分級|R18"], ["from": "分級|R18", "to": "其他|分級|R18"],
+        ]
+        #expect(try loggedTagChanges() == expected)
     }
 
     @Test func RECORDS_36_1_saysNothingOfATagThatAPersonReplaced() throws {

@@ -401,20 +401,30 @@ import Testing
         #expect(folder.allFiles == files)
     }
 
-    @Test func LIBRARY_4_1_leavesSettingsThatCanNoLongerBeRead() throws {
+    @Test(arguments: [false, true])
+    func LIBRARY_4_1_leavesSettingsThatCanNoLongerBeRead(undoing: Bool) throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try writeTagList(tags: ["人物|家人"])
         var library = try folder.library(as: macBook)
         try library.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = ["人物|家人"] }
+        var renamed: String?
+        if undoing {
+            let saved = try library.editTagList(at: at("09:00")) { try $0.rename("人物|家人", to: "親人") }
+            renamed = try #require(saved.change).id
+        }
         try folder.write("not json", to: settingsFile)
         let files = folder.allFiles
 
         // The settings may restrict the tag, and nobody can tell.
         #expect(throws: LibraryError.unreadable(file: settingsFile)) {
-            try library.editTagList(at: at("09:00")) { try $0.rename("人物|家人", to: "親人") }
+            if let renamed {
+                try library.undo(renamed, at: at("10:00"))
+            } else {
+                try library.editTagList(at: at("10:00")) { try $0.rename("人物|家人", to: "親人") }
+            }
         }
 
         #expect(folder.allFiles == files)
-        #expect(library.tagList.tags == ["人物|家人"])
+        #expect(library.tagList.tags == [undoing ? "人物|親人" : "人物|家人"])
     }
 }
