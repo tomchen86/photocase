@@ -5,9 +5,20 @@ extension Library {
     /// Afterwards this library has the rules and the tag list that its files hold. `progress` is called when the
     /// items are found, before the library is brought up to date, and after each item, one call at a time. A record that
     /// changes meanwhile is in the list as its tag file holds it at the end; any other change needs another refresh.
+    /// Where a record changes just as the refresh writes it, the refresh starts over once, and tells `progress` so.
     /// Throws `LibraryError.notDownloaded` when the photo list is in the cloud and cannot be fetched.
     @discardableResult
     public mutating func refresh(progress: (@Sendable (RefreshProgress) -> Void)? = nil) async throws -> RefreshReport {
+        do {
+            return try await refreshOnce(progress: progress)
+        } catch LibraryError.concurrentChange {
+            // As when the app gives a photo a tag before its first record is written. Nobody did anything wrong, and
+            // the watching does not hear of what this program writes. The next look finds the record.
+            return try await refreshOnce(progress: progress)
+        }
+    }
+
+    private mutating func refreshOnce(progress: (@Sendable (RefreshProgress) -> Void)?) async throws -> RefreshReport {
         // The list comes first: without it, nothing may be written. The folders are listed once, and what is read
         // later is kept under the size and the time that a file has here, where it still has them after it was read.
         let last = try storedPhotoList()

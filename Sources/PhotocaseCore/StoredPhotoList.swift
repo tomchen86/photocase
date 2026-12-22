@@ -193,14 +193,15 @@ extension Playback {
     init?(_ known: FileKnowledge, format: PhotoFormat) {
         if !format.isSupported {
             self = .unsupportedFormat
-        } else if known.isDamaged == true {
+        } else if known.isDamaged == true || known.facts?.coding != nil && known.hasNoThumbnail == true {
+            // The latter is a video that is broken off or garbled: a device that has a decoder got no picture from it.
+            // It is so on a device without one too, where the codec would be the wrong thing to blame.
             self = .damaged
         } else if let facts = known.facts {
             if let coding = facts.coding, !coding.hasDecoder {
                 self = .unsupportedCodec(coding.codec)
             } else {
-                // Where there is a decoder and no picture comes of it, the video in the file is broken off or garbled.
-                self = facts.coding != nil && known.hasNoThumbnail == true ? .damaged : .plays
+                self = .plays
             }
         } else {
             return nil

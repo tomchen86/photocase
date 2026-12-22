@@ -50,6 +50,10 @@ import Testing
         #expect(PhotoList(list("a.mov", garbled)).items.first?.playback == .plays)
         garbled.hasNoThumbnail = true
         #expect(PhotoList(list("a.mov", garbled)).items.first?.playback == .damaged)
+        // Another device had a decoder for this one, and got no picture from it.
+        var garbledElsewhere = unknown
+        garbledElsewhere.hasNoThumbnail = true
+        #expect(PhotoList(list("a.mp4", garbledElsewhere)).items.first?.playback == .damaged)
     }
 
     /// Where the system does not support the format, the file has a date without having been read.
