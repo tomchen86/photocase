@@ -95,10 +95,11 @@ import Testing
             ])
     }
 
+    /// `logged` is whether the drive has brought the log of the change too, and not only the tag file.
     @Test(arguments: [true, false])
-    func RECORDS_41_1_keepsTheFirstPhotosRecordWhenTheNewOneGoes(stated: Bool) throws {
-        try useTheFolderAgain(stated: stated)
-        try rateTheNewPhoto(stated: stated)
+    func RECORDS_41_1_keepsTheFirstPhotosRecordWhenTheNewOneGoes(logged: Bool) throws {
+        try useTheFolderAgain()
+        if logged { try rateTheNewPhoto() }
         try folder.writeTagFile(in: "匯入", [written("DSC00001.ARW", size: 1200, changed: at("11:00"), ["rating": 1])])
         try folder.remove("匯入/DSC00001.ARW")
 
@@ -228,8 +229,62 @@ import Testing
             ])
 
         try folder.bringUpToDate(as: iPhone)
-
         #expect(try folder.allValues() == ["旅行/夕陽.ARW": RecordValues(rating: 4)])
+
+        // The one that is left is still the second, although the first was once there and was like it.
+        try folder.remove("旅行/夕陽.ARW")
+        try folder.bringUpToDate(as: iPhone)
+        #expect(try folder.allValues() == ["旅行/夕陽.ARW": RecordValues(rating: 4)])
+    }
+
+    /// How the second of two photos got the name that the first had, and its size.
+    @Test(arguments: [(true, 1200), (true, 900), (false, 900)])
+    func RECORDS_41_1_tellsPhotosApartThatOneChangeGaveTheSameValues(byARun: Bool, size: Int) throws {
+        try folder.photo("旅行/夕陽.jpg", bytes: 1200, modified: shot)
+        try folder.photo("旅行/海邊.jpg", bytes: size, modified: another)
+        let first = written("海邊.jpg", size: 1200, changed: at("09:00"), ["rating": 4])
+        let second = written("海邊 (2).jpg", size: size, changed: at("09:00"), ["rating": 4])
+        try folder.writeTagFile(
+            in: "旅行",
+            [
+                written("夕陽.jpg", size: 1200, changed: at("09:00"), ["rating": 4, "originalFilename": "海邊.jpg"]),
+                byARun
+                    ? written(
+                        "海邊.jpg", size: size, changed: at("09:00"),
+                        ["rating": 4, "originalFilename": "海邊 (2).jpg"]) : second,
+            ])
+        var lines = [
+            logLine(
+                id: changeID, time: at("09:00"),
+                [
+                    logged("旅行/海邊.jpg", size: 1200, modified: shot, changed: at("09:00"), after: ["rating": 4]),
+                    logged(
+                        "旅行/海邊 (2).jpg", size: size, modified: another, changed: at("09:00"), after: ["rating": 4]),
+                ]),
+            runLine(
+                id: runID, time: at("10:00"),
+                moves: [loggedMove("旅行/海邊.jpg", to: "旅行/夕陽.jpg", size: 1200, modified: shot, record: first)]),
+        ]
+        if byARun {
+            lines.append(
+                runLine(
+                    id: secondRunID, time: at("11:00"),
+                    moves: [
+                        loggedMove(
+                            "旅行/海邊 (2).jpg", to: "旅行/海邊.jpg", size: size, modified: another, record: second)
+                    ]))
+        }
+        try folder.writeLog(macBook, lines)
+
+        for _ in 1...2 {
+            try folder.bringUpToDate(as: iPhone)
+            #expect(
+                try folder.allRecords() == [
+                    "旅行/夕陽.jpg": rated("夕陽.jpg", 4, changed: at("09:00")),
+                    "旅行/海邊.jpg": Record(
+                        filename: "海邊.jpg", size: size, values: RecordValues(rating: 4), changed: at("09:00")),
+                ])
+        }
     }
 
     // MARK: - One photo in the place of another
@@ -354,6 +409,49 @@ import Testing
                 "匯入/IMG_0001.jpg": Record(
                     filename: "IMG_0001.jpg", size: 1200, values: RecordValues(title: "清水寺"), changed: at("11:00"))
             ])
+    }
+
+    // MARK: - A photo that another program changes
+
+    /// Whether the run gave the photo a rating, and whether it was undone.
+    @Test(arguments: [true, false], [true, false])
+    func RECORDS_41_1_leavesAPhotoItsRecordWhenAnotherProgramChangesIt(rated: Bool, undone: Bool) throws {
+        func titled(_ time: String, _ rating: Int? = nil) -> [String: Any] {
+            var values: [String: Any] = ["title": "清水寺"]
+            values["rating"] = rating
+            return written("IMG_0001.jpg", size: 1200, changed: at(time), values)
+        }
+        let given = rated ? titled("10:00", 5) : titled("08:00")
+        let present = undone && rated ? titled("11:00") : undone ? titled("08:00") : given
+        let place: PhotoPath = undone ? "匯入/IMG_0001.jpg" : "旅行/IMG_0001.jpg"
+        // The run found a file of 1,200 bytes, last modified at another time.
+        try folder.photo(place.path, bytes: 1300, modified: another)
+        try folder.writeTagFile(in: place.folder, [present])
+        try logRun(record: titled("08:00"), rating: rated ? 5 : nil)
+        if undone {
+            try folder.writeLog(
+                macBook,
+                [
+                    runLine(
+                        id: "aaaaaaaa-0000-4000-8000-000000000012", time: at("11:00"), undoes: runID,
+                        moves: [
+                            loggedMove(
+                                "旅行/IMG_0001.jpg", to: "匯入/IMG_0001.jpg", size: 1200, modified: shot, record: given)
+                        ],
+                        rated
+                            ? [
+                                logged(
+                                    "匯入/IMG_0001.jpg", size: 1200, modified: shot, changed: at("11:00"),
+                                    before: ["title": "清水寺", "rating": 5], after: ["title": "清水寺"])
+                            ] : [])
+                ])
+        }
+        let before = try folder.allRecords()
+
+        try folder.bringUpToDate(as: iPhone)
+
+        #expect(before.count == 1)
+        #expect(try folder.allRecords() == before)
     }
 
     // MARK: - Photos of one size
