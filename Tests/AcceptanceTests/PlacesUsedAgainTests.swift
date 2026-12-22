@@ -281,7 +281,7 @@ import Testing
     }
 
     /// How the second of two photos got the name that the first had, and its size.
-    @Test(arguments: [(true, 1200), (true, 900), (false, 900)])
+    @Test(arguments: [true, false], [1200, 900])
     func RECORDS_41_1_tellsPhotosApartThatOneChangeGaveTheSameValues(byARun: Bool, size: Int) throws {
         try folder.photo("旅行/夕陽.jpg", bytes: 1200, modified: shot)
         try folder.photo("旅行/海邊.jpg", bytes: size, modified: another)
@@ -327,6 +327,51 @@ import Testing
                     "旅行/海邊.jpg": Record(
                         filename: "海邊.jpg", size: size, values: RecordValues(rating: 4), changed: at("09:00")),
                 ])
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func RECORDS_41_1_tellsPhotosApartThatOneUndoWasToGiveTheSameValues(alike: Bool) async throws {
+        try folder.photo("IMG_0001.jpg", bytes: 1200, modified: shot)
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: alike ? shot : another)
+        let run = try #require(
+            try await folder.organize([
+                ["path": "IMG_0001.jpg", "folder": "旅行", "rating": 4], ["path": "匯入/IMG_0001.jpg", "rating": 3],
+            ]).run)
+        let steps = StepLog(folder)
+        try folder.undo(run.id, onStep: { steps.add($0) })
+        // The undo is logged, and the first photo is still in `旅行`. The other one takes the place that it left.
+        let folder = try #require(steps.moments.first { $0.step.moves("旅行/IMG_0001.jpg") }).copy
+        try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": ""]], at: at("12:00"))
+
+        for _ in 1...2 {
+            #expect(Set(folder.photoFiles.keys) == ["旅行/IMG_0001.jpg", "IMG_0001.jpg"])
+            #expect(try folder.allValues() == ["旅行/IMG_0001.jpg": RecordValues(rating: 4)])
+            try folder.bringUpToDate(as: iPhone)
+        }
+    }
+
+    /// Two cards whose photos have the same names, all rated in one go. Once a run has moved those of the first, those
+    /// of the second come to their folder.
+    @Test(arguments: ["京都/DSC00001.ARW", "匯入/清水寺.ARW"])
+    func RECORDS_41_1_leavesAPhotoWhatItGotTogetherWithTheOneBefore(next: String) async throws {
+        try folder.photo("匯入/DSC00001.ARW", bytes: 1200, modified: shot)
+        try folder.photo("匯入2/DSC00001.ARW", bytes: 1200, modified: another)
+        try folder.library().change(["匯入/DSC00001.ARW", "匯入2/DSC00001.ARW"], at: at("09:00")) { $1.rating = 4 }
+        try #require(try await folder.organize([["path": "匯入/DSC00001.ARW", "folder": "旅行"]]).run != nil)
+
+        var place = "匯入2/DSC00001.ARW"
+        for newPlace in ["匯入/DSC00001.ARW", next] {
+            try folder.move(place, to: newPlace)
+            place = newPlace
+            for _ in 1...2 {
+                try folder.bringUpToDate(as: iPhone)
+                #expect(
+                    try folder.allRecords() == [
+                        "旅行/DSC00001.ARW": rated("DSC00001.ARW", 4, changed: at("09:00")),
+                        place: rated(PhotoPath(place).filename, 4, changed: at("09:00")),
+                    ])
+            }
         }
     }
 
@@ -382,6 +427,28 @@ import Testing
 
         #expect(
             try folder.library().values(of: "旅行/IMG_0001.jpg") == RecordValues(title: "清水寺", rating: 4))
+    }
+
+    @Test func RECORDS_41_1_tellsAPhotoFromACopyThatComesAfterAnUndoWasCutOff() async throws {
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
+        let item: [String: Any] = ["path": "匯入/IMG_0001.jpg", "folder": "旅行", "rating": 5]
+        let run = try #require(try await folder.organize([item]).run)
+        let steps = StepLog(folder)
+        try folder.undo(run.id, onStep: { steps.add($0) })
+        // The undo is logged, and the photo is still in `旅行`.
+        let folder = try #require(steps.moments.first { $0.step.moves("旅行/IMG_0001.jpg") }).copy
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
+
+        let report = try await folder.organize(
+            [["path": "匯入/IMG_0001.jpg", "folder": "京都"], ["path": "旅行/IMG_0001.jpg", "folder": "大阪"]],
+            at: at("12:00"))
+
+        #expect(report.left == [])
+        for _ in 1...2 {
+            #expect(Set(folder.photoFiles.keys) == ["京都/IMG_0001.jpg", "大阪/IMG_0001.jpg"])
+            #expect(try folder.allValues() == ["大阪/IMG_0001.jpg": RecordValues(rating: 5)])
+            try folder.bringUpToDate(as: iPhone)
+        }
     }
 
     // MARK: - One photo in the place of another
