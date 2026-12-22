@@ -8,7 +8,7 @@ A photo here is any file under the library's folder, at any depth, other than th
 
 A device is one install of the app or of the tool.
 
-A file could take a record whose file is missing when the file is a photo without a record, has the size the record states, and is in the record's folder under any name, or elsewhere in the library under the record's filename. No file in a folder whose tag file cannot be read could take a record.
+A file could take a record whose file is missing when the file is a photo that has no record, or one that states no time, such as a first record (RECORDS-28.1), has the size the record states, and is in the record's folder under any name, or elsewhere in the library under the record's filename. No file in a folder whose tag file cannot be read could take a record.
 
 Bringing a library up to date is one step that the app and the tool ask for. In it the core joins the versions a cloud drive kept of a file, applies the logs, lets records follow files that moved, and reads first records, in this order. It gives no record a time of its own, so two devices that bring the same files up to date get the same result. The rules for the library's own files in that step are in `docs/specs/library/spec.md`.
 
@@ -174,7 +174,7 @@ The core SHALL NOT open a photo file for writing.
 
 ### Requirement: RECORDS-7.1 A change writes each photo's new values to its record
 
-WHEN the tags, title, description, rating, or source of photos are changed, the core SHALL first apply to those photos' records the newer changes that the logs hold (RECORDS-18.1), SHALL then write each photo's new values to its record, creating the record where the photo has none, with the size of the photo's file at that moment and the time of the change, and SHALL leave what was not changed as the record had it.
+WHEN the tags, title, description, rating, or source of photos are changed, the core SHALL first apply to those photos' records the newer changes that the logs hold (RECORDS-18.2), here also where a newer record waits under another name, SHALL then write each photo's new values to its record, creating the record where the photo has none, with the size of the photo's file at that moment and the time of the change, and SHALL leave what was not changed as the record had it.
 
 #### Scenario: photos in two folders in one change
 
@@ -195,6 +195,11 @@ WHEN the tags, title, description, rating, or source of photos are changed, the 
 
 - **WHEN** `旅行/IMG_0001.jpg`, a file of 1,200 bytes, is in a cloud drive and not downloaded, and gets the tag `地點|京都`
 - **THEN** its record has that tag and states the `size` 1200
+
+#### Scenario: a newer record that waits under another name
+
+- **WHEN** a log holds a change that gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, the tag `分級|限制級` at 09:00, the tag file holds only the record of `清水寺.jpg`, a file that is missing, which states the `size` 1200 and the time 10:00, and `旅行/IMG_0001.jpg` gets the rating 5 at 11:00 before the library is brought up to date
+- **THEN** its record has the tag `分級|限制級`, the rating 5, and the time 11:00
 
 #### Scenario: a newer change that only a log holds
 
@@ -447,9 +452,9 @@ The core SHALL name a device by an identifier, a random UUID written in lowercas
 - **THEN** each change is in `_photocase/logs/<that install's identifier>`, in a line with the `device` `家裡/MacBook Air`
 - **AND** the core lists the two changes with two devices that have the same name and different identifiers
 
-### Requirement: RECORDS-18.1 A newer change in a log is applied to the tag file
+### Requirement: RECORDS-18.2 A newer change in a log is applied to the tag file
 
-WHEN a library is brought up to date, the core SHALL take each record of every change that the devices' logs hold, in the order of the time the change gave the record (`changed`), those of the same time in the order of the code points of the devices' identifiers and then of the lines of the log, and for each one whose time is later than the time of the record of that folder and name in the tag file, where the library holds a file of that folder, name, and size, or the tag file holds a record of that name and size whose file is missing, SHALL write the values from after the change to that record, with that size and that time, and SHALL log nothing.
+WHEN a library is brought up to date, the core SHALL take each record of every change that the devices' logs hold, in the order of the time the change gave the record (`changed`), those of the same time in the order of the code points of the devices' identifiers and then of the lines of the log, and for each one whose time is later than the time of the record of that folder and name in the tag file, and later than the time that each record which the file of that folder and name could take (Purpose) has once the logs are applied to it, where the library holds a file of that folder, name, and size, or the tag file holds a record of that name and size whose file is missing, SHALL write the values from after the change to that record, with that size and that time, and SHALL log nothing.
 
 #### Scenario: a device's upload replaced the tag file
 
@@ -498,6 +503,31 @@ WHEN a library is brought up to date, the core SHALL take each record of every c
 - **WHEN** the tag file's record for `IMG_0001.jpg` states the `size` 1200 and has the rating 2, changed at 08:00, a log holds a change that gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, the rating 5 and the tag `地點|京都` at 09:00, the file was then renamed to `清水寺.jpg`, and the library is brought up to date
 - **THEN** the record of `旅行/清水寺.jpg` has the rating 5, the tag `地點|京都`, and the time 09:00
 
+#### Scenario: a file that was renamed and renamed back
+
+- **WHEN** a log holds a change that gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, the rating 3 at 09:00, the tag file holds only the record of `清水寺.jpg`, a file that is missing, which states the `size` 1200 and has the rating 5, changed at 10:00, and the library is brought up to date
+- **THEN** the record of `旅行/IMG_0001.jpg` has the rating 5 and the time 10:00, and the tag file holds no other record
+
+#### Scenario: a file that was moved to another folder and back
+
+- **WHEN** a log holds a change that gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, the rating 3 at 09:00, `旅行` has no tag file, `京都/_photocase.json` holds a record of `IMG_0001.jpg`, a file that is missing there, which states the `size` 1200 and has the rating 5, changed at 10:00, and the library is brought up to date
+- **THEN** the record of `旅行/IMG_0001.jpg` has the rating 5 and the time 10:00, and `京都/_photocase.json` holds no record
+
+#### Scenario: a record under another name that a log makes newer
+
+- **WHEN** a log holds a change that gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, the rating 3 at 09:45, and one that gave `旅行/清水寺.jpg`, then a file of 1,200 bytes, the rating 5 at 10:00, the tag file holds only the record of `清水寺.jpg`, a file that is missing, which states the `size` 1200 and has the rating 4, changed at 09:30, and the library is brought up to date
+- **THEN** the record of `旅行/IMG_0001.jpg` has the rating 5 and the time 10:00
+
+#### Scenario: the change under the file's present name is the newer one
+
+- **WHEN** a log holds a change that gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, the rating 3 at 11:00, the tag file holds only the record of `清水寺.jpg`, a file that is missing, which states the `size` 1200 and has the rating 5, changed at 10:00, and the library is brought up to date
+- **THEN** the record of `旅行/IMG_0001.jpg` has the rating 3 and the time 11:00
+
+#### Scenario: another file could also take the newer record
+
+- **WHEN** a log holds a change that gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, the rating 3 at 09:00, `旅行` also holds `b.jpg`, of 1,200 bytes and without a record, the tag file holds only the record of `清水寺.jpg`, a file that is missing, which states the `size` 1200 and has the rating 5, changed at 10:00, and the library is brought up to date
+- **THEN** the tag file still holds only that record, and the core reports it with `旅行/IMG_0001.jpg` and `旅行/b.jpg` (RECORDS-25.2)
+
 #### Scenario: a record of that name that states another size
 
 - **WHEN** the tag file's record for `IMG_0009.jpg` states the `size` 700, its file is missing, and a log holds a later change to `旅行/IMG_0009.jpg`, a file of 900 bytes
@@ -526,7 +556,7 @@ IF a line of a log is not a JSON object that the core can read as a change, THEN
 
 ### Requirement: RECORDS-20.1 Undo puts back the values from before a logged change
 
-WHEN asked to undo a change that a log holds, whichever device logged it, the core SHALL first apply to that change's photos the newer changes that the logs hold (RECORDS-18.1), SHALL then give each record whose time and values are the ones that change gave it the values from before the change, as a change like any other (RECORDS-8.1), and SHALL log this as a change of the device that undoes, with the `id` of the undone change as `undoes`.
+WHEN asked to undo a change that a log holds, whichever device logged it, the core SHALL first apply to that change's photos the newer changes that the logs hold (RECORDS-18.2), SHALL then give each record whose time and values are the ones that change gave it the values from before the change, as a change like any other (RECORDS-8.1), and SHALL log this as a change of the device that undoes, with the `id` of the undone change as `undoes`.
 
 #### Scenario: a tag is replaced, and that is undone
 
@@ -610,6 +640,12 @@ IF a record no longer has the time and the values that the logged change gave it
 - **THEN** the record under `IMG_0001.jpg` still has the rating 5 and the time 09:00, and the core reports `旅行/IMG_0001.jpg`
 - **AND** the record of `IMG_0002.jpg` is empty, and the undo in the log has one entry, for `IMG_0002.jpg`
 
+#### Scenario: a newer record waits under another name
+
+- **WHEN** the `MacBook`'s log holds a change that gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, the rating 3 at 09:00, the tag file holds only the record of `清水寺.jpg`, a file that is missing, which states the `size` 1200 and has the rating 5, changed at 10:00, and the change of 09:00 is undone at 11:00 before the library is brought up to date
+- **THEN** the core reports `旅行/IMG_0001.jpg`, the tag file is unchanged, and the log holds no undo
+- **AND** once the library is brought up to date, the record of `旅行/IMG_0001.jpg` has the rating 5 and the time 10:00
+
 #### Scenario: another device changed the record at the same time
 
 - **WHEN** the `MacBook` gave `旅行/IMG_0001.jpg` the rating 5 at 09:00:00.000, the tag file then holds another device's record for the photo, with the rating 3 and the same time, and the `MacBook` undoes its change
@@ -624,9 +660,9 @@ IF asked to undo a change that no log holds, THEN the core SHALL report that and
 - **WHEN** the logs hold one change, and the core is asked to undo a change with another `id`
 - **THEN** the core reports that no log holds that change, no record changes, and no log has a new line
 
-### Requirement: RECORDS-23.1 A record follows its file to another name in the folder
+### Requirement: RECORDS-23.2 A record follows its file to another name in the folder
 
-WHEN a library is brought up to date, the file of a record is missing, and exactly one file could take the record (Purpose), a file in the record's folder, the core SHALL give that file the record, with the record's values and time under the file's name, and SHALL log nothing.
+WHEN a library is brought up to date, the file of a record is missing, and exactly one file could take the record (Purpose), a file in the record's folder that has no record, the core SHALL give that file the record, with the record's values and time under the file's name, and SHALL log nothing.
 
 #### Scenario: a photo renamed outside the app
 
@@ -635,10 +671,15 @@ WHEN a library is brought up to date, the file of a record is missing, and exact
 - **AND** `旅行/_photocase.json` holds one record, and none with the `filename` `IMG_0001.jpg`
 - **AND** the library has no log
 
-#### Scenario: the only file of that size already has a record
+#### Scenario: the only file of that size already has a record with a time
 
-- **WHEN** the record of `IMG_0001.jpg` states the `size` 1200, the folder holds no `IMG_0001.jpg`, and its only file of 1,200 bytes, `清水寺.jpg`, has a record of its own
+- **WHEN** the record of `IMG_0001.jpg` states the `size` 1200, the folder holds no `IMG_0001.jpg`, and its only file of 1,200 bytes, `清水寺.jpg`, has a record of its own, changed at 09:00
 - **THEN** both records stay as they are, and the core reports nothing
+
+#### Scenario: another file of that size already has a record with a time
+
+- **WHEN** the record of `IMG_0001.jpg` states the `size` 1200, changed at 09:00, the folder holds no `IMG_0001.jpg`, and holds two files of 1,200 bytes, `清水寺.jpg` without a record and `金閣寺.jpg` with a record of its own, changed at 08:00
+- **THEN** the record of `清水寺.jpg` is that record, the record of `金閣寺.jpg` stays as it is, and the core reports nothing
 
 #### Scenario: a record without a size
 
@@ -665,9 +706,9 @@ WHEN a library is brought up to date, the file of a record is missing, and exact
 - **WHEN** the record of `IMG_0001.jpg` states the `size` 1200 and has the rating 4, changed at 09:00, the folder lists that file, of 1,200 bytes, as `img_0001.jpg`, and the library is brought up to date
 - **THEN** the tag file holds one record, with the `filename` `img_0001.jpg`, the rating 4, and the time 09:00
 
-### Requirement: RECORDS-24.1 A record follows its file to another folder
+### Requirement: RECORDS-24.2 A record follows its file to another folder
 
-WHEN a library is brought up to date, the file of a record is missing, and exactly one file could take the record (Purpose), a file in another folder, the core SHALL move the record, with its values and time, to the tag file of that file's folder, and SHALL log nothing.
+WHEN a library is brought up to date, the file of a record is missing, and exactly one file could take the record (Purpose), a file in another folder that has no record, the core SHALL move the record, with its values and time, to the tag file of that file's folder, and SHALL log nothing.
 
 #### Scenario: a photo moved to another folder
 
@@ -681,20 +722,41 @@ WHEN a library is brought up to date, the file of a record is missing, and exact
 - **WHEN** the record of `IMG_0001.jpg` in the library's folder states the `size` 1200, that file is missing, and the only file of 1,200 bytes in the library is `旅行/清水寺.jpg`
 - **THEN** the record stays where it is, and `旅行/清水寺.jpg` has no record
 
-#### Scenario: the file elsewhere already has a record
+#### Scenario: the file elsewhere already has a record with a time
 
-- **WHEN** the record of `IMG_0001.jpg` in the library's folder states the `size` 1200, that file is missing, and `旅行/IMG_0001.jpg`, of 1,200 bytes, has the record with the rating 5
-- **THEN** both records stay as they are
+- **WHEN** the record of `IMG_0001.jpg` in the library's folder states the `size` 1200, that file is missing, and `旅行/IMG_0001.jpg`, of 1,200 bytes, has the record with the rating 5, changed at 08:00
+- **THEN** both records stay as they are, and the core reports nothing
 
-### Requirement: RECORDS-25.1 A record that more than one file could take stays where it is
+### Requirement: RECORDS-25.2 A record stays where it is while the core cannot tell which file is its own
 
-IF more than one file could take a record whose file is missing, or more than one such record could take the same file, THEN the core SHALL leave each of those records where it is and SHALL report it with the files that could take it.
+IF more than one file could take a record whose file is missing (Purpose), one file could take more than one such record, or the only file that could take it has a record, one that states no time, THEN the core SHALL leave each of those records where it is and SHALL report it with the files that could take it.
 
 #### Scenario: two files of the same size in the folder
 
 - **WHEN** the record of `旅行/IMG_0001.jpg` states the `size` 1200, that file is missing, and `旅行` holds two files of 1,200 bytes without records, `a.jpg` and `b.jpg`
 - **THEN** the record stays under `IMG_0001.jpg`, and neither file has a record
 - **AND** the core reports `旅行/IMG_0001.jpg` with `旅行/a.jpg` and `旅行/b.jpg`
+
+#### Scenario: one of the two files gets a first record in the meantime
+
+- **WHEN** the record of `旅行/IMG_0001.jpg` is missing its file, `旅行` holds two files of the size it states and without records, `a.jpg`, which carries tags as XMP, and `b.jpg`, which carries none, and the library is brought up to date three times
+- **THEN** each time the record stays under `IMG_0001.jpg`, and the core reports it with `旅行/a.jpg` and `旅行/b.jpg`
+- **AND** `a.jpg` has the first record that was read from it, and `b.jpg` has no record
+
+#### Scenario: both files have first records
+
+- **WHEN** the record of `旅行/IMG_0001.jpg` is missing its file, and `旅行` holds two files of the size it states, `a.jpg` and `b.jpg`, each with a record that states no time
+- **THEN** the three records stay as they are, and the core reports `旅行/IMG_0001.jpg` with both files
+
+#### Scenario: only the file with a first record is left
+
+- **WHEN** the record of `旅行/IMG_0001.jpg` is missing its file, and the only file of the size it states, `旅行/a.jpg`, has a record that states no time
+- **THEN** both records stay as they are, and the core reports `旅行/IMG_0001.jpg` with `旅行/a.jpg`
+
+#### Scenario: a first record elsewhere
+
+- **WHEN** the record of `IMG_0001.jpg` in the library's folder is missing its file, `旅行/IMG_0001.jpg` and `備份/IMG_0001.jpg` have the size it states, the first with a record that states no time and the second without a record
+- **THEN** the record stays where it is, `備份/IMG_0001.jpg` has no record, and the core reports the record with both files
 
 #### Scenario: two files of that name and size elsewhere
 
@@ -724,7 +786,7 @@ IF more than one file could take a record whose file is missing, or more than on
 
 ### Requirement: RECORDS-26.1 Records follow a tag that is renamed, moved, or merged
 
-WHEN a tag list is saved in which a tag was renamed, moved, or merged into another, by itself or with a category it is in, and no earlier save applied that change, the core SHALL first apply to the records the newer changes that the logs hold (RECORDS-18.1), SHALL then take the changes of that save in the order they were made and, for each, write the tag's new path in the place of each tag that names it at that point (TAGS-19.1) in every record of the library, also in a record whose file is missing, which keeps the size it states, and SHALL log what one save changed in the records as one change of the device.
+WHEN a tag list is saved in which a tag was renamed, moved, or merged into another, by itself or with a category it is in, and no earlier save applied that change, the core SHALL first apply to the records the newer changes that the logs hold (RECORDS-18.2), SHALL then take the changes of that save in the order they were made and, for each, write the tag's new path in the place of each tag that names it at that point (TAGS-19.1) in every record of the library, also in a record whose file is missing, which keeps the size it states, and SHALL log what one save changed in the records as one change of the device.
 
 #### Scenario: a tag is renamed
 
@@ -778,6 +840,12 @@ WHEN a tag list is saved in which a tag was renamed, moved, or merged into anoth
 
 - **WHEN** another device's log holds a change that gave `旅行/IMG_0001.jpg` the tag `人物|家人` and the rating 4 at 09:00, the tag file lost that change, the library was not brought up to date since, the tag is renamed to `親人`, and the tag list is saved at 10:00
 - **THEN** the record has the tag `人物|親人`, the rating 4, and the time 10:00
+
+#### Scenario: a newer record that waits under another name
+
+- **WHEN** a log holds a change that gave `旅行/IMG_0001.jpg`, a file of 1,200 bytes, the tag `人物|家人` and the rating 3 at 09:00, the tag file holds only the record of `清水寺.jpg`, a file that is missing, which states the `size` 1200 and has the tag `人物|家人` and the rating 5, changed at 10:00, the tag is renamed to `親人`, and the tag list is saved at 11:00
+- **THEN** the tag file still holds one record, that of `清水寺.jpg`, with the tag `人物|親人` and the rating 5, and the log's new line has one entry
+- **AND** once the library is brought up to date, the record of `旅行/IMG_0001.jpg` has the tag `人物|親人`, the rating 5, and the time 11:00
 
 #### Scenario: a record whose file is missing
 
@@ -1008,7 +1076,7 @@ IF a library was opened without naming a device, THEN the core SHALL refuse, thr
 
 ### Requirement: RECORDS-35.1 The core lists the changes that the logs hold
 
-The core SHALL list the changes that the logs of every device hold, in the order of their times, those of the same time in the order of the code points of the devices' identifiers and then of the lines of the log, each with the identifier and the name of the device that logged it, its `id`, its time, the `id` of the change it undoes, what it did to the restricted tags (LIBRARY-22.1), and for each of its records the photo, the size, the time it gave the record, and the values from before and after.
+The core SHALL list the changes that the logs of every device hold, in the order of their times, those of the same time in the order of the code points of the devices' identifiers and then of the lines of the log, each with the identifier and the name of the device that logged it, its `id`, its time, the `id` of the change it undoes, what it did to the restricted tags (LIBRARY-22.2), and for each of its records the photo, the size, the time it gave the record, and the values from before and after.
 
 #### Scenario: the logs of two devices
 
@@ -1026,3 +1094,38 @@ The core SHALL list the changes that the logs of every device hold, in the order
 
 - **WHEN** a library has no log
 - **THEN** the core lists no change
+
+### Requirement: RECORDS-36.1 The log says which tag took the place of which
+
+WHEN a save of a tag list changes records (RECORDS-26.1, RECORDS-27.1), or an undo of such a save does, the core SHALL state in the line of that change (RECORDS-15.1), as `tagChanges`, each tag that it replaced in those records or took from them, with its path from before as `from` and, where another tag took its place, that tag's path as `to`.
+
+#### Scenario: a tag is renamed, and that is undone
+
+- **WHEN** a record has the tags `人物|家人` and `地點|京都`, the tag `人物|家人` is renamed to `親人`, the tag list is saved, and that change is undone
+- **THEN** the line of the save has the `tagChanges` `[{"from": "人物|家人", "to": "人物|親人"}]`
+- **AND** the line of the undo has the `tagChanges` `[{"from": "人物|親人", "to": "人物|家人"}]`
+
+#### Scenario: a category is renamed
+
+- **WHEN** a record has the tag `角色|原神|胡桃`, the category `角色|原神` is renamed to `Genshin`, and the tag list is saved
+- **THEN** the line has the `tagChanges` `[{"from": "角色|原神|胡桃", "to": "角色|Genshin|胡桃"}]`
+
+#### Scenario: several changes in one save
+
+- **WHEN** a record has the tags `分級|限制級` and `人物|同事`, no record has the tag `地點|京都`, the tag `分級|限制級` is renamed to `R18`, the category `分級` is moved into `其他`, the tag `人物|同事` is deleted, the tag `地點|京都` is renamed to `奈良`, and the tag list is saved once
+- **THEN** the line's `tagChanges` hold `{"from": "分級|限制級", "to": "其他|分級|R18"}` and `{"from": "人物|同事"}`, in any order, and nothing else
+
+#### Scenario: a tag that a person replaced
+
+- **WHEN** a person replaces the tag `地點|京都` of a photo by `地點|奈良`
+- **THEN** the line in the log has no `tagChanges`
+
+### Requirement: RECORDS-37.1 A record that another program changes during a change is reported
+
+IF another program changes a record after the core has read its tag file for a change to that record and before the core replaces that file, THEN the core SHALL report the tag file as changed meanwhile, SHALL leave it as the other program wrote it, and SHALL keep the change in the device's log, from which it is applied when the library is brought up to date (RECORDS-18.2).
+
+#### Scenario: a rating given by two programs
+
+- **WHEN** the record of `旅行/IMG_0001.jpg` has the rating 2, changed at 08:00, the photo gets the rating 5 at 09:00, and while that change is made another program gives the record the rating 3 and the time 08:30
+- **THEN** the core reports `旅行/_photocase.json` as changed meanwhile, the record has the rating 3 and the time 08:30, and the device's log holds the change to the rating 5
+- **AND** once the library is brought up to date, the record has the rating 5 and the time 09:00
