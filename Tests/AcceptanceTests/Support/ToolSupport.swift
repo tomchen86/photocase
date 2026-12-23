@@ -49,7 +49,10 @@ struct Tool {
     /// Runs a command and waits for it. `library` is given with `--library`. `directory` is where the command is run, the
     /// home folder unless another is named.
     @discardableResult
-    func run(_ arguments: [String], in library: TestFolder? = nil, from directory: TestFolder? = nil) throws -> Result {
+    func run(
+        _ arguments: [String], in library: TestFolder? = nil, from directory: TestFolder? = nil,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws -> Result {
         let printed = try TestFolder()
         for name in ["output", "errors"] { try printed.write("", to: name) }
         let process = Process()
@@ -66,6 +69,10 @@ struct Tool {
         process.standardError = try FileHandle(forWritingTo: printed.url.appendingPathComponent("errors"))
         try process.run()
         process.waitUntilExit()
+        // A crash is no answer of the tool, and neither is a system that ended it.
+        try #require(
+            process.terminationReason == .exit, "signal \(process.terminationStatus) ended the tool",
+            sourceLocation: sourceLocation)
         return Result(
             status: process.terminationStatus, output: printed.text("output") ?? "",
             errors: printed.text("errors") ?? "")

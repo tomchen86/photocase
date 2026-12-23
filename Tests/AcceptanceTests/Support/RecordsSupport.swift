@@ -188,7 +188,8 @@ extension TestFolder {
     }
 
     /// Renames or moves a file, as Finder would.
-    func move(_ path: String, to newPath: String) throws {
+    func move(_ path: String, to newPath: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        try require(path, sourceLocation: sourceLocation)
         let target = url.appendingPathComponent(newPath)
         try FileManager.default.createDirectory(
             at: target.deletingLastPathComponent(), withIntermediateDirectories: true)

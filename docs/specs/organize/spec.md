@@ -465,6 +465,7 @@ WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichev
 - **WHEN** a run of the `MacBook` at 10:00 moved `匯入/IMG_0001.jpg` to `旅行` with the rating 5, one at 10:02 moved it on to `京都` with the rating 3, and the `iPhone` undoes the second at 09:59 by its own clock
 - **THEN** the photo is in `旅行` with the rating 5, no tag file holds another record, and `京都` is gone, also once the library is brought up to date
 - **AND** a copy of the photo that then comes to `京都` has no record
+- **AND** when a run of the `MacBook` moves the photo on to `海邊` at 10:05, and another copy comes to `旅行`, the photo in `海邊` has the rating 5, and neither copy has a record
 
 #### Scenario: an undo is undone
 

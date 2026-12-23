@@ -36,6 +36,7 @@ import Testing
     ])
     func RECORDS_28_3_readsTheFirstRecordFromEachKindOfFile(name: String) throws {
         let size = try folder.fixture(name, to: "收藏/\(name)")
+        try folder.setModified("收藏/\(name)", utc("2026-08-14T15:30:05.000Z"))
         var library = try library()
 
         try library.bringUpToDate()
@@ -45,6 +46,8 @@ import Testing
         let written = try #require(folder.writtenRecord(PhotoPath(folder: "收藏", filename: name)))
         #expect(written["changed"] == nil)
         #expect(number(written, "size") == size)
+        #expect(written["modified"] as? String == "2026-08-14T15:30:05.000Z")
+        #expect(written["photo"] as? String == "收藏/\(name)/\(size)/2026-08-14T15:30:05.000Z")
         #expect(tagTexts(written) == ["角色|原神|雷電將軍", "海邊"])
         #expect(!folder.hasLogs)
     }

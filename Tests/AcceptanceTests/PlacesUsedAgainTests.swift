@@ -80,6 +80,22 @@ import Testing
         }
     }
 
+    /// The record says neither which photo it is of nor when that was last modified. So it is that of the photo at its place.
+    @Test func RECORDS_23_3_leavesANewPhotoTheRecordThatAnotherProgramWroteForIt() throws {
+        try useTheFolderAgain()
+        try folder.writeTagFile(
+            in: "匯入", [written("DSC00001.ARW", size: 1200, changed: at("11:00"), ["rating": 1])])
+
+        for _ in 1...2 {
+            try folder.bringUpToDate(as: iPhone)
+            #expect(
+                try folder.allRecords() == [
+                    "旅行/DSC00001.ARW": rated("DSC00001.ARW", 4, changed: at("09:00")),
+                    "匯入/DSC00001.ARW": rated("DSC00001.ARW", 1, changed: at("11:00")),
+                ])
+        }
+    }
+
     /// The new photo in `匯入` got the rating 1 at 11:00.
     func rateTheNewPhoto() throws {
         try folder.writeLog(
@@ -625,6 +641,24 @@ import Testing
 
     // MARK: - A photo that another program changes
 
+    /// The run was cut off before it wrote the record in `旅行`. Only the log says where the photo is.
+    @Test func RECORDS_23_3_findsAPhotoThatChangedAfterARunThatWasCutOff() throws {
+        let record = written(
+            "IMG_0001.jpg", size: 1200, changed: at("08:00"), ["title": "清水寺", "modified": stamp(shot)])
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1300, modified: another)
+        try folder.writeTagFile(in: "匯入", [record])
+        try logRun(record: record, rating: 5)
+
+        try folder.bringUpToDate(as: iPhone)
+
+        #expect(
+            try folder.allRecords() == [
+                "旅行/IMG_0001.jpg": Record(
+                    filename: "IMG_0001.jpg", size: 1300, values: RecordValues(title: "清水寺", rating: 5),
+                    changed: at("10:00"))
+            ])
+    }
+
     /// Whether the run gave the photo a rating, and whether it was undone.
     @Test(arguments: [true, false], [true, false])
     func RECORDS_23_3_leavesAPhotoItsRecordWhenAnotherProgramChangesIt(rated: Bool, undone: Bool) throws {
@@ -664,29 +698,6 @@ import Testing
 
         #expect(before.count == 1)
         #expect(try folder.allRecords() == before)
-    }
-
-    @Test func RECORDS_23_3_givesAChangedPhotoWhatALogHoldsForItSince() throws {
-        // Another program changed the photo after the run, and kept its size. Then the photo got the rating 2, and the
-        // drive dropped its record.
-        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: another)
-        try folder.writeTagFile(in: "旅行", [])
-        try logRun(record: nil, rating: 5)
-        try folder.writeLog(
-            iPhone,
-            [
-                logLine(
-                    id: phoneChangeID, time: at("12:00"),
-                    [
-                        logged(
-                            "旅行/IMG_0001.jpg", size: 1200, modified: another, changed: at("12:00"),
-                            before: ["rating": 5], after: ["rating": 2])
-                    ])
-            ])
-
-        try folder.bringUpToDate(as: macBook)
-
-        #expect(try folder.allRecords() == ["旅行/IMG_0001.jpg": rated("IMG_0001.jpg", 2, changed: at("12:00"))])
     }
 
     /// `movedOn` is whether a run of 10:01, of which the `iPhone` had not heard, has moved the photo to `京都`.

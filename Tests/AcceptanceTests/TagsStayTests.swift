@@ -45,6 +45,19 @@ import Testing
             RecordValues(tags: [restricted], rating: 5), at: isRun ? "旅行/IMG_0001.jpg" : photo, at("10:00"))
     }
 
+    /// No change gave the photo the tag. The first one about it states it in its `before`.
+    @Test func RECORDS_39_1_keepsATagFromBeforeTheFirstChange() throws {
+        let phone = try folder.copyOfLibrary()
+        try folder.writeTagFile(
+            in: "匯入", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["tags": ["分級|限制級"]])])
+        try folder.library().set(photo, at: at("10:00")) { $0.rating = 5 }
+        try phone.library(as: iPhone).set(photo, at: at("10:05")) { $0.title = "清水寺" }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+
+        try expect(RecordValues(tags: [restricted], title: "清水寺"), at: photo, at("10:05"))
+    }
+
     @Test func RECORDS_39_1_keepsATagWhereAChangeCameBeforeTheLog() async throws {
         let phone = try folder.copyOfLibrary()
         try await folder.organize(
@@ -128,11 +141,12 @@ import Testing
         try folder.library().set(photo, at: at("09:00")) { $0.tags = ["地點|京都"] }
         let phone = try folder.copyOfLibrary()
         try folder.library().set(photo, at: at("10:00")) { $0.tags = ["地點|奈良"] }
+        try folder.library().set(photo, at: at("10:01")) { $0.tags.append("場景|夜景") }
         try phone.library(as: iPhone).set(photo, at: at("10:05")) { $0.tags = ["地點|大阪"] }
 
         try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
 
-        try expect(RecordValues(tags: ["地點|大阪", "地點|奈良"]), at: photo, at("10:05"))
+        try expect(RecordValues(tags: ["地點|大阪", "地點|奈良", "場景|夜景"]), at: photo, at("10:05"))
     }
 
     @Test func RECORDS_39_1_takesANewerRecordThatWasWrittenByHandAsItIs() throws {

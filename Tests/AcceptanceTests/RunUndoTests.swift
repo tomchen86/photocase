@@ -131,6 +131,12 @@ import Testing
         try folder.photo("京都/IMG_0001.jpg", bytes: 1200, modified: shot)
         try folder.bringUpToDate()
         #expect(try folder.allValues() == ["旅行/IMG_0001.jpg": RecordValues(rating: 5)])
+
+        // But it comes before a later run, so a copy where the undo had put the photo is another one too.
+        try await folder.organize([["path": "旅行/IMG_0001.jpg", "folder": "海邊"]], at: at("10:05"))
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: shot)
+        try folder.bringUpToDate()
+        #expect(try folder.allValues() == ["海邊/IMG_0001.jpg": RecordValues(rating: 5)])
     }
 
     /// Without the restriction of its old name, the photo would show as soon as it has the tag again.
