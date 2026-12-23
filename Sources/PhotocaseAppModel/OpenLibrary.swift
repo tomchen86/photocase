@@ -10,7 +10,7 @@ import PhotocaseCore
     enum Event {
         /// Something else is to be shown.
         case changed
-        /// Only `activity` can have changed.
+        /// Only `activity` and `isRefreshing` can have changed.
         case progressed
         /// A refresh has ended, and something else is to be shown.
         case refreshed
@@ -183,7 +183,7 @@ import PhotocaseCore
     private var refreshing: Task<Void, Never>?
     /// Tells them apart.
     private var number = 0
-    private var isRefreshing = false
+    private(set) var isRefreshing = false
     private var isAskedAgain = false
     /// Whether the refresh that runs began before a save that has ended.
     private var isOutOfDate = false
@@ -231,6 +231,7 @@ import PhotocaseCore
             isRefreshSlow = true
             tell(self, .progressed)
         }
+        if !isLeft { tell(self, .progressed) }
     }
 
     private func noteRefreshEnds() {

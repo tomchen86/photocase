@@ -24,6 +24,8 @@ struct Kept: Codable, Equatable, Sendable {
             kept.size = min(max(kept.size, 0), GridSizes.largest)
             return kept
         } catch {
+            // The next change writes over the file, so what it held stays beside it.
+            try? Data(contentsOf: file).write(to: folder.appendingPathComponent("app-unreadable.json"))
             // Nobody knows whether the person hid the restricted photos, so they are hidden.
             return Kept(hidesRestricted: true)
         }

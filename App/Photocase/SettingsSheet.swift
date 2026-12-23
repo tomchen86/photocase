@@ -1,0 +1,168 @@
+import PhotocaseAppModel
+import PhotocaseCore
+import SwiftUI
+
+/// The organizing rules of the open library.
+struct SettingsSheet: View {
+    let model: AppModel
+
+    var body: some View {
+        NavigationStack {
+            // It stays while the sheet closes.
+            if let settings = model.settings {
+                SettingsForm(model: model, settings: settings)
+            }
+        }
+        #if os(macOS)
+            .frame(width: 560, height: 640)
+        #endif
+    }
+}
+
+private struct SettingsForm: View {
+    let model: AppModel
+    let settings: SettingsScreen
+
+    var body: some View {
+        Form {
+            if model.notice != nil || model.activity != nil {
+                Section { Messages(model: model) }
+            }
+            Section {
+                Picker("分法", selection: rule(\.folderRule)) {
+                    ForEach(settings.folderRules, id: \.value) { Text(verbatim: $0.title).tag($0.value) }
+                    if !settings.folderRules.contains(where: { $0.value == settings.rules.folderRule }) {
+                        Text("自訂").tag(settings.rules.folderRule)
+                    }
+                }
+                TextField("規則", text: rule(\.folderRule), axis: .vertical)
+            } header: {
+                Text("資料夾規則")
+            } footer: {
+                Text(verbatim: settings.help.folderRule)
+            }
+            Section {
+                TextField("截圖與文件放在", text: rule(\.screenshotsFolderRule), axis: .vertical)
+            } footer: {
+                Text(verbatim: settings.help.screenshotsFolderRule)
+            }
+            Section {
+                Toggle("整理時改檔名", isOn: rule(\.renaming))
+                TextField("檔名規則", text: rule(\.filenameRule), axis: .vertical)
+            } header: {
+                Text("檔名")
+            } footer: {
+                Text(verbatim: settings.help.filenameRule)
+            }
+            restrictedTags
+            Section {
+                TextField("給 AI 的說明", text: rule(\.agentInstructions), axis: .vertical)
+                    .labelsHidden()
+                    .lineLimit(3...)
+            } header: {
+                Text("給 AI 的說明")
+            } footer: {
+                Text("AI 整理照片時會照這些規則和說明做。")
+            }
+        }
+        .formStyle(.grouped)
+        .autocorrectionDisabled()
+        .navigationTitle("設定")
+        #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("取消") { model.closeSettings() }
+                    .help("關閉設定，不儲存")
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("儲存") { model.saveSettings() }
+                    .disabled(!settings.canSave)
+                    .help("把更動過的設定存進照片庫")
+            }
+        }
+    }
+
+    private var restrictedTags: some View {
+        Section {
+            ForEach(settings.restrictedTags, id: \.tag) { row in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: row.title)
+                        if let detail = row.detail {
+                            Text(verbatim: detail).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    Spacer()
+                    Button {
+                        model.takeOffRestriction(of: row.tag)
+                    } label: {
+                        Label {
+                            Text(verbatim: row.help)
+                        } icon: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .labelStyle(.iconOnly)
+                    }
+                    .buttonStyle(.borderless)
+                    .help(Text(verbatim: row.help))
+                }
+            }
+            Menu {
+                TagChoices(rows: settings.tagsToRestrict) { model.restrict($0) }
+            } label: {
+                Label("加入私密標籤", systemImage: "plus")
+            }
+            .help("選一個分類或標籤，把有它的照片當作私密照片")
+            if let photosToShow = settings.photosToShow {
+                Label {
+                    Text(verbatim: photosToShow)
+                } icon: {
+                    Image(systemName: "eye").foregroundStyle(.orange)
+                }
+            }
+        } header: {
+            Text("私密標籤")
+        } footer: {
+            Text("「隱藏私密照片」打開時，不會顯示有這些標籤的照片，也不會顯示標籤在這些分類裡的照片。")
+        }
+    }
+
+    private func rule<Value>(_ field: WritableKeyPath<OrganizingRules, Value> & Sendable) -> Binding<Value> {
+        Binding {
+            settings.rules[keyPath: field]
+        } set: { value in
+            model.enterSettings { $0[keyPath: field] = value }
+        }
+    }
+}
+
+/// The categories and the tags, each category as a menu of its own with itself on top.
+private struct TagChoices: View {
+    let rows: [PlaceRow]
+    let choose: (TagPath) -> Void
+
+    var body: some View {
+        ForEach(rows, id: \.place) { row in
+            if case .tag(let tag) = row.place {
+                if row.inside.isEmpty {
+                    Button {
+                        choose(tag)
+                    } label: {
+                        Text(verbatim: row.title)
+                    }
+                } else {
+                    Menu {
+                        Button("整個「\(row.title)」") { choose(tag) }
+                        Divider()
+                        TagChoices(rows: row.inside, choose: choose)
+                    } label: {
+                        Text(verbatim: row.title)
+                    }
+                }
+            }
+        }
+    }
+}

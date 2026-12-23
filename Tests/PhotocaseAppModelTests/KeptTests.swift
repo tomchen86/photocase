@@ -37,6 +37,15 @@ import Testing
         }
     }
 
+    @Test func keepsAFileThatItCannotRead() throws {
+        try withFolder {
+            try Data("{\"libraries\": 1}".utf8).write(to: folder.appendingPathComponent("app.json"))
+            try Kept.read(in: folder).write(in: folder)
+            let old = try String(contentsOf: folder.appendingPathComponent("app-unreadable.json"), encoding: .utf8)
+            #expect(old == "{\"libraries\": 1}")
+        }
+    }
+
     @Test func givesNoSizeThatThereIsNot() throws {
         try withFolder {
             for (written, read) in [(-1, 0), (9, 4)] {

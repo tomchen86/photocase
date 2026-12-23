@@ -33,6 +33,9 @@ public final class AppModel {
     public private(set) var question: Question?
     public private(set) var activity: Activity?
     public private(set) var notice: Notice?
+    /// Whether a refresh is under way, which `activity` tells only once it takes long. The sign that the grid was pulled
+    /// down stays until then.
+    public private(set) var isRefreshing = false
 
     /// Whether the system asks for less motion.
     public var reducesMotion = false
@@ -117,7 +120,9 @@ public final class AppModel {
 
     private func isEnabled(_ command: Command) -> Bool {
         switch command {
-        case .addLibrary, .libraryMenu, .square, .hideRestricted: return true
+        // Another library would take the place of the one whose settings a person is changing.
+        case .addLibrary, .libraryMenu: return settings == nil
+        case .square, .hideRestricted: return true
         case .larger: return layout.size < GridSizes.largest
         case .smaller: return layout.size > 0
         case .settings: return canOpenSettings
@@ -696,6 +701,7 @@ extension AppModel {
         showMain()
         notice = currentNotice
         activity = currentActivity
+        isRefreshing = open?.isRefreshing ?? false
     }
 
     /// The first of several problems (BROWSE-26.1).
