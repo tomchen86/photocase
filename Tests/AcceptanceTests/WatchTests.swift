@@ -320,13 +320,15 @@ import Testing
     @Test func PHOTOLIST_31_2_doesNotRefreshForAChangeInAPackage() async throws {
         try folder.image("a.png")
         try folder.write("x", to: "相片圖庫.photoslibrary/database/Photos.sqlite")
+        try folder.write("x", to: "旅行/手稿.rtfd/TXT.rtf")
         try outside.image("new.png", .blue)
         let log = try await watch()
 
         try otherProgram(
             in: folder.url,
-            #"printf y > "$2/database/Photos.sqlite"; mkdir "$2/originals"; cp "$1/new.png" "$2/originals/1.png""#,
-            [outside.url.path, "相片圖庫.photoslibrary"])
+            #"printf y > "$2/database/Photos.sqlite"; mkdir "$2/originals"; cp "$1/new.png" "$2/originals/1.png""#
+                + #"; cp "$1/new.png" "$3/2.png""#,
+            [outside.url.path, "相片圖庫.photoslibrary", "旅行/手稿.rtfd"])
 
         // Waits for what must not come, as above.
         let refreshedAgain = try await log.wait(seconds: 7) { $0.results.count > 1 }

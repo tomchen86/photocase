@@ -824,9 +824,9 @@ WHILE a library is watched, the core SHALL refresh it once for changes that foll
 - **WHEN** a library is watched, and another program removes the thumbnails and writes `_photocase/cache/photo-list-9999.json`
 - **THEN** the core does not refresh the library for it
 
-#### Scenario: a library of Photos that changes
+#### Scenario: packages that change
 
-- **WHEN** a library is watched that holds `相片圖庫.photoslibrary`, and another program writes `相片圖庫.photoslibrary/database/Photos.sqlite` and puts a photo in `相片圖庫.photoslibrary/originals`
+- **WHEN** a library is watched that holds `相片圖庫.photoslibrary` and `旅行/手稿.rtfd`, and another program writes `相片圖庫.photoslibrary/database/Photos.sqlite`, and puts a photo in `相片圖庫.photoslibrary/originals` and one in `旅行/手稿.rtfd`
 - **THEN** the core does not refresh the library for it
 
 #### Scenario: the photo list comes after a refresh that failed for want of it
