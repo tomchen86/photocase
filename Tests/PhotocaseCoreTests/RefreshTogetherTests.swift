@@ -327,6 +327,68 @@ import Testing
         #expect(try Data(contentsOf: file(Library.tagListFile)) == before)
     }
 
+    /// Takes a file that may not be read for one that it cannot fetch.
+    private struct Offline: CloudDrive {
+        func isDownloaded(_ file: URL) -> Bool { FileManager.default.isReadableFile(atPath: file.path) }
+        func otherVersions(of file: URL) throws -> [FileVersion] { [] }
+        func remove(_ versions: [FileVersion], of file: URL) throws {}
+    }
+
+    enum Late: CaseIterable { case log, settings, tagList, tagFile }
+
+    /// Once the photo was read, the drive cannot fetch one file that is newer by then. Each but the tag list can be the
+    /// only one that hides the photo: the log of a device that renamed the restricted tag, the settings where that log
+    /// is not here yet, or the tag file in which the app just gave the photo the tag.
+    @Test(arguments: Late.allCases)
+    func givesNoListWhereOneFileCannotBeFetchedAgain(_ late: Late) async throws {
+        let app = try library(restricting: [Self.old])
+        if late == .tagFile { try app.change(["a.jpg"]) { $1.tags = [] } }
+        let logs = file("_photocase/logs/22222222-2222-4222-8222-222222222222")
+        let (settings, tagList) = (file(Library.settingsFile), file(Library.tagListFile))
+        let (tagFile, aside) = (file(TagFile.name), file("_photocase/aside"))
+        let setReadable: @Sendable (Bool) throws -> Void = { isReadable in
+            let url =
+                switch late {
+                case .log: try FileManager.default.contentsOfDirectory(at: logs, includingPropertiesForKeys: nil)[0]
+                case .settings: settings
+                case .tagList: tagList
+                case .tagFile: tagFile
+                }
+            try FileManager.default.setAttributes([.posixPermissions: isReadable ? 0o644 : 0], ofItemAtPath: url.path)
+        }
+        let arrive: @Sendable () throws -> Void = { [root] in
+            if late == .tagFile {
+                try app.change(["a.jpg"]) { $1.tags = [Self.old] }
+            } else {
+                let before = try Data(contentsOf: settings)
+                var phone = try Library.open(root, as: Device(id: logs.lastPathComponent, name: "iPhone"))
+                var tagList = phone.tagList
+                _ = try tagList.rename(Self.old, to: "R18")
+                try phone.save(tagList)
+                if late == .log { try before.write(to: settings) }
+                if late == .settings { try FileManager.default.moveItem(at: logs, to: aside) }
+            }
+            try setReadable(false)
+        }
+        var library = try Library.open(root, as: app.device, cloudDrive: Offline())
+        let error = await #expect(throws: LibraryError.self) {
+            try await library.refresh {
+                guard $0.done == 1 else { return }
+                do { try arrive() } catch { Issue.record(error) }
+            }
+        }
+        guard case .notDownloaded? = error else {
+            Issue.record("\(String(describing: error))")
+            return
+        }
+        #expect(try library.photoList() == nil)
+
+        try setReadable(true)
+        let (tags, refreshed) = try await refreshed {}
+        #expect(tags == [late == .tagFile ? Self.old : "分級|R18"])
+        #expect(refreshed.rules.restrictedTags.contains(tags))
+    }
+
     /// A photo without its records could show what its restricted tags hide.
     @Test func keepsTheRecordsOfAFolderThatIsMovedAwayMeanwhile() async throws {
         try put("tagged.jpg", at: "舊/a.jpg")
