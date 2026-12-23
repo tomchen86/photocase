@@ -1164,11 +1164,6 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 - **WHEN** the `iPhone`'s log is not downloaded, reading it fails, and `旅行/IMG_0001.jpg` gets the rating 4
 - **THEN** the core reports that file as not downloaded, with the system's error, and no file has changed
 
-#### Scenario: photos are organized by a plan
-
-- **WHEN** a library is open, a run has moved a photo of `京都`, one of `_photocase/settings.json`, `_photocase/tag-list.json`, `旅行/_photocase.json`, and the `iPhone`'s log is then not downloaded, reading it fails, and the library is asked for a listing, for a dry run or a run of another plan for that photo, or for the undo of the run (`docs/specs/organize/spec.md`)
-- **THEN** each time the core reports that file as not downloaded, with the system's error, and no file or folder has changed
-
 #### Scenario: the settings or the tag list are not downloaded once the library is open
 
 - **WHEN** a library is open, `_photocase/settings.json`, or `_photocase/tag-list.json`, is then not downloaded, reading it fails, the cloud drive keeps another version of the tag list with a tag that the tag list lacks, a log holds a change that gave a photo a rating that its tag file lacks, and the library is brought up to date

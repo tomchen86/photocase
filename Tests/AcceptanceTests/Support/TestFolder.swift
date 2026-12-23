@@ -2,12 +2,12 @@ import Foundation
 import Testing
 
 /// An empty folder of its own for one test, removed when the test ends. Paths are written from the folder, with `/`.
-final class TestFolder: Sendable {
+final class TestFolder {
     let url: URL
 
-    /// `parent` is the folder in which it is made: that of the system for temporary files, unless another is named.
-    init(in parent: URL = FileManager.default.temporaryDirectory) throws {
-        url = parent.appendingPathComponent("photocase-test-\(UUID().uuidString)", isDirectory: true)
+    init() throws {
+        url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("photocase-test-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     }
 
