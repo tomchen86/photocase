@@ -4,7 +4,7 @@
 
 What is recorded for each photo, its tags, title, description, rating, and source, in the tag file of its folder: how a record is changed, how the changes of two devices meet, what each device's log is for, and how a record follows its file and the tag list.
 
-A photo here is any file under the library's folder, at any depth, other than the library's own files and those of a library inside it (every folder whose name is `_photocase` in any mix of capital and small letters, at any depth, with what it holds, and every tag file), a file whose name ends in `.xmp`, in any case, and a file or a folder whose name starts with `.`, with everything inside such a folder. A symbolic link is not a photo, and nothing is looked for behind one. A photo is named by its path from the library's folder, with `/` between the names: `旅行/京都/IMG_0001.jpg`. A name is a file's when it is written as the folder lists the file, canonical equivalence aside: a name that differs in case is another name, also on a volume that ignores case.
+A photo here is any file under the library's folder, at any depth, other than the library's own files and those of a library inside it (every folder whose name is `_photocase` in any mix of capital and small letters, at any depth, with what it holds, and every tag file), a package with everything inside it (RECORDS-44.1), a file whose name ends in `.xmp`, in any case, and a file or a folder whose name starts with `.`, with everything inside such a folder. A symbolic link is not a photo, and nothing is looked for behind one. A photo is named by its path from the library's folder, with `/` between the names: `旅行/京都/IMG_0001.jpg`. A name is a file's when it is written as the folder lists the file, canonical equivalence aside: a name that differs in case is another name, also on a volume that ignores case.
 
 A device is one install of the app or of the tool.
 
@@ -317,6 +317,25 @@ IF a change gives a rating below 0 or above 5, gives a tag whose path has a name
 
 - **WHEN** one change gives `旅行/IMG_0001.jpg` the rating 4 and `旅行/IMG_0002.jpg` the rating 6
 - **THEN** the core refuses, neither photo has a record, and the library has no log
+
+### Requirement: RECORDS-44.1 A package is neither a folder nor a photo
+
+WHERE a library holds a package, which is a folder that the system shows as one file, as it does a library of Photos, or, whatever the system says of it, one whose name ends, in any case, in `.photoslibrary`, `.photolibrary`, `.aplibrary`, `.lrlibrary`, `.lrdata`, `.cocatalog`, `.imovielibrary`, or `.fcpbundle`, the core SHALL take it for neither a folder nor a photo of the library, SHALL read and write nothing inside it, and SHALL leave out what a log says of a photo inside it, and nothing else of that log.
+
+#### Scenario: packages beside folders
+
+- **WHEN** a library holds `封面.jpg`, `2026.08 旅行/海邊.jpg`, `相片圖庫.photoslibrary/originals/A/1.jpg`, `旅行/手稿.rtfd/圖.jpg`, and `目錄 Previews.LRDATA/1/預覽.jpg`, each of which carries tags, and is refreshed
+- **THEN** the items are `2026.08 旅行/海邊.jpg` and `封面.jpg`, both with their first record, and in the three packages no photo was read and there is no new file
+
+#### Scenario: a record inside a package
+
+- **WHEN** `相片圖庫.photoslibrary/originals` holds `1.jpg` and a tag file with its record, the record of that photo, or the records of that folder, are read, and the photo is given a rating
+- **THEN** there is no record, and the core refuses the rating and names the path, and writes nothing
+
+#### Scenario: a log that names a photo inside a package
+
+- **WHEN** one change in the `iPhone`'s log gave `a.png` and `相片圖庫.photoslibrary/originals/1.png` the rating 5, and the library is brought up to date
+- **THEN** the record of `a.png` has the rating 5, there is no new file in the package, and nothing is reported as unreadable
 
 ### Requirement: RECORDS-13.1 Two versions of a tag file are merged photo by photo
 

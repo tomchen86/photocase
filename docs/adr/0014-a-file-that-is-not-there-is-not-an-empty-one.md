@@ -1,0 +1,28 @@
+# ADR-0014: A file that is not there is not an empty one
+
+- Date: 2026-12-24
+- Status: Accepted
+
+## Context
+
+Any folder opens as a library (ADR-0003), so the core reads a missing file as an empty one: no settings as the default rules, no tag list as no tags, no tag file as no records, a folder without files as a folder whose photos were deleted. For a folder that never was a library that is right.
+
+It is wrong for a library whose files are not there for a while. A drive is not running, a share dropped, somebody moved the folder, a new device has the photos and not yet the rest, and the first listing of a network share on an iPhone can come back empty (ADR-0006). Read as an empty library, the app would then show every private photo, make a second `_photocase` in the old place, and remove every thumbnail, on all devices, since the cache syncs (ADR-0010). The app keeps a library open and refreshes it by itself, so this needs nobody to do anything wrong.
+
+The system does not say which of the two it is. A folder that lists nothing gives no error.
+
+## Decision
+
+- **Where the core cannot tell a file that is gone from one that says nothing, it keeps what it had, writes nothing, and says so.**
+- **What tells the two apart is what the core knew before**: that the open library had settings or a tag list, that the last photo list had photos, that a refresh had a record in its hands. Without that, a missing file is an empty one, as for any new folder.
+- **The settings and the tag list count one by one.** The settings alone can hold the only word on what is private.
+- **A person who did delete something has a way out that needs no command**: open the folder again, put a photo into it, or delete the cache.
+- **A record is not known, instead of missing, where a file that could hold it is there and cannot be read**, an `.xmp` file beside a photo included. A photo whose record is not known stays hidden while private photos are hidden.
+- **A photo that is itself not downloaded, and has no record, is not one of these.** Hidden, no new photo would show on a phone.
+
+## Consequences
+
+- A person who deletes the settings or every photo of a library that is open sees an error until they do one of the above.
+- A folder that lists some of its files and not the others looks like one from which the others were deleted. The core takes it so: records are never removed (ADR-0009), and what the cache loses is made again.
+- A tag file that is gone when a refresh begins counts as deleted. The logs give back what the app and the tool recorded, and a photo's own file its first record. What only the tag file held is missing until the file is back.
+- A library that is opened before any of its own files has arrived looks like a folder that never was one. Only a person can tell, so the app asks before it makes a library there.
