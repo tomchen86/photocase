@@ -13,6 +13,8 @@ struct KnownPhotos: Equatable, Sendable {
     private(set) var restrictedTags: [TagPath]
     /// Files that were found to be restricted, or of which nobody can tell.
     private(set) var doubtful: Set<PhotoPath>
+    /// Those that could be the photo of a record that waits for its file, whatever its tags are.
+    private var candidates: Set<PhotoPath> = []
     /// Whether the library is up to date, so that the two above are all there is.
     private(set) var isUpToDate: Bool
 
@@ -24,12 +26,14 @@ struct KnownPhotos: Equatable, Sendable {
     /// The list of a refresh that has just succeeded.
     init(refreshed list: SortedPhotos, _ found: Restrictions) {
         (all, restrictedTags, doubtful, isUpToDate) = (list, found.tags, found.files, true)
+        candidates = found.candidates
     }
 
     /// The library was brought up to date without a new list. What was hidden before stays so.
     mutating func hideToo(_ found: Restrictions) {
         restrictedTags += found.tags.without(restrictedTags)
         doubtful.formUnion(found.files)
+        candidates.formUnion(found.candidates)
         isUpToDate = true
     }
 
@@ -41,7 +45,10 @@ struct KnownPhotos: Equatable, Sendable {
     /// A save restricted tags, or tried to, and took others off.
     mutating func saved(restricting added: [TagPath], takingOff removed: [TagPath] = []) {
         restrictedTags = restrictedTags.without(removed)
-        restrictedTags += added.without(restrictedTags)
+        let new = added.without(restrictedTags)
+        restrictedTags += new
+        // Until the refresh after the save, nobody knows whether a record that waits has one of these.
+        if !new.isEmpty { doubtful.formUnion(candidates) }
     }
 
     static func == (one: KnownPhotos, other: KnownPhotos) -> Bool {
@@ -85,6 +92,8 @@ struct PhotosToShow: Sendable {
 struct Restrictions: Sendable {
     var tags: [TagPath]
     var files: Set<PhotoPath> = []
+    /// The files that could take a record that waits for its own.
+    private(set) var candidates: Set<PhotoPath> = []
 
     /// What is known right after a refresh, whose list has the records as they are: a record that waits for its file can
     /// be that of a photo which has none.
@@ -92,6 +101,7 @@ struct Restrictions: Sendable {
         tags = library.rules.restrictedTags
         let restricted = TagSet(tags)
         for waiting in notMoved {
+            candidates.formUnion(waiting.couldTake)
             let record = try? library.record(of: waiting.record)
             if record?.isRestricted(by: restricted) ?? true { files.formUnion(waiting.couldTake) }
         }
@@ -99,20 +109,29 @@ struct Restrictions: Sendable {
 
     /// Brings the library up to date, and compares its files with an older list. Throws where that cannot be done.
     init(bringingUpToDate library: inout Library, comparedWith list: SortedPhotos) throws {
-        let report = try library.bringUpToDate()
+        let (report, now) = try library.bringUpToDateWithFolders()
         self.init(in: library, notMoved: report.notMoved)
         let restricted = TagSet(tags)
         for (folder, items) in Dictionary(grouping: list.items, by: \.photo.folder) {
-            let url = library.folder.appendingPathComponent(folder, isDirectory: true)
-            let there = Set((try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? [])
-            files.formUnion(items.map(\.photo).filter { !there.contains($0.filename) })
-            do {
-                let records = try library.records(in: folder).filter { $0.isRestricted(by: restricted) }
-                files.formUnion(records.map { PhotoPath(folder: folder, filename: $0.filename) })
-            } catch LibraryError.unreadable {
-                if !tags.isEmpty { files.formUnion(items.map(\.photo)) }
+            guard let now = now[folder] else {
+                // The folder is gone, or has another name.
+                files.formUnion(items.map(\.photo))
+                continue
             }
+            // A photo has the restricted tags of the files beside it that have its name (PHOTOLIST-34.1).
+            let hidden = now.records.map {
+                Set($0.filter { $0.isRestricted(by: restricted) }.map { stem($0.filename) })
+            }
+            files.formUnion(
+                items.map(\.photo).filter { photo in
+                    !now.names.contains(photo.filename) || hidden?.contains(stem(photo.filename)) ?? !tags.isEmpty
+                })
         }
+    }
+
+    /// The name up to its last dot, by which files are one item (PHOTOLIST-7.1).
+    private func stem(_ filename: String) -> Substring {
+        filename[..<(filename.lastIndex(of: ".") ?? filename.endIndex)]
     }
 }
 

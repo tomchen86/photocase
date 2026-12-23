@@ -14,8 +14,10 @@ struct SettingsEditing: Sendable {
     var problem: Problem?
     /// Whether a refresh ended after that save, before which nobody knows what it did.
     var isRefreshed = false
-    /// Whether it is saved once a refresh has succeeded.
-    var isSavedAfterRefresh = false
+    /// What is saved once a refresh has succeeded.
+    var savedAfterRefresh: OrganizingRules?
+    /// What saves that failed tried to save. Nobody knows how much of it is in the files.
+    var tried: [OrganizingRules] = []
 
     init(of library: Library) throws {
         opened = library.rules
@@ -25,7 +27,9 @@ struct SettingsEditing: Sendable {
     }
 
     var addedTags: [TagPath] { entered.restrictedTags.without(opened.restrictedTags) }
-    var removedTags: [TagPath] { opened.restrictedTags.without(entered.restrictedTags) }
+    var removedTags: [TagPath] {
+        ([opened] + tried).flatMap(\.restrictedTags).distinct.without(entered.restrictedTags)
+    }
 
     /// Every name of the tag that one names.
     private func allNames(of tag: TagPath) -> [TagPath] {
@@ -60,17 +64,27 @@ struct SettingsEditing: Sendable {
     }
 }
 
+extension PlaceRow {
+    /// The settings name restricted tags, and show no photo that has one (BROWSE-28.1).
+    fileprivate var withoutCovers: PlaceRow {
+        var row = self
+        (row.cover, row.inside) = (nil, inside.map(\.withoutCovers))
+        return row
+    }
+}
+
 extension SettingsScreen {
     /// - Parameter everything: All photos of the library, also hidden ones, which only the settings count.
-    init(_ editing: SettingsEditing, everything: ShownPhotos?, isSaving: Bool) {
-        let (before, after) = (editing.opened.restrictedTags, editing.entered.restrictedTags)
-        let count = before == after ? 0 : everything?.count(restrictedBy: before, andNotBy: after) ?? 0
+    /// - Parameter restricted: What restricts photos now: another device can have changed that since the settings opened.
+    init(_ editing: SettingsEditing, everything: ShownPhotos?, restricted: [TagPath], isSaving: Bool) {
+        let after = restricted.without(editing.removedTags) + editing.addedTags
+        let count = editing.removedTags.isEmpty ? 0 : everything?.count(restrictedBy: restricted, andNotBy: after) ?? 0
         let isWaiting = editing.problem != nil && !editing.isRefreshed
         self.init(
             rules: editing.entered, folderRules: Self.folderRules, help: Self.help, restrictedTags: editing.rows,
-            tagsToRestrict: everything?.allTags ?? [],
+            tagsToRestrict: everything?.allTags.map(\.withoutCovers) ?? [],
             photosToShow: count == 0 ? nil : text("儲存後會顯示 \(numberOfPhotos(count))目前算是私密的照片。"),
-            canSave: !isSaving && !isWaiting && !editing.isSavedAfterRefresh)
+            canSave: !isSaving && !isWaiting && editing.savedAfterRefresh == nil)
     }
 
     private static var folderRules: [SortMenu.Choice<String>] {

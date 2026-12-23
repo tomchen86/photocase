@@ -44,6 +44,10 @@ import PhotocaseCore
     private(set) var folder: URL?
     private var isOnNetworkShare = false
     private var known: KnownPhotos?
+    /// The files of `known`, which get to `files` together with the photos.
+    private var knownFiles = CellFileTable()
+    /// What the last save restricted, or tried to, until a refresh that began after it succeeds (BROWSE-32.1).
+    private var restrictedBySave: [TagPath] = []
 
     private var isLeft = false
     /// How much is under way in the library's folder.
@@ -64,6 +68,8 @@ import PhotocaseCore
         return known == nil && problem != nil
     }
 
+    var restrictedTags: [TagPath] { known?.restrictedTags ?? [] }
+
     // MARK: - What a person does
 
     /// Another library is opened. A save goes on until its end.
@@ -81,12 +87,6 @@ import PhotocaseCore
 
     func hidingWasTurnedOn() {
         if surroundings.device != .mac || isOnNetworkShare { refresh() }
-    }
-
-    /// The person showed where the folder is now.
-    func locate(_ access: Data) {
-        self.access = access
-        refresh()
     }
 
     /// Does the save once more that failed, or else refreshes.
@@ -159,7 +159,7 @@ import PhotocaseCore
             let version = version
             let photos = await Self.photos(known, tagList, last: photos, surroundings.locale)
             // Otherwise it has changed again meanwhile.
-            if version == self.version { (self.photos, shownVersion) = (photos, version) }
+            if version == self.version { (self.photos, files, shownVersion) = (photos, knownFiles, version) }
         }
     }
 
@@ -174,7 +174,8 @@ import PhotocaseCore
     /// Nothing of the library can be shown, since its folder is gone or its own files cannot be read.
     private func forget() {
         version += 1
-        (library, known, photos, files, unreadable) = (nil, nil, nil, CellFileTable(), [])
+        (library, known, photos, unreadable) = (nil, nil, nil, [])
+        (files, knownFiles) = (CellFileTable(), CellFileTable())
     }
 
     // MARK: - Refreshing
@@ -246,12 +247,10 @@ import PhotocaseCore
         let folder = try await findFolder()
         if isLeft { return }
         if !isOpen(at: folder) {
-            let access = access
             let (library, newAccess) = try await Self.open(folder, surroundings)
             if isLeft { return }
             (self.library, problem) = (library, nil)
-            // The person can have located another folder meanwhile.
-            if let newAccess, access == self.access { self.access = newAccess }
+            if let newAccess { access = newAccess }
         }
         await showLastList()
         guard !isLeft, let library else { return }
@@ -277,8 +276,8 @@ import PhotocaseCore
         guard var library, known?.isUpToDate != true else { return }
         if known == nil {
             guard let (list, files) = await Self.lastList(of: library, surroundings), !isLeft else { return }
-            known = KnownPhotos(last: list, restrictedTags: library.rules.restrictedTags)
-            self.files = files
+            known = KnownPhotos(last: list, restrictedTags: library.rules.restrictedTags + restrictedBySave)
+            knownFiles = files
             await makePhotos()
             if isLeft { return }
             tell(self, .changed)
@@ -286,7 +285,8 @@ import PhotocaseCore
         // Where this fails, the refresh fails too, and tells why.
         guard let list = known?.all, let found = try? await Self.bringUpToDate(&library, comparedWith: list), !isLeft
         else { return }
-        if !isOutOfDate { self.library = library }
+        if isOutOfDate { return }
+        self.library = library
         known?.hideToo(found)
         await makePhotos()
         if !isLeft { tell(self, .changed) }
@@ -337,8 +337,8 @@ import PhotocaseCore
             if isLeft { return }
             if !isOutOfDate {
                 (library, known) = (refreshed.library, KnownPhotos(refreshed: list, found))
-                (self.files, unreadable) = (files, refreshed.report.upToDate.unreadable)
-                (problem, settingsProblem, locks) = (nil, nil, 0)
+                (knownFiles, unreadable) = (files, refreshed.report.upToDate.unreadable)
+                (problem, settingsProblem, locks, restrictedBySave) = (nil, nil, 0, [])
             }
         case .failure(let error):
             let problem = Problem(error)
@@ -358,27 +358,28 @@ import PhotocaseCore
         guard var library, let list = known?.all else { return }
         do {
             let found = try await Self.bringUpToDate(&library, comparedWith: list)
-            if !isOutOfDate { self.library = library }
+            if isOutOfDate { return }
+            self.library = library
             known?.hideToo(found)
         } catch {
-            if !isTriedAgain { known?.cannotTell() }
+            if !isOutOfDate, !isTriedAgain { known?.cannotTell() }
         }
     }
 
     /// - Parameter isTriedAgain: Whether another refresh takes the place of this one.
     private func refreshEnded(isTriedAgain: Bool) {
-        var savesNow = false
+        var toSave: OrganizingRules?
         if !isTriedAgain, !isOutOfDate {
-            savesNow = settings?.isSavedAfterRefresh == true && problem == nil
+            if problem == nil { toSave = settings?.savedAfterRefresh }
             settings?.isRefreshed = true
-            settings?.isSavedAfterRefresh = false
+            settings?.savedAfterRefresh = nil
         }
         let isAskedAgain = isAskedAgain
         // Without a moment in which nothing seems to be under way.
         begin()
         noteRefreshEnds()
         if isAskedAgain { beginRefresh() }
-        if savesNow { save() }
+        if let toSave { save(toSave) }
         tell(self, .refreshed)
         end()
     }
@@ -416,12 +417,14 @@ import PhotocaseCore
 
     /// Saves what was entered. After a save that failed, a refresh has to find out first what is in the files
     /// (BROWSE-32.1).
-    func save() {
-        guard let editing = settings, !isSaving, !editing.isSavedAfterRefresh else { return }
+    /// - Parameter entered: What was entered when the person asked for it, unless that is now.
+    func save(_ entered: OrganizingRules? = nil) {
+        guard var editing = settings, !isSaving, editing.savedAfterRefresh == nil else { return }
+        if let entered { editing.entered = entered }
         if editing.problem != nil {
             guard editing.isRefreshed else { return }
             if problem != nil {
-                changeSettings { ($0.isRefreshed, $0.isSavedAfterRefresh) = (false, true) }
+                changeSettings { ($0.isRefreshed, $0.savedAfterRefresh) = (false, $0.entered) }
                 refresh()
                 return tell(self, .changed)
             }
@@ -434,7 +437,7 @@ import PhotocaseCore
             tell(self, .progressed)
         }
         tell(self, .changed)
-        run { [self] in
+        run { [self, editing] in
             let result: Result<Library, Problem>
             do {
                 result = .success(try await Self.save(editing, in: try await findFolder(), surroundings))
@@ -448,13 +451,21 @@ import PhotocaseCore
 
     private func saveEnded(_ result: Result<Library, Problem>, of editing: SettingsEditing) async {
         // The refresh that runs read the files before this, also where the save failed: it can have changed some.
-        if isRefreshing { (isOutOfDate, isAskedAgain) = (true, true) }
+        if isRefreshing {
+            (isOutOfDate, isAskedAgain) = (true, true)
+        } else {
+            // Nor is anything taken that a watching found before this.
+            refreshing?.cancel()
+            number += 1
+        }
         switch result {
         case .success(let library):
             self.library = library
-            known?.saved(restricting: library.rules.restrictedTags, takingOff: editing.removedTags)
+            restrictedBySave = library.rules.restrictedTags
+            known?.saved(restricting: restrictedBySave, takingOff: editing.removedTags)
         case .failure:
-            known?.saved(restricting: editing.addedTags)
+            restrictedBySave = editing.entered.restrictedTags
+            known?.saved(restricting: restrictedBySave)
         }
         await makePhotos()
         if isLeft { return }
@@ -465,8 +476,12 @@ import PhotocaseCore
             switch result {
             case .success where settings?.entered == editing.entered: settings = nil
             // They entered more while it was saved.
-            case .success: changeSettings { ($0.opened, $0.problem) = (editing.entered, nil) }
-            case .failure(let problem): changeSettings { ($0.problem, $0.isRefreshed) = (problem, false) }
+            case .success: changeSettings { ($0.opened, $0.tried, $0.problem) = (editing.entered, [], nil) }
+            case .failure(let problem):
+                changeSettings {
+                    ($0.problem, $0.isRefreshed) = (problem, false)
+                    $0.tried.append(editing.entered)
+                }
             }
         }
         if !isRefreshing { beginRefresh() }
@@ -542,7 +557,8 @@ extension OpenLibrary {
         let same = last.flatMap { $0.list == list ? $0 : nil }
         let photos = same ?? SortedPhotos(list, locale: surroundings.locale)
         return (
-            photos, CellFileTable(for: photos.items, in: refreshed.library, surroundings.cloudDrive),
+            // Not of `photos`: a file of which only the time has changed has a thumbnail of another name.
+            photos, CellFileTable(for: list.items, in: refreshed.library, surroundings.cloudDrive),
             Restrictions(in: refreshed.library, notMoved: refreshed.report.upToDate.notMoved)
         )
     }
@@ -558,7 +574,8 @@ extension OpenLibrary {
         _ editing: SettingsEditing, in folder: URL, _ surroundings: Surroundings
     ) async throws -> Library {
         var (library, _) = try await open(folder, surroundings)
-        try library.save(editing.entered, changedFrom: editing.opened)
+        // A save that failed can have changed what is as it was when the settings were opened.
+        for old in [editing.opened] + editing.tried { try library.save(editing.entered, changedFrom: old) }
         return library
     }
 }

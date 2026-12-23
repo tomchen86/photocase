@@ -349,13 +349,14 @@ public final class AppModel {
         case (.listsNothing, _): break
         case (.listed(let library), _): open(library)
         case (.library(let access), .locate(let library, _)):
-            if let open, open.id == library {
-                begin(nil)
-                return open.locate(access)
-            }
             change { kept in
                 guard let place = kept.libraries.firstIndex(where: { $0.id == library }) else { return }
                 kept.libraries[place].access = access
+            }
+            // Another folder can be another library, so nothing is left of the one before.
+            if open?.id == library {
+                open?.leave()
+                open = nil
             }
             open(library)
         case (.library(let access), _): add(name, access)
@@ -635,7 +636,7 @@ extension AppModel {
             new.isWaiting = drawn.isWaiting
         } else if isPinching, path == drawn?.path {
             // The photos stay until the fingers are lifted, but for those that are hidden now (BROWSE-23.1).
-            if look.hidesRestricted { photos = photos.map { $0.filter { shown.item($0.photo) != nil } } }
+            if look.hidesRestricted { photos = photos.map { $0.compactMap { shown.item($0.photo) } } }
             new.isWaiting = true
         } else {
             photos = path.map { shown.photos(at: $0, in: look.order, withSubfolders: look.withSubfolders) }
@@ -692,7 +693,9 @@ extension AppModel {
 
     private func showSettings() {
         settings = open?.settings.map {
-            SettingsScreen($0, everything: open?.photos?.whileShowing, isSaving: open?.isSaving ?? false)
+            SettingsScreen(
+                $0, everything: open?.photos?.whileShowing, restricted: open?.restrictedTags ?? [],
+                isSaving: open?.isSaving ?? false)
         }
         canOpenSettings = open?.library != nil
     }

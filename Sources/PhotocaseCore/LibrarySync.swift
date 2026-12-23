@@ -6,12 +6,33 @@ extension Library {
     /// order. Afterwards this library has the rules and the tag list that its files hold.
     @discardableResult
     public mutating func bringUpToDate() throws -> UpToDateReport {
+        try bringUpToDateWithFolders().report
+    }
+
+    /// Does the same, and gives also what each folder holds afterwards: the names of its files, and its records, or nil
+    /// where its tag file cannot be read.
+    package mutating func bringUpToDateWithFolders() throws -> (
+        report: UpToDateReport, folders: [String: (names: Set<String>, records: [Record]?)]
+    ) {
         try checkFiles()
         // The logs first: a change that is written meanwhile is then in neither, or in the tag files alone.
         let logs = try DeviceLogs(in: self)
         let snapshot = try PhotoFolders(in: self)
+        // What the last refresh knows to carry nothing is not opened again.
         var files = KnownFiles(snapshot.files)
-        return try bringUpToDate(logs: logs, folders: snapshot, files: &files)
+        if cloudDrive.isDownloaded(try metadataURL(PhotoListCache.list)), let last = try? storedPhotoList(),
+            let thumbnails = try? Thumbnails(in: self)
+        {
+            files = KnownFiles(snapshot.files, last: last, thumbnails: thumbnails)
+        }
+        let report = try bringUpToDate(logs: logs, folders: snapshot, files: &files)
+        let folders = snapshot.files.map { path, files in
+            let tags = snapshot.folders[path]?.tags
+            return (
+                path, (names: Set(files.keys), records: tags.map { tags in tags.names.compactMap { tags[$0]?.record } })
+            )
+        }
+        return (report, Dictionary(uniqueKeysWithValues: folders))
     }
 
     /// Reads the tag list and the settings before an update writes anything: one that the drive cannot fetch stops all

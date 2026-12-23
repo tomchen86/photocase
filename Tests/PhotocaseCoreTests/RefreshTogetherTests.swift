@@ -48,6 +48,22 @@ import Testing
         #expect(record.size == items["舊/a.jpg"]?.size)
     }
 
+    /// An update without a refresh, as at each start of the app: to open thousands of photos takes minutes on a share.
+    @Test func opensNoPhotoInAnUpdateThatIsKnownToCarryNothing() async throws {
+        try put("plain.jpg", at: "a.jpg")
+        try await refresh()
+        let longAgo = timeval(tv_sec: 1_000_000_000, tv_usec: 0)
+        #expect(
+            utimes(file("a.jpg").path, [longAgo, timeval(tv_sec: Int(time.timeIntervalSince1970), tv_usec: 0)]) == 0)
+
+        var library = try Library.open(root)
+        try library.bringUpToDate()
+
+        var status = stat()
+        #expect(stat(file("a.jpg").path, &status) == 0)
+        #expect(status.st_atimespec.tv_sec == longAgo.tv_sec)
+    }
+
     /// The app gives a tag once the refresh has listed the folders, and before it takes the photo's first record from the
     /// file. `other` has a record already in the second case, so that there is a tag file from the start.
     @Test(arguments: [false, true])

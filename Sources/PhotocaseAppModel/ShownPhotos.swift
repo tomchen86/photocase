@@ -70,7 +70,8 @@ final class ShownPhotos: Sendable {
     init(_ photos: SortedPhotos, tagList: TagList, leavingOut hidden: [TagPath], locale: Locale) {
         self.photos = photos
         placeOfPhoto = Dictionary(
-            uniqueKeysWithValues: photos.items.enumerated().map { ($0.element.photo, $0.offset) })
+            // A list that is damaged can have a photo twice.
+            photos.items.enumerated().map { ($0.element.photo, $0.offset) }, uniquingKeysWith: { first, _ in first })
         counts = FilterCounts(of: photos.items)
         placesInFolder = Dictionary(grouping: photos.items.indices) { photos.items[$0].photo.folder }
         let list = PhotoList(items: photos.items)
@@ -194,7 +195,9 @@ private struct TagRows {
         }
         let categories = TagSet(tagList.categories)
         (tagList.categories + tagList.tags).forEach(add)
-        let ofPhotos = Set(items.flatMap(\.record.tags)).flatMap { tag in
+        // In the order of the photos, so that of two spellings always the same one is taken.
+        var seen = Set<TagPath>()
+        let ofPhotos = items.flatMap(\.record.tags).filter { seen.insert($0).inserted }.flatMap { tag in
             tag.names.indices.map { TagPath(names: Array(tag.names[...$0])) }
         }
         let others = ofPhotos.distinct.filter { !known.contains($0.key) }
