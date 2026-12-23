@@ -159,6 +159,19 @@ extension Library {
             .appendingPathComponent(Thumbnails.name(of: item.photo, stamp), isDirectory: false)
         return FileManager.default.fileExists(atPath: file.path) ? file : nil
     }
+
+    /// What `thumbnail(of:)` gives for each of many items, with a single look into the folder of the thumbnails.
+    package func thumbnails(of items: [PhotoItem]) -> [PhotoPath: URL] {
+        let folder = folder.appendingPathComponent(PhotoListCache.thumbnails, isDirectory: true)
+        let names = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+        var files: [PhotoPath: URL] = [:]
+        for item in items {
+            guard let name = item.state.stamp.map({ Thumbnails.name(of: item.photo, $0) }), names.contains(name)
+            else { continue }
+            files[item.photo] = folder.appendingPathComponent(name, isDirectory: false)
+        }
+        return files
+    }
 }
 
 /// An item once its main file is known.

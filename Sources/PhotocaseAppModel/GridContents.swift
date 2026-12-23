@@ -153,19 +153,23 @@ struct CellFiles: Sendable {
 /// Those of every photo of a library, as its last refresh found them. The app asks this table while a person scrolls,
 /// and never the disk.
 final class CellFileTable: Sendable {
-    private let files: [PhotoPath: CellFiles]
+    private let thumbnails: [PhotoPath: URL]
+    private let animations: [PhotoPath: URL]
 
-    init() { files = [:] }
+    init() { (thumbnails, animations) = ([:], [:]) }
 
-    /// Looks for the files, which takes a while for tens of thousands.
+    /// Looks for the files.
     init(for photos: [PhotoItem], in library: Library, _ cloudDrive: any CloudDrive) {
-        files = Dictionary(
-            photos.map { item in
-                let file = library.folder.appendingPathComponent(item.photo.path, isDirectory: false)
-                let animation = item.kind == .animated && cloudDrive.isDownloaded(file) ? file : nil
-                return (item.photo, CellFiles(thumbnail: library.thumbnail(of: item), animation: animation))
-            }, uniquingKeysWith: { first, _ in first })
+        thumbnails = library.thumbnails(of: photos)
+        var animations: [PhotoPath: URL] = [:]
+        for item in photos where item.kind == .animated {
+            let file = library.folder.appendingPathComponent(item.photo.path, isDirectory: false)
+            if cloudDrive.isDownloaded(file) { animations[item.photo] = file }
+        }
+        self.animations = animations
     }
 
-    subscript(photo: PhotoPath) -> CellFiles { files[photo] ?? CellFiles() }
+    subscript(photo: PhotoPath) -> CellFiles {
+        CellFiles(thumbnail: thumbnails[photo], animation: animations[photo])
+    }
 }
