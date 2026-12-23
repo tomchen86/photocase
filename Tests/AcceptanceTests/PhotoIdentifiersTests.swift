@@ -334,7 +334,7 @@ import Testing
         try folder.library().set("匯入/DSC00002.ARW", at: at("09:01")) { $0.rating = 2 }
         try await folder.organize(
             [["path": "匯入/DSC00001.ARW", "folder": "旅行", "keywords": "海邊"]], at: at("10:00"))
-        try folder.remove("旅行/海邊.ARW")
+        try folder.remove("旅行")
         try await folder.organize(
             [["path": "匯入/DSC00002.ARW", "folder": "旅行", "keywords": "海邊"]], at: at("11:00"))
 

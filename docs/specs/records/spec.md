@@ -882,7 +882,7 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 
 #### Scenario: a photo of a burst that is deleted, and another that gets its name
 
-- **WHEN** `匯入` holds `DSC00001.ARW`, which has the tag `分級|限制級`, and `DSC00002.ARW`, which has the rating 2, both of 1,200 bytes and last modified in the same second, a run of 10:00 moves the first to `旅行` as `海邊.ARW`, it is deleted there, a run of 11:00 moves the other to `旅行` as `海邊.ARW`, the cloud drive drops the tag file of `旅行`, and the library is brought up to date
+- **WHEN** `匯入` holds `DSC00001.ARW`, which has the tag `分級|限制級`, and `DSC00002.ARW`, which has the rating 2, both of 1,200 bytes and last modified in the same second, a run of 10:00 moves the first to `旅行` as `海邊.ARW`, `旅行` is deleted in Finder, a run of 11:00 moves the other to a new `旅行` as `海邊.ARW`, the cloud drive drops the tag file of `旅行`, and the library is brought up to date
 - **THEN** the record of `旅行/海邊.ARW` has the rating 2 and no tag
 
 #### Scenario: a volume that cuts the time of a file

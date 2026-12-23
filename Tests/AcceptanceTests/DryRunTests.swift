@@ -162,7 +162,7 @@ import Testing
             ]
         let preview = try await folder.dryRun(items)
         var library = try folder.library()
-        try library.save(makeTagList(tags: ["地點|京都", "人物|家人", "場景|沙灘"]))
+        try library.editTagList(at: at("08:30")) { try $0.addTags(["場景|沙灘"]) }
 
         let report = try await folder.organize(items)
 

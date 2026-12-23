@@ -430,8 +430,9 @@ IF a run or an undo is cut off at any moment, by a crash, a full disk, or a Mac 
 
 #### Scenario: a restricted tag that is renamed in the middle of a run
 
-- **WHEN** a library restricts `分級|限制級`, a run moves `a.jpg` and then `b.jpg` to `旅行` and gives both this tag, and the app renames the tag to `分級|R18` just before the second is moved
+- **WHEN** a library restricts `分級|限制級`, a run moves `a.jpg` and then `b.jpg` to `旅行` and gives both this tag, and the app renames the tag to `分級|R18` as soon as the first is in `旅行`
 - **THEN** `旅行/a.jpg` and `b.jpg` have the tag `分級|R18` and no other, also once the library is brought up to date, both names of the tag are restricted, and the core reports `b.jpg`, which is where it was
+- **AND** where the app renames it at the last moment before the second is moved, that photo has the same tag, in `旅行` or, reported, where it was
 
 #### Scenario: a log that cannot be written
 

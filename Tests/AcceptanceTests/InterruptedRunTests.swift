@@ -289,16 +289,19 @@ import Testing
     }
 
     /// The run has checked its plan, which names the tag as it was called then.
-    @Test func ORGANIZE_11_1_showsNoPhotoWhoseRestrictedTagTheAppRenamesMeanwhile() async throws {
+    @Test(arguments: [true, false])
+    func ORGANIZE_11_1_showsNoPhotoWhoseRestrictedTagTheAppRenamesMeanwhile(beforeItsTurn: Bool) async throws {
         let folder = try TestFolder()
         try folder.setTags(["分級|限制級"])
         try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
         try folder.photo("a.jpg", bytes: 1200)
         try folder.photo("b.jpg", bytes: 800)
-        let app = Meanwhile(before: { $0.moves("b.jpg") }) {
-            var library = try folder.library(as: iPhone)
-            try library.editTagList(at: at("10:00:30")) { try $0.rename("分級|限制級", to: "R18") }
-        }
+        let app = Meanwhile(
+            before: { beforeItsTurn ? folder.contents.contains("旅行/a.jpg") : $0.moves("b.jpg") },
+            {
+                var library = try folder.library(as: iPhone)
+                try library.editTagList(at: at("10:00:30")) { try $0.rename("分級|限制級", to: "R18") }
+            })
         let items = ["a.jpg", "b.jpg"].map {
             ["path": $0, "folder": "旅行", "tags": ["分級|限制級"]] as [String: Any]
         }
@@ -306,11 +309,12 @@ import Testing
         let report = try await folder.organize(items, onStep: { app.add($0) })
 
         #expect(app.happened)
-        #expect(report.left.map(\.photo) == ["b.jpg"])
-        let renamed = RecordValues(tags: ["分級|R18"])
+        let second = report.left.isEmpty ? "旅行/b.jpg" : "b.jpg"
+        if beforeItsTurn { #expect(report.left.map(\.photo) == ["b.jpg"]) }
         for _ in 1...2 {
-            #expect(try folder.allValues() == ["旅行/a.jpg": renamed, "b.jpg": renamed])
-            #expect(Set(folder.photoFiles.keys) == ["旅行/a.jpg", "b.jpg"])
+            let values = try folder.allValues()
+            #expect(values == ["旅行/a.jpg": RecordValues(tags: ["分級|R18"]), second: RecordValues(tags: ["分級|R18"])])
+            #expect(Set(folder.photoFiles.keys) == ["旅行/a.jpg", second])
             #expect(Set(try folder.library().rules.restrictedTags) == ["分級|限制級", "分級|R18"])
             try folder.bringUpToDate()
         }
