@@ -60,7 +60,9 @@ extension Library {
             let folder = folder.appendingPathComponent(path, isDirectory: true)
             do {
                 let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-                result[path] = try readTagFile(in: path, listing: names)
+                var tags = try readTagFile(in: path, listing: names)
+                tags.takeWithheld(of: listed.folders[path])
+                result[path] = tags
             } catch LibraryError.unreadable {
                 continue
             } catch {
