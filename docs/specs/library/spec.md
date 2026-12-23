@@ -36,7 +36,7 @@ WHEN the core opens a folder, the core SHALL treat it as a library, with the def
 
 ### Requirement: LIBRARY-35.1 A library whose own files are gone is not begun anew
 
-IF the folder of a library is not there, or settings or a tag list that an open library had, when it was opened or since, are no longer there, THEN the core SHALL refuse to open a folder that is not there, SHALL refuse whatever could write in the open library, which is to bring it up to date, to refresh it, to save its rules, its tag list, or a template, to apply a template, to change records, and to undo a change, SHALL name what is missing, SHALL write nothing once it finds this, also where it finds it only while it works, and so make neither the folder, nor `_photocase`, nor one of the two files in the place of what is gone, and SHALL leave the library with the rules and the tag list that it had.
+IF the folder of a library is not there, or settings or a tag list that an open library had, when it was opened or since, are no longer there, THEN the core SHALL refuse to open a folder that is not there, SHALL refuse whatever could write in the open library, which is to bring it up to date, to refresh it, to save its rules, its tag list, or a template, to apply a template, to change records, and to undo a change, SHALL name what is missing, SHALL write nothing once it finds this, also where it finds it only while it works, and so make neither the folder, nor `_photocase`, nor one of the two files in the place of what is gone, and SHALL leave the library with the rules and the tag list that it had by then.
 
 #### Scenario: the library's own folder is moved away
 

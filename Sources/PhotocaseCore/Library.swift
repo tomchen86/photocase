@@ -288,6 +288,12 @@ public enum LibraryError: Error, Equatable, Sendable {
     /// Another program changed the same record of a tag file after the core read it, or took the file away. The next
     /// update applies what the log holds of the change (RECORDS-37.1).
     case concurrentChange(file: String)
+    /// The settings or the tag list, which the open library had, is no longer there (LIBRARY-35.1). `file` is its path
+    /// inside the library. Where the library's folder itself is gone, the error is `CocoaError.fileReadNoSuchFile` with
+    /// the folder's path.
+    case missing(file: String)
+    /// A refresh found no photo and no video, and the last photo list has some (PHOTOLIST-36.1).
+    case foundNoPhotos
     /// The folder already has settings or a tag list, so no library is created there from a template.
     case alreadyALibrary
     /// A template's name cannot be empty, be only white space, start with `.`, or contain `/`.

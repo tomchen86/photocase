@@ -320,12 +320,17 @@ IF a change gives a rating below 0 or above 5, gives a tag whose path has a name
 
 ### Requirement: RECORDS-44.1 A package is neither a folder nor a photo
 
-WHERE a library holds a package, which is a folder that the system shows as one file, as it does a library of Photos, or, whatever the system says of it, one whose name ends, in any case, in `.photoslibrary`, `.photolibrary`, `.aplibrary`, `.lrlibrary`, `.lrdata`, `.cocatalog`, `.imovielibrary`, or `.fcpbundle`, the core SHALL take it for neither a folder nor a photo of the library, SHALL read and write nothing inside it, and SHALL leave out what a log says of a photo inside it, and nothing else of that log.
+WHERE a library holds a package, which is a folder that the system shows as one file, as it does a library of Photos, or, whatever the system says of it, one whose name ends, in any case, in `.photoslibrary`, `.photolibrary`, `.aplibrary`, `.lrlibrary`, `.lrdata`, `.cocatalog`, `.imovielibrary`, or `.fcpbundle`, the core SHALL take it for neither a folder nor a photo of the library, SHALL read and write nothing inside it, and SHALL apply a change in a log that names a photo inside it (RECORDS-18.2) to the other photos alone.
 
 #### Scenario: packages beside folders
 
 - **WHEN** a library holds `封面.jpg`, `2026.08 旅行/海邊.jpg`, `相片圖庫.photoslibrary/originals/A/1.jpg`, `旅行/手稿.rtfd/圖.jpg`, and `目錄 Previews.LRDATA/1/預覽.jpg`, each of which carries tags, and is refreshed
 - **THEN** the items are `2026.08 旅行/海邊.jpg` and `封面.jpg`, both with their first record, and in the three packages no photo was read and there is no new file
+
+#### Scenario: each of the endings
+
+- **WHEN** a library holds `a.png` and, for each of the eight endings, a photo in `一<ending>`, one in `旅行/二<ending>` with the ending in capital letters, and one in a folder whose name is the ending without its `.`, and is refreshed
+- **THEN** the items are `a.png` and the photo in the folder without the `.`, and no other
 
 #### Scenario: a record inside a package
 
