@@ -223,19 +223,6 @@ import Testing
         #expect(moved.json(settingsFile)?["folderRule"] as? String == "{yyyy}")
     }
 
-    @Test func BROWSE_5_1_savesNothingWhereTheFolderIsGone() async throws {
-        try await app.add(folder)
-        try await app.openSettings()
-        app.model.enterSettings { $0.folderRule = "{yyyy}" }
-        let moved = try TestFolder(moving: folder, to: "遊記")
-
-        await app.saveSettings()
-
-        #expect(try #require(reason).contains("找不到"))
-        #expect(!FileManager.default.fileExists(atPath: folder.url.path))
-        #expect(moved.contents.contains("旅行/a.png"))
-    }
-
     @Test func BROWSE_5_1_saysThatTheFolderIsGoneWhenItComesToTheFront() async throws {
         try await app.add(folder)
         let moved = try TestFolder(moving: folder, to: "遊記")

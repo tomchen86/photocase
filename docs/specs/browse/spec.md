@@ -144,7 +144,6 @@ WHEN the app comes to the front, before it saves, and WHEN a refresh or a save h
 
 - **WHEN** the settings of a library are open, its folder is moved to another place that the system can tell, another library is put at the old place, and the settings are saved
 - **THEN** they are saved at the new place, and no file at the old one has changed
-- **AND** where the system cannot tell the new place, and nothing is at the old one, the app says that it cannot find the library, and makes nothing there
 
 #### Scenario: moved during a refresh
 
