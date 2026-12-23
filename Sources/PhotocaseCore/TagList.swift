@@ -1,8 +1,8 @@
 import Foundation
 import Synchronization
 
-/// A library's categories and tags, and its pins. Changing a tag list changes no file: `Library.save(_:)` writes it,
-/// and a tag list carries what was renamed, moved, merged, and deleted in it, which a save applies once.
+/// A library's categories and tags, and its pins. Changing a tag list changes no file: it carries what was done to it,
+/// and `Library.save(_:)` does that once in the tag list as the file has it then.
 /// A path given to name a category or a tag finds it however its names are written (`類型|cosplay` finds
 /// `類型|Cosplay`).
 public struct TagList: Sendable {
@@ -10,7 +10,7 @@ public struct TagList: Sendable {
     var root = CategoryNode(name: "")
     /// The list of pins as it was set or read, each as it was written; nil when the library has no list of pins.
     var pinned: [TagPath]?
-    /// What was renamed, moved, merged, and deleted in this tag list, in order, since it was read or saved.
+    /// What was done to this tag list, in order, since it was read or saved.
     var changes: [TagListChange] = []
 
     /// An empty tag list.
@@ -120,7 +120,7 @@ public struct TagList: Sendable {
             update(at: index) { $0.name = name }
         }
         if oldNames != newNames {
-            record(moves)
+            record(.rename(TagListItem(found.kind, item), to: name), moves)
         } else {
             tagChanges = []
         }
@@ -162,7 +162,7 @@ public struct TagList: Sendable {
             let newTargetIndex = try categoryIndex(targetNames.isEmpty ? nil : TagPath(names: targetNames))
             update(at: newTargetIndex) { $0.categories.append(moved) }
         }
-        record(moves)
+        record(.move(TagListItem(found.kind, item), to: parent), moves)
         return TagListReport(
             sameNameElsewhere: sameName(as: name, except: TagListItem(found.kind, TagPath(names: newNames))),
             tagChanges: tagChanges
@@ -181,7 +181,8 @@ public struct TagList: Sendable {
         case (.tag(let parentIndex, let index), .tag):
             guard sourceNames != destinationNames else { return TagListReport() }
             update(at: parentIndex) { _ = $0.tags.remove(at: index) }
-            record([PathMove(from: sourceNames, to: destinationNames)])
+            record(
+                .merge(TagListItem(.tag, item), into: target), [PathMove(from: sourceNames, to: destinationNames)])
             return TagListReport(
                 tagChanges: [TagChange(from: TagPath(names: sourceNames), to: TagPath(names: destinationNames))]
             )
@@ -205,7 +206,7 @@ public struct TagList: Sendable {
                 )
             }
             self = changed
-            record(moves)
+            record(.merge(TagListItem(.category, item), into: target), moves)
             return TagListReport(tagChanges: tagChanges)
         default:
             throw TagListError.differentKinds
@@ -219,6 +220,7 @@ public struct TagList: Sendable {
         let oldNames = names(of: found)
         let moves: [PathMove]
         let tagChanges: [TagChange]
+        var held: CategoryNode?
         switch found {
         case .tag(let parentIndex, let index):
             update(at: parentIndex) { _ = $0.tags.remove(at: index) }
@@ -227,8 +229,9 @@ public struct TagList: Sendable {
         case .category(let index):
             let removed = removeCategory(at: index)
             (moves, tagChanges) = Self.subtreeMoves(of: removed, from: oldNames, to: nil)
+            held = removed
         }
-        record(moves)
+        record(.delete(TagListItem(found.kind, item), holding: held), moves)
         return TagListReport(tagChanges: tagChanges)
     }
 
@@ -236,14 +239,17 @@ public struct TagList: Sendable {
     public mutating func setPins(_ pins: [TagPath]) throws {
         var seen = Set<[String]>()
         var result: [TagPath] = []
+        var items: [TagListItem] = []
         for pin in pins {
             guard let found = find(pin) else { throw TagListError.notInTagList(pin) }
             let names = self.names(of: found)
+            items.append(TagListItem(found.kind, pin))
             if seen.insert(Names.keys(names)).inserted {
                 result.append(TagPath(names: names))
             }
         }
         pinned = result
+        record(.setPins(items))
     }
 
     /// Gives a top-level category a colour and an icon.
@@ -254,6 +260,7 @@ public struct TagList: Sendable {
         }
         root.categories[index[0]].color = style.color
         root.categories[index[0]].icon = style.icon
+        record(.setStyle(style, of: category))
     }
 }
 
@@ -268,6 +275,22 @@ struct CategoryNode: Sendable, Equatable {
     var categories: [CategoryNode] = []
     /// The fields the core does not recognize, as the file had them.
     var extras = JSONObject()
+
+    /// The first category or tag in this one, at any depth, that `known` lacks, with its names from this category down.
+    func firstItem(notIn known: CategoryNode) -> TagListItem? {
+        for tag in tags where !known.tags.contains(where: { TagList.isSameName($0, tag) }) {
+            return TagListItem(.tag, TagPath(names: [tag]))
+        }
+        for category in categories {
+            guard let same = known.categories.first(where: { TagList.isSameName($0.name, category.name) }) else {
+                return TagListItem(.category, TagPath(names: [category.name]))
+            }
+            if let inner = category.firstItem(notIn: same) {
+                return TagListItem(inner.kind, TagPath(names: [category.name] + inner.path.names))
+            }
+        }
+        return nil
+    }
 }
 
 /// Where a category or a tag is in the tree: indices into `categories`, from the top level down.
@@ -308,43 +331,103 @@ struct PathChanges {
         }
     }
 
-    func follow(_ paths: [TagPath]) -> (paths: [TagPath], followed: Bool) {
-        var followed = false
-        var result: [TagPath] = []
-        for path in paths {
-            if let to = table[path.key] {
-                followed = true
-                if let to { result.append(TagPath(names: to)) }
-            } else {
-                result.append(path)
-            }
-        }
-        return followed ? (result.distinct, true) : (paths, false)
+    /// Where a path goes: to its new path when it names a category or a tag that moved, nowhere when that was
+    /// deleted. Any other stays as it is written.
+    func follow(_ path: TagPath) -> TagPath? {
+        guard let to = table[path.key] else { return path }
+        return to.map { TagPath(names: $0) }
+    }
+
+    /// Where paths go. When one of them moved, only the earliest of those that then name the same one stays.
+    func follow(_ paths: [TagPath]) -> [TagPath] {
+        guard paths.contains(where: { table[$0.key] != nil }) else { return paths }
+        return paths.compactMap { follow($0) }.distinct
     }
 }
 
-/// One change to a tag list that the restricted tags follow, at most once, whichever library value saves it.
+/// One thing that was done to a tag list, with the paths as they were given.
+enum TagListEdit: Sendable {
+    case add(TagListItem.Kind, String, in: TagPath?)
+    case rename(TagListItem, to: String)
+    case move(TagListItem, to: TagPath?)
+    case merge(TagListItem, into: TagPath)
+    /// Of a category, with what it held then.
+    case delete(TagListItem, holding: CategoryNode?)
+    case setPins([TagListItem])
+    case setStyle(CategoryStyle, of: TagPath)
+}
+
+/// One change to a tag list, which is saved at most once, whichever library value saves it: copies share it.
 final class TagListChange: Sendable {
+    let edit: TagListEdit
+    /// What it gave a new path in the tag list that it was made in.
     let moves: [PathMove]
-    enum State {
+    /// How far a save got with it. One that was cut off goes on from the lines that it wrote in the log. `moves` are
+    /// those in the tag list of the last of these.
+    private enum State {
         case pending
-        case logged(LoggedChange)
+        case logged([LoggedChange], moves: [PathMove], inTagList: Bool)
         case applied
     }
 
     private let state = Mutex<State>(.pending)
 
-    init(moves: [PathMove]) {
+    init(_ edit: TagListEdit, moves: [PathMove]) {
+        self.edit = edit
         self.moves = moves
     }
 
-    var progress: State { state.withLock { $0 } }
-
-    func didLog(_ change: LoggedChange) {
-        state.withLock { $0 = .logged(change) }
+    var isApplied: Bool {
+        state.withLock { if case .applied = $0 { true } else { false } }
     }
 
-    func markApplied() {
+    /// The lines that saves wrote for it before they were cut off.
+    var logged: [LoggedChange] {
+        state.withLock { if case .logged(let lines, _, _) = $0 { lines } else { [] } }
+    }
+
+    var isInTagList: Bool {
+        state.withLock {
+            switch $0 {
+            case .pending: false
+            case .logged(_, _, let inTagList): inTagList
+            case .applied: true
+            }
+        }
+    }
+
+    /// Those of its moves that the lines in the log do not hold: of what came into the tag list after them.
+    func notLogged(of moves: [PathMove]) -> [PathMove] {
+        state.withLock {
+            guard case .logged(_, let logged, _) = $0 else { return moves }
+            let known = Set(logged.map { Names.keys($0.from) })
+            return moves.filter { !known.contains(Names.keys($0.from)) }
+        }
+    }
+
+    func didLog(_ line: LoggedChange, moves: [PathMove]) {
+        state.withLock { state in
+            switch state {
+            case .pending: state = .logged([line], moves: moves, inTagList: false)
+            case .logged(let lines, _, let inTagList):
+                state = .logged(lines + [line], moves: moves, inTagList: inTagList)
+            case .applied: break
+            }
+        }
+    }
+
+    /// Without a line in the log, no record follows, and nothing is left to do.
+    func didWriteTagList() {
+        state.withLock { state in
+            switch state {
+            case .pending: state = .applied
+            case .logged(let lines, let moves, _): state = .logged(lines, moves: moves, inTagList: true)
+            case .applied: break
+            }
+        }
+    }
+
+    func didWriteRecords() {
         state.withLock { $0 = .applied }
     }
 }
@@ -465,12 +548,13 @@ extension TagList {
             case .category: node.categories.append(CategoryNode(name: name))
             }
         }
+        record(.add(kind, name, in: parent))
         return TagListReport(
             sameNameElsewhere: sameName(as: name, except: TagListItem(kind, TagPath(names: parentNames + [name])))
         )
     }
 
-    /// Refuses a name that a category or a tag of `parent` already has, other than the one at `self`.
+    /// Refuses a name that a category or a tag of `parent` already has, other than the one at `location`.
     static func checkFree(
         _ name: String,
         as kind: TagListItem.Kind,
@@ -577,24 +661,60 @@ extension TagList {
         }
     }
 
-    /// Keeps a change for the restricted tags to follow, and makes the pins follow it now.
-    mutating func record(_ moves: [PathMove]) {
-        guard !moves.isEmpty else { return }
-        if let pinned {
-            self.pinned = Self.follow(pinned, moves).paths
+    /// Keeps a change for a save, and makes the pins follow it now.
+    private mutating func record(_ edit: TagListEdit, _ moves: [PathMove] = []) {
+        if let pinned, !moves.isEmpty {
+            self.pinned = PathChanges(moves).follow(pinned)
         }
-        changes.removeAll {
-            if case .applied = $0.progress { return true }
-            return false
+        if changes.first?.isApplied == true {
+            changes.removeAll(where: \.isApplied)
         }
-        changes.append(TagListChange(moves: moves))
+        changes.append(TagListChange(edit, moves: moves))
     }
 
-    /// Paths after a change: each that names a category or a tag the change moved takes its new path, those of what
-    /// was deleted go, and the others stay as written. When one followed, only the earliest of those that name the
-    /// same one stays.
-    static func follow(_ paths: [TagPath], _ moves: [PathMove]) -> (paths: [TagPath], followed: Bool) {
-        PathChanges(moves).follow(paths)
+    /// Makes a change that was made in another copy of this tag list, and returns what it gives a new path here.
+    /// Refuses one that names a category or a tag that is not here, or deletes a category that holds more than it did
+    /// there (LIBRARY-28.1).
+    mutating func redo(_ edit: TagListEdit) throws -> [PathMove] {
+        let made = changes.count
+        switch edit {
+        case .add(let kind, let name, let parent):
+            try require(.category, parent)
+            _ = try add(kind, name, in: parent)
+        case .rename(let item, let name):
+            try require(item.kind, item.path)
+            try rename(item.path, to: name)
+        case .move(let item, let parent):
+            try require(item.kind, item.path)
+            try require(.category, parent)
+            try move(item.path, to: parent)
+        case .merge(let item, let target):
+            try require(item.kind, item.path)
+            try require(item.kind, target)
+            try merge(item.path, into: target)
+        case .delete(let item, let held):
+            let found = try require(item.kind, item.path)
+            if let held, case .category(let index) = found, let unknown = node(at: index).firstItem(notIn: held) {
+                throw TagListError.holdsUnknown(
+                    TagListItem(unknown.kind, TagPath(names: names(ofCategory: index) + unknown.path.names)))
+            }
+            try delete(item.path)
+        case .setPins(let items):
+            for item in items { try require(item.kind, item.path) }
+            try setPins(items.map(\.path))
+        case .setStyle(let style, let category):
+            try require(.category, category)
+            try setStyle(style, of: category)
+        }
+        return changes.dropFirst(made).flatMap(\.moves)
+    }
+
+    /// Where a category or a tag is. One of the other kind that has its path now is not it.
+    @discardableResult
+    private func require(_ kind: TagListItem.Kind, _ path: TagPath?) throws -> Location? {
+        guard let path else { return nil }
+        guard let found = find(path), found.kind == kind else { throw TagListError.notInTagList(path) }
+        return found
     }
 
     /// Adds each category and tag of `other` that this tag list lacks, after what its parent holds, in `other`'s
@@ -763,4 +883,7 @@ public enum TagListError: Error, Equatable, Sendable {
     case notATopLevelCategory(TagPath)
     /// A tag merges only into a tag, and a category only into a category.
     case differentKinds
+    /// The category that a saved change deletes holds this category or tag, which it did not hold where the change was
+    /// made.
+    case holdsUnknown(TagListItem)
 }

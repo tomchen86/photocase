@@ -7,7 +7,8 @@ extension Library {
     /// hold at the end; any other change meanwhile needs another refresh. Where files that belong together did not all
     /// change yet, a restricted tag stays restricted until the next refresh.
     /// Where a record changes just as the refresh writes it, the refresh starts over once, and tells `progress` so.
-    /// Throws `LibraryError.notDownloaded` when the photo list is in the cloud and cannot be fetched.
+    /// Throws `LibraryError.notDownloaded` when the photo list, or another of the library's own files, is in the cloud
+    /// and cannot be fetched, also where that is so only at the end.
     @discardableResult
     public mutating func refresh(progress: (@Sendable (RefreshProgress) -> Void)? = nil) async throws -> RefreshReport {
         do {
@@ -24,6 +25,7 @@ extension Library {
         // later is kept under the size and the time that a file has here, where it still has them after it was read.
         let last = try storedPhotoList()
         let thumbnails = try Thumbnails(in: self)
+        try checkFiles()
         let logs = try DeviceLogs(in: self)
         let folders = try PhotoFolders(in: self)
         var files = KnownFiles(folders.files, last: last, thumbnails: thumbnails)
@@ -33,8 +35,8 @@ extension Library {
         let upToDate = try bringUpToDate(logs: logs, folders: folders, files: &files)
         let mains = try await read(items, files: &files, thumbnails: thumbnails, progress: progress)
 
-        let tags = tagFiles(of: files, asListed: folders)
-        readRulesAgain(after: tags, since: logs)
+        let tags = try tagFiles(of: files, asListed: folders)
+        try readRulesAgain(after: tags, since: logs)
         let list = StoredPhotoList(items: mains, files: files, tags: tags)
         if list != last { try write(list) }
         cloudDrive.removeOtherVersions(of: try metadataURL(PhotoListCache.list))
@@ -52,16 +54,19 @@ extension Library {
 
     /// The tag files as they are now, which can be minutes after the folders were listed: nobody else tells the list what
     /// the app changed meanwhile. Without those that cannot be read.
-    private func tagFiles(of files: KnownFiles, asListed listed: PhotoFolders) -> [String: TagFile] {
+    private func tagFiles(of files: KnownFiles, asListed listed: PhotoFolders) throws -> [String: TagFile] {
         var result: [String: TagFile] = [:]
         for path in files.folders.keys {
+            let folder = folder.appendingPathComponent(path, isDirectory: true)
             do {
-                let folder = folder.appendingPathComponent(path, isDirectory: true)
                 let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
                 result[path] = try readTagFile(in: path, listing: names)
             } catch LibraryError.unreadable {
                 continue
             } catch {
+                // The drive cannot fetch the file just now, and somebody can have hidden a photo in it meanwhile.
+                let file = folder.appendingPathComponent(TagFile.name).path
+                if FileManager.default.fileExists(atPath: file) { throw error }
                 // The folder was just moved, or the drive took the file away. Without its records, a photo would lose
                 // its restricted tags until the next refresh.
                 result[path] = listed.folders[path]?.tags
@@ -71,36 +76,37 @@ extension Library {
     }
 
     /// Takes the rules and the tag list as the files hold them now, so that they are not older than `tags`, which were
-    /// just read. What is not there or cannot be read stays as it was.
+    /// just read. What is not there or is damaged stays as it was. A file that the drive cannot fetch ends the refresh,
+    /// as at its start: it may be the only one that says that a tag in `tags` is restricted.
     ///
     /// A tag that was restricted stays so unless a log says that it no longer is: the drive can have put older settings
-    /// here. One that a change meanwhile takes from the restricted tags and from records is restricted while a record
-    /// still has it. A rename writes the log, then the settings, and then the tag files, so that `tags` can still have
-    /// the old name where this library already has the new one alone.
-    private mutating func readRulesAgain(after tags: [String: TagFile], since before: DeviceLogs) {
-        var restricted = rules.restrictedTags
-        let known = Set(before.lines.map(\.id))
-        let logs = (try? DeviceLogs(in: self))?.lines ?? []
-        var stated: [TagPath] = []
-        if let object = try? readObject(Self.settingsFile), let now = try? Settings(json: object) {
-            rules = now.rules
-            stated = now.rules.restrictedTags
-        }
-        if let object = try? readObject(Self.tagListFile), let now = try? TagList(json: object) { tagList = now }
+    /// here. A tag that a record still has, and that lines since `before` gave another name, is restricted while that
+    /// name is: the tag file of another device can come after its log.
+    private mutating func readRulesAgain(after tags: [String: TagFile], since before: DeviceLogs) throws {
+        let last = rules.restrictedTags
+        if let now = try valueNow(in: Self.tagListFile, TagList.init) { tagList = now }
+        if let now = try valueNow(in: Self.settingsFile, Settings.init) { rules = now.rules }
+        rules.restrictedTags += last.without(rules.restrictedTags)
+        let logs = try before.current(in: self)
+        rules.restrictedTags = rules.restrictedTags(after: logs)
 
-        lazy var used = Set(
-            tags.values.flatMap { file in file.names.flatMap { file[$0]?.record.values.tags ?? [] } }.map(\.key))
-        let changes = logs.compactMap { line in line.restrictedTags.map { (line, $0) } }
-        for (line, change) in changes.sorted(by: { $0.1.changed < $1.1.changed }) {
-            let isUnderWay = !known.contains(line.id) && !line.records.isEmpty
-            let removed = Set(change.removed.map(\.key))
-            restricted.removeAll { removed.contains($0.key) }
-            if isUnderWay {
-                restricted += change.removed.filter { tag in used.contains { $0.starts(with: tag.key) } }
-            }
-            restricted += change.added
+        let since = logs.since(before)
+        let (names, restricted) = (TagNames(since), TagSet(rules.restrictedTags))
+        let older = since.lines.flatMap(\.tagChanges).map(\.from).distinct.filter { tag in
+            !restricted.covers(tag) && names.replacements(of: tag).contains(where: restricted.covers)
         }
-        rules.restrictedTags = (stated + restricted).distinct
+        guard !older.isEmpty else { return }
+        let left = TagSet(tags.values.flatMap { file in file.names.flatMap { file[$0]?.record.values.tags ?? [] } })
+        rules.restrictedTags += older.filter(left.contains)
+    }
+
+    /// What a library file holds now, or nil where it is not there or is damaged.
+    private func valueNow<Value>(in file: String, _ value: (JSONObject) throws -> Value) throws -> Value? {
+        do {
+            return try readObject(file).map { object in try Self.parse(file) { try value(object) } }
+        } catch LibraryError.unreadable {
+            return nil
+        }
     }
 
     /// Finds the main file of each item, and reads what is not known yet, a few files at a time.

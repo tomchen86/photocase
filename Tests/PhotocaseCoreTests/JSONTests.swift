@@ -33,6 +33,39 @@ import Testing
         }
     }
 
+    @Test(arguments: [(#""\u0041\u7d1a""#, "A級"), (#""\ud83d\uDE00""#, "😀")])
+    func readsEscapedCharacters(text: String, expected: String) throws {
+        #expect(try JSONValue.parse(text) == .string(expected))
+    }
+
+    @Test(arguments: [#""\ud83d""#, #""\ud83dx""#, #""\ud83d\u0041""#, #""\ude00""#, #""\u12""#])
+    func refusesHalfACharacter(text: String) {
+        #expect(throws: JSONSyntaxError.self) {
+            try JSONValue.parse(text)
+        }
+    }
+
+    /// 2026-12-20T09:00:00Z, with 120 milliseconds where the text says so.
+    @Test(arguments: [
+        ("2026-12-20T09:00:00Z", 0), ("2026-12-20T09:00:00.12Z", 120), ("2026-12-20T09:00:00.1201Z", 120),
+        ("2026-12-20T17:00:00+08:00", 0), ("2026-12-20T04:30:00.120-0430", 120),
+    ])
+    func readsATimeInEachForm(text: String, milliseconds: Int) throws {
+        let time = try JSONValue.string(text).date()
+        #expect(Int((time.timeIntervalSince1970 * 1000).rounded()) == 1_797_757_200_000 + milliseconds)
+    }
+
+    @Test(arguments: [
+        "", "2026-12-20", "2026-12-20T09:00:00", "2026-12-20 09:00:00Z", "2026-12-20T09:00:00.Z",
+        "2026-12-20T09:00:00Z ",
+        "2026-12-20T09:00:00z", "2026-12-20T9:00:00Z", "2026-12-20T09:00:00+8:00", "2026-12-20T09:00:00+08",
+        "2026-12-20T09:00:00+08:0", "2026-12-20T09:00:00.12", "20261220T090000Z", "2026-12-２0T09:00:00Z",
+        "2026-12-20T09:00:00\u{301}Z", "2026-13-20T09:00:00Z",
+    ])
+    func refusesWhatIsNoTime(text: String) {
+        #expect(throws: (any Error).self) { try JSONValue.string(text).date() }
+    }
+
     @Test func keepsTheOrderOfKeysAndTheTextOfNumbers() throws {
         let value = try JSONValue.parse(#"{"z": 1.50, "a": 2, "m": 3e2}"#)
         guard case .object(let object) = value else {

@@ -105,6 +105,15 @@ import Testing
         #expect(try library.templateNames() == ["旅行"])
     }
 
+    @Test func LIBRARY_2_1_countsNoFileWhoseNameNoTemplateCanHave() throws {
+        try folder.write(#"{"tagList": {}, "rules": {}}"#, to: "_photocase/templates/旅行.json")
+        try folder.write(#"{"tagList": {}, "rules": {}}"#, to: "_photocase/templates/   .json")
+
+        let library = try Library.open(folder.url)
+
+        #expect(try library.templateNames() == ["旅行"])
+    }
+
     // MARK: - Fields the core does not recognize
 
     @Test func LIBRARY_3_1_keepsUnrecognizedFieldsInTheSettings() throws {

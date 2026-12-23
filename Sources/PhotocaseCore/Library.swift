@@ -39,10 +39,9 @@ public struct Library: Sendable {
         // Without a device, records can be read and the library brought up to date, but not edited.
         var library = Library(
             folder: folder, rules: .defaults, tagList: TagList(), device: device, cloudDrive: cloudDrive)
+        // In this order, what is restricted is never older than the names, also while somebody renames a tag.
+        library.tagList = try library.readTagList()
         library.rules = try Settings(in: library).rules
-        if let object = try library.readObject(tagListFile) {
-            library.tagList = try parse(tagListFile) { try TagList(json: object) }
-        }
         return library
     }
 
@@ -55,111 +54,129 @@ public struct Library: Sendable {
         var settings = JSONObject()
         template.rules.write(into: &settings)
         try library.write(.object(settings), to: settingsFile)
-        try library.write(.object(library.tagList.json(forTemplate: false)), to: tagListFile)
+        try library.write(.object(library.tagList.json), to: tagListFile)
         return library
     }
 
-    /// Changes the organizing rules and writes the settings. Where a device changes the restricted tags, the change
-    /// goes to its log first, with `time` as the time of the change (LIBRARY-22.1).
+    /// Changes, in the settings as they are now, the organizing rules in which `rules` differ from those that this
+    /// library has, and writes nothing where they do not differ. Of the restricted tags it adds and takes off those in
+    /// which the two differ. This library then has the rules that the settings hold. Where a device changes the
+    /// restricted tags, the change goes to its log first, with `time` as the time of the change (LIBRARY-22.2).
     public mutating func save(_ rules: OrganizingRules, at time: Date = Date()) throws {
-        // A device logs changes to the restricted tags before writing the settings.
-        guard rules != self.rules else { return }
-        var settings = try Settings(in: self)
-        if device != nil, rules.restrictedTags != self.rules.restrictedTags {
-            let logs = try DeviceLogs(in: self)
-            let delta = settings.change(from: self.rules.restrictedTags, to: rules.restrictedTags, logs: logs, at: time)
-            try log([], restrictions: delta, at: time)
-        }
-        rules.write(into: &settings.object)
-        try write(.object(settings.object), to: Self.settingsFile)
-        self.rules = rules
+        try save(rules, changedFrom: self.rules, at: time)
     }
 
-    /// Changes the tag list and writes it. The restricted tags in the settings follow each category and tag that was
-    /// renamed, moved, merged, or deleted in `tagList`, and the settings are written when one of them changed. A
-    /// change follows once, at the first save after it, whichever `Library` value of the folder saves it: a later
-    /// save does not apply it again, through this value or another, whether it saves the value saved before, changed
-    /// further, or one read from `tagList` since. The records follow the same changes (RECORDS-26.1, RECORDS-27.1),
-    /// with `time` as the time of the change.
+    private mutating func save(_ rules: OrganizingRules, changedFrom old: OrganizingRules, at time: Date) throws {
+        try holding(Self.settingsFile) {
+            var settings = try Settings(in: self)
+            let file = settings.object
+            try settings.change(from: old, to: rules)
+            let added = rules.restrictedTags.distinct.without(old.restrictedTags)
+            let removed = old.restrictedTags.distinct.without(rules.restrictedTags)
+            if !added.isEmpty || !removed.isEmpty {
+                let logs = try device.map { _ in try DeviceLogs(in: self) }
+                let changed = logs.map { settings.nextChange(after: $0, at: time) }
+                let kept = settings.restrictedTags.without(removed)
+                settings.restrict(kept + added.without(kept), changed: changed)
+                if let logs, let changed {
+                    // Where a name of a tag is taken off, the log says which of its other names stay (LIBRARY-33.1).
+                    let staying = settings.restrictedTags + rules.restrictedTags + logs.restrictedTags.restricted
+                    let stated = TagNames(logs).naming(removed, among: staying.without(removed))
+                    let change = LoggedRestrictedTags(
+                        changed: changed, added: (added + stated).distinct, removed: removed)
+                    try log([], restrictions: change, at: time)
+                }
+            }
+            if settings.object != file { try write(settings) }
+            self.rules = settings.rules
+        }
+    }
+
+    /// Does what was done to `tagList` in the tag list as its file holds it now, and writes that. Each change is saved
+    /// once, at the first save after it, through any library value: a later save does not make it again, whether it
+    /// saves the value saved before, changed further, or one read from `tagList` since. Refuses all of them, with a
+    /// `TagListError`, where one does not fit the file any more (LIBRARY-28.1).
+    ///
+    /// The new path of a restricted category or tag is restricted beside the old one (LIBRARY-17.3, LIBRARY-24.1), and
+    /// the records follow the tags (RECORDS-26.1, RECORDS-27.1), with `time` as the time of the change.
     @discardableResult
     public mutating func save(_ tagList: TagList, at time: Date = Date()) throws -> TagListSaveReport {
-        // The same pending changes follow through to records and restrictions once, even when several copies
-        // of a tag list are saved. Both parts of the save share a single log line.
-        var pending: [TagListChange] = []
-        var interrupted: [TagListChange] = []
-        var committed: [String: LoggedChange] = [:]
-        for edit in tagList.changes {
-            switch edit.progress {
-            case .pending: pending.append(edit)
-            case .logged(let change):
-                interrupted.append(edit)
-                committed[change.id] = change
-            case .applied: continue
+        try holding(Self.tagListFile) {
+            let changes = tagList.changes.filter { !$0.isApplied }
+            // An earlier save that was cut off after it wrote its line in the log is finished from that line.
+            let unfinished = changes.flatMap(\.logged)
+            let file = try readTagList()
+            var saved = file
+            var made: [(change: TagListChange, moves: [PathMove])] = []
+            do {
+                for change in changes where !change.isInTagList {
+                    made.append((change, try saved.redo(change.edit)))
+                }
+            } catch let refusal as TagListError {
+                do { rules = try Settings(in: self).rules } catch LibraryError.unreadable {}
+                self.tagList = file
+                throw refusal
             }
-        }
-        let retryPhotos = Set(committed.values.flatMap(\.records).map(\.photo))
-        let retrySettings = committed.values.contains { $0.restrictedTags != nil }
-        if retrySettings {
-            var current = try Settings(in: self)
-            if try current.replay(DeviceLogs(in: self).restrictions) {
-                try write(.object(current.object), to: Self.settingsFile)
-            }
-            rules = try Settings(in: self).rules
-        }
-        let restricted = pending.reduce(rules.restrictedTags) { TagList.follow($0, $1.moves).paths }
-        let tagMoves = pending.map { $0.moves.filter { !$0.isCategory } }.filter { !$0.isEmpty }
-        let needsSettings = restricted != rules.restrictedTags
-        let needFolders = !tagMoves.isEmpty || !retryPhotos.isEmpty
-        let snapshot = needFolders ? try PhotoFolders(in: self) : nil
-        var settings = needsSettings ? try Settings(in: self) : nil
-        var entries: [LoggedRecord] = []
-        var delta: LoggedRestrictedTags?
-        if snapshot != nil || (needsSettings && device != nil) {
-            let logs = try DeviceLogs(in: self)
-            if let snapshot {
-                if !retryPhotos.isEmpty { snapshot.replay(logs, only: retryPhotos) }
-                entries = try snapshot.followTags(tagMoves, logs: logs, at: time)
-            }
-            if device != nil {
-                delta = settings?.change(from: rules.restrictedTags, to: restricted, logs: logs, at: time)
-            }
-        }
+            saved.changes = []
 
-        var saved = tagList
-        saved.changes = []
-        let change = try log(entries, restrictions: delta, at: time)
-        if let change {
-            for edit in pending { edit.didLog(change) }
+            var line: LoggedChange?
+            var folders: PhotoFolders?
+            var followed: [FollowedRecord] = []
+            if made.contains(where: { !$0.moves.isEmpty }) || !unfinished.isEmpty {
+                let logs = try DeviceLogs(in: self)
+                let photos = Set(unfinished.flatMap(\.records).map(\.photo))
+                if !photos.isEmpty || made.contains(where: { $0.moves.contains { !$0.isCategory } }) {
+                    let snapshot = try PhotoFolders(in: self)
+                    let history = RecordHistory(logs)
+                    snapshot.replay(history, only: photos)
+                    followed = try snapshot.followTags(made, history: history, at: time)
+                    folders = snapshot
+                }
+                // First the log, then what hides photos, and the records last (LIBRARY-26.1).
+                try holding(Self.settingsFile) {
+                    let logs = try logs.current(in: self)
+                    var settings = try Settings(in: self)
+                    let file = settings.object
+                    let restrictions = settings.follow(
+                        saved.following(made, restricted: restrictedTags(in: settings, logs)),
+                        finishing: unfinished, logs, at: device.map { _ in time })
+                    line = try log(
+                        followed.map(\.entry), tagChanges: followed.flatMap(\.tagChanges).distinct,
+                        restrictions: restrictions, at: time)
+                    if let line { for (change, moves) in made { change.didLog(line, moves: moves) } }
+                    if settings.object != file { try write(settings) }
+                    rules = settings.rules
+                }
+            } else {
+                try addRestrictedTagsOfSettings()
+            }
+            try write(saved, over: file)
+            for change in changes { change.didWriteTagList() }
+            try folders?.writeChanges(in: self)
+            for change in changes { change.didWriteRecords() }
+            return TagListSaveReport(
+                change: followed.isEmpty ? unfinished.last { !$0.records.isEmpty } : line,
+                unreadable: folders?.unreadable ?? [])
         }
-        try writeTagListIfChanged(saved)
-        if var settings {
-            OrganizingRules.writeRestrictedTags(restricted, into: &settings.object)
-            try write(.object(settings.object), to: Self.settingsFile)
-            rules.restrictedTags = restricted
-        }
-        try snapshot?.writeChanges(in: self)
-        for edit in pending + interrupted { edit.markApplied() }
-        self.tagList = saved
-        return TagListSaveReport(change: entries.isEmpty ? nil : change, unreadable: snapshot?.unreadable ?? [])
     }
 
-    /// The names of the templates saved in this library.
+    /// The names of the templates saved in this library. Reports their folder as unreadable where it is there and
+    /// cannot be read.
     public func templateNames() throws -> [String] {
         let templates = try metadataURL(Self.templatesFolder)
-        guard
-            let files = try? FileManager.default.contentsOfDirectory(
-                at: templates,
-                includingPropertiesForKeys: [.isRegularFileKey]
-            )
-        else { return [] }
+        guard FileManager.default.fileExists(atPath: templates.path) else { return [] }
+        let files = try Self.parse(Self.templatesFolder) {
+            try FileManager.default.contentsOfDirectory(
+                at: templates, includingPropertiesForKeys: [.isRegularFileKey])
+        }
         return
             files
             .filter { file in
-                let name = file.lastPathComponent
                 let isFile = (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
-                return isFile && name.hasSuffix(".json") && !name.hasPrefix(".")
+                return isFile && file.lastPathComponent.hasSuffix(".json")
             }
             .map { String($0.lastPathComponent.dropLast(".json".count)) }
+            .filter(Self.isTemplateName)
             .sorted()
     }
 
@@ -175,24 +192,39 @@ public struct Library: Sendable {
     public func saveAsTemplate(named name: String) throws {
         guard Self.isTemplateName(name) else { throw LibraryError.invalidTemplateName(name) }
         let file = Self.templateFile(name)
-        var object = JSONObject()
-        if let existing = try readObject(file) {
-            _ = try Self.parse(file) { try Template(name: name, json: existing) }
-            object = existing
+        try holding(file) {
+            var object = JSONObject()
+            if let existing = try readObject(file) {
+                _ = try Self.parse(file) { try Template(name: name, json: existing) }
+                object = existing
+            }
+            Template(name: name, tagList: tagList, rules: rules).write(into: &object)
+            try write(.object(object), to: file)
         }
-        Template(name: name, tagList: tagList.forTemplate, rules: rules).write(into: &object)
-        try write(.object(object), to: file)
     }
 
-    /// Adds the template's categories and tags that this library lacks, and replaces the organizing rules only when
-    /// `replacingRules` is true. Writes what it changed.
+    /// Adds the template's categories and tags that the library's tag list lacks, and replaces the organizing rules only
+    /// when `replacingRules` is true. A restricted tag that this library does not know yet stays (LIBRARY-27.1). Writes
+    /// what it changed.
     public mutating func apply(_ template: Template, replacingRules: Bool) throws {
-        var applied = tagList
-        try applied.addMissing(from: template.tagList)
-        try writeTagListIfChanged(applied)
-        tagList = applied
-        if replacingRules {
-            try save(template.rules)
+        try holding(Self.tagListFile) {
+            let file = try readTagList()
+            var applied = file
+            try applied.addMissing(from: template.tagList.forTemplate)
+            if replacingRules {
+                try holding(Self.settingsFile) {
+                    // Each rule becomes the template's, also one that only the file has different. A tag that it
+                    // restricts is added, also where this library has it, when the settings lack it or a log ended it.
+                    var old = try Settings(in: self).rules
+                    let ended = try device.map { _ in try DeviceLogs(in: self).restrictedTags.ended } ?? []
+                    let missing = template.rules.restrictedTags.without(old.restrictedTags.without(ended))
+                    old.restrictedTags = rules.restrictedTags.without(missing)
+                    try save(template.rules, changedFrom: old, at: Date())
+                }
+            } else {
+                try addRestrictedTagsOfSettings()
+            }
+            try write(applied, over: file)
         }
     }
 
@@ -220,28 +252,41 @@ public struct Library: Sendable {
         }
     }
 
-    /// Writes the tag list, unless it holds what the library's tag list file already holds, or there is no such
-    /// file and the tag list is empty.
-    private func writeTagListIfChanged(_ newTagList: TagList) throws {
-        let text = JSONValue.object(newTagList.json(forTemplate: false)).text
-        let unchanged =
-            Self.exists(Self.tagListFile, in: folder)
-            ? text == JSONValue.object(tagList.json(forTemplate: false)).text
-            : text == JSONValue.object(TagList().json(forTemplate: false)).text
-        guard !unchanged else { return }
-        try write(.object(newTagList.json(forTemplate: false)), to: Self.tagListFile)
+    /// The tag list as its file holds it now: an empty one where there is no file.
+    func readTagList() throws -> TagList {
+        guard let object = try readObject(Self.tagListFile) else { return TagList() }
+        return try Self.parse(Self.tagListFile) { try TagList(json: object) }
+    }
+
+    /// Before this library gets the tag list that a file holds: a name that is new to it can be one that another library
+    /// gave a restricted tag. Settings that cannot be read add nothing, so a new tag is still saved beside them.
+    private mutating func addRestrictedTagsOfSettings() throws {
+        do {
+            rules.restrictedTags += try Settings(in: self).restrictedTags.without(rules.restrictedTags)
+        } catch LibraryError.unreadable {}
+    }
+
+    /// Replaces the tag list that `file` was read from, where the two differ. This library then has it.
+    mutating func write(_ tagList: TagList, over file: TagList) throws {
+        let json = JSONValue.object(tagList.json)
+        if json.text != JSONValue.object(file.json).text {
+            try write(json, to: Self.tagListFile)
+        }
+        self.tagList = tagList
     }
 }
 
-/// Why the core could not read or write a library's own files.
+/// Why the core could not read or write a library's own files. Where the system did not let it, the system's own error
+/// goes through, such as `CocoaError.fileLocking` for a file that another program did not give back.
 public enum LibraryError: Error, Equatable, Sendable {
     /// A file is not valid JSON, holds a value of another kind than expected, or holds a tag list that breaks the
     /// rules for names. `file` is its path inside the library, such as `_photocase/settings.json`.
     /// This also covers a path through a link or a metadata file that is not a regular file.
     case unreadable(file: String)
-    /// A library file was missing during a coordinated read.
-    case notDownloaded(file: String)
-    /// The tag file disappeared or another writer changed the same record before the write.
+    /// A library file is not downloaded and reading it failed, with the error that the system gave (LIBRARY-31.1).
+    case notDownloaded(file: String, error: NSError? = nil)
+    /// Another program changed the same record of a tag file after the core read it, or took the file away. The next
+    /// update applies what the log holds of the change (RECORDS-37.1).
     case concurrentChange(file: String)
     /// The folder already has settings or a tag list, so no library is created there from a template.
     case alreadyALibrary
