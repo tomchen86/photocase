@@ -121,15 +121,14 @@ import SwiftUI
 
     /// What stands above a part.
     func head(of index: Int) -> some View {
-        let height = parts.indices.contains(index) ? placing.plan.parts[index].headHeight : 0
-        return Magnified(magnification: magnification, size: CGSize(width: placing.plan.width, height: height)) {
+        Magnified(magnification: magnification) {
             if parts.indices.contains(index) {
                 switch parts[index] {
                 case .places(let title?, _), .title(let title): GridTitle(text: title)
                 case .places: EmptyView()
                 case .note(let text): GridNote(text: text)
                 case .photos(let section):
-                    if let label = section.label { GridLabel(label: label, edge: layout.edge) }
+                    if let label = section.label { GridLabel(label: label) }
                 }
             }
         }
@@ -137,7 +136,7 @@ import SwiftUI
 
     /// A folder, a category, or a tag above the photos.
     func tile(at place: IndexPath) -> some View {
-        Magnified(magnification: magnification, size: planned(place).size) {
+        Magnified(magnification: magnification) {
             if case .places(_, let rows) = parts[place.section] {
                 PlaceTile(model: model, row: rows[place.item])
             }
@@ -168,7 +167,7 @@ import SwiftUI
                 if longest.map({ $0.length < label.length }) ?? true { longest = label }
             }
         }
-        if let longest { texts.label = height(GridLabel(label: longest, edge: layout.edge)) }
+        if let longest { texts.label = height(GridLabel(label: longest)) }
         return texts
     }
 
@@ -322,6 +321,7 @@ import SwiftUI
     /// Goes to the size at once.
     func endZoom() {
         glide = nil
+        removeGhost()
         guard let zoom else { return }
         self.zoom = nil
         view.layOutNow()

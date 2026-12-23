@@ -85,16 +85,18 @@ import SwiftUI
     var scale: CGFloat = 1
 }
 
-/// A text or a place of the grid in its own size, drawn as much larger as everything else.
+/// A text or a place of the grid, drawn as much larger as everything else. It gets its place already so much larger.
 struct Magnified<Content: View>: View {
     let magnification: Magnification
-    let size: CGSize
     @ViewBuilder let content: Content
 
     var body: some View {
-        Color.clear.overlay(alignment: .topLeading) {
+        GeometryReader { place in
             content
-                .frame(width: size.width, height: size.height, alignment: .topLeading)
+                .frame(
+                    width: place.size.width / magnification.scale, height: place.size.height / magnification.scale,
+                    alignment: .topLeading
+                )
                 .scaleEffect(magnification.scale, anchor: .topLeading)
         }
     }

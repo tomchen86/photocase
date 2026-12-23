@@ -4,8 +4,6 @@ import SwiftUI
 /// The label of a section, which stays at the top while its photos are scrolled.
 struct GridLabel: View {
     let label: GridSection.Label
-    /// Of the grid.
-    let edge: Double
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -15,7 +13,7 @@ struct GridLabel: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .glassEffect()
-        .padding(EdgeInsets(top: 10, leading: max(8, edge), bottom: 6, trailing: 8))
+        .padding(EdgeInsets(top: 10, leading: 12, bottom: 6, trailing: 12))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
