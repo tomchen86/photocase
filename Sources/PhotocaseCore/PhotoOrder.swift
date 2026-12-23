@@ -46,11 +46,16 @@ extension [PhotoItem] {
     /// the order, rather than sort what each search finds. Items that are in the order already take much less time.
     /// - Parameter locale: The language whose order names follow, the person's own unless given.
     public func sorted(in order: PhotoOrder, locale: Locale = .current) -> [PhotoItem] {
+        indices(in: order, locale: locale).map { self[$0] }
+    }
+
+    /// The places of the items in the list, in an order.
+    package func indices(in order: PhotoOrder, locale: Locale) -> [Int] {
         switch order.key {
         case .taken:
             let items = ascending(locale, by: { $0.taken?.time.number ?? .max })
             // Those without a date are last in both directions.
-            let end = items.firstIndex { $0.taken == nil } ?? items.count
+            let end = items.firstIndex { self[$0].taken == nil } ?? items.count
             return order.ascending ? items : items[..<end].reversed() + items[end...].reversed()
         case .filename:
             let items = ascending(locale)
@@ -79,8 +84,13 @@ extension [PhotoItem] {
 
     /// The items sorted by date taken, in groups of a year, a month, or a day.
     public func grouped(by period: DatePeriod, ascending: Bool, locale: Locale = .current) -> [DateGroup] {
+        sorted(in: PhotoOrder(.taken, ascending: ascending), locale: locale).divided(by: period)
+    }
+
+    /// The items, which are sorted by date taken already, in the same groups.
+    package func divided(by period: DatePeriod) -> [DateGroup] {
         var groups: [DateGroup] = []
-        for item in sorted(in: PhotoOrder(.taken, ascending: ascending), locale: locale) {
+        for item in self {
             let time = item.taken?.time
             let month = period == .year ? nil : time?.month
             let day = period == .day ? time?.day : nil
@@ -93,41 +103,64 @@ extension [PhotoItem] {
         return groups
     }
 
-    /// The items by a number, then by a name, then by their filenames and their folders, with names in the order that the
-    /// Finder has.
+    /// The places of the items by a number, then by a name, then by their filenames and their folders, with names in the
+    /// order that the Finder has.
     private func ascending(
         _ locale: Locale, by number: (PhotoItem) -> Int = { _ in 0 }, name: (PhotoItem) -> String = \.photo.filename
-    ) -> [PhotoItem] {
-        let language = locale as CFLocale
-        // The system's own strings take less than half the time to compare that Swift's do.
-        func systemString(_ text: String) -> CFString {
-            let characters = [UInt16](text.utf16)
-            return CFStringCreateWithCharacters(nil, characters, characters.count)
-        }
-        func compare(_ one: CFString, _ other: CFString) -> CFComparisonResult {
-            // As `localizedStandardCompare` does, which takes no language.
-            CFStringCompareWithOptionsAndLocale(
-                one, other, CFRange(location: 0, length: CFStringGetLength(one)),
-                [
-                    .compareCaseInsensitive, .compareNumerically, .compareWidthInsensitive, .compareForcedOrdering,
-                    .compareLocalized, .compareNonliteral,
-                ], language)
-        }
+    ) -> [Int] {
+        let finder = FinderOrder(locale)
         let rows = indices.map { index in
-            (index: index, number: number(self[index]), name: systemString(name(self[index])))
+            (index: index, number: number(self[index]), name: finder.systemString(name(self[index])))
         }
         return rows.sorted { one, other in
             if one.number != other.number { return one.number < other.number }
-            var result = compare(one.name, other.name)
+            var result = finder.compare(one.name, other.name)
             if result == .compareEqualTo {
                 let (photo, otherPhoto) = (self[one.index].photo, self[other.index].photo)
-                result = compare(systemString(photo.filename), systemString(otherPhoto.filename))
-                if result == .compareEqualTo {
-                    result = compare(systemString(photo.folder), systemString(otherPhoto.folder))
-                }
+                result = finder.compare(photo.filename, otherPhoto.filename)
+                if result == .compareEqualTo { result = finder.compare(photo.folder, otherPhoto.folder) }
             }
             return result == .compareLessThan
-        }.map { self[$0.index] }
+        }.map(\.index)
+    }
+}
+
+/// The order that the Finder has for names in a language.
+private struct FinderOrder {
+    private let language: CFLocale
+
+    init(_ locale: Locale) {
+        language = locale as CFLocale
+    }
+
+    /// The system's own strings take less than half the time to compare that Swift's do.
+    func systemString(_ text: String) -> CFString {
+        let characters = [UInt16](text.utf16)
+        return CFStringCreateWithCharacters(nil, characters, characters.count)
+    }
+
+    func compare(_ one: CFString, _ other: CFString) -> CFComparisonResult {
+        // As `localizedStandardCompare` does, which takes no language.
+        CFStringCompareWithOptionsAndLocale(
+            one, other, CFRange(location: 0, length: CFStringGetLength(one)),
+            [
+                .compareCaseInsensitive, .compareNumerically, .compareWidthInsensitive, .compareForcedOrdering,
+                .compareLocalized, .compareNonliteral,
+            ], language)
+    }
+
+    func compare(_ one: String, _ other: String) -> CFComparisonResult {
+        compare(systemString(one), systemString(other))
+    }
+}
+
+extension Sequence {
+    /// The elements by their names, in the order that the Finder has in a language.
+    package func inFinderOrder(_ locale: Locale, of name: (Element) -> String) -> [Element] {
+        let finder = FinderOrder(locale)
+        return map { (name: finder.systemString(name($0)), element: $0) }
+            .sorted { finder.compare($0.name, $1.name) == .compareLessThan }
+            .map(\.element)
     }
 }
 

@@ -47,9 +47,7 @@ public struct Library: Sendable {
 
     /// Creates a library in a folder from a template.
     public static func create(in folder: URL, from template: Template) throws -> Library {
-        guard !exists(settingsFile, in: folder), !exists(tagListFile, in: folder) else {
-            throw LibraryError.alreadyALibrary
-        }
+        guard !isLibrary(folder) else { throw LibraryError.alreadyALibrary }
         let library = Library(folder: folder, rules: template.rules, tagList: template.tagList.forTemplate)
         var settings = JSONObject()
         template.rules.write(into: &settings)
@@ -66,7 +64,10 @@ public struct Library: Sendable {
         try save(rules, changedFrom: self.rules, at: time)
     }
 
-    private mutating func save(_ rules: OrganizingRules, changedFrom old: OrganizingRules, at time: Date) throws {
+    /// Does the same with the rules in which `rules` differ from `old`, whatever this library has.
+    package mutating func save(_ rules: OrganizingRules, changedFrom old: OrganizingRules, at time: Date = Date())
+        throws
+    {
         try holding(Self.settingsFile) {
             var settings = try Settings(in: self)
             let file = settings.object
@@ -237,6 +238,31 @@ public struct Library: Sendable {
     /// Whether a name can be a template's file name.
     private static func isTemplateName(_ name: String) -> Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !name.hasPrefix(".") && !name.contains("/")
+    }
+
+    /// Whether a folder has settings or a tag list.
+    package static func isLibrary(_ folder: URL) -> Bool {
+        exists(settingsFile, in: folder) || exists(tagListFile, in: folder)
+    }
+
+    /// Whether a folder holds something that only a library has: a folder for the library's own files, or, at any
+    /// depth, a tag file.
+    package static func hasPartOfALibrary(_ folder: URL) -> Bool {
+        if exists(ownFolder, in: folder) { return true }
+        let files = FileManager.default.enumerator(
+            at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        return files?.contains { ($0 as? URL)?.lastPathComponent == TagFile.name } ?? false
+    }
+
+    /// Whether a path in a library is its folder for its own files, or in there.
+    package static func isOwnFile(_ path: String) -> Bool {
+        path.split(separator: "/").first.map(isOwnFolder) ?? false
+    }
+
+    /// The folder whose tag file a path in a library is, or nil for another file.
+    package static func folder(ofTagFile path: String) -> String? {
+        let file = PhotoPath(path)
+        return file.filename == TagFile.name ? file.folder : nil
     }
 
     private static func exists(_ file: String, in folder: URL) -> Bool {
