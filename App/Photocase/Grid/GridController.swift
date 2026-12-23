@@ -80,7 +80,8 @@ import SwiftUI
         }
         let before = self.layout
         self.layout = layout
-        if hasOtherPhotos {
+        // The texts begin elsewhere where the photos do.
+        if hasOtherPhotos || layout.edge != before.edge {
             if !isOtherSize { removeGhost() }
             view.reloadData()
         }
@@ -126,11 +127,11 @@ import SwiftUI
         Magnified(magnification: magnification) {
             if parts.indices.contains(index) {
                 switch parts[index] {
-                case .places(let title?, _), .title(let title): GridTitle(text: title)
+                case .places(let title?, _), .title(let title): GridTitle(text: title, margin: layout.margin)
                 case .places: EmptyView()
                 case .note(let text): GridNote(text: text)
                 case .photos(let section):
-                    if let label = section.label { GridLabel(label: label) }
+                    if let label = section.label { GridLabel(label: label, margin: layout.margin) }
                 }
             }
         }
@@ -160,16 +161,16 @@ import SwiftUI
         for part in parts {
             switch part {
             case .places(let title, _):
-                texts.title = title.map { height(GridTitle(text: $0)) } ?? 0
+                texts.title = title.map { height(GridTitle(text: $0, margin: layout.margin)) } ?? 0
                 texts.place = height(PlaceTile.Caption(title: "旅", count: 1), in: 150)
-            case .title(let title): texts.title = height(GridTitle(text: title))
+            case .title(let title): texts.title = height(GridTitle(text: title, margin: layout.margin))
             case .note(let text): texts.note = height(GridNote(text: text))
             case .photos(let section):
                 guard let label = section.label else { continue }
                 if longest.map({ $0.length < label.length }) ?? true { longest = label }
             }
         }
-        if let longest { texts.label = height(GridLabel(label: longest)) }
+        if let longest { texts.label = height(GridLabel(label: longest, margin: layout.margin)) }
         return texts
     }
 

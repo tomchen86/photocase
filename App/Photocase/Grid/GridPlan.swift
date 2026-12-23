@@ -6,6 +6,12 @@ import PhotocaseCore
 typealias Grid = PhotocaseAppModel.Grid
 typealias GridLayout = PhotocaseAppModel.GridLayout
 
+extension GridLayout {
+    /// Where every text and place of the grid begins: on one line with the photos. Where these fill the screen from side
+    /// to side, the texts keep the distance that the system gives them.
+    var margin: CGFloat { edge > 0 ? CGFloat(edge) : 16 }
+}
+
 /// What stands in the grid, from the top down. Each is one section of the collection view.
 enum GridPart {
     /// The folders, or the categories and tags, inside the place.
@@ -94,7 +100,7 @@ struct GridPlan {
             var new = Part(top: top, headHeight: 0)
             switch part {
             case .places(let title, let rows):
-                let (gap, edge) = (CGFloat(16), max(edge, 16))
+                let (gap, edge) = (CGFloat(16), layout.margin)
                 let columns = max(1, Int((width - 2 * edge + gap) / (150 + gap)))
                 let picture = (width - 2 * edge - gap * CGFloat(columns - 1)) / CGFloat(columns)
                 new.headHeight = title == nil ? gap : texts.title

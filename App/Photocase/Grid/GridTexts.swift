@@ -4,16 +4,23 @@ import SwiftUI
 /// The label of a section, which stays at the top while its photos are scrolled.
 struct GridLabel: View {
     let label: GridSection.Label
+    let margin: CGFloat
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(verbatim: label.date).font(.headline)
             Text(verbatim: label.count).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .glassEffect()
-        .padding(EdgeInsets(top: 10, leading: 12, bottom: 6, trailing: 12))
+        .padding(EdgeInsets(top: 14, leading: margin, bottom: 10, trailing: margin))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // In the colour of the window, so it is seen only over photos, and the text can be read on any of them.
+        .background {
+            Rectangle().fill(.background.opacity(0.85)).mask {
+                LinearGradient(
+                    stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
+                    startPoint: .top, endPoint: .bottom)
+            }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
@@ -22,11 +29,12 @@ struct GridLabel: View {
 /// What stands above the folders, or above the photos under them.
 struct GridTitle: View {
     let text: String
+    let margin: CGFloat
 
     var body: some View {
         Text(verbatim: text)
             .font(.title3.weight(.semibold))
-            .padding(EdgeInsets(top: 14, leading: 16, bottom: 10, trailing: 16))
+            .padding(EdgeInsets(top: 14, leading: margin, bottom: 10, trailing: margin))
             .accessibilityAddTraits(.isHeader)
     }
 }
