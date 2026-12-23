@@ -404,7 +404,12 @@ import PhotocaseCore
         }
     }
 
-    func changeSettings(_ change: (inout SettingsEditing) -> Void) {
+    /// Takes what a person enters, but not while it is saved.
+    func enter(_ change: (inout SettingsEditing) -> Void) {
+        if !isSaving { changeSettings(change) }
+    }
+
+    private func changeSettings(_ change: (inout SettingsEditing) -> Void) {
         guard var editing = settings else { return }
         change(&editing)
         settings = editing
@@ -475,7 +480,7 @@ import PhotocaseCore
         if settings?.id == editing.id {
             switch result {
             case .success where settings?.entered == editing.entered: settings = nil
-            // They entered more while it was saved.
+            // They entered more while the refresh ran that came before the save.
             case .success: changeSettings { ($0.opened, $0.tried, $0.problem) = (editing.entered, [], nil) }
             case .failure(let problem):
                 changeSettings {

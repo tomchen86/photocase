@@ -543,19 +543,19 @@ public final class AppModel {
 
     /// Changes what is entered in the settings.
     public func enterSettings(_ change: (inout OrganizingRules) -> Void) {
-        open?.changeSettings { change(&$0.entered) }
+        open?.enter { change(&$0.entered) }
         showSettings()
     }
 
     /// Restricts a category or a tag that was picked from the menu.
     public func restrict(_ tag: TagPath) {
-        open?.changeSettings { $0.restrict(tag) }
+        open?.enter { $0.restrict(tag) }
         showSettings()
     }
 
     /// Takes a tag off the restricted ones, with its old names.
     public func takeOffRestriction(of tag: TagPath) {
-        open?.changeSettings { $0.takeOff(tag) }
+        open?.enter { $0.takeOff(tag) }
         showSettings()
     }
 

@@ -41,6 +41,31 @@ import Testing
         }
     }
 
+    @Test func takesNothingInTheSettingsWhileTheyAreSaved() async throws {
+        try await withLibrary { model in
+            model.perform(.settings)
+            await model.finishWork()
+            model.enterSettings { $0.folderRule = "{yyyy}" }
+            model.restrict("人物|家人")
+            let entered = model.settings
+            #expect(entered?.canEnter == true)
+
+            model.saveSettings()
+            model.enterSettings { $0.folderRule = "{yyyy}/{mm" }
+            model.restrict("地點|京都")
+            model.takeOffRestriction(of: "人物|家人")
+
+            #expect(model.settings?.canEnter == false)
+            #expect(model.settings?.rules == entered?.rules)
+            await model.finishWork()
+            #expect(model.settings == nil)
+            model.perform(.settings)
+            await model.finishWork()
+            #expect(model.settings?.canEnter == true)
+            #expect(model.settings?.rules == entered?.rules)
+        }
+    }
+
     @Test func offersNoOtherLibraryWhileTheSettingsAreOpen() async throws {
         try await withLibrary { model in
             let commands = [Command.addLibrary, .libraryMenu]

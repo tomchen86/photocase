@@ -84,7 +84,7 @@ extension SettingsScreen {
             rules: editing.entered, folderRules: Self.folderRules, help: Self.help, restrictedTags: editing.rows,
             tagsToRestrict: everything?.allTags.map(\.withoutCovers) ?? [],
             photosToShow: count == 0 ? nil : text("儲存後會顯示 \(numberOfPhotos(count))目前算是私密的照片。"),
-            canSave: !isSaving && !isWaiting && editing.savedAfterRefresh == nil)
+            canEnter: !isSaving, canSave: !isSaving && !isWaiting && editing.savedAfterRefresh == nil)
     }
 
     private static var folderRules: [SortMenu.Choice<String>] {
