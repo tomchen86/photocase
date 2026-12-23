@@ -43,7 +43,7 @@ enum ChosenFolder: Sendable {
         for library in listed {
             guard let other = try? folderAccess.open(library.access) else { continue }
             defer { folderAccess.close(other) }
-            if other.isSameFolder(as: url) { return .listed(library.id) }
+            if other.standardizedFileURL.path == url.standardizedFileURL.path { return .listed(library.id) }
         }
         switch FoundFolder(url, folderAccess).problem {
         case nil: return .library(access: access)
@@ -65,11 +65,5 @@ enum ChosenFolder: Sendable {
         } catch LibraryError.alreadyALibrary {
             // It arrived while the app asked.
         }
-    }
-}
-
-extension URL {
-    func isSameFolder(as other: URL) -> Bool {
-        standardizedFileURL.path == other.standardizedFileURL.path
     }
 }

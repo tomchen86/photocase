@@ -5,7 +5,7 @@ import PhotocaseCore
 // made from a `ShownPhotos`, and `PhotosToShow` is the only one that makes them.
 
 /// What the app knows of the photos of the open library, and which of them could be restricted.
-struct KnownPhotos: Sendable {
+struct KnownPhotos: Equatable, Sendable {
     /// Every photo of the last list.
     let all: SortedPhotos
     /// What the last list, the library's files since then, or a save since then restrict. Only a refresh that succeeded
@@ -44,6 +44,11 @@ struct KnownPhotos: Sendable {
         restrictedTags += added.without(restrictedTags)
     }
 
+    static func == (one: KnownPhotos, other: KnownPhotos) -> Bool {
+        one.all === other.all && one.restrictedTags == other.restrictedTags && one.doubtful == other.doubtful
+            && one.isUpToDate == other.isUpToDate
+    }
+
     /// The photos that can be shown while restricted ones are hidden. Nil while nobody knows which.
     fileprivate var notHidden: SortedPhotos? {
         guard isUpToDate else { return nil }
@@ -59,12 +64,20 @@ struct PhotosToShow: Sendable {
     let whileShowing: ShownPhotos
     /// Nil where no photo may be shown.
     let whileHiding: ShownPhotos?
+    private let known: KnownPhotos
+    private let tagList: TagList
 
     init(_ known: KnownPhotos, tagList: TagList, locale: Locale) {
+        (self.known, self.tagList) = (known, tagList)
         whileShowing = ShownPhotos(known.all, tagList: tagList, leavingOut: [], locale: locale)
         whileHiding = known.notHidden.map {
             ShownPhotos($0, tagList: tagList, leavingOut: known.restrictedTags, locale: locale)
         }
+    }
+
+    /// Whether they would be the same again.
+    func areMade(from known: KnownPhotos, tagList: TagList) -> Bool {
+        self.known == known && self.tagList.isSame(as: tagList)
     }
 }
 

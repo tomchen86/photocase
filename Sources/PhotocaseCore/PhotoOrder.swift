@@ -46,20 +46,21 @@ extension [PhotoItem] {
     /// the order, rather than sort what each search finds. Items that are in the order already take much less time.
     /// - Parameter locale: The language whose order names follow, the person's own unless given.
     public func sorted(in order: PhotoOrder, locale: Locale = .current) -> [PhotoItem] {
-        indices(in: order, locale: locale).map { self[$0] }
+        let indices = indices(by: order.key, locale: locale)
+        return (order.ascending ? indices.ascending : indices.descending).map { self[$0] }
     }
 
-    /// The places of the items in the list, in an order.
-    package func indices(in order: PhotoOrder, locale: Locale) -> [Int] {
-        switch order.key {
+    /// The places of the items in the list, in both orders by a key. To compare the names once is enough for both.
+    package func indices(by key: PhotoOrder.Key, locale: Locale) -> (ascending: [Int], descending: [Int]) {
+        switch key {
         case .taken:
             let items = ascending(locale, by: { $0.taken?.time.number ?? .max })
             // Those without a date are last in both directions.
             let end = items.firstIndex { self[$0].taken == nil } ?? items.count
-            return order.ascending ? items : items[..<end].reversed() + items[end...].reversed()
+            return (items, items[..<end].reversed() + items[end...].reversed())
         case .filename:
             let items = ascending(locale)
-            return order.ascending ? items : items.reversed()
+            return (items, items.reversed())
         case .title:
             let items = ascending(
                 locale,
@@ -67,18 +68,21 @@ extension [PhotoItem] {
                     let title = item.record.values.title
                     return title.isEmpty ? item.photo.filename : title
                 })
-            return order.ascending ? items : items.reversed()
+            return (items, items.reversed())
         case .rating:
             // The newest first in both directions, and those without a date or without a rating last: so all of it is
             // the reverse of an order in which these are 0.
-            return ascending(
-                locale,
-                by: { item in
-                    let rating = item.record.values.rating
-                    let place = order.ascending && rating > 0 ? 6 - rating : rating
-                    return place * 100_000_000_000_000 + (item.taken?.time.number ?? 0)
-                }
-            ).reversed()
+            func indices(ascending isAscending: Bool) -> [Int] {
+                ascending(
+                    locale,
+                    by: { item in
+                        let rating = item.record.values.rating
+                        let place = isAscending && rating > 0 ? 6 - rating : rating
+                        return place * 100_000_000_000_000 + (item.taken?.time.number ?? 0)
+                    }
+                ).reversed()
+            }
+            return (indices(ascending: true), indices(ascending: false))
         }
     }
 

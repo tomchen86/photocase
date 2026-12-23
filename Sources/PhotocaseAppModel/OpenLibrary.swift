@@ -135,7 +135,7 @@ import PhotocaseCore
     }
 
     private func isOpen(at folder: URL) -> Bool {
-        library?.folder.isSameFolder(as: folder) ?? false
+        library?.folder.path == folder.path
     }
 
     /// The Mac came to the front. Where all is as before, there is nothing to do: a Mac hears of every other change.
@@ -157,16 +157,18 @@ import PhotocaseCore
         let change = version
         while shownVersion < change, let known, let tagList = library?.tagList {
             let version = version
-            let photos = await Self.photos(known, tagList, surroundings.locale)
+            let photos = await Self.photos(known, tagList, last: photos, surroundings.locale)
             // Otherwise it has changed again meanwhile.
             if version == self.version { (self.photos, shownVersion) = (photos, version) }
         }
     }
 
-    @concurrent private static func photos(_ known: KnownPhotos, _ tagList: TagList, _ locale: Locale) async
-        -> PhotosToShow
-    {
-        PhotosToShow(known, tagList: tagList, locale: locale)
+    /// The same as `last` where nothing has changed, so that nothing is drawn again.
+    @concurrent private static func photos(
+        _ known: KnownPhotos, _ tagList: TagList, last: PhotosToShow?, _ locale: Locale
+    ) async -> PhotosToShow {
+        if let last, last.areMade(from: known, tagList: tagList) { return last }
+        return PhotosToShow(known, tagList: tagList, locale: locale)
     }
 
     /// Nothing of the library can be shown, since its folder is gone or its own files cannot be read.
@@ -330,7 +332,7 @@ import PhotocaseCore
         var isTriedAgain = false
         switch result {
         case .success(let refreshed):
-            let (list, files, found) = await Self.contents(of: refreshed, surroundings)
+            let (list, files, found) = await Self.contents(of: refreshed, last: known?.all, surroundings)
             if isLeft { return }
             if !isOutOfDate {
                 (library, known) = (refreshed.library, KnownPhotos(refreshed: list, found))
@@ -531,10 +533,13 @@ extension OpenLibrary {
         return (events, task)
     }
 
-    @concurrent private static func contents(of refreshed: WatchedRefresh, _ surroundings: Surroundings) async
-        -> (list: SortedPhotos, files: CellFileTable, found: Restrictions)
-    {
-        let photos = SortedPhotos(refreshed.report.list, locale: surroundings.locale)
+    /// - Parameter last: The photos so far, which mostly are the same.
+    @concurrent private static func contents(
+        of refreshed: WatchedRefresh, last: SortedPhotos?, _ surroundings: Surroundings
+    ) async -> (list: SortedPhotos, files: CellFileTable, found: Restrictions) {
+        let list = refreshed.report.list
+        let same = last.flatMap { $0.list == list ? $0 : nil }
+        let photos = same ?? SortedPhotos(list, locale: surroundings.locale)
         return (
             photos, CellFileTable(for: photos.items, in: refreshed.library, surroundings.cloudDrive),
             Restrictions(in: refreshed.library, notMoved: refreshed.report.upToDate.notMoved)

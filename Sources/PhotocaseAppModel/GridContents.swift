@@ -34,17 +34,19 @@ extension Grid {
             title: row?.title ?? place.title, path: place.pathAbove, inside: inside,
             insideTitle: inside.isEmpty ? nil : insideTitle,
             photosTitle: inside.isEmpty || photos.isEmpty ? nil : photosTitle,
-            sections: Self.sections(photos, look.period),
+            sections: Self.sections(photos, look.period, shown.dates),
             emptyText: photos.isEmpty ? Self.emptyText(place, hasInside: !inside.isEmpty, look) : nil)
     }
 
-    private static func sections(_ photos: [PhotoItem], _ period: DatePeriod?) -> [GridSection] {
+    private static func sections(_ photos: [PhotoItem], _ period: DatePeriod?, _ dates: DateTitles) -> [GridSection] {
         guard !photos.isEmpty else { return [] }
         guard let period else { return [GridSection(label: nil, items: photos)] }
+        // Of thousands of days, most have one of a few numbers of photos.
+        var numbers: [Int: String] = [:]
         return photos.divided(by: period).map { group in
-            GridSection(
-                label: GridSection.Label(date: group.title, count: numberOfPhotos(group.items.count)),
-                items: group.items)
+            let count = numbers[group.items.count] ?? numberOfPhotos(group.items.count)
+            numbers[group.items.count] = count
+            return GridSection(label: GridSection.Label(date: dates.title(of: group), count: count), items: group.items)
         }
     }
 
@@ -69,6 +71,22 @@ extension Grid {
 /// Such as `12 張`.
 func numberOfPhotos(_ count: Int) -> String {
     text("\(count) 張")
+}
+
+/// The title of each year, month, and day of some photos. Thousands of texts take longer to make than one frame lasts.
+struct DateTitles: Sendable {
+    private var titles: [[Int?]: String] = [:]
+
+    /// - Parameter photos: By date taken.
+    init(of photos: [PhotoItem]) {
+        for group in DatePeriod.allCases.flatMap(photos.divided) { titles[Self.key(of: group)] = group.title }
+    }
+
+    func title(of group: DateGroup) -> String {
+        titles[Self.key(of: group)] ?? group.title
+    }
+
+    private static func key(of group: DateGroup) -> [Int?] { [group.year, group.month, group.day] }
 }
 
 extension DateGroup {

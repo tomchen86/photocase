@@ -90,26 +90,24 @@ public struct FilterCounts: Sendable {
     private var kinds: [PhotoKind: Int] = [:]
     private var formats: [String: Int] = [:]
     private var ratings: [Int: Int] = [:]
-    /// By the key of each tag and each category.
-    private var tags: [[String]: (count: Int, first: Int)] = [:]
+    /// The places of the items that each tag and each category finds, by its key.
+    private var tags: [[String]: [Int]] = [:]
     private var untagged = 0
 
     /// - Parameter hiddenTags: The library's restricted tags while restricted items are hidden, which are then not
     ///   counted. Empty while they are shown.
     public init(of items: [PhotoItem], hiddenTags: [TagPath] = []) {
-        // Most tags come many times. For each, the places in `numbers` of its categories and its own.
+        // Most tags come many times. For each, the places in `lists` of its categories and its own.
         var places: [TagPath: [Int]] = [:]
         var placeOfKey: [[String]: Int] = [:]
-        // How many items each has, with the first and the last of them: an item counts once, however many of its tags are
-        // in a category.
-        var numbers: [(count: Int, first: Int, last: Int)] = []
+        var lists: [[Int]] = []
         func findPlaces(of tag: TagPath) -> [Int] {
             let key = tag.key
             let found = key.indices.map { end in
-                let place = placeOfKey[Array(key[...end]), default: numbers.count]
-                if place == numbers.count {
+                let place = placeOfKey[Array(key[...end]), default: lists.count]
+                if place == lists.count {
                     placeOfKey[Array(key[...end])] = place
-                    numbers.append((count: 0, first: -1, last: -1))
+                    lists.append([])
                 }
                 return place
             }
@@ -123,18 +121,18 @@ public struct FilterCounts: Sendable {
             ratings[values.rating, default: 0] += 1
             if item.isUntagged { untagged += 1 }
             for tag in values.tags {
-                for place in places[tag] ?? findPlaces(of: tag) where numbers[place].last != index {
-                    let (count, first, _) = numbers[place]
-                    numbers[place] = (count + 1, count == 0 ? index : first, index)
+                // An item counts once, however many of its tags are in a category.
+                for place in places[tag] ?? findPlaces(of: tag) where lists[place].last != index {
+                    lists[place].append(index)
                 }
             }
         }
-        tags = placeOfKey.mapValues { (numbers[$0].count, numbers[$0].first) }
+        tags = placeOfKey.mapValues { lists[$0] }
     }
 
-    /// The place, in the given items, of the first one that has a tag or one inside it.
-    package func first(of tag: TagPath) -> Int? {
-        tags[tag.key]?.first
+    /// The places, among the given items, of those that a tag or a category finds.
+    package func indices(of tag: TagPath) -> [Int] {
+        tags[tag.key] ?? []
     }
 
     public func count(_ option: FilterOption) -> Int {

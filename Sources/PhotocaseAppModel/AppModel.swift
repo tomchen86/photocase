@@ -58,7 +58,6 @@ public final class AppModel {
     @ObservationIgnored private var sizeBeforePinch: Int?
     @ObservationIgnored private var wish: Wish?
     @ObservationIgnored private var wishProblem: String?
-    @ObservationIgnored private var written: Kept
     @ObservationIgnored private var writing: Task<Void, Never>?
 
     /// What `photos` and `grids` were made from.
@@ -99,8 +98,7 @@ public final class AppModel {
         self.surroundings = surroundings
         // A small file of the app's own, and the only one that is read here: before it is, nobody knows whether
         // restricted photos are hidden.
-        let kept = Kept.read(in: surroundings.ownFolder)
-        (self.kept, written) = (kept, kept)
+        kept = Kept.read(in: surroundings.ownFolder)
         layout = sizes.layout(kept.size)
         showEverything()
     }
@@ -142,7 +140,9 @@ public final class AppModel {
 
     /// The menu on a photo, by a right click or a long press.
     public func menu(on photo: PhotoPath) -> [FileMenuItem] {
-        guard shown?.item(photo) != nil, let file = open?.folder?.appendingPathComponent(photo.path) else { return [] }
+        guard shown?.item(photo) != nil,
+            let file = open?.folder?.appendingPathComponent(photo.path, isDirectory: false)
+        else { return [] }
         var items = [
             FileMenuItem(action: .copy, title: text("拷貝"), file: file),
             FileMenuItem(action: .share, title: text("分享…"), file: file),
@@ -221,9 +221,10 @@ public final class AppModel {
 
     /// Changes what the app keeps on the device, and writes it, one time after another.
     private func change(_ change: (inout Kept) -> Void) {
-        change(&kept)
-        guard kept != written else { return }
-        written = kept
+        var new = kept
+        change(&new)
+        guard new != kept else { return }
+        kept = new
         work.begin()
         writing = Task { [kept, writing, folder = surroundings.ownFolder] in
             await writing?.value

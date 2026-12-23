@@ -38,7 +38,7 @@ enum Problem: Error {
             return text("還讀不到「\(name)」的內容，它在另一台電腦上。每 5 秒會再試一次。")
         case .failed(let error):
             return Self.words(error, library: name) { path in
-                let root = folder.map { $0.standardizedFileURL.path + "/" } ?? ""
+                let root = folder.map { $0.path + "/" } ?? ""
                 let file = !root.isEmpty && path.hasPrefix(root) ? String(path.dropFirst(root.count)) : path
                 return mayName(file) ? file : nil
             }
@@ -59,7 +59,7 @@ enum Problem: Error {
         case LibraryError.concurrentChange(let file):
             return text("另一個程式正在更改「\(name)」的 \(named(file))。")
         case let error as CocoaError:
-            let file = (error.filePath ?? error.url?.standardizedFileURL.path).flatMap(shown) ?? ""
+            let file = (error.filePath ?? error.url?.path).flatMap(shown) ?? ""
             switch error.code {
             case .fileLocking:
                 return text("另一個程式正在使用「\(name)」的檔案，一直沒有放開。")

@@ -57,7 +57,6 @@ struct KeptLibrary: Codable, Equatable, Identifiable, Sendable {
     }
 
     mutating func isFound(at folder: URL) {
-        let folder = folder.standardizedFileURL
         (name, above) = (folder.lastPathComponent, folder.deletingLastPathComponent().lastPathComponent)
     }
 }

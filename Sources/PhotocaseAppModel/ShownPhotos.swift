@@ -1,43 +1,47 @@
 import Foundation
 import PhotocaseCore
 
-/// Photos with each order that a person can choose, made beforehand: to sort tens of thousands of names takes longer
-/// than a person waits. The photos themselves are by date taken, the newest first.
-struct SortedPhotos: Sendable {
+/// Photos with each order that a person can choose, and the titles of their dates, made beforehand: to sort tens of
+/// thousands of names takes longer than a person waits. The photos themselves are by date taken, the newest first.
+final class SortedPhotos: Sendable {
+    /// What they were made from.
+    let list: PhotoList
     let items: [PhotoItem]
-    /// For each of `orders`, the places of the photos in `items`.
-    private let places: [[Int32]]
-
-    private static let orders = PhotoOrder.Key.allCases.flatMap { key in
-        [true, false].map { PhotoOrder(key, ascending: $0) }
-    }
+    /// For each key, the places of the photos in `items`, ascending and descending.
+    private let places: [PhotoOrder.Key: [Bool: [Int]]]
+    let dates: DateTitles
 
     init(_ list: PhotoList, locale: Locale) {
         let items = list.items.sorted(in: PhotoOrder(.taken, ascending: false), locale: locale)
-        self.items = items
-        places = Self.orders.map { items.indices(in: $0, locale: locale).map(Int32.init) }
+        (self.list, self.items) = (list, items)
+        places = Dictionary(
+            uniqueKeysWithValues: PhotoOrder.Key.allCases.map { key in
+                let indices = items.indices(by: key, locale: locale)
+                return (key, [true: indices.ascending, false: indices.descending])
+            })
+        dates = DateTitles(of: items)
     }
 
-    private init(items: [PhotoItem], places: [[Int32]]) {
-        (self.items, self.places) = (items, places)
+    private init(items: [PhotoItem], places: [PhotoOrder.Key: [Bool: [Int]]], dates: DateTitles) {
+        (list, self.items, self.places, self.dates) = (PhotoList(items: items), items, places, dates)
     }
 
     func filter(_ isIncluded: (PhotoItem) -> Bool) -> SortedPhotos {
         var kept: [PhotoItem] = []
-        let newPlaces = items.map { item -> Int32? in
+        let newPlaces = items.map { item -> Int? in
             guard isIncluded(item) else { return nil }
             kept.append(item)
-            return Int32(kept.count - 1)
+            return kept.count - 1
         }
-        return SortedPhotos(items: kept, places: places.map { $0.compactMap { newPlaces[Int($0)] } })
+        return SortedPhotos(
+            items: kept, places: places.mapValues { $0.mapValues { $0.compactMap { newPlaces[$0] } } }, dates: dates)
     }
 
-    func items(in order: PhotoOrder, where isIncluded: (PhotoItem) -> Bool) -> [PhotoItem] {
-        let places = Self.orders.firstIndex(of: order).map { places[$0] } ?? []
-        return places.compactMap { place in
-            let item = items[Int(place)]
-            return isIncluded(item) ? item : nil
-        }
+    /// The photos at some places of `items`, in an order.
+    func items(at included: [Int], in order: PhotoOrder) -> [PhotoItem] {
+        var isIncluded = [Bool](repeating: false, count: items.count)
+        for place in included { isIncluded[place] = true }
+        return (places[order.key]?[order.ascending] ?? []).compactMap { isIncluded[$0] ? items[$0] : nil }
     }
 }
 
@@ -46,6 +50,9 @@ struct SortedPhotos: Sendable {
 final class ShownPhotos: Sendable {
     private let photos: SortedPhotos
     private let placeOfPhoto: [PhotoPath: Int]
+    private let counts: FilterCounts
+    /// The places of the photos directly in each folder.
+    private let placesInFolder: [String: [Int]]
     /// The lines of the sidebar for the whole library.
     let library: [PlaceRow]
     let pins: [PlaceRow]
@@ -64,7 +71,8 @@ final class ShownPhotos: Sendable {
         self.photos = photos
         placeOfPhoto = Dictionary(
             uniqueKeysWithValues: photos.items.enumerated().map { ($0.element.photo, $0.offset) })
-        let counts = FilterCounts(of: photos.items)
+        counts = FilterCounts(of: photos.items)
+        placesInFolder = Dictionary(grouping: photos.items.indices) { photos.items[$0].photo.folder }
         let list = PhotoList(items: photos.items)
 
         let tags = TagRows(
@@ -104,6 +112,9 @@ final class ShownPhotos: Sendable {
         placeOfPhoto[photo].map { photos.items[$0] }
     }
 
+    /// The titles of the sections by date.
+    var dates: DateTitles { photos.dates }
+
     // MARK: - Places
 
     /// The line of a category, a tag, or a folder, or nil where it is not listed.
@@ -128,22 +139,21 @@ final class ShownPhotos: Sendable {
 
     /// The photos of a place, in an order.
     func photos(at place: Place, in order: PhotoOrder, withSubfolders: Bool) -> [PhotoItem] {
+        let places: [Int]
         switch place {
-        case .allPhotos: return photos.items(in: order) { _ in true }
-        case .allTags: return []
-        case .unfiled: return photos.items(in: order) { $0.photo.folder.isEmpty }
+        case .allPhotos: places = Array(photos.items.indices)
+        case .allTags: places = []
+        case .unfiled: places = placesInFolder[""] ?? []
         case .untagged:
             let filter = PhotoFilter(untaggedOnly: true)
-            return photos.items(in: order, where: filter.matches)
-        case .tag(let tag):
-            let filter = PhotoFilter(requiredTags: [tag])
-            return photos.items(in: order, where: filter.matches)
+            places = photos.items.indices.filter { filter.matches(photos.items[$0]) }
+        case .tag(let tag): places = counts.indices(of: tag)
         case .folder(let folder):
             let inside = folder + "/"
-            return photos.items(in: order) {
-                $0.photo.folder == folder || withSubfolders && $0.photo.folder.hasPrefix(inside)
-            }
+            places = placesInFolder.filter { $0.key == folder || withSubfolders && $0.key.hasPrefix(inside) }
+                .flatMap(\.value)
         }
+        return photos.items(at: places, in: order)
     }
 
     // MARK: - For the settings, where all photos count
@@ -197,7 +207,7 @@ private struct TagRows {
             return PlaceRow(
                 place: .tag(tag), title: tag.names.last ?? "", detail: detail, count: count,
                 symbol: icon ?? (categories.contains(tag) ? "square.stack" : "tag"), color: top.color,
-                help: text("顯示有「\(tag.title)」的照片"), cover: counts.first(of: tag).map { items[$0] },
+                help: text("顯示有「\(tag.title)」的照片"), cover: counts.indices(of: tag).first.map { items[$0] },
                 inside: withInside ? (inside[tag.key] ?? []).map { row($0) } : [])
         }
         rows = (inside[[]] ?? []).map { row($0) }
