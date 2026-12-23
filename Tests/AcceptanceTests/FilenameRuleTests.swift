@@ -57,6 +57,8 @@ import Testing
 
     @Test(arguments: [
         Row("{date} {keywords} {original}", "海邊 夕陽", name: "2026-08-14 海邊 夕陽 IMG_0001.jpg"),
+        Row(
+            "{date} {keywords} {original}", states: "2026:08:14 00:30:05", "海邊", name: "2026-08-14 海邊 IMG_0001.jpg"),
         Row("{date} {keywords} {original}", "海邊", date: "2019-05-01", name: "2019-05-01 海邊 IMG_0001.jpg"),
         Row("{date} {keywords} {original}", "", name: "2026-08-14 IMG_0001.jpg"),
         Row("{date} {keywords} {original}", states: nil, "海邊", name: "海邊 IMG_0001.jpg"),

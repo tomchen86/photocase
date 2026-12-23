@@ -168,6 +168,35 @@ extension TestFolder {
     }
 }
 
+/// A small disk image with another file system, such as `ExFAT`, mounted for one test.
+final class TestVolume {
+    /// The folder in which it is mounted.
+    let url: URL
+    private let home: TestFolder
+
+    init(_ fileSystem: String) throws {
+        home = try TestFolder()
+        url = home.url.appendingPathComponent("volume", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let image = home.url.appendingPathComponent("image.dmg").path
+        try Self.hdiutil("create", "-size", "8m", "-fs", fileSystem, "-volname", "photocase", image)
+        try Self.hdiutil("attach", "-nobrowse", "-mountpoint", url.path, image)
+    }
+
+    deinit {
+        try? Self.hdiutil("detach", "-force", url.path)
+    }
+
+    private static func hdiutil(_ command: String, _ arguments: String...) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+        process.arguments = [command, "-quiet"] + arguments
+        try process.run()
+        process.waitUntilExit()
+        try #require(process.terminationStatus == 0, "hdiutil \(command) failed")
+    }
+}
+
 // MARK: - Following a run step by step
 
 /// Keeps what a run or an undo tells before each of its changes, and a copy of the library from that moment: what a

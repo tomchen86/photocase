@@ -1222,7 +1222,7 @@ The core SHALL give what a log or a tag file holds for a place where a logged mo
 - **THEN** `旅行/IMG_0001.jpg` has the rating 4 and the title, and `匯入/IMG_0001.jpg` has no record
 - **AND** when a run of 12:00 moves the copy to `旅行` too, as `IMG_0001 (2).jpg`, with the rating 2 or without a value, and the library is brought up to date, `旅行/IMG_0001.jpg` still has its two values, and the copy the rating 2 or no value
 - **AND** when that run is then undone, or the copy is removed from `旅行`, and the library is brought up to date, `旅行/IMG_0001.jpg` still has its two values and no other, and a copy in `匯入` has none
-- **AND** when an undo of the run of 10:00 was cut off once it was logged, with the photo still in `旅行`, before the copy came, and a run then moves the copy to `京都` and the photo to `大阪`, both are there, the photo with its values and the copy without any, and nothing was left
+- **AND** when an undo of the run of 10:00 was cut off once it was logged, with the photo still in `旅行`, before the copy came, and so to the very place where the undo was to put the photo, and a run then moves the copy to `京都` and the photo to `大阪`, both are there with the rating 4, the photo also with the title, and nothing was left
 
 #### Scenario: photos that one change gave the same values
 

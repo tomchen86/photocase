@@ -120,6 +120,35 @@ import Testing
         #expect(other.run?.records.count == 1)
     }
 
+    // MARK: - Restricted tags
+
+    @Test(arguments: [["活動|旅行"], []])
+    func ORGANIZE_33_1_keepsARestrictedTagThatThePlanDoesNotName(tags: [String]) async throws {
+        try folder.setTags(["活動|旅行", "地點|京都", "分級|限制級"])
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try folder.photo("a.jpg", bytes: 1200)
+        try folder.library().set("a.jpg", at: at("09:00")) { $0.tags = ["地點|京都", "分级|限制级|血腥"] }
+        let kept = tags.map { TagPath($0) } + ["分级|限制级|血腥"]
+
+        let preview = try await folder.dryRun([["path": "a.jpg", "tags": tags]])
+        try await folder.organize([["path": "a.jpg", "tags": tags]])
+
+        #expect(preview.items.map(\.after.tags) == [kept])
+        #expect(try folder.library().values(of: "a.jpg")?.tags == kept)
+    }
+
+    @Test func ORGANIZE_33_1_takesARestrictedTagOffWithTheRunThatGaveIt() async throws {
+        try folder.setTags(["分級|限制級"])
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try folder.photo("a.jpg", bytes: 1200)
+        let run = try #require(try await folder.organize([["path": "a.jpg", "tags": ["分級|限制級"]]]).run)
+        #expect(try folder.library().values(of: "a.jpg")?.tags == ["分級|限制級"])
+
+        try folder.undo(run.id)
+
+        #expect(try folder.allValues() == [:])
+    }
+
     // MARK: - Mistakes
 
     /// A plan with one mistake, and what the core has to say about it.
@@ -188,8 +217,12 @@ import Testing
         Mistake("path", path: nil, #""title": "清水寺""#),
         Mistake("tag", #""tag": "地點|京都""#),
         Mistake("title", #""title": null"#),
+        Mistake("tags", #""tags": null"#),
         Mistake("tags", #""tags": "地點|京都""#),
         Mistake("rating", #""rating": 2.5"#),
+        Mistake("rating", #""rating": "5""#),
+        Mistake("rating", #""rating": true"#),
+        Mistake("folder", #""folder": null"#),
         Mistake("folder", #""folder": 5"#),
         Mistake("path", path: "IMG_0009.jpg", names: ["IMG_0009.jpg"]),
         Mistake("path", path: "img_0001.heic", names: ["img_0001.heic"]),
@@ -266,6 +299,60 @@ import Testing
         #expect(mistakes.map(\.item) == [1])
         #expect(mistakes.map(\.path) == ["封面.png"])
         #expect(mistakes.map(\.field) == ["path"])
+    }
+
+    @Test func ORGANIZE_2_1_refusesValuesForAPhotoThatNobodyHasRead() async throws {
+        try folder.fixture("tagged.jpg", to: "IMG_0005.jpg")
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(["IMG_0005.jpg", "旅行/IMG_0005.jpg"])
+
+        let error = await #expect(throws: PlanError.self) {
+            try await folder.organize([["path": "IMG_0005.jpg", "folder": "旅行", "rating": 5]], in: drive)
+        }
+        #expect(error?.mistakes.map(\.item) == [0])
+        #expect(error?.mistakes.map(\.field) == ["path"])
+        #expect(error?.mistakes.first?.explanation.contains("IMG_0005.jpg") == true)
+        #expect(Set(folder.photoFiles.keys) == ["IMG_0005.jpg"])
+
+        // Only moved, it takes its first record from its file as soon as that is here.
+        try await folder.organize([["path": "IMG_0005.jpg", "folder": "旅行"]], in: drive)
+        #expect(try folder.allValues() == [:])
+        drive.setNotDownloaded([])
+        try folder.bringUpToDate(in: drive)
+        #expect(try folder.allValues() == ["旅行/IMG_0005.jpg": carriedByTaggedFiles])
+    }
+
+    @Test func ORGANIZE_2_1_refusesValuesForAPhotoWhoseXMPFileNobodyHasRead() async throws {
+        try folder.photo("IMG_0005.jpg", bytes: 1200)
+        try folder.write(exiftoolXMP(Carried(rating: "2")), to: "IMG_0005.xmp")
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(["IMG_0005.xmp"])
+        let item: [String: Any] = ["path": "IMG_0005.jpg", "title": "海邊"]
+
+        let error = await #expect(throws: PlanError.self) { try await folder.organize([item], in: drive) }
+        #expect(error?.mistakes.map(\.field) == ["path"])
+        #expect(try folder.allValues() == [:])
+
+        drive.setNotDownloaded([])
+        try await folder.organize([item], in: drive)
+        #expect(try folder.allValues() == ["IMG_0005.jpg": RecordValues(title: "海邊", rating: 2)])
+    }
+
+    @Test func ORGANIZE_2_1_movesNothingWhereARenameCouldReplaceAFile() async throws {
+        let volume = try TestVolume("ExFAT")
+        let folder = try TestFolder(in: volume.url)
+        try folder.photo("a.jpg", bytes: 1200)
+        let move: [[String: Any]] = [["path": "a.jpg", "folder": "旅行"]]
+
+        let dry = await #expect(throws: PlanError.self) { try await folder.dryRun(move) }
+        let run = await #expect(throws: PlanError.self) { try await folder.organize(move) }
+
+        #expect(dry?.mistakes.map(\.item) == [nil] && run?.mistakes == dry?.mistakes)
+        #expect(folder.contents.contains("a.jpg") && !folder.contents.contains("旅行/"))
+        #expect(!folder.hasLogs)
+        // What moves nothing is done there too.
+        #expect(try await folder.organize([["path": "a.jpg", "rating": 5]]).left == [])
+        #expect(try folder.allValues() == ["a.jpg": RecordValues(rating: 5)])
     }
 
     @Test func ORGANIZE_2_1_asksForADateThatItDoesNotKnow() async throws {

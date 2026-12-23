@@ -153,6 +153,23 @@ import Testing
         #expect(folder.contents.contains("旅行/a.jpg"))
     }
 
+    @Test func ORGANIZE_12_1_takesAFolderThatIsWrittenInOtherLetters() async throws {
+        try folder.photo("Import/a.jpg", bytes: 1200)
+        try folder.library().set("Import/a.jpg", at: at("08:00")) { $0.rating = 4 }
+        let run = try #require(try await folder.organize([["path": "Import/a.jpg", "folder": "旅行"]]).run)
+        #expect(folder.photoFolders == ["旅行/"])
+        try folder.photo("import/b.jpg", bytes: 700)
+
+        #expect(try folder.undo(run.id).left == [])
+
+        for _ in 1...2 {
+            #expect(folder.photoFolders == ["import/"])
+            #expect(Set(folder.photoFiles.keys) == ["import/a.jpg", "import/b.jpg"])
+            #expect(try folder.allValues() == ["import/a.jpg": RecordValues(rating: 4)])
+            try folder.bringUpToDate()
+        }
+    }
+
     // MARK: - What changed since
 
     /// What happened after the run to the Live Photo that it moved.
@@ -271,6 +288,23 @@ import Testing
         #expect(folder.photoFiles == expected)
         for _ in 1...2 {
             #expect(try folder.allValues() == ["旅行/IMG_0001.HEIC": RecordValues(rating: 5)])
+            try folder.bringUpToDate()
+        }
+    }
+
+    @Test func ORGANIZE_13_1_leavesAPhotoWhoseOldFolderIsAFileNow() async throws {
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200)
+        let run = try #require(
+            try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行", "rating": 5]]).run)
+        try folder.write("備忘", to: "匯入")
+        let before = folder.photoFiles
+
+        let report = try folder.undo(run.id)
+
+        #expect(report.left == ["旅行/IMG_0001.jpg"])
+        #expect(folder.photoFiles == before)
+        for _ in 1...2 {
+            #expect(try folder.allValues() == ["旅行/IMG_0001.jpg": RecordValues(rating: 5)])
             try folder.bringUpToDate()
         }
     }

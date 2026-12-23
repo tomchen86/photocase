@@ -436,9 +436,10 @@ import Testing
             try folder.library().values(of: "旅行/IMG_0001.jpg") == RecordValues(title: "清水寺", rating: 4))
     }
 
-    @Test func RECORDS_41_1_tellsAPhotoFromACopyThatComesAfterAnUndoWasCutOff() async throws {
+    @Test func RECORDS_41_1_keepsTheRecordWithBothWhereACopyComesToThePlaceOfACutOffUndo() async throws {
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
-        let item: [String: Any] = ["path": "匯入/IMG_0001.jpg", "folder": "旅行", "rating": 5]
+        try folder.library().set("匯入/IMG_0001.jpg", at: at("08:00")) { $0.rating = 4 }
+        let item: [String: Any] = ["path": "匯入/IMG_0001.jpg", "folder": "旅行", "title": "清水寺"]
         let run = try #require(try await folder.organize([item]).run)
         let steps = StepLog(folder)
         try folder.undo(run.id, onStep: { steps.add($0) })
@@ -453,7 +454,12 @@ import Testing
         #expect(report.left == [])
         for _ in 1...2 {
             #expect(Set(folder.photoFiles.keys) == ["京都/IMG_0001.jpg", "大阪/IMG_0001.jpg"])
-            #expect(try folder.allValues() == ["大阪/IMG_0001.jpg": RecordValues(rating: 5)])
+            // The copy is where the undo was to put the photo, and is like it. The photo keeps what it came with.
+            #expect(
+                try folder.allValues() == [
+                    "京都/IMG_0001.jpg": RecordValues(rating: 4),
+                    "大阪/IMG_0001.jpg": RecordValues(title: "清水寺", rating: 4),
+                ])
             try folder.bringUpToDate(as: iPhone)
         }
     }

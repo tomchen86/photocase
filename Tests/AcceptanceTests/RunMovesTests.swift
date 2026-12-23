@@ -82,6 +82,20 @@ import Testing
         #expect(run.records.map(\.photo.folder) == ["Kyoto", decomposed])
     }
 
+    @Test func ORGANIZE_4_1_takesAFolderInAFolderThatIsWrittenAnotherWay() async throws {
+        try folder.photo("旅行/Kyoto/a.jpg", bytes: 700)
+        try folder.photo("c.jpg", bytes: 1200)
+
+        try await folder.organize([["path": "c.jpg", "folder": "旅行/kyoto", "rating": 5]])
+
+        #expect(folder.photoFolders == ["旅行/", "旅行/Kyoto/"])
+        #expect(moves(try folder.logLines(macBook).last).map { $0["toFolder"] as? String } == ["旅行/Kyoto"])
+        for _ in 1...2 {
+            #expect(try folder.allValues() == ["旅行/Kyoto/c.jpg": RecordValues(rating: 5)])
+            try folder.bringUpToDate()
+        }
+    }
+
     // MARK: - Records
 
     @Test func ORGANIZE_5_1_takesTheWholeRecordAlong() async throws {
@@ -126,6 +140,25 @@ import Testing
             ])
         #expect(folder.writtenRecord("旅行/b.jpg")?["changed"] == nil)
         #expect(folder.contents.contains("旅行/c.jpg"))
+    }
+
+    /// The record has its time from a device whose clock is ahead of the one that runs the plan and undoes the run.
+    @Test func ORGANIZE_5_1_countsOnADeviceWhoseClockIsBehind() async throws {
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+        try folder.library(as: iPhone).set("IMG_0001.jpg", at: at("10:05")) { $0.rating = 3 }
+        let plan = [["path": "IMG_0001.jpg", "folder": "旅行", "rating": 5] as [String: Any]]
+
+        let run = try #require(try await folder.organize(plan, at: at("10:00")).run)
+
+        for _ in 1...2 {
+            #expect(try folder.allValues() == ["旅行/IMG_0001.jpg": RecordValues(rating: 5)])
+            try folder.bringUpToDate()
+        }
+        try folder.undo(run.id, at: at("10:01"))
+        for _ in 1...2 {
+            #expect(try folder.allValues() == ["IMG_0001.jpg": RecordValues(rating: 3)])
+            try folder.bringUpToDate()
+        }
     }
 
     @Test func ORGANIZE_5_1_takesTheRecordsOfTheOtherFilesAlong() async throws {
@@ -175,6 +208,9 @@ import Testing
         Row(
             holds: ["IMG_0001.jpg", "IMG_0001 (2).png"], files: ["IMG_0001.jpg"], plan: [("IMG_0001.jpg", "旅行")],
             become: ["IMG_0001.jpg": "旅行/IMG_0001 (3).jpg"]),
+        Row(
+            holds: ["IMG_0001.jpg", "IMG_0001 (3).jpg"], files: ["IMG_0001.jpg"], plan: [("IMG_0001.jpg", "旅行")],
+            become: ["IMG_0001.jpg": "旅行/IMG_0001 (2).jpg"]),
         Row(
             holds: ["img_0001.txt"], files: ["IMG_0001.jpg"], plan: [("IMG_0001.jpg", "旅行")],
             become: ["IMG_0001.jpg": "旅行/IMG_0001 (2).jpg"]),
@@ -233,6 +269,21 @@ import Testing
             uniqueKeysWithValues: row.plan.map { (row.become[$0.path] ?? "", RecordValues(title: $0.path)) })
         if row.missing { values["旅行/IMG_0001.jpg"] = RecordValues(rating: 1) }
         #expect(try folder.allValues() == values)
+    }
+
+    @Test func ORGANIZE_6_1_givesNoFileTheNameOfTheTagFile() async throws {
+        try folder.nameBy("{keywords}")
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+        // As good as a tag file, so that the photo's record could be written into it.
+        try folder.write(#"{"records": []}"#, to: "IMG_0001.json")
+
+        try await folder.organize([
+            ["path": "IMG_0001.jpg", "folder": "旅行", "keywords": "_Photocase", "rating": 5]
+        ])
+
+        #expect(folder.text("旅行/_Photocase (2).json") == #"{"records": []}"#)
+        #expect(folder.contents.contains("旅行/_Photocase (2).jpg"))
+        #expect(folder.writtenRecords(in: "旅行").map { $0["filename"] as? String } == ["_Photocase (2).jpg"])
     }
 
     // MARK: - Photos stay what they are

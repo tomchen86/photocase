@@ -41,6 +41,18 @@ import Testing
         }
     }
 
+    @Test func ORGANIZE_27_1_keepsADefaultThatWasNamedFromItsOwnFolder() throws {
+        let other = try TestFolder()
+        try folder.image("a.png")
+        try other.image("b.png")
+
+        #expect(try tool.run(["use", "."], from: folder).status == 0)
+
+        let list = try tool.run(["list", "--no-places"], from: other)
+        #expect(path(list.json?["library"] as? String) == path(folder.url.path))
+        #expect(Set(items(list).keys) == ["a.png"])
+    }
+
     @Test func ORGANIZE_27_1_refusesWhereThereIsNoLibrary() throws {
         let none = try tool.run(["list"])
         #expect(none.status == 2)
@@ -138,12 +150,14 @@ import Testing
     @Test func ORGANIZE_29_1_listsOrganizesAndUndoes() throws {
         try folder.fixture("phone.mov", to: "phone.mov")
         try folder.image("聊天.png")
+        try folder.setTags(["地點|東京", "活動|旅行"])
         try folder.setRules { $0.agentInstructions = "同一趟旅行放在一起。" }
 
         let list = try tool.run(["list", "--no-places"], in: folder)
         #expect(list.status == 0)
         let listed = try #require(list.json, "not one JSON object: \(list.text)")
-        #expect(Set(listed.keys) == ["library", "rules", "items"])
+        #expect(Set(listed.keys) == ["library", "rules", "tags", "items"])
+        #expect(listed["tags"] as? [String] == ["地點|東京", "活動|旅行"])
         let rules = listed["rules"] as? [String: Any]
         #expect(rules?["renaming"] as? Bool == false)
         #expect(rules?["agentInstructions"] as? String == "同一趟旅行放在一起。")
@@ -225,7 +239,34 @@ import Testing
         #expect(restricted["旅行/b.png"]?["preview"] is String)
     }
 
+    @Test func ORGANIZE_29_1_listsAPartOfManyPhotos() throws {
+        for name in ["a.png", "c.png"] { try folder.image(name) }
+        try folder.photo("b.png", bytes: 1200)
+
+        let first = try tool.run(["list", "--limit", "2"], in: folder)
+        #expect(first.status == 0)
+        #expect(Set(items(first).keys) == ["a.png", "b.png"])
+        #expect((items(first)["b.png"]?["noPreview"] as? String).map(isChinese) == true)
+        #expect(first.json?["more"] as? Int == 1)
+
+        let plan = try tool.plan(["a.png", "b.png"].map { ["path": $0, "folder": "旅行"] })
+        #expect(try tool.run(["apply", plan], in: folder).status == 0)
+        let second = try tool.run(["list", "--limit", "2"], in: folder)
+        #expect(Set(items(second).keys) == ["c.png"])
+        #expect(second.json?["more"] as? Int == 0)
+    }
+
     // MARK: - What is left, and what is refused
+
+    @Test func ORGANIZE_29_1_namesATagFileThatARefreshCannotRead() throws {
+        try folder.image("壞/a.png")
+        try folder.write("not json", to: "壞/_photocase.json")
+
+        let result = try tool.run(["refresh"], in: folder)
+
+        #expect(result.status == 1)
+        #expect(result.text.contains("壞/_photocase.json"))
+    }
 
     @Test func ORGANIZE_29_1_endsWithOneWhereItLeftAPhoto() throws {
         try folder.photo("a.jpg", bytes: 1200)
@@ -240,6 +281,30 @@ import Testing
         #expect(result.text.contains("b.jpg") && isChinese(result.text))
         #expect(result.identifier == (try folder.library().loggedChanges().last?.id))
         #expect(result.identifier != nil)
+        #expect(Set(folder.photoFiles.keys) == ["旅行/a.jpg", "b.jpg"])
+
+        // The same plan does not fit any more: what is left needs one of its own.
+        let again = try tool.run(["apply", plan], in: folder)
+        #expect(again.status == 2 && again.errors.contains("a.jpg"))
+        try folder.setLocked("b.jpg", false)
+        let rest = try tool.plan([["path": "b.jpg", "folder": "旅行"]])
+        #expect(try tool.run(["apply", rest], in: folder).status == 0)
+        #expect(Set(folder.photoFiles.keys) == ["旅行/a.jpg", "旅行/b.jpg"])
+    }
+
+    @Test func ORGANIZE_29_1_endsWithOneWhereAnUndoLeftAPhoto() throws {
+        try folder.photo("a.jpg", bytes: 1200)
+        try folder.photo("b.jpg", bytes: 800)
+        let plan = try tool.plan([
+            ["path": "a.jpg", "folder": "旅行", "rating": 5], ["path": "b.jpg", "folder": "旅行"],
+        ])
+        let run = try #require(try tool.run(["apply", plan], in: folder).identifier)
+        try folder.library().set("旅行/a.jpg", at: Date()) { $0.title = "夜景" }
+
+        let undo = try tool.run(["undo", run], in: folder)
+
+        #expect(undo.status == 1)
+        #expect(undo.text.contains("旅行/a.jpg") && isChinese(undo.text))
         #expect(Set(folder.photoFiles.keys) == ["旅行/a.jpg", "b.jpg"])
     }
 
@@ -328,7 +393,7 @@ import Testing
         #expect(help.status == 0)
         for name in [
             "create", "use", "list", "show", "apply", "undo", "history", "add-tags", "refresh", "videos", "convert",
-            "--library", "--template", "--untagged", "--no-previews", "--restricted-previews", "--no-places",
+            "--library", "--template", "--untagged", "--limit", "--no-previews", "--restricted-previews", "--no-places",
             "--dry-run", "--reencode",
         ] {
             #expect(help.output.contains(name), "\(name)")

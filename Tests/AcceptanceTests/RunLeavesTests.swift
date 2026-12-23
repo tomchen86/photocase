@@ -151,6 +151,39 @@ import Testing
         #expect(there == ["旅行/", "旅行/IMG_0002.jpg", "旅行/_photocase.json"])
     }
 
+    /// One file of the item is in `旅行`, the other cannot go there, and the place of the first is taken by then.
+    @Test func ORGANIZE_9_1_replacesNoFileToPutOneBack() async throws {
+        try addLivePhoto()
+        let (folder, before) = (folder, folder.photoFiles)
+        let names = ["IMG_0001.HEIC", "IMG_0001.MOV"]
+        defer { for name in names { try? folder.setLocked(name, false) } }
+        // Whichever file goes first.
+        let first: @Sendable () -> String? = { names.first { folder.contents.contains("旅行/" + $0) } }
+        let isMove: @Sendable (OrganizingStep) -> Bool = { if case .move = $0 { true } else { false } }
+        let other = Meanwhile(before: { isMove($0) && first() != nil }) {
+            let moved = try #require(first())
+            try folder.photo(moved, bytes: 55)
+            try folder.setLocked(try #require(names.first { $0 != moved }), true)
+        }
+
+        let report = try await folder.organize(
+            [["path": "IMG_0001.HEIC", "folder": "旅行"]], onStep: { other.add($0) })
+
+        #expect(other.happened)
+        #expect(report.left == [LeftItem(photo: "IMG_0001.HEIC", reason: .failed)])
+        let moved = try #require(first())
+        var expected = before
+        expected["旅行/" + moved] = before[moved]
+        expected[moved] = folder.photoFiles[moved]
+        #expect(folder.photoFiles == expected)
+        #expect(folder.data(moved)?.count == 55)
+        for _ in 1...2 {
+            let photo = moved == "IMG_0001.HEIC" ? "旅行/IMG_0001.HEIC" : "IMG_0001.HEIC"
+            #expect(try folder.allValues() == [photo: RecordValues(title: "清水寺")])
+            try folder.bringUpToDate()
+        }
+    }
+
     /// Who gives a photo the title 夜景. The other program leaves the time in the record as it was.
     enum Writer: String, Sendable, CaseIterable {
         case app, anotherProgram

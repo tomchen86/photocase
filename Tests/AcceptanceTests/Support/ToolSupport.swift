@@ -46,9 +46,10 @@ struct Tool {
         return nil
     }()
 
-    /// Runs a command and waits for it. `library` is given with `--library`.
+    /// Runs a command and waits for it. `library` is given with `--library`. `directory` is where the command is run, the
+    /// home folder unless another is named.
     @discardableResult
-    func run(_ arguments: [String], in library: TestFolder? = nil) throws -> Result {
+    func run(_ arguments: [String], in library: TestFolder? = nil, from directory: TestFolder? = nil) throws -> Result {
         let printed = try TestFolder()
         for name in ["output", "errors"] { try printed.write("", to: name) }
         let process = Process()
@@ -59,7 +60,7 @@ struct Tool {
         process.environment = [
             "HOME": home.url.path, "CFFIXED_USER_HOME": home.url.path, "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
         ]
-        process.currentDirectoryURL = home.url
+        process.currentDirectoryURL = (directory ?? home).url
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = try FileHandle(forWritingTo: printed.url.appendingPathComponent("output"))
         process.standardError = try FileHandle(forWritingTo: printed.url.appendingPathComponent("errors"))

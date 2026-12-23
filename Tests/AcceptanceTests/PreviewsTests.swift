@@ -66,6 +66,26 @@ import Testing
         #expect(Thumbnail(try await previews()["a.jpg"]?.file)?.color == .blue)
     }
 
+    @Test func ORGANIZE_17_1_givesNoPreviewOfAnotherLibrary() async throws {
+        let modified = utc("2026-03-05T20:15:30.000Z")
+        let other = try TestFolder()
+        try folder.image("a.png", .red)
+        try other.image("a.png", .blue)
+        // Both of one size: what comes after the end of a PNG is not read.
+        let pictures = [try #require(folder.data("a.png")), try #require(other.data("a.png"))]
+        let size = 1 + max(pictures[0].count, pictures[1].count)
+        for (library, picture) in zip([folder, other], pictures) {
+            let file = library.url.appendingPathComponent("a.png")
+            try (picture + Data(count: size - picture.count)).write(to: file)
+            try library.setModified("a.png", modified)
+        }
+
+        #expect(Thumbnail(try await previews()["a.png"]?.file)?.color == .red)
+        var library = try other.library()
+        let items = try await library.list(.unfiled, previews: .unrestricted, cache: cache.url)
+        #expect(Thumbnail(items.first?.preview.file)?.color == .blue)
+    }
+
     @Test func ORGANIZE_17_1_saysWhyThereIsNoPreview() async throws {
         try folder.fixture("clip.mkv", to: "clip.mkv")
         try folder.photo("damaged.jpg", bytes: 1200)

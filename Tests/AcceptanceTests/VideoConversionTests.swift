@@ -172,6 +172,19 @@ import Testing
         #expect(try await folder.refresh().list["vp9.mov"]?.playback == .plays)
     }
 
+    @Test func ORGANIZE_25_1_replacesNoFileThatComesWhileItConverts() async throws {
+        try folder.fixture("clip.mkv", to: "a.mkv")
+        let folder = folder
+        let codecs = VideoCodecs(picture: "h264", pixelFormat: "yuv420p", sound: nil)
+        let converter = TestConverter(["a.mkv": codecs]) { try folder.photo("a.mp4", bytes: 55) }
+
+        await #expect(throws: ConversionError.nameTaken("a.mp4")) { try await convert("a.mkv", with: converter) }
+
+        #expect(converter.calls.count == 1)
+        #expect(Set(folder.photoFiles.keys) == ["a.mkv", "a.mp4"])
+        #expect(folder.data("a.mp4")?.count == 55)
+    }
+
     /// A conversion that cannot be done, and why.
     struct Refusal: Sendable, CustomTestStringConvertible {
         var video: PhotoPath
@@ -233,12 +246,18 @@ final class TestConverter: VideoConverter, @unchecked Sendable {
 
     private let known: [String: VideoCodecs]
     private let result: Result
+    /// What another program does while the video is converted.
+    private let meanwhile: (@Sendable () throws -> Void)?
     private let lock = NSLock()
     private var kept: [Call] = []
 
-    init(_ codecs: [String: VideoCodecs] = [:], gives result: Result = .playable) {
+    init(
+        _ codecs: [String: VideoCodecs] = [:], gives result: Result = .playable,
+        meanwhile: (@Sendable () throws -> Void)? = nil
+    ) {
         known = codecs
         self.result = result
+        self.meanwhile = meanwhile
     }
 
     var calls: [Call] {
@@ -260,5 +279,6 @@ final class TestConverter: VideoConverter, @unchecked Sendable {
         let fixtures = try #require(Bundle.module.url(forResource: "Fixtures", withExtension: nil))
         let name = result == .playable ? "utc.mp4" : "vp9.mp4"
         try FileManager.default.copyItem(at: fixtures.appendingPathComponent(name), to: copy)
+        try meanwhile?()
     }
 }

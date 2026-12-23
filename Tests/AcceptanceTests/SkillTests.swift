@@ -38,8 +38,8 @@ import Testing
         let commands = Set(code.matches(of: /photocase ([a-z][a-z-]*)/).map { String($0.output.1) })
         let options = Set(text.matches(of: /(?:^|[^-\w])(--[a-z][a-z-]*)/).map { String($0.output.1) })
 
-        #expect(commands.isSuperset(of: ["list", "apply", "undo", "add-tags"]))
-        #expect(options.isSuperset(of: ["--dry-run", "--restricted-previews"]))
+        #expect(commands.isSuperset(of: ["list", "apply", "undo", "history", "add-tags"]))
+        #expect(options.isSuperset(of: ["--library", "--limit", "--dry-run", "--restricted-previews"]))
         let known = Set(help.split { !$0.isLetter && $0 != "-" }.map(String.init))
         #expect(commands.union(options).subtracting(known) == [])
     }
@@ -52,7 +52,7 @@ import Testing
         ]
         let list: Set = [
             "library", "rules", "taken", "takenFrom", "place", "coordinates", "latitude", "longitude", "camera",
-            "record", "restricted", "downloaded", "preview", "noPreview",
+            "record", "restricted", "downloaded", "preview", "noPreview", "more",
         ]
         let rules: Set = [
             "folderRule", "screenshotsFolderRule", "renaming", "filenameRule", "agentInstructions", "restrictedTags",

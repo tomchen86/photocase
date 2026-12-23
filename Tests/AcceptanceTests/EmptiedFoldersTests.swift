@@ -121,4 +121,36 @@ import Testing
         #expect(other.happened)
         #expect(folder.photoFiles.mapValues(\.bytes.count) == ["旅行/IMG_0001.jpg": 1200, "匯入/晚到.jpg": 55])
     }
+
+    /// As a drive brings them from another device, whose log is not here yet.
+    @Test func ORGANIZE_10_1_leavesARecordThatComesAtTheLastMoment() async throws {
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200)
+        try folder.library().set("匯入/IMG_0001.jpg", at: at("08:00")) { $0.rating = 4 }
+        let folder = folder
+        let other = Meanwhile(before: { $0 == .removeFolder("匯入") }) {
+            try folder.photo("匯入/晚到.jpg", bytes: 55)
+            try folder.write(
+                #"{"records": [{"filename": "晚到.jpg", "size": 55, "title": "夜景"}]}"#, to: "匯入/_photocase.json")
+        }
+
+        try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行"]], onStep: { other.add($0) })
+
+        #expect(other.happened)
+        #expect(
+            try folder.allValues() == [
+                "旅行/IMG_0001.jpg": RecordValues(rating: 4), "匯入/晚到.jpg": RecordValues(title: "夜景"),
+            ])
+    }
+
+    @Test func ORGANIZE_10_1_leavesNoFolderForAnItemThatItLeft() async throws {
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+        try folder.setLocked("IMG_0001.jpg", true)
+        defer { try? folder.setLocked("IMG_0001.jpg", false) }
+
+        let report = try await folder.organize([["path": "IMG_0001.jpg", "folder": "旅行/京都", "rating": 5]])
+
+        #expect(report.left.map(\.photo) == ["IMG_0001.jpg"])
+        #expect(Set(folder.photoFiles.keys) == ["IMG_0001.jpg"])
+        #expect(folder.photoFolders == [])
+    }
 }

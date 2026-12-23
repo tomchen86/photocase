@@ -157,6 +157,10 @@ import Testing
         try addRestrictedPhotos()
 
         let items = try await list(.path(""))
+        // A picture of a restricted photo that is made and not named could still be opened.
+        let made = cache.contents.filter {
+            (try? Data(contentsOf: cache.url.appendingPathComponent($0)))?.starts(with: [0xFF, 0xD8]) == true
+        }.count
         let all = try await list(.path(""), previews: .all)
 
         let restricted: Set = ["a.png", "b.png", "c.jpg", "壞/d.png"]
@@ -164,8 +168,25 @@ import Testing
         #expect(Set(items.filter(\.isRestricted).map(\.item.photo.path)) == restricted)
         #expect(Set(items.filter { $0.preview == .restricted }.map(\.item.photo.path)) == restricted)
         #expect(Set(items.filter { $0.preview.file != nil }.map(\.item.photo.path)) == ["e.png", "f.png"])
+        #expect(made == 2)
         #expect(Set(all.filter(\.isRestricted).map(\.item.photo.path)) == restricted)
         #expect(all.filter { $0.preview.file != nil }.count == 6)
+    }
+
+    @Test func ORGANIZE_19_1_restrictsAPhotoWhoseXMPFileIsNotDownloaded() async throws {
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try folder.image("a.png")
+        try folder.write(exiftoolXMP(Carried(rating: "2")), to: "a.xmp")
+        drive.setNotDownloaded(["a.xmp"])
+
+        let waiting = try await list(.unfiled)
+        #expect(waiting.map(\.isRestricted) == [true])
+        #expect(waiting.map(\.preview) == [.restricted])
+
+        drive.setNotDownloaded([])
+        let items = try await list(.unfiled)
+        #expect(items.map(\.isRestricted) == [false])
+        #expect(items.first?.preview.file != nil)
     }
 
     @Test func ORGANIZE_19_1_restrictsNothingWhereNoTagIsRestricted() async throws {
@@ -237,6 +258,18 @@ import Testing
         places.setFailing(false)
         let with = try await list(.unfiled, places: places)
         #expect(with.map(\.placeName) == ["35.659, 139.745", "34.995, 135.785", "25.034, 121.565", nil])
+    }
+
+    @Test func ORGANIZE_20_1_asksForNoNameOfWhereARestrictedPhotoWasTaken() async throws {
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try folder.image("a.jpg", stating: Stated(place: (35.6586, "N", 139.7454, "E")))
+        try folder.library().set("a.jpg", at: at("09:00")) { $0.tags = ["分級|限制級"] }
+        let places = TestPlaces()
+
+        #expect(try await list(.unfiled, places: places).map(\.placeName) == [nil])
+        #expect(places.asked.isEmpty)
+        let asked = try await list(.unfiled, previews: .all, places: places)
+        #expect(asked.map(\.placeName) == ["35.659, 139.745"])
     }
 
     @Test func ORGANIZE_20_1_asksForNoNameWhereNamesAreTurnedOff() async throws {
