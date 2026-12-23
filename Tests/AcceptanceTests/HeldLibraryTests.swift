@@ -91,6 +91,24 @@ import Testing
         #expect(Set(app.photos) == ["a.png", "b.png"])
     }
 
+    /// The list says the same of the photo before and after, so only `cell(of:)` tells.
+    @Test func BROWSE_23_1_showsAThumbnailThatIsMade() async throws {
+        try folder.makeLibrary()
+        try folder.image("a.png")
+        try await add(folder)
+        try folder.remove("_photocase/cache/thumbnails")
+
+        try await app.hold(duringTheUpdate) { app.startAgain() }
+        #expect(try await app.wait { app.photos == ["a.png"] })
+        let items = app.model.grid.sections.flatMap(\.items)
+        let drawn = DrawnCell(app.model, "a.png")
+        #expect(drawn.cell?.thumbnail == nil && drawn.cell?.placeholder.isEmpty == false)
+        await app.letGo()
+
+        #expect(try await app.wait(seconds: 5) { drawn.cell?.thumbnail != nil })
+        #expect(app.model.grid.sections.flatMap(\.items) == items)
+    }
+
     // MARK: - What takes long
 
     @Test func BROWSE_24_1_showsHowFarARefreshIs() async throws {
@@ -142,6 +160,7 @@ import Testing
         #expect(app.model.activity == nil)
 
         #expect(try await app.wait(seconds: 10) { app.model.activity?.text.contains("正在儲存") == true })
+        #expect(app.model.settings?.canSave == false)
         #expect(folder.json(settingsFile)?["folderRule"] == nil)
         held.letGo()
         await app.model.finishWork()
@@ -356,10 +375,12 @@ import Testing
         let notice = try #require(app.model.notice)
         #expect(!notice.text.isEmpty)
         #expect(!notice.offersToTryAgain)
+        #expect(app.model.settings?.canSave == false)
         #expect(app.model.settings?.rules.folderRule == "{yyyy}")
         #expect(app.photos == ["a.png"])
         await app.letGo()
         #expect(app.model.notice?.offersToTryAgain == true)
+        #expect(app.model.settings?.canSave == true)
         #expect(app.model.settings?.rules.folderRule == "{yyyy}")
         #expect(app.photos == ["a.png"])
         #expect(folder.json(settingsFile)?["folderRule"] == nil)
@@ -390,6 +411,54 @@ import Testing
         #expect(app.model.notice != nil)
         #expect(app.model.settings != nil)
         #expect(app.photos == ["b.png"])
+    }
+
+    /// Nothing of the save got into a file, not even into the log.
+    @Test func BROWSE_32_1_showsAgainWhatNoFileRestricts() async throws {
+        try folder.image("a.png")
+        try folder.makeLibrary(tags: ["地點|京都"], photos: ["a.png": ["地點|京都"]])
+        try await add(folder)
+        await app.perform(.hideRestricted)
+        try await app.openSettings()
+        app.model.restrict("地點|京都")
+        let logs = folder.url.appendingPathComponent("_photocase/logs").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: logs)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: logs) }
+
+        try await app.hold(endOfTheRefresh) { app.model.saveSettings() }
+        #expect(app.photos.isEmpty)
+        await app.letGo()
+
+        #expect(app.photos == ["a.png"])
+        #expect(app.model.notice?.offersToTryAgain == true)
+        #expect(app.model.settings?.restrictedTags.count == 1)
+    }
+
+    @Test func BROWSE_32_1_tellsOfTheSaveBeforeOtherProblems() async throws {
+        let file = "旅行/_photocase.json"
+        try folder.makeLibrary()
+        try folder.image("旅行/a.png")
+        try await add(folder)
+        try await app.openSettings()
+        app.model.enterSettings { $0.folderRule = "{yyyy}" }
+        try folder.write(#"{"records": ["#, to: file)
+        try setWritable(false)
+        defer { try? setWritable(true) }
+
+        // The save has failed, and the refresh after it succeeds.
+        try await app.hold(duringTheUpdate) { app.model.saveSettings() }
+        try setWritable(true)
+        let text = try #require(app.model.notice?.text)
+        await app.letGo()
+        #expect(app.model.notice == Notice(text: text, offersToTryAgain: true))
+        #expect(!text.contains(file))
+
+        app.model.closeSettings()
+        #expect(app.model.notice?.text.contains(file) == true)
+        try folder.write(#"{"folderRule": "#, to: settingsFile)
+        await app.refresh()
+        #expect(app.model.notice?.text.contains("settings.json") == true)
+        #expect(app.model.notice?.text.contains(file) == false)
     }
 
     @Test func BROWSE_32_1_refreshesBeforeItSavesAgainWhereTheRefreshFailedToo() async throws {

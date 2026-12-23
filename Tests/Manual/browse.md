@@ -4,6 +4,8 @@ Steps for the requirements of `docs/specs/browse/spec.md` that are marked `(manu
 
 ## Before
 
+A person gives the agent's terminal these rights once, in System Settings, Privacy & Security: Screen Recording, for `screencapture -v`, and Accessibility, for keys and the pointer on the Mac. A UI test on the Mac also asks for a password once, unless `automationmodetool enable-automationmode-without-authentication` was run.
+
 1. Make the libraries, in a new folder outside every cloud drive. Never use a person's own library.
 
    ```
@@ -27,7 +29,7 @@ Steps for the requirements of `docs/specs/browse/spec.md` that are marked `(manu
 
 5. In the app, choose the folder in the system's picker and agree to make a library.
 
-Fingers are played by a UI test, as `XCUIElement.pinch(withScale:velocity:)` or as finger paths that can rest halfway. `xcrun simctl io <udid> recordVideo <file>` records the screen of a simulator, and `screencapture -v <file>` that of a Mac. Cut a recording into its frames to measure (`ffmpeg -i <file> -vsync passthrough <folder>/%05d.png`), and count a run only if nine in ten of the frames in which something moves came on time.
+Fingers are played by a UI test. The repository has none, so make a throwaway project outside it that drives the installed app by its bundle identifier. `XCUIElement.pinch(withScale:velocity:)` cannot rest halfway: BROWSE-14.1 needs finger paths (`XCPointerEventPath`), which are not public API, so they stay in that project. `xcrun simctl io <udid> recordVideo <file>` records the screen of a simulator, and `screencapture -v <file>` that of a Mac. Cut a recording into its frames to measure (`ffmpeg -i <file> -vsync passthrough <folder>/%05d.png`), and count a run only if nine in ten of the frames in which something moves came on time.
 
 ## BROWSE-14.1 The grid follows the fingers as one piece
 
@@ -39,7 +41,9 @@ With `small`, on the iPhone and on the iPad, at the third size, with a photo in 
 
 Look at the frames. While the fingers rest, no two frames differ. The number of columns changes once on the way, within about 0.2 seconds, and never back. The middle of the photo that was under the fingers is within 8 points of its height in every frame. After the fingers are lifted the grid is still after less than 0.6 seconds, no thumbnail is ever larger or smaller than both its size at the lifting and at the end, and in step 3 the columns are those of the beginning.
 
-On a Mac a person does the same with the trackpad: no script can play that.
+On the Mac, scroll halfway down, and press ⌘+ twice and ⌘− twice, a second apart. The grid glides to each size, and the middle of the photo that was in the middle of the screen is within 8 points of its height in every frame.
+
+A person does the pinch with the trackpad of a Mac: no script can play that.
 
 ## BROWSE-34.1 A large library stays quick
 
@@ -61,7 +65,7 @@ With `small`. A screenshot of each:
 | Mac, iPad | press the button for the sidebar, and ⌃⌘S | the sidebar goes and comes back, and the grid takes its place |
 | iPhone | open a folder above the photos, and swipe from the left edge | the place before |
 | iPhone, iPad | scroll far down, and tap the status bar | the top of the grid |
-| Mac | open each menu | the system's own lines are there (Hide, Quit, Close, Minimize, Enter Full Screen, Help), and the app's have the names and keys of BROWSE-33.1 |
+| Mac | open each menu | the system's own lines are there (Hide, Quit, Close, Minimize, Enter Full Screen, Help), but none for a second window, and the app's have the names and keys of BROWSE-33.1 |
 | iPad | hold ⌘ on the keyboard | the same names and keys |
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the sidebar, the settings, and the messages grows, and none is cut off without a way to read it |
 | Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.1 |
@@ -75,6 +79,8 @@ Reading aloud with VoiceOver on a phone is for a person: the simulator has none.
 
 ## BROWSE-36.1 Access to a folder outlasts a restart
 
+This is about the system's rights, so build both apps again without `CODE_SIGNING_ALLOWED=NO`, with the signing and the entitlements that the app ships with. `codesign -d --entitlements - <app>` shows them. Say in the PR which they were.
+
 1. On the Mac, choose `small` in the picker. Quit the app, move `small` to another folder on the same volume, and start the app.
 2. In the simulator, choose `small` in On My iPhone. Stop the app (`xcrun simctl terminate`), rename the folder in the Files app, and start the app.
 
@@ -83,3 +89,5 @@ Each time the app shows the photos without asking for the folder, with the folde
 ## BROWSE-37.1 Where the commands are
 
 With `small` and one more library. Take a screenshot of each menu of the requirement's table, open, on the Mac, the iPhone, and the iPad, once at All Photos and once in a folder, and compare it with its row. `返回` is grey at All Photos, and so is `顯示子資料夾中的照片`.
+
+Start the app on the iPhone: the photos are on the screen, not the sidebar. Hold the app's icon on the iPad: it offers no new window.

@@ -196,7 +196,7 @@ func outline(_ rows: [PlaceRow]) -> [String] {
         sidebar = model.sidebar
         places = model.places
         grids = model.grids
-        marked = [model.selected, model.inView]
+        marked = [model.selected, model.inView?.photo]
         allTags = model.allTags
         settings = model.settings
         activity = model.activity
@@ -234,6 +234,26 @@ func outline(_ rows: [PlaceRow]) -> [String] {
         } onChange: { [weak self] in
             // It is called before the value changes.
             Task { @MainActor in self?.look() }
+        }
+    }
+}
+
+/// Asks for a thumbnail as a view does: again whenever the model tells that the answer changes.
+@MainActor final class DrawnCell {
+    private(set) var cell: Cell?
+    private let model: AppModel
+    private let photo: PhotoPath
+
+    init(_ model: AppModel, _ photo: PhotoPath) {
+        (self.model, self.photo) = (model, photo)
+        draw()
+    }
+
+    private func draw() {
+        withObservationTracking {
+            cell = model.cell(of: photo)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.draw() }
         }
     }
 }
@@ -289,7 +309,7 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
     private var held: String?
     private var waiting = 0
     private var keeps = false
-    private var failures: [String: any Error] = [:]
+    private var failures: [String: [any Error]] = [:]
     private var asked = false
     private var questions: [String] = []
 
@@ -323,9 +343,9 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
         }
     }
 
-    /// Fails once when it is asked about the other versions of such a file.
-    func fail(_ part: String, _ error: any Error) {
-        condition.withLock { failures[part] = error }
+    /// Fails the next times when it is asked about the other versions of such a file.
+    func fail(_ part: String, _ error: any Error, times: Int = 1) {
+        condition.withLock { failures[part] = Array(repeating: error, count: times) }
     }
 
     /// Whether the core waits for an answer now.
@@ -360,7 +380,7 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
                 defer { waiting -= 1 }
                 guard condition.wait(until: limit) else { break }
             }
-            return failures.keys.first(where: file.path.contains).flatMap { failures.removeValue(forKey: $0) }
+            return failures.keys.first(where: file.path.contains).flatMap { failures[$0]?.popLast() }
         }
         if let failure { throw failure }
         return []

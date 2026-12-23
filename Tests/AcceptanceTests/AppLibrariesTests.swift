@@ -26,6 +26,7 @@ import Testing
         #expect(text.contains("旅遊") && text.contains("_photocase"))
         // The tags of photos that carry some are written beside them.
         #expect(text.contains("_photocase.json"))
+        #expect(!text.contains("可能是還沒同步完的照片庫"))
         #expect(!question.agree.isEmpty)
         #expect(folder.allFiles == before)
         #expect(app.libraries.isEmpty)
@@ -41,6 +42,26 @@ import Testing
         #expect(library.rules == template.rules)
         #expect(library.tagList.categories == template.tagList.categories)
         #expect(folder.allFiles.filter { before.keys.contains($0.key) } == before)
+    }
+
+    @Test(arguments: ["_photocase/", "旅行/_photocase.json"])
+    func BROWSE_1_1_saysThatALibraryMayNotHaveArrivedYet(file: String) async throws {
+        let app = try TestApp()
+        let folder = try TestFolder(named: "旅遊")
+        try folder.image("旅行/a.png")
+        if file.hasSuffix("/") {
+            try FileManager.default.createDirectory(
+                at: folder.url.appendingPathComponent(file), withIntermediateDirectories: true)
+        } else {
+            try folder.write(#"{"records": []}"#, to: file)
+        }
+        let before = folder.contents
+
+        app.model.choose(folder.url)
+        await app.model.finishWork()
+
+        #expect(app.model.question?.text.contains("可能是還沒同步完的照片庫") == true)
+        #expect(folder.contents == before)
     }
 
     @Test func BROWSE_1_1_leavesTheFolderWhenThePersonDoesNotAgree() async throws {

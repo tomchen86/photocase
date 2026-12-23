@@ -22,9 +22,10 @@ public final class AppModel {
     public var grid: Grid { grids.last ?? Grid() }
     /// The photo that is selected. It changes with every arrow key, so it is not in `grid` with all the photos.
     public private(set) var selected: PhotoPath?
-    /// The photo that the view brings on the screen, and keeps there while the size changes.
-    public private(set) var inView: PhotoPath?
-    public private(set) var layout = GridLayout(size: 2, columns: 1, width: 0, scale: 1)
+    /// The photo that the view brings on the screen, and keeps there while two fingers change the size. Where a menu or
+    /// a key changes it, the view keeps the photo in the middle.
+    public private(set) var inView: PhotoInView?
+    public private(set) var layout = GridLayout(size: 2, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
     public private(set) var allTags: [PlaceRow] = []
     public private(set) var sortMenu = SortMenu(order: PhotoOrder(.taken, ascending: false), keys: [], directions: [])
     /// The screen for the organizing rules, or nil while it is closed.
@@ -42,7 +43,9 @@ public final class AppModel {
         CommandState(title: "", help: "", isEnabled: false)
     }
 
-    /// How a photo of the grid is drawn.
+    /// How a photo of the grid is drawn. It is asked for each thumbnail that scrolls in, so it answers from memory: each
+    /// refresh finds out which thumbnails there are and which files are downloaded. `Observation` tells a view that asked
+    /// when the answer changes, also where the refresh gave an equal list.
     public func cell(of photo: PhotoPath) -> Cell? { nil }
 
     /// The menu on a photo, by a right click or a long press.

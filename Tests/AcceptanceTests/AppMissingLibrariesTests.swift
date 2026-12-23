@@ -39,6 +39,22 @@ import Testing
         #expect(app.libraries == ["*旅遊"])
     }
 
+    /// As with a drive that is plugged in again.
+    @Test(arguments: [Surroundings.Device.iPad, .mac])
+    func BROWSE_4_1_triesAgainWhenItComesToTheFront(device: Surroundings.Device) async throws {
+        let app = try TestApp(device)
+        try await app.add(folder)
+        let moved = try TestFolder(moving: folder, to: "別處")
+        await app.restart()
+        #expect(app.libraries == ["*旅遊?"])
+        try FileManager.default.moveItem(at: moved.url, to: folder.url)
+
+        await app.comeToFront()
+
+        #expect(app.photos == ["旅行/a.png"])
+        #expect(app.libraries == ["*旅遊"])
+    }
+
     @Test func BROWSE_4_1_namesTheSettingsThatAreDamaged() async throws {
         try await app.add(folder)
         try folder.write(#"{"folderRule": "#, to: settingsFile)
@@ -207,6 +223,19 @@ import Testing
         #expect(moved.json(settingsFile)?["folderRule"] as? String == "{yyyy}")
     }
 
+    @Test func BROWSE_5_1_savesNothingWhereTheFolderIsGone() async throws {
+        try await app.add(folder)
+        try await app.openSettings()
+        app.model.enterSettings { $0.folderRule = "{yyyy}" }
+        let moved = try TestFolder(moving: folder, to: "遊記")
+
+        await app.saveSettings()
+
+        #expect(try #require(reason).contains("找不到"))
+        #expect(!FileManager.default.fileExists(atPath: folder.url.path))
+        #expect(moved.contents.contains("旅行/a.png"))
+    }
+
     @Test func BROWSE_5_1_saysThatTheFolderIsGoneWhenItComesToTheFront() async throws {
         try await app.add(folder)
         let moved = try TestFolder(moving: folder, to: "遊記")
@@ -277,6 +306,30 @@ import Testing
         app.model.answer(agree: true)
         await app.model.finishWork()
         #expect(app.photos == ["a.png"])
+    }
+
+    @Test(arguments: [true, false])
+    func BROWSE_6_1_stopsLookingAtAChosenFolderOnceAPersonGoesOn(isLibraryOpened: Bool) async throws {
+        let other = try TestFolder(named: "乙")
+        try other.makeLibrary()
+        try await app.add(folder)
+        try await app.add(other)
+        #expect(app.libraries == ["*乙", "旅遊"])
+        let chosen = try TestFolder(named: "分享")
+        app.access.share(chosen)
+        app.model.choose(chosen.url)
+        await app.model.finishWork()
+
+        if isLibraryOpened {
+            try await app.open("旅遊")
+        } else {
+            app.model.choose(folder.url)
+            await app.model.finishWork()
+        }
+        try chosen.image("a.png")
+
+        #expect(try await !app.wait(seconds: 1) { app.model.question != nil })
+        #expect(app.photos == ["旅行/a.png"])
     }
 
     @Test func BROWSE_6_1_takesAnEmptyFolderOnTheDeviceAsItIs() async throws {

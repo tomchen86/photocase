@@ -175,8 +175,16 @@ import Testing
             #expect(app.model.selected == PhotoPath(step.from + ".png"))
             app.model.moveSelection(step.key)
             #expect(app.model.selected == PhotoPath(step.to + ".png"), "\(step.from) \(step.key)")
-            #expect(app.model.inView == PhotoPath(step.to + ".png"), "\(step.from) \(step.key)")
+            #expect(app.model.inView?.photo == PhotoPath(step.to + ".png"), "\(step.from) \(step.key)")
         }
+
+        // The person scrolled away from the last one.
+        app.model.press("c4.png")
+        app.model.moveSelection(.right)
+        let inView = app.model.inView
+        app.model.moveSelection(.right)
+        #expect(app.model.inView?.photo == "c4.png")
+        #expect(app.model.inView != inView)
     }
 
     @Test(arguments: AppModel.Direction.allCases)
@@ -228,7 +236,7 @@ import Testing
             #expect(app.model.places == [.allPhotos, place])
             #expect(app.photos.contains(photo.path))
             #expect(app.model.selected == photo)
-            #expect(app.model.inView == photo)
+            #expect(app.model.inView?.photo == photo)
             app.model.perform(.back)
             #expect(app.model.places == [.allPhotos])
         }

@@ -38,6 +38,8 @@ import Testing
         for (size, expected) in widths.enumerated() {
             app.setSize(size)
             #expect(abs(app.model.layout.width - expected) < 0.01, "size \(size): \(app.model.layout.width)")
+            #expect(app.model.layout.spacing == (isCompact || size < 2 ? 2 : 8), "size \(size)")
+            #expect(app.model.layout.edge == (isCompact ? 0 : 12), "size \(size)")
             #expect(app.model.layout.scale == 1)
         }
     }
@@ -116,7 +118,11 @@ import Testing
 
         app.model.pinch(to: 1.4, around: "b.png")
 
-        #expect(app.model.inView == "b.png")
+        #expect(app.model.inView?.photo == "b.png")
+        // The view does not scroll again at each movement.
+        let inView = app.model.inView
+        app.model.pinch(to: 1.5, around: "b.png")
+        #expect(app.model.inView == inView)
     }
 
     // MARK: - A tap on an iPhone
@@ -134,7 +140,7 @@ import Testing
         for size in [1, 2, 2] {
             app.model.press("旅行/b.png")
             #expect(app.model.layout.size == size)
-            #expect(app.model.inView == "旅行/b.png")
+            #expect(app.model.inView?.photo == "旅行/b.png")
             #expect(app.model.selected == nil)
             #expect(app.model.places == [.allPhotos])
         }

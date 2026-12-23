@@ -32,6 +32,15 @@ import Testing
                 "收藏／類型／作者（插畫收藏）",
             ])
 
+        #expect(
+            app.model.settings?.help
+                == SettingsScreen.Help(
+                    folderRule: "{yyyy} 年、{mm} 月、{dd} 日、{event} 事件、{place} 地點。"
+                        + "也可以用分類的名稱，例如 {類型}、{作者}、{作品}，會換成照片在那個分類裡的標籤。",
+                    screenshotsFolderRule: "留空就不分開",
+                    filenameRule: "{date} 拍攝日期、{keywords} 關鍵字、{original} 原檔名"))
+        #expect(app.model.settings?.canSave == true)
+
         let entered = OrganizingRules(
             folderRule: "{yyyy}/{event}", screenshotsFolderRule: "截圖", renaming: true, filenameRule: "{original}",
             agentInstructions: "不要移動截圖。", restrictedTags: ["人物|家人"])
@@ -169,6 +178,23 @@ import Testing
         await app.saveSettings()
 
         #expect(try folder.library().rules.restrictedTags == [])
+    }
+
+    /// Without all logs nobody knows which names are one tag.
+    @Test func BROWSE_31_1_opensNoSettingsWhereALogIsNotDownloaded() async throws {
+        try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
+        try await app.add(folder)
+        #expect(app.model.main == .photos && app.model.notice == nil)
+        try folder.writeLog(iPhone, [logLine(id: "1", time: at("09:00"), [])])
+        // As a drive has it that cannot be reached.
+        try folder.setReadable(folder.logFile(iPhone), false)
+        defer { try? folder.setReadable(folder.logFile(iPhone), true) }
+        app.drive.setNotDownloaded([folder.logFile(iPhone)])
+
+        await app.perform(.settings)
+
+        #expect(app.model.settings == nil)
+        #expect(app.model.notice?.text.contains("還沒下載") == true)
     }
 
     @Test func BROWSE_31_1_countsOnlyPhotosThatNoOtherTagRestricts() async throws {

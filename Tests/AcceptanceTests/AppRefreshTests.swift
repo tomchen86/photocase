@@ -163,9 +163,36 @@ import Testing
         app.drive.fail(tagListFile, CocoaError(.fileLocking))
         let log = ScreenLog(app.model)
 
-        app.model.perform(.refresh)
+        await app.refresh()
+        app.clock.advance(by: .milliseconds(900))
+        try await Task.sleep(for: .milliseconds(200))
+        await app.model.finishWork()
+        #expect(app.photos == ["a.png"])
 
         #expect(try await app.wait { Set(app.photos) == ["a.png", "new.png"] })
         #expect(log.screens.allSatisfy { $0.notice == nil })
+    }
+
+    @Test func BROWSE_26_1_saysThatAnotherProgramGoesOnHoldingAFile() async throws {
+        let app = try TestApp()
+        try await app.add(folder)
+        try folder.image("new.png", .blue)
+        app.drive.fail(tagListFile, CocoaError(.fileLocking), times: 3)
+
+        await app.refresh()
+        #expect(app.model.notice == nil)
+        app.clock.advance(by: .seconds(1))
+        try await Task.sleep(for: .milliseconds(200))
+        await app.model.finishWork()
+        #expect(app.model.notice == nil)
+
+        #expect(try await app.wait { app.model.notice != nil })
+        #expect(app.photos == ["a.png"])
+        // No fourth one by itself.
+        #expect(try await !app.wait(seconds: 1) { app.model.notice == nil })
+        #expect(app.photos == ["a.png"])
+        await app.refresh()
+        #expect(app.model.notice == nil)
+        #expect(Set(app.photos) == ["a.png", "new.png"])
     }
 }

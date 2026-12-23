@@ -187,10 +187,17 @@ import Testing
         }
     }
 
+    @Test func BROWSE_28_1_saysThatWhatHasJustArrivedCanShow() {
+        #expect(app.model.state(of: .hideRestricted).help.contains("可能會短暫出現"))
+    }
+
     // MARK: - No moment
 
-    /// An iPad hears of no change by itself, so it looks when the switch is turned on.
-    @Test func BROWSE_22_1_refreshesWhenHidingIsTurnedOn() async throws {
+    /// An iPad hears of no change by itself, nor does a Mac on a share, so it looks when the switch is turned on.
+    @Test(arguments: [Surroundings.Device.iPad, .mac])
+    func BROWSE_22_1_refreshesWhenHidingIsTurnedOn(device: Surroundings.Device) async throws {
+        let app = try TestApp(device)
+        if device == .mac { app.access.share(folder) }
         try folder.image("a.png")
         try folder.image("b.png")
         try folder.makeLibrary(tags: ["地點|京都"], photos: ["b.png": ["地點|京都"]])
@@ -339,6 +346,11 @@ import Testing
             return
         }
         #expect(text.contains("旅遊") && text.contains("還沒下載"))
+        #expect(text.contains("連上網路") && text.contains("隱藏私密照片"))
+        await app.perform(.hideRestricted)
+        #expect(app.photos == ["a.png"])
+        await app.perform(.hideRestricted)
+        #expect(app.photos.isEmpty)
 
         try folder.setReadable(folder.logFile(iPhone), true)
         app.drive.setNotDownloaded([])

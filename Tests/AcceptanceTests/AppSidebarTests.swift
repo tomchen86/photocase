@@ -93,7 +93,7 @@ import Testing
         try folder.image("b.png")
         try folder.makeLibrary(
             tags: ["地點|大阪", "地點|關西|京都", "待整理"],
-            photos: ["a.png": ["地點|關西|京都", "地點|奈良"], "b.png": ["海邊"]])
+            photos: ["a.png": ["地點|關西|京都", "地點|奈良", "10 月"], "b.png": ["海邊", "9 月"]])
         try await app.add(folder)
         let tagList = folder.data(tagListFile)
 
@@ -102,7 +102,8 @@ import Testing
         #expect(app.model.main == .allTags)
         #expect(
             outline(app.model.allTags) == [
-                "地點 1", "  關西 1", "    京都 1", "  大阪 0", "  奈良 1", "待整理 0", "海邊 1",
+                "地點 1", "  關西 1", "    京都 1", "  大阪 0", "  奈良 1", "待整理 0", "9 月 1", "10 月 1",
+                "海邊 1",
             ])
         app.model.enter(.tag("地點|關西"))
         #expect(app.photos == ["a.png"])
@@ -140,6 +141,7 @@ import Testing
     }
 
     @Test func BROWSE_10_1_opensAFolderAboveThePhotosAndGoesBack() async throws {
+        try folder.image("旅行/c.png")
         try folder.photo("旅行/京都/old.png", taken: "2025:01:01 10:00:00")
         try folder.photo("旅行/京都/new.png", taken: "2026:01:01 10:00:00")
         try folder.write("筆記", to: "旅行/大阪/筆記.txt")
@@ -149,12 +151,20 @@ import Testing
         app.model.show(.folder("旅行"))
         #expect(outline(app.model.grid.inside) == ["京都 2"])
         #expect(app.model.grid.inside.first?.cover?.photo == "旅行/京都/new.png")
+        #expect(app.model.grid.path == nil)
+        #expect(app.model.grid.insideTitle == "資料夾")
+        #expect(app.model.grid.photosTitle == "照片（含子資料夾）")
+        app.model.perform(.includeSubfolders)
+        #expect(app.model.grid.photosTitle == "照片")
+        app.model.perform(.includeSubfolders)
         #expect(!app.model.state(of: .back).isEnabled)
 
         app.model.enter(.folder("旅行/京都"))
         #expect(app.model.places == [.folder("旅行"), .folder("旅行/京都")])
         #expect(app.model.grid.title == "京都")
+        #expect(app.model.grid.path == "旅行")
         #expect(app.model.grid.inside.isEmpty)
+        #expect(app.model.grid.insideTitle == nil && app.model.grid.photosTitle == nil)
         #expect(app.model.state(of: .back).isEnabled)
 
         app.model.perform(.back)
@@ -170,7 +180,8 @@ import Testing
     @Test func BROWSE_10_1_showsTheTagsOfACategoryAboveItsPhotos() async throws {
         try folder.image("a.png")
         try folder.image("b.png")
-        try folder.makeLibrary(tags: ["地點|京都", "地點|大阪"], photos: ["a.png": ["地點|京都"]])
+        try folder.makeLibrary(
+            tags: ["地點|京都", "地點|大阪", "地點|關西|神戶"], photos: ["a.png": ["地點|京都"]])
         try await app.add(folder)
 
         app.model.show(.tag("地點"))
@@ -178,6 +189,11 @@ import Testing
         #expect(app.photos == ["a.png"])
         #expect(outline(app.model.grid.inside) == ["京都 1"])
         #expect(app.model.grid.inside.first?.place == .tag("地點|京都"))
+        #expect(app.model.grid.insideTitle == "分類與標籤")
+        #expect(app.model.grid.photosTitle == "照片")
+        app.model.enter(.tag("地點|關西|神戶"))
+        #expect(app.model.grid.title == "神戶")
+        #expect(app.model.grid.path == "地點 › 關西")
     }
 
     // MARK: - A place that is gone
