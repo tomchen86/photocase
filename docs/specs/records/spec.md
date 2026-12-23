@@ -1597,7 +1597,7 @@ WHEN a library is brought up to date and a file fits the record at its place, bu
 
 ### Requirement: RECORDS-42.1 What a run leaves is taken back in the log
 
-WHEN a run or an undo has left items that its line of the log states (ORGANIZE-9.1, ORGANIZE-13.1), the core SHALL log at its end one more line with the `id` of the first as `undoes`, which states for each of these items the moves back, and for its record an entry with the values that the first line gives it as `before`, and as `after` those that the record has then, but those from before the run where the record has the time that the first line gives it, since that line has then been applied already.
+WHEN a run or an undo has left items that its line of the log states (ORGANIZE-9.1, ORGANIZE-13.1), also where RECORDS-37.1 would keep what the line gave them, the core SHALL log at its end one more line with the `id` of the first as `undoes`, which states for each of these items the moves back, and for its record an entry with the values that the first line gives it as `before`, and as `after` those that the record has then, but those from before the run where the record has the time that the first line gives it, since that line has then been applied already.
 
 #### Scenario: an item that a run leaves
 

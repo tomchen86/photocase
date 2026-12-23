@@ -92,18 +92,24 @@ import Testing
         #expect(files.count == photos.count, "\(step)", sourceLocation: sourceLocation)
     }
 
-    /// Expects that every photo has, where it is, the record from before the run, or that of the run once it is logged.
+    /// Expects that every photo has, where it is, the record from before the run, or that of the run once it is logged,
+    /// but for a tag that was renamed at 11:00.
     func expectOwnRecords(
-        in library: TestFolder, hasRun: Bool, at step: String, sourceLocation: SourceLocation
+        in library: TestFolder, hasRun: Bool, renamed: (from: TagPath, to: TagPath)? = nil, at step: String,
+        sourceLocation: SourceLocation
     ) throws {
         let files = library.photoFiles
         var expected: [String: Record] = [:]
         for photo in photos {
             let path = files[photo.to] == nil ? photo.from : photo.to
-            guard let values = hasRun ? photo.after : photo.before else { continue }
+            guard var values = hasRun ? photo.after : photo.before else { continue }
+            var changed = hasRun ? photo.times.after : photo.times.before
+            if let renamed, let index = values.tags.firstIndex(of: renamed.from) {
+                values.tags[index] = renamed.to
+                changed = at("11:00")
+            }
             expected[path] = Record(
-                filename: PhotoPath(path).filename, size: photo.bytes, values: values,
-                changed: hasRun ? photo.times.after : photo.times.before)
+                filename: PhotoPath(path).filename, size: photo.bytes, values: values, changed: changed)
         }
         let records = try library.allRecords()
         // A record that states only the name from before is no other photo's: its file has to be there.
@@ -189,6 +195,26 @@ import Testing
         }
     }
 
+    @Test func ORGANIZE_11_1_followsATagThatIsRenamedOnceARunWasCutOff() async throws {
+        try folder.setTags(["地點|京都"])
+        let before = folder.state
+        let (_, moments) = try await organizeStepByStep()
+
+        #expect(!moments.isEmpty)
+        for (index, moment) in moments.enumerated() {
+            let step = "cut off before change \(index), \(moment.step)"
+            var app = try moment.copy.library(as: iPhone)
+
+            try app.editTagList(at: at("11:00")) { try $0.rename("地點|京都", to: "洛中") }
+            try app.bringUpToDate()
+
+            expectEveryPhotoOnce(in: moment.copy, at: step, sourceLocation: #_sourceLocation)
+            try expectOwnRecords(
+                in: moment.copy, hasRun: moment.state != before, renamed: ("地點|京都", "地點|洛中"), at: step,
+                sourceLocation: #_sourceLocation)
+        }
+    }
+
     // MARK: - An undo that is cut off
 
     @Test func ORGANIZE_11_1_finishesAnUndoThatWasCutOff() async throws {
@@ -258,6 +284,34 @@ import Testing
                         filename: "海邊 IMG_0001.HEIC", size: 1200,
                         values: RecordValues(tags: ["地點|京都"], title: "夜景", rating: 5), changed: at("10:00:30")))
             #expect(number(folder.writtenRecord("旅行/海邊 IMG_0001.HEIC")?["x-agent"], "run") == 1200)
+            try folder.bringUpToDate()
+        }
+    }
+
+    /// The run has checked its plan, which names the tag as it was called then.
+    @Test func ORGANIZE_11_1_showsNoPhotoWhoseRestrictedTagTheAppRenamesMeanwhile() async throws {
+        let folder = try TestFolder()
+        try folder.setTags(["分級|限制級"])
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try folder.photo("a.jpg", bytes: 1200)
+        try folder.photo("b.jpg", bytes: 800)
+        let app = Meanwhile(before: { $0.moves("b.jpg") }) {
+            var library = try folder.library(as: iPhone)
+            try library.editTagList(at: at("10:00:30")) { try $0.rename("分級|限制級", to: "R18") }
+        }
+        let items = ["a.jpg", "b.jpg"].map {
+            ["path": $0, "folder": "旅行", "tags": ["分級|限制級"]] as [String: Any]
+        }
+
+        let report = try await folder.organize(items, onStep: { app.add($0) })
+
+        #expect(app.happened)
+        #expect(report.left.map(\.photo) == ["b.jpg"])
+        let renamed = RecordValues(tags: ["分級|R18"])
+        for _ in 1...2 {
+            #expect(try folder.allValues() == ["旅行/a.jpg": renamed, "b.jpg": renamed])
+            #expect(Set(folder.photoFiles.keys) == ["旅行/a.jpg", "b.jpg"])
+            #expect(Set(try folder.library().rules.restrictedTags) == ["分級|限制級", "分級|R18"])
             try folder.bringUpToDate()
         }
     }

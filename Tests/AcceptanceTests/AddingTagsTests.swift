@@ -40,6 +40,25 @@ import Testing
         #expect(folder.data(tagListFile) == file)
     }
 
+    /// Another device's tag list arrives after the tags are added, and before they are saved.
+    @Test(arguments: [true, false])
+    func ORGANIZE_22_1_addsToTheTagListAsItIsWhenItIsSaved(fits: Bool) throws {
+        let folder = try TestFolder()
+        var library = try folder.library()
+        var tags = library.tagList
+        try tags.addTags(["場景|海邊", "類型|cosplay"])
+        try folder.setTags([fits ? "地點|京都" : "類型|Cosplay"])
+        let file = folder.data(tagListFile)
+
+        if fits {
+            try library.save(tags, at: at("09:00"))
+            #expect(Set(try folder.library().tagList.tags) == ["地點|京都", "場景|海邊", "類型|cosplay"])
+        } else {
+            #expect(throws: TagListError.self) { try library.save(tags, at: at("09:00")) }
+            #expect(folder.data(tagListFile) == file)
+        }
+    }
+
     @Test(arguments: ["", "場景|", "場景| |海邊"])
     func ORGANIZE_22_1_addsNoneWhereAPathHasAnEmptyName(path: String) throws {
         var tags = TagList()

@@ -168,6 +168,39 @@ import Testing
         #expect(drive.versions(of: tagListFile) == ["v1"])
     }
 
+    /// A listing, a dry run, a run, and the undo of one need every file of the library, whichever photo they are about.
+    @Test(arguments: [settingsFile, tagListFile, NotDownloadedFilesTests.tagFile, NotDownloadedFilesTests.phoneLog])
+    func LIBRARY_31_1_organizesNothing(file: String) async throws {
+        let cache = try TestFolder()
+        let first = try await folder.organize([["path": "京都/IMG_0002.jpg", "folder": "大阪"]], in: drive)
+        let run = try #require(first.run)
+        var library = try folder.library(in: drive)
+        let next = plan([["path": "大阪/IMG_0002.jpg", "folder": "奈良"]])
+        let state = folder.state
+
+        for action in ["list", "dry run", "run", "undo"] {
+            let error = await #expect(throws: LibraryError.self, "\(action)") {
+                drive.setNotDownloaded([file])
+                try folder.setRights(0o000, of: file)
+                defer {
+                    drive.setNotDownloaded([])
+                    try? folder.setRights(0o644, of: file)
+                }
+                switch action {
+                case "list": _ = try await library.list(.unfiled, previews: false, places: nil, cache: cache.url)
+                case "dry run": _ = try await library.dryRun(of: next)
+                case "run": _ = try await library.organize(by: next, at: at("10:30"))
+                default: _ = try library.undo(run.id, at: at("11:00"), onStep: nil)
+                }
+            }
+            guard case .notDownloaded(file, _?) = error else {
+                Issue.record("\(action) reported \(String(describing: error))")
+                continue
+            }
+        }
+        #expect(folder.state == state)
+    }
+
     // MARK: - A template holds nothing up
 
     @Test func LIBRARY_31_1_bringsTheRestUpToDateWithoutATemplate() throws {

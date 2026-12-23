@@ -290,6 +290,26 @@ import Testing
         #expect(!folder.hasLogs)
     }
 
+    /// The iPhone renamed the tag. Its log and its tag list have arrived, and its tag file has not.
+    @Test func ORGANIZE_2_1_refusesTheOldNameOfATag() async throws {
+        let folder = try TestFolder()
+        try folder.setTags(["人物|家人"])
+        try folder.photo("a.jpg", bytes: 1200)
+        try folder.library().set("a.jpg", at: at("08:00")) { $0.tags = ["人物|家人"] }
+        let tagFile = try #require(folder.text("_photocase.json"))
+        var phone = try folder.library(as: iPhone)
+        try phone.editTagList(at: at("09:00")) { try $0.rename("人物|家人", to: "親人") }
+        try folder.write(tagFile, to: "_photocase.json")
+        let old = [["path": "a.jpg", "tags": ["人物|家人"]] as [String: Any]]
+
+        let error = await #expect(throws: PlanError.self) { try await folder.organize(old) }
+        let preview = try await folder.dryRun(old)
+
+        #expect(error?.mistakes.map(\.field) == ["tags"])
+        #expect(preview.items.map(\.before?.tags) == [["人物|親人"]])
+        #expect(preview.items.map(\.newTags) == [["人物|家人"]])
+    }
+
     @Test func ORGANIZE_2_1_refusesAPhotoThatIsNamedTwice() async throws {
         try addPhotos()
 

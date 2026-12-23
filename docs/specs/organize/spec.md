@@ -16,7 +16,9 @@ A name is taken in a folder when one of these has it there:
 - a record whose file is missing;
 - an item that stands earlier in the plan and gets it.
 
-An item is restricted when one of its tags, or one of the tags of its other files (PHOTOLIST-34.1), is a restricted tag of the library or inside one, by the names of TAGS-5.1, or when the library has a restricted tag and the item's record is not known, because its folder's tag file cannot be read, or because an `.xmp` file that its first record would come from is not downloaded (RECORDS-29.1, RECORDS-32.1).
+The restricted tags are those that the library has once it is brought up to date, every other name of such a tag among them (LIBRARY-23.2, LIBRARY-32.1). An item is restricted when the app does not find it while restricted items are hidden (SEARCH-16.1). The record of an item is not known when its folder's tag file cannot be read, or when an `.xmp` file that its first record would come from is not downloaded (RECORDS-29.1, RECORDS-32.1).
+
+A file of the library itself that is not downloaded, and that the drive cannot fetch, is not one that cannot be read: a listing, a dry run, a run, and an undo are then refused (LIBRARY-31.1).
 
 The app plays a video when the system plays it (PHOTOLIST-11.1) or when its format is `webm`.
 
@@ -103,6 +105,11 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 - **WHEN** a plan gives `IMG_0001.HEIC` the rating 7 and the folder `_photocase`, names `IMG_0009.jpg`, which is not there, gives `封面.png` the tag `地點|大阪`, and gives `旅行/IMG_0002.jpg` the rating 5
 - **THEN** the core names four mistakes: the `rating` and the `folder` of the first item, the `path` of the second, and the `tags` of the third
 - **AND** `旅行/IMG_0002.jpg` has no rating, and no log has a new line
+
+#### Scenario: a tag that got another name
+
+- **WHEN** `a.jpg` has the tag `人物|家人`, another device renames this tag to `人物|親人`, its log and its tag list have arrived and its tag file has not, and a plan gives the photo the tag `人物|家人`
+- **THEN** the core refuses the plan and names the `tags` of that item, and a dry run says that the photo has the tag `人物|親人` and marks the other one as new
 
 #### Scenario: a photo named twice
 
@@ -409,6 +416,7 @@ IF a run or an undo is cut off at any moment, by a crash, a full disk, or a Mac 
 - **AND** where anything has changed, the log holds the run
 - **AND** once another device has brought the library up to date, each photo has the record that the run gives it where the log holds the run, at its new place or, where it is still to be moved, at its old one, and no tag file holds any other record
 - **AND** once the run is undone instead, every file and folder is where it was before the run, each photo has the values it had, and nothing is reported
+- **AND** once a tag that one of the photos has is renamed instead and the library is then brought up to date, each photo has the record that it would have without that, this one with the new name
 
 #### Scenario: an undo that is cut off at every moment
 
@@ -419,6 +427,11 @@ IF a run or an undo is cut off at any moment, by a crash, a full disk, or a Mac 
 
 - **WHEN** another library value brings the library up to date before each of the changes that the run makes, or the user gives a photo the title `夜景` in the app as soon as its file is at its new place
 - **THEN** every file and every record is at the end as it would be without that, and the photo has the title `夜景` beside the values that the run gave it
+
+#### Scenario: a restricted tag that is renamed in the middle of a run
+
+- **WHEN** a library restricts `分級|限制級`, a run moves `a.jpg` and then `b.jpg` to `旅行` and gives both this tag, and the app renames the tag to `分級|R18` just before the second is moved
+- **THEN** `旅行/a.jpg` and `b.jpg` have the tag `分級|R18` and no other, also once the library is brought up to date, both names of the tag are restricted, and the core reports `b.jpg`, which is where it was
 
 #### Scenario: a log that cannot be written
 
@@ -455,6 +468,12 @@ WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichev
 
 - **WHEN** a run is undone, and the undo is undone
 - **THEN** each file is where the run had put it, and each record has the values that the run gave it
+
+#### Scenario: a tag that got another name since, which was restricted
+
+- **WHEN** `a.jpg` and `b.jpg` have the tag `分級|R18`, a run moves the first to `旅行` and gives it the tag `地點|京都` instead, the tag `分級|R18` is then renamed to `分級|限制級`, this one is restricted, and the run is undone
+- **THEN** `a.jpg` has the tag `分級|R18` again, and the library restricts both names (LIBRARY-25.1), the first before a tag file has it (LIBRARY-26.1)
+- **AND** where the undo is cut off before any one of its changes and the library is brought up to date, both names are restricted wherever the photo has the tag
 
 #### Scenario: a photo that got its tags in the app after the run
 
@@ -604,6 +623,11 @@ WHERE a library restricts tags, the core SHALL say of a restricted item (Purpose
 - **THEN** it says of both where they would go, of the second what its record holds and would hold, and of the first that it is restricted, and nothing of its record
 - **AND** when restricted photos are asked for, it says of both what their records hold and would hold
 
+#### Scenario: a restriction that only a log holds
+
+- **WHEN** `a.jpg` has the tag `分級|R18` and the title `秘密`, the log of the `iPhone` says that it restricted this tag, or that it renamed `分級|限制級`, which the settings restrict, to it, the settings do not have the tag yet, and a dry run is given a plan that moves the photo to `旅行`, and one that gives it the title `夜景`
+- **THEN** it says of the photo that it is restricted and where it would go, and nothing of its record, and refuses the second plan
+
 #### Scenario: a library that restricts nothing
 
 - **WHEN** a library without a restricted tag holds `壞/d.png`, in a folder whose tag file cannot be read, and is listed
@@ -676,6 +700,11 @@ WHEN asked to add tags to the tag list, the core SHALL add each of them with eve
 - **WHEN** the tag list has the category `角色|原神` and the tag `類型|Cosplay`, and the tags `場景|海邊`, `角色|原神`, `類型|cosplay`, and `類型|Cosplay|服裝` are added
 - **THEN** the core refuses, and names the category `角色|原神` for the second, and the tag `類型|Cosplay` for the third and the fourth
 - **AND** `_photocase/tag-list.json` is unchanged
+
+#### Scenario: a tag list that changes meanwhile
+
+- **WHEN** the tags `場景|海邊` and `類型|cosplay` are added, and before they are saved, another device's tag list arrives, which has the tag `地點|京都`, or the tag `類型|Cosplay`
+- **THEN** the tag list has all three tags, or the core refuses both, and the tag list is as the other device wrote it (LIBRARY-27.1, LIBRARY-28.1)
 
 ### Requirement: ORGANIZE-23.1 Which videos the app plays, and how the others would be converted
 
@@ -864,7 +893,7 @@ The core SHALL give each error that it reports a text in Traditional Chinese tha
 
 #### Scenario: each error of the core
 
-- **WHEN** the core reports a settings file, a tag file, or a log that cannot be read or is not downloaded, a file that another program changed at the same time, a folder that is a library already, a template that is not there or whose name cannot be used, a photo that is not there, a rating, a tag, or a device's name that cannot be recorded, a library opened without a device, a change that no log holds, or a change to the tag list that is refused
+- **WHEN** the core reports a settings file, a tag file, or a log that cannot be read or is not downloaded, a file that another program changed at the same time, a folder that is a library already, a template that is not there or whose name cannot be used, a photo that is not there, a rating, a tag, or a device's name that cannot be recorded, a library opened without a device, a change that no log holds, or a change to the tag list that is refused, also one that no longer fits the tag list file (LIBRARY-28.1)
 - **THEN** the error's text (`localizedDescription`) has Chinese characters, holds the path, the name, or the value that the error is about, and differs from that of every other of these errors
 
 ### Requirement: ORGANIZE-31.1 The skill names only what the tool has
@@ -916,7 +945,7 @@ The skill SHALL tell the agent what the list below says, and to answer in the us
 
 ### Requirement: ORGANIZE-33.1 A run takes no restricted tag off
 
-IF a plan gives a photo `tags` without a tag of its record that is a restricted tag of the library or inside one (TAGS-5.1), THEN the core SHALL keep this tag, after those of the plan, in the dry run as in the run.
+IF a plan gives a photo `tags` without a tag of its record that is one of the restricted tags (Purpose) or inside one (TAGS-5.1), THEN the core SHALL keep this tag, after those of the plan, in the dry run as in the run.
 
 #### Scenario: a tag that the plan does not name
 

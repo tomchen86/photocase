@@ -31,6 +31,7 @@ import Testing
         (TagListError.insideItself, []),
         (TagListError.notATopLevelCategory("場景|戶外"), ["場景|戶外"]),
         (TagListError.differentKinds, []),
+        (TagListError.holdsUnknown(TagListItem(.tag, "場景|海邊")), ["場景|海邊"]),
         (LibraryPathError.nothingThere("大阪"), ["大阪"]),
         (
             PlanError(mistakes: [

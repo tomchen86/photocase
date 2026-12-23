@@ -63,6 +63,36 @@ import Testing
         #expect(all.items.map(\.before) == [secret, other] && all.items.map(\.after) == [secret, other])
     }
 
+    /// The settings lack the tag that the photo has until the library is brought up to date: the iPhone restricted it, or
+    /// gave this name to a tag that they restrict.
+    @Test(arguments: [false, true])
+    func ORGANIZE_19_1_goesByARestrictionThatOnlyALogHolds(byAnotherName: Bool) async throws {
+        try folder.setRules { $0.restrictedTags = [byAnotherName ? "分級|限制級" : "私人"] }
+        try folder.photo("a.jpg", bytes: 1200)
+        try folder.library().set("a.jpg", at: at("08:00")) { $0 = RecordValues(tags: ["分級|R18"], title: "秘密") }
+        try folder.writeLog(
+            iPhone,
+            [
+                byAnotherName
+                    ? logLine(id: "p1", time: at("07:00"), [], tagChanges: ["分級|限制級": "分級|R18"])
+                    : logLine(
+                        id: "p1", time: at("07:00"), [],
+                        restrictedTags: loggedRestricted(changed: at("07:00"), added: ["分級|R18"]))
+            ])
+        let state = folder.state
+
+        let preview = try await folder.dryRun([["path": "a.jpg", "folder": "旅行"]])
+        let error = await #expect(throws: PlanError.self) {
+            try await folder.dryRun([["path": "a.jpg", "title": "夜景"]])
+        }
+
+        #expect(preview.items.flatMap(\.files).map(\.to) == ["旅行/a.jpg"])
+        #expect(preview.items.map(\.isRestricted) == [true])
+        #expect(preview.items.map(\.before) == [nil] && preview.items.map(\.after) == [nil])
+        #expect(error?.mistakes.map(\.field) == ["title"])
+        #expect(folder.state == state)
+    }
+
     @Test func ORGANIZE_3_1_refusesWhatARunRefuses() async throws {
         try addPhotos()
 

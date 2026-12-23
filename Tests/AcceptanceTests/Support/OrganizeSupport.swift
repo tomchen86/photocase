@@ -310,6 +310,9 @@ func expectOnly(
         #expect(logs != before.files.filter { $0.key.hasPrefix("_photocase/logs/") }, sourceLocation: sourceLocation)
         expected.files.merge(logs) { $1 }
         expected.folders.formUnion(after.folders.filter { $0.hasPrefix("_photocase/") })
+    case .writeSettings:
+        #expect(after.files[settingsFile] != before.files[settingsFile], sourceLocation: sourceLocation)
+        expected.files[settingsFile] = after.files[settingsFile]
     case .makeFolder(let path):
         var folder = path
         while !folder.isEmpty {

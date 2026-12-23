@@ -127,6 +127,47 @@ import Testing
         }
     }
 
+    /// Without the restriction of its old name, the photo would show as soon as it has the tag again.
+    @Test func ORGANIZE_12_1_restrictsTheTagThatItGivesBack() async throws {
+        try folder.setTags(["分級|R18", "地點|京都"])
+        try folder.photo("a.jpg", bytes: 1200)
+        try folder.photo("b.jpg", bytes: 800)
+        for photo: PhotoPath in ["a.jpg", "b.jpg"] {
+            try folder.library().set(photo, at: at("08:00")) { $0.tags = ["分級|R18"] }
+        }
+        let away: [String: Any] = ["path": "a.jpg", "folder": "旅行", "tags": ["地點|京都"]]
+        let run = try #require(try await folder.organize([away]).run)
+        var library = try folder.library()
+        try library.editTagList(at: at("10:10")) { try $0.rename("分級|R18", to: "限制級") }
+        try library.restrict(["分級|限制級"], at: at("10:20"))
+        try #require(try folder.library().rules.restrictedTags == ["分級|限制級"])
+        let log = StepLog(folder)
+
+        let report = try folder.undo(run.id, onStep: { log.add($0) })
+
+        #expect(report.left == [])
+        let values = [
+            "a.jpg": RecordValues(tags: ["分級|R18"]), "b.jpg": RecordValues(tags: ["分級|限制級"]),
+        ]
+        #expect(try folder.allValues() == values)
+        try folder.expectRestricted(["分級|R18", "分級|限制級"], in: try folder.library())
+        #expect(folder.loggedRestrictedTags(try folder.logLines(macBook).last)?.added == ["分級|R18"])
+        let settings = try #require(log.steps.firstIndex(of: .writeSettings))
+        let tagFile = try #require(
+            log.steps.firstIndex { if case .writeTagFile = $0 { true } else { false } })
+        #expect(log.steps.first == .log && settings < tagFile)
+        for (moment, next) in zip(log.moments, log.moments.dropFirst().map(\.state) + [folder.state]) {
+            expectOnly(moment.step, from: moment.state, to: next)
+        }
+        for moment in log.moments.dropFirst() {
+            try moment.copy.bringUpToDate(as: iPhone)
+            #expect(
+                Set(try moment.copy.allValues().values.flatMap(\.tags)) == ["分級|R18", "分級|限制級"], "before \(moment.step)"
+            )
+            try moment.copy.expectRestricted(["分級|R18", "分級|限制級"], in: try moment.copy.library())
+        }
+    }
+
     @Test func ORGANIZE_12_1_takesWhatAPhotoGotAfterTheRunAlong() async throws {
         try folder.photo("IMG_0001.jpg", bytes: 1200)
         let run = try #require(try await folder.organize([["path": "IMG_0001.jpg", "folder": "旅行"]]).run)

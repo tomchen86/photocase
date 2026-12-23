@@ -40,6 +40,9 @@ extension Library {
 public enum OrganizingStep: Equatable, Sendable {
     /// Its line in the device's log.
     case log
+    /// The restricted tags in the library's settings: an undo can give a photo a tag that must be one of them then
+    /// (LIBRARY-25.1).
+    case writeSettings
     /// A new folder, with those above it that are missing.
     case makeFolder(String)
     case move(PhotoPath, to: PhotoPath)
