@@ -5,14 +5,16 @@ import SwiftUI
 /// The organizing rules of the open library.
 struct SettingsSheet: View {
     let model: AppModel
+    /// What the sheet still shows while it closes.
+    @State private var last: SettingsScreen?
 
     var body: some View {
         NavigationStack {
-            // It stays while the sheet closes.
-            if let settings = model.settings {
+            if let settings = model.settings ?? last {
                 SettingsForm(model: model, settings: settings)
             }
         }
+        .onChange(of: model.settings, initial: true) { last = model.settings ?? last }
         #if os(macOS)
             .frame(width: 560, height: 640)
         #endif
