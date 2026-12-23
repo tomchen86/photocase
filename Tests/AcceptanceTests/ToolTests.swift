@@ -377,6 +377,8 @@ import Testing
 
     @Test(arguments: [
         (["organise"], "organise"), (["list", "--all"], "--all"), (["apply"], "apply"),
+        (["list", "--limit", "0"], "--limit"), (["list", "--limit", "-1"], "--limit"),
+        (["list", "--limit", "many"], "--limit"), (["list", "--limit"], "--limit"),
     ])
     func ORGANIZE_29_1_namesWhatItDoesNotKnow(arguments: [String], name: String) throws {
         let result = try tool.run(arguments, in: folder)

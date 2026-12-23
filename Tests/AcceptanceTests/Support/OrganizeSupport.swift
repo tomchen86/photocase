@@ -192,21 +192,27 @@ final class TestVolume {
         url = home.url.appendingPathComponent("volume", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         let image = home.url.appendingPathComponent("image.dmg").path
-        try Self.hdiutil("create", "-size", "8m", "-fs", fileSystem, "-volname", "photocase", image)
-        try Self.hdiutil("attach", "-nobrowse", "-mountpoint", url.path, image)
+        // On a busy Mac hdiutil sometimes finds its own device in use. Then it is asked again.
+        try Self.hdiutil("create", "-ov", "-size", "8m", "-fs", fileSystem, "-volname", "photocase", image, tries: 3)
+        try Self.hdiutil("attach", "-nobrowse", "-mountpoint", url.path, image, tries: 3)
     }
 
     deinit {
         try? Self.hdiutil("detach", "-force", url.path)
     }
 
-    private static func hdiutil(_ command: String, _ arguments: String...) throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
-        process.arguments = [command, "-quiet"] + arguments
-        try process.run()
-        process.waitUntilExit()
-        try #require(process.terminationStatus == 0, "hdiutil \(command) failed")
+    private static func hdiutil(_ command: String, _ arguments: String..., tries: Int = 1) throws {
+        var status: Int32 = 1
+        for attempt in 1...tries where status != 0 {
+            if attempt > 1 { Thread.sleep(forTimeInterval: 2) }
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+            process.arguments = [command, "-quiet"] + arguments
+            try process.run()
+            process.waitUntilExit()
+            status = process.terminationStatus
+        }
+        try #require(status == 0, "hdiutil \(command) failed")
     }
 }
 

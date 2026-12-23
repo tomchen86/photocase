@@ -338,6 +338,19 @@ import Testing
         #expect(try folder.allValues() == ["IMG_0005.jpg": RecordValues(title: "海邊", rating: 2)])
     }
 
+    @Test func ORGANIZE_2_1_givesValuesToAPhotoThatIsKnownToCarryNothing() async throws {
+        try folder.fixture("plain.jpg", to: "IMG_0005.jpg")
+        try await folder.refresh()
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(["IMG_0005.jpg"])
+
+        let report = try await folder.organize([["path": "IMG_0005.jpg", "rating": 5]], in: drive)
+
+        #expect(report.run != nil && report.left == [])
+        #expect(try folder.allValues() == ["IMG_0005.jpg": RecordValues(rating: 5)])
+        #expect(drive.downloads == [])
+    }
+
     @Test func ORGANIZE_2_1_movesNothingWhereARenameCouldReplaceAFile() async throws {
         let volume = try TestVolume("ExFAT")
         let folder = try TestFolder(in: volume.url)
@@ -348,6 +361,8 @@ import Testing
         let run = await #expect(throws: PlanError.self) { try await folder.organize(move) }
 
         #expect(dry?.mistakes.map(\.item) == [nil] && run?.mistakes == dry?.mistakes)
+        let explanation = dry?.mistakes.first?.explanation ?? ""
+        #expect(explanation.contains("APFS") && explanation.contains("Mac OS") && isChinese(explanation))
         #expect(folder.contents.contains("a.jpg") && !folder.contents.contains("旅行/"))
         #expect(!folder.hasLogs)
         // What moves nothing is done there too.

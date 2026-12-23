@@ -76,9 +76,9 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 
 | Where | What is a mistake |
 |---|---|
-| the plan | it is not a JSON object with a list `items` of objects, or it has a field that a plan does not have; it moves or renames an item, and the library's volume cannot rename a file without replacing one, as with exFAT |
+| the plan | it is not a JSON object with a list `items` of objects, or it has a field that a plan does not have; it moves or renames an item, and the library's volume cannot rename a file without replacing one, as with exFAT and FAT32, for which the mistake names the formats that can, APFS and Mac OS Extended |
 | an item | it has a field that ORGANIZE-1.1 does not name, or one with a value of another kind than it says, `null` included |
-| `path` | it is missing; no item has this main file, and where the file belongs to an item, the mistake names the main file; the plan names the item twice; the folder's tag file cannot be read; the plan gives the item a tag, a title, a description, a rating, or a source, the main file has no record, and the file that its first record would come from is not downloaded (RECORDS-32.1) |
+| `path` | it is missing; no item has this main file, and where the file belongs to an item, the mistake names the main file; the plan names the item twice; the folder's tag file cannot be read; the plan gives the item a tag, a title, a description, a rating, or a source, the main file has no record, the file that its first record would come from is not downloaded (RECORDS-32.1), and the core does not know that it carries nothing (`docs/specs/photo-list/spec.md`, Purpose) |
 | `folder` | a name in it is empty, starts with `.`, is `_photocase` in any mix of capital and small letters, or is that of a symbolic link or of a file; its tag file cannot be read |
 | `date` | it is not a day of the calendar written as `2026-08-14` |
 | `keywords` | the filename rule needs a date, the plan gives none, and the core does not know it, because the item is pending (PHOTOLIST-22.1) |
@@ -114,11 +114,12 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 - **THEN** the core refuses the plan and names the `path` of that item
 - **AND** a plan that only moves it is done, and once the photo is downloaded and the library brought up to date, `旅行/IMG_0005.jpg` has these tags
 - **AND** it is the same for a photo that is downloaded and has beside it an `.xmp` file that is not
+- **AND** a plan with the rating 5 is done for a photo that is not downloaded where the library was refreshed while it was, and it carries nothing
 
 #### Scenario: a volume that cannot rename a file without replacing one
 
 - **WHEN** a library is on an exFAT volume, and a run or a dry run is given a plan that moves a photo, or one that only gives it the rating 5
-- **THEN** the core refuses the first and names no item, and does the second
+- **THEN** the core refuses the first, names no item, and says that the disk would have to be in the format APFS or Mac OS Extended, and does the second
 
 #### Scenario: a date that is not known
 
@@ -227,8 +228,8 @@ IF the name that an item would get is taken in its folder (Purpose) when the pla
 
 #### Scenario: the name of the tag file
 
-- **WHEN** a library has renaming on and the filename rule `{keywords}`, and a plan moves `IMG_0001.jpg`, beside which is a file `IMG_0001.json`, to the new folder `旅行` with the keywords `_photocase` and the rating 5
-- **THEN** they are `旅行/_photocase (2).jpg` and `旅行/_photocase (2).json`, which is as it was, and the photo's record is in the folder's own tag file
+- **WHEN** a library has renaming on and the filename rule `{keywords}`, and a plan moves `IMG_0001.jpg`, beside which is a file `IMG_0001.json`, to the new folder `旅行` with the keywords `_Photocase` and the rating 5
+- **THEN** they are `旅行/_Photocase (2).jpg` and `旅行/_Photocase (2).json`, which is as it was, and the photo's record is in the folder's own tag file
 
 ### Requirement: ORGANIZE-7.1 The filename rule names an item
 
@@ -824,7 +825,7 @@ A part is left where `apply` or `undo` left an item, where `convert` refused one
 
 #### Scenario: a command that the tool does not have
 
-- **WHEN** the tool is run with the command `organise`, with `list --all`, or with `apply` and no file
+- **WHEN** the tool is run with the command `organise`, with `list --all`, with `list --limit` and `0`, `-1`, `many`, or nothing after it, or with `apply` and no file
 - **THEN** it ends with 2, and names in Traditional Chinese what it does not know or what is missing, and `photocase --help`, which names every command and every option of the table
 
 #### Scenario: tags, videos, and a refresh
