@@ -174,6 +174,16 @@ import SwiftUI
 
     // MARK: Where the photos are
 
+    /// How far the view can be scrolled, once nothing is drawn larger or smaller.
+    private var range: ClosedRange<CGFloat> {
+        let first = -view.insets.top
+        return first...max(first, placing.plan.height + view.insets.bottom - view.viewport.height)
+    }
+
+    private func scroll(to top: CGFloat) {
+        view.scroll(to: min(max(top, range.lowerBound), range.upperBound))
+    }
+
     private func place(of photo: PhotoPath) -> IndexPath? {
         for (index, part) in parts.enumerated() {
             guard case .photos(let section) = part else { continue }
@@ -191,7 +201,7 @@ import SwiftUI
     /// The photos on the screen from the top down, and how far below the top of the view each begins. Empty at the very
     /// top, where the grid stays when newer photos come.
     private func visiblePhotos() -> [(photo: PhotoPath, height: CGFloat)] {
-        guard view.top > view.range.lowerBound + 1 else { return [] }
+        guard view.top > range.lowerBound + 1 else { return [] }
         return view.faces.sorted { $0.0 < $1.0 }.compactMap { place, _ in
             guard let photo = photo(at: place) else { return nil }
             let frame = placing.frame(of: place)
@@ -202,11 +212,11 @@ import SwiftUI
     /// Scrolls so that the first of these photos that is still there stands where it did.
     private func stay(at kept: [(photo: PhotoPath, height: CGFloat)]?) {
         view.layOutNow()
-        guard let kept else { return view.scroll(to: view.range.lowerBound) }
+        guard let kept else { return scroll(to: range.lowerBound) }
         for (photo, height) in kept {
-            if let place = place(of: photo) { return view.scroll(to: planned(place).minY - height) }
+            if let place = place(of: photo) { return scroll(to: planned(place).minY - height) }
         }
-        view.scroll(to: view.top)
+        scroll(to: view.top)
     }
 
     /// Scrolls as little as it takes to see all of a photo, or to the middle where it is far away.
@@ -219,11 +229,11 @@ import SwiftUI
         let (first, last) = (view.top + view.insets.top + label, view.top + view.viewport.height - view.insets.bottom)
         let room = last - first
         if toMiddle || frame.maxY < first - room || frame.minY > last + room {
-            view.scroll(to: view.top + frame.midY - (first + last) / 2)
+            scroll(to: view.top + frame.midY - (first + last) / 2)
         } else if frame.minY < first {
-            view.scroll(to: view.top + frame.minY - first)
+            scroll(to: view.top + frame.minY - first)
         } else if frame.maxY > last {
-            view.scroll(to: view.top + min(frame.maxY - last, frame.minY - first))
+            scroll(to: view.top + min(frame.maxY - last, frame.minY - first))
         }
     }
 
@@ -299,7 +309,7 @@ import SwiftUI
     private func startGlide() {
         guard glide == nil, let zoom else { return }
         // At the ends of the grid the photo cannot stay where it is.
-        let height = zoom.middle.y - min(max(zoom.middle.y - zoom.height, view.range.lowerBound), view.range.upperBound)
+        let height = zoom.middle.y - min(max(zoom.middle.y - zoom.height, range.lowerBound), range.upperBound)
         glide = Glide(view, from: zoom, to: height) { [weak self] scale, height, isOver in
             guard let self, var zoom = self.zoom else { return }
             (zoom.scale, zoom.height) = (scale, height)
@@ -315,7 +325,7 @@ import SwiftUI
         guard let zoom else { return }
         self.zoom = nil
         view.layOutNow()
-        view.scroll(to: zoom.middle.y - zoom.height)
+        scroll(to: zoom.middle.y - zoom.height)
         view.layOutNow()
     }
 

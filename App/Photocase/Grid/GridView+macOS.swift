@@ -71,13 +71,6 @@
         var pictures: CALayer { layer ?? CALayer() }
         var isOnScreen: Bool { window?.occlusionState.contains(.visible) == true }
 
-        /// How far it can be scrolled.
-        var range: ClosedRange<CGFloat> {
-            let first = -insets.top
-            let height = collectionViewLayout?.collectionViewContentSize.height ?? 0
-            return first...max(first, height + insets.bottom - viewport.height)
-        }
-
         var faces: [(IndexPath, PhotoFace)] {
             indexPathsForVisibleItems().compactMap { place in
                 (item(at: place) as? PhotoItem).map { (place, $0.photoView.face) }
@@ -91,7 +84,7 @@
 
         func scroll(to top: CGFloat) {
             guard let clip else { return }
-            clip.scroll(to: CGPoint(x: clip.bounds.minX, y: min(max(top, range.lowerBound), range.upperBound)))
+            clip.scroll(to: CGPoint(x: clip.bounds.minX, y: top))
             enclosingScrollView?.reflectScrolledClipView(clip)
         }
 

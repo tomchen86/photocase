@@ -57,14 +57,6 @@
         var pictures: CALayer { layer }
         var isOnScreen: Bool { window != nil }
 
-        /// How far it can be scrolled.
-        var range: ClosedRange<CGFloat> {
-            let first = -insets.top
-            return
-                first...max(
-                    first, collectionViewLayout.collectionViewContentSize.height + insets.bottom - bounds.height)
-        }
-
         var faces: [(IndexPath, PhotoFace)] {
             indexPathsForVisibleItems.compactMap { place in
                 (cellForItem(at: place) as? PhotoCell).map { (place, $0.face) }
@@ -77,7 +69,7 @@
         }
 
         func scroll(to top: CGFloat) {
-            contentOffset.y = min(max(top, range.lowerBound), range.upperBound)
+            contentOffset.y = top
         }
 
         func stopScrolling() {
