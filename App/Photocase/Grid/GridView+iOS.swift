@@ -113,7 +113,7 @@
         override var keyCommands: [UIKeyCommand]? {
             guard traitCollection.userInterfaceIdiom == .pad else { return super.keyCommands }
             return Self.arrows.keys.map { key in
-                let command = UIKeyCommand(input: key, modifierFlags: [], action: #selector(move))
+                let command = UIKeyCommand(input: key, modifierFlags: [], action: #selector(pressArrow))
                 command.wantsPriorityOverSystemBehavior = true
                 return command
             }
@@ -124,7 +124,7 @@
             UIKeyCommand.inputUpArrow: .up, UIKeyCommand.inputDownArrow: .down,
         ]
 
-        @objc private func move(_ command: UIKeyCommand) {
+        @objc private func pressArrow(_ command: UIKeyCommand) {
             if let direction = command.input.flatMap({ Self.arrows[$0] }) { controller.model.moveSelection(direction) }
         }
     }
