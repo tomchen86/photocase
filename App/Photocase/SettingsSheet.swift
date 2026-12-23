@@ -30,42 +30,7 @@ private struct SettingsForm: View {
             if model.notice != nil || model.activity != nil {
                 Section { Messages(model: model) }
             }
-            Section {
-                Picker("分法", selection: rule(\.folderRule)) {
-                    ForEach(settings.folderRules, id: \.value) { Text(verbatim: $0.title).tag($0.value) }
-                    if !settings.folderRules.contains(where: { $0.value == settings.rules.folderRule }) {
-                        Text("自訂").tag(settings.rules.folderRule)
-                    }
-                }
-                TextField("規則", text: rule(\.folderRule), axis: .vertical)
-            } header: {
-                Text("資料夾規則")
-            } footer: {
-                Text(verbatim: settings.help.folderRule)
-            }
-            Section {
-                TextField("截圖與文件放在", text: rule(\.screenshotsFolderRule), axis: .vertical)
-            } footer: {
-                Text(verbatim: settings.help.screenshotsFolderRule)
-            }
-            Section {
-                Toggle("整理時改檔名", isOn: rule(\.renaming))
-                TextField("檔名規則", text: rule(\.filenameRule), axis: .vertical)
-            } header: {
-                Text("檔名")
-            } footer: {
-                Text(verbatim: settings.help.filenameRule)
-            }
-            restrictedTags
-            Section {
-                TextField("給 AI 的說明", text: rule(\.agentInstructions), axis: .vertical)
-                    .labelsHidden()
-                    .lineLimit(3...)
-            } header: {
-                Text("給 AI 的說明")
-            } footer: {
-                Text("AI 整理照片時會照這些規則和說明做。")
-            }
+            Group { rules }.disabled(!settings.canEnter)
         }
         .formStyle(.grouped)
         .autocorrectionDisabled()
@@ -83,6 +48,45 @@ private struct SettingsForm: View {
                     .disabled(!settings.canSave)
                     .help("把更動過的設定存進照片庫")
             }
+        }
+    }
+
+    @ViewBuilder private var rules: some View {
+        Section {
+            Picker("分法", selection: rule(\.folderRule)) {
+                ForEach(settings.folderRules, id: \.value) { Text(verbatim: $0.title).tag($0.value) }
+                if !settings.folderRules.contains(where: { $0.value == settings.rules.folderRule }) {
+                    Text("自訂").tag(settings.rules.folderRule)
+                }
+            }
+            TextField("規則", text: rule(\.folderRule), axis: .vertical)
+        } header: {
+            Text("資料夾規則")
+        } footer: {
+            Text(verbatim: settings.help.folderRule)
+        }
+        Section {
+            TextField("截圖與文件放在", text: rule(\.screenshotsFolderRule), axis: .vertical)
+        } footer: {
+            Text(verbatim: settings.help.screenshotsFolderRule)
+        }
+        Section {
+            Toggle("整理時改檔名", isOn: rule(\.renaming))
+            TextField("檔名規則", text: rule(\.filenameRule), axis: .vertical)
+        } header: {
+            Text("檔名")
+        } footer: {
+            Text(verbatim: settings.help.filenameRule)
+        }
+        restrictedTags
+        Section {
+            TextField("給 AI 的說明", text: rule(\.agentInstructions), axis: .vertical)
+                .labelsHidden()
+                .lineLimit(3...)
+        } header: {
+            Text("給 AI 的說明")
+        } footer: {
+            Text("AI 整理照片時會照這些規則和說明做。")
         }
     }
 
