@@ -71,7 +71,7 @@ The app SHALL list its libraries at the top of the sidebar by the names of their
 
 ### Requirement: BROWSE-3.1 What the app keeps on the device
 
-The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each, the identifier of the device (RECORDS-17.1), and the preferences below, SHALL have them again after a restart, and SHALL then open the library that was open last.
+The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each, the identifier of the device (RECORDS-17.1), and the preferences below, and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, and SHALL then open the library that was open last.
 
 | Preference | Kept for | At first |
 |---|---|---|
@@ -740,7 +740,7 @@ WHILE the settings are open, the app SHALL offer the categories and tags of All 
 
 ### Requirement: BROWSE-32.1 A save that fails is not lost
 
-IF a save fails, THEN the app SHALL say that it was not finished and why, until a save succeeds or the settings are closed, SHALL keep what the person entered, SHALL, while restricted photos are hidden, hide what the save restricts until a refresh that began after it succeeds, SHALL refresh the library, SHALL offer to try again, and to save, only once that refresh has ended, and, where that refresh failed too, SHALL refresh the library again before it saves once more.
+IF a save fails, THEN the app SHALL say that it was not finished and why, until a save succeeds or the settings are closed, SHALL keep what the person entered, SHALL, while restricted photos are hidden, hide what the save restricts until a refresh that began after it succeeds, SHALL refresh the library, SHALL offer to try again, and to save, only once that refresh has ended, and, where that refresh failed too, SHALL refresh the library again before it saves once more what was entered when the person asked for it.
 
 #### Scenario: a file that cannot be written
 
@@ -824,7 +824,7 @@ The app SHALL have one window, SHALL begin on an iPhone with the photos and not 
 | Place | Commands |
 |---|---|
 | above the sidebar, the menu `照片庫` | the libraries of the list, `加入照片庫…`, removing the open one from the list, and on an iPhone and an iPad `設定…` |
-| above the grid | `返回`, and the menu `排序` with what to sort by, the directions, `顯示子資料夾中的照片`, `以正方形顯示縮圖`, `隱藏私密照片`, `放大縮圖`, and `縮小縮圖` |
+| above the grid | `返回`, which on an iPhone and an iPad is the system's own button and is there only where there is a place to go back to, and the menu `排序` with what to sort by, the directions, `顯示子資料夾中的照片`, `以正方形顯示縮圖`, `隱藏私密照片`, `放大縮圖`, and `縮小縮圖` |
 | the menu bar of a Mac | every command of BROWSE-33.1, the libraries of the list, and removing the open one from the list |
 
 #### Scenario: on each kind of device

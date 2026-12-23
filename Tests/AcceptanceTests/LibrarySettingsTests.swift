@@ -213,4 +213,38 @@ import Testing
         app.model.restrict("分級|限制級")
         #expect(app.model.settings?.photosToShow == nil)
     }
+
+    /// Another device takes one of two tags off while the settings are open.
+    @Test func BROWSE_31_1_countsPhotosByWhatRestrictsThemNow() async throws {
+        try folder.image("b.png")
+        try folder.makeLibrary(
+            tags: ["分級|限制級", "人物|家人"], restricted: ["分級|限制級", "人物|家人"],
+            photos: ["b.png": ["分級|限制級", "人物|家人"]])
+        try await app.add(folder)
+        try await app.openSettings()
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "1", time: at("10:00"), [],
+                    restrictedTags: loggedRestricted(changed: at("10:00"), removed: ["分級|限制級"]))
+            ])
+        await app.refresh()
+
+        app.model.takeOffRestriction(of: "人物|家人")
+
+        #expect(app.model.settings?.photosToShow?.contains("1 張") == true)
+    }
+
+    @Test func BROWSE_28_1_givesNoPhotoToTheMenuOfTheSettings() async throws {
+        try folder.image("b.png")
+        try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["b.png": ["分級|限制級"]])
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+        try await app.openSettings()
+
+        let menu = try #require(app.model.settings?.tagsToRestrict)
+        #expect(menu.contains { $0.title == "分級" })
+        #expect(!"\(menu)".contains("b.png"))
+    }
 }

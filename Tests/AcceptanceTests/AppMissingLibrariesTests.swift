@@ -207,6 +207,20 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: folder.url.path))
     }
 
+    /// A Mac hears of changes by itself, so there the app only looks where the folder is.
+    @Test func BROWSE_5_1_looksWhereTheFolderIsWhenAMacComesToTheFront() async throws {
+        let app = try TestApp(.mac)
+        try await app.add(folder)
+        let moved = try TestFolder(moving: folder, to: "遊記")
+        app.access.follow(folder, to: moved)
+
+        await app.comeToFront()
+
+        #expect(app.photos == ["旅行/a.png"])
+        #expect(app.libraries == ["*遊記"])
+        #expect(!FileManager.default.fileExists(atPath: folder.url.path))
+    }
+
     /// Another library is at the old place by the time the person saves.
     @Test func BROWSE_5_1_savesNothingInAnotherLibraryAtTheOldPlace() async throws {
         try await app.add(folder)
