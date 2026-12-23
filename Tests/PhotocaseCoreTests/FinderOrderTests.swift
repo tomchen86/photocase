@@ -5,8 +5,9 @@ import Testing
 @Suite struct FinderOrderTests {
     /// The system says how the Finder orders names, and only in the language of this device.
     @Test func sortsNamesAsTheSystemDoes() {
+        // No full-width digit: among names that mix it with "2" or "á", the system's own order goes round in circles.
         let pieces = [
-            "IMG_", "img ", "2", "10", "01", "１", "照片", "海", "銀", "银", "a", "A", "\u{E1}", "a\u{301}", "が", "か\u{3099}",
+            "IMG_", "img ", "2", "10", "01", "照片", "海", "銀", "银", "a", "A", "\u{E1}", "a\u{301}", "が", "か\u{3099}",
             "ｶﾞ", "가", "❤️", "-", "(1)", ".jpg",
         ]
         let names = pieces.flatMap { one in pieces.flatMap { two in [one, one + two, "a" + two + one] } }
