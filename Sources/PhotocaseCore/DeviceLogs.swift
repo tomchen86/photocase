@@ -38,6 +38,8 @@ struct DeviceLogs {
 
     private(set) var lines: [LoggedChange] = []
     private(set) var unreadable: [String] = []
+    /// How long each log was when it was read. A log only grows.
+    private var sizes: [String: Int] = [:]
 
     var records: [LoggedRecord] {
         lines.flatMap(\.records).sorted { $0.changed < $1.changed }
@@ -47,32 +49,74 @@ struct DeviceLogs {
         lines.compactMap(\.restrictedTags).sorted { $0.changed < $1.changed }
     }
 
+    /// The tags that the last of the changes that name them restricted, in the order of those changes, and those that
+    /// it stopped restricting.
+    var restrictedTags: (restricted: [TagPath], ended: [TagPath]) {
+        var seen = Set<[String]>()
+        var restricted: [TagPath] = []
+        var ended: [TagPath] = []
+        for change in restrictions.reversed() {
+            for tag in change.added.reversed() where seen.insert(tag.key).inserted { restricted.append(tag) }
+            for tag in change.removed where seen.insert(tag.key).inserted { ended.append(tag) }
+        }
+        return (restricted.reversed(), ended)
+    }
+
     init(in library: Library) throws {
-        let root = try library.metadataURL(Self.directory)
+        for (id, path, file) in try Self.files(in: library) {
+            let data = try library.readMetadata(path, at: file)
+            sizes[path] = data.count
+            // Split bytes first so even a torn UTF-8 character cannot hide the rest of the log.
+            guard !data.isEmpty else { continue }
+            var badLine = false
+            let body = data.last == 0x0A ? data.dropLast() : data
+            for line in body.split(separator: 0x0A, omittingEmptySubsequences: false) {
+                do {
+                    try lines.append(LoggedChange(json: JSONObject(data: line), deviceID: id))
+                } catch {
+                    badLine = true
+                }
+            }
+            if badLine { unreadable.append(path) }
+        }
+    }
+
+    /// The logs as they are now: these ones where nothing came to them since they were read.
+    func current(in library: Library) throws -> DeviceLogs {
+        var now: [String: Int] = [:]
+        for (_, path, file) in try Self.files(in: library) {
+            now[path] = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize
+        }
+        return try now == sizes ? self : DeviceLogs(in: library)
+    }
+
+    /// Only the lines that came to them since `before` was read.
+    func since(_ before: DeviceLogs) -> DeviceLogs {
+        var result = self
+        result.lines = []
+        if lines.count > before.lines.count {
+            let known = Set(before.lines.map(\.id))
+            result.lines = lines.filter { !known.contains($0.id) }
+        }
+        return result
+    }
+
+    /// Every log, in the order of the devices' identifiers and then of the days.
+    private static func files(in library: Library) throws -> [(device: String, path: String, url: URL)] {
+        let root = try library.metadataURL(directory)
         let manager = FileManager.default
-        guard manager.fileExists(atPath: root.path) else { return }
+        guard manager.fileExists(atPath: root.path) else { return [] }
+        var files: [(device: String, path: String, url: URL)] = []
         for id in try manager.contentsOfDirectory(atPath: root.path).sorted() {
             guard UUID(uuidString: id)?.uuidString.lowercased() == id else { continue }
-            let directory = try library.metadataURL("\(Self.directory)/\(id)")
-            for day in try manager.contentsOfDirectory(atPath: directory.path).sorted() {
+            let folder = try library.metadataURL("\(directory)/\(id)")
+            for day in try manager.contentsOfDirectory(atPath: folder.path).sorted() {
                 guard day.wholeMatch(of: /[0-9]{4}-[0-9]{2}-[0-9]{2}\.jsonl/) != nil else { continue }
-                let path = "\(Self.directory)/\(id)/\(day)"
-                let file = try library.metadataURL(path)
-                let data = try library.readMetadata(path, at: file)
-                // Split bytes first so even a torn UTF-8 character cannot hide the rest of the log.
-                guard !data.isEmpty else { continue }
-                var badLine = false
-                let body = data.last == 0x0A ? data.dropLast() : data
-                for line in body.split(separator: 0x0A, omittingEmptySubsequences: false) {
-                    do {
-                        try lines.append(LoggedChange(json: JSONObject(data: line), deviceID: id))
-                    } catch {
-                        badLine = true
-                    }
-                }
-                if badLine { unreadable.append(path) }
+                let path = "\(directory)/\(id)/\(day)"
+                files.append((id, path, try library.metadataURL(path)))
             }
         }
+        return files
     }
 }
 
@@ -88,13 +132,15 @@ extension Library {
     /// replay can finish the operation. The log day belongs to the clock, not a record's adjusted time.
     @discardableResult
     func log(
-        _ records: [LoggedRecord], restrictions: LoggedRestrictedTags? = nil, undoing: String? = nil, at time: Date
+        _ records: [LoggedRecord], tagChanges: [LoggedTagChange] = [], restrictions: LoggedRestrictedTags? = nil,
+        undoing: String? = nil, at time: Date
     ) throws -> LoggedChange? {
         guard !records.isEmpty || restrictions != nil else { return nil }
         guard let device else { throw RecordsError.noDevice }
-        let change = LoggedChange(
+        var change = LoggedChange(
             id: UUID().uuidString.lowercased(), device: device, time: time.atMillisecond, undoes: undoing,
             records: records, restrictedTags: restrictions)
+        change.tagChanges = tagChanges
         let day = change.time.timestamp.prefix(10)
         let path = "\(DeviceLogs.directory)/\(device.id)/\(day).jsonl"
         let file = try metadataURL(path)
@@ -139,6 +185,11 @@ extension LoggedChange {
         guard !id.isEmpty, case .array(let entries) = json["records"] else { throw UnexpectedContent() }
         records = try entries.map { try LoggedRecord(json: $0.objectValue()) }
         restrictedTags = try json["restrictedTags"].map { try LoggedRestrictedTags(json: $0.objectValue()) }
+        switch json["tagChanges"] {
+        case nil: break
+        case .array(let changes): tagChanges = try changes.map { try LoggedTagChange(json: $0.objectValue()) }
+        default: throw UnexpectedContent()
+        }
     }
 
     fileprivate var json: JSONValue {
@@ -148,7 +199,19 @@ extension LoggedChange {
         ])
         line["undoes"] = undoes.map(JSONValue.string)
         line["restrictedTags"] = restrictedTags?.json
+        if !tagChanges.isEmpty { line["tagChanges"] = .array(tagChanges.map(\.json)) }
         return .object(line)
+    }
+}
+
+extension LoggedTagChange {
+    fileprivate init(json: JSONObject) throws {
+        from = TagPath(try json.required("from").stringValue())
+        to = TagPath(try json.required("to").stringValue())
+    }
+
+    fileprivate var json: JSONValue {
+        .object(JSONObject([("from", .string(from.text)), ("to", .string(to.text))]))
     }
 }
 

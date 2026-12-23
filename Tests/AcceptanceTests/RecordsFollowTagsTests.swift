@@ -321,4 +321,114 @@ import Testing
         #expect(try library.values(of: "旅行/IMG_0001.jpg")?.tags == [])
         #expect(library.tagList.tags == ["分級|限制級"])
     }
+
+    // MARK: - Which tag took the place of which
+
+    /// The `tagChanges` of the last line of the MacBook's log, or nil when the line states none.
+    func loggedTagChanges() throws -> Set<[String: String]>? {
+        let changes = try folder.logLines(macBook).last?["tagChanges"] as? [[String: String]]
+        #expect(changes.map { Set($0).count } == changes?.count)
+        return changes.map { Set($0) }
+    }
+
+    @Test func RECORDS_36_1_logsARenameAndItsUndo() throws {
+        var library = try library(tags: ["人物|家人", "地點|京都"])
+        try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["人物|家人", "地點|京都"] }
+
+        let saved = try library.editTagList(at: at("10:00")) { try $0.rename("人物|家人", to: "親人") }
+        #expect(try loggedTagChanges() == [["from": "人物|家人", "to": "人物|親人"]])
+
+        try library.undo(try #require(saved.change).id, at: at("11:00"))
+        #expect(try folder.logLines(macBook).count == 3)
+        #expect(try loggedTagChanges() == [["from": "人物|親人", "to": "人物|家人"]])
+    }
+
+    @Test func RECORDS_36_1_logsTheTagsOfARenamedCategory() throws {
+        var library = try library(tags: ["角色|原神|胡桃"])
+        try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["角色|原神|胡桃"] }
+
+        try library.editTagList(at: at("10:00")) { try $0.rename("角色|原神", to: "Genshin") }
+
+        #expect(try loggedTagChanges() == [["from": "角色|原神|胡桃", "to": "角色|Genshin|胡桃"]])
+    }
+
+    @Test func RECORDS_36_1_logsWhatSeveralChangesOfOneSaveDidToTheTagsOfRecords() throws {
+        var library = try library(tags: ["分級|限制級", "人物|同事", "地點|京都"], categories: ["其他"])
+        try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["分級|限制級", "人物|同事"] }
+        // The tag list has no such tag, until the first change below.
+        try library.set("京都/IMG_0002.jpg", at: at("09:10")) { $0.tags = ["分級|R18"] }
+
+        try library.editTagList(at: at("10:00")) { tags in
+            try tags.rename("分級|限制級", to: "R18")
+            try tags.move("分級", to: "其他")
+            try tags.delete("人物|同事")
+            // No record has this tag.
+            try tags.rename("地點|京都", to: "奈良")
+        }
+
+        #expect(try library.values(of: "旅行/IMG_0001.jpg")?.tags == ["其他|分級|R18"])
+        #expect(try library.values(of: "京都/IMG_0002.jpg")?.tags == ["其他|分級|R18"])
+        let expected: Set = [
+            ["from": "分級|限制級", "to": "其他|分級|R18"], ["from": "分級|R18", "to": "其他|分級|R18"],
+        ]
+        #expect(try loggedTagChanges() == expected)
+    }
+
+    @Test func RECORDS_36_1_logsAMergeOfTwoTagsOfOneRecordAndItsUndo() throws {
+        var library = try library(tags: ["分級|限制級", "分級|成人"])
+        try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["分級|限制級", "分級|成人"] }
+
+        let saved = try library.editTagList(at: at("10:00")) { try $0.merge("分級|限制級", into: "分級|成人") }
+        #expect(try loggedTagChanges() == [["from": "分級|限制級", "to": "分級|成人"]])
+
+        try library.undo(try #require(saved.change).id, at: at("11:00"))
+        #expect(try library.values(of: "旅行/IMG_0001.jpg")?.tags == ["分級|限制級", "分級|成人"])
+        #expect(try loggedTagChanges() == [["from": "分級|成人", "to": "分級|限制級"]])
+    }
+
+    @Test func RECORDS_36_1_logsOnlyWhatAnUndoGaveBack() throws {
+        var library = try library(tags: ["人物|家人", "地點|京都"])
+        try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["人物|家人"] }
+        try library.set("京都/IMG_0002.jpg", at: at("09:10")) { $0.tags = ["地點|京都"] }
+        let saved = try library.editTagList(at: at("10:00")) { tags in
+            try tags.rename("人物|家人", to: "親人")
+            try tags.rename("地點|京都", to: "奈良")
+        }
+        try library.set("京都/IMG_0002.jpg", at: at("10:30")) { $0.rating = 3 }
+
+        let report = try library.undo(try #require(saved.change).id, at: at("11:00"))
+
+        // The second record changed again, so the undo leaves it.
+        #expect(report.left == ["京都/IMG_0002.jpg"])
+        #expect(try library.values(of: "京都/IMG_0002.jpg")?.tags == ["地點|奈良"])
+        #expect(try loggedTagChanges() == [["from": "人物|親人", "to": "人物|家人"]])
+    }
+
+    @Test func RECORDS_36_1_logsATagThatTheRecordWritesAnotherWay() throws {
+        // The two ways to write 限制級 name one tag, so either will do in the log.
+        let ways = ["分級|限制級", "分級|限制级"]
+        var library = try library(tags: ["分級|限制級"])
+        try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["分級|限制级"] }
+
+        let saved = try library.editTagList(at: at("10:00")) { try $0.rename("分級|限制級", to: "R18") }
+        let made = try #require(try loggedTagChanges())
+        #expect(made.count == 1)
+        #expect(made.allSatisfy { ways.contains($0["from"] ?? "") && $0["to"] == "分級|R18" })
+
+        try library.undo(try #require(saved.change).id, at: at("11:00"))
+        let undone = try #require(try loggedTagChanges())
+        #expect(undone.count == 1)
+        #expect(undone.allSatisfy { $0["from"] == "分級|R18" && ways.contains($0["to"] ?? "") })
+    }
+
+    @Test func RECORDS_36_1_saysNothingOfATagThatAPersonReplaced() throws {
+        let library = try library(tags: ["地點|京都", "地點|奈良"])
+        try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["地點|京都"] }
+
+        try library.set("旅行/IMG_0001.jpg", at: at("10:00")) { $0.tags = ["地點|奈良"] }
+
+        let line = try #require(try folder.logLines(macBook).last)
+        #expect(tagTexts((line["records"] as? [[String: Any]])?.first?["after"]) == ["地點|奈良"])
+        #expect(line["tagChanges"] == nil)
+    }
 }

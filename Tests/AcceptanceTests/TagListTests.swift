@@ -5,7 +5,7 @@ import Testing
 @Suite struct TagListTests {
     // MARK: - Categories and tags
 
-    @Test func TAGS_1_1_holdsCategoriesAndTagsInACategoryAndAtTheTopLevel() throws {
+    @Test func TAGS_1_2_holdsCategoriesAndTagsInACategoryAndAtTheTopLevel() throws {
         var tags = TagList()
 
         try tags.addCategory("角色", in: nil)
@@ -18,7 +18,7 @@ import Testing
         #expect(Set(tags.tags) == ["角色|原神|雷電將軍", "角色|路人", "待整理"])
     }
 
-    @Test func TAGS_1_1_keepsWhatACategoryHoldsInOrder() throws {
+    @Test func TAGS_1_2_keepsWhatACategoryHoldsInOrder() throws {
         var tags = TagList()
         try tags.addCategory("地點", in: nil)
         try tags.addCategory("人物", in: nil)
@@ -33,7 +33,7 @@ import Testing
         #expect(tags.categories == ["People", "主題", "地點"])
     }
 
-    @Test func TAGS_1_1_refusesToPutAnythingInATag() throws {
+    @Test func TAGS_1_2_refusesToPutAnythingInATag() throws {
         var tags = try makeTagList(tags: ["人物|家人", "人物|朋友"])
 
         #expect(throws: TagListError.tagHoldsNothing("人物|家人")) {

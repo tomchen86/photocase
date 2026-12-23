@@ -81,6 +81,21 @@ import Testing
         #expect(writtenCategory("人物")?["tags"] as? [String] == ["家人", "朋友"])
     }
 
+    @Test func LIBRARY_18_1_keepsTheUnrecognizedFieldsOfACategoryThatItAdds() throws {
+        try folder.write(#"{"categories": [{"name": "人物"}]}"#, to: tagListFile)
+        drive.keep(
+            #"{"categories": [{"name": "人物"}, {"name": "地點", "x-sort": "manual", "tags": ["京都"]}]}"#,
+            asVersion: "v1",
+            of: tagListFile
+        )
+        var library = try folder.library(in: drive)
+
+        try library.bringUpToDate()
+
+        #expect(writtenCategory("地點")?["x-sort"] as? String == "manual")
+        #expect(writtenCategory("地點")?["tags"] as? [String] == ["京都"])
+    }
+
     @Test func LIBRARY_18_1_bringsBackTheOldNameOfATagOneDeviceRenamed() throws {
         try folder.write(#"{"categories": [{"name": "人物", "tags": ["親人"]}]}"#, to: tagListFile)
         drive.keep(#"{"categories": [{"name": "人物", "tags": ["家人", "朋友"]}]}"#, asVersion: "v1", of: tagListFile)

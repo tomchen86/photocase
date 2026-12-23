@@ -71,10 +71,11 @@ struct Tool {
             errors: printed.text("errors") ?? "")
     }
 
-    /// Writes a plan beside the tool's data, and returns its path.
+    /// Writes a plan of its own beside the tool's data, and returns its path.
     func plan(_ items: [[String: Any]]) throws -> String {
-        try home.write(jsonText(["items": items]), to: "plan.json")
-        return home.url.appendingPathComponent("plan.json").path
+        let name = "plan-\(UUID().uuidString).json"
+        try home.write(jsonText(["items": items]), to: name)
+        return home.url.appendingPathComponent(name).path
     }
 }
 

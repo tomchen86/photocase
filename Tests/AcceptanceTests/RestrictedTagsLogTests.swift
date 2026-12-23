@@ -36,7 +36,7 @@ import Testing
 
     // MARK: - A device's change goes to its log
 
-    @Test func LIBRARY_22_1_logsWhichTagsBecameRestrictedAndWhichStoppedBeing() throws {
+    @Test func LIBRARY_22_2_logsWhichTagsBecameRestrictedAndWhichStoppedBeing() throws {
         try writeSettings(restricted: ["分級|限制級", "人物|家人"])
         var library = try folder.library(as: macBook)
 
@@ -63,7 +63,7 @@ import Testing
         #expect(listed.restrictedTags == LoggedRestrictedTags(changed: at("09:00"), added: ["私人"], removed: ["人物|家人"]))
     }
 
-    @Test func LIBRARY_22_1_givesTheRestrictedTagsATimeAfterTheOneTheSettingsState() throws {
+    @Test func LIBRARY_22_2_givesTheRestrictedTagsATimeAfterTheOneTheSettingsState() throws {
         try writeSettings(restricted: ["人物|家人"], changed: at("09:05"))
         var library = try folder.library(as: macBook)
 
@@ -78,7 +78,7 @@ import Testing
         #expect(times == ["2026-12-20T09:05:00.001Z", "2026-12-20T09:30:00.000Z"])
     }
 
-    @Test func LIBRARY_22_1_givesTheChangeATimeAfterTheLatestLoggedChange() throws {
+    @Test func LIBRARY_22_2_givesTheChangeATimeAfterTheLatestLoggedChange() throws {
         try writeSettings(restricted: ["人物|家人"], changed: at("08:00"))
         try folder.writeLog(
             iPhone,
@@ -103,7 +103,7 @@ import Testing
         #expect(mac.rules.restrictedTags == ["人物|家人", "私人"])
     }
 
-    @Test func LIBRARY_22_1_logsNothingWhenARuleOtherThanTheRestrictedTagsChanges() throws {
+    @Test func LIBRARY_22_2_logsNothingWhenARuleOtherThanTheRestrictedTagsChanges() throws {
         try writeSettings(restricted: ["人物|家人"], changed: at("08:00"))
         var library = try folder.library(as: macBook)
         try restrict(["人物|家人", "私人"], through: &library, at: at("09:00"))
@@ -118,7 +118,7 @@ import Testing
         #expect(writtenTime == "2026-12-20T09:00:00.000Z")
     }
 
-    @Test func LIBRARY_22_1_logsARestrictedTagThatFollowsTheTagListInTheLineOfThatSave() throws {
+    @Test func LIBRARY_22_2_logsARestrictedTagThatFollowsTheTagListInTheLineOfThatSave() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         var library = try folder.library(as: macBook)
         try library.save(try makeTagList(tags: ["分級|限制級", "人物|家人"]))
@@ -137,16 +137,119 @@ import Testing
         let logged = try #require(line["restrictedTags"] as? [String: Any])
         #expect(logged["changed"] as? String == "2026-12-20T09:00:00.000Z")
         #expect(logged["added"] as? [String] == ["分級|R18"])
-        #expect(logged["removed"] as? [String] == ["分級|限制級"])
-        #expect(writtenRestricted == ["分級|R18", "人物|家人"])
+        #expect(logged["removed"] as? [String] == [])
+        #expect(writtenRestricted == ["分級|限制級", "人物|家人", "分級|R18"])
         #expect(writtenTime == "2026-12-20T09:00:00.000Z")
         let change = try #require(report.change)
-        #expect(
-            change.restrictedTags == LoggedRestrictedTags(changed: at("09:00"), added: ["分級|R18"], removed: ["分級|限制級"]))
+        #expect(change.restrictedTags == LoggedRestrictedTags(changed: at("09:00"), added: ["分級|R18"], removed: []))
         #expect(change.records.count == 1)
     }
 
-    @Test func LIBRARY_22_1_logsTheChangeBeforeItWritesTheSettings() throws {
+    @Test func LIBRARY_22_2_logsARestrictedTagThatThisLibraryLacksWhenItFollows() throws {
+        var first = try folder.library(as: nil)
+        try first.save(try makeTagList(tags: ["人物|家人"]))
+        var mac = try folder.library(as: macBook)
+        var phone = try folder.library(as: iPhone)
+        try restrict(["人物|家人"], through: &phone, at: at("09:00"))
+
+        try mac.editTagList(at: at("08:30")) { try $0.rename("人物|家人", to: "親人") }
+
+        let logged = try #require(folder.loggedRestrictedTags(try folder.logLines(macBook).last))
+        #expect(logged.changed == "2026-12-20T09:00:00.001Z")
+        #expect(logged.added == ["人物|親人"])
+        #expect(logged.removed == [])
+    }
+
+    @Test func LIBRARY_22_2_logsATagThatIsMergedIntoOneTheSettingsHoldAlready() throws {
+        var library = try folder.library(as: macBook)
+        try library.save(try makeTagList(tags: ["分級|R18", "分級|限制級"]))
+        try restrict(["分級|R18", "分級|限制級"], through: &library, at: at("08:00"))
+
+        try library.editTagList(at: at("09:00")) { try $0.merge("分級|R18", into: "分級|限制級") }
+
+        let logged = try #require(folder.loggedRestrictedTags(try folder.logLines(macBook).last))
+        #expect(logged.changed == "2026-12-20T09:00:00.000Z")
+        #expect(logged.added == ["分級|限制級"])
+        #expect(logged.removed == [])
+        #expect(writtenTime == "2026-12-20T09:00:00.000Z")
+        #expect(writtenRestricted == ["分級|R18", "分級|限制級"])
+    }
+
+    @Test func LIBRARY_22_2_logsBothNamesOfARestrictedTagThatOnlyThisLibraryHas() throws {
+        var first = try folder.library(as: nil)
+        try first.save(try makeTagList(tags: ["人物|家人"]))
+        try writeSettings(restricted: ["人物|家人"])
+        var mac = try folder.library(as: macBook)
+        try writeSettings(restricted: [])
+
+        try mac.editTagList(at: at("09:00")) { try $0.rename("人物|家人", to: "親人") }
+
+        // Without 人物|家人 in the log, no device could put it back once a drive replaces the settings again.
+        let logged = try #require(folder.loggedRestrictedTags(try folder.logLines(macBook).last))
+        #expect(logged.added.map { Set($0) } == ["人物|家人", "人物|親人"])
+        #expect(logged.added?.count == 2)
+        #expect(logged.removed == [])
+    }
+
+    @Test func LIBRARY_22_2_logsOnlyWhatDiffersFromTheRulesTheLibraryHad() throws {
+        try writeSettings(restricted: ["人物|家人"], changed: at("08:00"))
+        var mac = try folder.library(as: macBook)
+        var phone = try folder.library(as: iPhone)
+        try restrict(["人物|家人", "私人"], through: &phone, at: at("09:00"))
+
+        // The MacBook opened the library before the iPhone's change, so its rules have no 私人 to take away.
+        try restrict(["人物|家人", "工作"], through: &mac, at: at("08:30"))
+
+        let logged = try #require(folder.loggedRestrictedTags(try folder.logLines(macBook).last))
+        #expect(logged.changed == "2026-12-20T09:00:00.001Z")
+        #expect(logged.added == ["工作"])
+        #expect(logged.removed == [])
+        #expect(writtenTime == "2026-12-20T09:00:00.001Z")
+    }
+
+    @Test func LIBRARY_22_2_logsTheTagThatAnUndoRestricts() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        var library = try folder.library(as: macBook)
+        try library.save(try makeTagList(tags: ["分級|限制級"]))
+        try library.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = ["分級|限制級"] }
+        let saved = try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
+        let change = try #require(saved.change)
+        try restrict(["分級|R18"], through: &library, at: at("09:30"))
+
+        let report = try library.undo(change.id, at: at("10:00"))
+
+        let line = try #require(try folder.logLines(macBook).last)
+        #expect(line["undoes"] as? String == change.id)
+        #expect((line["records"] as? [[String: Any]])?.count == 1)
+        let logged = try #require(folder.loggedRestrictedTags(line))
+        #expect(logged.changed == "2026-12-20T10:00:00.000Z")
+        #expect(logged.added == ["分級|限制級"])
+        #expect(logged.removed == [])
+        #expect(writtenTime == "2026-12-20T10:00:00.000Z")
+        let expected = LoggedRestrictedTags(changed: at("10:00"), added: ["分級|限制級"], removed: [])
+        #expect(report.undo?.restrictedTags == expected)
+    }
+
+    @Test func LIBRARY_22_2_givesAnUndoATimeLaterThanTheLastChangeOfTheRestrictedTags() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        var library = try folder.library(as: macBook)
+        try library.save(try makeTagList(tags: ["分級|限制級"]))
+        try restrict(["分級|限制級"], through: &library, at: at("08:00"))
+        try library.set("旅行/IMG_0001.jpg", at: at("08:10")) { $0.tags = ["分級|限制級"] }
+        let saved = try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
+        let change = try #require(saved.change)
+        try restrict(["分級|R18"], through: &library, at: at("09:30"))
+
+        // By a clock that is behind. Logged with that time, the change of 09:30 would take the restriction off again.
+        try library.undo(change.id, at: at("08:45"))
+
+        let logged = try #require(folder.loggedRestrictedTags(try folder.logLines(macBook).last))
+        #expect(logged.changed == "2026-12-20T09:30:00.001Z")
+        try library.bringUpToDate()
+        try folder.expectRestricted(["分級|R18", "分級|限制級"], in: library)
+    }
+
+    @Test func LIBRARY_22_2_logsTheChangeBeforeItWritesTheSettings() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try writeSettings(restricted: ["人物|家人"])
         let before = try #require(folder.text(settingsFile))
@@ -180,7 +283,80 @@ import Testing
         #expect(writtenTime == "2026-12-20T09:00:00.000Z")
     }
 
-    @Test func LIBRARY_22_1_logsNothingForALibraryOpenedWithoutADevice() throws {
+    @Test func LIBRARY_22_2_leavesTheSettingsWhenTheLogCannotBeWritten() throws {
+        var library = try folder.library(as: macBook)
+        try library.save(try makeTagList(tags: ["人物|家人"]))
+        try restrict(["人物|家人"], through: &library, at: at("08:00"))
+        let before = try #require(folder.data(settingsFile))
+
+        try folder.withPermissions(0o444, on: folder.logFile(macBook)) {
+            try folder.withPermissions(0o555, on: folder.logFolder(macBook)) {
+                #expect(throws: (any Error).self) {
+                    try library.editTagList(at: at("09:00")) { try $0.rename("人物|家人", to: "親人") }
+                }
+            }
+        }
+
+        #expect(folder.data(settingsFile) == before)
+        #expect(try folder.logLines(macBook).count == 1)
+    }
+
+    // MARK: - A tag that has another name
+
+    @Test func LIBRARY_22_2_givesTheChangeATimeAfterTheRenamesThatTheLogsHold() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try writeSettings(restricted: ["分級|限制級", "分級|R18"])
+        let entry = logged(
+            "旅行/IMG_0001.jpg", size: 1200, changed: at("09:00"), before: ["tags": ["分級|限制級"]],
+            after: ["tags": ["分級|R18"]])
+        try folder.writeLog(
+            iPhone, [logLine(id: "p1", time: at("09:00"), [entry], tagChanges: ["分級|限制級": "分級|R18"])])
+        var mac = try folder.library(as: macBook)
+
+        // By a clock that is behind. With that time, taking the old name off would count as earlier than the rename.
+        try restrict(["分級|R18"], through: &mac, at: at("08:30"))
+
+        let logged = try #require(folder.loggedRestrictedTags(try folder.logLines(macBook).last))
+        #expect(logged.changed == "2026-12-20T09:00:00.001Z")
+        try mac.bringUpToDate()
+        try folder.expectRestricted(["分級|R18"], in: mac)
+    }
+
+    @Test func LIBRARY_22_2_statesTheNameThatStaysWhenTheOtherIsTakenOff() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        var library = try folder.library(as: macBook)
+        try library.save(try makeTagList(tags: ["分級|限制級", "人物|家人"]))
+        try restrict(["分級|限制級", "人物|家人"], through: &library, at: at("08:00"))
+        try library.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = ["分級|限制級"] }
+        try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
+
+        try restrict(["人物|家人", "分級|R18"], through: &library, at: at("09:30"))
+
+        let logged = try #require(folder.loggedRestrictedTags(try folder.logLines(macBook).last))
+        #expect(logged.changed == "2026-12-20T09:30:00.000Z")
+        #expect(logged.added == ["分級|R18"])
+        #expect(logged.removed == ["分級|限制級"])
+        #expect(writtenRestricted == ["人物|家人", "分級|R18"])
+    }
+
+    @Test func LIBRARY_22_2_statesTheCategoryThatHoldsANameThatStays() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        var library = try folder.library(as: macBook)
+        try library.save(try makeTagList(tags: ["分級|限制級"], categories: ["私人"]))
+        try restrict(["分級|限制級", "私人"], through: &library, at: at("08:00"))
+        try library.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = ["分級|限制級"] }
+        try library.editTagList(at: at("09:00")) { try $0.move("分級|限制級", to: "私人") }
+        #expect(writtenRestricted == ["分級|限制級", "私人", "私人|限制級"])
+
+        try restrict(["私人"], through: &library, at: at("09:30"))
+
+        let logged = try #require(folder.loggedRestrictedTags(try folder.logLines(macBook).last))
+        #expect(logged.added == ["私人"])
+        #expect(logged.removed.map { Set($0) } == ["分級|限制級", "私人|限制級"])
+        #expect(logged.removed?.count == 2)
+    }
+
+    @Test func LIBRARY_22_2_logsNothingForALibraryOpenedWithoutADevice() throws {
         var mac = try folder.library(as: macBook)
         try restrict(["人物|家人"], through: &mac, at: at("09:00"))
         let logs = folder.files(under: "_photocase/logs")
@@ -197,7 +373,7 @@ import Testing
 
     // MARK: - The changes in the logs
 
-    @Test func LIBRARY_23_1_putsBackARestrictedTagThatAnotherDevicesUploadDropped() throws {
+    @Test func LIBRARY_23_2_putsBackARestrictedTagThatAnotherDevicesUploadDropped() throws {
         // The iPhone restricted 分級|限制級 at 09:00; then the MacBook's older settings replaced the file.
         try writeSettings(restricted: ["人物|家人"], changed: at("08:00"))
         try folder.writeLog(
@@ -228,7 +404,7 @@ import Testing
         #expect(folder.fileNumbers == numbers)
     }
 
-    @Test func LIBRARY_23_1_appliesAChangeThatIsEarlierThanTheTimeTheSettingsState() throws {
+    @Test func LIBRARY_23_2_appliesAChangeThatIsEarlierThanTheTimeTheSettingsState() throws {
         // The MacBook's settings, written at 10:00, replaced the iPhone's: its restriction of 09:00 is only in its log.
         try writeSettings(restricted: ["人物|家人", "工作"], changed: at("10:00"))
         try folder.writeLog(
@@ -263,7 +439,7 @@ import Testing
         #expect(folder.fileNumbers == numbers)
     }
 
-    @Test func LIBRARY_23_1_keepsTheTimeOfTheSettingsWhenItIsLaterThanEveryLoggedChange() throws {
+    @Test func LIBRARY_23_2_keepsTheTimeOfTheSettingsWhenItIsLaterThanEveryLoggedChange() throws {
         try writeSettings(restricted: ["人物|家人"], changed: at("11:00"))
         try folder.writeLog(
             iPhone,
@@ -282,7 +458,7 @@ import Testing
         #expect(writtenTime == "2026-12-20T11:00:00.000Z")
     }
 
-    @Test func LIBRARY_23_1_leavesEachTagAsTheLastChangeThatNamesItLeftIt() throws {
+    @Test func LIBRARY_23_2_leavesEachTagAsTheLastChangeThatNamesItLeftIt() throws {
         try writeSettings(restricted: ["人物|家人", "分級|限制級"], changed: at("08:00"))
         try folder.writeLog(
             iPhone,
@@ -327,7 +503,7 @@ import Testing
         #expect(folder.fileNumbers == numbers)
     }
 
-    @Test func LIBRARY_23_1_takesTheDeviceWhoseIdentifierComesFirstBeforeTheOtherOfTheSameTime() throws {
+    @Test func LIBRARY_23_2_takesTheDeviceWhoseIdentifierComesFirstBeforeTheOtherOfTheSameTime() throws {
         try writeSettings(restricted: ["人物|家人"], changed: at("08:00"))
         try folder.writeLog(
             macBook,
@@ -356,7 +532,7 @@ import Testing
         #expect(writtenTime == "2026-12-20T09:00:00.000Z")
     }
 
-    @Test func LIBRARY_23_1_ordersTheChangesByTheTimeTheyGaveNotByTheTimeOfTheirLines() throws {
+    @Test func LIBRARY_23_2_ordersTheChangesByTheTimeTheyGaveNotByTheTimeOfTheirLines() throws {
         try writeSettings(restricted: ["人物|家人"], changed: at("09:02"))
         try folder.writeLog(
             iPhone,
@@ -384,29 +560,7 @@ import Testing
         #expect(writtenTime == "2026-12-20T09:05:00.001Z")
     }
 
-    @Test func LIBRARY_23_1_keepsARestrictionThatASaveFromAnOlderCopyWroteAway() throws {
-        try writeSettings(restricted: ["人物|家人"], changed: at("08:00"))
-        var mac = try folder.library(as: macBook)
-        var phone = try folder.library(as: iPhone)
-        try restrict(["人物|家人", "私人"], through: &phone, at: at("09:00"))
-
-        // The MacBook opened the library before the iPhone's change, and saves from its own copy.
-        try restrict(["人物|家人", "工作"], through: &mac, at: at("08:30"))
-
-        let logged = try #require(try folder.logLines(macBook).last?["restrictedTags"] as? [String: Any])
-        #expect(logged["changed"] as? String == "2026-12-20T09:00:00.001Z")
-        #expect(logged["added"] as? [String] == ["工作"])
-        #expect(logged["removed"] as? [String] == [])
-        #expect(writtenTime == "2026-12-20T09:00:00.001Z")
-
-        try mac.bringUpToDate()
-
-        #expect(mac.rules.restrictedTags == ["人物|家人", "工作", "私人"])
-        #expect(try folder.library().rules.restrictedTags == ["人物|家人", "工作", "私人"])
-        #expect(writtenTime == "2026-12-20T09:00:00.001Z")
-    }
-
-    @Test func LIBRARY_23_1_writesSettingsForALibraryThatHasNone() throws {
+    @Test func LIBRARY_23_2_writesSettingsForALibraryThatHasNone() throws {
         try folder.writeLog(
             iPhone,
             [
@@ -422,26 +576,5 @@ import Testing
         #expect(library.rules.restrictedTags == ["私人"])
         #expect(writtenRestricted == ["私人"])
         #expect(writtenTime == "2026-12-20T09:00:00.000Z")
-    }
-
-    @Test func LIBRARY_23_1_leavesTheRestrictedTagsWhenTheirChangeIsUndone() throws {
-        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
-        var library = try folder.library(as: macBook)
-        try library.save(try makeTagList(tags: ["分級|限制級"]))
-        try restrict(["分級|限制級"], through: &library, at: at("08:00"))
-        try library.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = ["分級|限制級"] }
-        var tags = library.tagList
-        try tags.rename("分級|限制級", to: "R18")
-        let change = try #require(try library.save(tags, at: at("09:00")).change)
-        #expect(change.restrictedTags != nil)
-
-        let report = try library.undo(change.id, at: at("10:00"))
-
-        // The record is put back; the restricted tags and the tag list stay.
-        #expect(try library.values(of: "旅行/IMG_0001.jpg")?.tags == ["分級|限制級"])
-        #expect(report.undo?.restrictedTags == nil)
-        #expect(writtenRestricted == ["分級|R18"])
-        #expect(writtenTime == "2026-12-20T09:00:00.000Z")
-        #expect((try folder.logLines(macBook).last?["restrictedTags"]) == nil)
     }
 }

@@ -1,0 +1,107 @@
+import Foundation
+import Testing
+
+@testable import PhotocaseCore
+
+/// The names of one tag, in the cases that take several rare things at once: worked out from logs written by hand.
+@Suite struct TagNamesTests {
+    let folder: URL
+    static let phone = "11111111-1111-4111-8111-111111111111"
+    static let mac = "22222222-2222-4222-8222-222222222222"
+
+    init() throws {
+        folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("photocase-core-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    /// The settings hold `restricted`, and each device's log its lines, as `renamed` and `restrictions` write them.
+    func library(restricted: [String] = [], phone: [String] = [], mac: [String] = []) throws -> Library {
+        for (device, lines) in [(Self.phone, phone), (Self.mac, mac)] where !lines.isEmpty {
+            let log = folder.appendingPathComponent("_photocase/logs/\(device)/2026-12-20.jsonl")
+            try FileManager.default.createDirectory(
+                at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(lines.map { $0 + "\n" }.joined().utf8).write(to: log)
+        }
+        var library = try Library.open(folder)
+        var rules = library.rules
+        rules.restrictedTags = restricted.map { TagPath($0) }
+        try library.save(rules)
+        return library
+    }
+
+    func renamed(_ from: String, to: String, at time: String) -> String {
+        #"{"id": "\#(UUID().uuidString)", "time": "2026-12-20T\#(time)Z", "records": [], "#
+            + #""tagChanges": [{"from": "\#(from)", "to": "\#(to)"}]}"#
+    }
+
+    func restrictions(added: [String] = [], removed: [String] = [], at time: String) -> String {
+        func list(_ tags: [String]) -> String { tags.map { "\"\($0)\"" }.joined(separator: ", ") }
+        return #"{"id": "\#(UUID().uuidString)", "time": "2026-12-20T\#(time)Z", "records": [], "#
+            + #""restrictedTags": {"changed": "2026-12-20T\#(time)Z", "#
+            + #""added": [\#(list(added))], "removed": [\#(list(removed))]}}"#
+    }
+
+    /// The Mac takes 私人|日記 out of the list while 私人 still hides it. The iPhone, which does not know the other name,
+    /// then takes 私人 off: only that shows 私人|日記, and it says nothing of 其他|日記, which is still restricted.
+    @Test func aNameInsideACategoryThatStaysRestrictedWasNotTakenOff() throws {
+        var library = try library(
+            phone: [
+                restrictions(added: ["私人"], at: "08:00:00.000"), restrictions(removed: ["私人"], at: "10:00:00.000"),
+            ],
+            mac: [
+                renamed("私人|日記", to: "其他|日記", at: "09:00:00.000"),
+                restrictions(added: ["其他|日記", "私人|日記"], at: "09:10:00.000"),
+                restrictions(added: ["其他|日記"], removed: ["私人|日記"], at: "09:20:00.000"),
+            ])
+
+        try library.bringUpToDate()
+
+        #expect(library.rules.restrictedTags == ["其他|日記", "私人|日記"])
+    }
+
+    @Test func aNameThatIsTakenOffWithItsCategoryStaysOff() throws {
+        var library = try library(
+            restricted: ["私人"],
+            mac: [
+                renamed("私人|日記", to: "其他|日記", at: "09:00:00.000"),
+                restrictions(added: ["其他|日記"], removed: ["私人"], at: "09:20:00.000"),
+            ])
+
+        try library.bringUpToDate()
+
+        #expect(library.rules.restrictedTags == ["其他|日記"])
+    }
+
+    /// Neither change is the later one, so the name stays hidden.
+    @Test(arguments: [("09:00:00.000", "09:00:00.000"), ("08:00:00.000", "09:00:00.000")])
+    func aNameIsNotTakenOffByAChangeOfTheSameTimeAsTheOneThatGaveIt(first: String, second: String) throws {
+        var library = try library(
+            restricted: ["分級|限制級"],
+            phone: [
+                renamed("分級|限制級", to: "分級|R18", at: first),
+                renamed("分級|R18", to: "分級|限制級", at: second),
+            ],
+            mac: [restrictions(added: ["分級|R18"], removed: ["分級|限制級"], at: second)])
+
+        try library.bringUpToDate()
+
+        #expect(library.rules.restrictedTags == ["分級|R18", "分級|限制級"])
+    }
+
+    @Test func aLineWhoseChangesOfNamesCannotBeReadIsReported() throws {
+        let line = renamed("分級|限制級", to: "分級|R18", at: "09:00:00.000")
+        var library = try library(
+            restricted: ["分級|限制級"],
+            mac: [
+                line.replacingOccurrences(of: #""to": "分級|R18""#, with: #""to": 5"#),
+                line.replacingOccurrences(of: #"[{"from": "分級|限制級", "to": "分級|R18"}]"#, with: "null"),
+                renamed("分級|限制級", to: "分級|成人", at: "09:10:00.000"),
+            ])
+
+        let report = try library.bringUpToDate()
+
+        #expect(report.unreadable == ["_photocase/logs/\(Self.mac)/2026-12-20.jsonl"])
+        #expect(library.rules.restrictedTags == ["分級|限制級", "分級|成人"])
+    }
+}

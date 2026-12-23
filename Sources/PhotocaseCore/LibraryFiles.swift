@@ -43,16 +43,23 @@ extension OrganizingRules {
 
     /// Writes each of the six rules into a settings object, keeping its other fields and their order.
     func write(into object: inout JSONObject) {
-        object[Key.folderRule] = .string(folderRule)
-        object[Key.screenshotsFolderRule] = .string(screenshotsFolderRule)
-        object[Key.renaming] = .bool(renaming)
-        object[Key.filenameRule] = .string(filenameRule)
-        object[Key.agentInstructions] = .string(agentInstructions)
-        object[Key.restrictedTags] = .array(restrictedTags.map { .string($0.text) })
+        write(into: &object, changedFrom: nil)
+        Self.writeRestrictedTags(restrictedTags, into: &object)
+    }
+
+    /// Writes each rule that differs from `old`, or each one where that is nil. The restricted tags are not among them.
+    func write(into object: inout JSONObject, changedFrom old: OrganizingRules?) {
+        if folderRule != old?.folderRule { object[Key.folderRule] = .string(folderRule) }
+        if screenshotsFolderRule != old?.screenshotsFolderRule {
+            object[Key.screenshotsFolderRule] = .string(screenshotsFolderRule)
+        }
+        if renaming != old?.renaming { object[Key.renaming] = .bool(renaming) }
+        if filenameRule != old?.filenameRule { object[Key.filenameRule] = .string(filenameRule) }
+        if agentInstructions != old?.agentInstructions { object[Key.agentInstructions] = .string(agentInstructions) }
     }
 
     static func writeRestrictedTags(_ tags: [TagPath], into object: inout JSONObject) {
-        object[Key.restrictedTags] = .array(tags.map { .string($0.text) })
+        object[Key.restrictedTags] = .tags(tags)
     }
 
     var json: JSONObject {
@@ -124,53 +131,51 @@ extension TagList {
         }
     }
 
-    /// The tag list as the library's file holds it. A template's copy has no pins, keeps the colour and the icon
-    /// only of a top-level category, and keeps no unrecognized field.
-    func json(forTemplate: Bool) -> JSONObject {
+    /// The tag list as a file holds it.
+    var json: JSONObject {
         var object = JSONObject()
         if !root.categories.isEmpty {
-            object[Key.categories] = .array(
-                root.categories.map { .object(Self.json(of: $0, isTop: true, forTemplate: forTemplate)) })
+            object[Key.categories] = .array(root.categories.map { .object(Self.json(of: $0)) })
         }
         if !root.tags.isEmpty {
             object[Key.tags] = .array(root.tags.map { .string($0) })
         }
-        if !forTemplate {
-            if let pinned {
-                object[Key.pinned] = .array(pinned.map { .string($0.text) })
-            }
-            for (key, value) in root.extras.entries {
-                object[key] = value
-            }
+        if let pinned {
+            object[Key.pinned] = .tags(pinned)
+        }
+        for (key, value) in root.extras.entries {
+            object[key] = value
         }
         return object
     }
 
-    private static func json(of node: CategoryNode, isTop: Bool, forTemplate: Bool) -> JSONObject {
+    private static func json(of node: CategoryNode) -> JSONObject {
         var object = JSONObject()
         object[Key.name] = .string(node.name)
-        if isTop || !forTemplate {
-            object[Key.color] = node.color.map { .string($0) }
-            object[Key.icon] = node.icon.map { .string($0) }
-        }
-        if !forTemplate {
-            for (key, value) in node.extras.entries {
-                object[key] = value
-            }
+        object[Key.color] = node.color.map { .string($0) }
+        object[Key.icon] = node.icon.map { .string($0) }
+        for (key, value) in node.extras.entries {
+            object[key] = value
         }
         if !node.tags.isEmpty {
             object[Key.tags] = .array(node.tags.map { .string($0) })
         }
         if !node.categories.isEmpty {
-            object[Key.categories] = .array(
-                node.categories.map { .object(json(of: $0, isTop: false, forTemplate: forTemplate)) })
+            object[Key.categories] = .array(node.categories.map { .object(json(of: $0)) })
         }
         return object
     }
 
-    /// The same tag list without pins and without the changes it carries, as a template holds it.
+    /// The categories and tags that a template holds, with the colour and the icon of each top-level category, and
+    /// nothing else: no pins, no unrecognized fields, and none of the changes that this tag list carries.
     var forTemplate: TagList {
-        TagList(root: root, pinned: nil)
+        func bare(_ node: CategoryNode, isTop: Bool) -> CategoryNode {
+            CategoryNode(
+                name: node.name, color: isTop ? node.color : nil, icon: isTop ? node.icon : nil, tags: node.tags,
+                categories: node.categories.map { bare($0, isTop: false) })
+        }
+        let top = root.categories.map { bare($0, isTop: true) }
+        return TagList(root: CategoryNode(name: "", tags: root.tags, categories: top), pinned: nil)
     }
 }
 
@@ -199,7 +204,7 @@ extension Template {
 
     /// Writes the template's tag list and rules into a template object, keeping the object's other fields.
     func write(into object: inout JSONObject) {
-        object[Self.tagListKey] = .object(tagList.json(forTemplate: true))
+        object[Self.tagListKey] = .object(tagList.forTemplate.json)
         object[Self.rulesKey] = .object(rules.json)
     }
 }

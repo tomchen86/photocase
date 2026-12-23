@@ -101,7 +101,7 @@ import Testing
 
     // MARK: - Photos that are moved by hand
 
-    @Test func RECORDS_23_2_leavesNoRatingToTheNextPhotoOfTheName() throws {
+    @Test func RECORDS_23_3_leavesNoRatingToTheNextPhotoOfTheName() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 4 }
         try folder.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: another)
@@ -109,7 +109,7 @@ import Testing
         try expect(["旅行/IMG_0001.jpg": RecordValues(rating: 4)])
     }
 
-    @Test func RECORDS_23_2_followsPhotosOfOneSecondByTheirNames() throws {
+    @Test func RECORDS_23_3_followsPhotosOfOneSecondByTheirNames() throws {
         let names = ["DSC00001.ARW", "DSC00002.ARW", "DSC00003.ARW"]
         for (rating, name) in zip(1..., names) {
             try folder.photo("匯入/" + name, bytes: 1400, modified: shot)
@@ -124,7 +124,7 @@ import Testing
         #expect(folder.writtenRecords(in: "匯入").isEmpty)
     }
 
-    @Test func RECORDS_23_2_keepsTheNewestValuesOfAPhotoThatComesBack() throws {
+    @Test func RECORDS_23_3_keepsTheNewestValuesOfAPhotoThatComesBack() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 4 }
         try folder.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
         try folder.bringUpToDate()
@@ -136,7 +136,7 @@ import Testing
     }
 
     /// Somebody corrects the title by hand, and the drive brings back the record from before the run. Both have one time.
-    @Test func RECORDS_18_2_takesOfTwoRecordsOfOneTimeThatAtThePhotosPlace() async throws {
+    @Test func RECORDS_18_3_takesOfTwoRecordsOfOneTimeThatAtThePhotosPlace() async throws {
         // Whichever of the two folders comes first.
         for (from, to) in [("匯入", "旅行"), ("旅行", "匯入")] {
             let folder = try TestFolder()
@@ -157,7 +157,7 @@ import Testing
 
     /// Another folder and another name at once, which only the modification time tells from any other file of the size.
     @Test(arguments: ["same", "another", "none"])
-    func RECORDS_23_2_followsAFileToAnotherFolderAndNameByItsTime(stated: String) throws {
+    func RECORDS_23_3_followsAFileToAnotherFolderAndNameByItsTime(stated: String) throws {
         let modified = ["same": stamp(shot), "another": stamp(another)][stated]
         var record = written("IMG_0009.jpg", size: 1200, changed: at("09:00"), ["rating": 4])
         record["modified"] = modified
@@ -170,7 +170,7 @@ import Testing
 
     /// What is private stays so, also when the photo is moved later.
     @Test(arguments: [1500, 1200])
-    func RECORDS_23_2_followsAPhotoThatAnotherProgramHasChanged(bytes: Int) throws {
+    func RECORDS_23_3_followsAPhotoThatAnotherProgramHasChanged(bytes: Int) throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try folder.photo("匯入/IMG_0001.jpg", bytes: bytes, modified: another)
         try expect(["匯入/IMG_0001.jpg": RecordValues(tags: [restricted])])
@@ -187,7 +187,7 @@ import Testing
     }
 
     /// Two devices that see two times would otherwise write the record in turn.
-    @Test func RECORDS_23_2_leavesTheTimeOfARecordWhoseFileIsOlder() throws {
+    @Test func RECORDS_23_3_leavesTheTimeOfARecordWhoseFileIsOlder() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 4 }
         let text = folder.text("匯入/_photocase.json")
         try folder.setModified("匯入/IMG_0001.jpg", shot - 3600)
@@ -199,7 +199,7 @@ import Testing
 
     // MARK: - Two devices
 
-    @Test func RECORDS_23_2_keepsTheNewestInTheRecordOfAMissingPhoto() throws {
+    @Test func RECORDS_23_3_keepsTheNewestInTheRecordOfAMissingPhoto() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("08:00")) { $0.rating = 2 }
         let phone = try folder.copyOfLibrary()
         try phone.library(as: iPhone).set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
@@ -215,11 +215,13 @@ import Testing
     }
 
     /// Beside a copy of the photo, nothing but the name tells which of the two a change is about.
-    @Test func RECORDS_23_2_knowsANameInBothItsSpellings() throws {
+    @Test func RECORDS_23_3_knowsANameInBothItsSpellings() throws {
         let phone = try TestFolder()
         let names = ["匯入/Caf\u{E9}.jpg", "匯入/Cafe\u{301}.jpg"]
         for (library, name) in zip([folder, phone], names) {
-            for photo in [name, "匯入/海邊.jpg"] { try library.photo(photo, bytes: 900, modified: shot) }
+            for photo in [names[1], "匯入/海邊.jpg"] { try library.photo(photo, bytes: 900, modified: shot) }
+            // Foundation gives every file that it makes a decomposed name.
+            try #require(rename(library.url.path + "/" + names[1], library.url.path + "/" + name) == 0)
             let there = try FileManager.default.contentsOfDirectory(atPath: library.url.path + "/匯入")
             try #require(there.contains { "匯入/\($0)".utf8.elementsEqual(name.utf8) })
         }
@@ -232,7 +234,7 @@ import Testing
     }
 
     @Test(arguments: ["2026-08-14T15:30:04.000Z", "2026-08-14T15:30:06.000Z"])
-    func RECORDS_23_2_knowsAPhotoWhoseTimeAVolumeCut(there: String) async throws {
+    func RECORDS_23_3_knowsAPhotoWhoseTimeAVolumeCut(there: String) async throws {
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行", "tags": ["分級|限制級"]]])
         try folder.setModified("旅行/IMG_0001.jpg", utc(there))
         try folder.remove("旅行/_photocase.json")
@@ -242,7 +244,7 @@ import Testing
 
     /// The `iPhone` sees that time, and has not heard of the run.
     @Test(arguments: ["2026-08-14T15:30:04.000Z", "2026-08-14T15:30:06.000Z"])
-    func RECORDS_23_2_knowsAPhotoThatADeviceNamesWithATimeThatWasCut(there: String) async throws {
+    func RECORDS_23_3_knowsAPhotoThatADeviceNamesWithATimeThatWasCut(there: String) async throws {
         let phone = try folder.copyOfLibrary()
         try phone.setModified("匯入/IMG_0001.jpg", utc(there))
         try phone.library(as: iPhone).set("匯入/IMG_0001.jpg", at: at("10:05")) { $0.tags = [restricted] }
@@ -253,7 +255,7 @@ import Testing
         try expect(["旅行/IMG_0001.jpg": RecordValues(tags: [restricted])])
     }
 
-    @Test func RECORDS_23_2_keepsTheIdentifierOfAPhotoThatAnotherProgramChanges() async throws {
+    @Test func RECORDS_23_3_keepsTheIdentifierOfAPhotoThatAnotherProgramChanges() async throws {
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行", "tags": ["分級|限制級"]]])
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1300, modified: another)
         try expect(["旅行/IMG_0001.jpg": RecordValues(tags: [restricted])])
@@ -266,7 +268,7 @@ import Testing
     }
 
     /// By its clock, the phone moved the photo on before the Mac had moved it there.
-    @Test func RECORDS_23_2_followsAPhotoThroughRunsWhoseClocksDisagree() async throws {
+    @Test func RECORDS_23_3_followsAPhotoThroughRunsWhoseClocksDisagree() async throws {
         let iPad = device("iPad", id: "33333333-3333-4333-8333-333333333333")
         let tablet = try folder.copyOfLibrary()
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行"]], at: at("10:00"))
@@ -280,7 +282,7 @@ import Testing
     }
 
     /// The other photo is gone again, its record is there before the log, and the clock behind it is an hour late.
-    @Test func RECORDS_23_2_givesAPhotoNothingOfTheNextOneOfItsName() async throws {
+    @Test func RECORDS_23_3_givesAPhotoNothingOfTheNextOneOfItsName() async throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("08:00")) { $0.tags = [restricted] }
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行"]], at: at("10:00"))
         let phone = try folder.copyOfLibrary()
@@ -294,7 +296,7 @@ import Testing
     }
 
     @Test(arguments: [false, true])
-    func RECORDS_23_2_knowsAPhotoThatTwoDevicesMoved(driveKeepsTheFirst: Bool) async throws {
+    func RECORDS_23_3_knowsAPhotoThatTwoDevicesMoved(driveKeepsTheFirst: Bool) async throws {
         let phone = try folder.copyOfLibrary()
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行", "rating": 5]], at: at("10:00"))
         try await phone.organize(
@@ -310,7 +312,7 @@ import Testing
     }
 
     /// The drive has the phone's photo first, and gives the Mac's another name.
-    @Test func RECORDS_23_2_tellsTwoPhotosApartThatTwoDevicesGaveOneName() async throws {
+    @Test func RECORDS_23_3_tellsTwoPhotosApartThatTwoDevicesGaveOneName() async throws {
         let phone = try folder.copyOfLibrary()
         try phone.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: another)
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行", "tags": ["分級|限制級"]]])
@@ -323,24 +325,25 @@ import Testing
 
     // MARK: - Copies, and photos that are like each other
 
-    @Test func RECORDS_23_2_givesAPhotoNothingOfADeletedOneWhoseNameItGets() async throws {
+    @Test func RECORDS_23_3_givesAPhotoNothingOfADeletedOneWhoseNameItGets() async throws {
         try folder.nameBy("{keywords}")
         for name in ["DSC00001.ARW", "DSC00002.ARW"] {
             try folder.photo("匯入/" + name, bytes: 1400, modified: shot)
         }
         try folder.library().set("匯入/DSC00001.ARW", at: at("09:00")) { $0.tags = [restricted] }
+        try folder.library().set("匯入/DSC00002.ARW", at: at("09:01")) { $0.rating = 2 }
         try await folder.organize(
             [["path": "匯入/DSC00001.ARW", "folder": "旅行", "keywords": "海邊"]], at: at("10:00"))
         try folder.remove("旅行/海邊.ARW")
         try await folder.organize(
-            [["path": "匯入/DSC00002.ARW", "folder": "旅行", "keywords": "海邊", "rating": 2]], at: at("11:00"))
+            [["path": "匯入/DSC00002.ARW", "folder": "旅行", "keywords": "海邊"]], at: at("11:00"))
 
         try folder.remove("旅行/_photocase.json")
 
         try expect(["旅行/海邊.ARW": RecordValues(rating: 2)])
     }
 
-    @Test func RECORDS_23_2_givesAPhotoNothingOfACopyThatIsDeleted() throws {
+    @Test func RECORDS_23_3_givesAPhotoNothingOfACopyThatIsDeleted() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("08:50")) { $0.tags = [restricted] }
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 }
         try folder.photo("備份/IMG_0001.jpg", bytes: 1200, modified: shot)

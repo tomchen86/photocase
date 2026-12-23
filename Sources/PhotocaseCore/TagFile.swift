@@ -36,11 +36,26 @@ extension JSONValue {
 
     func date() throws -> Date {
         let text = try stringValue()
-        guard
-            text.wholeMatch(
-                of: /[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:?[0-9]{2})/) != nil
-        else { throw UnexpectedContent() }
+        guard Self.isTime(text) else { throw UnexpectedContent() }
         return try Date(text, strategy: .iso8601).atMillisecond
+    }
+
+    /// Whether a text is written like `2026-12-20T09:00:00Z`, `2026-12-20T09:00:00.123Z` or `2026-12-20T17:00:00+08:00`.
+    /// A regular expression takes several times as long, and an update reads the times of every line in the logs.
+    private static func isTime(_ text: String) -> Bool {
+        var rest = text.utf8[...]
+        /// Takes this off the front, where `0` stands for any digit.
+        func take(_ form: String) -> Bool {
+            let end = rest.index(rest.startIndex, offsetBy: form.utf8.count, limitedBy: rest.endIndex)
+            guard let end, zip(rest, form.utf8).allSatisfy({ $1 == 0x30 ? (0x30...0x39).contains($0) : $0 == $1 })
+            else { return false }
+            rest = rest[end...]
+            return true
+        }
+        guard take("0000-00-00T00:00:00") else { return false }
+        if take(".0") { while take("0") {} }
+        guard take("Z") || (take("+00") || take("-00")) && (take(":00") || take("00")) else { return false }
+        return rest.isEmpty
     }
 
     func tagPaths() throws -> [TagPath] {

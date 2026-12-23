@@ -76,9 +76,10 @@ import Testing
         let run = try #require(try await folder.organize(items, as: macBook).run)
         let logs = folder.files(under: folder.logFolder(macBook))
 
+        var library = try folder.library(as: iPhone)
+
         let report =
-            asAnyChange
-            ? try folder.library(as: iPhone).undo(run.id, at: at("11:00")) : try folder.undo(run.id, as: iPhone)
+            asAnyChange ? try library.undo(run.id, at: at("11:00")) : try folder.undo(run.id, as: iPhone)
 
         try expectAsBefore(before)
         #expect(report.left == [])

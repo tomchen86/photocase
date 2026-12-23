@@ -400,7 +400,7 @@ WHEN a run or an undo has moved an item out of a folder, or has left one that it
 
 ### Requirement: ORGANIZE-11.1 A run that is cut off loses nothing
 
-IF a run or an undo is cut off at any moment, by a crash, a full disk, or a Mac that is switched off, THEN the core SHALL have left every file whole at its old or its new place and at no other, SHALL give each photo, when the library is next brought up to date on whichever device, its own record and no record to any other file (RECORDS-18.2, RECORDS-23.2), and SHALL put back everything that the run had done when it is undone, or when the undo is asked for again.
+IF a run or an undo is cut off at any moment, by a crash, a full disk, or a Mac that is switched off, THEN the core SHALL have left every file whole at its old or its new place and at no other, SHALL give each photo, when the library is next brought up to date on whichever device, its own record and no record to any other file (RECORDS-18.3, RECORDS-23.3), and SHALL put back everything that the run had done when it is undone, or when the undo is asked for again.
 
 #### Scenario: cut off at every moment
 
@@ -770,7 +770,7 @@ The tool SHALL work on the library whose folder is given with `--library`, or el
 
 ### Requirement: ORGANIZE-28.1 A library is created from a template
 
-WHEN `photocase create` is given a folder and a template, by the name of a built-in one (LIBRARY-8.1) or by the path of a template's file, the tool SHALL create the library from it (LIBRARY-9.1, LIBRARY-10.1), making the folder where it is missing, and SHALL leave the default library as it was.
+WHEN `photocase create` is given a folder and a template, by the name of a built-in one (LIBRARY-8.1) or by the path of a template's file, the tool SHALL create the library from it (LIBRARY-9.2, LIBRARY-10.1), making the folder where it is missing, and SHALL leave the default library as it was.
 
 #### Scenario: built in, and from a file
 

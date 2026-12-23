@@ -20,7 +20,7 @@ import Testing
             in: "旅行",
             [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["tags": ["地點|京都"], "rating": 4])]
         )
-        let library = try folder.library(as: macBook)
+        var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["地點|奈良"] })
 
         let report = try library.undo(change.id, at: at("10:00"))
@@ -48,7 +48,7 @@ import Testing
     }
 
     @Test func RECORDS_20_1_leavesAnEmptyRecordWhenAPhotosFirstChangeIsUndone() throws {
-        let library = try folder.library(as: macBook)
+        var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["地點|京都"] })
 
         try library.undo(change.id, at: at("10:00"))
@@ -60,7 +60,7 @@ import Testing
     @Test func RECORDS_20_1_undoesAChangeToSeveralPhotosAsOneChange() throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
         try folder.writeTagFile(in: "京都", [written("IMG_0002.jpg", size: 900, changed: at("08:00"), ["rating": 3])])
-        let library = try folder.library(as: macBook)
+        var library = try folder.library(as: macBook)
         let change = try #require(
             try library.change(["旅行/IMG_0001.jpg", "京都/IMG_0002.jpg"], at: at("09:00")) { _, values in
                 values.rating = 5
@@ -81,7 +81,7 @@ import Testing
         let phone = try folder.library(as: iPhone)
         let change = try #require(try phone.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
         let phoneLogs = folder.files(under: folder.logFolder(iPhone))
-        let mac = try folder.library(as: macBook)
+        var mac = try folder.library(as: macBook)
 
         try mac.undo(change.id, at: at("10:00"))
 
@@ -96,7 +96,7 @@ import Testing
     @Test func RECORDS_20_1_undoesAnUndo() throws {
         try folder.writeTagFile(
             in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["tags": ["地點|京都"]])])
-        let library = try folder.library(as: macBook)
+        var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["地點|奈良"] })
         let undo = try #require(try library.undo(change.id, at: at("10:00")).undo)
         #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(tags: ["地點|京都"]))
@@ -173,7 +173,7 @@ import Testing
 
     @Test func RECORDS_21_1_leavesAndReportsARecordThatChangedAgain() throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
-        let library = try folder.library(as: macBook)
+        var library = try folder.library(as: macBook)
         let change = try #require(
             try library.change(["旅行/IMG_0001.jpg", "旅行/IMG_0002.jpg"], at: at("09:00")) { _, values in
                 values.rating = 5
@@ -194,7 +194,7 @@ import Testing
     }
 
     @Test func RECORDS_21_1_logsNoUndoWhenEveryRecordChangedAgain() throws {
-        let library = try folder.library(as: macBook)
+        var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
         try library.set("旅行/IMG_0001.jpg", at: at("09:30")) { $0.rating = 3 }
 
@@ -209,7 +209,7 @@ import Testing
 
     @Test func RECORDS_21_1_leavesARecordThatChangedAgainAndHoldsTheSameValues() throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
-        let library = try folder.library(as: macBook)
+        var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
         try library.set("旅行/IMG_0001.jpg", at: at("09:10")) { $0.rating = 3 }
         try library.set("旅行/IMG_0001.jpg", at: at("09:20")) { $0.rating = 5 }
@@ -226,7 +226,7 @@ import Testing
 
     @Test func RECORDS_21_1_changesNothingWhenAChangeIsUndoneASecondTime() throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
-        let library = try folder.library(as: macBook)
+        var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
         try library.undo(change.id, at: at("10:00"))
         #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 2))
@@ -243,7 +243,7 @@ import Testing
 
     @Test func RECORDS_21_1_leavesARecordThatAnotherDevicesLogChangedAgain() throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
-        let library = try folder.library(as: macBook)
+        var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
         try folder.writeLog(
             iPhone,
@@ -269,7 +269,7 @@ import Testing
 
     @Test func RECORDS_21_1_leavesARecordThatAnotherDeviceChangedAtTheSameTime() throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
-        let library = try folder.library(as: macBook)
+        var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
         // The drive made another device's record the file: the same time, other values.
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 3])])
@@ -288,7 +288,7 @@ import Testing
     func RECORDS_21_1_leavesTheRecordOfAPhotoThatIsNoLongerThereBeforeTheLibraryIsBroughtUpToDate(
         renamed: Bool
     ) throws {
-        let library = try folder.library(as: macBook)
+        var library = try folder.library(as: macBook)
         let change = try #require(
             try library.change(["旅行/IMG_0001.jpg", "旅行/IMG_0002.jpg"], at: at("09:00")) { _, values in
                 values.rating = 5
@@ -312,7 +312,7 @@ import Testing
     }
 
     @Test func RECORDS_5_1_refusesAnUndoThatNamesARecordOfAFolderWhoseTagFileCannotBeRead() throws {
-        let library = try folder.library(as: macBook)
+        var library = try folder.library(as: macBook)
         let change = try #require(
             try library.change(["旅行/IMG_0001.jpg", "京都/IMG_0002.jpg"], at: at("09:00")) { _, values in
                 values.rating = 5
@@ -345,7 +345,7 @@ import Testing
     // MARK: - A change no log holds
 
     @Test func RECORDS_22_1_reportsAChangeThatNoLogHolds() throws {
-        let library = try folder.library(as: macBook)
+        var library = try folder.library(as: macBook)
         try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 }
         let before = folder.allFiles
         #expect(before.keys.contains("_photocase/logs/\(macBookID)/2026-12-20.jsonl"))
