@@ -14,24 +14,27 @@ extension TestFolder {
     @discardableResult
     func organize(
         _ items: [[String: Any]], at time: Date = at("10:00"), as device: Device? = macBook,
-        in drive: TestCloudDrive? = nil, onStep: (@Sendable (OrganizingStep) -> Void)? = nil
+        in drive: TestCloudDrive? = nil, restricted: RestrictedPhotos = .placesOnly,
+        onStep: (@Sendable (OrganizingStep) -> Void)? = nil
     ) async throws -> OrganizingReport {
-        try await organize(by: plan(items), at: time, as: device, in: drive, onStep: onStep)
+        try await organize(by: plan(items), at: time, as: device, in: drive, restricted: restricted, onStep: onStep)
     }
 
     /// The same with the text of a plan.
     @discardableResult
     func organize(
         by plan: Data, at time: Date = at("10:00"), as device: Device? = macBook, in drive: TestCloudDrive? = nil,
-        onStep: (@Sendable (OrganizingStep) -> Void)? = nil
+        restricted: RestrictedPhotos = .placesOnly, onStep: (@Sendable (OrganizingStep) -> Void)? = nil
     ) async throws -> OrganizingReport {
         var library = try library(as: device, in: drive)
-        return try await library.organize(by: plan, at: time, onStep: onStep)
+        return try await library.organize(by: plan, at: time, restricted: restricted, onStep: onStep)
     }
 
     /// Opens the folder as a library and asks what a run of a plan would do.
-    func dryRun(_ items: [[String: Any]], in drive: TestCloudDrive? = nil) async throws -> OrganizingPreview {
-        try await library(in: drive).dryRun(of: plan(items))
+    func dryRun(
+        _ items: [[String: Any]], in drive: TestCloudDrive? = nil, restricted: RestrictedPhotos = .placesOnly
+    ) async throws -> OrganizingPreview {
+        try await library(in: drive).dryRun(of: plan(items), restricted: restricted)
     }
 
     /// Opens the folder as a library and undoes a change, as the tool does.

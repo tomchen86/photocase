@@ -200,7 +200,7 @@ import Testing
 
         let show = try tool.run(["show", "旅行/phone.mov"], in: folder)
         #expect(show.status == 0)
-        #expect(show.json?["path"] as? String == "旅行/phone.mov")
+        #expect(show.json?["path"] as? String == "旅行/phone.mov" && show.json?["restricted"] as? Bool == false)
         #expect(
             show.json?["record"] as? NSDictionary
                 == ["tags": [String](), "title": "東京鐵塔", "description": "", "rating": 0, "source": ""])
@@ -227,16 +227,62 @@ import Testing
         #expect(Set(travel.keys) == ["旅行/b.png", "旅行/c.png"])
         #expect(travel["旅行/b.png"]?["restricted"] as? Bool == true)
         #expect(travel["旅行/b.png"]?["preview"] == nil)
-        #expect((travel["旅行/b.png"]?["noPreview"] as? String).map(isChinese) == true)
         #expect(travel["旅行/c.png"]?["preview"] is String)
-        #expect((travel["旅行/b.png"]?["record"] as? [String: Any])?["tags"] as? [String] == ["分級|限制級"])
 
         let untagged = items(try tool.run(["list", "--untagged", "--no-previews"], in: folder))
         #expect(Set(untagged.keys) == ["a.png", "旅行/c.png"])
         #expect(untagged.values.allSatisfy { $0["preview"] == nil && $0["noPreview"] is String })
         #expect(Set(items(try tool.run(["list", "旅行", "--untagged"], in: folder)).keys) == ["旅行/c.png"])
-        let restricted = items(try tool.run(["list", "旅行/b.png", "--restricted-previews"], in: folder))
+        let restricted = items(try tool.run(["list", "旅行/b.png", "--restricted"], in: folder))
         #expect(restricted["旅行/b.png"]?["preview"] is String)
+    }
+
+    @Test func ORGANIZE_29_1_saysNothingOfWhatARestrictedPhotoHolds() throws {
+        try folder.setTags(["分級|限制級"])
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try folder.image("a.png")
+        let secret = RecordValues(
+            tags: ["分級|限制級|血腥"], title: "秘密", description: "不要給人看", source: "https://example.com/secret")
+        try folder.library().set("a.png", at: at("09:00")) { $0 = secret }
+        let move = try tool.plan([["path": "a.png", "folder": "旅行"]])
+        let entitle = try tool.plan([["path": "a.png", "title": "夜景"]])
+        /// Runs the tool, and expects that it prints nothing that the record holds.
+        func run(_ arguments: [String]) throws -> Tool.Result {
+            let result = try tool.run(arguments, in: folder)
+            for word in ["血腥", "秘密", "不要給人看", "example.com"] {
+                #expect(!result.text.contains(word), "\(arguments): \(word)")
+            }
+            return result
+        }
+
+        let list = try run(["list"])
+        #expect(list.status == 0)
+        #expect(items(list)["a.png"] as NSDictionary? == ["path": "a.png", "restricted": true, "downloaded": true])
+        let show = try run(["show", "a.png"])
+        #expect(show.status == 0)
+        #expect(show.json as NSDictionary? == ["path": "a.png", "restricted": true])
+        let dry = try run(["apply", move, "--dry-run"])
+        #expect(dry.status == 0 && dry.output.contains("旅行/a.png"))
+        let apply = try run(["apply", move])
+        #expect(apply.status == 0)
+        #expect(Set(folder.photoFiles.keys) == ["旅行/a.png"])
+        #expect(try run(["history"]).status == 0)
+        #expect(try run(["undo", try #require(apply.identifier)]).status == 0)
+        let refused = try run(["apply", entitle])
+        #expect(refused.status == 2)
+        #expect(refused.errors.contains("a.png") && refused.errors.contains("--restricted"))
+        #expect(try folder.allValues() == ["a.png": secret])
+
+        let all = try #require(
+            items(try tool.run(["list", "--no-places", "--restricted"], in: folder))["a.png"])
+        #expect(
+            Set(all.keys) == ["path", "taken", "takenFrom", "record", "restricted", "downloaded", "preview"])
+        #expect((all["record"] as? [String: Any])?["title"] as? String == "秘密")
+        let shown = try tool.run(["show", "a.png", "--restricted"], in: folder)
+        #expect((shown.json?["record"] as? [String: Any])?["tags"] as? [String] == ["分級|限制級|血腥"])
+        #expect(try tool.run(["apply", entitle, "--dry-run", "--restricted"], in: folder).output.contains("夜景"))
+        #expect(try tool.run(["apply", entitle, "--restricted"], in: folder).status == 0)
+        #expect(try folder.library().values(of: "a.png")?.title == "夜景")
     }
 
     @Test func ORGANIZE_29_1_listsAPartOfManyPhotos() throws {
@@ -395,7 +441,7 @@ import Testing
         #expect(help.status == 0)
         for name in [
             "create", "use", "list", "show", "apply", "undo", "history", "add-tags", "refresh", "videos", "convert",
-            "--library", "--template", "--untagged", "--limit", "--no-previews", "--restricted-previews", "--no-places",
+            "--library", "--template", "--untagged", "--limit", "--no-previews", "--no-places", "--restricted",
             "--dry-run", "--reencode",
         ] {
             #expect(help.output.contains(name), "\(name)")

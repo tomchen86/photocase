@@ -16,11 +16,13 @@ import Testing
     }
 
     func list(
-        _ part: LibraryPart, previews: PreviewChoice = .unrestricted, places: TestPlaces? = nil
+        _ part: LibraryPart, restricted: RestrictedPhotos = .placesOnly, previews: Bool = true,
+        places: TestPlaces? = nil
     ) async throws -> [ListedItem] {
         var library = try folder.library(in: drive)
         return try await library.list(
-            part, previews: previews, places: places, cache: cache.url, patience: .milliseconds(300))
+            part, restricted: restricted, previews: previews, places: places, cache: cache.url,
+            patience: .milliseconds(300))
     }
 
     /// When the files that state no date were last modified.
@@ -42,9 +44,9 @@ import Testing
         try folder.library().set("旅行/c.png", at: at("09:00")) { $0.tags = ["地點|京都"] }
         try folder.library().set("旅行/京都/d.png", at: at("09:00")) { $0.title = "清水寺" }
 
-        let items = try await list(part, previews: .none)
+        let items = try await list(part, previews: false)
 
-        #expect(items.map(\.item.photo.path) == paths)
+        #expect(items.map(\.photo.path) == paths)
     }
 
     @Test func ORGANIZE_15_1_refusesAPathThatIsNotThere() async throws {
@@ -62,19 +64,18 @@ import Testing
 
         let items = try await list(.unfiled)
 
-        #expect(items.map(\.item.photo) == ["phone.mov", "聊天.png"])
-        let video = try #require(items.first)
-        #expect(video.item.taken == DateTaken(time: local(23, 30, 0), source: .photo))
-        #expect(abs((video.item.place?.latitude ?? 0) - 35.6586) < 0.0001)
-        #expect(abs((video.item.place?.longitude ?? 0) - 139.7454) < 0.0001)
-        #expect(video.item.camera == "Apple iPhone 15 Pro")
-        #expect(video.item.record == .values(RecordValues(tags: ["地點|東京"])))
-        #expect(video.isDownloaded && !video.isRestricted)
-        let picture = try #require(items.last)
-        #expect(picture.item.taken == DateTaken(time: onThisDevice(modified), source: .file))
-        #expect(picture.item.place == nil && picture.item.camera == nil)
-        #expect(picture.item.record == ItemRecord.none)
-        #expect(picture.isDownloaded && !picture.isRestricted)
+        #expect(items.map(\.photo) == ["phone.mov", "聊天.png"])
+        #expect(items.allSatisfy { $0.isDownloaded && !$0.isRestricted })
+        let video = try #require(items.first?.details).item
+        #expect(video.taken == DateTaken(time: local(23, 30, 0), source: .photo))
+        #expect(abs((video.place?.latitude ?? 0) - 35.6586) < 0.0001)
+        #expect(abs((video.place?.longitude ?? 0) - 139.7454) < 0.0001)
+        #expect(video.camera == "Apple iPhone 15 Pro")
+        #expect(video.record == .values(RecordValues(tags: ["地點|東京"])))
+        let picture = try #require(items.last?.details).item
+        #expect(picture.taken == DateTaken(time: onThisDevice(modified), source: .file))
+        #expect(picture.place == nil && picture.camera == nil)
+        #expect(picture.record == ItemRecord.none)
     }
 
     // MARK: - Files that are not downloaded
@@ -91,11 +92,11 @@ import Testing
 
         #expect(drive.downloads == ["a.jpg"])
         #expect(items.count == 1)
-        let item = try #require(items.first)
-        #expect(item.isDownloaded)
-        #expect(item.item.taken == DateTaken(time: onThisDevice(modified), source: .file))
-        #expect(item.item.record == .values(carriedByTaggedFiles))
-        #expect(item.preview.file != nil)
+        #expect(items.map(\.isDownloaded) == [true])
+        let details = try #require(items.first?.details)
+        #expect(details.item.taken == DateTaken(time: onThisDevice(modified), source: .file))
+        #expect(details.item.record == .values(carriedByTaggedFiles))
+        #expect(details.preview.file != nil)
     }
 
     @Test func ORGANIZE_18_1_saysWhichFilesDidNotArrive() async throws {
@@ -107,12 +108,13 @@ import Testing
         let items = try await list(.unfiled)
 
         #expect(Set(drive.downloads) == ["a.jpg", "b.jpg"])
-        #expect(items.map(\.item.photo) == ["a.jpg", "b.jpg"])
+        #expect(items.map(\.photo) == ["a.jpg", "b.jpg"])
         #expect(items.map(\.isDownloaded) == [false, true])
-        #expect(items.first?.preview == .notDownloaded)
-        #expect(items.first?.item.record == .values(RecordValues(rating: 4)))
-        #expect(items.first.map { $0.item.taken == nil } == true)
-        #expect(items.last?.preview.file != nil)
+        let missing = try #require(items.first?.details)
+        #expect(missing.preview == .notDownloaded)
+        #expect(missing.item.record == .values(RecordValues(rating: 4)))
+        #expect(missing.item.taken == nil)
+        #expect(items.last?.details?.preview.file != nil)
     }
 
     @Test func ORGANIZE_18_1_keepsWhatWasReadBefore() async throws {
@@ -124,15 +126,15 @@ import Testing
 
         #expect(drive.downloads == ["a.jpg"])
         #expect(items.map(\.isDownloaded) == [false])
-        #expect(items.first?.preview == .notDownloaded)
-        #expect(items.first?.item.taken == DateTaken(time: local(23, 30, 5), source: .photo))
+        #expect(items.first?.details?.preview == .notDownloaded)
+        #expect(items.first?.details?.item.taken == DateTaken(time: local(23, 30, 5), source: .photo))
     }
 
     @Test func ORGANIZE_18_1_fetchesNothingWithoutPreviews() async throws {
         try folder.image("a.jpg")
         drive.setNotDownloaded(["a.jpg"], arriving: ["a.jpg"])
 
-        let items = try await list(.unfiled, previews: .none)
+        let items = try await list(.unfiled, previews: false)
 
         #expect(items.map(\.isDownloaded) == [false])
         #expect(drive.downloads == [])
@@ -153,7 +155,7 @@ import Testing
         try folder.write("not json", to: "壞/_photocase.json")
     }
 
-    @Test func ORGANIZE_19_1_showsNoRestrictedPhotoUnlessAsked() async throws {
+    @Test func ORGANIZE_19_1_saysOnlyWhereARestrictedPhotoIsUnlessAsked() async throws {
         try addRestrictedPhotos()
 
         let items = try await list(.path(""))
@@ -161,16 +163,18 @@ import Testing
         let made = cache.contents.filter {
             (try? Data(contentsOf: cache.url.appendingPathComponent($0)))?.starts(with: [0xFF, 0xD8]) == true
         }.count
-        let all = try await list(.path(""), previews: .all)
+        let all = try await list(.path(""), restricted: .everything)
 
         let restricted: Set = ["a.png", "b.png", "c.jpg", "壞/d.png"]
-        #expect(items.count == 6)
-        #expect(Set(items.filter(\.isRestricted).map(\.item.photo.path)) == restricted)
-        #expect(Set(items.filter { $0.preview == .restricted }.map(\.item.photo.path)) == restricted)
-        #expect(Set(items.filter { $0.preview.file != nil }.map(\.item.photo.path)) == ["e.png", "f.png"])
+        #expect(items.count == 6 && items.allSatisfy(\.isDownloaded))
+        #expect(Set(items.filter(\.isRestricted).map(\.photo.path)) == restricted)
+        #expect(Set(items.filter { $0.details == nil }.map(\.photo.path)) == restricted)
+        #expect(Set(items.filter { $0.details?.preview.file != nil }.map(\.photo.path)) == ["e.png", "f.png"])
         #expect(made == 2)
-        #expect(Set(all.filter(\.isRestricted).map(\.item.photo.path)) == restricted)
-        #expect(all.filter { $0.preview.file != nil }.count == 6)
+        #expect(Set(all.filter(\.isRestricted).map(\.photo.path)) == restricted)
+        #expect(all.filter { $0.details?.preview.file != nil }.count == 6)
+        let first = try #require(all.first { $0.photo == "a.png" }?.details)
+        #expect(first.item.record == .values(RecordValues(tags: ["分级|限制级"])))
     }
 
     @Test func ORGANIZE_19_1_restrictsAPhotoWhoseXMPFileIsNotDownloaded() async throws {
@@ -180,13 +184,12 @@ import Testing
         drive.setNotDownloaded(["a.xmp"])
 
         let waiting = try await list(.unfiled)
-        #expect(waiting.map(\.isRestricted) == [true])
-        #expect(waiting.map(\.preview) == [.restricted])
+        #expect(waiting == [ListedItem(photo: "a.png", isRestricted: true, isDownloaded: true)])
 
         drive.setNotDownloaded([])
         let items = try await list(.unfiled)
         #expect(items.map(\.isRestricted) == [false])
-        #expect(items.first?.preview.file != nil)
+        #expect(items.first?.details?.preview.file != nil)
     }
 
     @Test func ORGANIZE_19_1_restrictsNothingWhereNoTagIsRestricted() async throws {
@@ -196,7 +199,7 @@ import Testing
         let items = try await list(.path("壞"))
 
         #expect(items.map(\.isRestricted) == [false])
-        #expect(items.first?.preview.file != nil)
+        #expect(items.first?.details?.preview.file != nil)
     }
 
     @Test func ORGANIZE_19_1_restrictsAPhotoByTheTagsThatItCarries() async throws {
@@ -204,11 +207,10 @@ import Testing
         try folder.fixture("tagged.jpg", to: "tagged.jpg")
         drive.setNotDownloaded(["tagged.jpg"], arriving: ["tagged.jpg"])
 
-        for _ in 1...2 {
+        for hasArrived in [true, false] {
             let items = try await list(.unfiled)
-            #expect(items.map(\.item.record) == [.values(carriedByTaggedFiles)])
-            #expect(items.map(\.isRestricted) == [true])
-            #expect(items.map(\.preview) == [.restricted])
+            #expect(items == [ListedItem(photo: "tagged.jpg", isRestricted: true, isDownloaded: hasArrived)])
+            #expect(try folder.allValues() == ["tagged.jpg": carriedByTaggedFiles])
             // The second time, its record says so before anybody asks for the file.
             #expect(drive.downloads == ["tagged.jpg"])
             drive.setNotDownloaded(["tagged.jpg"])
@@ -233,7 +235,7 @@ import Testing
 
         for _ in 1...2 {
             let items = try await list(.unfiled, places: places)
-            #expect(items.map(\.placeName) == names)
+            #expect(items.map(\.details?.placeName) == names)
         }
 
         #expect(places.asked.count == 2)
@@ -252,12 +254,12 @@ import Testing
 
         let without = try await list(.unfiled, places: places)
 
-        #expect(without.map(\.placeName) == [nil, nil, nil, nil])
-        #expect(without.compactMap(\.item.place).count == 3)
+        #expect(without.map(\.details?.placeName) == [nil, nil, nil, nil])
+        #expect(without.compactMap(\.details?.item.place).count == 3)
         #expect(places.asked.count == 1)
         places.setFailing(false)
         let with = try await list(.unfiled, places: places)
-        #expect(with.map(\.placeName) == ["35.659, 139.745", "34.995, 135.785", "25.034, 121.565", nil])
+        #expect(with.map(\.details?.placeName) == ["35.659, 139.745", "34.995, 135.785", "25.034, 121.565", nil])
     }
 
     @Test func ORGANIZE_20_1_asksForNoNameOfWhereARestrictedPhotoWasTaken() async throws {
@@ -266,10 +268,10 @@ import Testing
         try folder.library().set("a.jpg", at: at("09:00")) { $0.tags = ["分級|限制級"] }
         let places = TestPlaces()
 
-        #expect(try await list(.unfiled, places: places).map(\.placeName) == [nil])
+        #expect(try await list(.unfiled, places: places).map(\.isRestricted) == [true])
         #expect(places.asked.isEmpty)
-        let asked = try await list(.unfiled, previews: .all, places: places)
-        #expect(asked.map(\.placeName) == ["35.659, 139.745"])
+        let asked = try await list(.unfiled, restricted: .everything, places: places)
+        #expect(asked.map(\.details?.placeName) == ["35.659, 139.745"])
     }
 
     @Test func ORGANIZE_20_1_asksForNoNameWhereNamesAreTurnedOff() async throws {
@@ -277,8 +279,8 @@ import Testing
 
         let items = try await list(.unfiled, places: nil)
 
-        #expect(items.compactMap(\.item.place).count == 3)
-        #expect(items.allSatisfy { $0.placeName == nil })
+        #expect(items.compactMap(\.details?.item.place).count == 3)
+        #expect(items.allSatisfy { $0.details?.placeName == nil })
     }
 }
 

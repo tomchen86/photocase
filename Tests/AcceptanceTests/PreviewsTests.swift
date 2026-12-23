@@ -14,10 +14,11 @@ import Testing
     }
 
     /// The previews of the unfiled items, by the paths of the items.
-    func previews(_ choice: PreviewChoice = .unrestricted) async throws -> [String: Preview] {
+    func previews(_ areAskedFor: Bool = true) async throws -> [String: Preview] {
         var library = try folder.library()
-        let items = try await library.list(.unfiled, previews: choice, cache: cache.url)
-        return Dictionary(items.map { ($0.item.photo.path, $0.preview) }, uniquingKeysWith: { first, _ in first })
+        let items = try await library.list(.unfiled, previews: areAskedFor, cache: cache.url)
+        let previews = items.compactMap { item in item.details.map { (item.photo.path, $0.preview) } }
+        return Dictionary(previews, uniquingKeysWith: { first, _ in first })
     }
 
     @Test func ORGANIZE_17_1_showsPhotosUprightAndWhole() async throws {
@@ -82,8 +83,8 @@ import Testing
 
         #expect(Thumbnail(try await previews()["a.png"]?.file)?.color == .red)
         var library = try other.library()
-        let items = try await library.list(.unfiled, previews: .unrestricted, cache: cache.url)
-        #expect(Thumbnail(items.first?.preview.file)?.color == .blue)
+        let items = try await library.list(.unfiled, cache: cache.url)
+        #expect(Thumbnail(items.first?.details?.preview.file)?.color == .blue)
     }
 
     @Test func ORGANIZE_17_1_saysWhyThereIsNoPreview() async throws {
@@ -92,7 +93,7 @@ import Testing
         try folder.image("a.png")
 
         let with = try await previews()
-        let without = try await previews(.none)
+        let without = try await previews(false)
 
         #expect(with.filter { $0.key != "a.png" } == ["clip.mkv": .cannotOpen, "damaged.jpg": .cannotOpen])
         #expect(with["a.png"]?.file != nil)

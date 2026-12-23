@@ -39,7 +39,7 @@ import Testing
         let options = Set(text.matches(of: /(?:^|[^-\w])(--[a-z][a-z-]*)/).map { String($0.output.1) })
 
         #expect(commands.isSuperset(of: ["list", "apply", "undo", "history", "add-tags"]))
-        #expect(options.isSuperset(of: ["--library", "--limit", "--dry-run", "--restricted-previews"]))
+        #expect(options.isSuperset(of: ["--library", "--limit", "--dry-run", "--restricted"]))
         let known = Set(help.split { !$0.isLetter && $0 != "-" }.map(String.init))
         #expect(commands.union(options).subtracting(known) == [])
     }
@@ -85,8 +85,8 @@ import Testing
         #expect(preview.items.count == items.count)
         // What the example gives a photo is what the core would record.
         for (item, planned) in zip(items, preview.items) {
-            if let title = item["title"] as? String { #expect(planned.after.title == title) }
-            if let tags = item["tags"] as? [String] { #expect(planned.after.tags.map(\.text) == tags) }
+            if let title = item["title"] as? String { #expect(planned.after?.title == title) }
+            if let tags = item["tags"] as? [String] { #expect(planned.after?.tags.map(\.text) == tags) }
         }
     }
 }

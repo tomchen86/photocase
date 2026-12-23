@@ -43,6 +43,26 @@ import Testing
         #expect(preview.removedFolders == ["匯入"])
     }
 
+    @Test func ORGANIZE_19_1_saysOfARestrictedPhotoOnlyWhereItWouldGo() async throws {
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try folder.photo("a.jpg", bytes: 1200)
+        try folder.photo("b.jpg", bytes: 800)
+        let (secret, other) = (RecordValues(tags: ["分級|限制級"], title: "秘密"), RecordValues(title: "海邊"))
+        try folder.library().set("a.jpg", at: at("08:00")) { $0 = secret }
+        try folder.library().set("b.jpg", at: at("08:00")) { $0 = other }
+        let moves = ["a.jpg", "b.jpg"].map { ["path": $0, "folder": "旅行"] }
+
+        let preview = try await folder.dryRun(moves)
+        let all = try await folder.dryRun(moves, restricted: .everything)
+
+        for items in [preview.items, all.items] {
+            #expect(items.flatMap(\.files).map(\.to) == ["旅行/a.jpg", "旅行/b.jpg"])
+            #expect(items.map(\.isRestricted) == [true, false])
+        }
+        #expect(preview.items.map(\.before) == [nil, other] && preview.items.map(\.after) == [nil, other])
+        #expect(all.items.map(\.before) == [secret, other] && all.items.map(\.after) == [secret, other])
+    }
+
     @Test func ORGANIZE_3_1_refusesWhatARunRefuses() async throws {
         try addPhotos()
 

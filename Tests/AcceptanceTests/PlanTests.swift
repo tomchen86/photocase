@@ -130,10 +130,10 @@ import Testing
         try folder.library().set("a.jpg", at: at("09:00")) { $0.tags = ["地點|京都", "分级|限制级|血腥"] }
         let kept = tags.map { TagPath($0) } + ["分级|限制级|血腥"]
 
-        let preview = try await folder.dryRun([["path": "a.jpg", "tags": tags]])
-        try await folder.organize([["path": "a.jpg", "tags": tags]])
+        let preview = try await folder.dryRun([["path": "a.jpg", "tags": tags]], restricted: .everything)
+        try await folder.organize([["path": "a.jpg", "tags": tags]], restricted: .everything)
 
-        #expect(preview.items.map(\.after.tags) == [kept])
+        #expect(preview.items.map(\.after?.tags) == [kept])
         #expect(try folder.library().values(of: "a.jpg")?.tags == kept)
     }
 
@@ -349,6 +349,42 @@ import Testing
         #expect(report.run != nil && report.left == [])
         #expect(try folder.allValues() == ["IMG_0005.jpg": RecordValues(rating: 5)])
         #expect(drive.downloads == [])
+    }
+
+    @Test func ORGANIZE_2_1_givesARestrictedPhotoNoValueUnlessAsked() async throws {
+        try folder.nameBy("{keywords}")
+        try folder.setTags(["活動|旅行", "分級|限制級"])
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try folder.photo("a.jpg", bytes: 1200)
+        try folder.photo("b.jpg", bytes: 800)
+        let had = RecordValues(tags: ["分級|限制級|血腥"], rating: 4)
+        try folder.library().set("a.jpg", at: at("09:00")) { $0 = had }
+        let values: [String: Any] = [
+            "tags": ["活動|旅行"], "title": "夜景", "description": "", "rating": 4, "source": "https://example.com/1",
+        ]
+        let item = values.merging(["path": "a.jpg", "folder": "旅行"]) { $1 }
+
+        let dry = await #expect(throws: PlanError.self) { try await folder.dryRun([item]) }
+        let mistakes = try await mistakes(in: jsonText(["items": [item]]))
+
+        #expect(dry?.mistakes == mistakes)
+        #expect(mistakes.map(\.field).compactMap(\.self).sorted() == values.keys.sorted())
+        for mistake in mistakes {
+            #expect(mistake.item == 0 && mistake.path == "a.jpg")
+            #expect(mistake.explanation.contains("--restricted") && isChinese(mistake.explanation))
+            #expect(!mistake.explanation.contains("血腥"))
+        }
+
+        try await folder.organize([["path": "a.jpg", "folder": "旅行", "keywords": "夜景"]])
+        #expect(try folder.allValues() == ["旅行/夜景.jpg": had])
+        let again = values.merging(["path": "旅行/夜景.jpg"]) { $1 }
+        try await folder.organize([again], at: at("11:00"), restricted: .everything)
+        let given = RecordValues(
+            tags: ["活動|旅行", "分級|限制級|血腥"], title: "夜景", rating: 4, source: "https://example.com/1")
+        #expect(try folder.allValues() == ["旅行/夜景.jpg": given])
+        // A photo that the plan itself makes private is not restricted yet.
+        try await folder.organize([["path": "b.jpg", "tags": ["分級|限制級"]]], at: at("12:00"))
+        #expect(try folder.library().values(of: "b.jpg")?.tags == ["分級|限制級"])
     }
 
     @Test func ORGANIZE_2_1_movesNothingWhereARenameCouldReplaceAFile() async throws {

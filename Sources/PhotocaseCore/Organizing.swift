@@ -6,19 +6,21 @@ import Foundation
 extension Library {
     /// Says what a run of a plan would do, and changes nothing. `plan` is the plan's JSON. Throws `PlanError` where a
     /// run would refuse the plan, but for a tag that the tag list does not have.
-    public func dryRun(of plan: Data) async throws -> OrganizingPreview {
+    public func dryRun(of plan: Data, restricted: RestrictedPhotos = .placesOnly) async throws -> OrganizingPreview {
         OrganizingPreview()
     }
 
     /// Brings the library up to date and does what a plan says, as one change in the device's log. `plan` is the
-    /// plan's JSON. Throws `PlanError`, and changes nothing, where the plan has a mistake.
+    /// plan's JSON. Throws `PlanError`, and changes nothing, where the plan has a mistake, such as a value for a
+    /// restricted photo while `restricted` is `placesOnly`.
     ///
     /// `onStep` is called just before each change that the run makes to a file or a folder of the library, the cache
     /// aside, and the run goes on when it returns. What bringing the library up to date changes comes before the first
     /// step, which is always the log.
     @discardableResult
     public mutating func organize(
-        by plan: Data, at time: Date = Date(), onStep: (@Sendable (OrganizingStep) -> Void)? = nil
+        by plan: Data, at time: Date = Date(), restricted: RestrictedPhotos = .placesOnly,
+        onStep: (@Sendable (OrganizingStep) -> Void)? = nil
     ) async throws -> OrganizingReport {
         OrganizingReport()
     }
@@ -64,15 +66,21 @@ public struct OrganizingPreview: Equatable, Sendable {
 public struct PlannedItem: Equatable, Sendable {
     /// All files of the item, the main file first.
     public var files: [PlannedFile]
-    /// What the main file's record holds now. Empty where it has none.
-    public var before: RecordValues
-    /// What it would hold.
-    public var after: RecordValues
+    public var isRestricted: Bool
+    /// What the main file's record holds now, empty where it has none, or nil where the item is restricted and only
+    /// its place is said.
+    public var before: RecordValues?
+    /// What it would hold, or nil in the same way.
+    public var after: RecordValues?
     /// The tags of `after` that the tag list does not have yet. A run refuses the plan until it has them.
     public var newTags: [TagPath]
 
-    public init(files: [PlannedFile], before: RecordValues, after: RecordValues, newTags: [TagPath] = []) {
+    public init(
+        files: [PlannedFile], isRestricted: Bool = false, before: RecordValues?, after: RecordValues?,
+        newTags: [TagPath] = []
+    ) {
         self.files = files
+        self.isRestricted = isRestricted
         self.before = before
         self.after = after
         self.newTags = newTags

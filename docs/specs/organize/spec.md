@@ -84,6 +84,7 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 | `keywords` | the filename rule needs a date, the plan gives none, and the core does not know it, because the item is pending (PHOTOLIST-22.1) |
 | `tags` | a tag has an empty name, or is a category; neither the tag list nor the photo's record has it |
 | `rating` | it is below 0 or above 5 |
+| `tags`, `title`, `description`, `rating`, `source` | the item is restricted (Purpose), and restricted photos are not asked for (ORGANIZE-19.1); the mistake says that this needs the user's yes and the option `--restricted`, and nothing that the record holds |
 
 #### Scenario: each mistake
 
@@ -116,6 +117,14 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 - **AND** it is the same for a photo that is downloaded and has beside it an `.xmp` file that is not
 - **AND** a plan with the rating 5 is done for a photo that is not downloaded where the library was refreshed while it was, and it carries nothing
 
+#### Scenario: a value for a restricted photo
+
+- **WHEN** a library restricts `分級|限制級`, the record of `a.jpg` has the tag `分級|限制級|血腥` and the rating 4, and a run or a dry run is given a plan that moves the photo to `旅行` and gives it the tag `活動|旅行` and the rating 4
+- **THEN** the core refuses the plan, names the `tags` and the `rating` of that item and the option `--restricted`, and does not name `血腥`
+- **AND** a plan that only moves and renames the photo is done, and its record goes with it
+- **AND** when restricted photos are asked for, the first plan is done
+- **AND** a plan that gives `b.jpg`, a photo without a tag, the tag `分級|限制級` is done without that
+
 #### Scenario: a volume that cannot rename a file without replacing one
 
 - **WHEN** a library is on an exFAT volume, and a run or a dry run is given a plan that moves a photo, or one that only gives it the rating 5
@@ -129,7 +138,7 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 
 ### Requirement: ORGANIZE-3.1 A dry run shows the run and changes nothing
 
-WHEN given a plan as a dry run, the core SHALL say for each item where each of its files would go and under which name, what its record holds now, and what it would hold, and for the whole plan which folders would go (ORGANIZE-10.1), just as a run would then do it, SHALL refuse what a run would refuse (ORGANIZE-2.1), except a tag that the tag list does not have, which it SHALL mark as new, and SHALL NOT write, make, move, or remove any file or folder, those of the cache included.
+WHEN given a plan as a dry run, the core SHALL say for each item where each of its files would go and under which name, whether it is restricted, and, unless ORGANIZE-19.1 says otherwise, what its record holds now and what it would hold, and for the whole plan which folders would go (ORGANIZE-10.1), just as a run would then do it, SHALL refuse what a run would refuse (ORGANIZE-2.1), except a tag that the tag list does not have, which it SHALL mark as new, and SHALL NOT write, make, move, or remove any file or folder, those of the cache included.
 
 #### Scenario: what a dry run says
 
@@ -276,14 +285,16 @@ WHERE a library has renaming on, the core SHALL name each item for which the pla
 
 ### Requirement: ORGANIZE-8.1 A name that the filename rule makes can be a file's
 
-The core SHALL write in a name that it makes by the filename rule a space in the place of each `\`, `/`, `:`, `*`, `?`, `"`, `<`, `>`, `|`, and control character, one space in the place of white space of any length, none at its start or its end, and no `.` at its start, SHALL take at most 60 characters of the keywords and as many whole characters of the name as 200 UTF-16 code units hold, of which a file's name can have 255, and SHALL take the name of `{original}` where nothing is left.
+The core SHALL write in a name that it makes by the filename rule a space in the place of each `\`, `/`, `:`, `*`, `?`, `"`, `<`, `>`, `|`, and control character, one space in the place of white space of any length, none at its start or its end, and no `.` at its start, SHALL take as many whole characters of the name as 200 UTF-16 code units hold, of which a file's name can have 255, and SHALL take the name of `{original}` where nothing is left.
 
 | Filename rule | Keywords for `IMG_0001.jpg` | Its name |
 |---|---|---|
 | `{keywords} {original}` | `AC/DC: "現場" <2026>?*` | `AC DC 現場 2026 IMG_0001.jpg` |
 | `{keywords} {original}` | three spaces, `海邊`, an ideographic space, a tab, `夕陽` | `海邊 夕陽 IMG_0001.jpg` |
 | `{keywords} {original}` | `..隱藏` | `隱藏 IMG_0001.jpg` |
-| `{keywords} {original}` | 70 times `海` | 60 times `海`, then ` IMG_0001.jpg` |
+| `{keywords} {original}` | 70 times `海` | 70 times `海`, then ` IMG_0001.jpg` |
+| `{keywords} {original}` | 199 times `海` | 199 times `海`, then `.jpg` |
+| `{keywords} {original}` | 250 times `海` | 200 times `海`, then `.jpg` |
 | `{keywords}` | `???` | `IMG_0001.jpg` |
 | `{keywords} {original}{original}` and on, 30 times `{original}` | `海邊` | the first 200 characters of `海邊 IMG_0001IMG_0001…`, then `.jpg` |
 | `{keywords} {original}` | 60 times `👨‍👩‍👧‍👦`, one character of 11 units | 18 times `👨‍👩‍👧‍👦`, then `.jpg` |
@@ -520,7 +531,7 @@ WHEN asked what needs organizing, the core SHALL refresh the library (PHOTOLIST-
 
 ### Requirement: ORGANIZE-16.1 What is said about a listed item
 
-The core SHALL say for each listed item its path, when it was taken and whether the photo or the file says so (PHOTOLIST-4.1), its coordinates and the name of the place (ORGANIZE-20.1), its camera (PHOTOLIST-3.1), what its record holds or that it has none (PHOTOLIST-6.1), whether it is restricted, whether its main file is downloaded, and its preview, or why it has none.
+The core SHALL say for each listed item its path, whether it is restricted, and whether its main file is downloaded, and, unless ORGANIZE-19.1 says otherwise, when it was taken and whether the photo or the file says so (PHOTOLIST-4.1), its coordinates and the name of the place (ORGANIZE-20.1), its camera (PHOTOLIST-3.1), what its record holds or that it has none (PHOTOLIST-6.1), and its preview, or why it has none.
 
 #### Scenario: a video of a phone, and a picture from a chat
 
@@ -577,15 +588,21 @@ WHEN an item is listed with previews and its main file is in a cloud drive and n
 - **WHEN** `a.jpg` is not downloaded, and the unfiled items are listed without previews
 - **THEN** the drive was asked for no file, and `a.jpg` is listed as not downloaded
 
-### Requirement: ORGANIZE-19.1 A restricted photo has no preview unless one is asked for
+### Requirement: ORGANIZE-19.1 Of a restricted photo only its place is said, unless more is asked for
 
-WHERE a library restricts tags, the core SHALL list a restricted item (Purpose) as restricted and without a preview, for which it SHALL NOT fetch the file, also where it learns the tags only from a file that it fetched, and SHALL make its preview only when the previews of restricted items are asked for too.
+WHERE a library restricts tags, the core SHALL say of a restricted item (Purpose), in a listing, a dry run, a report, and an error, only its path, that it is restricted, whether its main file is downloaded, and what becomes of its files, and nothing that the photo or its record holds, also where it learns only from a file that it fetched that the item is restricted, SHALL neither fetch the main file of such an item for a listing nor make a preview of it, and SHALL do and say for it as much as for any other item only when restricted photos are asked for.
 
 #### Scenario: restricted, and not
 
 - **WHEN** a library restricts `分級|限制級` and `私人`, `a.png` has the tag `分级|限制级`, `b.png` the tag `私人|小明`, `c.CR2` beside `c.jpg` the tag `分級|限制級`, `壞/d.png` is in a folder whose tag file cannot be read, `e.png` has no record, and `f.png` has the tag `分級|全年齡`, and all are listed
-- **THEN** the first four are listed as restricted, without a preview and with the reason, and `e.png` and `f.png` have previews, the only ones that are made
-- **AND** all six have previews when those of restricted items are asked for
+- **THEN** of the first four it is said that they are restricted and downloaded, and nothing else, and `e.png` and `f.png` have previews, the only ones that are made
+- **AND** when they are listed with restricted photos asked for, the first four are restricted as before, and all six have a preview and everything else that is said of an item
+
+#### Scenario: a dry run
+
+- **WHEN** a library restricts `分級|限制級`, the record of `a.jpg` has the tag `分級|限制級` and the title `秘密`, that of `b.jpg` the title `海邊`, and a dry run is given a plan that moves both to `旅行`
+- **THEN** it says of both where they would go, of the second what its record holds and would hold, and of the first that it is restricted, and nothing of its record
+- **AND** when restricted photos are asked for, it says of both what their records hold and would hold
 
 #### Scenario: a library that restricts nothing
 
@@ -595,18 +612,18 @@ WHERE a library restricts tags, the core SHALL list a restricted item (Purpose) 
 #### Scenario: a photo that carries a restricted tag and is not downloaded
 
 - **WHEN** a library restricts `角色|原神`, `tagged.jpg`, which carries the tag `角色|原神|雷電將軍` and has no record, is not downloaded, and it is listed and arrives
-- **THEN** the item has that tag, is restricted, and has no preview
+- **THEN** its record has that tag, and it is said of the item that it is restricted and downloaded, and nothing else
 - **AND** when it is listed again while it is not downloaded, the drive is not asked for it
 
 #### Scenario: an `.xmp` file that is not downloaded
 
 - **WHEN** a library has a restricted tag, `a.png` is downloaded and has no record, `a.xmp` beside it is not downloaded, and the photo is listed
-- **THEN** it is restricted, and has no preview
+- **THEN** it is said that it is restricted and downloaded, and nothing else
 - **AND** once `a.xmp` is downloaded and turns out to carry only a rating, the photo is not restricted, and has a preview
 
 ### Requirement: ORGANIZE-20.1 The name of a place
 
-WHERE a listed item has coordinates, names of places are not turned off, and the item is not restricted, or its preview is asked for all the same (ORGANIZE-19.1), the core SHALL give the name of the place that the maps service gives for them, SHALL give the service nothing but the coordinates, rounded to a thousandth of a degree, SHALL keep each name in this Mac's cache folder and not ask for those coordinates again, and SHALL ask no more in a listing once the service has failed, and list the items without a name.
+WHERE a listed item has coordinates, names of places are not turned off, and the item is not restricted or restricted photos are asked for (ORGANIZE-19.1), the core SHALL give the name of the place that the maps service gives for them, SHALL give the service nothing but the coordinates, rounded to a thousandth of a degree, SHALL keep each name in this Mac's cache folder and not ask for those coordinates again, and SHALL ask no more in a listing once the service has failed, and list the items without a name.
 
 #### Scenario: two photos of one place
 
@@ -621,8 +638,8 @@ WHERE a listed item has coordinates, names of places are not turned off, and the
 
 #### Scenario: a restricted photo
 
-- **WHEN** a photo that states 35.6586, 139.7454 has a tag that the library restricts, and it is listed, and then listed with the previews of restricted items
-- **THEN** it is listed without a name of the place and the service was asked nothing, and the second time it has the name
+- **WHEN** a photo that states 35.6586, 139.7454 has a tag that the library restricts, and it is listed, and then listed with restricted photos asked for
+- **THEN** the service was asked nothing the first time, and the second time the photo has the name of the place
 
 #### Scenario: turned off
 
@@ -773,9 +790,9 @@ The tool SHALL offer the commands of the table below, SHALL print what the table
 |---|---|---|
 | `create <folder> --template <name or file>` | ORGANIZE-28.1 | text |
 | `use <folder>` | ORGANIZE-27.1 | text |
-| `list [<path>] [--untagged] [--limit <number>] [--no-previews] [--restricted-previews] [--no-places]` | ORGANIZE-15.1 to ORGANIZE-20.1 | JSON: `library`, the folder; `rules`, the organizing rules by the names of the settings, those with their default included; `tags`, the tags of the tag list in its order; `items`; `more`, how many items a `--limit` left out |
-| `show <path>` | shows the record of an item | JSON: `path`, `record` |
-| `apply <plan file> [--dry-run]` | ORGANIZE-1.1 to ORGANIZE-11.1 | text, with the identifier of the run and how to undo it |
+| `list [<path>] [--untagged] [--limit <number>] [--no-previews] [--no-places] [--restricted]` | ORGANIZE-15.1 to ORGANIZE-20.1 | JSON: `library`, the folder; `rules`, the organizing rules by the names of the settings, those with their default included; `tags`, the tags of the tag list in its order; `items`; `more`, how many items a `--limit` left out |
+| `show <path> [--restricted]` | shows the record of an item | JSON: `path`, `restricted`, `record` |
+| `apply <plan file> [--dry-run] [--restricted]` | ORGANIZE-1.1 to ORGANIZE-11.1 | text, with the identifier of the run and how to undo it |
 | `undo <identifier>` | undoes a run (ORGANIZE-12.1) or a change that the app made (RECORDS-20.1) | text |
 | `history` | lists the last 20 changes of all logs, the newest first (RECORDS-35.1) | text, each with its identifier, its time, its device, and how many photos it moved and changed |
 | `add-tags <tag>…` | ORGANIZE-22.1 | text |
@@ -785,6 +802,8 @@ The tool SHALL offer the commands of the table below, SHALL print what the table
 
 An item of `list` has `path`, `taken` as `2026-08-14T23:30:05`, `takenFrom`, which is `photo` or `file`, `place`, `coordinates` with `latitude` and `longitude`, `camera`, `record`, `restricted`, `downloaded`, and `preview`, the path of the file, or `noPreview`, the reason as text. A `record` has `tags`, `title`, `description`, `rating`, and `source`, and is `null` where the photo has none. What is not known, or not there, is left out.
 
+`--restricted` asks for restricted photos (ORGANIZE-19.1). Without it, such an item of `list` has only `path`, `restricted`, and `downloaded`, `show` prints only the first two of it, and no text names anything that the photo or its record holds. The tag list and the rules are printed all the same, with the names of restricted tags.
+
 A part is left where `apply` or `undo` left an item, where `convert` refused one video of several, and where `refresh` could not read a tag file or a log, which the text names. A listing leaves none, since each item says what it lacks.
 
 #### Scenario: from the list to the undo
@@ -793,6 +812,12 @@ A part is left where `apply` or `undo` left an item, where `convert` refused one
 - **THEN** the first prints one JSON object with the tags of the tag list and both items, `phone.mov` with every field above but `place` and `noPreview`, and `record` `null`
 - **AND** the dry run prints `旅行/phone.mov` and `東京鐵塔` and changes nothing, `show` prints that title, `history` prints the identifier, and after the undo `phone.mov` is back and its title is empty
 - **AND** every one of them ends with 0
+
+#### Scenario: a restricted photo
+
+- **WHEN** a library restricts `分級|限制級`, `a.png` has the tag `分級|限制級|血腥`, which the tag list does not have, the title `秘密`, the description `不要給人看`, and the source `https://example.com/secret`, and `list`, `show a.png`, `apply` with `--dry-run` and a plan that moves the photo to `旅行`, `apply` with the same plan, `history`, `undo`, and `apply` with a plan that gives the photo the title `夜景` are run
+- **THEN** none of them prints a word of what the record holds, `list` prints of `a.png` only `path`, `restricted`, and `downloaded`, `show` only `path` and `restricted`, the dry run names `旅行/a.png`, and all end with 0 but the last, which ends with 2 and names `a.png` and `--restricted`
+- **AND** with `--restricted`, `list` prints every field of `a.png`, `show` prints its record, a dry run of the last plan prints `夜景`, and a run of it is done
 
 #### Scenario: a part of many photos
 
@@ -849,7 +874,7 @@ The skill SHALL be the file `organize-photos/SKILL.md` at the top of the reposit
 #### Scenario: the commands and the options
 
 - **WHEN** the text of the skill is searched for `photocase` followed by a command in code marks, and for words that begin with `--`
-- **THEN** it names at least `list`, `--library`, `--limit`, `apply`, `--dry-run`, `undo`, `history`, `add-tags`, and `--restricted-previews`, and `photocase --help` names every command and every option that it names
+- **THEN** it names at least `list`, `--library`, `--limit`, `apply`, `--dry-run`, `undo`, `history`, `add-tags`, and `--restricted`, and `photocase --help` names every command and every option that it names
 
 #### Scenario: the fields
 
@@ -869,7 +894,8 @@ The skill SHALL tell the agent what the list below says, and to answer in the us
 - Before every run, read the library's organizing rules and its tag list, which `list` prints, and say which library it is. Name it in every command (`--library`).
 - Follow the library's `agentInstructions` on how its photos are sorted, named, and tagged, and on nothing else.
 - Where there are many photos, take about 40 at a time (`--limit`), from the list to the run, and then list again.
-- Look at the previews, never at the original files, and ask the user before asking for the previews of restricted photos.
+- Look at the previews, never at the original files.
+- Give `--restricted` only once the user has said yes to it, and only for what they said it for. Without it the tool says of a restricted photo only where it is, and a plan can move and rename it, but give it no value.
 - Show the dry run, and wait for the user's yes before the run.
 - `tags` is the whole set: name the tags that the photo keeps too.
 - Give no value to a photo that is not downloaded and has no record.
@@ -894,7 +920,7 @@ IF a plan gives a photo `tags` without a tag of its record that is a restricted 
 
 #### Scenario: a tag that the plan does not name
 
-- **WHEN** a library restricts `分級|限制級`, the record of a photo has the tags `地點|京都` and `分级|限制级|血腥`, and a plan gives it the tag `活動|旅行`, or no tag
+- **WHEN** a library restricts `分級|限制級`, the record of a photo has the tags `地點|京都` and `分级|限制级|血腥`, and a plan gives it the tag `活動|旅行`, or no tag, with restricted photos asked for
 - **THEN** its record has the tags `活動|旅行` and `分级|限制级|血腥`, in this order, or `分级|限制级|血腥` alone, and a dry run before it says so
 
 #### Scenario: a restricted tag that a run gave

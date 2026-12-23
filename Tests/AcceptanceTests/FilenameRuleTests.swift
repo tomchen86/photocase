@@ -137,7 +137,13 @@ import Testing
         Row("{keywords} {original}", "..隱藏", name: "隱藏 IMG_0001.jpg"),
         Row(
             "{keywords} {original}", String(repeating: "海", count: 70),
-            name: String(repeating: "海", count: 60) + " IMG_0001.jpg"),
+            name: String(repeating: "海", count: 70) + " IMG_0001.jpg"),
+        Row(
+            "{keywords} {original}", String(repeating: "海", count: 199),
+            name: String(repeating: "海", count: 199) + ".jpg"),
+        Row(
+            "{keywords} {original}", String(repeating: "海", count: 250),
+            name: String(repeating: "海", count: 200) + ".jpg"),
         Row("{keywords}", "???", name: "IMG_0001.jpg"),
         Row(
             "{keywords} " + String(repeating: "{original}", count: 30), "海邊",
