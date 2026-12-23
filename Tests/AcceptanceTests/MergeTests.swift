@@ -64,24 +64,29 @@ import Testing
         #expect(opened.tags == expectedTags)
     }
 
-    @Test func TAGS_1_1_putsWhatAMergeBringsAfterThoseOfItsKindAlreadyThere() throws {
+    @Test func TAGS_1_2_putsWhatAMergeBringsAfterThoseOfItsKindAlreadyThereInItsOrder() throws {
         var tags = TagList()
         try tags.addCategory("角色", in: nil)
         try tags.addCategory("Genshin", in: "角色")
-        try tags.addTag("鍾離", in: "角色|Genshin")
-        try tags.addTag("胡桃", in: "角色|Genshin")
-        try tags.addCategory("蒙德", in: "角色|Genshin")
-        try tags.addCategory("璃月", in: "角色|Genshin")
+        for name in ["鍾離", "胡桃", "魈"] {
+            try tags.addTag(name, in: "角色|Genshin")
+        }
+        for name in ["蒙德", "璃月", "須彌"] {
+            try tags.addCategory(name, in: "角色|Genshin")
+        }
         try tags.addCategory("原神", in: "角色")
-        try tags.addTag("胡桃", in: "角色|原神")
-        try tags.addTag("雷電將軍", in: "角色|原神")
-        try tags.addCategory("璃月", in: "角色|原神")
-        try tags.addCategory("稻妻", in: "角色|原神")
+        for name in ["胡桃", "雷電將軍"] {
+            try tags.addTag(name, in: "角色|原神")
+        }
+        for name in ["璃月", "稻妻"] {
+            try tags.addCategory(name, in: "角色|原神")
+        }
 
         try tags.merge("角色|Genshin", into: "角色|原神")
 
-        #expect(tags.tags == ["角色|原神|胡桃", "角色|原神|雷電將軍", "角色|原神|鍾離"])
-        #expect(tags.categories == ["角色", "角色|原神", "角色|原神|璃月", "角色|原神|稻妻", "角色|原神|蒙德"])
+        #expect(tags.tags == ["角色|原神|胡桃", "角色|原神|雷電將軍", "角色|原神|鍾離", "角色|原神|魈"])
+        #expect(
+            tags.categories == ["角色", "角色|原神", "角色|原神|璃月", "角色|原神|稻妻", "角色|原神|蒙德", "角色|原神|須彌"])
     }
 
     @Test func TAGS_18_1_theOtherKeepsItsNameColourAndIcon() throws {

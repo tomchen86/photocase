@@ -6,9 +6,9 @@ The tag list of a library: categories, the tags in them, their names and paths, 
 
 ## Requirements
 
-### Requirement: TAGS-1.1 Categories hold categories and tags, and tags hold nothing
+### Requirement: TAGS-1.2 Categories hold categories and tags, and tags hold nothing
 
-The core SHALL let a category, and the top level of the tag list, hold categories and tags in order, where one that is added, moved in, or put in by a merge comes after those of its kind already there and a renamed one keeps its place, and SHALL NOT let a tag hold anything.
+The core SHALL let a category, and the top level of the tag list, hold categories and tags in order, where one that is added, moved in, or put in by a merge comes after those of its kind already there, those that one merge puts in keep the order they had, and a renamed one keeps its place, and SHALL NOT let a tag hold anything.
 
 #### Scenario: a category in a category, and tags at every level
 
@@ -23,8 +23,8 @@ The core SHALL let a category, and the top level of the tag list, hold categorie
 
 #### Scenario: the order of what a merge puts in
 
-- **WHEN** `角色|Genshin` holds the tags `鍾離` and `胡桃` and the categories `蒙德` and `璃月`, in this order, `角色|原神` holds the tags `胡桃` and `雷電將軍` and the categories `璃月` and `稻妻`, and `角色|Genshin` is merged into `角色|原神`
-- **THEN** `角色|原神` holds the tags `胡桃`, `雷電將軍`, `鍾離`, and the categories `璃月`, `稻妻`, `蒙德`, in this order
+- **WHEN** `角色|Genshin` holds the tags `鍾離`, `胡桃`, `魈` and the categories `蒙德`, `璃月`, `須彌`, in this order, `角色|原神` holds the tags `胡桃` and `雷電將軍` and the categories `璃月` and `稻妻`, and `角色|Genshin` is merged into `角色|原神`
+- **THEN** `角色|原神` holds the tags `胡桃`, `雷電將軍`, `鍾離`, `魈`, and the categories `璃月`, `稻妻`, `蒙德`, `須彌`, in this order
 
 #### Scenario: something is put in a tag
 

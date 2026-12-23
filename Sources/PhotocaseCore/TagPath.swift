@@ -33,4 +33,43 @@ extension [TagPath] {
         var seen = Set<[String]>()
         return filter { seen.insert($0.key).inserted }
     }
+
+    /// Those that name none of `others`.
+    func without(_ others: [TagPath]) -> [TagPath] {
+        let others = TagSet(others)
+        return filter { !others.contains($0) }
+    }
+}
+
+/// Categories and tags, such as the restricted ones, by their names.
+struct TagSet {
+    private var keys: Set<[String]>
+
+    init(_ tags: [TagPath]) {
+        keys = Set(tags.map(\.key))
+    }
+
+    mutating func insert(_ tag: TagPath) {
+        keys.insert(tag.key)
+    }
+
+    mutating func remove(_ tag: TagPath) {
+        keys.remove(tag.key)
+    }
+
+    /// Whether a path is one of them.
+    func contains(_ tag: TagPath) -> Bool {
+        keys.contains(tag.key)
+    }
+
+    /// Whether a path is inside one of them.
+    func holds(_ tag: TagPath) -> Bool {
+        let key = tag.key
+        return key.indices.dropFirst().contains { keys.contains(Array(key[..<$0])) }
+    }
+
+    /// Whether a path is one of them or inside one: with the restricted tags, whether it is restricted.
+    func covers(_ tag: TagPath) -> Bool {
+        contains(tag) || holds(tag)
+    }
 }

@@ -83,6 +83,23 @@ final class PhotoFolder {
     var unrecorded: [String] {
         sizes.keys.filter { tags[$0] == nil }.sorted()
     }
+
+    /// The photos that could take a record whose file is missing: those without a record, or with one that states no
+    /// time.
+    var open: [String] {
+        sizes.keys.filter(isOpen).sorted()
+    }
+
+    func isOpen(_ name: String) -> Bool {
+        sizes[name] != nil && tags[name]?.record.changed == nil
+    }
+
+    /// The record that the logs make of one here, or nil where they hold nothing newer. A present file always decides
+    /// the size; only a missing one falls back to what its record states.
+    func newerRecord(of name: String, in history: RecordHistory) -> Record? {
+        let current = tags[name]?.record
+        return history.newer(than: current, of: photo(name), size: sizes[name] ?? current?.size)
+    }
 }
 
 /// What tells a state of a file from another one: its size, and its modification time in whole seconds, since cloud
@@ -122,8 +139,8 @@ struct PhotoFolders {
 
     var ordered: [PhotoFolder] { folders.values.sorted { $0.path < $1.path } }
 
-    /// An edit or undo looks only in the requested folders. A library-wide pass skips an unreadable
-    /// folder's records but still descends into its children.
+    /// An edit looks only in the requested folders. A library-wide pass skips an unreadable folder's records but
+    /// still descends into its children.
     init(in library: Library, only photos: Set<PhotoPath>? = nil) throws {
         let wanted = photos.map { Set($0.map(\.folder)) }
         var pending = [""]
@@ -175,25 +192,41 @@ struct PhotoFolders {
         }
     }
 
-    func replay(_ logs: DeviceLogs, only photos: Set<PhotoPath>? = nil) {
-        for entry in logs.records {
-            let photo = entry.photo
-            guard photos?.contains(photo) != false, let folder = folders[photo.folder], let size = entry.size else {
+    /// Applies the newer changes that the logs hold to every record, or to those of `photos` (RECORDS-18.2). A change
+    /// to a photo without a record of its own yields to a record that the photo could take and that is not older,
+    /// unless that is a copy's, or `yielding` is false (RECORDS-7.1).
+    func replay(_ history: RecordHistory, only photos: Set<PhotoPath>? = nil, yielding: Bool = true) {
+        var waiting: [Int: [WaitingRecord]] = [:]
+        for folder in ordered where yielding {
+            for name in folder.tags.names where folder.sizes[name] == nil {
+                guard let record = folder.newerRecord(of: name, in: history) ?? folder.tags[name]?.record,
+                    let size = record.size
+                else { continue }
+                waiting[size, default: []].append(WaitingRecord(path: folder.photo(name), record: record))
+            }
+        }
+        for photo in history.photos where photos?.contains(photo) != false {
+            guard let folder = folders[photo.folder],
+                let record = folder.newerRecord(of: photo.filename, in: history)
+            else { continue }
+            if folder.isOpen(photo.filename), let size = record.size, let time = record.changed,
+                waiting[size, default: []].contains(where: {
+                    guard let other = $0.record.changed else { return false }
+                    return other >= time && $0.fits(photo) && !history.isOfACopy($0, of: photo)
+                })
+            {
                 continue
             }
-            let current = folder.tags[photo.filename]?.record
-            // A present file always decides the size. Only a missing file can fall back to its old record.
-            guard (folder.sizes[photo.filename] ?? current?.size) == size else { continue }
-            if let time = current?.changed, time >= entry.changed { continue }
-            folder.tags.put(Record(filename: photo.filename, size: size, values: entry.after, changed: entry.changed))
+            folder.tags.put(record)
         }
     }
 
-    /// Compute the entire set of candidates before moving anything. Both ends of a match must be unique.
+    /// Compute the entire set of candidates before moving anything. Both ends of a match must be unique, and a first
+    /// record keeps its file (RECORDS-25.2).
     func followFiles(in library: Library) throws -> [RecordWithoutFile] {
         var available: [Int: [PhotoPath]] = [:]
         for folder in ordered {
-            for name in folder.unrecorded {
+            for name in folder.open {
                 if let size = folder.sizes[name] { available[size, default: []].append(folder.photo(name)) }
             }
         }
@@ -202,8 +235,9 @@ struct PhotoFolders {
         var claims: [PhotoPath: Int] = [:]
         for folder in ordered {
             for name in folder.tags.names where folder.sizes[name] == nil {
-                guard let size = folder.tags[name]?.record.size, let files = available[size] else { continue }
-                let candidates = files.filter { $0.folder == folder.path || $0.filename == name }
+                guard let record = folder.tags[name]?.record, let size = record.size, let files = available[size]
+                else { continue }
+                let candidates = files.filter(WaitingRecord(path: folder.photo(name), record: record).fits)
                 guard !candidates.isEmpty else { continue }
                 matches.append(RecordWithoutFile(record: folder.photo(name), couldTake: candidates))
                 for candidate in candidates { claims[candidate, default: 0] += 1 }
@@ -215,7 +249,9 @@ struct PhotoFolders {
         var destinations = Set<String>()
         for match in matches {
             let source = match.record
-            guard match.couldTake.count == 1, let target = match.couldTake.first, claims[target] == 1 else {
+            guard match.couldTake.count == 1, let target = match.couldTake.first, claims[target] == 1,
+                folders[target.folder]?.tags[target.filename] == nil
+            else {
                 ambiguous.append(match)
                 continue
             }
