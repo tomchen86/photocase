@@ -88,6 +88,6 @@ Each time the app shows the photos without asking for the folder, with the folde
 
 ## BROWSE-37.1 Where the commands are
 
-With `small` and one more library. Take a screenshot of each menu of the requirement's table, open, on the Mac, the iPhone, and the iPad, once at All Photos and once in a folder, and compare it with its row. `返回` is grey at All Photos, and so is `顯示子資料夾中的照片`.
+With `small` and one more library. Take a screenshot of each menu of the requirement's table, open, on the Mac, the iPhone, and the iPad, once at All Photos and once in a folder, and compare it with its row. At All Photos `顯示子資料夾中的照片` is grey, and so is `返回` on the Mac, while the iPhone and the iPad do not show it there.
 
 Start the app on the iPhone: the photos are on the screen, not the sidebar. Hold the app's icon on the iPad: it offers no new window.
