@@ -157,6 +157,21 @@ import Testing
         #expect(try folder.allValues() == ["a.mkv": RecordValues(rating: 4)])
     }
 
+    /// How a video is coded says nothing about what it shows.
+    @Test func ORGANIZE_19_1_treatsARestrictedVideoLikeAnyOther() async throws {
+        try folder.setTags(["分級|限制級"])
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try folder.fixture("clip.mkv", to: "a.mkv")
+        let values = RecordValues(tags: ["分級|限制級"], title: "秘密")
+        try folder.library().set("a.mkv", at: at("08:00")) { $0 = values }
+        let converter = TestConverter(["a.mkv": codecs["4.mkv"]].compactMapValues(\.self))
+
+        #expect(try await check(with: converter) == ["a.mkv": .needs(.container)])
+        #expect(try await convert("a.mkv", with: converter) == "a.mp4")
+
+        #expect(try folder.allValues() == ["a.mkv": values, "a.mp4": values])
+    }
+
     @Test func ORGANIZE_25_1_makesANewPictureOnlyWhenAsked() async throws {
         try folder.fixture("vp9.mp4", to: "vp9.mp4")
         let converter = TestConverter(["vp9.mp4": VideoCodecs(picture: "vp9", pixelFormat: "yuv420p", sound: nil)])

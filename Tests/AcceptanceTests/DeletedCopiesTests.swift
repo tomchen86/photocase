@@ -28,7 +28,7 @@ import Testing
     ) -> [String: Any] {
         logged(
             file, size: 1200, modified: shot, changed: time, before: before, after: after,
-            photo: identifier(first ?? file), hasCopy: true)
+            photo: identifier(first ?? file), copies: 1)
     }
 
     /// The one record in a tag file: that of a file that is gone.

@@ -343,7 +343,7 @@ func expectOnly(
 /// One entry of the `moves` in a log line, written by hand. `record` is the photo's record from before.
 func loggedMove(
     _ from: PhotoPath, to: PhotoPath, size: Int, modified: Date, record: [String: Any]? = nil,
-    photo identifier: String? = nil, hasCopy: Bool = false
+    photo identifier: String? = nil, copies: Int? = nil
 ) -> [String: Any] {
     var entry: [String: Any] = [
         "folder": from.folder, "filename": from.filename, "size": size, "modified": stamp(modified),
@@ -351,9 +351,7 @@ func loggedMove(
     ]
     entry["record"] = record
     entry["photo"] = identifier
-    if hasCopy {
-        entry["hasCopy"] = true
-    }
+    entry["copies"] = copies
     return entry
 }
 

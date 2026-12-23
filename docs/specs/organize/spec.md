@@ -86,7 +86,7 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 | `keywords` | the filename rule needs a date, the plan gives none, and the core does not know it, because the item is pending (PHOTOLIST-22.1) |
 | `tags` | a tag has an empty name, or is a category; neither the tag list nor the photo's record has it |
 | `rating` | it is below 0 or above 5 |
-| `tags`, `title`, `description`, `rating`, `source` | the item is restricted (Purpose), and restricted photos are not asked for (ORGANIZE-19.1); the mistake says that this needs the user's yes and the option `--restricted`, and nothing that the record holds |
+| `tags`, `title`, `description`, `rating`, `source` | the item is restricted (Purpose), and restricted photos are not asked for (ORGANIZE-19.1); the mistake says that this needs the user's yes and the option `--restricted`, and nothing that the record holds, and is the only one that is named for this field |
 
 #### Scenario: each mistake
 
@@ -128,6 +128,7 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 
 - **WHEN** a library restricts `分級|限制級`, the record of `a.jpg` has the tag `分級|限制級|血腥` and the rating 4, and a run or a dry run is given a plan that moves the photo to `旅行` and gives it the tag `活動|旅行` and the rating 4
 - **THEN** the core refuses the plan, names the `tags` and the `rating` of that item and the option `--restricted`, and does not name `血腥`
+- **AND** of a plan that gives the photo the tag `分級|限制級|血腥` it says the same as of one with the tag `分級|限制級|裸露`, which neither the photo nor the tag list has
 - **AND** a plan that only moves and renames the photo is done, and its record goes with it
 - **AND** when restricted photos are asked for, the first plan is done
 - **AND** a plan that gives `b.jpg`, a photo without a tag, the tag `分級|限制級` is done without that
@@ -613,7 +614,7 @@ WHEN an item is listed with previews and its main file is in a cloud drive and n
 
 ### Requirement: ORGANIZE-19.1 Of a restricted photo only its place is said, unless more is asked for
 
-WHERE a library restricts tags, the core SHALL say of a restricted item (Purpose), in a listing, a dry run, a report, and an error, only its path, that it is restricted, whether its main file is downloaded, and what becomes of its files, and nothing that the photo or its record holds, also where it learns only from a file that it fetched that the item is restricted, SHALL neither fetch the main file of such an item for a listing nor make a preview of it, and SHALL do and say for it as much as for any other item only when restricted photos are asked for.
+WHERE a library restricts tags, the core SHALL say of a restricted item (Purpose), in a listing, a dry run, a report, and an error, only its path, that it is restricted, whether its main file is downloaded, what becomes of its files, and of a video whether the app plays it and how it would be converted (ORGANIZE-23.1), and nothing else that the photo or its record holds, also where it learns only from a file that it fetched that the item is restricted, SHALL neither fetch the main file of such an item for a listing nor make a preview of it, and SHALL do and say for it as much as for any other item only when restricted photos are asked for.
 
 #### Scenario: restricted, and not
 
@@ -626,6 +627,11 @@ WHERE a library restricts tags, the core SHALL say of a restricted item (Purpose
 - **WHEN** a library restricts `分級|限制級`, the record of `a.jpg` has the tag `分級|限制級` and the title `秘密`, that of `b.jpg` the title `海邊`, and a dry run is given a plan that moves both to `旅行`
 - **THEN** it says of both where they would go, of the second what its record holds and would hold, and of the first that it is restricted, and nothing of its record
 - **AND** when restricted photos are asked for, it says of both what their records hold and would hold
+
+#### Scenario: a restricted video
+
+- **WHEN** a library restricts `分級|限制級`, `a.mkv` in H.264 has this tag and the title `秘密`, and the videos of the library are checked, and this one is converted
+- **THEN** the core says that the app does not play it, and that it would get a new container, as of any other video, and the record of `a.mp4` has the tag and the title
 
 #### Scenario: a restriction that only a log holds
 
@@ -835,7 +841,7 @@ The tool SHALL offer the commands of the table below, SHALL print what the table
 
 An item of `list` has `path`, `taken` as `2026-08-14T23:30:05`, `takenFrom`, which is `photo` or `file`, `place`, `coordinates` with `latitude` and `longitude`, `camera`, `record`, `restricted`, `downloaded`, and `preview`, the path of the file, or `noPreview`, the reason as text. A `record` has `tags`, `title`, `description`, `rating`, and `source`, and is `null` where the photo has none. What is not known, or not there, is left out.
 
-`--restricted` asks for restricted photos (ORGANIZE-19.1). Without it, such an item of `list` has only `path`, `restricted`, and `downloaded`, `show` prints only the first two of it, and no text names anything that the photo or its record holds. The tag list and the rules are printed all the same, with the names of restricted tags.
+`--restricted` asks for restricted photos (ORGANIZE-19.1). Without it, such an item of `list` has only `path`, `restricted`, and `downloaded`, `show` prints only the first two of it, and no text names anything else that the photo or its record holds. `videos` and `convert` treat a restricted video like any other. The tag list and the rules are printed all the same, with the names of restricted tags.
 
 A part is left where `apply` or `undo` left an item, where `convert` refused one video of several, and where `refresh` could not read a tag file or a log, which the text names. A listing leaves none, since each item says what it lacks.
 

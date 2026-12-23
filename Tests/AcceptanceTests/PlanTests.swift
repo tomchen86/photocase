@@ -394,6 +394,14 @@ import Testing
             #expect(mistake.explanation.contains("--restricted") && isChinese(mistake.explanation))
             #expect(!mistake.explanation.contains("血腥"))
         }
+        // Nor does it say of a tag that the tag list does not have whether the photo has it.
+        var said: [[String]] = []
+        for tag in ["血腥", "裸露"] {
+            let plan = jsonText(["items": [["path": "a.jpg", "tags": ["分級|限制級|" + tag]]]])
+            said.append(
+                try await self.mistakes(in: plan).map { $0.explanation.replacingOccurrences(of: tag, with: "") })
+        }
+        #expect(said[0].count == 1 && said[0] == said[1])
 
         try await folder.organize([["path": "a.jpg", "folder": "旅行", "keywords": "夜景"]])
         #expect(try folder.allValues() == ["旅行/夜景.jpg": had])

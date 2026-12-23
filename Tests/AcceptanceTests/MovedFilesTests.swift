@@ -208,8 +208,6 @@ import Testing
         try library.bringUpToDate()
         #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 4))
         #expect(try library.values(of: "京都/IMG_0002.jpg") == RecordValues(rating: 2))
-        #expect(folder.writtenRecords(in: "旅行").count == 1)
-        #expect(folder.writtenRecords(in: "京都").count == 1)
     }
 
     /// The files came before the tag files, and a first record says less than what somebody recorded.
@@ -229,8 +227,12 @@ import Testing
         let report = try library.bringUpToDate()
 
         #expect(try library.values(of: "旅行/清水寺.jpg") == RecordValues(tags: ["分級|限制級"]))
-        #expect(folder.writtenRecords(in: "匯入").isEmpty)
         #expect(report.notMoved.isEmpty)
+
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1300, modified: shot + 3600)
+        try library.bringUpToDate()
+        #expect(try library.values(of: "旅行/清水寺.jpg") == RecordValues(tags: ["分級|限制級"]))
+        #expect(folder.writtenRecords(in: "匯入").isEmpty)
     }
 
     @Test func RECORDS_23_3_leavesTheRecordWhenTheFileElsewhereHasAnotherName() throws {

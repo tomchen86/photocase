@@ -118,7 +118,7 @@ func logged(
     before: [String: Any]? = [:],
     after: [String: Any],
     photo identifier: String? = nil,
-    hasCopy: Bool = false
+    copies: Int? = nil
 ) -> [String: Any] {
     var entry: [String: Any] = [
         "folder": photo.folder, "filename": photo.filename, "size": size, "changed": stamp(changed), "after": after,
@@ -130,9 +130,7 @@ func logged(
         entry["before"] = before
     }
     entry["photo"] = identifier
-    if hasCopy {
-        entry["hasCopy"] = true
-    }
+    entry["copies"] = copies
     return entry
 }
 

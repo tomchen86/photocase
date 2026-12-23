@@ -248,21 +248,21 @@ import Testing
                     [
                         logged(
                             "旅行/海邊.ARW", size: 1200, modified: shot, changed: at("09:00"), after: ["rating": 4],
-                            photo: firstID, hasCopy: true)
+                            photo: firstID, copies: 1)
                     ]),
                 runLine(
                     id: runID, time: at("10:00"),
                     moves: [
                         loggedMove(
                             "旅行/海邊.ARW", to: "旅行/夕陽.ARW", size: 1200, modified: shot, record: first,
-                            photo: firstID, hasCopy: true)
+                            photo: firstID, copies: 1)
                     ]),
                 runLine(
                     id: secondRunID, time: at("11:00"),
                     moves: [
                         loggedMove(
                             "旅行/海邊 (2).ARW", to: "旅行/海邊.ARW", size: 1200, modified: shot, photo: secondID,
-                            hasCopy: true)
+                            copies: 1)
                     ]),
             ])
 
@@ -278,7 +278,7 @@ import Testing
                     [
                         logged(
                             "旅行/海邊.ARW", size: 1200, modified: shot, changed: at("10:30"),
-                            before: ["rating": 4], after: ["rating": 2], photo: firstID, hasCopy: true)
+                            before: ["rating": 4], after: ["rating": 2], photo: firstID, copies: 1)
                     ])
             ])
         try folder.bringUpToDate(as: macBook)
