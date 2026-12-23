@@ -14,6 +14,12 @@ import Testing
         folder = try TestFolder(named: "甲")
     }
 
+    /// Adds a library. Without its photos on the screen, a test would wait for nothing.
+    private func add(_ folder: TestFolder, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        try await app.add(folder)
+        try #require(app.model.main == .photos, "the app does not show the library", sourceLocation: sourceLocation)
+    }
+
     // MARK: - The app goes on
 
     @Test func BROWSE_27_1_goesOnWhileALibraryIsOpened() async throws {
@@ -35,7 +41,7 @@ import Testing
         try folder.makeLibrary()
         try folder.image("a.png")
         try folder.image("旅行/b.png")
-        try await app.add(folder)
+        try await add(folder)
 
         for moment in [duringTheUpdate, endOfTheRefresh] {
             app.model.show(.allPhotos)
@@ -54,7 +60,7 @@ import Testing
     @Test func BROWSE_27_1_savesDuringARefresh() async throws {
         try folder.makeLibrary()
         try folder.image("a.png")
-        try await app.add(folder)
+        try await add(folder)
         try await app.openSettings()
 
         try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
@@ -73,7 +79,7 @@ import Testing
     @Test func BROWSE_23_1_showsTheLastListUntilTheNewOneIsThere() async throws {
         try folder.makeLibrary()
         try folder.image("a.png")
-        try await app.add(folder)
+        try await add(folder)
         try folder.image("b.png", .blue)
 
         try await app.hold(duringTheUpdate) { app.startAgain() }
@@ -90,7 +96,7 @@ import Testing
     @Test func BROWSE_24_1_showsHowFarARefreshIs() async throws {
         try folder.makeLibrary()
         for name in ["a.png", "b.png", "c.png"] { try folder.image(name) }
-        try await app.add(folder)
+        try await add(folder)
         #expect(app.model.activity == nil)
 
         try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
@@ -109,7 +115,7 @@ import Testing
     @Test func BROWSE_24_1_showsThatASaveRuns() async throws {
         try folder.makeLibrary()
         try folder.image("a.png")
-        try await app.add(folder)
+        try await add(folder)
         try await app.openSettings()
         app.model.enterSettings { $0.folderRule = "{yyyy}" }
         let held = await HeldFile(folder.url.appendingPathComponent(settingsFile))
@@ -134,7 +140,7 @@ import Testing
     @Test func BROWSE_22_1_refreshesOnceMoreWhenItWasAskedMeanwhile() async throws {
         try folder.makeLibrary()
         try folder.image("a.png")
-        try await app.add(folder)
+        try await add(folder)
 
         try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
         // The refresh has listed the folder already.
@@ -153,8 +159,8 @@ import Testing
         try other.image("b.png")
         try folder.makeLibrary()
         for name in ["旅行/a.png", "旅行/a2.png", "旅行/a3.png"] { try folder.image(name) }
-        try await app.add(other)
-        try await app.add(folder)
+        try await add(other)
+        try await add(folder)
 
         try await app.hold("/甲" + endOfTheRefresh) { app.model.perform(.refresh) }
         app.model.open(try app.entry("乙").id)
@@ -175,7 +181,7 @@ import Testing
         try folder.image("a.png")
         try folder.image("b.png")
         try folder.makeLibrary(tags: ["地點|京都"], photos: ["a.png": ["地點|京都"]])
-        try await app.add(folder)
+        try await add(folder)
         await app.perform(.hideRestricted)
         #expect(Set(app.photos) == ["a.png", "b.png"])
 
@@ -199,7 +205,7 @@ import Testing
     func BROWSE_5_1_looksWhereTheFolderIsAfterARefresh(systemCanTell: Bool) async throws {
         try folder.makeLibrary()
         try folder.image("旅行/a.png")
-        try await app.add(folder)
+        try await add(folder)
         app.model.show(.folder("旅行"))
 
         try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
@@ -232,7 +238,7 @@ import Testing
         try folder.image("秘密/b.png")
         try folder.makeLibrary(
             tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["秘密/b.png": ["分級|限制級"]])
-        try await app.add(folder)
+        try await add(folder)
     }
 
     private func showsTheHiddenPhoto(_ log: ScreenLog) -> Bool {
@@ -293,7 +299,7 @@ import Testing
     @Test func BROWSE_32_1_offersToTryAgainOnceTheRefreshHasEnded() async throws {
         try folder.makeLibrary()
         try folder.image("a.png")
-        try await app.add(folder)
+        try await add(folder)
         try await app.openSettings()
         app.model.enterSettings { $0.folderRule = "{yyyy}" }
         try setWritable(false)
@@ -322,7 +328,7 @@ import Testing
     @Test func BROWSE_32_1_refreshesBeforeItSavesAgainWhereTheRefreshFailedToo() async throws {
         try folder.makeLibrary()
         try folder.image("a.png")
-        try await app.add(folder)
+        try await add(folder)
         try await app.openSettings()
         app.model.enterSettings { $0.folderRule = "{yyyy}" }
         try setWritable(false)

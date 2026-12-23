@@ -51,14 +51,12 @@ import Testing
     // MARK: What a person does
 
     /// Chooses a folder, agrees where the app asks, and waits for the photos.
-    func add(_ folder: TestFolder, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+    func add(_ folder: TestFolder) async throws {
         model.choose(folder.url)
         await model.finishWork()
-        if model.question != nil {
-            model.answer(agree: true)
-            await model.finishWork()
-        }
-        try #require(model.main == .photos, "the app does not show the library", sourceLocation: sourceLocation)
+        guard model.question != nil else { return }
+        model.answer(agree: true)
+        await model.finishWork()
     }
 
     /// Presses a library in the list, and waits for its photos.

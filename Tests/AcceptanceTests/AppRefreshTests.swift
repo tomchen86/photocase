@@ -19,7 +19,7 @@ import Testing
     @Test func BROWSE_22_1_showsWhatAnotherProgramAddsOnAMac() async throws {
         let app = try TestApp(.mac)
         try await app.add(folder)
-        #expect(app.photos == ["a.png"])
+        try #require(app.photos == ["a.png"])
 
         try otherProgram(in: folder.url, "cp a.png new.png")
 
@@ -158,6 +158,7 @@ import Testing
     @Test func BROWSE_26_1_startsAgainAfterAnotherProgramHeldAFile() async throws {
         let app = try TestApp()
         try await app.add(folder)
+        try #require(app.photos == ["a.png"])
         try folder.image("new.png", .blue)
         app.drive.fail(tagListFile, CocoaError(.fileLocking))
         let log = ScreenLog(app.model)

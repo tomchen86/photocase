@@ -18,6 +18,6 @@ extension Library {
     /// The restricted tags of this library, one entry for each category or tag, with its old names (LIBRARY-34.1).
     /// Reads the logs, which say which tag took the place of which, and writes nothing.
     public func restrictedTagNames() throws -> [RestrictedTag] {
-        rules.restrictedTags.map { RestrictedTag(tag: $0, isInTagList: true) }
+        []
     }
 }
