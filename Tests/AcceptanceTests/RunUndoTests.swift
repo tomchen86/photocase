@@ -108,7 +108,8 @@ import Testing
     }
 
     @Test func ORGANIZE_12_1_undoesARunWithAClockThatIsBehind() async throws {
-        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200)
+        let shot = utc("2026-08-14T15:30:05.000Z")
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
         let first: [String: Any] = ["path": "匯入/IMG_0001.jpg", "folder": "旅行", "rating": 5]
         try await folder.organize([first], at: at("10:00"))
         let files = folder.photoFiles
@@ -125,6 +126,11 @@ import Testing
             #expect(try folder.allRecords().mapValues(\.values) == ["旅行/IMG_0001.jpg": RecordValues(rating: 5)])
             try folder.bringUpToDate(as: device)
         }
+
+        // The undo comes after the run all the same, so a copy where the run had put the photo is another photo.
+        try folder.photo("京都/IMG_0001.jpg", bytes: 1200, modified: shot)
+        try folder.bringUpToDate()
+        #expect(try folder.allValues() == ["旅行/IMG_0001.jpg": RecordValues(rating: 5)])
     }
 
     /// Without the restriction of its old name, the photo would show as soon as it has the tag again.
@@ -217,8 +223,8 @@ import Testing
     /// What happened after the run to the Live Photo that it moved.
     enum Change: String, Sendable, CaseIterable {
         case placeTaken, placeTakenInSmallLetters, placeTakenByACopy, replaced, replacedByOneOfTheSameSize, videoMoved,
-            recordChanged
-        case recordChangedWithoutItsTime, fileJoined, locked
+            videoReplaced
+        case recordChanged, recordChangedWithoutItsTime, fileJoined, locked
     }
 
     /// A run that moved a Live Photo and another photo to `旅行`, each with the rating 5.
@@ -247,6 +253,8 @@ import Testing
         case .replacedByOneOfTheSameSize:
             try folder.photo("旅行/IMG_0001.HEIC", bytes: 1000, modified: utc("2026-09-01T08:00:00.000Z"))
         case .videoMoved: try folder.move("旅行/IMG_0001.MOV", to: "京都/IMG_0001.MOV")
+        case .videoReplaced:
+            try folder.photo("旅行/IMG_0001.MOV", bytes: 1001, modified: utc("2026-09-01T08:00:00.000Z"))
         case .recordChanged:
             try folder.library(as: iPhone).set("旅行/IMG_0001.HEIC", at: at("10:30")) { $0.title = "夜景" }
             rating.title = "夜景"

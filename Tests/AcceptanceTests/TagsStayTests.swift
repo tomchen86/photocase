@@ -71,6 +71,20 @@ import Testing
         try expect(RecordValues(title: "夜景", rating: 5), at: photo, at("12:00"))
     }
 
+    /// By its own clock the undo is earlier than what it undoes. It still comes after that.
+    @Test func RECORDS_39_1_keepsATagThatAnUndoGaveBackByAClockThatIsBehind() throws {
+        let iPad = device("iPad", id: "33333333-3333-4333-8333-333333333333")
+        let tablet = try folder.copyOfLibrary()
+        try folder.library().set(photo, at: at("09:00")) { $0.tags = [restricted] }
+        let change = try #require(try folder.library().set(photo, at: at("10:00")) { $0.tags = [] })
+        try folder.undo(change.id, at: at("09:58"), as: iPhone)
+        try tablet.library(as: iPad).set(photo, at: at("10:05")) { $0.rating = 4 }
+
+        try folder.take(iPad, from: tablet, tagFilesIn: ["匯入"])
+
+        try expect(RecordValues(tags: [restricted], rating: 4), at: photo, at("10:05"))
+    }
+
     /// The newest change knew of the tag, so that it is not there means that somebody took it out.
     @Test func RECORDS_39_1_leavesATagOutThatSomebodyTookOutOfTheTagFile() throws {
         try folder.library().set(photo, at: at("09:00")) { $0.tags = [restricted] }

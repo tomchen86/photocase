@@ -796,4 +796,20 @@ import Testing
         #expect(try folder.allRecords() == ["旅行/清水寺.jpg": rated("清水寺.jpg", 5, changed: at("10:00"))])
         #expect(report == UpToDateReport())
     }
+
+    /// The last place that the logs name for it comes first. The copy is at the one that they named first.
+    @Test func RECORDS_23_3_followsAPhotoBackToWhereAnEarlierRunPutIt() async throws {
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
+        try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 4 }
+        try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行"]], at: at("10:00"))
+        try folder.move("旅行/IMG_0001.jpg", to: "海邊/IMG_0001.jpg")
+        try await folder.organize([["path": "海邊/IMG_0001.jpg", "folder": "京都"]], at: at("11:00"))
+        try folder.move("京都/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
+
+        for _ in 1...2 {
+            try folder.bringUpToDate()
+            #expect(try folder.allValues() == ["旅行/IMG_0001.jpg": RecordValues(rating: 4)])
+        }
+    }
 }

@@ -185,6 +185,33 @@ import Testing
         #expect(folder.writtenRecords().isEmpty)
     }
 
+    /// Each folder gets one record and loses the other. Whichever is written first, no write may take the only record of a photo.
+    @Test(arguments: ["京都", "旅行"])
+    func RECORDS_23_3_keepsBothRecordsOfPhotosThatExchangedTheirFolders(locked: String) throws {
+        let shot = utc("2026-08-14T15:30:05.000Z")
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: shot)
+        try folder.photo("京都/IMG_0002.jpg", bytes: 900, modified: shot)
+        for (place, name, size, rating) in [("京都", "IMG_0001.jpg", 1200, 4), ("旅行", "IMG_0002.jpg", 900, 2)] {
+            let values: [String: Any] = [
+                "photo": "\(place)/\(name)/\(size)/2026-08-14T15:30:05.000Z", "modified": stamp(shot), "rating": rating,
+            ]
+            try folder.writeTagFile(in: place, [written(name, size: size, changed: at("09:00"), values)])
+        }
+        var library = try folder.library(as: macBook)
+
+        try folder.withPermissions(0o555, on: locked) {
+            #expect(throws: (any Error).self) { try library.bringUpToDate() }
+        }
+        #expect(number(folder.writtenRecord("京都/IMG_0001.jpg"), "rating") == 4)
+        #expect(number(folder.writtenRecord("旅行/IMG_0002.jpg"), "rating") == 2)
+
+        try library.bringUpToDate()
+        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 4))
+        #expect(try library.values(of: "京都/IMG_0002.jpg") == RecordValues(rating: 2))
+        #expect(folder.writtenRecords(in: "旅行").count == 1)
+        #expect(folder.writtenRecords(in: "京都").count == 1)
+    }
+
     /// The files came before the tag files, and a first record says less than what somebody recorded.
     @Test func RECORDS_23_3_followsAPhotoWhoseFirstRecordWasReadBeforeItsOwnCame() throws {
         let shot = utc("2026-08-14T15:30:05.000Z")

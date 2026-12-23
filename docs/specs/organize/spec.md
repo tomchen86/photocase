@@ -317,7 +317,7 @@ IF, at an item's turn, its record has neither the values and the time that it ha
 
 #### Scenario: a photo that is gone, or changed
 
-- **WHEN** a plan moves `IMG_0001.jpg`, `IMG_0002.jpg`, and `IMG_0003.jpg` to `旅行` and gives each the rating 5, and once the run has begun, `IMG_0002.jpg` is removed, is replaced by a file of another size, gets another modification time, or gets an `IMG_0002.mov` beside it
+- **WHEN** a plan moves `IMG_0001.jpg`, `IMG_0002.jpg`, and `IMG_0003.jpg` to `旅行` and gives each the rating 5, and once the run has begun, `IMG_0002.jpg` is removed, is replaced by a file of another size, gets another modification time, gets an `IMG_0002.mov` beside it, or has had one that gets another modification time
 - **THEN** the other two photos are in `旅行` with the rating 5
 - **AND** `旅行` holds no `IMG_0002.jpg`, what is at its old place is as the other program left it, and the core reports `IMG_0002.jpg`
 
@@ -464,6 +464,7 @@ WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichev
 
 - **WHEN** a run of the `MacBook` at 10:00 moved `匯入/IMG_0001.jpg` to `旅行` with the rating 5, one at 10:02 moved it on to `京都` with the rating 3, and the `iPhone` undoes the second at 09:59 by its own clock
 - **THEN** the photo is in `旅行` with the rating 5, no tag file holds another record, and `京都` is gone, also once the library is brought up to date
+- **AND** a copy of the photo that then comes to `京都` has no record
 
 #### Scenario: an undo is undone
 
@@ -490,6 +491,7 @@ IF a file that a run moved is neither where the run put it nor back where the ru
 | another photo, or a copy of the same one, came to the library's folder as `IMG_0001.HEIC`, or another file as `img_0001.mov` | the first item stays in `旅行` with the rating 5 |
 | `旅行/IMG_0001.HEIC` was replaced by a file of another size, or by one of the same size with another modification time | the first item stays |
 | `旅行/IMG_0001.MOV` was moved to `京都` | the first item stays, and the `.MOV` is still in `京都` |
+| `旅行/IMG_0001.MOV` was replaced by a file of the same size with another modification time | the first item stays |
 | `旅行/IMG_0001.HEIC` got the title `夜景`, in the app, or in the tag file from another program that left the time of the record as it was | the first item stays, with that title and the rating 5 |
 | another program put `IMG_0001.xmp` beside them in `旅行` | the first item stays, all three files |
 | `旅行/IMG_0001.MOV` is locked in Finder | the first item stays |

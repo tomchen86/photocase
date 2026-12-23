@@ -55,13 +55,16 @@ import Testing
     // MARK: - What another program did
 
     enum Change: String, Sendable, CaseIterable {
-        case removed, replaced, touched, joined
+        case removed, replaced, touched, joined, videoTouched
     }
 
     @Test(arguments: Change.allCases, [true, false])
     func ORGANIZE_9_1_leavesAPhotoThatChanged(change: Change, beforeTheLog: Bool) async throws {
         for (index, name) in ["IMG_0001.jpg", "IMG_0002.jpg", "IMG_0003.jpg"].enumerated() {
             try folder.photo(name, bytes: 1000 + index, modified: utc("2026-08-14T15:30:05.000Z"))
+        }
+        if change == .videoTouched {
+            try folder.photo("IMG_0002.mov", bytes: 66, modified: utc("2026-08-14T15:30:05.000Z"))
         }
         let folder = folder
         let other = Meanwhile(before: { beforeTheLog ? $0 == .log : $0.moves("IMG_0001.jpg") }) {
@@ -70,6 +73,7 @@ import Testing
             case .replaced: try folder.photo("IMG_0002.jpg", bytes: 77, modified: utc("2026-08-14T15:30:05.000Z"))
             case .touched: try folder.setModified("IMG_0002.jpg", utc("2026-09-01T08:00:00.000Z"))
             case .joined: try folder.photo("IMG_0002.mov", bytes: 66)
+            case .videoTouched: try folder.setModified("IMG_0002.mov", utc("2026-09-01T08:00:00.000Z"))
             }
         }
 
@@ -82,7 +86,7 @@ import Testing
         case .removed: expected["IMG_0002.jpg"] = nil
         case .replaced: expected["IMG_0002.jpg"] = 77
         case .touched: break
-        case .joined: expected["IMG_0002.mov"] = 66
+        case .joined, .videoTouched: expected["IMG_0002.mov"] = 66
         }
         #expect(folder.photoFiles.mapValues(\.bytes.count) == expected)
         for _ in 1...2 {

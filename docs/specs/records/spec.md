@@ -833,6 +833,17 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 - **THEN** the core reports that this failed, and `_photocase.json` in the library's folder still holds the record
 - **AND** once `旅行` can be written again and the library is brought up to date, the record of `旅行/IMG_0001.jpg` has the rating 4
 
+#### Scenario: two photos that exchanged their folders, and a tag file that cannot be written
+
+- **WHEN** `京都/IMG_0001.jpg`, of 1,200 bytes and with the rating 4, was moved to `旅行`, and `旅行/IMG_0002.jpg`, of 900 bytes and with the rating 2, to `京都`, nothing can be written in one of the two folders, and the library is brought up to date
+- **THEN** the core reports that this failed, and each of the two records is still in its old tag file
+- **AND** once that folder can be written again and the library is brought up to date, each photo has its own rating, and each tag file holds one record
+
+#### Scenario: a record that another program wrote at the photo's new place
+
+- **WHEN** `匯入/IMG_0001.jpg` is moved to `旅行` in Finder, where another program writes a record for it with the title `清水寺`, the time 09:30, and no `photo`, the `iPhone`, which has not heard of this, gives `匯入/IMG_0001.jpg` the tag `分級|限制級` at 10:00, both have synced since, and the library is brought up to date
+- **THEN** the record of `旅行/IMG_0001.jpg` has that tag and the time 10:00, and the tag file of `匯入` holds none
+
 #### Scenario: the file elsewhere already has a record with a time
 
 - **WHEN** the record of `IMG_0001.jpg` in the library's folder states the `size` 1200, that file is missing, and `旅行/IMG_0001.jpg`, of 1,200 bytes, has the record with the rating 5, changed at 08:00
@@ -853,6 +864,16 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 - **WHEN** `匯入` holds `DSC00001.ARW`, `DSC00002.ARW`, and `DSC00003.ARW`, all of 1,200 bytes and last modified in the same second, with the ratings 1, 2, and 3, all three are moved to `旅行` in Finder, and the library is brought up to date
 - **THEN** each has its rating there, and the tag file of `匯入` holds no record
 
+#### Scenario: photos that are a second apart
+
+- **WHEN** three photos of 1,400 bytes in `匯入`, each last modified a second after the one before, have the ratings 1, 2, and 3, all three get other names and are moved to `旅行` in Finder, and the library is brought up to date
+- **THEN** each has its own rating there
+
+#### Scenario: photos of one second that a run renamed
+
+- **WHEN** `甲/DSC00001.ARW` and `乙/DSC00001.ARW`, both of 1,400 bytes and last modified in the same second, have the ratings 1 and 2, a run moves both to `旅行`, where the second becomes `DSC00001 (2).ARW`, both are then moved to `京都` in Finder, and the library is brought up to date
+- **THEN** `京都/DSC00001.ARW` has the rating 1, and `京都/DSC00001 (2).ARW` the rating 2
+
 #### Scenario: a photo that is moved away, changed, and moved back
 
 - **WHEN** `匯入/IMG_0001.jpg`, which has the rating 4, is moved to `旅行` in Finder, gets the tag `分級|限制級` there, is moved back, the cloud drive drops the tag file of `旅行`, and the library is brought up to date
@@ -860,7 +881,7 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 
 #### Scenario: a photo that another program changes, and that is then moved
 
-- **WHEN** `匯入/IMG_0001.jpg`, a file of 1,200 bytes, gets the tag `分級|限制級` at 09:00, another program changes the file, so that it has 1,500 bytes and is modified later, or is only modified later, the library is brought up to date, the photo is moved to `旅行` in Finder, and the library is brought up to date again
+- **WHEN** `匯入/IMG_0001.jpg`, a file of 1,200 bytes, gets the tag `分級|限制級` at 09:00, another program changes the file, so that it has 1,500 bytes, with a later modification time or with its old one, or is only modified later, the library is brought up to date, the photo is moved to `旅行` in Finder, and the library is brought up to date again
 - **THEN** after the first time its record states the size and the `modified` of the file as it is now, and still the time 09:00 and the same `photo`
 - **AND** after the second time the record of `旅行/IMG_0001.jpg` has the tag
 
@@ -1034,6 +1055,11 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 - **WHEN** a run moved `IMG_0001.jpg` to `旅行` with the rating 5, the file is renamed to `清水寺.jpg` in Finder, `旅行` holds another photo of that size with another modification time and without a record, and the library is brought up to date
 - **THEN** the record of `旅行/清水寺.jpg` has the rating 5
 
+#### Scenario: a photo that comes back to where an earlier run put it
+
+- **WHEN** a run moves `匯入/IMG_0001.jpg`, which has the rating 4, to `旅行`, it is moved to `海邊` in Finder, a run moves it on to `京都`, it is moved to `旅行` again in Finder, the same photo is copied from the card to `匯入` again, and the library is brought up to date
+- **THEN** `旅行/IMG_0001.jpg` has the rating 4, and `匯入/IMG_0001.jpg` has no record
+
 #### Scenario: two devices that each run one photo
 
 - **WHEN** the `MacBook` moves `匯入/IMG_0001.jpg` at 10:00 to `旅行` with the rating 5, the `iPhone`, which has not heard of this, moves it at 10:05 to `京都` with the tag `分級|限制級`, the cloud drive keeps the photo in `旅行`, or in `京都`, and brings everything else to both, and the library is brought up to date
@@ -1090,6 +1116,11 @@ IF a photo that a record states is missing, and one file or more count for it in
 
 - **WHEN** the record of `IMG_0001.jpg` in the library's folder states the `size` 1200, that file is missing, and `旅行/IMG_0001.jpg` and `備份/IMG_0001.jpg` are both 1,200 bytes and have no records
 - **THEN** the record stays where it is, and the core reports it with both files
+
+#### Scenario: two files, and a third that has a record of its own
+
+- **WHEN** the record of `匯入/IMG_0001.jpg`, which states a `modified`, has the tag `分級|限制級`, that file is missing, and `旅行` holds three files of its size and modification time, `a.jpg` with a record of its own, and `b.jpg` and `c.jpg` without one
+- **THEN** all records stay as they are, neither `b.jpg` nor `c.jpg` has one, and the core reports `匯入/IMG_0001.jpg` with these two
 
 #### Scenario: a file in the record's folder and a file elsewhere
 
@@ -1532,6 +1563,11 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 - **WHEN** a photo got the tag `分級|限制級` at 09:55 and the rating 5 at 10:00 from two devices, as in the first scenario, somebody then takes the tag off at 11:00, and the library is brought up to date, once and again
 - **THEN** the record has the rating 5 and no tag
 - **AND** when it then gets the title `夜景` at 12:00, it still has no tag
+
+#### Scenario: a tag that an undo gave back by a clock that is behind
+
+- **WHEN** a photo got the tag `分級|限制級` at 09:00, the `MacBook` takes it off at 10:00, the `iPhone`, whose clock is behind, undoes this at 09:58, another device, which has heard of none of this, gives the photo the rating 4 at 10:05, all have synced since, and the library is brought up to date
+- **THEN** the record has the tag, the rating 4, and the time 10:05
 
 #### Scenario: a tag that somebody takes out of the tag file
 

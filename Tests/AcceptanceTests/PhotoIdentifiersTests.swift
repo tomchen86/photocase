@@ -124,6 +124,36 @@ import Testing
         #expect(folder.writtenRecords(in: "匯入").isEmpty)
     }
 
+    /// Two seconds either way are the same time, but only where no file has the very time.
+    @Test func RECORDS_23_3_followsPhotosThatAreASecondApart() throws {
+        for number in 1...3 {
+            let photo = "匯入/DSC0000\(number).ARW"
+            try folder.photo(photo, bytes: 1400, modified: shot + Double(number))
+            try folder.library().set(PhotoPath(photo), at: at("09:00")) { $0.rating = number }
+        }
+        for (number, name) in zip(1..., ["海邊", "夕陽", "晚餐"]) {
+            try folder.move("匯入/DSC0000\(number).ARW", to: "旅行/\(name).ARW")
+        }
+
+        try expect([
+            "旅行/海邊.ARW": RecordValues(rating: 1), "旅行/夕陽.ARW": RecordValues(rating: 2),
+            "旅行/晚餐.ARW": RecordValues(rating: 3),
+        ])
+    }
+
+    /// They go by the names that they had last, not by those that they had first, which are the same.
+    @Test func RECORDS_23_3_followsPhotosOfOneSecondByTheNamesThatARunGaveThem() async throws {
+        for (rating, place) in zip(1..., ["甲", "乙"]) {
+            try folder.photo("\(place)/DSC00001.ARW", bytes: 1400, modified: shot)
+            try folder.library().set(PhotoPath("\(place)/DSC00001.ARW"), at: at("09:00")) { $0.rating = rating }
+        }
+        try await folder.organize(
+            [["path": "甲/DSC00001.ARW", "folder": "旅行"], ["path": "乙/DSC00001.ARW", "folder": "旅行"]], at: at("10:00"))
+        for name in ["DSC00001.ARW", "DSC00001 (2).ARW"] { try folder.move("旅行/" + name, to: "京都/" + name) }
+
+        try expect(["京都/DSC00001.ARW": RecordValues(rating: 1), "京都/DSC00001 (2).ARW": RecordValues(rating: 2)])
+    }
+
     @Test func RECORDS_23_3_keepsTheNewestValuesOfAPhotoThatComesBack() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 4 }
         try folder.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
@@ -166,17 +196,46 @@ import Testing
         try expect([stated == "same" ? "匯入/IMG_0001.jpg" : "IMG_0009.jpg": RecordValues(rating: 4)])
     }
 
+    /// Nobody can say which of the two it is. The third is another photo, and its record is its own.
+    @Test func RECORDS_25_3_givesNoOtherPhotoARecordThatTwoFilesCouldTake() throws {
+        try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        try folder.remove("匯入/IMG_0001.jpg")
+        for name in ["a.jpg", "b.jpg", "c.jpg"] { try folder.photo("旅行/" + name, bytes: 1200, modified: shot) }
+        try folder.library().set("旅行/a.jpg", at: at("09:30")) { $0.rating = 3 }
+
+        let report = try folder.bringUpToDate()
+
+        #expect(report.notMoved.map(\.record) == ["匯入/IMG_0001.jpg"])
+        #expect(Set(report.notMoved.first?.couldTake ?? []) == ["旅行/b.jpg", "旅行/c.jpg"])
+        try expect(["匯入/IMG_0001.jpg": RecordValues(tags: [restricted]), "旅行/a.jpg": RecordValues(rating: 3)])
+    }
+
     // MARK: - Photos that another program changes
 
-    /// What is private stays so, also when the photo is moved later.
-    @Test(arguments: [1500, 1200])
-    func RECORDS_23_3_followsAPhotoThatAnotherProgramHasChanged(bytes: Int) throws {
+    /// Another program's record states no identifier. It is about the file there, and that is the photo that the phone made private.
+    @Test func RECORDS_23_3_knowsThePhotoOfARecordThatAnotherProgramWrote() throws {
+        let phone = try folder.copyOfLibrary()
+        try folder.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
+        try folder.writeTagFile(
+            in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:30"), ["title": "清水寺"])])
+        try phone.library(as: iPhone).set("匯入/IMG_0001.jpg", at: at("10:00")) { $0.tags = [restricted] }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+
+        try expect(["旅行/IMG_0001.jpg": RecordValues(tags: [restricted])])
+        #expect(folder.writtenRecord("旅行/IMG_0001.jpg")?["changed"] as? String == stamp(at("10:00")))
+    }
+
+    /// What is private stays so, also when the photo is moved later. Some programs leave a file its modification time.
+    @Test(arguments: [(1500, true), (1200, true), (1500, false)])
+    func RECORDS_23_3_followsAPhotoThatAnotherProgramHasChanged(bytes: Int, isLater: Bool) throws {
+        let modified = isLater ? another : shot
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
-        try folder.photo("匯入/IMG_0001.jpg", bytes: bytes, modified: another)
+        try folder.photo("匯入/IMG_0001.jpg", bytes: bytes, modified: modified)
         try expect(["匯入/IMG_0001.jpg": RecordValues(tags: [restricted])])
         let record = folder.writtenRecord("匯入/IMG_0001.jpg")
         #expect(record?["size"] as? Int == bytes)
-        #expect(record?["modified"] as? String == stamp(another))
+        #expect(record?["modified"] as? String == stamp(modified))
         #expect(record?["photo"] as? String == first)
         #expect(record?["changed"] as? String == stamp(at("09:00")))
 
