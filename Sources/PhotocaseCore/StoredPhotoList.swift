@@ -121,6 +121,7 @@ extension StoredPhotoList {
             guard PhotoPath.isFolder(folder.path), names.count == folder.files.count,
                 names.allSatisfy({ !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("/") && !$0.contains("\0") }),
                 folder.items.allSatisfy({ PhotoFormat(filename: $0.main) != nil && names.isSuperset(of: $0.files) }),
+                folder.items.allSatisfy({ (0...5).contains($0.record?.rating ?? 0) }),
                 folder.files.allSatisfy({ $0.known?.taken == nil || $0.known?.dateTaken != nil })
             else { throw UnexpectedContent() }
         }
@@ -255,12 +256,17 @@ extension LocalTime {
             bytes[13] == 58, bytes[16] == 58,
             let year = number(0..<4), let month = number(5..<7), let day = number(8..<10),
             let hour = number(11..<13), let minute = number(14..<16), let second = number(17..<19),
-            year > 0, (1...12).contains(month), hour < 24, minute < 60, second < 60
+            year > 0, let days = Self.days(in: month, of: year), (1...days).contains(day), hour < 24, minute < 60,
+            second < 60
         else { return nil }
-        let isLeapYear = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
-        let days = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
-        guard (1...days).contains(day) else { return nil }
         self.init(year: year, month: month, day: day, hour: hour, minute: minute, second: second)
+    }
+
+    /// How many days a month has. Nil where there is no such month.
+    static func days(in month: Int, of year: Int) -> Int? {
+        guard (1...12).contains(month) else { return nil }
+        let isLeapYear = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+        return [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
     }
 
     /// The time as `2026-08-14T23:30:05`.

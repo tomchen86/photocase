@@ -13,15 +13,7 @@ public struct PhotoList: Equatable, Sendable {
     public var unfiled: [PhotoItem] { items.filter { $0.photo.folder.isEmpty } }
 
     /// The items without tags, by the main file's record. One whose record is not known is not among them.
-    public var untagged: [PhotoItem] {
-        items.filter { item in
-            switch item.record {
-            case .none: true
-            case .values(let values): values.tags.isEmpty
-            case .unreadable: false
-            }
-        }
-    }
+    public var untagged: [PhotoItem] { items.filter(\.isUntagged) }
 
     /// The library's folder, with the folders that hold items inside it.
     public var folders: FolderCount {
@@ -133,6 +125,15 @@ public struct PhotoItem: Equatable, Sendable {
         self.playback = playback
         self.record = record
         self.otherTags = otherTags
+    }
+
+    /// Whether the main file's record has no tags. Not where the record is not known.
+    var isUntagged: Bool {
+        switch record {
+        case .none: true
+        case .values(let values): values.tags.isEmpty
+        case .unreadable: false
+        }
     }
 }
 

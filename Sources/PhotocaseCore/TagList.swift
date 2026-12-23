@@ -766,11 +766,23 @@ enum Names {
         if let key = cache.value(for: name) {
             return key
         }
-        let halfWidth = name.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? name
-        let lowerCase = halfWidth.lowercased()
-        let key = lowerCase.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? lowerCase
+        let key =
+            if name.count > 1 {
+                // Each character by itself: the system simplifies one by those beside it, such as `髮` in `銀髮`.
+                name.map { self.key(String($0)) }.joined()
+            } else {
+                keyOfCharacter(name)
+            }
         cache.store(key, for: name)
         return key
+    }
+
+    private static func keyOfCharacter(_ character: String) -> String {
+        // As one scalar where there is one: the system changes `が` in two scalars, and not in one.
+        let composed = character.precomposedStringWithCanonicalMapping
+        let halfWidth = composed.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? composed
+        let lowerCase = halfWidth.lowercased()
+        return lowerCase.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? lowerCase
     }
 
     static func keys(_ names: [String]) -> [String] {
