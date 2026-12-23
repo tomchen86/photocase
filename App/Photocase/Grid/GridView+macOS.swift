@@ -11,7 +11,7 @@
         let index: Int
         @Environment(\.dynamicTypeSize) private var typeSize
 
-        func makeCoordinator() -> GridController { GridController(model: model, thumbnails: .shared) }
+        func makeCoordinator() -> GridController { GridController(model: model) }
 
         func makeNSView(context: Context) -> NSScrollView {
             let scroller = GridScroller(context.coordinator)
@@ -222,7 +222,7 @@
     }
 
     private final class PhotoView: NSView {
-        let face = PhotoFace(thumbnails: .shared)
+        let face = PhotoFace()
         var press: () -> Void = {}
 
         init() {

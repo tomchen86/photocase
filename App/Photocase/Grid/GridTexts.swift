@@ -49,7 +49,6 @@ struct GridNote: View {
 /// A folder, a category, or a tag above the photos, with its newest photo.
 struct PlaceTile: View {
     let model: AppModel
-    let thumbnails: Thumbnails
     let row: PlaceRow
     @State private var read: (file: URL, image: CGImage)?
 
@@ -83,14 +82,14 @@ struct PlaceTile: View {
         .contextMenu { PlaceMenu(model: model, place: row.place) }
         .help(Text(verbatim: row.help))
         .task(id: file) {
-            guard let file, let image = await thumbnails.image(file) else { return }
+            guard let file, let image = await Thumbnails.shared.image(file) else { return }
             read = (file, image)
         }
     }
 
     private func picture(_ file: URL?) -> some View {
         Rectangle().fill(.quaternary).aspectRatio(1, contentMode: .fit).overlay {
-            if let file, let image = read?.file == file ? read?.image : thumbnails.known(file) {
+            if let file, let image = read?.file == file ? read?.image : Thumbnails.shared.known(file) {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()
             } else {
                 Image(systemName: row.symbol).font(.largeTitle).foregroundStyle(.secondary)

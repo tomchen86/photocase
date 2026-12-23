@@ -11,7 +11,7 @@
         let index: Int
         @Environment(\.dynamicTypeSize) private var typeSize
 
-        func makeCoordinator() -> GridController { GridController(model: model, thumbnails: .shared) }
+        func makeCoordinator() -> GridController { GridController(model: model) }
         func makeUIView(context: Context) -> GridView { context.coordinator.view }
         func updateUIView(_ view: GridView, context: Context) {
             context.coordinator.update(index, typeSize)
@@ -22,6 +22,8 @@
     /// The system's collection view, with what the grid needs of it.
     final class GridView: UICollectionView {
         private unowned let controller: GridController
+        /// The system draws it above everything else for as long as its menu is open.
+        fileprivate(set) var photoOfMenu: PhotoPath?
 
         init(_ controller: GridController) {
             self.controller = controller
@@ -87,6 +89,11 @@
             if !isRunning { refreshControl?.endRefreshing() }
         }
 
+        func closeMenu() {
+            contextMenuInteraction?.dismissMenu()
+            photoOfMenu = nil
+        }
+
         // MARK: Fingers and keys
 
         @objc private func pinch(_ fingers: UIPinchGestureRecognizer) {
@@ -141,7 +148,7 @@
         {
             let isPhoto = isPhoto(place)
             let cell = collectionView.dequeueReusableCell(withReuseIdentifier: isPhoto ? "photo" : "place", for: place)
-            if let cell = cell as? PhotoCell { cell.show(place, self) }
+            if let cell = cell as? PhotoCell { show(place, in: cell.face) }
             if let cell = cell as? HostingCell { cell.show(tile(at: place)) }
             return cell
         }
@@ -160,13 +167,13 @@
         func collectionView(
             _ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt place: IndexPath
         ) {
-            (cell as? PhotoCell)?.show(place, self)
+            if let cell = cell as? PhotoCell { show(place, in: cell.face) }
         }
 
         func collectionView(
             _ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt place: IndexPath
         ) {
-            (cell as? PhotoCell)?.face?.rest()
+            (cell as? PhotoCell)?.face.rest()
         }
 
         func collectionView(_ collectionView: UICollectionView, didSelectItemAt place: IndexPath) {
@@ -184,6 +191,7 @@
             guard let place = places.first, let photo = photo(at: place) else { return nil }
             let items = model.menu(on: photo)
             guard !items.isEmpty else { return nil }
+            view.photoOfMenu = photo
             return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
                 UIMenu(
                     children: items.map { item in
@@ -211,30 +219,28 @@
     }
 
     private final class PhotoCell: UICollectionViewCell {
-        private(set) var face: PhotoFace!
+        let face = PhotoFace()
 
-        func show(_ place: IndexPath, _ controller: GridController) {
-            if face == nil {
-                face = PhotoFace(thumbnails: controller.thumbnails)
-                contentView.layer.addSublayer(face.layer)
-                face.layOut(in: bounds.size)
-                isAccessibilityElement = true
-            }
-            controller.show(place, in: face)
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            contentView.layer.addSublayer(face.layer)
+            isAccessibilityElement = true
         }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            face?.layOut(in: bounds.size)
+            face.layOut(in: bounds.size)
         }
 
         override var accessibilityLabel: String? {
-            get { face?.cell?.name }
+            get { face.cell?.name }
             set {}
         }
 
         override var accessibilityTraits: UIAccessibilityTraits {
-            get { face?.isSelected == true ? [.image, .selected] : .image }
+            get { face.isSelected ? [.image, .selected] : .image }
             set {}
         }
     }

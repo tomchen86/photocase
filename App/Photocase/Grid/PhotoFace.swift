@@ -9,7 +9,6 @@ import SwiftUI
     private let picture = StillLayer()
     private let symbol = StillLayer()
     private let badge = StillLayer()
-    private let thumbnails: Thumbnails
 
     private(set) var photo: PhotoPath?
     private(set) var cell: Cell?
@@ -21,8 +20,7 @@ import SwiftUI
     private var loading: Task<Void, Never>?
     private var playing: Task<Void, Never>?
 
-    init(thumbnails: Thumbnails) {
-        self.thumbnails = thumbnails
+    init() {
         picture.masksToBounds = true
         [picture, symbol, badge].forEach(layer.addSublayer)
     }
@@ -92,10 +90,10 @@ import SwiftUI
 
     private func load(_ file: URL?) {
         stop()
-        show(thumbnail: file.flatMap(thumbnails.known))
+        show(thumbnail: file.flatMap(Thumbnails.shared.known))
         guard let file, thumbnail == nil else { return }
-        loading = Task { [weak self, thumbnails] in
-            let image = await thumbnails.image(file)
+        loading = Task { [weak self] in
+            let image = await Thumbnails.shared.image(file)
             guard !Task.isCancelled else { return }
             self?.show(thumbnail: image)
         }

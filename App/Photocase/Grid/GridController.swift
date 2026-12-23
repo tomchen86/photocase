@@ -6,7 +6,6 @@ import SwiftUI
 /// What only one of the systems has is in `GridView`.
 @MainActor final class GridController: NSObject {
     let model: AppModel
-    let thumbnails: Thumbnails
     let placing = GridPlacing()
     private(set) lazy var view = GridView(self)
 
@@ -31,8 +30,8 @@ import SwiftUI
     }
     private var ghost: Ghost?
 
-    init(model: AppModel, thumbnails: Thumbnails) {
-        (self.model, self.thumbnails) = (model, thumbnails)
+    init(model: AppModel) {
+        self.model = model
         super.init()
         placing.visible = { [unowned self] in (view.top, view.top + view.insets.top) }
     }
@@ -98,6 +97,9 @@ import SwiftUI
     private func showCells() {
         for (place, face) in view.faces { show(place, in: face) }
         if let ghost, !ghost.photos.allSatisfy({ model.cell(of: $0) != nil }) { removeGhost() }
+        #if os(iOS)
+            if let photo = view.photoOfMenu, model.cell(of: photo) == nil { view.closeMenu() }
+        #endif
     }
 
     func show(_ place: IndexPath, in face: PhotoFace) {
@@ -137,7 +139,7 @@ import SwiftUI
     func tile(at place: IndexPath) -> some View {
         Magnified(magnification: magnification, size: planned(place).size) {
             if case .places(_, let rows) = parts[place.section] {
-                PlaceTile(model: model, thumbnails: thumbnails, row: rows[place.item])
+                PlaceTile(model: model, row: rows[place.item])
             }
         }
     }
