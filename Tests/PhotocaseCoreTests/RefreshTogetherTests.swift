@@ -117,7 +117,7 @@ import Testing
             try app.save(tagList)
         }
         #expect(tags == [change == .renamed ? "分級|R18" : "限制級"])
-        #expect(library.rules.restrictedTags == tags)
+        #expect(library.rules.restrictedTags == [Self.old] + tags)
         #expect(library.rules == (try Library.open(root).rules))
         #expect(library.tagList.root == (try Library.open(root).tagList.root))
     }
@@ -161,7 +161,7 @@ import Testing
             try Data("{".utf8).write(to: settings)
         }
         #expect(tags == ["分級|R18"])
-        #expect(Set(library.rules.restrictedTags) == ["人物|家人", "分級|R18"])
+        #expect(Set(library.rules.restrictedTags) == [Self.old, "人物|家人", "分級|R18"])
         #expect(library.rules.folderRule == "{yyyy}")
     }
 
@@ -224,6 +224,169 @@ import Testing
         }
         #expect(tags == [Self.old])
         #expect(Set(refreshed.rules.restrictedTags) == [Self.old, "分級|R18"])
+    }
+
+    /// A device that knows of no restriction renamed the tag. Its log and the tag file arrive once the photo was read.
+    @Test func knowsTheOtherNameOfATagThatAnotherDeviceRenamedMeanwhile() async throws {
+        let app = try library(restricting: [Self.old])
+        let own = file("_photocase/logs/\(try #require(app.device).id)")
+        let (settings, aside) = (file(Library.settingsFile), file("_photocase/aside"))
+        let (tags, library) = try await refreshed { [root] in
+            let held = try Data(contentsOf: settings)
+            try Data("{}".utf8).write(to: settings)
+            try FileManager.default.moveItem(at: own, to: aside)
+            var phone = try Library.open(root, as: Device(id: UUID().uuidString.lowercased(), name: "iPhone"))
+            var tagList = phone.tagList
+            _ = try tagList.rename(Self.old, to: "R18")
+            try phone.save(tagList)
+            try held.write(to: settings)
+            try FileManager.default.moveItem(at: aside, to: own)
+        }
+        #expect(tags == ["分級|R18"])
+        #expect(library.rules.restrictedTags == [Self.old, "分級|R18"])
+    }
+
+    enum Arrival: CaseIterable { case before, withTheLog, later }
+
+    /// Two other devices renamed the tag, one after the other, the second with a clock that is behind. A person took
+    /// its old names off there. The logs arrive while the refresh runs, before or after the library is brought up to
+    /// date, and the tag file does not yet.
+    @Test(arguments: [0, 1], Arrival.allCases)
+    func keepsTheOldNameThatAnotherDeviceTookOffWhileARecordHasIt(after done: Int, settings: Arrival) async throws {
+        try library(restricting: [Self.old])
+        let (settingsFile, tagFile) = (file(Library.settingsFile), file(TagFile.name))
+        let before = (settings: try Data(contentsOf: settingsFile), tags: try Data(contentsOf: tagFile))
+        let renames: [(id: String, from: TagPath, to: String, clock: Double)] = [
+            ("22222222-2222-4222-8222-222222222222", Self.old, "R18", 0),
+            ("11111111-1111-4111-8111-111111111111", "分級|R18", "成人", -7200),
+        ]
+        try FileManager.default.createDirectory(at: file("_photocase/aside"), withIntermediateDirectories: true)
+        let logs = renames.map { (file("_photocase/logs/\($0.id)"), aside: file("_photocase/aside/\($0.id)")) }
+        for rename in renames {
+            var other = try Library.open(root, as: Device(id: rename.id, name: "other"))
+            var tagList = other.tagList
+            _ = try tagList.rename(rename.from, to: rename.to)
+            try other.save(tagList, at: Date().addingTimeInterval(rename.clock))
+            guard rename.to == "成人" else { continue }
+            var rules = other.rules
+            rules.restrictedTags = ["分級|成人"]
+            try other.save(rules, at: Date().addingTimeInterval(rename.clock))
+        }
+
+        let after = try Data(contentsOf: settingsFile)
+        for (log, aside) in logs { try FileManager.default.moveItem(at: log, to: aside) }
+        if settings != .before { try before.settings.write(to: settingsFile) }
+        try before.tags.write(to: tagFile)
+        let (tags, library) = try await refreshed(after: done) {
+            if settings == .withTheLog { try after.write(to: settingsFile) }
+            for (log, aside) in logs { try FileManager.default.moveItem(at: aside, to: log) }
+        }
+        #expect(tags == [Self.old])
+        #expect(Set(library.rules.restrictedTags) == [Self.old, "分級|成人"])
+        let (next, last) = try await refreshed {}
+        #expect(next == ["分級|成人"])
+        #expect(last.rules.restrictedTags == next)
+    }
+
+    /// Both before the refresh, whose rule for the old name is only for what comes while it runs.
+    @Test func doesNotRestrictAnOldNameThatAPersonTookOffAndGaveAPhotoAgain() async throws {
+        var app = try library(restricting: [Self.old])
+        var tagList = app.tagList
+        _ = try tagList.rename(Self.old, to: "R18")
+        try app.save(tagList)
+        var rules = app.rules
+        rules.restrictedTags = ["分級|R18"]
+        try app.save(rules)
+        try app.change(["a.jpg"]) { $1.tags = [Self.old] }
+        let (tags, library) = try await refreshed {}
+        #expect(tags == [Self.old])
+        #expect(library.rules.restrictedTags == ["分級|R18"])
+    }
+
+    /// Keeps another version of the tag list, which an update joins before it comes to the settings.
+    private struct WithoutSettings: CloudDrive {
+        func isDownloaded(_ file: URL) -> Bool { file.lastPathComponent != "settings.json" }
+        func otherVersions(of file: URL) throws -> [FileVersion] {
+            guard file.lastPathComponent == "tag-list.json" else { return [] }
+            return [FileVersion(id: "1", contents: Data(#"{"tags": ["乙"]}"#.utf8))]
+        }
+        func remove(_ versions: [FileVersion], of file: URL) throws {}
+    }
+
+    @Test func writesNothingWhereTheDriveCannotFetchTheSettings() async throws {
+        let app = try library(restricting: [Self.old])
+        var library = try Library.open(root, as: app.device, cloudDrive: WithoutSettings())
+        let before = try Data(contentsOf: file(Library.tagListFile))
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o000], ofItemAtPath: file(Library.settingsFile).path)
+        let error = await #expect(throws: LibraryError.self) { try await library.refresh() }
+        guard case .notDownloaded(Library.settingsFile, _)? = error else {
+            Issue.record("\(String(describing: error))")
+            return
+        }
+        #expect(try Data(contentsOf: file(Library.tagListFile)) == before)
+    }
+
+    /// Takes a file that may not be read for one that it cannot fetch.
+    private struct Offline: CloudDrive {
+        func isDownloaded(_ file: URL) -> Bool { FileManager.default.isReadableFile(atPath: file.path) }
+        func otherVersions(of file: URL) throws -> [FileVersion] { [] }
+        func remove(_ versions: [FileVersion], of file: URL) throws {}
+    }
+
+    enum Late: CaseIterable { case log, settings, tagList, tagFile }
+
+    /// Once the photo was read, the drive cannot fetch one file that is newer by then. Each but the tag list can be the
+    /// only one that hides the photo: the log of a device that renamed the restricted tag, the settings where that log
+    /// is not here yet, or the tag file in which the app just gave the photo the tag.
+    @Test(arguments: Late.allCases)
+    func givesNoListWhereOneFileCannotBeFetchedAgain(_ late: Late) async throws {
+        let app = try library(restricting: [Self.old])
+        if late == .tagFile { try app.change(["a.jpg"]) { $1.tags = [] } }
+        let logs = file("_photocase/logs/22222222-2222-4222-8222-222222222222")
+        let (settings, tagList) = (file(Library.settingsFile), file(Library.tagListFile))
+        let (tagFile, aside) = (file(TagFile.name), file("_photocase/aside"))
+        let setReadable: @Sendable (Bool) throws -> Void = { isReadable in
+            let url =
+                switch late {
+                case .log: try FileManager.default.contentsOfDirectory(at: logs, includingPropertiesForKeys: nil)[0]
+                case .settings: settings
+                case .tagList: tagList
+                case .tagFile: tagFile
+                }
+            try FileManager.default.setAttributes([.posixPermissions: isReadable ? 0o644 : 0], ofItemAtPath: url.path)
+        }
+        let arrive: @Sendable () throws -> Void = { [root] in
+            if late == .tagFile {
+                try app.change(["a.jpg"]) { $1.tags = [Self.old] }
+            } else {
+                let before = try Data(contentsOf: settings)
+                var phone = try Library.open(root, as: Device(id: logs.lastPathComponent, name: "iPhone"))
+                var tagList = phone.tagList
+                _ = try tagList.rename(Self.old, to: "R18")
+                try phone.save(tagList)
+                if late == .log { try before.write(to: settings) }
+                if late == .settings { try FileManager.default.moveItem(at: logs, to: aside) }
+            }
+            try setReadable(false)
+        }
+        var library = try Library.open(root, as: app.device, cloudDrive: Offline())
+        let error = await #expect(throws: LibraryError.self) {
+            try await library.refresh {
+                guard $0.done == 1 else { return }
+                do { try arrive() } catch { Issue.record(error) }
+            }
+        }
+        guard case .notDownloaded? = error else {
+            Issue.record("\(String(describing: error))")
+            return
+        }
+        #expect(try library.photoList() == nil)
+
+        try setReadable(true)
+        let (tags, refreshed) = try await refreshed {}
+        #expect(tags == [late == .tagFile ? Self.old : "分級|R18"])
+        #expect(refreshed.rules.restrictedTags.contains(tags))
     }
 
     /// A photo without its records could show what its restricted tags hide.

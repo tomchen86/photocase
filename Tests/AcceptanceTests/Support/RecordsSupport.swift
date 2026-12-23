@@ -126,13 +126,15 @@ func logged(
     return entry
 }
 
-/// One line of a log, written by hand: a change with the given entries. `writeLog` adds the device's name.
+/// One line of a log, written by hand: a change with the given entries. `tagChanges` says which tag, by its path from
+/// before, was replaced by which. `writeLog` adds the device's name.
 func logLine(
     id: String,
     time: Date,
     undoes: String? = nil,
     _ records: [[String: Any]],
-    restrictedTags: [String: Any]? = nil
+    restrictedTags: [String: Any]? = nil,
+    tagChanges: [String: String]? = nil
 ) -> String {
     var line: [String: Any] = ["id": id, "time": stamp(time), "records": records]
     if let undoes {
@@ -140,6 +142,9 @@ func logLine(
     }
     if let restrictedTags {
         line["restrictedTags"] = restrictedTags
+    }
+    if let tagChanges {
+        line["tagChanges"] = tagChanges.map { ["from": $0.key, "to": $0.value] }
     }
     return jsonText(line)
 }

@@ -10,6 +10,18 @@ import Testing
         func remove(_ versions: [FileVersion], of file: URL) throws {}
     }
 
+    /// Brings a new version of the settings while an update looks at the tag files.
+    private struct LateSettings: CloudDrive {
+        let file: URL
+        let contents: Data
+        func isDownloaded(_ file: URL) -> Bool { true }
+        func otherVersions(of file: URL) throws -> [FileVersion] {
+            if file.lastPathComponent == "_photocase.json" { try contents.write(to: self.file) }
+            return []
+        }
+        func remove(_ versions: [FileVersion], of file: URL) throws {}
+    }
+
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     var folder: URL { root.appendingPathComponent("library") }
     let first: PhotoPath = "a/IMG_1.jpg"
@@ -55,6 +67,21 @@ import Testing
         try body()
     }
 
+    @Test func settingsThatArriveDuringAnUpdateAreTheLibrarysAfterIt() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        _ = try setup()
+        let settings = folder.appendingPathComponent("_photocase/settings.json")
+        let late = try String(contentsOf: settings, encoding: .utf8)
+            .replacingOccurrences(of: #""人物|乙""#, with: #""人物|乙", "人物|甲""#)
+        let drive = LateSettings(file: settings, contents: Data(late.utf8))
+        var library = try Library.open(folder, as: nil, cloudDrive: drive)
+
+        try library.bringUpToDate()
+
+        #expect(library.rules.restrictedTags == ["人物|乙", "人物|甲"])
+        #expect(try String(contentsOf: settings, encoding: .utf8) == late)
+    }
+
     @Test func aRetriedSaveFollowsTheRenamesOnce() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         var library = try setup()
@@ -82,9 +109,40 @@ import Testing
         try reopened.change([first], at: time) { _, values in values.rating = 4 }
         #expect(try reopened.record(of: first)?.values.rating == 4)
         #expect(try reopened.loggedChanges().count == 3)
-        #expect(throws: LibraryError.notDownloaded(file: "missing")) {
+        let error = try #require(throws: LibraryError.self) {
             try reopened.readMetadata("missing", at: folder.appendingPathComponent("missing"))
         }
+        guard case .notDownloaded("missing", let system?) = error else {
+            Issue.record("\(error)")
+            return
+        }
+        #expect(system.domain == NSCocoaErrorDomain && system.code == NSFileReadNoSuchFileError)
+    }
+
+    @Test(arguments: ["settings.json", "tag-list.json"])
+    func aSaveThatWasCutOffAfterItsLineInTheLogIsFinishedOnce(file: String) throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var library = try setup()
+        let list = try renamed(library)
+        let count = try library.loggedChanges().count
+        let path = folder.appendingPathComponent("_photocase/\(file)").path
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path) }
+        #expect(throws: (any Error).self) { try library.save(list, at: time) }
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path)
+        #expect(try library.loggedChanges().count == count + 1)
+        #expect(try library.record(of: second)?.values.tags == ["人物|乙"])
+
+        // Another library value finishes it, and nothing is left to do for the first.
+        var other = try Library.open(folder, as: library.device)
+        try other.save(list, at: time.addingTimeInterval(60))
+        try library.save(list, at: time.addingTimeInterval(120))
+
+        #expect(try library.loggedChanges().count == count + 1)
+        #expect(library.tagList.tags == ["人物|丙", "人物|甲"])
+        #expect(try Library.open(folder).rules.restrictedTags == ["人物|乙", "人物|甲"])
+        #expect(try library.record(of: first)?.values.tags == ["人物|丙"])
+        #expect(try library.record(of: second)?.values.tags == ["人物|甲"])
     }
 
     @Test func unrelatedLogRepairWaitsForSync() throws {
