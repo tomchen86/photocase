@@ -332,7 +332,7 @@ import Testing
 
     @Test func RECORDS_18_2_leavesARecordThatIsNewerThanTheLogsChange() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
-        try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
+        try folder.photo("匯入/IMG_0002.jpg", bytes: 800)
         try folder.writeLog(
             macBook,
             [
@@ -340,17 +340,15 @@ import Testing
                     id: "m1", time: at("09:00"),
                     [
                         logged("旅行/IMG_0001.jpg", size: 1200, changed: at("09:00"), after: ["rating": 3]),
-                        logged("旅行/IMG_0002.jpg", size: 800, changed: at("09:00"), after: ["rating": 3]),
+                        logged("匯入/IMG_0002.jpg", size: 800, changed: at("09:00"), after: ["rating": 3]),
                     ])
             ]
         )
         try folder.writeTagFile(
-            in: "旅行",
-            [
-                written("IMG_0001.jpg", size: 1200, changed: at("10:00"), ["rating": 5]),
-                written("IMG_0002.jpg", size: 800, changed: at("08:00"), ["rating": 1]),
-            ]
-        )
+            in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("10:00"), ["rating": 5])])
+        try folder.writeTagFile(
+            in: "匯入", [written("IMG_0002.jpg", size: 800, changed: at("08:00"), ["rating": 1])])
+        let tagFile = folder.data("旅行/_photocase.json")
         var library = try folder.library(as: iPhone)
 
         try library.bringUpToDate()
@@ -358,7 +356,8 @@ import Testing
         let newer = Record(filename: "IMG_0001.jpg", size: 1200, values: RecordValues(rating: 5), changed: at("10:00"))
         let older = Record(filename: "IMG_0002.jpg", size: 800, values: RecordValues(rating: 3), changed: at("09:00"))
         #expect(try library.record(of: "旅行/IMG_0001.jpg") == newer)
-        #expect(try library.record(of: "旅行/IMG_0002.jpg") == older)
+        #expect(folder.data("旅行/_photocase.json") == tagFile)
+        #expect(try library.record(of: "匯入/IMG_0002.jpg") == older)
     }
 
     @Test func RECORDS_18_2_leavesARecordOfTheSameTimeAsTheLogsChange() throws {

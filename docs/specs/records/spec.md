@@ -8,20 +8,24 @@ A photo here is any file under the library's folder, at any depth, other than th
 
 A device is one install of the app or of the tool.
 
-A photo has one identifier for good, whatever becomes of its name and its folder: the path, the size, and the modification time that its file had when the core first wrote about it, the time cut to whole seconds, with `/` between the three, as in `匯入/IMG_0001.jpg/1200/2026-08-14T15:30:05.000Z`, and with `/2`, `/3`, and so on after it where the library says that another photo is or was there with that size and time. Whatever the core writes about a photo states it as `photo`: a record, an entry of a log, and a logged move. A log also says there, as `hasCopy`, where the library holds another file with that size and time at that moment. What states none, because another program wrote it, is about the file at its place, where it is a record and that file fits it, or else about the photo whose identifier has its path and size, and its time where it states one, or else about the one that an earlier move has brought to that path. Identifiers that differ only by a time that is at most two seconds off are one.
+A photo has one identifier for good, whatever becomes of its name and its folder: the path, the size, and the modification time that its file had when the core first wrote about it, the time cut to whole seconds, with `/` between the three, as in `匯入/IMG_0001.jpg/1200/2026-08-14T15:30:05.000Z`, and with `/2`, `/3`, and so on after it where the library says that another photo is or was there with that size and time. Whatever the core writes about a photo states it as `photo`: a record, an entry of a log, and a logged move. A log also says there, as `"hasCopy": true`, where the library holds another file with that size and time at that moment.
 
-A file fits a photo when it has the size and the modification time, in whole seconds, that a record, a change, or a move states for this photo. Some volumes cut a time to two seconds, so a photo that no file fits to the second is looked for once more with times that are at most two seconds off. Where nothing states a time for the photo, the file at a place that is stated for it fits by its size alone, and so does one in the folder of a record of it or with the filename of that record.
+Another program can write a record or a line of a log without an identifier. Such a record is about the file at its place, where that file fits it, and the core leaves it as it is until it has something else to write to it. A line, and a record that the file at its place does not fit, is about the photo whose identifier has this path and size, and this time where it states one, or else about the photo that the last earlier move with this size and time has brought to this path, or else about one of its own.
 
-A photo is the first of these files that fits it. A file is one photo only, the one for which it comes first in this list.
+Some volumes cut a time to two seconds. So two modification times are the same, here and in what follows, when they are at most two seconds apart, and identifiers that differ only by such times, or only in the composition of their characters, are one.
 
-1. The file where the last move about the photo ends.
-2. A file at a place where a record states the photo, of several the first by its path.
-3. A file at another place that a move, a change, or the identifier names for the photo, the last first.
-4. The only other file of the library that fits the photo and has no record that it fits itself, or, of several, the only one with the filename that the photo had last.
+A file fits a photo when it has the size and the modification time that a record, a change, a move, or the identifier states for this photo. Where nothing states a time for the photo, the size is enough, but only for a file at a place that is stated for the photo, in the folder of a record of it, or with the filename of that record.
 
-A device can write about a photo that another device has moved before it hears of the move, and then gives it a second identifier. So an identifier that none of these files is left for stands for the photo whose file fits it, where there is exactly one, but not one that a log states with `hasCopy`, whose own file may have been deleted. Where there is none, the photo is the file of line 1 or line 2, whatever its size and time are now, if that is no other photo, since another program can change a photo. Otherwise the photo is missing.
+The core finds out for all photos together which file each of them is, in the steps below. Each step looks only for photos that have no file yet, and only among files that are no photo's yet. A file that a step finds for two photos is that of the one that a later line of the logs is about, or else of the one whose identifier comes first in the order of its code points, but neither's where nothing states a time for either. Steps 1 to 4 are taken once with times that are equal, and then once with times that are the same.
 
-No file in a folder whose tag file cannot be read is looked at for this.
+1. The file where the last move about the photo ends, if it fits.
+2. A file that fits at a place where a record states the photo, of several the first by its path.
+3. A file that fits at another place that the logs name for the photo, the last first, and of a move its end before its start, or else at the path of the identifier.
+4. The only other file of the library that fits the photo, and that fits no record at its own place that states when it changed. Of several whose time fits too, it is the only one with the filename that the photo had last, by its last move or else by a record.
+5. An identifier that still has no file is another name of the photo whose file has the size and the time that are stated for it, where there is exactly one such photo: a device can write about a photo that another one has moved before it hears of the move. A log that states the identifier with `hasCopy` rules this out, since its own file may be one that was deleted. After this all steps begin again, as long as they find such a name.
+6. The file where the last move about the photo ends, or else one at a place where a record states the photo, whatever its size and time are now: another program can change a photo.
+
+A photo that has no file then is missing. No file in a folder whose tag file cannot be read is looked at for any of this.
 
 Bringing a library up to date is one step that the app and the tool ask for. In it the core joins the versions a cloud drive kept of a file, gives each photo the newest record that the library holds for it, where the photo is, and reads first records, in this order. It gives no record a time of its own, so two devices that bring the same files up to date get the same result. The rules for the library's own files in that step are in `docs/specs/library/spec.md`.
 
@@ -86,6 +90,11 @@ The core SHALL keep in a record the photo's filename, its file size in bytes, th
 
 - **WHEN** `匯入/IMG_0001.jpg`, a file of 1,200 bytes last modified at 2026-08-14 15:30:05 UTC, gets the rating 4, is moved to `旅行` in Finder, gets the title `清水寺` there, the same file is then copied to `匯入` again, and the copy gets the rating 2
 - **THEN** the record of `旅行/IMG_0001.jpg` still has the `photo` `匯入/IMG_0001.jpg/1200/2026-08-14T15:30:05.000Z`, and that of the copy has the same with `/2` after it
+
+#### Scenario: a photo that was last modified before 1970
+
+- **WHEN** `外婆.jpg`, last modified at 1969-12-31 23:59:58.500 UTC, gets the rating 4, is then renamed to `婚禮.jpg` and moved to `舊照` in Finder, and the library is brought up to date
+- **THEN** its record there has the rating 4 and states the `modified` `1969-12-31T23:59:58.000Z`
 
 #### Scenario: times written by hand
 
@@ -399,7 +408,7 @@ WHERE a library is in iCloud Drive, the core SHALL take the unresolved conflict 
 
 ### Requirement: RECORDS-15.2 A device's changes go to its own log first
 
-WHEN a device changes records, the core SHALL append one line to the file `_photocase/logs/<the device's identifier>/<the day of the change in UTC, as yyyy-mm-dd>.jsonl`, a JSON object with an `id` that no other change of any device has, the device's name as `device`, the `time` of the change, and in `records`, for each record that changed, its `folder`, `filename`, `size`, new time as `changed`, the time its photo's file was last modified, cut to whole seconds, as `modified`, unless that file is missing, the photo's identifier as `photo`, with `hasCopy` (Purpose), and its values from `before` and `after` the change, each an object that states the `tags`, `title`, `description`, `rating`, and `source` as a record writes them (RECORDS-2.2), the empty ones too, SHALL do so before it replaces a tag file, and SHALL read a value that a line does not state, or a `before` or `after` that it does not state, as empty.
+WHEN a device changes records, the core SHALL append one line to the file `_photocase/logs/<the device's identifier>/<the day of the change in UTC, as yyyy-mm-dd>.jsonl`, a JSON object with an `id` that no other change of any device has, the device's name as `device`, the `time` of the change, and in `records`, for each record that changed, its `folder`, `filename`, `size`, new time as `changed`, the time its photo's file was last modified, cut to whole seconds, as `modified`, and the photo's identifier as `photo`, with `hasCopy` (Purpose), but no `modified`, and only the `photo` that the record states, where that file is missing, and its values from `before` and `after` the change, each an object that states the `tags`, `title`, `description`, `rating`, and `source` as a record writes them (RECORDS-2.2), the empty ones too, SHALL do so before it replaces a tag file, and SHALL read a value that a line does not state, or a `before` or `after` that it does not state, as empty.
 
 #### Scenario: one change to two photos
 
@@ -429,6 +438,11 @@ WHEN a device changes records, the core SHALL append one line to the file `_phot
 
 - **WHEN** the record of `旅行/IMG_0001.jpg` was changed at 09:05:00.000 and the device gives the photo the rating 5 at 09:00:00.000
 - **THEN** the log line's `time` is `2026-12-20T09:00:00.000Z`, and its entry's `changed` is `2026-12-20T09:05:00.001Z`
+
+#### Scenario: a photo whose file is missing
+
+- **WHEN** `旅行/_photocase.json` holds a record written by hand, which states no `photo`, for `IMG_0009.jpg`, a file that is missing, and one that the core wrote for `IMG_0001.jpg`, which is missing too, both with the tag `地點|京都`, and the tag is renamed to `Kyoto` and the tag list saved
+- **THEN** the entry of the first states neither `modified` nor `photo`, and that of the second only the `photo` that the record states
 
 #### Scenario: the tag file cannot be replaced
 
@@ -480,7 +494,7 @@ The core SHALL name a device by an identifier, a random UUID written in lowercas
 
 ### Requirement: RECORDS-18.2 A photo's record is the newest that the library holds for it
 
-WHEN a library is brought up to date, the core SHALL take as the record of each photo the newest, by its time, of all that the library holds for this photo (Purpose), which is every record that states it, the record that the last move about it states, and what each logged change about it gave, with the values from after the change, the size, and the time `changed`, SHALL take of those with the same time or without one the first in this order, and of two such changes that of the device whose identifier comes first in the order of its code points and then that of the earlier line, SHALL keep every field that the core does not recognize of the newest of these records, and SHALL log nothing.
+WHEN a library is brought up to date, the core SHALL take as the record of each photo the newest, by its time, of all that the library holds for this photo (Purpose), which is the record of it at its own place, those at other places in the order of their paths, the record that the last move about it states, and what each logged change about it gave, with the values from after the change, the size, and the time `changed`, SHALL take of those with the same time or without one the first in this order, and of two such changes that of the device whose identifier comes first in the order of its code points and then that of the earlier line, SHALL keep every field that the core does not recognize of the newest of these records, and SHALL log nothing.
 
 #### Scenario: a device's upload replaced the tag file
 
@@ -498,6 +512,11 @@ WHEN a library is brought up to date, the core SHALL take as the record of each 
 
 - **WHEN** a log holds a change that gave `旅行/IMG_0001.jpg` the rating 3 at 09:00:00.000, and the photo's record in the tag file has the rating 5, changed at 09:00:00.000
 - **THEN** the record has the rating 5
+
+#### Scenario: two records of one time
+
+- **WHEN** a run moved `匯入/IMG_0001.jpg`, whose record has the title `清水寺` and the time 08:00, to `旅行` without a value, somebody corrects the title in `旅行/_photocase.json` to `音羽山清水寺` and leaves the time, the cloud drive brings back the old tag file of `匯入`, and the library is brought up to date
+- **THEN** the photo's record still has the corrected title, and the tag file of `匯入` holds none
 
 #### Scenario: several changes to one photo
 
@@ -641,6 +660,16 @@ IF a record no longer has the time and the values that the logged change gave it
 - **THEN** the record under `IMG_0001.jpg` still has the rating 5 and the time 09:00, and the core reports `旅行/IMG_0001.jpg`
 - **AND** the record of `IMG_0002.jpg` is empty, and the undo in the log has one entry, for `IMG_0002.jpg`
 
+#### Scenario: another photo that has the name now
+
+- **WHEN** one change gave `旅行/IMG_0001.jpg`, which had no rating, and `旅行/IMG_0002.jpg`, a photo of the same size that had the rating 3, the rating 5, the first is then moved to `京都` in Finder and the second renamed to `IMG_0001.jpg`, the library is brought up to date, and the change is undone
+- **THEN** both still have the rating 5, the core reports both, and the log holds no undo
+
+#### Scenario: a tag that another device gave the photo meanwhile
+
+- **WHEN** the `iPhone` gave `旅行/IMG_0001.jpg` the tag `分級|限制級` at 09:55, the `MacBook`, which had not heard of this, gave it the rating 5 at 10:00, both devices have synced since, and the change of 10:00 is undone
+- **THEN** the record still has the tag (RECORDS-39.1) and the rating 5, and the core reports `旅行/IMG_0001.jpg`
+
 #### Scenario: another device changed the record at the same time
 
 - **WHEN** the `MacBook` gave `旅行/IMG_0001.jpg` the rating 5 at 09:00:00.000, the tag file then holds another device's record for the photo, with the rating 3 and the same time, and the `MacBook` undoes its change
@@ -657,7 +686,7 @@ IF asked to undo a change that no log holds, THEN the core SHALL report that and
 
 ### Requirement: RECORDS-23.2 A record is where its photo is
 
-WHEN a library is brought up to date, the core SHALL write the record of each photo (RECORDS-18.2) under the photo's filename to the tag file of the folder where the photo is (Purpose), SHALL then take every other record of this photo out of the tag files, SHALL leave the records of a photo that is missing at their places, SHALL give no file the record of another photo, and SHALL log nothing.
+WHEN a library is brought up to date, the core SHALL write the record of each photo (RECORDS-18.2) under the photo's filename to the tag file of the folder where the photo is (Purpose), with the size and the modification time that its file has now where the record states no time for it or another program has changed the file since, which shows in a later time, or in another size at a time that is not earlier, SHALL then take every other record of this photo out of the tag files, SHALL leave each record of a photo that is missing at its place, as the newest that the library holds for this photo, SHALL give no file the record of another photo, and SHALL log nothing.
 
 #### Scenario: a photo renamed outside the app
 
@@ -728,6 +757,33 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 
 - **WHEN** `匯入/IMG_0001.jpg`, which has the rating 4, is moved to `旅行` in Finder, gets the tag `分級|限制級` there, is moved back, the cloud drive drops the tag file of `旅行`, and the library is brought up to date
 - **THEN** the record of `匯入/IMG_0001.jpg` has the rating 4 and the tag
+
+#### Scenario: a photo that another program changes, and that is then moved
+
+- **WHEN** `匯入/IMG_0001.jpg`, a file of 1,200 bytes, gets the tag `分級|限制級` at 09:00, another program changes the file, so that it has 1,500 bytes and is modified later, or is only modified later, the library is brought up to date, the photo is moved to `旅行` in Finder, and the library is brought up to date again
+- **THEN** after the first time its record states the size and the `modified` of the file as it is now, and still the time 09:00 and the same `photo`
+- **AND** after the second time the record of `旅行/IMG_0001.jpg` has the tag
+
+#### Scenario: a file that is modified earlier than its record states
+
+- **WHEN** the record of `旅行/IMG_0001.jpg` states a `modified` that is an hour later than the file's, as a device whose drive shows another time can find it, and the library is brought up to date
+- **THEN** the photo has its record, and the tag file is unchanged
+
+#### Scenario: a photo that is missing, and a newer change
+
+- **WHEN** the record of `旅行/IMG_0001.jpg` has the rating 2 and the time 08:00, the cloud drive has not brought the photo yet, a log holds a change of 09:00 that gave it the tag `分級|限制級`, and the library is brought up to date
+- **THEN** the record at that place has the rating 2, the tag, and the time 09:00
+- **AND** once the photo is there, that is its record
+
+#### Scenario: one name in two spellings
+
+- **WHEN** `匯入` holds `Café.jpg` and a copy of it, `海邊.jpg`, the `iPhone`, which lists the first name with a decomposed `é`, gives that photo the tag `分級|限制級` at 09:55, the `MacBook`, which lists it with a composed one and has not heard of this, gives it the rating 5 at 10:00, both devices have synced since, and the library is brought up to date
+- **THEN** its record has the tag and the rating 5, and `海邊.jpg` has no record
+
+#### Scenario: a photo of a burst that is deleted, and another that gets its name
+
+- **WHEN** `匯入` holds `DSC00001.ARW`, which has the tag `分級|限制級`, and `DSC00002.ARW`, both of 1,200 bytes and last modified in the same second, a run of 10:00 moves the first to `旅行` as `海邊.ARW`, it is deleted there, a run of 11:00 moves the other to `旅行` as `海邊.ARW` with the rating 2, the cloud drive drops the tag file of `旅行`, and the library is brought up to date
+- **THEN** the record of `旅行/海邊.ARW` has the rating 2 and no tag
 
 #### Scenario: a volume that cuts the time of a file
 
@@ -900,7 +956,7 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 
 ### Requirement: RECORDS-25.2 A record whose photo could be more than one file is reported
 
-IF a photo that a record states is missing, and more than one file fits it, or the one file that does fits another such record too that states no time (Purpose), THEN the core SHALL leave the record where it is, SHALL give none of these files that record, and SHALL report the record with these files.
+IF a photo that a record states is missing, and more than one file fits it, or the one file that does is neither's of two such photos (Purpose), THEN the core SHALL leave the record where it is, SHALL give none of these files that record, and SHALL report the record with these files.
 
 #### Scenario: two files of the same size in the folder
 
@@ -1279,7 +1335,7 @@ WHEN a run or its undo moves files, the core SHALL state in its one line of the 
 
 ### Requirement: RECORDS-39.1 A tag stays until a change takes it off
 
-WHERE the newest that the library holds for a photo is what a logged change gave (RECORDS-18.2), the core SHALL keep with it, after its own tags and in the order in which the photo got them, each tag that the photo had before the first change about it that the logs hold or that a later one gave it, until a change after that takes the tag off, which is one whose `before` has the tag and whose `after` has not.
+WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.2), the core SHALL keep with it, after its own tags and in the order in which the photo got them, each tag that this change states neither in its `before` nor in its `after`, and that the photo had before the first change about it that the logs hold, by that change or by an older record, or got from a later one, whose `after` has the tag and whose `before` has not, until another takes it off, whose `before` has the tag and whose `after` has not.
 
 #### Scenario: a device that has not heard of a tag
 
@@ -1296,6 +1352,16 @@ WHERE the newest that the library holds for a photo is what a logged change gave
 - **WHEN** a photo got the tag `分級|限制級` at 09:55 and the rating 5 at 10:00 from two devices, as in the first scenario, somebody then takes the tag off at 11:00, and the library is brought up to date, once and again
 - **THEN** the record has the rating 5 and no tag
 - **AND** when it then gets the title `夜景` at 12:00, it still has no tag
+
+#### Scenario: a tag that somebody takes out of the tag file
+
+- **WHEN** a photo got the tag `分級|限制級` at 09:00 and the rating 5 at 10:00, somebody then takes the tag out of its record in the tag file by hand and leaves the time, and the library is brought up to date
+- **THEN** the record has the rating 5 and no tag, since the newest change knew of the tag
+
+#### Scenario: a tag that a device passes on after another has taken it off
+
+- **WHEN** a photo has the tags `地點|京都` and `場景|夜景`, the `MacBook` takes `地點|京都` off at 10:00, the `iPhone`, which has not heard of this, gives the photo the rating 4 at 10:05, the `MacBook`, which has not heard of that, gives it the title `清水寺` at 10:10, both devices have synced since, and the library is brought up to date
+- **THEN** the record has the tag `場景|夜景`, the title, and the time 10:10, and no tag `地點|京都`
 
 #### Scenario: a tag that two devices replaced
 

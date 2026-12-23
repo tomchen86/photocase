@@ -10,7 +10,7 @@ import Testing
 
     init() throws {
         folder = try TestFolder()
-        try folder.setTags(["分級|限制級", "地點|京都", "地點|奈良", "地點|大阪"])
+        try folder.setTags(["分級|限制級", "地點|京都", "地點|奈良", "地點|大阪", "場景|夜景"])
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: utc("2026-08-14T15:30:05.000Z"))
     }
 
@@ -69,6 +69,45 @@ import Testing
         try expect(RecordValues(rating: 5), at: photo, at("11:00"))
         try folder.library().set(photo, at: at("12:00")) { $0.title = "夜景" }
         try expect(RecordValues(title: "夜景", rating: 5), at: photo, at("12:00"))
+    }
+
+    /// The newest change knew of the tag, so that it is not there means that somebody took it out.
+    @Test func RECORDS_39_1_leavesATagOutThatSomebodyTookOutOfTheTagFile() throws {
+        try folder.library().set(photo, at: at("09:00")) { $0.tags = [restricted] }
+        try folder.library().set(photo, at: at("10:00")) { $0.rating = 5 }
+        var record = try #require(folder.writtenRecord(photo))
+        record["tags"] = [String]()
+
+        try folder.writeTagFile(in: "匯入", [record])
+
+        try expect(RecordValues(rating: 5), at: photo, at("10:00"))
+    }
+
+    /// The other device's change has the tag before and after. That does not give it to the photo again.
+    @Test func RECORDS_39_1_leavesATagOffThatAnotherDeviceOnlyPassesOn() throws {
+        try folder.library().set(photo, at: at("09:00")) { $0.tags = ["地點|京都", "場景|夜景"] }
+        let phone = try folder.copyOfLibrary()
+        try folder.library().set(photo, at: at("10:00")) { $0.tags = ["場景|夜景"] }
+        try phone.library(as: iPhone).set(photo, at: at("10:05")) { $0.rating = 4 }
+        try folder.library().set(photo, at: at("10:10")) { $0.title = "清水寺" }
+
+        try folder.take(iPhone, from: phone)
+
+        try expect(RecordValues(tags: ["場景|夜景"], title: "清水寺"), at: photo, at("10:10"))
+    }
+
+    /// Undoing the rating would otherwise take the tag off with it, since the device had not heard of it.
+    @Test func RECORDS_21_1_leavesARecordThatGotATagMeanwhile() throws {
+        let phone = try folder.copyOfLibrary()
+        try phone.library(as: iPhone).set(photo, at: at("09:55")) { $0.tags = [restricted] }
+        let change = try #require(try folder.library().set(photo, at: at("10:00")) { $0.rating = 5 })
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+
+        let report = try folder.undo(change.id, at: at("11:00"))
+
+        #expect(report.undo == nil)
+        #expect(report.left == [photo])
+        try expect(RecordValues(tags: [restricted], rating: 5), at: photo, at("10:00"))
     }
 
     @Test func RECORDS_39_1_keepsWhatTwoDevicesPutInThePlaceOfOneTag() throws {
