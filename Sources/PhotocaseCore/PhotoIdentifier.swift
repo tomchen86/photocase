@@ -5,12 +5,14 @@ struct PhotoIdentifier: Equatable, Sendable {
     let place: PhotoPath
     let stamp: FileStamp
     /// The number after it, or 1 where it has none.
-    var number = 1
+    let number: Int
+    let text: String
 
     init(place: PhotoPath, stamp: FileStamp, number: Int = 1) {
         self.place = place
         self.stamp = stamp
         self.number = number
+        text = "\(place.path)/\(stamp.size)/\(stamp.modified.timestamp)" + (number == 1 ? "" : "/\(number)")
     }
 
     /// Nil for a text that is no identifier.
@@ -33,11 +35,10 @@ struct PhotoIdentifier: Equatable, Sendable {
         let isInFolder = filename.startIndex != rest.startIndex
         let place = PhotoPath(folder: isInFolder ? String(rest) : "", filename: String(filename))
         guard place.isValid, isInFolder != place.folder.isEmpty else { return nil }
-        self.init(place: place, stamp: FileStamp(size: size, modified: milliseconds / 1000), number: number ?? 1)
-    }
-
-    var text: String {
-        "\(place.path)/\(stamp.size)/\(stamp.modified.timestamp)" + (number == 1 ? "" : "/\(number)")
+        self.place = place
+        stamp = FileStamp(size: size, modified: milliseconds / 1000)
+        self.number = number ?? 1
+        self.text = text
     }
 }
 

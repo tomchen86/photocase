@@ -381,6 +381,7 @@ struct StatedPhotos {
     mutating func join(record: Int, to photo: Int) {
         records[record].photo = photo
         photos[photo].records.append(record)
+        photos[photo].add(records[record].statement)
         sortRecords(of: photo)
     }
 
@@ -405,11 +406,9 @@ struct StatedPhotos {
         let isMovedThere = (arrivals[place] ?? []).contains {
             $0.statement.stamp?.isSame(as: stamp) == true && self.photo(named: $0.photo) != photo
         }
-        var identifier = PhotoIdentifier(place: place, stamp: stamp)
-        if !others.isEmpty || isMovedThere {
-            let taken = Set(others.map(\.identifier.number))
-            identifier.number = (2...).first { !taken.contains($0) } ?? 2
-        }
+        let taken = Set(others.map(\.identifier.number))
+        let number = others.isEmpty && !isMovedThere ? 1 : (2...).first { !taken.contains($0) }
+        let identifier = PhotoIdentifier(place: place, stamp: stamp, number: number ?? 1)
         add(identifier, of: photo)
         photos[photo].identifier = identifier
         photos[photo].isIdentified = true

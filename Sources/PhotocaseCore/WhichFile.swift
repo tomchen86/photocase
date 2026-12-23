@@ -312,6 +312,8 @@ struct WhichFile {
 
     /// Files with something in common that count, and those of each filename among them.
     private struct Group {
+        /// Nil for files that count for one photo only.
+        var look: Look?
         var files: [Int] = []
         var named: [String: [Int]] = [:]
     }
@@ -341,7 +343,7 @@ struct WhichFile {
         return looks.compactMap { look in
             guard let found = alike[look], counts(found[0], for: photo, seconds) else { return nil }
             if let known = groups[look] { return known }
-            var group = Group(files: found.filter { isCounting($0, seconds) })
+            var group = Group(look: look, files: found.filter { isCounting($0, seconds) })
             group.named = Dictionary(grouping: group.files) { files[$0].place.filename }
             groups[look] = group
             return group
@@ -361,14 +363,17 @@ struct WhichFile {
     /// photos can have the same ones, so these are put in order once.
     func filesThatCount(for missing: [Int]) -> [Int: [PhotoPath]] {
         var groups = Groups()
-        var ordered: [[Int]: [PhotoPath]] = [:]
+        var ordered: [[Look]: [PhotoPath]] = [:]
         var result: [Int: [PhotoPath]] = [:]
         for photo in missing {
-            let found = filesThatCount(for: photo, FileStamp.sameTime, &groups).map(\.files).filter { !$0.isEmpty }
-            guard let first = found.first else { continue }
-            let all = found.count == 1 ? first : Set(found.joined()).sorted()
-            let places = ordered[all] ?? all.map { files[$0].place }.inOrder(of: \.path)
-            ordered[all] = places
+            let found = filesThatCount(for: photo, FileStamp.sameTime, &groups).filter { !$0.files.isEmpty }
+            guard !found.isEmpty else { continue }
+            let looks = found.compactMap(\.look)
+            let isShared = looks.count == found.count
+            let places =
+                (isShared ? ordered[looks] : nil)
+                ?? Set(found.flatMap(\.files)).map { files[$0].place }.inOrder(of: \.path)
+            if isShared { ordered[looks] = places }
             result[photo] = places
         }
         return result
