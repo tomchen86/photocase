@@ -320,7 +320,7 @@ IF a change gives a rating below 0 or above 5, gives a tag whose path has a name
 
 ### Requirement: RECORDS-44.1 A package is neither a folder nor a photo
 
-WHERE a library holds a package, which is a folder that the system shows as one file, as it does a library of Photos, or, whatever the system says of it, one whose name ends, in any case, in `.photoslibrary`, `.photolibrary`, `.aplibrary`, `.lrlibrary`, `.lrdata`, `.cocatalog`, `.imovielibrary`, or `.fcpbundle`, the core SHALL take it for neither a folder nor a photo of the library, SHALL read and write nothing inside it, and SHALL apply a change in a log that names a photo inside it (RECORDS-18.2) to the other photos alone.
+WHERE a library holds a package, which is a folder that the system of the device that asks shows as one file, as it does a library of Photos, or, whatever the system says of it, one whose name ends, in any case, in `.photoslibrary`, `.photolibrary`, `.aplibrary`, `.lrlibrary`, `.lrdata`, `.cocatalog`, `.imovielibrary`, or `.fcpbundle`, the core SHALL take it for neither a folder nor a photo of the library, SHALL read and write nothing inside it, and SHALL apply a change in a log that names a photo inside it (RECORDS-18.2) to the other photos alone.
 
 #### Scenario: packages beside folders
 
