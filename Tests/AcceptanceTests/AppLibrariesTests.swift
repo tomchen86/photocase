@@ -151,6 +151,24 @@ import Testing
         #expect(app.photos == ["a.png"])
     }
 
+    @Test func BROWSE_2_1_opensAtAllPhotosWhereBothLibrariesHaveTheFolder() async throws {
+        let app = try TestApp()
+        let folders = [try TestFolder(named: "甲"), try TestFolder(named: "乙")]
+        try folders[0].image("旅行/a.png")
+        try folders[1].image("旅行/b.png")
+        for folder in folders {
+            try folder.makeLibrary()
+            try await app.add(folder)
+        }
+        app.model.show(.folder("旅行"))
+        #expect(app.photos == ["旅行/b.png"])
+
+        try await app.open("甲")
+
+        #expect(app.model.places == [.allPhotos])
+        #expect(app.photos == ["旅行/a.png"])
+    }
+
     @Test func BROWSE_2_1_tellsTwoLibrariesOfOneNameApart() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "照片", in: "家裡")

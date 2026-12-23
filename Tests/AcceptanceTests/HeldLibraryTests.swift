@@ -109,6 +109,19 @@ import Testing
         #expect(app.model.grid.sections.flatMap(\.items) == items)
     }
 
+    /// As after a download or a copy. What the photo says of itself is the same, and its thumbnail has another name.
+    @Test func BROWSE_23_1_showsTheThumbnailOfAFileWithAnotherTime() async throws {
+        try folder.makeLibrary()
+        try folder.photo("a.png", taken: "2026:01:01 10:00:00")
+        try await add(folder)
+        try folder.setModified("a.png", Date(timeIntervalSince1970: 1_700_000_000))
+
+        await app.refresh()
+
+        let thumbnail = try #require(app.model.cell(of: "a.png")?.thumbnail)
+        #expect(FileManager.default.fileExists(atPath: thumbnail.path))
+    }
+
     // MARK: - What takes long
 
     @Test func BROWSE_24_1_showsHowFarARefreshIs() async throws {
@@ -495,6 +508,55 @@ import Testing
         #expect(app.photos == ["a.png"])
         #expect(app.model.notice?.offersToTryAgain == true)
         #expect(app.model.settings?.restrictedTags.count == 1)
+    }
+
+    /// The log has the save, the settings do not, and then the person wants it as it was.
+    @Test func BROWSE_32_1_savesWhatIsAsItWasBeforeASaveThatFailed() async throws {
+        try folder.image("a.png")
+        try folder.image("b.png")
+        try folder.makeLibrary(tags: ["地點|京都"], restricted: ["地點|京都"], photos: ["a.png": ["地點|京都"]])
+        try await add(folder)
+        await app.perform(.hideRestricted)
+        try await app.openSettings()
+        app.model.takeOffRestriction(of: "地點|京都")
+        try setWritable(false)
+        defer { try? setWritable(true) }
+        try await app.hold(tagListFile) { app.model.saveSettings() }
+        try setWritable(true)
+        await app.letGo()
+        #expect(app.model.notice != nil)
+
+        app.model.restrict("地點|京都")
+        await app.saveSettings()
+
+        #expect(app.model.settings == nil)
+        #expect(app.photos == ["b.png"])
+        #expect(try folder.library(as: nil).rules.restrictedTags == ["地點|京都"])
+    }
+
+    /// The person goes on to type after they pressed the button.
+    @Test func BROWSE_32_1_savesWhatWasEnteredWhenThePersonTriedAgain() async throws {
+        try folder.makeLibrary()
+        try folder.image("a.png")
+        try await add(folder)
+        try await app.openSettings()
+        app.model.enterSettings { $0.folderRule = "{yyyy}" }
+        try setWritable(false)
+        try folder.setReadable(tagListFile, false)
+        defer {
+            try? setWritable(true)
+            try? folder.setReadable(tagListFile, true)
+        }
+        await app.saveSettings()
+        try setWritable(true)
+        try folder.setReadable(tagListFile, true)
+
+        try await app.hold(endOfTheRefresh) { app.model.tryAgain() }
+        app.model.enterSettings { $0.folderRule = "{yyyy}/{mm" }
+        await app.letGo()
+
+        #expect(folder.json(settingsFile)?["folderRule"] as? String == "{yyyy}")
+        #expect(app.model.settings?.rules.folderRule == "{yyyy}/{mm")
     }
 
     @Test func BROWSE_32_1_tellsOfTheSaveBeforeOtherProblems() async throws {
