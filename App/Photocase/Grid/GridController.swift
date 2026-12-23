@@ -59,7 +59,9 @@ import SwiftUI
         let asked = isTop && inView?.request != request ? inView?.photo : nil
         if isTop { request = inView?.request }
 
-        if isElsewhere || !view.isOnScreen { endZoom() }
+        // A photo that is asked for, as by an arrow key, does not wait for a glide.
+        let isAsked = asked != nil && !isOtherSize && !isPinching
+        if isElsewhere || isAsked || !view.isOnScreen { endZoom() }
         if isOtherSize, !isElsewhere, view.isOnScreen { hold(isPinching ? inView?.photo : asked) }
         let kept = isElsewhere || zoom != nil ? nil : visiblePhotos()
 

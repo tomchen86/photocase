@@ -83,7 +83,7 @@ struct PlaceView: View {
                 AllTags(model: model)
             } else {
                 PhotoGrid(model: model, index: index)
-                    .ignoresSafeArea()
+                    .ignoresSafeArea(edges: .vertical)
                     .overlay {
                         if let grid, grid.inside.isEmpty, let text = grid.emptyText {
                             ContentUnavailableView {

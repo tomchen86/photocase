@@ -42,10 +42,11 @@ import SwiftUI
         layOut(in: size)
     }
 
-    /// It is off the screen, until it is shown again.
+    /// It is off the screen, until it is shown again. Its picture goes at once: it may be hidden by then.
     func rest() {
         stop()
         isResting = true
+        show(thumbnail: nil)
     }
 
     private func stop() {

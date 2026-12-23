@@ -56,7 +56,8 @@ final class GridPlacing: PlatformLayout {
         var frame = drawn(CGRect(x: 0, y: part.top, width: plan.width, height: part.headHeight))
         if part.isPinned {
             let end = drawn(CGRect(x: 0, y: part.top, width: 1, height: part.bottom - part.top)).maxY
-            // The next one pushes it away.
+            // It can be read while the grid is wider than the view. The next one pushes it away.
+            frame.origin.x = max(frame.minX, 0)
             frame.origin.y = min(max(frame.minY, visible().clearTop), max(frame.minY, end - frame.height))
             attributes.zIndex = 1
         }
