@@ -10,7 +10,7 @@ A photo here is an item of the photo list, so a video is one too. The shown phot
 
 The app refreshes a library as the core does (`docs/specs/photo-list/spec.md`), and saves its settings through the core (`docs/specs/library/spec.md`). The network shares are the folders that the system says are on another computer.
 
-Texts on the screen are in Traditional Chinese, as they stand here between `「` and `」` or in code marks. On the screen the restricted photos are the 私密 ones.
+Texts on the screen are in Traditional Chinese, as they stand here in code marks. There the restricted photos are the 私密 ones.
 
 ## Requirements
 
@@ -154,7 +154,7 @@ IF a folder on a network share, a library's or one that a person chose, lists no
 
 ### Requirement: BROWSE-7.1 What the sidebar lists
 
-The app SHALL list in the sidebar the sections and lines below, in this order, each line but All Tags with its number of photos, which for a folder counts those of the folders inside it, SHALL leave out a section without lines, Unfiled and Untagged while they have no photos, and a pin that names nothing, and SHALL let a person fold each section.
+The app SHALL list in the sidebar the sections and lines below, in this order, each line but All Tags with its number of photos, which for a folder counts those of the folders inside it, SHALL leave out a section without lines, and Unfiled and Untagged while they have no photos, and SHALL let a person fold each section.
 
 | Section | Lines |
 |---|---|
@@ -164,7 +164,7 @@ The app SHALL list in the sidebar the sections and lines below, in this order, e
 
 #### Scenario: a library
 
-- **WHEN** the library `旅遊` holds `a.png` without a tag, `2025/b.png` with `地點|京都`, `2026/c.png` with `地點|京都` and `地點|東京`, `2026/夏/d.png` without a tag, and `旅行/e.png` with `作品|原神`, and the pins are `地點`, `作品|原神`, `角色|原神`, and `不在|清單裡`
+- **WHEN** the library `旅遊` holds `a.png` without a tag, `2025/b.png` with `地點|京都`, `2026/c.png` with `地點|京都` and `地點|東京`, `2026/夏/d.png` without a tag, and `旅行/e.png` with `作品|原神`, and the pins are `地點`, `作品|原神`, and `角色|原神`
 - **THEN** the sidebar is
 
 | Section | Lines |
@@ -177,6 +177,11 @@ The app SHALL list in the sidebar the sections and lines below, in this order, e
 
 - **WHEN** the library's only photo is `旅行/e.png`, which has a tag, no pin is set, and the tag list has no category
 - **THEN** the sidebar has neither `未歸檔`, `未標籤`, nor the section `釘選`
+
+#### Scenario: the order of the folders
+
+- **WHEN** the library has the folders `10 月`, `9 月`, `b`, `A`, and `旅行`, each with a photo, in Traditional Chinese as in Taiwan
+- **THEN** they are listed as `10 月`, `9 月`, `旅行`, `A`, `b`
 
 #### Scenario: colours and icons
 
@@ -206,12 +211,12 @@ WHILE a folder is shown, the app SHALL offer the switch `顯示子資料夾中�
 
 ### Requirement: BROWSE-10.1 What is inside a folder or a category stands above its photos
 
-WHILE a folder or a category is shown, the app SHALL list above its photos the folders, or the categories and tags, that are directly inside it and have photos, each with its number and its newest photo, in the order of the sidebar or of All Tags, SHALL open the one that a person presses, and SHALL go back to where they came from when they ask for it, except that choosing a place in the sidebar leaves nothing to go back to.
+The app SHALL show the name of the place as the title of the grid, and WHILE a folder or a category is shown, SHALL list above its photos the folders, or the categories and tags, that are directly inside it and have photos, each with its number and its newest photo, in the order of the sidebar or of All Tags, SHALL open the one that a person presses, and SHALL go back to where they came from when they ask for it, except that choosing a place in the sidebar leaves nothing to go back to.
 
 #### Scenario: folders, and back
 
 - **WHEN** `旅行` holds `京都` with a photo of 2025 and one of 2026, and `大阪` with none, `旅行` is chosen in the sidebar, and `京都` is pressed above the photos
-- **THEN** above the photos of `旅行` stood only `京都` with 2 and the photo of 2026
+- **THEN** the title was `旅行`, and above the photos stood only `京都` with 2 and the photo of 2026
 - **AND** the app shows `京都`, and `旅行` again when the person goes back, after which there is nothing to go back to
 
 #### Scenario: a category
@@ -301,8 +306,13 @@ WHILE a person pinches, the app SHALL scale the whole grid as one piece around t
 
 #### Scenario: a slow pinch, held halfway
 
-- **WHEN** a library of 2,000 photos is pinched slowly from the third size to 1.2 and held, on to 1.4 and held, and the fingers are lifted, on an iPhone, on an iPad, and with the trackpad of a Mac, and the screen is recorded (`Tests/Manual/browse.md`)
+- **WHEN** a library of 2,000 photos is pinched slowly from the third size to 1.2 and held, on to 1.4 and held, and the fingers are lifted, on an iPhone and on an iPad, and the screen is recorded (`Tests/Manual/browse.md`)
 - **THEN** the grid stands still while the fingers do, the columns change once, and the photo that was under the fingers is within 8 points of its height at every frame
+
+#### Scenario: a trackpad
+
+- **WHEN** a person does the same with the trackpad of a Mac
+- **THEN** it looks the same
 
 ### Requirement: BROWSE-15.1 At the two smallest sizes a tap on an iPhone zooms in
 
@@ -328,7 +338,7 @@ The app SHALL sort the photos of every place in one of the orders below (SEARCH-
 #### Scenario: each order
 
 - **WHEN** `b.png` was taken in 2024 and has the title `甲` and the rating 5, `a.png` in 2026 with the title `丙` and the rating 1, and `c.png` in 2025 with the title `乙` and the rating 3, in Traditional Chinese as in Taiwan, and each row is chosen in turn, and then its second direction
-- **THEN** by date they are `a`, `c`, `b`, by filename `a`, `b`, `c`, by title `a`, `c`, `b`, and by rating `b`, `c`, `a`, and each time the other way round in the second direction
+- **THEN** by date they are `a`, `c`, `b`, by filename `a`, `b`, `c`, by title `c`, `a`, `b`, and by rating `b`, `c`, `a`, and each time the other way round in the second direction
 
 ### Requirement: BROWSE-17.1 By date taken the grid is divided into sections
 
@@ -526,12 +536,17 @@ IF a refresh fails, THEN the app SHALL keep the photos and the rules that it has
 
 ### Requirement: BROWSE-27.1 The app never waits for a library
 
-WHILE the app opens, refreshes, updates, or saves a library, it SHALL go on to do what a person asks of it.
+WHILE the app opens, refreshes, updates, or saves a library, it SHALL go on to do what a person asks of it, and SHALL save, one save after another, without waiting for a refresh to end.
 
 #### Scenario: a drive that does not answer
 
 - **WHEN** the cloud drive does not answer while a library with `a.png` and `旅行/b.png` is being opened, and while it is being refreshed
 - **THEN** the size of the thumbnails changes when it is asked for, and during the refresh the folder `旅行` is shown when it is pressed, before the drive answers
+
+#### Scenario: a save during a refresh
+
+- **WHEN** the settings are changed and saved during a refresh that the cloud drive holds
+- **THEN** `_photocase/settings.json` has the change before the refresh ends
 
 ### Requirement: BROWSE-28.1 Restricted photos are hidden by a switch
 
@@ -706,3 +721,21 @@ WHEN the app is started again, it SHALL open a library that was chosen in the sy
 
 - **WHEN** a library is chosen in the picker on a Mac, and one in On My iPhone in the simulator, the app is quit, the folder is moved, and the app is started
 - **THEN** the app shows the photos of the library at its new place, and saves its settings there
+
+### Requirement: BROWSE-37.1 (manual) Where the commands are
+
+The app SHALL have the commands of BROWSE-33.1 in the places below, and those of the sidebar and of the grid in the same places on a Mac, an iPhone, and an iPad.
+
+| Place | Commands |
+|---|---|
+| above the sidebar, the menu `照片庫` | the libraries of the list, `加入照片庫…`, removing the open one from the list, and on an iPhone and an iPad `設定…` |
+| above the grid | `返回`, and the menu `排序` with what to sort by, the directions, `顯示子資料夾中的照片`, `以正方形顯示縮圖`, `隱藏私密照片`, `放大縮圖`, and `縮小縮圖` |
+| the menu bar of a Mac, with the app's own menu | `設定…` |
+| the same, `檔案` | `加入照片庫…`, the libraries of the list, and removing the open one from the list |
+| the same, `顯示方式` | `重新整理`, `顯示子資料夾中的照片`, `隱藏私密照片`, `以正方形顯示縮圖`, `放大縮圖`, and `縮小縮圖` |
+| the same, `前往` | `返回`, `全部照片`, `未歸檔`, `所有標籤`, and `未標籤` |
+
+#### Scenario: on each kind of device
+
+- **WHEN** each of these menus is opened on a Mac, an iPhone, and an iPad (`Tests/Manual/browse.md`)
+- **THEN** it has the commands of its row, and one that cannot be used now is grey
