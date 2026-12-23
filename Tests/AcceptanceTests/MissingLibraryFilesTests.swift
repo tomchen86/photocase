@@ -73,7 +73,8 @@ import Testing
     /// folders above its files where they are missing makes the library anew there.
     @Test(arguments: [0, 1, 12], ["_photocase", ""])
     func LIBRARY_35_1_makesNothingAnewWhereItGoesDuringARefresh(after done: Int, path: String) async throws {
-        for number in 1...12 { try folder.image("\(number).png", width: 800, height: 600) }
+        for number in 1...11 { try folder.image("\(number).png", width: 800, height: 600) }
+        try folder.fixture("tagged.jpg", to: "旅行/12.jpg")
         var library = try folder.library()
         try library.save(makeTagList(tags: HeldLibrary.tags))
         try library.restrict(HeldLibrary.restricted, at: at("08:10"))
@@ -94,6 +95,8 @@ import Testing
         }
         #expect(!folder.has(path))
         #expect(library.rules.restrictedTags == HeldLibrary.restricted)
+        // First records are written after the items are found, and before the first of them is done.
+        if done == 0 { #expect(folder.tagFiles.union(elsewhere.tagFiles).isEmpty) }
     }
 
     @Test func LIBRARY_35_1_makesNothingAnewWhereItGoesWhileWatched() async throws {

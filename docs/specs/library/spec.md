@@ -56,8 +56,9 @@ IF the folder of a library is not there, or settings or a tag list that an open 
 
 #### Scenario: moved away during a refresh
 
-- **WHEN** a library with settings, a tag list, and 12 photos is refreshed for the first time, and `_photocase`, or the whole folder, is moved away once the refresh has found the 12 items, once the first of them is done, or once the last one is
+- **WHEN** a library with settings, a tag list, and 12 photos, one of which carries tags, is refreshed for the first time, and `_photocase`, or the whole folder, is moved away once the refresh has found the 12 items, once the first of them is done, or once the last one is
 - **THEN** the refresh fails and names what is missing, and there is no `_photocase` in the folder, or no folder at the old place
+- **AND** where it goes once the items are found, no photo has a record
 
 #### Scenario: moved away while the library is watched
 
