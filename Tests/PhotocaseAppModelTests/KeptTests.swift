@@ -1,0 +1,48 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+@testable import PhotocaseAppModel
+
+@Suite struct KeptTests {
+    private let folder = FileManager.default.temporaryDirectory
+        .appendingPathComponent("photocase-kept-\(UUID().uuidString)", isDirectory: true)
+
+    private func withFolder(_ body: () throws -> Void) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try body()
+    }
+
+    @Test func readsWhatItWrote() throws {
+        try withFolder {
+            var library = KeptLibrary(access: Data("a".utf8), name: "照片")
+            library.order = PhotoOrder(.rating, ascending: true)
+            let kept = Kept(
+                libraries: [library], size: 4, isSquare: false, withSubfolders: false, hidesRestricted: true,
+                folded: ["pins"])
+            try kept.write(in: folder)
+            #expect(Kept.read(in: folder) == kept)
+        }
+    }
+
+    @Test func showsRestrictedPhotosOnlyWhereNobodyEverHidThem() throws {
+        try withFolder {
+            #expect(!Kept.read(in: folder).hidesRestricted)
+            // What was written is gone, so nobody knows how the switch was.
+            for broken in ["", "{", "{}", #"{"hidesRestricted": false}"#] {
+                try Data(broken.utf8).write(to: folder.appendingPathComponent("app.json"))
+                #expect(Kept.read(in: folder).hidesRestricted, "\(broken)")
+            }
+        }
+    }
+
+    @Test func givesNoSizeThatThereIsNot() throws {
+        try withFolder {
+            for (written, read) in [(-1, 0), (9, 4)] {
+                try Kept(size: written).write(in: folder)
+                #expect(Kept.read(in: folder).size == read)
+            }
+        }
+    }
+}

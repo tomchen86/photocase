@@ -1,0 +1,153 @@
+import Foundation
+import PhotocaseCore
+
+/// How a person looks at the photos of any place.
+struct Look: Equatable {
+    var order: PhotoOrder
+    /// The size of the thumbnails.
+    var size: Int
+    var withSubfolders: Bool
+    var hidesRestricted: Bool
+
+    /// How long a section is (BROWSE-17.1), or nil where the grid is not divided.
+    var period: DatePeriod? {
+        order.key != .taken ? nil : size < 2 ? .year : size < 4 ? .month : .day
+    }
+}
+
+extension Grid {
+    /// - Parameter photos: Those of the place, in order.
+    init(_ place: Place, photos: [PhotoItem], in shown: ShownPhotos, _ look: Look) {
+        let row = shown.row(of: place)
+        // Only what is directly inside: that has a grid of its own.
+        let inside = (row?.inside ?? []).filter { ($0.count ?? 0) > 0 }.map { row in
+            var row = row
+            row.inside = []
+            return row
+        }
+        var (insideTitle, photosTitle) = (text("分類與標籤"), text("照片"))
+        if case .folder = place {
+            insideTitle = text("資料夾")
+            if look.withSubfolders { photosTitle = text("照片（含子資料夾）") }
+        }
+        self.init(
+            title: row?.title ?? place.title, path: place.pathAbove, inside: inside,
+            insideTitle: inside.isEmpty ? nil : insideTitle,
+            photosTitle: inside.isEmpty || photos.isEmpty ? nil : photosTitle,
+            sections: Self.sections(photos, look.period),
+            emptyText: photos.isEmpty ? Self.emptyText(place, hasInside: !inside.isEmpty, look) : nil)
+    }
+
+    private static func sections(_ photos: [PhotoItem], _ period: DatePeriod?) -> [GridSection] {
+        guard !photos.isEmpty else { return [] }
+        guard let period else { return [GridSection(label: nil, items: photos)] }
+        return photos.divided(by: period).map { group in
+            GridSection(
+                label: GridSection.Label(date: group.title, count: numberOfPhotos(group.items.count)),
+                items: group.items)
+        }
+    }
+
+    /// Why there is no photo, and what helps (BROWSE-21.1).
+    private static func emptyText(_ place: Place, hasInside: Bool, _ look: Look) -> String? {
+        let reason: String
+        switch place {
+        case .allTags: return nil
+        case .allPhotos: reason = text("這裡還沒有照片。把照片放進這個照片庫的資料夾，就會出現在這裡。")
+        case .unfiled: reason = text("沒有未歸檔的照片，每一張都在資料夾裡。")
+        case .untagged: reason = text("每一張都有標籤了。")
+        case .tag: reason = text("現在沒有照片有這個標籤。加上這個標籤的照片會出現在這裡。")
+        case .folder where hasInside && !look.withSubfolders:
+            reason = text("照片都在子資料夾裡。打開「顯示子資料夾中的照片」，就會出現在這裡。")
+        case .folder: reason = text("這個資料夾裡沒有照片。")
+        }
+        // Whether or not there are any.
+        return look.hidesRestricted ? reason + text("「隱藏私密照片」打開時，私密照片不會出現。") : reason
+    }
+}
+
+/// Such as `12 張`.
+func numberOfPhotos(_ count: Int) -> String {
+    text("\(count) 張")
+}
+
+extension DateGroup {
+    /// Such as `2026年8月`.
+    fileprivate var title: String {
+        // As texts: a year has no comma.
+        guard let year = year.map(String.init) else { return text("沒有拍攝時間") }
+        guard let month = month.map(String.init) else { return text("\(year)年") }
+        guard let day = day.map(String.init) else { return text("\(year)年\(month)月") }
+        return text("\(year)年\(month)月\(day)日")
+    }
+}
+
+extension Cell {
+    init(_ item: PhotoItem, files: CellFiles, isSquare: Bool, moves: Bool) {
+        let badge: Badge? =
+            switch item.kind {
+            case .video: .video
+            case .animated: .animated(item.format == "gif" ? "GIF" : text("動圖"))
+            case .photo, .raw: nil
+            }
+        self.init(
+            thumbnail: files.thumbnail, placeholder: item.kind == .video ? "video" : "photo", isSquare: isSquare,
+            badge: badge, moving: moves ? files.animation : nil, name: item.name)
+    }
+}
+
+extension PhotoItem {
+    /// The title, or the filename of a photo without one (BROWSE-18.1).
+    fileprivate var name: String {
+        if case .values(let values) = record, !values.title.isEmpty { values.title } else { photo.filename }
+    }
+}
+
+extension PhotoOrder.Key {
+    var title: String {
+        switch self {
+        case .taken: text("拍攝日期")
+        case .filename: text("檔名")
+        case .title: text("標題")
+        case .rating: text("星等")
+        }
+    }
+
+    /// The first one is that with which a person begins (BROWSE-16.1).
+    var directions: [SortMenu.Choice<Bool>] {
+        switch self {
+        case .taken: [SortMenu.Choice(false, title: text("新的在前")), SortMenu.Choice(true, title: text("舊的在前"))]
+        case .filename, .title:
+            [SortMenu.Choice(true, title: text("A 到 Z")), SortMenu.Choice(false, title: text("Z 到 A"))]
+        case .rating:
+            [SortMenu.Choice(false, title: text("高的在前")), SortMenu.Choice(true, title: text("低的在前"))]
+        }
+    }
+}
+
+/// The files that a photo of the grid is drawn from.
+struct CellFiles: Sendable {
+    var thumbnail: URL?
+    /// The photo itself, where it is an animated image that is downloaded.
+    var animation: URL?
+}
+
+/// Those of every photo of a library, as its last refresh found them. The app asks this table while a person scrolls,
+/// and never the disk.
+final class CellFileTable: Sendable {
+    private let files: [PhotoPath: CellFiles]
+
+    init() { files = [:] }
+
+    /// Looks for the files, which takes a while for tens of thousands.
+    init(for photos: [PhotoItem], in library: Library, _ cloudDrive: any CloudDrive) {
+        files = Dictionary(
+            photos.map { item in
+                let file = library.folder.appendingPathComponent(item.photo.path, isDirectory: false)
+                let animation = item.kind == .animated && cloudDrive.isDownloaded(file) ? file : nil
+                return (item.photo, CellFiles(thumbnail: library.thumbnail(of: item), animation: animation))
+            }, uniquingKeysWith: { first, _ in first })
+    }
+
+    subscript(photo: PhotoPath) -> CellFiles { files[photo] ?? CellFiles() }
+}
