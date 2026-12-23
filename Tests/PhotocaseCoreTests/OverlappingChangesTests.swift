@@ -11,6 +11,7 @@ import Testing
     private struct Meanwhile: CloudDrive {
         let file: String
         var version: String?
+        var keepsVersions = false
         let act: @Sendable () throws -> Void
         func isDownloaded(_ file: URL) -> Bool { true }
         func otherVersions(of file: URL) throws -> [FileVersion] {
@@ -18,7 +19,9 @@ import Testing
             try act()
             return version.map { [FileVersion(id: "1", contents: Data($0.utf8))] } ?? []
         }
-        func remove(_ versions: [FileVersion], of file: URL) throws {}
+        func remove(_ versions: [FileVersion], of file: URL) throws {
+            if keepsVersions { throw CocoaError(.fileWriteUnknown) }
+        }
     }
 
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -52,9 +55,10 @@ import Testing
 
     private var restrictedTagsInTheFile: [TagPath] { get throws { try Library.open(folder).rules.restrictedTags } }
 
-    /// Saves a tag list when its file cannot be replaced: the save ends after its line in the log and the settings.
-    private func cutOff(_ list: TagList, in library: inout Library) throws {
-        let file = folder.appendingPathComponent("_photocase/tag-list.json").path
+    /// Saves a tag list when its file, or another one, cannot be replaced: the save ends after its line in the log and
+    /// the settings.
+    private func cutOff(_ list: TagList, at file: String = Library.tagListFile, in library: inout Library) throws {
+        let file = folder.appendingPathComponent(file).path
         try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file)
         defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file) }
         #expect(throws: (any Error).self) { try library.save(list, at: after(2)) }
@@ -333,29 +337,261 @@ import Testing
         #expect(isDone.wait(timeout: .now() + 10) == .success)
     }
 
-    /// Whoever saves a tag list writes the settings first, and holds the tag list until the end.
-    @Test func aLibraryThatIsOpenedDuringASaveRestrictsTheNewName() throws {
+    /// Whoever reads the second file asked for it after the one who moves the folder, and waits for the move.
+    @Test func aSecondFileThatSomebodyWaitsForBehindAMoveIsGivenUp() throws {
+        let library = try makeLibrary()
+        let (folder, root) = (folder, root)
+        let settings = folder.appendingPathComponent(Library.settingsFile)
+        let isDone = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var refusal: (any Error)?
+        Thread.detachNewThread {
+            do {
+                try library.holding(Library.tagListFile) {
+                    Thread.detachNewThread {
+                        NSFileCoordinator().coordinate(writingItemAt: folder, options: .forMoving, error: nil) { _ in }
+                        isDone.signal()
+                    }
+                    Thread.sleep(forTimeInterval: 1)
+                    Thread.detachNewThread {
+                        NSFileCoordinator().coordinate(readingItemAt: settings, options: [], error: nil) { _ in }
+                        isDone.signal()
+                    }
+                    Thread.sleep(forTimeInterval: 1)
+                    try Coordination.$limit.withValue(0.3) { try library.holding(Library.settingsFile) {} }
+                }
+            } catch {
+                refusal = error
+            }
+            isDone.signal()
+        }
+
+        for _ in 0..<3 { #expect(isDone.wait(timeout: .now() + 10) == .success) }
+        #expect((refusal as? CocoaError)?.code == .fileLocking)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    /// Swift runs its tasks on as many threads as there are cores. While each of them waits for a file, the system gives
+    /// its shared queues no thread either, so what ends the waits cannot run there.
+    @Test func aSecondFileIsGivenUpAlsoWhileEachThreadWaitsForOne() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try makeLibrary()
+        let count = 2 * ProcessInfo.processInfo.activeProcessorCount
+        let isRefused = DispatchSemaphore(value: 0)
+        let areAllRefused = try library.holding(Library.settingsFile) {
+            for number in 0..<count {
+                Task.detached(priority: .high) {
+                    try? library.holding("\(number).json") {
+                        do {
+                            try Coordination.$limit.withValue(0.3) { try library.holding(Library.settingsFile) {} }
+                        } catch CocoaError.fileLocking {
+                            isRefused.signal()
+                        }
+                    }
+                }
+            }
+            return (0..<count).allSatisfy { _ in isRefused.wait(timeout: .now() + 10) == .success }
+        }
+
+        #expect(areAllRefused)
+    }
+
+    /// As when a save was given up because somebody moved the folder, and a person tries again. It would make a new
+    /// library at the old place, and say that it saved.
+    @Test func aSaveAfterTheFolderWasMovedIsRefused() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var library = try makeLibrary()
+        let template = Template(name: "一", tagList: library.tagList, rules: library.rules)
+        var tags = library.tagList
+        try tags.addTag("乙", in: "人物")
+        try FileManager.default.moveItem(at: folder, to: root.appendingPathComponent("moved"))
+
+        let refusals = [
+            #expect(throws: CocoaError.self) { try library.save(tags) },
+            #expect(throws: CocoaError.self) { try restrict(["人物|甲"], in: &library, after: 1) },
+            #expect(throws: CocoaError.self) { try library.apply(template, replacingRules: false) },
+            #expect(throws: CocoaError.self) { try library.saveAsTemplate(named: "一") },
+            #expect(throws: CocoaError.self) { try library.bringUpToDate() },
+        ]
+
+        #expect(refusals.map { $0?.code } == Array(repeating: .fileReadNoSuchFile, count: 5))
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    /// Another program has a file open, and cannot save it when somebody wants to read it.
+    private final class Editor: NSObject, NSFilePresenter, Sendable {
+        let presentedItemURL: URL?
+        let presentedItemOperationQueue = OperationQueue()
+        /// The shared queues get no thread while a test waits on each of Swift's.
+        private let queue = DispatchQueue(label: "photocase.editor")
+        private let canSave: @Sendable () -> Bool
+        init(of file: URL, canSave: @escaping @Sendable () -> Bool = { false }) {
+            (presentedItemURL, self.canSave) = (file, canSave)
+            super.init()
+            presentedItemOperationQueue.underlyingQueue = queue
+        }
+        func savePresentedItemChanges(completionHandler: @escaping @Sendable ((any Error)?) -> Void) {
+            completionHandler(canSave() ? nil : CocoaError(.fileWriteOutOfSpace))
+        }
+    }
+
+    /// Taken for a file that cannot be read, a tag file would be left out, and its photos would have no tags in the photo
+    /// list. The list would be made anew, without what other devices know. And the settings can restrict a name that is
+    /// new to whoever saves a tag list, also where the save is refused because the tag is there already.
+    @Test func aFileThatSomebodyElseDoesNotGiveBackIsNoUnreadableFile() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var library = try makeLibrary()
+        try restrict(["人物|甲"], in: &library, after: 1)
+        var (tags, taken) = (library.tagList, library.tagList)
+        try tags.addTag("乙", in: "人物")
+        try taken.addTag("丙", in: "人物")
+        var other = try Library.open(folder)
+        var others = other.tagList
+        try others.addTag("丙", in: "人物")
+        try other.save(others)
+        let list = folder.appendingPathComponent(PhotoListCache.list)
+        try FileManager.default.createDirectory(at: list.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: list)
+        let editors = ["a/_photocase.json", PhotoListCache.list, Library.settingsFile]
+            .map { Editor(of: folder.appendingPathComponent($0)) }
+        for editor in editors { NSFileCoordinator.addFilePresenter(editor) }
+        defer { for editor in editors { NSFileCoordinator.removeFilePresenter(editor) } }
+
+        let refusals = [
+            #expect(throws: CocoaError.self) { _ = try library.record(of: photo) },
+            #expect(throws: CocoaError.self) { _ = try library.photoList() },
+            #expect(throws: CocoaError.self) { try library.save(tags) },
+            #expect(throws: CocoaError.self) { try library.save(taken) },
+        ]
+        #expect(refusals.map { $0?.code } == Array(repeating: .fileWriteOutOfSpace, count: 4))
+        #expect(library.tagList.tags == ["人物|甲"])
+        #expect(try library.readTagList().tags == ["人物|甲", "人物|丙"])
+    }
+
+    /// The log has the change by then, so a save that asked for them once more could only stop halfway.
+    @Test func aRenameAsksForTheSettingsOnlyBeforeItWritesToTheLog() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var library = try makeLibrary()
+        let settings = folder.appendingPathComponent(Library.settingsFile)
+        try Data("{}".utf8).write(to: settings)
+        let lines = try library.loggedChanges().count
+        nonisolated(unsafe) var isAsked = false
+        let editor = Editor(of: settings) { [library] in
+            isAsked = true
+            return (try? library.loggedChanges().count) == lines
+        }
+        NSFileCoordinator.addFilePresenter(editor)
+        defer { NSFileCoordinator.removeFilePresenter(editor) }
+        var list = library.tagList
+        try list.rename("人物|甲", to: "乙")
+
+        try library.save(list, at: after(2))
+
+        #expect(isAsked)
+        #expect(library.tagList.tags == ["人物|乙"])
+        #expect(try library.record(of: photo)?.values.tags == ["人物|乙"])
+    }
+
+    /// An update reads the templates before it applies the logs.
+    @Test(arguments: [false, true])
+    func aTemplateThatSomebodyElseDoesNotGiveBackHoldsNothingUp(isItsOtherVersion: Bool) throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let template = "_photocase/templates/一.json"
+        try makeLibrary().saveAsTemplate(named: "一")
+        let drive = Meanwhile(file: "一.json", version: isItsOtherVersion ? "{}" : nil, keepsVersions: true) {}
+        var library = try Library.open(folder, as: nil, cloudDrive: drive)
+        let editor = Editor(of: folder.appendingPathComponent(template))
+        if !isItsOtherVersion { NSFileCoordinator.addFilePresenter(editor) }
+        defer { NSFileCoordinator.removeFilePresenter(editor) }
+
+        #expect(try library.bringUpToDate() == UpToDateReport(unreadable: [template]))
+    }
+
+    /// A drive makes a link to its folder in the home folder, so one program can have the link and another the folder.
+    @Test func aLibraryThatIsOpenedThroughALinkWaitsForTheOther() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try makeLibrary()
+        let link = root.appendingPathComponent("link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
+        let isRead = DispatchSemaphore(value: 0)
+        let meanwhile = try library.holding(Library.tagListFile) {
+            Thread.detachNewThread {
+                _ = try? Library.open(link)
+                isRead.signal()
+            }
+            return isRead.wait(timeout: .now() + 0.5)
+        }
+
+        #expect(meanwhile == .timedOut)
+        if meanwhile == .timedOut { _ = isRead.wait(timeout: .now() + 10) }
+    }
+
+    /// Whoever saves a tag list writes the settings first, and holds the tag list until the end. The other library reads
+    /// both when it is opened, and again at the end of an update.
+    @Test(arguments: [false, true])
+    func aLibraryThatIsReadDuringASaveRestrictsTheNewName(isUpdate: Bool) throws {
         defer { try? FileManager.default.removeItem(at: root) }
         var library = try makeLibrary()
         try restrict(["人物|甲"], in: &library, after: 1)
         var renamed = library.tagList
         try renamed.rename("人物|甲", to: "乙")
-        let (folder, settings) = (folder, folder.appendingPathComponent("_photocase/settings.json"))
-        let opened = DispatchSemaphore(value: 0)
-        nonisolated(unsafe) var other: Library?
-        try library.holding(Library.tagListFile) {
+        let settings = folder.appendingPathComponent("_photocase/settings.json")
+        let isHeld = DispatchSemaphore(value: 0)
+        let save: @Sendable () -> Void = { [library, renamed] in
             Thread.detachNewThread {
-                other = try? Library.open(folder)
-                opened.signal()
+                try? library.holding(Library.tagListFile) {
+                    isHeld.signal()
+                    Thread.sleep(forTimeInterval: 0.3)
+                    try Data(#"{"restrictedTags": ["人物|甲", "人物|乙"]}"#.utf8).write(to: settings)
+                    try library.write(.object(renamed.json), to: Library.tagListFile)
+                }
             }
-            Thread.sleep(forTimeInterval: 0.3)
-            try Data(#"{"restrictedTags": ["人物|甲", "人物|乙"]}"#.utf8).write(to: settings)
-            try library.write(.object(renamed.json), to: Library.tagListFile)
+            _ = isHeld.wait(timeout: .now() + 10)
         }
-        opened.wait()
 
-        #expect(other?.tagList.tags == ["人物|乙"])
-        #expect(other?.rules.restrictedTags == ["人物|甲", "人物|乙"])
+        let drive = Meanwhile(file: "_photocase.json", act: save)
+        if !isUpdate { save() }
+        // Whoever holds no file yet waits for as long as it takes.
+        var other = try Coordination.$limit.withValue(0) { try Library.open(folder, as: nil, cloudDrive: drive) }
+        if isUpdate { try other.bringUpToDate() }
+
+        #expect(other.tagList.tags == ["人物|乙"])
+        #expect(other.rules.restrictedTags == ["人物|甲", "人物|乙"])
+    }
+
+    /// The other library also took the old name off. A photo list from before still has it, so here it stays restricted
+    /// until an update.
+    @Test(arguments: [false, true])
+    func theNewNameThatAnotherLibraryGaveARestrictedTagIsRestricted(byATemplate: Bool) throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var library = try makeLibrary()
+        try restrict(["人物|甲"], in: &library, after: 1)
+        var other = try Library.open(folder, as: library.device)
+        var renamed = other.tagList
+        try renamed.rename("人物|甲", to: "乙")
+        try other.save(renamed, at: after(2))
+        try restrict(["人物|乙"], in: &other, after: 3)
+
+        var list = library.tagList
+        try list.addTag("丙", in: "人物")
+        if byATemplate {
+            try library.apply(Template(name: "丙", tagList: list, rules: .defaults), replacingRules: false)
+        } else {
+            try library.save(list, at: after(4))
+        }
+
+        #expect(library.tagList.tags.contains("人物|乙"))
+        #expect(library.rules.restrictedTags == ["人物|甲", "人物|乙"])
+
+        // Beside settings that cannot be read, a new tag is still saved, and a refusal still says why.
+        try Data("{".utf8).write(to: folder.appendingPathComponent(Library.settingsFile))
+        list = library.tagList
+        try list.addTag("丁", in: "人物")
+        try library.save(list, at: after(5))
+        list = other.tagList
+        try list.addTag("丁", in: "人物")
+
+        #expect(library.rules.restrictedTags == ["人物|甲", "人物|乙"])
+        #expect(throws: TagListError.self) { try other.save(list, at: after(6)) }
     }
 
     // MARK: - A template
@@ -462,17 +698,19 @@ import Testing
         #expect(library.rules.restrictedTags == ["人物", "朋友"])
     }
 
-    @Test func aSaveThatIsFinishedReportsTheChangeInTheLog() throws {
+    @Test(arguments: [Library.tagListFile, "a/_photocase.json"])
+    func aSaveThatIsFinishedReportsTheChangeInTheLog(cutOffAt file: String) throws {
         defer { try? FileManager.default.removeItem(at: root) }
         var library = try makeLibrary()
         var list = library.tagList
         try list.rename("人物|甲", to: "乙")
-        try cutOff(list, in: &library)
+        try cutOff(list, at: file, in: &library)
         let line = try #require(try library.loggedChanges().last)
 
         let report = try library.save(list, at: after(3))
 
         #expect(report.change == line)
+        #expect(try library.record(of: photo)?.values.tags == ["人物|乙"])
         #expect(try library.loggedChanges().count == 2)
         #expect(try library.save(list, at: after(4)).change == nil)
     }

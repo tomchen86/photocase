@@ -113,8 +113,8 @@ public struct Library: Sendable {
                     made.append((change, try saved.redo(change.edit)))
                 }
             } catch let refusal as TagListError {
+                do { rules = try Settings(in: self).rules } catch LibraryError.unreadable {}
                 self.tagList = file
-                if let settings = try? Settings(in: self) { rules = settings.rules }
                 throw refusal
             }
             saved.changes = []
@@ -147,6 +147,8 @@ public struct Library: Sendable {
                     if settings.object != file { try write(settings) }
                     rules = settings.rules
                 }
+            } else {
+                try addRestrictedTagsOfSettings()
             }
             try write(saved, over: file)
             for change in changes { change.didWriteTagList() }
@@ -219,6 +221,8 @@ public struct Library: Sendable {
                     old.restrictedTags = rules.restrictedTags.without(missing)
                     try save(template.rules, changedFrom: old, at: Date())
                 }
+            } else {
+                try addRestrictedTagsOfSettings()
             }
             try write(applied, over: file)
         }
@@ -254,6 +258,14 @@ public struct Library: Sendable {
         return try Self.parse(Self.tagListFile) { try TagList(json: object) }
     }
 
+    /// Before this library gets the tag list that a file holds: a name that is new to it can be one that another library
+    /// gave a restricted tag. Settings that cannot be read add nothing, so a new tag is still saved beside them.
+    private mutating func addRestrictedTagsOfSettings() throws {
+        do {
+            rules.restrictedTags += try Settings(in: self).restrictedTags.without(rules.restrictedTags)
+        } catch LibraryError.unreadable {}
+    }
+
     /// Replaces the tag list that `file` was read from, where the two differ. This library then has it.
     mutating func write(_ tagList: TagList, over file: TagList) throws {
         let json = JSONValue.object(tagList.json)
@@ -264,7 +276,8 @@ public struct Library: Sendable {
     }
 }
 
-/// Why the core could not read or write a library's own files.
+/// Why the core could not read or write a library's own files. Where the system did not let it, the system's own error
+/// goes through, such as `CocoaError.fileLocking` for a file that another program did not give back.
 public enum LibraryError: Error, Equatable, Sendable {
     /// A file is not valid JSON, holds a value of another kind than expected, or holds a tag list that breaks the
     /// rules for names. `file` is its path inside the library, such as `_photocase/settings.json`.

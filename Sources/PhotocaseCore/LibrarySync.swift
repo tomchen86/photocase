@@ -106,16 +106,14 @@ extension Library {
             let path = Self.templateFile(name)
             do {
                 _ = try template(named: name)
-            } catch LibraryError.unreadable, LibraryError.notDownloaded {
-                report.unreadable.append(path)
-                continue
+                try mergeVersions(of: path, report: &report) { object in
+                    _ = try Template(name: name, json: object)
+                } save: {
+                }
             } catch LibraryError.noTemplate {
                 // Somebody deleted it just now.
-                continue
-            }
-            try mergeVersions(of: path, report: &report) { object in
-                _ = try Template(name: name, json: object)
-            } save: {
+            } catch {
+                if !report.unreadable.contains(path) { report.unreadable.append(path) }
             }
         }
     }
