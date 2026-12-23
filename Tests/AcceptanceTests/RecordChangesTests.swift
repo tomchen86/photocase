@@ -57,7 +57,7 @@ import Testing
 
     // MARK: - What a change writes
 
-    @Test func RECORDS_7_1_writesEachPhotosValuesToTheTagFileOfItsFolder() throws {
+    @Test func RECORDS_7_2_writesEachPhotosValuesToTheTagFileOfItsFolder() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.photo("京都/IMG_0002.jpg", bytes: 800)
         let library = try folder.library()
@@ -77,7 +77,7 @@ import Testing
         #expect(folder.writtenRecords(in: "京都").count == 1)
     }
 
-    @Test func RECORDS_7_1_leavesWhatAChangeDoesNotChange() throws {
+    @Test func RECORDS_7_2_leavesWhatAChangeDoesNotChange() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         let library = try folder.library()
         try library.set("旅行/IMG_0001.jpg", at: at("09:00")) {
@@ -90,7 +90,7 @@ import Testing
         #expect(try library.values(of: "旅行/IMG_0001.jpg") == expected)
     }
 
-    @Test func RECORDS_7_1_writesTheSizeTheFileHasAtTheTimeOfTheChange() throws {
+    @Test func RECORDS_7_2_writesTheSizeTheFileHasAtTheTimeOfTheChange() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         let library = try folder.library()
 
@@ -102,7 +102,7 @@ import Testing
         #expect(number(folder.writtenRecord("旅行/IMG_0001.jpg"), "size") == 1500)
     }
 
-    @Test func RECORDS_7_1_changesTheRecordOfAPhotoThatIsNotDownloaded() throws {
+    @Test func RECORDS_7_2_changesTheRecordOfAPhotoThatIsNotDownloaded() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         let drive = TestCloudDrive(folder)
         drive.setNotDownloaded(["旅行/IMG_0001.jpg"])
@@ -115,7 +115,7 @@ import Testing
         #expect(try library.record(of: "旅行/IMG_0001.jpg") == expected)
     }
 
-    @Test func RECORDS_7_1_changesAPhotoThatIsNamedTwiceOnce() throws {
+    @Test func RECORDS_7_2_changesAPhotoThatIsNamedTwiceOnce() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         let library = try folder.library()
 
@@ -168,7 +168,7 @@ import Testing
 
     // MARK: - A change starts from what the logs hold
 
-    @Test func RECORDS_7_1_startsFromANewerChangeThatOnlyALogHolds() throws {
+    @Test func RECORDS_7_2_startsFromANewerChangeThatOnlyALogHolds() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
         // The tag file lost these changes, and the library was not brought up to date since. The first was made

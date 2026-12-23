@@ -92,20 +92,18 @@ import Testing
         #expect(files.count == photos.count, "\(step)", sourceLocation: sourceLocation)
     }
 
-    /// Expects that every photo has the record that belongs to where it is, and no file another one.
+    /// Expects that every photo has, where it is, the record from before the run, or that of the run once it is logged.
     func expectOwnRecords(
         in library: TestFolder, hasRun: Bool, at step: String, sourceLocation: SourceLocation
     ) throws {
         let files = library.photoFiles
         var expected: [String: Record] = [:]
         for photo in photos {
-            let isMoved = photo.from != photo.to && files[photo.to] != nil
-            let isDone = isMoved || photo.from == photo.to && hasRun
-            let path = isMoved ? photo.to : photo.from
-            guard let values = isDone ? photo.after : photo.before else { continue }
+            let path = files[photo.to] == nil ? photo.from : photo.to
+            guard let values = hasRun ? photo.after : photo.before else { continue }
             expected[path] = Record(
                 filename: PhotoPath(path).filename, size: photo.bytes, values: values,
-                changed: isDone ? photo.times.after : photo.times.before)
+                changed: hasRun ? photo.times.after : photo.times.before)
         }
         let records = try library.allRecords()
         // A record that states only the name from before is no other photo's: its file has to be there.

@@ -15,6 +15,9 @@ import Testing
         paths.map { ["path": $0, "folder": "旅行", "rating": 5] }
     }
 
+    /// The time of a record whose values a run of 10:00 took back in the log, because it left the photo.
+    let takenBack = at("10:00:00.001")
+
     /// `IMG_0001.HEIC` with its video and a record with the title 清水寺, and `IMG_0002.jpg`.
     func addLivePhoto() throws {
         try folder.photo("IMG_0001.HEIC", bytes: 1200)
@@ -39,7 +42,7 @@ import Testing
             #expect(
                 try folder.allRecords().filter { $0.key != copy } == [
                     "IMG_0001.HEIC": Record(
-                        filename: "IMG_0001.HEIC", size: 1200, values: RecordValues(title: "清水寺"), changed: at("08:00")),
+                        filename: "IMG_0001.HEIC", size: 1200, values: RecordValues(title: "清水寺"), changed: takenBack),
                     "旅行/IMG_0002.jpg": Record(
                         filename: "IMG_0002.jpg", size: 800, values: RecordValues(rating: 5), changed: at("10:00")),
                 ], sourceLocation: sourceLocation)
@@ -93,7 +96,7 @@ import Testing
     }
 
     @Test(arguments: [Change.removed, .replaced, .touched])
-    func ORGANIZE_9_1_givesAPhotoThatStaysItsValuesUnlessItIsGoneOrHasAnotherSize(change: Change) async throws {
+    func ORGANIZE_9_1_givesAPhotoThatStaysNoValuesOnceItIsGoneOrChanged(change: Change) async throws {
         try folder.photo("IMG_0001.jpg", bytes: 1200)
         try folder.photo("封面.png", bytes: 700, modified: utc("2026-08-14T15:30:05.000Z"))
         let folder = folder
@@ -109,14 +112,12 @@ import Testing
             toTravel("IMG_0001.jpg") + [["path": "封面.png", "title": "封面"]], onStep: { other.add($0) })
 
         #expect(other.happened)
-        var expected = ["旅行/IMG_0001.jpg": RecordValues(rating: 5)]
-        expected["封面.png"] = change == .touched ? RecordValues(title: "封面") : nil
         for _ in 1...2 {
-            #expect(try folder.allValues() == expected)
+            #expect(try folder.allValues() == ["旅行/IMG_0001.jpg": RecordValues(rating: 5)])
             // It stays so when the logs are applied.
             try folder.bringUpToDate()
         }
-        #expect(report.left == (change == .touched ? [] : [LeftItem(photo: "封面.png", reason: .changed)]))
+        #expect(report.left == [LeftItem(photo: "封面.png", reason: .changed)])
     }
 
     /// `isCopy` is whether the file that comes is a copy of the one that would get this name.
@@ -210,7 +211,9 @@ import Testing
         for _ in 1...2 {
             #expect(
                 try folder.allValues() == [
-                    "旅行/IMG_0001.jpg": RecordValues(rating: 5), "IMG_0002.jpg": RecordValues(title: "夜景"),
+                    "旅行/IMG_0001.jpg": RecordValues(rating: 5),
+                    // What the log held by then was there when the app gave the title.
+                    "IMG_0002.jpg": RecordValues(title: "夜景", rating: writer == .app && !beforeTheLog ? 5 : 0),
                 ])
             try folder.bringUpToDate()
         }
@@ -234,7 +237,7 @@ import Testing
         #expect(
             try folder.allRecords() == [
                 "IMG_0001.jpg": Record(
-                    filename: "IMG_0001.jpg", size: 1200, values: RecordValues(title: "清水寺"), changed: at("08:00")),
+                    filename: "IMG_0001.jpg", size: 1200, values: RecordValues(title: "清水寺"), changed: takenBack),
                 "旅行/IMG_0002.jpg": Record(
                     filename: "IMG_0002.jpg", size: 800, values: RecordValues(rating: 5), changed: at("10:00")),
             ])

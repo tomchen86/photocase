@@ -18,7 +18,7 @@ The system supports a format when it opens files of that format. The answer is t
 
 The cache is the folder `_photocase/cache`. A file is unchanged when it has the size and the modification time, in whole seconds, that it had at the last refresh.
 
-What the core knows of a file is what refreshes have recorded of it, on whichever device: its facts (PHOTOLIST-2.1 to PHOTOLIST-5.1, and how a video is coded) or that it is damaged, its thumbnail or that none can be made, and that it carries nothing for a first record (RECORDS-28.2). It can know one of these and not another: of a raw that came with its JPEG, it knows only the last. The core knows them for as long as the file is unchanged. Where none can be made because the system cannot decode the codec, that is, like the support of a format, the answer of the device that asks. The core tells it by how the video is coded, without reading the file again.
+What the core knows of a file is what refreshes have recorded of it, on whichever device: its facts (PHOTOLIST-2.1 to PHOTOLIST-5.1, and how a video is coded) or that it is damaged, its thumbnail or that none can be made, and that it carries nothing for a first record (RECORDS-28.3). It can know one of these and not another: of a raw that came with its JPEG, it knows only the last. The core knows them for as long as the file is unchanged. Where none can be made because the system cannot decode the codec, that is, like the support of a format, the answer of the device that asks. The core tells it by how the video is coded, without reading the file again.
 
 Watching is asked for by the app. Opening a library does not start it.
 
@@ -438,7 +438,7 @@ WHEN a library is refreshed and the cloud drive keeps other versions of the phot
 
 ### Requirement: PHOTOLIST-17.1 A file that did not change is not read again
 
-WHEN a library is refreshed, the core SHALL reuse what it knows of each unchanged file (Purpose), and SHALL read such a file only for what the refresh needs and the core does not know: the facts or the thumbnail of a main file, whether a video plays where that decides the main file, or the first record of a photo that has none (RECORDS-28.2, RECORDS-29.1).
+WHEN a library is refreshed, the core SHALL reuse what it knows of each unchanged file (Purpose), and SHALL read such a file only for what the refresh needs and the core does not know: the facts or the thumbnail of a main file, whether a video plays where that decides the main file, or the first record of a photo that has none (RECORDS-28.3, RECORDS-29.1).
 
 #### Scenario: nothing changed
 

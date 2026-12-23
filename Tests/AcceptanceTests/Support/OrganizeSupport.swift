@@ -155,6 +155,19 @@ extension TestFolder {
         return copy
     }
 
+    /// Brings what a device did in another copy of the library, as a cloud drive does: its log, and its version of the tag
+    /// files of these folders, also where it has none.
+    func take(_ device: Device, from other: TestFolder, tagFilesIn folders: [String] = []) throws {
+        try write(try #require(other.text(other.logFile(device))), to: logFile(device))
+        for folder in folders {
+            if let text = other.text(other.tagFile(in: folder)) {
+                try write(text, to: tagFile(in: folder))
+            } else {
+                try? FileManager.default.removeItem(at: url.appendingPathComponent(tagFile(in: folder)))
+            }
+        }
+    }
+
     /// Locks a file, as Finder does, or unlocks it. Nothing can move, change, or delete a locked file.
     func setLocked(_ path: String, _ locked: Bool) throws {
         try FileManager.default.setAttributes(
@@ -317,13 +330,18 @@ func expectOnly(
 
 /// One entry of the `moves` in a log line, written by hand. `record` is the photo's record from before.
 func loggedMove(
-    _ from: PhotoPath, to: PhotoPath, size: Int, modified: Date, record: [String: Any]? = nil
+    _ from: PhotoPath, to: PhotoPath, size: Int, modified: Date, record: [String: Any]? = nil,
+    photo identifier: String? = nil, hasCopy: Bool = false
 ) -> [String: Any] {
     var entry: [String: Any] = [
         "folder": from.folder, "filename": from.filename, "size": size, "modified": stamp(modified),
         "toFolder": to.folder, "toFilename": to.filename,
     ]
     entry["record"] = record
+    entry["photo"] = identifier
+    if hasCopy {
+        entry["hasCopy"] = true
+    }
     return entry
 }
 

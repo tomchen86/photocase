@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How an agent organizes the photos of a library through the command-line tool: what it is shown, the plan it hands in, what a run of that plan does to files and records, and how a run is undone. Beside a run, the tool adds tags, checks and converts videos, and chooses and creates libraries. The core has every rule; the tool reads its arguments and prints (ADR-0002). How a run is logged, and in which order it works, is in `docs/specs/records/spec.md` and ADR-0012.
+How an agent organizes the photos of a library through the command-line tool: what it is shown, the plan it hands in, what a run of that plan does to files and records, and how a run is undone. Beside a run, the tool adds tags, checks and converts videos, and chooses and creates libraries. The core has every rule; the tool reads its arguments and prints (ADR-0002). How a run is logged, how a photo is known again, and in which order a run works, is in `docs/specs/records/spec.md` and ADR-0012.
 
 An item, its main file, and the files that belong to it are those of the photo list (PHOTOLIST-7.1 to PHOTOLIST-9.1). An item's name is the filename of its main file up to the last `.`, which all its files share. A folder is written as its path from the library's folder, with `/` between the names, and the library's folder itself as an empty text. A photo is named by its path as `docs/specs/records/spec.md` has it, in the case in which its folder lists it. Whether something else has a name already is asked less strictly: there, two names of files or folders are the same when they differ only in case or in how their characters are composed, on every volume.
 
@@ -180,7 +180,7 @@ WHEN a run moves or renames an item, the core SHALL move every file of the item 
 
 ### Requirement: ORGANIZE-5.1 A record goes with its photo
 
-WHEN a run moves or renames an item, the core SHALL move the record of each of its files with the file, with every field, those that the core does not recognize included, and with its time, except what the plan changes, which is a change like any other (RECORDS-7.1, RECORDS-8.1), SHALL leave no record of the file at its old place, and SHALL make none for a file that had none, except for its name (RECORDS-40.1).
+WHEN a run moves or renames an item, the core SHALL move the record of each of its files with the file, with every field, those that the core does not recognize included, and with its time, except what the plan changes, which is a change like any other (RECORDS-7.2, RECORDS-8.1), SHALL leave no record of the file at its old place, and SHALL make none for a file that had none, except for its name (RECORDS-40.1).
 
 #### Scenario: moved and renamed, with new values
 
@@ -294,7 +294,7 @@ The core SHALL write in a name that it makes by the filename rule a space in the
 
 ### Requirement: ORGANIZE-9.1 What changed since the check is left
 
-IF, at an item's turn, its record has other values or another time than when the plan was checked, its main file is gone or has another size, or, where the run moves the item, a file of it has come or gone since, or has another size or modification time, something has the name that one of its files would get, or a file, a record, or the folder cannot be moved, written, or made, THEN the core SHALL leave the whole item as it is then, with every file at its old place, or, where something has come to that place since the file was moved, with this file and its record at the new one, SHALL do the other items, and SHALL say at the end which items it left and why.
+IF, at an item's turn, its record has neither the values and the time that it had when the plan was checked nor those that the run gives it, its main file is gone or has another size or modification time, or, where the run moves the item, another file of it has come or gone since, or has another size or modification time, something has the name that one of its files would get, or a file, a record, or the folder cannot be moved, written, or made, THEN the core SHALL leave the whole item as it is then, with every file at its old place, or, where something has come to that place since the file was moved, with this file and its record at the new one, SHALL do the other items, SHALL take back in the log what the run's line states of it (RECORDS-42.1), and SHALL say at the end which items it left and why.
 
 #### Scenario: a photo that is gone, or changed
 
@@ -305,7 +305,7 @@ IF, at an item's turn, its record has other values or another time than when the
 #### Scenario: a photo that the run does not move
 
 - **WHEN** a plan moves `IMG_0001.jpg` to `旅行` and gives `封面.png` the title `封面` where it is, and once the run has begun, `封面.png` is removed, is replaced by a file of another size, or gets another modification time
-- **THEN** in the first two cases it gets no record and the core reports it, and in the third it has the title
+- **THEN** no photo has the title, and the core reports `封面.png`
 
 #### Scenario: a file that takes the place
 
@@ -325,7 +325,8 @@ IF, at an item's turn, its record has other values or another time than when the
 #### Scenario: a record that changed
 
 - **WHEN** a plan moves `IMG_0001.jpg` and `IMG_0002.jpg` to `旅行` and gives each the rating 5, the second has the title `清水寺`, and once the run has begun, it gets the title `夜景` instead, through another library value of the folder, or from another program that writes it into the tag file and leaves the time of the record as it was
-- **THEN** `IMG_0002.jpg` is at its old place with the title `夜景` and without a rating, also after the library is brought up to date, and the core reports it
+- **THEN** `IMG_0002.jpg` is at its old place with the title `夜景`, also after the library is brought up to date, and the core reports it
+- **AND** it has no rating, but where the other library value gave the title after the run was logged, it has the rating 5, which the log held by then
 
 #### Scenario: a folder that cannot be written
 
@@ -387,14 +388,14 @@ WHEN a run or an undo has moved an item out of a folder, or has left one that it
 
 ### Requirement: ORGANIZE-11.1 A run that is cut off loses nothing
 
-IF a run or an undo is cut off at any moment, by a crash, a full disk, or a Mac that is switched off, THEN the core SHALL have left every file whole at its old or its new place and at no other, SHALL give each photo, when the library is next brought up to date on whichever device, its own record and no record to any other file (RECORDS-39.1, RECORDS-41.1), and SHALL put back everything that the run had done when it is undone, or when the undo is asked for again.
+IF a run or an undo is cut off at any moment, by a crash, a full disk, or a Mac that is switched off, THEN the core SHALL have left every file whole at its old or its new place and at no other, SHALL give each photo, when the library is next brought up to date on whichever device, its own record and no record to any other file (RECORDS-18.2, RECORDS-23.2), and SHALL put back everything that the run had done when it is undone, or when the undo is asked for again.
 
 #### Scenario: cut off at every moment
 
 - **WHEN** a run moves and renames a Live Photo with a record and fields the core does not recognize, a raw and its JPEG with a record each and an `.xmp` file, and a photo without a record out of a folder that this empties, one of them under a name with a number, moves a photo to a folder that is new, and gives another photo a rating where it is, and is cut off before any one of the changes that it makes to files and folders
 - **THEN** each file is at its old or its new place, with its bytes, and the library holds no other photo
 - **AND** where anything has changed, the log holds the run
-- **AND** once another device has brought the library up to date, each photo that is at its new place has the record that the run gives it, each that is still to be moved has the one it had, the one that stays has its rating where the log holds the run, and no tag file holds any other record
+- **AND** once another device has brought the library up to date, each photo has the record that the run gives it where the log holds the run, at its new place or, where it is still to be moved, at its old one, and no tag file holds any other record
 - **AND** once the run is undone instead, every file and folder is where it was before the run, each photo has the values it had, and nothing is reported
 
 #### Scenario: an undo that is cut off at every moment
@@ -690,7 +691,7 @@ WHEN asked to check the videos of a library or of a folder, the core SHALL say o
 
 ### Requirement: ORGANIZE-24.1 A converted video is a new file with the original's record
 
-WHEN asked to convert a video that the app does not play, the core SHALL have it converted by the table of ORGANIZE-23.1 outside the library, SHALL put the new file beside the original under the same name, as an `.mp4`, or as a `.mov` where the original is an `.mp4`, only once it is whole and the system plays it, with the modification time of the original, SHALL give it the values of the original's record, where that has one, as a change like any other (RECORDS-7.1), and SHALL leave the original and its record as they are.
+WHEN asked to convert a video that the app does not play, the core SHALL have it converted by the table of ORGANIZE-23.1 outside the library, SHALL put the new file beside the original under the same name, as an `.mp4`, or as a `.mov` where the original is an `.mp4`, only once it is whole and the system plays it, with the modification time of the original, SHALL give it the values of the original's record, where that has one, as a change like any other (RECORDS-7.2), and SHALL leave the original and its record as they are.
 
 #### Scenario: an MKV and an MP4
 

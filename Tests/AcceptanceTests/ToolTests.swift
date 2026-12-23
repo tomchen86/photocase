@@ -279,7 +279,7 @@ import Testing
 
         #expect(result.status == 1)
         #expect(result.text.contains("b.jpg") && isChinese(result.text))
-        #expect(result.identifier == (try folder.library().loggedChanges().last?.id))
+        #expect(result.identifier == (try folder.library().loggedChanges().last { $0.undoes == nil }?.id))
         #expect(result.identifier != nil)
         #expect(Set(folder.photoFiles.keys) == ["旅行/a.jpg", "b.jpg"])
 

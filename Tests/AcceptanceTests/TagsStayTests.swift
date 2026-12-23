@@ -1,0 +1,92 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// A tag that a photo has stays until a change takes it off, also where another device had not heard of the tag.
+@Suite struct TagsStayTests {
+    let folder: TestFolder
+    let photo: PhotoPath = "匯入/IMG_0001.jpg"
+    let restricted: TagPath = "分級|限制級"
+
+    init() throws {
+        folder = try TestFolder()
+        try folder.setTags(["分級|限制級", "地點|京都", "地點|奈良", "地點|大阪"])
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: utc("2026-08-14T15:30:05.000Z"))
+    }
+
+    /// Expects this of the one photo once the library is brought up to date, and once more after that.
+    func expect(
+        _ values: RecordValues, at photo: PhotoPath, _ time: Date? = nil,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        for _ in 1...2 {
+            try folder.bringUpToDate()
+            #expect(try folder.allValues() == [photo.path: values], sourceLocation: sourceLocation)
+            if let time {
+                #expect(
+                    folder.writtenRecord(photo)?["changed"] as? String == stamp(time), sourceLocation: sourceLocation)
+            }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func RECORDS_39_1_keepsATagThatTheOtherDeviceHadNotHeardOf(isRun: Bool) async throws {
+        let phone = try folder.copyOfLibrary()
+        try phone.library(as: iPhone).set(photo, at: at("09:55")) { $0.tags = [restricted] }
+        if isRun {
+            try await folder.organize([["path": photo.path, "folder": "旅行", "rating": 5]], at: at("10:00"))
+        } else {
+            try folder.library().set(photo, at: at("10:00")) { $0.rating = 5 }
+        }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+
+        try expect(
+            RecordValues(tags: [restricted], rating: 5), at: isRun ? "旅行/IMG_0001.jpg" : photo, at("10:00"))
+    }
+
+    @Test func RECORDS_39_1_keepsATagWhereAChangeCameBeforeTheLog() async throws {
+        let phone = try folder.copyOfLibrary()
+        try await folder.organize(
+            [["path": photo.path, "folder": "旅行", "tags": ["分級|限制級"], "title": "清水寺"]], at: at("10:00"))
+        try phone.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
+        try phone.library(as: iPhone).set("旅行/IMG_0001.jpg", at: at("10:05")) { $0.rating = 4 }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入", "旅行"])
+
+        try expect(RecordValues(tags: [restricted], rating: 4), at: "旅行/IMG_0001.jpg", at("10:05"))
+    }
+
+    @Test func RECORDS_39_1_takesATagOffOnceAPersonDoes() throws {
+        let phone = try folder.copyOfLibrary()
+        try phone.library(as: iPhone).set(photo, at: at("09:55")) { $0.tags = [restricted] }
+        try folder.library().set(photo, at: at("10:00")) { $0.rating = 5 }
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+        try expect(RecordValues(tags: [restricted], rating: 5), at: photo)
+
+        try folder.library().set(photo, at: at("11:00")) { $0.tags = [] }
+
+        try expect(RecordValues(rating: 5), at: photo, at("11:00"))
+        try folder.library().set(photo, at: at("12:00")) { $0.title = "夜景" }
+        try expect(RecordValues(title: "夜景", rating: 5), at: photo, at("12:00"))
+    }
+
+    @Test func RECORDS_39_1_keepsWhatTwoDevicesPutInThePlaceOfOneTag() throws {
+        try folder.library().set(photo, at: at("09:00")) { $0.tags = ["地點|京都"] }
+        let phone = try folder.copyOfLibrary()
+        try folder.library().set(photo, at: at("10:00")) { $0.tags = ["地點|奈良"] }
+        try phone.library(as: iPhone).set(photo, at: at("10:05")) { $0.tags = ["地點|大阪"] }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+
+        try expect(RecordValues(tags: ["地點|大阪", "地點|奈良"]), at: photo, at("10:05"))
+    }
+
+    @Test func RECORDS_39_1_takesANewerRecordThatWasWrittenByHandAsItIs() throws {
+        try folder.library().set(photo, at: at("09:00")) { $0.tags = ["地點|京都"] }
+        try folder.writeTagFile(
+            in: "匯入", [written("IMG_0001.jpg", size: 1200, changed: at("10:00"), ["rating": 3])])
+
+        try expect(RecordValues(rating: 3), at: photo, at("10:00"))
+    }
+}
