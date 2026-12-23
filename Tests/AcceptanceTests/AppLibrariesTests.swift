@@ -1,0 +1,180 @@
+import Foundation
+import PhotocaseAppModel
+import PhotocaseCore
+import Testing
+
+/// Choosing a folder, and the list of libraries.
+@Suite @MainActor struct AppLibrariesTests {
+    // MARK: - A chosen folder
+
+    @Test func BROWSE_1_1_asksBeforeAFolderBecomesALibrary() async throws {
+        let app = try TestApp()
+        let folder = try TestFolder(named: "旅遊")
+        try folder.image("a.png")
+        try folder.image("京都/b.png")
+        try folder.write("筆記", to: "筆記.txt")
+        let before = folder.allFiles
+        app.model.start()
+        await app.model.finishWork()
+        #expect(app.model.main == .noLibrary)
+
+        app.model.choose(folder.url)
+        await app.model.finishWork()
+
+        let question = try #require(app.model.question)
+        let text = question.title + question.text
+        #expect(text.contains("旅遊") && text.contains("_photocase"))
+        #expect(!question.agree.isEmpty)
+        #expect(folder.allFiles == before)
+        #expect(app.libraries.isEmpty)
+
+        app.model.answer(agree: true)
+        await app.model.finishWork()
+
+        #expect(app.model.question == nil)
+        #expect(Set(app.photos) == ["a.png", "京都/b.png"])
+        #expect(app.libraries == ["*旅遊"])
+        let template = try #require(Template.builtIn.first { $0.name == "生活照片" })
+        let library = try folder.library(as: nil)
+        #expect(library.rules == template.rules)
+        #expect(library.tagList.categories == template.tagList.categories)
+        #expect(folder.allFiles.filter { before.keys.contains($0.key) } == before)
+    }
+
+    @Test func BROWSE_1_1_leavesTheFolderWhenThePersonDoesNotAgree() async throws {
+        let app = try TestApp()
+        let folder = try TestFolder(named: "旅遊")
+        try folder.image("a.png")
+        app.model.choose(folder.url)
+        await app.model.finishWork()
+        try #require(app.model.question != nil)
+
+        app.model.answer(agree: false)
+        await app.model.finishWork()
+
+        #expect(app.model.question == nil)
+        #expect(folder.contents == ["a.png"])
+        #expect(app.model.main == .noLibrary)
+        #expect(app.libraries.isEmpty)
+    }
+
+    @Test(arguments: [(settingsFile, #"{"folderRule": "{yyyy}"}"#), (tagListFile, #"{"tags": ["待整理"]}"#)])
+    func BROWSE_1_1_opensALibraryWithoutAsking(file: String, text: String) async throws {
+        let app = try TestApp()
+        let folder = try TestFolder(named: "旅遊")
+        try folder.image("a.png")
+        try folder.write(text, to: file)
+
+        app.model.choose(folder.url)
+        await app.model.finishWork()
+
+        #expect(app.model.question == nil)
+        #expect(app.photos == ["a.png"])
+        #expect(folder.text(file) == text)
+    }
+
+    @Test func BROWSE_1_1_opensAFolderThatIsInTheListAlready() async throws {
+        let app = try TestApp()
+        let first = try TestFolder(named: "甲")
+        let second = try TestFolder(named: "乙")
+        try first.makeLibrary()
+        try second.makeLibrary()
+        try await app.add(first)
+        try await app.add(second)
+
+        app.model.choose(first.url)
+        await app.model.finishWork()
+
+        #expect(app.libraries == ["*甲", "乙"])
+    }
+
+    // MARK: - The list
+
+    @Test func BROWSE_2_1_switchesToTheLibraryThatIsPressed() async throws {
+        let app = try TestApp()
+        let first = try TestFolder(named: "甲")
+        let second = try TestFolder(named: "乙")
+        try first.makeLibrary()
+        try first.image("a.png")
+        try second.makeLibrary()
+        try second.image("旅行/b.png")
+        try await app.add(first)
+        try await app.add(second)
+        #expect(app.libraries == ["*乙", "甲"])
+        app.model.show(.folder("旅行"))
+
+        try await app.open("甲")
+
+        #expect(app.libraries == ["*甲", "乙"])
+        #expect(app.model.places == [.allPhotos])
+        #expect(app.photos == ["a.png"])
+    }
+
+    @Test func BROWSE_2_1_tellsTwoLibrariesOfOneNameApart() async throws {
+        let app = try TestApp()
+        let first = try TestFolder(named: "照片", in: "家裡")
+        let second = try TestFolder(named: "照片", in: "備份")
+        let third = try TestFolder(named: "旅遊", in: "家裡")
+        for folder in [first, second, third] {
+            try folder.makeLibrary()
+            try await app.add(folder)
+        }
+
+        #expect(app.model.libraries.map(\.name) == ["旅遊", "照片", "照片"])
+        #expect(app.model.libraries.map(\.detail) == [nil, "備份", "家裡"])
+    }
+
+    @Test func BROWSE_2_1_removesALibraryFromTheListAndNotItsFiles() async throws {
+        let app = try TestApp()
+        let first = try TestFolder(named: "甲")
+        let second = try TestFolder(named: "乙")
+        for folder in [first, second] {
+            try folder.makeLibrary()
+            try folder.image("a.png")
+            try await app.add(folder)
+        }
+        let files = second.allFiles
+
+        app.model.remove(try app.entry("乙").id)
+        let question = try #require(app.model.question)
+        #expect((question.title + question.text).contains("乙"))
+        app.model.answer(agree: false)
+        await app.model.finishWork()
+        #expect(app.libraries == ["*乙", "甲"])
+
+        app.model.remove(try app.entry("乙").id)
+        app.model.answer(agree: true)
+        await app.model.finishWork()
+        #expect(app.libraries == ["*甲"])
+        #expect(app.photos == ["a.png"])
+        #expect(second.allFiles == files)
+
+        app.model.remove(try app.entry("甲").id)
+        app.model.answer(agree: true)
+        await app.model.finishWork()
+        #expect(app.libraries.isEmpty)
+        #expect(app.model.main == .noLibrary)
+        await app.restart()
+        #expect(app.libraries.isEmpty)
+    }
+
+    @Test func BROWSE_2_1_opensTheNextLibraryThatIsThere() async throws {
+        let app = try TestApp()
+        let first = try TestFolder(named: "甲")
+        let second = try TestFolder(named: "乙")
+        for folder in [first, second] {
+            try folder.makeLibrary()
+            try folder.image("a.png")
+            try await app.add(folder)
+        }
+
+        // One that is not open is removed: the open one stays as it is.
+        app.model.show(.unfiled)
+        app.model.remove(try app.entry("甲").id)
+        app.model.answer(agree: true)
+        await app.model.finishWork()
+
+        #expect(app.libraries == ["*乙"])
+        #expect(app.model.places == [.unfiled])
+    }
+}

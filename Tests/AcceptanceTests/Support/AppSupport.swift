@@ -1,0 +1,462 @@
+import Foundation
+import Observation
+import PhotocaseAppModel
+import PhotocaseCore
+import Testing
+
+// MARK: - The app
+
+/// The app as a person drives it, without its views, with a place of its own for what it keeps on the device.
+@MainActor final class TestApp {
+    let device: Surroundings.Device
+    /// The app's own folder.
+    let own: TestFolder
+    let access = TestFolderAccess()
+    let drive = AppDrive()
+    let clock = TestClock()
+    private(set) var model: AppModel
+
+    /// An iPad refreshes only when it is asked to, and a Mac also watches the files.
+    init(_ device: Surroundings.Device = .iPad) throws {
+        self.device = device
+        own = try TestFolder()
+        model = Self.model(device, own, access, drive, clock)
+    }
+
+    private static func model(
+        _ device: Surroundings.Device, _ own: TestFolder, _ access: TestFolderAccess, _ drive: AppDrive,
+        _ clock: TestClock
+    ) -> AppModel {
+        let model = AppModel(
+            Surroundings(
+                device: device, deviceName: "Test", ownFolder: own.url, folderAccess: access, cloudDrive: drive,
+                clock: clock, locale: Locale(identifier: "zh-Hant-TW")))
+        model.fit(width: 1000, isCompact: false)
+        return model
+    }
+
+    /// Quits the app and starts it again, without waiting for what it then does.
+    func startAgain() {
+        model = Self.model(device, own, access, drive, clock)
+        model.start()
+    }
+
+    /// Quits the app, starts it again, and waits until it has refreshed the library.
+    func restart() async {
+        await model.finishWork()
+        startAgain()
+        await model.finishWork()
+    }
+
+    // MARK: What a person does
+
+    /// Chooses a folder, agrees where the app asks, and waits for the photos.
+    func add(_ folder: TestFolder, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        model.choose(folder.url)
+        await model.finishWork()
+        if model.question != nil {
+            model.answer(agree: true)
+            await model.finishWork()
+        }
+        try #require(model.main == .photos, "the app does not show the library", sourceLocation: sourceLocation)
+    }
+
+    /// Presses a library in the list, and waits for its photos.
+    func open(_ name: String, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        model.open(try entry(name, sourceLocation: sourceLocation).id)
+        await model.finishWork()
+    }
+
+    func refresh() async {
+        model.perform(.refresh)
+        await model.finishWork()
+    }
+
+    func perform(_ command: Command) async {
+        model.perform(command)
+        await model.finishWork()
+    }
+
+    func comeToFront() async {
+        model.comeToFront()
+        await model.finishWork()
+    }
+
+    /// Goes from wherever it is to one of the five sizes.
+    func setSize(_ size: Int) {
+        for _ in 0..<5 { model.perform(.smaller) }
+        for _ in 0..<size { model.perform(.larger) }
+    }
+
+    /// Opens the settings and waits until they are there.
+    func openSettings(sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        await perform(.settings)
+        try #require(model.settings != nil, "the settings are not open", sourceLocation: sourceLocation)
+    }
+
+    func saveSettings() async {
+        model.saveSettings()
+        await model.finishWork()
+    }
+
+    // MARK: What is on the screen
+
+    /// The photos in the grid, in order. Empty while the main part shows something else.
+    var photos: [String] { Screen(model).photos }
+
+    /// The labels of the sections of the grid, such as `2026年 3 張`. Nil is a section without one.
+    var labels: [String?] {
+        model.grid.sections.map { section in section.label.map { "\($0.date) \($0.count)" } }
+    }
+
+    /// The libraries of the list by name, the open one with `*`, and one that cannot be opened with `?`.
+    var libraries: [String] {
+        model.libraries.map { "\($0.isOpen ? "*" : "")\($0.name)\($0.isMissing ? "?" : "")" }
+    }
+
+    func entry(_ name: String, sourceLocation: SourceLocation = #_sourceLocation) throws -> LibraryEntry {
+        try #require(
+            model.libraries.first { $0.name == name }, "\(name) is not in the list", sourceLocation: sourceLocation)
+    }
+
+    /// The lines of a section of the sidebar, as `outline` writes them.
+    func lines(_ kind: SidebarSection.Kind) -> [String] {
+        outline(model.sidebar.first { $0.kind == kind }?.rows ?? [])
+    }
+
+    /// The line of the sidebar, of All Tags, or above the photos that leads to a place.
+    func row(_ place: Place) -> PlaceRow? {
+        func find(_ rows: [PlaceRow]) -> PlaceRow? {
+            rows.lazy.compactMap { $0.place == place ? $0 : find($0.inside) }.first
+        }
+        return find(model.sidebar.flatMap(\.rows)) ?? find(model.allTags) ?? find(model.grid.inside)
+    }
+
+    /// Waits until something holds on the screen, and returns whether it does. Time goes on meanwhile, ten times as fast
+    /// as on a clock. The limit is far above what the app needs, so that a slow machine does not fail a test.
+    func wait(seconds: Double = 30, until condition: () -> Bool) async throws -> Bool {
+        let deadline = ContinuousClock.now + .seconds(seconds)
+        while ContinuousClock.now < deadline {
+            if condition() { return true }
+            clock.advance(by: .milliseconds(200))
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return condition()
+    }
+}
+
+/// What the drive is asked about in the middle of an update and at the end of a refresh. The core has read the rules and
+/// the photos by the end.
+let duringTheUpdate = "/_photocase.json"
+let endOfTheRefresh = "/_photocase/cache/photo-list-"
+
+extension TestApp {
+    /// Lets the drive hold the core, does something that needs the library, and waits until the core is held. No time
+    /// passes for the app.
+    func hold(_ part: String, _ start: () -> Void, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        drive.hold(part)
+        start()
+        let deadline = ContinuousClock.now + .seconds(10)
+        while !drive.isHolding, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(drive.isHolding, "the app does not look at the library", sourceLocation: sourceLocation)
+    }
+
+    func letGo() async {
+        drive.letGo()
+        await model.finishWork()
+    }
+}
+
+/// The lines with their numbers, such as `京都 (地點) 2`. A line inside another has two spaces before it.
+func outline(_ rows: [PlaceRow]) -> [String] {
+    rows.flatMap { row in
+        let detail = row.detail.map { " (\($0))" } ?? ""
+        let count = row.count.map { " \($0)" } ?? ""
+        return [row.title + detail + count] + outline(row.inside).map { "  " + $0 }
+    }
+}
+
+/// Everything that is on the screen at a moment.
+@MainActor struct Screen {
+    var main: MainArea
+    var libraries: [LibraryEntry]
+    var sidebar: [SidebarSection]
+    var places: [Place]
+    var grid: Grid
+    var allTags: [PlaceRow]
+    var settings: SettingsScreen?
+    var activity: Activity?
+    var notice: Notice?
+
+    init(_ model: AppModel) {
+        main = model.main
+        libraries = model.libraries
+        sidebar = model.sidebar
+        places = model.places
+        grid = model.grid
+        allTags = model.allTags
+        settings = model.settings
+        activity = model.activity
+        notice = model.notice
+    }
+
+    var photos: [String] {
+        main == .photos ? grid.sections.flatMap(\.items).map(\.photo.path) : []
+    }
+
+    /// The number beside All Photos.
+    var count: Int? {
+        sidebar.flatMap(\.rows).first { $0.place == .allPhotos }?.count
+    }
+
+    /// Whether anything but the settings, which name every tag, has a text in it.
+    func names(_ text: String) -> Bool {
+        "\((main, sidebar, places, grid, allTags, activity))".contains(text)
+    }
+}
+
+/// Keeps every state of the screen from its beginning on, also one that is there only for a moment.
+@MainActor final class ScreenLog {
+    private(set) var screens: [Screen] = []
+    private let model: AppModel
+
+    init(_ model: AppModel) {
+        self.model = model
+        look()
+    }
+
+    private func look() {
+        withObservationTracking {
+            screens.append(Screen(model))
+        } onChange: { [weak self] in
+            // It is called before the value changes.
+            Task { @MainActor in self?.look() }
+        }
+    }
+}
+
+// MARK: - What is around the app
+
+/// The system's access to folders: it knows them again, also where a test moved them and the system can tell.
+final class TestFolderAccess: FolderAccess, @unchecked Sendable {
+    private let lock = NSLock()
+    private var folders: [String: URL] = [:]
+    private var shares: Set<String> = []
+
+    func save(_ folder: URL) throws -> Data {
+        let id = UUID().uuidString
+        lock.withLock { folders[id] = folder }
+        return Data(id.utf8)
+    }
+
+    func open(_ saved: Data) throws -> URL {
+        let folder = lock.withLock { folders[String(decoding: saved, as: UTF8.self)] }
+        guard let folder, FileManager.default.fileExists(atPath: folder.path) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return folder
+    }
+
+    func close(_ folder: URL) {}
+
+    func isOnNetworkShare(_ folder: URL) -> Bool {
+        lock.withLock { shares.contains(folder.standardizedFileURL.path) }
+    }
+
+    /// Lets the system find a folder that was moved.
+    func follow(_ folder: TestFolder, to moved: TestFolder) {
+        lock.withLock {
+            for (id, url) in folders where url.standardizedFileURL.path == folder.url.standardizedFileURL.path {
+                folders[id] = moved.url
+            }
+        }
+    }
+
+    /// Puts a folder on a network share.
+    func share(_ folder: TestFolder) {
+        lock.withLock { _ = shares.insert(folder.url.standardizedFileURL.path) }
+    }
+}
+
+/// Stands in for the cloud drives of every library. Files are named by a part of their path. A test can let it hold the
+/// core, as a drive does that does not answer.
+final class AppDrive: CloudDrive, @unchecked Sendable {
+    private let condition = NSCondition()
+    private var missing: Set<String> = []
+    private var held: String?
+    private var waiting = 0
+    private var failures: [String: any Error] = [:]
+    private var asked = false
+
+    /// Marks files as in the cloud and not downloaded, instead of those before.
+    func setNotDownloaded(_ files: Set<String>) {
+        condition.withLock { missing = files }
+    }
+
+    /// Does not answer any more when it is asked about the other versions of files with this in their path, until
+    /// `letGo` or until it holds others.
+    func hold(_ part: String) {
+        condition.withLock {
+            held = part
+            condition.broadcast()
+        }
+    }
+
+    func letGo() {
+        condition.withLock {
+            held = nil
+            condition.broadcast()
+        }
+    }
+
+    /// Fails once when it is asked about the other versions of such a file.
+    func fail(_ part: String, _ error: any Error) {
+        condition.withLock { failures[part] = error }
+    }
+
+    /// Whether the core waits for an answer now.
+    var isHolding: Bool {
+        condition.withLock { waiting > 0 }
+    }
+
+    var wasAskedOnTheMainThread: Bool {
+        condition.withLock { asked }
+    }
+
+    func isDownloaded(_ file: URL) -> Bool {
+        noteThread()
+        return condition.withLock { !missing.contains(where: file.path.contains) }
+    }
+
+    func otherVersions(of file: URL) throws -> [FileVersion] {
+        noteThread()
+        let failure = condition.withLock { () -> (any Error)? in
+            // A test that failed does not let go.
+            let limit = Date(timeIntervalSinceNow: 60)
+            while let held, file.path.contains(held) {
+                waiting += 1
+                defer { waiting -= 1 }
+                guard condition.wait(until: limit) else { break }
+            }
+            return failures.keys.first(where: file.path.contains).flatMap { failures.removeValue(forKey: $0) }
+        }
+        if let failure { throw failure }
+        return []
+    }
+
+    func remove(_ versions: [FileVersion], of file: URL) throws {}
+
+    private func noteThread() {
+        guard Thread.isMainThread else { return }
+        condition.withLock { asked = true }
+    }
+}
+
+/// A clock that goes on only when a test says so.
+final class TestClock: Clock, @unchecked Sendable {
+    struct Instant: InstantProtocol {
+        var time = Duration.zero
+
+        func advanced(by duration: Duration) -> Instant { Instant(time: time + duration) }
+        func duration(to other: Instant) -> Duration { other.time - time }
+        static func < (one: Instant, other: Instant) -> Bool { one.time < other.time }
+    }
+
+    private struct Sleeper {
+        var deadline: Instant
+        var continuation: CheckedContinuation<Void, any Error>
+    }
+
+    private let lock = NSLock()
+    private var current = Instant()
+    private var sleepers: [UUID: Sleeper] = [:]
+    private var cancelled: Set<UUID> = []
+
+    var now: Instant { lock.withLock { current } }
+    var minimumResolution: Duration { .zero }
+
+    func sleep(until deadline: Instant, tolerance: Duration?) async throws {
+        let id = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let result = lock.withLock { () -> Result<Void, any Error>? in
+                    if cancelled.remove(id) != nil { return .failure(CancellationError()) }
+                    if deadline <= current { return .success(()) }
+                    sleepers[id] = Sleeper(deadline: deadline, continuation: continuation)
+                    return nil
+                }
+                if let result { continuation.resume(with: result) }
+            }
+        } onCancel: {
+            let sleeper = lock.withLock { () -> Sleeper? in
+                if let sleeper = sleepers.removeValue(forKey: id) { return sleeper }
+                cancelled.insert(id)
+                return nil
+            }
+            sleeper?.continuation.resume(throwing: CancellationError())
+        }
+    }
+
+    func advance(by duration: Duration) {
+        let woken = lock.withLock { () -> [Sleeper] in
+            current = current.advanced(by: duration)
+            let due = sleepers.filter { $0.value.deadline <= current }
+            for id in due.keys { sleepers[id] = nil }
+            return due.values.sorted { $0.deadline < $1.deadline }
+        }
+        for sleeper in woken { sleeper.continuation.resume() }
+    }
+}
+
+// MARK: - Libraries for the app
+
+extension TestFolder {
+    /// Makes the folder a library with settings and a tag list, as another device left it, and gives its photos tags.
+    func makeLibrary(
+        tags: [TagPath] = [], categories: [TagPath] = [], restricted: [TagPath] = [], pins: [TagPath] = [],
+        photos: [PhotoPath: [TagPath]] = [:]
+    ) throws {
+        try write("{}", to: settingsFile)
+        var library = try library(as: macBook)
+        var list = try makeTagList(tags: tags, categories: categories)
+        try list.setPins(pins)
+        try library.save(list, at: at("08:00"))
+        if !restricted.isEmpty { try library.restrict(restricted, at: at("08:10")) }
+        for (photo, tags) in photos.sorted(by: { $0.key.path < $1.key.path }) {
+            try library.set(photo, at: at("08:20")) { $0.tags = tags }
+        }
+        // The drive is asked about a tag file only where there is one.
+        if text(tagFile()) == nil { try writeTagFile([]) }
+    }
+
+    /// A photo that states when it was taken, such as `2026:08:14 23:30:05`.
+    func photo(_ path: String, taken: String, _ color: TestColor = .red) throws {
+        try image(path, color, stating: Stated(original: taken))
+    }
+}
+
+/// Holds a file of a library as another program does that is writing it, until `letGo`.
+final class HeldFile: @unchecked Sendable {
+    private let done = DispatchSemaphore(value: 0)
+
+    /// Returns once the file is held.
+    init(_ file: URL) async {
+        await withCheckedContinuation { (held: CheckedContinuation<Void, Never>) in
+            DispatchQueue.global().async { [done] in
+                var isHeld = false
+                NSFileCoordinator().coordinate(writingItemAt: file, options: [], error: nil) { _ in
+                    isHeld = true
+                    held.resume()
+                    _ = done.wait(timeout: .now() + 25)
+                }
+                if !isHeld { held.resume() }
+            }
+        }
+    }
+
+    func letGo() {
+        done.signal()
+    }
+}

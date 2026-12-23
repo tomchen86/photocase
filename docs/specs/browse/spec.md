@@ -111,7 +111,7 @@ IF the app cannot find or open the folder of a library, or cannot read one of th
 #### Scenario: the other libraries
 
 - **WHEN** the libraries are `甲`, which is gone and was open last, and `乙`, and the app is started
-- **THEN** the app says that it cannot find `甲`, lists both, and opens `乙` when it is pressed, with `甲` still in the list and marked
+- **THEN** the app says that it cannot find `甲`, lists both, and no place of `甲`, and opens `乙` when it is pressed, with `甲` still in the list and marked
 
 ### Requirement: BROWSE-5.1 The app follows a library that is moved
 

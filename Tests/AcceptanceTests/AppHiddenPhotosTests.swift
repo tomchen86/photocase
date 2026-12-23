@@ -1,0 +1,207 @@
+import Foundation
+import PhotocaseAppModel
+import PhotocaseCore
+import Testing
+
+/// The switch that hides restricted photos. What shows while the library does not answer is in `HeldLibraryTests`.
+@Suite @MainActor struct AppHiddenPhotosTests {
+    let app: TestApp
+    let folder: TestFolder
+
+    init() throws {
+        app = try TestApp()
+        folder = try TestFolder(named: "旅遊")
+    }
+
+    // MARK: - The switch
+
+    @Test func BROWSE_28_1_countsAndNamesNothingThatIsHidden() async throws {
+        try folder.photo("a.png", taken: "2026:01:01 10:00:00")
+        try folder.photo("旅行/b.png", taken: "2025:01:01 10:00:00")
+        try folder.photo("秘密/c.png", taken: "2024:01:01 10:00:00")
+        try folder.photo("旅行/d.png", taken: "2023:01:01 10:00:00")
+        try folder.makeLibrary(
+            tags: ["分級|限制級", "分級|全年齡", "地點|京都"], restricted: ["分級|限制級"],
+            pins: ["分級", "分級|限制級"],
+            photos: [
+                "a.png": ["地點|京都"], "旅行/b.png": ["分級|限制級", "海邊"], "秘密/c.png": ["分級|限制級"],
+            ])
+        try await app.add(folder)
+        app.setSize(0)
+        let before = (app.photos, app.labels, app.model.sidebar, app.model.allTags)
+        #expect(app.photos == ["a.png", "旅行/b.png", "秘密/c.png", "旅行/d.png"])
+        #expect(app.lines(.pins) == ["分級 2", "限制級 2"])
+
+        await app.perform(.hideRestricted)
+
+        #expect(app.model.state(of: .hideRestricted).isOn == true)
+        #expect(app.photos == ["a.png", "旅行/d.png"])
+        #expect(app.labels == ["2026年 1 張", "2023年 1 張"])
+        #expect(app.lines(.library) == ["全部照片 2", "未歸檔 1", "未標籤 1", "所有標籤"])
+        #expect(app.lines(.pins) == ["分級 0"])
+        #expect(app.lines(.folders) == ["旅行 1"])
+        app.model.show(.allTags)
+        #expect(outline(app.model.allTags) == ["分級 0", "  全年齡 0", "地點 1", "  京都 1"])
+
+        app.model.show(.allPhotos)
+        await app.perform(.hideRestricted)
+        #expect(app.photos == before.0)
+        #expect(app.labels == before.1)
+        #expect(app.model.sidebar == before.2)
+        app.model.show(.allTags)
+        #expect(outline(app.model.allTags) == outline(before.3))
+    }
+
+    @Test func BROWSE_28_1_showsNoHiddenPhotoAsACover() async throws {
+        try folder.photo("相簿/旅行/b.png", taken: "2025:01:01 10:00:00")
+        try folder.photo("相簿/旅行/d.png", taken: "2023:01:01 10:00:00")
+        try folder.photo("相簿/秘密/c.png", taken: "2024:01:01 10:00:00")
+        try folder.makeLibrary(
+            tags: ["分級|限制級"], restricted: ["分級"],
+            photos: ["相簿/旅行/b.png": ["分級|限制級"], "相簿/秘密/c.png": ["分級|限制級"]])
+        try await app.add(folder)
+        app.model.show(.folder("相簿"))
+        #expect(app.model.grid.inside.map(\.cover?.photo).contains("相簿/旅行/b.png"))
+
+        await app.perform(.hideRestricted)
+
+        #expect(app.model.grid.inside.map(\.place) == [.folder("相簿/旅行")])
+        #expect(app.model.grid.inside.map(\.cover?.photo) == ["相簿/旅行/d.png"])
+        #expect(!Screen(app.model).names("b.png"))
+    }
+
+    @Test func BROWSE_28_1_leavesAPlaceThatIsHidden() async throws {
+        try folder.image("a.png")
+        try folder.image("秘密/b.png")
+        try folder.makeLibrary(
+            tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["秘密/b.png": ["分級|限制級"]])
+        try await app.add(folder)
+
+        for (place, shown) in [(Place.folder("秘密"), Place.allPhotos), (.tag("分級|限制級"), .tag("分級"))] {
+            app.model.show(place)
+            app.model.moveSelection(.right)
+            #expect(app.photos == ["秘密/b.png"])
+            await app.perform(.hideRestricted)
+            #expect(app.model.places == [shown])
+            #expect(app.model.grid.selected == nil)
+            #expect(!app.photos.contains("秘密/b.png"))
+            await app.perform(.hideRestricted)
+        }
+    }
+
+    @Test func BROWSE_28_1_hidesAPhotoWhoseTagsAreNotKnown() async throws {
+        try folder.image("a.png")
+        try folder.image("旅行/b.png")
+        try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
+        try folder.write(#"{"records": ["#, to: "旅行/_photocase.json")
+        try await app.add(folder)
+        #expect(Set(app.photos) == ["a.png", "旅行/b.png"])
+
+        await app.perform(.hideRestricted)
+
+        #expect(app.photos == ["a.png"])
+        #expect(app.lines(.folders).isEmpty)
+    }
+
+    // MARK: - No moment
+
+    enum Before: CaseIterable {
+        case nothing, restrictedElsewhere, taggedElsewhere, renamedElsewhere, oneOfTwoFiles
+    }
+
+    @Test(arguments: Before.allCases)
+    func BROWSE_29_1_showsAHiddenPhotoAtNoMoment(before: Before) async throws {
+        let restricted: TagPath = "分級|限制級"
+        try folder.image("a.png")
+        let size = try folder.image("秘密/b.png", .blue, bytes: 3000)
+        let tags: [TagPath] =
+            switch before {
+            case .nothing, .renamedElsewhere, .oneOfTwoFiles: [restricted]
+            case .restrictedElsewhere: ["地點|京都"]
+            case .taggedElsewhere: []
+            }
+        try folder.makeLibrary(
+            tags: [restricted, "地點|京都"], restricted: [restricted], photos: ["秘密/b.png": tags])
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+        #expect(app.photos.contains("a.png"))
+
+        switch before {
+        case .nothing:
+            break
+        case .restrictedElsewhere:
+            try folder.writeLog(
+                iPhone,
+                [
+                    logLine(
+                        id: "1", time: at("09:00"), [],
+                        restrictedTags: loggedRestricted(changed: at("09:00"), added: ["地點|京都"]))
+                ])
+        case .taggedElsewhere:
+            try folder.writeTagFile(
+                in: "秘密", [written("b.png", size: size, changed: at("09:00"), ["tags": [restricted.text]])])
+        case .renamedElsewhere:
+            var library = try folder.library()
+            try library.editTagList(at: at("09:00")) { try $0.rename(restricted, to: "R18") }
+            try library.restrict(["分級|R18"], at: at("09:10"))
+        case .oneOfTwoFiles:
+            try folder.move("秘密/b.png", to: "秘密/c.png")
+            try folder.image("秘密/d.png", .red, bytes: 3000)
+        }
+        app.startAgain()
+        let log = ScreenLog(app.model)
+        await app.model.finishWork()
+
+        #expect(app.photos == ["a.png"])
+        #expect(app.lines(.library).first == "全部照片 1")
+        #expect(!log.screens.contains { $0.names("秘密") || ($0.count ?? 0) > 1 })
+    }
+
+    @Test func BROWSE_29_1_showsNothingOfALibraryThatCannotBeBroughtUpToDate() async throws {
+        try folder.image("a.png")
+        try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+        #expect(app.photos == ["a.png"])
+        try folder.writeLog(iPhone, [logLine(id: "1", time: at("09:00"), [])])
+        // As a drive has it that cannot be reached.
+        try folder.setReadable(folder.logFile(iPhone), false)
+        app.drive.setNotDownloaded([folder.logFile(iPhone)])
+
+        app.startAgain()
+        let log = ScreenLog(app.model)
+        await app.model.finishWork()
+
+        #expect(!log.screens.contains { $0.names("a.png") })
+        guard case .unavailable(let text) = app.model.main else {
+            Issue.record("the app shows \(app.model.main)")
+            return
+        }
+        #expect(text.contains("旅遊") && text.contains("還沒下載"))
+
+        try folder.setReadable(folder.logFile(iPhone), true)
+        app.drive.setNotDownloaded([])
+        app.model.tryAgain()
+        await app.model.finishWork()
+        #expect(app.photos == ["a.png"])
+    }
+
+    @Test func BROWSE_29_1_hidesWhatAnotherLibraryRestricts() async throws {
+        try folder.image("a.png")
+        try folder.makeLibrary(tags: ["地點|京都"], photos: ["a.png": ["地點|京都"]])
+        let other = try TestFolder(named: "乙")
+        try other.image("秘密/b.png")
+        try other.makeLibrary(tags: ["地點|京都"], restricted: ["地點|京都"], photos: ["秘密/b.png": ["地點|京都"]])
+        try await app.add(other)
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+        #expect(app.photos == ["a.png"])
+
+        let log = ScreenLog(app.model)
+        try await app.open("乙")
+
+        #expect(app.libraries == ["*乙", "旅遊"])
+        #expect(app.photos.isEmpty)
+        #expect(!log.screens.contains { $0.names("秘密") })
+    }
+}
