@@ -24,6 +24,8 @@ import Testing
         let question = try #require(app.model.question)
         let text = question.title + question.text
         #expect(text.contains("旅遊") && text.contains("_photocase"))
+        // The tags of photos that carry some are written beside them.
+        #expect(text.contains("_photocase.json"))
         #expect(!question.agree.isEmpty)
         #expect(folder.allFiles == before)
         #expect(app.libraries.isEmpty)
@@ -56,6 +58,24 @@ import Testing
         #expect(folder.contents == ["a.png"])
         #expect(app.model.main == .noLibrary)
         #expect(app.libraries.isEmpty)
+    }
+
+    @Test func BROWSE_1_1_saysThatNoLibraryCouldBeMade() async throws {
+        let app = try TestApp()
+        let folder = try TestFolder(named: "旅遊")
+        try folder.image("a.png")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.url.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.url.path) }
+        app.model.choose(folder.url)
+        await app.model.finishWork()
+        try #require(app.model.question != nil)
+
+        app.model.answer(agree: true)
+        await app.model.finishWork()
+
+        #expect(app.model.notice?.text.contains("旅遊") == true)
+        #expect(app.libraries.isEmpty)
+        #expect(folder.contents == ["a.png"])
     }
 
     @Test(arguments: [(settingsFile, #"{"folderRule": "{yyyy}"}"#), (tagListFile, #"{"tags": ["待整理"]}"#)])

@@ -91,14 +91,14 @@ import Testing
 
         #expect(app.model.places == [.folder("旅行")])
         #expect(app.photos == ["旅行/a.png", "旅行/b.png"])
-        #expect(app.model.grid.selected == "旅行/b.png")
+        #expect(app.model.selected == "旅行/b.png")
         #expect(app.model.layout.size == 3)
 
         try folder.remove("旅行/b.png")
         await app.refresh()
 
         #expect(app.photos == ["旅行/a.png"])
-        #expect(app.model.grid.selected == nil)
+        #expect(app.model.selected == nil)
     }
 
     @Test func BROWSE_23_1_leavesTheGridWhileTheFingersAreOnIt() async throws {

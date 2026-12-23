@@ -1281,7 +1281,7 @@ WHEN one of two tags, of which a change in a log put one in the place of the oth
 
 ### Requirement: LIBRARY-34.1 The core says which restricted names are one tag
 
-WHEN it is asked for a library's restricted tags as the tags that they name, the core SHALL give each restricted name once, and of two that are one name (TAGS-5.1) the first, a name that the tag list has as an entry, and one that the tag list lacks as an old name of the restricted tag that is reached from it by following, from each name, the latest change in the logs that put another in its place, each made no earlier than the one before, up to a name that the tag list has or that no such change replaced, or, where that is no other restricted tag, as an entry too, SHALL say of each entry whether the tag list has it, SHALL give the entries and the old names of each in the order of the restricted tags, and SHALL write nothing.
+WHEN it is asked for a library's restricted tags as the tags that they name, the core SHALL give each restricted name once, and of two that are one name (TAGS-5.1) the first, in the order of the restricted tags, as an entry where the tag list has it, where it leads to no other restricted tag, or where another name leads to it, and otherwise as an old name of the entry that it leads to, which is the name reached by following, from each name that the tag list lacks, the latest change in the logs that put another in its place, each made no earlier than the one before and no name twice, SHALL say of each entry whether the tag list has it, and SHALL write nothing.
 
 #### Scenario: a tag that was renamed twice
 
@@ -1303,6 +1303,11 @@ WHEN it is asked for a library's restricted tags as the tags that they name, the
 
 - **WHEN** the restricted tag `分級|限制級`, which a record has, is renamed to `R18`, the tag list is saved, a tag `限制級` is added to `分級`, and the tag list is saved
 - **THEN** there are two entries, `分級|限制級` and `分級|R18`, both without an old name
+
+#### Scenario: an old name that was used again and deleted
+
+- **WHEN** the restricted tags `分級|限制級` and `分級|輔導級`, which a record has, are renamed, the first to `R18` at 09:00 and the second to `限制級` at 10:00, `分級|限制級` is then deleted, and the tag list is saved each time
+- **THEN** there are two entries, `分級|R18` without an old name, and `分級|限制級`, which the tag list lacks, with the old name `分級|輔導級`
 
 #### Scenario: the new name is not restricted
 

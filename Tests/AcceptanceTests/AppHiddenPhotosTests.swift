@@ -83,7 +83,7 @@ import Testing
             #expect(app.photos == ["秘密/b.png"])
             await app.perform(.hideRestricted)
             #expect(app.model.places == [shown])
-            #expect(app.model.grid.selected == nil)
+            #expect(app.model.selected == nil)
             #expect(!app.photos.contains("秘密/b.png"))
             await app.perform(.hideRestricted)
         }
@@ -103,10 +103,166 @@ import Testing
         #expect(app.lines(.folders).isEmpty)
     }
 
+    @Test func BROWSE_28_1_hidesAtTheMomentOfTheSwitch() async throws {
+        try folder.image("a.png")
+        try folder.image("秘密/b.png")
+        try folder.makeLibrary(
+            tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["秘密/b.png": ["分級|限制級"]])
+        try await app.add(folder)
+        #expect(Set(app.photos) == ["a.png", "秘密/b.png"])
+
+        app.model.perform(.hideRestricted)
+
+        #expect(app.photos == ["a.png"])
+        #expect(Screen(app.model).count == 1)
+        #expect(!Screen(app.model).names("秘密"))
+    }
+
+    @Test func BROWSE_28_1_goesBackToNoHiddenPlace() async throws {
+        try folder.image("旅行/a.png")
+        try folder.image("旅行/秘密/b.png")
+        try folder.makeLibrary(
+            tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["旅行/秘密/b.png": ["分級|限制級"]])
+        try await app.add(folder)
+        app.model.show(.tag("分級"))
+        app.model.enter(.tag("分級|限制級"))
+        app.model.enter(.folder("旅行/秘密"))
+        app.model.enter(.folder("旅行"))
+
+        await app.perform(.hideRestricted)
+
+        #expect(app.model.places == [.tag("分級"), .folder("旅行")])
+        #expect(app.photos == ["旅行/a.png"])
+    }
+
+    /// While a finger swipes back, the place below is on the screen too.
+    @Test func BROWSE_28_1_hidesInThePlacesOnTheWayBackToo() async throws {
+        try folder.image("a.png")
+        try folder.image("旅行/b.png")
+        try folder.image("旅行/京都/c.png")
+        try folder.makeLibrary(
+            tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["旅行/b.png": ["分級|限制級"]])
+        try await app.add(folder)
+        app.model.show(.folder("旅行"))
+        app.model.enter(.folder("旅行/京都"))
+        #expect(app.model.grids.map(\.title) == ["旅行", "京都"])
+        #expect(app.model.grids.first?.sections.flatMap(\.items).count == 2)
+
+        await app.perform(.hideRestricted)
+
+        #expect(app.model.places == [.folder("旅行"), .folder("旅行/京都")])
+        #expect(app.model.grids.count == 2)
+        #expect(app.photos == ["旅行/京都/c.png"])
+        #expect(!Screen(app.model).names("b.png"))
+    }
+
+    /// A tag file that cannot be read, and one that is not downloaded, in a folder whose photos are all hidden.
+    @Test(arguments: [true, false])
+    func BROWSE_28_1_namesNoHiddenFolderInAText(isDownloaded: Bool) async throws {
+        try folder.image("a.png")
+        try folder.image("秘密/b.png")
+        try folder.makeLibrary(
+            tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["秘密/b.png": ["分級|限制級"]])
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+        #expect(app.model.notice == nil)
+        let file = "秘密/_photocase.json"
+        if isDownloaded {
+            try folder.write(#"{"records": ["#, to: file)
+        } else {
+            try folder.setReadable(file, false)
+            app.drive.setNotDownloaded([file])
+        }
+        defer { try? folder.setReadable(file, true) }
+        let log = ScreenLog(app.model)
+
+        await app.refresh()
+        let notice = try #require(app.model.notice)
+        #expect(!notice.text.isEmpty)
+        #expect(app.photos == ["a.png"])
+        await app.restart()
+
+        for screen in log.screens + [Screen(app.model)] {
+            #expect(!"\((screen.main, screen.notice))".contains("秘密"))
+        }
+    }
+
     // MARK: - No moment
 
+    /// An iPad hears of no change by itself, so it looks when the switch is turned on.
+    @Test func BROWSE_22_1_refreshesWhenHidingIsTurnedOn() async throws {
+        try folder.image("a.png")
+        try folder.image("b.png")
+        try folder.makeLibrary(tags: ["地點|京都"], photos: ["b.png": ["地點|京都"]])
+        try await app.add(folder)
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "1", time: at("09:00"), [],
+                    restrictedTags: loggedRestricted(changed: at("09:00"), added: ["地點|京都"]))
+            ])
+        #expect(Set(app.photos) == ["a.png", "b.png"])
+
+        await app.perform(.hideRestricted)
+
+        #expect(app.photos == ["a.png"])
+    }
+
+    @Test func BROWSE_23_1_hidesAPhotoUnderTheFingers() async throws {
+        try folder.image("a.png")
+        try folder.image("b.png")
+        try folder.makeLibrary(
+            tags: ["分級|限制級"], restricted: ["分級|限制級"])
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+        #expect(Set(app.photos) == ["a.png", "b.png"])
+        app.model.pinch(to: 1.1, around: "b.png")
+        try folder.library().set("b.png", at: at("09:00")) { $0.tags = ["分級|限制級"] }
+        try folder.image("new.png", .blue)
+
+        await app.refresh()
+        #expect(app.photos == ["a.png"])
+        #expect(!Screen(app.model).names("b.png"))
+
+        app.model.endPinch()
+        #expect(Set(app.photos) == ["a.png", "new.png"])
+    }
+
+    /// The update has run, and the list cannot be written: the library's files restrict what the app does not know of.
+    @Test(arguments: [Surroundings.Device.iPad, .mac])
+    func BROWSE_26_1_hidesWhatTheFilesRestrictWhenARefreshFails(device: Surroundings.Device) async throws {
+        let app = try TestApp(device)
+        try folder.image("a.png")
+        try folder.image("b.png")
+        try folder.image("c.png")
+        try folder.makeLibrary(
+            tags: ["分級|限制級", "地點|京都"], restricted: ["分級|限制級"], photos: ["b.png": ["地點|京都"]])
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+        #expect(Set(app.photos) == ["a.png", "b.png", "c.png"])
+
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "1", time: at("09:00"), [],
+                    restrictedTags: loggedRestricted(changed: at("09:00"), added: ["地點|京都"]))
+            ])
+        let library = try folder.library()
+        try library.set("c.png", at: at("09:00")) { $0.tags = ["分級|限制級"] }
+        try folder.image("new.png", .blue)
+        let cache = folder.url.appendingPathComponent("_photocase/cache").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: cache)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cache) }
+        await app.refresh()
+
+        #expect(app.model.notice != nil)
+        #expect(app.photos == ["a.png"])
+    }
+
     enum Before: CaseIterable {
-        case nothing, restrictedElsewhere, taggedElsewhere, renamedElsewhere, oneOfTwoFiles
+        case nothing, restrictedElsewhere, taggedElsewhere, renamedElsewhere, oneOfTwoFiles, taggedAndRenamed
     }
 
     @Test(arguments: Before.allCases)
@@ -118,7 +274,7 @@ import Testing
             switch before {
             case .nothing, .renamedElsewhere, .oneOfTwoFiles: [restricted]
             case .restrictedElsewhere: ["地點|京都"]
-            case .taggedElsewhere: []
+            case .taggedElsewhere, .taggedAndRenamed: []
             }
         try folder.makeLibrary(
             tags: [restricted, "地點|京都"], restricted: [restricted], photos: ["秘密/b.png": tags])
@@ -147,6 +303,11 @@ import Testing
         case .oneOfTwoFiles:
             try folder.move("秘密/b.png", to: "秘密/c.png")
             try folder.image("秘密/d.png", .red, bytes: 3000)
+        case .taggedAndRenamed:
+            // The record goes with the file, and the last list still has the old name, with its thumbnail.
+            try folder.writeTagFile(
+                in: "秘密", [written("b.png", size: size, changed: at("09:00"), ["tags": [restricted.text]])])
+            try folder.move("秘密/b.png", to: "秘密/c.png")
         }
         app.startAgain()
         let log = ScreenLog(app.model)

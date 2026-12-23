@@ -104,21 +104,15 @@ public struct Grid: Equatable, Sendable {
     /// The folders, or the categories and tags, that are directly inside the place.
     public var inside: [PlaceRow]
     public var sections: [GridSection]
-    public var selected: PhotoPath?
-    /// The photo that the view brings on the screen, and keeps there while the size changes.
-    public var inView: PhotoPath?
     /// What stands there when the place has no photo.
     public var emptyText: String?
 
     public init(
-        title: String = "", inside: [PlaceRow] = [], sections: [GridSection] = [], selected: PhotoPath? = nil,
-        inView: PhotoPath? = nil, emptyText: String? = nil
+        title: String = "", inside: [PlaceRow] = [], sections: [GridSection] = [], emptyText: String? = nil
     ) {
         self.title = title
         self.inside = inside
         self.sections = sections
-        self.selected = selected
-        self.inView = inView
         self.emptyText = emptyText
     }
 }

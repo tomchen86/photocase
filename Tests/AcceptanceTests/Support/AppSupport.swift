@@ -182,7 +182,9 @@ func outline(_ rows: [PlaceRow]) -> [String] {
     var libraries: [LibraryEntry]
     var sidebar: [SidebarSection]
     var places: [Place]
-    var grid: Grid
+    /// Of each place on the way back too: a swipe shows the one below.
+    var grids: [Grid]
+    var marked: [PhotoPath?]
     var allTags: [PlaceRow]
     var settings: SettingsScreen?
     var activity: Activity?
@@ -193,7 +195,8 @@ func outline(_ rows: [PlaceRow]) -> [String] {
         libraries = model.libraries
         sidebar = model.sidebar
         places = model.places
-        grid = model.grid
+        grids = model.grids
+        marked = [model.selected, model.inView]
         allTags = model.allTags
         settings = model.settings
         activity = model.activity
@@ -201,7 +204,7 @@ func outline(_ rows: [PlaceRow]) -> [String] {
     }
 
     var photos: [String] {
-        main == .photos ? grid.sections.flatMap(\.items).map(\.photo.path) : []
+        main == .photos ? grids.last?.sections.flatMap(\.items).map(\.photo.path) ?? [] : []
     }
 
     /// The number beside All Photos.
@@ -211,7 +214,7 @@ func outline(_ rows: [PlaceRow]) -> [String] {
 
     /// Whether anything but the settings, which name every tag, has a text in it.
     func names(_ text: String) -> Bool {
-        "\((main, sidebar, places, grid, allTags, activity))".contains(text)
+        "\((main, sidebar, places, grids, marked, allTags, activity))".contains(text)
     }
 }
 
@@ -285,8 +288,10 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
     private var missing: Set<String> = []
     private var held: String?
     private var waiting = 0
+    private var keeps = false
     private var failures: [String: any Error] = [:]
     private var asked = false
+    private var questions: [String] = []
 
     /// Marks files as in the cloud and not downloaded, instead of those before.
     func setNotDownloaded(_ files: Set<String>) {
@@ -302,9 +307,18 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
         }
     }
 
+    /// Goes on to hold those that wait now, until `letGo`, and answers all others.
+    func holdNoOther() {
+        condition.withLock {
+            held = nil
+            keeps = true
+        }
+    }
+
     func letGo() {
         condition.withLock {
             held = nil
+            keeps = false
             condition.broadcast()
         }
     }
@@ -319,6 +333,11 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
         condition.withLock { waiting > 0 }
     }
 
+    /// How often the core asked about the other versions of such a file.
+    func count(of part: String) -> Int {
+        condition.withLock { questions.count { $0.contains(part) } }
+    }
+
     var wasAskedOnTheMainThread: Bool {
         condition.withLock { asked }
     }
@@ -331,9 +350,12 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
     func otherVersions(of file: URL) throws -> [FileVersion] {
         noteThread()
         let failure = condition.withLock { () -> (any Error)? in
+            questions.append(file.path)
             // A test that failed does not let go.
             let limit = Date(timeIntervalSinceNow: 60)
-            while let held, file.path.contains(held) {
+            var isWaiting = false
+            while held.map(file.path.contains) ?? false || isWaiting && keeps {
+                isWaiting = true
                 waiting += 1
                 defer { waiting -= 1 }
                 guard condition.wait(until: limit) else { break }
@@ -449,7 +471,10 @@ final class HeldFile: @unchecked Sendable {
                     held.resume()
                     _ = done.wait(timeout: .now() + 25)
                 }
-                if !isHeld { held.resume() }
+                if !isHeld {
+                    Issue.record("the file is not held")
+                    held.resume()
+                }
             }
         }
     }

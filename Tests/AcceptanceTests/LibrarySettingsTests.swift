@@ -61,10 +61,12 @@ import Testing
         #expect(app.model.settings?.rules == rules)
     }
 
-    @Test func BROWSE_30_1_keepsWhatAnotherDeviceChangedMeanwhile() async throws {
+    @Test(arguments: [false, true])
+    func BROWSE_30_1_keepsWhatAnotherDeviceChangedMeanwhile(isEnteredBefore: Bool) async throws {
         try folder.makeLibrary(tags: ["人物|家人"])
         try await app.add(folder)
         try await app.openSettings()
+        if isEnteredBefore { app.model.enterSettings { $0.folderRule = "{yyyy}" } }
 
         var library = try folder.library()
         var rules = library.rules
@@ -72,7 +74,7 @@ import Testing
         rules.restrictedTags = ["人物|家人"]
         try library.save(rules, at: at("09:00"))
         await app.refresh()
-        app.model.enterSettings { $0.folderRule = "{yyyy}" }
+        if !isEnteredBefore { app.model.enterSettings { $0.folderRule = "{yyyy}" } }
         await app.saveSettings()
 
         rules.folderRule = "{yyyy}"

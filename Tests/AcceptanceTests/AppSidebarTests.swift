@@ -125,6 +125,7 @@ import Testing
         try await app.add(folder)
         app.model.sort(by: .filename)
         #expect(!app.model.state(of: .includeSubfolders).isEnabled)
+        app.model.perform(.includeSubfolders)
 
         app.model.show(.folder("旅行"))
         #expect(app.photos == ["旅行/a.png", "旅行/京都/b.png", "旅行/京都/夜/c.png"])

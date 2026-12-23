@@ -95,6 +95,21 @@ import Testing
         #expect(try library.restrictedTagNames() == [RestrictedTag(tag: "分級|限制級", isInTagList: false)])
     }
 
+    /// `限制級` was one tag until 09:00, and is another one from 10:00 on.
+    @Test func LIBRARY_34_1_losesNoNameThatWasUsedAgain() throws {
+        var library = try makeLibrary(["分級|限制級", "分級|輔導級"])
+        try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
+        try library.editTagList(at: at("10:00")) { try $0.rename("分級|輔導級", to: "限制級") }
+        try library.editTagList(at: at("10:10")) { try $0.delete("分級|限制級") }
+        try folder.expectRestricted(["分級|限制級", "分級|輔導級", "分級|R18"], in: library)
+
+        let entries = try library.restrictedTagNames()
+
+        #expect(entries.count == 2)
+        #expect(entries.contains(RestrictedTag(tag: "分級|R18", isInTagList: true)))
+        #expect(entries.contains(RestrictedTag(tag: "分級|限制級", oldNames: ["分級|輔導級"], isInTagList: false)))
+    }
+
     @Test func LIBRARY_34_1_doesNotConnectCategories() throws {
         var library = try makeLibrary(["分級|限制級"], restricted: ["分級"])
         try library.editTagList(at: at("09:00")) { try $0.rename("分級", to: "Rating") }

@@ -49,7 +49,7 @@ import Testing
             app.model.show(.folder("旅行"))
             #expect(app.photos == ["旅行/b.png"])
             app.model.sort(by: .filename)
-            #expect(app.labels == [nil])
+            #expect(try await app.wait { app.labels == [nil] })
             #expect(app.drive.isHolding)
             await app.letGo()
             #expect(app.photos == ["旅行/b.png"])
@@ -112,6 +112,20 @@ import Testing
         #expect(app.model.activity == nil)
     }
 
+    @Test func BROWSE_24_1_countsNoHiddenPhoto() async throws {
+        try await addHiddenPhoto()
+        await app.perform(.hideRestricted)
+
+        try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
+        #expect(try await app.wait { app.model.activity != nil })
+
+        let activity = try #require(app.model.activity)
+        #expect(activity.text.contains("正在更新照片清單"))
+        #expect(!activity.text.contains(/[0-9]/))
+        #expect(activity.progress == nil)
+        await app.letGo()
+    }
+
     @Test func BROWSE_24_1_showsThatASaveRuns() async throws {
         try folder.makeLibrary()
         try folder.image("a.png")
@@ -146,9 +160,14 @@ import Testing
         // The refresh has listed the folder already.
         try folder.image("b.png", .blue)
         for _ in 0..<3 { app.model.perform(.refresh) }
+        let before = app.drive.count(of: "/" + tagListFile)
         await app.letGo()
 
         #expect(Set(app.photos) == ["a.png", "b.png"])
+        // As often as one refresh asks for it.
+        let once = app.drive.count(of: "/" + tagListFile) - before
+        await app.refresh()
+        #expect(app.drive.count(of: "/" + tagListFile) - before == 2 * once)
     }
 
     // MARK: - A result that is out of date
@@ -177,6 +196,32 @@ import Testing
         #expect(!log.screens.contains { $0.names("旅行") || $0.count == 3 || $0.activity?.progress?.total == 3 })
     }
 
+    /// The library is opened again while an older refresh of it is still held.
+    @Test func BROWSE_25_1_doesNotTakeAnOlderRefreshOfTheSameLibrary() async throws {
+        let other = try TestFolder(named: "乙")
+        try other.makeLibrary()
+        try other.image("旅行/b.png")
+        try folder.makeLibrary()
+        try folder.image("a.png")
+        try await add(other)
+        try await add(folder)
+
+        try await app.hold("/甲" + endOfTheRefresh) { app.model.perform(.refresh) }
+        app.drive.holdNoOther()
+        app.model.open(try app.entry("乙").id)
+        #expect(try await app.wait { app.photos == ["旅行/b.png"] })
+        try folder.image("new.png", .blue)
+        app.model.open(try app.entry("甲").id)
+        #expect(try await app.wait { Set(app.photos) == ["a.png", "new.png"] })
+        #expect(app.drive.isHolding)
+        let log = ScreenLog(app.model)
+        await app.letGo()
+        try await Task.sleep(for: .milliseconds(300))
+
+        #expect(Set(app.photos) == ["a.png", "new.png"])
+        #expect(log.screens.allSatisfy { $0.count == 2 })
+    }
+
     @Test func BROWSE_25_1_doesNotTakeRulesFromBeforeASave() async throws {
         try folder.image("a.png")
         try folder.image("b.png")
@@ -186,6 +231,8 @@ import Testing
         #expect(Set(app.photos) == ["a.png", "b.png"])
 
         try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
+        // This refresh has listed the folder already, and the one after the save finds it.
+        try folder.image("c.png", .blue)
         app.model.perform(.settings)
         #expect(try await app.wait { app.model.settings != nil })
         app.model.restrict("地點|京都")
@@ -195,8 +242,8 @@ import Testing
         let log = ScreenLog(app.model)
         await app.letGo()
 
-        #expect(app.photos == ["b.png"])
-        #expect(!log.screens.contains { $0.names("a.png") || $0.count == 2 })
+        #expect(Set(app.photos) == ["b.png", "c.png"])
+        #expect(!log.screens.contains { $0.names("a.png") })
     }
 
     // MARK: - A library that is moved during a refresh
@@ -323,6 +370,26 @@ import Testing
         #expect(folder.json(settingsFile)?["folderRule"] as? String == "{yyyy}")
         #expect(app.model.settings == nil)
         #expect(app.model.notice == nil)
+    }
+
+    /// The change is in the device's log, so every other device hides the photo from then on.
+    @Test func BROWSE_32_1_hidesWhatASaveRestrictsThatFailed() async throws {
+        try folder.image("a.png")
+        try folder.image("b.png")
+        try folder.makeLibrary(tags: ["地點|京都"], photos: ["a.png": ["地點|京都"]])
+        try await add(folder)
+        await app.perform(.hideRestricted)
+        #expect(Set(app.photos) == ["a.png", "b.png"])
+        try await app.openSettings()
+        app.model.restrict("地點|京都")
+        try setWritable(false)
+        defer { try? setWritable(true) }
+
+        await app.saveSettings()
+
+        #expect(app.model.notice != nil)
+        #expect(app.model.settings != nil)
+        #expect(app.photos == ["b.png"])
     }
 
     @Test func BROWSE_32_1_refreshesBeforeItSavesAgainWhereTheRefreshFailedToo() async throws {

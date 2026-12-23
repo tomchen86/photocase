@@ -39,12 +39,14 @@ import Testing
         #expect(app.model.sortMenu.keys.map(\.value) == [.taken, .filename, .title, .rating])
         for row in rows {
             app.model.sort(by: row.0)
+            await app.model.finishWork()
             #expect(app.model.sortMenu.order == PhotoOrder(row.0, ascending: row.first))
             #expect(app.model.sortMenu.directions.map(\.title) == row.titles)
             #expect(app.model.sortMenu.directions.map(\.value) == [row.first, !row.first])
             #expect(app.photos == row.photos, "by \(row.0)")
 
             app.model.sort(ascending: !row.first)
+            await app.model.finishWork()
             #expect(app.model.sortMenu.order == PhotoOrder(row.0, ascending: !row.first))
             #expect(app.photos == row.photos.reversed(), "by \(row.0), the other way round")
         }
@@ -72,8 +74,10 @@ import Testing
         }
 
         app.model.sort(ascending: true)
+        await app.model.finishWork()
         #expect(app.labels == [days[2], days[1], days[0], days[3]])
         app.model.sort(by: .filename)
+        await app.model.finishWork()
         #expect(app.labels == [nil])
         #expect(app.photos == ["a.png", "b.png", "c.png", "d.png", "e.png"])
     }
@@ -123,6 +127,20 @@ import Testing
         #expect(rows.allSatisfy { app.model.cell(of: $0.photo)?.isSquare == false })
     }
 
+    /// It was read while it was there, so the list knows all of it, and playing it would download it.
+    @Test func BROWSE_18_1_playsNoImageThatIsNotDownloadedAnyMore() async throws {
+        try folder.image("b.gif", frames: 3)
+        try folder.makeLibrary()
+        try await app.add(folder)
+        #expect(app.model.cell(of: "b.gif")?.moving != nil)
+        app.drive.setNotDownloaded(["b.gif"])
+
+        await app.refresh()
+
+        #expect(app.model.cell(of: "b.gif")?.moving == nil)
+        #expect(app.model.cell(of: "b.gif")?.badge == .animated("GIF"))
+    }
+
     // MARK: - The selected photo
 
     /// Three columns, with sections of five, two, and four photos.
@@ -145,7 +163,7 @@ import Testing
 
     @Test func BROWSE_19_1_movesTheSelectionWithTheArrowKeys() async throws {
         let app = try await showThreeSections(on: .mac)
-        #expect(app.model.grid.selected == nil)
+        #expect(app.model.selected == nil)
 
         let steps: [(from: String, key: AppModel.Direction, to: String)] = [
             ("a1", .left, "a1"), ("a1", .up, "a1"), ("a1", .right, "a2"), ("a5", .right, "b1"), ("b1", .left, "a5"),
@@ -154,10 +172,10 @@ import Testing
         ]
         for step in steps {
             app.model.press(PhotoPath(step.from + ".png"))
-            #expect(app.model.grid.selected == PhotoPath(step.from + ".png"))
+            #expect(app.model.selected == PhotoPath(step.from + ".png"))
             app.model.moveSelection(step.key)
-            #expect(app.model.grid.selected == PhotoPath(step.to + ".png"), "\(step.from) \(step.key)")
-            #expect(app.model.grid.inView == PhotoPath(step.to + ".png"), "\(step.from) \(step.key)")
+            #expect(app.model.selected == PhotoPath(step.to + ".png"), "\(step.from) \(step.key)")
+            #expect(app.model.inView == PhotoPath(step.to + ".png"), "\(step.from) \(step.key)")
         }
     }
 
@@ -166,11 +184,11 @@ import Testing
         let app = try await showThreeSections(on: .iPad)
         // A tap selects nothing.
         app.model.press("a3.png")
-        #expect(app.model.grid.selected == nil)
+        #expect(app.model.selected == nil)
 
         app.model.moveSelection(key)
 
-        #expect(app.model.grid.selected == "a1.png")
+        #expect(app.model.selected == "a1.png")
     }
 
     // MARK: - Menus
@@ -209,8 +227,8 @@ import Testing
             app.model.showInFolder(photo)
             #expect(app.model.places == [.allPhotos, place])
             #expect(app.photos.contains(photo.path))
-            #expect(app.model.grid.selected == photo)
-            #expect(app.model.grid.inView == photo)
+            #expect(app.model.selected == photo)
+            #expect(app.model.inView == photo)
             app.model.perform(.back)
             #expect(app.model.places == [.allPhotos])
         }
@@ -223,6 +241,8 @@ import Testing
         try folder.makeLibrary(tags: ["地點|大阪"], photos: ["旅行/京都/a.png": ["海邊"]])
         try await app.add(folder)
         #expect(app.model.grid.emptyText == nil)
+        // The switch can be used only in a folder (BROWSE-9.1).
+        app.model.show(.folder("旅行"))
         app.model.perform(.includeSubfolders)
 
         let rows: [(Place, String)] = [

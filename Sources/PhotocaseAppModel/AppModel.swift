@@ -16,7 +16,14 @@ public final class AppModel {
     /// The place that was chosen in the sidebar, and those that were opened from there, one after another. The last one
     /// is on the screen.
     public private(set) var places = [Place.allPhotos]
-    public private(set) var grid = Grid()
+    /// One for each of `places`, since a swipe back shows the one below while the finger moves.
+    public private(set) var grids = [Grid()]
+    /// That of the last place.
+    public var grid: Grid { grids.last ?? Grid() }
+    /// The photo that is selected. It changes with every arrow key, so it is not in `grid` with all the photos.
+    public private(set) var selected: PhotoPath?
+    /// The photo that the view brings on the screen, and keeps there while the size changes.
+    public private(set) var inView: PhotoPath?
     public private(set) var layout = GridLayout(size: 2, columns: 1, width: 0, scale: 1)
     public private(set) var allTags: [PlaceRow] = []
     public private(set) var sortMenu = SortMenu(order: PhotoOrder(.taken, ascending: false), keys: [], directions: [])

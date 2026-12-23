@@ -116,7 +116,7 @@ import Testing
 
         app.model.pinch(to: 1.4, around: "b.png")
 
-        #expect(app.model.grid.inView == "b.png")
+        #expect(app.model.inView == "b.png")
     }
 
     // MARK: - A tap on an iPhone
@@ -134,8 +134,8 @@ import Testing
         for size in [1, 2, 2] {
             app.model.press("旅行/b.png")
             #expect(app.model.layout.size == size)
-            #expect(app.model.grid.inView == "旅行/b.png")
-            #expect(app.model.grid.selected == nil)
+            #expect(app.model.inView == "旅行/b.png")
+            #expect(app.model.selected == nil)
             #expect(app.model.places == [.allPhotos])
         }
     }

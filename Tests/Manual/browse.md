@@ -33,9 +33,9 @@ Fingers are played by a UI test, as `XCUIElement.pinch(withScale:velocity:)` or 
 
 With `small`, on the iPhone and on the iPad, at the third size, with a photo in the middle of the screen under the fingers:
 
-1. Record. Put two fingers down, move them slowly to 1.2 times their distance, and rest for a second. Go on to 1.4, rest for a second, and lift them.
-2. Do the same to 0.9 and 0.7.
-3. Do it once more to 1.2, and lift the fingers there.
+1. Record. Put two fingers down, move them slowly to 1.1 times their distance, and rest for a second. Go on to 1.4, rest for a second, and lift them.
+2. Do the same to 0.95 and 0.8.
+3. Do it once more to 1.1, and lift the fingers there. (On an iPhone that is 402 points wide the columns change at 1.16 and at 0.89, on an iPad later.)
 
 Look at the frames. While the fingers rest, no two frames differ. The number of columns changes once on the way, within about 0.2 seconds, and never back. The middle of the photo that was under the fingers is within 8 points of its height in every frame. After the fingers are lifted the grid is still after less than 0.6 seconds, no thumbnail is ever larger or smaller than both its size at the lifting and at the end, and in step 3 the columns are those of the beginning.
 

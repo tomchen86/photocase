@@ -113,6 +113,64 @@ import Testing
         #expect(moved.contents.contains("旅行/a.png"))
     }
 
+    @Test func BROWSE_4_1_makesNoLibraryWhereAPersonLocatesAnotherFolder() async throws {
+        try await app.add(folder)
+        _ = try TestFolder(moving: folder, to: "別處")
+        await app.restart()
+        let entry = try #require(app.model.libraries.first)
+        let photos = try TestFolder(named: "照片")
+        try photos.image("b.png")
+
+        app.model.locate(entry.id, at: photos.url)
+        await app.model.finishWork()
+
+        #expect(photos.contents == ["b.png"])
+        #expect(app.photos.isEmpty)
+        #expect(app.libraries == ["*旅遊?"])
+        #expect(app.model.notice?.text.contains("照片") == true)
+    }
+
+    /// As with a drive that is not running, or has not listed everything yet.
+    @Test func BROWSE_4_1_opensNoLibraryWhoseOwnFilesAreGone() async throws {
+        try await app.add(folder)
+        try folder.move("_photocase", to: "away")
+        let files = folder.contents
+
+        await app.restart()
+
+        #expect(try #require(reason).contains("旅遊"))
+        #expect(app.libraries == ["*旅遊?"])
+        #expect(folder.contents == files)
+        try folder.move("away", to: "_photocase")
+        app.model.tryAgain()
+        await app.model.finishWork()
+        #expect(app.photos == ["旅行/a.png"])
+    }
+
+    @Test(arguments: [Surroundings.Device.iPad, .mac])
+    func BROWSE_4_1_keepsHidingWhenTheLibrarysOwnFilesGo(device: Surroundings.Device) async throws {
+        let app = try TestApp(device)
+        let secret = try TestFolder(named: "乙")
+        try secret.image("a.png")
+        try secret.image("b.png")
+        try secret.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["b.png": ["分級|限制級"]])
+        try await app.add(secret)
+        await app.perform(.hideRestricted)
+        #expect(app.photos == ["a.png"])
+        try secret.move("_photocase", to: "away")
+        let files = secret.contents
+        let log = ScreenLog(app.model)
+
+        await app.refresh()
+        #expect(app.model.notice != nil)
+        await app.restart()
+
+        #expect(!log.screens.contains { $0.names("b.png") || ($0.count ?? 0) > 1 })
+        #expect(!Screen(app.model).names("b.png"))
+        // On a Mac the core's watch may have written its cache by then.
+        #expect(device == .mac || secret.contents == files)
+    }
+
     // MARK: - A folder that is moved
 
     @Test func BROWSE_5_1_goesOnAtTheNewPlace() async throws {
@@ -131,6 +189,22 @@ import Testing
         await app.saveSettings()
         #expect(moved.json(settingsFile)?["folderRule"] as? String == "{yyyy}")
         #expect(!FileManager.default.fileExists(atPath: folder.url.path))
+    }
+
+    /// Another library is at the old place by the time the person saves.
+    @Test func BROWSE_5_1_savesNothingInAnotherLibraryAtTheOldPlace() async throws {
+        try await app.add(folder)
+        try await app.openSettings()
+        app.model.enterSettings { $0.folderRule = "{yyyy}" }
+        let moved = try TestFolder(moving: folder, to: "遊記")
+        app.access.follow(folder, to: moved)
+        try folder.makeLibrary()
+        let files = folder.allFiles
+
+        await app.saveSettings()
+
+        #expect(folder.allFiles == files)
+        #expect(moved.json(settingsFile)?["folderRule"] as? String == "{yyyy}")
     }
 
     @Test func BROWSE_5_1_saysThatTheFolderIsGoneWhenItComesToTheFront() async throws {
