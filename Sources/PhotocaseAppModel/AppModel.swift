@@ -87,7 +87,8 @@ public final class AppModel {
     /// Answers `question`.
     public func answer(agree: Bool) {}
 
-    /// Does once more what `notice` is about, or opens the library that is `unavailable`.
+    /// Does once more what `notice` offers, or else tries again the library that is `unavailable`. One that is open stays
+    /// open, with its settings.
     public func tryAgain() {}
 
     // MARK: Places

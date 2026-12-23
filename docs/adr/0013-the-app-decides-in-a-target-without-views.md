@@ -14,7 +14,7 @@ The app has more to decide than to draw: what the sidebar lists, how many column
 - What is around the app comes in through `Surroundings`: the kind of device, the app's own folder, the system's saved access to folders, the cloud drive, the clock, and the locale. The app gives the real ones, and a test its own.
 - **A view draws these values and hands over what a person does. It may not decide** which photos, places, numbers, or texts are there, in which order, size, or number of columns, what is hidden, what can be used now, when something is read, refreshed, or saved, or what is remembered. A view never calls the core and keeps nothing between two starts. When a view needs an `if` about a library, the answer belongs in the model.
 - A view decides what only the system knows or only eyes can judge: fonts, distances outside the grid, animations, the system's sheets and pickers, which rows are built while one scrolls, and how a gesture is recognized.
-- The app has one window: a `Window` on a Mac, and no second scene on an iPad. Several would need a model for each and one for what they share.
+- The app has one window: a `Window` on a Mac, and no second scene on an iPad. Several would need a model for each and one for what they share. The settings of a library are a sheet in it on every device.
 - The acceptance tests call the model. What is left for eyes is a `(manual)` requirement with steps in `Tests/Manual`.
 - The model's texts are in a String Catalog of its target, with the Traditional Chinese text as the key.
 

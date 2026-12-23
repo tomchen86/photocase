@@ -159,40 +159,71 @@ import Testing
         let app = try TestApp()
         try await app.add(folder)
         try #require(app.photos == ["a.png"])
+        // Hidden photos are no reason to clear the screen before the third time.
+        await app.perform(.hideRestricted)
         try folder.image("new.png", .blue)
         app.drive.fail(tagListFile, CocoaError(.fileLocking))
         let log = ScreenLog(app.model)
 
         await app.refresh()
+        app.drive.stopFailing()
         app.clock.advance(by: .milliseconds(900))
         try await Task.sleep(for: .milliseconds(200))
         await app.model.finishWork()
         #expect(app.photos == ["a.png"])
 
         #expect(try await app.wait { Set(app.photos) == ["a.png", "new.png"] })
-        #expect(log.screens.allSatisfy { $0.notice == nil })
+        #expect(log.screens.allSatisfy { $0.notice == nil && !$0.photos.isEmpty })
     }
 
-    @Test func BROWSE_26_1_saysThatAnotherProgramGoesOnHoldingAFile() async throws {
+    @Test(arguments: [false, true])
+    func BROWSE_26_1_saysThatAnotherProgramGoesOnHoldingAFile(hides: Bool) async throws {
         let app = try TestApp()
         try await app.add(folder)
+        if hides { await app.perform(.hideRestricted) }
+        #expect(app.photos == ["a.png"])
         try folder.image("new.png", .blue)
-        app.drive.fail(tagListFile, CocoaError(.fileLocking), times: 3)
+        app.drive.fail(tagListFile, CocoaError(.fileLocking))
+        func isTold() -> Bool {
+            if case .unavailable = app.model.main { true } else { app.model.notice != nil }
+        }
 
         await app.refresh()
-        #expect(app.model.notice == nil)
+        #expect(!isTold())
         app.clock.advance(by: .seconds(1))
         try await Task.sleep(for: .milliseconds(200))
         await app.model.finishWork()
-        #expect(app.model.notice == nil)
+        #expect(!isTold())
 
-        #expect(try await app.wait { app.model.notice != nil })
-        #expect(app.photos == ["a.png"])
+        #expect(try await app.wait { isTold() })
+        #expect(app.photos == (hides ? [] : ["a.png"]))
+        app.drive.stopFailing()
         // No fourth one by itself.
-        #expect(try await !app.wait(seconds: 1) { app.model.notice == nil })
-        #expect(app.photos == ["a.png"])
-        await app.refresh()
-        #expect(app.model.notice == nil)
+        #expect(try await !app.wait(seconds: 1) { !isTold() })
+        #expect(app.photos == (hides ? [] : ["a.png"]))
+        if hides { app.model.tryAgain() } else { app.model.perform(.refresh) }
+        await app.model.finishWork()
+        #expect(!isTold())
         #expect(Set(app.photos) == ["a.png", "new.png"])
+    }
+
+    @Test func BROWSE_26_1_tellsFirstOfALibraryThatCouldNotBeMade() async throws {
+        let app = try TestApp()
+        let file = "旅行/_photocase.json"
+        try folder.image("旅行/b.png")
+        try folder.write(#"{"records": ["#, to: file)
+        try await app.add(folder)
+        #expect(app.model.notice?.text.contains(file) == true)
+        let other = try TestFolder(named: "唯讀")
+        try other.image("c.png")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: other.url.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: other.url.path) }
+
+        try await app.add(other)
+        #expect(app.model.notice?.text.contains("唯讀") == true)
+        #expect(app.libraries == ["*旅遊"])
+
+        await app.refresh()
+        #expect(app.model.notice?.text.contains(file) == true)
     }
 }

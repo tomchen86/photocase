@@ -177,9 +177,14 @@ import Testing
         let log = ScreenLog(app.model)
 
         await app.refresh()
-        let notice = try #require(app.model.notice)
-        #expect(!notice.text.isEmpty)
-        #expect(app.photos == ["a.png"])
+        if isDownloaded {
+            #expect(app.model.notice?.text.isEmpty == false)
+            #expect(app.photos == ["a.png"])
+        } else if case .unavailable = app.model.main {
+            // The library cannot be brought up to date (BROWSE-29.1).
+        } else {
+            Issue.record("the app shows \(app.model.main)")
+        }
         await app.restart()
 
         for screen in log.screens + [Screen(app.model)] {
@@ -237,8 +242,10 @@ import Testing
     }
 
     /// The update has run, and the list cannot be written: the library's files restrict what the app does not know of.
-    @Test(arguments: [Surroundings.Device.iPad, .mac])
-    func BROWSE_26_1_hidesWhatTheFilesRestrictWhenARefreshFails(device: Surroundings.Device) async throws {
+    @Test(arguments: [Surroundings.Device.iPad, .mac], [true, false])
+    func BROWSE_26_1_hidesWhatTheFilesRestrictWhenARefreshFails(
+        device: Surroundings.Device, hidesBefore: Bool
+    ) async throws {
         let app = try TestApp(device)
         try folder.image("a.png")
         try folder.image("b.png")
@@ -246,7 +253,7 @@ import Testing
         try folder.makeLibrary(
             tags: ["分級|限制級", "地點|京都"], restricted: ["分級|限制級"], photos: ["b.png": ["地點|京都"]])
         try await app.add(folder)
-        await app.perform(.hideRestricted)
+        if hidesBefore { await app.perform(.hideRestricted) }
         #expect(Set(app.photos) == ["a.png", "b.png", "c.png"])
 
         try folder.writeLog(
@@ -265,6 +272,9 @@ import Testing
         await app.refresh()
 
         #expect(app.model.notice != nil)
+        if !hidesBefore { app.model.perform(.hideRestricted) }
+        #expect(app.photos == ["a.png"])
+        await app.model.finishWork()
         #expect(app.photos == ["a.png"])
     }
 
@@ -352,6 +362,52 @@ import Testing
         await app.perform(.hideRestricted)
         #expect(app.photos.isEmpty)
 
+        try folder.setReadable(folder.logFile(iPhone), true)
+        app.drive.setNotDownloaded([])
+        app.model.tryAgain()
+        await app.model.finishWork()
+        #expect(app.photos == ["a.png"])
+    }
+
+    /// The log can restrict any tag, also in a library that was brought up to date before.
+    @Test(arguments: [Surroundings.Device.iPad, .mac], [true, false])
+    func BROWSE_29_1_showsNothingOnceALogArrivesThatIsNotDownloaded(
+        device: Surroundings.Device, hidesBefore: Bool
+    ) async throws {
+        let app = try TestApp(device)
+        try folder.image("a.png")
+        try folder.image("b.png")
+        try folder.makeLibrary(
+            tags: ["分級|限制級", "地點|京都"], restricted: ["分級|限制級"], photos: ["b.png": ["地點|京都"]])
+        try await app.add(folder)
+        if hidesBefore { await app.perform(.hideRestricted) }
+        #expect(Set(app.photos) == ["a.png", "b.png"])
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "1", time: at("09:00"), [],
+                    restrictedTags: loggedRestricted(changed: at("09:00"), added: ["地點|京都"]))
+            ])
+        // As a drive has it that cannot be reached.
+        try folder.setReadable(folder.logFile(iPhone), false)
+        defer { try? folder.setReadable(folder.logFile(iPhone), true) }
+        app.drive.setNotDownloaded([folder.logFile(iPhone)])
+
+        await app.refresh()
+        if !hidesBefore {
+            #expect(Set(app.photos) == ["a.png", "b.png"])
+            app.model.perform(.hideRestricted)
+            #expect(app.photos.isEmpty)
+            await app.model.finishWork()
+        }
+
+        #expect(!Screen(app.model).names("b.png"))
+        if case .unavailable(let text) = app.model.main {
+            #expect(text.contains("還沒下載") && text.contains("連上網路") && text.contains("隱藏私密照片"))
+        } else {
+            Issue.record("the app shows \(app.model.main)")
+        }
         try folder.setReadable(folder.logFile(iPhone), true)
         app.drive.setNotDownloaded([])
         app.model.tryAgain()

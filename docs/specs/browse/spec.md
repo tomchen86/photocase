@@ -152,7 +152,7 @@ WHEN the app comes to the front, before it saves, and WHEN a refresh or a save h
 
 ### Requirement: BROWSE-6.1 An empty listing from a network share is not an empty library
 
-IF a folder on a network share, a library's or one that a person chose, lists nothing, THEN the app SHALL say that it is still reading the folder or cannot read it, SHALL keep the photos that it shows, SHALL write nothing there and not ask to make a library, and SHALL look again every 5 seconds until the folder lists something, and then go on, or until another library is opened or another folder is chosen.
+IF a folder on a network share, a library's or one that a person chose, lists nothing, THEN the app SHALL say that it is still reading the folder or cannot read it, SHALL keep the photos that it shows, SHALL write nothing there and not ask to make a library, and SHALL look again every 5 seconds until the folder lists something, and then go on, but no longer at a library once another one is opened, nor at a chosen folder once a library is opened or another folder is chosen.
 
 #### Scenario: a library
 
@@ -541,7 +541,7 @@ WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在更�
 
 ### Requirement: BROWSE-25.1 A result that is out of date is not shown
 
-WHEN a refresh ends, the app SHALL take over its photos and its rules only where the library was neither left nor saved since the refresh began, and SHALL refresh the library once more where it was saved.
+WHEN a refresh ends, the app SHALL take over its photos and its rules only where the library was neither left nor saved since the refresh began, and SHALL refresh the library once more where it was saved; a save that failed counts too, since it can have changed files.
 
 #### Scenario: the library is switched during a refresh
 
@@ -557,14 +557,15 @@ WHEN a refresh ends, the app SHALL take over its photos and its rules only where
 
 - **WHEN** restricted photos are hidden, a refresh runs that has read the rules already, the tag `地點|京都` of `a.png` is restricted in the settings and saved, and the refresh ends
 - **THEN** the app does not show `a.png` at any moment after the save, and shows a photo that was added since that refresh began
+- **AND** it does not show `a.png` either where that save fails once the device's log has the tag
 
 ### Requirement: BROWSE-26.1 A problem leaves the photos and is told in words
 
-IF a refresh fails, or finds neither settings nor a tag list, THEN the app SHALL keep the photos and the rules that it has, SHALL, while restricted photos are hidden, hide until a refresh succeeds also what the library's files restrict by then, by their restricted tags and by the records of the photos, SHALL say what is wrong in words that name the file, not in those of a program, until a refresh ends without it, except that where another program held a file (`CocoaError.fileLocking`), it SHALL start the refresh again by itself after a second, and say so only once it failed so three times in a row; and IF a refresh reports files that it cannot read (RECORDS-5.1), THEN the app SHALL name them, as far as BROWSE-28.1 lets it. Of several problems it SHALL tell a save that failed (BROWSE-32.1) before a refresh that failed, and that before files that cannot be read.
+IF a refresh fails, or finds neither settings nor a tag list, THEN the app SHALL keep the photos and the rules that it has, SHALL, while restricted photos are hidden, hide until a refresh succeeds also what the library's files restrict by then, by their restricted tags and by the records of the photos, or all of them where BROWSE-29.1 says so, SHALL say what is wrong in words that name the file, not in those of a program, until a refresh ends without it, except that where another program held a file (`CocoaError.fileLocking`), it SHALL start the refresh again by itself after a second, twice at most, and say so only where the third one fails so too; and IF a refresh reports files that it cannot read (RECORDS-5.1), THEN the app SHALL name them, as far as BROWSE-28.1 lets it. Of several problems it SHALL tell first a library that could not be made or located (BROWSE-1.1, BROWSE-4.1), until a refresh ends, then a save that failed (BROWSE-32.1), then a refresh that failed, and then files that cannot be read.
 
 #### Scenario: settings that cannot be read
 
-- **WHEN** a library shows `a.png`, another program writes `{"folderRule": ` to `_photocase/settings.json`, and the library is refreshed
+- **WHEN** a library shows `a.png`, restricted photos are not hidden, another program writes `{"folderRule": ` to `_photocase/settings.json`, and the library is refreshed
 - **THEN** the app still shows `a.png`, and a text that names `settings.json`
 - **AND** the text is gone after the file is whole again and the library is refreshed
 
@@ -577,6 +578,7 @@ IF a refresh fails, or finds neither settings nor a tag list, THEN the app SHALL
 
 - **WHEN** restricted photos are hidden, `a.png` has no tag and `b.png` has `地點|京都`, the log of another device arrives, which restricts `地點|京都`, another program gives `c.png` a restricted tag, and a refresh brings the library up to date and then fails, since the photo list cannot be written
 - **THEN** the app shows only `a.png`, and says what is wrong
+- **AND** so it does where restricted photos were shown until then, and the switch is turned on after the refresh failed
 
 #### Scenario: a library whose own files go away
 
@@ -586,8 +588,13 @@ IF a refresh fails, or finds neither settings nor a tag list, THEN the app SHALL
 #### Scenario: a file that another program holds
 
 - **WHEN** a refresh ends once with `CocoaError.fileLocking`, and a photo was added before it
-- **THEN** the app shows the photo a second later without being asked again, and no text
+- **THEN** the app shows the photo a second later without being asked again, and no text, and those it had all the time, also while restricted photos are hidden
 - **AND** where it ends so three times in a row, the app says that another program holds a file, and starts no fourth one by itself
+
+#### Scenario: a library that cannot be made
+
+- **WHEN** the app names a tag file that cannot be read, and the person agrees to make a library in the folder `唯讀`, in which nothing can be written
+- **THEN** the app says that it could not make the library `唯讀`, and names the tag file again once a refresh has ended
 
 ### Requirement: BROWSE-27.1 The app never waits for a library
 
@@ -628,7 +635,7 @@ WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number
 
 ### Requirement: BROWSE-29.1 A photo that could be restricted is not shown at any moment
 
-WHILE restricted photos are hidden, the app SHALL show a photo only once it is sure that the photo is not restricted: not before the library was brought up to date since it was opened, not where the last list, or the photo's record as the tag files hold it by then, says that it is, not where the file that the last list tells of is no longer there, and not where the photo could be the one of a record that waits for its file and has a restricted tag (RECORDS-25.2); and IF the library cannot be brought up to date, THEN the app SHALL show none of its photos, and say what is wrong and what helps: to connect to the network (`連上網路`) where a file is not downloaded, or to turn `隱藏私密照片` off.
+WHILE restricted photos are hidden, the app SHALL show a photo only once it is sure that the photo is not restricted: not before the library was brought up to date since it was opened, not where the last list, or the photo's record as the tag files hold it by then, says that it is, not where the file that the last list tells of is no longer there, and not where the photo could be the one of a record that waits for its file and has a restricted tag (RECORDS-25.2); and IF the library cannot be brought up to date, when it is opened or by a later refresh, THEN the app SHALL show none of its photos, and say what is wrong and what helps: to connect to the network (`連上網路`) where a file is not downloaded, or to turn `隱藏私密照片` off, except that BROWSE-26.1 holds alone where an open library has lost its own files, and where another program holds a file, before the third time.
 
 #### Scenario: moments
 
@@ -654,6 +661,12 @@ WHILE restricted photos are hidden, the app SHALL show a photo only once it is s
 - **WHEN** restricted photos are hidden, a log of the library is not downloaded and cannot be fetched, and the app is started
 - **THEN** the app shows no photo, and says that the log is not downloaded, with `連上網路` and `隱藏私密照片`
 - **AND** once the switch is turned off, it shows the photos of the last list, and once it is on again, the log can be fetched, and the person tries again, those that are not restricted
+
+#### Scenario: a log that arrives later
+
+- **WHEN** a library shows `a.png` and `b.png`, the log of another device arrives, which restricts the tag of `b.png`, is not downloaded, and cannot be fetched, and the library is refreshed while restricted photos are hidden, or before the switch is turned on
+- **THEN** from then on the app shows no photo, and says that the log is not downloaded, as when it is started
+- **AND** once the log can be fetched and the person tries again, it shows `a.png`
 
 #### Scenario: another library
 
@@ -727,14 +740,21 @@ WHILE the settings are open, the app SHALL offer the categories and tags of All 
 
 ### Requirement: BROWSE-32.1 A save that fails is not lost
 
-IF a save fails, THEN the app SHALL say that it was not finished and why, until a save succeeds or the settings are closed, SHALL keep what the person entered, SHALL, while restricted photos are hidden, hide what the save restricts until a refresh succeeds, SHALL refresh the library, SHALL offer to try again, and to save, only once that refresh has ended, and, where that refresh failed too, SHALL refresh the library again before it saves once more.
+IF a save fails, THEN the app SHALL say that it was not finished and why, until a save succeeds or the settings are closed, SHALL keep what the person entered, SHALL, while restricted photos are hidden, hide what the save restricts until a refresh that began after it succeeds, SHALL refresh the library, SHALL offer to try again, and to save, only once that refresh has ended, and, where that refresh failed too, SHALL refresh the library again before it saves once more.
 
 #### Scenario: a file that cannot be written
 
 - **WHEN** nothing can be written in `_photocase`, the folder rule is changed to `{yyyy}`, and the settings are saved
 - **THEN** the screen is still open with `{yyyy}`, and the app says that this was not finished, offers to try again only once the refresh has ended, and shows the photos all the time
 - **AND** once the folder can be written again and the person tries again, the settings hold `{yyyy}`, and the screen and the text are gone
+- **AND** where that refresh failed too, the library is refreshed before the settings are saved, whether the person tries again or presses the button that saves
 - **AND** where the tag `地點|京都` of `a.png` was restricted in that save, and restricted photos are hidden, `a.png` is hidden though the save failed, and shown again after the refresh only where no file of the library restricts the tag
+
+#### Scenario: a save without every log
+
+- **WHEN** restricted photos are hidden, a log arrives that is not downloaded and cannot be fetched, and settings with one more restricted tag are saved
+- **THEN** the app shows no photo, and keeps what the person entered, also when it comes to the front
+- **AND** once the log can be fetched and the person tries again, the settings are saved and closed, and the photos are shown that are not restricted
 
 #### Scenario: more than one problem
 

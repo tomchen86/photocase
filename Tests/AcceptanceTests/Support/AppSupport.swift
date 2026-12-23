@@ -309,7 +309,7 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
     private var held: String?
     private var waiting = 0
     private var keeps = false
-    private var failures: [String: [any Error]] = [:]
+    private var failures: [String: any Error] = [:]
     private var asked = false
     private var questions: [String] = []
 
@@ -343,9 +343,13 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
         }
     }
 
-    /// Fails the next times when it is asked about the other versions of such a file.
-    func fail(_ part: String, _ error: any Error, times: Int = 1) {
-        condition.withLock { failures[part] = Array(repeating: error, count: times) }
+    /// Fails whenever it is asked about the other versions of such a file, however often the app looks.
+    func fail(_ part: String, _ error: any Error) {
+        condition.withLock { failures[part] = error }
+    }
+
+    func stopFailing() {
+        condition.withLock { failures = [:] }
     }
 
     /// Whether the core waits for an answer now.
@@ -380,7 +384,7 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
                 defer { waiting -= 1 }
                 guard condition.wait(until: limit) else { break }
             }
-            return failures.keys.first(where: file.path.contains).flatMap { failures[$0]?.popLast() }
+            return failures.first { file.path.contains($0.key) }?.value
         }
         if let failure { throw failure }
         return []

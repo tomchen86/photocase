@@ -265,6 +265,34 @@ import Testing
         #expect(!log.screens.contains { $0.names("a.png") })
     }
 
+    /// The change is in the device's log by then, and the refresh that runs has read the logs before.
+    @Test func BROWSE_25_1_doesNotTakeRulesFromBeforeASaveThatFailed() async throws {
+        try folder.image("a.png")
+        try folder.image("b.png")
+        try folder.makeLibrary(tags: ["地點|京都"], photos: ["a.png": ["地點|京都"]])
+        try await add(folder)
+        await app.perform(.hideRestricted)
+        #expect(Set(app.photos) == ["a.png", "b.png"])
+
+        try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
+        app.model.perform(.settings)
+        #expect(try await app.wait { app.model.settings != nil })
+        app.model.restrict("地點|京都")
+        try setWritable(false)
+        defer { try? setWritable(true) }
+        app.model.saveSettings()
+        #expect(try await app.wait { app.model.notice != nil })
+        try setWritable(true)
+        #expect(app.drive.isHolding)
+        #expect(app.photos == ["b.png"])
+        let log = ScreenLog(app.model)
+        await app.letGo()
+
+        #expect(app.photos == ["b.png"])
+        #expect(!log.screens.contains { $0.names("a.png") })
+        #expect(app.model.notice?.offersToTryAgain == true)
+    }
+
     // MARK: - A library that is moved during a refresh
 
     @Test(arguments: [true, false])
@@ -406,11 +434,46 @@ import Testing
         try setWritable(false)
         defer { try? setWritable(true) }
 
-        await app.saveSettings()
+        try await app.hold(tagListFile) { app.model.saveSettings() }
+        #expect(app.model.notice != nil)
+        #expect(app.photos == ["b.png"])
+        try setWritable(true)
+        await app.letGo()
 
         #expect(app.model.notice != nil)
         #expect(app.model.settings != nil)
         #expect(app.photos == ["b.png"])
+    }
+
+    /// The library shows no photo then, but is still the one that the settings belong to.
+    @Test func BROWSE_32_1_keepsWhatWasEnteredWhereNoPhotoIsShown() async throws {
+        try folder.image("a.png")
+        try folder.image("b.png")
+        try folder.makeLibrary(tags: ["地點|京都"], photos: ["a.png": ["地點|京都"]])
+        try await add(folder)
+        await app.perform(.hideRestricted)
+        try await app.openSettings()
+        app.model.restrict("地點|京都")
+        app.model.enterSettings { $0.folderRule = "{yyyy}" }
+        try folder.writeLog(iPhone, [logLine(id: "1", time: at("09:00"), [])])
+        // As a drive has it that cannot be reached.
+        try folder.setReadable(folder.logFile(iPhone), false)
+        defer { try? folder.setReadable(folder.logFile(iPhone), true) }
+        app.drive.setNotDownloaded([folder.logFile(iPhone)])
+
+        await app.saveSettings()
+        #expect(app.photos.isEmpty)
+        await app.comeToFront()
+        #expect(app.model.settings?.rules.folderRule == "{yyyy}")
+        #expect(app.model.settings?.restrictedTags.count == 1)
+
+        try folder.setReadable(folder.logFile(iPhone), true)
+        app.drive.setNotDownloaded([])
+        app.model.tryAgain()
+        await app.model.finishWork()
+        #expect(app.photos == ["b.png"])
+        #expect(app.model.settings == nil)
+        #expect(folder.json(settingsFile)?["folderRule"] as? String == "{yyyy}")
     }
 
     /// Nothing of the save got into a file, not even into the log.
@@ -461,7 +524,8 @@ import Testing
         #expect(app.model.notice?.text.contains(file) == false)
     }
 
-    @Test func BROWSE_32_1_refreshesBeforeItSavesAgainWhereTheRefreshFailedToo() async throws {
+    @Test(arguments: [true, false])
+    func BROWSE_32_1_refreshesBeforeItSavesAgainWhereTheRefreshFailedToo(pressesSave: Bool) async throws {
         try folder.makeLibrary()
         try folder.image("a.png")
         try await add(folder)
@@ -479,7 +543,9 @@ import Testing
 
         try setWritable(true)
         try folder.setReadable(tagListFile, true)
-        try await app.hold(endOfTheRefresh) { app.model.tryAgain() }
+        try await app.hold(endOfTheRefresh) {
+            if pressesSave { app.model.saveSettings() } else { app.model.tryAgain() }
+        }
         #expect(folder.json(settingsFile)?["folderRule"] == nil)
         await app.letGo()
 
