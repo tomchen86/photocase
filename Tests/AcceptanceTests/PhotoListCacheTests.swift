@@ -147,7 +147,7 @@ import Testing
 
     // MARK: - Versions that a cloud drive keeps
 
-    @Test func PHOTOLIST_16_1_removesTheOtherVersionsOfAListAndOfAThumbnail() async throws {
+    @Test func PHOTOLIST_16_2_removesTheOtherVersionsOfAListAndAsksForNoneOfAThumbnail() async throws {
         try folder.image("a.png", .red)
         try await folder.refresh()
         let photoListFile = try folder.photoListFile()
@@ -162,10 +162,11 @@ import Testing
         #expect(after.list.paths == ["a.png"])
         #expect(after.thumbnail("a.png")?.color == .red)
         #expect(drive.versions(of: photoListFile).isEmpty)
-        #expect(drive.versions(of: thumbnail).isEmpty)
+        #expect(drive.asked.contains(photoListFile))
+        #expect(!drive.asked.contains(thumbnail))
     }
 
-    @Test func PHOTOLIST_16_1_removesAVersionThatCannotBeRead() async throws {
+    @Test func PHOTOLIST_16_2_removesAVersionThatCannotBeRead() async throws {
         try folder.image("a.png", .red)
         try await folder.refresh()
         let photoListFile = try folder.photoListFile()
@@ -179,7 +180,7 @@ import Testing
         #expect(after.report.upToDate.unreadable.isEmpty)
     }
 
-    @Test func PHOTOLIST_16_1_leavesTheVersionsOfAListOfAnotherFormat() async throws {
+    @Test func PHOTOLIST_16_2_leavesTheVersionsOfAListOfAnotherFormat() async throws {
         try folder.image("a.png", .red)
         try folder.write(#"{"items": 5}"#, to: otherFormatList)
         let drive = TestCloudDrive(folder)
