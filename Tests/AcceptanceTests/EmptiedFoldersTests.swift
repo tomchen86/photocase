@@ -142,6 +142,21 @@ import Testing
         #expect(folder.has("旅行"))
     }
 
+    /// The photo that the run itself puts elsewhere is not the one that the drive does not list, though it is like it.
+    @Test func ORGANIZE_10_1_leavesAFolderWithACopyOfWhatItMoved() async throws {
+        let away = try TestFolder()
+        try addFoldersWithPhotos()
+        try folder.copy("匯入/a.png", to: "匯入/a 2.png")
+        try await folder.refresh()
+        try folder.move("匯入/a 2.png", away: away)
+        let items = [["path": "匯入/a.png", "folder": "大阪"]]
+
+        #expect(try await folder.dryRun(items).removedFolders == [])
+        try await folder.organize(items)
+
+        #expect(folder.has("大阪/a.png") && folder.has("匯入"))
+    }
+
     /// The run made the folder, so that without a refresh only its line in the log says what is there.
     @Test(arguments: ["奈良", "奈良/東大寺"], [true, false])
     func ORGANIZE_10_1_leavesAFolderWhereTheUndoneRunPutAPhoto(target: String, isRefreshed: Bool) async throws {
