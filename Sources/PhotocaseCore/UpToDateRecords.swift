@@ -336,7 +336,7 @@ struct UpToDateRecords {
 
     /// Adds what goes with `changes`: a photo whose record gives way to that of another one gets it at its own place.
     mutating func complete(_ changes: inout RecordChanges) {
-        var waiting = Array(changes.at.values)
+        var waiting = changes.at.values.inOrder(of: \.place.path)
         var seen = Set<Int>()
         while let change = waiting.popLast() {
             guard change.record != nil, let photo = change.last, let place = place(of: photo), place != change.place,

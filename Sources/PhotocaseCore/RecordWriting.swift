@@ -49,7 +49,7 @@ extension UpToDateRecords {
     /// How many other writes come before that of each change.
     private func rounds(of changes: RecordChanges) -> [PhotoPath: Int] {
         var rounds: [PhotoPath: Int] = [:]
-        for change in changes.at.values {
+        for change in changes.at.values.inOrder(of: \.place.path) {
             var chain: [(place: PhotoPath, first: PhotoPath?)] = []
             var next: RecordChange? = change
             // A place that is reached again is in a circle of photos that exchanged their places.
