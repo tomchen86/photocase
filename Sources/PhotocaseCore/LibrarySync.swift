@@ -44,10 +44,15 @@ extension Library {
                 try folder.tags.writeIfChanged(in: self, folder: folder.path)
             }
         }
-        snapshot.replay(RecordHistory(logs))
-        report.notMoved = try snapshot.followFiles(in: self)
-        snapshot.readFirstRecords(in: self, files: &files)
-        try snapshot.writeChanges(in: self)
+        var records = UpToDateRecords(snapshot, logs.lines)
+        report.notMoved = records.withoutFile
+        var changes = records.changesOfAll()
+        records.readFirstRecords(in: self, files: &files, into: &changes)
+        if changesMade.hasTwice(changes, in: snapshot) {
+            snapshot.withhold(changes)
+        } else {
+            try records.write(changes, in: self)
+        }
         tagList = try readTagList()
         try applyRestrictions(of: logs, takingOff: true)
         return report

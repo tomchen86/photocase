@@ -1,0 +1,422 @@
+/// Which file each photo is. "The core finds out for all photos together which file each of them is, in the steps below":
+/// those of the Purpose of `docs/specs/records/spec.md`. Each step is one function here, with its number and its text.
+struct WhichFile {
+    private(set) var stated: StatedPhotos
+    /// The file of each photo and the photo of each file, by their numbers in the lists of `stated`. A photo without a
+    /// file is missing.
+    private(set) var file: [Int?] = []
+    private(set) var photo: [Int?] = []
+    /// The record at the place of each file.
+    let recordAt: [Int?]
+    private let alike: [Look: [Int]]
+    /// How many files that have a size and a time in common, or a size, are no photo's yet.
+    private var free: [Look: Int] = [:]
+
+    /// What many files can have in common.
+    private enum Look: Hashable {
+        case stamp(FileStamp)
+        case size(Int)
+        case folder(String, size: Int)
+        case filename(String, size: Int)
+    }
+
+    init(_ stated: StatedPhotos) {
+        self.stated = stated
+        var recordAt = [Int?](repeating: nil, count: stated.files.count)
+        for (index, record) in stated.records.enumerated() { record.file.map { recordAt[$0] = index } }
+        self.recordAt = recordAt
+        var alike: [Look: [Int]] = [:]
+        let needsNames = stated.photos.contains { $0.stamps.isEmpty && !$0.records.isEmpty }
+        for (index, file) in stated.files.enumerated() {
+            let size = file.stamp.size
+            alike[.stamp(file.stamp), default: []].append(index)
+            alike[.size(size), default: []].append(index)
+            guard needsNames else { continue }
+            alike[.folder(file.place.folder, size: size), default: []].append(index)
+            alike[.filename(file.place.filename, size: size), default: []].append(index)
+        }
+        self.alike = alike
+
+        repeat {
+            file = Array(repeating: nil, count: stated.photos.count)
+            photo = Array(repeating: nil, count: stated.files.count)
+            free = alike.mapValues(\.count)
+            // "Steps 1 to 5 are taken once with times that are equal, and then once with times that are the same."
+            for seconds in [0, FileStamp.sameTime] {
+                take(find { step1($0, seconds) })
+                take(find { step2($0, seconds) })
+                var stating: [Look: [Int]] = [:]
+                take(find { step3($0, &stating) })
+                take(find { step4($0, seconds) })
+                var groups = Groups()
+                take(find { step5($0, seconds, &groups) })
+            }
+        } while step6()
+        take(find(step7))
+        take(find(step8))
+    }
+
+    // MARK: - The steps
+
+    /// 1. "The file where the last move about the photo ends, if it fits, unless a move of a later line has brought
+    /// another photo there that it fits too. An identifier that is another name by a move (step 6) is no other photo
+    /// here."
+    private func step1(_ photo: Int, _ seconds: Int) -> Int? {
+        guard let last = photos[photo].moves.last, let end = stated.move(last)?.to, let file = free(at: end),
+            fits(file, photo, seconds)
+        else { return nil }
+        let hasCome = (stated.arrivals[end] ?? []).contains { arrival in
+            let other = stated.photo(named: arrival.photo)
+            return arrival.turn > stated.mentions[last].turn && other != photo
+                && stated.photo(namedByMove: other) == nil && fits(file, other, seconds)
+        }
+        return hasCome ? nil : file
+    }
+
+    /// 2. "A file that fits at a place where a record states the photo."
+    private func step2(_ photo: Int, _ seconds: Int) -> Int? {
+        for record in photos[photo].records {
+            if let file = freeFile(of: record), fits(file, photo, seconds) { return file }
+        }
+        return nil
+    }
+
+    /// 3. "Where a record of the photo that is not out of date states `copies`, the file at the place of this record, if
+    /// another program has changed it since (RECORDS-23.3), it fits no other photo, and no more files of the library fit
+    /// the photo than the record says. Those that fit are then the copies. In this step, times that are the same count the
+    /// first time too."
+    private func step3(_ photo: Int, _ stating: inout [Look: [Int]]) -> Int? {
+        for record in photos[photo].records where !isOutOfDate(record) {
+            let stored = stated.records[record].stored
+            guard let copies = stored.stated.copies, let modified = stored.modified, let file = freeFile(of: record),
+                files[file].stamp.isChanged(since: stored.record.size, modified),
+                count(fitting: photos[photo].stamps) <= copies, !fitsAnother(file, than: photo, &stating)
+            else { continue }
+            return file
+        }
+        return nil
+    }
+
+    /// 4. "A file that fits at another place that the logs name for the photo, the last first, and of a move its end
+    /// before its start, or else at the path of the identifier."
+    private func step4(_ photo: Int, _ seconds: Int) -> Int? {
+        // Another one than in step 1.
+        let end = photos[photo].moves.last.flatMap(stated.move)?.to
+        func isIt(_ file: Int?) -> Bool {
+            file.map { fits($0, photo, seconds) && counts($0, for: photo, seconds) } ?? false
+        }
+        var last: PhotoPath?
+        for mention in photos[photo].mentions.reversed() {
+            for place in stated.places(mention) where place != end && place != last {
+                last = place
+                if let file = free(at: place), isIt(file) { return file }
+            }
+        }
+        guard let place = photos[photo].identifier?.place, place != end, let file = free(at: place), isIt(file)
+        else { return nil }
+        return file
+    }
+
+    /// 5. "The only other file of the library that fits the photo, but none for an identifier that is another name by a
+    /// move (step 6). A file that fits a record at its own place is not given to another photo here. […] Of several files
+    /// whose time fits too, it is the only one with the filename that the photo had last, by its last move or else by a
+    /// record."
+    private func step5(_ photo: Int, _ seconds: Int, _ groups: inout Groups) -> Int? {
+        let counting = filesThatCount(for: photo, seconds, &groups)
+        // Two of each group say as much as all of them.
+        var found = Set(counting.flatMap { $0.files.prefix(2) })
+        if found.count > 1, !photos[photo].stamps.isEmpty, let name = lastFilename(of: photo) {
+            found = Set(counting.flatMap { $0.named[name]?.prefix(2) ?? [] })
+        }
+        guard found.count == 1, let file = found.first, self.photo[file] == nil,
+            !fitsItsRecord(file, seconds, isUntimed: photos[photo].stamps.isEmpty)
+        else {
+            return nil
+        }
+        return file
+    }
+
+    /// 6. "An identifier that still has no file can be another name of another photo […]. It is one by a move […]. Else it
+    /// names the photo whose file has the size and the time that are stated for it, where exactly one file of the library
+    /// has them. A record or a log that states the identifier with `copies` rules out this second case […]. After this all
+    /// steps begin again, as long as they find such a name." Returns whether it found one.
+    private mutating func step6() -> Bool {
+        var names: [(name: Int, photo: Int?, record: Int?)] = []
+        // A record that states no identifier is about a photo of its own here. A line that states none can come from a
+        // device that has not heard of a move.
+        for name in photos.indices
+        where file[name] == nil && photos[name].identifier != nil
+            && (photos[name].isIdentified || photos[name].origin != nil)
+        {
+            if let photo = stated.photo(namedByMove: name) {
+                names.append((name, photo, nil))
+            } else if !photos[name].hasCopies {
+                let looks = listed(photos[name].stamps, FileStamp.sameTime)
+                guard looks.count == 1, let found = alike[.stamp(looks[0])], found.count == 1 else { continue }
+                if let photo = photo[found[0]] {
+                    names.append((name, photo, nil))
+                } else if let record = recordAt[found[0]], stated.records[record].photo == nil {
+                    names.append((name, nil, record))
+                }
+            }
+        }
+        var isFound = false
+        for (name, photo, record) in names.inOrder(of: { photos[$0.name].identifier?.text ?? "" }) {
+            // A record that states no identifier is about a photo all the same. The first of its names is its identifier.
+            if let other = (photo ?? record.flatMap { stated.records[$0].photo }).map(stated.photo(named:)) {
+                guard other != name else { continue }
+                stated.join(name, to: other)
+            } else if let record {
+                stated.join(record: record, to: name)
+            }
+            isFound = true
+        }
+        return isFound
+    }
+
+    /// 7. "The file at the place of a record of the photo that is not out of date, whatever its size and time are now:
+    /// another program can change a photo."
+    private func step7(_ photo: Int) -> Int? {
+        photos[photo].records.lazy.filter { !isOutOfDate($0) }.compactMap(freeFile).first
+    }
+
+    /// 8. "In the same way, the file where the last move about the photo ends, or else one at the place of any other
+    /// record of the photo."
+    private func step8(_ photo: Int) -> Int? {
+        photos[photo].moves.last.flatMap(stated.move).flatMap { free(at: $0.to) }
+            ?? photos[photo].records.lazy.compactMap(freeFile).first
+    }
+
+    // MARK: - All steps
+
+    private var photos: [StatedPhoto] { stated.photos }
+    private var files: [ListedFile] { stated.files }
+
+    /// "Each step looks only for photos that have no file yet, and only among files that are no photo's yet." Returns the
+    /// photos for which the step finds each file.
+    private func find(_ step: (Int) -> Int?) -> [Int: [Int]] {
+        var found: [Int: [Int]] = [:]
+        for photo in photos.indices where file[photo] == nil {
+            if let file = step(photo) { found[file, default: []].append(photo) }
+        }
+        return found
+    }
+
+    /// "A file that a step finds for two photos is that of the one that a later line of the logs is about, or else of the
+    /// one whose identifier comes first in the order of its code points, but neither's where nothing states a time for
+    /// either."
+    private mutating func take(_ found: [Int: [Int]]) {
+        for (file, found) in found {
+            var photo = found[0]
+            if found.count > 1 {
+                let turns = found.map { photos[$0].mentions.last.map { stated.mentions[$0].turn } ?? -1 }
+                let last = zip(found, turns).filter { $0.1 == turns.max() }.map(\.0)
+                photo = last.inOrder { photos[$0].identifier?.text ?? "\u{10FFFF}" }[0]
+                let untimed = found.filter { photos[$0].stamps.isEmpty }
+                if untimed.count > 1, untimed.contains(photo) { continue }
+            }
+            give(file, to: photo)
+        }
+    }
+
+    private mutating func give(_ file: Int, to photo: Int) {
+        self.file[photo] = file
+        self.photo[file] = photo
+        let stamp = files[file].stamp
+        for look in [Look.stamp(stamp), .size(stamp.size)] { free[look, default: 0] -= 1 }
+    }
+
+    private func free(at place: PhotoPath) -> Int? {
+        stated.fileAt[place].flatMap { photo[$0] == nil ? $0 : nil }
+    }
+
+    private func freeFile(of record: Int) -> Int? {
+        stated.records[record].file.flatMap { photo[$0] == nil ? $0 : nil }
+    }
+
+    // MARK: - What fits
+
+    /// "A file fits a photo when it has the size and the modification time that a record, a change, a move, or the
+    /// identifier states for this photo. Where nothing states a time for the photo, the size is enough, but only for a
+    /// file at a place that is stated for the photo, or, where a record of it has no file at its place, for one in the
+    /// folder of this record or with its filename."
+    private func fits(_ file: Int, _ photo: Int, _ seconds: Int) -> Bool {
+        let (place, stamp, photo) = (files[file].place, files[file].stamp, photos[photo])
+        guard photo.stamps.isEmpty else { return photo.stamps.contains { $0.isSame(as: stamp, within: seconds) } }
+        guard photo.sizes.contains(stamp.size) else { return false }
+        return photo.records.contains {
+            let record = stated.records[$0]
+            return record.place == place
+                || record.file == nil
+                    && (record.place.folder == place.folder || record.place.filename == place.filename)
+        }
+            || photo.mentions.contains { stated.places($0).contains(place) }
+    }
+
+    /// Whether a file fits another photo than this one. `stating` has the photos by what is stated for them, once this was
+    /// asked for the first time.
+    private func fitsAnother(_ file: Int, than photo: Int, _ stating: inout [Look: [Int]]) -> Bool {
+        if stating.isEmpty {
+            for (index, other) in photos.enumerated() {
+                let looks = other.stamps.isEmpty ? other.sizes.map(Look.size) : other.stamps.map(Look.stamp)
+                for look in looks { stating[look, default: []].append(index) }
+            }
+        }
+        let stamp = files[file].stamp
+        let near = (stamp.modified - FileStamp.sameTime...stamp.modified + FileStamp.sameTime)
+            .map { Look.stamp(FileStamp(size: stamp.size, modified: $0)) }
+        return (near + [.size(stamp.size)]).contains { look in
+            (stating[look] ?? []).contains { $0 != photo && fits(file, $0, FileStamp.sameTime) }
+        }
+    }
+
+    /// "A file fits a record that states no time by its size alone."
+    private func fits(_ file: Int, record: Int, _ seconds: Int) -> Bool {
+        stated.records[record].statement.isFit(by: files[file].stamp, within: seconds)
+    }
+
+    /// Whether a file fits the record at its own place. Where nothing states a time for the other photo, as `isUntimed`
+    /// says, one that states no size counts as such a record: the size alone says less than the place does.
+    func fitsItsRecord(_ file: Int, _ seconds: Int = FileStamp.sameTime, isUntimed: Bool = false) -> Bool {
+        recordAt[file].map {
+            fits(file, record: $0, seconds) || isUntimed && stated.records[$0].statement.size == nil
+        } ?? false
+    }
+
+    /// "A record of a photo is out of date where the last logged move about the photo that names the record's place took
+    /// the photo away from there, and the photo has a record at another place too."
+    private func isOutOfDate(_ record: Int) -> Bool {
+        let place = stated.records[record].place
+        guard let photo = stated.records[record].photo, photos[photo].records.count > 1 else { return false }
+        let last = photos[photo].moves.reversed().lazy.compactMap(stated.move).first {
+            $0.from == place || $0.to == place
+        }
+        return last.map { $0.to != place } ?? false
+    }
+
+    /// "In steps 4 and 5, a file that fits no record of the photo, but only what else the library states, does not count
+    /// where another one fits a record of it, or where one that is no photo's yet is at the place of a record of it that
+    /// is not out of date: it is like what the photo was before another program changed it." The one that fits a record is
+    /// no photo's yet either, as in all steps.
+    private func counts(_ file: Int, for photo: Int, _ seconds: Int) -> Bool {
+        let records = photos[photo].records
+        return records.contains { fits(file, record: $0, seconds) }
+            || !records.contains { record in
+                let statement = stated.records[record].statement
+                let looks =
+                    statement.stamp.map { listed([$0], seconds).map(Look.stamp) }
+                    ?? statement.size.map { [.size($0)] } ?? []
+                return looks.contains { free[$0, default: 0] > 0 }
+                    || !isOutOfDate(record) && freeFile(of: record) != nil
+            }
+    }
+
+    /// The sizes with a time that files of the library have, of those that fit one of these.
+    private func listed(_ stamps: [FileStamp], _ seconds: Int) -> [FileStamp] {
+        var found: [FileStamp] = []
+        for stamp in stamps {
+            for modified in stamp.modified - seconds...stamp.modified + seconds {
+                let near = FileStamp(size: stamp.size, modified: modified)
+                if alike[.stamp(near)] != nil, !found.contains(near) { found.append(near) }
+            }
+        }
+        return found
+    }
+
+    /// How many files of the library fit a photo of which this is stated.
+    func count(fitting stamps: [FileStamp]) -> Int {
+        listed(stamps, FileStamp.sameTime).reduce(0) { $0 + (alike[.stamp($1)]?.count ?? 0) }
+    }
+
+    // MARK: - The files that count in step 5
+
+    /// Files with something in common that count, and those of each filename among them.
+    private struct Group {
+        /// Nil for files that count for one photo only.
+        var look: Look?
+        var files: [Int] = []
+        var named: [String: [Int]] = [:]
+    }
+
+    private typealias Groups = [Look: Group]
+
+    /// The files that fit a photo and count for it in step 5, in groups that many photos share.
+    private func filesThatCount(for photo: Int, _ seconds: Int, _ groups: inout Groups) -> [Group] {
+        let stated = photos[photo]
+        guard self.stated.photo(namedByMove: photo) == nil else { return [] }
+        var looks: [Look]
+        var others: [Int] = []
+        if stated.stamps.isEmpty {
+            let missing = stated.records.map { self.stated.records[$0] }.filter { $0.file == nil }
+            looks = stated.sizes.flatMap { size in
+                missing.flatMap { record -> [Look] in
+                    [.folder(record.place.folder, size: size), .filename(record.place.filename, size: size)]
+                }
+            }
+            let places =
+                stated.records.map { self.stated.records[$0].place } + stated.mentions.flatMap(self.stated.places)
+            others = places.compactMap { self.stated.fileAt[$0] }
+                .filter { stated.sizes.contains(files[$0].stamp.size) && isCounting($0, seconds, isUntimed: true) }
+        } else {
+            looks = listed(stated.stamps, seconds).map { .stamp($0) }
+        }
+        return looks.compactMap { look in
+            guard let found = alike[look], counts(found[0], for: photo, seconds) else { return nil }
+            if let known = groups[look] { return known }
+            var group = Group(
+                look: look, files: found.filter { isCounting($0, seconds, isUntimed: stated.stamps.isEmpty) })
+            group.named = Dictionary(grouping: group.files) { files[$0].place.filename }
+            groups[look] = group
+            return group
+        } + [Group(files: others.filter { counts($0, for: photo, seconds) })]
+    }
+
+    /// Of the files that fit a record at their own place: such a file "counts where this record states no time of its last
+    /// change, as a first record does, and no log is about its photo, also when it is that photo's already; else it does
+    /// not count". Of the others, those that are no photo's yet.
+    private func isCounting(_ file: Int, _ seconds: Int, isUntimed: Bool) -> Bool {
+        guard let record = recordAt[file], fitsItsRecord(file, seconds, isUntimed: isUntimed) else {
+            return photo[file] == nil
+        }
+        let about = stated.records[record].photo ?? photo[file]
+        return stated.records[record].stored.record.changed == nil && about.map { photos[$0].mentions.isEmpty } ?? true
+    }
+
+    /// The files that count in step 5 for photos that are missing in the end, each in the order of their paths. Many
+    /// photos can have the same ones, so these are put in order once.
+    func filesThatCount(for missing: [Int]) -> [Int: [PhotoPath]] {
+        var groups = Groups()
+        var ordered: [[Look]: [PhotoPath]] = [:]
+        var result: [Int: [PhotoPath]] = [:]
+        for photo in missing {
+            let found = filesThatCount(for: photo, FileStamp.sameTime, &groups).filter { !$0.files.isEmpty }
+            guard !found.isEmpty else { continue }
+            let looks = found.compactMap(\.look)
+            let isShared = looks.count == found.count
+            let places =
+                (isShared ? ordered[looks] : nil)
+                ?? Set(found.flatMap(\.files)).map { files[$0].place }.inOrder(of: \.path)
+            if isShared { ordered[looks] = places }
+            result[photo] = places
+        }
+        return result
+    }
+
+    private func lastFilename(of photo: Int) -> String? {
+        photos[photo].moves.last.flatMap(stated.move)?.to.filename
+            ?? photos[photo].records.first.map { stated.records[$0].place.filename }
+    }
+
+    // MARK: - Photos about which the core writes
+
+    /// The photo of a file, which has an identifier from now on.
+    mutating func identify(_ file: Int) -> Int {
+        let photo = self.photo[file] ?? stated.addPhoto()
+        if self.photo[file] == nil {
+            self.file.append(nil)
+            give(file, to: photo)
+        }
+        stated.identify(photo, as: files[file])
+        return photo
+    }
+}

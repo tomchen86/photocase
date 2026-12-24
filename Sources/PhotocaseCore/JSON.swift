@@ -77,8 +77,11 @@ private struct JSONParser {
     var isAtEnd: Bool { index >= bytes.count }
 
     mutating func skipWhitespace() {
-        while index < bytes.count, [0x20, 0x09, 0x0A, 0x0D].contains(bytes[index]) {
-            index += 1
+        while index < bytes.count {
+            switch bytes[index] {
+            case 0x20, 0x09, 0x0A, 0x0D: index += 1
+            default: return
+            }
         }
     }
 
@@ -180,7 +183,21 @@ private struct JSONParser {
 
     mutating func parseString() throws -> String {
         try expect(UInt8(ascii: "\""))
-        var utf8: [UInt8] = []
+        // Most strings are written as they are, and an update reads millions of them.
+        let start = index
+        while index < bytes.count, bytes[index] >= 0x20, bytes[index] != UInt8(ascii: "\""),
+            bytes[index] != UInt8(ascii: "\\")
+        {
+            index += 1
+        }
+        if index < bytes.count, bytes[index] == UInt8(ascii: "\"") {
+            index += 1
+            guard let string = String(validating: bytes[start..<index - 1], as: UTF8.self) else {
+                throw JSONSyntaxError()
+            }
+            return string
+        }
+        var utf8 = Array(bytes[start..<index])
         while true {
             guard index < bytes.count else { throw JSONSyntaxError() }
             let byte = bytes[index]

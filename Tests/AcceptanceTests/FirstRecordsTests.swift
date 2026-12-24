@@ -34,8 +34,9 @@ import Testing
     @Test(arguments: [
         "tagged.jpg", "tagged.png", "tagged.heic", "tagged.webp", "tagged.gif", "tagged.mp4", "tagged.mov",
     ])
-    func RECORDS_28_2_readsTheFirstRecordFromEachKindOfFile(name: String) throws {
+    func RECORDS_28_3_readsTheFirstRecordFromEachKindOfFile(name: String) throws {
         let size = try folder.fixture(name, to: "收藏/\(name)")
+        try folder.setModified("收藏/\(name)", utc("2026-08-14T15:30:05.000Z"))
         var library = try library()
 
         try library.bringUpToDate()
@@ -45,11 +46,13 @@ import Testing
         let written = try #require(folder.writtenRecord(PhotoPath(folder: "收藏", filename: name)))
         #expect(written["changed"] == nil)
         #expect(number(written, "size") == size)
+        #expect(written["modified"] as? String == "2026-08-14T15:30:05.000Z")
+        #expect(written["photo"] as? String == "收藏/\(name)/\(size)/2026-08-14T15:30:05.000Z")
         #expect(tagTexts(written) == ["角色|原神|雷電將軍", "海邊"])
         #expect(!folder.hasLogs)
     }
 
-    @Test func RECORDS_28_2_readsTheTitleOfAJPEGThatAlsoHasIPTCKeywords() throws {
+    @Test func RECORDS_28_3_readsTheTitleOfAJPEGThatAlsoHasIPTCKeywords() throws {
         try folder.fixture("iptc-keywords.jpg", to: "收藏/IMG_0001.jpg")
         var library = try library()
 
@@ -59,7 +62,7 @@ import Testing
         #expect(try library.values(of: "收藏/IMG_0001.jpg") == RecordValues(tags: ["海邊"], title: "稻妻的雷"))
     }
 
-    @Test func RECORDS_28_2_givesNoRecordToAFileThatCarriesNothing() throws {
+    @Test func RECORDS_28_3_givesNoRecordToAFileThatCarriesNothing() throws {
         try folder.fixture("plain.jpg", to: "旅行/IMG_0001.jpg")
         try folder.write("要整理的照片", to: "筆記.txt")
         try folder.fixture("tagged.jpg", to: "收藏/雷電將軍.jpg")
@@ -75,7 +78,7 @@ import Testing
         #expect(folder.tagFiles == ["收藏/_photocase.json"])
     }
 
-    @Test func RECORDS_28_2_doesNotReadTheFilesOfALibraryInsideTheLibrary() throws {
+    @Test func RECORDS_28_3_doesNotReadTheFilesOfALibraryInsideTheLibrary() throws {
         try folder.fixture("tagged.jpg", to: "內/b.jpg")
         try folder.fixture("tagged.jpg", to: "內/_photocase/cache/thumbnails/b.jpg")
         var library = try library()
@@ -86,7 +89,7 @@ import Testing
         #expect(folder.tagFiles == ["內/_photocase.json"])
     }
 
-    @Test func RECORDS_28_2_doesNotReadTheFilesInTheOwnFolderInOtherLetters() throws {
+    @Test func RECORDS_28_3_doesNotReadTheFilesInTheOwnFolderInOtherLetters() throws {
         try folder.fixture("tagged.jpg", to: "旅行/c.jpg")
         try folder.fixture("tagged.jpg", to: "_PHOTOCASE/a.jpg")
         try folder.fixture("tagged.jpg", to: "旅行/_Photocase/b.jpg")
@@ -98,7 +101,7 @@ import Testing
         #expect(folder.tagFiles == ["旅行/_photocase.json"])
     }
 
-    @Test func RECORDS_28_2_doesNotReadAPhotoThatHasARecord() throws {
+    @Test func RECORDS_28_3_doesNotReadAPhotoThatHasARecord() throws {
         try folder.fixture("tagged.jpg", to: "收藏/IMG_0001.jpg")
         try folder.writeTagFile(in: "收藏", [written("IMG_0001.jpg", changed: at("09:00"), ["rating": 2])])
         try folder.fixture("tagged.png", to: "收藏/IMG_0002.png")
@@ -112,7 +115,7 @@ import Testing
         #expect(try library.values(of: "收藏/IMG_0002.png") == carriedByTaggedFiles)
     }
 
-    @Test func RECORDS_28_2_doesNotReadAPhotoAgainOnceItsRecordWasCleared() throws {
+    @Test func RECORDS_28_3_doesNotReadAPhotoAgainOnceItsRecordWasCleared() throws {
         let size = try folder.fixture("tagged.jpg", to: "收藏/IMG_0001.jpg")
         var library = try library()
         try library.bringUpToDate()
@@ -125,7 +128,7 @@ import Testing
         #expect(try library.record(of: "收藏/IMG_0001.jpg") == expected)
     }
 
-    @Test func RECORDS_28_2_doesNotReadAFileThatTakesTheRecordOfAFileThatWentMissing() throws {
+    @Test func RECORDS_28_3_doesNotReadAFileThatTakesTheRecordOfAFileThatWentMissing() throws {
         let size = try folder.fixture("tagged.jpg", to: "收藏/京都.jpg")
         try folder.writeTagFile(in: "收藏", [written("IMG_0001.jpg", size: size, changed: at("09:00"), ["title": "清水寺"])])
         var library = try library()
@@ -137,7 +140,7 @@ import Testing
         #expect(try library.record(of: "收藏/京都.jpg") == expected)
     }
 
-    @Test func RECORDS_28_2_letsAnyLoggedChangeBeNewerThanAFirstRecord() throws {
+    @Test func RECORDS_28_3_letsAnyLoggedChangeBeNewerThanAFirstRecord() throws {
         let size = try folder.fixture("tagged.jpg", to: "收藏/IMG_0001.jpg")
         var library = try library()
         try library.bringUpToDate()
@@ -154,7 +157,9 @@ import Testing
 
         try library.bringUpToDate()
 
-        let expected = Record(filename: "IMG_0001.jpg", size: size, values: RecordValues(rating: 1), changed: longAgo)
+        // The tags that the file carries were there before (RECORDS-39.1).
+        let values = RecordValues(tags: carriedByTaggedFiles.tags, rating: 1)
+        let expected = Record(filename: "IMG_0001.jpg", size: size, values: values, changed: longAgo)
         #expect(try library.record(of: "收藏/IMG_0001.jpg") == expected)
     }
 

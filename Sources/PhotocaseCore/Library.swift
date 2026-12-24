@@ -12,6 +12,7 @@ public struct Library: Sendable {
     public internal(set) var device: Device? = nil
     /// What the core asks about the cloud drive the library is in.
     var cloudDrive: any CloudDrive = SystemCloudDrive()
+    let changesMade = ChangesMade()
 
     /// The name of the folder with a library's own files.
     static let ownFolder = "_photocase"
@@ -120,17 +121,21 @@ public struct Library: Sendable {
             saved.changes = []
 
             var line: LoggedChange?
-            var folders: PhotoFolders?
+            var records: UpToDateRecords?
+            var recordChanges = RecordChanges()
             var followed: [FollowedRecord] = []
             if made.contains(where: { !$0.moves.isEmpty }) || !unfinished.isEmpty {
                 let logs = try DeviceLogs(in: self)
-                let photos = Set(unfinished.flatMap(\.records).map(\.photo))
-                if !photos.isEmpty || made.contains(where: { $0.moves.contains { !$0.isCategory } }) {
-                    let snapshot = try PhotoFolders(in: self)
-                    let history = RecordHistory(logs)
-                    snapshot.replay(history, only: photos)
-                    followed = try snapshot.followTags(made, history: history, at: time)
-                    folders = snapshot
+                if unfinished.contains(where: { !$0.records.isEmpty })
+                    || made.contains(where: { $0.moves.contains { !$0.isCategory } })
+                {
+                    var upToDate = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
+                    for (_, photo) in unfinished.flatMap(upToDate.entries) {
+                        recordChanges.add(upToDate.changes(of: photo))
+                    }
+                    followed = try upToDate.followTags(made, at: time, into: &recordChanges)
+                    upToDate.complete(&recordChanges)
+                    records = upToDate
                 }
                 // First the log, then what hides photos, and the records last (LIBRARY-26.1).
                 try holding(Self.settingsFile) {
@@ -152,11 +157,11 @@ public struct Library: Sendable {
             }
             try write(saved, over: file)
             for change in changes { change.didWriteTagList() }
-            try folders?.writeChanges(in: self)
+            try records?.write(recordChanges, in: self)
             for change in changes { change.didWriteRecords() }
             return TagListSaveReport(
                 change: followed.isEmpty ? unfinished.last { !$0.records.isEmpty } : line,
-                unreadable: folders?.unreadable ?? [])
+                unreadable: records?.folders.unreadable ?? [])
         }
     }
 

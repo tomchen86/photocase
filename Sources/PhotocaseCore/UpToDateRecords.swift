@@ -1,0 +1,373 @@
+import Foundation
+
+/// A change to the tag files: a place gets this record, or loses the one that it has.
+struct RecordChange {
+    let place: PhotoPath
+    let record: StoredRecord?
+    /// The photo whose record is at this place until now, by its number.
+    let last: Int?
+}
+
+/// Changes to the tag files, one for each place.
+struct RecordChanges {
+    private(set) var at: [PhotoPath: RecordChange] = [:]
+
+    /// A place that loses the record of one photo can get that of another.
+    mutating func add(_ changes: some Sequence<RecordChange>) {
+        for change in changes where change.record != nil || at[change.place] == nil { at[change.place] = change }
+    }
+
+    /// Adds those of the photo at a place. They can hold the records of its copies too, but another record that is here
+    /// already can have been edited.
+    mutating func add(_ own: RecordChanges, ofPhotoAt place: PhotoPath) {
+        add(own.at.values.filter { $0.place == place || at[$0.place]?.record == nil })
+    }
+}
+
+/// The record that each photo has once the library is up to date, and what that changes in the tag files. All this is
+/// about the logs and the folders as they were read, and writes nothing.
+struct UpToDateRecords {
+    let folders: PhotoFolders
+    private(set) var which: WhichFile
+    /// The records that copies of other photos get (RECORDS-41.1), by the number of the copy.
+    private var copies: [Int: RecordChange] = [:]
+
+    init(_ folders: PhotoFolders, _ lines: [LoggedChange]) {
+        self.folders = folders
+        var records: [(place: PhotoPath, stored: StoredRecord)] = []
+        var files: [ListedFile] = []
+        for folder in folders.ordered {
+            for (name, stored) in folder.tags.records { records.append((folder.photo(name), stored)) }
+            for (name, stamp) in folder.photos { files.append(ListedFile(place: folder.photo(name), stamp: stamp)) }
+        }
+        which = WhichFile(StatedPhotos(lines: lines, records: records, files: files))
+    }
+
+    private var stated: StatedPhotos { which.stated }
+    private var photos: [StatedPhoto] { which.stated.photos }
+
+    /// What bringing the library up to date changes in the tag files, without first records.
+    mutating func changesOfAll() -> RecordChanges {
+        var changes = RecordChanges()
+        for photo in photos.indices { changes.add(self.changes(of: photo)) }
+        return changes
+    }
+
+    /// The records whose photo is missing and could be one of several files, or one that has a first record (RECORDS-25.3).
+    var withoutFile: [RecordWithoutFile] {
+        let waiting = stated.records.filter { record in
+            guard let photo = record.photo, which.file[photo] == nil else { return false }
+            return record.file.flatMap { which.photo[$0] } == nil
+        }
+        let files = which.filesThatCount(for: Array(Set(waiting.compactMap(\.photo))))
+        return waiting.compactMap { record in
+            record.photo.flatMap { files[$0] }.map { RecordWithoutFile(record: record.place, couldTake: $0) }
+        }
+    }
+
+    // MARK: - What a photo's records become (RECORDS-23.3)
+
+    /// What bringing a photo up to date changes in the tag files, with the records of its copies (RECORDS-41.1).
+    mutating func changes(of photo: Int) -> [RecordChange] {
+        if let copy = copies[photo] { return [copy] }
+        guard var record = newest(of: photo) else { return [] }
+        guard let file = which.file[photo] else { return changes(ofMissing: photo, record) }
+        let (place, stamp) = (stated.files[file].place, stated.files[file].stamp)
+        let own = ownRecord(of: file)
+        if record.modified.map({ stamp.isChanged(since: record.record.size, $0) }) ?? true {
+            record.record.size = stamp.size
+            record.modified = stamp.modified
+        }
+        if record.record.filename != place.filename { record.record.filename = place.filename }
+
+        let others = photos[photo].records.filter { $0 != own }
+        let staying = own == nil ? [] : others.filter { isYetToCome($0, of: photo, stamp, record) }
+        let leaving = staying.isEmpty ? others : others.filter { !staying.contains($0) }
+        var changes = leaving.map { RecordChange(place: stated.records[$0].place, record: nil, last: photo) }
+        if own.map({ hasMore(record, than: stated.records[$0]) }) ?? true {
+            _ = which.identify(file)
+            state(photo, at: file, in: &record, beside: staying)
+            if own.map({ stated.records[$0].stored != record }) ?? true {
+                changes.append(RecordChange(place: place, record: record, last: photoOfRecord(at: file)))
+            }
+        }
+        for old in leaving {
+            guard let file = stated.records[old].file else { continue }
+            if which.photo[file] == nil, which.fitsItsRecord(file) {
+                let copy = which.identify(file)
+                copies[copy] = recordOfItsOwn(file, of: copy, old, beside: record)
+            }
+            if let copy = which.photo[file].flatMap({ copies[$0] }) { changes.append(copy) }
+        }
+        return changes
+    }
+
+    /// "SHALL leave each record of a photo that is missing at its place, unless the file of another photo is there, as the
+    /// newest that the library holds for this photo".
+    private func changes(ofMissing photo: Int, _ newest: StoredRecord) -> [RecordChange] {
+        photos[photo].records.compactMap { index in
+            let old = stated.records[index]
+            if old.file.flatMap({ which.photo[$0] }) != nil {
+                return RecordChange(place: old.place, record: nil, last: photo)
+            }
+            var record = newest
+            if record.record.filename != old.place.filename { record.record.filename = old.place.filename }
+            if photos[photo].isIdentified { record.stated.photo = photos[photo].identifier?.text }
+            // The photo is not there for its copies to be counted anew.
+            if record.stated.copies == nil { record.stated.copies = old.stored.stated.copies }
+            guard hasMore(record, than: old), record != old.stored else { return nil }
+            return RecordChange(place: old.place, record: record, last: photo)
+        }
+    }
+
+    /// Whether there is something to write to a record: the core leaves one that states no identifier "as it is until it
+    /// has something else to write to it". Where it states no time either, nothing shows that another program has changed
+    /// the file since.
+    private func hasMore(_ record: StoredRecord, than old: ListedRecord) -> Bool {
+        let (now, before) = (record.record, old.stored.record)
+        return old.statesIdentifier || now.values != before.values || now.changed != before.changed
+            || old.stored.modified != nil && (now.size != before.size || record.modified != old.stored.modified)
+    }
+
+    /// "SHALL leave one whose place has no file, if it states a later time for the photo's file than that has now, or if it
+    /// is not older than the newest and no log states its place for the photo with the size and the time that it states,
+    /// since the file can have yet to come from another device".
+    private func isYetToCome(_ index: Int, of photo: Int, _ stamp: FileStamp, _ newest: StoredRecord) -> Bool {
+        let record = stated.records[index]
+        guard record.file == nil else { return false }
+        if let modified = record.stored.modified, modified > stamp.modified + FileStamp.sameTime { return true }
+        return !newest.record.changed.isLater(than: record.stored.record.changed)
+            && !photos[photo].mentions.contains { isAbout(record, $0) }
+    }
+
+    /// Whether a line states the place of a record, with the size and the time that the record states.
+    private func isAbout(_ record: ListedRecord, _ mention: Int) -> Bool {
+        let (logged, recorded) = (stated.statement(stated.mentions[mention]), record.statement)
+        guard stated.places(mention).contains(record.place), logged.size == recorded.size else { return false }
+        guard let modified = recorded.modified else { return true }
+        return logged.modified.map { abs($0 - modified) <= FileStamp.sameTime } ?? false
+    }
+
+    /// The record of a file that fits the record at its place, where that is about a photo that is another file: "with an
+    /// identifier of its own, the values and the time that the record at its place has, and the tags that either photo's
+    /// record has" (RECORDS-41.1).
+    private func recordOfItsOwn(_ file: Int, of copy: Int, _ index: Int, beside photo: StoredRecord) -> RecordChange {
+        let old = stated.records[index]
+        var record = old.stored
+        record.record.values.tags = (record.record.values.tags + photo.record.values.tags).distinct
+        record.record.size = stated.files[file].stamp.size
+        record.modified = stated.files[file].stamp.modified
+        state(copy, at: file, in: &record, beside: [])
+        return RecordChange(place: old.place, record: record, last: old.photo)
+    }
+
+    /// Writes to a record of a photo which photo that is, and how many other files of the library fit it from then on.
+    /// Beside this one, the photo keeps the records `others`.
+    private func state(_ photo: Int, at file: Int, in record: inout StoredRecord, beside others: [Int]) {
+        guard let identifier = photos[photo].identifier else { return }
+        let old = photos[photo].records.filter { !others.contains($0) }
+        var stamps = photos[photo].stamps
+        if old.count != 1 || stated.records[old[0]].stored.stamp != record.stamp {
+            stamps = [identifier.stamp] + (record.stamp.map { [$0] } ?? [])
+            let statements =
+                others.map { stated.records[$0].statement }
+                + photos[photo].mentions.map { stated.statement(stated.mentions[$0]) }
+            for stamp in statements.flatMap(\.stamps) where !stamps.contains(stamp) { stamps.append(stamp) }
+        }
+        let isFit = stamps.contains { $0.isSame(as: stated.files[file].stamp) }
+        let copies = which.count(fitting: stamps) - (isFit ? 1 : 0)
+        let now = StatedIdentifier(photo: identifier.text, copies: copies > 0 ? copies : nil)
+        if record.stated.photo != now.photo || record.stated.copies != now.copies { record.stated = now }
+    }
+
+    /// The record at the place of a file, where it is about the photo of this file.
+    private func ownRecord(of file: Int) -> Int? {
+        which.recordAt[file].flatMap { index in
+            stated.records[index].photo.map { $0 == which.photo[file] } ?? true ? index : nil
+        }
+    }
+
+    /// The photo that the record at the place of a file is about, or nil where that is just this file.
+    private func photoOfRecord(at file: Int) -> Int? {
+        which.recordAt[file].flatMap { stated.records[$0].photo }
+    }
+
+    /// Where a photo is, or nil where it is missing.
+    func place(of photo: Int) -> PhotoPath? {
+        which.file[photo].map { stated.files[$0].place }
+    }
+
+    // MARK: - The newest record (RECORDS-18.3, 39.1)
+
+    /// "the newest, by its time, of all that the library holds for this photo", or nil where it holds nothing.
+    private func newest(of index: Int) -> StoredRecord? {
+        let photo = photos[index]
+        var held = photo.records
+        if let own = which.file[index].flatMap(ownRecord), held.first != own {
+            held.removeAll { $0 == own }
+            held.insert(own, at: 0)
+        }
+        var records = held.map { stated.records[$0].stored }
+        if let moved = photo.moves.last.flatMap(stated.move)?.record { records.append(moved) }
+        var newest = records.first
+        for record in records.dropFirst() where record.record.changed.isLater(than: newest?.record.changed) {
+            newest = record
+        }
+
+        // The logs state the changes in the order of the devices and the lines, and so does this order those of one time.
+        let changes = (photo.moves.isEmpty ? photo.mentions : photo.mentions.filter { !stated.mentions[$0].isMove })
+            .map { stated.mentions[$0] }
+            .map { (time: stated.lines[$0.line].records[$0.index].changed, line: $0.line, index: $0.index) }
+            .sorted { ($0.time, $0.line, $0.index) < ($1.time, $1.line, $1.index) }
+        guard let time = changes.last?.time, !(newest?.record.changed.isLater(than: time) ?? false)
+        else { return newest }
+        let entries = changes.map { stated.lines[$0.line].records[$0.index] }
+        // Two devices whose clocks are behind can give a record the same time. Then each of the two changes "gave the
+        // newest its time", and the record at the photo's place can be from either.
+        let last = entries.filter { $0.changed == time }
+        if time != newest?.record.changed { newest = StoredRecord(last[0], over: newest) }
+        let left = tags(leftBy: entries, records).without(newest?.record.values.tags ?? [])
+        let more = left.filter { tag in last.contains { !TagSet($0.before.tags + $0.after.tags).contains(tag) } }
+        if !more.isEmpty { newest?.record.values.tags += more }
+        return newest
+    }
+
+    /// The tags "that the logged changes about the photo leave with it, taken in the order of the times that they gave its
+    /// record: before the first of them it has the tags of that change's `before` and of every older record, and each of
+    /// them gives it the tags that only its `after` states, and takes off those that only its `before` states".
+    private func tags(leftBy changes: [LoggedRecord], _ records: [StoredRecord]) -> [TagPath] {
+        guard let first = changes.first, let last = changes.last else { return [] }
+        let older = records.filter { Optional(first.changed).isLater(than: $0.record.changed) }
+            .flatMap(\.record.values.tags)
+        let isOneAfterTheOther = zip(changes, changes.dropFirst()).allSatisfy { $0.after.tags == $1.before.tags }
+        if isOneAfterTheOther, older.allSatisfy(first.before.tags.contains) { return last.after.tags }
+        var tags = (first.before.tags + older).distinct
+        for change in changes {
+            let (before, after) = (change.before.tags, change.after.tags)
+            tags = tags.without(before.without(after)) + after.without(before + tags)
+        }
+        return tags
+    }
+
+    // MARK: - Edits
+
+    func hasFile(at place: PhotoPath) -> Bool { stated.fileAt[place] != nil }
+
+    /// The photo at a place, or the one that the record there is about where there is no file.
+    func photo(at place: PhotoPath) -> Int? {
+        if let file = stated.fileAt[place] { return which.photo[file] }
+        return stated.recordAt[place].flatMap { stated.records[$0].photo }
+    }
+
+    /// The record that a place has now, once `changes` are made, where it is about the photo there.
+    func record(at place: PhotoPath, after changes: RecordChanges) -> StoredRecord? {
+        if let change = changes.at[place] { return change.record }
+        guard let stored = folders.folders[place.folder]?.tags[place.filename] else { return nil }
+        guard let file = stated.fileAt[place] else { return stored }
+        return ownRecord(of: file) == nil ? nil : stored
+    }
+
+    /// What an edit of photos changes in the tag files, once each of them is up to date, and the edit as the log states
+    /// it. A photo in which it changes nothing is in neither.
+    mutating func edit(
+        _ photos: [PhotoPath], at time: Date, _ edit: (PhotoPath, inout RecordValues) throws -> Void
+    ) throws -> (changes: RecordChanges, entries: [LoggedRecord]) {
+        var changes = RecordChanges()
+        var entries: [LoggedRecord] = []
+        for photo in photos {
+            guard hasFile(at: photo) else { throw RecordsError.notAPhoto(photo) }
+            var own = self.changes(at: photo)
+            guard let entry = try self.edit(photo, at: time, in: &own, { try edit(photo, &$0) }) else { continue }
+            entries.append(entry)
+            changes.add(own, ofPhotoAt: photo)
+        }
+        complete(&changes)
+        return (changes, entries)
+    }
+
+    /// Adds an edit of what is recorded at a place to `changes`, and returns it as the log states it, or nil where it
+    /// changes nothing. No tag file can be written until all edits pass validation and the log holds the whole change. A
+    /// record whose file is missing can only be edited by following the tag list, and keeps what it states of the file.
+    mutating func edit(
+        _ place: PhotoPath, at time: Date, in changes: inout RecordChanges, _ edit: (inout RecordValues) throws -> Void
+    ) throws -> LoggedRecord? {
+        let old = record(at: place, after: changes)
+        let before = old?.record.values ?? RecordValues()
+        var after = before
+        try edit(&after)
+        try after.validate()
+        after.tags = after.tags.distinct
+        guard before != after else { return nil }
+
+        let file = stated.fileAt[place]
+        let stamp = file.map { stated.files[$0].stamp }
+        let changed = time.following(old?.record.changed)
+        var record = old ?? StoredRecord(Record(filename: "", size: nil, values: before, changed: nil))
+        record.record = Record(
+            filename: place.filename, size: stamp?.size ?? record.record.size, values: after, changed: changed)
+        var entry = LoggedRecord(
+            photo: place, size: record.record.size, changed: changed, before: before, after: after)
+        let last = changes.at[place]?.last ?? file.flatMap(photoOfRecord)
+        if let file, let stamp {
+            let photo = which.identify(file)
+            record.modified = stamp.modified
+            state(
+                photo, at: file, in: &record,
+                beside: photos[photo].records.filter {
+                    stated.records[$0].place != place && changes.at[stated.records[$0].place] == nil
+                })
+            entry.modified = Date(timeIntervalSince1970: TimeInterval(stamp.modified))
+            entry.stated = record.stated
+        } else if let photo = record.stated.photo, PhotoIdentifier(photo) != nil {
+            entry.stated.photo = photo
+        }
+        changes.add([RecordChange(place: place, record: record, last: last)])
+        return entry
+    }
+
+    /// What bringing the photo at a place up to date changes. Where the record there is about another file, this one can
+    /// get one of its own (RECORDS-41.1).
+    mutating func changes(at place: PhotoPath) -> RecordChanges {
+        var changes = RecordChanges()
+        guard let file = stated.fileAt[place] else { return changes }
+        if let photo = which.photo[file] ?? photoOfRecord(at: file) { changes.add(self.changes(of: photo)) }
+        return changes
+    }
+
+    /// Adds what goes with `changes`: a photo whose record gives way to that of another one gets it at its own place.
+    mutating func complete(_ changes: inout RecordChanges) {
+        var waiting = changes.at.values.inOrder(of: \.place.path)
+        var seen = Set<Int>()
+        while let change = waiting.popLast() {
+            guard change.record != nil, let photo = change.last, let place = place(of: photo), place != change.place,
+                seen.insert(photo).inserted
+            else { continue }
+            let more = self.changes(of: photo).filter { changes.at[$0.place]?.record == nil }
+            changes.add(more)
+            waiting += more
+        }
+    }
+
+    /// The files that have no record once `changes` are made, by folder and in the order of their names.
+    func placesWithoutRecord(after changes: RecordChanges) -> [PhotoPath] {
+        folders.ordered.flatMap { folder in
+            folder.photos.keys.map(folder.photo).filter { place in
+                if let change = changes.at[place] { return change.record == nil }
+                return folder.tags[place.filename] == nil
+            }
+            .sorted { $0.filename < $1.filename }
+        }
+    }
+
+    /// The first record of a photo that has none, from what its file carries (RECORDS-28.3).
+    mutating func firstRecord(_ values: RecordValues, at place: PhotoPath) -> RecordChange? {
+        guard let file = stated.fileAt[place] else { return nil }
+        let stamp = stated.files[file].stamp
+        var record = StoredRecord(
+            Record(filename: place.filename, size: stamp.size, values: values, changed: nil))
+        record.modified = stamp.modified
+        let photo = which.identify(file)
+        state(photo, at: file, in: &record, beside: [])
+        return RecordChange(place: place, record: record, last: photoOfRecord(at: file))
+    }
+}

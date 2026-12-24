@@ -109,20 +109,28 @@ func looseJSONText(_ value: Any) -> String {
     return text + "\n  \n"
 }
 
-/// One entry of a log line's `records`, written by hand. Without `before`, the entry states none.
+/// One entry of a log line's `records`, written by hand. Without `modified` or `before`, the entry states none.
 func logged(
     _ photo: PhotoPath,
     size: Int,
+    modified: Date? = nil,
     changed: Date,
     before: [String: Any]? = [:],
-    after: [String: Any]
+    after: [String: Any],
+    photo identifier: String? = nil,
+    copies: Int? = nil
 ) -> [String: Any] {
     var entry: [String: Any] = [
         "folder": photo.folder, "filename": photo.filename, "size": size, "changed": stamp(changed), "after": after,
     ]
+    if let modified {
+        entry["modified"] = stamp(modified)
+    }
     if let before {
         entry["before"] = before
     }
+    entry["photo"] = identifier
+    entry["copies"] = copies
     return entry
 }
 
@@ -178,7 +186,8 @@ extension TestFolder {
     }
 
     /// Renames or moves a file, as Finder would.
-    func move(_ path: String, to newPath: String) throws {
+    func move(_ path: String, to newPath: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        try require(path, sourceLocation: sourceLocation)
         let target = url.appendingPathComponent(newPath)
         try FileManager.default.createDirectory(
             at: target.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 
 /// An empty folder of its own for one test, removed when the test ends. Paths are written from the folder, with `/`.
 final class TestFolder {
@@ -30,6 +31,14 @@ final class TestFolder {
     func json(_ path: String) -> [String: Any]? {
         guard let data = try? Data(contentsOf: url.appendingPathComponent(path)) else { return nil }
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+
+    /// Fails the test unless there is a file or a folder that it is about to change, such as one that a run was to bring.
+    func require(_ path: String, sourceLocation: SourceLocation) throws {
+        let item = url.appendingPathComponent(path).path
+        try #require(
+            (try? FileManager.default.attributesOfItem(atPath: item)) != nil, "\(path) is not there",
+            sourceLocation: sourceLocation)
     }
 
     /// Every file and every folder inside the folder, at every depth. A folder's path ends with `/`.
