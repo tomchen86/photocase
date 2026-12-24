@@ -89,19 +89,18 @@ import Testing
         #expect(unknown(list(files, ["乙/b.jpg": first], after: last)) == ["乙/a.jpg", "乙/b.jpg"])
     }
 
-    /// `b.jpg` was edited in place, once or twice. What is left of it has the time that `a.jpg` had, and tells nothing of it.
+    /// `b.jpg` was edited in place, once or twice, and has its first record. What is left of it has the time that `a.jpg`
+    /// had, and tells nothing of it.
     @Test func takesWhatIsLeftOfAPhotoForNoOther() {
         let (a, b, left): (PhotoPath, PhotoPath, PhotoPath) = ("甲/a.jpg", "甲/b.jpg", "甲/b.jpg_original")
-        let records = [a: record([secret], photo: a), b: record([secret])] as [PhotoPath: StoredRecord]
-        // `a.jpg` was moved, and an older tag file has its record.
-        let older = ["乙/a.jpg": record([], photo: a), b: record([secret])] as [PhotoPath: StoredRecord]
-        let once = list(["乙/a.jpg": old, b: new, left: old], older, after: list([a: old, b: old], records))
+        let (before, now) = ([a: record([secret])], [b: record([secret])])
+        let once = list(["乙/a.jpg": old, b: new, left: old], now, after: list([a: old, b: old], before))
         #expect(unknown(once) == ["乙/a.jpg"])
-        let edited = list([a: old, b: new, left: old], records)
+        let edited = list([a: old, b: new, left: old], before)
         let again = FileStamp(size: 7, modified: 3_000)
-        #expect(unknown(list(["乙/a.jpg": old, b: again, left: old], older, after: edited)) == ["乙/a.jpg"])
+        #expect(unknown(list(["乙/a.jpg": old, b: again, left: old], now, after: edited)) == ["乙/a.jpg"])
         // `a.jpg` was put in its place, and then edited.
-        let replaced = list([b: again, left: old], [:], after: list([a: old, b: new], [a: record([secret])]))
+        let replaced = list([b: again, left: old], [:], after: list([a: old, b: new], before))
         #expect(unknown(replaced) == ["甲/b.jpg"])
     }
 
@@ -121,6 +120,10 @@ import Testing
         let copied = list(["乙/a.jpg": old, "乙/b.jpg": old], [:], after: list([a: old], [a: record([secret])]))
         let changed = ["乙/a.jpg": record([], photo: a, changed: 9)] as [PhotoPath: StoredRecord]
         #expect(unknown(list(["乙/a.jpg": old, "乙/b.jpg": old], changed, after: copied)).isEmpty)
+        // An older tag file has `a.jpg`, and `b.jpg` is new to the list, and private too.
+        let older = ["乙/a.jpg": record([], photo: a), "乙/b.jpg": record([secret])] as [PhotoPath: StoredRecord]
+        let alone = list([a: old], [a: record([secret], photo: a)])
+        #expect(unknown(list(["乙/a.jpg": old, "乙/b.jpg": old], older, after: alone)) == ["乙/a.jpg"])
 
         let last = list([a: old, b: new], [a: record([secret], photo: a), b: record([secret], photo: b, new)])
         let replaced = list([a: new, "乙/a.jpg": old], [a: record([secret], photo: b, new)], after: last)
@@ -149,6 +152,9 @@ import Testing
         let alike = list(["甲/a.jpg": old, "甲/b.jpg": old], ["甲/a.jpg": other, "甲/b.jpg": record([secret])])
         let moved: [PhotoPath: FileStamp] = ["乙/a.jpg": old, "乙/b.jpg": old]
         #expect(unknown(list(moved, ["乙/a.jpg": record([secret]), "乙/b.jpg": other], after: alike)).isEmpty)
+        // Neither is the other one while both are at their paths, though another program changed them.
+        let changed = list(["甲/a.jpg": new, "甲/b.jpg": new], ["甲/a.jpg": other], after: alike)
+        #expect(unknown(changed) == ["甲/b.jpg"])
     }
 
     /// Where a folder lists nothing for a while, its photo can still be the one whose record is lost.
@@ -192,13 +198,14 @@ import Testing
         #expect(unknown(self.list(other, [:], after: last)) == ["乙/b.heic"])
     }
 
-    /// A record that waits for a person is not lost to the files that it is reported with.
+    /// A record that waits for a person is not lost to the files that it is reported with. Of these, `c.jpg` was there
+    /// already, and cannot be its photo.
     @Test func hidesAPhotoThatAWaitingRecordIsNotReportedWith() {
-        let place: PhotoPath = "甲/a.jpg"
-        let last = list([place: old], [place: record([secret], photo: place, changed: 1)])
-        let files: [PhotoPath: FileStamp] = ["乙/a.jpg": old, "乙/b.jpg": old]
+        let (place, copy): (PhotoPath, PhotoPath) = ("甲/a.jpg", "甲/c.jpg")
+        let last = list([place: old, copy: old], [place: record([secret], photo: place, changed: 1)])
+        let files: [PhotoPath: FileStamp] = ["乙/a.jpg": old, "乙/b.jpg": old, copy: old]
         let waiting = [place: record([secret], photo: place, changed: 1)]
-        let reported = [RecordWithoutFile(record: place, couldTake: ["乙/a.jpg"])]
+        let reported = [RecordWithoutFile(record: place, couldTake: ["乙/a.jpg", copy])]
         let waits = list(files, waiting, reported: reported, after: last)
         #expect(unknown(waits) == ["乙/b.jpg"])
         // Another program took the restricted tag off it, and states no time.
@@ -226,6 +233,15 @@ import Testing
         // The record at the raw's place is another photo's.
         let other = ["甲/a.cr2": record([], photo: "丙/c.cr2", changed: 5)] as [PhotoPath: StoredRecord]
         #expect(unknown(list(["甲/a.jpg": old], other, after: last)) == ["甲/a.jpg"])
+
+        // The raw is elsewhere, and somebody took the tag off it.
+        let taken = ["乙/a.cr2": record([], changed: 5)] as [PhotoPath: StoredRecord]
+        #expect(unknown(list(["甲/a.jpg": old, "乙/a.cr2": new], taken, after: last)).isEmpty)
+        // The raw is gone, and what is elsewhere is another photo that is like it.
+        let c = record([], photo: "甲/c.jpg", new)
+        let withOther = list(
+            ["甲/a.jpg": old, "甲/a.cr2": new, "甲/c.jpg": new], ["甲/a.cr2": record([secret]), "甲/c.jpg": c])
+        #expect(unknown(list(["甲/a.jpg": old, "乙/c.jpg": new], ["乙/c.jpg": c], after: withOther)) == ["甲/a.jpg"])
 
         let two: [PhotoPath: FileStamp] = ["甲/a.jpg": old, "甲/a.cr2": new, "甲/b.jpg": old, "甲/b.cr2": new]
         let alike = list(two, ["甲/a.cr2": record([secret]), "甲/b.cr2": record([secret])])

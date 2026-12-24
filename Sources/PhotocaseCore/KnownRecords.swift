@@ -189,23 +189,24 @@ struct KnownRecords {
     private mutating func look(for group: Group) -> [Group] {
         let candidates = candidates(for: group)
         var (kept, left): ([Group], [Known]) = ([], [])
+        // Those whose identifier a file states without having the record, and the candidates with these files.
+        var (stated, withStating): ([Known], Candidates) = ([], candidates)
         var waiting: [(files: [PhotoPath], last: [Known], now: [Known])] = []
         for known in group.records {
             let own = (candidates.stating[known.photo.place] ?? []).filter { $0.photo?.isSame(known.photo) == true }
             if own.contains(where: { isIt($0.record, known.restricted) }) { continue }
             if own.isEmpty, candidates.files.isEmpty, recordAtItsPlace(known) != nil { continue }
-            let more = own.filter { !candidates.files.contains($0.file) }
             if let (files, found) = report(of: known, at: candidates.files) {
                 if waiting.last?.files != files { waiting.append((files, [], [])) }
                 waiting[waiting.count - 1].last.append(known)
                 waiting[waiting.count - 1].now.append(found)
-            } else if more.isEmpty {
+            } else if own.isEmpty {
                 left.append(known)
             } else {
-                var candidates = candidates
-                candidates.files.formUnion(more.map(\.file))
-                candidates.withRecord += more
-                kept += lost([known], among: candidates, of: group)
+                stated.append(known)
+                for found in own where withStating.files.insert(found.file).inserted {
+                    withStating.withRecord.append(found)
+                }
             }
         }
         for (files, last, now) in waiting {
@@ -220,10 +221,14 @@ struct KnownRecords {
             kept += lost(last, among: rest, of: Group(state: group.state, photos: []))
         }
         return kept + lost(left, among: candidates, of: group)
+            + lost(stated, among: withStating, of: group, areStated: true)
     }
 
-    /// What the list keeps of known records that no tag file has under their identifiers.
-    private mutating func lost(_ known: [Known], among candidates: Candidates, of group: Group) -> [Group] {
+    /// What the list keeps of known records that no tag file has under their identifiers. Where a file states such an
+    /// identifier all the same, it is the photo, and no other file has the record.
+    private mutating func lost(
+        _ known: [Known], among candidates: Candidates, of group: Group, areStated: Bool = false
+    ) -> [Group] {
         func order(_ tags: [String]?) -> (Int, String) { (tags?.count ?? -1, (tags ?? []).joined(separator: "\n")) }
         var kept: [Group] = []
         // Those with the most restricted tags first: more of the records can be one of the others.
@@ -232,7 +237,7 @@ struct KnownRecords {
         {
             let restricted = tags ?? []
             let found = candidates.withRecord.filter {
-                !$0.isAnothers && !taken.contains($0.file) && isWhole($0.record, restricted)
+                !areStated && !$0.isAnothers && !taken.contains($0.file) && isWhole($0.record, restricted)
             }.prefix(known.count)
             taken.formUnion(found.map(\.file))
             // One that a person gave to a file since says nothing of the other files.
@@ -401,7 +406,7 @@ struct KnownRecords {
 
     /// Where the main file of an item of the last list can be now.
     private func places(ofMain main: PhotoPath) -> [PhotoPath] {
-        guard look(of: main) != nil, let photo = identifier(of: main) else { return [main] }
+        guard let photo = identifier(of: main) else { return [main] }
         let candidates = candidates(for: Group(photos: [main]))
         let own = (candidates.stating[photo.place] ?? []).filter { $0.photo?.isSame(photo) == true }.map(\.file)
         return own.isEmpty ? Array(candidates.files) : own

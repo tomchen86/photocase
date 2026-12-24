@@ -708,7 +708,7 @@ private struct LibraryOfDevices {
             guard let item = item(of: photo, in: list) else { continue }
             let tags = (item.record?.tags ?? []) + (item.otherTags ?? [])
             let isHidden = item.recordIsUnreadable == true || tags.contains(Self.restricted.text)
-            let isStillPrivate = last.map { isStillPrivate(number, photo, in: list, since: $0, on: device) } ?? false
+            let isStillPrivate = last.map { isStillPrivate(number, photo, since: $0, on: device) } ?? false
             if !isHidden, isStillPrivate, !isBelieved(photo, in: item) {
                 problems.append("\(self.now): \(number) shows on \(device)")
             }
@@ -775,11 +775,6 @@ private struct LibraryOfDevices {
             || listed(on: device).contains { $0.place == last.place }
     }
 
-    /// The main file of the item that a file is in.
-    private func main(of file: Photo, in list: StoredPhotoList) -> PhotoPath? {
-        item(of: file, in: list).map { PhotoPath(folder: file.place.folder, filename: $0.main) }
-    }
-
     private func isPrivate(_ place: PhotoPath) -> Bool {
         records[place]?.record.values.tags.contains(Self.restricted) == true
     }
@@ -794,7 +789,7 @@ private struct LibraryOfDevices {
     /// Whether a photo was private in the last list, and has not got another record that states a time (PHOTOLIST-37.1),
     /// nor does another photo have its record now.
     private func isStillPrivate(
-        _ number: Int, _ photo: Photo, in new: StoredPhotoList, since list: KeptList, on device: Int
+        _ number: Int, _ photo: Photo, since list: KeptList, on device: Int
     ) -> Bool {
         guard let last = list.hidden[number], !isAnother(number, photo, since: last, on: device),
             records[photo.place]?.record.changed == nil
@@ -808,8 +803,8 @@ private struct LibraryOfDevices {
             return false
         }
         // Another photo has its record (ADR-0012): one that has its place now, or the one where its record was lost, one
-        // whose record states its identifier, one beside which lies what exiftool left of it (ADR-0014), or one that is
-        // alike, where each record of the private ones among these is there.
+        // whose record states its identifier, or one that is alike, where each record of the private ones among these is
+        // there.
         let lost = (list.list.away ?? []).filter { $0.photos.contains(last.place.path) }.flatMap(\.records)
         let places = [last.place] + lost.map { PhotoPath($0.place) }
         let here = devices[device].photos
@@ -817,11 +812,6 @@ private struct LibraryOfDevices {
             if places.contains(photo.place), isPrivate(photo.place) { return false }
             guard let stated = identifier(records[photo.place]) else { continue }
             if places.contains(where: { known[$0]?.isSame(stated) == true }) { return false }
-        }
-        if let left = devices[device].originals[number], let other = main(of: left, in: new), other != photo.place,
-            isPrivate(other)
-        {
-            return false
         }
         let alike = here.filter { truth[$0.key].alike == truth[number].alike }
         return alike.values.filter { isPrivate($0.place) }.count < alike.keys.filter { list.hidden[$0] != nil }.count
