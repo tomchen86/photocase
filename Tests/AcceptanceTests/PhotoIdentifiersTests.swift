@@ -320,7 +320,7 @@ import Testing
 
     /// The iPhone gave the photo an identifier of its own. It is another name of the one photo that has this size and time.
     @Test func RECORDS_23_4_givesAPhotoTheTagOfADeviceThatHasNoRecordOfIt() throws {
-        try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 4 }
+        try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["地點|京都"] }
         try folder.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
         try folder.bringUpToDate()
         try folder.copy("旅行/IMG_0001.jpg", to: "備份/IMG_0001.jpg")
@@ -330,7 +330,7 @@ import Testing
             photo: "旅行/IMG_0001.jpg/1200/2026-08-14T15:30:05.000Z")
         try folder.writeLog(iPhone, [logLine(id: "p1", time: at("10:00"), [given])])
 
-        try expect(["旅行/IMG_0001.jpg": RecordValues(tags: [restricted], rating: 4)])
+        try expect(["旅行/IMG_0001.jpg": RecordValues(tags: [restricted, "地點|京都"])])
     }
 
     /// The record says what the photo will be. Until then only the copy fits what the library says of the photo, whether the record

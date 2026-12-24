@@ -948,8 +948,8 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 
 #### Scenario: a tag from another device, and what exiftool left of a copy
 
-- **WHEN** `匯入/IMG_0001.jpg`, which has the rating 4, is moved to `旅行` in Finder, the library is brought up to date, exiftool edits a copy of the photo, `備份/IMG_0001.jpg`, and leaves `IMG_0001.jpg_original` there, the `iPhone`, which has the photo in `旅行`, but not its record yet, gives it the tag `分級|限制級`, both devices have synced since, and the library is brought up to date
-- **THEN** the record of `旅行/IMG_0001.jpg` has the tag and the rating 4, and no other file has a record
+- **WHEN** `匯入/IMG_0001.jpg`, which has the tag `地點|京都`, is moved to `旅行` in Finder, the library is brought up to date, exiftool edits a copy of the photo, `備份/IMG_0001.jpg`, and leaves `IMG_0001.jpg_original` there, the `iPhone`, which has the photo in `旅行`, but not its record yet, gives it the tag `分級|限制級`, both devices have synced since, and the library is brought up to date
+- **THEN** the record of `旅行/IMG_0001.jpg` has both tags, and no other file has a record
 
 #### Scenario: a photo that has a copy, and whose next change comes after the tag file
 
