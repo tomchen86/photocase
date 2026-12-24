@@ -62,6 +62,8 @@ public final class AppModel {
     @ObservationIgnored private var wish: Wish?
     @ObservationIgnored private var wishProblem: String?
     @ObservationIgnored private var writing: Task<Void, Never>?
+    /// The views are drawn once before `start`.
+    @ObservationIgnored private var isStarted = false
 
     /// What `photos` and `grids` were made from.
     private struct Drawn {
@@ -143,6 +145,11 @@ public final class AppModel {
         return Cell(item, files: cellFiles[photo], isSquare: kept.isSquare, moves: !reducesMotion)
     }
 
+    /// Whether a place is there, also one that a person has just left. One that is hidden is not (BROWSE-28.1).
+    public func isThere(_ place: Place) -> Bool {
+        shown?.path(from: [place]) == [place]
+    }
+
     /// The menu on a photo, by a right click or a long press.
     public func menu(on photo: PhotoPath) -> [FileMenuItem] {
         guard shown?.item(photo) != nil,
@@ -175,6 +182,7 @@ public final class AppModel {
 
     /// The app was started.
     public func start() {
+        isStarted = true
         if let last = kept.libraries.first { open(last.id) }
     }
 
@@ -669,6 +677,7 @@ extension AppModel {
 
     private var mainArea: MainArea {
         guard let open else {
+            if !isStarted, let next = kept.libraries.first { return .reading(text("正在讀取「\(next.name)」…")) }
             return wish?.waitsFor.map { .reading(words(.listsNothing, library: $0)) } ?? .noLibrary
         }
         if shown != nil { return places.last == .allTags ? .allTags : .photos }

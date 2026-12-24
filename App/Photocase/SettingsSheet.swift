@@ -27,12 +27,11 @@ private struct SettingsForm: View {
 
     var body: some View {
         Form {
-            if model.notice != nil || model.activity != nil {
-                Section { Messages(model: model) }
-            }
             Group { rules }.disabled(!settings.canEnter)
         }
         .formStyle(.grouped)
+        // Seen wherever the form is scrolled to.
+        .safeAreaInset(edge: .bottom, spacing: 0) { Messages(model: model) }
         .autocorrectionDisabled()
         .navigationTitle("設定")
         #if os(iOS)

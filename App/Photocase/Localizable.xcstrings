@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "zh-Hant",
   "strings" : {
+    "%@，打不開" : {
+
+    },
     "%lld 張" : {
 
     },

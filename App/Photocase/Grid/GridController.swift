@@ -40,8 +40,11 @@ import SwiftUI
 
     /// Draws what is new since the last time. SwiftUI calls it whenever something changes that it read.
     func update(_ index: Int, _ typeSize: DynamicTypeSize) {
-        // A place that a person just left stays as it was while it slides away, but for photos that are hidden now.
-        guard index < model.grids.count, index < model.places.count else { return showCells() }
+        // A place that a person just left stays as it was while it slides away, but for what is hidden now.
+        guard index < model.grids.count, index < model.places.count else {
+            if let left = self.place, !model.isThere(left) { clear() }
+            return showCells()
+        }
         let (new, layout, inView) = (model.grids[index], model.layout, model.inView)
         let (place, library) = (model.places[index], model.libraries.first(where: \.isOpen)?.id)
         // Asked even while no photo is drawn, or SwiftUI would not call again once there are thumbnails.
@@ -90,6 +93,14 @@ import SwiftUI
         if let asked, zoom == nil { bring(asked, toMiddle: isElsewhere) }
         if isMoved || zoom != nil { view.layOutNow() }
         showCells()
+    }
+
+    /// Leaves nothing of a place, neither its folders and their names nor its dates.
+    private func clear() {
+        endZoom()
+        (grid, place, parts, placing.plan) = (nil, nil, [], GridPlan())
+        view.reloadData()
+        view.layOutNow()
     }
 
     func viewHasSize() {

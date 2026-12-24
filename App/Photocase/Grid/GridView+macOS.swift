@@ -235,7 +235,10 @@
             face.layOut(in: bounds.size)
         }
 
-        override func mouseDown(with event: NSEvent) { press() }
+        override func mouseDown(with event: NSEvent) {
+            // The system asks for a menu by itself only with the right button.
+            if event.modifierFlags.contains(.control) { rightMouseDown(with: event) } else { press() }
+        }
 
         override func accessibilityLabel() -> String? { face.cell?.name }
         override func isAccessibilitySelected() -> Bool { face.isSelected }

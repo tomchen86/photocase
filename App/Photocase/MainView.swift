@@ -39,10 +39,10 @@ struct MainView: View {
         }
         .alert(
             Text(verbatim: model.question?.title ?? ""),
+            // Only its buttons answer: the system may close it before it does what the button says.
             isPresented: Binding {
                 model.question != nil
-            } set: {
-                if !$0 { model.answer(agree: false) }
+            } set: { _ in
             },
             presenting: model.question
         ) { question in

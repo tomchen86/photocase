@@ -7,8 +7,8 @@ struct PlaceView: View {
     let picker: FolderPicker
     let index: Int
     @State private var width = 0.0
-    /// It stays while the place that a person has just left slides away.
-    @State private var title = ""
+    /// What it showed last. It stays while the place that a person has just left slides away.
+    @State private var last: (place: Place, title: String)?
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -19,6 +19,12 @@ struct PlaceView: View {
 
     private var place: Place? {
         index < model.places.count ? model.places[index] : nil
+    }
+
+    private var title: String {
+        if let grid { return grid.title }
+        // A place that is hidden now is not named any more, not even on its way out.
+        return last.flatMap { model.isThere($0.place) ? $0.title : nil } ?? ""
     }
 
     private var isCompact: Bool {
@@ -40,7 +46,9 @@ struct PlaceView: View {
             .onChange(of: width) { model.fit(width: width, isCompact: isCompact) }
             .onChange(of: isCompact) { model.fit(width: width, isCompact: isCompact) }
             .safeAreaInset(edge: .bottom, spacing: 0) { Messages(model: model) }
-            .onChange(of: grid?.title, initial: true) { title = grid?.title ?? title }
+            .onChange(of: grid?.title, initial: true) {
+                if let place, let grid { last = (place, grid.title) }
+            }
             .navigationTitle(Text(verbatim: title))
             .navigationSubtitle(Text(verbatim: grid?.path ?? ""))
             #if os(iOS)

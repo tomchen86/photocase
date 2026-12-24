@@ -15,19 +15,62 @@ import Testing
 
     /// Runs `body` with an app that has one library open.
     private func withLibrary(_ body: (AppModel) async -> Void) async throws {
+        try await withLibraryAndRestart { model, _ in await body(model) }
+    }
+
+    /// - Parameter body: Also gets what starts the same app once more.
+    private func withLibraryAndRestart(_ body: (AppModel, _ startAgain: () -> AppModel) async throws -> Void)
+        async throws
+    {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("photocase-views-\(UUID().uuidString)", isDirectory: true)
         let library = folder.appendingPathComponent("旅遊", isDirectory: true)
         try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         _ = try Library.create(in: library, from: try #require(Template.builtIn.first))
-        let model = AppModel(
-            Surroundings(
-                device: .iPhone, deviceName: "iPhone", ownFolder: folder.appendingPathComponent("own"),
-                folderAccess: Paths()))
+        for path in ["旅行/a.png", "秘密/b.png"] {
+            let file = library.appendingPathComponent(path)
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(path.utf8).write(to: file)
+        }
+        try Data(#"{"records": [{"filename": "b.png", "tags": ["分級|限制級"]}]}"#.utf8)
+            .write(to: library.appendingPathComponent("秘密/_photocase.json"))
+        let surroundings = Surroundings(
+            device: .iPhone, deviceName: "iPhone", ownFolder: folder.appendingPathComponent("own"),
+            folderAccess: Paths())
+        let model = AppModel(surroundings)
         model.choose(library)
         await model.finishWork()
-        await body(model)
+        try await body(model) { AppModel(surroundings) }
+    }
+
+    @Test func saysBeforeItIsStartedThatItReadsTheLibrary() async throws {
+        try await withLibraryAndRestart { _, startAgain in
+            let model = startAgain()
+            #expect(model.main == .reading("正在讀取「旅遊」…"))
+            model.start()
+            #expect(model.main == .reading("正在讀取「旅遊」…"))
+            await model.finishWork()
+            #expect(model.main == .photos)
+        }
+    }
+
+    @Test func saysOfAPlaceThatIsHiddenThatItIsNotThere() async throws {
+        try await withLibrary { model in
+            if model.state(of: .hideRestricted).isOn == true { model.perform(.hideRestricted) }
+            await model.finishWork()
+            model.enter(.folder("秘密"))
+            #expect(model.places == [.allPhotos, .folder("秘密")])
+            model.perform(.back)
+            // It slides away with its title.
+            #expect(model.isThere(.folder("秘密")))
+            model.enter(.folder("秘密"))
+            model.perform(.hideRestricted)
+            #expect(model.places == [.allPhotos])
+            #expect(!model.isThere(.folder("秘密")))
+            #expect(model.isThere(.folder("旅行")))
+        }
     }
 
     @Test func tellsWhileARefreshRuns() async throws {

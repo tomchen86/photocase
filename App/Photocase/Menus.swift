@@ -163,7 +163,12 @@ private struct Libraries: View {
                     }
                 ) {
                     Text(verbatim: library.name)
-                    if library.isMissing { Text("打不開") } else if let above = library.detail { Text(verbatim: above) }
+                    if library.isMissing {
+                        // Also where only the folder above tells two libraries apart.
+                        if let above = library.detail { Text("\(above)，打不開") } else { Text("打不開") }
+                    } else if let above = library.detail {
+                        Text(verbatim: above)
+                    }
                     if library.isMissing { Image(systemName: "exclamationmark.triangle") }
                 }
             }
