@@ -36,7 +36,9 @@
             register(
                 HostingCell.self, forSupplementaryViewOfKind: GridPlacing.head, withReuseIdentifier: GridPlacing.head)
             (dataSource, delegate) = (controller, controller)
-            addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinch)))
+            let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinch))
+            pinch.delegate = controller
+            addGestureRecognizer(pinch)
             refreshControl = UIRefreshControl(
                 frame: .zero, primaryAction: UIAction { [unowned self] _ in self.controller.model.perform(.refresh) })
         }
@@ -126,6 +128,17 @@
 
         @objc private func pressArrow(_ command: UIKeyCommand) {
             if let direction = command.input.flatMap({ Self.arrows[$0] }) { controller.model.moveSelection(direction) }
+        }
+    }
+
+    extension GridController: UIGestureRecognizerDelegate {
+        /// While the grid still glides, a scroll begins with the first finger, and alone it would keep both.
+        func gestureRecognizer(
+            _ pinch: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        )
+            -> Bool
+        {
+            other === view.panGestureRecognizer
         }
     }
 
