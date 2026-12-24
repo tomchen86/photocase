@@ -1081,6 +1081,12 @@ WHEN bringing a library up to date, a change to records, an undo, or a saved tag
 - **WHEN** a record has the tags `私人|日記`, which the settings restrict, and `地點|京都`, the `iPhone`'s log holds a save that renamed `私人|日記` to `地點|日記` in that record and changed no restricted tag, because its library did not have the restriction, and before the library is brought up to date the photo gets the rating 4, or `地點|京都` is renamed to `Kyoto` and the tag list saved
 - **THEN** the record has the tag `地點|日記`, and the restricted tags of the settings are `私人|日記` and `地點|日記`
 
+#### Scenario: a rename after another device renamed a private tag
+
+- **WHEN** the `iPhone`'s log holds the rename of the scenario above, its tag list, which has `地點|日記`, has come too, and before the library is brought up to date `地點|日記` is renamed to `手記` and the tag list saved
+- **THEN** the record has the tag `地點|手記`, and `地點|手記` is a restricted tag of the settings
+- **AND** once the library is brought up to date, the restricted tags are `私人|日記`, `地點|日記`, and `地點|手記`
+
 #### Scenario: a rating while the settings cannot be read
 
 - **WHEN** a library is open, the `iPhone`'s log then holds a change that gave `旅行/IMG_0001.jpg` the tag `分級|R18` and one that restricted it, `_photocase/settings.json` holds `not json`, and that photo gets the rating 4, and then `京都/IMG_0002.jpg`, whose tag `地點|京都` no log names, the rating 5
