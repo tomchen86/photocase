@@ -32,6 +32,10 @@ public struct Library: Sendable {
         try open(folder, as: nil)
     }
 
+    /// Deletes what the core keeps in an install's folder of the library in `folder`, as when a person removes it from the
+    /// app (LIBRARY-37.1). The library itself stays as it is. The core does not keep anything there yet.
+    public static func forget(_ folder: URL, keptIn install: URL) throws {}
+
     /// Opens a folder as a library on a device. Without a device, records can be read and the library brought up
     /// to date, and a change to records is refused with `RecordsError.noDevice`. `install` is the folder in which the app
     /// or the tool keeps its own data on this device (`Device.ofInstall`): there the core is to keep what the library's

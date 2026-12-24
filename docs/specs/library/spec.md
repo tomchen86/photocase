@@ -1335,6 +1335,23 @@ WHERE the core opens a library with the folder of an install (RECORDS-17.1), the
 - **WHEN** an app opens a library and brings it up to date, and there is nothing to change
 - **THEN** the library's folder holds what it held, and whatever the core put into the install's folder is marked as excluded from backups
 
+### Requirement: LIBRARY-37.1 A device forgets what is gone
+
+WHEN a library is brought up to date, the core SHALL delete what it keeps in the install's folder (LIBRARY-36.1) of a file that is no longer in the library, and WHEN it is asked to forget the library of a folder there, it SHALL delete all that it keeps of that library, also where the folder is gone, and SHALL leave the library itself and what it keeps of others as they are.
+
+#### Scenario: a folder that a person deletes
+
+- **WHEN** an app has brought a library up to date in which another program gave `京都/IMG_0002.jpg` the title `清水寺`, the folder `京都` is deleted, and the app brings the library up to date
+- **THEN** no file in the install's folder holds `清水寺`
+- **AND** the app can still open the library and bring it up to date where the drive can fetch none of its files
+
+#### Scenario: a library that an app forgets
+
+- **WHEN** an app has opened two libraries and brought both up to date, and is asked to forget the first, whose folder is where it was, or was moved away since
+- **THEN** the first library's folder holds what it held, and once it is at its place, none of its files is known any more: where the drive cannot fetch its settings, the core reports them as not downloaded (LIBRARY-31.2)
+- **AND** the app can still open the second where the drive can fetch none of its files
+- **AND** once it is asked to forget the second too, the install's folder holds no file but those that it held at first
+
 ### Requirement: LIBRARY-32.1 Every name of a restricted tag is restricted
 
 WHEN a library is brought up to date, the core SHALL, once the changes in the logs are applied to the restricted tags (LIBRARY-23.3), go from each tag that is then one of the restricted tags of the settings, or inside one of them, to each tag that a change in a log put in its place or whose place that change gave it (`tagChanges`, RECORDS-36.1), SHALL add that tag after them where it is neither, unless a person took it off (LIBRARY-33.2), and SHALL go on in the same way from each tag that it adds.

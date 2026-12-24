@@ -22,6 +22,7 @@ Three places were compared for what a device has read already:
 - **Nothing is written from a copy.** Before the core changes a file, it has the drive fetch it and reads it again. A change that a person makes is refused where that fails, before anything is written. An update then leaves all tag files as they are, shows what it would have written, and writes it the next time (RECORDS-43.2). A refresh does the same with the photo list (PHOTOLIST-32.2): a photo that somebody deletes or adds without a network must not keep the app from showing the others.
 - **Nobody asks for a file in order to write it without a change to write.** A drive fetches a file before it lets anybody write it.
 - **A copy that is missing, damaged, or of another size or time is no copy.** The drive is asked for the file, as it was before this decision.
+- **The copies go with what they are copies of**: that of a file once an update does not find the file any more, and all of a library's when the app is asked to forget the library (LIBRARY-37.1), as when a person removes it from the app.
 - **An `.xmp` file is fetched like a tag file, and a photo or a video never.** This narrows ADR-0003's "never downloads a file from a cloud drive only to read it" to photos and videos. An `.xmp` file that the drive cannot fetch holds nothing up.
 
 ## Consequences
@@ -30,5 +31,5 @@ Three places were compared for what a device has read already:
 - A log that has come and that this device has never read still stops everything without a network. It can hold the change that hides a photo.
 - A copy can be wrong where another program changes a file within two seconds and leaves its size as it was. It is used only while the file is not downloaded. A log grows with each line, so its copy is never wrong, and what the logs hold corrects the records and the restricted tags. What only that other program knows shows once the file is downloaded.
 - ADR-0003's "outside the library, the app keeps only its list of libraries and each device's display preferences" gets a third thing. Deleting it loses nothing. It holds the names of private tags and of photos, as the library's folder does.
-- The copies take as much space as the library's own files, some megabytes for tens of thousands of photos. What is kept of a library that nobody opens any more stays until the app is deleted.
+- The copies take as much space as the library's own files, some megabytes for tens of thousands of photos.
 - A device that is the first to see thousands of photos with `.xmp` files has the drive fetch each of these files once, before it shows the first photo. Another device that has read them already saves it that, since the photos then have records.

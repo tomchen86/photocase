@@ -206,6 +206,61 @@ import Testing
         }
     }
 
+    // MARK: - What is gone
+
+    @Test func LIBRARY_37_1_deletesWhatItKeptOfAFileThatIsGone() async throws {
+        let values: [String: Any] = ["tags": ["地點|京都"], "title": "清水寺"]
+        try folder.writeTagFile(in: "京都", [written("IMG_0002.jpg", size: 800, changed: at("08:45"), values)])
+        var library = try open()
+        try library.bringUpToDate()
+        try #require(try library.values(of: Self.otherPhoto)?.title == "清水寺")
+
+        try folder.remove("京都")
+        try library.bringUpToDate()
+
+        for (file, data) in install.allFiles {
+            #expect(data.range(of: Data("清水寺".utf8)) == nil, "\(file)")
+        }
+        try await without([settingsFile, tagListFile, Self.tagFile, Self.phoneLog]) {
+            library = try open()
+            #expect(try library.bringUpToDate() == UpToDateReport())
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func LIBRARY_37_1_forgetsALibrary(isMovedAway: Bool) async throws {
+        _ = try Device.ofInstall(keptIn: install.url, name: "MacBook Air")
+        let first = install.allFiles
+        let other = try folder.copyOfLibrary(), otherDrive = TestCloudDrive(other)
+        func openOther() throws -> Library {
+            try Library.open(other.url, as: macBook, cloudDrive: otherDrive, keptIn: install.url)
+        }
+        for open in [open, openOther] {
+            var library = try open()
+            try library.bringUpToDate()
+        }
+        let files = folder.allFiles
+        let away = folder.url.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+
+        if isMovedAway { try FileManager.default.moveItem(at: folder.url, to: away) }
+        try Library.forget(folder.url, keptIn: install.url)
+        if isMovedAway { try FileManager.default.moveItem(at: away, to: folder.url) }
+
+        #expect(folder.allFiles == files)
+        try await without([settingsFile]) {
+            let isReported = try await reports(settingsFile) { _ = try open() }
+            #expect(isReported)
+        }
+        otherDrive.setNotDownloaded([settingsFile])
+        try other.withPermissions(0o000, on: settingsFile) {
+            let library = try openOther()
+            #expect(library.rules.restrictedTags == ["私人"])
+        }
+
+        try Library.forget(other.url, keptIn: install.url)
+        #expect(install.allFiles == first)
+    }
+
     // MARK: - A file that has to change
 
     @Test func PHOTOLIST_32_2_givesTheListThatItCannotWrite() async throws {
