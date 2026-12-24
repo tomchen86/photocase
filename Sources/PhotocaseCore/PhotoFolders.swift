@@ -126,7 +126,7 @@ final class PhotoFolder {
 
 /// What tells a state of a file from another one: its size, and its modification time in whole seconds, since cloud
 /// drives and volumes keep different fractions of one.
-struct FileStamp: Hashable, Sendable {
+struct FileStamp: Codable, Hashable, Sendable {
     var size: Int
     var modified: Int
 

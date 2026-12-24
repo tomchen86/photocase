@@ -25,7 +25,7 @@ struct KnownRecords {
     }
 
     private struct Known {
-        /// Where the record was at the last refresh.
+        /// Where the record was when a refresh last found it.
         var place: PhotoPath
         /// The identifier of its photo.
         var photo: PhotoIdentifier
@@ -41,6 +41,9 @@ struct KnownRecords {
         var records: [Known] = []
         /// The files that could be their photos.
         var photos: [PhotoPath]
+        /// What the photos were like at each place that they left since. The drive can bring one of them later, or its record
+        /// to another file than the first that was like it.
+        var gone: Set<FileStamp> = []
         /// The items that have or had one of these files beside their main file, by the main file, each with the time of the
         /// last change that the record of the main file stated when the records were lost.
         var items: [PhotoPath: Int] = [:]
@@ -66,6 +69,8 @@ struct KnownRecords {
         /// among the others only where it is at the path of a known record, or where the list had no file of this photo:
         /// that of the known record could have been it.
         var stating: [PhotoPath: [Found]] = [:]
+        /// What the photos were like at each place that they left.
+        var gone: Set<FileStamp>
     }
 
     /// What has to be known of a file of the last list that is gone, or changed, to find where its photo appeared.
@@ -80,6 +85,10 @@ struct KnownRecords {
     private let isUnlisted: (String) -> Bool
     /// The records that the core reports, by their places.
     private var reported: [PhotoPath: RecordWithoutFile] = [:]
+    /// The places of the records that have no file there or are reported, by the paths in the identifiers that they state.
+    private var withoutFile: [PhotoPath: [PhotoPath]] = [:]
+    /// The places of the reported records that state no photo of the last list, by the size and the time that they state.
+    private var unheardOf: [FileStamp: [PhotoPath]] = [:]
     private var lastFiles: [PhotoPath: StoredPhotoList.File] = [:]
     /// The identifiers that records of the last list stated, by the paths in them, where they are not those of the files
     /// there. Each is with its file, or with nil where the record had none any more.
@@ -90,7 +99,7 @@ struct KnownRecords {
     private var others: [FileStamp: [PhotoPath]] = [:]
     /// The item of each file.
     private var items: [PhotoPath: MainFile] = [:]
-    /// The files whose record is taken for a known one that states another identifier. One record is not two.
+    /// The places whose record is taken for a known one that states another identifier. One record is not two.
     private var taken: Set<PhotoPath> = []
 
     init(
@@ -115,6 +124,18 @@ struct KnownRecords {
         }
         for known in groups.filter({ $0.state != .isAtItsFile }).flatMap(\.records) {
             stated[known.photo.place, default: []].append((known.photo, nil))
+        }
+        for (folder, tags) in now.tags.inOrder(of: \.key) {
+            for (name, record) in tags.records {
+                let place = PhotoPath(folder: folder, filename: name)
+                guard files[place] == nil || reported[place] != nil else { continue }
+                let photo = record.stated.photo.flatMap(PhotoIdentifier.init)
+                if let photo { withoutFile[photo.place, default: []].append(place) }
+                guard reported[place] != nil, let stamp = record.stamp,
+                    filesOfLast(photo ?? PhotoIdentifier(place: place, stamp: stamp)).isEmpty
+                else { continue }
+                unheardOf[stamp, default: []].append(place)
+            }
         }
         for item in items {
             for name in item.files { self.items[PhotoPath(folder: item.photo.folder, filename: name)] = item }
@@ -178,7 +199,8 @@ struct KnownRecords {
             groups.append(
                 Group(
                     state: away.waits == true ? .waits : .isLost, records: records,
-                    photos: away.photos.map { PhotoPath($0) }, items: items))
+                    photos: away.photos.map { PhotoPath($0) },
+                    gone: Set(away.gone ?? []), items: items))
         }
         return groups
     }
@@ -193,11 +215,15 @@ struct KnownRecords {
         // Those whose identifier a file states without having the record, and the candidates with these files.
         var (stated, withStating): ([Known], Candidates) = ([], candidates)
         var waiting: [(files: [PhotoPath], last: [Known], now: [Known])] = []
-        for known in group.records {
+        // Later, the last list has forgotten which of them were another photo's.
+        var others = group.state == .isAtItsFile ? unheardOf(for: candidates.files) : []
+        // Those with a restricted tag choose first.
+        for known in group.records.filter({ !$0.restricted.isEmpty }) + group.records.filter(\.restricted.isEmpty) {
             let own = (candidates.stating[known.photo.place] ?? []).filter { $0.photo?.isSame(known.photo) == true }
             if own.contains(where: { isIt($0.record, known.restricted) }) { continue }
-            if own.isEmpty, candidates.files.isEmpty, recordAtItsPlace(known) != nil { continue }
-            if let (files, found) = report(of: known, at: candidates.files) {
+            let places = placesWithoutFile(of: known)
+            if own.isEmpty, candidates.files.isEmpty, !places.isEmpty { continue }
+            if let (files, found) = report(of: known, among: places, at: candidates.files, others: &others) {
                 if waiting.last?.files != files { waiting.append((files, [], [])) }
                 waiting[waiting.count - 1].last.append(known)
                 waiting[waiting.count - 1].now.append(found)
@@ -212,7 +238,10 @@ struct KnownRecords {
         }
         for (files, last, now) in waiting {
             let photos = candidates.files.intersection(files).inOrder(of: \.path)
-            kept.append(Group(state: .waits, records: now, photos: photos, items: items(with: photos, of: group)))
+            kept.append(
+                Group(
+                    state: .waits, records: now, photos: photos, gone: candidates.gone,
+                    items: items(with: photos, of: group, areLost: false)))
             // For another file, the core does not find what it only finds "while the core reports that record with the file".
             var rest = candidates
             rest.files.subtract(photos)
@@ -246,8 +275,9 @@ struct KnownRecords {
             let photos = (candidates.withoutRecord + others).inOrder(of: \.path)
             guard found.count < known.count, !photos.isEmpty || candidates.files.isEmpty else { continue }
 
-            var lost = Group(state: .isLost, records: Array(known.dropFirst(found.count)), photos: photos)
-            if tags != nil { lost.items = items(with: photos, of: group) }
+            var lost = Group(
+                state: .isLost, records: Array(known.dropFirst(found.count)), photos: photos, gone: candidates.gone)
+            if tags != nil { lost.items = items(with: photos, of: group, areLost: group.state == .isLost) }
             // What the list keeps of a file that its folder does not list for now, it keeps with the file.
             let places = photos + lost.items.keys
             let isNew = group.state == .isAtItsFile
@@ -277,32 +307,57 @@ struct KnownRecords {
         tags.filter { before.contains($0) || restricted.covers(TagPath($0)) }
     }
 
-    /// The record that is where a known one was, unless it is another photo's.
-    private func recordAtItsPlace(_ known: Known) -> StoredRecord? {
-        guard let record = now[known.place], isIt(record, known.restricted),
-            record.stated.photo.flatMap(PhotoIdentifier.init)?.isSame(known.photo) != false
-        else { return nil }
-        return record
+    /// The places where a known record is without its photo: the one where it was, unless another photo's record is there,
+    /// and each where a record states its identifier, since an update can have moved it before a refresh saw that.
+    private func placesWithoutFile(of known: Known) -> [PhotoPath] {
+        func isIt(_ place: PhotoPath, unlessStated: Bool) -> Bool {
+            guard let record = now[place], self.isIt(record, known.restricted) else { return false }
+            return record.stated.photo.flatMap(PhotoIdentifier.init)?.isSame(known.photo) ?? unlessStated
+        }
+        let isFree = files[known.place] == nil || reported[known.place] != nil
+        return (isFree && isIt(known.place, unlessStated: true) ? [known.place] : [])
+            + (withoutFile[known.photo.place] ?? []).filter { $0 != known.place && isIt($0, unlessStated: false) }
+    }
+
+    /// The places of reported records that can be those of photos at some of these files, and that the last list tells
+    /// nothing of. A record that states no identifier gets one when an update moves it, with the path that it has then.
+    private func unheardOf(for files: Set<PhotoPath>) -> [PhotoPath] {
+        guard !unheardOf.isEmpty else { return [] }
+        let stamps = Set(files.compactMap { self.files[$0]?.stamp })
+        return Set(stamps.flatMap { self.files(like: $0, in: unheardOf) }).inOrder(of: \.path)
     }
 
     /// The files of a report about a known record, and this record as it is now: the core finds it "while the core reports
-    /// that record with the file (RECORDS-25.4), under one that the file had".
-    private func report(of known: Known, at files: Set<PhotoPath>) -> (files: [PhotoPath], now: Known)? {
-        guard let report = reported[known.place], report.couldTake.contains(where: files.contains),
-            let record = recordAtItsPlace(known)
-        else { return nil }
+    /// that record with the file (RECORDS-25.4), under one that the file had". `others` are records that can be a known one
+    /// though nothing says so, each of one only.
+    private mutating func report(
+        of known: Known, among places: [PhotoPath], at files: Set<PhotoPath>, others: inout [PhotoPath]
+    ) -> (files: [PhotoPath], now: Known)? {
+        func isReported(_ place: PhotoPath) -> Bool {
+            reported[place]?.couldTake.contains(where: files.contains) == true
+        }
+        var place = places.first(where: isReported)
+        if place == nil {
+            place = others.first { place in
+                !taken.contains(place) && isReported(place) && now[place].map { isWhole($0, known.restricted) } == true
+            }
+            if let place { taken.insert(place) }
+        }
+        guard let place, let report = reported[place], let record = now[place] else { return nil }
+        let photo = record.stated.photo.flatMap(PhotoIdentifier.init) ?? known.photo
         let tags = record.record.values.tags.map(\.text)
-        return (report.couldTake, Known(place: known.place, photo: known.photo, tags: tags, restricted: []))
+        return (report.couldTake, Known(place: place, photo: photo, tags: tags, restricted: []))
     }
 
     /// The items that have or had one of these files beside their main file. `group` has those that did at the last refresh.
-    private func items(with photos: [PhotoPath], of group: Group) -> [PhotoPath: Int] {
+    /// `areLost` says whether its records were lost then and are still, so that the time of that counts.
+    private func items(with photos: [PhotoPath], of group: Group, areLost: Bool) -> [PhotoPath: Int] {
         var result: [PhotoPath: Int] = [:]
         for (last, time) in group.items {
             for place in places(ofMain: last) {
                 // It can be in another item now.
                 let main = items[place]?.photo ?? place
-                let time = group.state == .isLost ? time : max(time, lastChange(at: main))
+                let time = areLost ? time : max(time, lastChange(at: main))
                 result[main] = max(result[main] ?? 0, time)
             }
         }
@@ -334,22 +389,26 @@ struct KnownRecords {
             if let look = look(of: photo) { looks.insert(look) }
         }
         let photos = group.state == .isAtItsFile ? [] : Set(group.photos)
-        let direct = here.union(looks.flatMap { files(like: $0, in: appeared) })
-        let edited = looks.filter(\.isGone).flatMap { files(like: $0, in: others) }.flatMap(photos(beside:))
-        var result = Candidates(files: direct.union(edited))
+        let gone = group.gone.union(looks.filter(\.isGone).map(\.stamp))
+        let direct = here.union(gone.union(looks.map(\.stamp)).flatMap { files(like: $0, in: appeared) })
+        let edited = gone.flatMap { files(like: $0, in: others) }.flatMap(photos(beside:))
+        var result = Candidates(files: direct.union(edited), gone: gone)
         for file in result.files.subtracting(here).inOrder(of: \.path) + here.inOrder(of: \.path) {
             guard let record = now[file] else {
                 result.withoutRecord.append(file)
                 continue
             }
             let photo = record.stated.photo.flatMap(PhotoIdentifier.init)
-            let last = photo.map(filesOfLast) ?? []
+            var last = photo.map(filesOfLast) ?? []
+            let isKnown = !last.isEmpty
+            // It names the file's own path, and the photo that had it is still where it was: this file is not that one.
+            if photo?.place == file { last.removeAll { $0.map { $0 != file && look(of: $0) == nil } == true } }
             // The identifier of a file that can be the photo is not another photo's.
             let isAnothers = last.contains(nil) || !last.isEmpty && photos.isDisjoint(with: last.compactMap(\.self))
             // A photo that was edited where it was has such a file beside it too.
             let isForItsFileAlone = isAnothers || !direct.contains(file)
             let found = Found(file: file, record: record, photo: photo, isForItsFileAlone: isForItsFileAlone)
-            if let photo, !last.isEmpty { result.stating[photo.place, default: []].append(found) }
+            if let photo, isKnown { result.stating[photo.place, default: []].append(found) }
             if !isAnothers || last.contains(nil) || here.contains(file) {
                 result.withRecord.append(found)
             } else {
@@ -360,10 +419,9 @@ struct KnownRecords {
     }
 
     /// Those of some files that have the size and the time that a file had.
-    private func files(like look: Look, in files: [FileStamp: [PhotoPath]]) -> [PhotoPath] {
-        let time = look.stamp.modified
-        return (time - FileStamp.sameTime...time + FileStamp.sameTime).flatMap {
-            files[FileStamp(size: look.stamp.size, modified: $0)] ?? []
+    private func files(like stamp: FileStamp, in files: [FileStamp: [PhotoPath]]) -> [PhotoPath] {
+        (stamp.modified - FileStamp.sameTime...stamp.modified + FileStamp.sameTime).flatMap {
+            files[FileStamp(size: stamp.size, modified: $0)] ?? []
         }
     }
 
@@ -413,12 +471,14 @@ struct KnownRecords {
 
     private static func stored(_ group: Group) -> StoredPhotoList.Away {
         StoredPhotoList.Away(
-            records: group.records.map { record in
+            records: group.records.inOrder(of: \.place.path).map { record in
                 .init(
                     place: record.place.path, photo: record.photo.text, tags: record.tags.isEmpty ? nil : record.tags,
                     restricted: record.restricted.isEmpty ? nil : record.restricted)
             },
             photos: group.photos.map(\.path),
+            gone: group.gone.isEmpty
+                ? nil : group.gone.sorted { ($0.modified, $0.size) < ($1.modified, $1.size) },
             items: group.items.isEmpty
                 ? nil : group.items.map { .init(main: $0.key.path, changed: $0.value) }.inOrder(of: \.main),
             waits: group.state == .waits ? true : nil)
