@@ -284,19 +284,22 @@ import Testing
         try folder.photo(photo, bytes: bytes, modified: modified)
     }
 
-    /// The photo carries tags, so the file that is left, and a copy, get a first record.
-    @Test(arguments: [false, true])
-    func RECORDS_23_4_keepsTheRecordOfAPhotoThatExiftoolEdits(hasACopy: Bool) throws {
-        try folder.remove("匯入/IMG_0001.jpg")
-        try folder.fixture("tagged.jpg", to: "匯入/IMG_0001.jpg")
-        try folder.setModified("匯入/IMG_0001.jpg", shot)
+    /// Where the photo carries tags, the file that is left, and a copy, get a first record.
+    @Test(arguments: [false, true], [false, true])
+    func RECORDS_23_4_keepsTheRecordOfAPhotoThatExiftoolEdits(carriesTags: Bool, hasACopy: Bool) throws {
+        if carriesTags {
+            try folder.remove("匯入/IMG_0001.jpg")
+            try folder.fixture("tagged.jpg", to: "匯入/IMG_0001.jpg")
+            try folder.setModified("匯入/IMG_0001.jpg", shot)
+        }
         if hasACopy { try folder.copy("匯入/IMG_0001.jpg", to: "備份/IMG_0001.jpg") }
         try folder.bringUpToDate()
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags.append(restricted) }
-        var edited = carriedByTaggedFiles
+        var edited = carriesTags ? carriedByTaggedFiles : RecordValues()
         edited.tags.append(restricted)
-        var values = ["匯入/IMG_0001.jpg": edited, "匯入/IMG_0001.jpg_original": carriedByTaggedFiles]
-        if hasACopy { values["備份/IMG_0001.jpg"] = carriedByTaggedFiles }
+        var values = ["匯入/IMG_0001.jpg": edited]
+        if carriesTags { values["匯入/IMG_0001.jpg_original"] = carriedByTaggedFiles }
+        if carriesTags, hasACopy { values["備份/IMG_0001.jpg"] = carriedByTaggedFiles }
 
         for hours in 1...2 {
             try editWithExiftool("匯入/IMG_0001.jpg", bytes: 3000 + hours, modified: another + Double(hours) * 3600)

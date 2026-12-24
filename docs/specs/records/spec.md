@@ -940,9 +940,9 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 
 #### Scenario: a photo that exiftool edits
 
-- **WHEN** `匯入/IMG_0001.jpg`, which carries tags, gets the tag `分級|限制級`, exiftool edits it, so that it has another size and a later modification time, and leaves what it was beside it as `IMG_0001.jpg_original`, the library is brought up to date, exiftool edits the photo once more, which leaves the other file as it is, and the library is brought up to date again
-- **THEN** each time the record of `匯入/IMG_0001.jpg` has the tag, and that of `IMG_0001.jpg_original` is its first record
-- **AND** this also holds where the photo has a copy, `備份/IMG_0001.jpg`, and the copy then has its first record
+- **WHEN** `匯入/IMG_0001.jpg` has the tag `分級|限制級`, exiftool edits it, so that it has another size and a later modification time, and leaves what it was beside it as `IMG_0001.jpg_original`, the library is brought up to date, exiftool edits the photo once more, which leaves the other file as it is, and the library is brought up to date again
+- **THEN** each time the record of `匯入/IMG_0001.jpg` has the tag, and `IMG_0001.jpg_original` has no record, or, where the photo carried tags, its first record
+- **AND** it is the same where the library was brought up to date with a copy of the photo, `備份/IMG_0001.jpg`, before the first edit, and the copy has no record either, or its first one
 - **AND** when both files are then moved to `京都` in Finder, the record of `京都/IMG_0001.jpg` has the tag
 - **AND** where they are moved before the library is brought up to date after an edit, nothing says that `京都/IMG_0001.jpg` is the photo, and its record stays where it was
 
