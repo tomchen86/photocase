@@ -765,7 +765,7 @@ WHILE a refresh runs, the core SHALL report how many items there are and how man
 
 ### Requirement: PHOTOLIST-30.2 A watched library is refreshed when its files change
 
-WHILE a library is watched on a Mac, the core SHALL refresh it once at the start, and SHALL start to refresh it again within 5 seconds of the last change that another program, or a cloud drive, made to a file of an item, a folder, the settings, the tag list, a tag file, or a log, and of the moment at which a file is downloaded for want of which the last refresh failed (LIBRARY-31.2, PHOTOLIST-32.1), whether or not the system tells of that as a change, or, where a refresh runs at the time, within 5 seconds of the end of that refresh, also after a refresh that failed, which it reports.
+WHILE a library is watched on a Mac, the core SHALL refresh it once at the start, and SHALL start to refresh it again within 5 seconds of the last change that another program, or a cloud drive, made to a file of an item, a folder, the settings, the tag list, a tag file, or a log, and of the moment at which a file is downloaded for want of which the last refresh failed (LIBRARY-31.2, PHOTOLIST-32.2), whether or not the system tells of that as a change, or, where a refresh runs at the time, within 5 seconds of the end of that refresh, also after a refresh that failed, which it reports.
 
 #### Scenario: files are added, removed, moved, renamed, and changed
 
@@ -814,7 +814,7 @@ WHILE a library is watched on a Mac, the core SHALL refresh it once at the start
 
 ### Requirement: PHOTOLIST-31.2 Changes that come together cause one refresh
 
-WHILE a library is watched, the core SHALL refresh it once for changes that follow each other by less than one second, after the last of them, and SHALL NOT refresh it for what the core itself writes through this program, for a change in a package (RECORDS-44.1), or for a change that another program makes to the cache, except that the photo list comes after a refresh that failed for want of it (PHOTOLIST-32.1), for which it SHALL refresh as for a change of any other file (PHOTOLIST-30.2).
+WHILE a library is watched, the core SHALL refresh it once for changes that follow each other by less than one second, after the last of them, and SHALL NOT refresh it for what the core itself writes through this program, for a change in a package (RECORDS-44.1), or for a change that another program makes to the cache, except that the photo list comes after a refresh that failed for want of it (PHOTOLIST-32.2), for which it SHALL refresh as for a change of any other file (PHOTOLIST-30.2).
 
 #### Scenario: photos are copied one after another for longer than five seconds
 
@@ -841,9 +841,9 @@ WHILE a library is watched, the core SHALL refresh it once for changes that foll
 - **WHEN** a library is watched whose photo list is not downloaded and cannot be read, so that the refresh at the start fails, and the cloud drive then brings the list
 - **THEN** the core refreshes the library
 
-### Requirement: PHOTOLIST-32.1 A cache file that is not downloaded is still there
+### Requirement: PHOTOLIST-32.2 A cache file that is not downloaded is still there
 
-IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHALL fetch the photo list before it uses it, SHALL fail the refresh and write nothing where the list cannot be fetched, SHALL NOT make a thumbnail again because it is not downloaded, and SHALL make a missing thumbnail only once its photo is downloaded.
+IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHALL fetch the photo list before it uses it, unless it knows what the list holds (LIBRARY-36.1), SHALL fail the refresh and write nothing where a list that it does not know cannot be fetched, SHALL give the list that it would have written, and leave the one in the cache as it is, where one that it knows cannot be fetched, SHALL NOT make a thumbnail again because it is not downloaded, and SHALL make a missing thumbnail only once its photo is downloaded.
 
 #### Scenario: a new device, with everything in the cloud
 
@@ -855,6 +855,12 @@ IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHA
 - **WHEN** the photo list is not downloaded and cannot be read, the library has a new photo that carries tags, and the library is refreshed
 - **THEN** the refresh fails and says that the photo list is not downloaded, and no file of the library was written
 - **AND** once the list can be read, a refresh lists both photos
+
+#### Scenario: a known list that cannot be fetched
+
+- **WHEN** the core knows what the photo list holds, `a.png` and `b.png`, the list is not downloaded, the drive cannot fetch it, `b.png` is deleted, `c.png` is added, and an app opens the library and refreshes it
+- **THEN** the refresh gives `a.png` and `c.png`, each with its thumbnail, and the photo list in the cache is as it was
+- **AND** once the drive can fetch it, a refresh gives the same, and so does whoever opens the library then
 
 #### Scenario: a missing thumbnail of a photo in the cloud
 

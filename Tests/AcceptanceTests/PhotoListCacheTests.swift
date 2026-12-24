@@ -210,7 +210,7 @@ import Testing
 
     // MARK: - A cache in the cloud
 
-    @Test func PHOTOLIST_32_1_usesAListAndAThumbnailThatAreNotDownloaded() async throws {
+    @Test func PHOTOLIST_32_2_usesAListAndAThumbnailThatAreNotDownloaded() async throws {
         try folder.image("a.jpg", .red, width: 800, height: 600)
         let first = try await folder.refresh()
         let before = folder.cacheState
@@ -233,7 +233,7 @@ import Testing
     }
 
     // The photo is here, so that only the rule on thumbnails keeps the core from making it again.
-    @Test func PHOTOLIST_32_1_doesNotMakeAThumbnailAgainThatIsNotDownloaded() async throws {
+    @Test func PHOTOLIST_32_2_doesNotMakeAThumbnailAgainThatIsNotDownloaded() async throws {
         try folder.image("a.jpg", .red)
         #expect(try await folder.refresh().thumbnail("a.jpg")?.color == .red)
         let before = folder.cacheState
@@ -251,7 +251,7 @@ import Testing
     }
 
     /// Without the right to read it, reading the list fails, as it does without a connection.
-    @Test func PHOTOLIST_32_1_writesNothingWhenTheListCannotBeFetched() async throws {
+    @Test func PHOTOLIST_32_2_writesNothingWhenTheListCannotBeFetched() async throws {
         try folder.image("a.png", .red)
         try await folder.refresh()
         let list = try folder.photoListFile()
@@ -273,7 +273,7 @@ import Testing
         #expect(after["旅行/b.jpg"]?.record == .values(carriedByTaggedFiles))
     }
 
-    @Test func PHOTOLIST_32_1_makesAMissingThumbnailOnceThePhotoIsDownloaded() async throws {
+    @Test func PHOTOLIST_32_2_makesAMissingThumbnailOnceThePhotoIsDownloaded() async throws {
         try folder.image("a.jpg", .red, width: 800, height: 600)
         let before = try await folder.refresh()
         try #require(before.thumbnail("a.jpg")?.color == .red)

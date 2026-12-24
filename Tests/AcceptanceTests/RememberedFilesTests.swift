@@ -100,6 +100,7 @@ import Testing
             #expect(report.upToDate == UpToDateReport())
             #expect(report.list[Self.photo.path] == list[Self.photo.path])
             #expect(report.list[Self.otherPhoto.path]?.record == .values(RecordValues(tags: ["私人|日記"])))
+            #expect(folder.allFiles == files)
         }
     }
 
@@ -205,7 +206,35 @@ import Testing
         }
     }
 
-    // MARK: - A tag file that has to change
+    // MARK: - A file that has to change
+
+    @Test func PHOTOLIST_32_2_givesTheListThatItCannotWrite() async throws {
+        try folder.image("a.png", .red)
+        try folder.image("b.png", .red)
+        var library = try open()
+        try await library.refresh()
+        let photos = Self.sizes.keys.map(\.path)
+        let file = try folder.photoListFile()
+        let list = try #require(folder.text(file))
+        try folder.remove("b.png")
+        try folder.image("c.png", .blue)
+
+        func expectNewList(_ given: PhotoList?, of library: Library) throws {
+            let given = try #require(given)
+            #expect(given.paths == (["a.png", "c.png"] + photos).sorted())
+            #expect(Thumbnail(library.thumbnail(of: try #require(given["a.png"])))?.color == .red)
+            #expect(Thumbnail(library.thumbnail(of: try #require(given["c.png"])))?.color == .blue)
+        }
+        try await without([file]) {
+            library = try open()
+            try expectNewList(try await library.refresh().list, of: library)
+        }
+        #expect(folder.text(file) == list)
+
+        try expectNewList(try await library.refresh().list, of: library)
+        library = try open()
+        try expectNewList(try library.photoList(), of: library)
+    }
 
     /// What a person does to the private photo.
     enum Change: CaseIterable { case rating, undo, rename }

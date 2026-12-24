@@ -1391,13 +1391,12 @@ WHEN one of two tags, of which a change in a log put one in the place of the oth
 
 ### Requirement: LIBRARY-36.1 A device knows what a file holds that has not changed since
 
-WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in that folder, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read the file itself before it changes it.
+WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in that folder, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
 
 #### Scenario: a phone without a network
 
 - **WHEN** an app has refreshed a library with the restricted tag `私人`, in which `旅行/IMG_0001.jpg` has the tag `私人|日記` and the rating 4, and has then given `京都/IMG_0002.jpg` the tag `私人|日記`, neither the settings, the tag list, the photo list, a tag file, nor a log is downloaded any more, the drive can fetch none of them and gives them the same modification times or ones that are two seconds later, and the app opens the library again and brings it up to date or refreshes it
-- **THEN** the library has its restricted tag, its tag list, its photo list, its records, and its logged changes, and nothing is reported
-- **AND** bringing it up to date changes no file
+- **THEN** the library has its restricted tag, its tag list, its photo list, its records, and its logged changes, nothing is reported, and no file has changed
 
 #### Scenario: a file that the core does not know
 
