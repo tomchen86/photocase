@@ -45,6 +45,17 @@ import Testing
         #expect(app.photos == ["a.png"])
     }
 
+    /// Many programs put one beside each photo, and the last refresh found that it carries nothing (PHOTOLIST-6.2).
+    @Test func BROWSE_29_2_showsAPhotoWhoseXMPFileCarriesNothing() async throws {
+        try folder.image("b.png", .blue, bytes: 3000)
+        try folder.write(exiftoolXMP(Carried()), to: "b.xmp")
+        try folder.makeLibrary(tags: [restricted], restricted: [restricted])
+        try await openHiding(["a.png", "b.png"])
+
+        #expect(Set(try await photosAtTheStart()) == ["a.png", "b.png"])
+        await app.letGo()
+    }
+
     /// Where the drive takes both names for one, the photos seem to be where they were.
     @Test func BROWSE_29_2_hidesAPhotoWhoseFolderHasOtherCapitals() async throws {
         try folder.image("Trip/b.png", .blue)

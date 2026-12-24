@@ -136,6 +136,91 @@ import Testing
         #expect(try #require(reason).contains(file.split(separator: "/")[1]))
     }
 
+    /// `b.png` has a tag that only the settings restrict, as after a library was made from a template, and `c.png` one that
+    /// the log restricts too.
+    private func addPrivatePhotos(to app: TestApp) async throws -> TestFolder {
+        let library = try TestFolder(named: "乙")
+        try library.image("a.png")
+        try library.image("b.png", .blue, bytes: 3000)
+        try library.image("c.png", .blue, bytes: 4000)
+        try library.makeLibrary(
+            tags: ["分級|限制級", "私人"], restricted: ["私人"], photos: ["b.png": ["分級|限制級"], "c.png": ["私人"]])
+        try library.write(jsonText(["restrictedTags": ["分級|限制級", "私人"]]), to: settingsFile)
+        try await app.add(library)
+        await app.perform(.hideRestricted)
+        try #require(app.photos == ["a.png"])
+        return library
+    }
+
+    /// Settings made from the log alone would look like the library's own: no device would name a missing file any more,
+    /// and `b.png` would show on each of them.
+    @Test(arguments: [Surroundings.Device.iPad, .mac])
+    func BROWSE_38_1_makesNoSettingsFromTheLog(device: Surroundings.Device) async throws {
+        let app = try TestApp(device)
+        let library = try await addPrivatePhotos(to: app)
+        let away = try TestFolder()
+        await app.model.finishWork()
+        try library.move(settingsFile, away: away)
+        await app.restart()
+
+        app.model.openWithoutFile()
+        await app.model.finishWork()
+        await app.refresh()
+
+        #expect(Set(app.photos) == ["a.png", "b.png"])
+        #expect(!library.has(settingsFile))
+        await app.restart()
+        #expect(app.photos.isEmpty)
+        #expect(app.model.canOpenWithoutFile)
+        try away.move(settingsFile, away: library)
+        await app.comeToFront()
+        #expect(app.photos == ["a.png"])
+    }
+
+    /// The way out where the settings are gone for good.
+    @Test func BROWSE_38_1_makesSettingsOnceAPersonSavesThem() async throws {
+        let library = try await addPrivatePhotos(to: app)
+        try library.remove(settingsFile)
+        await app.restart()
+        app.model.openWithoutFile()
+        await app.model.finishWork()
+
+        try await app.openSettings()
+        #expect(app.model.settings?.restrictedTags.map(\.tag) == ["私人"])
+        app.model.enterSettings { $0.folderRule = "{yyyy}" }
+        await app.saveSettings()
+
+        #expect(app.model.notice == nil)
+        let rules = try library.library(as: nil).rules
+        #expect(rules.folderRule == "{yyyy}" && rules.restrictedTags == ["私人"])
+        await app.restart()
+        #expect(Set(app.photos) == ["a.png", "b.png"])
+        #expect(!app.model.canOpenWithoutFile)
+    }
+
+    /// What the person agreed to is over once the file is there again.
+    @Test func BROWSE_38_1_missesAFileThatWasThereAgain() async throws {
+        let library = try await addPrivatePhotos(to: app)
+        let away = try TestFolder()
+        try library.move(settingsFile, away: away)
+        await app.restart()
+        app.model.openWithoutFile()
+        await app.model.finishWork()
+        try away.move(settingsFile, away: library)
+        await app.refresh()
+        #expect(app.photos == ["a.png"])
+        try await app.openSettings()
+        app.model.enterSettings { $0.folderRule = "{yyyy}" }
+        try library.move(settingsFile, away: away)
+        let files = library.allFiles
+
+        await app.saveSettings()
+
+        #expect(library.allFiles == files)
+        #expect(app.model.notice?.text.contains("settings.json") == true)
+        #expect(app.photos.isEmpty)
+    }
+
     @Test(arguments: [settingsFile, tagListFile], [true, false])
     func BROWSE_4_2_changesNothingWhereAFileGoesWhileTheSettingsAreOpen(
         file: String, comesBack: Bool
@@ -190,6 +275,42 @@ import Testing
         #expect(app.model.sortMenu.order == PhotoOrder(.filename, ascending: true))
         await app.restart()
         #expect(app.photos == ["旅行/a.png"])
+    }
+
+    /// The app opens a library anew where its folder is now.
+    @Test func BROWSE_38_1_missesAFileThatWasThereAgainAtANewPlace() async throws {
+        let library = try await addPrivatePhotos(to: app)
+        let away = try TestFolder()
+        try library.move(settingsFile, away: away)
+        await app.restart()
+        app.model.openWithoutFile()
+        await app.model.finishWork()
+        try away.move(settingsFile, away: library)
+        await app.refresh()
+        #expect(app.photos == ["a.png"])
+        let moved = try TestFolder(moving: library, to: "丙")
+        app.access.follow(library, to: moved)
+        try moved.move(settingsFile, away: away)
+
+        await app.comeToFront()
+
+        #expect(app.photos.isEmpty)
+        #expect(try #require(reason).contains("settings.json"))
+        #expect(!moved.has(settingsFile))
+    }
+
+    @Test func BROWSE_4_2_asksWhereTheLocatedFolderLacksAFile() async throws {
+        try await app.add(folder)
+        let moved = try TestFolder(moving: folder, to: "旅遊")
+        try moved.remove(settingsFile)
+        await app.restart()
+
+        app.model.locate(try app.entry("旅遊").id, at: moved.url)
+        await app.model.finishWork()
+
+        #expect(app.photos.isEmpty)
+        #expect(try #require(reason).contains("settings.json"))
+        #expect(app.model.canOpenWithoutFile)
     }
 
     @Test func BROWSE_4_2_leavesTheOtherLibrariesAlone() async throws {

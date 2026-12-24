@@ -13,6 +13,7 @@ public final class AppModel {
     public private(set) var libraries: [LibraryEntry] = []
     public private(set) var main = MainArea.noLibrary
     /// Whether the library that is `unavailable` lacks only one of its two files, so that a person can open it without.
+    /// Not where it is open and lost the file since.
     public private(set) var canOpenWithoutFile = false
     public private(set) var sidebar: [SidebarSection] = []
     /// The place that was chosen in the sidebar, and those that were opened from there, one after another. The last one
@@ -93,7 +94,8 @@ public final class AppModel {
     /// open, with its settings.
     public func tryAgain() {}
 
-    /// Opens the library that is `unavailable` without the file that it lacks, until it is opened the next time.
+    /// Opens the library that is `unavailable` without the file that it lacks, until that is there again or the library is
+    /// opened the next time (BROWSE-38.1).
     public func openWithoutFile() {}
 
     // MARK: Places

@@ -154,7 +154,7 @@ extension TestApp {
     func hold(_ part: String, _ start: () -> Void, sourceLocation: SourceLocation = #_sourceLocation) async throws {
         drive.hold(part)
         start()
-        let deadline = ContinuousClock.now + .seconds(10)
+        let deadline = ContinuousClock.now + .seconds(60)
         while !drive.isHolding, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))
         }

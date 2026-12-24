@@ -99,12 +99,14 @@ import Testing
         #expect(folder.contents == ["a.png"])
     }
 
-    /// The core reads nothing in a package, and a Mac asks a person before a program looks into a library of Photos.
-    @Test func BROWSE_1_2_looksForNoTagFileInAPackage() async throws {
+    /// The core reads nothing in a package, also in one that the system does not know (RECORDS-44.1), and a Mac asks a
+    /// person before a program looks into a library of Photos.
+    @Test(arguments: ["相片圖庫.photoslibrary", "目錄 Previews.LRDATA"])
+    func BROWSE_1_2_looksForNoTagFileInAPackage(package: String) async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "旅遊")
         try folder.image("a.png")
-        try folder.write(#"{"records": []}"#, to: "相片圖庫.photoslibrary/originals/_photocase.json")
+        try folder.write(#"{"records": []}"#, to: package + "/originals/_photocase.json")
 
         app.model.choose(folder.url)
         await app.model.finishWork()

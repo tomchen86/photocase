@@ -190,6 +190,39 @@ import Testing
         #expect(app.model.notice == nil)
     }
 
+    /// Nothing is left out there.
+    @Test func BROWSE_28_2_saysNothingWhereTheLibraryRestrictsNothing() async throws {
+        try folder.image("a.png")
+        try folder.makeLibrary()
+        try folder.write(exiftoolXMP(Carried(rating: "3")), to: "a.xmp")
+        app.drive.setNotDownloaded(["a.xmp"])
+        try await app.add(folder)
+
+        await app.perform(.hideRestricted)
+
+        #expect(app.photos == ["a.png"])
+        #expect(app.model.notice == nil)
+    }
+
+    /// The first one names the file with which a person can do something.
+    @Test func BROWSE_26_2_namesTheFileBeforeThePhotosThatAreLeftOut() async throws {
+        try folder.image("a.png")
+        try folder.image("旅行/b.png", .blue, bytes: 3000)
+        try folder.image("旅行/c.png", .blue, bytes: 4000)
+        try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
+        try folder.write(exiftoolXMP(Carried(rating: "3")), to: "旅行/c.xmp")
+        app.drive.setNotDownloaded(["旅行/c.xmp"])
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+        #expect(app.model.notice?.text.contains("先不顯示") == true)
+        try folder.write(#"{"records": ["#, to: "_photocase.json")
+
+        await app.refresh()
+
+        #expect(app.photos == ["旅行/b.png"])
+        #expect(app.model.notice?.text.contains("_photocase.json") == true)
+    }
+
     /// A tag file that cannot be read, and one that is not downloaded, in a folder whose photos are all hidden.
     @Test(arguments: [true, false])
     func BROWSE_28_2_namesNoHiddenFolderInAText(isDownloaded: Bool) async throws {
@@ -436,12 +469,33 @@ import Testing
         } else {
             Issue.record("the app shows \(app.model.main)")
         }
+        #expect(!app.model.canOpenWithoutFile)
         #expect(!log.screens.contains { $0.names("b.png") || $0.names("秘密") })
         #expect(!log.screens.contains { $0.main == .photos && $0.photos.isEmpty })
         #expect(folder.contents == files)
         for part in parts { try away.move(part, away: folder) }
         await app.refresh()
         #expect(app.photos == ["a.png"])
+    }
+
+    /// A Mac refreshes nothing when the switch is turned on (BROWSE-22.1).
+    @Test(arguments: [Surroundings.Device.iPad, .mac], ["_photocase", "every photo"])
+    func BROWSE_29_2_showsNothingWhereTheSwitchIsTurnedOnLater(
+        device: Surroundings.Device, gone: String
+    ) async throws {
+        let app = try TestApp(device)
+        try await addHiddenPhoto(to: app)
+        await app.perform(.hideRestricted)
+        let away = try TestFolder()
+        for part in gone == "every photo" ? ["a.png", "秘密"] : [gone] { try folder.move(part, away: away) }
+        await app.refresh()
+        #expect(app.photos.count == 2)
+
+        app.model.perform(.hideRestricted)
+
+        #expect(app.photos.isEmpty)
+        await app.model.finishWork()
+        #expect(app.photos.isEmpty)
     }
 
     @Test func BROWSE_29_2_showsNothingOnceAShareListsNothing() async throws {
