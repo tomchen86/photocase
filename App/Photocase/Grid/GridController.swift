@@ -66,7 +66,7 @@ import SwiftUI
         let isAsked = asked != nil && !isOtherSize && !isPinching
         if isElsewhere || isAsked || !view.isOnScreen { endZoom() }
         if isOtherSize, !isElsewhere, view.isOnScreen { hold(isPinching ? inView?.photo : asked) }
-        let kept = isElsewhere || zoom != nil ? nil : photosToKeep()
+        let kept = isElsewhere || zoom != nil ? nil : hasOtherPhotos && isAtTop ? [] : photosToKeep()
 
         var isMoved = false
         if hasOtherPhotos {
@@ -217,10 +217,10 @@ import SwiftUI
 
     /// Where the grid stands, for as long as nobody scrolls it. While a phone turns, the view has several sizes one after
     /// another, and the photo at the top must be the same through all of them.
-    private var rest: (photos: [KeptPhoto], isAtTop: Bool, top: CGFloat, viewport: CGSize)?
+    private var rest: (photos: [KeptPhoto], top: CGFloat, viewport: CGSize)?
 
     private func rest(on photo: KeptPhoto?) {
-        rest = ((photo.map { [$0] } ?? []) + visiblePhotos(), isAtTop, clearTop, view.viewport)
+        rest = ((photo.map { [$0] } ?? []) + visiblePhotos(), clearTop, view.viewport)
     }
 
     /// Where the bar at the top ends. It stays the same when the bar gets another height.
@@ -249,7 +249,10 @@ import SwiftUI
         guard grid != nil, zoom == nil else { return }
         if let rest, rest.viewport != view.viewport {
             self.rest = nil
-            if rest.isAtTop { scroll(to: range.lowerBound) } else { scroll(toKeep: rest.photos) }
+            guard rest.photos.isEmpty else { return scroll(toKeep: rest.photos) }
+            // At the very top, or among the folders above the photos. A photo that is seen only on the way is not kept.
+            scroll(to: rest.top - view.insets.top)
+            self.rest = ([], clearTop, view.viewport)
         } else if rest.map({ abs($0.top - clearTop) >= 1 }) ?? true {
             rest(on: nil)
         }
