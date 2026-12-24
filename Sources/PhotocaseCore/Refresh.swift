@@ -48,7 +48,6 @@ extension Library {
                     files.map { Thumbnails.name(of: PhotoPath(folder: folder, filename: $0.key), $0.value.stamp) }
                 })
         }
-        await thumbnails.removeOtherVersions(of: needed)
         return RefreshReport(list: PhotoList(list), upToDate: upToDate)
     }
 
