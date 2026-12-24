@@ -1818,7 +1818,7 @@ WHEN a library is brought up to date and a file fits the record at its place, bu
 
 ### Requirement: RECORDS-43.2 When the tag files are left as they are
 
-WHEN a library is brought up to date, and what this would change in the tag files is just what the core has changed in them twice already since it opened the library, or the drive cannot fetch one of the tag files that this would change, the core SHALL leave the tag files as they are, and SHALL take the records that it would have written for those of the photos, also in the photo list (PHOTOLIST-6.3).
+WHEN a library is brought up to date, and what this would change in the tag files is just what the core has changed in them twice already since it opened the library, or the drive cannot fetch one of the tag files that this would change, the core SHALL leave the tag files and their other versions (RECORDS-13.1) as they are, and SHALL take the records that it would have written for those of the photos, also in the photo list (PHOTOLIST-6.3).
 
 #### Scenario: a drive that brings another device's tag file each time
 
@@ -1831,3 +1831,9 @@ WHEN a library is brought up to date, and what this would change in the tag file
 - **WHEN** the core knows what the tag files of `旅行` and `京都` hold (LIBRARY-36.1), the tag `私人|日記` in the one and `地點|京都` in the other, the `iPhone`'s log then arrives with a change that gave each photo the other's tag, the tag file of `旅行` is not downloaded, the drive cannot fetch it, and the library is refreshed
 - **THEN** each photo has the other's tag in the photo list, and both tag files are as they were
 - **AND** once the drive can fetch the file and the library is brought up to date, the records have these tags
+
+#### Scenario: another version of a tag file that the drive cannot fetch
+
+- **WHEN** the core knows what the tag file of `京都` holds, a record with the tag `地點|京都`, the cloud drive keeps another version of it in which that record changed later and has the tag `私人|日記`, the file is not downloaded, the drive cannot fetch it, and the library is refreshed
+- **THEN** the photo has the tag `私人|日記` in the photo list, the tag file is as it was, and the cloud drive still keeps that version
+- **AND** once the drive can fetch the file and the library is brought up to date, the record has the tag `私人|日記`, and the cloud drive keeps no other version

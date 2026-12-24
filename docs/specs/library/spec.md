@@ -1319,7 +1319,7 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 
 ### Requirement: LIBRARY-36.1 A device knows what a file holds that has not changed since
 
-WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in the folder `library-files` there, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and the photo list that its last refresh gave (PHOTOLIST-37.2), and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
+WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in the folder `library-files` there, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and the photo list that its last refresh gave (PHOTOLIST-37.2), SHALL go on without what it cannot keep there, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
 
 #### Scenario: a phone without a network
 
@@ -1347,6 +1347,11 @@ WHERE the core opens a library with the folder of an install (RECORDS-17.1), the
 - **WHEN** an app has brought a library up to date, another program writes `私人|週記` in the place of `私人|日記` into a tag file, which has the same size and modification time after that and is downloaded, and the app opens the library again
 - **THEN** the record has the tag `私人|週記`
 
+#### Scenario: a device that is full
+
+- **WHEN** nothing can be written in the install's folder, and an app opens a library and refreshes it
+- **THEN** it has the list and the records of that library, and nothing is reported
+
 #### Scenario: a file that has to change
 
 - **WHEN** another program writes `地點|大阪` in the place of `地點|京都` into the record of `旅行/IMG_0003.jpg` in the same way, the tag file is not downloaded, the drive can fetch it, and `旅行/IMG_0001.jpg` gets the rating 4
@@ -1373,9 +1378,14 @@ WHEN a library is brought up to date, the core SHALL delete what the install's f
 - **THEN** no file in the install's folder holds `清水寺`
 - **AND** the app can still open the library and bring it up to date where the drive can fetch none of its files
 
+#### Scenario: a cache that a person deletes
+
+- **WHEN** an app has refreshed a library in which `大阪/IMG_0004.jpg` has no record, the folder `_photocase/cache` is deleted, and the app brings the library up to date
+- **THEN** no file in the install's folder names `IMG_0004.jpg`
+
 #### Scenario: a library that an app forgets
 
-- **WHEN** an app has opened two libraries and brought both up to date, and is asked to forget the first, whose folder is where it was, or was moved away since
+- **WHEN** an app has opened two libraries and refreshed both, and is asked to forget the first, whose folder is where it was, or was moved away since
 - **THEN** the first library's folder holds what it held, and once it is at its place, none of its files is known any more: where the drive cannot fetch its settings, the core reports them as not downloaded (LIBRARY-31.2)
 - **AND** the app can still open the second where the drive can fetch none of its files
 - **AND** once it is asked to forget both, the install's folder holds no file but those that it held at first

@@ -18,7 +18,7 @@ Three places were compared for what a device has read already:
 ## Decision
 
 - **A device keeps a copy of what the library's own small files held when it last read or wrote them**: the settings, the tag list, the photo list, the tag files, and the logs. The copies are in the install's own folder, in `library-files`, outside the library and every drive, and in no backup. The app and the tool say which folder that is when they open a library. Templates are not among them, since an update goes on without them.
-- **The copy counts only while the file is not downloaded and has the size and the time of the copy.** A file that is downloaded is read each time, so nothing changes on a device that has all of its files.
+- **The copy counts only while the file is not downloaded and has the size and the time of the copy.** A file that is downloaded is read each time, so nothing changes on a device that has all of its files. It rests on the drive: a file that is not downloaded has to have the size and the time of the newest version of which this device has heard. Where it still had those of an older one, the core would go by that one, as by a file that has not come yet (ADR-0011).
 - **Nothing is written from a copy.** Before the core changes a file, it has the drive fetch it and reads it again. A change that a person makes is refused where that fails, before anything is written. An update then leaves all tag files as they are, shows what it would have written, and writes it the next time (RECORDS-43.2). A refresh does the same with the photo list (PHOTOLIST-32.2): a photo that somebody deletes or adds without a network must not keep the app from showing the others.
 - **Nobody asks for a file in order to write it without a change to write.** A drive fetches a file before it lets anybody write it.
 - **A copy that is missing, damaged, or of another size or time is no copy.** The drive is asked for the file, as it was before this decision.
@@ -29,8 +29,8 @@ Three places were compared for what a device has read already:
 ## Consequences
 
 - A phone without a network opens a library that it had open before, hides what is private, and shows the rest. ADR-0010's "A device without a connection cannot refresh a library whose list it has not downloaded" holds only for a list that this device does not know.
-- A log that has come and that this device has never read still stops everything without a network. It can hold the change that hides a photo.
+- A small file that another device changed, and that this device has not read since, still stops everything without a network: a log, the settings, the tag list, a tag file, or the photo list. Each can hold what hides a photo.
 - A copy can be wrong where another program changes a file within two seconds and leaves its size as it was. It is used only while the file is not downloaded. A log grows with each line, so its copy is never wrong, and what the logs hold corrects the records and the restricted tags. What only that other program knows shows once the file is downloaded.
 - ADR-0003's "outside the library, the app keeps only its list of libraries and each device's display preferences" gets a third thing. Deleting it loses nothing. It holds the names of private tags and of photos, as the library's folder does.
-- The copies take as much space as the library's own files, some megabytes for tens of thousands of photos.
+- The copies take as much space as the library's own files, some tens of megabytes for tens of thousands of photos and as many logged changes.
 - A device that is the first to see thousands of photos with `.xmp` files has the drive fetch each of these files once, before it shows the first photo. Another device that has read them already saves it that, since the photos then have records.

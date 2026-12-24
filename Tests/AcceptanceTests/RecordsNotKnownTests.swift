@@ -392,6 +392,29 @@ import Testing
         #expect(after["a.png"]?.record == .values(RecordValues(tags: [Self.restricted])))
     }
 
+    @Test func PHOTOLIST_6_3_doesNotKnowTheRecordOfAnItemWhoseRawWaitsForAnXMPFile() async throws {
+        try folder.image("a.jpg")
+        var library = try folder.library()
+        try library.restrict([Self.restricted], at: at("08:00"))
+        try library.set("a.jpg", at: at("09:00")) { $0.rating = 4 }
+        try await library.refresh()
+        try folder.fixture("plain.jpg", to: "a.CR2")
+        try folder.write(lightroomXMP(Carried(hierarchical: [Self.restricted.text])), to: "a.xmp")
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(["a.xmp"])
+        try folder.setReadable("a.xmp", false)
+
+        let list = try await folder.refresh(in: drive).list
+        #expect(list["a.jpg"]?.record == .unreadable)
+        #expect(shown(list).isEmpty)
+
+        try folder.setReadable("a.xmp", true)
+        let after = try await folder.refresh(in: drive).list
+        #expect(after["a.jpg"]?.record == .values(RecordValues(rating: 4)))
+        #expect(after["a.jpg"]?.otherTags == [Self.restricted])
+        #expect(shown(after).isEmpty)
+    }
+
     @Test func PHOTOLIST_6_3_doesNotKnowTheRecordOfAPhotoWhoseXMPFileCannotBeRead() async throws {
         try folder.image("a.png")
         try folder.write(exiftoolXMP(Carried(rating: "3")), to: "a.xmp")

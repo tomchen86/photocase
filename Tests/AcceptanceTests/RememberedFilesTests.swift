@@ -191,6 +191,21 @@ import Testing
         #expect(watchers.map(\.isAsked) == [true, false, false])
     }
 
+    /// A device that throws files out is one that is full.
+    @Test func LIBRARY_36_1_goesOnWhereItCannotKeepAnything() async throws {
+        let path = install.url.path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path) }
+
+        var library = try open()
+        let report = try await library.refresh()
+
+        #expect(report.upToDate == UpToDateReport())
+        #expect(report.list[Self.photo.path]?.record == .values(RecordValues(tags: ["私人|日記"])))
+        #expect(library.rules.restrictedTags == ["私人"])
+        #expect(install.contents.isEmpty)
+    }
+
     @Test func LIBRARY_36_1_keepsThatWithTheInstallAndOutOfBackups() throws {
         let contents = folder.contents
         var library = try open()
@@ -207,13 +222,18 @@ import Testing
 
     // MARK: - What the photo list does not say
 
-    enum ListGoes: CaseIterable { case removed, writtenWithoutTheFolder, removedWithTheCache, writtenAnew }
+    enum ListGoes: CaseIterable {
+        case removed, writtenWithoutTheFolder, writtenWithACopy, writtenForAnotherFile, removedWithTheCache, writtenAnew
+    }
 
     /// Only the tag file says that this photo is private, and it is away. Another device, or a drive, has the list.
     @Test(arguments: ListGoes.allCases, [false, true])
     func PHOTOLIST_37_2_knowsWhichRecordsItsOwnLastRefreshHad(what: ListGoes, isRefreshedBetween: Bool) async throws {
         let photo = "大阪/IMG_0004.jpg", cache = "_photocase/cache"
-        try folder.photo(photo, bytes: 600)
+        for path in [photo] + (what == .writtenWithACopy ? ["備份/IMG_0004.jpg"] : []) {
+            try folder.photo(path, bytes: 600)
+            try folder.setModified(path, at("06:00"))
+        }
         try folder.writeTagFile(
             in: "大阪", [written("IMG_0004.jpg", size: 600, changed: at("08:45"), ["tags": ["私人"]])])
         var library = try open()
@@ -225,15 +245,16 @@ import Testing
         switch what {
         case .removed: try folder.remove(list)
         case .removedWithTheCache: try folder.remove(cache)
-        case .writtenWithoutTheFolder, .writtenAnew:
+        case .writtenWithoutTheFolder, .writtenWithACopy, .writtenForAnotherFile, .writtenAnew:
             let other = try folder.copyOfLibrary()
-            try other.remove(what == .writtenAnew ? cache : "大阪")
+            try other.remove(what == .writtenAnew || what == .writtenForAnotherFile ? cache : "大阪")
+            if what == .writtenForAnotherFile { try other.photo(photo, bytes: 700) }
             var phone = try other.library(as: iPhone)
             try await phone.refresh()
             try folder.write(try #require(other.text(list)), to: list)
         }
 
-        let isKnown = what == .removed || what == .writtenWithoutTheFolder
+        let isKnown = what != .removedWithTheCache && what != .writtenAnew
         library = try open()
         for _ in 1...2 {
             #expect(try await library.refresh().list[photo]?.record == (isKnown ? .unreadable : ItemRecord.none))
@@ -261,6 +282,22 @@ import Testing
         }
     }
 
+    /// Only a photo list names a photo without a record.
+    @Test func LIBRARY_37_1_deletesTheListOfItsLastRefreshWithTheCache() async throws {
+        try folder.photo("大阪/IMG_0004.jpg", bytes: 600)
+        var library = try open()
+        try await library.refresh()
+        func isNamed() -> Bool {
+            install.allFiles.contains { $0.value.range(of: Data("IMG_0004.jpg".utf8)) != nil }
+        }
+        try #require(isNamed())
+
+        try folder.remove("_photocase/cache")
+        try library.bringUpToDate()
+
+        #expect(!isNamed())
+    }
+
     @Test(arguments: [false, true])
     func LIBRARY_37_1_forgetsALibrary(isMovedAway: Bool) async throws {
         _ = try Device.ofInstall(keptIn: install.url, name: "MacBook Air")
@@ -271,7 +308,7 @@ import Testing
         }
         for open in [open, openOther] {
             var library = try open()
-            try library.bringUpToDate()
+            try await library.refresh()
         }
         let files = folder.allFiles
         let away = folder.url.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
@@ -404,6 +441,28 @@ import Testing
         try library.bringUpToDate()
         #expect(try library.values(of: Self.photo) == RecordValues(tags: ["地點|京都"], rating: 5))
         #expect(try library.values(of: Self.otherPhoto)?.tags == ["私人|日記"])
+    }
+
+    /// Only that version says that the photo is private, and no log does.
+    @Test func RECORDS_43_2_keepsTheOtherVersionOfATagFileThatItLeaves() async throws {
+        var library = try open()
+        try await library.refresh()
+        let file = "京都/_photocase.json"
+        let text = try #require(folder.text(file))
+        let later = written("IMG_0002.jpg", size: 800, changed: at("09:00"), ["tags": ["私人|日記"]])
+        drive.keep(jsonText(["records": [later]]), asVersion: "v1", of: file)
+
+        try await without([file]) {
+            library = try open()
+            let list = try await library.refresh().list
+            #expect(list[Self.otherPhoto.path]?.record == .values(RecordValues(tags: ["私人|日記"])))
+        }
+        #expect(folder.text(file) == text)
+        #expect(drive.versions(of: file) == ["v1"])
+
+        try library.bringUpToDate()
+        #expect(try library.values(of: Self.otherPhoto)?.tags == ["私人|日記"])
+        #expect(drive.versions(of: file).isEmpty)
     }
 }
 
