@@ -153,7 +153,9 @@
                     let isRelevant = paths.contains { path in
                         // A path that is not under the folder as it is written here: better a refresh too many.
                         guard path.hasPrefix(root) else { return true }
-                        return FolderChanges.matters(String(path.dropFirst(root.count).drop { $0 == "/" }))
+                        let inside = String(path.dropFirst(root.count).drop { $0 == "/" })
+                        return FolderChanges.matters(inside)
+                            && !Package.holds(inside, in: URL(fileURLWithPath: root))
                     }
                     if isRelevant { latest.note() }
                 }

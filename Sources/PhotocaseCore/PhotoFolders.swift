@@ -18,6 +18,36 @@ extension PhotoPath {
     var isValid: Bool { Self.isFolder(folder) && Self.isFilename(filename) }
 }
 
+/// Folders that the system shows as one file, such as a library of Photos. What they hold is their program's own affair
+/// (RECORDS-44.1).
+enum Package {
+    /// Those that hold photos of another program are packages also on a device whose system does not know them.
+    private static let endings: Set<String> = [
+        "photoslibrary", "photolibrary", "migratedphotolibrary", "aplibrary", "migratedaplibrary", "lrlibrary",
+        "lrdata", "cocatalog", "imovielibrary", "fcpbundle",
+    ]
+
+    /// Whether a folder is a package.
+    static func isPackage(_ folder: URL) -> Bool {
+        endings.contains(folder.pathExtension.lowercased())
+            || (try? folder.resourceValues(forKeys: [.isPackageKey]).isPackage) == true
+    }
+
+    /// Whether a path from a folder is that of a package, or of something in one.
+    static func holds(_ path: String, in folder: URL) -> Bool {
+        var url = folder
+        let names = path.split(separator: "/")
+        return names.indices.contains { index in
+            url.appendPathComponent(String(names[index]))
+            // The last name can be a file's.
+            let isFolder =
+                index < names.count - 1
+                || (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+            return isFolder && isPackage(url)
+        }
+    }
+}
+
 extension Library {
     /// The record of a photo as its folder's tag file holds it now, or nil when the photo has none.
     public func record(of photo: PhotoPath) throws -> Record? {
@@ -37,6 +67,7 @@ extension Library {
     // A case-insensitive volume may otherwise find the tag file of a differently named folder.
     private func hasFolder(_ path: String) throws -> Bool {
         if path.isEmpty { return true }
+        guard !Package.holds(path, in: folder) else { return false }
         _ = try metadataURL(path)
         var parent = folder
         for component in path.split(separator: "/") {
@@ -155,7 +186,7 @@ extension PhotoFolders {
                 guard info.isSymbolicLink != true else { continue }
                 if info.isDirectory == true {
                     // The library's own folder, or that of a library inside it.
-                    guard !Library.isOwnFolder(name) else { continue }
+                    guard !Library.isOwnFolder(name), !Package.isPackage(file) else { continue }
                     pending.append(PhotoPath(folder: path, filename: name).path)
                 } else if info.isRegularFile == true, let stamp = FileStamp(info) {
                     self.files[path, default: [:]][name] = stamp
