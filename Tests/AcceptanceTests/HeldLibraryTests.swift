@@ -352,7 +352,7 @@ import Testing
         log.screens.contains { $0.names("b.png") || $0.names("秘密") || $0.count == 2 }
     }
 
-    @Test func BROWSE_29_1_showsNothingBeforeTheLibraryIsUpToDate() async throws {
+    @Test func BROWSE_29_2_showsNothingBeforeTheLibraryIsUpToDate() async throws {
         try await addHiddenPhoto()
         await app.perform(.hideRestricted)
         #expect(app.photos == ["a.png"])
@@ -377,7 +377,7 @@ import Testing
         #expect(!showsTheHiddenPhoto(log))
     }
 
-    @Test func BROWSE_29_1_showsNothingWhenTheSwitchIsTurnedOnBeforeTheLibraryIsUpToDate() async throws {
+    @Test func BROWSE_29_2_showsNothingWhenTheSwitchIsTurnedOnBeforeTheLibraryIsUpToDate() async throws {
         try await addHiddenPhoto()
 
         try await app.hold(duringTheUpdate) { app.startAgain() }
@@ -390,6 +390,66 @@ import Testing
 
         #expect(app.photos == ["a.png"])
         #expect(!showsTheHiddenPhoto(log))
+    }
+
+    // MARK: - Settings that go while the app is at work
+
+    /// `a.png` without a tag and `秘密/b.png` with one that only the settings restrict, as after a library was made from a
+    /// template. The app hides restricted photos.
+    private func addPhotoThatOnlyTheSettingsHide() async throws {
+        try folder.image("a.png")
+        try folder.image("秘密/b.png", .blue, bytes: 3000)
+        try folder.makeLibrary(tags: ["分級|限制級"], photos: ["秘密/b.png": ["分級|限制級"]])
+        try folder.write(#"{"restrictedTags": ["分級|限制級"]}"#, to: settingsFile)
+        try await add(folder)
+        await app.perform(.hideRestricted)
+        try #require(app.photos == ["a.png"])
+    }
+
+    /// Does something for which the app reads the settings, and moves them away once it waits for them.
+    private func moveSettings(away: TestFolder, during start: () -> Void) async throws {
+        let held = await HeldFile(folder.url.appendingPathComponent(settingsFile))
+        defer { held.letGo() }
+        start()
+        try await Task.sleep(for: .milliseconds(500))
+        try folder.move(settingsFile, away: away)
+        held.letGo()
+        await app.model.finishWork()
+    }
+
+    @Test func BROWSE_4_2_makesNoSettingsWhereTheyGoDuringASave() async throws {
+        try await addPhotoThatOnlyTheSettingsHide()
+        try await app.openSettings()
+        app.model.enterSettings { $0.folderRule = "{yyyy}" }
+        let away = try TestFolder()
+
+        try await moveSettings(away: away) { app.model.saveSettings() }
+
+        #expect(!folder.has(settingsFile))
+        #expect(app.model.notice?.text.contains("settings.json") == true)
+        try away.move(settingsFile, away: folder)
+        app.model.tryAgain()
+        await app.model.finishWork()
+        let rules = try folder.library(as: nil).rules
+        #expect(rules.folderRule == "{yyyy}" && rules.restrictedTags == ["分級|限制級"])
+        #expect(app.photos == ["a.png"])
+    }
+
+    @Test func BROWSE_29_2_showsNothingWhereTheSettingsGoWhileTheLibraryIsOpened() async throws {
+        try await addPhotoThatOnlyTheSettingsHide()
+        let away = try TestFolder()
+        app.startAgain()
+        await app.model.finishWork()
+        var log: ScreenLog?
+
+        try await moveSettings(away: away) {
+            app.startAgain()
+            log = ScreenLog(app.model)
+        }
+
+        #expect(app.photos.isEmpty)
+        #expect(log.map(showsTheHiddenPhoto) == false)
+        #expect(!folder.has(settingsFile))
     }
 
     // MARK: - A save that fails

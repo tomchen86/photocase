@@ -15,7 +15,7 @@ import Testing
 
     // MARK: - The switch
 
-    @Test func BROWSE_28_1_countsAndNamesNothingThatIsHidden() async throws {
+    @Test func BROWSE_28_2_countsAndNamesNothingThatIsHidden() async throws {
         try folder.photo("a.png", taken: "2026:01:01 10:00:00")
         try folder.photo("旅行/b.png", taken: "2025:01:01 10:00:00")
         try folder.photo("秘密/c.png", taken: "2024:01:01 10:00:00")
@@ -52,7 +52,7 @@ import Testing
         #expect(outline(app.model.allTags) == outline(before.3))
     }
 
-    @Test func BROWSE_28_1_showsNoHiddenPhotoAsACover() async throws {
+    @Test func BROWSE_28_2_showsNoHiddenPhotoAsACover() async throws {
         try folder.photo("相簿/旅行/b.png", taken: "2025:01:01 10:00:00")
         try folder.photo("相簿/旅行/d.png", taken: "2023:01:01 10:00:00")
         try folder.photo("相簿/秘密/c.png", taken: "2024:01:01 10:00:00")
@@ -70,7 +70,7 @@ import Testing
         #expect(!Screen(app.model).names("b.png"))
     }
 
-    @Test func BROWSE_28_1_leavesAPlaceThatIsHidden() async throws {
+    @Test func BROWSE_28_2_leavesAPlaceThatIsHidden() async throws {
         try folder.image("a.png")
         try folder.image("秘密/b.png")
         try folder.makeLibrary(
@@ -89,7 +89,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_28_1_hidesAPhotoWhoseTagsAreNotKnown() async throws {
+    @Test func BROWSE_28_2_hidesAPhotoWhoseTagsAreNotKnown() async throws {
         try folder.image("a.png")
         try folder.image("旅行/b.png")
         try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
@@ -103,7 +103,7 @@ import Testing
         #expect(app.lines(.folders).isEmpty)
     }
 
-    @Test func BROWSE_28_1_hidesAtTheMomentOfTheSwitch() async throws {
+    @Test func BROWSE_28_2_hidesAtTheMomentOfTheSwitch() async throws {
         try folder.image("a.png")
         try folder.image("秘密/b.png")
         try folder.makeLibrary(
@@ -118,7 +118,7 @@ import Testing
         #expect(!Screen(app.model).names("秘密"))
     }
 
-    @Test func BROWSE_28_1_goesBackToNoHiddenPlace() async throws {
+    @Test func BROWSE_28_2_goesBackToNoHiddenPlace() async throws {
         try folder.image("旅行/a.png")
         try folder.image("旅行/秘密/b.png")
         try folder.makeLibrary(
@@ -136,7 +136,7 @@ import Testing
     }
 
     /// While a finger swipes back, the place below is on the screen too.
-    @Test func BROWSE_28_1_hidesInThePlacesOnTheWayBackToo() async throws {
+    @Test func BROWSE_28_2_hidesInThePlacesOnTheWayBackToo() async throws {
         try folder.image("a.png")
         try folder.image("旅行/b.png")
         try folder.image("旅行/京都/c.png")
@@ -156,11 +156,79 @@ import Testing
         #expect(!Screen(app.model).names("b.png"))
     }
 
+    enum NotKnown: CaseIterable {
+        case sidecarNotDownloaded, recordGone
+    }
+
+    @Test(arguments: NotKnown.allCases)
+    func BROWSE_28_2_saysThatPhotosAreNotShownWhoseRecordIsNotKnown(why: NotKnown) async throws {
+        try folder.image("a.png")
+        let size = try folder.image("旅行/b.png", .blue, bytes: 3000)
+        try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
+        if why == .recordGone {
+            try folder.writeTagFile(in: "旅行", [written("b.png", size: size, changed: at("09:00"), ["rating": 3])])
+        }
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+        #expect(Set(app.photos) == ["a.png", "旅行/b.png"])
+        #expect(app.model.notice == nil)
+
+        switch why {
+        case .sidecarNotDownloaded:
+            try folder.write(exiftoolXMP(Carried(rating: "3")), to: "旅行/b.xmp")
+            app.drive.setNotDownloaded(["旅行/b.xmp"])
+        case .recordGone: try folder.remove("旅行/_photocase.json")
+        }
+        await app.refresh()
+
+        #expect(app.photos == ["a.png"])
+        let text = try #require(app.model.notice?.text)
+        #expect(text.contains("先不顯示") && text.contains("隱藏私密照片"))
+        #expect(!text.contains("旅行") && !text.contains("b.png"))
+        await app.perform(.hideRestricted)
+        #expect(Set(app.photos) == ["a.png", "旅行/b.png"])
+        #expect(app.model.notice == nil)
+    }
+
+    /// Nothing is left out there.
+    @Test func BROWSE_28_2_saysNothingWhereTheLibraryRestrictsNothing() async throws {
+        try folder.image("a.png")
+        try folder.makeLibrary()
+        try folder.write(exiftoolXMP(Carried(rating: "3")), to: "a.xmp")
+        app.drive.setNotDownloaded(["a.xmp"])
+        try await app.add(folder)
+
+        await app.perform(.hideRestricted)
+
+        #expect(app.photos == ["a.png"])
+        #expect(app.model.notice == nil)
+    }
+
+    /// The first one names the file with which a person can do something.
+    @Test func BROWSE_26_2_namesTheFileBeforeThePhotosThatAreLeftOut() async throws {
+        try folder.image("a.png")
+        try folder.image("旅行/b.png", .blue, bytes: 3000)
+        try folder.image("旅行/c.png", .blue, bytes: 4000)
+        try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
+        try folder.write(exiftoolXMP(Carried(rating: "3")), to: "旅行/c.xmp")
+        app.drive.setNotDownloaded(["旅行/c.xmp"])
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+        #expect(app.model.notice?.text.contains("先不顯示") == true)
+        try folder.write(#"{"records": ["#, to: "_photocase.json")
+
+        await app.refresh()
+
+        #expect(app.photos == ["旅行/b.png"])
+        #expect(app.model.notice?.text.contains("_photocase.json") == true)
+    }
+
     /// A tag file that cannot be read, and one that is not downloaded, in a folder whose photos are all hidden.
     @Test(arguments: [true, false])
-    func BROWSE_28_1_namesNoHiddenFolderInAText(isDownloaded: Bool) async throws {
+    func BROWSE_28_2_namesNoHiddenFolderInAText(isDownloaded: Bool) async throws {
         try folder.image("a.png")
-        try folder.image("秘密/b.png")
+        // Of another size than `a.png`, or that one gets the record while nobody can tell where this one is.
+        try folder.image("秘密/b.png", bytes: 3000)
         try folder.makeLibrary(
             tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["秘密/b.png": ["分級|限制級"]])
         try await app.add(folder)
@@ -181,7 +249,7 @@ import Testing
             #expect(app.model.notice?.text.isEmpty == false)
             #expect(app.photos == ["a.png"])
         } else if case .unavailable = app.model.main {
-            // The library cannot be brought up to date (BROWSE-29.1).
+            // The library cannot be brought up to date (BROWSE-29.2).
         } else {
             Issue.record("the app shows \(app.model.main)")
         }
@@ -192,7 +260,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_28_1_saysThatWhatHasJustArrivedCanShow() {
+    @Test func BROWSE_28_2_saysThatWhatHasJustArrivedCanShow() {
         #expect(app.model.state(of: .hideRestricted).help.contains("可能會短暫出現"))
     }
 
@@ -243,7 +311,7 @@ import Testing
 
     /// The update has run, and the list cannot be written: the library's files restrict what the app does not know of.
     @Test(arguments: [Surroundings.Device.iPad, .mac], [true, false])
-    func BROWSE_26_1_hidesWhatTheFilesRestrictWhenARefreshFails(
+    func BROWSE_26_2_hidesWhatTheFilesRestrictWhenARefreshFails(
         device: Surroundings.Device, hidesBefore: Bool
     ) async throws {
         let app = try TestApp(device)
@@ -280,21 +348,26 @@ import Testing
 
     enum Before: CaseIterable {
         case nothing, restrictedElsewhere, taggedElsewhere, renamedElsewhere, oneOfTwoFiles, taggedAndRenamed
+        case sidecarNotDownloaded, recordGone
     }
 
     @Test(arguments: Before.allCases)
-    func BROWSE_29_1_showsAHiddenPhotoAtNoMoment(before: Before) async throws {
+    func BROWSE_29_2_showsAHiddenPhotoAtNoMoment(before: Before) async throws {
         let restricted: TagPath = "分級|限制級"
         try folder.image("a.png")
-        let size = try folder.image("秘密/b.png", .blue, bytes: 3000)
+        let size = try folder.image("秘密/b.png", .blue, bytes: 3000, modified: at("07:00"))
         let tags: [TagPath] =
             switch before {
             case .nothing, .renamedElsewhere, .oneOfTwoFiles: [restricted]
             case .restrictedElsewhere: ["地點|京都"]
-            case .taggedElsewhere, .taggedAndRenamed: []
+            case .taggedElsewhere, .taggedAndRenamed, .sidecarNotDownloaded, .recordGone: []
             }
         try folder.makeLibrary(
             tags: [restricted, "地點|京都"], restricted: [restricted], photos: ["秘密/b.png": tags])
+        if before == .recordGone {
+            try folder.writeTagFile(
+                in: "秘密", [written("b.png", size: size, changed: at("09:00"), ["tags": ["地點|京都"]])])
+        }
         try await app.add(folder)
         await app.perform(.hideRestricted)
         #expect(app.photos.contains("a.png"))
@@ -319,12 +392,17 @@ import Testing
             try library.restrict(["分級|R18"], at: at("09:10"))
         case .oneOfTwoFiles:
             try folder.move("秘密/b.png", to: "秘密/c.png")
-            try folder.image("秘密/d.png", .red, bytes: 3000)
+            try folder.image("秘密/d.png", .red, bytes: 3000, modified: at("07:00"))
         case .taggedAndRenamed:
             // The record goes with the file, and the last list still has the old name, with its thumbnail.
             try folder.writeTagFile(
                 in: "秘密", [written("b.png", size: size, changed: at("09:00"), ["tags": [restricted.text]])])
             try folder.move("秘密/b.png", to: "秘密/c.png")
+        case .sidecarNotDownloaded:
+            try folder.write(exiftoolXMP(Carried(hierarchical: [restricted.text])), to: "秘密/b.xmp")
+            app.drive.setNotDownloaded(["秘密/b.xmp"])
+        case .recordGone:
+            try folder.remove("秘密/_photocase.json")
         }
         app.startAgain()
         let log = ScreenLog(app.model)
@@ -335,7 +413,7 @@ import Testing
         #expect(!log.screens.contains { $0.names("秘密") || ($0.count ?? 0) > 1 })
     }
 
-    @Test func BROWSE_29_1_showsNothingOfALibraryThatCannotBeBroughtUpToDate() async throws {
+    @Test func BROWSE_29_2_showsNothingOfALibraryThatCannotBeBroughtUpToDate() async throws {
         try folder.image("a.png")
         try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
         try await app.add(folder)
@@ -369,9 +447,109 @@ import Testing
         #expect(app.photos == ["a.png"])
     }
 
+    /// The core refuses to bring such a library up to date, so nobody can tell what other devices have restricted.
+    @Test(arguments: [Surroundings.Device.iPad, .mac], ["_photocase", settingsFile, tagListFile, "every photo"])
+    func BROWSE_29_2_showsNothingOnceTheLibrarysFilesOrPhotosAreGone(
+        device: Surroundings.Device, gone: String
+    ) async throws {
+        let app = try TestApp(device)
+        try await addHiddenPhoto(to: app)
+        let away = try TestFolder()
+        let parts = gone == "every photo" ? ["a.png", "秘密/b.png"] : [gone]
+        for part in parts { try folder.move(part, away: away) }
+        let files = folder.contents
+        let log = ScreenLog(app.model)
+
+        await app.refresh()
+
+        #expect(app.photos.isEmpty)
+        if case .unavailable(let text) = app.model.main {
+            #expect(text.contains("旅遊") && text.contains("隱藏私密照片"))
+            #expect(text.contains(gone == "every photo" ? "找不到" : gone.split(separator: "/").last ?? ""))
+        } else {
+            Issue.record("the app shows \(app.model.main)")
+        }
+        #expect(!app.model.canOpenWithoutFile)
+        #expect(!log.screens.contains { $0.names("b.png") || $0.names("秘密") })
+        #expect(!log.screens.contains { $0.main == .photos && $0.photos.isEmpty })
+        #expect(folder.contents == files)
+        for part in parts { try away.move(part, away: folder) }
+        await app.refresh()
+        #expect(app.photos == ["a.png"])
+    }
+
+    /// A Mac refreshes nothing when the switch is turned on (BROWSE-22.1).
+    @Test(arguments: [Surroundings.Device.iPad, .mac], ["_photocase", "every photo"])
+    func BROWSE_29_2_showsNothingWhereTheSwitchIsTurnedOnLater(
+        device: Surroundings.Device, gone: String
+    ) async throws {
+        let app = try TestApp(device)
+        try await addHiddenPhoto(to: app)
+        await app.perform(.hideRestricted)
+        let away = try TestFolder()
+        for part in gone == "every photo" ? ["a.png", "秘密"] : [gone] { try folder.move(part, away: away) }
+        await app.refresh()
+        #expect(app.photos.count == 2)
+
+        app.model.perform(.hideRestricted)
+
+        #expect(app.photos.isEmpty)
+        await app.model.finishWork()
+        #expect(app.photos.isEmpty)
+    }
+
+    @Test func BROWSE_29_2_showsNothingOnceAShareListsNothing() async throws {
+        try await addHiddenPhoto(to: app)
+        app.access.share(folder)
+        let away = try TestFolder()
+        let parts = ["_photocase", "_photocase.json", "a.png", "秘密"]
+        for part in parts { try folder.move(part, away: away) }
+
+        await app.refresh()
+
+        #expect(app.photos.isEmpty)
+        switch app.model.main {
+        case .reading(let text), .unavailable(let text):
+            #expect(text.contains("旅遊") && text.contains("隱藏私密照片"))
+        default: Issue.record("the app shows \(app.model.main)")
+        }
+        #expect(folder.contents.isEmpty)
+        for part in parts { try away.move(part, away: folder) }
+        #expect(try await app.wait { app.photos == ["a.png"] })
+    }
+
+    @Test func BROWSE_29_2_showsNothingAtTheStartWhereThePhotosAreGone() async throws {
+        try await addHiddenPhoto(to: app)
+        await app.model.finishWork()
+        let away = try TestFolder()
+        for part in ["a.png", "秘密"] { try folder.move(part, away: away) }
+
+        app.startAgain()
+        let log = ScreenLog(app.model)
+        await app.model.finishWork()
+
+        if case .unavailable(let text) = app.model.main {
+            #expect(text.contains("找不到") && text.contains("隱藏私密照片"))
+        } else {
+            Issue.record("the app shows \(app.model.main)")
+        }
+        #expect(!log.screens.contains { $0.names("a.png") || $0.names("b.png") || $0.main == .photos })
+    }
+
+    /// `a.png` without a tag and `秘密/b.png` with a restricted one, in the app, which hides restricted photos.
+    private func addHiddenPhoto(to app: TestApp) async throws {
+        try folder.image("a.png")
+        try folder.image("秘密/b.png", .blue, bytes: 3000)
+        try folder.makeLibrary(
+            tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["秘密/b.png": ["分級|限制級"]])
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+        try #require(app.photos == ["a.png"])
+    }
+
     /// The log can restrict any tag, also in a library that was brought up to date before.
     @Test(arguments: [Surroundings.Device.iPad, .mac], [true, false])
-    func BROWSE_29_1_showsNothingOnceALogArrivesThatIsNotDownloaded(
+    func BROWSE_29_2_showsNothingOnceALogArrivesThatIsNotDownloaded(
         device: Surroundings.Device, hidesBefore: Bool
     ) async throws {
         let app = try TestApp(device)
@@ -415,7 +593,7 @@ import Testing
         #expect(app.photos == ["a.png"])
     }
 
-    @Test func BROWSE_29_1_hidesWhatAnotherLibraryRestricts() async throws {
+    @Test func BROWSE_29_2_hidesWhatAnotherLibraryRestricts() async throws {
         try folder.image("a.png")
         try folder.makeLibrary(tags: ["地點|京都"], photos: ["a.png": ["地點|京都"]])
         let other = try TestFolder(named: "乙")

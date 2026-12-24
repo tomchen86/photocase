@@ -6,7 +6,7 @@ What a person sees and does when they look through their libraries with the app:
 
 A place is what the main part of the window shows the photos of: All Photos, Unfiled, Untagged, a category or a tag, or a folder; All Tags is one too, and shows a list. Unfiled and Untagged are those of PHOTOLIST-27.1. The photos of a category are those that have a tag inside it at any depth.
 
-A photo here is an item of the photo list, so a video is one too. The shown photos are all photos, or, while restricted photos are hidden, those that are not hidden (BROWSE-28.1, BROWSE-29.1). Every number, section, cover, and place in the app is that of the shown photos, except in the settings of a library, which name every tag and count all photos.
+A photo here is an item of the photo list, so a video is one too. The shown photos are all photos, or, while restricted photos are hidden, those that are not hidden (BROWSE-28.2, BROWSE-29.2). Every number, section, cover, and place in the app is that of the shown photos, except in the settings of a library, which name every tag and count all photos.
 
 The app refreshes a library as the core does (`docs/specs/photo-list/spec.md`), and saves its settings through the core (`docs/specs/library/spec.md`). The network shares are the folders that the system says are on another computer.
 
@@ -14,9 +14,9 @@ Texts on the screen are in Traditional Chinese, as they stand here in code marks
 
 ## Requirements
 
-### Requirement: BROWSE-1.1 A chosen folder becomes a library once the person agrees
+### Requirement: BROWSE-1.2 A chosen folder becomes a library once the person agrees
 
-WHEN a person chooses a folder, the app SHALL add it to its list of libraries, once, SHALL open it, and SHALL show its photos without any other tool having run, except that where the folder has neither settings nor a tag list, it SHALL first ask, with the name of the folder, that a folder `_photocase` is made in it, that tags are written in files `_photocase.json` beside the photos, and that the photos stay as they are, and, where it holds a folder `_photocase` or, at any depth, a tag file, that it `可能是還沒同步完的照片庫`, SHALL write nothing and list nothing before the person agrees, and SHALL then create the library from the built-in template `生活照片` (LIBRARY-9.2), or, where it cannot, say so and list nothing.
+WHEN a person chooses a folder, the app SHALL add it to its list of libraries, once, SHALL open it, and SHALL show its photos without any other tool having run, except that BROWSE-4.2 holds where the folder has only settings or only a tag list, and that where it has neither, it SHALL first ask, with the name of the folder, that a folder `_photocase` is made in it, that tags are written in files `_photocase.json` beside the photos, and that the photos stay as they are, and, where it holds a folder `_photocase` or, at any depth but in no package (RECORDS-44.1), a tag file, that it `可能是還沒同步完的照片庫`, SHALL write nothing and list nothing before the person agrees, and SHALL then create the library from the built-in template `生活照片` (LIBRARY-9.2), or, where it cannot, say so and list nothing.
 
 #### Scenario: the first library
 
@@ -27,7 +27,7 @@ WHEN a person chooses a folder, the app SHALL add it to its list of libraries, o
 #### Scenario: a library that has not arrived yet
 
 - **WHEN** a folder is chosen that holds `a.png` and an empty folder `_photocase`, or `旅行/a.png` and `旅行/_photocase.json`, and neither settings nor a tag list
-- **THEN** the text of the question has `可能是還沒同步完的照片庫`, which it does not have for the folder of the first scenario
+- **THEN** the text of the question has `可能是還沒同步完的照片庫`, which it does not have for the folder of the first scenario, nor where the only tag file is in `相片圖庫.photoslibrary` or in `目錄 Previews.LRDATA`
 
 #### Scenario: the person does not agree
 
@@ -41,8 +41,9 @@ WHEN a person chooses a folder, the app SHALL add it to its list of libraries, o
 
 #### Scenario: a folder that is a library
 
-- **WHEN** a folder with only `_photocase/settings.json`, or only `_photocase/tag-list.json`, and a photo is chosen
+- **WHEN** a folder with `_photocase/settings.json`, `_photocase/tag-list.json`, and a photo is chosen
 - **THEN** the app shows the photo without asking, and neither file has changed
+- **AND** where the folder has only one of the two files, the app names the other one, and shows the photo once the person opens the library without it
 
 #### Scenario: a folder that is in the list
 
@@ -98,9 +99,9 @@ The app SHALL keep outside the libraries, in its own folder on the device, only 
 - **WHEN** a library holds `旅行/IMG_4711.png` with the title `清水寺` and the tag `地點|京都`, the folder `旅行`, the tag, and the photo are pressed, and the settings are saved
 - **THEN** no file in the app's own folder holds `IMG_4711`, `清水寺`, `京都`, or `旅行`, and the file `device-id` there has the name of the folder that the library has for the device's log
 
-### Requirement: BROWSE-4.1 A library that cannot be opened stays in the list
+### Requirement: BROWSE-4.2 A library that cannot be opened stays in the list
 
-IF the app cannot find or open the folder of a library, finds neither settings nor a tag list in it, or cannot read one of the library's own files that it needs, THEN the app SHALL say so with the name of the library and what is wrong, SHALL write nothing there, SHALL try again by itself WHEN the app comes to the front, SHALL offer to try again, to locate the folder, and to remove the library from the list, SHALL keep the library in the list, marked, with its preferences, until a person removes it, and SHALL open the folder that a person locates in the place of the one that is gone, where that folder has settings or a tag list, and otherwise say that it is no library.
+IF the app cannot find or open the folder of a library, does not find both settings and a tag list in it, or cannot read one of the library's own files that it needs, THEN the app SHALL say so with the name of the library and what is wrong, SHALL write nothing there, SHALL try again by itself WHEN the app comes to the front, SHALL offer to try again, to locate the folder, to remove the library from the list, and, where only one of the two files is missing from a library that is not open, to open it without that file (BROWSE-38.1), saying that restricted photos can then show, SHALL keep the library in the list, marked, with its preferences, until a person removes it, and SHALL take the folder that a person locates in the place of the one that is gone, where that folder has settings or a tag list, and otherwise say that it is no library.
 
 #### Scenario: what is wrong
 
@@ -111,8 +112,24 @@ IF the app cannot find or open the folder of a library, finds neither settings n
 |---|---|
 | the folder is gone | `旅遊`, `找不到` |
 | the folder is there without `_photocase`, as when its drive has not listed everything yet | `旅遊`, `_photocase` |
+| only `_photocase/settings.json`, or only `_photocase/tag-list.json`, is not there | `旅遊`, the name of that file, `私密照片可能會出現` |
 | `_photocase/settings.json` is `{"folderRule": ` | `旅遊`, `settings.json` |
 | `_photocase/tag-list.json` is not downloaded and cannot be fetched | `旅遊`, `tag-list.json`, `還沒下載` |
+
+#### Scenario: a library is opened without one of the two files
+
+- **WHEN** only `_photocase/settings.json`, or only `_photocase/tag-list.json`, of the library `旅遊` is not there, the app is started, and the person opens the library without that file
+- **THEN** the app shows its photos, also while restricted photos are hidden, the library is not marked, and the file has not been made
+- **AND** the app names the file again when it is started once more
+- **AND** where neither file is there, the app does not offer this
+
+#### Scenario: one of the two files goes while the settings are open
+
+- **WHEN** the settings of a library that restricts `分級|限制級` are open, `_photocase/settings.json`, or `_photocase/tag-list.json`, is moved away, and another folder rule is saved
+- **THEN** the app says that this was not finished, and names the file, and the folder holds what it held
+- **AND** once the settings are closed, they do not open again, and the app names the file
+- **AND** where the file is back instead, and the person tries again, the settings hold the new folder rule and the restricted tag
+- **AND** it is the same where `_photocase/settings.json` is moved away only once the save has begun and waits for this file
 
 #### Scenario: a drive that is plugged in again
 
@@ -124,15 +141,32 @@ IF the app cannot find or open the folder of a library, finds neither settings n
 - **WHEN** the library `旅遊`, sorted by filename, was moved to another place that the system cannot tell, and the person locates it there
 - **THEN** the app shows its photos by filename, and the list has it once, not marked
 - **AND** where the person locates the folder `照片` instead, which has a photo and no `_photocase`, the app says with its name that it is no library, writes nothing there, and `旅遊` is still marked
+- **AND** where the folder that the person locates has only one of the two files, the app names the other one, and offers to open the library without it
 
 #### Scenario: the other libraries
 
 - **WHEN** the libraries are `甲`, which is gone and was open last, and `乙`, and the app is started
 - **THEN** the app says that it cannot find `甲`, lists both, and no place of `甲`, and opens `乙` when it is pressed, with `甲` still in the list and marked
 
+### Requirement: BROWSE-38.1 A library that a person opened without one of its two files
+
+WHERE a person opens a library without its settings or without its tag list (BROWSE-4.2), the app SHALL go on without that file until it is there again or the library is opened the next time, SHALL hide what the logs restrict, and SHALL, in the place of LIBRARY-23.2, make no settings from the logs, but only where the person saves the settings.
+
+#### Scenario: a library is opened without its settings, and a log restricts a tag
+
+- **WHEN** the settings of a library restrict `分級|限制級` and `私人`, of which the log knows only `私人`, `b.png` has the first tag and `c.png` the second, `a.png` has neither, restricted photos are hidden, only `_photocase/settings.json` is not there, and the person opens the library without it
+- **THEN** the app shows `a.png` and `b.png`, there is no new `_photocase/settings.json`, also after a refresh, and the app names the file again when it is started once more
+- **AND** where the person saves another folder rule instead, in settings that show `私人` as the one restricted tag, `_photocase/settings.json` holds this rule and this tag, and the app does not name the file when it is started once more
+
+#### Scenario: the file was there again
+
+- **WHEN** the person opened that library without `_photocase/settings.json`, the file is there again, the library is refreshed, the settings are opened, the file is moved away once more, and another folder rule is saved
+- **THEN** the app shows only `a.png` after the refresh, and no photo after the save, says that this was not finished, and names the file, and the folder holds what it held
+- **AND** where the folder is renamed after that refresh instead, and the file is moved away there, the app shows no photo once it comes to the front, and names the file
+
 ### Requirement: BROWSE-5.1 The app follows a library that is moved
 
-WHEN the app comes to the front, before it saves, and WHEN a refresh or a save has ended, the app SHALL look where the folder of the open library is, SHALL go on with it at its new place where the system can tell it, and otherwise SHALL say that it cannot find the library (BROWSE-4.1), and SHALL NOT show the old place as a library without photos.
+WHEN the app comes to the front, before it saves, and WHEN a refresh or a save has ended, the app SHALL look where the folder of the open library is, SHALL go on with it at its new place where the system can tell it, and otherwise SHALL say that it cannot find the library (BROWSE-4.2), and SHALL NOT show the old place as a library without photos.
 
 #### Scenario: moved while the app is behind another one
 
@@ -150,9 +184,9 @@ WHEN the app comes to the front, before it saves, and WHEN a refresh or a save h
 - **WHEN** a library's folder is moved while a refresh of it runs, once to a place that the system can tell, and once to one that it cannot
 - **THEN** the app shows the photos the first time, and that it cannot find the library the second time, and at no moment a library without photos
 
-### Requirement: BROWSE-6.1 An empty listing from a network share is not an empty library
+### Requirement: BROWSE-6.2 An empty listing from a network share is not an empty library
 
-IF a folder on a network share, a library's or one that a person chose, lists nothing, THEN the app SHALL say that it is still reading the folder or cannot read it, SHALL keep the photos that it shows, SHALL write nothing there and not ask to make a library, and SHALL look again every 5 seconds until the folder lists something, and then go on, but no longer at a library once another one is opened, nor at a chosen folder once a library is opened or another folder is chosen.
+IF a folder on a network share, a library's or one that a person chose, lists nothing, or a library there lacks its settings, its tag list, or every photo that it had, THEN the app SHALL say that it is still reading the folder or cannot read it, or what is missing (BROWSE-4.2, BROWSE-26.2), SHALL keep the photos that it shows, as far as BROWSE-29.2 lets it, SHALL neither write in a folder that lists nothing nor ask to make a library there, and SHALL look again every 5 seconds until that is over, and then go on, but no longer at a library once another one is opened, or a person opens it without the file that it lacks, nor at a chosen folder once a library is opened or another folder is chosen.
 
 #### Scenario: a library
 
@@ -161,8 +195,13 @@ IF a folder on a network share, a library's or one that a person chose, lists no
 
 #### Scenario: a library that is open
 
-- **WHEN** a library on a network share that shows `a.png` lists nothing when it is refreshed
+- **WHEN** restricted photos are not hidden, and a library on a network share that shows `a.png` lists nothing when it is refreshed
 - **THEN** the app still shows `a.png`, and says that it cannot read the folder
+
+#### Scenario: a library of which only a part is listed
+
+- **WHEN** restricted photos are not hidden, a library on a network share shows `a.png`, `_photocase`, only one of the two files of BROWSE-4.2, or every photo is not listed any more, the library is refreshed, or the app is started, and all is listed again later
+- **THEN** the app says what is missing, and 5 seconds after all is listed again, it shows `a.png` and says nothing any more, without being asked
 
 #### Scenario: a chosen folder
 
@@ -477,7 +516,7 @@ The app SHALL refresh the open library, one refresh at a time, when an event of 
 | Event | Mac | iPhone and iPad |
 |---|---|---|
 | the library is opened, at the start or by switching | yes | yes |
-| another program or a cloud drive changes a file (PHOTOLIST-30.1) | yes | |
+| another program or a cloud drive changes a file (PHOTOLIST-30.2) | yes | |
 | the app comes to the front | for a library on a network share | yes |
 | `重新整理`, or ⌘R | yes | yes |
 | the grid is pulled down | | yes |
@@ -500,7 +539,7 @@ The app SHALL refresh the open library, one refresh at a time, when an event of 
 
 ### Requirement: BROWSE-23.1 A new list takes the place of the old one
 
-WHEN a library is opened, the app SHALL show the list of its last refresh until the new one is there, and WHEN a refresh ends, SHALL show its list with the place and the selected photo that the person has, and each thumbnail that was made in the place of its symbol, except that a photo that is gone is no longer selected, and that WHILE a person pinches, the photos SHALL stay as they are until the fingers are lifted, but for one that is to be hidden (BROWSE-28.1), which goes at once.
+WHEN a library is opened, the app SHALL show the list of its last refresh until the new one is there, and WHEN a refresh ends, SHALL show its list with the place and the selected photo that the person has, and each thumbnail that was made in the place of its symbol, except that a photo that is gone is no longer selected, and that WHILE a person pinches, the photos SHALL stay as they are until the fingers are lifted, but for one that is to be hidden (BROWSE-28.2), which goes at once.
 
 #### Scenario: the list of the last refresh
 
@@ -559,9 +598,9 @@ WHEN a refresh ends, the app SHALL take over its photos and its rules only where
 - **THEN** the app does not show `a.png` at any moment after the save, and shows a photo that was added since that refresh began
 - **AND** it does not show `a.png` either where that save fails once the device's log has the tag
 
-### Requirement: BROWSE-26.1 A problem leaves the photos and is told in words
+### Requirement: BROWSE-26.2 A problem leaves the photos and is told in words
 
-IF a refresh fails, or finds neither settings nor a tag list, THEN the app SHALL keep the photos and the rules that it has, SHALL, while restricted photos are hidden, hide until a refresh succeeds also what the library's files restrict by then, by their restricted tags and by the records of the photos, or all of them where BROWSE-29.1 says so, SHALL say what is wrong in words that name the file, not in those of a program, until a refresh ends without it, except that where another program held a file (`CocoaError.fileLocking`), it SHALL start the refresh again by itself after a second, twice at most, and say so only where the third one fails so too; and IF a refresh reports files that it cannot read (RECORDS-5.1), THEN the app SHALL name them, as far as BROWSE-28.1 lets it. Of several problems it SHALL tell first a library that could not be made or located (BROWSE-1.1, BROWSE-4.1), until a refresh ends, then a save that failed (BROWSE-32.1), then a refresh that failed, and then files that cannot be read.
+IF a refresh fails, THEN the app SHALL keep the photos and the rules that it has, SHALL, while restricted photos are hidden, hide until a refresh succeeds also what the library's files restrict by then, by their restricted tags and by the records of the photos, or all of them where BROWSE-29.2 says so, SHALL say what is wrong in words that name the file, or that it cannot find the library's photos where there is none any more (PHOTOLIST-36.1), not in those of a program, until a refresh ends without it, except that where another program held a file (`CocoaError.fileLocking`), it SHALL start the refresh again by itself after a second, twice at most, and say so only where the third one fails so too; and IF a refresh reports files that it cannot read (RECORDS-5.1), THEN the app SHALL name them, as far as BROWSE-28.2 lets it. Of several problems it SHALL tell first a library that could not be made or located (BROWSE-1.2, BROWSE-4.2), until a refresh ends, then a save that failed (BROWSE-32.1), then a refresh that failed, then files that cannot be read, and then photos whose records are not known (BROWSE-28.2).
 
 #### Scenario: settings that cannot be read
 
@@ -573,6 +612,7 @@ IF a refresh fails, or finds neither settings nor a tag list, THEN the app SHALL
 
 - **WHEN** `旅行/_photocase.json` holds `{"records": [`, and the library is refreshed
 - **THEN** the app shows the photos of `旅行`, and a text that names `旅行/_photocase.json`
+- **AND** where restricted photos are hidden, and `_photocase.json` cannot be read, the app names this file also where `旅行/c.png` is left out since its record is not known
 
 #### Scenario: another device restricts a tag, and the refresh fails
 
@@ -582,8 +622,15 @@ IF a refresh fails, or finds neither settings nor a tag list, THEN the app SHALL
 
 #### Scenario: a library whose own files go away
 
-- **WHEN** `a.png` is shown and `b.png` is hidden, `_photocase` is moved away, and the library is refreshed
-- **THEN** the app still shows only `a.png`, says what is wrong, and makes no new `_photocase`
+- **WHEN** restricted photos are not hidden, a library shows `a.png`, another program moves `_photocase`, or only `_photocase/settings.json`, or only `_photocase/tag-list.json`, away, and the library is refreshed
+- **THEN** the app still shows `a.png`, says what is gone by its name, and makes nothing in its place
+- **AND** once that is back, a refresh takes the text away, which on a Mac comes without being asked for
+
+#### Scenario: a library whose photos go away
+
+- **WHEN** restricted photos are not hidden, a library shows `a.png` and `旅行/b.png`, neither is there any more, and the library is refreshed, or the app is started
+- **THEN** the app still shows both, says that it cannot find the photos of `旅遊`, with `找不到` and `照片`, and at no moment that there are none
+- **AND** once `a.png` is back, a refresh shows only this one, and the text is gone
 
 #### Scenario: a file that another program holds
 
@@ -610,9 +657,9 @@ WHILE the app opens, refreshes, updates, or saves a library, it SHALL go on to d
 - **WHEN** the settings are changed and saved during a refresh that the cloud drive holds after it brought the library up to date
 - **THEN** `_photocase/settings.json` has the change before the refresh ends
 
-### Requirement: BROWSE-28.1 Restricted photos are hidden by a switch
+### Requirement: BROWSE-28.2 Restricted photos are hidden by a switch
 
-WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number, section, and cover the photos that SEARCH-16.1 hides, with the restricted tags of the open library, and SHALL list nowhere but in the settings, and name in no text about a problem, a restricted category or tag, what is inside one, a folder that has no shown photo, or a tag that the tag list lacks and no shown photo has. Where the app explains the switch (BROWSE-33.1), it SHALL say that a photo that has just arrived `可能會短暫出現`.
+WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number, section, and cover the photos that SEARCH-16.1 hides, with the restricted tags of the open library, SHALL, where it leaves one out since its record is not known (PHOTOLIST-6.2), say that there are photos that it does not show for now, and that they show once the switch is off, and SHALL list nowhere but in the settings, and name in no text about a problem, a restricted category or tag, what is inside one, a folder that has no shown photo, or a tag that the tag list lacks and no shown photo has. Where the app explains the switch (BROWSE-33.1), it SHALL say that a photo that has just arrived `可能會短暫出現`.
 
 #### Scenario: a library with restricted photos
 
@@ -633,9 +680,15 @@ WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number
 - **WHEN** the switch is on, the restricted tag is `分級|限制級`, and `旅行/_photocase.json` cannot be read, or is not downloaded
 - **THEN** no photo of `旅行` is shown, and the app says that a file with tags cannot be read, without the name `旅行`
 
-### Requirement: BROWSE-29.1 A photo that could be restricted is not shown at any moment
+#### Scenario: a photo whose record is not known
 
-WHILE restricted photos are hidden, the app SHALL show a photo only once it is sure that the photo is not restricted: not before the library was brought up to date since it was opened, not where the last list, or the photo's record as the tag files hold it by then, says that it is, not where the file that the last list tells of is no longer there, and not where the photo could be the one of a record that waits for its file and has a restricted tag (RECORDS-25.2); and IF the library cannot be brought up to date, when it is opened or by a later refresh, THEN the app SHALL show none of its photos, and say what is wrong and what helps: to connect to the network (`連上網路`) where a file is not downloaded, or to turn `隱藏私密照片` off, except that BROWSE-26.1 holds alone where an open library has lost its own files, and where another program holds a file, before the third time.
+- **WHEN** the switch is on, the restricted tag is `分級|限制級`, `a.png` and `旅行/b.png` are shown, and then `旅行/b.xmp`, which is not downloaded, comes beside `旅行/b.png`, a photo without a record, or `旅行/_photocase.json`, which alone has the record of `旅行/b.png`, is removed
+- **THEN** once the library is refreshed, only `a.png` is shown, and a text has `先不顯示` and `隱藏私密照片`, and neither `旅行` nor `b.png`
+- **AND** both photos are shown without that text once the switch is off, and also while it is on where the library restricts nothing
+
+### Requirement: BROWSE-29.2 A photo that could be restricted is not shown at any moment
+
+WHILE restricted photos are hidden, the app SHALL show a photo only once it is sure that the photo is not restricted: not before the library was brought up to date since it was opened, not where the last list, or the photo's record as the tag files hold it by then, says that it is, not where that record is not known by then (PHOTOLIST-6.2, PHOTOLIST-37.1), not where the file that the last list tells of is no longer there, and not where the photo could be the one of a record that waits for its file and has a restricted tag (RECORDS-25.4); and IF the library cannot be brought up to date, when it is opened or by a later refresh, or has lost one of its own files or every photo (LIBRARY-35.1, PHOTOLIST-36.1), THEN the app SHALL show none of its photos, and say what is wrong and what helps: to connect to the network (`連上網路`) where a file is not downloaded, or to turn `隱藏私密照片` off, except that BROWSE-26.2 holds alone where another program holds a file, before the third time, and BROWSE-38.1 where a person opened the library without the file that it lacks.
 
 #### Scenario: moments
 
@@ -649,7 +702,9 @@ WHILE restricted photos are hidden, the app SHALL show a photo only once it is s
 | another program gives `b.png` the tag `分級|限制級` in the tag file |
 | the tag of `b.png` is renamed from `分級|限制級` to `分級|R18`, and the old name is taken off the restricted tags |
 | another program gave `b.png` the tag in the tag file, and then renamed it to `c.png`, which takes the record with it |
-| `b.png`, which had the tag, was renamed by another program to `c.png` beside a new `d.png` of the same size, so that neither is known to be the one; then neither `c.png` nor `d.png` is shown |
+| `b.png`, which had the tag, was renamed by another program to `c.png` beside a new `d.png` of the same size and modification time, so that neither is known to be the one; then neither `c.png` nor `d.png` is shown |
+| `b.xmp`, which is not downloaded, comes beside `b.png`, which has no record |
+| the tag file is removed that alone has the record of `b.png`, with the tag `地點|京都` |
 
 #### Scenario: while the library is being brought up to date
 
@@ -661,6 +716,23 @@ WHILE restricted photos are hidden, the app SHALL show a photo only once it is s
 - **WHEN** restricted photos are hidden, a log of the library is not downloaded and cannot be fetched, and the app is started
 - **THEN** the app shows no photo, and says that the log is not downloaded, with `連上網路` and `隱藏私密照片`
 - **AND** once the switch is turned off, it shows the photos of the last list, and once it is on again, the log can be fetched, and the person tries again, those that are not restricted
+
+#### Scenario: a library that has lost its own files, or its photos
+
+- **WHEN** restricted photos are hidden, a library shows `a.png` and not `b.png`, `_photocase`, only one of the two files of BROWSE-4.2, both photos, or, on a network share, all of it is moved away, and the library is refreshed
+- **THEN** the app shows no photo, says what is wrong, with `隱藏私密照片`, and shows at no moment `b.png` or a library without photos
+- **AND** once that is back, a refresh shows `a.png`
+- **AND** it shows no photo either where the switch is turned on only after the refresh
+
+#### Scenario: settings that go while the library is opened
+
+- **WHEN** restricted photos are hidden, only `_photocase/settings.json` says that the tag of `b.png` is restricted, the app is started, and that file is moved away while the app waits for it
+- **THEN** the app shows no photo at any moment, and makes no new `_photocase/settings.json`
+
+#### Scenario: an `.xmp` file that carries nothing
+
+- **WHEN** restricted photos are hidden, `b.xmp` beside `b.png`, a photo without a record, carried nothing at the last refresh, and the app is started
+- **THEN** the app shows `b.png` once the library was brought up to date, before the refresh has ended
 
 #### Scenario: a log that arrives later
 
@@ -710,7 +782,7 @@ The app SHALL offer a screen for the organizing rules of the open library (LIBRA
 
 ### Requirement: BROWSE-31.1 Restricted tags are picked from a menu
 
-WHILE the settings are open, the app SHALL offer the categories and tags of All Tags in a menu, SHALL restrict the one that is picked, SHALL show the restricted tags as LIBRARY-34.1 gives them, each tag in one line with its old names, and with `已不在標籤清單裡` where the tag list lacks it, SHALL take a tag off together with its old names, and SHALL say, before it is saved, how many photos that are restricted now will not be, whether or not they are hidden; and IF the core cannot give the restricted tags, as where a log is not downloaded, THEN the settings SHALL stay closed, and the app SHALL say what is wrong as in BROWSE-26.1.
+WHILE the settings are open, the app SHALL offer the categories and tags of All Tags in a menu, SHALL restrict the one that is picked, SHALL show the restricted tags as LIBRARY-34.1 gives them, each tag in one line with its old names, and with `已不在標籤清單裡` where the tag list lacks it, SHALL take a tag off together with its old names, and SHALL say, before it is saved, how many photos that are restricted now will not be, whether or not they are hidden; and IF the core cannot give the restricted tags, as where a log is not downloaded, THEN the settings SHALL stay closed, and the app SHALL say what is wrong as in BROWSE-26.2.
 
 #### Scenario: a tag is picked
 

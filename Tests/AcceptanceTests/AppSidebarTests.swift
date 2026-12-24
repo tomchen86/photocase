@@ -61,6 +61,7 @@ import Testing
     }
 
     @Test func BROWSE_7_1_showsTheIconAndTheColourOfACategory() async throws {
+        try folder.write("{}", to: settingsFile)
         try folder.write(
             #"{"categories": [{"name": "地點", "color": "red", "icon": "mappin.and.ellipse", "tags": ["京都"]}], "#
                 + #""pinned": ["地點", "地點|京都"]}"#, to: tagListFile)

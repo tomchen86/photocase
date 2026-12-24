@@ -459,7 +459,7 @@ WHEN a library is refreshed and a file of the cache is missing, or the photo lis
 
 ### Requirement: PHOTOLIST-16.2 Other versions of the photo list are removed
 
-WHEN a library is refreshed and the cloud drive keeps other versions of the photo list of the core's own format, the core SHALL take nothing from them and SHALL remove them, and it SHALL NOT ask the drive for other versions of a thumbnail, since on an iPhone each such question goes to another process, which took minutes in a library of 30,000 photos, and a version that stays is only a second copy of a small picture.
+WHEN a library is refreshed and the cloud drive keeps other versions of the photo list of the core's own format, the core SHALL take nothing from them and SHALL remove them, and it SHALL NOT ask the drive for other versions of a thumbnail.
 
 #### Scenario: two devices refreshed the library
 

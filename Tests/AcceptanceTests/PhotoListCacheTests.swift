@@ -190,6 +190,7 @@ import Testing
 
         #expect(after.list.paths == ["a.png"])
         #expect(drive.versions(of: otherFormatList) == ["v1"])
+        #expect(!drive.asked.contains(try #require(folder.thumbnailFiles.first)))
     }
 
     // MARK: - Nothing changed
