@@ -223,13 +223,14 @@ import Testing
     // MARK: - What the photo list does not say
 
     enum ListGoes: CaseIterable {
-        case removed, writtenWithoutTheFolder, writtenWithACopy, writtenForAnotherFile, removedWithTheCache, writtenAnew
+        case removed, writtenWithoutTheFolder, writtenWithACopy, writtenForAnotherFile, writtenAfterAMove
+        case removedWithTheCache, writtenAnew
     }
 
     /// Only the tag file says that this photo is private, and it is away. Another device, or a drive, has the list.
     @Test(arguments: ListGoes.allCases, [false, true])
     func PHOTOLIST_37_2_knowsWhichRecordsItsOwnLastRefreshHad(what: ListGoes, isRefreshedBetween: Bool) async throws {
-        let photo = "大阪/IMG_0004.jpg", cache = "_photocase/cache"
+        let photo = "大阪/IMG_0004.jpg", moved = "京都/IMG_0004.jpg", cache = "_photocase/cache"
         for path in [photo] + (what == .writtenWithACopy ? ["備份/IMG_0004.jpg"] : []) {
             try folder.photo(path, bytes: 600)
             try folder.setModified(path, at("06:00"))
@@ -245,19 +246,26 @@ import Testing
         switch what {
         case .removed: try folder.remove(list)
         case .removedWithTheCache: try folder.remove(cache)
-        case .writtenWithoutTheFolder, .writtenWithACopy, .writtenForAnotherFile, .writtenAnew:
+        case .writtenWithoutTheFolder, .writtenWithACopy, .writtenForAnotherFile, .writtenAfterAMove, .writtenAnew:
             let other = try folder.copyOfLibrary()
             try other.remove(what == .writtenAnew || what == .writtenForAnotherFile ? cache : "大阪")
             if what == .writtenForAnotherFile { try other.photo(photo, bytes: 700) }
             var phone = try other.library(as: iPhone)
             try await phone.refresh()
+            if what == .writtenAfterAMove {
+                try folder.move(photo, to: moved)
+                try other.photo(moved, bytes: 600)
+                try other.setModified(moved, at("06:00"))
+                try await phone.refresh()
+            }
             try folder.write(try #require(other.text(list)), to: list)
         }
 
         let isKnown = what != .removedWithTheCache && what != .writtenAnew
+        let place = what == .writtenAfterAMove ? moved : photo
         library = try open()
         for _ in 1...2 {
-            #expect(try await library.refresh().list[photo]?.record == (isKnown ? .unreadable : ItemRecord.none))
+            #expect(try await library.refresh().list[place]?.record == (isKnown ? .unreadable : ItemRecord.none))
         }
     }
 
