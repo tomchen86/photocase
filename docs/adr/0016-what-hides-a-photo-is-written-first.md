@@ -37,6 +37,7 @@ Two devices also disagree about what is private, and there the logs had two gaps
 ## Consequences
 
 - A tag that a person took off can stay restricted a while longer on another device, until the log that says so has come. Where that log never comes, because its device was lost first, the tag stays restricted until a person takes it off once more.
+- A tag that has two names can stay restricted although it was taken off, also once all logs have come: where a device that had not heard of that renamed it, merged another tag into it, or restricted its other name in an update, and where each of two devices took off one of the two names. A person who sees both names takes them off once more. No rule here tells this from a tag that somebody wants to keep private, and the other way round a private photo could show.
 - A person who takes a category off on one device, while another moved a tag into it that was restricted by itself, takes that tag off once more. A tag that was not restricted before goes with the category, also where the person moved it there to hide it.
 - A rating can fail because of the settings. That takes a photo whose tag only a log restricts, and settings that are damaged or that somebody else has.
 - An update writes the settings twice where something becomes restricted and something else no longer is.
