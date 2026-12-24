@@ -11,12 +11,18 @@ extension Library {
     /// and cannot be fetched, also where that is so only at the end.
     @discardableResult
     public mutating func refresh(progress: (@Sendable (RefreshProgress) -> Void)? = nil) async throws -> RefreshReport {
+        try checkIsThere()
         do {
-            return try await refreshOnce(progress: progress)
-        } catch LibraryError.concurrentChange {
-            // As when the app gives a photo a tag before its first record is written. Nobody did anything wrong, and
-            // the watching does not hear of what this program writes. The next look finds the record.
-            return try await refreshOnce(progress: progress)
+            do {
+                return try await refreshOnce(progress: progress)
+            } catch LibraryError.concurrentChange {
+                // As when the app gives a photo a tag before its first record is written. Nobody did anything wrong, and
+                // the watching does not hear of what this program writes. The next look finds the record.
+                return try await refreshOnce(progress: progress)
+            }
+        } catch {
+            try checkIsThere()
+            throw error
         }
     }
 
@@ -39,6 +45,7 @@ extension Library {
         try readRulesAgain(after: tags, since: logs)
         let list = StoredPhotoList(items: mains, files: files, tags: tags)
         if list != last { try write(list) }
+        try checkIsThere()
         cloudDrive.removeOtherVersions(of: try metadataURL(PhotoListCache.list))
         let needed = Set(
             mains.compactMap { main in files[main.photo].map { Thumbnails.name(of: main.photo, $0.stamp) } })
@@ -78,7 +85,7 @@ extension Library {
     }
 
     /// Takes the rules and the tag list as the files hold them now, so that they are not older than `tags`, which were
-    /// just read. What is not there or is damaged stays as it was. A file that the drive cannot fetch ends the refresh,
+    /// just read. What is damaged stays as it was. A file that is gone, or that the drive cannot fetch, ends the refresh,
     /// as at its start: it may be the only one that says that a tag in `tags` is restricted.
     ///
     /// A tag that was restricted stays so unless a log says that it no longer is: the drive can have put older settings
@@ -102,7 +109,7 @@ extension Library {
         rules.restrictedTags += older.filter(left.contains)
     }
 
-    /// What a library file holds now, or nil where it is not there or is damaged.
+    /// What a library file holds now, or nil where it is damaged, or the library never had it.
     private func valueNow<Value>(in file: String, _ value: (JSONObject) throws -> Value) throws -> Value? {
         do {
             return try readObject(file).map { object in try Self.parse(file) { try value(object) } }

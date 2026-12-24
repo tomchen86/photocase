@@ -32,7 +32,10 @@
             // From before the first refresh, so that no change during it is missed.
             guard let changes = FolderChanges(of: folder) else {
                 results.yield(
-                    .failure(CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: folder.path])))
+                    Result {
+                        try checkIsThere()
+                        throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: folder.path])
+                    })
                 return
             }
             var library = self

@@ -80,14 +80,13 @@ extension Library {
 
     /// The tag file of a folder as it is now. `names` are what the folder holds.
     func readTagFile(in folder: String, listing names: some Sequence<String>) throws -> TagFile {
-        let path = TagFile.path(in: folder)
+        if names.contains(TagFile.name) { return try readTagFile(in: folder) }
         // An ordinary file with a case variant of the reserved name must never be replaced.
-        if !names.contains(TagFile.name),
-            FileManager.default.fileExists(atPath: self.folder.appendingPathComponent(path).path)
-        {
+        let path = TagFile.path(in: folder)
+        guard !FileManager.default.fileExists(atPath: self.folder.appendingPathComponent(path).path) else {
             throw LibraryError.unreadable(file: path)
         }
-        return try readTagFile(in: folder)
+        return TagFile()
     }
 
     private func readTagFile(in folder: String) throws -> TagFile {
