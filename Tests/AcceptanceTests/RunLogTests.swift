@@ -223,7 +223,7 @@ import Testing
     }
 
     @Test(arguments: [5, nil])
-    func RECORDS_23_4_repairsARunThatWasCutOffBeforeTheRecord(rating: Int?) throws {
+    func RECORDS_23_5_repairsARunThatWasCutOffBeforeTheRecord(rating: Int?) throws {
         try cutOff(rating: rating)
         let logs = folder.files(under: "_photocase/logs")
 
@@ -239,7 +239,7 @@ import Testing
     }
 
     @Test(arguments: [false, true])
-    func RECORDS_23_4_keepsTheRecordWithAPhotoThatTheDriveBringsLater(movedAgain: Bool) throws {
+    func RECORDS_23_5_keepsTheRecordWithAPhotoThatTheDriveBringsLater(movedAgain: Bool) throws {
         let photo: PhotoPath = movedAgain ? "京都/夕陽.jpg" : "旅行/海邊.jpg"
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
         try folder.writeTagFile(in: photo.folder, [newRecord(as: photo.filename)])
@@ -257,7 +257,7 @@ import Testing
         try expectRecord(of: photo, values, changed: at("10:00"))
     }
 
-    @Test func RECORDS_23_4_restoresARecordThatTheDriveDropped() throws {
+    @Test func RECORDS_23_5_restoresARecordThatTheDriveDropped() throws {
         try folder.photo("旅行/海邊.jpg", bytes: 1200, modified: shot)
         try folder.photo("旅行/b.jpg", bytes: 800)
         let other = written("b.jpg", size: 800, changed: at("09:00"), ["title": "夜景"])
@@ -273,7 +273,7 @@ import Testing
                 == Record(filename: "b.jpg", size: 800, values: RecordValues(title: "夜景"), changed: at("09:00")))
     }
 
-    @Test func RECORDS_23_4_takesAwayAnOldRecordThatTheDriveBringsBack() throws {
+    @Test func RECORDS_23_5_takesAwayAnOldRecordThatTheDriveBringsBack() throws {
         try folder.photo("旅行/海邊.jpg", bytes: 1200, modified: shot)
         try folder.photo("匯入/IMG_0002.jpg", bytes: 1200, modified: utc("2026-08-15T08:00:00.000Z"))
         try folder.writeTagFile(in: "旅行", [newRecord])
@@ -290,7 +290,7 @@ import Testing
     }
 
     @Test(arguments: [false, true])
-    func RECORDS_23_4_takesAChangeThatAnotherDeviceMadeUnderTheOldName(movedAgain: Bool) throws {
+    func RECORDS_23_5_takesAChangeThatAnotherDeviceMadeUnderTheOldName(movedAgain: Bool) throws {
         let photo: PhotoPath = movedAgain ? "京都/夕陽.jpg" : "旅行/海邊.jpg"
         try folder.photo(photo.path, bytes: 1200, modified: shot)
         try logRun()
@@ -319,7 +319,7 @@ import Testing
         #expect(folder.writtenRecords(in: "旅行").count == (movedAgain ? 0 : 1))
     }
 
-    @Test func RECORDS_23_4_takesAChangeUnderTheOldNameFromTheLogAlone() throws {
+    @Test func RECORDS_23_5_takesAChangeUnderTheOldNameFromTheLogAlone() throws {
         try folder.photo("旅行/海邊.jpg", bytes: 1200, modified: shot)
         try folder.writeTagFile(in: "旅行", [newRecord])
         try logRun()
@@ -341,7 +341,7 @@ import Testing
             of: "旅行/海邊.jpg", RecordValues(tags: ["地點|京都"], title: "清水寺"), changed: at("10:30"))
     }
 
-    @Test func RECORDS_23_4_restoresTheRecordOfAPhotoWhoseRunWasUndone() throws {
+    @Test func RECORDS_23_5_restoresTheRecordOfAPhotoWhoseRunWasUndone() throws {
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
         try logRun()
         try folder.writeLog(
@@ -367,7 +367,7 @@ import Testing
     }
 
     @Test(arguments: [5, nil])
-    func RECORDS_23_4_comesBeforeAChange(rating: Int?) throws {
+    func RECORDS_23_5_comesBeforeAChange(rating: Int?) throws {
         try cutOff(rating: rating)
 
         try folder.library(as: iPhone).set("旅行/海邊.jpg", at: at("11:00")) { $0.title = "清水寺" }
@@ -386,7 +386,7 @@ import Testing
     }
 
     @Test(arguments: [5, nil])
-    func RECORDS_23_4_comesBeforeATagIsRenamed(rating: Int?) throws {
+    func RECORDS_23_5_comesBeforeATagIsRenamed(rating: Int?) throws {
         try folder.setTags(["地點|京都"])
         try cutOff(rating: rating)
         var library = try folder.library(as: iPhone)

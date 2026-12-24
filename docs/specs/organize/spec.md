@@ -408,7 +408,7 @@ WHEN a run or an undo has moved an item out of a folder, or has left one that it
 
 ### Requirement: ORGANIZE-11.1 A run that is cut off loses nothing
 
-IF a run or an undo is cut off at any moment, by a crash, a full disk, or a Mac that is switched off, THEN the core SHALL have left every file whole at its old or its new place and at no other, SHALL give each photo, when the library is next brought up to date on whichever device, its own record and no record to any other file (RECORDS-18.3, RECORDS-23.3), and SHALL put back everything that the run had done when it is undone, or when the undo is asked for again.
+IF a run or an undo is cut off at any moment, by a crash, a full disk, or a Mac that is switched off, THEN the core SHALL have left every file whole at its old or its new place and at no other, SHALL give each photo, when the library is next brought up to date on whichever device, its own record and no record to any other file (RECORDS-18.3, RECORDS-23.5), and SHALL put back everything that the run had done when it is undone, or when the undo is asked for again.
 
 #### Scenario: cut off at every moment
 
@@ -541,7 +541,7 @@ The core SHALL NOT delete a file of an item, replace one, copy one, or open one 
 
 ### Requirement: ORGANIZE-15.1 What needs organizing
 
-WHEN asked what needs organizing, the core SHALL refresh the library (PHOTOLIST-26.1) and SHALL list, in the order of their paths, the unfiled items (PHOTOLIST-27.1), or, when asked for the untagged, the untagged items of the whole library or of one folder at any depth, or, when given a path, every item in that folder at any depth, or the one item with that main file, in each case all of them or, when a number is given, only the first so many, and SHALL say how many more there are.
+WHEN asked what needs organizing, the core SHALL refresh the library (PHOTOLIST-26.2) and SHALL list, in the order of their paths, the unfiled items (PHOTOLIST-27.1), or, when asked for the untagged, the untagged items of the whole library or of one folder at any depth, or, when given a path, every item in that folder at any depth, or the one item with that main file, in each case all of them or, when a number is given, only the first so many, and SHALL say how many more there are.
 
 #### Scenario: a library with folders
 
@@ -555,7 +555,7 @@ WHEN asked what needs organizing, the core SHALL refresh the library (PHOTOLIST-
 
 ### Requirement: ORGANIZE-16.1 What is said about a listed item
 
-The core SHALL say for each listed item its path, whether it is restricted, and whether its main file is downloaded, and, unless ORGANIZE-19.1 says otherwise, when it was taken and whether the photo or the file says so (PHOTOLIST-4.1), its coordinates and the name of the place (ORGANIZE-20.1), its camera (PHOTOLIST-3.1), what its record holds or that it has none (PHOTOLIST-6.1), and its preview, or why it has none.
+The core SHALL say for each listed item its path, whether it is restricted, and whether its main file is downloaded, and, unless ORGANIZE-19.1 says otherwise, when it was taken and whether the photo or the file says so (PHOTOLIST-4.1), its coordinates and the name of the place (ORGANIZE-20.1), its camera (PHOTOLIST-3.1), what its record holds or that it has none (PHOTOLIST-6.2), and its preview, or why it has none.
 
 #### Scenario: a video of a phone, and a picture from a chat
 
@@ -835,7 +835,7 @@ The tool SHALL offer the commands of the table below, SHALL print what the table
 | `undo <identifier>` | undoes a run (ORGANIZE-12.1) or a change that the app made (RECORDS-20.1) | text |
 | `history` | lists the last 20 changes of all logs, the newest first (RECORDS-35.1) | text, each with its identifier, its time, its device, and how many photos it moved and changed |
 | `add-tags <tag>…` | ORGANIZE-22.1 | text |
-| `refresh` | refreshes the photo list (PHOTOLIST-26.1) | text |
+| `refresh` | refreshes the photo list (PHOTOLIST-26.2) | text |
 | `videos [<path>]` | ORGANIZE-23.1 | text |
 | `convert <path>… [--reencode]` | ORGANIZE-24.1; `--reencode` asks for a new picture where one is needed | text |
 

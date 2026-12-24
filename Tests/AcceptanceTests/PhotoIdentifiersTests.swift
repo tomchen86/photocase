@@ -101,7 +101,7 @@ import Testing
 
     // MARK: - Photos that are moved by hand
 
-    @Test func RECORDS_23_4_leavesNoRatingToTheNextPhotoOfTheName() throws {
+    @Test func RECORDS_23_5_leavesNoRatingToTheNextPhotoOfTheName() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 4 }
         try folder.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: another)
@@ -109,7 +109,7 @@ import Testing
         try expect(["旅行/IMG_0001.jpg": RecordValues(rating: 4)])
     }
 
-    @Test func RECORDS_23_4_followsPhotosOfOneSecondByTheirNames() throws {
+    @Test func RECORDS_23_5_followsPhotosOfOneSecondByTheirNames() throws {
         let names = ["DSC00001.ARW", "DSC00002.ARW", "DSC00003.ARW"]
         for (rating, name) in zip(1..., names) {
             try folder.photo("匯入/" + name, bytes: 1400, modified: shot)
@@ -125,7 +125,7 @@ import Testing
     }
 
     /// Two seconds either way are the same time, but only where no file has the very time.
-    @Test func RECORDS_23_4_followsPhotosThatAreASecondApart() throws {
+    @Test func RECORDS_23_5_followsPhotosThatAreASecondApart() throws {
         for number in 1...3 {
             let photo = "匯入/DSC0000\(number).ARW"
             try folder.photo(photo, bytes: 1400, modified: shot + Double(number))
@@ -142,7 +142,7 @@ import Testing
     }
 
     /// They go by the names that they had last, not by those that they had first, which are the same.
-    @Test func RECORDS_23_3_followsPhotosOfOneSecondByTheNamesThatARunGaveThem() async throws {
+    @Test func RECORDS_23_5_followsPhotosOfOneSecondByTheNamesThatARunGaveThem() async throws {
         for (rating, place) in zip(1..., ["甲", "乙"]) {
             try folder.photo("\(place)/DSC00001.ARW", bytes: 1400, modified: shot)
             try folder.library().set(PhotoPath("\(place)/DSC00001.ARW"), at: at("09:00")) { $0.rating = rating }
@@ -154,7 +154,7 @@ import Testing
         try expect(["京都/DSC00001.ARW": RecordValues(rating: 1), "京都/DSC00001 (2).ARW": RecordValues(rating: 2)])
     }
 
-    @Test func RECORDS_23_4_keepsTheNewestValuesOfAPhotoThatComesBack() throws {
+    @Test func RECORDS_23_5_keepsTheNewestValuesOfAPhotoThatComesBack() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 4 }
         try folder.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
         try folder.bringUpToDate()
@@ -166,7 +166,7 @@ import Testing
     }
 
     /// No log says where it was. Its identifier does, and the copy is elsewhere.
-    @Test func RECORDS_23_4_followsAPhotoBackToThePlaceInItsIdentifier() throws {
+    @Test func RECORDS_23_5_followsAPhotoBackToThePlaceInItsIdentifier() throws {
         try folder.writeTagFile(
             in: "旅行",
             [
@@ -212,7 +212,7 @@ import Testing
     }
 
     /// The record comes from another program. Once the core writes it, it states which photo it is of, and its time.
-    @Test func RECORDS_23_4_statesWhichPhotoARecordIsOfOnceItIsWritten() throws {
+    @Test func RECORDS_23_5_statesWhichPhotoARecordIsOfOnceItIsWritten() throws {
         try folder.writeTagFile(
             in: "匯入", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
         try folder.move("匯入/IMG_0001.jpg", to: "匯入/清水寺.jpg")
@@ -225,7 +225,7 @@ import Testing
 
     /// Another folder and another name at once, which only the modification time tells from any other file of the size.
     @Test(arguments: ["same", "another", "none"])
-    func RECORDS_23_4_followsAFileToAnotherFolderAndNameByItsTime(stated: String) throws {
+    func RECORDS_23_5_followsAFileToAnotherFolderAndNameByItsTime(stated: String) throws {
         let modified = ["same": stamp(shot), "another": stamp(another)][stated]
         var record = written("IMG_0009.jpg", size: 1200, changed: at("09:00"), ["rating": 4])
         record["modified"] = modified
@@ -252,7 +252,7 @@ import Testing
 
     /// Another program's record states no identifier. It is about the file there, and that is the photo that the phone made private.
     @Test(arguments: [nil, "旅行/IMG_0001.jpg"])
-    func RECORDS_23_4_knowsThePhotoOfARecordThatAnotherProgramWrote(noIdentifier: String?) throws {
+    func RECORDS_23_5_knowsThePhotoOfARecordThatAnotherProgramWrote(noIdentifier: String?) throws {
         let phone = try folder.copyOfLibrary()
         try folder.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
         var theirs = written("IMG_0001.jpg", size: 1200, changed: at("09:30"), ["title": "清水寺"])
@@ -268,7 +268,7 @@ import Testing
 
     /// What is private stays so, also when the photo is moved later. Some programs leave a file its modification time.
     @Test(arguments: [(1500, true), (1200, true), (1500, false)])
-    func RECORDS_23_4_followsAPhotoThatAnotherProgramHasChanged(bytes: Int, isLater: Bool) throws {
+    func RECORDS_23_5_followsAPhotoThatAnotherProgramHasChanged(bytes: Int, isLater: Bool) throws {
         let modified = isLater ? another : shot
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try folder.photo("匯入/IMG_0001.jpg", bytes: bytes, modified: modified)
@@ -288,7 +288,7 @@ import Testing
     /// The copy is just like the photo until another program changes the photo. The copy came with its folder and the tag file, or
     /// alone, or there are two, or it got a rating in the app.
     @Test(arguments: ["folder", "file", "two files", "rated file"], [(1500, true), (1200, true), (1500, false)])
-    func RECORDS_23_4_keepsTheRecordOfAChangedPhotoThatHasACopy(copied: String, change: (bytes: Int, isLater: Bool))
+    func RECORDS_23_5_keepsTheRecordOfAChangedPhotoThatHasACopy(copied: String, change: (bytes: Int, isLater: Bool))
         throws
     {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
@@ -331,7 +331,7 @@ import Testing
 
     /// Where the photo carries tags, a copy gets a first record. The file that is left gets none.
     @Test(arguments: [false, true], [false, true])
-    func RECORDS_23_4_keepsTheRecordOfAPhotoThatExiftoolEdits(carriesTags: Bool, hasACopy: Bool) throws {
+    func RECORDS_23_5_keepsTheRecordOfAPhotoThatExiftoolEdits(carriesTags: Bool, hasACopy: Bool) throws {
         if carriesTags {
             try folder.remove("匯入/IMG_0001.jpg")
             try folder.fixture("tagged.jpg", to: "匯入/IMG_0001.jpg")
@@ -355,7 +355,7 @@ import Testing
     }
 
     /// Nothing says that the edited photo is the one that was elsewhere before.
-    @Test func RECORDS_23_4_leavesTheRecordOfAPhotoThatIsMovedRightAfterExiftoolEditedIt() throws {
+    @Test func RECORDS_23_5_leavesTheRecordOfAPhotoThatIsMovedRightAfterExiftoolEditedIt() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try editWithExiftool("匯入/IMG_0001.jpg", bytes: 1300, modified: another)
         for name in ["IMG_0001.jpg", "IMG_0001.jpg_original"] { try folder.move("匯入/" + name, to: "京都/" + name) }
@@ -364,7 +364,7 @@ import Testing
     }
 
     /// The iPhone gave the photo an identifier of its own. It is another name of the one photo that has this size and time.
-    @Test func RECORDS_23_4_givesAPhotoTheTagOfADeviceThatHasNoRecordOfIt() throws {
+    @Test func RECORDS_23_5_givesAPhotoTheTagOfADeviceThatHasNoRecordOfIt() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["地點|京都"] }
         try folder.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
         try folder.bringUpToDate()
@@ -381,7 +381,7 @@ import Testing
     /// The record says what the photo will be. Until then only the copy fits what the library says of the photo, whether the record
     /// still states a copy or not.
     @Test(arguments: [false, true])
-    func RECORDS_23_4_keepsTheRecordOfAPhotoThatHasACopyUntilItsNextChangeComes(isCopyChanged: Bool) throws {
+    func RECORDS_23_5_keepsTheRecordOfAPhotoThatHasACopyUntilItsNextChangeComes(isCopyChanged: Bool) throws {
         try folder.photo("備份/IMG_0001.jpg", bytes: 1200, modified: shot)
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1500, modified: another)
@@ -406,7 +406,7 @@ import Testing
 
     /// The copy is where the photo was, as when a card is imported again. The logs name that place for the photo, or its identifier does.
     @Test(arguments: ["run", "Finder", "undone run"])
-    func RECORDS_23_3_keepsTheRecordOfAChangedPhotoThatIsImportedAgain(moved: String) async throws {
+    func RECORDS_23_5_keepsTheRecordOfAChangedPhotoThatIsImportedAgain(moved: String) async throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         if moved == "Finder" {
             try folder.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
@@ -430,7 +430,7 @@ import Testing
 
     /// The last move that the logs hold took the photo away from where it is.
     @Test(arguments: [false, true])
-    func RECORDS_23_3_keepsTheRecordOfAChangedPhotoThatWasMovedBackAfterARun(hasCopy: Bool) async throws {
+    func RECORDS_23_5_keepsTheRecordOfAChangedPhotoThatWasMovedBackAfterARun(hasCopy: Bool) async throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行"]], at: at("10:00"))
         try folder.move("旅行/IMG_0001.jpg", to: "匯入/IMG_0001.jpg")
@@ -444,7 +444,7 @@ import Testing
     }
 
     /// The log tells of the run later than of the photo, and the photo that the run put there is gone.
-    @Test func RECORDS_23_3_keepsTheRecordOfAChangedPhotoWhereARunHadPutAnotherOne() async throws {
+    @Test func RECORDS_23_5_keepsTheRecordOfAChangedPhotoWhereARunHadPutAnotherOne() async throws {
         try folder.photo("相機/IMG_0001.jpg", bytes: 1300, modified: utc("2026-08-20T10:00:00.000Z"))
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try await folder.organize([["path": "相機/IMG_0001.jpg", "folder": "旅行"]], at: at("10:00"))
@@ -463,7 +463,7 @@ import Testing
     @Test(arguments: [
         "moved", "changed", "tagged in the app", "moved back after a run", "moved back to where it was tagged",
     ])
-    func RECORDS_23_3_keepsTheRecordOfAPhotoThatComesAfterTheTagFiles(story: String) async throws {
+    func RECORDS_23_5_keepsTheRecordOfAPhotoThatComesAfterTheTagFiles(story: String) async throws {
         let (old, new) = ("匯入/IMG_0001.jpg", "旅行/IMG_0001.jpg")
         switch story {
         case "tagged in the app":
@@ -506,7 +506,7 @@ import Testing
 
     /// Until the photo comes, the other one is taken for it. The record that waits tells of a later time than that one has.
     @Test(arguments: [true, false])
-    func RECORDS_23_4_keepsTheRecordOfAChangedPhotoThatAnotherOneIsTakenFor(logComesFirst: Bool) throws {
+    func RECORDS_23_5_keepsTheRecordOfAChangedPhotoThatAnotherOneIsTakenFor(logComesFirst: Bool) throws {
         let (old, new) = ("匯入/IMG_0001.jpg", "京都/IMG_0001.jpg")
         try folder.photo("匯入/IMG_0002.jpg", bytes: 1200, modified: shot)
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
@@ -528,7 +528,7 @@ import Testing
     }
 
     /// Nothing states a time for the photo, and the other file has the size that its record states.
-    @Test func RECORDS_23_4_leavesARecordThatAnotherProgramWroteWithItsPhoto() throws {
+    @Test func RECORDS_23_5_leavesARecordThatAnotherProgramWroteWithItsPhoto() throws {
         try folder.writeTagFile(
             in: "匯入", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["tags": ["分級|限制級"]])])
         try folder.photo("匯入/IMG_0002.jpg", bytes: 1200, modified: utc("2026-08-20T10:00:00.000Z"))
@@ -539,7 +539,7 @@ import Testing
     }
 
     /// The photo still has the size that its record states. What has its name now has not.
-    @Test func RECORDS_23_3_followsAPhotoWhoseRecordAnotherProgramWroteAgain() async throws {
+    @Test func RECORDS_23_5_followsAPhotoWhoseRecordAnotherProgramWroteAgain() async throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行"]], at: at("10:00"))
         try folder.writeTagFile(
@@ -554,7 +554,7 @@ import Testing
     /// The copy is gone, or it is not the one that has the photo's name. The log says for good that there was one where the photo got
     /// its tag while it had it.
     @Test(arguments: [true, false], [true, false])
-    func RECORDS_23_4_followsAPhotoThatHadACopyWhenAnotherOneGetsItsName(isDeleted: Bool, isLogged: Bool) throws {
+    func RECORDS_23_5_followsAPhotoThatHadACopyWhenAnotherOneGetsItsName(isDeleted: Bool, isLogged: Bool) throws {
         let copy = isDeleted ? "備份/IMG_0001.jpg" : "備份/海邊.jpg"
         if isLogged { try folder.photo(copy, bytes: 1200, modified: shot) }
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
@@ -575,7 +575,7 @@ import Testing
     }
 
     /// The record still states the copy. But a photo that another program has changed is not older than it was.
-    @Test func RECORDS_23_4_givesAnOlderPhotoNothingOfOneThatHadACopy() throws {
+    @Test func RECORDS_23_5_givesAnOlderPhotoNothingOfOneThatHadACopy() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try folder.photo("備份/IMG_0001.jpg", bytes: 1200, modified: shot)
         try folder.bringUpToDate()
@@ -587,7 +587,7 @@ import Testing
         try expect(["旅行/IMG_0001.jpg": RecordValues(tags: [restricted])])
     }
 
-    @Test func RECORDS_23_4_givesACopyNothingOfThePhotoThatIsDeleted() throws {
+    @Test func RECORDS_23_5_givesACopyNothingOfThePhotoThatIsDeleted() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try folder.photo("備份/IMG_0001.jpg", bytes: 1200, modified: shot)
         try folder.bringUpToDate()
@@ -601,7 +601,7 @@ import Testing
         try expect(["匯入/IMG_0001.jpg": RecordValues(tags: [restricted]), "備份/IMG_0001.jpg": RecordValues(rating: 1)])
     }
 
-    @Test func RECORDS_23_4_givesAPhotoNothingOfADeletedOneThatHasACopy() throws {
+    @Test func RECORDS_23_5_givesAPhotoNothingOfADeletedOneThatHasACopy() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1500, modified: another)
         try folder.library().set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try folder.library().set("匯入/IMG_0001.jpg", at: at("10:00")) { $0.rating = 4 }
@@ -615,7 +615,7 @@ import Testing
     }
 
     /// Where the run put the photo, there is another one now, which is neither changed nor private.
-    @Test func RECORDS_23_3_keepsTheRecordOfAChangedPhotoThatWasMovedOnAfterARun() async throws {
+    @Test func RECORDS_23_5_keepsTheRecordOfAChangedPhotoThatWasMovedOnAfterARun() async throws {
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行", "tags": ["分級|限制級"]]])
         try folder.move("旅行/IMG_0001.jpg", to: "京都/IMG_0001.jpg")
         try folder.bringUpToDate()
@@ -628,7 +628,7 @@ import Testing
     }
 
     @Test(arguments: [false, true])
-    func RECORDS_23_3_keepsTheRecordOfAChangedPhotoWhoseOldRecordComesBack(hasCopy: Bool) async throws {
+    func RECORDS_23_5_keepsTheRecordOfAChangedPhotoWhoseOldRecordComesBack(hasCopy: Bool) async throws {
         if hasCopy { try folder.photo("備份/IMG_0001.jpg", bytes: 1200, modified: shot) }
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         let old = try #require(folder.text("匯入/_photocase.json"))
@@ -643,7 +643,7 @@ import Testing
 
     /// A run gave the name of one photo to another. The phone had not heard of it when it gave the first its tag, and the drive
     /// brought the phone's tag file, but not yet the photo.
-    @Test func RECORDS_23_3_givesAPhotoNothingOfAMissingOneWhoseNameItGot() async throws {
+    @Test func RECORDS_23_5_givesAPhotoNothingOfAMissingOneWhoseNameItGot() async throws {
         try folder.photo("相機/IMG_0001.jpg", bytes: 1300, modified: another)
         let phone = try folder.copyOfLibrary()
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行"]], at: at("10:00"))
@@ -664,7 +664,7 @@ import Testing
 
     /// The drive has dropped the tag files. So only the last change, or the last move, knows the time that the file has now.
     @Test(arguments: [false, true])
-    func RECORDS_23_3_followsAPhotoByTheTimeThatTheLogStatesLast(isRun: Bool) async throws {
+    func RECORDS_23_5_followsAPhotoByTheTimeThatTheLogStatesLast(isRun: Bool) async throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try folder.setModified("匯入/IMG_0001.jpg", another)
         if isRun {
@@ -679,7 +679,7 @@ import Testing
     }
 
     /// Two devices that see two times would otherwise write the record in turn. A change states what its device sees.
-    @Test func RECORDS_23_4_leavesTheTimeOfARecordWhoseFileIsOlder() throws {
+    @Test func RECORDS_23_5_leavesTheTimeOfARecordWhoseFileIsOlder() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 4 }
         let text = folder.text("匯入/_photocase.json")
         try folder.setModified("匯入/IMG_0001.jpg", shot - 3600)
@@ -694,7 +694,7 @@ import Testing
 
     // MARK: - Two devices
 
-    @Test func RECORDS_23_4_keepsTheNewestInTheRecordOfAMissingPhoto() throws {
+    @Test func RECORDS_23_5_keepsTheNewestInTheRecordOfAMissingPhoto() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("08:00")) { $0.rating = 2 }
         let phone = try folder.copyOfLibrary()
         try phone.library(as: iPhone).set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
@@ -710,7 +710,7 @@ import Testing
     }
 
     /// Beside a copy of the photo, nothing but the name tells which of the two a change is about.
-    @Test func RECORDS_23_4_knowsANameInBothItsSpellings() throws {
+    @Test func RECORDS_23_5_knowsANameInBothItsSpellings() throws {
         let phone = try TestFolder()
         let names = ["匯入/Caf\u{E9}.jpg", "匯入/Cafe\u{301}.jpg"]
         for (library, name) in zip([folder, phone], names) {
@@ -729,7 +729,7 @@ import Testing
     }
 
     @Test(arguments: ["2026-08-14T15:30:04.000Z", "2026-08-14T15:30:06.000Z"])
-    func RECORDS_23_3_knowsAPhotoWhoseTimeAVolumeCut(there: String) async throws {
+    func RECORDS_23_5_knowsAPhotoWhoseTimeAVolumeCut(there: String) async throws {
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行", "tags": ["分級|限制級"]]])
         try folder.setModified("旅行/IMG_0001.jpg", utc(there))
         try folder.remove("旅行/_photocase.json")
@@ -739,7 +739,7 @@ import Testing
 
     /// The `iPhone` sees that time, and has not heard of the run.
     @Test(arguments: ["2026-08-14T15:30:04.000Z", "2026-08-14T15:30:06.000Z"])
-    func RECORDS_23_3_knowsAPhotoThatADeviceNamesWithATimeThatWasCut(there: String) async throws {
+    func RECORDS_23_5_knowsAPhotoThatADeviceNamesWithATimeThatWasCut(there: String) async throws {
         let phone = try folder.copyOfLibrary()
         try phone.setModified("匯入/IMG_0001.jpg", utc(there))
         try phone.library(as: iPhone).set("匯入/IMG_0001.jpg", at: at("10:05")) { $0.tags = [restricted] }
@@ -750,7 +750,7 @@ import Testing
         try expect(["旅行/IMG_0001.jpg": RecordValues(tags: [restricted])])
     }
 
-    @Test func RECORDS_23_3_keepsTheIdentifierOfAPhotoThatAnotherProgramChanges() async throws {
+    @Test func RECORDS_23_5_keepsTheIdentifierOfAPhotoThatAnotherProgramChanges() async throws {
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行", "tags": ["分級|限制級"]]])
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1300, modified: another)
         try expect(["旅行/IMG_0001.jpg": RecordValues(tags: [restricted])])
@@ -763,7 +763,7 @@ import Testing
     }
 
     /// By its clock, the phone moved the photo on before the Mac had moved it there.
-    @Test func RECORDS_23_3_followsAPhotoThroughRunsWhoseClocksDisagree() async throws {
+    @Test func RECORDS_23_5_followsAPhotoThroughRunsWhoseClocksDisagree() async throws {
         let iPad = device("iPad", id: "33333333-3333-4333-8333-333333333333")
         let tablet = try folder.copyOfLibrary()
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行"]], at: at("10:00"))
@@ -777,7 +777,7 @@ import Testing
     }
 
     /// The other photo is gone again, its record is there before the log, and the clock behind it is an hour late.
-    @Test func RECORDS_23_3_givesAPhotoNothingOfTheNextOneOfItsName() async throws {
+    @Test func RECORDS_23_5_givesAPhotoNothingOfTheNextOneOfItsName() async throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("08:00")) { $0.tags = [restricted] }
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行"]], at: at("10:00"))
         let phone = try folder.copyOfLibrary()
@@ -791,7 +791,7 @@ import Testing
     }
 
     @Test(arguments: [false, true])
-    func RECORDS_23_3_knowsAPhotoThatTwoDevicesMoved(driveKeepsTheFirst: Bool) async throws {
+    func RECORDS_23_5_knowsAPhotoThatTwoDevicesMoved(driveKeepsTheFirst: Bool) async throws {
         let phone = try folder.copyOfLibrary()
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行", "rating": 5]], at: at("10:00"))
         try await phone.organize(
@@ -808,7 +808,7 @@ import Testing
 
     /// The phone has the photo where the run put it, but no log of the run. So it gives the photo another identifier.
     @Test(arguments: [("備份", ""), ("備份", "moved on"), ("備份", "undone"), ("匯入", ""), ("匯入", "moved on")])
-    func RECORDS_23_3_keepsATagFromADeviceThatHasNotHeardOfTheRun(copy: String, then: String) async throws {
+    func RECORDS_23_5_keepsATagFromADeviceThatHasNotHeardOfTheRun(copy: String, then: String) async throws {
         if copy == "備份" { try folder.photo("備份/IMG_0001.jpg", bytes: 1200, modified: shot) }
         let phone = try folder.copyOfLibrary()
         let run = try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行"]], at: at("10:00"))
@@ -831,7 +831,7 @@ import Testing
 
     /// Two runs took the photo to `旅行` and on to `京都`. What the phone has in `旅行` is a copy, whether it has heard of them or not.
     @Test(arguments: [false, true])
-    func RECORDS_23_3_tellsACopyFromThePhotoThatARunHadPutThere(hasHeard: Bool) async throws {
+    func RECORDS_23_5_tellsACopyFromThePhotoThatARunHadPutThere(hasHeard: Bool) async throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         let before = try folder.copyOfLibrary()
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行"]], at: at("10:00"))
@@ -849,7 +849,7 @@ import Testing
     }
 
     /// The phone gave the tag to the copy that was in `旅行` before the run. That one has been moved in Finder since.
-    @Test func RECORDS_23_3_givesATagFromBeforeTheRunToThePhotoThatWasThereThen() async throws {
+    @Test func RECORDS_23_5_givesATagFromBeforeTheRunToThePhotoThatWasThereThen() async throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: shot)
         let phone = try folder.copyOfLibrary()
         try phone.library(as: iPhone).set("旅行/IMG_0001.jpg", at: at("09:50")) { $0.tags = [restricted] }
@@ -862,7 +862,7 @@ import Testing
     }
 
     /// The drive has the phone's photo first, and gives the Mac's another name.
-    @Test func RECORDS_23_3_tellsTwoPhotosApartThatTwoDevicesGaveOneName() async throws {
+    @Test func RECORDS_23_5_tellsTwoPhotosApartThatTwoDevicesGaveOneName() async throws {
         let phone = try folder.copyOfLibrary()
         try phone.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: another)
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行", "tags": ["分級|限制級"]]])
@@ -876,7 +876,7 @@ import Testing
     // MARK: - Copies, and photos that are like each other
 
     /// No time says when the record last changed, as in one that was written by hand. Another device has the run.
-    @Test func RECORDS_23_4_givesTheRecordOfAPhotoToNoCopyThatARunPutsAtItsPlace() throws {
+    @Test func RECORDS_23_5_givesTheRecordOfAPhotoToNoCopyThatARunPutsAtItsPlace() throws {
         let identifier = "京都/IMG_0001.jpg/1200/2026-08-14T15:30:05.000Z"
         let values: [String: Any] = ["tags": ["分級|限制級"], "modified": stamp(shot), "photo": identifier]
         try folder.writeTagFile(in: "京都", [written("IMG_0001.jpg", size: 1200, values)])
@@ -889,7 +889,7 @@ import Testing
     }
 
     /// The photo in `旅行` has only a first record, but the log says which photo it is. So it cannot be the other one.
-    @Test func RECORDS_23_3_followsTheCopyOfAPhotoThatARunMoved() async throws {
+    @Test func RECORDS_23_5_followsTheCopyOfAPhotoThatARunMoved() async throws {
         try folder.writeTagFile(
             in: "匯入",
             [written("IMG_0001.jpg", size: 1200, ["title": "清水寺", "photo": first, "modified": stamp(shot)])])
@@ -904,7 +904,7 @@ import Testing
     }
 
     /// Nobody can say which of the two is left, but all devices have to say the same. No line of the logs is later.
-    @Test func RECORDS_23_3_takesTheFirstOfTwoPhotosAlikeThatOneFileCouldBe() async throws {
+    @Test func RECORDS_23_5_takesTheFirstOfTwoPhotosAlikeThatOneFileCouldBe() async throws {
         try #require("備份/" < "匯入/")
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 4 }
         try folder.photo("備份/IMG_0001.jpg", bytes: 1200, modified: shot)
@@ -920,7 +920,7 @@ import Testing
     }
 
     /// The later change was to the photo, so that is the one that is left, as far as anybody can say.
-    @Test func RECORDS_23_4_takesTheOneOfTwoPhotosAlikeThatTheLogIsAboutLast() throws {
+    @Test func RECORDS_23_5_takesTheOneOfTwoPhotosAlikeThatTheLogIsAboutLast() throws {
         try folder.photo("備份/IMG_0001.jpg", bytes: 1200, modified: shot)
         try folder.library().set("備份/IMG_0001.jpg", at: at("09:00")) { $0.rating = 2 }
         try folder.library().set("匯入/IMG_0001.jpg", at: at("10:00")) { $0.rating = 4 }
@@ -932,7 +932,7 @@ import Testing
 
     /// The last move about the first photo ends where the second is, which the logs name in a later move.
     @Test(arguments: [false, true], [false, true])
-    func RECORDS_23_3_tellsTwoPhotosAlikeThatTwoRunsGiveOnePlace(isCutOff: Bool, isToGoOn: Bool) async throws {
+    func RECORDS_23_5_tellsTwoPhotosAlikeThatTwoRunsGiveOnePlace(isCutOff: Bool, isToGoOn: Bool) async throws {
         try folder.nameBy("{keywords}")
         for name in ["DSC00001.ARW", "DSC00002.ARW"] {
             try folder.photo("匯入/" + name, bytes: 1400, modified: shot)
@@ -971,7 +971,7 @@ import Testing
 
     /// The drive gives the phone's photo another name. The first one's card is imported again, and the phone's tag files say that it is
     /// still where it was.
-    @Test func RECORDS_23_3_findsAPhotoWhosePlaceAnotherRunGaveToAnotherPhoto() async throws {
+    @Test func RECORDS_23_5_findsAPhotoWhosePlaceAnotherRunGaveToAnotherPhoto() async throws {
         try folder.photo("大阪/IMG_0001.jpg", bytes: 1300, modified: another)
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try folder.library().set("大阪/IMG_0001.jpg", at: at("09:01")) { $0.rating = 2 }
@@ -990,7 +990,7 @@ import Testing
     }
 
     /// The phone gave the photo another identifier. The last moves of both end in one place, and that is one photo, not two.
-    @Test func RECORDS_23_3_findsAPhotoThatAnotherDeviceMovedBeforeItHeardOfTheRun() async throws {
+    @Test func RECORDS_23_5_findsAPhotoThatAnotherDeviceMovedBeforeItHeardOfTheRun() async throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         let phone = try folder.copyOfLibrary()
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行"]], at: at("10:00"))
@@ -1009,7 +1009,7 @@ import Testing
         ])
     }
 
-    @Test func RECORDS_23_3_givesAPhotoNothingOfADeletedOneWhoseNameItGets() async throws {
+    @Test func RECORDS_23_5_givesAPhotoNothingOfADeletedOneWhoseNameItGets() async throws {
         try folder.nameBy("{keywords}")
         for name in ["DSC00001.ARW", "DSC00002.ARW"] {
             try folder.photo("匯入/" + name, bytes: 1400, modified: shot)
@@ -1029,7 +1029,7 @@ import Testing
 
     /// The `iPhone` rates the copy in the app, or with a run that also moves it.
     @Test(arguments: [false, true])
-    func RECORDS_23_3_givesAPhotoNothingOfACopyThatIsDeleted(isRun: Bool) async throws {
+    func RECORDS_23_5_givesAPhotoNothingOfACopyThatIsDeleted(isRun: Bool) async throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("08:50")) { $0.tags = [restricted] }
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 }
         try folder.photo("備份/IMG_0001.jpg", bytes: 1200, modified: shot)

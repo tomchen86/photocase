@@ -1006,7 +1006,7 @@ IF the record of an item's main file, or one with tags of another file that the 
 | `a.png` is renamed to `b.png`, and `旅行/_photocase.json` is removed | `旅行/b.png` |
 | another program edits `a.png`, which gives it another size, and `旅行/_photocase.json` is removed | `旅行/a.png` |
 | `a.png` is copied to `b.png`, another program then edits `a.png`, which gives it another size, and `旅行/_photocase.json` is removed | `旅行/a.png` |
-| another program writes the record anew, with nothing but the tag, and `a.png` is renamed to `b.png`, which a record without a size does not follow (RECORDS-23.4) | `旅行/b.png` |
+| another program writes the record anew, with nothing but the tag, and `a.png` is renamed to `b.png`, which a record without a size does not follow (RECORDS-23.5) | `旅行/b.png` |
 | `旅行` is copied to `備份` with its tag file, and `旅行/_photocase.json` is removed | `旅行/a.png` |
 | the same, and another program edits both photos, which gives them other sizes | `旅行/a.png` |
 | another program edits `a.png`, which gives it another size, leaves what it was beside it as `a.png_original`, and gives the record that name | `旅行/a.png` |
