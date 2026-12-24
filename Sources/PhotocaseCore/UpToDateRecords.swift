@@ -219,14 +219,15 @@ struct UpToDateRecords {
             .map { stated.mentions[$0] }
             .map { (time: stated.lines[$0.line].records[$0.index].changed, line: $0.line, index: $0.index) }
             .sorted { ($0.time, $0.line, $0.index) < ($1.time, $1.line, $1.index) }
-        guard let time = changes.last?.time, let last = changes.first(where: { $0.time == time }),
-            !(newest?.record.changed.isLater(than: time) ?? false)
+        guard let time = changes.last?.time, !(newest?.record.changed.isLater(than: time) ?? false)
         else { return newest }
         let entries = changes.map { stated.lines[$0.line].records[$0.index] }
-        let change = stated.lines[last.line].records[last.index]
-        if time != newest?.record.changed { newest = StoredRecord(change, over: newest) }
-        let left = tags(leftBy: entries, records)
-        let more = left.without(change.before.tags + change.after.tags + (newest?.record.values.tags ?? []))
+        // Two devices whose clocks are behind can give a record the same time. Then each of the two changes "gave the
+        // newest its time", and the record at the photo's place can be from either.
+        let last = entries.filter { $0.changed == time }
+        if time != newest?.record.changed { newest = StoredRecord(last[0], over: newest) }
+        let left = tags(leftBy: entries, records).without(newest?.record.values.tags ?? [])
+        let more = left.filter { tag in last.contains { !TagSet($0.before.tags + $0.after.tags).contains(tag) } }
         if !more.isEmpty { newest?.record.values.tags += more }
         return newest
     }
