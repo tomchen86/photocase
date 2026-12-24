@@ -53,6 +53,7 @@ IF the folder of a library is not there, or settings or a tag list that an open 
 
 - **WHEN** the folder of an open library is moved to another place, and the core is asked for any one of these, or to open the folder at its old place
 - **THEN** the core refuses and names the folder, there is nothing at the old place, and no file at the new one has changed
+- **AND** it is the same for a library that has neither settings nor a tag list
 
 #### Scenario: moved away during a refresh
 

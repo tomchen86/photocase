@@ -17,7 +17,7 @@ The system does not say which of the two it is. A folder that lists nothing give
 - **What tells the two apart is what the core knew before**: that the open library had settings or a tag list, that the last photo list had photos, that this list or a refresh had a record. Without that, a missing file is an empty one, as for any new folder.
 - **The settings and the tag list count one by one.** The settings alone can hold the only word on what is private.
 - **A person who did delete something has a way out that needs no command**: open the folder again, put a photo into it, or delete the cache.
-- **A record is not known, instead of missing, where a file that could hold it is there and cannot be read**, an `.xmp` file beside a photo included, **and where the core knew it and it is in no tag file any more.** A photo whose record is not known stays hidden while private photos are hidden.
+- **A record is not known, instead of missing, where a file that could hold it is there and cannot be read**, an `.xmp` file beside a photo included, **and where the core knew it and does not find it for the photo any more.** A photo whose record is not known stays hidden while private photos are hidden.
 - **A photo that is itself not downloaded, and has no record, is not one of these.** Hidden, no new photo would show on a phone.
 
 ## Consequences

@@ -42,7 +42,7 @@ struct HeldLibrary {
             var rules = library.rules
             rules.folderRule = "{yyyy}"
             try library.save(rules, at: at("10:00"))
-        case .saveTagList: try library.editTagList(at: at("10:00")) { try $0.addTag("大阪", in: "地點") }
+        case .saveTagList: try library.editTagList(at: at("10:00")) { try $0.addTag("大阪", in: nil) }
         case .saveTemplate: try library.saveAsTemplate(named: "另一個")
         case .applyTemplate:
             let template = Template(name: "旅行", tagList: try makeTagList(tags: ["活動|旅行"]), rules: library.rules)
@@ -58,7 +58,7 @@ struct HeldLibrary {
         return switch request {
         case .bringUpToDate, .refresh: library.rules.restrictedTags == restricted + ["私人"]
         case .saveRules: library.rules.folderRule == "{yyyy}"
-        case .saveTagList: library.tagList.tags.contains("地點|大阪")
+        case .saveTagList: library.tagList.tags.contains("大阪")
         case .saveTemplate: try library.templateNames().contains("另一個")
         case .applyTemplate: library.tagList.tags.contains("活動|旅行")
         case .changeRecord: try library.values(of: "a.png")?.rating == 5

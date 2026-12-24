@@ -180,12 +180,18 @@ import Testing
         }
     }
 
-    /// What happens to `旅行/a.png` and its tag file, and where the photo is then.
+    /// What happens to `旅行/a.png` and its tag file, and where the photo is then. In the last case the tag file still has
+    /// the record, and the core cannot tell that it is the photo's.
     @Test(arguments: [
         ("mkdir 京都; mv 旅行/a.png 京都; rm -r 旅行", "京都/a.png"),
         (#"mkdir 京都; mv 旅行/a.png 京都; printf '{"records": [' > 旅行/_photocase.json"#, "京都/a.png"),
         ("mv 旅行/a.png 旅行/b.png; rm 旅行/_photocase.json", "旅行/b.png"),
         ("cat 封面.png >> 旅行/a.png; rm 旅行/_photocase.json", "旅行/a.png"),
+        ("cp -p 旅行/a.png 旅行/b.png; cat 封面.png >> 旅行/a.png; rm 旅行/_photocase.json", "旅行/a.png"),
+        (
+            #"printf '{"records": [{"filename": "a.png", "tags": ["分級|限制級"]}]}' > 旅行/_photocase.json; mv 旅行/a.png 旅行/b.png"#,
+            "旅行/b.png"
+        ),
     ])
     func PHOTOLIST_37_1_doesNotKnowTheRecordOfAPhotoThatGoesOnWithoutIt(change: String, photo: String) async throws {
         var library = try makeLibraryWithARecordInItsTagFileAlone()
@@ -232,7 +238,7 @@ import Testing
     /// of the two the record is for, and it waits for that (RECORDS-25.2).
     @Test(arguments: [
         ("moved", ["a.png", "風景/d.jpg"]), ("copied", ["旅行/a.png", "風景/d.jpg"]),
-        ("moved with a copy", ["旅行/b.png", "旅行/c.png", "風景/d.jpg"]), ("left without tag files", ["風景/d.jpg"]),
+        ("moved with a copy", ["京都/a.png", "旅行/a.png", "風景/d.jpg"]), ("left without tag files", ["風景/d.jpg"]),
     ])
     func PHOTOLIST_37_1_knowsWhereAPhotoLostNothing(change: String, withoutRecord: [String]) async throws {
         try folder.image("a.png", .blue)
@@ -251,8 +257,8 @@ import Testing
         case "copied":
             try folder.copy("a.png", to: "旅行/a.png")
         case "moved with a copy":
-            try folder.copy("a.png", to: "旅行/c.png")
-            try folder.move("a.png", to: "旅行/b.png")
+            try folder.copy("a.png", to: "京都/a.png")
+            try folder.move("a.png", to: "旅行/a.png")
         default:
             for file in folder.tagFiles { try folder.remove(file) }
         }

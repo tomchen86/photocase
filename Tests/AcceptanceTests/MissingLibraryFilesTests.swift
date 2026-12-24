@@ -52,9 +52,15 @@ import Testing
         held.expectWhatItHad()
     }
 
-    @Test(arguments: LibraryRequest.allCases)
-    func LIBRARY_35_1_refusesWithoutTheLibrarysFolder(request: LibraryRequest) async throws {
+    /// Also where the library has neither of the two files, so that only its folder can be missing.
+    @Test(arguments: LibraryRequest.allCases, [true, false])
+    func LIBRARY_35_1_refusesWithoutTheLibrarysFolder(request: LibraryRequest, hasTheTwoFiles: Bool) async throws {
         var held = try await HeldLibrary.make(in: folder)
+        if !hasTheTwoFiles {
+            for file in [settingsFile, tagListFile] { try folder.remove(file) }
+            held.library = try folder.library()
+        }
+        let (rules, tags) = (held.library.rules, held.library.tagList.tags)
         let place = elsewhere.url.appendingPathComponent("照片")
         try FileManager.default.moveItem(at: folder.url, to: place)
         let files = elsewhere.allFiles
@@ -66,7 +72,8 @@ import Testing
         expectMissing(refusal, folder: folder.url)
         #expect(!folder.has(""))
         #expect(elsewhere.allFiles == files)
-        held.expectWhatItHad()
+        #expect(held.library.rules == rules)
+        #expect(held.library.tagList.tags == tags)
     }
 
     // MARK: - Moved away during a change
