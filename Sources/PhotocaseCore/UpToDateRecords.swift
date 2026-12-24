@@ -121,12 +121,12 @@ struct UpToDateRecords {
     }
 
     /// Whether there is something to write to a record: the core leaves one that states no identifier "as it is until it
-    /// has something else to write to it".
+    /// has something else to write to it". Where it states no time either, nothing shows that another program has changed
+    /// the file since.
     private func hasMore(_ record: StoredRecord, than old: ListedRecord) -> Bool {
         let (now, before) = (record.record, old.stored.record)
         return old.statesIdentifier || now.values != before.values || now.changed != before.changed
-            || before.size != nil && now.size != before.size
-            || old.stored.modified != nil && record.modified != old.stored.modified
+            || old.stored.modified != nil && (now.size != before.size || record.modified != old.stored.modified)
     }
 
     /// "SHALL leave one whose place has no file, if it states a later time for the photo's file than that has now, or if it
