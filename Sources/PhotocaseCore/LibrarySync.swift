@@ -51,7 +51,7 @@ extension Library {
         if changesMade.hasTwice(changes, in: snapshot) {
             snapshot.withhold(changes)
         } else {
-            try records.write(changes, in: self, countingIn: changesMade)
+            try records.write(changes, in: self)
         }
         tagList = try readTagList()
         try applyRestrictions(of: logs, takingOff: true)

@@ -2,8 +2,8 @@ import Synchronization
 
 extension UpToDateRecords {
     /// Makes changes in the tag files, those of one folder at once where that can be. The record that goes from a place is
-    /// at its photo's own place first, so a write that fails never takes the only one. Counts them in `made`.
-    func write(_ changes: RecordChanges, in library: Library, countingIn made: ChangesMade? = nil) throws {
+    /// at its photo's own place first, so a write that fails never takes the only one.
+    func write(_ changes: RecordChanges, in library: Library) throws {
         struct Write: Hashable {
             var round: Int
             var folder: String
@@ -22,7 +22,9 @@ extension UpToDateRecords {
                 done.append((folder, old))
                 for change in changes { folder.tags[change.place.filename] = change.record }
                 try folder.tags.writeIfChanged(in: library, folder: folder.path)
-                for (change, old) in zip(changes, old) { made?.add(change.place, old.record, change.record) }
+                for (change, old) in zip(changes, old) {
+                    library.changesMade.add(change.place, old.record, change.record)
+                }
             }
         } catch {
             // Photos that exchanged their places cannot all have their records there first.
@@ -83,8 +85,8 @@ extension TagFile {
     }
 }
 
-/// How often bringing a library up to date has made each change to a tag file since the library was opened. All copies of
-/// the library value share this.
+/// How often the core has made each change to a tag file since it opened the library. All copies of the library value share
+/// this.
 final class ChangesMade: Sendable {
     /// By what tells a change: its place, and the record from before and after. Kept as they are, the records would take as
     /// much memory as the tag files.
