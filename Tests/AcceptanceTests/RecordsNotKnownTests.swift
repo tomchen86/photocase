@@ -314,7 +314,7 @@ import Testing
     }
 
     /// Another device moved the raw, and the drive brings what it wrote one by one.
-    @Test func PHOTOLIST_37_1_findsTheRecordThatComesAfterItsRaw() async throws {
+    @Test func PHOTOLIST_37_2_findsTheRecordThatComesAfterItsRaw() async throws {
         let elsewhere = try TestFolder()
         try folder.image("旅行/b.jpg")
         var library = try makeLibraryWithARecordInItsTagFileAlone([
