@@ -352,7 +352,7 @@ import Testing
         log.screens.contains { $0.names("b.png") || $0.names("秘密") || $0.count == 2 }
     }
 
-    @Test func BROWSE_29_1_showsNothingBeforeTheLibraryIsUpToDate() async throws {
+    @Test func BROWSE_29_2_showsNothingBeforeTheLibraryIsUpToDate() async throws {
         try await addHiddenPhoto()
         await app.perform(.hideRestricted)
         #expect(app.photos == ["a.png"])
@@ -377,7 +377,7 @@ import Testing
         #expect(!showsTheHiddenPhoto(log))
     }
 
-    @Test func BROWSE_29_1_showsNothingWhenTheSwitchIsTurnedOnBeforeTheLibraryIsUpToDate() async throws {
+    @Test func BROWSE_29_2_showsNothingWhenTheSwitchIsTurnedOnBeforeTheLibraryIsUpToDate() async throws {
         try await addHiddenPhoto()
 
         try await app.hold(duringTheUpdate) { app.startAgain() }

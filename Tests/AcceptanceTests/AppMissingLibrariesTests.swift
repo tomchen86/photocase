@@ -22,7 +22,7 @@ import Testing
 
     // MARK: - What is wrong
 
-    @Test func BROWSE_4_1_saysThatItCannotFindTheFolder() async throws {
+    @Test func BROWSE_4_2_saysThatItCannotFindTheFolder() async throws {
         try await app.add(folder)
         let moved = try TestFolder(moving: folder, to: "別處")
 
@@ -41,7 +41,7 @@ import Testing
 
     /// As with a drive that is plugged in again.
     @Test(arguments: [Surroundings.Device.iPad, .mac])
-    func BROWSE_4_1_triesAgainWhenItComesToTheFront(device: Surroundings.Device) async throws {
+    func BROWSE_4_2_triesAgainWhenItComesToTheFront(device: Surroundings.Device) async throws {
         let app = try TestApp(device)
         try await app.add(folder)
         let moved = try TestFolder(moving: folder, to: "別處")
@@ -55,7 +55,7 @@ import Testing
         #expect(app.libraries == ["*旅遊"])
     }
 
-    @Test func BROWSE_4_1_namesTheSettingsThatAreDamaged() async throws {
+    @Test func BROWSE_4_2_namesTheSettingsThatAreDamaged() async throws {
         try await app.add(folder)
         try folder.write(#"{"folderRule": "#, to: settingsFile)
 
@@ -72,7 +72,7 @@ import Testing
         #expect(app.libraries == ["*旅遊"])
     }
 
-    @Test func BROWSE_4_1_namesTheTagListThatIsNotDownloaded() async throws {
+    @Test func BROWSE_4_2_namesTheTagListThatIsNotDownloaded() async throws {
         try await app.add(folder)
         // As a drive has it that cannot be reached: the file is there, and reading it fails.
         try folder.setReadable(tagListFile, false)
@@ -91,7 +91,89 @@ import Testing
         #expect(app.libraries == ["*旅遊"])
     }
 
-    @Test func BROWSE_4_1_opensTheFolderThatAPersonLocates() async throws {
+    /// The settings can hold the only word on what is private.
+    @Test(arguments: [settingsFile, tagListFile])
+    func BROWSE_4_2_namesTheOneFileThatIsMissing(file: String) async throws {
+        try await app.add(folder)
+        try folder.move(file, to: "away")
+        let files = folder.contents
+
+        await app.restart()
+
+        let reason = try #require(reason)
+        #expect(reason.contains("旅遊") && reason.contains(file.split(separator: "/")[1]))
+        #expect(reason.contains("私密照片可能會出現"))
+        #expect(app.model.canOpenWithoutFile)
+        #expect(app.libraries == ["*旅遊?"])
+        #expect(folder.contents == files)
+        try folder.move("away", to: file)
+        app.model.tryAgain()
+        await app.model.finishWork()
+        #expect(app.photos == ["旅行/a.png"])
+        #expect(app.libraries == ["*旅遊"])
+        #expect(!app.model.canOpenWithoutFile)
+    }
+
+    @Test(arguments: [settingsFile, tagListFile], [true, false])
+    func BROWSE_4_2_opensWithoutTheFileWhenAPersonSaysSo(file: String, hides: Bool) async throws {
+        try await app.add(folder)
+        if hides { await app.perform(.hideRestricted) }
+        try folder.remove(file)
+        await app.restart()
+        #expect(app.photos.isEmpty)
+
+        app.model.openWithoutFile()
+        await app.model.finishWork()
+
+        #expect(app.photos == ["旅行/a.png"])
+        #expect(app.libraries == ["*旅遊"])
+        #expect(!app.model.canOpenWithoutFile)
+        #expect(app.model.notice == nil)
+        await app.refresh()
+        #expect(app.photos == ["旅行/a.png"])
+        #expect(!folder.has(file))
+        await app.restart()
+        #expect(try #require(reason).contains(file.split(separator: "/")[1]))
+    }
+
+    @Test(arguments: [settingsFile, tagListFile], [true, false])
+    func BROWSE_4_2_changesNothingWhereAFileGoesWhileTheSettingsAreOpen(
+        file: String, comesBack: Bool
+    ) async throws {
+        let restricted: TagPath = "分級|限制級"
+        let library = try TestFolder(named: "乙")
+        try library.image("a.png")
+        try library.makeLibrary(tags: [restricted], restricted: [restricted])
+        try await app.add(library)
+        try await app.openSettings()
+        app.model.enterSettings { $0.folderRule = "{yyyy}" }
+        let away = try TestFolder()
+        try library.move(file, away: away)
+        let files = library.allFiles
+
+        await app.saveSettings()
+
+        #expect(library.allFiles == files)
+        #expect(app.model.notice?.text.contains(file.split(separator: "/")[1]) == true)
+        #expect(app.model.settings?.rules.folderRule == "{yyyy}")
+        if comesBack {
+            try away.move(file, away: library)
+            app.model.tryAgain()
+            await app.model.finishWork()
+            #expect(app.model.settings == nil)
+            #expect(app.model.notice == nil)
+            let rules = try library.library(as: nil).rules
+            #expect(rules.folderRule == "{yyyy}" && rules.restrictedTags == [restricted])
+        } else {
+            app.model.closeSettings()
+            await app.perform(.settings)
+            #expect(app.model.settings == nil)
+            #expect(app.model.notice?.text.contains(file.split(separator: "/")[1]) == true)
+            #expect(library.allFiles == files)
+        }
+    }
+
+    @Test func BROWSE_4_2_opensTheFolderThatAPersonLocates() async throws {
         try await app.add(folder)
         app.model.sort(by: .filename)
         let moved = try TestFolder(moving: folder, to: "旅遊")
@@ -110,7 +192,7 @@ import Testing
         #expect(app.photos == ["旅行/a.png"])
     }
 
-    @Test func BROWSE_4_1_leavesTheOtherLibrariesAlone() async throws {
+    @Test func BROWSE_4_2_leavesTheOtherLibrariesAlone() async throws {
         let other = try TestFolder(named: "乙")
         try other.makeLibrary()
         try other.image("b.png")
@@ -129,7 +211,7 @@ import Testing
         #expect(moved.contents.contains("旅行/a.png"))
     }
 
-    @Test func BROWSE_4_1_makesNoLibraryWhereAPersonLocatesAnotherFolder() async throws {
+    @Test func BROWSE_4_2_makesNoLibraryWhereAPersonLocatesAnotherFolder() async throws {
         try await app.add(folder)
         _ = try TestFolder(moving: folder, to: "別處")
         await app.restart()
@@ -147,44 +229,22 @@ import Testing
     }
 
     /// As with a drive that is not running, or has not listed everything yet.
-    @Test func BROWSE_4_1_opensNoLibraryWhoseOwnFilesAreGone() async throws {
+    @Test func BROWSE_4_2_opensNoLibraryWhoseOwnFilesAreGone() async throws {
         try await app.add(folder)
         try folder.move("_photocase", to: "away")
         let files = folder.contents
 
         await app.restart()
 
-        #expect(try #require(reason).contains("旅遊"))
+        let reason = try #require(reason)
+        #expect(reason.contains("旅遊") && reason.contains("_photocase"))
+        #expect(!app.model.canOpenWithoutFile)
         #expect(app.libraries == ["*旅遊?"])
         #expect(folder.contents == files)
         try folder.move("away", to: "_photocase")
         app.model.tryAgain()
         await app.model.finishWork()
         #expect(app.photos == ["旅行/a.png"])
-    }
-
-    @Test(arguments: [Surroundings.Device.iPad, .mac])
-    func BROWSE_4_1_keepsHidingWhenTheLibrarysOwnFilesGo(device: Surroundings.Device) async throws {
-        let app = try TestApp(device)
-        let secret = try TestFolder(named: "乙")
-        try secret.image("a.png")
-        try secret.image("b.png")
-        try secret.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["b.png": ["分級|限制級"]])
-        try await app.add(secret)
-        await app.perform(.hideRestricted)
-        #expect(app.photos == ["a.png"])
-        try secret.move("_photocase", to: "away")
-        let files = secret.contents
-        let log = ScreenLog(app.model)
-
-        await app.refresh()
-        #expect(app.model.notice != nil)
-        await app.restart()
-
-        #expect(!log.screens.contains { $0.names("b.png") || ($0.count ?? 0) > 1 })
-        #expect(!Screen(app.model).names("b.png"))
-        // On a Mac the core's watch may have written its cache by then.
-        #expect(device == .mac || secret.contents == files)
     }
 
     // MARK: - A folder that is moved
@@ -253,7 +313,7 @@ import Testing
 
     // MARK: - A folder on another computer
 
-    @Test func BROWSE_6_1_waitsForALibraryThatListsNothing() async throws {
+    @Test func BROWSE_6_2_waitsForALibraryThatListsNothing() async throws {
         try await app.add(folder)
         app.access.share(folder)
         let away = try TestFolder(moving: folder, to: "away")
@@ -274,7 +334,7 @@ import Testing
         #expect(try await app.wait { app.photos == ["旅行/a.png"] })
     }
 
-    @Test func BROWSE_6_1_keepsThePhotosWhenAShareListsNothing() async throws {
+    @Test func BROWSE_6_2_keepsThePhotosWhenAShareListsNothing() async throws {
         try await app.add(folder)
         app.access.share(folder)
         let away = try TestFolder(moving: folder, to: "away")
@@ -288,7 +348,38 @@ import Testing
         #expect(away.contents.contains("旅行/a.png"))
     }
 
-    @Test func BROWSE_6_1_asksAboutAChosenFolderOnlyOnceItListsSomething() async throws {
+    /// `旅行` has every photo.
+    @Test(arguments: ["_photocase", settingsFile, tagListFile, "旅行"], [true, false])
+    func BROWSE_6_2_looksAgainAtAShareThatListsOnlyAPart(part: String, restarts: Bool) async throws {
+        try await app.add(folder)
+        app.access.share(folder)
+        let away = try TestFolder()
+        try folder.move(part, away: away)
+
+        if restarts { await app.restart() } else { await app.refresh() }
+
+        #expect(app.model.notice != nil || reason != nil)
+        #expect(app.photos == (restarts && part != "旅行" ? [] : ["旅行/a.png"]))
+        try away.move(part, away: folder)
+        let isOver = try await app.wait { app.photos == ["旅行/a.png"] && app.model.notice == nil }
+        #expect(isOver)
+        #expect(app.libraries == ["*旅遊"])
+    }
+
+    @Test func BROWSE_6_2_stopsLookingOnceAPersonOpensTheLibraryWithoutTheFile() async throws {
+        try await app.add(folder)
+        app.access.share(folder)
+        try folder.remove(tagListFile)
+        await app.restart()
+        app.model.openWithoutFile()
+        await app.model.finishWork()
+        #expect(app.photos == ["旅行/a.png"])
+        let asked = app.drive.count(of: "/")
+
+        #expect(try await !app.wait(seconds: 1) { app.drive.count(of: "/") > asked })
+    }
+
+    @Test func BROWSE_6_2_asksAboutAChosenFolderOnlyOnceItListsSomething() async throws {
         let chosen = try TestFolder(named: "分享")
         app.access.share(chosen)
         app.model.choose(chosen.url)
@@ -310,7 +401,7 @@ import Testing
     }
 
     @Test(arguments: [true, false])
-    func BROWSE_6_1_stopsLookingAtAChosenFolderOnceAPersonGoesOn(isLibraryOpened: Bool) async throws {
+    func BROWSE_6_2_stopsLookingAtAChosenFolderOnceAPersonGoesOn(isLibraryOpened: Bool) async throws {
         let other = try TestFolder(named: "乙")
         try other.makeLibrary()
         try await app.add(folder)
@@ -333,7 +424,7 @@ import Testing
         #expect(app.photos == ["旅行/a.png"])
     }
 
-    @Test func BROWSE_6_1_takesAnEmptyFolderOnTheDeviceAsItIs() async throws {
+    @Test func BROWSE_6_2_takesAnEmptyFolderOnTheDeviceAsItIs() async throws {
         let empty = try TestFolder(named: "新的")
 
         app.model.choose(empty.url)

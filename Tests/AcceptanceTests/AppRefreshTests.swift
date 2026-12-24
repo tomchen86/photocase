@@ -119,7 +119,7 @@ import Testing
 
     // MARK: - Problems
 
-    @Test func BROWSE_26_1_keepsThePhotosWhenARefreshFails() async throws {
+    @Test func BROWSE_26_2_keepsThePhotosWhenARefreshFails() async throws {
         let app = try TestApp()
         try await app.add(folder)
         #expect(app.model.notice == nil)
@@ -139,7 +139,61 @@ import Testing
         #expect(Set(app.photos) == ["a.png", "new.png"])
     }
 
-    @Test func BROWSE_26_1_namesATagFileThatCannotBeRead() async throws {
+    /// A Mac hears that another program puts them back.
+    @Test(arguments: [Surroundings.Device.iPad, .mac], ["_photocase", settingsFile, tagListFile])
+    func BROWSE_26_2_keepsThePhotosWhenTheLibrarysOwnFilesGo(device: Surroundings.Device, gone: String) async throws {
+        let app = try TestApp(device)
+        try await app.add(folder)
+        #expect(app.photos == ["a.png"])
+        try otherProgram(in: folder.url, #"mv "$1" ../weg"#, [gone])
+        let files = folder.contents
+
+        await app.refresh()
+
+        #expect(app.photos == ["a.png"])
+        let name = try #require(gone.split(separator: "/").last)
+        #expect(app.model.notice?.text.contains(name) == true)
+        #expect(folder.contents == files)
+        try otherProgram(in: folder.url, #"mv ../weg "$1""#, [gone])
+        if device == .mac {
+            #expect(try await app.wait(seconds: 60) { app.model.notice == nil })
+        } else {
+            await app.refresh()
+            #expect(app.model.notice == nil)
+        }
+        #expect(app.photos == ["a.png"])
+    }
+
+    /// As with a drive that does not list them. With them, every thumbnail would go.
+    @Test(arguments: [Surroundings.Device.iPad, .mac], [true, false])
+    func BROWSE_26_2_saysThatItCannotFindThePhotos(device: Surroundings.Device, restarts: Bool) async throws {
+        let app = try TestApp(device)
+        try folder.image("旅行/b.png", .blue)
+        try await app.add(folder)
+        #expect(Set(app.photos) == ["a.png", "旅行/b.png"])
+        let away = try TestFolder()
+        for part in ["a.png", "旅行"] { try folder.move(part, away: away) }
+
+        if restarts {
+            await app.model.finishWork()
+            app.startAgain()
+        } else {
+            app.model.perform(.refresh)
+        }
+        let log = ScreenLog(app.model)
+        await app.model.finishWork()
+
+        #expect(Set(app.photos) == ["a.png", "旅行/b.png"])
+        let text = try #require(app.model.notice?.text)
+        #expect(text.contains("旅遊") && text.contains("找不到") && text.contains("照片"))
+        #expect(!log.screens.contains { $0.main == .photos && $0.photos.isEmpty })
+        try away.move("a.png", away: folder)
+        await app.refresh()
+        #expect(app.photos == ["a.png"])
+        #expect(app.model.notice == nil)
+    }
+
+    @Test func BROWSE_26_2_namesATagFileThatCannotBeRead() async throws {
         let app = try TestApp()
         try folder.image("旅行/b.png")
         try await app.add(folder)
@@ -155,7 +209,7 @@ import Testing
         #expect(app.model.notice == nil)
     }
 
-    @Test func BROWSE_26_1_startsAgainAfterAnotherProgramHeldAFile() async throws {
+    @Test func BROWSE_26_2_startsAgainAfterAnotherProgramHeldAFile() async throws {
         let app = try TestApp()
         try await app.add(folder)
         try #require(app.photos == ["a.png"])
@@ -177,7 +231,7 @@ import Testing
     }
 
     @Test(arguments: [false, true])
-    func BROWSE_26_1_saysThatAnotherProgramGoesOnHoldingAFile(hides: Bool) async throws {
+    func BROWSE_26_2_saysThatAnotherProgramGoesOnHoldingAFile(hides: Bool) async throws {
         let app = try TestApp()
         try await app.add(folder)
         if hides { await app.perform(.hideRestricted) }
@@ -207,7 +261,7 @@ import Testing
         #expect(Set(app.photos) == ["a.png", "new.png"])
     }
 
-    @Test func BROWSE_26_1_tellsFirstOfALibraryThatCouldNotBeMade() async throws {
+    @Test func BROWSE_26_2_tellsFirstOfALibraryThatCouldNotBeMade() async throws {
         let app = try TestApp()
         let file = "旅行/_photocase.json"
         try folder.image("旅行/b.png")

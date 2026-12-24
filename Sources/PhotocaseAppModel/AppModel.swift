@@ -12,6 +12,8 @@ public final class AppModel {
     /// The libraries at the top of the sidebar.
     public private(set) var libraries: [LibraryEntry] = []
     public private(set) var main = MainArea.noLibrary
+    /// Whether the library that is `unavailable` lacks only one of its two files, so that a person can open it without.
+    public private(set) var canOpenWithoutFile = false
     public private(set) var sidebar: [SidebarSection] = []
     /// The place that was chosen in the sidebar, and those that were opened from there, one after another. The last one
     /// is on the screen.
@@ -90,6 +92,9 @@ public final class AppModel {
     /// Does once more what `notice` offers, or else tries again the library that is `unavailable`. One that is open stays
     /// open, with its settings.
     public func tryAgain() {}
+
+    /// Opens the library that is `unavailable` without the file that it lacks, until it is opened the next time.
+    public func openWithoutFile() {}
 
     // MARK: Places
 

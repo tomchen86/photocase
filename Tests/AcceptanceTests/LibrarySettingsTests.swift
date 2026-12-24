@@ -236,7 +236,7 @@ import Testing
         #expect(app.model.settings?.photosToShow?.contains("1 張") == true)
     }
 
-    @Test func BROWSE_28_1_givesNoPhotoToTheMenuOfTheSettings() async throws {
+    @Test func BROWSE_28_2_givesNoPhotoToTheMenuOfTheSettings() async throws {
         try folder.image("b.png")
         try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["b.png": ["分級|限制級"]])
         try await app.add(folder)

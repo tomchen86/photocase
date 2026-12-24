@@ -7,7 +7,7 @@ import Testing
 @Suite @MainActor struct AppLibrariesTests {
     // MARK: - A chosen folder
 
-    @Test func BROWSE_1_1_asksBeforeAFolderBecomesALibrary() async throws {
+    @Test func BROWSE_1_2_asksBeforeAFolderBecomesALibrary() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "旅遊")
         try folder.image("a.png")
@@ -45,7 +45,7 @@ import Testing
     }
 
     @Test(arguments: ["_photocase/", "旅行/_photocase.json"])
-    func BROWSE_1_1_saysThatALibraryMayNotHaveArrivedYet(file: String) async throws {
+    func BROWSE_1_2_saysThatALibraryMayNotHaveArrivedYet(file: String) async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "旅遊")
         try folder.image("旅行/a.png")
@@ -64,7 +64,7 @@ import Testing
         #expect(folder.contents == before)
     }
 
-    @Test func BROWSE_1_1_leavesTheFolderWhenThePersonDoesNotAgree() async throws {
+    @Test func BROWSE_1_2_leavesTheFolderWhenThePersonDoesNotAgree() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "旅遊")
         try folder.image("a.png")
@@ -81,7 +81,7 @@ import Testing
         #expect(app.libraries.isEmpty)
     }
 
-    @Test func BROWSE_1_1_saysThatNoLibraryCouldBeMade() async throws {
+    @Test func BROWSE_1_2_saysThatNoLibraryCouldBeMade() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "旅遊")
         try folder.image("a.png")
@@ -99,8 +99,40 @@ import Testing
         #expect(folder.contents == ["a.png"])
     }
 
-    @Test(arguments: [(settingsFile, #"{"folderRule": "{yyyy}"}"#), (tagListFile, #"{"tags": ["待整理"]}"#)])
-    func BROWSE_1_1_opensALibraryWithoutAsking(file: String, text: String) async throws {
+    /// The core reads nothing in a package, and a Mac asks a person before a program looks into a library of Photos.
+    @Test func BROWSE_1_2_looksForNoTagFileInAPackage() async throws {
+        let app = try TestApp()
+        let folder = try TestFolder(named: "旅遊")
+        try folder.image("a.png")
+        try folder.write(#"{"records": []}"#, to: "相片圖庫.photoslibrary/originals/_photocase.json")
+
+        app.model.choose(folder.url)
+        await app.model.finishWork()
+
+        let question = try #require(app.model.question)
+        #expect(!question.text.contains("可能是還沒同步完的照片庫"))
+    }
+
+    @Test func BROWSE_1_2_opensALibraryWithoutAsking() async throws {
+        let app = try TestApp()
+        let folder = try TestFolder(named: "旅遊")
+        try folder.image("a.png")
+        let texts = [settingsFile: #"{"folderRule": "{yyyy}"}"#, tagListFile: #"{"tags": ["待整理"]}"#]
+        for (file, text) in texts { try folder.write(text, to: file) }
+
+        app.model.choose(folder.url)
+        await app.model.finishWork()
+
+        #expect(app.model.question == nil)
+        #expect(app.photos == ["a.png"])
+        for (file, text) in texts { #expect(folder.text(file) == text) }
+    }
+
+    @Test(arguments: [
+        (settingsFile, #"{"folderRule": "{yyyy}"}"#, "tag-list.json"),
+        (tagListFile, #"{"tags": ["待整理"]}"#, "settings.json"),
+    ])
+    func BROWSE_1_2_namesTheFileThatALibraryLacks(file: String, text: String, missing: String) async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "旅遊")
         try folder.image("a.png")
@@ -110,11 +142,21 @@ import Testing
         await app.model.finishWork()
 
         #expect(app.model.question == nil)
+        #expect(app.photos.isEmpty)
+        if case .unavailable(let reason) = app.model.main {
+            #expect(reason.contains("旅遊") && reason.contains(missing))
+        } else {
+            Issue.record("the app shows \(app.model.main)")
+        }
+
+        app.model.openWithoutFile()
+        await app.model.finishWork()
         #expect(app.photos == ["a.png"])
         #expect(folder.text(file) == text)
+        #expect(!folder.has("_photocase/" + missing))
     }
 
-    @Test func BROWSE_1_1_opensAFolderThatIsInTheListAlready() async throws {
+    @Test func BROWSE_1_2_opensAFolderThatIsInTheListAlready() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")

@@ -32,7 +32,7 @@ import Testing
 
     /// A photo has the tags of the files beside it that have its name (PHOTOLIST-34.1).
     @Test(arguments: ["b.CR2", "b.old version"])
-    func BROWSE_29_1_hidesAPhotoWhoseNewFileIsRestricted(other: PhotoPath) async throws {
+    func BROWSE_29_2_hidesAPhotoWhoseNewFileIsRestricted(other: PhotoPath) async throws {
         try folder.image("b.jpg", .blue)
         try folder.makeLibrary(tags: [restricted], restricted: [restricted])
         try await openHiding(["a.png", "b.jpg"])
@@ -46,7 +46,7 @@ import Testing
     }
 
     /// Where the drive takes both names for one, the photos seem to be where they were.
-    @Test func BROWSE_29_1_hidesAPhotoWhoseFolderHasOtherCapitals() async throws {
+    @Test func BROWSE_29_2_hidesAPhotoWhoseFolderHasOtherCapitals() async throws {
         try folder.image("Trip/b.png", .blue)
         try folder.makeLibrary(tags: [restricted], restricted: [restricted])
         try await openHiding(["a.png", "Trip/b.png"])
@@ -61,7 +61,7 @@ import Testing
     }
 
     /// Nobody can tell what the records of the folder restrict.
-    @Test func BROWSE_29_1_hidesAFolderWhoseTagFileCannotBeReadAnyMore() async throws {
+    @Test func BROWSE_29_2_hidesAFolderWhoseTagFileCannotBeReadAnyMore() async throws {
         try folder.image("旅行/b.png", .blue)
         try folder.makeLibrary(tags: [restricted, kyoto], restricted: [restricted], photos: ["旅行/b.png": [kyoto]])
         try await openHiding(["a.png", "旅行/b.png"])
@@ -74,11 +74,11 @@ import Testing
     }
 
     /// The record that waits for one of two files has a tag that is restricted only now.
-    @Test func BROWSE_29_1_hidesWhatCouldHaveATagThatASaveRestricts() async throws {
-        try folder.image("秘密/b.png", .blue, bytes: 3000)
+    @Test func BROWSE_29_2_hidesWhatCouldHaveATagThatASaveRestricts() async throws {
+        try folder.image("秘密/b.png", .blue, bytes: 3000, modified: at("07:00"))
         try folder.makeLibrary(tags: [kyoto], photos: ["秘密/b.png": [kyoto]])
         try folder.move("秘密/b.png", to: "秘密/c.png")
-        try folder.image("秘密/d.png", .red, bytes: 3000)
+        try folder.image("秘密/d.png", .red, bytes: 3000, modified: at("07:00"))
         try await openHiding(["a.png", "秘密/c.png", "秘密/d.png"])
         try await app.openSettings()
         app.model.restrict(kyoto)
@@ -92,7 +92,7 @@ import Testing
     }
 
     /// The folder that a person locates can be another library, or a copy in which more is restricted.
-    @Test func BROWSE_4_1_showsNothingOfTheFolderBeforeTheOneThatIsLocated() async throws {
+    @Test func BROWSE_4_2_showsNothingOfTheFolderBeforeTheOneThatIsLocated() async throws {
         try folder.image("b.png", .blue)
         try folder.makeLibrary(tags: [restricted], restricted: [restricted])
         let other = try TestFolder(named: "別的")
