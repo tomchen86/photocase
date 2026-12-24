@@ -8,15 +8,15 @@ A photo here is any file under the library's folder, at any depth, other than th
 
 A device is one install of the app or of the tool.
 
-A photo has one identifier for good, whatever becomes of its name and its folder: the path, the size, and the modification time that its file had when the core first wrote about it, the time cut to whole seconds, with `/` between the three, as in `匯入/IMG_0001.jpg/1200/2026-08-14T15:30:05.000Z`, and with `/2`, `/3`, and so on after it where another photo has this identifier, or a logged move has brought another one with that size and time to that path. Whatever the core writes about a photo states it as `photo`: a record, an entry of a log, and a logged move. It also says there, as `"copies": 1`, how many other files of the library fit the photo (below) at that moment, where there are any. A record says this anew each time the library is brought up to date and the photo is there.
+A photo has one identifier for good, whatever becomes of its name and its folder: the path, the size, and the modification time that its file had when the core first wrote about it, the time cut to whole seconds, with `/` between the three, as in `匯入/IMG_0001.jpg/1200/2026-08-14T15:30:05.000Z`, and with `/2`, `/3`, and so on after it where another photo has this identifier, with such a number or without one, or a logged move has brought another one with that size and time to that path. Whatever the core writes about a photo states it as `photo`: a record, an entry of a log, and a logged move. It also says there, as `"copies": 1`, how many other files of the library fit the photo (below) at that moment, where there are any. A record says this anew each time the library is brought up to date and the photo is there.
 
-Another program can write a record or a line of a log without an identifier, or with a text that is none. Such a record is about the file at its place, where that file fits it, and the core leaves it as it is until it has something else to write to it. A line, and a record that the file at its place does not fit, is about the photo whose identifier has this path and size, and this time where it states one, or else about the photo that the last earlier move with this size and time has brought to this path, or else about one of its own.
+Another program can write a record or a line of a log without an identifier, or with a text that is none. Such a record is about the file at its place, where that file fits it, and the core leaves it as it is until it has something else to write to it, which another size of its file is too. A line, and a record that the file at its place does not fit, is about the photo whose identifier has this path and size, and this time where it states one, or else about the photo that the last earlier move with this size and time has brought to this path, or else about one of its own. For a record, which has no place in the order of the changes, every move is an earlier one.
 
 Some volumes cut a time to two seconds. So two modification times are the same, here and in what follows, when they are at most two seconds apart, and identifiers that differ only by such times, or only in the composition of their characters, are one.
 
-A file fits a photo when it has the size and the modification time that a record, a change, a move, or the identifier states for this photo. Where nothing states a time for the photo, the size is enough, but only for a file at a place that is stated for the photo, or, where a record of it has no file at its place, for one in the folder of this record or with its filename. A file that is no photo or video by its name (`docs/specs/photo-list/spec.md`, Purpose), such as the `IMG_0001.jpg_original` that exiftool leaves of a photo it edits, fits no photo that has the name of one at any place that is stated for it. A file fits a record that states no time by its size alone.
+A file fits a photo when it has the size and the modification time that a record, a change, a move, or the identifier states for this photo. Where nothing states a time for the photo, the size is enough, but only for a file at a place that is stated for the photo, or, where a record of it has no file at its place, for one in the folder of this record or with its filename. A file that is no photo or video by its name (`docs/specs/photo-list/spec.md`, Purpose), such as the `IMG_0001.jpg_original` that exiftool leaves of a photo it edits, fits no photo that has the name of one at any place that is stated for it. A file fits a record that states no time by its size alone. A record without an identifier that states no size is about the file at its place, or, where there is none, about a photo of its own. In step 5, the file at the place of a record that states no size is not given to a photo for which nothing states a time.
 
-The core finds out for all photos together which file each of them is, in the steps below. Each step looks only for photos that have no file yet, and only among files that are no photo's yet. A file that a step finds for two photos is that of the one that a later line of the logs is about, or else of the one whose identifier comes first in the order of its code points, but neither's where nothing states a time for either. Where a step looks at the places of a photo's records, it takes them in the order of their paths. A record of a photo is out of date where the last logged move about the photo that names the record's place took the photo away from there, and the photo has a record at another place too. Where it has no other, it can have been moved back in Finder. In steps 4 and 5, a file that fits no record of the photo, but only what else the library states, does not count where another one fits a record of it, or where one that is no photo's yet is at the place of a record of it that is not out of date: it is like what the photo was before another program changed it. Steps 1 to 5 are taken once with times that are equal, and then once with times that are the same.
+The core finds out for all photos together which file each of them is, in the steps below. Each step looks only for photos that have no file yet, and only among files that are no photo's yet. A file that a step finds for two photos is that of the one that a later line of the logs is about, or else of the one whose identifier comes first in the order of its code points, but neither's where nothing states a time for either. Where a step looks at the places of a photo's records, it takes them in the order of their paths. A record of a photo is out of date where the last logged move about the photo that names the record's place took the photo away from there, and the photo has a record at another place too. Where it has no other, it can have been moved back in Finder. In steps 4 and 5, a file that fits no record of the photo, but only what else the library states, does not count where another one that is no photo's yet fits a record of it, or is at the place of a record of it that is not out of date: it is like what the photo was before another program changed it. Steps 1 to 5 are taken once with times that are equal, and then once with times that are the same.
 
 1. The file where the last move about the photo ends, if it fits, unless a move of a later line has brought another photo there that it fits too. An identifier that is another name by a move (step 6) is no other photo here.
 2. A file that fits at a place where a record states the photo.
@@ -991,6 +991,7 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 
 - **WHEN** another program wrote the record of `匯入/IMG_0001.jpg`, a file of 1,200 bytes, with the tag `分級|限制級`, but with neither a `photo` nor a `modified`, `匯入/IMG_0002.jpg` has as many bytes and no record, another program changes the first, so that it has 1,500 bytes, and the library is brought up to date
 - **THEN** the record of `匯入/IMG_0001.jpg` has the tag, and `匯入/IMG_0002.jpg` has no record
+- **AND** when the first is then moved to `旅行` in Finder, its record goes along, and `匯入/IMG_0002.jpg` still has none
 
 #### Scenario: a photo whose record another program wrote, and a copy that a run puts at its old place
 
@@ -1163,7 +1164,7 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 #### Scenario: a photo that another program changes after a run
 
 - **WHEN** a run of 10:00 moved `匯入/IMG_0001.jpg`, whose record has the title `清水寺` and the time 08:00, to `旅行`, with the rating 5 or without a value, and was undone at 11:00 or was not, another program then changes the file, so that it has another size and modification time, and the library is brought up to date
-- **THEN** the photo still has the record that it had
+- **THEN** the photo's record still has its values and its time, and states the size and the modification time that the file has now
 - **AND** when it then gets the rating 1, its record and the entry in the log still state the identifier that it had
 - **AND** where the run was cut off before it wrote the photo's record in `旅行`, and gave the rating 5, the record there has the title and this rating once the library is brought up to date, and the tag file of `匯入` holds none
 
@@ -1285,7 +1286,7 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 
 ### Requirement: RECORDS-25.4 A record whose photo could be more than one file is reported
 
-IF a photo that a record states is missing, no file of another photo is at the place of this record, and one file or more count for the photo in step 5 (Purpose), THEN the core SHALL leave the record where it is, SHALL give none of these files that record, and SHALL report the record with these files.
+IF a photo that a record states is missing, no file of another photo is at the place of this record, and one file or more count for the photo in step 5 (Purpose) and have not gone to another photo in a later step, THEN the core SHALL leave the record where it is, SHALL give none of these files that record, and SHALL report the record with these files.
 
 #### Scenario: two files of the same size in the folder
 
@@ -1754,7 +1755,7 @@ WHEN a run or its undo moves files, the core SHALL state in its one line of the 
 
 ### Requirement: RECORDS-39.1 A tag stays until a change takes it off
 
-WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.3), the core SHALL keep with it, after its own tags and in the order in which the photo got them, each tag that this change states neither in its `before` nor in its `after`, and that the logged changes about the photo leave with it, taken in the order of the times that they gave its record: before the first of them it has the tags of that change's `before` and of every older record, and each of them gives it the tags that only its `after` states, and takes off those that only its `before` states.
+WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.3), the core SHALL keep with it, after its own tags and in the order in which the photo got them, each tag that this change, or one of several that gave it this time, states neither in its `before` nor in its `after`, and that the logged changes about the photo leave with it, taken in the order of the times that they gave its record, and those of one time in the order of RECORDS-18.3: before the first of them it has the tags of that change's `before` and of every older record, and each of them gives it the tags that only its `after` states, and takes off those that only its `before` states.
 
 #### Scenario: a device that has not heard of a tag
 
@@ -1797,6 +1798,11 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 - **WHEN** a photo has the tag `地點|京都`, the `MacBook` replaces it by `地點|奈良` at 10:00 and adds `場景|夜景` at 10:01, the `iPhone`, which has not heard of this, replaces it by `地點|大阪` at 10:05, and the library is brought up to date
 - **THEN** the record has the tags `地點|大阪`, `地點|奈良`, and `場景|夜景`, in this order
 
+#### Scenario: two changes that gave the record one time
+
+- **WHEN** the record of a photo has the rating 1 and the time 09:05, from a device whose clock is ahead, the `iPhone` gives the photo the tag `分級|限制級` at 09:00, the `MacBook`, which has not heard of this, gives it the rating 4 at 09:01, so that the record gets the time 09:05:00.001 from each of them, the cloud drive keeps the tag file of one of the two, both logs have come, and the library is brought up to date
+- **THEN** the record has the tag, whichever tag file was kept, and the rating 4 where that is the `MacBook`'s
+
 #### Scenario: a newer record that was written by hand
 
 - **WHEN** a log holds a change that gave a photo the tag `地點|京都` at 09:00, and another program writes a record of it with the time 10:00 and without a tag into the tag file
@@ -1835,7 +1841,7 @@ WHILE an item has, through runs, another name than before the first of them, the
 
 ### Requirement: RECORDS-41.1 A copy that came with a record keeps one
 
-WHEN a library is brought up to date and a file fits the record at its place, but the photo that this record states is another file (Purpose), the core SHALL give this file a record of its own, with an identifier of its own, the values and the time that the record at its place has, and the tags that either photo's record has.
+WHEN a library is brought up to date and a file that is no other photo fits the record at its place, but the photo that this record states is another file (Purpose), the core SHALL give this file a record of its own, with an identifier of its own, the values and the time that the record at its place has, and the tags that either photo's record has.
 
 #### Scenario: a folder that is copied
 
@@ -1865,7 +1871,7 @@ WHEN a run or an undo has left items that its line of the log states (ORGANIZE-9
 
 ### Requirement: RECORDS-43.1 The same changes are not made to the tag files again and again
 
-WHEN a library is brought up to date, and what this would change in the tag files is just what the core has changed in them twice already since it opened the library, the core SHALL leave the tag files as they are, and SHALL take the records that it would have written for those of the photos, also in the photo list (PHOTOLIST-6.2).
+WHEN a library is brought up to date, and each change that this would make in the tag files is one that the core has made twice already since it opened the library, the core SHALL leave the tag files as they are, and SHALL take the records that it would have written for those of the photos, also in the photo list (PHOTOLIST-6.2).
 
 #### Scenario: a drive that brings another device's tag file each time
 
