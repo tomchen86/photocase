@@ -944,7 +944,7 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 - **THEN** each time the record of `匯入/IMG_0001.jpg` has the tag, and `IMG_0001.jpg_original` has no record, also where the photo carried tags
 - **AND** it is the same where the library was brought up to date with a copy of the photo, `備份/IMG_0001.jpg`, before the first edit, and the copy does not have the tag
 - **AND** when both files are then moved to `京都` in Finder, the record of `京都/IMG_0001.jpg` has the tag
-- **AND** where they are moved before the library is brought up to date after an edit, nothing says that `京都/IMG_0001.jpg` is the photo, and its record stays where it was
+- **AND** where they are moved before the library is brought up to date after an edit, the record stays where it was, and `京都/IMG_0001.jpg` has none
 
 #### Scenario: a tag from another device, and what exiftool left of a copy
 
