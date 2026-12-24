@@ -109,6 +109,70 @@ import Testing
         #expect(folder.photoFolders == ["空的/", "旅行/", "旅行/空的/"])
     }
 
+    /// The last photo list knows a copy of the photo in the inner folder, which has the same size and modification time.
+    func addFoldersWithPhotos() throws {
+        try folder.image("匯入/a.png")
+        try folder.image("旅行/b.png", .blue)
+        try folder.image("旅行/京都/c.png", width: 60, modified: at("07:00"))
+        try folder.copy("旅行/京都/c.png", to: "備份/c.png")
+    }
+
+    /// The drive does not list the folder inside, or neither that nor the photo beside it.
+    @Test(arguments: [true, false])
+    func ORGANIZE_10_1_leavesAFolderWhereTheLastListHadMore(movesThePhoto: Bool) async throws {
+        let away = try TestFolder()
+        try addFoldersWithPhotos()
+        try await folder.refresh()
+        try folder.move("旅行/京都", away: away)
+
+        if movesThePhoto {
+            let items = [["path": "旅行/b.png", "folder": "大阪"]]
+            #expect(try await folder.dryRun(items).removedFolders == [])
+            #expect(try await folder.organize(items).left == [])
+            #expect(folder.has("大阪/b.png"))
+        } else {
+            try folder.move("旅行/b.png", away: away)
+            try folder.setLocked("匯入/a.png", true)
+            defer { try? folder.setLocked("匯入/a.png", false) }
+            let report = try await folder.organize([["path": "匯入/a.png", "folder": "旅行/奈良"]])
+            #expect(report.left.map(\.photo) == ["匯入/a.png"])
+            #expect(!folder.has("旅行/奈良"))
+        }
+
+        #expect(folder.has("旅行"))
+    }
+
+    /// The run made the folder, so that without a refresh only its line in the log says what is there.
+    @Test(arguments: ["奈良", "奈良/東大寺"], [true, false])
+    func ORGANIZE_10_1_leavesAFolderWhereTheUndoneRunPutAPhoto(target: String, isRefreshed: Bool) async throws {
+        let away = try TestFolder()
+        try addFoldersWithPhotos()
+        try await folder.refresh()
+        let run = try #require(try await folder.organize([["path": "匯入/a.png", "folder": target]]).run)
+        if isRefreshed { try await folder.refresh() }
+        try folder.move(target == "奈良" ? "奈良/a.png" : target, away: away)
+
+        #expect(try folder.undo(run.id).left.map(\.path) == [target + "/a.png"])
+
+        #expect(folder.has("奈良"))
+    }
+
+    /// The other folder is not one that a drive does not list: its photo is elsewhere now, or was gone at the refresh.
+    @Test(arguments: [true, false], [false, true])
+    func ORGANIZE_10_1_removesAFolderWhoseOtherPhotosArePutElsewhere(isMoved: Bool, isEdited: Bool) async throws {
+        try addFoldersWithPhotos()
+        if !isMoved { try folder.remove("旅行/京都") }
+        try await folder.refresh()
+        if isMoved { try folder.move("旅行/京都", to: "存檔") }
+        if isEdited { try folder.image("旅行/b.png", .blue, width: 100) }
+        let items = [["path": "旅行/b.png", "folder": "大阪"]]
+
+        #expect(try await folder.dryRun(items).removedFolders == ["旅行"])
+        try await folder.organize(items)
+
+        #expect(folder.has("大阪/b.png") && !folder.has("旅行"))
+    }
+
     @Test func ORGANIZE_10_1_leavesAFileThatComesAtTheLastMoment() async throws {
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200)
         let folder = folder

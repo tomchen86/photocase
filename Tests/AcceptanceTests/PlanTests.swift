@@ -383,6 +383,116 @@ import Testing
         #expect(drive.downloads == [])
     }
 
+    /// Expects that neither a dry run nor a run takes a plan with this one item, and returns the fields that they name with what
+    /// is said of each.
+    func refused(
+        _ item: [String: Any], restricted: RestrictedPhotos = .placesOnly,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws -> [String: String] {
+        let dry = await #expect(throws: PlanError.self, sourceLocation: sourceLocation) {
+            try await folder.dryRun([item], restricted: restricted)
+        }
+        let run = await #expect(throws: PlanError.self, sourceLocation: sourceLocation) {
+            try await folder.organize([item], restricted: restricted)
+        }
+        #expect(dry?.mistakes == run?.mistakes, sourceLocation: sourceLocation)
+        #expect(run?.mistakes.allSatisfy { $0.item == 0 } == true, sourceLocation: sourceLocation)
+        return Dictionary((run?.mistakes ?? []).map { ($0.field ?? "", $0.explanation) }) { "\($0) \($1)" }
+    }
+
+    /// Only the tag file says that the photo and the raw have the tag, and it is gone. `isPrivate` is whether the tag is restricted.
+    @Test(arguments: [true, false])
+    func ORGANIZE_2_1_givesNoValueToAPhotoWhoseRecordIsLost(isPrivate: Bool) async throws {
+        if isPrivate { try folder.setRules { $0.restrictedTags = ["分級|限制級"] } }
+        try folder.image("旅行/b.jpg")
+        let sizes = try [
+            "a.png": folder.image("旅行/a.png", .blue), "b.CR2": folder.fixture("plain.jpg", to: "旅行/b.CR2"),
+        ]
+        try folder.writeTagFile(
+            in: "旅行", sizes.map { written($0, size: $1, changed: at("08:00"), ["tags": ["分級|限制級"]]) })
+        try await folder.refresh()
+        try folder.remove("旅行/_photocase.json")
+
+        for path in ["旅行/a.png", "旅行/b.jpg"] {
+            let item: [String: Any] = ["path": path, "rating": 5]
+            let mistakes = try await refused(item)
+            #expect(Set(mistakes.keys) == (isPrivate ? ["path", "rating"] : ["path"]))
+            #expect(try await refused(item, restricted: .everything).keys.sorted() == ["path"])
+            #expect(mistakes["path"].map { $0.contains(path) && isChinese($0) } == true)
+        }
+        try await folder.organize(["a.png", "b.jpg"].map { ["path": "旅行/" + $0, "folder": "京都"] })
+        for _ in 1...2 {
+            let list = try await folder.refresh().list
+            #expect(list["京都/a.png"]?.record == .unreadable && list["京都/b.jpg"]?.record == .unreadable)
+        }
+
+        try folder.library().set("京都/a.png", at: at("11:00")) { $0.rating = 3 }
+        try await folder.organize([["path": "京都/a.png", "rating": 5]], at: at("12:00"))
+        #expect(try folder.library().values(of: "京都/a.png") == RecordValues(rating: 5))
+    }
+
+    /// Once one of the two was moved or had a value, the record would go to the other, whichever it is of.
+    @Test(arguments: [true, false])
+    func ORGANIZE_2_1_takesNoPhotoThatARecordCouldBeWaitingFor(isPrivate: Bool) async throws {
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        let tag: TagPath = isPrivate ? "分級|限制級" : "地點|京都"
+        let size = try folder.image("旅行/a.png", modified: at("07:00"))
+        try folder.copy("旅行/a.png", to: "旅行/b.png")
+        let values: [String: Any] = ["tags": [tag.text], "modified": stamp(at("07:00"))]
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.png", size: size, changed: at("08:00"), values)])
+
+        let items: [[String: Any]] = [["folder": "京都"], ["rating": 5]]
+        for item in items.map({ $0.merging(["path": "旅行/a.png"]) { $1 } }) {
+            for restricted in [RestrictedPhotos.placesOnly, .everything] {
+                let mistakes = try await refused(item, restricted: restricted)
+                #expect(mistakes["path"].map { $0.contains("旅行/IMG_0001.png") && isChinese($0) } == true)
+            }
+        }
+        let waiting = try folder.bringUpToDate().notMoved
+        #expect(waiting.map(\.record) == ["旅行/IMG_0001.png"])
+        #expect(waiting.map { Set($0.couldTake) } == [["旅行/a.png", "旅行/b.png"]])
+
+        try folder.move("旅行/b.png", to: "旅行/IMG_0001.png")
+        try await folder.organize([["path": "旅行/a.png", "folder": "京都", "rating": 5]])
+        #expect(
+            try folder.allValues() == [
+                "旅行/IMG_0001.png": RecordValues(tags: [tag]), "京都/a.png": RecordValues(rating: 5),
+            ])
+    }
+
+    /// A record that the run wrote there would stand in the way of the tag file that is still to come.
+    @Test(arguments: ["旅行", "旅行/京都"], ["listed again", "left with a hidden file", "removed"])
+    func ORGANIZE_2_1_refusesAFolderThatADriveListsAsEmpty(target: String, then: String) async throws {
+        let away = try TestFolder()
+        try folder.image("匯入/a.png")
+        for photo in ["旅行/b.png", "旅行/京都/c.png"] as [PhotoPath] {
+            let size = try folder.image(photo.path, .blue)
+            let record = written(photo.filename, size: size, changed: at("08:00"), ["tags": ["地點|京都"]])
+            try folder.writeTagFile(in: photo.folder, [record])
+        }
+        try await folder.refresh()
+        let files = ["旅行/b.png", "旅行/_photocase.json", "旅行/京都"]
+        for file in files { try folder.move(file, away: away) }
+        let item: [String: Any] = ["path": "匯入/a.png", "folder": target, "rating": 5]
+
+        let mistakes = try await refused(item)
+        #expect(mistakes.keys.sorted() == ["folder"])
+        #expect(mistakes["folder"].map { $0.contains("旅行") && isChinese($0) } == true)
+        #expect(folder.contents.filter { $0.hasPrefix("旅行") } == ["旅行/"])
+
+        switch then {
+        case "listed again": for file in files { try away.move(file, away: folder) }
+        case "removed": try folder.remove("旅行")
+        default: try folder.write("1", to: "旅行/.DS_Store")
+        }
+        try await folder.organize([item])
+        var values = [target + "/a.png": RecordValues(rating: 5)]
+        if then == "listed again" {
+            for path in ["旅行/b.png", "旅行/京都/c.png"] { values[path] = RecordValues(tags: ["地點|京都"]) }
+        }
+        #expect(try folder.allValues() == values)
+    }
+
     @Test func ORGANIZE_2_1_givesARestrictedPhotoNoValueUnlessAsked() async throws {
         try folder.nameBy("{keywords}")
         try folder.setTags(["活動|旅行", "分級|限制級"])

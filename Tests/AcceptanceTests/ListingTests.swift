@@ -251,9 +251,12 @@ import Testing
                 let error = await #expect(throws: PlanError.self, sourceLocation: sourceLocation) {
                     if isDry { _ = try await folder.dryRun(rating) } else { try await folder.organize(rating) }
                 }
-                #expect(error?.mistakes.map(\.field) == ["rating"], sourceLocation: sourceLocation)
+                let mistakes = error?.mistakes ?? []
+                #expect(Set(mistakes.map(\.field)) == ["path", "rating"], sourceLocation: sourceLocation)
                 #expect(
-                    error?.mistakes.first?.explanation.contains("--restricted") == true, sourceLocation: sourceLocation)
+                    mistakes.first { $0.field == "rating" }?.explanation.contains("--restricted") == true,
+                    sourceLocation: sourceLocation)
+                #expect(mistakes.allSatisfy { !$0.explanation.contains("秘密") }, sourceLocation: sourceLocation)
             }
         }
 
@@ -268,6 +271,49 @@ import Testing
         let asked = try await list(.path(""), restricted: .everything)
         #expect(asked.map(\.isRestricted) == [true])
         #expect(asked.first?.details?.item.record == .unreadable)
+    }
+
+    /// What could be the file of a record whose photo is missing: two photos, or the raws beside two photos.
+    enum Waiting: Sendable, CaseIterable { case photos, raws, photosOfARecordThatIsNotRestricted }
+
+    @Test(arguments: Waiting.allCases)
+    func ORGANIZE_19_1_saysNothingOfFilesThatCouldBeAPrivatePhoto(waiting: Waiting) async throws {
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        let main = waiting == .raws ? "jpg" : "png"
+        let missing = waiting == .raws ? "CR2" : "png"
+        if waiting == .raws {
+            try folder.image("旅行/a.jpg")
+            try folder.image("旅行/b.jpg", .blue)
+            try folder.fixture("plain.jpg", to: "旅行/a.CR2")
+        } else {
+            try folder.image("旅行/a.png")
+        }
+        try folder.setModified("旅行/a." + missing, at("07:00"))
+        try folder.copy("旅行/a." + missing, to: "旅行/b." + missing)
+        let size = try #require(folder.data("旅行/a." + missing)).count
+        let tag = waiting == .photosOfARecordThatIsNotRestricted ? "地點|京都" : "分級|限制級"
+        let values: [String: Any] = ["tags": [tag], "title": "秘密", "modified": stamp(at("07:00"))]
+        try folder.writeTagFile(
+            in: "旅行", [written("IMG_0001." + missing, size: size, changed: at("08:00"), values)])
+        let (first, second) = (PhotoPath("旅行/a." + main), PhotoPath("旅行/b." + main))
+        drive.setNotDownloaded([second.path])
+
+        let items = try await list(.path(""))
+        if waiting == .photosOfARecordThatIsNotRestricted {
+            #expect(items.map(\.isRestricted) == [false, false])
+            return
+        }
+        #expect(
+            items == [
+                ListedItem(photo: first, isRestricted: true, isDownloaded: true),
+                ListedItem(photo: second, isRestricted: true, isDownloaded: false),
+            ])
+        #expect(drive.downloads == [])
+
+        let asked = try await list(.path(""), restricted: .everything)
+        #expect(asked.map(\.photo) == [first, second] && asked.map(\.isRestricted) == [true, true])
+        #expect(asked.map(\.details?.item.record) == [ItemRecord.none, ItemRecord.none])
+        #expect(asked.first?.details?.preview.file != nil)
     }
 
     // MARK: - The names of places

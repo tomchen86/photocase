@@ -1873,7 +1873,7 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 ### Requirement: RECORDS-40.1 The name from before the first run that renamed a photo is kept
 
-WHILE an item has, through runs, another name than before the first of them, the core SHALL state in the record of its main file, as `originalFilename`, the filename that its main file had then, also where a newer record comes without it (RECORDS-18.3), SHALL make a record for this, without a time, where the file has none, SHALL read a first record (RECORDS-28.4) also for a photo whose record states nothing else, and SHALL state no `originalFilename`, and keep no record that states nothing else, once the item has its first name again.
+WHILE an item has, through runs, another name than before the first of them, the core SHALL state in the record of its main file, as `originalFilename`, the filename that its main file had then, also where a newer record comes without it (RECORDS-18.3), SHALL make a record for this, without a time, where the file has none, SHALL take a photo whose record states nothing else for one without a record in everything else, as where it reads first records (RECORDS-28.4), says whether a record is known or lost (PHOTOLIST-6.2, PHOTOLIST-37.2), or checks a plan (ORGANIZE-2.1), and SHALL state no `originalFilename`, and keep no record that states nothing else, once the item has its first name again.
 
 #### Scenario: renamed twice
 
@@ -1888,14 +1888,31 @@ WHILE an item has, through runs, another name than before the first of them, the
 #### Scenario: a photo without a record that is not downloaded
 
 - **WHEN** a run renames `IMG_0003.jpg`, which carries the title `稻妻的雷`, is not downloaded, and has no record, to `海邊.jpg`
-- **THEN** its record has the `originalFilename` `IMG_0003.jpg`, the size of the file, no value, and no time
+- **THEN** its record has the `originalFilename` `IMG_0003.jpg`, the size of the file, no value, and no time, and a plan that gives the photo a rating is refused (ORGANIZE-2.1)
 - **AND** once the photo is downloaded and the library is brought up to date, the record also has that title
+
+#### Scenario: a photo whose `.xmp` file is not downloaded
+
+- **WHEN** a library restricts `分級|限制級`, `a.png` has no record, `a.xmp` beside it carries this tag and is not downloaded, and a run renames the item to `海邊`
+- **THEN** after a refresh the record of `海邊.png` is not known (PHOTOLIST-6.2), so that the photo is left out while restricted items are hidden (SEARCH-16.1), and a plan that gives it a rating is refused, also with restricted photos asked for (ORGANIZE-2.1)
+- **AND** once `海邊.xmp` is downloaded and the library is refreshed, the photo has the tag, and its record the `originalFilename` `a.png`
 
 #### Scenario: a run that is undone
 
 - **WHEN** the first of two runs named `IMG_0001.HEIC`, which has the rating 4, `海邊.HEIC`, and `IMG_0004.jpg`, which has no record and carries nothing, `夜景.jpg`, the second named the first photo `夕陽.HEIC`, and the second is undone, and then the first
 - **THEN** after the first undo the record of `海邊.HEIC` still has the `originalFilename` `IMG_0001.HEIC`
 - **AND** after the second the record of `IMG_0001.HEIC` has the rating 4 and no `originalFilename`, and `IMG_0004.jpg` has no record
+
+#### Scenario: photos that only got a name
+
+- **WHEN** a library restricts `分級|限制級`, a run renames two photos that have no record and carry nothing, the library is refreshed, the run is undone, and the library is refreshed twice
+- **THEN** each time the two are known to have no record (PHOTOLIST-6.2), so that they are shown while restricted items are hidden (SEARCH-16.1)
+- **AND** it is the same where the folder's `_photocase.json` is removed instead of the undo
+
+#### Scenario: a copy of a photo that only got a name
+
+- **WHEN** a run named `a.png`, which has no record and carries nothing, `海邊.png`, somebody copies it to `b.png` and renames it to `c.png`, and a plan gives `b.png` the rating 5
+- **THEN** the run is done, though the record with the first name could be that of either (RECORDS-25.4)
 
 #### Scenario: a newer record without the name
 
@@ -1921,7 +1938,7 @@ WHEN a library is brought up to date and a file that is no other photo fits the 
 
 ### Requirement: RECORDS-42.1 What a run leaves is taken back in the log
 
-WHEN a run or an undo has left items that its line of the log states (ORGANIZE-9.1, ORGANIZE-13.1), also where RECORDS-37.1 would keep what the line gave them, the core SHALL log at its end one more line with the `id` of the first as `undoes`, which states for each of these items the moves back, and for its record an entry with the values that the first line gives it as `before`, and as `after` those that the record has then, but those from before the run where the record has the time that the first line gives it, since that line has then been applied already.
+WHEN a run or an undo has left items that its line of the log states (ORGANIZE-9.1, ORGANIZE-13.1), also where RECORDS-37.1 would keep what the line gave them, the core SHALL log at its end one more line with the `id` of the first as `undoes`, which states for each of these items the moves back of its files that are at their old place, and for its record an entry with the values that the first line gives it as `before`, and as `after` those that the record has then, but those from before the run where the record has the time that the first line gives it, since that line has then been applied already.
 
 #### Scenario: an item that a run leaves
 

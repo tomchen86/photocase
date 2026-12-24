@@ -200,6 +200,21 @@ import Testing
         #expect(folder.data("a.mp4")?.count == 55)
     }
 
+    /// Nobody can say which values the new file should get.
+    @Test func ORGANIZE_25_1_convertsNothingWhereTheTagFileCannotBeRead() async throws {
+        try folder.fixture("clip.mkv", to: "旅行/a.mkv")
+        try folder.write(#"{"records": ["#, to: "旅行/_photocase.json")
+        try await folder.refresh(in: drive)
+        let before = folder.state
+        let converter = TestConverter(["a.mkv": VideoCodecs(picture: "h264", pixelFormat: "yuv420p", sound: nil)])
+
+        await #expect(throws: LibraryError.unreadable(file: "旅行/_photocase.json")) {
+            try await convert("旅行/a.mkv", with: converter)
+        }
+
+        #expect(folder.state == before)
+    }
+
     /// A conversion that cannot be done, and why.
     struct Refusal: Sendable, CustomTestStringConvertible {
         var video: PhotoPath

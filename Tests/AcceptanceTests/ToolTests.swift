@@ -324,10 +324,31 @@ import Testing
         #expect(try tool.run(["refresh"], in: folder).status == 0)
         try folder.remove("_photocase.json")
 
-        let show = try tool.run(["show", "a.png"], in: folder)
+        for options in [[], ["--restricted"]] {
+            let show = try tool.run(["show", "a.png"] + options, in: folder)
+            #expect(show.status == 0)
+            #expect(show.json as NSDictionary? == ["path": "a.png", "restricted": true])
+        }
+        let list = try tool.run(["list", "--no-places", "--restricted"], in: folder)
+        #expect(
+            items(list)["a.png"].map { Set($0.keys) } == [
+                "path", "taken", "takenFrom", "restricted", "downloaded", "preview",
+            ])
+    }
+
+    /// `show` finds the photo again as `list` does, and so knows what its record says.
+    @Test func ORGANIZE_29_1_showsAPhotoThatWasMovedInFinder() throws {
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        let size = try folder.image("旅行/a.png")
+        let secret: [String: Any] = ["tags": ["分級|限制級"], "title": "秘密"]
+        try folder.writeTagFile(in: "旅行", [written("a.png", size: size, changed: at("08:00"), secret)])
+        #expect(try tool.run(["refresh"], in: folder).status == 0)
+        try folder.move("旅行/a.png", to: "京都/a.png")
+
+        let show = try tool.run(["show", "京都/a.png"], in: folder)
 
         #expect(show.status == 0)
-        #expect(show.json as NSDictionary? == ["path": "a.png", "restricted": true])
+        #expect(show.json as NSDictionary? == ["path": "京都/a.png", "restricted": true])
     }
 
     @Test func ORGANIZE_29_1_listsAPartOfManyPhotos() throws {
@@ -459,6 +480,25 @@ import Testing
         let unknown = try tool.run(["undo", "cccccccc-0000-4000-8000-000000000001"], in: folder)
         #expect(unknown.status == 2)
         #expect(unknown.errors.contains("cccccccc-0000-4000-8000-000000000001") && isChinese(unknown.errors))
+    }
+
+    /// `history` does not say which change made a photo private.
+    @Test func ORGANIZE_29_1_opensNoPhotoByAnUndoUnlessAsked() throws {
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try folder.photo("a.png", bytes: 1200)
+        let change = try #require(
+            try folder.library(as: iPhone).set("a.png", at: at("09:00")) { $0.tags = ["分級|限制級"] })
+        let before = folder.state
+
+        let refused = try tool.run(["undo", change.id], in: folder)
+
+        #expect(refused.status == 2)
+        #expect(refused.errors.contains("a.png") && refused.errors.contains("--restricted"))
+        #expect(isChinese(refused.errors))
+        #expect(folder.state == before)
+
+        #expect(try tool.run(["undo", change.id, "--restricted"], in: folder).status == 0)
+        #expect(try folder.library().values(of: "a.png") == RecordValues())
     }
 
     @Test func ORGANIZE_29_1_listsTheLastTwentyChanges() throws {

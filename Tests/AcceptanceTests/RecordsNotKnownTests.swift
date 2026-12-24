@@ -121,7 +121,7 @@ import Testing
     }
 
     @Test(arguments: [false, true])
-    func PHOTOLIST_37_1_doesNotKnowARecordWhoseTagFileIsGone(couldNotBeReadBefore: Bool) async throws {
+    func PHOTOLIST_37_2_doesNotKnowARecordWhoseTagFileIsGone(couldNotBeReadBefore: Bool) async throws {
         let elsewhere = try TestFolder()
         try folder.image("旅行/b.jpg")
         var library = try makeLibraryWithARecordInItsTagFileAlone([
@@ -157,7 +157,7 @@ import Testing
 
     /// What the photo carries is not what its record held, whoever records it: an update by itself, or the refresh.
     @Test(arguments: [true, false])
-    func PHOTOLIST_37_1_takesNoFirstRecordForOneThatIsGone(isUpToDate: Bool) async throws {
+    func PHOTOLIST_37_2_takesNoFirstRecordForOneThatIsGone(isUpToDate: Bool) async throws {
         let size = try folder.fixture("tagged.jpg", to: "旅行/c.jpg")
         var library = try makeLibraryWithARecordInItsTagFileAlone(["c.jpg": size], tags: carriedByTaggedFiles.tags)
         try await library.refresh()
@@ -178,7 +178,7 @@ import Testing
         #expect(try await library.refresh().list["旅行/c.jpg"]?.record == .values(values))
     }
 
-    @Test func PHOTOLIST_37_1_believesAnotherProgramThatStatesNoTime() async throws {
+    @Test func PHOTOLIST_37_2_believesAnotherProgramThatStatesNoTime() async throws {
         let size = try folder.image("a.png")
         var library = try folder.library()
         try library.restrict([Self.restricted], at: at("08:00"))
@@ -216,7 +216,7 @@ import Testing
             ("cd 旅行; mv a.png b.png; cp -p b.png b.png_original; cat ../封面.png >> b.png", "旅行/b.png"),
             ("cp -p 旅行/a.png 旅行/a.png_original; cat 封面.png >> 旅行/a.png; mkdir 京都; mv 旅行/a.png* 京都", "京都/a.png"),
         ], [false, true])
-    func PHOTOLIST_37_1_doesNotKnowTheRecordOfAPhotoThatGoesOnWithoutIt(
+    func PHOTOLIST_37_2_doesNotKnowTheRecordOfAPhotoThatGoesOnWithoutIt(
         _ what: (change: String, photo: String), identified: Bool
     ) async throws {
         var library = try makeLibraryWithARecordInItsTagFileAlone(identified: identified)
@@ -228,9 +228,33 @@ import Testing
         }
     }
 
+    /// No file has the size that the photo had, so that only the log says which one it is. Each run moves the photo on.
+    @Test(arguments: [["京都"], ["京都", "大阪"]], [false, true])
+    func PHOTOLIST_37_2_doesNotKnowTheRecordOfAChangedPhotoThatIsOrganized(
+        folders: [String], isUndone: Bool
+    ) async throws {
+        var library = try makeLibraryWithARecordInItsTagFileAlone()
+        try await library.refresh()
+        try otherProgram(in: folder.url, "cat 封面.png >> 旅行/a.png; rm 旅行/_photocase.json")
+        var photo: PhotoPath = "旅行/a.png"
+        for (index, target) in folders.enumerated() {
+            let (before, item) = (photo, ["path": photo.path, "folder": target])
+            let run = try #require(try await folder.organize([item], at: at("10:0\(index)")).run)
+            photo = PhotoPath(folder: target, filename: "a.png")
+            if isUndone, target == folders.last {
+                #expect(try folder.undo(run.id).left == [])
+                photo = before
+            }
+        }
+
+        for _ in 1...2 {
+            #expect(try await library.refresh().list[photo.path]?.record == .unreadable)
+        }
+    }
+
     /// The other file is as the photo was, but it is no photo by its name. Beside a copy, it does not make that the photo.
     @Test(arguments: [false, true])
-    func PHOTOLIST_37_1_knowsTheRecordOfAPhotoBesideWhatItWas(copied: Bool) async throws {
+    func PHOTOLIST_37_2_knowsTheRecordOfAPhotoBesideWhatItWas(copied: Bool) async throws {
         var library = try makeLibraryWithARecordInItsTagFileAlone(identified: true)
         try await library.refresh()
         try otherProgram(in: folder.url, "cp -p 旅行/a.png 旅行/a.png_original; cat 封面.png >> 旅行/a.png")
@@ -244,7 +268,7 @@ import Testing
         }
     }
 
-    @Test func PHOTOLIST_37_1_takesTheRecordOfACopyForNoOther() async throws {
+    @Test func PHOTOLIST_37_2_takesTheRecordOfACopyForNoOther() async throws {
         var library = try makeLibraryWithARecordInItsTagFileAlone(identified: true)
         try folder.copy("旅行/a.png", to: "備份/a.png")
         try library.set("備份/a.png", at: at("09:00")) { $0.rating = 4 }
@@ -259,7 +283,7 @@ import Testing
     }
 
     @Test(arguments: ["moved", "removed", "removed with the tag file"])
-    func PHOTOLIST_37_1_looksForTheRecordOfARawThatIsNoLongerBesideItsJPEG(raw: String) async throws {
+    func PHOTOLIST_37_2_looksForTheRecordOfARawThatIsNoLongerBesideItsJPEG(raw: String) async throws {
         try folder.image("旅行/b.jpg")
         var library = try makeLibraryWithARecordInItsTagFileAlone([
             "b.CR2": folder.fixture("plain.jpg", to: "旅行/b.CR2")
@@ -297,7 +321,7 @@ import Testing
         ("moved, and copied beside it", ["旅行/c.png", "風景/d.jpg"]), ("copied with its folder", ["風景/d.jpg"]),
         ("left without tag files", ["風景/d.jpg"]),
     ])
-    func PHOTOLIST_37_1_knowsWhereAPhotoLostNothing(change: String, withoutRecord: [String]) async throws {
+    func PHOTOLIST_37_2_knowsWhereAPhotoLostNothing(change: String, withoutRecord: [String]) async throws {
         try folder.image("a.png", .blue)
         try folder.image("風景/d.jpg")
         let size = try folder.fixture("plain.jpg", to: "風景/d.CR2")
@@ -334,7 +358,7 @@ import Testing
         }
     }
 
-    @Test func PHOTOLIST_37_1_doesNotKnowARecordOnceItsFolderListedNothing() async throws {
+    @Test func PHOTOLIST_37_2_doesNotKnowARecordOnceItsFolderListedNothing() async throws {
         let elsewhere = try TestFolder()
         var library = try makeLibraryWithARecordInItsTagFileAlone()
         try await library.refresh()
@@ -347,7 +371,7 @@ import Testing
     }
 
     /// The update has a record to write into the tag file, and finds that it is gone.
-    @Test func PHOTOLIST_37_1_doesNotKnowARecordWhoseTagFileGoesDuringTheUpdate() async throws {
+    @Test func PHOTOLIST_37_2_doesNotKnowARecordWhoseTagFileGoesDuringTheUpdate() async throws {
         var library = try makeLibraryWithARecordInItsTagFileAlone()
         let size = try folder.image("旅行/b.png", width: 60, height: 80)
         let given = logged("旅行/b.png", size: size, changed: at("09:00"), after: ["rating": 4])

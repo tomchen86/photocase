@@ -57,11 +57,84 @@ import Testing
         #expect(
             try folder.library().record(of: photo)
                 == Record(filename: "海邊 IMG_0003.jpg", size: size, values: RecordValues(), changed: nil))
+        // A value would keep it from what it carries.
+        await #expect(throws: PlanError.self) {
+            try await folder.organize([["path": photo.path, "rating": 5]], in: drive)
+        }
 
         drive.setNotDownloaded([])
         try folder.bringUpToDate(in: drive)
         #expect(try folder.library().values(of: photo) == carriedByTaggedFiles)
         #expect(folder.originalFilename(photo) == "IMG_0003.jpg")
+    }
+
+    /// The record that the run makes for the name says nothing of what the `.xmp` file holds.
+    @Test func RECORDS_40_1_doesNotKnowTheRecordWhereTheXMPFileIsNotDownloaded() async throws {
+        let restricted: TagPath = "分級|限制級"
+        try folder.nameBy("{keywords}")
+        try folder.setRules { $0.restrictedTags = [restricted] }
+        try folder.image("a.png")
+        try folder.write(lightroomXMP(Carried(hierarchical: [restricted.text])), to: "a.xmp")
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(["a.xmp", "海邊.xmp"])
+
+        try await folder.organize([["path": "a.png", "keywords": "海邊"]], in: drive)
+
+        #expect(folder.originalFilename("海邊.png") == "a.png")
+        let list = try await folder.refresh(in: drive).list
+        #expect(list["海邊.png"]?.record == .unreadable)
+        #expect(!list.items.contains(where: PhotoFilter(hiddenTags: [restricted]).matches))
+        let error = await #expect(throws: PlanError.self) {
+            try await folder.organize([["path": "海邊.png", "rating": 5]], in: drive, restricted: .everything)
+        }
+        #expect(error?.mistakes.map(\.field) == ["path"])
+
+        drive.setNotDownloaded([])
+        #expect(
+            try await folder.refresh(in: drive).list["海邊.png"]?.record == .values(RecordValues(tags: [restricted])))
+        #expect(folder.originalFilename("海邊.png") == "a.png")
+    }
+
+    /// What the core takes out of a tag file itself is not a lost record, which would hide the photo for good.
+    @Test(arguments: [true, false])
+    func RECORDS_40_1_losesNoRecordOfAPhotoThatOnlyGotAName(isUndone: Bool) async throws {
+        let restricted: TagPath = "分級|限制級"
+        try folder.nameBy("{keywords}")
+        try folder.setRules { $0.restrictedTags = [restricted] }
+        try folder.image("a.png", .red)
+        try folder.image("b.png", .blue)
+        let run = try #require(
+            try await folder.organize([["path": "a.png", "keywords": "海邊"], ["path": "b.png", "keywords": "夜景"]]).run)
+        #expect(try await folder.refresh().list.items.map(\.record) == [.none, .none])
+
+        if isUndone {
+            try folder.undo(run.id, at: at("12:00"))
+        } else {
+            try folder.remove("_photocase.json")
+        }
+
+        for _ in 1...2 {
+            let items = try await folder.refresh().list.items
+            #expect(Set(items.map(\.photo.path)) == (isUndone ? ["a.png", "b.png"] : ["海邊.png", "夜景.png"]))
+            #expect(items.map(\.record) == [.none, .none])
+            #expect(items.count(where: PhotoFilter(hiddenTags: [restricted]).matches) == 2)
+        }
+    }
+
+    /// Which of the two gets the name from before is nothing that a person has to settle first.
+    @Test func RECORDS_40_1_keepsNoPlanFromAPhotoWhoseCopyCouldHaveItsName() async throws {
+        try folder.nameBy("{keywords}")
+        try folder.image("a.png")
+        try await folder.organize([["path": "a.png", "keywords": "海邊"]])
+        try #require(folder.originalFilename("海邊.png") == "a.png")
+        try folder.copy("海邊.png", to: "b.png")
+        try folder.move("海邊.png", to: "c.png")
+
+        try await folder.organize([["path": "b.png", "rating": 5]], at: at("11:00"))
+
+        #expect(Set(folder.photoFiles.keys) == ["b.png", "c.png"])
+        #expect(try folder.allValues()["b.png"] == RecordValues(rating: 5))
+        #expect(try folder.allValues()["c.png"] ?? RecordValues() == RecordValues())
     }
 
     @Test func RECORDS_40_1_dropsTheNameOnceTheItemHasItAgain() async throws {

@@ -182,6 +182,9 @@ import Testing
         expected[moved] = folder.photoFiles[moved]
         #expect(folder.photoFiles == expected)
         #expect(folder.data(moved)?.count == 55)
+        // The log takes back the move of the other file alone.
+        let back = try folder.logLines(macBook).last?["moves"] as? [[String: Any]] ?? []
+        #expect(back.map { $0["filename"] as? String } == names.filter { $0 != moved })
         for _ in 1...2 {
             let photo = moved == "IMG_0001.HEIC" ? "旅行/IMG_0001.HEIC" : "IMG_0001.HEIC"
             #expect(try folder.allValues() == [photo: RecordValues(title: "清水寺")])
