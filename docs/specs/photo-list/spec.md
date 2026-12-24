@@ -993,10 +993,17 @@ IF the record of an item's main file, or one with tags of another file that the 
 - **WHEN** the record of `a.png` states no time and has the tag `地點|大阪`, the library is refreshed, another program writes `地點|京都` in the place of that tag, and the library is refreshed
 - **THEN** the item has the one tag `地點|京都`
 
-#### Scenario: a photo that is moved, renamed, or edited while its tag file goes
+#### Scenario: a photo that goes on without its tag file
 
-- **WHEN** a library restricts `分級|限制級`, `旅行/a.png` has this tag, which only the tag file says, the library is refreshed, and `a.png` is moved to `京都` and `旅行` removed with its tag file, or `旅行/_photocase.json` is removed and `a.png` is renamed to `b.png`, or replaced by a photo of another size
-- **THEN** at each of the next two refreshes the record of that photo is not known
+- **WHEN** a library restricts `分級|限制級`, `旅行/a.png` has this tag, which only the tag file says, the library is refreshed, and something of the table happens
+- **THEN** at each of the next two refreshes the record of the photo is not known
+
+| What happens | The photo |
+|---|---|
+| `a.png` is moved to `京都`, and `旅行` is removed with its tag file | `京都/a.png` |
+| `a.png` is moved to `京都`, and `旅行/_photocase.json` then holds `{"records": [` | `京都/a.png` |
+| `a.png` is renamed to `b.png`, and `旅行/_photocase.json` is removed | `旅行/b.png` |
+| another program edits `a.png`, which gives it another size, and `旅行/_photocase.json` is removed | `旅行/a.png` |
 
 #### Scenario: a raw that is no longer beside its JPEG
 
@@ -1004,10 +1011,17 @@ IF the record of an item's main file, or one with tags of another file that the 
 - **THEN** `旅行/b.jpg` has the rating 3 and no tag of other files, and `京都/b.CR2` has the tag
 - **AND** where `旅行/_photocase.json` is removed together with the raw, the record of `旅行/b.jpg` is not known at the next two refreshes, though the log gives it back, and is known again once a person gives the photo the rating 4
 
-#### Scenario: a new photo in the place of one that was moved
+#### Scenario: photos that lost nothing
 
-- **WHEN** a library is refreshed in which `a.png` has the tag `分級|限制級`, the photo is moved to `旅行`, the library is brought up to date, a photo of another size comes to `a.png`, and the library is refreshed
-- **THEN** `旅行/a.png` has the tag, and `a.png` has no record
+- **WHEN** a library restricts `分級|限制級`, `a.png` has this tag, which the log has too, the raw `d.CR2`, which is beside `d.jpg`, has the rating 2, which only the tag file says, the library is refreshed, and something of the table happens
+- **THEN** at each of the next two refreshes there is no item whose record is not known, and those that have no record are `d.jpg` and what the table names
+
+| What happens | Without a record |
+|---|---|
+| `a.png` is moved to `旅行`, the library is brought up to date, and a photo of another size comes to `a.png` | `a.png` |
+| `a.png` is copied to `旅行` | `旅行/a.png` |
+| `a.png` is renamed to `b.png` beside a copy of it, `c.png`, so that its record waits for a person (RECORDS-25.2) | `b.png`, `c.png` |
+| `_photocase.json` is removed | |
 
 #### Scenario: a folder that lists its photos before its tag file
 

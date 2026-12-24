@@ -180,19 +180,20 @@ import Testing
         }
     }
 
-    @Test(arguments: ["京都/a.png", "旅行/b.png", "旅行/a.png"])
-    func PHOTOLIST_37_1_doesNotKnowTheRecordOfAPhotoThatGoesOnWithoutIt(place: String) async throws {
+    /// What happens to `旅行/a.png` and its tag file, and where the photo is then.
+    @Test(arguments: [
+        ("mkdir 京都; mv 旅行/a.png 京都; rm -r 旅行", "京都/a.png"),
+        (#"mkdir 京都; mv 旅行/a.png 京都; printf '{"records": [' > 旅行/_photocase.json"#, "京都/a.png"),
+        ("mv 旅行/a.png 旅行/b.png; rm 旅行/_photocase.json", "旅行/b.png"),
+        ("cat 封面.png >> 旅行/a.png; rm 旅行/_photocase.json", "旅行/a.png"),
+    ])
+    func PHOTOLIST_37_1_doesNotKnowTheRecordOfAPhotoThatGoesOnWithoutIt(change: String, photo: String) async throws {
         var library = try makeLibraryWithARecordInItsTagFileAlone()
         try await library.refresh()
-        if place == "旅行/a.png" {
-            try folder.image(place, .blue, bytes: 20_000)
-        } else {
-            try folder.move("旅行/a.png", to: place)
-        }
-        try folder.remove(place == "京都/a.png" ? "旅行" : "旅行/_photocase.json")
+        try otherProgram(in: folder.url, change)
 
         for _ in 1...2 {
-            #expect(try await library.refresh().list[place]?.record == .unreadable)
+            #expect(try await library.refresh().list[photo]?.record == .unreadable)
         }
     }
 
@@ -227,19 +228,40 @@ import Testing
         #expect(try await library.refresh().list["旅行/b.jpg"]?.record == .values(RecordValues(rating: 4)))
     }
 
-    @Test func PHOTOLIST_37_1_knowsNothingOfANewPhotoInThePlaceOfOneThatWasMoved() async throws {
+    /// What happens to `a.png`, and the photos that have no record then. In the third case only a person can tell which
+    /// of the two the record is for, and it waits for that (RECORDS-25.2).
+    @Test(arguments: [
+        ("moved", ["a.png", "d.jpg"]), ("copied", ["d.jpg", "旅行/a.png"]),
+        ("renamed beside a copy", ["b.png", "c.png", "d.jpg"]), ("left without the tag file", ["d.jpg"]),
+    ])
+    func PHOTOLIST_37_1_knowsWhereAPhotoLostNothing(change: String, withoutRecord: [String]) async throws {
         try folder.image("a.png", .blue)
+        try folder.image("d.jpg")
+        let size = try folder.fixture("plain.jpg", to: "d.CR2")
+        try folder.writeTagFile([written("d.CR2", size: size, changed: at("08:00"), ["rating": 2])])
         var library = try folder.library()
         try library.restrict([Self.restricted], at: at("08:00"))
         try library.set("a.png", at: at("08:00")) { $0.tags = [Self.restricted] }
         try await library.refresh()
-        try folder.move("a.png", to: "旅行/a.png")
-        try library.bringUpToDate()
-        try folder.image("a.png", bytes: 20_000)
+        switch change {
+        case "moved":
+            try folder.move("a.png", to: "旅行/a.png")
+            try library.bringUpToDate()
+            try folder.image("a.png", bytes: 20_000)
+        case "copied":
+            try folder.copy("a.png", to: "旅行/a.png")
+        case "renamed beside a copy":
+            try folder.copy("a.png", to: "c.png")
+            try folder.move("a.png", to: "b.png")
+        default:
+            try folder.remove("_photocase.json")
+        }
 
-        let list = try await library.refresh().list
-        #expect(list["旅行/a.png"]?.record == .values(RecordValues(tags: [Self.restricted])))
-        #expect(list["a.png"]?.record == ItemRecord.none)
+        for _ in 1...2 {
+            let list = try await library.refresh().list
+            #expect(sorted(list.items.filter { $0.record == ItemRecord.none }) == withoutRecord)
+            #expect(sorted(list.items.filter { $0.record == .unreadable }) == [])
+        }
     }
 
     @Test func PHOTOLIST_37_1_doesNotKnowARecordOnceItsFolderListedNothing() async throws {
