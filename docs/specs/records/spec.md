@@ -1658,7 +1658,7 @@ IF a library was opened without naming a device, THEN the core SHALL refuse, thr
 
 ### Requirement: RECORDS-35.1 The core lists the changes that the logs hold
 
-The core SHALL list the changes that the logs of every device hold, in the order of their times, those of the same time in the order of the code points of the devices' identifiers and then of the lines of the log, each with the identifier and the name of the device that logged it, its `id`, its time, the `id` of the change it undoes, what it did to the restricted tags (LIBRARY-22.2), and for each of its records the photo, the size, the time it gave the record, and the values from before and after.
+The core SHALL list the changes that the logs of every device hold, in the order of their times, those of the same time in the order of the code points of the devices' identifiers and then of the lines of the log, each with the identifier and the name of the device that logged it, its `id`, its time, the `id` of the change it undoes, what it did to the restricted tags (LIBRARY-22.3), and for each of its records the photo, the size, the time it gave the record, and the values from before and after.
 
 #### Scenario: the logs of two devices
 

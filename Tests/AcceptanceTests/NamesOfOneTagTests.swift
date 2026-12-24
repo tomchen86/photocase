@@ -183,7 +183,7 @@ import Testing
 
     // MARK: - A name that a person takes off stays off
 
-    @Test func LIBRARY_33_1_theOldNameStaysOff() throws {
+    @Test func LIBRARY_33_2_theOldNameStaysOff() throws {
         var mac = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
         try mac.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
         try mac.restrict(["分級|R18"], at: at("09:30"))
@@ -197,7 +197,7 @@ import Testing
     }
 
     @Test(arguments: [false, true])
-    func LIBRARY_33_1_theNewNameStaysOff(ofACategory: Bool) throws {
+    func LIBRARY_33_2_theNewNameStaysOff(ofACategory: Bool) throws {
         let restricted: TagPath = ofACategory ? "分級" : "分級|限制級"
         var mac = try makeLibrary(tags: ["分級|限制級"], restricted: [restricted], photo: ["分級|限制級"])
         try mac.editTagList(at: at("09:00")) { tags in
@@ -216,7 +216,7 @@ import Testing
     }
 
     /// The iPhone does not know the new name, so its log does not state it.
-    @Test func LIBRARY_33_1_aNameThatTwoDevicesTookOffStaysOff() throws {
+    @Test func LIBRARY_33_2_aNameThatTwoDevicesTookOffStaysOff() throws {
         var mac = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
         try mac.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
         try mac.restrict(["分級|R18"], at: at("09:10"))
@@ -225,8 +225,32 @@ import Testing
         try expectUpToDate(["分級|R18"], in: &mac)
     }
 
+    /// The MacBook takes the category off for the tag that it moved into it. It does not know that the iPhone moved the
+    /// other one there too, so nobody took that one off.
+    @Test func LIBRARY_33_2_aCategoryThatIsTakenOffLeavesATagThatTheDeviceDidNotKnowRestricted() throws {
+        var mac = try makeLibrary(
+            tags: ["分級|甲", "分級|乙"], categories: ["私人"], restricted: ["分級", "私人"],
+            photo: ["分級|甲"], otherPhoto: ["分級|乙"])
+        let away = try folder.copyOfLibrary()
+        try mac.editTagList(at: at("09:00")) { try $0.move("分級|甲", to: "私人") }
+        var phone = try away.library(as: iPhone)
+        try phone.editTagList(at: at("09:10")) { try $0.move("分級|乙", to: "私人") }
+        try mac.restrict(["分級"], at: at("09:20"))
+        try folder.take(iPhone, from: away)
+        try away.take(macBook, from: folder)
+
+        try expectUpToDate(["分級", "私人|乙"], in: &mac)
+        #expect(try tags(mac) == ["私人|甲"])
+        #expect(try mac.values(of: otherPhoto)?.tags == ["私人|乙"])
+        try phone.bringUpToDate()
+        try away.expectRestricted(["分級", "私人|乙"], in: phone)
+
+        try mac.restrict(["分級"], at: at("09:30"))
+        try expectUpToDate(["分級"], in: &mac)
+    }
+
     /// The second change states 分級|成人 again, which does not end the first.
-    @Test func LIBRARY_33_1_twoOldNamesStayOffWhenTheyAreTakenOffOneAfterTheOther() throws {
+    @Test func LIBRARY_33_2_twoOldNamesStayOffWhenTheyAreTakenOffOneAfterTheOther() throws {
         var mac = try makeLibrary(
             tags: ["分級|限制級", "分級|輔導級", "分級|成人"], restricted: ["分級|限制級", "分級|輔導級"],
             photo: ["分級|限制級"], otherPhoto: ["分級|輔導級"])
@@ -242,7 +266,7 @@ import Testing
         try expectUpToDate(["分級|成人"], in: &mac)
     }
 
-    @Test func LIBRARY_33_1_aNewTagWithTheOldNameStaysOff() throws {
+    @Test func LIBRARY_33_2_aNewTagWithTheOldNameStaysOff() throws {
         var mac = try makeLibrary(tags: ["分級|限制級"], photo: ["分級|限制級"])
         try mac.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
         try mac.editTagList(at: at("09:10")) { try $0.addTag("限制級", in: "分級") }
@@ -254,7 +278,7 @@ import Testing
         try expectUpToDate(["分級|R18"], in: &mac)
     }
 
-    @Test func LIBRARY_33_1_theUndoOfAMergeLeavesTheOtherTagOff() throws {
+    @Test func LIBRARY_33_2_theUndoOfAMergeLeavesTheOtherTagOff() throws {
         var mac = try makeLibrary(
             tags: ["分級|限制級", "分級|成人"], restricted: ["分級|限制級"], photo: ["分級|限制級"], otherPhoto: ["分級|成人"])
         let saved = try mac.editTagList(at: at("09:00")) { try $0.merge("分級|限制級", into: "分級|成人") }
@@ -267,7 +291,7 @@ import Testing
         #expect(try mac.values(of: otherPhoto)?.tags == ["分級|成人"])
     }
 
-    @Test func LIBRARY_33_1_aNameThatAPhotoGetsBackIsRestrictedAgain() throws {
+    @Test func LIBRARY_33_2_aNameThatAPhotoGetsBackIsRestrictedAgain() throws {
         var mac = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
         let saved = try mac.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
         try mac.restrict(["分級|R18"], at: at("09:30"))
@@ -288,7 +312,7 @@ import Testing
         #expect(try tags(mac) == ["分級|限制級"])
     }
 
-    @Test func LIBRARY_33_1_bothNamesAreRestrictedAgainOnceBothWereTakenOff() throws {
+    @Test func LIBRARY_33_2_bothNamesAreRestrictedAgainOnceBothWereTakenOff() throws {
         var mac = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
         try mac.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
         try mac.restrict(["分級|R18"], at: at("09:10"))
@@ -300,7 +324,7 @@ import Testing
         try expectUpToDate(["分級|R18", "分級|限制級"], in: &mac)
     }
 
-    @Test func LIBRARY_33_1_anotherDeviceRestrictsTheOldNameAfterBothWereTakenOff() throws {
+    @Test func LIBRARY_33_2_anotherDeviceRestrictsTheOldNameAfterBothWereTakenOff() throws {
         var mac = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
         try mac.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
         try mac.restrict([], at: at("09:30"))
@@ -310,7 +334,7 @@ import Testing
         #expect(try tags(mac) == ["分級|R18"])
     }
 
-    @Test func LIBRARY_33_1_aTagThatWasTakenOffBeforeItWasMergedIsRestrictedAgain() throws {
+    @Test func LIBRARY_33_2_aTagThatWasTakenOffBeforeItWasMergedIsRestrictedAgain() throws {
         var mac = try makeLibrary(
             tags: ["分級|限制級", "分級|成人"], restricted: ["分級|限制級"], photo: ["分級|限制級"], otherPhoto: ["分級|成人"])
         try mac.restrict(["分級|成人"], at: at("08:50"))
