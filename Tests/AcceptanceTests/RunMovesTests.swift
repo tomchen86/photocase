@@ -51,6 +51,40 @@ import Testing
         #expect(Set(folder.photoFiles.keys) == ["旅行/影片.mp4", "旅行/影片.mkv"])
     }
 
+    /// What the photo was before has its name and an ending of its own, so it goes along as any other file of the item.
+    @Test func ORGANIZE_4_1_movesWhatExiftoolLeftOfAPhoto() async throws {
+        try folder.nameBy("{keywords}")
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: utc("2026-08-14T15:30:05.000Z"))
+        try folder.library().set("匯入/IMG_0001.jpg", at: at("08:00")) { $0.tags = ["地點|京都"] }
+        try folder.move("匯入/IMG_0001.jpg", to: "匯入/IMG_0001.jpg_original")
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1300, modified: utc("2026-09-01T08:00:00.000Z"))
+        let before = folder.photoFiles
+        let items = [["path": "匯入/IMG_0001.jpg", "folder": "旅行", "keywords": "海邊"]]
+        /// Expects that only this photo has a record, now and once the library is up to date.
+        func expectTag(_ photo: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
+            for _ in 1...2 {
+                let records = try folder.allRecords().mapValues(\.values)
+                #expect(records == [photo: RecordValues(tags: ["地點|京都"])], sourceLocation: sourceLocation)
+                try folder.bringUpToDate()
+            }
+        }
+
+        let preview = try await folder.dryRun(items)
+        let run = try #require(try await folder.organize(items).run)
+
+        #expect(preview.items.flatMap(\.files).map(\.to) == ["旅行/海邊.jpg", "旅行/海邊.jpg_original"])
+        #expect(preview.items.map(\.before) == [RecordValues(tags: ["地點|京都"])])
+        #expect(folder.photoFiles.count == 2)
+        #expect(folder.photoFiles["旅行/海邊.jpg"] == before["匯入/IMG_0001.jpg"])
+        #expect(folder.photoFiles["旅行/海邊.jpg_original"] == before["匯入/IMG_0001.jpg_original"])
+        try expectTag("旅行/海邊.jpg")
+
+        #expect(try folder.undo(run.id).left == [])
+
+        #expect(folder.photoFiles == before)
+        try expectTag("匯入/IMG_0001.jpg")
+    }
+
     @Test func ORGANIZE_4_1_movesAnItemToTheLibrarysFolder() async throws {
         try folder.photo("旅行/京都/IMG_0001.jpg", bytes: 1200)
         let before = folder.photoFiles

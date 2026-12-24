@@ -49,10 +49,13 @@ import Testing
         #expect(items.map(\.photo.path) == paths)
     }
 
-    @Test func ORGANIZE_15_1_refusesAPathThatIsNotThere() async throws {
+    /// A package is no folder of the library.
+    @Test(arguments: ["大阪", "相片圖庫.photoslibrary"])
+    func ORGANIZE_15_1_refusesAPathThatIsNotThere(path: String) async throws {
         try folder.image("旅行/c.png")
+        try folder.image("相片圖庫.photoslibrary/1.jpg")
 
-        await #expect(throws: LibraryPathError.nothingThere("大阪")) { try await list(.path("大阪")) }
+        await #expect(throws: LibraryPathError.nothingThere(path)) { try await list(.path(path)) }
     }
 
     // MARK: - What is said about an item
@@ -215,6 +218,56 @@ import Testing
             #expect(drive.downloads == ["tagged.jpg"])
             drive.setNotDownloaded(["tagged.jpg"])
         }
+    }
+
+    /// Only the tag file says that the photo is private, and it is gone. The last photo list knew it. `isListed` is whether the
+    /// library is listed, and so refreshed, each time before a plan is made for the photo.
+    @Test(arguments: [false, true])
+    func ORGANIZE_19_1_saysNothingOfAPhotoWhoseRecordIsLost(isListed: Bool) async throws {
+        try folder.nameBy("{keywords}")
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        let size = try folder.image("旅行/a.png")
+        let secret: [String: Any] = ["tags": ["分級|限制級"], "title": "秘密"]
+        try folder.writeTagFile(in: "旅行", [written("a.png", size: size, changed: at("08:00"), secret)])
+        try await folder.refresh()
+        try folder.remove("旅行/_photocase.json")
+        /// Expects that a listing says only where the photo is, and that it is private.
+        func expectListed(_ photo: PhotoPath, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+            #expect(
+                try await list(.path("")) == [ListedItem(photo: photo, isRestricted: true, isDownloaded: true)],
+                sourceLocation: sourceLocation)
+        }
+        /// Expects that a dry run says no more, and that no plan gives the photo a value.
+        func expectPrivate(_ photo: PhotoPath, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+            if isListed { try await expectListed(photo, sourceLocation: sourceLocation) }
+            let preview = try await folder.dryRun([["path": photo.path, "folder": "大阪"]])
+            #expect(preview.items.map(\.isRestricted) == [true], sourceLocation: sourceLocation)
+            #expect(preview.items.map(\.before) == [nil], sourceLocation: sourceLocation)
+            #expect(preview.items.map(\.after) == [nil], sourceLocation: sourceLocation)
+            let to = preview.items.flatMap(\.files).map(\.to.path)
+            #expect(to == ["大阪/" + photo.filename], sourceLocation: sourceLocation)
+            let rating: [[String: Any]] = [["path": photo.path, "rating": 5]]
+            for isDry in [true, false] {
+                let error = await #expect(throws: PlanError.self, sourceLocation: sourceLocation) {
+                    if isDry { _ = try await folder.dryRun(rating) } else { try await folder.organize(rating) }
+                }
+                #expect(error?.mistakes.map(\.field) == ["rating"], sourceLocation: sourceLocation)
+                #expect(
+                    error?.mistakes.first?.explanation.contains("--restricted") == true, sourceLocation: sourceLocation)
+            }
+        }
+
+        try await expectPrivate("旅行/a.png")
+        let plan = [["path": "旅行/a.png", "folder": "京都", "keywords": "海邊"]]
+        let run = try #require(try await folder.organize(plan).run)
+        try await expectPrivate("京都/海邊.png")
+        try folder.undo(run.id)
+        try await expectPrivate("旅行/a.png")
+
+        try await expectListed("旅行/a.png")
+        let asked = try await list(.path(""), restricted: .everything)
+        #expect(asked.map(\.isRestricted) == [true])
+        #expect(asked.first?.details?.item.record == .unreadable)
     }
 
     // MARK: - The names of places

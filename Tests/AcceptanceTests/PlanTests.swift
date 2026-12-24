@@ -191,6 +191,8 @@ import Testing
         try folder.photo(".隱藏/IMG_0004.jpg", bytes: 400)
         try folder.photo("壞/IMG_0003.jpg", bytes: 300)
         try folder.write("not json", to: "壞/_photocase.json")
+        try folder.photo("相片圖庫.photoslibrary/1.jpg", bytes: 200)
+        try folder.write("{\\rtf1}", to: "手稿.rtfd/TXT.rtf")
         try FileManager.default.createSymbolicLink(
             at: folder.url.appendingPathComponent("捷徑"), withDestinationURL: folder.url.appendingPathComponent("旅行"))
     }
@@ -230,6 +232,7 @@ import Testing
         Mistake("path", path: "../外面.jpg", names: ["../外面.jpg"]),
         Mistake("path", path: ".隱藏/IMG_0004.jpg", names: [".隱藏/IMG_0004.jpg"]),
         Mistake("path", path: "壞/IMG_0003.jpg", names: ["壞"]),
+        Mistake("path", path: "相片圖庫.photoslibrary/1.jpg", names: ["相片圖庫.photoslibrary/1.jpg"]),
         Mistake("path", path: "IMG_0001.MOV", names: ["IMG_0001.MOV", "IMG_0001.HEIC"]),
         Mistake("date", #""keywords": "海邊", "date": "2026-02-30""#, names: ["2026-02-30"]),
         Mistake("date", #""keywords": "海邊", "date": "2026/08/14""#, names: ["2026/08/14"]),
@@ -256,7 +259,7 @@ import Testing
 
     @Test(arguments: [
         "_photocase", "旅行/_PHOTOCASE", ".隱藏", "旅行/.快取", "..", "../外面", "/tmp", "旅行//京都", "旅行/", "捷徑",
-        "捷徑/京都", "封面.png", "壞",
+        "捷徑/京都", "封面.png", "壞", "相片圖庫.photoslibrary", "旅行/新的.photoslibrary", "手稿.rtfd/圖", "新的.rtfd",
     ])
     func ORGANIZE_2_1_refusesAFolderThatCannotHoldPhotos(name: String) async throws {
         try addPhotos()
@@ -269,6 +272,15 @@ import Testing
         #expect(mistakes.first?.explanation.contains(name) == true)
         // Nor does a photo that is there already make such a folder a good one.
         #expect(!folder.contents.contains { $0.hasPrefix("旅行/京都") })
+    }
+
+    /// A name with a dot is not yet that of a package.
+    @Test func ORGANIZE_2_1_takesAFolderWithADotInItsName() async throws {
+        try addPhotos()
+
+        try await folder.organize([["path": "IMG_0001.HEIC", "folder": "2026.08 旅行"]])
+
+        #expect(folder.contents.isSuperset(of: ["2026.08 旅行/IMG_0001.HEIC", "2026.08 旅行/IMG_0001.MOV"]))
     }
 
     @Test func ORGANIZE_2_1_namesEveryMistake() async throws {

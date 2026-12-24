@@ -95,6 +95,105 @@ import Testing
         #expect(folder.allFiles == files)
     }
 
+    // MARK: - Moved away before or while photos are organized
+
+    /// Moves `_photocase`, one of the two files in it, or, where the path is empty, the library's folder away, or back.
+    func move(_ path: String, back: Bool = false) throws {
+        let own = path.isEmpty ? folder.url : folder.url.appendingPathComponent(path)
+        let away = elsewhere.url.appendingPathComponent("照片")
+        try FileManager.default.moveItem(at: back ? away : own, to: back ? own : away)
+    }
+
+    /// Expects an error that names what `move` has moved away, and that nothing is in its place.
+    func expectGone(_ path: String, _ error: (any Error)?, sourceLocation: SourceLocation = #_sourceLocation) {
+        switch path {
+        case "": expectMissing(error, folder: folder.url, sourceLocation: sourceLocation)
+        case "_photocase": expectMissing(error, settingsFile, tagListFile, sourceLocation: sourceLocation)
+        default: expectMissing(error, path, sourceLocation: sourceLocation)
+        }
+        #expect(!folder.has(path), sourceLocation: sourceLocation)
+    }
+
+    /// Gives the library settings and a tag list.
+    func addOwnFiles() throws {
+        var library = try folder.library()
+        try library.save(makeTagList(tags: HeldLibrary.tags))
+        try library.restrict(HeldLibrary.restricted, at: at("08:10"))
+    }
+
+    @Test(arguments: ["_photocase", settingsFile, tagListFile, ""])
+    func LIBRARY_35_1_organizesNothingWithoutTheLibrarysOwnFiles(path: String) async throws {
+        let cache = try TestFolder()
+        try addOwnFiles()
+        try folder.image("京都/a.png")
+        let run = try #require(try await folder.organize([["path": "京都/a.png", "folder": "大阪"]]).run)
+        let next = plan([["path": "大阪/a.png", "folder": "奈良"]])
+        var library = try folder.library()
+        try move(path)
+        let (contents, files, away) = (folder.contents, folder.state, elsewhere.state)
+
+        for action in ["list", "dry run", "run", "undo"] {
+            let error = await #expect(throws: (any Error).self, "\(action)") {
+                switch action {
+                case "list": _ = try await library.list(.path(""), previews: false, cache: cache.url)
+                case "dry run": _ = try await library.dryRun(of: next)
+                case "run": try await library.organize(by: next, at: at("10:30"))
+                default: try library.undo(run.id, at: at("11:00"), onStep: nil)
+                }
+            }
+            expectGone(path, error)
+        }
+        #expect(folder.contents == contents)
+        #expect(folder.state == files)
+        #expect(elsewhere.state == away)
+    }
+
+    /// Each photo goes to a new folder, and back to one that is new again: a core that makes the folders above its files
+    /// where they are missing makes the library anew there.
+    @Test(arguments: ["_photocase", ""], [false, true])
+    func LIBRARY_35_1_movesNoMorePhotosOnceItIsGone(path: String, duringTheUndo: Bool) async throws {
+        try addOwnFiles()
+        let old: [PhotoPath] = ["一/a.jpg", "二/b.jpg", "三/c.jpg"]
+        let new: [PhotoPath] = ["甲/a.jpg", "乙/b.jpg", "丙/c.jpg"]
+        for (index, photo) in old.enumerated() { try folder.photo(photo.path, bytes: 1200 + index) }
+        try folder.library().change(old, at: at("09:00")) { photo, values in values.title = photo.filename }
+        let (files, values) = (folder.photoFiles, try folder.allValues())
+        let items = zip(old, new).map { ["path": $0.path, "folder": $1.folder, "rating": 5] as [String: Any] }
+        var id = duringTheUndo ? try await folder.organize(items).run?.id : nil
+        // The second of three is the same one in either order.
+        let second = duringTheUndo ? new[1] : old[1]
+        let gone = Meanwhile(before: { $0.moves(second) }) { try move(path) }
+
+        let error = await #expect(throws: (any Error).self) {
+            if duringTheUndo {
+                try folder.undo(try #require(id), onStep: { gone.add($0) })
+            } else {
+                try await folder.organize(items, onStep: { gone.add($0) })
+            }
+        }
+
+        try #require(gone.happened)
+        expectGone(path, error)
+        try move(path, back: true)
+        let there = Set(folder.photoFiles.keys)
+        #expect(there.count == 3)
+        // Of the other two, the first is moved, and the third is not.
+        #expect([0, 2].map { there.contains(new[$0].path) }.filter { $0 }.count == 1)
+        try folder.bringUpToDate()
+        var expected: [String: RecordValues] = [:]
+        for (old, new) in zip(old, new) {
+            let photo = there.contains(new.path) ? new : old
+            expected[photo.path] = RecordValues(title: old.filename, rating: duringTheUndo ? 0 : 5)
+        }
+        #expect(try folder.allValues() == expected)
+
+        if id == nil { id = try folder.logLines(macBook).last?["id"] as? String }
+        #expect(try folder.undo(try #require(id), at: at("12:00")).left == [])
+
+        #expect(folder.photoFiles == files)
+        #expect(try folder.allValues() == values)
+    }
+
     // MARK: - Moved away during a refresh
 
     /// Each photo gets a thumbnail in the cache, and the list is written after the last one: a core that makes the

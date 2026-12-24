@@ -99,6 +99,7 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
   - `date` is `2026-02-30`, `2026/08/14`, or `昨天`
   - `tags` holds `地點|大阪`, `地點`, `地點||京都`, or an empty text
   - `rating` is -1 or 6
+- **AND** a plan that moves `IMG_0001.HEIC` to `2026.08 旅行`, which is not there, is done
 
 #### Scenario: every mistake of a plan
 
@@ -666,6 +667,7 @@ WHERE a library restricts tags, the core SHALL say of a restricted item (Purpose
 - **WHEN** a library restricts `分級|限制級`, `旅行/a.png` has this tag and the title `秘密`, which only the tag file says, the library is refreshed, `旅行/_photocase.json` is removed, and the library is listed or not
 - **THEN** a dry run says of the photo that it is restricted and where it would go, and nothing of its record, a dry run and a run refuse a plan that gives it the rating 5, and a listing says that it is restricted and downloaded, and nothing else
 - **AND** it is the same for `京都/海邊.png` once a run has moved the photo there, by the filename rule `{keywords}`, and for `旅行/a.png` once this run is undone
+- **AND** when restricted photos are asked for, a listing says that its record is not known
 
 ### Requirement: ORGANIZE-20.1 The name of a place
 
@@ -874,6 +876,7 @@ A part is left where `apply` or `undo` left an item, where `convert` refused one
 - **WHEN** a library restricts `分級|限制級`, `a.png` has the tag `分級|限制級|血腥`, which the tag list does not have, the title `秘密`, the description `不要給人看`, and the source `https://example.com/secret`, and `list`, `show a.png`, `apply` with `--dry-run` and a plan that moves the photo to `旅行`, `apply` with the same plan, `history`, `undo`, and `apply` with a plan that gives the photo the title `夜景` are run
 - **THEN** none of them prints a word of what the record holds, `list` prints of `a.png` only `path`, `restricted`, and `downloaded`, `show` only `path` and `restricted`, the dry run names `旅行/a.png`, and all end with 0 but the last, which ends with 2 and names `a.png` and `--restricted`
 - **AND** with `--restricted`, `list` prints every field of `a.png`, `show` prints its record, a dry run of the last plan prints `夜景`, and a run of it is done
+- **AND** where only the tag file said that a photo has the tag, and it is removed after a `refresh`, `show` still prints only `path` and `restricted` (PHOTOLIST-37.1)
 
 #### Scenario: a part of many photos
 
