@@ -58,20 +58,25 @@ private struct SettingsForm: View {
                     Text("自訂").tag(settings.rules.folderRule)
                 }
             }
-            TextField("規則", text: rule(\.folderRule), axis: .vertical)
+            TextField("規則", text: rule(\.folderRule))
         } header: {
             Text("資料夾規則")
         } footer: {
             Text(verbatim: settings.help.folderRule)
         }
         Section {
-            TextField("截圖與文件放在", text: rule(\.screenshotsFolderRule), axis: .vertical)
+            TextField("截圖與文件放在", text: rule(\.screenshotsFolderRule))
+        } header: {
+            // Only a Mac writes the name of a field beside it.
+            #if os(iOS)
+                Text("截圖與文件放在")
+            #endif
         } footer: {
             Text(verbatim: settings.help.screenshotsFolderRule)
         }
         Section {
             Toggle("整理時改檔名", isOn: rule(\.renaming))
-            TextField("檔名規則", text: rule(\.filenameRule), axis: .vertical)
+            TextField("檔名規則", text: rule(\.filenameRule))
         } header: {
             Text("檔名")
         } footer: {
