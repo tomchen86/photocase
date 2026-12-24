@@ -158,6 +158,8 @@ private struct LibraryOfDevices {
     var originals: [Int: Photo] = [:]
     /// The records as the last update left them.
     var records = RecordsNow(tags: [:], reported: [], restricted: [Self.restricted])
+    /// Whether the last update had changes that it did not write (RECORDS-43.1).
+    var hasWithheld = false
 
     init(seed: Int, thumbnails: Thumbnails? = nil) {
         self.thumbnails = thumbnails
@@ -453,6 +455,7 @@ private struct LibraryOfDevices {
         records.folders.withhold(changes)
         self.records.tags = records.folders.folders.mapValues(\.tags)
         self.records.reported = reported
+        hasWithheld = isWithheld
         return isWithheld ? [] : changes.at.values.inOrder(of: \.place.path)
     }
 
@@ -814,7 +817,9 @@ private struct LibraryOfDevices {
         // Nothing has changed since, unless this update still has something to write, or reports another record: a file that
         // got a first record from another place counts from now on.
         let reported = records.reported
-        if try update(on: device).isEmpty, records.reported == reported, self.list(on: device, after: list) != list {
+        if try update(on: device).isEmpty, !hasWithheld, records.reported == reported,
+            self.list(on: device, after: list) != list
+        {
             problems.append("\(self.now): another list on \(device)")
         }
         return problems
@@ -849,9 +854,11 @@ private struct LibraryOfDevices {
         }
         let others = like(number)
         // The main file that had it beside it can be in another item since.
-        let near = Set(others.flatMap { truth[$0].beside }.flatMap(like))
-        let beside = near.union(near.flatMap { truth[$0].beside }.flatMap(like)).subtracting([number])
-        if beside.contains(where: { hasLostRecord($0, on: device) }) { return true }
+        func beside(_ numbers: Set<Int>) -> Set<Int> {
+            Set(numbers.flatMap { truth[$0].beside.subtracting([$0]) }.flatMap(like))
+        }
+        let near = beside(others)
+        if near.union(beside(near)).contains(where: { hasLostRecord($0, on: device) }) { return true }
         if let record = records[photo.place]?.record {
             return record.changed == nil && !record.values.tags.contains(Self.restricted)
         }
@@ -915,11 +922,23 @@ private struct LibraryOfDevices {
         guard let last = list.hidden[number], !isAnother(number, photo, since: last, on: device),
             records[photo.place]?.record.changed == nil
         else { return false }
+        // It has the place of another photo that was just like it: to the core, that one is still there.
+        if list.photos.contains(where: { other, before in
+            other != number && before.place == photo.place && before.stamp.isSame(as: photo.stamp)
+        }) {
+            return false
+        }
         // It has the record of another photo that the list had, one that had its name or one that is alike (ADR-0012).
         let known = identifiers(in: list.list)
-        if let stated = identifier(records[photo.place]), stated.place != photo.place,
-            known[last.place]?.isSame(stated) != true,
-            known.contains(where: { $0.key != last.place && $0.value.isSame(stated) })
+        if let stated = identifier(records[photo.place]), known[last.place]?.isSame(stated) != true,
+            known.contains(where: { place, its in
+                // Where the identifier names this photo's own path, and that one is still as it was, this is not that one.
+                let isAsItWas = list.photos.values.contains { before in
+                    before.place == place && listed(on: device).contains(before)
+                }
+                let isIt = stated.place != photo.place || place == photo.place || !isAsItWas
+                return place != last.place && its.isSame(stated) && isIt
+            })
         {
             return false
         }
