@@ -98,6 +98,8 @@ public struct LoggedChange: Equatable, Sendable {
     public var records: [LoggedRecord]
     /// What the change says about the restricted tags, or nil when it says nothing.
     public var restrictedTags: LoggedRestrictedTags?
+    /// The files that a run or its undo moves, item by item, the main file first. Empty for any other change.
+    public var moves: [LoggedMove] = []
     /// The tags that a save of the tag list, or its undo, put in the place of others in the records.
     var tagChanges: [LoggedTagChange] = []
     /// The files that a run, or its undo, was to move. The core makes no such line yet, but a newer version of it on
@@ -282,6 +284,8 @@ public protocol CloudDrive: Sendable {
     func otherVersions(of file: URL) throws -> [FileVersion]
     /// Removes other versions of a file, once what they held is in the file.
     func remove(_ versions: [FileVersion], of file: URL) throws
+    /// Asks the drive to download a file, and does not wait for it.
+    func download(_ file: URL) throws
 }
 
 /// One of the other versions a cloud drive keeps of a file.
