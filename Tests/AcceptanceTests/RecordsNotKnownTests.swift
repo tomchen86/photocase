@@ -209,6 +209,12 @@ import Testing
                 "cp -pR 旅行 備份; rm 旅行/_photocase.json; cat 封面.png >> 旅行/a.png; cat 封面.png 封面.png >> 備份/a.png",
                 "旅行/a.png"
             ),
+            (
+                #"cd 旅行; cp -p a.png a.png_original; cat ../封面.png >> a.png; sed -i '' 's/"a.png"/"a.png_original"/' _photocase.json"#,
+                "旅行/a.png"
+            ),
+            ("cd 旅行; mv a.png b.png; cp -p b.png b.png_original; cat ../封面.png >> b.png", "旅行/b.png"),
+            ("cp -p 旅行/a.png 旅行/a.png_original; cat 封面.png >> 旅行/a.png; mkdir 京都; mv 旅行/a.png* 京都", "京都/a.png"),
         ], [false, true])
     func PHOTOLIST_37_1_doesNotKnowTheRecordOfAPhotoThatGoesOnWithoutIt(
         _ what: (change: String, photo: String), identified: Bool
@@ -222,15 +228,19 @@ import Testing
         }
     }
 
-    /// The other file is as the photo was, but it is no photo by its name.
-    @Test func PHOTOLIST_37_1_knowsTheRecordOfAPhotoBesideWhatItWas() async throws {
+    /// The other file is as the photo was, but it is no photo by its name. Beside a copy, it does not make that the photo.
+    @Test(arguments: [false, true])
+    func PHOTOLIST_37_1_knowsTheRecordOfAPhotoBesideWhatItWas(copied: Bool) async throws {
         var library = try makeLibraryWithARecordInItsTagFileAlone(identified: true)
         try await library.refresh()
         try otherProgram(in: folder.url, "cp -p 旅行/a.png 旅行/a.png_original; cat 封面.png >> 旅行/a.png")
+        if copied { try otherProgram(in: folder.url, "cp -pR 旅行 備份") }
 
         for _ in 1...2 {
             let list = try await library.refresh().list
-            #expect(list["旅行/a.png"]?.record == .values(RecordValues(tags: [Self.restricted])))
+            let tagged = ItemRecord.values(RecordValues(tags: [Self.restricted]))
+            #expect(list["旅行/a.png"]?.record == (copied ? .unreadable : tagged))
+            if copied { #expect(list["備份/a.png"]?.record == tagged) }
         }
     }
 
