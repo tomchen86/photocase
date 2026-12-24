@@ -444,6 +444,26 @@ import Testing
         #expect(app.photos == ["a.png"])
     }
 
+    @Test func BROWSE_29_2_showsNothingOnceAShareListsNothing() async throws {
+        try await addHiddenPhoto(to: app)
+        app.access.share(folder)
+        let away = try TestFolder()
+        let parts = ["_photocase", "a.png", "秘密"]
+        for part in parts { try folder.move(part, away: away) }
+
+        await app.refresh()
+
+        #expect(app.photos.isEmpty)
+        switch app.model.main {
+        case .reading(let text), .unavailable(let text):
+            #expect(text.contains("旅遊") && text.contains("隱藏私密照片"))
+        default: Issue.record("the app shows \(app.model.main)")
+        }
+        #expect(folder.contents.isEmpty)
+        for part in parts { try away.move(part, away: folder) }
+        #expect(try await app.wait { app.photos == ["a.png"] })
+    }
+
     @Test func BROWSE_29_2_showsNothingAtTheStartWhereThePhotosAreGone() async throws {
         try await addHiddenPhoto(to: app)
         await app.model.finishWork()

@@ -700,7 +700,7 @@ WHILE restricted photos are hidden, the app SHALL show a photo only once it is s
 
 #### Scenario: a library that has lost its own files, or its photos
 
-- **WHEN** restricted photos are hidden, a library shows `a.png` and not `b.png`, `_photocase`, only one of the two files of BROWSE-4.2, or both photos are moved away, and the library is refreshed
+- **WHEN** restricted photos are hidden, a library shows `a.png` and not `b.png`, `_photocase`, only one of the two files of BROWSE-4.2, both photos, or, on a network share, all of it is moved away, and the library is refreshed
 - **THEN** the app shows no photo, says what is wrong, with `隱藏私密照片`, and shows at no moment `b.png` or a library without photos
 - **AND** once that is back, a refresh shows `a.png`
 
