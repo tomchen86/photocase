@@ -165,6 +165,17 @@ import Testing
         #expect(unknown(list([place: old], [:], after: away)) == ["甲/a.jpg"])
     }
 
+    /// While a folder lists nothing, its photo does not become that of a record that waits in another one.
+    @Test func leavesAPhotoOfAFolderThatListsNothingItsRecord() {
+        let (place, waiting): (PhotoPath, PhotoPath) = ("甲/a.jpg", "乙/b.jpg")
+        let records = [place: record([]), waiting: record([secret])] as [PhotoPath: StoredRecord]
+        let reported = [RecordWithoutFile(record: waiting, couldTake: ["乙/c.jpg"])]
+        let away = list(
+            ["乙/c.jpg": old], [waiting: record([secret])], reported: reported, unlisted: "甲",
+            after: list([place: old, waiting: old], records))
+        #expect(unknown(list([place: old, "乙/c.jpg": old], records, reported: reported, after: away)).isEmpty)
+    }
+
     /// A tag counts that was restricted at a refresh since, or at the one that found the record, though it is not any more.
     @Test func remembersWhatWasRestricted() {
         let files: [PhotoPath: FileStamp] = ["甲/a.jpg": old]
