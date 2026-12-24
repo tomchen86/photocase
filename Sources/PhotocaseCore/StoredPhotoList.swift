@@ -8,6 +8,11 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
 
     /// Each folder that holds a file, in the order of the paths.
     var folders: [Folder]
+    /// The same of those folders that list nothing at all for now, and of those inside them, as they were when they last
+    /// did (PHOTOLIST-36.1). Nil when there are none.
+    var unlisted: [Folder]?
+
+    var allFolders: [Folder] { folders + (unlisted ?? []) }
 
     struct Folder: Codable, Equatable, Sendable {
         var path: String
@@ -115,8 +120,8 @@ extension StoredPhotoList {
     /// Throws for a list that is damaged: anything but what `data()` writes.
     init(data: Data) throws {
         self = try JSONDecoder().decode(Self.self, from: data)
-        guard Set(folders.map(\.path)).count == folders.count else { throw UnexpectedContent() }
-        for folder in folders {
+        guard Set(allFolders.map(\.path)).count == allFolders.count else { throw UnexpectedContent() }
+        for folder in allFolders {
             let names = Set(folder.files.map(\.name))
             guard PhotoPath.isFolder(folder.path), names.count == folder.files.count,
                 names.allSatisfy({ !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("/") && !$0.contains("\0") }),

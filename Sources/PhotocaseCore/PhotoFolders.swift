@@ -156,8 +156,15 @@ struct PhotoFolders {
     /// a folder whose tag file cannot be read. As the folders listed them, before any of them was opened.
     private(set) var files: [String: [String: FileStamp]] = [:]
     private(set) var unreadable: [String] = []
+    /// The folders that list nothing at all, not even a hidden file.
+    private(set) var empty: Set<String> = []
 
     var ordered: [PhotoFolder] { folders.values.sorted { $0.path < $1.path } }
+
+    /// Whether a folder lists nothing at all, or is one that such a folder does not list.
+    func isUnlisted(_ folder: String) -> Bool {
+        empty.contains(folder) || !folder.isEmpty && isUnlisted(PhotoPath(folder).folder)
+    }
 }
 
 extension PhotoFolders {
@@ -169,6 +176,7 @@ extension PhotoFolders {
             let keys = FileStamp.keys.union([.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
             let files = try FileManager.default.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: Array(keys))
+            if files.isEmpty { empty.insert(path) }
             do {
                 let tags = try library.readTagFile(in: path, listing: files.lazy.map(\.lastPathComponent))
                 folders[path] = PhotoFolder(path: path, tags: tags)

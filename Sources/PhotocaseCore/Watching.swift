@@ -48,8 +48,8 @@
                 } catch {
                     if Task.isCancelled { return }
                     results.yield(.failure(error))
-                    if error as? LibraryError == .notDownloaded(file: PhotoListCache.list) {
-                        lookout = library.lookOutForTheList(telling: changes)
+                    if case .notDownloaded(let file, _)? = error as? LibraryError {
+                        lookout = library.lookOut(for: file, telling: changes)
                     }
                 }
                 defer { lookout?.cancel() }
@@ -57,14 +57,14 @@
             }
         }
 
-        /// Looks for the photo list after a refresh that failed for want of it: at once, since it can have come while
-        /// the refresh still ran, and then every two seconds. A drive that brings a file need not change the folder in
-        /// a way that the system reports, and the attempt to fetch the list can itself be reported as a change of it.
-        private func lookOutForTheList(telling changes: FolderChanges) -> Task<Void, Never> {
-            Task { [cloudDrive, file = folder.appendingPathComponent(PhotoListCache.list)] in
+        /// Looks for a file after a refresh that failed for want of it: at once, since it can have come while the refresh
+        /// still ran, and then every second. A drive that brings a file need not change the folder in a way that the
+        /// system reports, and the attempt to fetch the file can itself be reported as a change of it.
+        private func lookOut(for file: String, telling changes: FolderChanges) -> Task<Void, Never> {
+            Task { [cloudDrive, file = folder.appendingPathComponent(file)] in
                 while !Task.isCancelled {
                     if cloudDrive.isDownloaded(file) { return changes.note() }
-                    try? await Task.sleep(for: .seconds(2))
+                    try? await Task.sleep(for: .seconds(1))
                 }
             }
         }

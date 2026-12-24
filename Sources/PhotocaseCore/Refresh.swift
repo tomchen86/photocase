@@ -36,6 +36,9 @@ extension Library {
         let folders = try PhotoFolders(in: self)
         var files = KnownFiles(folders.files, last: last, thumbnails: thumbnails)
         let items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
+        if items.isEmpty, last?.folders.contains(where: { !$0.items.isEmpty }) == true {
+            throw LibraryError.foundNoPhotos
+        }
         progress?(RefreshProgress(done: 0, total: items.count))
 
         let upToDate = try bringUpToDate(logs: logs, folders: folders, files: &files)
@@ -43,19 +46,17 @@ extension Library {
 
         let tags = try tagFiles(of: files, asListed: folders)
         try readRulesAgain(after: tags, since: logs)
-        let list = StoredPhotoList(items: mains, files: files, tags: tags)
-        if list != last { try write(list) }
+        var list = StoredPhotoList(items: mains, files: files, tags: tags)
+        list.unlisted = last?.kept(where: folders.isUnlisted, without: files.origins)
+        // Where a drive lists no photo yet, the cache may be all that there is of them (PHOTOLIST-36.1).
+        if !items.isEmpty, list != last { try write(list) }
         try checkIsThere()
-        cloudDrive.removeOtherVersions(of: try metadataURL(PhotoListCache.list))
-        let needed = Set(
-            mains.compactMap { main in files[main.photo].map { Thumbnails.name(of: main.photo, $0.stamp) } })
-        thumbnails.clean(keeping: needed) {
-            Set(
-                files.folders.flatMap { folder, files in
-                    files.map { Thumbnails.name(of: PhotoPath(folder: folder, filename: $0.key), $0.value.stamp) }
-                })
+        if !items.isEmpty {
+            cloudDrive.removeOtherVersions(of: try metadataURL(PhotoListCache.list))
+            let needed = list.thumbnails(ofMainFiles: true)
+            thumbnails.clean(keeping: needed) { list.thumbnails(ofMainFiles: false) }
+            await thumbnails.removeOtherVersions(of: needed)
         }
-        await thumbnails.removeOtherVersions(of: needed)
         return RefreshReport(list: PhotoList(list), upToDate: upToDate)
     }
 
@@ -192,6 +193,33 @@ extension StoredPhotoList {
                     Item(item, tags: tags[path])
                 })
         }
+    }
+
+    /// What this list has of the folders that list nothing now, but for the files that are elsewhere (PHOTOLIST-36.1).
+    fileprivate func kept(where isUnlisted: (String) -> Bool, without elsewhere: Set<PhotoPath>) -> [Folder]? {
+        let kept = allFolders.filter { isUnlisted($0.path) }.compactMap { folder -> Folder? in
+            let files = folder.files.filter { !elsewhere.contains(PhotoPath(folder: folder.path, filename: $0.name)) }
+            let names = Set(files.map(\.name))
+            let items = folder.items.filter { names.contains($0.main) }.map { item in
+                var item = item
+                item.others = item.others?.filter(names.contains)
+                if item.others?.isEmpty == true { item.others = nil }
+                return item
+            }
+            return files.isEmpty ? nil : Folder(path: folder.path, files: files, items: items)
+        }
+        return kept.isEmpty ? nil : kept.inOrder(of: \.path)
+    }
+
+    /// The names of the thumbnails that all files of the list have, or could have, or those of the main files alone.
+    fileprivate func thumbnails(ofMainFiles isMain: Bool) -> Set<String> {
+        Set(
+            allFolders.flatMap { folder in
+                let mains = Set(folder.items.map(\.main))
+                return folder.files.filter { !isMain || mains.contains($0.name) }.map { file in
+                    Thumbnails.name(of: PhotoPath(folder: folder.path, filename: file.name), file.stamp)
+                }
+            })
     }
 }
 
