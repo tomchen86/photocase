@@ -959,7 +959,7 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 
 #### Scenario: a photo that is imported again, and that another program changes
 
-- **WHEN** `匯入/IMG_0001.jpg`, a file of 1,200 bytes, has the tag `分級|限制級`, a run moves it to `旅行`, or somebody does in Finder, the same photo is imported once more as `匯入/IMG_0001.jpg`, the library is brought up to date, another program changes `旅行/IMG_0001.jpg`, so that it has 1,500 bytes and a later modification time, and the library is brought up to date again
+- **WHEN** `匯入/IMG_0001.jpg`, a file of 1,200 bytes, has the tag `分級|限制級`, a run moves it to `旅行`, or somebody does in Finder and the library is brought up to date, the same photo is imported once more as `匯入/IMG_0001.jpg`, the library is brought up to date, another program changes `旅行/IMG_0001.jpg`, so that it has 1,500 bytes and a later modification time, and the library is brought up to date again
 - **THEN** the record of `旅行/IMG_0001.jpg` still has the tag, and `匯入/IMG_0001.jpg` has no record
 - **AND** when the photo is then moved to `京都` in Finder, its record goes along
 - **AND** it is the same the other way round, where the run was undone, the copy comes to `旅行`, and the photo in `匯入` is changed
