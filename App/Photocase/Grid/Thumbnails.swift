@@ -16,7 +16,12 @@ final class Thumbnails: Sendable {
     private let queue = OperationQueue()
 
     init() {
-        cache.images.totalCostLimit = 160 << 20
+        #if os(macOS)
+            // A large window shows close to 500 photos at once, each of up to 0.6 MB.
+            cache.images.totalCostLimit = 480 << 20
+        #else
+            cache.images.totalCostLimit = 160 << 20
+        #endif
         queue.maxConcurrentOperationCount = 6
         queue.qualityOfService = .userInitiated
     }

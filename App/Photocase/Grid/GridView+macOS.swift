@@ -127,6 +127,16 @@
             controller.model.moveSelection(direction)
         }
 
+        override func performKeyEquivalent(with event: NSEvent) -> Bool {
+            // The plus sign is on the same key, above this one, and few people press ⇧ for it.
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard modifiers == .command, event.charactersIgnoringModifiers == "=",
+                controller.model.state(of: .larger).isEnabled
+            else { return super.performKeyEquivalent(with: event) }
+            controller.model.perform(.larger)
+            return true
+        }
+
         override func menu(for event: NSEvent) -> NSMenu? {
             guard let place = indexPathForItem(at: convert(event.locationInWindow, from: nil)),
                 let photo = controller.photo(at: place)
