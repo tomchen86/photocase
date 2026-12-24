@@ -404,8 +404,9 @@ final class WatchLog: @unchecked Sendable {
     }
 
     /// Waits until the condition holds, and returns whether it does. The limit is far above what the core needs, so
-    /// that a slow machine does not fail a test; a watch that has ended is not waited for.
-    func wait(seconds: Double = 60, until condition: (WatchLog) -> Bool) async throws -> Bool {
+    /// that a slow machine does not fail a test: all tests start at once, and a refresh gets its turn only after those
+    /// that were there before it. A watch that has ended is not waited for.
+    func wait(seconds: Double = 300, until condition: (WatchLog) -> Bool) async throws -> Bool {
         let deadline = ContinuousClock.now + .seconds(seconds)
         while ContinuousClock.now < deadline, !lock.withLock({ ended }) {
             if condition(self) { return true }
