@@ -48,6 +48,7 @@
         override func layoutSubviews() {
             super.layoutSubviews()
             controller.viewHasSize()
+            controller.viewWasLaidOut()
         }
 
         // MARK: For the controller
