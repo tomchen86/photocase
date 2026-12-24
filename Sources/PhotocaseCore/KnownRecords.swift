@@ -52,8 +52,9 @@ struct KnownRecords {
         let record: StoredRecord
         /// The identifier that it states.
         let photo: PhotoIdentifier?
-        /// Whether this is the identifier of another photo that the last list had.
-        let isAnothers: Bool
+        /// Whether it says nothing of the other files: it states the identifier of another photo that the last list had, or
+        /// only what an editing program left tells that its file can be the photo.
+        let isForItsFileAlone: Bool
     }
 
     /// The files that can be the photos of known records now.
@@ -237,7 +238,7 @@ struct KnownRecords {
         {
             let restricted = tags ?? []
             let found = candidates.withRecord.filter {
-                !areStated && !$0.isAnothers && !taken.contains($0.file) && isWhole($0.record, restricted)
+                !areStated && !$0.isForItsFileAlone && !taken.contains($0.file) && isWhole($0.record, restricted)
             }.prefix(known.count)
             taken.formUnion(found.map(\.file))
             // One that a person gave to a file since says nothing of the other files.
@@ -322,7 +323,9 @@ struct KnownRecords {
     /// "A file that is gone from its path, or changed there, is the same photo as a photo or a video that appeared at
     /// another path, whatever the name is there, with its size and the same modification time, within two seconds […],
     /// unless that one's record states the identifier of another photo that the list had. Unless the core finds the record
-    /// for such a one, the file that is at its path now is the same photo too, changed."
+    /// for such a one, the file that is at its path now is the same photo too, changed. Where the file is gone, the same
+    /// photo is also one that appeared at another path together with a file of its item that has this size and time and is
+    /// no photo or video by its name".
     private func candidates(for group: Group) -> Candidates {
         var (here, looks) = (Set<PhotoPath>(), Set<Look>())
         for photo in group.photos {
@@ -331,9 +334,10 @@ struct KnownRecords {
             if let look = look(of: photo) { looks.insert(look) }
         }
         let photos = group.state == .isAtItsFile ? [] : Set(group.photos)
-        let elsewhere = Set(looks.flatMap(photosThatAppeared))
-        var result = Candidates(files: here.union(elsewhere))
-        for file in elsewhere.inOrder(of: \.path) + here.subtracting(elsewhere).inOrder(of: \.path) {
+        let direct = here.union(looks.flatMap { files(like: $0, in: appeared) })
+        let edited = looks.filter(\.isGone).flatMap { files(like: $0, in: others) }.flatMap(photos(beside:))
+        var result = Candidates(files: direct.union(edited))
+        for file in result.files.subtracting(here).inOrder(of: \.path) + here.inOrder(of: \.path) {
             guard let record = now[file] else {
                 result.withoutRecord.append(file)
                 continue
@@ -342,7 +346,9 @@ struct KnownRecords {
             let last = photo.map(filesOfLast) ?? []
             // The identifier of a file that can be the photo is not another photo's.
             let isAnothers = last.contains(nil) || !last.isEmpty && photos.isDisjoint(with: last.compactMap(\.self))
-            let found = Found(file: file, record: record, photo: photo, isAnothers: isAnothers)
+            // A photo that was edited where it was has such a file beside it too.
+            let isForItsFileAlone = isAnothers || !direct.contains(file)
+            let found = Found(file: file, record: record, photo: photo, isForItsFileAlone: isForItsFileAlone)
             if let photo, !last.isEmpty { result.stating[photo.place, default: []].append(found) }
             if !isAnothers || last.contains(nil) || here.contains(file) {
                 result.withRecord.append(found)
@@ -353,16 +359,11 @@ struct KnownRecords {
         return result
     }
 
-    /// The photos that appeared with the size and the time that a file had.
-    ///
-    /// "Where the file is gone, the same photo is also one that appeared at another path together with a file of its item
-    /// that has this size and time and is no photo or video by its name".
-    private func photosThatAppeared(_ look: Look) -> [PhotoPath] {
+    /// Those of some files that have the size and the time that a file had.
+    private func files(like look: Look, in files: [FileStamp: [PhotoPath]]) -> [PhotoPath] {
         let time = look.stamp.modified
-        return (time - FileStamp.sameTime...time + FileStamp.sameTime).flatMap { modified -> [PhotoPath] in
-            let stamp = FileStamp(size: look.stamp.size, modified: modified)
-            let (photos, others) = (appeared[stamp] ?? [], others[stamp] ?? [])
-            return look.isGone ? photos + others.flatMap(photos(beside:)) : photos
+        return (time - FileStamp.sameTime...time + FileStamp.sameTime).flatMap {
+            files[FileStamp(size: look.stamp.size, modified: $0)] ?? []
         }
     }
 
@@ -373,11 +374,7 @@ struct KnownRecords {
             names.map { PhotoPath(folder: file.folder, filename: $0) }.filter { $0.isNamedAsPhoto && hasAppeared($0) }
         }
         let named = photos(file.filename.indices.map { String(file.filename[..<$0]) })
-        return (named.isEmpty ? photos(items[file]?.files ?? []) : named).filter { photo in
-            // What is left of a photo that was there already tells of no other one.
-            guard let last = lastFiles[photo]?.stamp, let stamp = files[file]?.stamp else { return true }
-            return hasAppeared(file) && !last.isSame(as: stamp)
-        }
+        return named.isEmpty ? photos(items[file]?.files ?? []) : named
     }
 
     private func hasAppeared(_ place: PhotoPath) -> Bool {

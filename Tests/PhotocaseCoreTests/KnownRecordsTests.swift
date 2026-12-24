@@ -89,19 +89,16 @@ import Testing
         #expect(unknown(list(files, ["乙/b.jpg": first], after: last)) == ["乙/a.jpg", "乙/b.jpg"])
     }
 
-    /// `b.jpg` was edited in place, once or twice, and has its first record. What is left of it has the time that `a.jpg`
-    /// had, and tells nothing of it.
-    @Test func takesWhatIsLeftOfAPhotoForNoOther() {
-        let (a, b, left): (PhotoPath, PhotoPath, PhotoPath) = ("甲/a.jpg", "甲/b.jpg", "甲/b.jpg_original")
-        let (before, now) = ([a: record([secret])], [b: record([secret])])
-        let once = list(["乙/a.jpg": old, b: new, left: old], now, after: list([a: old, b: old], before))
-        #expect(unknown(once) == ["乙/a.jpg"])
-        let edited = list([a: old, b: new, left: old], before)
-        let again = FileStamp(size: 7, modified: 3_000)
-        #expect(unknown(list(["乙/a.jpg": old, b: again, left: old], now, after: edited)) == ["乙/a.jpg"])
-        // `a.jpg` was put in its place, and then edited.
-        let replaced = list([b: again, left: old], [:], after: list([a: old, b: new], before))
-        #expect(unknown(replaced) == ["甲/b.jpg"])
+    /// What is left of `b.jpg` has the time that `a.jpg` had. So it can be this photo, but its record says nothing of another
+    /// file that can: it may have been edited where it was.
+    @Test func believesTheRecordOfAnEditedPhotoForItsFileAlone() {
+        let (a, b): (PhotoPath, PhotoPath) = ("甲/a.jpg", "甲/b.jpg")
+        let last = list([a: old, b: old], [a: record([secret])])
+        let edited: [PhotoPath: FileStamp] = [b: new, "甲/b.jpg_original": old]
+        #expect(unknown(list(edited, [:], after: last)) == ["甲/b.jpg"])
+        #expect(unknown(list(edited, [b: record([secret])], after: last)).isEmpty)
+        let moved = edited.merging(["乙/a.jpg": old]) { $1 }
+        #expect(unknown(list(moved, [b: record([secret])], after: last)) == ["乙/a.jpg"])
     }
 
     /// A photo is the one whose identifier its record states, and no other that is like it, or that was at its path.
