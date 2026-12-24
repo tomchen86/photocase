@@ -71,6 +71,16 @@ import Testing
         #expect(TagPath(names: ["待整理"]).text == "待整理")
     }
 
+    /// Such a character is one with the `|` before it, for a program that goes by what a reader takes for one character.
+    @Test(arguments: ["\u{1F3FD}", "\u{200D}x", "\u{301}e"])
+    func TAGS_2_1_readsAPathWithANameThatBeginsWithAJoiningCharacter(name: String) {
+        let path = TagPath("私人|" + name)
+
+        #expect(path.names == ["私人", name])
+        #expect(path == TagPath(names: ["私人", name]))
+        #expect(TagPath("人物|" + name + "|家人").names == ["人物", name, "家人"])
+    }
+
     @Test func TAGS_2_1_keepsTheSameNameInTwoCategoriesApart() throws {
         var tags = try makeTagList(tags: ["場景|海邊", "主題|海邊"])
         #expect(Set(tags.tags) == ["場景|海邊", "主題|海邊"])
@@ -122,7 +132,7 @@ import Testing
         #expect(Set(tags.categories.map(\.names)) == [["Game Characters"], ["地點"]])
     }
 
-    @Test(arguments: ["", "   ", "A|B"])
+    @Test(arguments: ["", "   ", "A|B", "A|\u{1F3FD}"])
     func TAGS_4_1_refusesANameThatIsEmptyOrHasABar(name: String) throws {
         var tags = try makeTagList(tags: ["人物|家人"])
 

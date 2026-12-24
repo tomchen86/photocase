@@ -1551,6 +1551,11 @@ WHEN the core reads a first record, the core SHALL read the file's XMP and nothi
 - **WHEN** a file carries the `lr:hierarchicalSubject`s `角色|原神|雷電將軍` and `地點|京都`, and the `dc:subject`s `原神`, `雷電將軍`, `京都`, `海邊`, and `夜景`
 - **THEN** the first record's tags are `角色|原神|雷電將軍`, `地點|京都`, `海邊`, `夜景`, in this order
 
+#### Scenario: a name that begins with a joining character
+
+- **WHEN** a file carries the `lr:hierarchicalSubject` `私人|🏽`, whose second name is a skin tone alone, and the `dc:subject` `私人`
+- **THEN** the first record's tag is `私人|🏽`, which is in the category `私人`
+
 #### Scenario: ratings
 
 - **WHEN** a file carries the `xmp:Rating` `3.7`, `7`, or `5`
