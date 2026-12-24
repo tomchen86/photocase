@@ -66,6 +66,17 @@ IF the folder of a library is not there, or settings or a tag list that an open 
 - **WHEN** `a.png` is given the rating 5, and `_photocase` is moved away once the core has read the record and before it writes
 - **THEN** the core refuses and names what is missing, there is no `_photocase` in the folder, and the record is as it was
 
+#### Scenario: photos are organized by a plan
+
+- **WHEN** a library is open, a run has moved a photo of `京都`, `_photocase`, one of the two files, or the library's folder is then moved away, and the library is asked for a listing, for a dry run or a run of another plan for that photo, or for the undo of the run (`docs/specs/organize/spec.md`)
+- **THEN** each time the core refuses and names what is missing, no file or folder has changed, and there is none in the place of what is gone
+
+#### Scenario: moved away in the middle of a run, or of an undo
+
+- **WHEN** a run moves three photos, each to a folder of its own that is new, and gives each the rating 5, and `_photocase`, or the library's folder, is moved away just before the second of the three is moved, or just before the second is moved back when the run is undone
+- **THEN** the run, or the undo, fails and names what is missing, the third photo is still where it was, and there is no `_photocase` in the folder, or no folder at the old place
+- **AND** once it is back, and the library is brought up to date, each photo has its record where it is, and once the run is undone, or the undo is asked for again, every photo and every record is as before the run (ORGANIZE-11.1)
+
 #### Scenario: moved away while the library is watched
 
 - **WHEN** a library is watched that has a restricted tag, another program moves `_photocase` away, and later back
