@@ -9,6 +9,8 @@ struct WhichFile {
     /// The record at the place of each file.
     let recordAt: [Int?]
     private let alike: [Look: [Int]]
+    /// How many files that have a size and a time in common, or a size, are no photo's yet.
+    private var free: [Look: Int] = [:]
 
     /// What many files can have in common.
     private enum Look: Hashable {
@@ -38,6 +40,7 @@ struct WhichFile {
         repeat {
             file = Array(repeating: nil, count: stated.photos.count)
             photo = Array(repeating: nil, count: stated.files.count)
+            free = alike.mapValues(\.count)
             // "Steps 1 to 5 are taken once with times that are equal, and then once with times that are the same."
             for seconds in [0, FileStamp.sameTime] {
                 take(find { step1($0, seconds) })
@@ -212,9 +215,15 @@ struct WhichFile {
                 let untimed = found.filter { photos[$0].stamps.isEmpty }
                 if untimed.count > 1, untimed.contains(photo) { continue }
             }
-            self.file[photo] = file
-            self.photo[file] = photo
+            give(file, to: photo)
         }
+    }
+
+    private mutating func give(_ file: Int, to photo: Int) {
+        self.file[photo] = file
+        self.photo[file] = photo
+        let stamp = files[file].stamp
+        for look in [Look.stamp(stamp), .size(stamp.size)] { free[look, default: 0] -= 1 }
     }
 
     private func free(at place: PhotoPath) -> Int? {
@@ -287,17 +296,18 @@ struct WhichFile {
 
     /// "In steps 4 and 5, a file that fits no record of the photo, but only what else the library states, does not count
     /// where another one fits a record of it, or where one that is no photo's yet is at the place of a record of it that
-    /// is not out of date: it is like what the photo was before another program changed it."
+    /// is not out of date: it is like what the photo was before another program changed it." The one that fits a record is
+    /// no photo's yet either, as in all steps.
     private func counts(_ file: Int, for photo: Int, _ seconds: Int) -> Bool {
         let records = photos[photo].records
         return records.contains { fits(file, record: $0, seconds) }
             || !records.contains { record in
                 let statement = stated.records[record].statement
-                let isFitByAnother =
-                    if let stamp = statement.stamp { !listed([stamp], seconds).isEmpty } else {
-                        statement.size.map { alike[.size($0)] != nil } ?? false
-                    }
-                return isFitByAnother || !isOutOfDate(record) && freeFile(of: record) != nil
+                let looks =
+                    statement.stamp.map { listed([$0], seconds).map(Look.stamp) }
+                    ?? statement.size.map { [.size($0)] } ?? []
+                return looks.contains { free[$0, default: 0] > 0 }
+                    || !isOutOfDate(record) && freeFile(of: record) != nil
             }
     }
 
@@ -403,8 +413,8 @@ struct WhichFile {
     mutating func identify(_ file: Int) -> Int {
         let photo = self.photo[file] ?? stated.addPhoto()
         if self.photo[file] == nil {
-            self.photo[file] = photo
-            self.file.append(file)
+            self.file.append(nil)
+            give(file, to: photo)
         }
         stated.identify(photo, as: files[file])
         return photo

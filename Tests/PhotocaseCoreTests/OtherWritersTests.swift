@@ -47,6 +47,21 @@ import Testing
         #expect(try tags(of: "旅行/IMG_0001.jpg") == [])
     }
 
+    /// The photo was changed, logged, and moved in Finder. This device still has its tag file from before.
+    @Test func aCopyOfWhatAPhotoWasDoesNotHideIt() throws {
+        try file("備份/IMG_0001.jpg")
+        try file("京都/IMG_0001.jpg", 1300, after: 3600)
+        try records("備份", [record("IMG_0001.jpg", photo: "備份/IMG_0001.jpg", tags: [], changed: "07:00")])
+        try records("匯入", [record("IMG_0001.jpg", photo: "匯入/IMG_0001.jpg", tags: [restricted], changed: "08:00")])
+        try log(
+            "09:00", moves: [],
+            records: [entry("匯入/IMG_0001.jpg", 1300, after: 3600, photo: "匯入/IMG_0001.jpg", "09:00")])
+        try update()
+
+        #expect(try tags(of: "京都/IMG_0001.jpg") == [restricted])
+        #expect(try tags(of: "備份/IMG_0001.jpg") == [])
+    }
+
     /// The missing photo has a record that `main` wrote, with a size and no time. The size alone does not say that this
     /// file is that photo.
     @Test func aRecordWithoutASizeStaysWithItsPhoto() throws {
