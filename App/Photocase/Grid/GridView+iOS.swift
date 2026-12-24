@@ -79,9 +79,13 @@
             setContentOffset(contentOffset, animated: false)
         }
 
-        /// The sign at the top stays for as long as the refresh runs that a person pulled for.
+        /// The sign at the top stays for as long as the refresh runs that a person pulled for. To end it stops a grid
+        /// that glides, so that waits until the grid is at rest.
         func showRefresh(_ isRunning: Bool) {
-            if !isRunning { refreshControl?.endRefreshing() }
+            guard !isRunning, !isDragging, !isDecelerating, let refreshControl, refreshControl.isRefreshing else {
+                return
+            }
+            refreshControl.endRefreshing()
         }
 
         func closeMenu() {
@@ -189,6 +193,14 @@
 
         func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
             endZoom()
+        }
+
+        func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate: Bool) {
+            view.showRefresh(model.isRefreshing)
+        }
+
+        func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+            view.showRefresh(model.isRefreshing)
         }
 
         func collectionView(
