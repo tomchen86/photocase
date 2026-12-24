@@ -35,7 +35,7 @@ struct KnownFiles {
         self.init(listing)
         guard let last else { return }
         var lastFiles: [PhotoPath: StoredPhotoList.File] = [:]
-        for folder in last.folders {
+        for folder in last.allFolders {
             for file in folder.files { lastFiles[PhotoPath(folder: folder.path, filename: file.name)] = file }
             for item in folder.items { lastItems[PhotoPath(folder: folder.path, filename: item.main)] = item }
         }
@@ -92,6 +92,9 @@ struct KnownFiles {
         }
     }
 
+    /// Where the files were that are at another path now.
+    var origins: Set<PhotoPath> { Set(folders.values.flatMap { $0.values.compactMap(\.origin?.photo) }) }
+
     /// The main file that the last list names for an item, unless one of its files came, went, or changed since. An item
     /// whose files were all moved to one folder together is still the same item.
     func lastMain(of item: ItemFiles) -> String? {
@@ -115,6 +118,8 @@ struct ItemFiles: Sendable {
     /// The files that can be the main file, in order. More than one only where all are videos: which of them the
     /// system plays decides then.
     var candidates: [String]
+
+    func photo(_ name: String) -> PhotoPath { PhotoPath(folder: folder, filename: name) }
 
     /// The items of a folder with files of these names.
     static func items(in folder: String, names: some Sequence<String>) -> [ItemFiles] {

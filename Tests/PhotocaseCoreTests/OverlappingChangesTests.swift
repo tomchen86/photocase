@@ -558,6 +558,35 @@ import Testing
         #expect(other.rules.restrictedTags == ["人物|甲", "人物|乙"])
     }
 
+    /// A drive that replaces a file can take it away for a moment. Taken as gone, the settings would stop an update, and
+    /// taken as some that never were there, they would restrict nothing.
+    @Test(arguments: [true, false]) func settingsThatADriveReplacesAreNotGone(isOpen: Bool) throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var library = try makeLibrary()
+        try restrict(["人物|甲"], in: &library, after: 1)
+        let settings = folder.appendingPathComponent(Library.settingsFile)
+        let isDone = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var restricted: Result<[TagPath], any Error>?
+
+        try coordinatedWrite(to: settings) { _ in
+            let held = try Data(contentsOf: settings)
+            try FileManager.default.removeItem(at: settings)
+            Thread.detachNewThread { [folder, library] in
+                restricted = Result {
+                    var library = isOpen ? library : try Library.open(folder)
+                    try library.bringUpToDate()
+                    return library.rules.restrictedTags
+                }
+                isDone.signal()
+            }
+            Thread.sleep(forTimeInterval: 0.3)
+            try held.write(to: settings)
+        }
+
+        #expect(isDone.wait(timeout: .now() + 20) == .success)
+        #expect(try restricted?.get() == ["人物|甲"])
+    }
+
     /// The other library also took the old name off. A photo list from before still has it, so here it stays restricted
     /// until an update.
     @Test(arguments: [false, true])

@@ -53,7 +53,7 @@ struct UpToDateRecords {
         return changes
     }
 
-    /// The records whose photo is missing and could be one of several files, or one that has a first record (RECORDS-25.3).
+    /// The records whose photo is missing and could be one of several files, or one that has a first record (RECORDS-25.4).
     var withoutFile: [RecordWithoutFile] {
         let waiting = stated.records.filter { record in
             guard let photo = record.photo, which.file[photo] == nil else { return false }
@@ -65,7 +65,7 @@ struct UpToDateRecords {
         }
     }
 
-    // MARK: - What a photo's records become (RECORDS-23.3)
+    // MARK: - What a photo's records become (RECORDS-23.4)
 
     /// What bringing a photo up to date changes in the tag files, with the records of its copies (RECORDS-41.1).
     mutating func changes(of photo: Int) -> [RecordChange] {
@@ -174,8 +174,13 @@ struct UpToDateRecords {
                 + photos[photo].mentions.map { stated.statement(stated.mentions[$0]) }
             for stamp in statements.flatMap(\.stamps) where !stamps.contains(stamp) { stamps.append(stamp) }
         }
-        let isFit = stamps.contains { $0.isSame(as: stated.files[file].stamp) }
-        let copies = which.count(fitting: stamps) - (isFit ? 1 : 0)
+        let own = stated.files[file]
+        let isNamedAsPhoto =
+            own.isNamedAsPhoto || identifier.place.isNamedAsPhoto
+            || others.contains { stated.records[$0].place.isNamedAsPhoto }
+            || photos[photo].mentions.contains { stated.places($0).contains(where: \.isNamedAsPhoto) }
+        let isFit = own.isNamedAsPhoto == isNamedAsPhoto && stamps.contains { $0.isSame(as: own.stamp) }
+        let copies = which.count(fitting: stamps, isNamedAsPhoto: isNamedAsPhoto) - (isFit ? 1 : 0)
         let now = StatedIdentifier(photo: identifier.text, copies: copies > 0 ? copies : nil)
         if record.stated.photo != now.photo || record.stated.copies != now.copies { record.stated = now }
     }
@@ -348,18 +353,18 @@ struct UpToDateRecords {
         }
     }
 
-    /// The files that have no record once `changes` are made, by folder and in the order of their names.
+    /// The photos and videos that have no record once `changes` are made, by folder and in the order of their names.
     func placesWithoutRecord(after changes: RecordChanges) -> [PhotoPath] {
         folders.ordered.flatMap { folder in
             folder.photos.keys.map(folder.photo).filter { place in
-                if let change = changes.at[place] { return change.record == nil }
-                return folder.tags[place.filename] == nil
+                let record = changes.at[place].map(\.record) ?? folder.tags[place.filename]
+                return record == nil && place.isNamedAsPhoto
             }
             .sorted { $0.filename < $1.filename }
         }
     }
 
-    /// The first record of a photo that has none, from what its file carries (RECORDS-28.3).
+    /// The first record of a photo that has none, from what its file carries (RECORDS-28.4).
     mutating func firstRecord(_ values: RecordValues, at place: PhotoPath) -> RecordChange? {
         guard let file = stated.fileAt[place] else { return nil }
         let stamp = stated.files[file].stamp

@@ -25,8 +25,11 @@
 
         @Test func namesTheFolderThatCannotBeWatched() async throws {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let library = try Library.open(folder)
+            try FileManager.default.removeItem(at: folder)
             var errors: [CocoaError] = []
-            for await result in try Library.open(folder).watch() {
+            for await result in library.watch() {
                 if case .failure(let error as CocoaError) = result { errors.append(error) }
             }
             #expect(errors.map(\.filePath) == [folder.path])
