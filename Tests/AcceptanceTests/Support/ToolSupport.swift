@@ -86,6 +86,13 @@ struct Tool {
     }
 }
 
+extension TestFolder {
+    /// Gives the folder what the tool takes a library by: settings and a tag list, which state nothing yet.
+    func makeLibrary() throws {
+        for file in [settingsFile, tagListFile] { try write("{}", to: file) }
+    }
+}
+
 /// Whether a text has Chinese characters.
 func isChinese(_ text: String) -> Bool {
     text.contains(/\p{Han}/)

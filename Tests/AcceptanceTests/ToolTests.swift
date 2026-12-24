@@ -11,6 +11,7 @@ import Testing
     init() throws {
         tool = try Tool()
         folder = try TestFolder()
+        try folder.makeLibrary()
     }
 
     /// The path of a folder as the system names it, whichever way a program writes it.
@@ -28,6 +29,7 @@ import Testing
 
     @Test func ORGANIZE_27_1_usesTheDefaultLibraryUnlessAnotherIsNamed() throws {
         let other = try TestFolder()
+        try other.makeLibrary()
         try folder.image("a.png")
         try other.image("b.png")
 
@@ -64,7 +66,7 @@ import Testing
         #expect(missing.errors.contains("不在"))
 
         let kept = tool.home.url.appendingPathComponent("照片")
-        try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+        for file in [settingsFile, tagListFile] { try tool.home.write("{}", to: "照片/" + file) }
         #expect(try tool.run(["use", kept.path]).status == 0)
         #expect(try tool.run(["list"]).status == 0)
         try FileManager.default.removeItem(at: kept)
@@ -73,6 +75,34 @@ import Testing
         #expect(gone.errors.contains("照片"))
         // The tool does not make the folder that is missing.
         #expect(!FileManager.default.fileExists(atPath: kept.path))
+    }
+
+    /// Until a drive has brought `_photocase`, the folder of a library looks like any other. Begun anew, it would show every
+    /// private photo.
+    @Test(arguments: [[settingsFile], [tagListFile], [settingsFile, tagListFile]])
+    func ORGANIZE_27_1_refusesAFolderWithoutTheLibrarysOwnFiles(missing: [String]) throws {
+        try folder.image("a.png")
+        let plan = try tool.plan([["path": "a.png", "folder": "旅行"]])
+        #expect(try tool.run(["use", folder.url.path]).status == 0)
+        for file in missing { try folder.remove(file) }
+        let (contents, state) = (folder.contents, folder.state)
+        /// Expects that the tool refuses, and says what the folder lacks.
+        func expectRefused(_ result: Tool.Result, sourceLocation: SourceLocation = #_sourceLocation) {
+            #expect(result.status == 2, sourceLocation: sourceLocation)
+            #expect(result.output == "" && isChinese(result.errors), sourceLocation: sourceLocation)
+            let files = missing.map { PhotoPath($0).filename }
+            let names = [folder.url.lastPathComponent] + files + (missing.count == 2 ? ["photocase create"] : [])
+            for name in names { #expect(result.errors.contains(name), "\(name)", sourceLocation: sourceLocation) }
+            #expect(folder.contents == contents && folder.state == state, sourceLocation: sourceLocation)
+        }
+
+        expectRefused(try tool.run(["list"]))
+        expectRefused(try tool.run(["list"], in: folder))
+        expectRefused(try tool.run(["apply", plan], in: folder))
+        let new = try Tool()
+        expectRefused(try new.run(["use", folder.url.path]))
+        // So there is no default library.
+        #expect(try new.run(["list"]).errors.contains("photocase use"))
     }
 
     @Test func ORGANIZE_27_1_keepsNothingOfItsOwnInTheLibrary() throws {
@@ -285,6 +315,21 @@ import Testing
         #expect(try folder.library().values(of: "a.png")?.title == "夜景")
     }
 
+    /// Only the tag file said that the photo is private. The last photo list knew it.
+    @Test func ORGANIZE_29_1_saysOfAPhotoWhoseRecordIsLostThatItIsRestricted() throws {
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        let size = try folder.image("a.png")
+        let secret: [String: Any] = ["tags": ["分級|限制級"], "title": "秘密"]
+        try folder.writeTagFile([written("a.png", size: size, changed: at("08:00"), secret)])
+        #expect(try tool.run(["refresh"], in: folder).status == 0)
+        try folder.remove("_photocase.json")
+
+        let show = try tool.run(["show", "a.png"], in: folder)
+
+        #expect(show.status == 0)
+        #expect(show.json as NSDictionary? == ["path": "a.png", "restricted": true])
+    }
+
     @Test func ORGANIZE_29_1_listsAPartOfManyPhotos() throws {
         for name in ["a.png", "c.png"] { try folder.image(name) }
         try folder.photo("b.png", bytes: 1200)
@@ -303,6 +348,19 @@ import Testing
     }
 
     // MARK: - What is left, and what is refused
+
+    @Test(arguments: ["list", "refresh"])
+    func ORGANIZE_29_1_saysThatADriveListsNoPhotoAnyMore(command: String) throws {
+        try folder.image("a.png")
+        #expect(try tool.run(["refresh"], in: folder).status == 0)
+        try folder.remove("a.png")
+
+        let result = try tool.run([command], in: folder)
+
+        #expect(result.status == 2)
+        #expect(result.output == "")
+        #expect(isChinese(result.errors) && result.errors.contains("照片"))
+    }
 
     @Test func ORGANIZE_29_1_namesATagFileThatARefreshCannotRead() throws {
         try folder.image("壞/a.png")

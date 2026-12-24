@@ -9,6 +9,8 @@ import Testing
         (LibraryError.unreadable(file: "_photocase/settings.json"), ["_photocase/settings.json"]),
         (LibraryError.notDownloaded(file: "_photocase/settings.json"), ["_photocase/settings.json"]),
         (LibraryError.concurrentChange(file: "旅行/_photocase.json"), ["旅行/_photocase.json"]),
+        (LibraryError.missing(file: "_photocase/settings.json"), ["_photocase/settings.json"]),
+        (LibraryError.foundNoPhotos, []),
         (LibraryError.alreadyALibrary, []),
         (LibraryError.invalidTemplateName("旅行/京都"), ["旅行/京都"]),
         (LibraryError.noTemplate(named: "旅行"), ["旅行"]),
