@@ -448,7 +448,7 @@ import Testing
         try await addHiddenPhoto(to: app)
         app.access.share(folder)
         let away = try TestFolder()
-        let parts = ["_photocase", "a.png", "秘密"]
+        let parts = ["_photocase", "_photocase.json", "a.png", "秘密"]
         for part in parts { try folder.move(part, away: away) }
 
         await app.refresh()
