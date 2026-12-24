@@ -406,4 +406,23 @@ import Testing
         #expect(unknown(list(files, records(6), after: lost)) == ["甲/a.jpg"])
         #expect(unknown(list(files, records(7), after: lost)).isEmpty)
     }
+
+    /// A change that the main file got while the record of the raw waited for it is no later one once that is lost again.
+    @Test func doesNotBelieveAChangeFromBeforeTheRecordWasLostAgain() {
+        let (jpeg, raw, place): (PhotoPath, PhotoPath, PhotoPath) = ("乙/a.jpg", "乙/a.cr2", "甲/a.cr2")
+        let files: [PhotoPath: FileStamp] = [jpeg: old, raw: new]
+        func records(_ changed: TimeInterval) -> [PhotoPath: StoredRecord] {
+            [jpeg: record([], photo: "甲/a.jpg", changed: changed)]
+        }
+        let last = list(
+            ["甲/a.jpg": old, place: new], ["甲/a.jpg": record([], changed: 1), place: record([secret])])
+        let lost = list(files, records(1), after: last)
+        #expect(unknown(lost) == ["乙/a.jpg"])
+        let waiting = records(2).merging([place: record([secret], photo: place, new)]) { $1 }
+        let waits = list(files, waiting, reported: [RecordWithoutFile(record: place, couldTake: [raw])], after: lost)
+        #expect(unknown(waits).isEmpty)
+        let away = list(files, [:], after: waits)
+        #expect(unknown(list(files, records(2), after: away)) == ["乙/a.jpg"])
+        #expect(unknown(list(files, records(3), after: away)).isEmpty)
+    }
 }
