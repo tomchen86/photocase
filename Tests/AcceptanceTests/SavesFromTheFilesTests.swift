@@ -75,6 +75,28 @@ import Testing
         }
     }
 
+    /// Who saves last sees `分級|R18` restricted, so the record that has it stays hidden.
+    @Test func LIBRARY_27_2_keepsTheNameRestrictedThatTheLastSaveLeaves() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try writeTagList(tags: ["分級|限制級"])
+        var first = try folder.library(as: macBook)
+        try first.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = ["分級|限制級"] }
+        try first.restrict(["分級|限制級"], at: at("08:40"))
+        try first.editTagList(at: at("08:50")) { try $0.rename("分級|限制級", to: "R18") }
+        var second = try folder.library(as: macBook)
+        try second.restrict(["分級|限制級"], at: at("09:00"))
+
+        try first.restrict(["分級|R18"], at: at("09:10"))
+
+        for library in try both(first) {
+            #expect(library.rules.restrictedTags == ["分級|R18"])
+        }
+        try first.bringUpToDate()
+        for library in try both(first) {
+            #expect(library.rules.restrictedTags == ["分級|R18"])
+        }
+    }
+
     // MARK: - The tag list
 
     @Test func LIBRARY_27_2_keepsWhatAnotherLibraryAddedAndPinned() throws {

@@ -167,6 +167,9 @@ import Testing
 
         #expect(try library.values(of: photo) == RecordValues(tags: [new], rating: 4))
         #expect(restrictedInTheSettings == [old.text, new.text])
+        // For a device to which the settings come before that line.
+        let since = folder.json(settingsFile)?["restrictedTagsSince"] as? [String: String]
+        #expect(since?[new.text] == stamp(at("10:00")))
     }
 
     @Test func LIBRARY_26_2_restrictsATagThatAnUndoGivesBackWhenItIsMadeAgain() throws {
@@ -179,17 +182,48 @@ import Testing
         try folder.expectRestricted(["分級|R18", "分級|限制級"], in: library)
     }
 
-    /// Inside a restricted category the tag was hidden before as well. Outside, the person moves it to where it is.
-    @Test(arguments: [["人物"], []] as [[TagPath]])
-    func LIBRARY_26_2_restrictsACategoryThatATagMovesTo(restricted: [TagPath]) throws {
+    /// The iPhone's library did not have the restriction, so its line says only that it renamed the tag (LIBRARY-32.1).
+    @Test(arguments: [true, false])
+    func LIBRARY_26_2_restrictsTheNewNameThatOnlyARenameInALogTells(savesATagList: Bool) throws {
         var library = try makeLibrary(
-            tags: ["人物|小明"], categories: ["私人"], restricted: restricted, photo: ["人物|小明"])
+            tags: ["私人|日記", "地點|京都"], restricted: ["私人|日記"], photo: ["私人|日記", "地點|京都"])
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("08:50"),
+                    [
+                        logged(
+                            photo, size: 1200, changed: at("08:50"), before: ["tags": ["私人|日記", "地點|京都"]],
+                            after: ["tags": ["地點|日記", "地點|京都"]])
+                    ],
+                    tagChanges: ["私人|日記": "地點|日記"])
+            ])
+
+        if savesATagList {
+            try library.editTagList(at: at("09:00")) { try $0.rename("地點|京都", to: "Kyoto") }
+        } else {
+            try library.set(photo, at: at("09:00")) { $0.rating = 4 }
+        }
+
+        let other: TagPath = savesATagList ? "地點|Kyoto" : "地點|京都"
+        #expect(try library.values(of: photo) == RecordValues(tags: ["地點|日記", other], rating: savesATagList ? 0 : 4))
+        #expect(restrictedInTheSettings == ["私人|日記", "地點|日記"])
+    }
+
+    /// Inside a restricted category the tag was hidden before as well. Outside, the person moves it to where it is. The
+    /// tag list alone tells its name, too.
+    @Test(arguments: [["人物"], []] as [[TagPath]], [true, false])
+    func LIBRARY_26_2_restrictsACategoryThatATagMovesTo(restricted: [TagPath], isInARecord: Bool) throws {
+        var library = try makeLibrary(
+            tags: ["人物|小明"], categories: ["私人"], restricted: restricted, photo: isInARecord ? ["人物|小明"] : [])
         let late = loggedRestricted(changed: at("08:50"), added: ["私人"])
         try folder.writeLog(iPhone, [logLine(id: "p1", time: at("08:50"), [], restrictedTags: late)])
 
         try library.editTagList(at: at("09:00")) { try $0.move("人物|小明", to: "私人") }
 
-        #expect(try library.values(of: photo)?.tags == ["私人|小明"])
+        #expect(library.tagList.tags == ["私人|小明"])
+        #expect(try library.values(of: photo)?.tags ?? [] == (isInARecord ? ["私人|小明"] : []))
         #expect(restrictedInTheSettings == restricted.map(\.text) + ["私人"])
         #expect(library.rules.restrictedTags == restricted + ["私人"])
     }

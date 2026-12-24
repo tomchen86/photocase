@@ -61,6 +61,77 @@ import Testing
         try library.values(of: photo)?.tags
     }
 
+    // MARK: - A name that only another one keeps restricted
+
+    enum MadePublic: CaseIterable { case onTheIPhone, onAnIPad, afterTheMerge }
+
+    /// `朋友|阿明` was made public, and the iPhone restricted `人物|家人`. The MacBook merged the second into the first before it
+    /// heard of that, so no line says that `朋友|阿明` is private again. Its settings come to the iPhone, and its log does not.
+    /// Of the iPad's change the MacBook never heard, and of the one after the merge only once it had made that.
+    @Test(arguments: MadePublic.allCases, [false, true])
+    func LIBRARY_38_1_keepsATagThatARestrictedOneWasMergedInto(by change: MadePublic, comes: Bool) throws {
+        func line(_ time: String, added: [String] = [], removed: [String] = []) -> String {
+            let restricted = loggedRestricted(changed: at(time), added: added, removed: removed)
+            return logLine(id: "p-\(time)", time: at(time), [], restrictedTags: restricted)
+        }
+        let first = [
+            line("09:00", added: ["朋友|阿明"]),
+            line(change == .afterTheMerge ? "11:30" : "10:00", removed: ["朋友|阿明"]),
+        ]
+        var mac = try makeLibrary(tags: ["人物|家人", "朋友|阿明"], photo: ["人物|家人"])
+        if change == .onTheIPhone { try folder.writeLog(iPhone, first) }
+        try expectUpToDate([], in: &mac)
+        _ = try mac.editTagList(at: at("11:00")) { try $0.merge("人物|家人", into: "朋友|阿明") }
+        let last = line("10:30", added: ["人物|家人"])
+        try folder.writeLog(iPhone, (change == .onAnIPad ? [] : first) + [last])
+        try expectUpToDate(["人物|家人", "朋友|阿明"], in: &mac)
+        #expect(try tags(mac) == ["朋友|阿明"])
+
+        let log = try #require(folder.text(folder.logFile(macBook)))
+        try folder.remove(folder.logFile(macBook))
+        if change == .onAnIPad {
+            try folder.writeLog(device("iPad", id: "33333333-3333-4333-8333-333333333333"), first)
+        }
+        var phone = try folder.library(as: iPhone)
+        for _ in 1...2 { try expectUpToDate(["人物|家人", "朋友|阿明"], in: &phone) }
+        if comes {
+            try folder.write(log, to: folder.logFile(macBook))
+            try expectUpToDate(["人物|家人", "朋友|阿明"], in: &phone)
+        }
+        try phone.restrict([], at: at("12:00"))
+        try expectUpToDate([], in: &phone)
+    }
+
+    /// The iPhone took a name off, and then the MacBook gives it back to a tag that is private: it renames the tag, or undoes
+    /// a rename. Its settings come to the iPhone at once, and its log does not.
+    @Test(arguments: [false, true])
+    func LIBRARY_38_1_keepsANameThatIsGivenBackToARestrictedTag(isUndo: Bool) throws {
+        let given: TagPath = isUndo ? "分級|限制級" : "分級|R18"
+        var mac = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
+        func rename(at time: String) throws -> LoggedChange {
+            try #require(mac.editTagList(at: at(time)) { try $0.rename("分級|限制級", to: "R18") }.change)
+        }
+        let renamed = isUndo ? try rename(at: "09:00") : nil
+        let kept = isUndo ? ["分級|R18"] : []
+        let marks = [
+            loggedRestricted(changed: at("09:30"), added: [given.text]),
+            loggedRestricted(changed: at("10:00"), added: kept, removed: [given.text]),
+        ]
+        try folder.writeLog(
+            iPhone,
+            zip(["p1", "p2"], ["09:30", "10:00"]).enumerated().map { index, line in
+                logLine(id: line.0, time: at(line.1), [], restrictedTags: marks[index])
+            })
+        try expectUpToDate([isUndo ? "分級|R18" : "分級|限制級"], in: &mac)
+
+        if let renamed { try mac.undo(renamed.id, at: at("11:00")) } else { _ = try rename(at: "11:00") }
+
+        #expect(try tags(mac) == [given])
+        try folder.remove(folder.logFile(macBook))
+        var phone = try folder.library(as: iPhone)
+        for _ in 1...2 { try expectUpToDate(["分級|限制級", "分級|R18"], in: &phone) }
+    }
+
     // MARK: - Every name of a restricted tag is restricted
 
     /// What a person does to the tag `人物|家人`, and the tag that a record with it then has.
