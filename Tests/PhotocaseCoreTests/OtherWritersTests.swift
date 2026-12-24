@@ -91,6 +91,20 @@ import Testing
         #expect(try tags(of: "旅行/IMG_0002.jpg") == [restricted])
     }
 
+    /// The newest is in the log, and states no copies. The record of the missing photo still does.
+    @Test func aMissingPhotosRecordKeepsItsCopies() throws {
+        try records(
+            "旅行",
+            [record("IMG_0001.jpg", photo: "旅行/IMG_0001.jpg", tags: [], changed: "08:00", more: ["copies": 1])])
+        try log("09:00", moves: [], records: [entry("旅行/IMG_0001.jpg", photo: "旅行/IMG_0001.jpg", "09:00")])
+        try update()
+
+        let file = try JSONObject(data: Data(contentsOf: folder.appendingPathComponent("旅行/_photocase.json")))
+        let stored = try TagFile(json: file)["IMG_0001.jpg"]
+        #expect(stored?.record.values.tags == [restricted])
+        #expect(stored?.stated.copies == 1)
+    }
+
     // MARK: - The library
 
     @discardableResult

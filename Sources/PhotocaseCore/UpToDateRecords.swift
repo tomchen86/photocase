@@ -115,6 +115,8 @@ struct UpToDateRecords {
             var record = newest
             if record.record.filename != old.place.filename { record.record.filename = old.place.filename }
             if photos[photo].isIdentified { record.stated.photo = photos[photo].identifier?.text }
+            // The photo is not there for its copies to be counted anew.
+            if record.stated.copies == nil { record.stated.copies = old.stored.stated.copies }
             guard hasMore(record, than: old), record != old.stored else { return nil }
             return RecordChange(place: old.place, record: record, last: photo)
         }
