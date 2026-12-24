@@ -289,6 +289,38 @@ import Testing
         #expect(try await library.refresh().list["旅行/b.jpg"]?.record == .values(RecordValues(rating: 4)))
     }
 
+    /// Another device moved the raw, and the drive brings what it wrote one by one.
+    @Test func PHOTOLIST_37_1_findsTheRecordThatComesAfterItsRaw() async throws {
+        let elsewhere = try TestFolder()
+        try folder.image("旅行/b.jpg")
+        var library = try makeLibraryWithARecordInItsTagFileAlone([
+            "b.CR2": folder.fixture("plain.jpg", to: "旅行/b.CR2")
+        ])
+        try library.set("旅行/b.jpg", at: at("08:30")) { $0.rating = 3 }
+        try await library.refresh()
+
+        try folder.move("旅行/b.CR2", away: elsewhere)
+        let size = try #require(folder.data("旅行/b.jpg")).count
+        try folder.writeTagFile(in: "旅行", [written("b.jpg", size: size, changed: at("08:30"), ["rating": 3])])
+        #expect(try await library.refresh().list["旅行/b.jpg"]?.record == .unreadable)
+
+        try elsewhere.move("旅行/b.CR2", to: "京都/b.CR2")
+        try elsewhere.move("京都/b.CR2", away: folder)
+        let list = try await library.refresh().list
+        #expect(list["旅行/b.jpg"]?.record == .unreadable)
+        #expect(list["京都/b.CR2"]?.record == .unreadable)
+
+        let raw = try #require(folder.data("京都/b.CR2")).count
+        try folder.writeTagFile(
+            in: "京都", [written("b.CR2", size: raw, changed: at("08:00"), ["tags": [Self.restricted.text]])])
+        for _ in 1...2 {
+            let list = try await library.refresh().list
+            #expect(list["旅行/b.jpg"]?.record == .values(RecordValues(rating: 3)))
+            #expect(list["旅行/b.jpg"]?.otherTags == [])
+            #expect(list["京都/b.CR2"]?.record == .values(RecordValues(tags: [Self.restricted])))
+        }
+    }
+
     /// What happens to `a.png`, and the photos that have no record then. In the third case only a person can tell which
     /// of the two the record is for, and it waits for that (RECORDS-25.4).
     @Test(arguments: [

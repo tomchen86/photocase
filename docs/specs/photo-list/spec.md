@@ -1057,6 +1057,12 @@ IF the record of an item's main file, or one with tags of another file that the 
 - **THEN** `旅行/b.jpg` has the rating 3 and no tag of other files, and `京都/b.CR2` has the tag
 - **AND** where `旅行/_photocase.json` is removed together with the raw, the record of `旅行/b.jpg` is not known at the next two refreshes, though the log gives it back, and is known again once a person gives the photo the rating 4
 
+#### Scenario: a raw whose record comes after it
+
+- **WHEN** a library is refreshed in which `旅行/b.jpg` has the rating 3, and the raw `旅行/b.CR2` beside it has the tag `分級|限制級`, which only the tag file says, another device moves the raw to `京都`, the drive brings first that the raw and its record are gone from `旅行`, then the raw, and then `京都/_photocase.json`, and the library is refreshed after each
+- **THEN** after the first two the record of `旅行/b.jpg` is not known, and after the second that of `京都/b.CR2` is not either
+- **AND** after the third `旅行/b.jpg` has the rating 3 and no tag of other files, and `京都/b.CR2` has the tag
+
 #### Scenario: photos that lost nothing
 
 - **WHEN** a library restricts `分級|限制級`, `a.png` has this tag, which the log has too, the raw `風景/d.CR2`, which is beside `風景/d.jpg`, has the rating 2, which only the tag file says, the library is refreshed, and something of the table happens

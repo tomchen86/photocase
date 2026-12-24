@@ -779,6 +779,12 @@ WHEN a device changes the restricted tags, by saving the rules, by saving a tag 
 - **WHEN** the restricted tags are `分級|限制級` and `人物|家人`, a record has the tag `分級|限制級`, the tag is renamed to `R18` and the tag list saved, and the restricted tags are then set to `人物|家人` and `分級|R18`
 - **THEN** the log's last line has a `restrictedTags` with the `added` `分級|R18` and the `removed` `分級|限制級`
 
+#### Scenario: another name that the library which saves does not know
+
+- **WHEN** the `MacBook` opens a library that restricts `分級|限制級`, a tag that a record has, the `iPhone` renames that tag to `R18` at 09:00, the `iPhone`'s log comes, which restricts `分級|R18`, or a log that holds the rename alone comes together with settings that hold both names, and the `MacBook`, whose open library does not know the new name, sets the restricted tags to none at 10:00
+- **THEN** the `MacBook`'s line in the log has a `restrictedTags` with the `added` `分級|R18` and the `removed` `分級|限制級`, and `分級|R18` is the only restricted tag of the settings
+- **AND** it still is once the library is brought up to date
+
 #### Scenario: a name inside a restricted category stays
 
 - **WHEN** the restricted tags are `分級|限制級` and `私人`, a record has the tag `分級|限制級`, the tag is moved into `私人` and the tag list saved, and the restricted tag is then set to `私人` alone
@@ -877,6 +883,12 @@ WHEN a library is brought up to date, the core SHALL take the changes to the res
 - **THEN** the restricted tags are still `人物|家人` and `私人`, and the settings are unchanged
 - **AND** once the `MacBook`'s log has come and the library is brought up to date, they still are
 - **AND** where the settings hold `工作` as well, and state 11:00 for it and 09:00 for `私人`, because the `MacBook` restricted `工作` before it heard of the change of 10:00, the restricted tags are `人物|家人` and `工作`, before that log has come and after it
+
+#### Scenario: settings that state no time for a tag
+
+- **WHEN** the settings hold the restricted tag `私人` with the `restrictedTagsChanged` 09:00 and state no time for it (LIBRARY-38.1), the `iPhone`'s log holds the change of 09:00 that restricted it, and the library is brought up to date
+- **THEN** the settings state 09:00 for `私人`, and everything else in them is as it was
+- **AND** bringing the library up to date a second time changes no file
 
 #### Scenario: several changes
 
@@ -1513,6 +1525,11 @@ WHEN the core writes the restricted tags to the settings (LIBRARY-19.2, LIBRARY-
 - **THEN** the record has the tag `朋友|阿明`, and the restricted tags of the `iPhone`'s library are `人物|家人` and `朋友|阿明` (LIBRARY-32.1)
 - **AND** they are the same where the first two changes are those of an `iPad`, whose log has come to the `iPhone` and not to the `MacBook`, and where the second is of 11:30 and came to the `MacBook` only after the merge
 - **AND** where the `iPhone` then stops restricting both at 12:00, before or after the `MacBook`'s log has come, no tag is restricted, also once the library is brought up to date
+
+#### Scenario: a name that a restricted tag had
+
+- **WHEN** a record has the restricted tag `分級|限制級`, the `iPhone` stops restricting it at 10:00, the `MacBook`, which has not heard of that, renames it to `R18` at 11:00, its settings come to the `iPhone` without its log and its tag file, and the library is brought up to date twice
+- **THEN** the record has the tag `分級|限制級`, and the restricted tags of the `iPhone`'s library are `分級|限制級` and `分級|R18`
 
 #### Scenario: a name that a restricted tag gets back
 

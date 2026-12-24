@@ -102,6 +102,21 @@ import Testing
         try expectUpToDate([], in: &phone)
     }
 
+    /// The iPhone made a tag public. The MacBook has not heard of that and renames it. Its settings come to the iPhone at once,
+    /// and its log and its tag file do not, so the photo still has the old name there.
+    @Test func LIBRARY_38_1_keepsTheNameThatARestrictedTagHad() throws {
+        var mac = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
+        let records = try #require(folder.text("旅行/_photocase.json"))
+        try mac.editTagList(at: at("11:00")) { try $0.rename("分級|限制級", to: "R18") }
+        try folder.write(records, to: "旅行/_photocase.json")
+        try folder.remove(folder.logFile(macBook))
+        try writeRestrictions(at: at("10:00"), removed: ["分級|限制級"])
+
+        var phone = try folder.library(as: iPhone)
+        for _ in 1...2 { try expectUpToDate(["分級|限制級", "分級|R18"], in: &phone) }
+        #expect(try tags(phone) == ["分級|限制級"])
+    }
+
     /// The iPhone took a name off, and then the MacBook gives it back to a tag that is private: it renames the tag, or undoes
     /// a rename. Its settings come to the iPhone at once, and its log does not.
     @Test(arguments: [false, true])
