@@ -1,0 +1,104 @@
+import Foundation
+import Testing
+
+@testable import PhotocaseCore
+
+/// What another program or a newer version wrote, or another device before it heard of a change, gives no photo another
+/// one's record, and takes none away.
+@Suite struct OtherWritersTests {
+    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    private let taken = Date(timeIntervalSince1970: 1_780_000_020)
+    private let restricted: TagPath = "分級|限制級"
+
+    /// A move by a run of a newer version, as its log states it, and an `.xmp` file that it moved too.
+    @Test func aLineThatMovesAnXMPFileCountsAsAnyOther() throws {
+        try file("旅行/IMG_0002.CR2")
+        try log(
+            "10:00", moves: [("匯入/IMG_0002.CR2", "旅行/IMG_0002.CR2"), ("匯入/IMG_0002.xmp", "旅行/IMG_0002.xmp")],
+            records: [entry("旅行/IMG_0002.CR2", photo: "匯入/IMG_0002.CR2", "10:00")])
+
+        #expect(try update().unreadable.isEmpty)
+        #expect(try tags(of: "旅行/IMG_0002.CR2") == [restricted])
+    }
+
+    // MARK: - The library
+
+    @discardableResult
+    private func update() throws -> UpToDateReport {
+        var library = try Library.open(folder, as: Device(id: "22222222-2222-4222-8222-222222222222", name: "MacBook"))
+        return try library.bringUpToDate()
+    }
+
+    private func tags(of photo: PhotoPath) throws -> [TagPath]? {
+        try Library.open(folder).record(of: photo)?.values.tags
+    }
+
+    private func text(_ clock: String) -> String { "2026-12-20T\(clock):00.000Z" }
+
+    private func identifier(_ place: String) -> String { "\(place)/1200/\(taken.timestamp)" }
+
+    private func write(_ path: String, _ text: String) throws {
+        let file = folder.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: file)
+    }
+
+    private func file(_ path: String, _ size: Int = 1200, after seconds: Double = 0) throws {
+        try write(path, String(repeating: "x", count: size))
+        try FileManager.default.setAttributes(
+            [.modificationDate: taken.addingTimeInterval(seconds)],
+            ofItemAtPath: folder.appendingPathComponent(path).path)
+    }
+
+    private func move(_ from: String, _ to: String) throws {
+        let target = folder.appendingPathComponent(to)
+        try FileManager.default.createDirectory(
+            at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: folder.appendingPathComponent(from), to: target)
+    }
+
+    private func record(
+        _ filename: String, photo: String?, tags: [TagPath], changed: String, more: [String: Any] = [:]
+    ) -> [String: Any] {
+        var record: [String: Any] = [
+            "filename": filename, "size": 1200, "modified": taken.timestamp, "tags": tags.map(\.text),
+            "changed": text(changed),
+        ]
+        record["photo"] = photo.map(identifier)
+        return record.merging(more) { $1 }
+    }
+
+    private func records(_ folder: String, _ records: [[String: Any]]) throws {
+        try write("\(folder)/_photocase.json", json(["records": records]))
+    }
+
+    /// An entry that gives the photo the restricted tag.
+    private func entry(
+        _ place: String, _ size: Int = 1200, after seconds: Double = 0, photo: String, _ time: String
+    ) -> [String: Any] {
+        let path = PhotoPath(place)
+        return [
+            "folder": path.folder, "filename": path.filename, "size": size,
+            "modified": taken.addingTimeInterval(seconds).timestamp, "photo": identifier(photo),
+            "changed": text(time), "before": ["tags": [String]()], "after": ["tags": [restricted.text]],
+        ]
+    }
+
+    private func log(_ time: String, moves: [(from: String, to: String)], records: [[String: Any]]) throws {
+        let moves = moves.map { from, to -> [String: Any] in
+            [
+                "folder": PhotoPath(from).folder, "filename": PhotoPath(from).filename, "size": 1200,
+                "modified": taken.timestamp, "photo": identifier(from), "toFolder": PhotoPath(to).folder,
+                "toFilename": PhotoPath(to).filename,
+            ]
+        }
+        let line: [String: Any] = [
+            "id": time, "device": "Mac", "time": text(time), "moves": moves, "records": records,
+        ]
+        try write("_photocase/logs/11111111-1111-4111-8111-111111111111/2026-12-20.jsonl", json(line) + "\n")
+    }
+
+    private func json(_ object: [String: Any]) throws -> String {
+        String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+    }
+}
