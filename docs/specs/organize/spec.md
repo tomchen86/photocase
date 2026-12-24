@@ -18,7 +18,7 @@ A name is taken in a folder when one of these has it there:
 
 The restricted tags are those that the library has once it is brought up to date, every other name of such a tag among them (LIBRARY-23.2, LIBRARY-32.1). An item is restricted when the app does not find it while restricted items are hidden (SEARCH-16.1), or when one of its files could be that of a record that waits for its file and has a restricted tag (RECORDS-25.4). The record of an item is not known when a refresh at that moment would say so (PHOTOLIST-6.2), as where the record that the last photo list had is lost (PHOTOLIST-37.2). A dry run, a run, and an undo do not refresh the library, and go by the last photo list all the same.
 
-A folder misses a file that the last photo list has in it, or in a folder inside it, also one that the list only keeps because the folder listed nothing (PHOTOLIST-36.1), when the file is not there now, the run or the undo has not moved it, and no file that has appeared at another path since, other than by this run or undo, has its size and, within two seconds, its modification time. In an undo, a folder also misses a file that the run was to move there, or to a folder inside it, when that is at neither of its two places. A drive can list a folder without what it holds.
+A folder misses a file that the last photo list has in it, or in a folder inside it, also one that the list only keeps because the folder listed nothing (PHOTOLIST-36.1), when the file is not there now, the run or the undo has not moved it, and no file that had appeared at another path before the run or the undo began has its size and, within two seconds, its modification time. In an undo, a folder also misses a file that the run was to move there, or to a folder inside it, when that is at neither of its two places. A drive can list a folder without what it holds.
 
 A file of the library itself that is not downloaded, and that the drive cannot fetch, is not one that cannot be read: a listing, a dry run, a run, and an undo are then refused (LIBRARY-31.1). They are refused too where the library's folder, its settings, or its tag list is gone (LIBRARY-35.1), a run and an undo also in the middle of their work, which leaves everything as where they are cut off (ORGANIZE-11.1).
 
@@ -436,6 +436,7 @@ WHEN a run or an undo has moved an item out of a folder, or has left one that it
 
 - **AND** where a person moved `旅行/京都` to `存檔` instead, or removed it before that refresh, the run of the first row removes `旅行`, and a dry run says so, also when another program has changed `旅行/b.png` since the refresh
 - **AND** where `匯入` also holds `a 2.png`, a copy of `匯入/a.png` that the drive does not list any more, a run that moves `匯入/a.png` to `大阪` leaves `匯入`, and a dry run does not say that it would go
+- **AND** where a first run gave the only photo of `匯入` another name there, and a second moves it to `大阪` before any refresh, `匯入` is gone, and a dry run of the second says so
 
 #### Scenario: a file that comes at the last moment
 

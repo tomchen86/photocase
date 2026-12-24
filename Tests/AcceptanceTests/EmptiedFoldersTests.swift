@@ -157,6 +157,22 @@ import Testing
         #expect(folder.has("大阪/a.png") && folder.has("匯入"))
     }
 
+    /// The last photo list knows the photo by the name from before the first run.
+    @Test func ORGANIZE_10_1_removesAFolderWhosePhotoAnEarlierRunRenamed() async throws {
+        try folder.nameBy("{keywords}")
+        try folder.image("匯入/a.png")
+        try folder.image("封面.png", width: 60)
+        try await folder.refresh()
+        try await folder.organize([["path": "匯入/a.png", "keywords": "海邊"]])
+        try #require(folder.has("匯入/海邊.png"))
+        let items = [["path": "匯入/海邊.png", "folder": "大阪"]]
+
+        #expect(try await folder.dryRun(items).removedFolders == ["匯入"])
+        try await folder.organize(items, at: at("11:00"))
+
+        #expect(folder.has("大阪/海邊.png") && !folder.has("匯入"))
+    }
+
     /// The run made the folder, so that without a refresh only its line in the log says what is there.
     @Test(arguments: ["奈良", "奈良/東大寺"], [true, false])
     func ORGANIZE_10_1_leavesAFolderWhereTheUndoneRunPutAPhoto(target: String, isRefreshed: Bool) async throws {
