@@ -1289,6 +1289,52 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 - **WHEN** no file of the library is downloaded, and the cloud drive fetches each one that is read
 - **THEN** the folder opens, its template, records, and logged changes are read, and it is brought up to date, and nothing is reported
 
+### Requirement: LIBRARY-36.1 A device knows what a file holds that has not changed since
+
+WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in that folder, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
+
+#### Scenario: a phone without a network
+
+- **WHEN** an app has refreshed a library with the restricted tag `私人`, in which `旅行/IMG_0001.jpg` has the tag `私人|日記` and the rating 4, and has then given `京都/IMG_0002.jpg` the tag `私人|日記`, neither the settings, the tag list, the photo list, a tag file, nor a log is downloaded any more, the drive can fetch none of them and gives them the same modification times or ones that are two seconds later, and the app opens the library again and brings it up to date or refreshes it
+- **THEN** the library has its restricted tag, its tag list, its photo list, its records, and its logged changes, nothing is reported, and no file has changed
+
+#### Scenario: a file that the core does not know
+
+- **WHEN** the settings, a tag file, or a log of the `iPhone` is not downloaded, the drive cannot fetch it, and the library is opened and brought up to date in one of these cases
+- **THEN** the core reports that file as not downloaded (LIBRARY-31.2), and no file has changed
+- **AND** once the drive has fetched it, the library is brought up to date, and is so again when the drive can no longer fetch it
+
+| Case |
+|---|
+| the app has never opened the library |
+| the file has become longer since |
+| its modification time is a minute later |
+| the library was copied to another folder |
+| only another install has opened the library |
+| what the core kept is gone |
+| what the core kept is cut in half |
+
+#### Scenario: a file that is downloaded
+
+- **WHEN** an app has brought a library up to date, another program writes `私人|週記` in the place of `私人|日記` into a tag file, which has the same size and modification time after that and is downloaded, and the app opens the library again
+- **THEN** the record has the tag `私人|週記`
+
+#### Scenario: a file that has to change
+
+- **WHEN** another program writes `地點|大阪` in the place of `地點|京都` into the record of `旅行/IMG_0003.jpg` in the same way, the tag file is not downloaded, the drive can fetch it, and `旅行/IMG_0001.jpg` gets the rating 4
+- **THEN** `旅行/IMG_0001.jpg` has the rating 4, and `旅行/IMG_0003.jpg` the tag `地點|大阪`
+
+#### Scenario: a file that does not have to change
+
+- **WHEN** a library is opened and brought up to date, and there is nothing to change
+- **THEN** the core asks for neither the settings, the tag list, nor a tag file in order to write it, since a drive then fetches it first
+- **AND** once another tag is restricted, it has asked for the settings, and for neither of the others
+
+#### Scenario: where it is kept
+
+- **WHEN** an app opens a library and brings it up to date, and there is nothing to change
+- **THEN** the library's folder holds what it held, and whatever the core put into the install's folder is marked as excluded from backups
+
 ### Requirement: LIBRARY-32.1 Every name of a restricted tag is restricted
 
 WHEN a library is brought up to date, the core SHALL, once the changes in the logs are applied to the restricted tags (LIBRARY-23.3), go from each tag that is then one of the restricted tags of the settings, or inside one of them, to each tag that a change in a log put in its place or whose place that change gave it (`tagChanges`, RECORDS-36.1), SHALL add that tag after them where it is neither, unless a person took it off (LIBRARY-33.2), and SHALL go on in the same way from each tag that it adds.
@@ -1388,49 +1434,3 @@ WHEN one of two tags, of which a change in a log put one in the place of the oth
 
 - **WHEN** records have the tags `分級|限制級` and `分級|成人`, the restricted tag is `分級|限制級`, the restricted tags are set to `分級|成人` alone, `分級|限制級` is then merged into `分級|成人`, the tag list is saved, and the library is brought up to date
 - **THEN** the restricted tags are `分級|成人` and `分級|限制級`
-
-### Requirement: LIBRARY-36.1 A device knows what a file holds that has not changed since
-
-WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in that folder, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
-
-#### Scenario: a phone without a network
-
-- **WHEN** an app has refreshed a library with the restricted tag `私人`, in which `旅行/IMG_0001.jpg` has the tag `私人|日記` and the rating 4, and has then given `京都/IMG_0002.jpg` the tag `私人|日記`, neither the settings, the tag list, the photo list, a tag file, nor a log is downloaded any more, the drive can fetch none of them and gives them the same modification times or ones that are two seconds later, and the app opens the library again and brings it up to date or refreshes it
-- **THEN** the library has its restricted tag, its tag list, its photo list, its records, and its logged changes, nothing is reported, and no file has changed
-
-#### Scenario: a file that the core does not know
-
-- **WHEN** the settings, a tag file, or a log of the `iPhone` is not downloaded, the drive cannot fetch it, and the library is opened and brought up to date in one of these cases
-- **THEN** the core reports that file as not downloaded (LIBRARY-31.2), and no file has changed
-- **AND** once the drive has fetched it, the library is brought up to date, and is so again when the drive can no longer fetch it
-
-| Case |
-|---|
-| the app has never opened the library |
-| the file has become longer since |
-| its modification time is a minute later |
-| the library was copied to another folder |
-| only another install has opened the library |
-| what the core kept is gone |
-| what the core kept is cut in half |
-
-#### Scenario: a file that is downloaded
-
-- **WHEN** an app has brought a library up to date, another program writes `私人|週記` in the place of `私人|日記` into a tag file, which has the same size and modification time after that and is downloaded, and the app opens the library again
-- **THEN** the record has the tag `私人|週記`
-
-#### Scenario: a file that has to change
-
-- **WHEN** another program writes `地點|大阪` in the place of `地點|京都` into the record of `旅行/IMG_0003.jpg` in the same way, the tag file is not downloaded, the drive can fetch it, and `旅行/IMG_0001.jpg` gets the rating 4
-- **THEN** `旅行/IMG_0001.jpg` has the rating 4, and `旅行/IMG_0003.jpg` the tag `地點|大阪`
-
-#### Scenario: a file that does not have to change
-
-- **WHEN** a library is opened and brought up to date, and there is nothing to change
-- **THEN** the core asks for neither the settings, the tag list, nor a tag file in order to write it, since a drive then fetches it first
-- **AND** once another tag is restricted, it has asked for the settings, and for neither of the others
-
-#### Scenario: where it is kept
-
-- **WHEN** an app opens a library and brings it up to date, and there is nothing to change
-- **THEN** the library's folder holds what it held, and whatever the core put into the install's folder is marked as excluded from backups
