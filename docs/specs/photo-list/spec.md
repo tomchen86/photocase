@@ -24,7 +24,7 @@ The core also knows the record that a refresh, this one included, last found for
 
 - A file that is gone from its path is the same file as one that appeared at another path with its size and its modification time, whatever the name is there.
 - The core finds the record where a tag file that it can read has one for the file, under the name that the file has, or still under the one that it had. The record may have changed.
-- A record that states no time (RECORDS-2.1), and lacks a tag which the known one had and which was restricted at a refresh since, is not that record. A first record (RECORDS-28.2) can be such a one.
+- A record that states no time of its last change (RECORDS-2.1), and lacks a tag which the known one had and which was restricted at a refresh since, is not that record, and does not take its place. A first record (RECORDS-28.2) can be such a one.
 
 Watching is asked for by the app. Opening a library does not start it.
 
@@ -971,7 +971,7 @@ WHEN a refresh finds no item in the library, or finds a folder that lists nothin
 
 ### Requirement: PHOTOLIST-37.1 A lost record is not known
 
-IF the record of an item's main file, or one with tags of another file that the item has or had (PHOTOLIST-34.1), is lost (Purpose), THEN the core SHALL say that the item's record is not known, in the list of this refresh and of each later one, until it finds that record again, the main file's record states a later time than it did then, or the photo list is built anew (PHOTOLIST-15.1).
+IF the record of an item's main file, or one with tags of another file that the item has or had (PHOTOLIST-34.1), is lost (Purpose), THEN the core SHALL say that the item's record is not known, in the list of this refresh and of each later one, until it finds that record again, the main file's record states a later change than it did then, or the photo list is built anew (PHOTOLIST-15.1).
 
 #### Scenario: a tag file that is gone
 
