@@ -10,7 +10,7 @@ A device is one install of the app or of the tool.
 
 A photo has one identifier for good, whatever becomes of its name and its folder: the path, the size, and the modification time that its file had when the core first wrote about it, the time cut to whole seconds, with `/` between the three, as in `匯入/IMG_0001.jpg/1200/2026-08-14T15:30:05.000Z`, and with `/2`, `/3`, and so on after it where another photo has this identifier, with such a number or without one, or a logged move has brought another one with that size and time to that path. Whatever the core writes about a photo states it as `photo`: a record, an entry of a log, and a logged move. It also says there, as `"copies": 1`, how many other files of the library fit the photo (below) at that moment, where there are any. A record says this anew each time the library is brought up to date and the photo is there.
 
-Another program can write a record or a line of a log without an identifier, or with a text that is none. Such a record is about the file at its place, where that file fits it, and the core leaves it as it is until it has something else to write to it, which another size of its file is too. A line, and a record that the file at its place does not fit, is about the photo whose identifier has this path and size, and this time where it states one, or else about the photo that the last earlier move with this size and time has brought to this path, or else about one of its own. For a record, which has no place in the order of the changes, every move is an earlier one.
+Another program can write a record or a line of a log without an identifier, or with a text that is none. Such a record is about the file at its place, where that file fits it, and the core leaves it as it is until it has something else to write to it, which another size of its file is too. A line, and a record that the file at its place does not fit, is about the photo whose identifier has this path and size, and this time where it states one, or else about the photo that the last earlier move with this size and time has brought to this path, or else about one of its own, which gets the path, the size, and the time that a line states as its identifier. For a record, which has no place in the order of the changes, every move is an earlier one.
 
 Some volumes cut a time to two seconds. So two modification times are the same, here and in what follows, when they are at most two seconds apart, and identifiers that differ only by such times, or only in the composition of their characters, are one.
 
@@ -92,6 +92,12 @@ The core SHALL keep in a record the photo's filename, its file size in bytes, th
 
 - **WHEN** `匯入/IMG_0001.jpg`, a file of 1,200 bytes last modified at 2026-08-14 15:30:05 UTC, gets the rating 4, is moved to `旅行` in Finder, gets the title `清水寺` there, the same file is then copied to `匯入` again, and the copy gets the rating 2
 - **THEN** the record of `旅行/IMG_0001.jpg` still has the `photo` `匯入/IMG_0001.jpg/1200/2026-08-14T15:30:05.000Z`, and that of the copy has the same with `/2` after it
+- **AND** where the record of another photo states this identifier with `/2` after it, and nothing states it without a number, `匯入/IMG_0001.jpg` gets it with `/3`
+
+#### Scenario: a photo about which another program wrote a line
+
+- **WHEN** a log has a line without a `photo` that gives `匯入/IMG_0001.jpg`, a file of 1,200 bytes last modified at 2026-08-14 15:30:05 UTC, the rating 4, the photo is moved to `旅行` in Finder, and the library is brought up to date
+- **THEN** the record of `旅行/IMG_0001.jpg` has the rating, and the `photo` `匯入/IMG_0001.jpg/1200/2026-08-14T15:30:05.000Z`
 
 #### Scenario: a photo that was last modified before 1970
 
@@ -922,7 +928,7 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 
 #### Scenario: a photo that another program changes, and that is then moved
 
-- **WHEN** `匯入/IMG_0001.jpg`, a file of 1,200 bytes, gets the tag `分級|限制級` at 09:00, another program changes the file, so that it has 1,500 bytes, with a later modification time or with its old one, or is only modified later, the library is brought up to date, the photo is moved to `旅行` in Finder, and the library is brought up to date again
+- **WHEN** `匯入/IMG_0001.jpg`, a file of 1,200 bytes, gets the tag `分級|限制級` at 09:00, another program changes the file, so that it has 1,500 bytes, with a later modification time, with its old one, or with one that is two seconds earlier, or is only modified later, the library is brought up to date, the photo is moved to `旅行` in Finder, and the library is brought up to date again
 - **THEN** after the first time its record states the size and the `modified` of the file as it is now, and still the time 09:00 and the same `photo`
 - **AND** after the second time the record of `旅行/IMG_0001.jpg` has the tag
 
@@ -1284,6 +1290,62 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 - **WHEN** the `MacBook` moves `匯入/IMG_0001.jpg` to `旅行` with the tag `分級|限制級`, the `iPhone` has put another photo there as `IMG_0001.jpg` before it hears of this, its cloud drive names the first photo `IMG_0001 (1).jpg`, and the library is brought up to date
 - **THEN** the record of `旅行/IMG_0001 (1).jpg` has the tag, and `旅行/IMG_0001.jpg` has no record
 
+#### Scenario: a photo whose time is a few seconds off
+
+- **WHEN** `匯入/IMG_0001.jpg`, a file of 1,200 bytes, gets the tag `分級|限制級`, is moved to `旅行` as `清水寺.jpg` in Finder, and is there last modified one, two, or three seconds earlier or later, and the library is brought up to date
+- **THEN** the record of `旅行/清水寺.jpg` has the tag where it is one or two seconds, and where it is three, the record stays in `匯入`, and `旅行/清水寺.jpg` has none
+
+#### Scenario: a photo that is moved, and whose copy is a second younger
+
+- **WHEN** `匯入/IMG_0001.jpg` gets the tag `分級|限制級` while `備份/IMG_0001.jpg` has its size and was modified a second later, the first is moved to `旅行` as `海邊.jpg` in Finder, a larger photo comes to `匯入` as `IMG_0001.jpg`, and the library is brought up to date
+- **THEN** the record of `旅行/海邊.jpg` has the tag, and neither of the other two has a record
+
+#### Scenario: a changed photo that has a copy, and a record that states only its size
+
+- **WHEN** `匯入/IMG_0001.jpg` gets the tag `分級|限制級` while it has a copy, `備份/IMG_0001.jpg`, another program writes the record of an `IMG_0009.jpg` with the `size` 1500 and the rating 2, but no `modified`, the first photo is changed, so that it has 1,500 bytes, and the library is brought up to date
+- **THEN** where the record is in `京都`, and no such file is there, or in `匯入`, where `IMG_0009.jpg` has 1,600 bytes, `匯入/IMG_0001.jpg` has the tag, the other record the rating, and the copy has none
+- **AND** where the record is that of `匯入/IMG_0009.jpg` or of `相機/IMG_0001.jpg`, a file of 1,500 bytes, `匯入/IMG_0001.jpg` is deleted instead, and this file gets its place and its name, it has the rating and not the tag, and the copy has the tag
+
+#### Scenario: a record that states no size, and a photo of that size that is missing
+
+- **WHEN** the record of `旅行/IMG_0002.jpg`, a file of 1,200 bytes, has the tag `分級|限制級` and states no size, that of `旅行/IMG_0001.jpg`, which is missing, has the rating 1 and states the `size` 1200, but no `modified`, and the library is brought up to date
+- **THEN** `旅行/_photocase.json` is as it was
+
+#### Scenario: two files that fit, and the name that the photo had last
+
+- **WHEN** a run moved `匯入/IMG_0001.jpg`, which has the tag `分級|限制級`, to `旅行` as `海邊.jpg`, the cloud drive keeps the tag file of `匯入` and drops that of `旅行`, the photo is moved to `京都` in Finder, a copy of it is `大阪/IMG_0001.jpg`, and the library is brought up to date
+- **THEN** the record of `京都/海邊.jpg` has the tag, and `大阪/IMG_0001.jpg` has no record
+- **AND** where no log names the photo, the tag files of `京都` and `旅行` state it as `a.jpg` and, at a later time, as `b.jpg`, neither file is there, and `大阪/a.jpg` and `海邊/b.jpg` both fit it, `大阪/a.jpg` has the record
+
+#### Scenario: a copy that is gone from where a run had put the photo
+
+- **WHEN** a run moved `匯入/IMG_0001.jpg`, which has the tag `分級|限制級`, to `旅行`, a later one moved it on to `京都`, the `iPhone`, which has heard of both, gave a copy of it in `旅行`, whose identifier ends in `/2`, the rating 1, the copy is deleted, and the library is brought up to date
+- **THEN** the record of `京都/IMG_0001.jpg` has the tag and no rating
+
+#### Scenario: a tag for a place to which two runs brought a photo
+
+- **WHEN** runs moved `匯入/IMG_0001.jpg`, which has the rating 4, to `旅行` and on to `京都`, and then `備份/IMG_0001.jpg`, a copy of it, to `旅行`, an `iPhone` that has heard of none of them gives `旅行/IMG_0001.jpg` the tag `分級|限制級`, or another program does in a line without a `photo`, and the library is brought up to date
+- **THEN** the record of `旅行/IMG_0001.jpg` has the tag, and that of `京都/IMG_0001.jpg` the rating and no tag
+
+#### Scenario: a photo of which only another device's changes tell how it is now
+
+- **WHEN** a run moved `匯入/IMG_0001.jpg` to `旅行`, an `iPhone` that has not heard of the run gives the photo there the tag `分級|限制級`, and the rating 4 once another program has changed it, it is moved to `海邊` as `清水寺.jpg` in Finder, the cloud drive drops the tag files, and the library is brought up to date
+- **THEN** the record of `海邊/清水寺.jpg` has the tag and the rating
+
+#### Scenario: old records that a drive brings back
+
+- **WHEN** a photo of 1,200 bytes with the tag `分級|限制級` was moved by runs and changed by another program, so that it has 1,500 bytes, two tag files hold its record from before that, there is another photo of 1,300 bytes, each has the filename `IMG_0001.jpg`, and the library is brought up to date
+- **THEN** in each line of this table the photo has the tag where it is, and there is no other record
+
+  | The runs moved it | The old records are in | It is in | The other photo is in |
+  |---|---|---|---|
+  | from `匯入` to `旅行` | `匯入` and `旅行` | `匯入` | |
+  | from `匯入` to `京都`, and on to `旅行` | `匯入` and `京都` | `旅行` | `京都` |
+  | from `匯入` to `旅行`, and back | `匯入` and `旅行` | `匯入` | `旅行` |
+  | from `匯入` to `旅行`, once it was changed | `相機` and `匯入` | `京都` | `匯入` |
+
+- **AND** where another program wrote the record of `匯入/IMG_0001.jpg`, the photo is moved to `旅行` in Finder and gets the rating 4 there, and the cloud drive then brings back the tag file of `匯入`, the photo has the tag and the rating, and the tag file of `匯入` holds no record
+
 ### Requirement: RECORDS-25.4 A record whose photo could be more than one file is reported
 
 IF a photo that a record states is missing, no file of another photo is at the place of this record, and one file or more count for the photo in step 5 (Purpose) and have not gone to another photo in a later step, THEN the core SHALL leave the record where it is, SHALL give none of these files that record, and SHALL report the record with these files.
@@ -1325,6 +1387,7 @@ IF a photo that a record states is missing, no file of another photo is at the p
 
 - **WHEN** the record of `匯入/IMG_0001.jpg`, which states a `modified`, has the tag `分級|限制級`, that file is missing, and `旅行` holds three files of its size and modification time, `a.jpg` with a record of its own, and `b.jpg` and `c.jpg` without one
 - **THEN** all records stay as they are, neither `b.jpg` nor `c.jpg` has one, and the core reports `匯入/IMG_0001.jpg` with these two
+- **AND** it is the same where the third has a record that states another size and a later time, from before another program put an older version of the file there
 
 #### Scenario: a file in the record's folder and a file elsewhere
 

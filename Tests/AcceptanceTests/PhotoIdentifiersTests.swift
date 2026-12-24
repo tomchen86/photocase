@@ -43,6 +43,40 @@ import Testing
         ])
     }
 
+    /// The first photo with this identifier is not known any more, only the one with the number.
+    @Test func RECORDS_2_2_statesANumberThatNoOtherPhotoHas() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: shot)
+        let second: [String: Any] = ["photo": first + "/2", "modified": stamp(shot), "rating": 4]
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), second)])
+
+        try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 2 }
+
+        #expect(folder.writtenRecord("匯入/IMG_0001.jpg")?["photo"] as? String == first + "/3")
+        try expect([
+            "旅行/IMG_0001.jpg": RecordValues(rating: 4), "匯入/IMG_0001.jpg": RecordValues(rating: 2),
+        ])
+        #expect(folder.writtenRecord("旅行/IMG_0001.jpg")?["photo"] as? String == first + "/2")
+    }
+
+    /// Another program wrote the line, and the core writes about the photo only once it is elsewhere. Every device gives it
+    /// the same identifier.
+    @Test func RECORDS_2_2_statesTheIdentifierThatALineOfAnotherProgramGives() throws {
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("09:00"),
+                    [
+                        logged(
+                            "匯入/IMG_0001.jpg", size: 1200, modified: shot, changed: at("09:00"), after: ["rating": 4])
+                    ])
+            ])
+        try folder.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
+
+        try expect(["旅行/IMG_0001.jpg": RecordValues(rating: 4)])
+        #expect(folder.writtenRecord("旅行/IMG_0001.jpg")?["photo"] as? String == first)
+    }
+
     /// Half a second before 23:59:59, the last whole second is the one before that, also where time counts backwards.
     @Test func RECORDS_2_2_cutsATimeBefore1970Down() throws {
         try folder.photo("外婆.jpg", bytes: 700, modified: utc("1969-12-31T23:59:58.500Z"))
@@ -266,10 +300,11 @@ import Testing
         #expect(folder.writtenRecord("旅行/IMG_0001.jpg")?["changed"] as? String == stamp(at("10:00")))
     }
 
-    /// What is private stays so, also when the photo is moved later. Some programs leave a file its modification time.
-    @Test(arguments: [(1500, true), (1200, true), (1500, false)])
-    func RECORDS_23_5_followsAPhotoThatAnotherProgramHasChanged(bytes: Int, isLater: Bool) throws {
-        let modified = isLater ? another : shot
+    /// What is private stays so, also when the photo is moved later. Some programs leave a file its modification time, which
+    /// a volume can then cut. `later` is in seconds.
+    @Test(arguments: [(1500, 3600), (1200, 3600), (1500, 0), (1500, -2)])
+    func RECORDS_23_5_followsAPhotoThatAnotherProgramHasChanged(bytes: Int, later: Int) throws {
+        let modified = shot + Double(later)
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try folder.photo("匯入/IMG_0001.jpg", bytes: bytes, modified: modified)
         try expect(["匯入/IMG_0001.jpg": RecordValues(tags: [restricted])])
@@ -536,6 +571,10 @@ import Testing
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1500, modified: another)
 
         try expect(["匯入/IMG_0001.jpg": RecordValues(tags: [restricted])])
+
+        try folder.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
+
+        try expect(["旅行/IMG_0001.jpg": RecordValues(tags: [restricted])])
     }
 
     /// The photo still has the size that its record states. What has its name now has not.

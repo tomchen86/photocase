@@ -692,12 +692,13 @@ import Testing
                             ] : [])
                 ])
         }
-        let before = try folder.allRecords()
+        var record = try #require(try folder.allRecords()[place.path])
+        record.size = 1300
 
         try folder.bringUpToDate(as: iPhone)
 
-        #expect(before.count == 1)
-        #expect(try folder.allRecords() == before)
+        #expect(try folder.allRecords() == [place.path: record])
+        #expect(folder.writtenRecord(place)?["modified"] as? String == stamp(another))
     }
 
     /// `movedOn` is whether a run of 10:01, of which the `iPhone` had not heard, has moved the photo to `京都`.

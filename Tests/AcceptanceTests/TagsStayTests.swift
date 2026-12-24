@@ -149,6 +149,21 @@ import Testing
         try expect(RecordValues(tags: ["地點|大阪", "地點|奈良", "場景|夜景"]), at: photo, at("10:05"))
     }
 
+    /// Both clocks are behind that of the device that wrote the record. So each change gives it the time right after its own.
+    @Test(arguments: [false, true])
+    func RECORDS_39_1_keepsATagOfTwoChangesThatGaveTheRecordOneTime(driveKeepsTheTag: Bool) throws {
+        let iPad = device("iPad", id: "33333333-3333-4333-8333-333333333333")
+        try folder.library(as: iPad).set(photo, at: at("09:05")) { $0.rating = 1 }
+        let phone = try folder.copyOfLibrary()
+        try phone.library(as: iPhone).set(photo, at: at("09:00")) { $0.tags = [restricted] }
+        try folder.library().set(photo, at: at("09:01")) { $0.rating = 4 }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: driveKeepsTheTag ? ["匯入"] : [])
+
+        try expect(
+            RecordValues(tags: [restricted], rating: driveKeepsTheTag ? 1 : 4), at: photo, at("09:05:00.001"))
+    }
+
     @Test func RECORDS_39_1_takesANewerRecordThatWasWrittenByHandAsItIs() throws {
         try folder.library().set(photo, at: at("09:00")) { $0.tags = ["地點|京都"] }
         try folder.writeTagFile(
