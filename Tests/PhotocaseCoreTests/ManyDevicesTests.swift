@@ -304,13 +304,19 @@ private struct LibraryOfDevices {
         photos[number]?.place = place
         devices[device].photos[number]?.place = place
         truth[number].places.insert(place)
-        guard devices[device].originals[number] != nil, lot.isDrawn(70) else { return }
-        originals[number]?.place = Self.original(of: place)
-        devices[device].originals[number]?.place = Self.original(of: place)
+        let original = Self.original(of: place)
+        guard devices[device].originals[number] != nil, lot.isDrawn(70), !isTaken(original, on: device) else { return }
+        originals[number]?.place = original
+        devices[device].originals[number]?.place = original
     }
 
     private static func original(of place: PhotoPath) -> PhotoPath {
         PhotoPath(folder: place.folder, filename: place.filename + "_original")
+    }
+
+    /// Whether what exiftool left of another photo is there.
+    private func isTaken(_ original: PhotoPath, on device: Int) -> Bool {
+        (Array(originals.values) + devices[device].originals.values).contains { $0.place == original }
     }
 
     /// A photo is moved before the library knows how another program changed it, or where that left it its time.
@@ -345,7 +351,7 @@ private struct LibraryOfDevices {
     /// Another program changes a photo. exiftool leaves what it was beside it, where it has not done so before.
     private mutating func changeFile(on device: Int, isExiftool: Bool = false) {
         guard let (number, seen) = photo(on: device), var photo = photos[number] else { return }
-        if isExiftool, originals[number] == nil {
+        if isExiftool, originals[number] == nil, !isTaken(Self.original(of: photo.place), on: device) {
             originals[number] = Photo(place: Self.original(of: photo.place), stamp: photo.stamp)
             devices[device].originals[number] = Photo(place: Self.original(of: seen.place), stamp: seen.stamp)
         }
@@ -597,7 +603,12 @@ private struct LibraryOfDevices {
             }
             devices[device].photos[number] = seen(photo, on: device)
         case .original(let number):
-            devices[device].originals[number] = originals[number].map { seen($0, on: device) }
+            devices[device].originals[number] = nil
+            guard let original = originals[number] else { return }
+            if let other = devices[device].originals.first(where: { $0.value.place == original.place })?.key {
+                bring(.original(other), to: device)
+            }
+            devices[device].originals[number] = seen(original, on: device)
         case .tagFile(let folder):
             devices[device].tagFiles[folder] = tagFiles[folder]
             devices[device].versions[folder] = versions[folder]
@@ -705,8 +716,9 @@ private struct LibraryOfDevices {
             let isPrivate = records[photo.place]?.record.values.tags.contains(Self.restricted) == true
             if isHidden, isPrivate || wasHidden != nil { kept.hidden[number] = photo }
         }
-        for (number, photo) in last?.hidden ?? [:] where here.unlisted.contains(photo.place.folder) {
-            if kept.hidden[number] == nil { kept.hidden[number] = photo }
+        for (number, photo) in last?.hidden ?? [:]
+        where listed[number] == nil && here.unlisted.contains(photo.place.folder) {
+            kept.hidden[number] = photo
         }
         devices[device].list = kept
 
@@ -770,17 +782,44 @@ private struct LibraryOfDevices {
         let main = PhotoPath(folder: photo.place.folder, filename: item.main)
         if [photo.place, main].contains(where: { records[$0]?.record.changed != nil }) { return true }
         if records.reported.contains(where: { $0.couldTake.contains(photo.place) }) { return true }
-        // It has the name of another photo, which is not there, and is taken for that one (ADR-0012).
-        let stated = records[photo.place]?.stated.photo.flatMap(PhotoIdentifier.init)
-        if let stated, !truth[number].stamps.contains(where: { $0.isSame(as: stated.stamp) }) { return true }
-        // Another photo has its record (ADR-0012): one that has its place now, or one that is alike, where each record of
-        // the private ones among these is there.
-        let here = devices[device].photos.filter { number, _ in photos[number] != nil }
-        let isPrivate = here.mapValues { records[$0.place]?.record.values.tags.contains(Self.restricted) == true }
-        if here.contains(where: { $0.key != number && $0.value.place == last.place && isPrivate[$0.key] == true }) {
+        // It has the record of another photo that the list had, one that had its name or one that is alike (ADR-0012).
+        let known = list.map { identifiers(in: $0.list) } ?? [:]
+        if let stated = identifier(records[photo.place]), known.values.contains(where: { $0.isSame(stated) }),
+            !truth[number].places.contains(stated.place)
+                || !truth[number].stamps.contains(where: { $0.isSame(as: stated.stamp) })
+        {
             return true
+        }
+        // Another photo has its record (ADR-0012): one that has its place now, one whose record states its identifier, or
+        // one that is alike, where each record of the private ones among these is there.
+        let here = devices[device].photos
+        let isPrivate = here.mapValues { records[$0.place]?.record.values.tags.contains(Self.restricted) == true }
+        for (other, photo) in here where other != number {
+            if photo.place == last.place, isPrivate[other] == true { return true }
+            if let stated = identifier(records[photo.place]), known[last.place]?.isSame(stated) == true { return true }
         }
         let alike = here.keys.filter { truth[$0].alike == truth[number].alike }
         return alike.filter { isPrivate[$0] == true }.count >= alike.filter { list?.hidden[$0] != nil }.count
+    }
+
+    /// The identifiers of the photos that a list knows, by the places of their files or of their records.
+    private func identifiers(in list: StoredPhotoList) -> [PhotoPath: PhotoIdentifier] {
+        var result: [PhotoPath: PhotoIdentifier] = [:]
+        for record in (list.away ?? []).flatMap(\.records) {
+            result[PhotoPath(record.place)] = PhotoIdentifier(record.photo)
+        }
+        for folder in list.allFolders {
+            for file in folder.files {
+                let place = PhotoPath(folder: folder.path, filename: file.name)
+                result[place] =
+                    file.photo.flatMap(PhotoIdentifier.init) ?? PhotoIdentifier(place: place, stamp: file.stamp)
+            }
+        }
+        return result
+    }
+
+    /// The identifier that a record states.
+    private func identifier(_ record: StoredRecord?) -> PhotoIdentifier? {
+        record?.stated.photo.flatMap(PhotoIdentifier.init)
     }
 }
