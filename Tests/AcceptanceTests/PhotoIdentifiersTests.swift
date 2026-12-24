@@ -284,7 +284,7 @@ import Testing
         try folder.photo(photo, bytes: bytes, modified: modified)
     }
 
-    /// Where the photo carries tags, the file that is left, and a copy, get a first record.
+    /// Where the photo carries tags, a copy gets a first record. The file that is left gets none.
     @Test(arguments: [false, true], [false, true])
     func RECORDS_23_4_keepsTheRecordOfAPhotoThatExiftoolEdits(carriesTags: Bool, hasACopy: Bool) throws {
         if carriesTags {
@@ -298,17 +298,14 @@ import Testing
         var edited = carriesTags ? carriedByTaggedFiles : RecordValues()
         edited.tags.append(restricted)
         var values = ["匯入/IMG_0001.jpg": edited]
-        if carriesTags { values["匯入/IMG_0001.jpg_original"] = carriedByTaggedFiles }
         if carriesTags, hasACopy { values["備份/IMG_0001.jpg"] = carriedByTaggedFiles }
 
         for hours in 1...2 {
             try editWithExiftool("匯入/IMG_0001.jpg", bytes: 3000 + hours, modified: another + Double(hours) * 3600)
             try expect(values)
         }
-        for name in ["IMG_0001.jpg", "IMG_0001.jpg_original"] {
-            try folder.move("匯入/" + name, to: "京都/" + name)
-            values["京都/" + name] = values.removeValue(forKey: "匯入/" + name)
-        }
+        for name in ["IMG_0001.jpg", "IMG_0001.jpg_original"] { try folder.move("匯入/" + name, to: "京都/" + name) }
+        values["京都/IMG_0001.jpg"] = values.removeValue(forKey: "匯入/IMG_0001.jpg")
         try expect(values)
     }
 

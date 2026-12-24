@@ -23,7 +23,7 @@ The core finds out for all photos together which file each of them is, in the st
 3. Where a record of the photo that is not out of date states `copies`, the file at the place of this record, if another program has changed it since (RECORDS-23.4), it fits no other photo, and no more files of the library fit the photo than the record says. Those that fit are then the copies. In this step, times that are the same count the first time too.
 4. A file that fits at another place that the logs name for the photo, the last first, and of a move its end before its start, or else at the path of the identifier.
 5. The only other file of the library that fits the photo, but none for an identifier that is another name by a move (step 6). A file that fits a record at its own place is not given to another photo here. It counts where this record states no time of its last change, as a first record does, no log is about its photo, and the file is no photo's yet or that photo's already; else it does not count. Of several files whose time fits too, it is the only one with the filename that the photo had last, by its last move or else by a record.
-6. An identifier that still has no file can be another name of another photo, since a device can write about a photo that another one has moved before it hears of the move. It is one by a move, if it has no number after it and a move that comes before the first line about it had brought another photo with its size and its time to its path: a new identifier avoids such a path (above), so its writer had not heard of the move. It then names the photo of the last such move. Else it names the photo whose file fits it too, where no other file of the library does. A record or a log that states the identifier with `copies` rules out this second case, since its own file may be one that was deleted or changed. After this all steps begin again, as long as they find such a name.
+6. An identifier that still has no file can be another name of another photo, since a device can write about a photo that another one has moved before it hears of the move. It is one by a move, if it has no number after it and a move that comes before the first line about it had brought another photo with its size and its time to its path: a new identifier avoids such a path (above), so its writer had not heard of the move. It then names the photo of the last such move. Else it names the photo whose file has the size and the time that are stated for it, where exactly one file of the library has them. A record or a log that states the identifier with `copies` rules out this second case, since its own file may be one that was deleted or changed. After this all steps begin again, as long as they find such a name.
 7. The file at the place of a record of the photo that is not out of date, whatever its size and time are now: another program can change a photo.
 8. In the same way, the file where the last move about the photo ends, or else one at the place of any other record of the photo.
 
@@ -941,8 +941,8 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 #### Scenario: a photo that exiftool edits
 
 - **WHEN** `匯入/IMG_0001.jpg` has the tag `分級|限制級`, exiftool edits it, so that it has another size and a later modification time, and leaves what it was beside it as `IMG_0001.jpg_original`, the library is brought up to date, exiftool edits the photo once more, which leaves the other file as it is, and the library is brought up to date again
-- **THEN** each time the record of `匯入/IMG_0001.jpg` has the tag, and `IMG_0001.jpg_original` has no record, or, where the photo carried tags, its first record
-- **AND** it is the same where the library was brought up to date with a copy of the photo, `備份/IMG_0001.jpg`, before the first edit, and the copy has no record either, or its first one
+- **THEN** each time the record of `匯入/IMG_0001.jpg` has the tag, and `IMG_0001.jpg_original` has no record, also where the photo carried tags
+- **AND** it is the same where the library was brought up to date with a copy of the photo, `備份/IMG_0001.jpg`, before the first edit, and the copy does not have the tag
 - **AND** when both files are then moved to `京都` in Finder, the record of `京都/IMG_0001.jpg` has the tag
 - **AND** where they are moved before the library is brought up to date after an edit, nothing says that `京都/IMG_0001.jpg` is the photo, and its record stays where it was
 
@@ -1446,9 +1446,9 @@ WHEN a tag list is saved in which a tag was deleted, by itself or with a categor
 - **WHEN** a record has the tag `分級|限制級`, the tag is deleted, a tag `限制級` is added to `分級`, and the tag list is saved
 - **THEN** the record has no tags, and the tag list has the tag `分級|限制級`
 
-### Requirement: RECORDS-28.3 A photo without a record takes its first record from what its file carries
+### Requirement: RECORDS-28.4 A photo without a record takes its first record from what its file carries
 
-WHEN a library is brought up to date and a photo has no record, the core SHALL read the tags, title, description, rating, and source that the photo's file carries as XMP, from a JPEG, PNG, HEIC, WebP, GIF, MP4, or MOV file, SHALL keep what it read, where that is anything, as the photo's first record, with the size and the modification time of the file and the photo's identifier, and without the time of a change, and SHALL log nothing.
+WHEN a library is brought up to date and a photo has no record, and its file is a photo or a video by its name (Purpose), the core SHALL read the tags, title, description, rating, and source that the photo's file carries as XMP, from a JPEG, PNG, HEIC, WebP, GIF, MP4, or MOV file, SHALL keep what it read, where that is anything, as the photo's first record, with the size and the modification time of the file and the photo's identifier, and without the time of a change, and SHALL log nothing.
 
 #### Scenario: each kind of file
 
@@ -1466,6 +1466,11 @@ WHEN a library is brought up to date and a photo has no record, the core SHALL r
 
 - **WHEN** a library holds only `旅行/IMG_0001.jpg`, a JPEG file without XMP, and `筆記.txt`, and is brought up to date
 - **THEN** neither has a record, and the library has no tag file
+
+#### Scenario: a file that carries tags and is no photo by its name
+
+- **WHEN** a library holds only `旅行/IMG_0001.jpg_original`, a JPEG file that carries tags, and is brought up to date
+- **THEN** it has no record, and the library has no tag file
 
 #### Scenario: a file inside a folder whose name starts with a dot
 
