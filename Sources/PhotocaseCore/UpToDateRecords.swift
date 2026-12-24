@@ -17,8 +17,6 @@ struct RecordChanges {
         for change in changes where change.record != nil || at[change.place] == nil { at[change.place] = change }
     }
 
-    mutating func add(_ changes: RecordChanges) { add(changes.at.values) }
-
     /// Adds those of the photo at a place. They can hold the records of its copies too, but another record that is here
     /// already can have been edited.
     mutating func add(_ own: RecordChanges, ofPhotoAt place: PhotoPath) {
@@ -115,6 +113,8 @@ struct UpToDateRecords {
             var record = newest
             if record.record.filename != old.place.filename { record.record.filename = old.place.filename }
             if photos[photo].isIdentified { record.stated.photo = photos[photo].identifier?.text }
+            // The photo is not there for its copies to be counted anew.
+            if record.stated.copies == nil { record.stated.copies = old.stored.stated.copies }
             guard hasMore(record, than: old), record != old.stored else { return nil }
             return RecordChange(place: old.place, record: record, last: photo)
         }

@@ -3,8 +3,11 @@ import Foundation
 extension PhotoPath {
     static func isFilename(_ name: String) -> Bool {
         !name.isEmpty && !name.hasPrefix(".") && !name.contains("/") && !name.contains("\0")
-            && name != TagFile.name && !name.lowercased().hasSuffix(".xmp")
+            && name != TagFile.name && !isSidecar(name)
     }
+
+    /// Whether a file of this name is an `.xmp` file, which is no photo.
+    static func isSidecar(_ name: String) -> Bool { name.lowercased().hasSuffix(".xmp") }
 
     static func isFolder(_ folder: String) -> Bool {
         if folder.isEmpty { return true }

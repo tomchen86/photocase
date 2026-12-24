@@ -211,7 +211,7 @@ extension LoggedChange {
         records = try entries.map { try LoggedRecord(json: $0.objectValue()) }
         restrictedTags = try json["restrictedTags"].map { try LoggedRestrictedTags(json: $0.objectValue()) }
         tagChanges = try json.objects("tagChanges").map(LoggedTagChange.init)
-        moves = try json.objects("moves").map(LoggedMove.init)
+        moves = try json.objects("moves").compactMap(LoggedMove.init)
     }
 
     fileprivate var json: JSONValue {
@@ -238,7 +238,10 @@ extension LoggedTagChange {
 }
 
 extension LoggedMove {
-    fileprivate init(json: JSONObject) throws {
+    /// Nil for an `.xmp` file, which a run moves with its photo and which is no photo itself.
+    fileprivate init?(json: JSONObject) throws {
+        let names = try ["filename", "toFilename"].map { try json.required($0).stringValue() }
+        guard !names.contains(where: PhotoPath.isSidecar) else { return nil }
         from = try json.place("folder", "filename")
         to = try json.place("toFolder", "toFilename")
         size = try json["size"]?.integer()
