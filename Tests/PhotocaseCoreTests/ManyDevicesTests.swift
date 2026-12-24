@@ -59,6 +59,8 @@ private struct Truth {
     /// Whether another program has changed it.
     var isChanged = false
     var hasKeptItsTime = false
+    /// Whether a device wrote or took a record of it when it did not have the photo's file as it is in the drive.
+    var isWrittenTooEarly = false
     /// Whether ADR-0012 names what happened to it as a case in which the core can take it for another one.
     var isUnclear = false
 }
@@ -76,6 +78,7 @@ private struct LibraryOfDevices {
         var lines: [Int]
         let cutsTimes: Bool
         let clock: TimeInterval
+        let changesMade = ChangesMade()
     }
 
     enum Item {
@@ -127,17 +130,15 @@ private struct LibraryOfDevices {
         var problems: [String] = []
 
         for device in devices.indices { bringAll(to: device) }
-        // Devices that see two times of one file can write in turn, until RECORDS-43.1 ends it.
-        let seeOneTime = devices.allSatisfy { !$0.cutsTimes }
-        if seeOneTime {
+        if devices.allSatisfy({ !$0.cutsTimes }) {
             let results = try devices.indices.map { text(of: try update(on: $0, writing: false)) }
             if Set(results).count > 1 { problems.append("the devices do not come to the same result") }
         }
         var rounds = 0
         while try devices.indices.contains(where: { try bringAndUpdate($0) }) {
             rounds += 1
-            if rounds == 10 {
-                if seeOneTime { problems.append("the devices write in turn, without an end") }
+            if rounds == 100 {
+                problems.append("the devices write in turn, without an end")
                 break
             }
         }
@@ -164,14 +165,17 @@ private struct LibraryOfDevices {
         return problems
     }
 
-    /// Whether the core cannot be sure which file a photo is, or can take one for it that was at one of its places.
+    /// Whether the core cannot be sure which file a photo is, or can take one for it that was at one of its places. Where a
+    /// device cuts times, the time that it states for a photo can be just that of another one of the same burst.
     private func isUnclear(_ number: Int) -> Bool {
-        truth.indices.contains { other in
+        let cutsTimes = devices.contains(where: \.cutsTimes)
+        return truth.indices.contains { other in
             let truth = truth[other]
             let isOne =
                 truth.isUnclear || photos[other] == nil
-                || truth.isChanged && truth.places.contains { foldersWithTwoVersions.contains($0.folder) }
-                || (truth.isMoved || truth.isChanged) && isAlikeAnother(other)
+                || truth.isChanged
+                    && (truth.isWrittenTooEarly || truth.places.contains { foldersWithTwoVersions.contains($0.folder) })
+                || (truth.isMoved || truth.isChanged || cutsTimes) && isAlikeAnother(other)
             return isOne
                 && (other == number || truth.alike == self.truth[number].alike
                     || !truth.places.isDisjoint(with: self.truth[number].places))
@@ -345,6 +349,7 @@ private struct LibraryOfDevices {
         }
     }
 
+    /// Returns what it changes in the tag files, or with `writing` false what it would change.
     @discardableResult
     private mutating func update(on device: Int, writing: Bool = true) throws -> [RecordChange] {
         noteAbsentPhotos(on: device)
@@ -356,7 +361,11 @@ private struct LibraryOfDevices {
             guard let tag = carried[place].flatMap(\.self) else { continue }
             records.firstRecord(RecordValues(tags: [tag]), at: place).map { changes.add([$0]) }
         }
-        if writing { try write(changes, on: device) }
+        if writing {
+            // RECORDS-43.1
+            guard !devices[device].changesMade.hasTwice(changes, in: records.folders) else { return [] }
+            try write(changes, on: device)
+        }
         return changes.at.values.inOrder(of: \.place.path)
     }
 
@@ -464,10 +473,16 @@ private struct LibraryOfDevices {
 
     /// A tag file goes through the text that it has in the library.
     private mutating func write(_ changes: RecordChanges, on device: Int) throws {
+        for (number, photo) in photos.enumerated()
+        where devices[device].photos[number] != photo.map({ seen($0, on: device) }) {
+            if changes.at.keys.contains(where: truth[number].places.contains) { truth[number].isWrittenTooEarly = true }
+        }
         for (folder, changes) in Dictionary(grouping: changes.at.values, by: \.place.folder).inOrder(of: \.key) {
             var file = devices[device].tagFiles[folder] ?? TagFile()
             for change in changes.inOrder(of: \.place.filename) {
-                file[change.place.filename] = try change.record.map { try StoredRecord(json: $0.json.objectValue()) }
+                let name = change.place.filename
+                devices[device].changesMade.add(change.place, file[name], change.record)
+                file[name] = try change.record.map { try StoredRecord(json: $0.json.objectValue()) }
             }
             devices[device].tagFiles[folder] = file
             if devices[device].versions[folder] != versions[folder] {
