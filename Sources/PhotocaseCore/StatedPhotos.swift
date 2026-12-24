@@ -1,0 +1,417 @@
+/// A file that can be a photo, in a folder whose tag file can be read.
+struct ListedFile {
+    let place: PhotoPath
+    let stamp: FileStamp
+}
+
+/// A record in a tag file.
+struct ListedRecord {
+    let place: PhotoPath
+    let stored: StoredRecord
+    /// The file at its place, by its number in the list of files.
+    let file: Int?
+    /// The photo that it is about, by its number in the list of photos. Nil where it states no identifier and the file at
+    /// its place fits it: then it is about that file, whichever photo that is.
+    fileprivate(set) var photo: Int?
+    fileprivate(set) var statesIdentifier = false
+
+    var statement: Statement {
+        Statement(place: place, size: stored.record.size, modified: stored.modified, identifier: stored.stated)
+    }
+}
+
+/// What a record, an entry of a log, or a move says of the photo that it is about.
+struct Statement {
+    let place: PhotoPath
+    let size: Int?
+    /// In whole seconds since 1970.
+    let modified: Int?
+    let identifier: StatedIdentifier
+
+    /// Nil where it does not state both.
+    var stamp: FileStamp? {
+        guard let size, let modified else { return nil }
+        return FileStamp(size: size, modified: modified)
+    }
+
+    /// The size with the time that it states, and those in the identifier.
+    var stamps: [FileStamp] {
+        [stamp, identifier.photo.flatMap(PhotoIdentifier.init)?.stamp].compactMap(\.self)
+    }
+
+    /// Whether a file fits it: by its size alone where it states no time.
+    func isFit(by stamp: FileStamp, within seconds: Int = FileStamp.sameTime) -> Bool {
+        size == stamp.size && (modified.map { abs($0 - stamp.modified) <= seconds } ?? true)
+    }
+}
+
+/// An entry of a line in the logs, or one of its moves.
+struct Mention {
+    /// The place of its line in the order in which the changes come one after another.
+    let turn: Int
+    /// The place of its line in the logs, and its own in the line.
+    let line: Int
+    let index: Int
+    let isMove: Bool
+}
+
+/// A photo that the library states, and everything that states it.
+struct StatedPhoto {
+    /// Nil where only a line or a record of another program is about it, which states no time either.
+    var identifier: PhotoIdentifier?
+    /// Whether something states this identifier. It is else what such a line or record says.
+    var isIdentified = false
+    /// The first line of another program that is about it, where nothing states an identifier.
+    var origin: Statement?
+    /// Its records, in the order of their paths, by their numbers in the list of them all.
+    var records: [Int] = []
+    /// What the logs say about it, in the order of the changes, by its numbers in the list of all that they say, and
+    /// which of that are moves.
+    var mentions: [Int] = []
+    var moves: [Int] = []
+    /// Each size with a time that something states for it.
+    var stamps: [FileStamp] = []
+    /// Each size that something states without a time.
+    var sizes: [Int] = []
+    /// Whether a record or a log states it with `copies`.
+    var hasCopies = false
+
+    fileprivate mutating func add(_ stamp: FileStamp) {
+        if !stamps.contains(stamp) { stamps.append(stamp) }
+    }
+
+    fileprivate mutating func add(size: Int) {
+        if !sizes.contains(size) { sizes.append(size) }
+    }
+
+    fileprivate mutating func add(_ statement: Statement) {
+        if let stamp = statement.stamp { add(stamp) } else if let size = statement.size { add(size: size) }
+        if statement.identifier.copies != nil { hasCopies = true }
+    }
+}
+
+extension LoggedRecord {
+    fileprivate var statement: Statement {
+        Statement(place: photo, size: size, modified: modified?.wholeSecond, identifier: stated)
+    }
+}
+
+extension LoggedMove {
+    fileprivate var statement: Statement {
+        Statement(place: from, size: size, modified: modified?.wholeSecond, identifier: stated)
+    }
+}
+
+/// What the logs, the tag files, and the folders of a library say, and which photo each part of it is about, in the words
+/// of the Purpose of `docs/specs/records/spec.md`.
+struct StatedPhotos {
+    let lines: [LoggedChange]
+    let files: [ListedFile]
+    /// The file at each place, by its number.
+    let fileAt: [PhotoPath: Int]
+    private(set) var records: [ListedRecord]
+    /// The record of each place that has no file, by its number.
+    let recordAt: [PhotoPath: Int]
+    /// What the logs say, in the order of the changes. The moves of a line come before its entries, which name a photo
+    /// that the line moves by its new place.
+    private(set) var mentions: [Mention] = []
+    private(set) var photos: [StatedPhoto] = []
+    /// The photo that each of these is about.
+    private var photoOfMention: [Int] = []
+    /// The moves that end at a place, in the order of the changes.
+    private(set) var arrivals: [PhotoPath: [Arrival]] = [:]
+    /// The identifiers with a path and a size, in the order of their code points, and the photo of each.
+    private var identifiers: [PlaceAndSize: [(identifier: PhotoIdentifier, photo: Int)]] = [:]
+    /// The photos of other programs' lines and records that state no time.
+    private var untimed: [PlaceAndSize: Int] = [:]
+    /// For each identifier that is another name by a move (step 6), the photo of the last such move.
+    private var names: [Int: Int] = [:]
+    /// For each identifier that step 6 found to be another name, the photo that it names.
+    private var joined: [Int: Int] = [:]
+
+    struct Arrival {
+        let turn: Int
+        let statement: Statement
+        let photo: Int
+    }
+
+    private struct PlaceAndSize: Hashable {
+        let place: PhotoPath
+        let size: Int?
+    }
+
+    /// `lines` are those of all logs, in the order of the devices, the days, and the lines.
+    init(
+        lines: [LoggedChange], records: [(place: PhotoPath, stored: StoredRecord)], files: [ListedFile]
+    ) {
+        self.lines = lines
+        self.files = files
+        let fileAt = Dictionary(zip(files.lazy.map(\.place), files.indices), uniquingKeysWith: { first, _ in first })
+        self.fileAt = fileAt
+        let listed = records.map { ListedRecord(place: $0.place, stored: $0.stored, file: fileAt[$0.place]) }
+        self.records = listed
+        recordAt = Dictionary(
+            uniqueKeysWithValues: listed.indices.filter { listed[$0].file == nil }.map { (listed[$0].place, $0) })
+        for (turn, line) in lines.inOrderOfChanges.enumerated() {
+            for index in lines[line].moves.indices {
+                mentions.append(Mention(turn: turn, line: line, index: index, isMove: true))
+            }
+            for index in lines[line].records.indices {
+                mentions.append(Mention(turn: turn, line: line, index: index, isMove: false))
+            }
+        }
+        let statements = mentions.map(statement)
+        let identified = addIdentifiers(statedIn: statements + self.records.map(\.statement))
+        addLines(statements, identified: identified.prefix(statements.count))
+        addRecords(identified: identified.dropFirst(statements.count))
+        findNamesByMoves()
+    }
+
+    func file(at place: PhotoPath) -> ListedFile? { fileAt[place].map { files[$0] } }
+
+    func statement(_ mention: Mention) -> Statement {
+        if mention.isMove { return lines[mention.line].moves[mention.index].statement }
+        return lines[mention.line].records[mention.index].statement
+    }
+
+    func move(_ mention: Int) -> LoggedMove? {
+        let mention = mentions[mention]
+        return mention.isMove ? lines[mention.line].moves[mention.index] : nil
+    }
+
+    func entry(_ mention: Int) -> LoggedRecord? {
+        let mention = mentions[mention]
+        return mention.isMove ? nil : lines[mention.line].records[mention.index]
+    }
+
+    /// The places that an entry or a move names for its photo: of a move its end before its start.
+    func places(_ mention: Int) -> [PhotoPath] {
+        move(mention).map { [$0.to, $0.from] } ?? entry(mention).map { [$0.photo] } ?? []
+    }
+
+    /// The photo that each entry of a line is about, in the order of the entries.
+    func photos(ofEntriesIn line: Int) -> [Int] {
+        mentions.indices.filter { mentions[$0].line == line && !mentions[$0].isMove }
+            .map { photo(named: photoOfMention[$0]) }
+    }
+
+    // MARK: - Whose each statement is
+
+    /// Makes a photo of each identifier. Those that differ only by times that are the same, or only in the composition of
+    /// their characters, are one. Returns the photo of each statement that states an identifier.
+    private mutating func addIdentifiers(statedIn statements: [Statement]) -> [Int?] {
+        var numbers: [String: Int] = [:]
+        var found: [PlaceAndSize: [(identifier: PhotoIdentifier, number: Int)]] = [:]
+        var places: [PlaceAndSize] = []
+        let stated = statements.map { statement in
+            statement.identifier.photo.map { text in
+                if let known = numbers[text] { return known }
+                let number = numbers.count
+                numbers[text] = number
+                if let identifier = PhotoIdentifier(text) {
+                    let place = PlaceAndSize(place: identifier.place, size: identifier.stamp.size)
+                    if found[place] == nil { places.append(place) }
+                    found[place, default: []].append((identifier, number))
+                }
+                return number
+            }
+        }
+        var photoOf = [Int?](repeating: nil, count: numbers.count)
+        for place in places {
+            var last: PhotoIdentifier?
+            let ordered = found[place, default: []].sorted {
+                ($0.identifier.number, $0.identifier.stamp.modified) < (
+                    $1.identifier.number, $1.identifier.stamp.modified
+                )
+            }
+            for (identifier, number) in ordered {
+                if last?.number != identifier.number || last?.stamp.isSame(as: identifier.stamp) != true {
+                    photos.append(StatedPhoto(identifier: identifier, isIdentified: true))
+                }
+                photos[photos.count - 1].add(identifier.stamp)
+                add(identifier, of: photos.count - 1)
+                photoOf[number] = photos.count - 1
+                last = identifier
+            }
+        }
+        return stated.map { $0.flatMap { photoOf[$0] } }
+    }
+
+    private mutating func add(_ identifier: PhotoIdentifier, of photo: Int) {
+        let place = PlaceAndSize(place: identifier.place, size: identifier.stamp.size)
+        let next = identifiers[place]?.firstIndex {
+            (identifier.stamp.modified, identifier.number) < ($0.identifier.stamp.modified, $0.identifier.number)
+        }
+        identifiers[place, default: []].insert((identifier, photo), at: next ?? identifiers[place]?.count ?? 0)
+    }
+
+    /// The photo that a line is about, or a record that the file at its place does not fit, where it states no
+    /// identifier: "the photo whose identifier has this path and size, and this time where it states one, or else about
+    /// the photo that the last earlier move with this size and time has brought to this path, or else about one of its
+    /// own".
+    private mutating func photo(of statement: Statement, isLine: Bool) -> Int {
+        let place = PlaceAndSize(place: statement.place, size: statement.size)
+        if let known = identifiers[place]?.first(where: { statement.isFit(by: $0.identifier.stamp) }) {
+            return known.photo
+        }
+        let arrival = arrivals[statement.place]?.last {
+            $0.statement.stamp.map { statement.isFit(by: $0) }
+                ?? (statement.modified == nil && statement.size == $0.statement.size)
+        }
+        if let arrival { return arrival.photo }
+        if statement.stamp == nil, let own = untimed[place] { return own }
+
+        var photo = StatedPhoto()
+        photo.identifier = statement.stamp.map { PhotoIdentifier(place: statement.place, stamp: $0) }
+        if isLine { photo.origin = statement }
+        photos.append(photo)
+        if let identifier = photo.identifier {
+            add(identifier, of: photos.count - 1)
+        } else {
+            untimed[place] = photos.count - 1
+        }
+        return photos.count - 1
+    }
+
+    private mutating func addLines(_ statements: [Statement], identified: some Sequence<Int?>) {
+        var photoOf = Array(identified)
+        // Those that state a time come first, since one that states none can be about the photo of one that does.
+        for isTimed in [true, false] {
+            arrivals = [:]
+            for (index, statement) in statements.enumerated() {
+                if photoOf[index] == nil, isTimed == (statement.stamp != nil) {
+                    photoOf[index] = photo(of: statement, isLine: true)
+                }
+                guard let move = move(index), let photo = photoOf[index] else { continue }
+                arrivals[move.to, default: []].append(
+                    Arrival(turn: mentions[index].turn, statement: statement, photo: photo))
+            }
+        }
+        photoOfMention = photoOf.compactMap(\.self)
+        for (index, photo) in photoOfMention.enumerated() {
+            photos[photo].mentions.append(index)
+            if mentions[index].isMove { photos[photo].moves.append(index) }
+            photos[photo].add(statements[index])
+        }
+    }
+
+    private mutating func addRecords(identified: some Sequence<Int?>) {
+        var photoOf = Array(identified)
+        for (index, photo) in photoOf.enumerated() { records[index].statesIdentifier = photo != nil }
+        for isTimed in [true, false] {
+            for index in records.indices where photoOf[index] == nil {
+                let statement = records[index].statement
+                guard isTimed == (statement.stamp != nil), !isAboutItsFile(records[index]) else { continue }
+                photoOf[index] = photo(of: statement, isLine: false)
+            }
+        }
+        for (index, photo) in photoOf.enumerated() {
+            guard let photo else { continue }
+            records[index].photo = photo
+            photos[photo].records.append(index)
+            photos[photo].add(records[index].statement)
+        }
+        for photo in photos.indices { sortRecords(of: photo) }
+    }
+
+    /// Whether the file at the place of a record without an identifier fits it.
+    private func isAboutItsFile(_ record: ListedRecord) -> Bool {
+        guard let file = record.file else { return false }
+        return record.stored.record.size == nil || record.statement.isFit(by: files[file].stamp)
+    }
+
+    private mutating func sortRecords(of photo: Int) {
+        guard photos[photo].records.count > 1 else { return }
+        photos[photo].records = photos[photo].records.inOrder { records[$0].place.path }
+    }
+
+    // MARK: - Identifiers that are other names
+
+    /// An identifier "is one by a move, if it has no number after it and a move that comes before the first line about it
+    /// had brought another photo with its size and its time to its path […]. It then names the photo of the last such
+    /// move." One that no line is about can be one by any move.
+    private mutating func findNamesByMoves() {
+        for (place, arrivals) in arrivals {
+            for arrival in arrivals {
+                guard let stamp = arrival.statement.stamp else { continue }
+                for known in identifiers[PlaceAndSize(place: place, size: stamp.size)] ?? [] {
+                    let first = photos[known.photo].mentions.first.map { mentions[$0].turn }
+                    guard known.identifier.number == 1, known.identifier.stamp.isSame(as: stamp),
+                        known.photo != arrival.photo, arrival.turn < first ?? .max
+                    else { continue }
+                    names[known.photo] = arrival.photo
+                }
+            }
+        }
+    }
+
+    /// The photo that an identifier is about, once step 6 has found that it is another name.
+    func photo(named photo: Int) -> Int {
+        var photo = photo
+        while let next = joined[photo] { photo = next }
+        return photo
+    }
+
+    /// The photo of which an identifier is another name by a move, or nil.
+    func photo(namedByMove identifier: Int) -> Int? {
+        names[identifier].map(photo(named:)).flatMap { $0 == identifier ? nil : $0 }
+    }
+
+    /// Takes all that states an identifier for what it states of the photo that the identifier names. Where nothing
+    /// states an identifier of this photo, it has that one then.
+    mutating func join(_ name: Int, to photo: Int) {
+        let other = photos[name]
+        joined[name] = photo
+        photos[name] = StatedPhoto()
+        if !photos[photo].isIdentified, other.isIdentified {
+            photos[photo].identifier = other.identifier
+            photos[photo].isIdentified = true
+        }
+        for record in other.records { records[record].photo = photo }
+        photos[photo].records += other.records
+        sortRecords(of: photo)
+        photos[photo].mentions = (photos[photo].mentions + other.mentions).sorted()
+        photos[photo].moves = (photos[photo].moves + other.moves).sorted()
+        for stamp in other.stamps { photos[photo].add(stamp) }
+        for size in other.sizes { photos[photo].add(size: size) }
+        photos[photo].hasCopies = photos[photo].hasCopies || other.hasCopies
+    }
+
+    /// Takes a record that states no identifier for one of the photo whose file it is about.
+    mutating func join(record: Int, to photo: Int) {
+        records[record].photo = photo
+        photos[photo].records.append(record)
+        photos[photo].add(records[record].statement)
+        sortRecords(of: photo)
+    }
+
+    // MARK: - New identifiers
+
+    /// Adds a photo about which nothing is stated.
+    mutating func addPhoto() -> Int {
+        photos.append(StatedPhoto())
+        return photos.count - 1
+    }
+
+    /// Gives a photo its identifier when the core first writes about it, "with `/2`, `/3`, and so on after it where
+    /// another photo has this identifier, or a logged move has brought another one with that size and time to that path".
+    /// Where a line of another program is about it already, this has the path, the size, and the time of that line.
+    mutating func identify(_ photo: Int, as file: ListedFile) {
+        guard !photos[photo].isIdentified else { return }
+        let origin = photos[photo].origin
+        let place = origin?.place ?? file.place
+        let stamp = FileStamp(size: origin?.size ?? file.stamp.size, modified: origin?.modified ?? file.stamp.modified)
+        let others = (identifiers[PlaceAndSize(place: place, size: stamp.size)] ?? [])
+            .filter { $0.identifier.stamp.isSame(as: stamp) && self.photo(named: $0.photo) != photo }
+        let isMovedThere = (arrivals[place] ?? []).contains {
+            $0.statement.stamp?.isSame(as: stamp) == true && self.photo(named: $0.photo) != photo
+        }
+        let taken = Set(others.map(\.identifier.number))
+        let number = others.isEmpty && !isMovedThere ? 1 : (2...).first { !taken.contains($0) }
+        let identifier = PhotoIdentifier(place: place, stamp: stamp, number: number ?? 1)
+        add(identifier, of: photo)
+        photos[photo].identifier = identifier
+        photos[photo].isIdentified = true
+        photos[photo].add(stamp)
+    }
+}

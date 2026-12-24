@@ -107,7 +107,8 @@ extension TestFolder {
         allFiles.filter { !$0.key.hasPrefix(cacheFolder + "/") }
     }
 
-    func remove(_ path: String) throws {
+    func remove(_ path: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        try require(path, sourceLocation: sourceLocation)
         try FileManager.default.removeItem(at: url.appendingPathComponent(path))
     }
 
@@ -145,7 +146,8 @@ func local(_ hour: Int, _ minute: Int, _ second: Int) -> LocalTime {
 
 extension TestFolder {
     /// Sets a file's modification time.
-    func setModified(_ path: String, _ date: Date) throws {
+    func setModified(_ path: String, _ date: Date, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        try require(path, sourceLocation: sourceLocation)
         try FileManager.default.setAttributes(
             [.modificationDate: date], ofItemAtPath: url.appendingPathComponent(path).path)
     }

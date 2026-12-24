@@ -67,9 +67,13 @@ extension Library {
 final class PhotoFolder {
     let path: String
     var tags: TagFile
-    var sizes: [String: Int] = [:]
+    /// The files that can have a record, by their names.
+    var photos: [String: FileStamp] = [:]
     /// The names of the `.xmp` files, by their names without the extension.
     var sidecars: [String: [String]] = [:]
+    /// The records that `tags` has and the tag file does not get (RECORDS-43.1), by the names of the photos, each with
+    /// the one that the tag file has.
+    var withheld: [String: StoredRecord?] = [:]
 
     init(path: String, tags: TagFile) {
         self.path = path
@@ -78,27 +82,6 @@ final class PhotoFolder {
 
     func photo(_ filename: String) -> PhotoPath {
         PhotoPath(folder: path, filename: filename)
-    }
-
-    var unrecorded: [String] {
-        sizes.keys.filter { tags[$0] == nil }.sorted()
-    }
-
-    /// The photos that could take a record whose file is missing: those without a record, or with one that states no
-    /// time.
-    var open: [String] {
-        sizes.keys.filter(isOpen).sorted()
-    }
-
-    func isOpen(_ name: String) -> Bool {
-        sizes[name] != nil && tags[name]?.record.changed == nil
-    }
-
-    /// The record that the logs make of one here, or nil where they hold nothing newer. A present file always decides
-    /// the size; only a missing one falls back to what its record states.
-    func newerRecord(of name: String, in history: RecordHistory) -> Record? {
-        let current = tags[name]?.record
-        return history.newer(than: current, of: photo(name), size: sizes[name] ?? current?.size)
     }
 }
 
@@ -109,6 +92,9 @@ struct FileStamp: Hashable, Sendable {
     var modified: Int
 
     static let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+    /// A time outside these cannot be written with a year of four digits, or not everybody counts its days alike. A
+    /// volume that shows one is taken for one that shows the first or the last of these.
+    static let years = 1601...9999
 
     init(size: Int, modified: Int) {
         self.size = size
@@ -117,7 +103,8 @@ struct FileStamp: Hashable, Sendable {
 
     init?(_ values: URLResourceValues) {
         guard let size = values.fileSize, let modified = values.contentModificationDate else { return nil }
-        self.init(size: size, modified: Int(modified.timeIntervalSince1970.rounded(.down)))
+        let time = min(max(modified.timeIntervalSince1970, -11_644_473_600), 253_402_300_799)
+        self.init(size: size, modified: Date(timeIntervalSince1970: time).wholeSecond)
     }
 
     /// The state of a file at this moment, or nil when there is none.
@@ -138,25 +125,22 @@ struct PhotoFolders {
     private(set) var unreadable: [String] = []
 
     var ordered: [PhotoFolder] { folders.values.sorted { $0.path < $1.path } }
+}
 
-    /// An edit looks only in the requested folders. A library-wide pass skips an unreadable folder's records but
-    /// still descends into its children.
-    init(in library: Library, only photos: Set<PhotoPath>? = nil) throws {
-        let wanted = photos.map { Set($0.map(\.folder)) }
+extension PhotoFolders {
+    /// Skips an unreadable folder's records, but still descends into its children.
+    init(in library: Library) throws {
         var pending = [""]
         while let path = pending.popLast() {
             let directory = library.folder.appendingPathComponent(path, isDirectory: true)
             let keys = FileStamp.keys.union([.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
             let files = try FileManager.default.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: Array(keys))
-            if wanted?.contains(path) != false {
-                do {
-                    let tags = try library.readTagFile(in: path, listing: files.lazy.map(\.lastPathComponent))
-                    folders[path] = PhotoFolder(path: path, tags: tags)
-                } catch LibraryError.unreadable(let file) {
-                    if photos != nil { throw LibraryError.unreadable(file: file) }
-                    unreadable.append(file)
-                }
+            do {
+                let tags = try library.readTagFile(in: path, listing: files.lazy.map(\.lastPathComponent))
+                folders[path] = PhotoFolder(path: path, tags: tags)
+            } catch LibraryError.unreadable(let file) {
+                unreadable.append(file)
             }
 
             for file in files {
@@ -169,16 +153,13 @@ struct PhotoFolders {
                 if info.isDirectory == true {
                     // The library's own folder, or that of a library inside it.
                     guard !Library.isOwnFolder(name) else { continue }
-                    let child = PhotoPath(folder: path, filename: name).path
-                    if let wanted, !wanted.contains(where: { $0 == child || $0.hasPrefix(child + "/") }) { continue }
-                    pending.append(child)
-                } else if info.isRegularFile == true {
-                    if let stamp = FileStamp(info) { self.files[path, default: [:]][name] = stamp }
-                    guard let folder = folders[path] else { continue }
+                    pending.append(PhotoPath(folder: path, filename: name).path)
+                } else if info.isRegularFile == true, let stamp = FileStamp(info) {
+                    self.files[path, default: [:]][name] = stamp
                     if name.lowercased().hasSuffix(".xmp") {
-                        folder.sidecars[String(name.dropLast(4)), default: []].append(name)
-                    } else if let size = info.fileSize {
-                        folder.sizes[name] = size
+                        folders[path]?.sidecars[String(name.dropLast(4)), default: []].append(name)
+                    } else {
+                        folders[path]?.photos[name] = stamp
                     }
                 }
             }
@@ -186,90 +167,10 @@ struct PhotoFolders {
         unreadable.sort()
     }
 
-    func writeChanges(in library: Library) throws {
-        for folder in ordered {
-            try folder.tags.writeIfChanged(in: library, folder: folder.path)
+    /// Throws for the first of these photos that is in a folder whose tag file cannot be read (RECORDS-5.1).
+    func checkTagFiles(of photos: [PhotoPath]) throws {
+        for file in photos.map({ TagFile.path(in: $0.folder) }) where unreadable.contains(file) {
+            throw LibraryError.unreadable(file: file)
         }
-    }
-
-    /// Applies the newer changes that the logs hold to every record, or to those of `photos` (RECORDS-18.2). A change
-    /// to a photo without a record of its own yields to a record that the photo could take and that is not older,
-    /// unless that is a copy's, or `yielding` is false (RECORDS-7.1).
-    func replay(_ history: RecordHistory, only photos: Set<PhotoPath>? = nil, yielding: Bool = true) {
-        var waiting: [Int: [WaitingRecord]] = [:]
-        for folder in ordered where yielding {
-            for name in folder.tags.names where folder.sizes[name] == nil {
-                guard let record = folder.newerRecord(of: name, in: history) ?? folder.tags[name]?.record,
-                    let size = record.size
-                else { continue }
-                waiting[size, default: []].append(WaitingRecord(path: folder.photo(name), record: record))
-            }
-        }
-        for photo in history.photos where photos?.contains(photo) != false {
-            guard let folder = folders[photo.folder],
-                let record = folder.newerRecord(of: photo.filename, in: history)
-            else { continue }
-            if folder.isOpen(photo.filename), let size = record.size, let time = record.changed,
-                waiting[size, default: []].contains(where: {
-                    guard let other = $0.record.changed else { return false }
-                    return other >= time && $0.fits(photo) && !history.isOfACopy($0, of: photo)
-                })
-            {
-                continue
-            }
-            folder.tags.put(record)
-        }
-    }
-
-    /// Compute the entire set of candidates before moving anything. Both ends of a match must be unique, and a first
-    /// record keeps its file (RECORDS-25.2).
-    func followFiles(in library: Library) throws -> [RecordWithoutFile] {
-        var available: [Int: [PhotoPath]] = [:]
-        for folder in ordered {
-            for name in folder.open {
-                if let size = folder.sizes[name] { available[size, default: []].append(folder.photo(name)) }
-            }
-        }
-
-        var matches: [RecordWithoutFile] = []
-        var claims: [PhotoPath: Int] = [:]
-        for folder in ordered {
-            for name in folder.tags.names where folder.sizes[name] == nil {
-                guard let record = folder.tags[name]?.record, let size = record.size, let files = available[size]
-                else { continue }
-                let candidates = files.filter(WaitingRecord(path: folder.photo(name), record: record).fits)
-                guard !candidates.isEmpty else { continue }
-                matches.append(RecordWithoutFile(record: folder.photo(name), couldTake: candidates))
-                for candidate in candidates { claims[candidate, default: 0] += 1 }
-            }
-        }
-
-        var ambiguous: [RecordWithoutFile] = []
-        var moved: [PhotoPath] = []
-        var destinations = Set<String>()
-        for match in matches {
-            let source = match.record
-            guard match.couldTake.count == 1, let target = match.couldTake.first, claims[target] == 1,
-                folders[target.folder]?.tags[target.filename] == nil
-            else {
-                ambiguous.append(match)
-                continue
-            }
-            guard var stored = folders[source.folder]?.tags[source.filename] else { continue }
-            stored.record.filename = target.filename
-            folders[target.folder]?.tags[target.filename] = stored
-            if source.folder == target.folder {
-                folders[source.folder]?.tags[source.filename] = nil
-            } else {
-                moved.append(source)
-                destinations.insert(target.folder)
-            }
-        }
-        // Even when two folders exchange records, a failed write must never delete the only copy.
-        for path in destinations.sorted() {
-            try folders[path]?.tags.writeIfChanged(in: library, folder: path)
-        }
-        for source in moved { folders[source.folder]?.tags[source.filename] = nil }
-        return ambiguous
     }
 }

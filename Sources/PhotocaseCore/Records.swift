@@ -100,6 +100,9 @@ public struct LoggedChange: Equatable, Sendable {
     public var restrictedTags: LoggedRestrictedTags?
     /// The tags that a save of the tag list, or its undo, put in the place of others in the records.
     var tagChanges: [LoggedTagChange] = []
+    /// The files that a run, or its undo, was to move. The core makes no such line yet, but a newer version of it on
+    /// another device can have logged one.
+    var moves: [LoggedMove] = []
 
     public init(
         id: String,
@@ -141,20 +144,49 @@ struct LoggedTagChange: Equatable, Sendable {
     var to: TagPath
 }
 
+/// A file that a line moves, as it was before the first move was made. The move may not have been made.
+struct LoggedMove: Equatable, Sendable {
+    var from: PhotoPath
+    var to: PhotoPath
+    var size: Int?
+    var modified: Date?
+    var stated: StatedIdentifier
+    /// The photo's record from before, with every field, or nil where it had none.
+    var record: StoredRecord?
+}
+
+/// Whose a record, an entry of a log, or a move is, in its own words. It tells the core which photo that is, and says
+/// nothing about what was recorded.
+struct StatedIdentifier: Equatable, Sendable {
+    /// The photo's identifier, or nil where there is none, or a text that is none.
+    var photo: String?
+    /// How many other files of the library fitted the photo at that moment, or nil where there were none.
+    var copies: Int?
+
+    static func == (_: StatedIdentifier, _: StatedIdentifier) -> Bool { true }
+}
+
 /// What a logged change did to one record.
 public struct LoggedRecord: Equatable, Sendable {
     public var photo: PhotoPath
     /// The size of the photo's file at the time of the change, or nil where the file was missing and its record
     /// stated none.
     public var size: Int?
+    /// When the photo's file was last modified, cut to whole seconds, or nil where the file was missing or the log
+    /// does not say.
+    public var modified: Date?
     /// The time the change gave the record.
     public var changed: Date
     public var before: RecordValues
     public var after: RecordValues
+    var stated = StatedIdentifier()
 
-    public init(photo: PhotoPath, size: Int?, changed: Date, before: RecordValues, after: RecordValues) {
+    public init(
+        photo: PhotoPath, size: Int?, modified: Date? = nil, changed: Date, before: RecordValues, after: RecordValues
+    ) {
         self.photo = photo
         self.size = size
+        self.modified = modified
         self.changed = changed
         self.before = before
         self.after = after

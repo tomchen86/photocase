@@ -41,10 +41,6 @@ struct DeviceLogs {
     /// How long each log was when it was read. A log only grows.
     private var sizes: [String: Int] = [:]
 
-    var records: [LoggedRecord] {
-        lines.flatMap(\.records).sorted { $0.changed < $1.changed }
-    }
-
     var restrictions: [LoggedRestrictedTags] {
         lines.compactMap(\.restrictedTags).sorted { $0.changed < $1.changed }
     }
@@ -120,6 +116,35 @@ struct DeviceLogs {
     }
 }
 
+extension [LoggedChange] {
+    /// The lines of all logs, by their numbers in the order of the devices, the days, and the lines, as their changes come
+    /// one after another: in the order of RECORDS-35.1, but an undo that this puts before the change that it undoes comes
+    /// right after that change.
+    var inOrderOfChanges: [Int] {
+        let byTime = indices.sorted { self[$0].time < self[$1].time }
+        var places: [String: Int] = [:]
+        for (place, line) in byTime.enumerated() where places[self[line].id] == nil { places[self[line].id] = place }
+        /// The undos that come right after a change, by their places in `byTime`.
+        var following: [Int: [Int]] = [:]
+        var isMoved = [Bool](repeating: false, count: count)
+        for (place, line) in byTime.enumerated() {
+            guard let undone = self[line].undoes.flatMap({ places[$0] }), undone > place else { continue }
+            following[undone, default: []].append(place)
+            isMoved[place] = true
+        }
+        guard !following.isEmpty else { return byTime }
+        var result: [Int] = []
+        for place in byTime.indices where !isMoved[place] {
+            var next = [place]
+            while let place = next.popLast() {
+                result.append(byTime[place])
+                next += (following[place] ?? []).reversed()
+            }
+        }
+        return result
+    }
+}
+
 extension Library {
     /// The changes that the logs of every device hold, in the order of their times; those of the same time in the
     /// order of the devices' identifiers, then of the lines.
@@ -185,11 +210,8 @@ extension LoggedChange {
         guard !id.isEmpty, case .array(let entries) = json["records"] else { throw UnexpectedContent() }
         records = try entries.map { try LoggedRecord(json: $0.objectValue()) }
         restrictedTags = try json["restrictedTags"].map { try LoggedRestrictedTags(json: $0.objectValue()) }
-        switch json["tagChanges"] {
-        case nil: break
-        case .array(let changes): tagChanges = try changes.map { try LoggedTagChange(json: $0.objectValue()) }
-        default: throw UnexpectedContent()
-        }
+        tagChanges = try json.objects("tagChanges").map(LoggedTagChange.init)
+        moves = try json.objects("moves").map(LoggedMove.init)
     }
 
     fileprivate var json: JSONValue {
@@ -215,23 +237,52 @@ extension LoggedTagChange {
     }
 }
 
+extension LoggedMove {
+    fileprivate init(json: JSONObject) throws {
+        from = try json.place("folder", "filename")
+        to = try json.place("toFolder", "toFilename")
+        size = try json["size"]?.integer()
+        modified = try json["modified"]?.wholeSecond()
+        stated = try StatedIdentifier(json: json)
+        record = try json["record"].map { try StoredRecord(json: $0.objectValue()) }
+    }
+}
+
+extension JSONObject {
+    /// The objects of an array, or none where the key is not there.
+    fileprivate func objects(_ key: String) throws -> [JSONObject] {
+        guard let value = self[key] else { return [] }
+        guard case .array(let values) = value else { throw UnexpectedContent() }
+        return try values.map { try $0.objectValue() }
+    }
+
+    fileprivate func place(_ folder: String, _ filename: String) throws -> PhotoPath {
+        let photo = try PhotoPath(folder: required(folder).stringValue(), filename: required(filename).stringValue())
+        guard photo.isValid else { throw UnexpectedContent() }
+        return photo
+    }
+}
+
 extension LoggedRecord {
     fileprivate init(json: JSONObject) throws {
-        photo = try PhotoPath(
-            folder: json.required("folder").stringValue(), filename: json.required("filename").stringValue())
-        guard photo.isValid else { throw UnexpectedContent() }
+        photo = try json.place("folder", "filename")
         size = try json["size"]?.integer()
+        modified = try json["modified"]?.wholeSecond()
         changed = try json.required("changed").date()
         before = try RecordValues(json: json["before"]?.objectValue() ?? JSONObject())
         after = try RecordValues(json: json["after"]?.objectValue() ?? JSONObject())
+        stated = try StatedIdentifier(json: json)
     }
 
     fileprivate var json: JSONValue {
-        var entry = JSONObject([
-            ("folder", .string(photo.folder)), ("filename", .string(photo.filename)),
-            ("changed", .string(changed.timestamp)), ("before", .object(before.json)), ("after", .object(after.json)),
-        ])
+        var entry = JSONObject([("folder", .string(photo.folder)), ("filename", .string(photo.filename))])
         entry["size"] = size.map { .number(String($0)) }
+        entry["modified"] = modified.map { .string($0.timestamp) }
+        entry["photo"] = stated.photo.map(JSONValue.string)
+        entry["copies"] = stated.copies.map { .number(String($0)) }
+        entry["changed"] = .string(changed.timestamp)
+        entry["before"] = .object(before.json)
+        entry["after"] = .object(after.json)
         return .object(entry)
     }
 }

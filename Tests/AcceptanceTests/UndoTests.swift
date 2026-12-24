@@ -152,6 +152,25 @@ import Testing
 
     // MARK: - A record that changed again
 
+    /// One change gave both photos the same values, and the second has the first one's name now.
+    @Test func RECORDS_21_1_leavesAnotherPhotoThatHasTheNameNow() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: utc("2026-08-14T15:30:05.000Z"))
+        try folder.photo("旅行/IMG_0002.jpg", bytes: 1200, modified: utc("2026-09-01T08:00:00.000Z"))
+        try folder.library().set("旅行/IMG_0002.jpg", at: at("08:00")) { $0.rating = 3 }
+        let photos: [PhotoPath] = ["旅行/IMG_0001.jpg", "旅行/IMG_0002.jpg"]
+        let change = try #require(try folder.library().change(photos, at: at("09:00")) { $1.rating = 5 })
+        try folder.move("旅行/IMG_0001.jpg", to: "京都/IMG_0001.jpg")
+        try folder.move("旅行/IMG_0002.jpg", to: "旅行/IMG_0001.jpg")
+        try folder.bringUpToDate()
+
+        let report = try folder.undo(change.id, at: at("10:00"))
+
+        #expect(report.undo == nil)
+        #expect(report.left == photos)
+        let rated = RecordValues(rating: 5)
+        #expect(try folder.allValues() == ["京都/IMG_0001.jpg": rated, "旅行/IMG_0001.jpg": rated])
+    }
+
     @Test func RECORDS_21_1_leavesAndReportsARecordThatChangedAgain() throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
         var library = try folder.library(as: macBook)
