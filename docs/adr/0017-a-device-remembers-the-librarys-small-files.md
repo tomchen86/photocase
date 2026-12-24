@@ -23,6 +23,7 @@ Three places were compared for what a device has read already:
 - **Nobody asks for a file in order to write it without a change to write.** A drive fetches a file before it lets anybody write it.
 - **A copy that is missing, damaged, or of another size or time is no copy.** The drive is asked for the file, as it was before this decision.
 - **The copies go with what they are copies of**: that of a file once an update does not find the file any more, and all of a library's when the app is asked to forget the library (LIBRARY-37.1), as when a person removes it from the app.
+- **Beside these, a device keeps the photo list that its own last refresh gave**, and goes by it for one thing: which records it knew (PHOTOLIST-37.2). Another device writes the list while a photo is not there, or a drive has the list away for a moment, and where the photo's tag file is away too, a private photo then showed. A photo that the library's list names is what that list says, and whoever deletes the folder of the cache has all of it forgotten.
 - **An `.xmp` file is fetched like a tag file, and a photo or a video never.** This narrows ADR-0003's "never downloads a file from a cloud drive only to read it" to photos and videos. An `.xmp` file that the drive cannot fetch holds nothing up.
 
 ## Consequences

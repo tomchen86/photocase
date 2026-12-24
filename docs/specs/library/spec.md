@@ -1291,7 +1291,7 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 
 ### Requirement: LIBRARY-36.1 A device knows what a file holds that has not changed since
 
-WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in the folder `library-files` there, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
+WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in the folder `library-files` there, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and the photo list that its last refresh gave (PHOTOLIST-37.2), and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
 
 #### Scenario: a phone without a network
 
@@ -1337,7 +1337,7 @@ WHERE the core opens a library with the folder of an install (RECORDS-17.1), the
 
 ### Requirement: LIBRARY-37.1 A device forgets what is gone
 
-WHEN a library is brought up to date, the core SHALL delete what the install's folder holds (LIBRARY-36.1) of a file that is no longer in the library, and WHEN it is asked to forget the library of a folder there, it SHALL delete all that it keeps of that library, also where the folder is gone, and SHALL leave the library itself and what it keeps of others as they are.
+WHEN a library is brought up to date, the core SHALL delete what the install's folder holds (LIBRARY-36.1) of a file that is no longer in the library, and the list of its last refresh once the folder `_photocase/cache` is gone, and WHEN it is asked to forget the library of a folder there, it SHALL delete all that it keeps of that library, also where the folder is gone, and SHALL leave the library itself and what it keeps of others as they are.
 
 #### Scenario: a folder that a person deletes
 

@@ -205,6 +205,41 @@ import Testing
         }
     }
 
+    // MARK: - What the photo list does not say
+
+    enum ListGoes: CaseIterable { case removed, writtenWithoutTheFolder, removedWithTheCache, writtenAnew }
+
+    /// Only the tag file says that this photo is private, and it is away. Another device, or a drive, has the list.
+    @Test(arguments: ListGoes.allCases, [false, true])
+    func PHOTOLIST_37_2_knowsWhichRecordsItsOwnLastRefreshHad(what: ListGoes, isRefreshedBetween: Bool) async throws {
+        let photo = "大阪/IMG_0004.jpg", cache = "_photocase/cache"
+        try folder.photo(photo, bytes: 600)
+        try folder.writeTagFile(
+            in: "大阪", [written("IMG_0004.jpg", size: 600, changed: at("08:45"), ["tags": ["私人"]])])
+        var library = try open()
+        try #require(try await library.refresh().list[photo]?.record == .values(RecordValues(tags: ["私人"])))
+        try folder.remove("大阪/_photocase.json")
+        if isRefreshedBetween { try await library.refresh() }
+        let list = try folder.photoListFile()
+
+        switch what {
+        case .removed: try folder.remove(list)
+        case .removedWithTheCache: try folder.remove(cache)
+        case .writtenWithoutTheFolder, .writtenAnew:
+            let other = try folder.copyOfLibrary()
+            try other.remove(what == .writtenAnew ? cache : "大阪")
+            var phone = try other.library(as: iPhone)
+            try await phone.refresh()
+            try folder.write(try #require(other.text(list)), to: list)
+        }
+
+        let isKnown = what == .removed || what == .writtenWithoutTheFolder
+        library = try open()
+        for _ in 1...2 {
+            #expect(try await library.refresh().list[photo]?.record == (isKnown ? .unreadable : ItemRecord.none))
+        }
+    }
+
     // MARK: - What is gone
 
     @Test func LIBRARY_37_1_deletesWhatItKeptOfAFileThatIsGone() async throws {
