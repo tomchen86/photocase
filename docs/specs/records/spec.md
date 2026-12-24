@@ -1729,6 +1729,26 @@ IF another program changes a record after the core has read its tag file for a c
 - **THEN** the core reports `旅行/_photocase.json` as changed meanwhile, the record has the rating 3 and the time 08:30, and the device's log holds the change to the rating 5
 - **AND** once the library is brought up to date, the record has the rating 5 and the time 09:00
 
+### Requirement: RECORDS-45.1 Bringing a library up to date starts over where a record changes meanwhile
+
+IF another program changes a record, or takes its tag file away, after the core has read that file to bring the library up to date and before the core writes that record, THEN the core SHALL leave the file as the other program left it and SHALL start over from the beginning, with what the files then hold, and where the same happens once more, SHALL stop and report the tag file as changed meanwhile.
+
+#### Scenario: a title given meanwhile
+
+- **WHEN** the record of `旅行/IMG_0001.jpg` has the rating 2, changed at 08:00, the `iPhone`'s log holds a change of 09:00 to the rating 5, the library is brought up to date, by itself or in a refresh, and while it is, another program gives the record the title `清水寺` and the time 08:30
+- **THEN** nothing is reported, and the record has the title `清水寺`, the rating 5, and the time 09:00
+
+#### Scenario: a tag file that goes meanwhile
+
+- **WHEN** the same happens, but the other program removes `旅行/_photocase.json` instead
+- **THEN** nothing is reported, and the record has the rating 5
+
+#### Scenario: a record that changes each time
+
+- **WHEN** the same happens, and the other program gives the record another title each time that the core has read it
+- **THEN** the core reports `旅行/_photocase.json` as changed meanwhile, and the record has the second title and the rating 2
+- **AND** once the library is brought up to date and nobody changes the record meanwhile, it has the second title and the rating 5
+
 ### Requirement: RECORDS-39.1 A tag stays until a change takes it off
 
 WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.3), the core SHALL keep with it, after its own tags and in the order in which the photo got them, each tag that this change states neither in its `before` nor in its `after`, and that the logged changes about the photo leave with it, taken in the order of the times that they gave its record: before the first of them it has the tags of that change's `before` and of every older record, and each of them gives it the tags that only its `after` states, and takes off those that only its `before` states.

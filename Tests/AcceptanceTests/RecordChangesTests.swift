@@ -440,4 +440,67 @@ import Testing
         #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 5))
         #expect(try library.record(of: "旅行/IMG_0001.jpg")?.changed == at("09:00"))
     }
+
+    // MARK: - Another program changes a record while the library is brought up to date
+
+    /// A library in which the iPhone's log gives `旅行/IMG_0001.jpg` the rating 5. `旅行/IMG_0002.jpg` has no record, so the
+    /// core asks the drive for that photo once it has read the tag files, and then `meanwhile` runs with the number of the
+    /// time. Afterwards the core writes the record.
+    func library(_ meanwhile: @escaping (Int) throws -> Void) throws -> Library {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("09:00"),
+                    [
+                        logged(
+                            "旅行/IMG_0001.jpg", size: 1200, changed: at("09:00"), before: ["rating": 2],
+                            after: ["rating": 5])
+                    ])
+            ])
+        let drive = TestCloudDrive(folder)
+        var times = 0
+        drive.whenAskedFor = { file in
+            guard file == "旅行/IMG_0002.jpg" else { return }
+            times += 1
+            do { try meanwhile(times) } catch { Issue.record(error) }
+        }
+        return try folder.library(in: drive)
+    }
+
+    /// The record as another program writes it at 08:30, with a title.
+    func write(title: String) throws {
+        let record = written("IMG_0001.jpg", size: 1200, changed: at("08:30"), ["rating": 2, "title": title])
+        try folder.writeTagFile(in: "旅行", [record])
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func RECORDS_45_1_startsOverWhereARecordChangesMeanwhile(isRefresh: Bool, goes: Bool) async throws {
+        var library = try library { time in
+            guard time == 1 else { return }
+            if goes { try folder.remove("旅行/_photocase.json") } else { try write(title: "清水寺") }
+        }
+
+        if isRefresh { _ = try await library.refresh() } else { try library.bringUpToDate() }
+
+        let record = try #require(try library.record(of: "旅行/IMG_0001.jpg"))
+        #expect(record.values == RecordValues(title: goes ? "" : "清水寺", rating: 5))
+        #expect(record.changed == at("09:00"))
+    }
+
+    @Test(arguments: [false, true])
+    func RECORDS_45_1_reportsARecordThatChangesEachTime(isRefresh: Bool) async throws {
+        var library = try library { if $0 < 3 { try write(title: "第\($0)次") } }
+
+        await #expect(throws: LibraryError.concurrentChange(file: "旅行/_photocase.json")) {
+            if isRefresh { _ = try await library.refresh() } else { try library.bringUpToDate() }
+        }
+
+        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(title: "第2次", rating: 2))
+        try library.bringUpToDate()
+        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(title: "第2次", rating: 5))
+    }
 }

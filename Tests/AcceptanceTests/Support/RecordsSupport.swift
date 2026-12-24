@@ -402,6 +402,7 @@ final class TestCloudDrive: CloudDrive, @unchecked Sendable {
 
     func isDownloaded(_ file: URL) -> Bool {
         let path = relative(file)
+        whenAskedFor?(path)
         return lock.withLock { !missing.contains(path) }
     }
 
@@ -414,8 +415,8 @@ final class TestCloudDrive: CloudDrive, @unchecked Sendable {
         let path = relative(file)
         let fileThen = try? String(contentsOf: file, encoding: .utf8)
         guard !versions.isEmpty else { return }
-        lock.withLock {
         whenRemoving?(path)
+        lock.withLock {
             let ids = Set(versions.map(\.id))
             kept[path]?.removeAll { ids.contains($0.id) }
             removed.append(Removal(file: path, ids: versions.map(\.id), fileThen: fileThen))
