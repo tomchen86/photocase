@@ -181,7 +181,7 @@ import Testing
 
     // MARK: - The settings
 
-    @Test func LIBRARY_19_1_addsTheRestrictedTagsOfTheOtherVersionOfTheSettings() throws {
+    @Test func LIBRARY_19_2_addsTheRestrictedTagsOfTheOtherVersionOfTheSettings() throws {
         try folder.write(
             #"{"folderRule": "{yyyy}", "restrictedTags": ["分級|限制級"], "x-agent": 1}"#, to: settingsFile)
         drive.keep(
@@ -209,7 +209,7 @@ import Testing
         #expect(removal.fileThen?.contains("人物|家人") == true)
     }
 
-    @Test func LIBRARY_19_1_doesNotWriteTheSettingsWhenNoRestrictedTagIsAdded() throws {
+    @Test func LIBRARY_19_2_doesNotWriteTheSettingsWhenNoRestrictedTagIsAdded() throws {
         let text = #"{"restrictedTags": ["分級|限制級"],   "folderRule": "{yyyy}"}"#
         try folder.write(text, to: settingsFile)
         drive.keep(
@@ -222,6 +222,55 @@ import Testing
         #expect(library.rules.folderRule == "{yyyy}")
         #expect(drive.versions(of: settingsFile).isEmpty)
         #expect(drive.removals.map(\.ids) == [["v1"]])
+    }
+
+    /// The MacBook restricted `私人` again at 11:00. Its settings have come, as the other version, and its log has not.
+    @Test(arguments: [["人物|家人"], ["人物|家人", "私人"], ["人物|家人", "工作"]])
+    func LIBRARY_19_2_keepsATagRestrictedThatTheOtherVersionRestrictedAgain(here: [String]) throws {
+        // The iPhone, which has not heard of that, can have restricted 工作 later.
+        let restrictsWork = here.contains("工作")
+        func settings(_ tags: [String], _ time: String, _ since: [String: String]) -> String {
+            let times = since.mapValues { stamp(at($0)) }
+            return jsonText([
+                "restrictedTags": tags, "restrictedTagsChanged": stamp(at(time)), "restrictedTagsSince": times,
+            ])
+        }
+        let work = restrictsWork ? ["工作": "11:20"] : [:]
+        try folder.write(settings(here, restrictsWork ? "11:20" : "10:00", work), to: settingsFile)
+        let other = settings(["人物|家人", "私人"], "11:00", ["私人": "11:00"])
+        drive.keep(other, asVersion: "v1", of: settingsFile)
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("09:00"), [],
+                    restrictedTags: loggedRestricted(changed: at("09:00"), added: ["私人"])),
+                logLine(
+                    id: "p2", time: at("10:00"), [],
+                    restrictedTags: loggedRestricted(changed: at("10:00"), removed: ["私人"])),
+            ]
+                + (restrictsWork
+                    ? [
+                        logLine(
+                            id: "p3", time: at("11:20"), [],
+                            restrictedTags: loggedRestricted(changed: at("11:20"), added: ["工作"]))
+                    ] : []))
+        var library = try folder.library(as: iPhone, in: drive)
+
+        try library.bringUpToDate()
+
+        let restricted: Set<TagPath> = restrictsWork ? ["人物|家人", "工作", "私人"] : ["人物|家人", "私人"]
+        #expect(Set(library.rules.restrictedTags) == restricted)
+        #expect(Set(try folder.library().rules.restrictedTags) == restricted)
+        let written = folder.json(settingsFile)
+        #expect(written?["restrictedTagsChanged"] as? String == stamp(at(restrictsWork ? "11:20" : "11:00")))
+        let since = work.merging(["私人": "11:00"]) { $1 }.mapValues { stamp(at($0)) }
+        #expect(written?["restrictedTagsSince"] as? [String: String] == since)
+        #expect(drive.versions(of: settingsFile).isEmpty)
+
+        let before = folder.contents
+        try library.bringUpToDate()
+        #expect(folder.contents == before)
     }
 
     // MARK: - A template

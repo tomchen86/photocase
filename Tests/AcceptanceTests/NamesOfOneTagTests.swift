@@ -61,6 +61,37 @@ import Testing
         try library.values(of: photo)?.tags
     }
 
+    // MARK: - A name that only another one keeps restricted
+
+    /// The iPhone made `朋友|阿明` public and then restricted `人物|家人`. The MacBook merged the second into the first before it
+    /// heard of that, so no line says that `朋友|阿明` is private again. Its settings come to the iPhone, and its log does not.
+    @Test(arguments: [false, true])
+    func LIBRARY_38_1_keepsATagThatARestrictedOneWasMergedInto(comes: Bool) throws {
+        func line(_ time: String, added: [String] = [], removed: [String] = []) -> String {
+            let restricted = loggedRestricted(changed: at(time), added: added, removed: removed)
+            return logLine(id: "p-\(time)", time: at(time), [], restrictedTags: restricted)
+        }
+        let first = [line("09:00", added: ["朋友|阿明"]), line("10:00", removed: ["朋友|阿明"])]
+        var mac = try makeLibrary(tags: ["人物|家人", "朋友|阿明"], photo: ["人物|家人"])
+        try folder.writeLog(iPhone, first)
+        try expectUpToDate([], in: &mac)
+        _ = try mac.editTagList(at: at("11:00")) { try $0.merge("人物|家人", into: "朋友|阿明") }
+        try folder.writeLog(iPhone, first + [line("10:30", added: ["人物|家人"])])
+        try expectUpToDate(["人物|家人", "朋友|阿明"], in: &mac)
+        #expect(try tags(mac) == ["朋友|阿明"])
+
+        let log = try #require(folder.text(folder.logFile(macBook)))
+        try folder.remove(folder.logFile(macBook))
+        var phone = try folder.library(as: iPhone)
+        for _ in 1...2 { try expectUpToDate(["人物|家人", "朋友|阿明"], in: &phone) }
+        if comes {
+            try folder.write(log, to: folder.logFile(macBook))
+            try expectUpToDate(["人物|家人", "朋友|阿明"], in: &phone)
+        }
+        try phone.restrict([], at: at("12:00"))
+        try expectUpToDate([], in: &phone)
+    }
+
     // MARK: - Every name of a restricted tag is restricted
 
     /// What a person does to the tag `人物|家人`, and the tag that a record with it then has.
