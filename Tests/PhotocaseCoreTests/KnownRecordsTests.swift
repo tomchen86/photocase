@@ -25,7 +25,7 @@ import Testing
     /// The photo list of a refresh. The next one, for which nothing has changed, makes the same.
     func list(
         _ files: [PhotoPath: FileStamp], _ records: [PhotoPath: StoredRecord], reported: [RecordWithoutFile] = [],
-        after last: StoredPhotoList? = nil
+        isRestricted: Bool = true, after last: StoredPhotoList? = nil
     ) -> StoredPhotoList {
         let listing = Dictionary(grouping: files, by: \.key.folder).mapValues { files in
             Dictionary(uniqueKeysWithValues: files.map { ($0.key.filename, $0.value) })
@@ -37,7 +37,8 @@ import Testing
             StoredPhotoList(
                 items: items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) },
                 files: KnownFiles(listing, last: last, thumbnails: thumbnails),
-                records: RecordsNow(tags: tags, reported: reported, restricted: [secret]), after: last,
+                records: RecordsNow(tags: tags, reported: reported, restricted: isRestricted ? [secret] : []),
+                after: last,
                 isUnlisted: { _ in false }, mayGetRecord: { _ in false })
         }
         let list = next(last)
@@ -50,16 +51,16 @@ import Testing
         PhotoList(list).items.filter { $0.record == .unreadable }.map(\.photo.path)
     }
 
-    /// Two photos can have one size and one time, or times that are the same.
+    /// Photos can have one size and one time, or times that are the same.
     @Test(arguments: [0, 2]) func takesOneRecordForOnePhoto(seconds: Int) {
         let other = FileStamp(size: old.size, modified: old.modified + seconds)
         let last = list(
             ["甲/a.jpg": old, "甲/b.jpg": other], ["甲/a.jpg": record([secret]), "甲/b.jpg": record([secret])])
-        let moved: [PhotoPath: FileStamp] = ["乙/c.jpg": old, "乙/d.jpg": other]
+        let files: [PhotoPath: FileStamp] = ["乙/c.jpg": old, "乙/d.jpg": other, "乙/e.jpg": old]
         var records = ["乙/c.jpg": record([secret], photo: "乙/c.jpg")] as [PhotoPath: StoredRecord]
-        #expect(unknown(list(moved, records, after: last)) == ["乙/d.jpg"])
+        #expect(unknown(list(files, records, after: last)) == ["乙/d.jpg", "乙/e.jpg"])
         records["乙/d.jpg"] = record([secret], photo: "乙/d.jpg")
-        #expect(unknown(list(moved, records, after: last)).isEmpty)
+        #expect(unknown(list(files, records, after: last)).isEmpty)
     }
 
     @Test func keepsManyPhotosThatAreTheSameOnce() {
@@ -85,12 +86,30 @@ import Testing
         #expect(unknown(list(files, ["乙/b.jpg": first], after: last)) == ["乙/a.jpg", "乙/b.jpg"])
     }
 
-    /// `b.jpg` was edited in place, and what is left of it has the time that `a.jpg` had.
-    @Test func takesARecordWithoutAnIdentifierForThePhotoAtItsPlace() {
+    /// `b.jpg` was edited in place, and what is left of it has the time that `a.jpg` had: its record can be that of
+    /// either, but not of both.
+    @Test func takesOneRecordForOneOfTwoPhotos() {
         let records = ["甲/a.jpg": record([secret]), "甲/b.jpg": record([secret])] as [PhotoPath: StoredRecord]
         let last = list(["甲/a.jpg": old, "甲/b.jpg": old], records)
         let edited: [PhotoPath: FileStamp] = ["乙/a.jpg": old, "甲/b.jpg": new, "甲/b.jpg_original": old]
         #expect(unknown(list(edited, ["甲/b.jpg": record([secret])], after: last)) == ["乙/a.jpg"])
+    }
+
+    /// The record of a photo is looked for where the photo appeared, and only then at the path that it had.
+    @Test func findsTheRecordsOfPhotosThatChangedPlaces() {
+        let other = record(["地點|京都"])
+        let last = list(["甲/a.jpg": new, "甲/b.jpg": old], ["甲/a.jpg": other, "甲/b.jpg": record([secret])])
+        let files: [PhotoPath: FileStamp] = ["甲/a.jpg": old, "甲/b.jpg": new]
+        #expect(unknown(list(files, ["甲/a.jpg": record([secret]), "甲/b.jpg": other], after: last)).isEmpty)
+    }
+
+    /// A tag counts that was restricted at a refresh since the record was lost, though it is not any more.
+    @Test func remembersWhatWasRestricted() {
+        let files: [PhotoPath: FileStamp] = ["甲/a.jpg": old]
+        let lost = list(files, [:], after: list(files, ["甲/a.jpg": record([secret])]))
+        let free = list(files, [:], isRestricted: false, after: lost)
+        let first = ["甲/a.jpg": record([])] as [PhotoPath: StoredRecord]
+        #expect(unknown(list(files, first, isRestricted: false, after: free)) == ["甲/a.jpg"])
     }
 
     /// The drive can bring what an editing program left of a photo before the photo.
