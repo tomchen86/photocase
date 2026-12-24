@@ -17,8 +17,6 @@ struct RecordChanges {
         for change in changes where change.record != nil || at[change.place] == nil { at[change.place] = change }
     }
 
-    mutating func add(_ changes: RecordChanges) { add(changes.at.values) }
-
     /// Adds those of the photo at a place. They can hold the records of its copies too, but another record that is here
     /// already can have been edited.
     mutating func add(_ own: RecordChanges, ofPhotoAt place: PhotoPath) {
