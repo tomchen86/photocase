@@ -770,6 +770,7 @@ private struct LibraryOfDevices {
             for (other, before) in last?.photos ?? [:]
             where other != number && before.place == photo.place && before.stamp.isSame(as: photo.stamp) {
                 truth[other].wasAnother = true
+                truth[number].wasAnother = true
             }
             guard
                 let files = item(of: photo, in: list)?.files.map({ PhotoPath(folder: photo.place.folder, filename: $0) }
@@ -783,7 +784,7 @@ private struct LibraryOfDevices {
             guard let item = item(of: photo, in: list) else { continue }
             let tags = (item.record?.tags ?? []) + (item.otherTags ?? [])
             let isHidden = item.recordIsUnreadable == true || tags.contains(Self.restricted.text)
-            let isStillPrivate = last.map { isStillPrivate(number, photo, since: $0, on: device) } ?? false
+            let isStillPrivate = last.map { isStillPrivate(number, photo, since: $0, now: list, on: device) } ?? false
             if !isHidden, isStillPrivate, !isBelieved(photo, in: item) {
                 problems.append("\(self.now): \(number) shows on \(device)")
             }
@@ -799,7 +800,7 @@ private struct LibraryOfDevices {
             // The item is still there, and had this photo beside its main file.
             let isKnown = main.map { main in listed.values.contains(main) } == true && !hasRecordWithoutFile(number)
             guard here.unlisted.contains(photo.place.folder) || isKnown,
-                last.map({ hasAnotherItsRecord(number, since: photo, $0, on: device) }) != true
+                last.map({ hasAnotherItsRecord(number, since: photo, $0, now: list, on: device) }) != true
             else { continue }
             kept.hidden[number] = photo
             kept.mains[number] = main
@@ -924,7 +925,7 @@ private struct LibraryOfDevices {
     /// Whether a photo was private in the last list, and has not got another record that states a time (PHOTOLIST-37.1),
     /// nor does another photo have its record now.
     private func isStillPrivate(
-        _ number: Int, _ photo: Photo, since list: KeptList, on device: Int
+        _ number: Int, _ photo: Photo, since list: KeptList, now: StoredPhotoList, on device: Int
     ) -> Bool {
         guard let last = list.hidden[number], !isAnother(number, photo, since: last, on: device),
             records[photo.place]?.record.changed == nil
@@ -955,17 +956,21 @@ private struct LibraryOfDevices {
         {
             return false
         }
-        return !hasAnotherItsRecord(number, since: last, list, on: device)
+        return !hasAnotherItsRecord(number, since: last, list, now: now, on: device)
     }
 
     /// Whether another photo has the record of a photo that was private in a list (ADR-0012): one that has its place now, or
     /// the one where its record was lost, one whose record states its identifier, or one that is alike, where each record of
     /// the private ones among these is there. A photo in a folder that lists nothing loses its record to such a one too, and
     /// the list does not remember that once the folder lists it again.
-    private func hasAnotherItsRecord(_ number: Int, since last: Photo, _ list: KeptList, on device: Int) -> Bool {
+    private func hasAnotherItsRecord(
+        _ number: Int, since last: Photo, _ list: KeptList, now: StoredPhotoList, on device: Int
+    ) -> Bool {
         let known = identifiers(in: list.list)
         let lost = (list.list.away ?? []).filter { $0.photos.contains(last.place.path) }
         let places = [last.place] + lost.flatMap(\.records).map { PhotoPath($0.place) }
+        let identifiers =
+            places.compactMap { known[$0] } + lost.flatMap(\.records).compactMap { PhotoIdentifier($0.photo) }
         // To the list, each of these could be the photo as well, and one record that is there counts for one that is lost.
         let same = Set(lost.flatMap(\.photos).map { PhotoPath($0) }).subtracting([last.place])
         let here = devices[device].photos
@@ -976,12 +981,21 @@ private struct LibraryOfDevices {
                 return true
             }
             guard let stated = identifier(records[photo.place]) else { continue }
-            if places.contains(where: { known[$0]?.isSame(stated) == true }) { return true }
+            if identifiers.contains(where: { $0.isSame(stated) }) { return true }
         }
-        let sameNow = here.values.filter { $0.stamp.isSame(as: last.stamp) && isPrivate($0.place) }
-        if !sameNow.isEmpty, sameNow.count >= list.hidden.values.filter({ $0.stamp.isSame(as: last.stamp) }).count {
-            return true
+        // Each record of a photo that appeared, and is like it, counts for one that shows.
+        let appeared = here.values.filter { photo in
+            photo.stamp.isSame(as: last.stamp) && isPrivate(photo.place)
+                && !list.photos.values.contains { $0.place == photo.place && $0.stamp.isSame(as: photo.stamp) }
         }
+        let showing = list.hidden.filter { other, before in
+            guard other != number else { return true }
+            guard before.stamp.isSame(as: last.stamp), let photo = here[other], let item = item(of: photo, in: now)
+            else { return false }
+            return item.recordIsUnreadable != true && records[photo.place]?.record.changed == nil
+                && !isPrivate(photo.place)
+        }
+        if appeared.count >= showing.count { return true }
         let alike = here.filter { truth[$0.key].alike == truth[number].alike }
         return alike.values.filter { isPrivate($0.place) }.count >= alike.keys.filter { list.hidden[$0] != nil }.count
     }
