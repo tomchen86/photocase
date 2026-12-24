@@ -471,9 +471,9 @@ import Testing
         return try folder.library(in: drive)
     }
 
-    /// The record as another program writes it at 08:30, with a title.
-    func write(title: String) throws {
-        let record = written("IMG_0001.jpg", size: 1200, changed: at("08:30"), ["rating": 2, "title": title])
+    /// The record as another program writes it at 08:30, with a tag.
+    func write(tag: String) throws {
+        let record = written("IMG_0001.jpg", size: 1200, changed: at("08:30"), ["rating": 2, "tags": [tag]])
         try folder.writeTagFile(in: "旅行", [record])
     }
 
@@ -481,26 +481,26 @@ import Testing
     func RECORDS_45_1_startsOverWhereARecordChangesMeanwhile(isRefresh: Bool, goes: Bool) async throws {
         var library = try library { time in
             guard time == 1 else { return }
-            if goes { try folder.remove("旅行/_photocase.json") } else { try write(title: "清水寺") }
+            if goes { try folder.remove("旅行/_photocase.json") } else { try write(tag: "地點|京都") }
         }
 
         if isRefresh { _ = try await library.refresh() } else { try library.bringUpToDate() }
 
         let record = try #require(try library.record(of: "旅行/IMG_0001.jpg"))
-        #expect(record.values == RecordValues(title: goes ? "" : "清水寺", rating: 5))
+        #expect(record.values == RecordValues(tags: goes ? [] : ["地點|京都"], rating: 5))
         #expect(record.changed == at("09:00"))
     }
 
     @Test(arguments: [false, true])
     func RECORDS_45_1_reportsARecordThatChangesEachTime(isRefresh: Bool) async throws {
-        var library = try library { if $0 < 3 { try write(title: "第\($0)次") } }
+        var library = try library { if $0 < 3 { try write(tag: "第\($0)次") } }
 
         await #expect(throws: LibraryError.concurrentChange(file: "旅行/_photocase.json")) {
             if isRefresh { _ = try await library.refresh() } else { try library.bringUpToDate() }
         }
 
-        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(title: "第2次", rating: 2))
+        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(tags: ["第2次"], rating: 2))
         try library.bringUpToDate()
-        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(title: "第2次", rating: 5))
+        #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(tags: ["第2次"], rating: 5))
     }
 }

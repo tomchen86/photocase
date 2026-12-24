@@ -21,7 +21,7 @@ This decision was made with the code, and nothing said so but its comments. The 
 - **A file that somebody else has is not a damaged one.** That error goes through as it is, so that nobody takes the file for one that cannot be read, or for an empty one.
 - **Bringing a library up to date holds each file by itself.** A person's change can come in between. ADR-0016 says what that leaves, and RECORDS-45.1 what happens to a record.
 - **Every saved tag list needs the settings**, which say whether a new name is private.
-- **A photo or an `.xmp` file is never coordinated**, since that can make a drive fetch it.
+- **A photo is never coordinated**, since that can make a drive fetch it.
 
 ## Consequences
 
