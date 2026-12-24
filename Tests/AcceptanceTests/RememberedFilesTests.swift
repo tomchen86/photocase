@@ -90,7 +90,6 @@ import Testing
             #expect(Set(library.tagList.tags) == ["私人|日記", "地點|京都"])
             #expect(try library.photoList() == list)
             #expect(try library.bringUpToDate() == UpToDateReport())
-            #expect(folder.allFiles == files)
             #expect(library.rules.restrictedTags == ["私人"])
             #expect(try library.values(of: Self.photo) == RecordValues(tags: ["私人|日記"], rating: 4))
             #expect(try library.values(of: Self.otherPhoto)?.tags == ["私人|日記"])
@@ -100,8 +99,8 @@ import Testing
             #expect(report.upToDate == UpToDateReport())
             #expect(report.list[Self.photo.path] == list[Self.photo.path])
             #expect(report.list[Self.otherPhoto.path]?.record == .values(RecordValues(tags: ["私人|日記"])))
-            #expect(folder.allFiles == files)
         }
+        #expect(folder.allFiles == files)
     }
 
     /// Why the core cannot know what a file holds.
@@ -257,7 +256,7 @@ import Testing
             #expect(library.rules.restrictedTags == ["私人"])
         }
 
-        try Library.forget(other.url, keptIn: install.url)
+        for library in [folder, other] { try Library.forget(library.url, keptIn: install.url) }
         #expect(install.allFiles == first)
     }
 

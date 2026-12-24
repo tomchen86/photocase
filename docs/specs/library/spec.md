@@ -1350,7 +1350,7 @@ WHEN a library is brought up to date, the core SHALL delete what the install's f
 - **WHEN** an app has opened two libraries and brought both up to date, and is asked to forget the first, whose folder is where it was, or was moved away since
 - **THEN** the first library's folder holds what it held, and once it is at its place, none of its files is known any more: where the drive cannot fetch its settings, the core reports them as not downloaded (LIBRARY-31.2)
 - **AND** the app can still open the second where the drive can fetch none of its files
-- **AND** once it is asked to forget the second too, the install's folder holds no file but those that it held at first
+- **AND** once it is asked to forget both, the install's folder holds no file but those that it held at first
 
 ### Requirement: LIBRARY-32.1 Every name of a restricted tag is restricted
 
