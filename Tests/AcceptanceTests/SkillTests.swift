@@ -38,7 +38,7 @@ import Testing
         let commands = Set(code.matches(of: /photocase ([a-z][a-z-]*)/).map { String($0.output.1) })
         let options = Set(text.matches(of: /(?:^|[^-\w])(--[a-z][a-z-]*)/).map { String($0.output.1) })
 
-        #expect(commands.isSuperset(of: ["list", "apply", "undo", "history", "add-tags"]))
+        #expect(commands.isSuperset(of: ["list", "apply", "undo", "history", "add-tags", "refresh"]))
         #expect(options.isSuperset(of: ["--library", "--limit", "--dry-run", "--restricted"]))
         let known = Set(help.split { !$0.isLetter && $0 != "-" }.map(String.init))
         #expect(commands.union(options).subtracting(known) == [])
