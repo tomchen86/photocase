@@ -79,10 +79,13 @@ import Testing
         #expect(try String(contentsOf: folder.appendingPathComponent("旅行/_photocase.json"), encoding: .utf8) == before)
     }
 
-    /// The size and the time of the file say more than a record without a size that waits at its new place.
+    /// The size and the time of the file say more than a record without a size that waits at its new place. The photo had
+    /// a copy, so that step 6 does not find it.
     @Test func aPhotoThatIsMovedToSuchARecordKeepsItsOwn() throws {
         try file("旅行/IMG_0002.jpg")
-        try records("匯入", [record("IMG_0001.jpg", photo: "匯入/IMG_0001.jpg", tags: [restricted], changed: "10:00")])
+        let own = record(
+            "IMG_0001.jpg", photo: "匯入/IMG_0001.jpg", tags: [restricted], changed: "10:00", more: ["copies": 1])
+        try records("匯入", [own])
         try write(
             "旅行/_photocase.json",
             json(["records": [["filename": "IMG_0002.jpg", "rating": 1, "changed": text("09:00")]]]))
