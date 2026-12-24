@@ -214,17 +214,19 @@ struct KnownRecords {
         var (kept, left): ([Group], [Known]) = ([], [])
         // Those whose identifier a file states without having the record, and the candidates with these files.
         var (stated, withStating): ([Known], Candidates) = ([], candidates)
-        var waiting: [(files: [PhotoPath], last: [Known], now: [Known])] = []
+        var waiting: [(files: [PhotoPath], photos: Set<PhotoPath>, last: [Known], now: [Known])] = []
         // Later, the last list has forgotten which of them were another photo's.
         var others = group.state == .isAtItsFile ? unheardOf(for: candidates.files) : []
         // Those with a restricted tag choose first.
         for known in group.records.filter({ !$0.restricted.isEmpty }) + group.records.filter(\.restricted.isEmpty) {
             let own = (candidates.stating[known.photo.place] ?? []).filter { $0.photo?.isSame(known.photo) == true }
             if own.contains(where: { isIt($0.record, known.restricted) }) { continue }
-            let places = placesWithoutFile(of: known)
+            let places = places(of: known)
             if own.isEmpty, candidates.files.isEmpty, !places.isEmpty { continue }
-            if let (files, found) = report(of: known, among: places, at: candidates.files, others: &others) {
-                if waiting.last?.files != files { waiting.append((files, [], [])) }
+            let photos = candidates.files.union(own.map(\.file))
+            if let (files, found) = report(of: known, among: places, at: photos, others: &others) {
+                if waiting.last?.files != files { waiting.append((files, [], [], [])) }
+                waiting[waiting.count - 1].photos.formUnion(photos.intersection(files))
                 waiting[waiting.count - 1].last.append(known)
                 waiting[waiting.count - 1].now.append(found)
             } else if own.isEmpty {
@@ -236,8 +238,8 @@ struct KnownRecords {
                 }
             }
         }
-        for (files, last, now) in waiting {
-            let photos = candidates.files.intersection(files).inOrder(of: \.path)
+        for (_, photos, last, now) in waiting {
+            let photos = photos.inOrder(of: \.path)
             kept.append(
                 Group(
                     state: .waits, records: now, photos: photos, gone: candidates.gone,
@@ -307,15 +309,16 @@ struct KnownRecords {
         tags.filter { before.contains($0) || restricted.covers(TagPath($0)) }
     }
 
-    /// The places where a known record is without its photo: the one where it was, unless another photo's record is there,
-    /// and each where a record states its identifier, since an update can have moved it before a refresh saw that.
-    private func placesWithoutFile(of known: Known) -> [PhotoPath] {
+    /// The places where a known record is, though its photo may be nowhere: the one where it was, unless another photo's record
+    /// is there, and each without a file where a record states its identifier, since an update can have moved it before a
+    /// refresh saw that.
+    private func places(of known: Known) -> [PhotoPath] {
         func isIt(_ place: PhotoPath, unlessStated: Bool) -> Bool {
             guard let record = now[place], self.isIt(record, known.restricted) else { return false }
             return record.stated.photo.flatMap(PhotoIdentifier.init)?.isSame(known.photo) ?? unlessStated
         }
         let isFree = files[known.place] == nil || reported[known.place] != nil
-        return (isFree && isIt(known.place, unlessStated: true) ? [known.place] : [])
+        return (isIt(known.place, unlessStated: isFree) ? [known.place] : [])
             + (withoutFile[known.photo.place] ?? []).filter { $0 != known.place && isIt($0, unlessStated: false) }
     }
 
@@ -429,10 +432,10 @@ struct KnownRecords {
     /// after, or else those of the item that this file belongs to.
     private func photos(beside file: PhotoPath) -> [PhotoPath] {
         func photos(_ names: [String]) -> [PhotoPath] {
-            names.map { PhotoPath(folder: file.folder, filename: $0) }.filter { $0.isNamedAsPhoto && hasAppeared($0) }
+            names.map { PhotoPath(folder: file.folder, filename: $0) }.filter { $0.isNamedAsPhoto && files[$0] != nil }
         }
         let named = photos(file.filename.indices.map { String(file.filename[..<$0]) })
-        return named.isEmpty ? photos(items[file]?.files ?? []) : named
+        return (named.isEmpty ? photos(items[file]?.files ?? []) : named).filter(hasAppeared)
     }
 
     private func hasAppeared(_ place: PhotoPath) -> Bool {

@@ -204,6 +204,9 @@ import Testing
         #expect(unknown(list) == ["乙/b.jpg"])
         let other: [PhotoPath: FileStamp] = ["乙/b.heic": new, "乙/b.jpg": new, "乙/b.bak": old]
         #expect(unknown(self.list(other, [:], after: last)) == ["乙/b.heic"])
+        // Where that photo was there before, as it is now, it is not left of the new one beside it.
+        let both = self.list(["甲/a.jpg": old, "乙/b.jpg": new], ["甲/a.jpg": record([secret])])
+        #expect(unknown(self.list(files, [:], after: both)).isEmpty)
     }
 
     /// A record that waits for a person is not lost to the files that it is reported with. Of these, `c.jpg` was there
@@ -323,6 +326,9 @@ import Testing
         let third = FileStamp(size: 7, modified: 3_000)
         let came = ["甲/a.cr2": record([], changed: 5)] as [PhotoPath: StoredRecord]
         #expect(unknown(list(["甲/a.jpg": old, "甲/a.cr2": third], came, after: lost)) == ["甲/a.jpg"])
+        // The raw came back after an edit, with the record that says so.
+        let back = ["甲/a.cr2": record([secret], photo: "甲/a.cr2", new)] as [PhotoPath: StoredRecord]
+        #expect(unknown(list(["甲/a.jpg": old, "甲/a.cr2": third], back, after: lost)).isEmpty)
     }
 
     /// Of two records that wait, a photo whose record had the restricted tag takes the one that has it.
@@ -342,6 +348,23 @@ import Testing
         let private2 = list(
             ["甲/a.jpg": old, "甲/b.jpg": old], ["甲/a.jpg": record([secret]), "甲/b.jpg": record([secret])])
         #expect(unknown(list(files, [a: both[a]!], reported: [reported[0]], after: private2)).count == 3)
+        // Nor is one that says whose it is.
+        let ofB = [b: waiting([secret], "甲/b.jpg")]
+        #expect(unknown(list(files, ofB, reported: [reported[1]], after: private2)).count == 3)
+    }
+
+    /// A photo has a first record with the identifier of the known one, which waits under the old name with the restricted
+    /// tag. A second refresh finds nothing else.
+    @Test func findsARecordThatWaitsForAPhotoWithAFirstRecord() {
+        let last = list(["甲/c.cr2": old], ["甲/c.cr2": record([secret], photo: "甲/a.jpg")])
+        let records =
+            ["甲/a.jpg": record([], photo: "甲/a.jpg"), "甲/c.cr2": record([secret])] as [PhotoPath: StoredRecord]
+        let reported = [RecordWithoutFile(record: "甲/c.cr2", couldTake: ["甲/a.jpg"])]
+        let found = list(["甲/a.jpg": old], records, reported: reported, after: last)
+        #expect(unknown(found).isEmpty)
+        #expect(list(["甲/a.jpg": old], records, reported: reported, after: found) == found)
+        // No report says so any more, and the photo's own record lacks the tag.
+        #expect(unknown(list(["甲/a.jpg": old], records, after: found)) == ["甲/a.jpg"])
     }
 
     /// Another device gave the photo that is still here the record of a photo that was moved to `b.jpg`, so that its list

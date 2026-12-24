@@ -82,9 +82,11 @@ private struct Truth {
     /// Whether a refresh found a record of it, or took it for a photo that had one, and whether this had the restricted tag.
     var hadRecord = false
     var hadRestrictedTag = false
+    /// The identifiers of its records at a refresh: those that they stated, or would have got.
+    var identifiers: Set<String> = []
     var hadIdentifier = false
     /// Whether a refresh took it for another photo than the one that the last list had: it was changed and moved, had the
-    /// record of another one, or had left a folder that listed nothing.
+    /// record of another one, left a folder that listed nothing, or left its place to one like it.
     var wasAnother = false
     /// The photos with which a refresh found it in one item, itself or what exiftool left of one of the two.
     var beside: Set<Int> = []
@@ -93,7 +95,7 @@ private struct Truth {
 /// The photo list of a device, and what has to stay hidden in the next one.
 private struct KeptList {
     var list: StoredPhotoList
-    /// The photos in the folders that it lists, and those before in the others.
+    /// The photos that it has, and those that one before had last.
     var photos: [Int: Photo] = [:]
     /// The private photos that it had, as they were then.
     var hidden: [Int: Photo] = [:]
@@ -745,6 +747,10 @@ private struct LibraryOfDevices {
         for (number, photo) in listed {
             if records[photo.place] != nil { truth[number].hadRecord = true }
             if isPrivate(photo.place) { truth[number].hadRestrictedTag = true }
+            if let record = records[photo.place] {
+                let own = identifier(record) ?? PhotoIdentifier(place: photo.place, stamp: photo.stamp)
+                truth[number].identifiers.insert(own.text)
+            }
             if let stated = identifier(records[photo.place]) {
                 truth[number].hadIdentifier = true
                 if !truth[number].places.contains(stated.place) { truth[number].wasAnother = true }
@@ -755,6 +761,10 @@ private struct LibraryOfDevices {
             {
                 truth[number].wasAnother = true
             }
+            for (other, before) in last?.photos ?? [:]
+            where other != number && before.place == photo.place && before.stamp.isSame(as: photo.stamp) {
+                truth[other].wasAnother = true
+            }
             guard
                 let files = item(of: photo, in: list)?.files.map({ PhotoPath(folder: photo.place.folder, filename: $0) }
                 )
@@ -762,8 +772,7 @@ private struct LibraryOfDevices {
             truth[number].beside.formUnion(
                 (Array(listed) + Array(here.originals)).filter { files.contains($0.value.place) }.map(\.key))
         }
-        let before = (last?.photos ?? [:]).filter { here.unlisted.contains($0.value.place.folder) }
-        var kept = KeptList(list: list, photos: before.merging(listed) { $1 })
+        var kept = KeptList(list: list, photos: (last?.photos ?? [:]).merging(listed) { $1 })
         for (number, photo) in listed {
             guard let item = item(of: photo, in: list) else { continue }
             let tags = (item.record?.tags ?? []) + (item.otherTags ?? [])
@@ -839,18 +848,20 @@ private struct LibraryOfDevices {
                 })
         }
         let others = like(number)
-        let beside = Set(others.flatMap { truth[$0].beside }.flatMap(like)).subtracting([number])
+        // The main file that had it beside it can be in another item since.
+        let near = Set(others.flatMap { truth[$0].beside }.flatMap(like))
+        let beside = near.union(near.flatMap { truth[$0].beside }.flatMap(like)).subtracting([number])
         if beside.contains(where: { hasLostRecord($0, on: device) }) { return true }
         if let record = records[photo.place]?.record {
             return record.changed == nil && !record.values.tags.contains(Self.restricted)
         }
-        return others.contains { hasLostRecord($0, on: device) }
+        return others.contains { hasLostRecord($0, on: device) || hasRecordWithoutFile($0, on: device) }
     }
 
     /// Whether a photo had a record at a refresh, and a device does not have it now, or not the restricted tag of it.
     private func hasLostRecord(_ number: Int, on device: Int) -> Bool {
         guard truth[number].hadRecord else { return false }
-        if truth[number].wasAnother { return true }
+        if truth[number].wasAnother || truth[number].identifiers.count > 1 && isAlikeAnother(number) { return true }
         guard let photo = devices[device].photos[number], listed(on: device).contains(photo),
             let record = records[photo.place]
         else { return true }
@@ -859,10 +870,13 @@ private struct LibraryOfDevices {
             || identifier(record).map { !truth[number].places.contains($0.place) } ?? truth[number].hadIdentifier
     }
 
-    /// Whether a tag file has a record that names a place where a photo was, and that can be the one that it had.
-    private func hasRecordWithoutFile(_ number: Int) -> Bool {
-        records.tags.contains { folder, file in
+    /// Whether a tag file has a record that names a place where a photo was, and that can be the one that it had: only one
+    /// without a file there, where a device is given.
+    private func hasRecordWithoutFile(_ number: Int, on device: Int? = nil) -> Bool {
+        let taken = Set(device.map { listed(on: $0).map(\.place) } ?? [])
+        return records.tags.contains { folder, file in
             file.records.contains { name, record in
+                if taken.contains(PhotoPath(folder: folder, filename: name)) { return false }
                 let isIt =
                     record.record.changed != nil || !truth[number].hadRestrictedTag
                     || record.record.values.tags.contains(Self.restricted)
@@ -903,6 +917,12 @@ private struct LibraryOfDevices {
         else { return false }
         // It has the record of another photo that the list had, one that had its name or one that is alike (ADR-0012).
         let known = identifiers(in: list.list)
+        if let stated = identifier(records[photo.place]), stated.place != photo.place,
+            known[last.place]?.isSame(stated) != true,
+            known.contains(where: { $0.key != last.place && $0.value.isSame(stated) })
+        {
+            return false
+        }
         if let stated = identifier(records[photo.place]), known.values.contains(where: { $0.isSame(stated) }),
             !truth[number].places.contains(stated.place)
                 || !truth[number].stamps.contains(where: { $0.isSame(as: stated.stamp) })
@@ -924,6 +944,8 @@ private struct LibraryOfDevices {
         let same = Set(lost.flatMap(\.photos).map { PhotoPath($0) }).subtracting([last.place])
         let here = devices[device].photos
         for (other, photo) in here where other != number {
+            // To the core, this one is still there as it was.
+            if photo.place == last.place, photo.stamp.isSame(as: last.stamp) { return true }
             if places.contains(photo.place) || !truth[other].places.isDisjoint(with: same), isPrivate(photo.place) {
                 return true
             }
