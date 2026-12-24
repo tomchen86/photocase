@@ -40,6 +40,11 @@ struct PhotoIdentifier: Equatable, Sendable {
         self.number = number ?? 1
         self.text = text
     }
+
+    /// Whether the two name one photo, also where a volume cut the time of one of them.
+    func isSame(_ other: PhotoIdentifier) -> Bool {
+        place == other.place && number == other.number && stamp.isSame(as: other.stamp)
+    }
 }
 
 extension FileStamp {

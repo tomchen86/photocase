@@ -116,6 +116,12 @@ final class PhotoFolder {
     func photo(_ filename: String) -> PhotoPath {
         PhotoPath(folder: path, filename: filename)
     }
+
+    /// The `.xmp` files that a photo's first record would come from, the first of them first (RECORDS-29.1).
+    func sidecars(of filename: String) -> [String] {
+        (sidecars[(filename as NSString).deletingPathExtension] ?? [])
+            .sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+    }
 }
 
 /// What tells a state of a file from another one: its size, and its modification time in whole seconds, since cloud

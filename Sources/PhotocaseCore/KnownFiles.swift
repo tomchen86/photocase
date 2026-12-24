@@ -119,6 +119,8 @@ struct ItemFiles: Sendable {
     /// system plays decides then.
     var candidates: [String]
 
+    func photo(_ name: String) -> PhotoPath { PhotoPath(folder: folder, filename: name) }
+
     /// The items of a folder with files of these names.
     static func items(in folder: String, names: some Sequence<String>) -> [ItemFiles] {
         let groups = Dictionary(grouping: names.filter { $0.contains(".") }) { name in

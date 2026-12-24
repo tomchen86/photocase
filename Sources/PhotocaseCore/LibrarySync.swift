@@ -53,7 +53,13 @@ extension Library {
         if changesMade.hasTwice(changes, in: snapshot) {
             snapshot.withhold(changes)
         } else {
-            try records.write(changes, in: self)
+            do {
+                try records.write(changes, in: self)
+            } catch {
+                // What the photos would have now is all that a refresh, which starts over, can know of them.
+                snapshot.withhold(changes)
+                throw error
+            }
         }
         tagList = try readTagList()
         try applyRestrictions(of: logs, takingOff: true)
