@@ -329,15 +329,16 @@ struct StatedPhotos {
 
     /// An identifier "is one by a move, if it has no number after it and a move that comes before the first line about it
     /// had brought another photo with its size and its time to its path […]. It then names the photo of the last such
-    /// move." One that no line is about can be one by any move.
+    /// move." One that no line is about, but only a record, is none by a move: no line shows that its writer had not heard
+    /// of the move.
     private mutating func findNamesByMoves() {
         for (place, arrivals) in arrivals {
             for arrival in arrivals {
                 guard let stamp = arrival.statement.stamp else { continue }
                 for known in identifiers[PlaceAndSize(place: place, size: stamp.size)] ?? [] {
-                    let first = photos[known.photo].mentions.first.map { mentions[$0].turn }
-                    guard known.identifier.number == 1, known.identifier.stamp.isSame(as: stamp),
-                        known.photo != arrival.photo, arrival.turn < first ?? .max
+                    guard let first = photos[known.photo].mentions.first, arrival.turn < mentions[first].turn,
+                        known.identifier.number == 1, known.identifier.stamp.isSame(as: stamp),
+                        known.photo != arrival.photo
                     else { continue }
                     names[known.photo] = arrival.photo
                 }

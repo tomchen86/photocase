@@ -21,6 +21,21 @@ import Testing
         #expect(try tags(of: "旅行/IMG_0002.CR2") == [restricted])
     }
 
+    /// `京都/IMG_0001.jpg` has its identifier from its record alone when a run moves a copy to that place.
+    @Test func aRunThatBringsACopyToAPhotosFirstPlaceTakesNoRecord() throws {
+        try file("大阪/IMG_0001.jpg")
+        try file("京都/IMG_0001.jpg")
+        try records("大阪", [record("IMG_0001.jpg", photo: "京都/IMG_0001.jpg", tags: [restricted], changed: "08:00")])
+        try log("10:00", moves: [("匯入/IMG_0001.jpg", "京都/IMG_0001.jpg")], records: [])
+        try update()
+
+        try move("大阪/IMG_0001.jpg", "神戶/IMG_0001.jpg")
+        try update()
+
+        #expect(try tags(of: "神戶/IMG_0001.jpg") == [restricted])
+        #expect(try tags(of: "京都/IMG_0001.jpg") == nil)
+    }
+
     // MARK: - The library
 
     @discardableResult
