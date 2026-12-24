@@ -123,10 +123,11 @@ import Testing
 
     // MARK: - No file in a folder
 
-    /// A library with a photo of its own, one in `旅行`, which has a record, and one in a folder inside that.
+    /// A library with a photo of its own, one in `旅行`, which has a record, and one in a folder inside that. None of them
+    /// has the size of another: the core would take it for a copy.
     func makeLibrary() async throws -> Refreshed {
         try folder.image("a.png", .red)
-        try folder.image("旅行/b.png", .blue)
+        try folder.image("旅行/b.png", .blue, bytes: 5_000)
         try folder.image("旅行/京都/c.png", .blue, width: 60, height: 80)
         try folder.library().set("旅行/b.png", at: at("09:00")) { $0.rating = 4 }
         let refreshed = try await folder.refresh()

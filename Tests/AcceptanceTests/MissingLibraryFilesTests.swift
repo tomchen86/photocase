@@ -31,7 +31,7 @@ import Testing
         #expect(folder.allFiles == files)
         held.expectWhatItHad()
 
-        try? folder.remove("_photocase")
+        if folder.has("_photocase") { try folder.remove("_photocase") }
         try elsewhere.move("_photocase", away: folder)
         try await held.ask(for: request)
         #expect(try HeldLibrary.isDone(request, in: folder))

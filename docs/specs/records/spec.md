@@ -349,7 +349,7 @@ IF a change gives a rating below 0 or above 5, gives a tag whose path has a name
 
 ### Requirement: RECORDS-44.1 A package is neither a folder nor a photo
 
-WHERE a library holds a package, which is a folder that the system of the device that asks shows as one file, as it does a library of Photos, or, whatever the system says of it, one whose name ends, in any case, in `.photoslibrary`, `.photolibrary`, `.migratedphotolibrary`, `.aplibrary`, `.migratedaplibrary`, `.lrlibrary`, `.lrdata`, `.cocatalog`, `.imovielibrary`, or `.fcpbundle`, the core SHALL take it for neither a folder nor a photo of the library, SHALL read and write nothing inside it, and SHALL apply a change in a log that names a photo inside it (RECORDS-18.2) to the other photos alone.
+WHERE a library holds a package, which is a folder that the system of the device that asks shows as one file, as it does a library of Photos, or, whatever the system says of it, one whose name ends, in any case, in `.photoslibrary`, `.photolibrary`, `.migratedphotolibrary`, `.aplibrary`, `.migratedaplibrary`, `.lrlibrary`, `.lrdata`, `.cocatalog`, `.imovielibrary`, or `.fcpbundle`, the core SHALL take it for neither a folder nor a photo of the library, SHALL read and write nothing inside it, and SHALL take a photo that a log names inside it (RECORDS-18.3) for one whose file is not there (Purpose).
 
 #### Scenario: packages beside folders
 
@@ -370,6 +370,7 @@ WHERE a library holds a package, which is a folder that the system of the device
 
 - **WHEN** one change in the `iPhone`'s log gave `a.png` and `相片圖庫.photoslibrary/originals/1.png` the rating 5, and the library is brought up to date
 - **THEN** the record of `a.png` has the rating 5, there is no new file in the package, and nothing is reported as unreadable
+- **AND** once the other photo is moved out of the package to `旅行`, and the library is brought up to date, its record there has the rating 5
 
 ### Requirement: RECORDS-13.1 Two versions of a tag file are merged photo by photo
 
@@ -1762,7 +1763,7 @@ WHEN a library is brought up to date and a file fits the record at its place, bu
 
 ### Requirement: RECORDS-43.1 The same changes are not made to the tag files again and again
 
-WHEN a library is brought up to date, and what this would change in the tag files is just what the core has changed in them twice already since it opened the library, the core SHALL leave the tag files as they are, and SHALL take the records that it would have written for those of the photos, also in the photo list (PHOTOLIST-6.1).
+WHEN a library is brought up to date, and what this would change in the tag files is just what the core has changed in them twice already since it opened the library, the core SHALL leave the tag files as they are, and SHALL take the records that it would have written for those of the photos, also in the photo list (PHOTOLIST-6.2).
 
 #### Scenario: a drive that brings another device's tag file each time
 

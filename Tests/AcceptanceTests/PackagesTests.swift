@@ -68,7 +68,7 @@ import Testing
     @Test func RECORDS_44_1_leavesOutWhatALogSaysOfAPhotoInAPackage() throws {
         let photo: PhotoPath = "相片圖庫.photoslibrary/originals/1.png"
         let size = try folder.image("a.png")
-        let other = try folder.image(photo.path, .blue)
+        let other = try folder.image(photo.path, .blue, modified: at("07:00"))
         try folder.writeLog(
             iPhone,
             [
@@ -76,7 +76,7 @@ import Testing
                     id: "p1", time: at("09:00"),
                     [
                         logged("a.png", size: size, changed: at("09:00"), after: ["rating": 5]),
-                        logged(photo, size: other, changed: at("09:00"), after: ["rating": 5]),
+                        logged(photo, size: other, modified: at("07:00"), changed: at("09:00"), after: ["rating": 5]),
                     ])
             ])
         let contents = folder.contents
@@ -87,5 +87,9 @@ import Testing
         #expect(try library.values(of: "a.png") == RecordValues(rating: 5))
         #expect(folder.contents.subtracting(contents) == ["_photocase.json"])
         #expect(report.unreadable.isEmpty)
+
+        try folder.move(photo.path, to: "旅行/1.png")
+        try library.bringUpToDate()
+        #expect(try library.values(of: "旅行/1.png") == RecordValues(rating: 5))
     }
 }

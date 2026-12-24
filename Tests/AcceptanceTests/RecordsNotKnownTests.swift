@@ -98,14 +98,23 @@ import Testing
 
     // MARK: - Records that are gone when a refresh begins
 
-    /// A library in which only the tag file says that `旅行/a.png`, or what is given, is restricted.
-    func makeLibraryWithARecordInItsTagFileAlone(_ sizes: [String: Int]? = nil, tags: [TagPath] = []) throws -> Library
-    {
+    /// A library in which only the tag file says that `旅行/a.png`, or what is given, is restricted. The records state
+    /// which photos they are about, as the core writes them, or do not, as another program can.
+    func makeLibraryWithARecordInItsTagFileAlone(
+        _ sizes: [String: Int]? = nil, tags: [TagPath] = [], identified: Bool = false
+    ) throws -> Library {
         try folder.image("封面.png")
         let sizes = try sizes ?? ["a.png": folder.image("旅行/a.png", .blue)]
-        let values = ["tags": (tags + [Self.restricted]).map(\.text)]
-        try folder.writeTagFile(
-            in: "旅行", sizes.map { name, size in written(name, size: size, changed: at("08:00"), values) })
+        let records = try sizes.map { name, size in
+            var values: [String: Any] = ["tags": (tags + [Self.restricted]).map(\.text)]
+            if identified {
+                try folder.setModified("旅行/\(name)", at("07:00"))
+                values["modified"] = stamp(at("07:00"))
+                values["photo"] = "旅行/\(name)/\(size)/\(stamp(at("07:00")))"
+            }
+            return written(name, size: size, changed: at("08:00"), values)
+        }
+        try folder.writeTagFile(in: "旅行", records)
         var library = try folder.library()
         try library.restrict([Self.restricted], at: at("08:00"))
         return library
@@ -180,26 +189,61 @@ import Testing
         }
     }
 
-    /// What happens to `旅行/a.png` and its tag file, and where the photo is then. In the last case the tag file still has
-    /// the record, and the core cannot tell that it is the photo's.
-    @Test(arguments: [
-        ("mkdir 京都; mv 旅行/a.png 京都; rm -r 旅行", "京都/a.png"),
-        (#"mkdir 京都; mv 旅行/a.png 京都; printf '{"records": [' > 旅行/_photocase.json"#, "京都/a.png"),
-        ("mv 旅行/a.png 旅行/b.png; rm 旅行/_photocase.json", "旅行/b.png"),
-        ("cat 封面.png >> 旅行/a.png; rm 旅行/_photocase.json", "旅行/a.png"),
-        ("cp -p 旅行/a.png 旅行/b.png; cat 封面.png >> 旅行/a.png; rm 旅行/_photocase.json", "旅行/a.png"),
-        (
-            #"printf '{"records": [{"filename": "a.png", "tags": ["分級|限制級"]}]}' > 旅行/_photocase.json; mv 旅行/a.png 旅行/b.png"#,
-            "旅行/b.png"
-        ),
-    ])
-    func PHOTOLIST_37_1_doesNotKnowTheRecordOfAPhotoThatGoesOnWithoutIt(change: String, photo: String) async throws {
-        var library = try makeLibraryWithARecordInItsTagFileAlone()
+    /// What happens to `旅行/a.png` and its tag file, and where the photo is then. A tag file that is written anew still has
+    /// the record, but the core cannot tell that it is the photo's. Where the folder is copied, the copy has the record,
+    /// and its identifier.
+    @Test(
+        arguments: [
+            ("mkdir 京都; mv 旅行/a.png 京都; rm -r 旅行", "京都/a.png"),
+            ("mkdir 京都; mv 旅行/a.png 京都; rm -r 旅行; touch -A 02 京都/a.png", "京都/a.png"),
+            (#"mkdir 京都; mv 旅行/a.png 京都; printf '{"records": [' > 旅行/_photocase.json"#, "京都/a.png"),
+            ("mv 旅行/a.png 旅行/b.png; rm 旅行/_photocase.json", "旅行/b.png"),
+            ("cat 封面.png >> 旅行/a.png; rm 旅行/_photocase.json", "旅行/a.png"),
+            ("cp -p 旅行/a.png 旅行/b.png; cat 封面.png >> 旅行/a.png; rm 旅行/_photocase.json", "旅行/a.png"),
+            (
+                #"printf '{"records": [{"filename": "a.png", "tags": ["分級|限制級"]}]}' > 旅行/_photocase.json; mv 旅行/a.png 旅行/b.png"#,
+                "旅行/b.png"
+            ),
+            ("cp -pR 旅行 備份; rm 旅行/_photocase.json", "旅行/a.png"),
+            (
+                "cp -pR 旅行 備份; rm 旅行/_photocase.json; cat 封面.png >> 旅行/a.png; cat 封面.png 封面.png >> 備份/a.png",
+                "旅行/a.png"
+            ),
+        ], [false, true])
+    func PHOTOLIST_37_1_doesNotKnowTheRecordOfAPhotoThatGoesOnWithoutIt(
+        _ what: (change: String, photo: String), identified: Bool
+    ) async throws {
+        var library = try makeLibraryWithARecordInItsTagFileAlone(identified: identified)
         try await library.refresh()
-        try otherProgram(in: folder.url, change)
+        try otherProgram(in: folder.url, what.change)
 
         for _ in 1...2 {
-            #expect(try await library.refresh().list[photo]?.record == .unreadable)
+            #expect(try await library.refresh().list[what.photo]?.record == .unreadable)
+        }
+    }
+
+    /// The record is about the file that is as the photo was, and the photo list never has that one.
+    @Test func PHOTOLIST_37_1_doesNotKnowTheRecordThatWentToAFileThatIsNoPhoto() async throws {
+        var library = try makeLibraryWithARecordInItsTagFileAlone(identified: true)
+        try await library.refresh()
+        try otherProgram(in: folder.url, "cp -p 旅行/a.png 旅行/a.png_original; cat 封面.png >> 旅行/a.png")
+
+        for _ in 1...2 {
+            #expect(try await library.refresh().list["旅行/a.png"]?.record == .unreadable)
+        }
+    }
+
+    @Test func PHOTOLIST_37_1_takesTheRecordOfACopyForNoOther() async throws {
+        var library = try makeLibraryWithARecordInItsTagFileAlone(identified: true)
+        try folder.copy("旅行/a.png", to: "備份/a.png")
+        try library.set("備份/a.png", at: at("09:00")) { $0.rating = 4 }
+        try await library.refresh()
+        try otherProgram(in: folder.url, "mkdir 京都; mv 旅行/a.png 京都; rm -r 旅行; mv 備份 存檔")
+
+        for _ in 1...2 {
+            let list = try await library.refresh().list
+            #expect(list["京都/a.png"]?.record == .unreadable)
+            #expect(list["存檔/a.png"]?.record == .values(RecordValues(rating: 4)))
         }
     }
 
@@ -235,10 +279,12 @@ import Testing
     }
 
     /// What happens to `a.png`, and the photos that have no record then. In the third case only a person can tell which
-    /// of the two the record is for, and it waits for that (RECORDS-25.2).
+    /// of the two the record is for, and it waits for that (RECORDS-25.3).
     @Test(arguments: [
         ("moved", ["a.png", "風景/d.jpg"]), ("copied", ["旅行/a.png", "風景/d.jpg"]),
-        ("moved with a copy", ["京都/a.png", "旅行/a.png", "風景/d.jpg"]), ("left without tag files", ["風景/d.jpg"]),
+        ("moved with a copy", ["京都/a.png", "旅行/a.png", "風景/d.jpg"]),
+        ("moved, and copied beside it", ["旅行/c.png", "風景/d.jpg"]), ("copied with its folder", ["風景/d.jpg"]),
+        ("left without tag files", ["風景/d.jpg"]),
     ])
     func PHOTOLIST_37_1_knowsWhereAPhotoLostNothing(change: String, withoutRecord: [String]) async throws {
         try folder.image("a.png", .blue)
@@ -259,6 +305,13 @@ import Testing
         case "moved with a copy":
             try folder.copy("a.png", to: "京都/a.png")
             try folder.move("a.png", to: "旅行/a.png")
+        case "moved, and copied beside it":
+            try folder.copy("a.png", to: "旅行/c.png")
+            try folder.move("a.png", to: "旅行/a.png")
+        case "copied with its folder":
+            try folder.move("a.png", to: "旅行/a.png")
+            try await library.refresh()
+            try folder.copy("旅行", to: "備份")
         default:
             for file in folder.tagFiles { try folder.remove(file) }
         }
