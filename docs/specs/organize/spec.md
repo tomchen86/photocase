@@ -18,7 +18,7 @@ A name is taken in a folder when one of these has it there:
 
 The restricted tags are those that the library has once it is brought up to date, every other name of such a tag among them (LIBRARY-23.2, LIBRARY-32.1). An item is restricted when the app does not find it while restricted items are hidden (SEARCH-16.1), or when one of its files could be that of a record that waits for its file and has a restricted tag (RECORDS-25.4). The record of an item is not known when a refresh at that moment would say so (PHOTOLIST-6.2), as where the record that the last photo list had is lost (PHOTOLIST-37.2). A dry run, a run, and an undo do not refresh the library, and go by the last photo list all the same.
 
-A folder misses a file that the last photo list has in it, or in a folder inside it, when the file is not there now, the run or the undo has not moved it, and no file that has appeared at another path since has its size and, within two seconds, its modification time. In an undo, a folder also misses a file that the run was to move there, or to a folder inside it, when that is at neither of its two places. A drive can list a folder without what it holds (PHOTOLIST-36.1).
+A folder misses a file that the last photo list has in it, or in a folder inside it, also one that the list only keeps because the folder listed nothing (PHOTOLIST-36.1), when the file is not there now, the run or the undo has not moved it, and no file that has appeared at another path since has its size and, within two seconds, its modification time. In an undo, a folder also misses a file that the run was to move there, or to a folder inside it, when that is at neither of its two places. A drive can list a folder without what it holds.
 
 A file of the library itself that is not downloaded, and that the drive cannot fetch, is not one that cannot be read: a listing, a dry run, a run, and an undo are then refused (LIBRARY-31.1). They are refused too where the library's folder, its settings, or its tag list is gone (LIBRARY-35.1), a run and an undo also in the middle of their work, which leaves everything as where they are cut off (ORGANIZE-11.1).
 
@@ -142,7 +142,7 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 
 #### Scenario: a folder that a drive lists as empty
 
-- **WHEN** `旅行/b.png` and `旅行/京都/c.png` have a tag, which only the tag files say, the library is refreshed, `旅行` then lists nothing, and a run or a dry run is given a plan that moves `匯入/a.png` to `旅行`, or to `旅行/京都`, with the rating 5
+- **WHEN** `旅行/b.png` and `旅行/京都/c.png` have a tag, which only the tag files say, the library is refreshed, `旅行` then lists nothing, and, before and after another refresh, a run or a dry run is given a plan that moves `匯入/a.png` to `旅行`, or to `旅行/京都`, with the rating 5
 - **THEN** the core refuses the plan and names the `folder` of that item, and `旅行` holds nothing
 - **AND** once `旅行` lists its files again, or a person who emptied it has left a `.DS_Store` there or has removed it, the plan is done
 
@@ -527,7 +527,7 @@ WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichev
 
 ### Requirement: ORGANIZE-13.1 An undo leaves what changed since
 
-IF a file that a run moved is neither where the run put it nor back where the run found it, or has another size or modification time, the item has got another file, something has the name that one of its files would get back, a file, a record, or the folder cannot be moved, written, or made, or the record no longer has the values and the time that the run gave it, nor those that an undo of the run gave it that was cut off, THEN the core SHALL leave the whole item as it is, SHALL replace no file, SHALL state nothing of the item in the log where it finds this before it logs the undo, SHALL report the item, unless the run never came to it or an undo of the run has put it back already, and SHALL undo the rest of the run.
+IF a file that a run moved is neither where the run put it nor back where the run found it, or has another size or modification time, the item has got another file, something has the name that one of its files would get back, a file, a record, or the folder cannot be moved, written, or made, or the record no longer has the values and the time that the run gave it, nor those that an undo of the run which was cut off gave it, THEN the core SHALL leave the whole item as it is, SHALL replace no file, SHALL state nothing of the item in the log where it finds this before it logs the undo, SHALL report the item, unless the run never came to it or an undo of the run has put it back already, and SHALL undo the rest of the run.
 
 | After a run moved `IMG_0001.HEIC`, with its `.MOV`, and `IMG_0002.jpg` to `旅行` and gave each the rating 5 | When it is undone |
 |---|---|
@@ -901,7 +901,7 @@ The tool SHALL offer the commands of the table below, SHALL print what the table
 | `create <folder> --template <name or file>` | ORGANIZE-28.1 | text |
 | `use <folder>` | ORGANIZE-27.1 | text |
 | `list [<path>] [--untagged] [--limit <number>] [--no-previews] [--no-places] [--restricted]` | ORGANIZE-15.1 to ORGANIZE-20.1 | JSON: `library`, the folder; `rules`, the organizing rules by the names of the settings, those with their default included; `tags`, the tags of the tag list in its order; `items`; `more`, how many items a `--limit` left out |
-| `show <path> [--restricted]` | lists the one item with this main file (ORGANIZE-15.1), and shows its record | JSON: `path`, `restricted`, `record` |
+| `show <path> [--restricted]` | lists the one item with this main file (ORGANIZE-15.1), without a preview and the name of a place, and shows its record | JSON: `path`, `restricted`, `record` |
 | `apply <plan file> [--dry-run] [--restricted]` | ORGANIZE-1.1 to ORGANIZE-11.1 | text, with the identifier of the run and how to undo it |
 | `undo <identifier> [--restricted]` | undoes a run (ORGANIZE-12.1) or a change that the app made (RECORDS-20.1) | text |
 | `history` | lists the last 20 changes of all logs, the newest first (RECORDS-35.1) | text, each with its identifier, its time, its device, and how many photos it moved and changed |
@@ -1023,7 +1023,7 @@ The skill SHALL tell the agent what the list below says, and to answer in the us
 - `tags` is the whole set: name the tags that the photo keeps too.
 - Give no value to a photo that is not downloaded and has no record.
 - Where a photo has its other fields and no `record`, not even `null`, nobody knows what is recorded of it, as where that is lost: a plan can move it and give it no value. Ask the user to look at it in the app, and to give it a value there where it needs one.
-- Where the tool says that a photo could be the one that a record waits for, ask the user which file that is, and leave these files out of the plan until it has its old name again.
+- Where the tool says that a photo could be the one that a record waits for, ask the user which file that is, and leave these files out of the plan until that one has its old name again, or, where it is none of them, until the user has given them all a value in the app, in one go: given to them one after the other, the last one would get the record.
 - Prefer the tags that exist, point out each new one, and add it only once the user has agreed.
 - Never name a person from their face.
 - A picture from a chat or from the web has the date of its file, which is often not when it was taken: look for the date elsewhere, or leave it out.

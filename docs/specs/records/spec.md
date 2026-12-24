@@ -1873,7 +1873,7 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 ### Requirement: RECORDS-40.1 The name from before the first run that renamed a photo is kept
 
-WHILE an item has, through runs, another name than before the first of them, the core SHALL state in the record of its main file, as `originalFilename`, the filename that its main file had then, also where a newer record comes without it (RECORDS-18.3), SHALL make a record for this, without a time, where the file has none, SHALL take a photo whose record states nothing else for one without a record in everything else, as where it reads first records (RECORDS-28.4), says whether a record is known or lost (PHOTOLIST-6.2, PHOTOLIST-37.2), or checks a plan (ORGANIZE-2.1), and SHALL state no `originalFilename`, and keep no record that states nothing else, once the item has its first name again.
+WHILE an item has, through runs, another name than before the first of them, the core SHALL state in the record of its main file, as `originalFilename`, the filename that its main file had then, also where a newer record comes without it (RECORDS-18.3), SHALL make a record for this, without a time, where the file has none, SHALL take a photo whose record states nothing else for one without a record where it reads first records (RECORDS-28.4), says what is known of a record (PHOTOLIST-6.2, PHOTOLIST-37.2), and checks a plan (ORGANIZE-2.1), and SHALL state no `originalFilename`, and keep no record that states nothing else, once the item has its first name again.
 
 #### Scenario: renamed twice
 

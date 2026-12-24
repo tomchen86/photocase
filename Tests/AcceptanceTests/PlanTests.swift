@@ -446,6 +446,8 @@ import Testing
             for restricted in [RestrictedPhotos.placesOnly, .everything] {
                 let mistakes = try await refused(item, restricted: restricted)
                 #expect(mistakes["path"].map { $0.contains("旅行/IMG_0001.png") && isChinese($0) } == true)
+                let needsAYes = isPrivate && restricted == .placesOnly && item["rating"] != nil
+                #expect(Set(mistakes.keys) == (needsAYes ? ["path", "rating"] : ["path"]))
             }
         }
         let waiting = try folder.bringUpToDate().notMoved
@@ -478,6 +480,9 @@ import Testing
         let mistakes = try await refused(item)
         #expect(mistakes.keys.sorted() == ["folder"])
         #expect(mistakes["folder"].map { $0.contains("旅行") && isChinese($0) } == true)
+        // A refresh does not tell the two apart either.
+        try await folder.refresh()
+        #expect(try await refused(item).keys.sorted() == ["folder"])
         #expect(folder.contents.filter { $0.hasPrefix("旅行") } == ["旅行/"])
 
         switch then {
