@@ -19,9 +19,9 @@ import Testing
     }
 
     /// - Parameter body: Also gets what starts the same app once more.
-    private func withLibraryAndRestart(_ body: (AppModel, _ startAgain: () -> AppModel) async throws -> Void)
-        async throws
-    {
+    private func withLibraryAndRestart(
+        _ body: @MainActor (AppModel, _ startAgain: @MainActor () -> AppModel) async throws -> Void
+    ) async throws {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("photocase-views-\(UUID().uuidString)", isDirectory: true)
         let library = folder.appendingPathComponent("旅遊", isDirectory: true)
