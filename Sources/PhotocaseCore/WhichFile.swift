@@ -137,7 +137,12 @@ struct WhichFile {
     /// steps begin again, as long as they find such a name." Returns whether it found one.
     private mutating func step6() -> Bool {
         var names: [(name: Int, photo: Int?, record: Int?)] = []
-        for name in photos.indices where file[name] == nil && photos[name].identifier != nil {
+        // A record that states no identifier is about a photo of its own here. A line that states none can come from a
+        // device that has not heard of a move.
+        for name in photos.indices
+        where file[name] == nil && photos[name].identifier != nil
+            && (photos[name].isIdentified || photos[name].origin != nil)
+        {
             if let photo = stated.photo(namedByMove: name) {
                 names.append((name, photo, nil))
             } else if !photos[name].hasCopies {

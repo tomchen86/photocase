@@ -36,6 +36,17 @@ import Testing
         #expect(try tags(of: "京都/IMG_0001.jpg") == nil)
     }
 
+    /// No identifier and no move names the place of the record that another program writes.
+    @Test func aRecordWithoutAnIdentifierIsNoOtherPhotos() throws {
+        try file("京都/IMG_0001.jpg")
+        try records("京都", [record("IMG_0001.jpg", photo: "匯入/IMG_0001.jpg", tags: [restricted], changed: "08:00")])
+        try records("旅行", [record("IMG_0001.jpg", photo: nil, tags: [], changed: "09:00")])
+        try update()
+
+        #expect(try tags(of: "京都/IMG_0001.jpg") == [restricted])
+        #expect(try tags(of: "旅行/IMG_0001.jpg") == [])
+    }
+
     // MARK: - The library
 
     @discardableResult
