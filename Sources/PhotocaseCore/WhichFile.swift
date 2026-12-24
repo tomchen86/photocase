@@ -125,7 +125,9 @@ struct WhichFile {
         if found.count > 1, !photos[photo].stamps.isEmpty, let name = lastFilename(of: photo) {
             found = Set(counting.flatMap { $0.named[name]?.prefix(2) ?? [] })
         }
-        guard found.count == 1, let file = found.first, self.photo[file] == nil, !fitsItsRecord(file, seconds) else {
+        guard found.count == 1, let file = found.first, self.photo[file] == nil,
+            !fitsItsRecord(file, seconds, isUntimed: photos[photo].stamps.isEmpty)
+        else {
             return nil
         }
         return file
@@ -264,9 +266,12 @@ struct WhichFile {
         stated.records[record].statement.isFit(by: files[file].stamp, within: seconds)
     }
 
-    /// Whether a file fits the record at its own place.
-    func fitsItsRecord(_ file: Int, _ seconds: Int = FileStamp.sameTime) -> Bool {
-        recordAt[file].map { fits(file, record: $0, seconds) } ?? false
+    /// Whether a file fits the record at its own place. Where nothing states a time for the other photo, as `isUntimed`
+    /// says, one that states no size counts as such a record: the size alone says less than the place does.
+    func fitsItsRecord(_ file: Int, _ seconds: Int = FileStamp.sameTime, isUntimed: Bool = false) -> Bool {
+        recordAt[file].map {
+            fits(file, record: $0, seconds) || isUntimed && stated.records[$0].statement.size == nil
+        } ?? false
     }
 
     /// "A record of a photo is out of date where the last logged move about the photo that names the record's place took
@@ -341,14 +346,15 @@ struct WhichFile {
             let places =
                 stated.records.map { self.stated.records[$0].place } + stated.mentions.flatMap(self.stated.places)
             others = places.compactMap { self.stated.fileAt[$0] }
-                .filter { stated.sizes.contains(files[$0].stamp.size) && isCounting($0, seconds) }
+                .filter { stated.sizes.contains(files[$0].stamp.size) && isCounting($0, seconds, isUntimed: true) }
         } else {
             looks = listed(stated.stamps, seconds).map { .stamp($0) }
         }
         return looks.compactMap { look in
             guard let found = alike[look], counts(found[0], for: photo, seconds) else { return nil }
             if let known = groups[look] { return known }
-            var group = Group(look: look, files: found.filter { isCounting($0, seconds) })
+            var group = Group(
+                look: look, files: found.filter { isCounting($0, seconds, isUntimed: stated.stamps.isEmpty) })
             group.named = Dictionary(grouping: group.files) { files[$0].place.filename }
             groups[look] = group
             return group
@@ -358,8 +364,10 @@ struct WhichFile {
     /// Of the files that fit a record at their own place: such a file "counts where this record states no time of its last
     /// change, as a first record does, and no log is about its photo, also when it is that photo's already; else it does
     /// not count". Of the others, those that are no photo's yet.
-    private func isCounting(_ file: Int, _ seconds: Int) -> Bool {
-        guard let record = recordAt[file], fitsItsRecord(file, seconds) else { return photo[file] == nil }
+    private func isCounting(_ file: Int, _ seconds: Int, isUntimed: Bool) -> Bool {
+        guard let record = recordAt[file], fitsItsRecord(file, seconds, isUntimed: isUntimed) else {
+            return photo[file] == nil
+        }
         let about = stated.records[record].photo ?? photo[file]
         return stated.records[record].stored.record.changed == nil && about.map { photos[$0].mentions.isEmpty } ?? true
     }

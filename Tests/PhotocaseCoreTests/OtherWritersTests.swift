@@ -47,6 +47,35 @@ import Testing
         #expect(try tags(of: "旅行/IMG_0001.jpg") == [])
     }
 
+    /// The missing photo has a record that `main` wrote, with a size and no time. The size alone does not say that this
+    /// file is that photo.
+    @Test func aRecordWithoutASizeStaysWithItsPhoto() throws {
+        try file("旅行/IMG_0002.jpg")
+        let own: [String: Any] = [
+            "filename": "IMG_0002.jpg", "tags": [restricted.text], "changed": text("09:00"), "x-agent": 7,
+        ]
+        let missing: [String: Any] = [
+            "filename": "IMG_0001.jpg", "size": 1200, "rating": 1, "changed": text("10:00"),
+        ]
+        let before = try json(["records": [own, missing]])
+        try write("旅行/_photocase.json", before)
+        try update()
+
+        #expect(try String(contentsOf: folder.appendingPathComponent("旅行/_photocase.json"), encoding: .utf8) == before)
+    }
+
+    /// The size and the time of the file say more than a record without a size that waits at its new place.
+    @Test func aPhotoThatIsMovedToSuchARecordKeepsItsOwn() throws {
+        try file("旅行/IMG_0002.jpg")
+        try records("匯入", [record("IMG_0001.jpg", photo: "匯入/IMG_0001.jpg", tags: [restricted], changed: "10:00")])
+        try write(
+            "旅行/_photocase.json",
+            json(["records": [["filename": "IMG_0002.jpg", "rating": 1, "changed": text("09:00")]]]))
+        try update()
+
+        #expect(try tags(of: "旅行/IMG_0002.jpg") == [restricted])
+    }
+
     // MARK: - The library
 
     @discardableResult
