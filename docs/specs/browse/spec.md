@@ -177,12 +177,12 @@ IF a folder on a network share, a library's or one that a person chose, lists no
 
 #### Scenario: a library that is open
 
-- **WHEN** a library on a network share that shows `a.png` lists nothing when it is refreshed
+- **WHEN** restricted photos are not hidden, and a library on a network share that shows `a.png` lists nothing when it is refreshed
 - **THEN** the app still shows `a.png`, and says that it cannot read the folder
 
 #### Scenario: a library of which only a part is listed
 
-- **WHEN** a library on a network share shows `a.png`, `_photocase`, only one of the two files of BROWSE-4.2, or every photo is not listed any more, the library is refreshed, or the app is started, and all is listed again later
+- **WHEN** restricted photos are not hidden, a library on a network share shows `a.png`, `_photocase`, only one of the two files of BROWSE-4.2, or every photo is not listed any more, the library is refreshed, or the app is started, and all is listed again later
 - **THEN** the app says what is missing, and 5 seconds after all is listed again, it shows `a.png` and says nothing any more, without being asked
 
 #### Scenario: a chosen folder
@@ -603,13 +603,13 @@ IF a refresh fails, THEN the app SHALL keep the photos and the rules that it has
 
 #### Scenario: a library whose own files go away
 
-- **WHEN** a library shows `a.png`, another program moves `_photocase`, or only `_photocase/settings.json`, or only `_photocase/tag-list.json`, away, and the library is refreshed
+- **WHEN** restricted photos are not hidden, a library shows `a.png`, another program moves `_photocase`, or only `_photocase/settings.json`, or only `_photocase/tag-list.json`, away, and the library is refreshed
 - **THEN** the app still shows `a.png`, says what is gone by its name, and makes nothing in its place
 - **AND** once that is back, a refresh takes the text away, which on a Mac comes without being asked for
 
 #### Scenario: a library whose photos go away
 
-- **WHEN** a library shows `a.png` and `旅行/b.png`, neither is there any more, and the library is refreshed, or the app is started
+- **WHEN** restricted photos are not hidden, a library shows `a.png` and `旅行/b.png`, neither is there any more, and the library is refreshed, or the app is started
 - **THEN** the app still shows both, says that it cannot find the photos of `旅遊`, with `找不到` and `照片`, and at no moment that there are none
 - **AND** once `a.png` is back, a refresh shows only this one, and the text is gone
 
