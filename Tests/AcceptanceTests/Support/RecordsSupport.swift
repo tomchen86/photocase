@@ -362,6 +362,7 @@ final class TestCloudDrive: CloudDrive, @unchecked Sendable {
     private var missing: Set<String> = []
     private var kept: [String: [FileVersion]] = [:]
     private var removed: [Removal] = []
+    private var questions: Set<String> = []
 
     init(_ folder: TestFolder) {
         root = Self.plain(folder.url.path)
@@ -387,6 +388,11 @@ final class TestCloudDrive: CloudDrive, @unchecked Sendable {
         lock.withLock { removed }
     }
 
+    /// The files of which somebody asked for other versions.
+    var asked: Set<String> {
+        lock.withLock { questions }
+    }
+
     func isDownloaded(_ file: URL) -> Bool {
         let path = relative(file)
         return lock.withLock { !missing.contains(path) }
@@ -394,7 +400,10 @@ final class TestCloudDrive: CloudDrive, @unchecked Sendable {
 
     func otherVersions(of file: URL) throws -> [FileVersion] {
         let path = relative(file)
-        return lock.withLock { kept[path, default: []] }
+        return lock.withLock {
+            questions.insert(path)
+            return kept[path, default: []]
+        }
     }
 
     func remove(_ versions: [FileVersion], of file: URL) throws {
