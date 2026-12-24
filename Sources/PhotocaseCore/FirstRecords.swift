@@ -1,25 +1,22 @@
 import Foundation
 
-extension PhotoFolders {
-    func readFirstRecords(in library: Library, files: inout KnownFiles) {
+extension UpToDateRecords {
+    /// Adds to `changes` the first record of each photo that has none once they are made.
+    mutating func readFirstRecords(in library: Library, files: inout KnownFiles, into changes: inout RecordChanges) {
         let paths = Dictionary(grouping: library.tagList.tags) { Names.key($0.names.last ?? "") }
-        for folder in ordered {
-            for name in folder.unrecorded {
-                let stem = (name as NSString).deletingPathExtension
-                let sidecars = (folder.sidecars[stem] ?? []).sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
-                guard let xmp = library.carried(by: name, sidecars: sidecars, in: folder.path, files: &files) else {
-                    continue
-                }
-                var values = xmp
-                values.tags =
-                    values.tags.map { path in
-                        guard path.names.count == 1, let name = path.names.first,
-                            let matches = paths[Names.key(name)], matches.count == 1
-                        else { return path }
-                        return matches[0]
-                    }.distinct
-                folder.tags.put(Record(filename: name, size: folder.sizes[name], values: values, changed: nil))
-            }
+        for photo in placesWithoutRecord(after: changes) {
+            let sidecars = folders.folders[photo.folder]?.sidecars(of: photo.filename) ?? []
+            guard let xmp = library.carried(by: photo.filename, sidecars: sidecars, in: photo.folder, files: &files)
+            else { continue }
+            var values = xmp
+            values.tags =
+                values.tags.map { path in
+                    guard path.names.count == 1, let name = path.names.first,
+                        let matches = paths[Names.key(name)], matches.count == 1
+                    else { return path }
+                    return matches[0]
+                }.distinct
+            if let change = firstRecord(values, at: photo) { changes.add([change]) }
         }
     }
 }

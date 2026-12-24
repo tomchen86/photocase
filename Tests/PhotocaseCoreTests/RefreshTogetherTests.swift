@@ -181,24 +181,16 @@ import Testing
         #expect(library.rules.folderRule == "{yyyy}")
     }
 
-    /// The drive takes the settings away, or puts older ones in their place, which are the only file that says that the
-    /// tag is restricted: no device logged it.
-    @Test(arguments: [nil, "{}"])
-    func keepsARestrictedTagThatOnlyTheOpenLibraryHas(_ older: String?) async throws {
+    /// The drive puts older settings in the place of those that are the only file that says that the tag is restricted: no
+    /// device logged it.
+    @Test func keepsARestrictedTagThatOnlyTheOpenLibraryHas() async throws {
         try library(restricting: [])
         var library = try Library.open(root)
         var rules = library.rules
         rules.restrictedTags = [Self.old]
         try library.save(rules)
-        let (settings, tagList) = (file(Library.settingsFile), file(Library.tagListFile))
-        let (tags, refreshed) = try await refreshed {
-            if let older {
-                try Data(older.utf8).write(to: settings)
-            } else {
-                try FileManager.default.removeItem(at: settings)
-                try FileManager.default.removeItem(at: tagList)
-            }
-        }
+        let settings = file(Library.settingsFile)
+        let (tags, refreshed) = try await refreshed { try Data("{}".utf8).write(to: settings) }
         #expect(tags == [Self.old])
         #expect(refreshed.rules.restrictedTags == [Self.old])
         #expect(refreshed.tagList.root == library.tagList.root)

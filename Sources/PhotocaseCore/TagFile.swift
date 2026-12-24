@@ -19,6 +19,39 @@ extension Date {
         let utc = Date(timeIntervalSince1970: seconds).ISO8601Format()
         return utc.dropLast() + String(format: ".%03dZ", fraction)
     }
+
+    /// The whole second that a time is in, since 1970: the one before it, also where time counts backwards.
+    var wholeSecond: Int { Int(timeIntervalSince1970.rounded(.down)) }
+}
+
+extension Int {
+    /// Whole seconds since 1970 as the core writes a time.
+    var timestamp: String { Date(timeIntervalSince1970: TimeInterval(self)).timestamp }
+
+    /// The milliseconds since 1970 of a time as the core writes it, `2026-08-14T15:30:05.250Z`. Nil for anything else,
+    /// also for a time that is written in another way. The system takes many times as long, and an update reads several
+    /// times from every line in the logs.
+    init?(timestamp text: some StringProtocol) {
+        var bytes = text.utf8.makeIterator()
+        func number(_ digits: Int, before end: Unicode.Scalar) -> Int? {
+            var value = 0
+            for _ in 0..<digits {
+                guard let byte = bytes.next(), (0x30...0x39).contains(byte) else { return nil }
+                value = value * 10 + Int(byte) - 0x30
+            }
+            return bytes.next() == UInt8(ascii: end) ? value : nil
+        }
+        guard let year = number(4, before: "-"), let month = number(2, before: "-"), let day = number(2, before: "T"),
+            let hour = number(2, before: ":"), let minute = number(2, before: ":"), let second = number(2, before: "."),
+            let milliseconds = number(3, before: "Z"), bytes.next() == nil,
+            FileStamp.years.contains(year), let days = LocalTime.days(in: month, of: year), (1...days).contains(day),
+            hour < 24, minute < 60, second < 60
+        else { return nil }
+        // Counted from 1 March of the year 0, so that a leap day is the last day of a year.
+        let (month0, year0) = ((month + 9) % 12, month > 2 ? year : year - 1)
+        let since0 = 365 * year0 + year0 / 4 - year0 / 100 + year0 / 400 + (153 * month0 + 2) / 5 + day
+        self = (((since0 - 719_469) * 24 + hour) * 60 + minute) * 60_000 + second * 1000 + milliseconds
+    }
 }
 
 extension JSONValue {
@@ -36,9 +69,13 @@ extension JSONValue {
 
     func date() throws -> Date {
         let text = try stringValue()
+        if let time = Int(timestamp: text) { return Date(timeIntervalSince1970: TimeInterval(time) / 1000) }
         guard Self.isTime(text) else { throw UnexpectedContent() }
         return try Date(text, strategy: .iso8601).atMillisecond
     }
+
+    /// A time cut to whole seconds.
+    func wholeSecond() throws -> Date { Date(timeIntervalSince1970: TimeInterval(try date().wholeSecond)) }
 
     /// Whether a text is written like `2026-12-20T09:00:00Z`, `2026-12-20T09:00:00.123Z` or `2026-12-20T17:00:00+08:00`.
     /// A regular expression takes several times as long, and an update reads the times of every line in the logs.
@@ -108,9 +145,33 @@ extension RecordValues {
     }
 }
 
+extension StatedIdentifier {
+    init(json: JSONObject) throws {
+        photo = try json["photo"]?.stringValue()
+        // The core states none where there are none, and takes a 0 of another program for that.
+        copies = try json["copies"]?.integer()
+        if copies == 0 { copies = nil }
+    }
+}
+
+extension Date? {
+    /// Whether this time of a last change is the later one. None is before every other time (RECORDS-2.2).
+    func isLater(than other: Date?) -> Bool {
+        guard let self else { return false }
+        return other.map { self > $0 } ?? true
+    }
+}
+
 /// A record travels with its original fields. A winning conflict version replaces the whole record.
-struct StoredRecord {
+struct StoredRecord: Equatable, Sendable {
     var record: Record {
+        didSet { edited = true }
+    }
+    /// When the photo's file was last modified, in whole seconds since 1970, or nil where the record does not say.
+    var modified: Int? {
+        didSet { edited = true }
+    }
+    var stated = StatedIdentifier() {
         didSet { edited = true }
     }
     private var original = JSONObject()
@@ -120,17 +181,53 @@ struct StoredRecord {
         self.record = record
     }
 
+    /// A record as a logged change made it, over an older one of the photo, which keeps the fields that the core does not
+    /// recognize. A change that was logged while the file was missing says no more of the file than the older one did.
+    init(_ change: LoggedRecord, over older: StoredRecord?) {
+        self = older ?? StoredRecord(Record(filename: "", size: nil, values: RecordValues(), changed: nil))
+        if change.modified != nil || change.size != nil && change.size != record.size {
+            modified = change.modified?.wholeSecond
+            stated.copies = change.stated.copies
+        }
+        record = Record(
+            filename: record.filename, size: change.size ?? record.size, values: change.after, changed: change.changed)
+        // The observers of the properties do not run here.
+        edited = true
+    }
+
     init(json: JSONObject) throws {
         let filename = try json.required("filename").stringValue()
         guard PhotoPath.isFilename(filename) else { throw UnexpectedContent() }
         record = try Record(
             filename: filename, size: json["size"]?.integer(), values: RecordValues(json: json),
             changed: json["changed"]?.date())
+        modified = try json["modified"]?.date().wholeSecond
+        stated = try StatedIdentifier(json: json)
         original = json
         if case .array(let tags) = json["tags"], tags.count != record.values.tags.count {
             original["tags"] = .tags(record.values.tags)
         }
         edited = false
+    }
+
+    /// Whether the two hold the same, however it is written, also in the fields that the core does not recognize.
+    static func == (one: StoredRecord, other: StoredRecord) -> Bool {
+        one.record == other.record && one.modified == other.modified && one.stated.photo == other.stated.photo
+            && one.stated.copies == other.stated.copies
+            && (one.original == other.original || one.unrecognized == other.unrecognized)
+    }
+
+    private var unrecognized: JSONObject {
+        original.removingKeys([
+            "filename", "size", "modified", "photo", "copies", "tags", "title", "description", "rating", "source",
+            "changed",
+        ])
+    }
+
+    /// The size and the time that it states of the photo's file, where it states both.
+    var stamp: FileStamp? {
+        guard let size = record.size, let modified else { return nil }
+        return FileStamp(size: size, modified: modified)
     }
 
     var json: JSONValue {
@@ -139,6 +236,9 @@ struct StoredRecord {
         var object = original
         object["filename"] = .string(record.filename)
         object["size"] = record.size.map { .number(String($0)) }
+        object["modified"] = modified.map { .string($0.timestamp) }
+        object["photo"] = stated.photo.map(JSONValue.string)
+        object["copies"] = stated.copies.map { .number(String($0)) }
         for (key, value) in record.values.json.entries { object[key] = value }
         object["changed"] = record.changed.map { .string($0.timestamp) }
         return .object(object)
@@ -154,8 +254,9 @@ struct TagFile {
     }
 
     private var extras = JSONObject()
-    private(set) var names: [String] = []
-    private var entries: [String: StoredRecord] = [:]
+    /// The names of the records in the file's order, or nil where one was taken out.
+    private var order: [String?] = []
+    private var entries: [String: (index: Int, stored: StoredRecord)] = [:]
     private var baseline: JSONObject?
     private var dirty = false
 
@@ -169,27 +270,26 @@ struct TagFile {
             let stored = try StoredRecord(json: value.objectValue())
             let name = stored.record.filename
             guard entries[name] == nil else { throw UnexpectedContent() }
-            names.append(name)
-            entries[name] = stored
+            entries[name] = (order.count, stored)
+            order.append(name)
         }
+    }
+
+    var names: [String] { order.compactMap(\.self) }
+
+    /// The records in the file's order.
+    var records: [(name: String, stored: StoredRecord)] {
+        order.compactMap { name in name.flatMap { name in entries[name].map { (name, $0.stored) } } }
     }
 
     subscript(_ name: String) -> StoredRecord? {
-        get { entries[name] }
+        get { entries[name]?.stored }
         set {
-            if entries[name] == nil, newValue != nil { names.append(name) }
-            if newValue == nil { names.removeAll { $0 == name } }
-            entries[name] = newValue
+            let index = entries[name]?.index
+            entries[name] = newValue.map { (index ?? order.count, $0) }
+            if index == nil, newValue != nil { order.append(name) }
+            if let index, newValue == nil { order[index] = nil }
             dirty = true
-        }
-    }
-
-    mutating func put(_ record: Record) {
-        if var stored = entries[record.filename] {
-            stored.record = record
-            self[record.filename] = stored
-        } else {
-            self[record.filename] = StoredRecord(record)
         }
     }
 
@@ -200,25 +300,21 @@ struct TagFile {
         }
         for name in other.names {
             guard let candidate = other[name] else { continue }
-            if let current = entries[name] {
-                guard let time = candidate.record.changed else { continue }
-                if let previous = current.record.changed, time <= previous { continue }
-            }
+            if let current = self[name], !candidate.record.changed.isLater(than: current.record.changed) { continue }
             self[name] = candidate
         }
     }
 
     private var object: JSONObject {
         var result = extras
-        result["records"] = .array(names.compactMap { entries[$0]?.json })
+        result["records"] = .array(records.map(\.stored.json))
         return result
     }
 
     mutating func writeIfChanged(in library: Library, folder: String) throws {
         guard dirty else { return }
         let path = Self.path(in: folder)
-        let file = try library.metadataURL(path)
-        try coordinatedWrite(to: file) { target in
+        try library.write(to: path) { target in
             // Planning may span many folders. Read the current file again under the write claim.
             // Carry over concurrent edits to other records and to fields the core doesn't own.
             let latest: JSONObject?

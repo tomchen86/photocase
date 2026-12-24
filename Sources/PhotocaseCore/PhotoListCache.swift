@@ -41,9 +41,7 @@ extension Library {
 
     func write(_ list: StoredPhotoList) throws {
         let data = try list.data()
-        let url = try metadataURL(PhotoListCache.list)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try coordinatedWrite(to: url) { try data.write(to: $0, options: .atomic) }
+        try write(to: PhotoListCache.list) { try data.write(to: $0, options: .atomic) }
     }
 }
 
@@ -53,14 +51,14 @@ extension Library {
 /// thumbnail is right or wrong by itself, whatever the photo list says. The name is the same for every format of the
 /// list; another one would make two versions of the app remove each other's thumbnails.
 struct Thumbnails: Sendable {
+    private let library: Library
     private let folder: URL
-    private let cloudDrive: any CloudDrive
     private let names: Set<String>
     private let isSharedWithAnotherFormat: Bool
 
     init(in library: Library) throws {
+        self.library = library
         folder = try library.metadataURL(PhotoListCache.thumbnails)
-        cloudDrive = library.cloudDrive
         let manager = FileManager.default
         if manager.fileExists(atPath: folder.path) {
             let files = try manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isRegularFileKey])
@@ -98,15 +96,19 @@ struct Thumbnails: Sendable {
         guard photos.count > 1 else { return true }
         let files = photos.map { Self.name(of: $0, stamp) }.filter(names.contains).map(file)
         guard files.count == photos.count else { return files.isEmpty }
-        guard files.allSatisfy(cloudDrive.isDownloaded), let first = try? Data(contentsOf: files[0]) else {
+        guard files.allSatisfy(library.cloudDrive.isDownloaded), let first = try? Data(contentsOf: files[0]) else {
             return false
         }
         return files.dropFirst().allSatisfy { first == (try? Data(contentsOf: $0)) }
     }
 
     func write(_ jpeg: Data, of photo: PhotoPath, _ stamp: FileStamp) throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try jpeg.write(to: file(Self.name(of: photo, stamp)), options: .atomic)
+        try write(photo, stamp) { try jpeg.write(to: $0, options: .atomic) }
+    }
+
+    private func write(_ photo: PhotoPath, _ stamp: FileStamp, _ write: (URL) throws -> Void) throws {
+        let file = "\(PhotoListCache.thumbnails)/\(Self.name(of: photo, stamp))"
+        try library.write(to: file, isCoordinated: false, write)
     }
 
     /// Gives a file the thumbnail it had where it was before. Returns whether it has one now. Renaming needs no
@@ -114,14 +116,13 @@ struct Thumbnails: Sendable {
     func bring(to photo: PhotoPath, _ stamp: FileStamp, from origin: KnownFiles.Origin?) -> Bool {
         guard let origin, has(origin.photo, stamp) else { return false }
         let source = file(Self.name(of: origin.photo, stamp))
-        let target = file(Self.name(of: photo, stamp))
         // Another version of the app, or the tool, can be doing the same: then this fails, and the file is there.
-        if origin.isGone, !origin.isShared || !cloudDrive.isDownloaded(source) {
-            try? FileManager.default.moveItem(at: source, to: target)
-        } else if cloudDrive.isDownloaded(source) {
-            try? FileManager.default.copyItem(at: source, to: target)
+        if origin.isGone, !origin.isShared || !library.cloudDrive.isDownloaded(source) {
+            try? write(photo, stamp) { try FileManager.default.moveItem(at: source, to: $0) }
+        } else if library.cloudDrive.isDownloaded(source) {
+            try? write(photo, stamp) { try FileManager.default.copyItem(at: source, to: $0) }
         }
-        return FileManager.default.fileExists(atPath: target.path)
+        return FileManager.default.fileExists(atPath: file(Self.name(of: photo, stamp)).path)
     }
 
     /// Removes what no list can need. `mains` are the thumbnails of this list's main files, and `all` those of every

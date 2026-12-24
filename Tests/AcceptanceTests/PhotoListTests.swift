@@ -12,7 +12,7 @@ import Testing
 
     // MARK: - Which files are listed
 
-    @Test func PHOTOLIST_1_1_listsPhotosAndVideosAtEveryDepthAndNothingElse() async throws {
+    @Test func PHOTOLIST_1_2_listsPhotosAndVideosAtEveryDepthAndNothingElse() async throws {
         try folder.image("封面.png")
         try folder.image("旅行/IMG_0001.JPG")
         try folder.fixture("nodate.mp4", to: "旅行/京都/影片.mp4")
@@ -29,7 +29,7 @@ import Testing
         #expect(list.paths == ["封面.png", "旅行/IMG_0001.JPG", "旅行/京都/影片.mp4"].sorted())
     }
 
-    @Test func PHOTOLIST_1_1_doesNotListItsOwnThumbnails() async throws {
+    @Test func PHOTOLIST_1_2_doesNotListItsOwnThumbnails() async throws {
         try folder.image("封面.png")
         try await folder.refresh()
 
@@ -39,7 +39,7 @@ import Testing
         #expect(list.paths == ["封面.png"])
     }
 
-    @Test func PHOTOLIST_1_1_doesNotFollowSymbolicLinks() async throws {
+    @Test func PHOTOLIST_1_2_doesNotFollowSymbolicLinks() async throws {
         try folder.image("旅行/IMG_0001.jpg")
         let files = FileManager.default
         try files.createSymbolicLink(
@@ -53,7 +53,7 @@ import Testing
         #expect(list.paths == ["旅行/IMG_0001.jpg"])
     }
 
-    @Test func PHOTOLIST_1_1_leavesOutTheFilesOfALibraryInsideTheLibrary() async throws {
+    @Test func PHOTOLIST_1_2_leavesOutTheFilesOfALibraryInsideTheLibrary() async throws {
         try folder.image("封面.png")
         try folder.image("內/b.png")
         try folder.image("內/\(thumbnailsFolder)/b.jpg")
@@ -65,7 +65,7 @@ import Testing
     }
 
     /// Where the volume ignores case, `_PHOTOCASE` is the folder that the core keeps its own files in.
-    @Test func PHOTOLIST_1_1_leavesOutTheOwnFolderInOtherLetters() async throws {
+    @Test func PHOTOLIST_1_2_leavesOutTheOwnFolderInOtherLetters() async throws {
         try folder.image("封面.png")
         try folder.image("旅行/c.png")
         try folder.image("_PHOTOCASE/a.jpg", .blue)
@@ -80,15 +80,16 @@ import Testing
         }
     }
 
-    @Test func PHOTOLIST_1_1_listsNothingOnceTheLastPhotoIsGone() async throws {
+    @Test func PHOTOLIST_1_2_doesNotListAPhotoThatIsGone() async throws {
         try folder.image("封面.png")
-        #expect(try await folder.refresh().list.paths == ["封面.png"])
-        try folder.remove("封面.png")
+        try folder.image("旅行/b.png", .blue)
+        #expect(try await folder.refresh().list.paths == ["封面.png", "旅行/b.png"].sorted())
+        try folder.remove("旅行")
 
         let after = try await folder.refresh()
 
-        #expect(after.list.items.isEmpty)
-        #expect(try after.library.photoList()?.items.isEmpty == true)
+        #expect(after.list.paths == ["封面.png"])
+        #expect(try after.library.photoList() == after.list)
     }
 
     // MARK: - What the name and the file tell
@@ -146,7 +147,7 @@ import Testing
 
     // MARK: - Records
 
-    @Test func PHOTOLIST_6_1_givesAnItemWhatItsRecordHolds() async throws {
+    @Test func PHOTOLIST_6_2_givesAnItemWhatItsRecordHolds() async throws {
         let values = RecordValues(
             tags: ["地點|京都"], title: "清水寺", description: "清晨", rating: 4, source: "https://example.com/1")
         try folder.image("旅行/IMG_0001.jpg")
@@ -159,7 +160,7 @@ import Testing
         #expect(list["旅行/IMG_0002.jpg"]?.record == ItemRecord.none)
     }
 
-    @Test func PHOTOLIST_6_1_takesTheRecordOfTheMainFileAlone() async throws {
+    @Test func PHOTOLIST_6_2_takesTheRecordOfTheMainFileAlone() async throws {
         try folder.fixture("plain.jpg", to: "a.CR2")
         try folder.image("a.jpg")
         try folder.library().set("a.CR2", at: at("09:00")) {
@@ -172,7 +173,7 @@ import Testing
         #expect(list["a.jpg"]?.record == ItemRecord.none)
     }
 
-    @Test func PHOTOLIST_6_1_hasATagThatIsGivenDuringTheRefresh() async throws {
+    @Test func PHOTOLIST_6_2_hasATagThatIsGivenDuringTheRefresh() async throws {
         let photos: [PhotoPath] = ["a.png", "旅行/b.png"]
         try folder.image("a.png")
         try folder.image("旅行/b.png", .blue)
@@ -191,7 +192,7 @@ import Testing
         }
     }
 
-    @Test func PHOTOLIST_6_1_saysThatTheRecordIsNotKnown() async throws {
+    @Test func PHOTOLIST_6_2_saysThatTheRecordIsNotKnown() async throws {
         try folder.image("旅行/IMG_0001.jpg")
         try folder.image("封面.jpg")
         try folder.write(#"{"records": ["#, to: "旅行/_photocase.json")

@@ -14,25 +14,28 @@ extension Library {
     package mutating func bringUpToDateWithFolders() throws -> (
         report: UpToDateReport, folders: [String: (names: Set<String>, records: [Record]?)]
     ) {
-        try checkFiles()
-        // The logs first: a change that is written meanwhile is then in neither, or in the tag files alone.
-        let logs = try DeviceLogs(in: self)
-        let snapshot = try PhotoFolders(in: self)
-        // What the last refresh knows to carry nothing is not opened again.
-        var files = KnownFiles(snapshot.files)
-        if cloudDrive.isDownloaded(try metadataURL(PhotoListCache.list)), let last = try? storedPhotoList(),
-            let thumbnails = try? Thumbnails(in: self)
-        {
-            files = KnownFiles(snapshot.files, last: last, thumbnails: thumbnails)
+        try whereItIsThere {
+            try checkFiles()
+            // The logs first: a change that is written meanwhile is then in neither, or in the tag files alone.
+            let logs = try DeviceLogs(in: self)
+            let snapshot = try PhotoFolders(in: self)
+            // What the last refresh knows to carry nothing is not opened again.
+            var files = KnownFiles(snapshot.files)
+            if cloudDrive.isDownloaded(try metadataURL(PhotoListCache.list)), let last = try? storedPhotoList(),
+                let thumbnails = try? Thumbnails(in: self)
+            {
+                files = KnownFiles(snapshot.files, last: last, thumbnails: thumbnails)
+            }
+            let report = try bringUpToDate(logs: logs, folders: snapshot, files: &files)
+            let folders = snapshot.files.map { path, files in
+                let tags = snapshot.folders[path]?.tags
+                return (
+                    path,
+                    (names: Set(files.keys), records: tags.map { tags in tags.names.compactMap { tags[$0]?.record } })
+                )
+            }
+            return (report, Dictionary(uniqueKeysWithValues: folders))
         }
-        let report = try bringUpToDate(logs: logs, folders: snapshot, files: &files)
-        let folders = snapshot.files.map { path, files in
-            let tags = snapshot.folders[path]?.tags
-            return (
-                path, (names: Set(files.keys), records: tags.map { tags in tags.names.compactMap { tags[$0]?.record } })
-            )
-        }
-        return (report, Dictionary(uniqueKeysWithValues: folders))
     }
 
     /// Reads the tag list and the settings before an update writes anything: one that the drive cannot fetch stops all
@@ -65,10 +68,21 @@ extension Library {
                 try folder.tags.writeIfChanged(in: self, folder: folder.path)
             }
         }
-        snapshot.replay(RecordHistory(logs))
-        report.notMoved = try snapshot.followFiles(in: self)
-        snapshot.readFirstRecords(in: self, files: &files)
-        try snapshot.writeChanges(in: self)
+        var records = UpToDateRecords(snapshot, logs.lines)
+        report.notMoved = records.withoutFile
+        var changes = records.changesOfAll()
+        records.readFirstRecords(in: self, files: &files, into: &changes)
+        if changesMade.hasTwice(changes, in: snapshot) {
+            snapshot.withhold(changes)
+        } else {
+            do {
+                try records.write(changes, in: self)
+            } catch {
+                // What the photos would have now is all that a refresh, which starts over, can know of them.
+                snapshot.withhold(changes)
+                throw error
+            }
+        }
         tagList = try readTagList()
         try applyRestrictions(of: logs, takingOff: true)
         return report

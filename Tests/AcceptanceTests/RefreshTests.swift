@@ -10,7 +10,7 @@ import Testing
         folder = try TestFolder()
     }
 
-    @Test func PHOTOLIST_26_1_bringsTheLibraryUpToDateBeforeItBuildsTheList() async throws {
+    @Test func PHOTOLIST_26_2_bringsTheLibraryUpToDateBeforeItBuildsTheList() async throws {
         let size = try folder.image("a.jpg")
         try folder.writeLog(
             iPhone,
@@ -30,7 +30,7 @@ import Testing
         #expect(list["旅行/c.jpg"]?.record == .values(carriedByTaggedFiles))
     }
 
-    @Test func PHOTOLIST_26_1_reportsWhatCouldNotBeRead() async throws {
+    @Test func PHOTOLIST_26_2_reportsWhatCouldNotBeRead() async throws {
         try folder.image("a.jpg")
         try folder.write(#"{"records": ["#, to: "旅行/_photocase.json")
 
@@ -40,7 +40,7 @@ import Testing
         #expect(after.list.paths == ["a.jpg"])
     }
 
-    @Test func PHOTOLIST_26_1_hasTheSettingsThatTheFilesHoldNow() async throws {
+    @Test func PHOTOLIST_26_2_hasTheSettingsThatTheFilesHoldNow() async throws {
         try folder.image("a.jpg")
         try folder.write(#"{"folderRule": "{yyyy}"}"#, to: settingsFile)
         var library = try folder.library()

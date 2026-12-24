@@ -35,7 +35,7 @@ import Testing
     // MARK: - Where the cache is
 
     @Test(arguments: [iPhone, nil])
-    func PHOTOLIST_14_1_givesTheListToWhoeverOpensTheLibrary(device: Device?) async throws {
+    func PHOTOLIST_14_2_givesTheListToWhoeverOpensTheLibrary(device: Device?) async throws {
         try fillLibrary()
         let refreshed = try await folder.refresh()
         try #require(refreshed.list.items.count == 5)
@@ -55,7 +55,7 @@ import Testing
         }
     }
 
-    @Test func PHOTOLIST_14_1_keepsNothingElseInTheCache() async throws {
+    @Test func PHOTOLIST_14_2_keepsNothingElseInTheCache() async throws {
         try fillLibrary()
 
         try await folder.refresh()
@@ -66,7 +66,7 @@ import Testing
         #expect(folder.json(try folder.photoListFile()) != nil)
     }
 
-    @Test func PHOTOLIST_14_1_hasNoListBeforeTheFirstRefresh() async throws {
+    @Test func PHOTOLIST_14_2_hasNoListBeforeTheFirstRefresh() async throws {
         try folder.image("封面.png")
         let library = try folder.library()
 

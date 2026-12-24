@@ -7,6 +7,13 @@ import Testing
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let stamp = FileStamp(size: 5, modified: 7)
 
+    /// The thumbnails of a library that has none.
+    func noThumbnails() throws -> Thumbnails {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        return try Thumbnails(in: Library.open(root))
+    }
+
     /// A cloud drive with nothing on this device.
     struct EmptyDevice: CloudDrive {
         func isDownloaded(_ file: URL) -> Bool { false }
@@ -51,8 +58,7 @@ import Testing
         let last = list((0..<500).map { "舊/\($0)" }, files: ["a.jpg"], main: "a.jpg", known: known)
         func origins(_ folders: [String]) throws -> [KnownFiles.Origin] {
             let listing = Dictionary(uniqueKeysWithValues: folders.map { ($0, ["a.jpg": stamp]) })
-            let thumbnails = try Thumbnails(in: Library.open(root))
-            let files = KnownFiles(listing, last: last, thumbnails: thumbnails)
+            let files = KnownFiles(listing, last: last, thumbnails: try noThumbnails())
             return folders.filter { $0.hasPrefix("新") }.compactMap {
                 files[PhotoPath(folder: $0, filename: "a.jpg")]?.origin
             }
@@ -88,7 +94,7 @@ import Testing
         func main(_ listing: [String: [String]]) throws -> String? {
             let files = KnownFiles(
                 listing.mapValues { Dictionary(uniqueKeysWithValues: $0.map { ($0, stamp) }) }, last: last,
-                thumbnails: try Thumbnails(in: Library.open(root)))
+                thumbnails: try noThumbnails())
             let item = try #require(ItemFiles.items(in: "乙", names: listing["乙"] ?? []).first)
             #expect(item.candidates == ["a.m4v", "a.mp4"])
             return files.lastMain(of: item)

@@ -96,7 +96,7 @@ import Testing
 
     // MARK: - What a record holds
 
-    @Test func RECORDS_2_1_keepsEveryFieldOfARecord() throws {
+    @Test func RECORDS_2_2_keepsEveryFieldOfARecord() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         let library = try folder.library()
         let values = RecordValues(
@@ -123,7 +123,7 @@ import Testing
         #expect(try folder.library().record(of: "旅行/IMG_0001.jpg") == expected)
     }
 
-    @Test func RECORDS_2_1_readsWhatARecordDoesNotStateAsEmpty() throws {
+    @Test func RECORDS_2_2_readsWhatARecordDoesNotStateAsEmpty() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.write(#"{"records": [{"filename": "IMG_0001.jpg"}]}"#, to: "旅行/_photocase.json")
         let library = try folder.library()
@@ -132,7 +132,7 @@ import Testing
         #expect(try library.record(of: "旅行/IMG_0001.jpg") == expected)
     }
 
-    @Test func RECORDS_2_1_readsTimesWrittenByHand() throws {
+    @Test func RECORDS_2_2_readsTimesWrittenByHand() throws {
         for name in ["a.jpg", "b.jpg", "c.jpg"] {
             try folder.photo("旅行/\(name)", bytes: 1200)
         }
