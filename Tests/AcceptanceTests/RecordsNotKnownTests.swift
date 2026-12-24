@@ -234,6 +234,21 @@ import Testing
         }
     }
 
+    @Test func PHOTOLIST_37_1_takesTheRecordOfAFileThatIsNoPhotoForNoOther() async throws {
+        try folder.fixture("tagged.jpg", to: "旅行/c.jpg")
+        var library = try folder.library()
+        try library.restrict(["海邊"], at: at("08:00"))
+        try await library.refresh()
+        try folder.move("旅行/c.jpg", to: "旅行/c.jpg_original")
+        try folder.fixture("plain.jpg", to: "旅行/c.jpg")
+        try folder.remove("旅行/_photocase.json")
+
+        for _ in 1...2 {
+            #expect(try await library.refresh().list["旅行/c.jpg"]?.record == .unreadable)
+            #expect(try library.values(of: "旅行/c.jpg_original") == carriedByTaggedFiles)
+        }
+    }
+
     @Test func PHOTOLIST_37_1_takesTheRecordOfACopyForNoOther() async throws {
         var library = try makeLibraryWithARecordInItsTagFileAlone(identified: true)
         try folder.copy("旅行/a.png", to: "備份/a.png")

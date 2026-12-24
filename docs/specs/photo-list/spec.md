@@ -1014,6 +1014,8 @@ IF the record of an item's main file, or one with tags of another file that the 
 
 - **WHEN** the record of `旅行/a.png` has the tag `分級|限制級` and states the photo's modification time, the library is refreshed, and exiftool edits the photo, which leaves what it was beside it as `a.png_original`
 - **THEN** at each of the next two refreshes `旅行/a.png` has the tag
+- **WHEN** `旅行/c.jpg` carries a restricted tag, the library is refreshed, exiftool takes all tags out of the photo, and `旅行/_photocase.json` is removed
+- **THEN** at each of the next two refreshes the record of `旅行/c.jpg` is not known, though that of `c.jpg_original` has the tag
 
 #### Scenario: a copy that has a record of its own
 
