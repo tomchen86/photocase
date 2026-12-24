@@ -1873,7 +1873,7 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 ### Requirement: RECORDS-40.1 The name from before the first run that renamed a photo is kept
 
-WHILE an item has, through runs, another name than before the first of them, the core SHALL state in the record of its main file, as `originalFilename`, the filename that its main file had then, also where a newer record comes without it (RECORDS-18.3), SHALL make a record for this, without a time, where the file has none, SHALL take a photo whose record states nothing else for one without a record where it reads first records (RECORDS-28.4), says what is known of a record (PHOTOLIST-6.2, PHOTOLIST-37.2), and checks a plan (ORGANIZE-2.1), and SHALL state no `originalFilename`, and keep no record that states nothing else, once the item has its first name again.
+WHILE an item has, through runs, another name than before the first of them, the core SHALL state in the record of its main file, as `originalFilename`, the filename that its main file had then, also where a newer record comes without it (RECORDS-18.3), SHALL make a record for this, without a time, where the file has none, SHALL take a photo whose record states nothing else for one without a record where it chooses the record of the photo (RECORDS-13.1, RECORDS-18.3), reads first records (RECORDS-28.4), says what is known of a record (PHOTOLIST-6.2, PHOTOLIST-37.2), and checks a plan (ORGANIZE-2.1), and SHALL state no `originalFilename`, and keep no record that states nothing else, once the item has its first name again.
 
 #### Scenario: renamed twice
 
@@ -1913,6 +1913,11 @@ WHILE an item has, through runs, another name than before the first of them, the
 
 - **WHEN** a run named `a.png`, which has no record and carries nothing, `海邊.png`, somebody copies it to `b.png` and renames it to `c.png`, and a plan gives `b.png` the rating 5
 - **THEN** the run is done, though the record with the first name could be that of either (RECORDS-25.4)
+
+#### Scenario: a record without a time that comes after the name
+
+- **WHEN** a library restricts `分級|限制級`, a run moved `匯入/a.png`, which has no record and carries nothing, to `旅行` as `海邊.png`, the cloud drive then brings a tag file of `匯入` whose record of `a.png` has this tag and states no time, as another program can write it, or keeps another version of the tag file of `旅行` with such a record of `海邊.png`, and the library is refreshed
+- **THEN** `旅行/海邊.png` has the tag, and its record the `originalFilename` `a.png`
 
 #### Scenario: a newer record without the name
 

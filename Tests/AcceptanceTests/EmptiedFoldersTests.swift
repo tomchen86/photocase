@@ -157,6 +157,50 @@ import Testing
         #expect(folder.has("大阪/a.png") && folder.has("匯入"))
     }
 
+    /// One photo that is elsewhere now is not two that are gone: the drive does not list the other.
+    @Test(arguments: ["a second run", "an undo", "a second undo"])
+    func ORGANIZE_10_1_countsAPhotoThatIsElsewhereForOneAlone(what: String) async throws {
+        let away = try TestFolder()
+        let isRun = what == "a second run"
+        let (copy, target) = isRun ? ("匯入/a 2.png", "大阪") : ("旅行/a 2.png", "旅行")
+        try folder.image("封面.png", width: 60)
+        try folder.image("匯入/a.png")
+        if isRun { try folder.image("匯入/c.png", .blue) }
+        try folder.copy("匯入/a.png", to: copy)
+        try await folder.refresh()
+        let run = try #require(try await folder.organize([["path": "匯入/a.png", "folder": target]]).run)
+        if what == "a second undo" { try await folder.refresh() }
+        try folder.move(copy, away: away)
+
+        if isRun {
+            let items = [["path": "匯入/c.png", "folder": "大阪"]]
+            #expect(try await folder.dryRun(items).removedFolders == [])
+            try await folder.organize(items, at: at("11:00"))
+            #expect(folder.has("大阪/a.png") && folder.has("大阪/c.png") && folder.has("匯入"))
+            return
+        }
+        for time in what == "an undo" ? ["11:00"] : ["11:00", "12:00"] {
+            #expect(try folder.undo(run.id, at: at(time)).left == [])
+            #expect(folder.has("匯入/a.png") && folder.has("旅行"), "\(time)")
+        }
+    }
+
+    /// The same where the drive stops listing the other only once the run has begun.
+    @Test func ORGANIZE_10_1_leavesAFolderWhoseFileGoesDuringTheRun() async throws {
+        let (folder, away) = (folder, try TestFolder())
+        try folder.image("匯入/a.png")
+        try folder.image("匯入/c.png", .blue)
+        try folder.copy("匯入/a.png", to: "匯入/a 2.png")
+        try await folder.refresh()
+        try folder.move("匯入/a.png", to: "存檔/a.png")
+        let drive = Meanwhile(before: { $0.moves("匯入/c.png") }) { try folder.move("匯入/a 2.png", away: away) }
+
+        try await folder.organize([["path": "匯入/c.png", "folder": "大阪"]], onStep: { drive.add($0) })
+
+        #expect(drive.happened)
+        #expect(folder.has("大阪/c.png") && folder.has("匯入"))
+    }
+
     /// The last photo list knows the photo by the name from before the first run.
     @Test func ORGANIZE_10_1_removesAFolderWhosePhotoAnEarlierRunRenamed() async throws {
         try folder.nameBy("{keywords}")

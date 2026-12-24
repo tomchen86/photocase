@@ -121,6 +121,32 @@ import Testing
         }
     }
 
+    /// A record that another program wrote, or a first record, states no time either, and is all that says that the photo
+    /// is private.
+    @Test(arguments: [true, false])
+    func RECORDS_40_1_takesTheRecordThatComesLater(isAnotherVersion: Bool) async throws {
+        let restricted: TagPath = "分級|限制級"
+        let drive = TestCloudDrive(folder)
+        try folder.nameBy("{keywords}")
+        try folder.setRules { $0.restrictedTags = [restricted] }
+        let size = try folder.image("匯入/a.png")
+        try await folder.organize([["path": "匯入/a.png", "folder": "旅行", "keywords": "海邊"]])
+        try #require(folder.originalFilename("旅行/海邊.png") == "a.png")
+        let name = isAnotherVersion ? "海邊.png" : "a.png"
+        let record = written(name, size: size, ["tags": [restricted.text]])
+        if isAnotherVersion {
+            drive.keep(jsonText(["records": [record]]), asVersion: "v1", of: "旅行/_photocase.json")
+        } else {
+            try folder.writeTagFile(in: "匯入", [record])
+        }
+
+        let items = try await folder.refresh(in: drive).list.items
+
+        #expect(items.map(\.photo.path) == ["旅行/海邊.png"])
+        #expect(items.map(\.record) == [.values(RecordValues(tags: [restricted]))])
+        #expect(folder.originalFilename("旅行/海邊.png") == "a.png")
+    }
+
     /// Which of the two gets the name from before is nothing that a person has to settle first.
     @Test func RECORDS_40_1_keepsNoPlanFromAPhotoWhoseCopyCouldHaveItsName() async throws {
         try folder.nameBy("{keywords}")
