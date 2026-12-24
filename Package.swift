@@ -21,7 +21,7 @@ let package = Package(
         .testTarget(
             name: "AcceptanceTests",
             dependencies: ["PhotocaseCore", "PhotocaseAppModel"],
-            // Small photo files that carry tags (RECORDS-28.2). How they were made: Fixtures/make.sh.
+            // Small photo files that carry tags (RECORDS-28.4). How they were made: Fixtures/make.sh.
             resources: [.copy("Fixtures")]
         ),
     ]

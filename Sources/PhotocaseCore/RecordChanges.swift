@@ -1,23 +1,5 @@
 import Foundation
 
-extension PhotoFolder {
-    /// Stage one edit in memory. No tag file can be written until all edits pass validation and the log
-    /// holds the whole change. A missing file can only be edited by following the tag list.
-    func edit(_ name: String, at time: Date, _ edit: (inout RecordValues) throws -> Void) throws -> LoggedRecord? {
-        let old = tags[name]?.record
-        let before = old?.values ?? RecordValues()
-        var after = before
-        try edit(&after)
-        try after.validate()
-        after.tags = after.tags.distinct
-        guard before != after else { return nil }
-        let size = sizes[name] ?? old?.size
-        let changed = time.following(old?.changed)
-        tags.put(Record(filename: name, size: size, values: after, changed: changed))
-        return LoggedRecord(photo: photo(name), size: size, changed: changed, before: before, after: after)
-    }
-}
-
 extension Library {
     /// Changes what is recorded for photos, as one change in the device's log. `edit` is given each photo's values
     /// as its record holds them at that moment, empty where it has no record, and changes them. Returns the change
@@ -35,20 +17,14 @@ extension Library {
         let distinct = photos.filter { seen.insert($0).inserted }
         guard !distinct.isEmpty else { return nil }
         for photo in distinct where !photo.isValid { throw RecordsError.notAPhoto(photo) }
-        let snapshot = try PhotoFolders(in: self, only: seen)
-        try snapshot.replay(RecordHistory(DeviceLogs(in: self)), only: seen, yielding: false)
+        // Which photo a file is can depend on any other file and record. The logs come first, as in an update.
+        let logs = try DeviceLogs(in: self)
+        var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
+        try records.folders.checkTagFiles(of: distinct)
 
-        var entries: [LoggedRecord] = []
-        for photo in distinct {
-            guard let folder = snapshot.folders[photo.folder], folder.sizes[photo.filename] != nil else {
-                throw RecordsError.notAPhoto(photo)
-            }
-            if let entry = try folder.edit(photo.filename, at: time, { try edit(photo, &$0) }) {
-                entries.append(entry)
-            }
-        }
+        let (changes, entries) = try records.edit(distinct, at: time, edit)
         let change = try log(entries, at: time)
-        try snapshot.writeChanges(in: self)
+        try records.write(changes, in: self)
         return change
     }
 
@@ -59,37 +35,39 @@ extension Library {
         // An undo is itself a new change: the line that it undoes stays as it is.
         guard device != nil else { throw RecordsError.noDevice }
         let logs = try DeviceLogs(in: self)
-        guard let original = logs.lines.first(where: { $0.id == id }) else {
+        guard let line = logs.lines.firstIndex(where: { $0.id == id }) else {
             throw RecordsError.noLoggedChange(id: id)
         }
-        // A newer record of one of these photos can wait in any folder.
-        let snapshot = try PhotoFolders(in: self)
-        for file in original.records.map({ TagFile.path(in: $0.photo.folder) }) where snapshot.unreadable.contains(file)
-        {
-            throw LibraryError.unreadable(file: file)
-        }
-        snapshot.replay(RecordHistory(logs), only: Set(original.records.map(\.photo)))
+        let original = logs.lines[line]
+        var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
+        try records.folders.checkTagFiles(of: original.records.map(\.photo))
 
         var left: [PhotoPath] = []
+        var changes = RecordChanges()
         var entries: [LoggedRecord] = []
         var tagChanges: [LoggedTagChange] = []
-        for entry in original.records {
-            let photo = entry.photo
-            guard let folder = snapshot.folders[photo.folder],
-                let size = folder.sizes[photo.filename], size == entry.size,
-                let current = folder.tags[photo.filename]?.record,
-                current.changed == entry.changed, current.values == entry.after
-            else {
-                left.append(photo)
+        for (entry, photo) in zip(original.records, records.which.stated.photos(ofEntriesIn: line)) {
+            guard records.place(of: photo) == entry.photo else {
+                left.append(entry.photo)
                 continue
             }
-            if let undo = try folder.edit(photo.filename, at: time, { $0 = entry.before }) {
-                entries.append(undo)
-                let (gone, back) = (TagSet(undo.before.tags), TagSet(undo.after.tags))
-                tagChanges += original.tagChanges.filter { back.contains($0.from) && gone.contains($0.to) }
-                    .map { LoggedTagChange(from: $0.to, to: $0.from) }
+            var own = records.changes(at: entry.photo)
+            if records.which.stated.file(at: entry.photo)?.stamp.size == entry.size,
+                let current = records.record(at: entry.photo, after: own)?.record,
+                current.changed == entry.changed, current.values == entry.after
+            {
+                if let undo = try records.edit(entry.photo, at: time, in: &own, { $0 = entry.before }) {
+                    entries.append(undo)
+                    let (gone, back) = (TagSet(undo.before.tags), TagSet(undo.after.tags))
+                    tagChanges += original.tagChanges.filter { back.contains($0.from) && gone.contains($0.to) }
+                        .map { LoggedTagChange(from: $0.to, to: $0.from) }
+                }
+            } else {
+                left.append(entry.photo)
             }
+            changes.add(own, ofPhotoAt: entry.photo)
         }
+        records.complete(&changes)
         let undo = try holding(Self.settingsFile) {
             let restricted = try restrict(
                 entries.flatMap(\.after.tags).distinct, givenBackSince: original, logs, at: time)
@@ -98,7 +76,7 @@ extension Library {
             if let settings = restricted?.settings { try write(settings) }
             return undo
         }
-        try snapshot.writeChanges(in: self)
+        try records.write(changes, in: self)
         return UndoReport(undo: undo, left: left)
     }
 

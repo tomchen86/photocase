@@ -2,27 +2,41 @@ import Foundation
 import PhotocaseCore
 import Testing
 
-/// The record of a copy whose file is gone waits for a file, and the photo has the size that it states. It is not the
-/// photo's, however much later it is, where the logs show that it is the copy's.
+/// The record of a copy whose file is gone waits for a file, and the photo has the size and the time that it states. It
+/// is not the photo's, however much later it is. Every record and every line of a log below states whose it is, as the
+/// core writes them.
 @Suite struct DeletedCopiesTests {
     let folder: TestFolder
     let photo: PhotoPath = "旅行/IMG_0001.jpg"
+    /// A copy that Finder makes keeps the time.
+    let shot = utc("2026-08-14T15:30:05.000Z")
 
     init() throws {
         folder = try TestFolder()
-        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: shot)
     }
 
-    /// An entry of a log line about a file of 1,200 bytes.
+    /// The identifier of the photo or the copy that was first written about at this place.
+    func identifier(_ first: PhotoPath) -> String {
+        first.path + "/1200/2026-08-14T15:30:05.000Z"
+    }
+
+    /// An entry of a log line about the photo or the copy, whose place was `first` when it was first written about.
     func entry(
-        _ file: PhotoPath, at time: Date, from before: [String: Any] = [:], to after: [String: Any]
+        _ file: PhotoPath, first: PhotoPath? = nil, at time: Date, from before: [String: Any] = [:],
+        to after: [String: Any]
     ) -> [String: Any] {
-        logged(file, size: 1200, changed: time, before: before, after: after)
+        logged(
+            file, size: 1200, modified: shot, changed: time, before: before, after: after,
+            photo: identifier(first ?? file), copies: 1)
     }
 
-    /// The one record in a tag file: that of the copy, a file that is gone.
-    func writeRecord(of copy: PhotoPath, changed: Date, _ values: [String: Any]) throws {
-        try folder.writeTagFile(in: copy.folder, [written(copy.filename, size: 1200, changed: changed, values)])
+    /// The one record in a tag file: that of a file that is gone.
+    func writeRecord(
+        of copy: PhotoPath, first: PhotoPath? = nil, changed: Date, _ values: [String: Any]
+    ) throws {
+        let whole = values.merging(["photo": identifier(first ?? copy), "modified": stamp(shot)]) { $1 }
+        try folder.writeTagFile(in: copy.folder, [written(copy.filename, size: 1200, changed: changed, whole)])
     }
 
     /// Brings the library up to date, and expects the photo to have the record that its own log gives it, and the
@@ -43,7 +57,7 @@ import Testing
 
     /// The copy had no record at first, or the photo and the copy had the same first record.
     @Test(arguments: ["旅行/IMG_0001 2.jpg", "備份/IMG_0001.jpg"], [[], ["地點|京都"]])
-    func RECORDS_18_2_keepsThePhotosRecordOverThatOfADeletedCopy(copy: String, first: [String]) throws {
+    func RECORDS_18_3_keepsThePhotosRecordOverThatOfADeletedCopy(copy: String, first: [String]) throws {
         let copy = PhotoPath(copy)
         let start: [String: Any] = first.isEmpty ? [:] : ["tags": first]
         let tagged: [String: Any] = ["tags": first + ["分級|限制級"]]
@@ -64,7 +78,7 @@ import Testing
     }
 
     /// The copy was renamed, and its record followed it, before it was deleted: the log has its first name.
-    @Test func RECORDS_18_2_keepsThePhotosRecordOverThatOfACopyThatWasRenamed() throws {
+    @Test func RECORDS_18_3_keepsThePhotosRecordOverThatOfACopyThatWasRenamed() throws {
         let own: [String: Any] = ["tags": ["分級|限制級"], "rating": 5]
         try folder.writeLog(
             macBook, [logLine(id: "m1", time: at("09:00"), [entry(photo, at: at("09:00"), to: own)])])
@@ -74,13 +88,14 @@ import Testing
                 logLine(
                     id: "p1", time: at("10:00"), [entry("旅行/IMG_0001 2.jpg", at: at("10:00"), to: ["rating": 1])])
             ])
-        try writeRecord(of: "旅行/清水寺.jpg", changed: at("10:00"), ["rating": 1])
+        try writeRecord(
+            of: "旅行/清水寺.jpg", first: "旅行/IMG_0001 2.jpg", changed: at("10:00"), ["rating": 1])
 
         try expectItsOwn(
             RecordValues(tags: ["分級|限制級"], rating: 5), changed: at("09:00"), copy: "旅行/清水寺.jpg")
     }
 
-    @Test func RECORDS_18_2_keepsThePhotosRecordOverThatOfACopyThatWasTaggedWithIt() throws {
+    @Test func RECORDS_18_3_keepsThePhotosRecordOverThatOfACopyThatWasTaggedWithIt() throws {
         let copy: PhotoPath = "備份/IMG_0001.jpg"
         let both: [String: Any] = ["tags": ["地點|京都"]]
         let copied: [String: Any] = ["tags": ["地點|京都"], "rating": 1]
@@ -101,7 +116,7 @@ import Testing
     }
 
     /// Both records have the same time, and not the same values.
-    @Test func RECORDS_18_2_keepsThePhotosRecordWhenOneChangeGaveBothTheirValues() throws {
+    @Test func RECORDS_18_3_keepsThePhotosRecordWhenOneChangeGaveBothTheirValues() throws {
         let copy: PhotoPath = "備份/IMG_0001.jpg"
         try folder.writeLog(
             macBook,
@@ -120,19 +135,28 @@ import Testing
         try expectItsOwn(RecordValues(tags: ["分級|限制級", "地點|京都"]), changed: at("09:00"), copy: copy)
     }
 
-    /// The logs do not say whether the tag of `清水寺.jpg` came from the photo or from its copy, so the photo takes it.
-    @Test func RECORDS_18_2_takesARecordThatAChangeToThePhotoCouldHaveLedTo() throws {
+    /// The photo and its copy had the same tag when one of the two was renamed to `清水寺.jpg`, and got another one. By
+    /// values and times alone, nobody could say which of them it was.
+    @Test(arguments: [true, false])
+    func RECORDS_18_3_tellsWhichOfThePhotoAndItsCopyWasRenamed(isThePhoto: Bool) throws {
+        let copy: PhotoPath = "備份/IMG_0001.jpg"
+        let renamed: PhotoPath = "旅行/清水寺.jpg"
+        let first = isThePhoto ? photo : copy
         let tagged: [String: Any] = ["tags": ["地點|京都"]]
         let newest: [String: Any] = ["tags": ["地點|京都", "分級|限制級"]]
         try folder.writeLog(
             macBook,
             [
                 logLine(id: "m1", time: at("09:00"), [entry(photo, at: at("09:00"), to: tagged)]),
-                logLine(id: "m2", time: at("09:10"), [entry("備份/IMG_0001.jpg", at: at("09:10"), to: tagged)]),
+                logLine(id: "m2", time: at("09:10"), [entry(copy, at: at("09:10"), to: tagged)]),
                 logLine(
-                    id: "m3", time: at("10:00"), [entry("旅行/清水寺.jpg", at: at("10:00"), from: tagged, to: newest)]),
+                    id: "m3", time: at("10:00"),
+                    [entry(renamed, first: first, at: at("10:00"), from: tagged, to: newest)]),
             ])
-        try writeRecord(of: "旅行/清水寺.jpg", changed: at("10:00"), newest)
+        try writeRecord(of: renamed, first: first, changed: at("10:00"), newest)
+        guard isThePhoto else {
+            return try expectItsOwn(RecordValues(tags: ["地點|京都"]), changed: at("09:00"), copy: renamed)
+        }
         var library = try folder.library(as: macBook)
 
         try library.bringUpToDate()
@@ -141,11 +165,12 @@ import Testing
         #expect(
             try library.record(of: photo)
                 == Record(filename: "IMG_0001.jpg", size: 1200, values: values, changed: at("10:00")))
+        #expect(folder.writtenRecords(in: "旅行").count == 1)
     }
 
     /// On one device, with no file lost. The change of 10:00 started from no values, and the one that cleared the photo
     /// led to it.
-    @Test func RECORDS_18_2_takesTheNewerRecordOfAFileThatWasClearedBeforeItWasRenamed() throws {
+    @Test func RECORDS_18_3_takesTheNewerRecordOfAFileThatWasClearedBeforeItWasRenamed() throws {
         let other: PhotoPath = "旅行/清水寺.jpg"
         var library = try folder.library(as: macBook)
         try library.set(photo, at: at("09:00")) { $0.tags = ["地點|京都"] }
@@ -165,7 +190,7 @@ import Testing
 
     /// Each applies the photo's own changes first (RECORDS-20.1, RECORDS-26.1), here without an update before it.
     @Test(arguments: [true, false])
-    func RECORDS_18_2_anUndoAndARenameStartFromThePhotosRecord(undo: Bool) throws {
+    func RECORDS_18_3_anUndoAndARenameStartFromThePhotosRecord(undo: Bool) throws {
         let tagged: [String: Any] = ["tags": ["分級|限制級"]]
         let rated: [String: Any] = ["tags": ["分級|限制級"], "rating": 5]
         let copy: PhotoPath = "備份/IMG_0001.jpg"

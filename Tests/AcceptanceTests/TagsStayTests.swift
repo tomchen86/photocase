@@ -1,0 +1,131 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// A tag that a photo has stays until a change takes it off, also where another device had not heard of the tag.
+@Suite struct TagsStayTests {
+    let folder: TestFolder
+    let photo: PhotoPath = "匯入/IMG_0001.jpg"
+    let restricted: TagPath = "分級|限制級"
+
+    init() throws {
+        folder = try TestFolder()
+        try folder.setTags(["分級|限制級", "地點|京都", "地點|奈良", "地點|大阪", "場景|夜景"])
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: utc("2026-08-14T15:30:05.000Z"))
+    }
+
+    /// Expects this of the one photo once the library is brought up to date, and once more after that.
+    func expect(
+        _ values: RecordValues, at photo: PhotoPath, _ time: Date? = nil,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        for _ in 1...2 {
+            try folder.bringUpToDate()
+            #expect(try folder.allValues() == [photo.path: values], sourceLocation: sourceLocation)
+            if let time {
+                #expect(
+                    folder.writtenRecord(photo)?["changed"] as? String == stamp(time), sourceLocation: sourceLocation)
+            }
+        }
+    }
+
+    /// No change gave the photo the tag. The first one about it states it in its `before`.
+    @Test func RECORDS_39_1_keepsATagFromBeforeTheFirstChange() throws {
+        let phone = try folder.copyOfLibrary()
+        try folder.writeTagFile(
+            in: "匯入", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["tags": ["分級|限制級"]])])
+        try folder.library().set(photo, at: at("10:00")) { $0.rating = 5 }
+        try phone.library(as: iPhone).set(photo, at: at("10:05")) { $0.title = "清水寺" }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+
+        try expect(RecordValues(tags: [restricted], title: "清水寺"), at: photo, at("10:05"))
+    }
+
+    @Test func RECORDS_39_1_takesATagOffOnceAPersonDoes() throws {
+        let phone = try folder.copyOfLibrary()
+        try phone.library(as: iPhone).set(photo, at: at("09:55")) { $0.tags = [restricted] }
+        try folder.library().set(photo, at: at("10:00")) { $0.rating = 5 }
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+        try expect(RecordValues(tags: [restricted], rating: 5), at: photo)
+
+        try folder.library().set(photo, at: at("11:00")) { $0.tags = [] }
+
+        try expect(RecordValues(rating: 5), at: photo, at("11:00"))
+        try folder.library().set(photo, at: at("12:00")) { $0.title = "夜景" }
+        try expect(RecordValues(title: "夜景", rating: 5), at: photo, at("12:00"))
+    }
+
+    /// By its own clock the undo is earlier than what it undoes. It still comes after that.
+    @Test func RECORDS_39_1_keepsATagThatAnUndoGaveBackByAClockThatIsBehind() throws {
+        let iPad = device("iPad", id: "33333333-3333-4333-8333-333333333333")
+        let tablet = try folder.copyOfLibrary()
+        try folder.library().set(photo, at: at("09:00")) { $0.tags = [restricted] }
+        let change = try #require(try folder.library().set(photo, at: at("10:00")) { $0.tags = [] })
+        try folder.undo(change.id, at: at("09:58"), as: iPhone)
+        try tablet.library(as: iPad).set(photo, at: at("10:05")) { $0.rating = 4 }
+
+        try folder.take(iPad, from: tablet, tagFilesIn: ["匯入"])
+
+        try expect(RecordValues(tags: [restricted], rating: 4), at: photo, at("10:05"))
+    }
+
+    /// The newest change knew of the tag, so that it is not there means that somebody took it out.
+    @Test func RECORDS_39_1_leavesATagOutThatSomebodyTookOutOfTheTagFile() throws {
+        try folder.library().set(photo, at: at("09:00")) { $0.tags = [restricted] }
+        try folder.library().set(photo, at: at("10:00")) { $0.rating = 5 }
+        var record = try #require(folder.writtenRecord(photo))
+        record["tags"] = [String]()
+
+        try folder.writeTagFile(in: "匯入", [record])
+
+        try expect(RecordValues(rating: 5), at: photo, at("10:00"))
+    }
+
+    /// The other device's change has the tag before and after. That does not give it to the photo again.
+    @Test func RECORDS_39_1_leavesATagOffThatAnotherDeviceOnlyPassesOn() throws {
+        try folder.library().set(photo, at: at("09:00")) { $0.tags = ["地點|京都", "場景|夜景"] }
+        let phone = try folder.copyOfLibrary()
+        try folder.library().set(photo, at: at("10:00")) { $0.tags = ["場景|夜景"] }
+        try phone.library(as: iPhone).set(photo, at: at("10:05")) { $0.rating = 4 }
+        try folder.library().set(photo, at: at("10:10")) { $0.title = "清水寺" }
+
+        try folder.take(iPhone, from: phone)
+
+        try expect(RecordValues(tags: ["場景|夜景"], title: "清水寺"), at: photo, at("10:10"))
+    }
+
+    /// Undoing the rating would otherwise take the tag off with it, since the device had not heard of it.
+    @Test func RECORDS_21_1_leavesARecordThatGotATagMeanwhile() throws {
+        let phone = try folder.copyOfLibrary()
+        try phone.library(as: iPhone).set(photo, at: at("09:55")) { $0.tags = [restricted] }
+        let change = try #require(try folder.library().set(photo, at: at("10:00")) { $0.rating = 5 })
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+
+        let report = try folder.undo(change.id, at: at("11:00"))
+
+        #expect(report.undo == nil)
+        #expect(report.left == [photo])
+        try expect(RecordValues(tags: [restricted], rating: 5), at: photo, at("10:00"))
+    }
+
+    @Test func RECORDS_39_1_keepsWhatTwoDevicesPutInThePlaceOfOneTag() throws {
+        try folder.library().set(photo, at: at("09:00")) { $0.tags = ["地點|京都"] }
+        let phone = try folder.copyOfLibrary()
+        try folder.library().set(photo, at: at("10:00")) { $0.tags = ["地點|奈良"] }
+        try folder.library().set(photo, at: at("10:01")) { $0.tags.append("場景|夜景") }
+        try phone.library(as: iPhone).set(photo, at: at("10:05")) { $0.tags = ["地點|大阪"] }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+
+        try expect(RecordValues(tags: ["地點|大阪", "地點|奈良", "場景|夜景"]), at: photo, at("10:05"))
+    }
+
+    @Test func RECORDS_39_1_takesANewerRecordThatWasWrittenByHandAsItIs() throws {
+        try folder.library().set(photo, at: at("09:00")) { $0.tags = ["地點|京都"] }
+        try folder.writeTagFile(
+            in: "匯入", [written("IMG_0001.jpg", size: 1200, changed: at("10:00"), ["rating": 3])])
+
+        try expect(RecordValues(rating: 3), at: photo, at("10:00"))
+    }
+}
