@@ -84,6 +84,8 @@ private struct Truth {
     var hadRestrictedTag = false
     /// The identifiers of its records at a refresh: those that they stated, or would have got.
     var identifiers: Set<String> = []
+    /// The sizes and times in them. With another one it is a new record, which the photo got when it did not have its own.
+    var stampsOfRecords: Set<FileStamp> = []
     var hadIdentifier = false
     /// Whether a refresh took it for another photo than the one that the last list had: it was changed and moved, had the
     /// record of another one, left a folder that listed nothing, or left its place to one like it.
@@ -753,6 +755,7 @@ private struct LibraryOfDevices {
             if let record = records[photo.place] {
                 let own = identifier(record) ?? PhotoIdentifier(place: photo.place, stamp: photo.stamp)
                 truth[number].identifiers.insert(own.text)
+                truth[number].stampsOfRecords.insert(own.stamp)
             }
             if let stated = identifier(records[photo.place]) {
                 truth[number].hadIdentifier = true
@@ -868,7 +871,11 @@ private struct LibraryOfDevices {
     /// Whether a photo had a record at a refresh, and a device does not have it now, or not the restricted tag of it.
     private func hasLostRecord(_ number: Int, on device: Int) -> Bool {
         guard truth[number].hadRecord else { return false }
-        if truth[number].wasAnother || truth[number].identifiers.count > 1 && isAlikeAnother(number) { return true }
+        if truth[number].wasAnother || truth[number].stampsOfRecords.count > 1
+            || truth[number].identifiers.count > 1 && isAlikeAnother(number)
+        {
+            return true
+        }
         guard let photo = devices[device].photos[number], listed(on: device).contains(photo),
             let record = records[photo.place]
         else { return true }
@@ -970,6 +977,10 @@ private struct LibraryOfDevices {
             }
             guard let stated = identifier(records[photo.place]) else { continue }
             if places.contains(where: { known[$0]?.isSame(stated) == true }) { return true }
+        }
+        let sameNow = here.values.filter { $0.stamp.isSame(as: last.stamp) && isPrivate($0.place) }
+        if !sameNow.isEmpty, sameNow.count >= list.hidden.values.filter({ $0.stamp.isSame(as: last.stamp) }).count {
+            return true
         }
         let alike = here.filter { truth[$0.key].alike == truth[number].alike }
         return alike.values.filter { isPrivate($0.place) }.count >= alike.keys.filter { list.hidden[$0] != nil }.count

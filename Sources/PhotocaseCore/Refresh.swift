@@ -249,7 +249,7 @@ extension StoredPhotoList {
                 },
                 items: items)
         }
-        unlisted = last?.kept(where: isUnlisted, without: files.origins)
+        unlisted = last?.kept(where: isUnlisted, without: files.origins.subtracting(known.keptWithFiles))
         away = known.away.isEmpty ? nil : known.away
         restricted = records.restricted.isEmpty ? nil : records.restricted.map(\.text).inOrder
     }

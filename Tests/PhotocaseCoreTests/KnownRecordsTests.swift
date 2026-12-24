@@ -165,6 +165,18 @@ import Testing
         #expect(unknown(list([place: old], [:], after: away)) == ["甲/a.jpg"])
     }
 
+    /// While a folder lists nothing, a photo that is like one in it and has the same name can move. Its record tells.
+    @Test func remembersAPhotoOfAFolderThatListsNothingWhereOneLikeItMoved() {
+        let (place, other, moved): (PhotoPath, PhotoPath, PhotoPath) = ("甲/a.jpg", "乙/c.jpg", "丙/a.jpg")
+        let found = list([place: old, other: old], [place: record([secret]), other: record([])])
+        let records = [moved: record([], photo: other)] as [PhotoPath: StoredRecord]
+        let away = list([moved: old], records, unlisted: "甲", after: found)
+        #expect(unknown(list([place: old, moved: old], records, after: away)) == ["甲/a.jpg"])
+        // Where the photo itself moved, the list has it only there.
+        let own = [moved: record([secret], photo: place)] as [PhotoPath: StoredRecord]
+        #expect(list([moved: old], own, unlisted: "甲", after: found).unlisted == nil)
+    }
+
     /// While a folder lists nothing, its photo does not become that of a record that waits in another one.
     @Test func leavesAPhotoOfAFolderThatListsNothingItsRecord() {
         let (place, waiting): (PhotoPath, PhotoPath) = ("甲/a.jpg", "乙/b.jpg")
