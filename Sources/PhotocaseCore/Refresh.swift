@@ -46,7 +46,7 @@ extension Library {
         }
         progress?(RefreshProgress(done: 0, total: items.count))
 
-        let upToDate: UpToDateReport
+        let upToDate: (report: UpToDateReport, settings: Settings)
         do {
             upToDate = try bringUpToDate(logs: logs, folders: folders, files: &files)
         } catch LibraryError.concurrentChange(let file) {
@@ -62,8 +62,8 @@ extension Library {
         let mains = try await read(items, files: &files, thumbnails: thumbnails, progress: progress)
 
         let tags = try tagFiles(of: files, asListed: folders)
-        try readRulesAgain(after: tags, since: logs)
-        let now = RecordsNow(tags: tags, reported: upToDate.notMoved, restricted: rules.restrictedTags)
+        try readRulesAgain(after: tags, since: logs, upToDate.settings)
+        let now = RecordsNow(tags: tags, reported: upToDate.report.notMoved, restricted: rules.restrictedTags)
         let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last)
         // Where a drive lists no photo yet, the cache may be all that there is of them (PHOTOLIST-36.1).
         if !items.isEmpty, list != last { try write(list) }
@@ -74,7 +74,7 @@ extension Library {
             thumbnails.clean(keeping: needed) { list.thumbnails(ofMainFiles: false) }
             await thumbnails.removeOtherVersions(of: needed)
         }
-        return RefreshReport(list: PhotoList(list), upToDate: upToDate)
+        return RefreshReport(list: PhotoList(list), upToDate: upToDate.report)
     }
 
     private func list(
@@ -129,16 +129,20 @@ extension Library {
     /// just read. What is damaged stays as it was. A file that is gone, or that the drive cannot fetch, ends the refresh,
     /// as at its start: it may be the only one that says that a tag in `tags` is restricted.
     ///
-    /// A tag that was restricted stays so unless a log says that it no longer is: the drive can have put older settings
-    /// here. A tag that a record still has, and that lines since `before` gave another name, is restricted while that
-    /// name is: the tag file of another device can come after its log.
-    private mutating func readRulesAgain(after tags: [String: TagFile], since before: DeviceLogs) throws {
-        let last = rules.restrictedTags
+    /// A tag that was restricted in `last`, the settings as the update left them, stays so unless a log says that it no
+    /// longer is: the drive can have put older settings here. A tag that a record still has, and that lines since `before`
+    /// gave another name, is restricted while that name is: the tag file of another device can come after its log.
+    private mutating func readRulesAgain(
+        after tags: [String: TagFile], since before: DeviceLogs, _ last: Settings
+    ) throws {
         if let now = try valueNow(in: Self.tagListFile, TagList.init) { tagList = now }
-        if let now = try valueNow(in: Self.settingsFile, Settings.init) { rules = now.rules }
-        rules.restrictedTags += last.without(rules.restrictedTags)
+        var now = try valueNow(in: Self.settingsFile, Settings.init) ?? last
         let logs = try before.current(in: self)
-        rules.restrictedTags = rules.restrictedTags(after: logs)
+        var last = last
+        last.apply(logs, afterRecordsOf: logs)
+        now.merge(last)
+        now.apply(logs)
+        rules = now.rules
 
         let since = logs.since(before)
         let (names, restricted) = (TagNames(since), TagSet(rules.restrictedTags))

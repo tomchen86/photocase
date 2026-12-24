@@ -52,7 +52,7 @@ struct TagNames {
 
     /// The names that are restricted beside these restricted tags (LIBRARY-32.1): from each name that is one of them,
     /// or inside one, to each that is not, in both directions, and on from there. A name that a person took off is left
-    /// out (LIBRARY-33.1).
+    /// out (LIBRARY-33.2).
     func restrictedBeside(_ restricted: [TagPath]) -> [TagPath] {
         var known = TagSet(restricted)
         var found: [TagPath] = []
@@ -71,9 +71,9 @@ struct TagNames {
         return found
     }
 
-    /// Whether a person took `name` off after a change put one of the two in the other's place, and left `other`
-    /// restricted (LIBRARY-33.1). This ends when a person takes `other` off too, or when a later change puts `name` in
-    /// its place. Of two changes at the same time, neither keeps a name off.
+    /// Whether a person took `name` off, itself and not only a category that holds it, after a change put one of the two
+    /// in the other's place, and left `other` restricted (LIBRARY-33.2). This ends when a person takes `other` off too,
+    /// or when a later change puts `name` in its place. Of two changes at the same time, neither keeps a name off.
     private func isOff(_ name: TagPath, beside other: TagPath) -> Bool {
         let key = name.key
         let changes = neighbors[other.key, default: []].filter { $0.tag.key == key }
@@ -82,7 +82,7 @@ struct TagNames {
         for restriction in restrictions where restriction.time > first {
             if restriction.tookOff(other) {
                 off = nil
-            } else if restriction.tookOff(name), restriction.added.covers(other) {
+            } else if restriction.removed.contains(name), restriction.tookOff(name), restriction.added.covers(other) {
                 off = restriction.time
             }
         }
@@ -90,11 +90,19 @@ struct TagNames {
         return !changes.contains { $0.tookThePlace && $0.time >= off }
     }
 
-    /// Those of `staying` that are, or hold, another name of a tag that is taken off, or of a tag inside a category
-    /// that is (LIBRARY-22.2).
+    /// The tags inside a category among `removed` that none of `staying` restricts, and of which one of these restricts
+    /// another name (LIBRARY-22.3). Another device can have put more tags there: those are not taken off.
+    func leaving(with removed: [TagPath], beside staying: [TagPath]) -> [TagPath] {
+        let (removed, staying) = (TagSet(removed), TagSet(staying))
+        return tags.filter { tag in
+            removed.holds(tag) && !staying.covers(tag)
+                && reached(from: tag) { _ in true }.contains(where: staying.covers)
+        }
+    }
+
+    /// Those of `staying` that are, or hold, another name of one of the tags that are taken off (LIBRARY-22.3).
     func naming(_ removed: [TagPath], among staying: [TagPath]) -> [TagPath] {
-        let removed = TagSet(removed)
-        let others = tags.filter(removed.covers).flatMap { reached(from: $0) { _ in true } }.distinct
+        let others = removed.flatMap { reached(from: $0) { _ in true } }.distinct
         return staying.filter { others.contains(where: TagSet([$0]).covers) }
     }
 

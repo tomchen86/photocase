@@ -64,7 +64,7 @@ public struct Library: Sendable {
     /// Changes, in the settings as they are now, the organizing rules in which `rules` differ from those that this
     /// library has, and writes nothing where they do not differ. Of the restricted tags it adds and takes off those in
     /// which the two differ. This library then has the rules that the settings hold. Where a device changes the
-    /// restricted tags, the change goes to its log first, with `time` as the time of the change (LIBRARY-22.2).
+    /// restricted tags, the change goes to its log first, with `time` as the time of the change (LIBRARY-22.3).
     public mutating func save(_ rules: OrganizingRules, at time: Date = Date()) throws {
         try save(rules, changedFrom: self.rules, at: time)
     }
@@ -72,26 +72,20 @@ public struct Library: Sendable {
     private mutating func save(_ rules: OrganizingRules, changedFrom old: OrganizingRules, at time: Date) throws {
         try holding(Self.settingsFile) {
             var settings = try Settings(in: self)
-            let file = settings.object
             try settings.change(from: old, to: rules)
-            let added = rules.restrictedTags.distinct.without(old.restrictedTags)
+            var added = rules.restrictedTags.distinct.without(old.restrictedTags)
             let removed = old.restrictedTags.distinct.without(rules.restrictedTags)
             if !added.isEmpty || !removed.isEmpty {
-                let logs = try device.map { _ in try DeviceLogs(in: self) }
-                let changed = logs.map { settings.nextChange(after: $0, at: time) }
-                let kept = settings.restrictedTags.without(removed)
-                settings.restrict(kept + added.without(kept), changed: changed)
-                if let logs, let changed {
-                    // Where a name of a tag is taken off, the log says which of its other names stay (LIBRARY-33.1).
-                    let staying = settings.restrictedTags + rules.restrictedTags + logs.restrictedTags.restricted
-                    let stated = TagNames(logs).naming(removed, among: staying.without(removed))
-                    let change = LoggedRestrictedTags(
-                        changed: changed, added: (added + stated).distinct, removed: removed)
-                    try log([], restrictions: change, at: time)
+                var logs = try device.map { _ in try DeviceLogs(in: self) }
+                if let known = logs {
+                    let change = settings.change(adding: added, takingOff: removed, in: rules, known, at: time)
+                    try log([], restrictions: change, at: time).map { logs?.append($0) }
+                    added = change.added
                 }
+                let kept = settings.restrictedTags.without(removed)
+                settings.restrict(kept + added.without(kept), after: logs)
             }
-            if settings.object != file { try write(settings) }
-            self.rules = settings.rules
+            try write(settings)
         }
     }
 
@@ -139,20 +133,19 @@ public struct Library: Sendable {
                     upToDate.complete(&recordChanges)
                     records = upToDate
                 }
-                // First the log, then what hides photos, and the records last (LIBRARY-26.1).
-                try holding(Self.settingsFile) {
-                    let logs = try logs.current(in: self)
-                    var settings = try Settings(in: self)
-                    let file = settings.object
-                    let restrictions = settings.follow(
-                        saved.following(made, restricted: restrictedTags(in: settings, logs)),
-                        finishing: unfinished, logs, at: device.map { _ in time })
-                    line = try log(
-                        followed.map(\.entry), tagChanges: followed.flatMap(\.tagChanges).distinct,
-                        restrictions: restrictions, at: time)
-                    if let line { for (change, moves) in made { change.didLog(line, moves: moves) } }
-                    if settings.object != file { try write(settings) }
-                    rules = settings.rules
+                // What a save that was cut off logged is restricted too, unless a later change took it off, and is not
+                // logged again.
+                let logged = unfinished.compactMap(\.restrictedTags).flatMap(\.added)
+                let paths = made.flatMap(\.moves).compactMap(\.to).map(TagPath.init(names:))
+                line = try logAndRestrict(
+                    followed.map(\.entry), tagChanges: followed.flatMap(\.tagChanges).distinct, at: time,
+                    before: recordChanges.tags + paths + logged, after: logs
+                ) { settings, logs, restricted in
+                    let logged = logged.filter(TagSet(logs.restrictedTags.restricted).contains)
+                    let paths = saved.following(made, restricted: restricted)
+                    return (paths.old.without(settings.restrictedTags + logged) + paths.new.without(logged)).distinct
+                } didLog: { line in
+                    for (change, moves) in made { change.didLog(line, moves: moves) }
                 }
             } else {
                 try addRestrictedTagsOfSettings()
@@ -211,7 +204,7 @@ public struct Library: Sendable {
     }
 
     /// Adds the template's categories and tags that the library's tag list lacks, and replaces the organizing rules only
-    /// when `replacingRules` is true. A restricted tag that this library does not know yet stays (LIBRARY-27.1). Writes
+    /// when `replacingRules` is true. A restricted tag that this library does not know yet stays (LIBRARY-27.2). Writes
     /// what it changed.
     public mutating func apply(_ template: Template, replacingRules: Bool) throws {
         try holding(Self.tagListFile) {
@@ -222,9 +215,10 @@ public struct Library: Sendable {
                 try holding(Self.settingsFile) {
                     // Each rule becomes the template's, also one that only the file has different. A tag that it
                     // restricts is added, also where this library has it, when the settings lack it or a log ended it.
-                    var old = try Settings(in: self).rules
-                    let ended = try device.map { _ in try DeviceLogs(in: self).restrictedTags.ended } ?? []
-                    let missing = template.rules.restrictedTags.without(old.restrictedTags.without(ended))
+                    let settings = try Settings(in: self)
+                    let ended = try device.map { _ in settings.ended(by: try DeviceLogs(in: self)) } ?? []
+                    let missing = template.rules.restrictedTags.without(settings.restrictedTags.without(ended))
+                    var old = settings.rules
                     old.restrictedTags = rules.restrictedTags.without(missing)
                     try save(template.rules, changedFrom: old, at: Date())
                 }

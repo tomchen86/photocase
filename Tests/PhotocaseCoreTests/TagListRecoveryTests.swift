@@ -72,7 +72,7 @@ import Testing
         _ = try setup()
         let settings = folder.appendingPathComponent("_photocase/settings.json")
         let late = try String(contentsOf: settings, encoding: .utf8)
-            .replacingOccurrences(of: #""人物|乙""#, with: #""人物|乙", "人物|甲""#)
+            .replacing(#""人物|乙""#, with: #""人物|乙", "人物|甲""#, maxReplacements: 1)
         let drive = LateSettings(file: settings, contents: Data(late.utf8))
         var library = try Library.open(folder, as: nil, cloudDrive: drive)
 
@@ -140,7 +140,8 @@ import Testing
 
         #expect(try library.loggedChanges().count == count + 1)
         #expect(library.tagList.tags == ["人物|丙", "人物|甲"])
-        #expect(try Library.open(folder).rules.restrictedTags == ["人物|乙", "人物|甲"])
+        // 人物|丙 took the place of 人物|甲, which is restricted now.
+        #expect(try Library.open(folder).rules.restrictedTags == ["人物|乙", "人物|甲", "人物|丙"])
         #expect(try library.record(of: first)?.values.tags == ["人物|丙"])
         #expect(try library.record(of: second)?.values.tags == ["人物|甲"])
     }
