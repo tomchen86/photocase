@@ -60,6 +60,11 @@ IF the folder of a library is not there, or settings or a tag list that an open 
 - **THEN** the refresh fails and names what is missing, and there is no `_photocase` in the folder, or no folder at the old place
 - **AND** where it goes once the items are found, no photo has a record
 
+#### Scenario: moved away during a change
+
+- **WHEN** `a.png` is given the rating 5, and `_photocase` is moved away once the core has read the record and before it writes
+- **THEN** the core refuses and names what is missing, there is no `_photocase` in the folder, and the record is as it was
+
 #### Scenario: moved away while the library is watched
 
 - **WHEN** a library is watched that has a restricted tag, another program moves `_photocase` away, and later back

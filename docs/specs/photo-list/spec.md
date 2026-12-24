@@ -20,6 +20,12 @@ The cache is the folder `_photocase/cache`. A file is unchanged when it has the 
 
 What the core knows of a file is what refreshes have recorded of it, on whichever device: its facts (PHOTOLIST-2.1 to PHOTOLIST-5.1, and how a video is coded) or that it is damaged, its thumbnail or that none can be made, and that it carries nothing for a first record (RECORDS-28.2). It can know one of these and not another: of a raw that came with its JPEG, it knows only the last. The core knows them for as long as the file is unchanged. Where none can be made because the system cannot decode the codec, that is, like the support of a format, the answer of the device that asks. The core tells it by how the video is coded, without reading the file again.
 
+The core also knows the record that a refresh, this one included, last found for a file, whether the file has changed since or not, for as long as the photo list names the file, or keeps what the core knows of it (PHOTOLIST-36.1). That record is lost when the core does not find it any more once the library is up to date:
+
+- A file that is gone from its path is the same file as one that appeared at another path with its size and its modification time, whatever the name is there.
+- The core finds the record where a tag file that it can read has one for the file, under the name that the file has, or still under the one that it had. The record may have changed.
+- A record that states no time (RECORDS-2.1), and lacks a tag which the known one had and which was restricted at a refresh since, is not that record. A first record (RECORDS-28.2) can be such a one.
+
 Watching is asked for by the app. Opening a library does not start it.
 
 ## Requirements
@@ -147,7 +153,7 @@ WHERE an item's file states coordinates, the core SHALL record the latitude and 
 
 ### Requirement: PHOTOLIST-6.2 An item has what its record holds
 
-The core SHALL give each item the tags, title, description, rating, and source of its main file's record, as the tag file holds it when the core makes the list, or, where the tag file or the record in it has gone since the refresh listed the photo, as the refresh had it once the library was up to date, SHALL do the same with the tags of the item's other files (PHOTOLIST-34.1), SHALL say so where the main file has no record, and SHALL say that the record is not known where the folder's tag file cannot be read, and where the main file has no record and an `.xmp` file that its first record would come from (RECORDS-29.1) is not downloaded or cannot be read, or one of these two files has changed since the refresh listed them, unless the core knows that the `.xmp` file carries nothing (Purpose).
+The core SHALL give each item the tags, title, description, rating, and source of its main file's record, as the tag file holds it when the core makes the list, or, where the tag file or the record in it has gone since the refresh listed the photo, as the refresh had it once the library was up to date, SHALL do the same with the tags of the item's other files (PHOTOLIST-34.1), SHALL say so where the main file has no record, and SHALL say that the record is not known where the folder's tag file cannot be read, where a record is lost (PHOTOLIST-37.1), and where the main file has no record and an `.xmp` file that its first record would come from (RECORDS-29.1) is not downloaded or cannot be read, or one of these two files has changed since the refresh listed them, unless the core knows that the `.xmp` file carries nothing (Purpose).
 
 #### Scenario: a record, and none
 
@@ -201,6 +207,7 @@ The core SHALL give each item the tags, title, description, rating, and source o
 
 - **WHEN** `a.png` has no record, `a.xmp` beside it carries the tag `分級|限制級`, and once a refresh has found the items, another program replaces `a.xmp` by one that also carries the rating 3, or `a.png` by a photo of another size
 - **THEN** in the list of that refresh the record of `a.png` is not known, and in that of the next one it has the tag
+- **AND** it is the same where `a.xmp` carried nothing, and another program puts the tag in it only once the items of that refresh are done
 
 ### Requirement: PHOTOLIST-7.1 Files whose names differ only in the extension are one item
 
@@ -694,9 +701,9 @@ WHEN a library is refreshed, nothing changed since the last refresh, and this de
 - **WHEN** a library with photos, a video, a file that is not downloaded, and a damaged file is refreshed, and is opened as another device and refreshed again
 - **THEN** no file of the cache was written or replaced, and none was added
 
-### Requirement: PHOTOLIST-26.1 A refresh brings the library up to date first
+### Requirement: PHOTOLIST-26.2 A refresh brings the library up to date first
 
-WHEN asked to refresh a library, the core SHALL bring it up to date (`docs/specs/records/spec.md`, Purpose) before it builds the list, and SHALL report what that step reports.
+WHEN asked to refresh a library, the core SHALL bring it up to date (`docs/specs/records/spec.md`, Purpose) before it builds the list, and SHALL report what that step reports, except that PHOTOLIST-36.1 says when it fails before that.
 
 #### Scenario: a change that only a log holds, a renamed photo, and a first record
 
@@ -744,7 +751,7 @@ The core SHALL report the folders that hold an item at any depth as a tree under
 
 ### Requirement: PHOTOLIST-29.1 A refresh says how far it is
 
-WHILE a refresh runs, the core SHALL report how many items there are and how many are done, once the items are found, before it brings the library up to date (PHOTOLIST-26.1), and after each item.
+WHILE a refresh runs, the core SHALL report how many items there are and how many are done, once the items are found, before it brings the library up to date (PHOTOLIST-26.2), and after each item.
 
 #### Scenario: three items
 
@@ -917,7 +924,7 @@ WHEN a refresh finds no item in the library, or finds a folder that lists nothin
 |---|---|---|
 | no item, and the last photo list has one | fails, says that it found no photo, and writes nothing in the library | stays as it is |
 | no item, and there is no last photo list, or one without an item | gives a list without items | stays as it is |
-| an item, and a folder that lists nothing | gives the items that it found | keeps what the core knows of the files that the folder had and that are at no other path now, with their thumbnails, until the folder lists something or is gone |
+| an item, and a folder that lists nothing | gives the items that it found | keeps what the core knows of the files that the folder had and that are at no other path now, with their thumbnails and their records (PHOTOLIST-37.1), until the folder lists something or is gone |
 
 #### Scenario: a drive that does not list the photos
 
@@ -961,3 +968,53 @@ WHEN a refresh finds no item in the library, or finds a folder that lists nothin
 - **THEN** the items are `a.png` and `京都/b.png`, each with the thumbnail it had, no photo was read, and the only other thumbnail is that of `旅行/c.png`
 - **AND** once `旅行` is removed, a refresh leaves the thumbnails of the two items alone
 - **AND** where `b.png` is moved back to `旅行` instead, a refresh gives the item `旅行/b.png` its thumbnail without reading it, and the thumbnail of `旅行/c.png` goes
+
+### Requirement: PHOTOLIST-37.1 A lost record is not known
+
+IF the record of an item's main file, or one with tags of another file that the item has or had (PHOTOLIST-34.1), is lost (Purpose), THEN the core SHALL say that the item's record is not known, in the list of this refresh and of each later one, until it finds that record again, the main file's record states a later time than it did then, or the photo list is built anew (PHOTOLIST-15.1).
+
+#### Scenario: a tag file that is gone
+
+- **WHEN** a library restricts `分級|限制級`, `旅行/a.png` and the raw `旅行/b.CR2`, which is beside `旅行/b.jpg`, have this tag, which only the tag file says, the library is refreshed, `旅行/_photocase.json` is removed, and the library is refreshed twice
+- **THEN** each time the records of `旅行/a.png` and `旅行/b.jpg` are not known, so that both are left out while restricted items are hidden (SEARCH-16.1), also in the list that whoever opens the library is given, and there is no new tag file
+- **AND** once the tag file is back, a refresh gives both items the tag
+- **AND** where the photo list is deleted instead, a refresh says that they have no record
+- **AND** it is the same where the tag file held `{"records": [` at one more refresh before it was removed
+
+#### Scenario: a photo that carries tags of its own
+
+- **WHEN** the same happens to `旅行/c.jpg`, which carries tags, and whose record has them and `分級|限制級`, and the library is brought up to date before it is refreshed, or not
+- **THEN** each time its record is not known, though the tag file is there again with a first record
+- **AND** it stays so where the library restricts no tag at one refresh, and `分級|限制級` again at the next
+- **AND** once a person gives the photo the rating 5, a refresh gives the item the tags that it carries, and this rating
+
+#### Scenario: another program edits a record that states no time
+
+- **WHEN** the record of `a.png` states no time and has the tag `地點|大阪`, the library is refreshed, another program writes `地點|京都` in the place of that tag, and the library is refreshed
+- **THEN** the item has the one tag `地點|京都`
+
+#### Scenario: a photo that is moved, renamed, or edited while its tag file goes
+
+- **WHEN** a library restricts `分級|限制級`, `旅行/a.png` has this tag, which only the tag file says, the library is refreshed, and `a.png` is moved to `京都` and `旅行` removed with its tag file, or `旅行/_photocase.json` is removed and `a.png` is renamed to `b.png`, or replaced by a photo of another size
+- **THEN** at each of the next two refreshes the record of that photo is not known
+
+#### Scenario: a raw that is no longer beside its JPEG
+
+- **WHEN** a library is refreshed in which `旅行/b.jpg` has the rating 3, which the log has too, and the raw `旅行/b.CR2` beside it has the tag `分級|限制級`, which only the tag file says, the raw is moved to `京都`, or is removed, and the library is refreshed
+- **THEN** `旅行/b.jpg` has the rating 3 and no tag of other files, and `京都/b.CR2` has the tag
+- **AND** where `旅行/_photocase.json` is removed together with the raw, the record of `旅行/b.jpg` is not known at the next two refreshes, though the log gives it back, and is known again once a person gives the photo the rating 4
+
+#### Scenario: a new photo in the place of one that was moved
+
+- **WHEN** a library is refreshed in which `a.png` has the tag `分級|限制級`, the photo is moved to `旅行`, the library is brought up to date, a photo of another size comes to `a.png`, and the library is refreshed
+- **THEN** `旅行/a.png` has the tag, and `a.png` has no record
+
+#### Scenario: a folder that lists its photos before its tag file
+
+- **WHEN** a library holds `封面.png` and `旅行/a.png`, whose record only the tag file has, is refreshed, `旅行` lists nothing and the library is refreshed, and `旅行` then lists the photo and not its tag file
+- **THEN** a refresh says that the record of `旅行/a.png` is not known
+
+#### Scenario: a tag file that goes while the library is brought up to date
+
+- **WHEN** a library that was never refreshed holds `旅行/a.png`, whose record has the tag `分級|限制級`, which only the tag file says, and `旅行/b.png`, to which the `iPhone`'s log gives the rating 4, and `旅行/_photocase.json` is removed once a refresh has found the items
+- **THEN** in the list of that refresh the record of `旅行/a.png` is not known, and `旅行/b.png` has the rating 4

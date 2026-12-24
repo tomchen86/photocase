@@ -36,7 +36,8 @@ import Testing
     }
 
     @Test(arguments: [
-        "photoslibrary", "photolibrary", "aplibrary", "lrlibrary", "lrdata", "cocatalog", "imovielibrary", "fcpbundle",
+        "photoslibrary", "photolibrary", "migratedphotolibrary", "aplibrary", "migratedaplibrary", "lrlibrary",
+        "lrdata", "cocatalog", "imovielibrary", "fcpbundle",
     ])
     func RECORDS_44_1_knowsEachOfTheEndings(ending: String) async throws {
         try folder.image("a.png")

@@ -320,7 +320,7 @@ IF a change gives a rating below 0 or above 5, gives a tag whose path has a name
 
 ### Requirement: RECORDS-44.1 A package is neither a folder nor a photo
 
-WHERE a library holds a package, which is a folder that the system of the device that asks shows as one file, as it does a library of Photos, or, whatever the system says of it, one whose name ends, in any case, in `.photoslibrary`, `.photolibrary`, `.aplibrary`, `.lrlibrary`, `.lrdata`, `.cocatalog`, `.imovielibrary`, or `.fcpbundle`, the core SHALL take it for neither a folder nor a photo of the library, SHALL read and write nothing inside it, and SHALL apply a change in a log that names a photo inside it (RECORDS-18.2) to the other photos alone.
+WHERE a library holds a package, which is a folder that the system of the device that asks shows as one file, as it does a library of Photos, or, whatever the system says of it, one whose name ends, in any case, in `.photoslibrary`, `.photolibrary`, `.migratedphotolibrary`, `.aplibrary`, `.migratedaplibrary`, `.lrlibrary`, `.lrdata`, `.cocatalog`, `.imovielibrary`, or `.fcpbundle`, the core SHALL take it for neither a folder nor a photo of the library, SHALL read and write nothing inside it, and SHALL apply a change in a log that names a photo inside it (RECORDS-18.2) to the other photos alone.
 
 #### Scenario: packages beside folders
 
@@ -329,7 +329,7 @@ WHERE a library holds a package, which is a folder that the system of the device
 
 #### Scenario: each of the endings
 
-- **WHEN** a library holds `a.png` and, for each of the eight endings, a photo in `一<ending>`, one in `旅行/二<ending>` with the ending in capital letters, and one in a folder whose name is the ending without its `.`, and is refreshed
+- **WHEN** a library holds `a.png` and, for each of the ten endings, a photo in `一<ending>`, one in `旅行/二<ending>` with the ending in capital letters, and one in a folder whose name is the ending without its `.`, and is refreshed
 - **THEN** the items are `a.png` and the photo in the folder without the `.`, and no other
 
 #### Scenario: a record inside a package

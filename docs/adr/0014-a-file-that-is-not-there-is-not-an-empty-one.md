@@ -14,15 +14,15 @@ The system does not say which of the two it is. A folder that lists nothing give
 ## Decision
 
 - **Where the core cannot tell a file that is gone from one that says nothing, it keeps what it had, writes nothing, and says so.**
-- **What tells the two apart is what the core knew before**: that the open library had settings or a tag list, that the last photo list had photos, that a refresh had a record in its hands. Without that, a missing file is an empty one, as for any new folder.
+- **What tells the two apart is what the core knew before**: that the open library had settings or a tag list, that the last photo list had photos, that this list or a refresh had a record. Without that, a missing file is an empty one, as for any new folder.
 - **The settings and the tag list count one by one.** The settings alone can hold the only word on what is private.
 - **A person who did delete something has a way out that needs no command**: open the folder again, put a photo into it, or delete the cache.
-- **A record is not known, instead of missing, where a file that could hold it is there and cannot be read**, an `.xmp` file beside a photo included. A photo whose record is not known stays hidden while private photos are hidden.
+- **A record is not known, instead of missing, where a file that could hold it is there and cannot be read**, an `.xmp` file beside a photo included, **and where the core knew it and it is in no tag file any more.** A photo whose record is not known stays hidden while private photos are hidden.
 - **A photo that is itself not downloaded, and has no record, is not one of these.** Hidden, no new photo would show on a phone.
 
 ## Consequences
 
 - A person who deletes the settings or every photo of a library that is open sees an error until they do one of the above.
 - A folder that lists some of its files and not the others looks like one from which the others were deleted. The core takes it so: records are never removed (ADR-0009), and what the cache loses is made again.
-- A tag file that is gone when a refresh begins counts as deleted. The logs give back what the app and the tool recorded, and a photo's own file its first record. What only the tag file held is missing until the file is back.
+- A tag file that is gone is made again from what the photos carry, and from the logs, for each photo that still has the folder, the name, and the size that it had when it was changed. Any other record that the last photo list had is lost, and so is one in whose place the photo gives a first record without the restricted tag. The list goes on to say that it is not known, on every device, until the file is back, since a private photo that shows has been seen, and a hidden one comes back. A person who deleted the tag file gives the photo a tag, or deletes the cache.
 - A library that is opened before any of its own files has arrived looks like a folder that never was one. Only a person can tell, so the app asks before it makes a library there.

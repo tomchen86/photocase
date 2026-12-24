@@ -18,6 +18,8 @@ import Testing
     @Test(arguments: LibraryRequest.allCases)
     func LIBRARY_35_1_refusesWithoutTheLibrarysOwnFolder(request: LibraryRequest) async throws {
         var held = try await HeldLibrary.make(in: folder)
+        // Opened with its files, and nothing done since.
+        held.library = try folder.library()
         try folder.move("_photocase", away: elsewhere)
         try elsewhere.writeLog(iPhone, [HeldLibrary.iPhoneLog])
         let (contents, files) = (folder.contents, folder.allFiles)
@@ -65,6 +67,25 @@ import Testing
         #expect(!folder.has(""))
         #expect(elsewhere.allFiles == files)
         held.expectWhatItHad()
+    }
+
+    // MARK: - Moved away during a change
+
+    @Test func LIBRARY_35_1_makesNothingAnewWhereItGoesDuringAChange() async throws {
+        let held = try await HeldLibrary.make(in: folder)
+        let files = folder.allFiles
+
+        let error = #expect(throws: (any Error).self) {
+            try held.library.change(["a.png"], at: at("10:00")) { _, values in
+                values.rating = 5
+                try folder.move("_photocase", away: elsewhere)
+            }
+        }
+
+        expectMissing(error, settingsFile, tagListFile)
+        #expect(!folder.has("_photocase"))
+        try elsewhere.move("_photocase", away: folder)
+        #expect(folder.allFiles == files)
     }
 
     // MARK: - Moved away during a refresh

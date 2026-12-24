@@ -78,6 +78,200 @@ import Testing
         #expect(next["b.png"]?.record == .values(RecordValues()))
     }
 
+    /// The update found nothing in the file. Before the list is made, another program saves tags in it.
+    @Test func PHOTOLIST_6_2_doesNotKnowTheRecordWhereAnXMPFileIsSavedAfterTheUpdate() async throws {
+        let outside = try TestFolder()
+        try outside.write(lightroomXMP(Carried(hierarchical: ["分級|限制級"])), to: "a.xmp")
+        try folder.image("a.png")
+        try folder.write(exiftoolXMP(Carried()), to: "a.xmp")
+        var library = try folder.library()
+
+        let list = try await library.refresh { [url = folder.url, other = outside.url] step in
+            guard step.done == step.total else { return }
+            do { try otherProgram(in: url, #"cp "$1/a.xmp" ."#, [other.path]) } catch { Issue.record(error) }
+        }.list
+
+        #expect(list["a.png"]?.record == .unreadable)
+        let next = try await folder.refresh().list["a.png"]
+        #expect(next?.record == .values(RecordValues(tags: [Self.restricted])))
+    }
+
+    // MARK: - Records that are gone when a refresh begins
+
+    /// A library in which only the tag file says that `旅行/a.png`, or what is given, is restricted.
+    func makeLibraryWithARecordInItsTagFileAlone(_ sizes: [String: Int]? = nil, tags: [TagPath] = []) throws -> Library
+    {
+        try folder.image("封面.png")
+        let sizes = try sizes ?? ["a.png": folder.image("旅行/a.png", .blue)]
+        let values = ["tags": (tags + [Self.restricted]).map(\.text)]
+        try folder.writeTagFile(
+            in: "旅行", sizes.map { name, size in written(name, size: size, changed: at("08:00"), values) })
+        var library = try folder.library()
+        try library.restrict([Self.restricted], at: at("08:00"))
+        return library
+    }
+
+    @Test(arguments: [false, true])
+    func PHOTOLIST_37_1_doesNotKnowARecordWhoseTagFileIsGone(couldNotBeReadBefore: Bool) async throws {
+        let elsewhere = try TestFolder()
+        try folder.image("旅行/b.jpg")
+        var library = try makeLibraryWithARecordInItsTagFileAlone([
+            "a.png": folder.image("旅行/a.png", .blue), "b.CR2": folder.fixture("plain.jpg", to: "旅行/b.CR2"),
+        ])
+        try await library.refresh()
+        try folder.move("旅行/_photocase.json", away: elsewhere)
+        if couldNotBeReadBefore {
+            try folder.write(#"{"records": ["#, to: "旅行/_photocase.json")
+            #expect(shown(try await library.refresh().list) == ["封面.png"])
+            try folder.remove("旅行/_photocase.json")
+        }
+
+        for _ in 1...2 {
+            let list = try await library.refresh().list
+            #expect(list["旅行/a.png"]?.record == .unreadable)
+            #expect(list["旅行/b.jpg"]?.record == .unreadable)
+            #expect(shown(list) == ["封面.png"])
+            #expect(try folder.library().photoList() == list)
+            #expect(!folder.has("旅行/_photocase.json"))
+        }
+
+        try elsewhere.move("旅行/_photocase.json", away: folder)
+        let list = try await library.refresh().list
+        #expect(list["旅行/a.png"]?.record == .values(RecordValues(tags: [Self.restricted])))
+        #expect(list["旅行/b.jpg"]?.record == ItemRecord.none)
+        #expect(list["旅行/b.jpg"]?.otherTags == [Self.restricted])
+
+        try folder.remove("旅行/_photocase.json")
+        try folder.remove(try folder.photoListFile())
+        #expect(try await library.refresh().list.items.map(\.record) == [.none, .none, .none])
+    }
+
+    /// What the photo carries is not what its record held, whoever records it: an update by itself, or the refresh.
+    @Test(arguments: [true, false])
+    func PHOTOLIST_37_1_takesNoFirstRecordForOneThatIsGone(isUpToDate: Bool) async throws {
+        let size = try folder.fixture("tagged.jpg", to: "旅行/c.jpg")
+        var library = try makeLibraryWithARecordInItsTagFileAlone(["c.jpg": size], tags: carriedByTaggedFiles.tags)
+        try await library.refresh()
+        try folder.remove("旅行/_photocase.json")
+        if isUpToDate { try library.bringUpToDate() }
+
+        for _ in 1...2 {
+            #expect(try await library.refresh().list["旅行/c.jpg"]?.record == .unreadable)
+        }
+        for (tags, time) in [([], at("09:00")), ([Self.restricted], at("09:30"))] {
+            try library.restrict(tags, at: time)
+            #expect(try await library.refresh().list["旅行/c.jpg"]?.record == .unreadable)
+        }
+
+        try library.set("旅行/c.jpg", at: at("10:00")) { $0.rating = 5 }
+        var values = carriedByTaggedFiles
+        values.rating = 5
+        #expect(try await library.refresh().list["旅行/c.jpg"]?.record == .values(values))
+    }
+
+    @Test func PHOTOLIST_37_1_believesAnotherProgramThatStatesNoTime() async throws {
+        let size = try folder.image("a.png")
+        var library = try folder.library()
+        try library.restrict([Self.restricted], at: at("08:00"))
+        for tag in ["地點|大阪", "地點|京都"] {
+            try folder.writeTagFile([["filename": "a.png", "size": size, "tags": [tag]]])
+            let list = try await library.refresh().list
+            #expect(list["a.png"]?.record == .values(RecordValues(tags: [TagPath(tag)])))
+        }
+    }
+
+    @Test(arguments: ["京都/a.png", "旅行/b.png", "旅行/a.png"])
+    func PHOTOLIST_37_1_doesNotKnowTheRecordOfAPhotoThatGoesOnWithoutIt(place: String) async throws {
+        var library = try makeLibraryWithARecordInItsTagFileAlone()
+        try await library.refresh()
+        if place == "旅行/a.png" {
+            try folder.image(place, .blue, bytes: 20_000)
+        } else {
+            try folder.move("旅行/a.png", to: place)
+        }
+        try folder.remove(place == "京都/a.png" ? "旅行" : "旅行/_photocase.json")
+
+        for _ in 1...2 {
+            #expect(try await library.refresh().list[place]?.record == .unreadable)
+        }
+    }
+
+    @Test(arguments: ["moved", "removed", "removed with the tag file"])
+    func PHOTOLIST_37_1_looksForTheRecordOfARawThatIsNoLongerBesideItsJPEG(raw: String) async throws {
+        try folder.image("旅行/b.jpg")
+        var library = try makeLibraryWithARecordInItsTagFileAlone([
+            "b.CR2": folder.fixture("plain.jpg", to: "旅行/b.CR2")
+        ])
+        try library.set("旅行/b.jpg", at: at("08:30")) { $0.rating = 3 }
+        try await library.refresh()
+        if raw == "moved" {
+            try folder.move("旅行/b.CR2", to: "京都/b.CR2")
+        } else {
+            try folder.remove("旅行/b.CR2")
+        }
+
+        guard raw == "removed with the tag file" else {
+            let list = try await library.refresh().list
+            #expect(list["旅行/b.jpg"]?.record == .values(RecordValues(rating: 3)))
+            #expect(list["旅行/b.jpg"]?.otherTags == [])
+            #expect(
+                list["京都/b.CR2"]?.record == (raw == "moved" ? .values(RecordValues(tags: [Self.restricted])) : nil))
+            return
+        }
+        try folder.remove("旅行/_photocase.json")
+        for _ in 1...2 {
+            #expect(try await library.refresh().list["旅行/b.jpg"]?.record == .unreadable)
+        }
+        #expect(try library.values(of: "旅行/b.jpg") == RecordValues(rating: 3))
+        try library.set("旅行/b.jpg", at: at("10:00")) { $0.rating = 4 }
+        #expect(try await library.refresh().list["旅行/b.jpg"]?.record == .values(RecordValues(rating: 4)))
+    }
+
+    @Test func PHOTOLIST_37_1_knowsNothingOfANewPhotoInThePlaceOfOneThatWasMoved() async throws {
+        try folder.image("a.png", .blue)
+        var library = try folder.library()
+        try library.restrict([Self.restricted], at: at("08:00"))
+        try library.set("a.png", at: at("08:00")) { $0.tags = [Self.restricted] }
+        try await library.refresh()
+        try folder.move("a.png", to: "旅行/a.png")
+        try library.bringUpToDate()
+        try folder.image("a.png", bytes: 20_000)
+
+        let list = try await library.refresh().list
+        #expect(list["旅行/a.png"]?.record == .values(RecordValues(tags: [Self.restricted])))
+        #expect(list["a.png"]?.record == ItemRecord.none)
+    }
+
+    @Test func PHOTOLIST_37_1_doesNotKnowARecordOnceItsFolderListedNothing() async throws {
+        let elsewhere = try TestFolder()
+        var library = try makeLibraryWithARecordInItsTagFileAlone()
+        try await library.refresh()
+        try folder.move("旅行/a.png", away: elsewhere)
+        try folder.move("旅行/_photocase.json", away: elsewhere)
+        #expect(try await library.refresh().list.paths == ["封面.png"])
+        try elsewhere.move("旅行/a.png", away: folder)
+
+        #expect(try await library.refresh().list["旅行/a.png"]?.record == .unreadable)
+    }
+
+    /// The update has a record to write into the tag file, and finds that it is gone.
+    @Test func PHOTOLIST_37_1_doesNotKnowARecordWhoseTagFileGoesDuringTheUpdate() async throws {
+        var library = try makeLibraryWithARecordInItsTagFileAlone()
+        let size = try folder.image("旅行/b.png", width: 60, height: 80)
+        let given = logged("旅行/b.png", size: size, changed: at("09:00"), after: ["rating": 4])
+        try folder.writeLog(iPhone, [logLine(id: "p1", time: at("09:00"), [given])])
+        let tagFile = folder.url.appendingPathComponent("旅行/_photocase.json")
+
+        // The refresh can start over, and then tells of its items once more.
+        let list = try await library.refresh { step in
+            guard step.done == 0 else { return }
+            try? FileManager.default.removeItem(at: tagFile)
+        }.list
+
+        #expect(list["旅行/a.png"]?.record == .unreadable)
+        #expect(list["旅行/b.png"]?.record == .values(RecordValues(rating: 4)))
+    }
+
     // MARK: - `.xmp` files
 
     @Test func PHOTOLIST_6_2_doesNotKnowTheRecordOfAPhotoWhoseXMPFileIsNotDownloaded() async throws {
