@@ -1291,7 +1291,7 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 
 ### Requirement: LIBRARY-36.1 A device knows what a file holds that has not changed since
 
-WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in that folder, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
+WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in the folder `library-files` there, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
 
 #### Scenario: a phone without a network
 
@@ -1333,11 +1333,11 @@ WHERE the core opens a library with the folder of an install (RECORDS-17.1), the
 #### Scenario: where it is kept
 
 - **WHEN** an app opens a library and brings it up to date, and there is nothing to change
-- **THEN** the library's folder holds what it held, and whatever the core put into the install's folder is marked as excluded from backups
+- **THEN** the library's folder holds what it held, and the core put one thing into the install's folder, `library-files`, which is marked as excluded from backups
 
 ### Requirement: LIBRARY-37.1 A device forgets what is gone
 
-WHEN a library is brought up to date, the core SHALL delete what it keeps in the install's folder (LIBRARY-36.1) of a file that is no longer in the library, and WHEN it is asked to forget the library of a folder there, it SHALL delete all that it keeps of that library, also where the folder is gone, and SHALL leave the library itself and what it keeps of others as they are.
+WHEN a library is brought up to date, the core SHALL delete what the install's folder holds (LIBRARY-36.1) of a file that is no longer in the library, and WHEN it is asked to forget the library of a folder there, it SHALL delete all that it keeps of that library, also where the folder is gone, and SHALL leave the library itself and what it keeps of others as they are.
 
 #### Scenario: a folder that a person deletes
 

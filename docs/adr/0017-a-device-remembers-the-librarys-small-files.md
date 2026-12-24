@@ -17,7 +17,7 @@ Three places were compared for what a device has read already:
 
 ## Decision
 
-- **A device keeps a copy of what the library's own small files held when it last read or wrote them**: the settings, the tag list, the photo list, the tag files, and the logs. The copies are in the install's own folder, outside the library and every drive, and in no backup. The app and the tool say which folder that is when they open a library. Templates are not among them, since an update goes on without them.
+- **A device keeps a copy of what the library's own small files held when it last read or wrote them**: the settings, the tag list, the photo list, the tag files, and the logs. The copies are in the install's own folder, in `library-files`, outside the library and every drive, and in no backup. The app and the tool say which folder that is when they open a library. Templates are not among them, since an update goes on without them.
 - **The copy counts only while the file is not downloaded and has the size and the time of the copy.** A file that is downloaded is read each time, so nothing changes on a device that has all of its files.
 - **Nothing is written from a copy.** Before the core changes a file, it has the drive fetch it and reads it again. A change that a person makes is refused where that fails, before anything is written. An update then leaves all tag files as they are, shows what it would have written, and writes it the next time (RECORDS-43.2). A refresh does the same with the photo list (PHOTOLIST-32.2): a photo that somebody deletes or adds without a network must not keep the app from showing the others.
 - **Nobody asks for a file in order to write it without a change to write.** A drive fetches a file before it lets anybody write it.

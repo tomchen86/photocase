@@ -200,7 +200,7 @@ import Testing
         #expect(folder.contents == contents)
         let kept = try FileManager.default.contentsOfDirectory(
             at: install.url, includingPropertiesForKeys: [.isExcludedFromBackupKey])
-        #expect(!kept.isEmpty)
+        #expect(kept.map(\.lastPathComponent) == ["library-files"])
         for item in kept {
             #expect(try item.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
         }
