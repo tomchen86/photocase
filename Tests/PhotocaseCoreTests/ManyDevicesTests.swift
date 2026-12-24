@@ -218,7 +218,8 @@ private struct LibraryOfDevices {
     private mutating func add(on device: Int) {
         let place = freePlace(on: device)
         var stamp = FileStamp(size: [1000, 2000].randomElement(using: &lot)!, modified: 1_780_000_000 + now * 60)
-        stamp.modified += photos.count * 7
+        // Far from that of every other photo: the check would not know that two of them are alike by chance.
+        stamp.modified += photos.count * 100
         var alike = photos.count
         if hasAlikePhotos, lot.isDrawn(25), let (other, photo) = photo(on: device) {
             stamp = photo.stamp
