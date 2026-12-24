@@ -194,6 +194,28 @@ import Testing
         #expect(try folder.allValues() == values)
     }
 
+    /// Nothing comes after the only photo where the core would find that the library is gone.
+    @Test(arguments: [false, true])
+    func LIBRARY_35_1_leavesNoPhotoWhereItGoesBeforeTheLastMove(duringTheUndo: Bool) async throws {
+        try addOwnFiles()
+        try folder.photo("一/a.jpg", bytes: 1200)
+        let items: [[String: Any]] = [["path": "一/a.jpg", "folder": "甲", "rating": 5]]
+        let id = duringTheUndo ? try await folder.organize(items).run?.id : nil
+        let place: PhotoPath = duringTheUndo ? "甲/a.jpg" : "一/a.jpg"
+        let gone = Meanwhile(before: { $0.moves(place) }) { try move("") }
+
+        let error = await #expect(throws: (any Error).self) {
+            if duringTheUndo {
+                try folder.undo(try #require(id), onStep: { gone.add($0) })
+            } else {
+                try await folder.organize(items, onStep: { gone.add($0) })
+            }
+        }
+
+        try #require(gone.happened)
+        expectGone("", error)
+    }
+
     // MARK: - Moved away during a refresh
 
     /// Each photo gets a thumbnail in the cache, and the list is written after the last one: a core that makes the

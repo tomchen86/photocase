@@ -76,6 +76,7 @@ IF the folder of a library is not there, or settings or a tag list that an open 
 - **WHEN** a run moves three photos, each to a folder of its own that is new, and gives each the rating 5, and `_photocase`, or the library's folder, is moved away just before the second of the three is moved, or just before the second is moved back when the run is undone
 - **THEN** the run, or the undo, fails and names what is missing, the third photo is still where it was, and there is no `_photocase` in the folder, or no folder at the old place
 - **AND** once it is back, and the library is brought up to date, each photo has its record where it is, and once the run is undone, or the undo is asked for again, every photo and every record is as before the run (ORGANIZE-11.1)
+- **AND** where the library's folder is moved away just before the only photo of a run is moved, or moved back, the run, or the undo, fails just the same, and reports no photo as left (ORGANIZE-9.1, ORGANIZE-13.1)
 
 #### Scenario: moved away while the library is watched
 

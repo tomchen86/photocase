@@ -381,6 +381,29 @@ import Testing
         #expect(try folder.allValues() == ["封面.png": RecordValues(title: "夜景")])
     }
 
+    /// The run gave both photos the same values, and the second has the first one's name now.
+    @Test func ORGANIZE_13_1_leavesAnotherPhotoThatHasTheNameNow() async throws {
+        try folder.photo("IMG_0002.jpg", bytes: 800)
+        try folder.photo("封面.png", bytes: 700, modified: utc("2026-08-14T15:30:05.000Z"))
+        try folder.photo("夜景.png", bytes: 700, modified: utc("2026-09-01T08:00:00.000Z"))
+        try folder.library().set("夜景.png", at: at("08:00")) { $0.rating = 3 }
+        let report = try await folder.organize([
+            ["path": "IMG_0002.jpg", "folder": "旅行"], ["path": "封面.png", "rating": 5],
+            ["path": "夜景.png", "rating": 5],
+        ])
+        let run = try #require(report.run)
+        try folder.move("封面.png", to: "京都/封面.png")
+        try folder.move("夜景.png", to: "封面.png")
+        try folder.bringUpToDate()
+
+        let undo = try folder.undo(run.id)
+
+        #expect(Set(undo.left) == ["封面.png", "夜景.png"])
+        #expect(Set(folder.photoFiles.keys) == ["IMG_0002.jpg", "京都/封面.png", "封面.png"])
+        let rated = RecordValues(rating: 5)
+        #expect(try folder.allValues() == ["京都/封面.png": rated, "封面.png": rated])
+    }
+
     @Test func ORGANIZE_13_1_doesNothingWhenARunIsUndoneTwice() async throws {
         try folder.photo("IMG_0001.jpg", bytes: 1200)
         let run = try #require(

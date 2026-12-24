@@ -532,6 +532,11 @@ IF a file that a run moved is neither where the run put it nor back where the ru
 - **WHEN** a run moved `IMG_0002.jpg` to `旅行` and gave `封面.png` the title `封面`, `封面.png` then got the title `夜景`, and the run is undone
 - **THEN** `IMG_0002.jpg` is in the library's folder again, `封面.png` still has the title `夜景`, and the core reports `封面.png` and nothing else
 
+#### Scenario: another photo that has the name now
+
+- **WHEN** a run moved `IMG_0002.jpg` to `旅行` and gave `封面.png`, which had no rating, and `夜景.png`, a photo of the same size that had the rating 3, the rating 5, `封面.png` is then moved to `京都` in Finder and `夜景.png` renamed to `封面.png`, the library is brought up to date, and the run is undone
+- **THEN** `IMG_0002.jpg` is in the library's folder again, both other photos still have the rating 5, and the core reports `封面.png` and `夜景.png` and nothing else (RECORDS-21.1)
+
 #### Scenario: undone twice
 
 - **WHEN** a run that moved a photo and gave it the rating 5 is undone, and then undone a second time
