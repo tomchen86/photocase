@@ -208,7 +208,7 @@ struct UpToDateRecords {
             held.insert(own, at: 0)
         }
         var records = held.map { stated.records[$0].stored }
-        if let moved = photo.moves.last.flatMap(stated.move)?.record { records.append(moved) }
+        if let moved = photo.moves.last.flatMap(stated.move)?.stored { records.append(moved) }
         var newest = records.first
         for record in records.dropFirst() where record.record.changed.isLater(than: newest?.record.changed) {
             newest = record

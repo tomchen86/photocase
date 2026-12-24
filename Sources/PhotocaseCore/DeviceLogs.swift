@@ -247,7 +247,7 @@ extension LoggedMove {
         size = try json["size"]?.integer()
         modified = try json["modified"]?.wholeSecond()
         stated = try StatedIdentifier(json: json)
-        record = try json["record"].map { try StoredRecord(json: $0.objectValue()) }
+        stored = try json["record"].map { try StoredRecord(json: $0.objectValue()) }
     }
 }
 

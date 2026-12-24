@@ -102,9 +102,6 @@ public struct LoggedChange: Equatable, Sendable {
     public var moves: [LoggedMove] = []
     /// The tags that a save of the tag list, or its undo, put in the place of others in the records.
     var tagChanges: [LoggedTagChange] = []
-    /// The files that a run, or its undo, was to move. The core makes no such line yet, but a newer version of it on
-    /// another device can have logged one.
-    var moves: [LoggedMove] = []
 
     public init(
         id: String,
@@ -146,15 +143,43 @@ struct LoggedTagChange: Equatable, Sendable {
     var to: TagPath
 }
 
-/// A file that a line moves, as it was before the first move was made. The move may not have been made.
-struct LoggedMove: Equatable, Sendable {
-    var from: PhotoPath
-    var to: PhotoPath
-    var size: Int?
-    var modified: Date?
-    var stated: StatedIdentifier
-    /// The photo's record from before, with every field, or nil where it had none.
-    var record: StoredRecord?
+/// One file that a run or its undo moves, as its line of the log states it: as it was before the first move was made. The
+/// move may not have been made.
+public struct LoggedMove: Equatable, Sendable {
+    public var from: PhotoPath
+    public var to: PhotoPath
+    /// The size of the file in bytes, or nil where the line, which another program can have written, states none.
+    public var size: Int?
+    /// When the file was last modified, in whole seconds, or nil in the same way.
+    public var modified: Date?
+    var stated = StatedIdentifier()
+    /// The file's record from before, with every field, or nil where it had none.
+    var stored: StoredRecord?
+
+    /// The file's record from before the run, under its old name, or nil where it had none.
+    public var record: Record? { stored?.record }
+
+    public init(from: PhotoPath, to: PhotoPath, size: Int?, modified: Date?, record: Record? = nil) {
+        self.init(
+            from: from, to: to, size: size, modified: modified, stated: StatedIdentifier(),
+            record: record.map { StoredRecord($0) })
+    }
+
+    init(
+        from: PhotoPath, to: PhotoPath, size: Int?, modified: Date?, stated: StatedIdentifier, record: StoredRecord?
+    ) {
+        self.from = from
+        self.to = to
+        self.size = size
+        self.modified = modified
+        self.stated = stated
+        stored = record
+    }
+
+    public static func == (one: LoggedMove, other: LoggedMove) -> Bool {
+        one.from == other.from && one.to == other.to && one.size == other.size && one.modified == other.modified
+            && one.record == other.record
+    }
 }
 
 /// Whose a record, an entry of a log, or a move is, in its own words. It tells the core which photo that is, and says

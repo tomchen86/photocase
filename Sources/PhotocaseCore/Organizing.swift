@@ -162,23 +162,3 @@ public struct PlanMistake: Equatable, Sendable {
         self.explanation = explanation
     }
 }
-
-/// One file that a run or an undo moves, as its line of the log states it.
-public struct LoggedMove: Equatable, Sendable {
-    public var from: PhotoPath
-    public var to: PhotoPath
-    /// The size of the file in bytes.
-    public var size: Int
-    /// When the file was last modified, in whole seconds.
-    public var modified: Date
-    /// The file's record from before the run, under its old name, or nil where it had none.
-    public var record: Record?
-
-    public init(from: PhotoPath, to: PhotoPath, size: Int, modified: Date, record: Record? = nil) {
-        self.from = from
-        self.to = to
-        self.size = size
-        self.modified = modified
-        self.record = record
-    }
-}
