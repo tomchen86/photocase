@@ -329,6 +329,29 @@ import Testing
         try folder.expectRestricted(["分級|R18"], in: mac)
     }
 
+    /// The iPhone's settings have come, and its log, which holds a rename, has not. Then the MacBook's line goes to the iPhone.
+    @Test func LIBRARY_22_3_givesTheChangeATimeAfterEachThatTheSettingsState() throws {
+        let both = ["分級|限制級", "分級|R18"]
+        try writeSettings(restricted: both, since: ["分級|限制級": at("09:00"), "分級|R18": at("09:00")])
+        let settings = try #require(folder.text(settingsFile))
+        var mac = try folder.library(as: macBook)
+
+        try restrict([], through: &mac, at: at("08:30"))
+
+        let line = try #require(folder.loggedRestrictedTags(try folder.logLines(macBook).last))
+        #expect(line.changed == "2026-12-20T09:00:00.001Z")
+        #expect(Set(line.removed ?? []) == Set(both))
+        try folder.write(settings, to: settingsFile)
+        let entry = logged(
+            "旅行/IMG_0001.jpg", size: 1200, changed: at("09:00"), before: ["tags": ["分級|限制級"]],
+            after: ["tags": ["分級|R18"]])
+        try folder.writeLog(
+            iPhone, [logLine(id: "p1", time: at("09:00"), [entry], tagChanges: ["分級|限制級": "分級|R18"])])
+        var phone = try folder.library(as: iPhone)
+        try phone.bringUpToDate()
+        try folder.expectRestricted([], in: phone)
+    }
+
     @Test func LIBRARY_22_3_statesTheNameThatStaysWhenTheOtherIsTakenOff() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         var library = try folder.library(as: macBook)
@@ -443,6 +466,7 @@ import Testing
         try phoneLibrary.bringUpToDate()
         #expect(phoneLibrary.rules.restrictedTags == ["工作"])
         #expect(writtenRestricted == ["工作"])
+        #expect(writtenSince == ["工作": stamp(at("11:20"))])
     }
 
     // MARK: - The changes in the logs

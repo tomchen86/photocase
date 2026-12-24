@@ -273,6 +273,26 @@ import Testing
         #expect(folder.contents == before)
     }
 
+    @Test func LIBRARY_19_2_takesTheTimeOfATagThatTheOtherVersionWritesAnotherWay() throws {
+        func settings(_ tag: String, _ time: String) -> String {
+            let time = stamp(at(time))
+            return jsonText([
+                "restrictedTags": [tag], "restrictedTagsChanged": time, "restrictedTagsSince": [tag: time],
+            ])
+        }
+        try folder.write(settings("分級|限制级", "09:00"), to: settingsFile)
+        drive.keep(settings("分級|限制級", "11:00"), asVersion: "v1", of: settingsFile)
+        let off = loggedRestricted(changed: at("10:00"), removed: ["分級|限制級"])
+        try folder.writeLog(iPhone, [logLine(id: "p1", time: at("10:00"), [], restrictedTags: off)])
+        var library = try folder.library(as: iPhone, in: drive)
+
+        try library.bringUpToDate()
+
+        #expect(library.rules.restrictedTags == ["分級|限制级"])
+        let since = folder.json(settingsFile)?["restrictedTagsSince"] as? [String: String]
+        #expect(since == ["分級|限制级": stamp(at("11:00"))])
+    }
+
     // MARK: - A template
 
     @Test func LIBRARY_20_1_keepsTheTemplateAndRemovesItsOtherVersion() throws {

@@ -704,6 +704,11 @@ WHEN a library is brought up to date and the cloud drive keeps other versions of
 - **AND** the cloud drive keeps no other version of the settings, and bringing the library up to date a second time changes no file
 - **AND** where the `iPhone` has also restricted `工作` at 11:20, in its log and in `_photocase/settings.json`, `工作` is a restricted tag as well, and the `restrictedTagsChanged` is `2026-12-20T11:20:00.000Z`
 
+#### Scenario: a tag that the other version writes another way
+
+- **WHEN** `_photocase/settings.json` holds the restricted tag `分級|限制级` with the time 09:00 (LIBRARY-38.1), the other version `分級|限制級` with the time 11:00, the `iPhone`'s log holds a change that stopped restricting `分級|限制級` at 10:00, and the library is brought up to date
+- **THEN** the restricted tag is `分級|限制级` alone, and the settings state 11:00 for it
+
 ### Requirement: LIBRARY-20.1 Of two versions of a template, the file stays
 
 WHEN a library is brought up to date and the cloud drive keeps other versions of a template, the core SHALL leave the template as it is and SHALL remove the other versions.
@@ -737,7 +742,7 @@ IF an other version of the settings, the tag list, a template, or a tag file is 
 
 ### Requirement: LIBRARY-22.3 A device's change to the restricted tags goes to its log first
 
-WHEN a device changes the restricted tags, by saving the rules, by saving a tag list (LIBRARY-17.3, LIBRARY-24.1), or by an undo (LIBRARY-25.1), the core SHALL give them the time of the change, or, where that is not later than each of the time that the settings file states at that moment, the times (`changed`) of the changes to the restricted tags that the logs hold, and the `time` of each of their lines with `tagChanges` (RECORDS-36.1), the time one millisecond after the latest of these, SHALL append to the device's log, in the line of that change (RECORDS-15.2) and before it writes the settings, a `restrictedTags` with that time as `changed`, the tags that the change restricts as `added`, also one that the settings hold already, and the tags that it stops restricting as `removed`, which for a save of the rules are those in which they differ from the rules that library had, SHALL also state as `removed`, where a save of the rules stops restricting a category, each tag inside it that is then no longer restricted and of which another name (Purpose) still is, SHALL also state as `added`, where a save of the rules stops restricting a tag, each tag that these rules, the settings, or the logs still restrict and that is, or holds, another name of that tag, SHALL restrict that one in the settings too where they lack it, and SHALL write that time to the settings as `restrictedTagsChanged`.
+WHEN a device changes the restricted tags, by saving the rules, by saving a tag list (LIBRARY-17.3, LIBRARY-24.1), or by an undo (LIBRARY-25.1), the core SHALL give them the time of the change, or, where that is not later than each of the times that the settings file states at that moment (LIBRARY-38.1), the times (`changed`) of the changes to the restricted tags that the logs hold, and the `time` of each of their lines with `tagChanges` (RECORDS-36.1), the time one millisecond after the latest of these, SHALL append to the device's log, in the line of that change (RECORDS-15.2) and before it writes the settings, a `restrictedTags` with that time as `changed`, the tags that the change restricts as `added`, also one that the settings hold already, and the tags that it stops restricting as `removed`, which for a save of the rules are those in which they differ from the rules that library had, SHALL also state as `removed`, where a save of the rules stops restricting a category, each tag inside it that is then no longer restricted and of which another name (Purpose) still is, SHALL also state as `added`, where a save of the rules stops restricting a tag, each tag that is, or holds, another name of that tag and that the saved rules, the settings, or the logs still restrict, SHALL add that one to the settings where they lack it, and SHALL write that time to the settings as `restrictedTagsChanged`.
 
 #### Scenario: one tag is restricted, and another no longer is
 
@@ -762,6 +767,12 @@ WHEN a device changes the restricted tags, by saving the rules, by saving a tag 
 - **WHEN** the settings hold the restricted tags `分級|限制級` and `分級|R18` and state no time, the `iPhone`'s log holds a save of the tag list of 09:00 that renamed `分級|限制級` to `R18` in a record and changed no restricted tag, and the `MacBook` sets the restricted tags to `分級|R18` alone at 08:30 by its own clock
 - **THEN** the `MacBook`'s line has the `changed` `2026-12-20T09:00:00.001Z`
 - **AND** once the library is brought up to date, the restricted tag is still `分級|R18` alone
+
+#### Scenario: a clock that is behind a rename whose log has not come
+
+- **WHEN** the same settings also state 09:00 for each of the two tags (LIBRARY-38.1), because they are the `iPhone`'s, whose log has not come, and the `MacBook` stops restricting both at 08:30 by its own clock
+- **THEN** the `MacBook`'s line has the `changed` `2026-12-20T09:00:00.001Z`
+- **AND** once that line comes to the `iPhone`, whose settings still have both tags, and its library is brought up to date, no tag is restricted
 
 #### Scenario: one of two names of a tag is taken off
 
@@ -1403,17 +1414,24 @@ WHEN one of two tags, of which a change in a log put one in the place of the oth
 
 ### Requirement: LIBRARY-38.1 The settings state the last known change of each restricted tag
 
-WHEN the core writes the restricted tags to the settings (LIBRARY-19.2, LIBRARY-22.3, LIBRARY-23.3, LIBRARY-26.2), it SHALL also state there, as `restrictedTagsSince`, for each of them that is restricted once the logs are applied (LIBRARY-23.3, LIBRARY-32.1), the time (`changed`) of the last change in the logs that names it, or the one that the settings stated for it already where that is later, so that a device to which the settings come before a log takes nothing off for a change that they took into account (LIBRARY-23.3).
+WHEN the core writes the restricted tags to the settings (LIBRARY-19.2, LIBRARY-22.3, LIBRARY-23.3, LIBRARY-26.2), it SHALL also state there, as `restrictedTagsSince`, for each of them that is restricted once the logs are applied (LIBRARY-23.3, LIBRARY-32.1), the time of the last change in the logs that names it, in its `restrictedTags` (`changed`) or in its `tagChanges` (`time`, RECORDS-36.1), or the one that the settings stated for it already where that is later, SHALL leave the time of one that stays in the settings only until the records have changed (LIBRARY-26.2) as it is, and SHALL state none for any other tag, taking two paths with the same names (TAGS-5.1) as one tag, so that a device to which the settings come before a log takes nothing off for a change that they took into account (LIBRARY-23.3).
 
 #### Scenario: settings that come before the log
 
 - **WHEN** the `iPhone` stopped restricting `私人` at 10:00, the `MacBook`, which has heard of that, restricted it again at 11:00, the `iPhone`, which has not heard of that, restricts `工作` at 11:20, its log comes to the `MacBook`, which is brought up to date, the settings of the `MacBook` come to the `iPhone`, whose library is brought up to date twice, and the `MacBook`'s log does not come
 - **THEN** the restricted tags of the `iPhone`'s library are `私人` and `工作`, and its settings state 11:00 for `私人` and 11:20 for `工作`
 - **AND** they are the same where instead an `iPad`, which has the settings of the `MacBook` and no log, restricts `工作` at 11:20, and its log and its settings come to the `iPhone`
-- **AND** where the `iPhone` then stops restricting `私人` at 12:00, before or after the `MacBook`'s log has come, its restricted tag is `工作` alone, also once the library is brought up to date
+- **AND** where the `iPhone` then stops restricting `私人` at 12:00, before or after the `MacBook`'s log has come, its restricted tag is `工作` alone, also once the library is brought up to date, and its settings state no time for `私人`
 
 #### Scenario: a tag that only another name keeps restricted
 
 - **WHEN** a record has the tag `人物|家人`, the `iPhone` restricted `朋友|阿明` at 09:00, stopped restricting it at 10:00, and restricted `人物|家人` at 10:30, the `MacBook`, which has heard of the first two changes alone, merged `人物|家人` into `朋友|阿明` at 11:00 and saved the tag list, the change of 10:30 then came to it and it was brought up to date, its files come to the `iPhone` without its log, and the library is brought up to date twice
 - **THEN** the record has the tag `朋友|阿明`, and the restricted tags of the `iPhone`'s library are `人物|家人` and `朋友|阿明` (LIBRARY-32.1)
+- **AND** they are the same where the first two changes are those of an `iPad`, whose log has come to the `iPhone` and not to the `MacBook`, and where the second is of 11:30 and came to the `MacBook` only after the merge
 - **AND** where the `iPhone` then stops restricting both at 12:00, before or after the `MacBook`'s log has come, no tag is restricted, also once the library is brought up to date
+
+#### Scenario: a name that a restricted tag gets back
+
+- **WHEN** a record has the restricted tag `分級|限制級`, the `iPhone` restricted `分級|R18` at 09:30 and stopped restricting it at 10:00, the `MacBook`, which has heard of that, renames `分級|限制級` to `R18` at 11:00, its settings and its tag file come to the `iPhone` without its log, and the library is brought up to date twice
+- **THEN** the restricted tags of the `iPhone`'s library are `分級|限制級` and `分級|R18`
+- **AND** they are the same where the `MacBook` made that rename at 09:00, the `iPhone` took `分級|限制級` off instead and left `分級|R18` restricted, and the `MacBook` undoes the rename at 11:00
