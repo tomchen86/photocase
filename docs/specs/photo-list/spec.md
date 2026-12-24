@@ -1013,15 +1013,15 @@ IF the record of an item's main file, or one with tags of another file that the 
 
 #### Scenario: photos that lost nothing
 
-- **WHEN** a library restricts `分級|限制級`, `a.png` has this tag, which the log has too, the raw `d.CR2`, which is beside `d.jpg`, has the rating 2, which only the tag file says, the library is refreshed, and something of the table happens
-- **THEN** at each of the next two refreshes there is no item whose record is not known, and those that have no record are `d.jpg` and what the table names
+- **WHEN** a library restricts `分級|限制級`, `a.png` has this tag, which the log has too, the raw `風景/d.CR2`, which is beside `風景/d.jpg`, has the rating 2, which only the tag file says, the library is refreshed, and something of the table happens
+- **THEN** at each of the next two refreshes there is no item whose record is not known, and those that have no record are `風景/d.jpg` and what the table names
 
 | What happens | Without a record |
 |---|---|
 | `a.png` is moved to `旅行`, the library is brought up to date, and a photo of another size comes to `a.png` | `a.png` |
 | `a.png` is copied to `旅行` | `旅行/a.png` |
-| `a.png` is renamed to `b.png` beside a copy of it, `c.png`, so that its record waits for a person (RECORDS-25.2) | `b.png`, `c.png` |
-| `_photocase.json` is removed | |
+| `a.png` is moved to `旅行/b.png`, and a copy of it comes to `旅行/c.png`, so that its record waits for a person where it was (RECORDS-25.2) | `旅行/b.png`, `旅行/c.png` |
+| both tag files are removed | |
 
 #### Scenario: a folder that lists its photos before its tag file
 

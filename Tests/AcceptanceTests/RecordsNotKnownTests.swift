@@ -231,14 +231,14 @@ import Testing
     /// What happens to `a.png`, and the photos that have no record then. In the third case only a person can tell which
     /// of the two the record is for, and it waits for that (RECORDS-25.2).
     @Test(arguments: [
-        ("moved", ["a.png", "d.jpg"]), ("copied", ["d.jpg", "旅行/a.png"]),
-        ("renamed beside a copy", ["b.png", "c.png", "d.jpg"]), ("left without the tag file", ["d.jpg"]),
+        ("moved", ["a.png", "風景/d.jpg"]), ("copied", ["旅行/a.png", "風景/d.jpg"]),
+        ("moved with a copy", ["旅行/b.png", "旅行/c.png", "風景/d.jpg"]), ("left without tag files", ["風景/d.jpg"]),
     ])
     func PHOTOLIST_37_1_knowsWhereAPhotoLostNothing(change: String, withoutRecord: [String]) async throws {
         try folder.image("a.png", .blue)
-        try folder.image("d.jpg")
-        let size = try folder.fixture("plain.jpg", to: "d.CR2")
-        try folder.writeTagFile([written("d.CR2", size: size, changed: at("08:00"), ["rating": 2])])
+        try folder.image("風景/d.jpg")
+        let size = try folder.fixture("plain.jpg", to: "風景/d.CR2")
+        try folder.writeTagFile(in: "風景", [written("d.CR2", size: size, changed: at("08:00"), ["rating": 2])])
         var library = try folder.library()
         try library.restrict([Self.restricted], at: at("08:00"))
         try library.set("a.png", at: at("08:00")) { $0.tags = [Self.restricted] }
@@ -250,11 +250,11 @@ import Testing
             try folder.image("a.png", bytes: 20_000)
         case "copied":
             try folder.copy("a.png", to: "旅行/a.png")
-        case "renamed beside a copy":
-            try folder.copy("a.png", to: "c.png")
-            try folder.move("a.png", to: "b.png")
+        case "moved with a copy":
+            try folder.copy("a.png", to: "旅行/c.png")
+            try folder.move("a.png", to: "旅行/b.png")
         default:
-            try folder.remove("_photocase.json")
+            for file in folder.tagFiles { try folder.remove(file) }
         }
 
         for _ in 1...2 {
