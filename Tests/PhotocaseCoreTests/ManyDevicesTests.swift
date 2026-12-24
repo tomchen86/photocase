@@ -78,7 +78,8 @@ private struct Truth {
     var isWrittenTooEarly = false
     /// Whether ADR-0012 names what happened to it as a case in which the core can take it for another one.
     var isUnclear = false
-    /// Whether a refresh found a record of it, and whether one found it in an item with another photo.
+    /// Whether a refresh found a record of it, or took it for a photo that had one, and whether one found it in an item with
+    /// another photo or what exiftool left of one.
     var hadRecord = false
     var wasBesideAnother = false
 }
@@ -357,7 +358,8 @@ private struct LibraryOfDevices {
         }
         let keepsTime = lot.isDrawn(15)
         photo.stamp.size += keepsTime || lot.isDrawn(80) ? 1 + number : 0
-        if !keepsTime { photo.stamp.modified = 1_790_000_000 + now * 60 }
+        // Two photos can be changed in one minute.
+        if !keepsTime { photo.stamp.modified = 1_790_000_000 + now * 100 + number * 4 }
         // Somebody can have moved it since the last update, or another device can have given it its first values.
         if !isUpToDate(number, on: device) || truth[number].isMoved && keepsTime {
             truth[number].isUnclear = true
@@ -696,31 +698,35 @@ private struct LibraryOfDevices {
         let listed = here.photos.filter { !here.unlisted.contains($0.value.place.folder) }
         for (number, photo) in listed {
             if records[photo.place] != nil { truth[number].hadRecord = true }
-            if (item(of: photo, in: list)?.files ?? []).filter({ !$0.hasSuffix("_original") }).count > 1 {
+            let own = [photo.place, Self.original(of: photo.place)].map(\.filename)
+            if item(of: photo, in: list)?.files.allSatisfy(own.contains) == false {
                 truth[number].wasBesideAnother = true
             }
         }
         var kept = KeptList(list: list)
         for (number, photo) in listed {
             guard let item = item(of: photo, in: list) else { continue }
-            let isUnknown = item.recordIsUnreadable == true
             let tags = (item.record?.tags ?? []) + (item.otherTags ?? [])
-            let isHidden = isUnknown || tags.contains(Self.restricted.text)
-            let wasHidden = last?.hidden[number].flatMap { isAnother(number, photo, since: $0, on: device) ? nil : $0 }
-            if !isHidden, let wasHidden, !canShow(number, photo, in: item, since: wasHidden, last, on: device) {
+            let isHidden = item.recordIsUnreadable == true || tags.contains(Self.restricted.text)
+            let isStillPrivate = last.map { isStillPrivate(number, photo, in: list, since: $0, on: device) } ?? false
+            if !isHidden, isStillPrivate, !isBelieved(photo, in: item) {
                 problems.append("\(self.now): \(number) shows on \(device)")
             }
-            if isUnknown, !here.unreadable.contains(photo.place.folder), !canBeUnknown(number, photo, in: item) {
-                problems.append("\(self.now): the record of \(number) is not known on \(device)")
-            }
-            let isPrivate = records[photo.place]?.record.values.tags.contains(Self.restricted) == true
-            if isHidden, isPrivate || wasHidden != nil { kept.hidden[number] = photo }
+            if isHidden, isStillPrivate || isPrivate(photo.place) { kept.hidden[number] = photo }
         }
         for (number, photo) in last?.hidden ?? [:]
         where listed[number] == nil && here.unlisted.contains(photo.place.folder) {
             kept.hidden[number] = photo
         }
         devices[device].list = kept
+
+        let unknown = listed.filter { _, photo in
+            !here.unreadable.contains(photo.place.folder) && item(of: photo, in: list)?.recordIsUnreadable == true
+        }
+        for (number, photo) in unknown where !canBeUnknown(number, photo) {
+            problems.append("\(self.now): the record of \(number) is not known on \(device)")
+        }
+        for number in unknown.keys { truth[number].hadRecord = true }
 
         // Nothing has changed since, unless this update still has something to write, or reports another record: a file that
         // got a first record from another place counts from now on.
@@ -750,13 +756,10 @@ private struct LibraryOfDevices {
     }
 
     /// Whether a photo can be one whose record is lost, or that is or was in an item with such a one.
-    private func canBeUnknown(_ number: Int, _ photo: Photo, in item: StoredPhotoList.Item) -> Bool {
+    private func canBeUnknown(_ number: Int, _ photo: Photo) -> Bool {
         let own = truth[number]
         let others = truth.filter { $0.alike == own.alike || !$0.places.isDisjoint(with: own.places) }
         if others.contains(where: \.wasBesideAnother) { return true }
-        // What exiftool left of another photo tells that this is that one.
-        let left = item.files.filter { $0.hasSuffix("_original") }
-        if left.contains(where: { $0 != Self.original(of: photo.place).filename }) { return true }
         if let record = records[photo.place]?.record {
             return record.changed == nil && !record.values.tags.contains(Self.restricted)
         }
@@ -772,34 +775,56 @@ private struct LibraryOfDevices {
             || listed(on: device).contains { $0.place == last.place }
     }
 
-    /// Whether a private photo can show, though it was hidden in the last list.
-    private func canShow(
-        _ number: Int, _ photo: Photo, in item: StoredPhotoList.Item, since last: Photo, _ list: KeptList?,
-        on device: Int
+    /// The main file of the item that a file is in.
+    private func main(of file: Photo, in list: StoredPhotoList) -> PhotoPath? {
+        item(of: file, in: list).map { PhotoPath(folder: file.place.folder, filename: $0.main) }
+    }
+
+    private func isPrivate(_ place: PhotoPath) -> Bool {
+        records[place]?.record.values.tags.contains(Self.restricted) == true
+    }
+
+    /// Whether a photo shows also where its record is lost: a record of the item's main file that states a time is believed
+    /// (PHOTOLIST-37.1), and one that waits is reported (RECORDS-25.4).
+    private func isBelieved(_ photo: Photo, in item: StoredPhotoList.Item) -> Bool {
+        records[PhotoPath(folder: photo.place.folder, filename: item.main)]?.record.changed != nil
+            || records.reported.contains { $0.couldTake.contains(photo.place) }
+    }
+
+    /// Whether a photo was private in the last list, and has not got another record that states a time (PHOTOLIST-37.1),
+    /// nor does another photo have its record now.
+    private func isStillPrivate(
+        _ number: Int, _ photo: Photo, in new: StoredPhotoList, since list: KeptList, on device: Int
     ) -> Bool {
-        // A record of it or of the item's main file that states a time is believed (PHOTOLIST-37.1), and one that waits is
-        // reported (RECORDS-25.4).
-        let main = PhotoPath(folder: photo.place.folder, filename: item.main)
-        if [photo.place, main].contains(where: { records[$0]?.record.changed != nil }) { return true }
-        if records.reported.contains(where: { $0.couldTake.contains(photo.place) }) { return true }
+        guard let last = list.hidden[number], !isAnother(number, photo, since: last, on: device),
+            records[photo.place]?.record.changed == nil
+        else { return false }
         // It has the record of another photo that the list had, one that had its name or one that is alike (ADR-0012).
-        let known = list.map { identifiers(in: $0.list) } ?? [:]
+        let known = identifiers(in: list.list)
         if let stated = identifier(records[photo.place]), known.values.contains(where: { $0.isSame(stated) }),
             !truth[number].places.contains(stated.place)
                 || !truth[number].stamps.contains(where: { $0.isSame(as: stated.stamp) })
         {
-            return true
+            return false
         }
-        // Another photo has its record (ADR-0012): one that has its place now, one whose record states its identifier, or
-        // one that is alike, where each record of the private ones among these is there.
+        // Another photo has its record (ADR-0012): one that has its place now, or the one where its record was lost, one
+        // whose record states its identifier, one beside which lies what exiftool left of it (ADR-0014), or one that is
+        // alike, where each record of the private ones among these is there.
+        let lost = (list.list.away ?? []).filter { $0.photos.contains(last.place.path) }.flatMap(\.records)
+        let places = [last.place] + lost.map { PhotoPath($0.place) }
         let here = devices[device].photos
-        let isPrivate = here.mapValues { records[$0.place]?.record.values.tags.contains(Self.restricted) == true }
         for (other, photo) in here where other != number {
-            if photo.place == last.place, isPrivate[other] == true { return true }
-            if let stated = identifier(records[photo.place]), known[last.place]?.isSame(stated) == true { return true }
+            if places.contains(photo.place), isPrivate(photo.place) { return false }
+            guard let stated = identifier(records[photo.place]) else { continue }
+            if places.contains(where: { known[$0]?.isSame(stated) == true }) { return false }
         }
-        let alike = here.keys.filter { truth[$0].alike == truth[number].alike }
-        return alike.filter { isPrivate[$0] == true }.count >= alike.filter { list?.hidden[$0] != nil }.count
+        if let left = devices[device].originals[number], let other = main(of: left, in: new), other != photo.place,
+            isPrivate(other)
+        {
+            return false
+        }
+        let alike = here.filter { truth[$0.key].alike == truth[number].alike }
+        return alike.values.filter { isPrivate($0.place) }.count < alike.keys.filter { list.hidden[$0] != nil }.count
     }
 
     /// The identifiers of the photos that a list knows, by the places of their files or of their records.

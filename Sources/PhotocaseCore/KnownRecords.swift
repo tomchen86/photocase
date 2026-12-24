@@ -62,7 +62,8 @@ struct KnownRecords {
         var withoutRecord: [PhotoPath] = []
         var withRecord: [Found] = []
         /// The records that state the identifier of a photo of the last list, by the path in it. A file with such a one is
-        /// not among the others, unless it is at the path of a known record: only this photo can be there.
+        /// among the others only where it is at the path of a known record, or where the list had no file of this photo:
+        /// that of the known record could have been it.
         var stating: [PhotoPath: [Found]] = [:]
     }
 
@@ -127,7 +128,7 @@ struct KnownRecords {
                 }
             }
         }
-        away = Self.stored(groups.flatMap { look(for: $0) })
+        away = groups.flatMap { look(for: $0) }.map(Self.stored)
     }
 
     /// The records that the last list knows, without those that are still at their files.
@@ -295,7 +296,7 @@ struct KnownRecords {
             for place in places(ofMain: last) {
                 // It can be in another item now.
                 let main = items[place]?.photo ?? place
-                let time = group.state == .isLost && main == place ? time : max(time, lastChange(at: main))
+                let time = group.state == .isLost ? time : max(time, lastChange(at: main))
                 result[main] = max(result[main] ?? 0, time)
             }
         }
@@ -338,7 +339,7 @@ struct KnownRecords {
             let isAnothers = last.contains(nil) || !last.isEmpty && photos.isDisjoint(with: last.compactMap(\.self))
             let found = Found(file: file, record: record, photo: photo, isAnothers: isAnothers)
             if let photo, !last.isEmpty { result.stating[photo.place, default: []].append(found) }
-            if !isAnothers || here.contains(file) {
+            if !isAnothers || last.contains(nil) || here.contains(file) {
                 result.withRecord.append(found)
             } else {
                 result.files.remove(file)
@@ -367,7 +368,11 @@ struct KnownRecords {
             names.map { PhotoPath(folder: file.folder, filename: $0) }.filter { $0.isNamedAsPhoto && hasAppeared($0) }
         }
         let named = photos(file.filename.indices.map { String(file.filename[..<$0]) })
-        return named.isEmpty ? photos(items[file]?.files ?? []) : named
+        return (named.isEmpty ? photos(items[file]?.files ?? []) : named).filter { photo in
+            // What is left of a photo that was there already tells of no other one.
+            guard let last = lastFiles[photo]?.stamp, let stamp = files[file]?.stamp else { return true }
+            return hasAppeared(file) && !last.isSame(as: stamp)
+        }
     }
 
     private func hasAppeared(_ place: PhotoPath) -> Bool {
@@ -404,22 +409,17 @@ struct KnownRecords {
 
     // MARK: - As the list keeps them
 
-    private static func stored(_ groups: [Group]) -> [StoredPhotoList.Away] {
-        groups.map { group in
-            StoredPhotoList.Away(
-                records: group.records.map { record in
-                    .init(
-                        place: record.place.path, photo: record.photo.text,
-                        tags: record.tags.isEmpty ? nil : record.tags,
-                        restricted: record.restricted.isEmpty ? nil : record.restricted)
-                }
-                .inOrder { ([$0.place, $0.photo] + ($0.tags ?? [])).joined(separator: "\n") },
-                photos: group.photos.map(\.path),
-                items: group.items.isEmpty
-                    ? nil : group.items.map { .init(main: $0.key.path, changed: $0.value) }.inOrder(of: \.main),
-                waits: group.state == .waits ? true : nil)
-        }
-        .inOrder { ([$0.records[0].place, $0.records[0].photo] + $0.photos).joined(separator: "\n") }
+    private static func stored(_ group: Group) -> StoredPhotoList.Away {
+        StoredPhotoList.Away(
+            records: group.records.map { record in
+                .init(
+                    place: record.place.path, photo: record.photo.text, tags: record.tags.isEmpty ? nil : record.tags,
+                    restricted: record.restricted.isEmpty ? nil : record.restricted)
+            },
+            photos: group.photos.map(\.path),
+            items: group.items.isEmpty
+                ? nil : group.items.map { .init(main: $0.key.path, changed: $0.value) }.inOrder(of: \.main),
+            waits: group.state == .waits ? true : nil)
     }
 }
 
