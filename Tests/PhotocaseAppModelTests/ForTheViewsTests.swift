@@ -27,7 +27,9 @@ import Testing
         let library = folder.appendingPathComponent("旅遊", isDirectory: true)
         try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        _ = try Library.create(in: library, from: try #require(Template.builtIn.first))
+        // This one restricts the tag of b.png.
+        let template = try #require(Template.builtIn.first { $0.name == "插畫與動漫收藏" })
+        _ = try Library.create(in: library, from: template)
         for path in ["旅行/a.png", "秘密/b.png"] {
             let file = library.appendingPathComponent(path)
             try FileManager.default.createDirectory(
