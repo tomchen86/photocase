@@ -211,6 +211,22 @@ import Testing
         #expect(restrictedInTheSettings == ["私人|日記", "地點|日記"])
     }
 
+    /// What makes the newest name private is the iPhone's rename and this one together (LIBRARY-32.1).
+    @Test func LIBRARY_26_2_restrictsTheNameThatATagGetsAfterARenameInALog() throws {
+        var library = try makeLibrary(tags: ["地點|日記"], restricted: ["私人|日記"], photo: ["私人|日記"])
+        let renamed = logged(
+            photo, size: 1200, changed: at("08:50"), before: ["tags": ["私人|日記"]], after: ["tags": ["地點|日記"]])
+        try folder.writeLog(
+            iPhone, [logLine(id: "p1", time: at("08:50"), [renamed], tagChanges: ["私人|日記": "地點|日記"])])
+
+        try library.editTagList(at: at("09:00")) { try $0.rename("地點|日記", to: "手記") }
+
+        #expect(try library.values(of: photo)?.tags == ["地點|手記"])
+        #expect(restrictedInTheSettings.contains("地點|手記"))
+        try library.bringUpToDate()
+        #expect(Set(restrictedInTheSettings) == ["私人|日記", "地點|日記", "地點|手記"])
+    }
+
     /// Inside a restricted category the tag was hidden before as well. Outside, the person moves it to where it is. The
     /// tag list alone tells its name, too.
     @Test(arguments: [["人物"], []] as [[TagPath]], [true, false])
