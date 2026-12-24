@@ -58,14 +58,14 @@ private struct SettingsForm: View {
                     Text("自訂").tag(settings.rules.folderRule)
                 }
             }
-            TextField("規則", text: rule(\.folderRule))
+            RuleField(title: "規則", text: rule(\.folderRule))
         } header: {
             Text("資料夾規則")
         } footer: {
             Text(verbatim: settings.help.folderRule)
         }
         Section {
-            TextField("截圖與文件放在", text: rule(\.screenshotsFolderRule))
+            RuleField(title: "截圖與文件放在", text: rule(\.screenshotsFolderRule))
         } header: {
             // Only a Mac writes the name of a field beside it.
             #if os(iOS)
@@ -76,7 +76,7 @@ private struct SettingsForm: View {
         }
         Section {
             Toggle("整理時改檔名", isOn: rule(\.renaming))
-            TextField("檔名規則", text: rule(\.filenameRule))
+            RuleField(title: "檔名規則", text: rule(\.filenameRule))
         } header: {
             Text("檔名")
         } footer: {
@@ -120,10 +120,9 @@ private struct SettingsForm: View {
                     .help(Text(verbatim: row.help))
                 }
             }
-            Menu {
+            // Without a symbol: beside one, a phone cuts off a text of two lines, as large letters make it.
+            Menu("加入私密標籤") {
                 TagChoices(rows: settings.tagsToRestrict) { model.restrict($0) }
-            } label: {
-                Label("加入私密標籤", systemImage: "plus")
             }
             .help("選一個分類或標籤，把有它的照片當作私密照片")
             if let photosToShow = settings.photosToShow {
@@ -146,6 +145,25 @@ private struct SettingsForm: View {
         } set: { value in
             model.enterSettings { $0[keyPath: field] = value }
         }
+    }
+}
+
+/// A rule is one line, which takes several on the screen where it is long or the text large.
+private struct RuleField: View {
+    let title: LocalizedStringKey
+    @Binding var text: String
+    @FocusState private var isEntering: Bool
+
+    var body: some View {
+        TextField(title, text: $text, axis: .vertical)
+            .focused($isEntering)
+            .submitLabel(.done)
+            .onChange(of: text) {
+                // Return ends the entry, and what is pasted becomes one line.
+                guard text.contains(where: \.isNewline) else { return }
+                text.removeAll(where: \.isNewline)
+                isEntering = false
+            }
     }
 }
 
