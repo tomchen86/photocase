@@ -13,6 +13,7 @@ public struct Library: Sendable {
     /// What the core asks about the cloud drive the library is in.
     var cloudDrive: any CloudDrive = SystemCloudDrive()
     let changesMade = ChangesMade()
+    let filesHad = FilesHad()
 
     /// The name of the folder with a library's own files.
     static let ownFolder = "_photocase"
@@ -27,7 +28,7 @@ public struct Library: Sendable {
     static let tagListFile = "_photocase/tag-list.json"
     static let templatesFolder = "_photocase/templates"
 
-    /// Opens a folder as a library. Writes nothing.
+    /// Opens a folder as a library. Writes nothing. Refuses a folder that is not there.
     public static func open(_ folder: URL) throws -> Library {
         try open(folder, as: nil)
     }
@@ -51,6 +52,7 @@ public struct Library: Sendable {
         guard !exists(settingsFile, in: folder), !exists(tagListFile, in: folder) else {
             throw LibraryError.alreadyALibrary
         }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let library = Library(folder: folder, rules: template.rules, tagList: template.tagList.forTemplate)
         var settings = JSONObject()
         template.rules.write(into: &settings)

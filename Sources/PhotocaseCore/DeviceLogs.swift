@@ -168,12 +168,9 @@ extension Library {
         change.tagChanges = tagChanges
         let day = change.time.timestamp.prefix(10)
         let path = "\(DeviceLogs.directory)/\(device.id)/\(day).jsonl"
-        let file = try metadataURL(path)
-        let manager = FileManager.default
-        try manager.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try coordinatedWrite(to: file) { url in
+        try write(to: path) { url in
             let line = Data(change.json.line.utf8)
-            guard manager.fileExists(atPath: url.path) else {
+            guard FileManager.default.fileExists(atPath: url.path) else {
                 try line.write(to: url, options: .withoutOverwriting)
                 return
             }

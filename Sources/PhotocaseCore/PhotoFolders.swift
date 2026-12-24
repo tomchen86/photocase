@@ -18,6 +18,36 @@ extension PhotoPath {
     var isValid: Bool { Self.isFolder(folder) && Self.isFilename(filename) }
 }
 
+/// Folders that the system shows as one file, such as a library of Photos. What they hold is their program's own affair
+/// (RECORDS-44.1).
+enum Package {
+    /// Those that hold photos of another program are packages also on a device whose system does not know them.
+    private static let endings: Set<String> = [
+        "photoslibrary", "photolibrary", "migratedphotolibrary", "aplibrary", "migratedaplibrary", "lrlibrary",
+        "lrdata", "cocatalog", "imovielibrary", "fcpbundle",
+    ]
+
+    /// Whether a folder is a package.
+    static func isPackage(_ folder: URL) -> Bool {
+        endings.contains(folder.pathExtension.lowercased())
+            || (try? folder.resourceValues(forKeys: [.isPackageKey]).isPackage) == true
+    }
+
+    /// Whether a path from a folder is that of a package, or of something in one.
+    static func holds(_ path: String, in folder: URL) -> Bool {
+        var url = folder
+        let names = path.split(separator: "/")
+        return names.indices.contains { index in
+            url.appendPathComponent(String(names[index]))
+            // The last name can be a file's.
+            let isFolder =
+                index < names.count - 1
+                || (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+            return isFolder && isPackage(url)
+        }
+    }
+}
+
 extension Library {
     /// The record of a photo as its folder's tag file holds it now, or nil when the photo has none.
     public func record(of photo: PhotoPath) throws -> Record? {
@@ -37,6 +67,7 @@ extension Library {
     // A case-insensitive volume may otherwise find the tag file of a differently named folder.
     private func hasFolder(_ path: String) throws -> Bool {
         if path.isEmpty { return true }
+        guard !Package.holds(path, in: folder) else { return false }
         _ = try metadataURL(path)
         var parent = folder
         for component in path.split(separator: "/") {
@@ -49,14 +80,13 @@ extension Library {
 
     /// The tag file of a folder as it is now. `names` are what the folder holds.
     func readTagFile(in folder: String, listing names: some Sequence<String>) throws -> TagFile {
-        let path = TagFile.path(in: folder)
+        if names.contains(TagFile.name) { return try readTagFile(in: folder) }
         // An ordinary file with a case variant of the reserved name must never be replaced.
-        if !names.contains(TagFile.name),
-            FileManager.default.fileExists(atPath: self.folder.appendingPathComponent(path).path)
-        {
+        let path = TagFile.path(in: folder)
+        guard !FileManager.default.fileExists(atPath: self.folder.appendingPathComponent(path).path) else {
             throw LibraryError.unreadable(file: path)
         }
-        return try readTagFile(in: folder)
+        return TagFile()
     }
 
     private func readTagFile(in folder: String) throws -> TagFile {
@@ -86,11 +116,17 @@ final class PhotoFolder {
     func photo(_ filename: String) -> PhotoPath {
         PhotoPath(folder: path, filename: filename)
     }
+
+    /// The `.xmp` files that a photo's first record would come from, the first of them first (RECORDS-29.1).
+    func sidecars(of filename: String) -> [String] {
+        (sidecars[(filename as NSString).deletingPathExtension] ?? [])
+            .sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+    }
 }
 
 /// What tells a state of a file from another one: its size, and its modification time in whole seconds, since cloud
 /// drives and volumes keep different fractions of one.
-struct FileStamp: Hashable, Sendable {
+struct FileStamp: Codable, Hashable, Sendable {
     var size: Int
     var modified: Int
 
@@ -126,8 +162,15 @@ struct PhotoFolders {
     /// a folder whose tag file cannot be read. As the folders listed them, before any of them was opened.
     private(set) var files: [String: [String: FileStamp]] = [:]
     private(set) var unreadable: [String] = []
+    /// The folders that list nothing at all, not even a hidden file.
+    private(set) var empty: Set<String> = []
 
     var ordered: [PhotoFolder] { folders.values.sorted { $0.path < $1.path } }
+
+    /// Whether a folder lists nothing at all, or is one that such a folder does not list.
+    func isUnlisted(_ folder: String) -> Bool {
+        empty.contains(folder) || !folder.isEmpty && isUnlisted(PhotoPath(folder).folder)
+    }
 }
 
 extension PhotoFolders {
@@ -139,6 +182,7 @@ extension PhotoFolders {
             let keys = FileStamp.keys.union([.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
             let files = try FileManager.default.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: Array(keys))
+            if files.isEmpty { empty.insert(path) }
             do {
                 let tags = try library.readTagFile(in: path, listing: files.lazy.map(\.lastPathComponent))
                 folders[path] = PhotoFolder(path: path, tags: tags)
@@ -155,7 +199,7 @@ extension PhotoFolders {
                 guard info.isSymbolicLink != true else { continue }
                 if info.isDirectory == true {
                     // The library's own folder, or that of a library inside it.
-                    guard !Library.isOwnFolder(name) else { continue }
+                    guard !Library.isOwnFolder(name), !Package.isPackage(file) else { continue }
                     pending.append(PhotoPath(folder: path, filename: name).path)
                 } else if info.isRegularFile == true, let stamp = FileStamp(info) {
                     self.files[path, default: [:]][name] = stamp
