@@ -1,0 +1,307 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// What a device remembers of the library's own files, for when they are not downloaded and the drive cannot fetch them.
+@Suite struct RememberedFilesTests {
+    static let photo: PhotoPath = "旅行/IMG_0001.jpg"
+    static let otherPhoto: PhotoPath = "京都/IMG_0002.jpg"
+    static let tagFile = "旅行/_photocase.json"
+    static let phoneLog = "_photocase/logs/\(iPhoneID)/2026-12-20.jsonl"
+    static let sizes = [photo: 1200, otherPhoto: 800]
+
+    let folder: TestFolder
+    let drive: TestCloudDrive
+    /// Where the app of the MacBook keeps its own data.
+    let install: TestFolder
+
+    /// A library whose private photo is in `旅行`. All that is known of it comes from the iPhone, and its log has it too.
+    init() throws {
+        folder = try TestFolder()
+        drive = TestCloudDrive(folder)
+        install = try TestFolder()
+        for (photo, size) in Self.sizes { try folder.photo(photo.path, bytes: size) }
+        var phone = try folder.library(as: iPhone)
+        try phone.save(try makeTagList(tags: ["私人|日記", "地點|京都"]), at: at("07:50"))
+        try phone.restrict(["私人"], at: at("08:00"))
+        try phone.set(Self.photo, at: at("08:10")) { $0.tags = ["私人|日記"] }
+        try phone.set(Self.otherPhoto, at: at("08:20")) { $0.tags = ["地點|京都"] }
+    }
+
+    func open() throws -> Library {
+        try Library.open(folder.url, as: macBook, cloudDrive: drive, keptIn: install.url)
+    }
+
+    /// Runs `body` while these files are not downloaded and the drive cannot fetch them.
+    func without(
+        _ files: Set<String>, in folder: TestFolder? = nil, _ body: () async throws -> Void
+    ) async throws {
+        let folder = folder ?? self.folder
+        let permissions = try files.map { file in
+            let path = folder.url.appendingPathComponent(file).path
+            return (path, try #require(try FileManager.default.attributesOfItem(atPath: path)[.posixPermissions]))
+        }
+        for (path, _) in permissions {
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+        }
+        drive.setNotDownloaded(files)
+        defer {
+            drive.setNotDownloaded([])
+            for (path, before) in permissions {
+                try? FileManager.default.setAttributes([.posixPermissions: before], ofItemAtPath: path)
+            }
+        }
+        try await body()
+    }
+
+    /// Whether `body` ends with the report that this file is not downloaded.
+    func reports(_ file: String, _ body: () async throws -> Void) async throws -> Bool {
+        do {
+            try await body()
+            return false
+        } catch LibraryError.notDownloaded(let reported, _) {
+            return reported == file
+        }
+    }
+
+    // MARK: - A file that did not change
+
+    /// A phone without a network, on which the system has thrown out every file of the library that is not in use. The
+    /// last thing that the app did was to write some of them. A drive can give the files that come from it other times.
+    @Test(arguments: [false, true], [0, 2])
+    func LIBRARY_36_1_takesAFileThatIsNotDownloadedToHoldWhatItHeld(isRefresh: Bool, seconds: Int) async throws {
+        var library = try open()
+        try library.set(Self.photo, at: at("08:30")) { $0.rating = 4 }
+        let list = try await library.refresh().list
+        try library.set(Self.otherPhoto, at: at("08:40")) { $0.tags = ["私人|日記"] }
+        let own = folder.allFiles.keys.filter { $0.hasPrefix("_photocase/") || $0.hasSuffix("_photocase.json") }
+            .filter { !$0.contains("/thumbnails/") }
+        #expect(own.count == 7)
+        for file in own {
+            let path = folder.url.appendingPathComponent(file).path
+            let time = try #require(FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date)
+            try folder.setModified(file, time.addingTimeInterval(Double(seconds)))
+        }
+        let files = folder.allFiles
+
+        try await without(Set(own)) {
+            library = try open()
+            #expect(library.rules.restrictedTags == ["私人"])
+            #expect(Set(library.tagList.tags) == ["私人|日記", "地點|京都"])
+            #expect(try library.photoList() == list)
+            #expect(try library.bringUpToDate() == UpToDateReport())
+            #expect(folder.allFiles == files)
+            #expect(library.rules.restrictedTags == ["私人"])
+            #expect(try library.values(of: Self.photo) == RecordValues(tags: ["私人|日記"], rating: 4))
+            #expect(try library.values(of: Self.otherPhoto)?.tags == ["私人|日記"])
+            #expect(try library.loggedChanges().count == 5)
+            guard isRefresh else { return }
+            let report = try await library.refresh()
+            #expect(report.upToDate == UpToDateReport())
+            #expect(report.list[Self.photo.path] == list[Self.photo.path])
+            #expect(report.list[Self.otherPhoto.path]?.record == .values(RecordValues(tags: ["私人|日記"])))
+        }
+    }
+
+    /// Why the core cannot know what a file holds.
+    enum Unknown: CaseIterable {
+        case neverRead, longer, later, inAnotherFolder, readByAnotherInstall, forgotten, damaged
+    }
+
+    @Test(arguments: Unknown.allCases, [settingsFile, RememberedFilesTests.phoneLog, RememberedFilesTests.tagFile])
+    func LIBRARY_36_1_reportsAFileOfWhichItDoesNotKnowWhatItHolds(why: Unknown, file: String) async throws {
+        var (folder, install) = (folder, install)
+        if why != .neverRead {
+            var library = try open()
+            try library.bringUpToDate()
+        }
+        switch why {
+        case .neverRead: break
+        case .longer: try folder.write(try #require(folder.text(file)) + "\n", to: file)
+        case .later: try folder.setModified(file, Date(timeIntervalSinceNow: 60))
+        case .inAnotherFolder: folder = try folder.copyOfLibrary()
+        case .readByAnotherInstall: install = try TestFolder()
+        case .forgotten, .damaged:
+            let kept = install.contents.filter { !$0.hasSuffix("/") }
+            try #require(!kept.isEmpty)
+            for path in kept {
+                let url = install.url.appendingPathComponent(path)
+                if why == .forgotten { try FileManager.default.removeItem(at: url) } else { try Self.cutInHalf(url) }
+            }
+        }
+        let files = folder.allFiles
+        let drive = why == .inAnotherFolder ? TestCloudDrive(folder) : drive
+        drive.setNotDownloaded([file])
+        func bringUpToDate() throws {
+            var library = try Library.open(folder.url, as: macBook, cloudDrive: drive, keptIn: install.url)
+            try library.bringUpToDate()
+        }
+
+        try folder.withPermissions(0o000, on: file) {
+            do {
+                try bringUpToDate()
+                Issue.record("reported nothing")
+            } catch LibraryError.notDownloaded(let reported, _) {
+                #expect(reported == file)
+            }
+        }
+
+        #expect(folder.allFiles == files)
+        // Once it is there, it is read, and then the core knows it.
+        drive.setNotDownloaded([])
+        try bringUpToDate()
+        drive.setNotDownloaded([file])
+        try folder.withPermissions(0o000, on: file) { try bringUpToDate() }
+    }
+
+    static func cutInHalf(_ file: URL) throws {
+        let data = try Data(contentsOf: file)
+        try data.prefix(data.count / 2).write(to: file)
+    }
+
+    @Test func LIBRARY_36_1_readsAFileThatIsDownloaded() throws {
+        var library = try open()
+        try library.bringUpToDate()
+        let path = folder.url.appendingPathComponent(Self.tagFile).path
+        let time = try #require(try FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date)
+        let text = try #require(folder.text(Self.tagFile))
+
+        // As long as before, and with the same time.
+        try folder.write(text.replacingOccurrences(of: "日記", with: "週記"), to: Self.tagFile)
+        try folder.setModified(Self.tagFile, time)
+
+        #expect(try open().values(of: Self.photo)?.tags == ["私人|週記"])
+    }
+
+    /// On a real drive, whoever asks for a file in order to write it has the drive fetch it.
+    @Test func LIBRARY_36_1_asksForNoFileThatItDoesNotChange() throws {
+        var library = try open()
+        try library.bringUpToDate()
+        let watchers = [settingsFile, tagListFile, Self.tagFile].map {
+            WriteWatcher(folder.url.appendingPathComponent($0))
+        }
+        defer { for watcher in watchers { NSFileCoordinator.removeFilePresenter(watcher) } }
+        for watcher in watchers { NSFileCoordinator.addFilePresenter(watcher) }
+
+        library = try open()
+        try library.bringUpToDate()
+
+        #expect(watchers.map(\.isAsked) == [false, false, false])
+        try library.restrict(["私人", "工作"], at: at("09:00"))
+        #expect(watchers.map(\.isAsked) == [true, false, false])
+    }
+
+    @Test func LIBRARY_36_1_keepsThatWithTheInstallAndOutOfBackups() throws {
+        let contents = folder.contents
+        var library = try open()
+        try library.bringUpToDate()
+
+        #expect(folder.contents == contents)
+        let kept = try FileManager.default.contentsOfDirectory(
+            at: install.url, includingPropertiesForKeys: [.isExcludedFromBackupKey])
+        #expect(!kept.isEmpty)
+        for item in kept {
+            #expect(try item.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+        }
+    }
+
+    // MARK: - A tag file that has to change
+
+    /// What a person does to the private photo.
+    enum Change: CaseIterable { case rating, undo, rename }
+
+    @Test(arguments: Change.allCases)
+    func LIBRARY_31_2_changesNothingWhereTheDriveCannotFetchTheTagFile(change: Change) async throws {
+        var library = try open()
+        try library.bringUpToDate()
+        let files = folder.allFiles
+        let given = try #require(try library.loggedChanges().first { $0.records.first?.photo == Self.photo })
+
+        try await without([Self.tagFile]) {
+            let isReported = try await reports(Self.tagFile) {
+                switch change {
+                case .rating: try library.set(Self.photo, at: at("09:00")) { $0.rating = 4 }
+                case .undo: try library.undo(given.id, at: at("09:00"))
+                case .rename: try library.editTagList(at: at("09:00")) { try $0.rename("私人|日記", to: "手記") }
+                }
+            }
+            #expect(isReported)
+        }
+
+        #expect(folder.allFiles == files)
+    }
+
+    /// The tag file is not downloaded, and another program has written to it. The core does not see that by its size and
+    /// its time, but the drive fetches the file.
+    @Test func LIBRARY_36_1_changesTheFileAsTheDriveBringsIt() throws {
+        try folder.photo("旅行/IMG_0003.jpg", bytes: 700)
+        try folder.library(as: iPhone).set("旅行/IMG_0003.jpg", at: at("08:30")) { $0.tags = ["地點|京都"] }
+        var library = try open()
+        try library.bringUpToDate()
+        let path = folder.url.appendingPathComponent(Self.tagFile).path
+        let time = try #require(try FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date)
+        let text = try #require(folder.text(Self.tagFile))
+        try folder.write(text.replacingOccurrences(of: "地點|京都", with: "地點|大阪"), to: Self.tagFile)
+        try folder.setModified(Self.tagFile, time)
+        drive.setNotDownloaded([Self.tagFile])
+
+        try library.set(Self.photo, at: at("09:00")) { $0.rating = 4 }
+
+        drive.setNotDownloaded([])
+        let values = try library.values(of: Self.photo)
+        #expect(values == RecordValues(tags: ["私人|日記"], rating: 4))
+        #expect(try library.values(of: "旅行/IMG_0003.jpg")?.tags == ["地點|大阪"])
+    }
+
+    /// The log of the iPhone has come, and it swaps the tags of the two photos. Without the network one of the tag files
+    /// cannot get that, and the photos have it all the same.
+    @Test func RECORDS_43_2_takesTheRecordsThatATagFileCannotGet() async throws {
+        var library = try open()
+        try await library.refresh()
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p9", time: at("09:00"),
+                    [
+                        logged(
+                            Self.photo, size: 1200, changed: at("09:00"), before: ["tags": ["私人|日記"]],
+                            after: ["tags": ["地點|京都"], "rating": 5]),
+                        logged(
+                            Self.otherPhoto, size: 800, changed: at("09:00"), before: ["tags": ["地點|京都"]],
+                            after: ["tags": ["私人|日記"]]),
+                    ])
+            ])
+        let tagFiles = [Self.tagFile, "京都/_photocase.json"]
+        let texts = tagFiles.map { folder.text($0) }
+
+        try await without([Self.tagFile]) {
+            library = try open()
+            let list = try await library.refresh().list
+            #expect(list[Self.photo.path]?.record == .values(RecordValues(tags: ["地點|京都"], rating: 5)))
+            #expect(list[Self.otherPhoto.path]?.record == .values(RecordValues(tags: ["私人|日記"])))
+        }
+        #expect(tagFiles.map { folder.text($0) } == texts)
+
+        try library.bringUpToDate()
+        #expect(try library.values(of: Self.photo) == RecordValues(tags: ["地點|京都"], rating: 5))
+        #expect(try library.values(of: Self.otherPhoto)?.tags == ["私人|日記"])
+    }
+}
+
+/// Another program that takes part in the system's coordination, and hears when somebody wants to write a file.
+private final class WriteWatcher: NSObject, NSFilePresenter, @unchecked Sendable {
+    let presentedItemURL: URL?
+    let presentedItemOperationQueue = OperationQueue()
+    private let lock = NSLock()
+    private var wasAsked = false
+
+    init(_ file: URL) { presentedItemURL = file }
+
+    var isAsked: Bool { lock.withLock { wasAsked } }
+
+    func relinquishPresentedItem(toWriter writer: @escaping @Sendable ((@Sendable () -> Void)?) -> Void) {
+        lock.withLock { wasAsked = true }
+        writer(nil)
+    }
+}

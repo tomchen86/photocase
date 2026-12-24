@@ -32,7 +32,7 @@ Cross-cutting rules every part follows. At most ten, each linking the ADR that e
 - A rule is implemented once, in the core package (ADR-0002).
 - Whoever writes one of the library's JSON files keeps the fields it does not recognize (ADR-0003).
 - An organizing run shows what it would change before it changes anything, and logs what it changed so the run can be undone (ADR-0005).
-- Refreshing the photo list never downloads a file from a cloud drive only to read it (ADR-0003).
+- Nothing downloads a photo or a video from a cloud drive only to read it. The library's own small files, and the `.xmp` files beside photos, are fetched (ADR-0017).
 - The app follows each platform's conventions, with Apple Photos and Finder as the reference. Every button that is only an icon explains itself (ADR-0002).
 - Interface text is written so it can be translated, from the first line (ADR-0002).
 - The app calls no AI service (ADR-0005).

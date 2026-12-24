@@ -26,7 +26,7 @@ import Testing
         #"printf '{"records": [{"filename": "c.png", "rating": 2}]}' > 旅行/_photocase.json"#,
         "mv 旅行 京都",
     ])
-    func PHOTOLIST_6_2_keepsTheRecordsThatGoAwayDuringTheRefresh(change: String) async throws {
+    func PHOTOLIST_6_3_keepsTheRecordsThatGoAwayDuringTheRefresh(change: String) async throws {
         try folder.image("封面.png")
         let size = try folder.image("旅行/a.png", .blue)
         try folder.image("旅行/b.jpg")
@@ -50,7 +50,7 @@ import Testing
     }
 
     /// The record of `b.png` is cleared at the same moment: that is a record, not one that has gone.
-    @Test func PHOTOLIST_6_2_keepsARecordThatMovesAndNotOneThatIsCleared() async throws {
+    @Test func PHOTOLIST_6_3_keepsARecordThatMovesAndNotOneThatIsCleared() async throws {
         try folder.image("a.png")
         try folder.image("b.png", .blue)
         var library = try folder.library()
@@ -79,7 +79,7 @@ import Testing
     }
 
     /// The update found nothing in the file. Before the list is made, another program saves tags in it.
-    @Test func PHOTOLIST_6_2_doesNotKnowTheRecordWhereAnXMPFileIsSavedAfterTheUpdate() async throws {
+    @Test func PHOTOLIST_6_3_doesNotKnowTheRecordWhereAnXMPFileIsSavedAfterTheUpdate() async throws {
         let outside = try TestFolder()
         try outside.write(lightroomXMP(Carried(hierarchical: ["分級|限制級"])), to: "a.xmp")
         try folder.image("a.png")
@@ -356,7 +356,7 @@ import Testing
 
     // MARK: - `.xmp` files
 
-    @Test func PHOTOLIST_6_2_doesNotKnowTheRecordOfAPhotoWhoseXMPFileIsNotDownloaded() async throws {
+    @Test func PHOTOLIST_6_3_doesNotKnowTheRecordOfAPhotoWhoseXMPFileTheDriveCannotFetch() async throws {
         let xmp = lightroomXMP(Carried(hierarchical: ["分級|限制級"]))
         for path in ["a.png", "b.png", "c.png", "d.jpg"] { try folder.image(path) }
         try folder.library().set("b.png", at: at("09:00")) { $0.rating = 4 }
@@ -364,6 +364,7 @@ import Testing
         try folder.write(xmp, to: "b.xmp")
         let drive = TestCloudDrive(folder)
         drive.setNotDownloaded(["a.xmp", "b.xmp", "d.jpg"])
+        try folder.setReadable("a.xmp", false)
 
         let list = try await folder.refresh(in: drive).list
 
@@ -375,12 +376,13 @@ import Testing
         #expect(sorted(list.untagged) == ["b.png", "c.png", "d.jpg"])
         #expect(try folder.library(in: drive).photoList() == list)
 
-        drive.setNotDownloaded(["d.jpg"])
+        // The drive fetches it now.
+        try folder.setReadable("a.xmp", true)
         let after = try await folder.refresh(in: drive).list
         #expect(after["a.png"]?.record == .values(RecordValues(tags: [Self.restricted])))
     }
 
-    @Test func PHOTOLIST_6_2_doesNotKnowTheRecordOfAPhotoWhoseXMPFileCannotBeRead() async throws {
+    @Test func PHOTOLIST_6_3_doesNotKnowTheRecordOfAPhotoWhoseXMPFileCannotBeRead() async throws {
         try folder.image("a.png")
         try folder.write(exiftoolXMP(Carried(rating: "3")), to: "a.xmp")
         try folder.image("c.png", .blue)
@@ -389,18 +391,20 @@ import Testing
         let drive = TestCloudDrive(folder)
         try await folder.refresh(in: drive)
         drive.setNotDownloaded(["c.xmp"])
+        try folder.markNotRead("c.xmp")
 
         let list = try await folder.refresh(in: drive).list
 
         #expect(list["a.png"]?.record == .unreadable)
         #expect(list["c.png"]?.record == ItemRecord.none)
+        if TestFolder.showsReads() { #expect(!folder.wasRead("c.xmp")) }
 
         try folder.setReadable("a.xmp", true)
         #expect(try await folder.refresh(in: drive).list["a.png"]?.record == .values(RecordValues(rating: 3)))
     }
 
     @Test(arguments: ["a.xmp", "a.png"])
-    func PHOTOLIST_6_2_doesNotKnowTheRecordWhereAFileIsSavedDuringTheRefresh(file: String) async throws {
+    func PHOTOLIST_6_3_doesNotKnowTheRecordWhereAFileIsSavedDuringTheRefresh(file: String) async throws {
         let outside = try TestFolder()
         try outside.image("a.png", .blue, width: 60, height: 80)
         try outside.write(lightroomXMP(Carried(hierarchical: ["分級|限制級"], rating: "3")), to: "a.xmp")

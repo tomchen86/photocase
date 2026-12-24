@@ -23,7 +23,7 @@ What the core knows of a file is what refreshes have recorded of it, on whicheve
 The core also knows the record that a refresh, this one included, last found for a file, whether the file has changed since or not, for as long as the photo list names the file, or keeps what the core knows of it (PHOTOLIST-36.1). That record is lost when the core does not find it any more once the library is up to date:
 
 - A file that is gone from its path, or changed there, is the same photo as a photo or a video that appeared at another path, whatever the name is there, with its size and the same modification time, within two seconds (`docs/specs/records/spec.md`, Purpose), unless that one's record states the identifier of another photo that the list had. Unless the core finds the record for such a one, the file that is at its path now is the same photo too, changed. The identifier that the record had makes no other file the same photo, since a copy can have it too (RECORDS-41.1).
-- The core finds the record where a tag file that it can read has one for the photo, or would have one but for RECORDS-43.1: under the name that the file has, or, while the core reports that record with the file (RECORDS-25.4), under one that the file had. The record may have changed.
+- The core finds the record where a tag file that it can read has one for the photo, or would have one but for RECORDS-43.2: under the name that the file has, or, while the core reports that record with the file (RECORDS-25.4), under one that the file had. The record may have changed.
 - A record that states no time of its last change (RECORDS-2.2), and lacks a tag which the known one had and which was restricted at a refresh since, is not that record, and does not take its place. A first record (RECORDS-28.4) can be such a one.
 
 Watching is asked for by the app. Opening a library does not start it.
@@ -151,9 +151,9 @@ WHERE an item's file states coordinates, the core SHALL record the latitude and 
 - **WHEN** a photo states 33.9 S and 151.2 E, another 40.7 N and 74.0 W, a video 35.6586 N and 139.7454 E, and a third photo states none
 - **THEN** the coordinates are -33.9 and 151.2, 40.7 and -74.0, 35.6586 and 139.7454, and none
 
-### Requirement: PHOTOLIST-6.2 An item has what its record holds
+### Requirement: PHOTOLIST-6.3 An item has what its record holds
 
-The core SHALL give each item the tags, title, description, rating, and source of its main file's record, as the tag file holds it when the core makes the list, or, where the tag file or the record in it has gone since the refresh listed the photo, as the refresh had it once the library was up to date, SHALL do the same with the tags of the item's other files (PHOTOLIST-34.1), SHALL say so where the main file has no record, and SHALL say that the record is not known where the folder's tag file cannot be read, where a record is lost (PHOTOLIST-37.1), and where the main file has no record and an `.xmp` file that its first record would come from (RECORDS-29.1) is not downloaded or cannot be read, or one of these two files has changed since the refresh listed them, unless the core knows that the `.xmp` file carries nothing (Purpose).
+The core SHALL give each item the tags, title, description, rating, and source of its main file's record, as the tag file holds it when the core makes the list, or, where the tag file or the record in it has gone since the refresh listed the photo, as the refresh had it once the library was up to date, SHALL do the same with the tags of the item's other files (PHOTOLIST-34.1), SHALL say so where the main file has no record, and SHALL say that the record is not known where the folder's tag file cannot be read, where a record is lost (PHOTOLIST-37.1), and where the main file has no record and an `.xmp` file that its first record would come from (RECORDS-29.1) cannot be read, also where the drive cannot fetch it (RECORDS-32.2), or one of these two files has changed since the refresh listed them, unless the core knows that the `.xmp` file carries nothing (Purpose).
 
 #### Scenario: a record, and none
 
@@ -190,17 +190,17 @@ The core SHALL give each item the tags, title, description, rating, and source o
 - **WHEN** the record of `a.png` has the tag `地點|京都`, and is cleared once the items of a refresh are done
 - **THEN** the item `a.png` has a record without tags in the list of that refresh
 
-#### Scenario: an `.xmp` file that is not downloaded
+#### Scenario: an `.xmp` file that the drive cannot fetch
 
-- **WHEN** a library that restricts `分級|限制級` holds `a.png`, `b.png`, `c.png`, and `d.jpg`, of which only `b.png` has a record, with the rating 4, `a.xmp` and `b.xmp`, which carry that tag, and `d.jpg` are not downloaded, and the library is refreshed
+- **WHEN** a library that restricts `分級|限制級` holds `a.png`, `b.png`, `c.png`, and `d.jpg`, of which only `b.png` has a record, with the rating 4, `a.xmp` and `b.xmp`, which carry that tag, and `d.jpg` are not downloaded, the drive cannot fetch `a.xmp`, and the library is refreshed
 - **THEN** the record of `a.png` is not known, `b.png` has the rating 4, and `c.png` and `d.jpg` have no record
 - **AND** only `a.png` is left out while restricted items are hidden (SEARCH-16.1), and it is not untagged (PHOTOLIST-27.1)
-- **AND** once `a.xmp` is downloaded and the library is refreshed, `a.png` has the tag
+- **AND** once the drive can fetch `a.xmp`, a refresh gives `a.png` the tag
 
 #### Scenario: an `.xmp` file that cannot be read, and one that carries nothing
 
 - **WHEN** nobody has the right to read `a.xmp`, which carries the rating 3 and is beside `a.png`, a photo without a record, `c.xmp` beside `c.png` carried nothing when the library was refreshed, is then not downloaded, and the library is refreshed
-- **THEN** the record of `a.png` is not known, and `c.png` has no record
+- **THEN** the record of `a.png` is not known, `c.png` has no record, and `c.xmp` was not read
 - **AND** once `a.xmp` can be read again, a refresh gives `a.png` the rating 3
 
 #### Scenario: another program saves the `.xmp` file, or the photo, during a refresh
@@ -680,7 +680,7 @@ WHILE a library in iCloud Drive or in Google Drive holds photos and videos that 
 
 ### Requirement: PHOTOLIST-24.1 A pending file is read once it is downloaded
 
-WHEN a library is refreshed and the file of a pending item has been downloaded, the core SHALL read it and SHALL record what was pending, with the first record that the file carries (RECORDS-32.1).
+WHEN a library is refreshed and the file of a pending item has been downloaded, the core SHALL read it and SHALL record what was pending, with the first record that the file carries (RECORDS-32.2).
 
 #### Scenario: a photo that was downloaded
 
@@ -765,7 +765,7 @@ WHILE a refresh runs, the core SHALL report how many items there are and how man
 
 ### Requirement: PHOTOLIST-30.2 A watched library is refreshed when its files change
 
-WHILE a library is watched on a Mac, the core SHALL refresh it once at the start, and SHALL start to refresh it again within 5 seconds of the last change that another program, or a cloud drive, made to a file of an item, a folder, the settings, the tag list, a tag file, or a log, and of the moment at which a file is downloaded for want of which the last refresh failed (LIBRARY-31.1, PHOTOLIST-32.1), whether or not the system tells of that as a change, or, where a refresh runs at the time, within 5 seconds of the end of that refresh, also after a refresh that failed, which it reports.
+WHILE a library is watched on a Mac, the core SHALL refresh it once at the start, and SHALL start to refresh it again within 5 seconds of the last change that another program, or a cloud drive, made to a file of an item, a folder, the settings, the tag list, a tag file, or a log, and of the moment at which a file is downloaded for want of which the last refresh failed (LIBRARY-31.2, PHOTOLIST-32.1), whether or not the system tells of that as a change, or, where a refresh runs at the time, within 5 seconds of the end of that refresh, also after a refresh that failed, which it reports.
 
 #### Scenario: files are added, removed, moved, renamed, and changed
 

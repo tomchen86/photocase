@@ -33,10 +33,12 @@ public struct Library: Sendable {
     }
 
     /// Opens a folder as a library on a device. Without a device, records can be read and the library brought up
-    /// to date, and a change to records is refused with `RecordsError.noDevice`.
-    public static func open(_ folder: URL, as device: Device?, cloudDrive: any CloudDrive = SystemCloudDrive()) throws
-        -> Library
-    {
+    /// to date, and a change to records is refused with `RecordsError.noDevice`. `install` is the folder in which the app
+    /// or the tool keeps its own data on this device (`Device.ofInstall`): there the core is to keep what the library's
+    /// own files held, for when the drive cannot fetch one of them (LIBRARY-36.1). It does not yet.
+    public static func open(
+        _ folder: URL, as device: Device?, cloudDrive: any CloudDrive = SystemCloudDrive(), keptIn install: URL? = nil
+    ) throws -> Library {
         // Without a device, records can be read and the library brought up to date, but not edited.
         var library = Library(
             folder: folder, rules: .defaults, tagList: TagList(), device: device, cloudDrive: cloudDrive)
