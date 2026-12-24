@@ -23,7 +23,7 @@ import Testing
 
     // MARK: - Another name in the folder
 
-    @Test func RECORDS_23_3_givesTheRecordToTheFileThatWasRenamed() throws {
+    @Test func RECORDS_23_4_givesTheRecordToTheFileThatWasRenamed() throws {
         try folder.photo("旅行/清水寺.jpg", bytes: 1200)
         try folder.photo("旅行/IMG_0002.jpg", bytes: 1500)
         try folder.writeTagFile(
@@ -41,7 +41,7 @@ import Testing
         #expect(!folder.hasLogs)
     }
 
-    @Test func RECORDS_23_3_leavesTheRecordWhenTheOnlyFileOfThatSizeHasARecord() throws {
+    @Test func RECORDS_23_4_leavesTheRecordWhenTheOnlyFileOfThatSizeHasARecord() throws {
         try addControl()
         try folder.photo("旅行/清水寺.jpg", bytes: 1200)
         try folder.writeTagFile(
@@ -61,7 +61,7 @@ import Testing
         #expect(report.notMoved.isEmpty)
     }
 
-    @Test func RECORDS_23_3_doesNotCountAFileWhoseRecordStatesATime() throws {
+    @Test func RECORDS_23_4_doesNotCountAFileWhoseRecordStatesATime() throws {
         try folder.photo("旅行/清水寺.jpg", bytes: 1200)
         try folder.photo("旅行/金閣寺.jpg", bytes: 1200)
         try folder.writeTagFile(
@@ -81,7 +81,7 @@ import Testing
         #expect(report.notMoved.isEmpty)
     }
 
-    @Test func RECORDS_23_3_leavesARecordThatStatesNoSize() throws {
+    @Test func RECORDS_23_4_leavesARecordThatStatesNoSize() throws {
         try addControl()
         try folder.photo("旅行/清水寺.jpg", bytes: 1200)
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", changed: at("09:00"), ["rating": 4])])
@@ -96,7 +96,7 @@ import Testing
         #expect(report.notMoved.isEmpty)
     }
 
-    @Test func RECORDS_23_3_givesTheRecordToAFileThatIsNotDownloaded() throws {
+    @Test func RECORDS_23_4_givesTheRecordToAFileThatIsNotDownloaded() throws {
         try folder.photo("旅行/清水寺.jpg", bytes: 1200)
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
         let drive = TestCloudDrive(folder)
@@ -109,7 +109,7 @@ import Testing
         #expect(try library.record(of: "旅行/清水寺.jpg") == expected)
     }
 
-    @Test func RECORDS_23_3_doesNotCountAFileWhoseNameStartsWithADot() throws {
+    @Test func RECORDS_23_4_doesNotCountAFileWhoseNameStartsWithADot() throws {
         try folder.photo("旅行/清水寺.jpg", bytes: 1200)
         try folder.photo("旅行/.暫存.jpg", bytes: 1200)
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
@@ -122,7 +122,7 @@ import Testing
         #expect(report.notMoved.isEmpty)
     }
 
-    @Test func RECORDS_23_3_followsAFileWhoseNameChangedOnlyInCase() throws {
+    @Test func RECORDS_23_4_followsAFileWhoseNameChangedOnlyInCase() throws {
         // The Mac's volume answers to `IMG_0001.jpg` for this file; the folder lists it as `img_0001.jpg`.
         try folder.photo("旅行/img_0001.jpg", bytes: 1200)
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
@@ -136,7 +136,7 @@ import Testing
         #expect(report.notMoved.isEmpty)
     }
 
-    @Test func RECORDS_23_3_doesNotCountAnXMPFile() throws {
+    @Test func RECORDS_23_4_doesNotCountAnXMPFile() throws {
         try folder.photo("旅行/清水寺.jpg", bytes: 1200)
         try folder.photo("旅行/清水寺.xmp", bytes: 1200)
         try folder.photo("旅行/舊檔.XMP", bytes: 1200)
@@ -150,9 +150,30 @@ import Testing
         #expect(report.notMoved.isEmpty)
     }
 
+    /// A program can leave there what a photo was before it changed it. The last file had no photo's name before either.
+    @Test func RECORDS_23_4_doesNotCountAFileThatIsNoPhotoByItsName() throws {
+        try folder.photo("旅行/清水寺.jpg", bytes: 1200)
+        try folder.photo("旅行/IMG_0001.jpg.bak", bytes: 1200)
+        try folder.photo("京都/IMG_0002.jpg.bak", bytes: 1500)
+        try folder.photo("底片/海邊.pef", bytes: 1700)
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 1])])
+        try folder.writeTagFile(in: "京都", [written("IMG_0002.jpg", size: 1500, changed: at("09:00"), ["rating": 2])])
+        try folder.writeTagFile(in: "底片", [written("底片.pef", size: 1700, changed: at("09:00"), ["rating": 3])])
+        var library = try folder.library(as: macBook)
+
+        let report = try library.bringUpToDate()
+
+        #expect(
+            try folder.allValues() == [
+                "旅行/清水寺.jpg": RecordValues(rating: 1), "京都/IMG_0002.jpg": RecordValues(rating: 2),
+                "底片/海邊.pef": RecordValues(rating: 3),
+            ])
+        #expect(report.notMoved.isEmpty)
+    }
+
     // MARK: - Another folder
 
-    @Test func RECORDS_23_3_movesTheRecordToTheFolderTheFileWasMovedTo() throws {
+    @Test func RECORDS_23_4_movesTheRecordToTheFolderTheFileWasMovedTo() throws {
         try folder.photo("旅行/京都/IMG_0001.jpg", bytes: 1200)
         try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["tags": ["地點|京都"]])])
         var library = try folder.library(as: macBook)
@@ -169,7 +190,7 @@ import Testing
         #expect(!folder.hasLogs)
     }
 
-    @Test func RECORDS_23_3_keepsTheRecordWhenTheOtherTagFileCannotBeWritten() throws {
+    @Test func RECORDS_23_4_keepsTheRecordWhenTheOtherTagFileCannotBeWritten() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
         let before = try #require(folder.data("_photocase.json"))
@@ -187,7 +208,7 @@ import Testing
 
     /// Each folder gets one record and loses the other. Whichever is written first, no write may take the only record of a photo.
     @Test(arguments: ["京都", "旅行"])
-    func RECORDS_23_3_keepsBothRecordsOfPhotosThatExchangedTheirFolders(locked: String) throws {
+    func RECORDS_23_4_keepsBothRecordsOfPhotosThatExchangedTheirFolders(locked: String) throws {
         let shot = utc("2026-08-14T15:30:05.000Z")
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: shot)
         try folder.photo("京都/IMG_0002.jpg", bytes: 900, modified: shot)
@@ -211,7 +232,7 @@ import Testing
     }
 
     /// The files came before the tag files, and a first record says less than what somebody recorded.
-    @Test func RECORDS_23_3_followsAPhotoWhoseFirstRecordWasReadBeforeItsOwnCame() throws {
+    @Test func RECORDS_23_4_followsAPhotoWhoseFirstRecordWasReadBeforeItsOwnCame() throws {
         let shot = utc("2026-08-14T15:30:05.000Z")
         let size = try folder.fixture("tagged.jpg", to: "旅行/清水寺.jpg")
         try folder.setModified("旅行/清水寺.jpg", shot)
@@ -235,7 +256,7 @@ import Testing
         #expect(folder.writtenRecords(in: "匯入").isEmpty)
     }
 
-    @Test func RECORDS_23_3_leavesTheRecordWhenTheFileElsewhereHasAnotherName() throws {
+    @Test func RECORDS_23_4_leavesTheRecordWhenTheFileElsewhereHasAnotherName() throws {
         try addControl()
         try folder.photo("旅行/清水寺.jpg", bytes: 1200)
         try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
@@ -250,7 +271,7 @@ import Testing
         #expect(report.notMoved.isEmpty)
     }
 
-    @Test func RECORDS_23_3_leavesTheRecordWhenTheFileElsewhereHasARecord() throws {
+    @Test func RECORDS_23_4_leavesTheRecordWhenTheFileElsewhereHasARecord() throws {
         try addControl()
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 3])])
@@ -269,7 +290,7 @@ import Testing
 
     // MARK: - More than one file could take the record
 
-    @Test func RECORDS_25_3_leavesAndReportsARecordThatTwoFilesInTheFolderCouldTake() throws {
+    @Test func RECORDS_25_4_leavesAndReportsARecordThatTwoFilesInTheFolderCouldTake() throws {
         try folder.photo("旅行/a.jpg", bytes: 1200)
         try folder.photo("旅行/b.jpg", bytes: 1200)
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
@@ -286,7 +307,7 @@ import Testing
 
     /// With the size alone, or with the time that both files have too.
     @Test(arguments: [false, true])
-    func RECORDS_25_3_leavesARecordWhenOneOfTheFilesGetsAFirstRecordMeanwhile(statesTheTime: Bool) throws {
+    func RECORDS_25_4_leavesARecordWhenOneOfTheFilesGetsAFirstRecordMeanwhile(statesTheTime: Bool) throws {
         let shot = utc("2026-08-14T15:30:05.000Z")
         let size = try folder.fixture("tagged.jpg", to: "旅行/a.jpg")
         try folder.setModified("旅行/a.jpg", shot)
@@ -306,7 +327,7 @@ import Testing
         }
     }
 
-    @Test func RECORDS_25_3_leavesARecordThatTwoFilesWithFirstRecordsCouldTake() throws {
+    @Test func RECORDS_25_4_leavesARecordThatTwoFilesWithFirstRecordsCouldTake() throws {
         try folder.photo("旅行/a.jpg", bytes: 1200)
         try folder.photo("旅行/b.jpg", bytes: 1200)
         try folder.writeTagFile(
@@ -327,7 +348,7 @@ import Testing
         #expect(folder.data("旅行/_photocase.json") == before)
     }
 
-    @Test func RECORDS_25_3_leavesAndReportsARecordWhenTheOnlyFileHasAFirstRecord() throws {
+    @Test func RECORDS_25_4_leavesAndReportsARecordWhenTheOnlyFileHasAFirstRecord() throws {
         try folder.photo("旅行/a.jpg", bytes: 1200)
         try folder.writeTagFile(
             in: "旅行",
@@ -346,7 +367,7 @@ import Testing
         #expect(folder.data("旅行/_photocase.json") == before)
     }
 
-    @Test func RECORDS_25_3_leavesARecordWhenOneOfTheFilesElsewhereHasAFirstRecord() throws {
+    @Test func RECORDS_25_4_leavesARecordWhenOneOfTheFilesElsewhereHasAFirstRecord() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.photo("備份/IMG_0001.jpg", bytes: 1200)
         try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 5])])
@@ -362,7 +383,7 @@ import Testing
         #expect(try library.record(of: "備份/IMG_0001.jpg") == nil)
     }
 
-    @Test func RECORDS_25_3_leavesAndReportsARecordThatTwoFilesElsewhereCouldTake() throws {
+    @Test func RECORDS_25_4_leavesAndReportsARecordThatTwoFilesElsewhereCouldTake() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.photo("備份/IMG_0001.jpg", bytes: 1200)
         try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
@@ -378,7 +399,7 @@ import Testing
         #expect(folder.tagFiles == ["_photocase.json"])
     }
 
-    @Test func RECORDS_25_3_leavesAndReportsARecordThatAFileInItsFolderAndAFileElsewhereCouldTake() throws {
+    @Test func RECORDS_25_4_leavesAndReportsARecordThatAFileInItsFolderAndAFileElsewhereCouldTake() throws {
         try folder.photo("封面.jpg", bytes: 1200)
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
@@ -394,7 +415,7 @@ import Testing
         #expect(folder.tagFiles == ["_photocase.json"])
     }
 
-    @Test func RECORDS_25_3_leavesAndReportsTwoRecordsInTwoFoldersThatCouldTakeOneFile() throws {
+    @Test func RECORDS_25_4_leavesAndReportsTwoRecordsInTwoFoldersThatCouldTakeOneFile() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])
         try folder.writeTagFile(in: "京都", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 5])])
@@ -412,7 +433,7 @@ import Testing
         #expect(folder.tagFiles == ["_photocase.json", "京都/_photocase.json"])
     }
 
-    @Test func RECORDS_25_3_leavesAndReportsTwoRecordsThatCouldTakeOneFile() throws {
+    @Test func RECORDS_25_4_leavesAndReportsTwoRecordsThatCouldTakeOneFile() throws {
         try folder.photo("旅行/清水寺.jpg", bytes: 1200)
         try folder.writeTagFile(
             in: "旅行",
@@ -432,7 +453,7 @@ import Testing
         #expect(folder.data("旅行/_photocase.json") == before)
     }
 
-    @Test func RECORDS_25_3_reportsNothingWhenNoFileCouldTakeTheRecord() throws {
+    @Test func RECORDS_25_4_reportsNothingWhenNoFileCouldTakeTheRecord() throws {
         try addControl()
         try folder.photo("旅行/清水寺.jpg", bytes: 1500)
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 4])])

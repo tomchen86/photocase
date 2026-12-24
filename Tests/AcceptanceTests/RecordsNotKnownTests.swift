@@ -222,14 +222,15 @@ import Testing
         }
     }
 
-    /// The record is about the file that is as the photo was, and the photo list never has that one.
-    @Test func PHOTOLIST_37_1_doesNotKnowTheRecordThatWentToAFileThatIsNoPhoto() async throws {
+    /// The other file is as the photo was, but it is no photo by its name.
+    @Test func PHOTOLIST_37_1_knowsTheRecordOfAPhotoBesideWhatItWas() async throws {
         var library = try makeLibraryWithARecordInItsTagFileAlone(identified: true)
         try await library.refresh()
         try otherProgram(in: folder.url, "cp -p 旅行/a.png 旅行/a.png_original; cat 封面.png >> 旅行/a.png")
 
         for _ in 1...2 {
-            #expect(try await library.refresh().list["旅行/a.png"]?.record == .unreadable)
+            let list = try await library.refresh().list
+            #expect(list["旅行/a.png"]?.record == .values(RecordValues(tags: [Self.restricted])))
         }
     }
 
@@ -279,7 +280,7 @@ import Testing
     }
 
     /// What happens to `a.png`, and the photos that have no record then. In the third case only a person can tell which
-    /// of the two the record is for, and it waits for that (RECORDS-25.3).
+    /// of the two the record is for, and it waits for that (RECORDS-25.4).
     @Test(arguments: [
         ("moved", ["a.png", "風景/d.jpg"]), ("copied", ["旅行/a.png", "風景/d.jpg"]),
         ("moved with a copy", ["京都/a.png", "旅行/a.png", "風景/d.jpg"]),

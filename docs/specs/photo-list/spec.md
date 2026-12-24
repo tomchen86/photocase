@@ -23,7 +23,7 @@ What the core knows of a file is what refreshes have recorded of it, on whicheve
 The core also knows the record that a refresh, this one included, last found for a file, whether the file has changed since or not, for as long as the photo list names the file, or keeps what the core knows of it (PHOTOLIST-36.1). That record is lost when the core does not find it any more once the library is up to date:
 
 - A file that is gone from its path, or changed there, is the same photo as a photo or a video that appeared at another path, whatever the name is there, with its size and the same modification time, within two seconds (`docs/specs/records/spec.md`, Purpose), unless that one's record states the identifier of another photo that the list had. Unless the core finds the record for such a one, the file that is at its path now is the same photo too, changed. The identifier that the record had makes no other file the same photo, since a copy can have it too (RECORDS-41.1).
-- The core finds the record where a tag file that it can read has one for the photo, or would have one but for RECORDS-43.1: under the name that the file has, or, while the core reports that record with the file (RECORDS-25.3), under one that the file had. The record may have changed.
+- The core finds the record where a tag file that it can read has one for the photo, or would have one but for RECORDS-43.1: under the name that the file has, or, while the core reports that record with the file (RECORDS-25.4), under one that the file had. The record may have changed.
 - A record that states no time of its last change (RECORDS-2.2), and lacks a tag which the known one had and which was restricted at a refresh since, is not that record, and does not take its place. A first record (RECORDS-28.3) can be such a one.
 
 Watching is asked for by the app. Opening a library does not start it.
@@ -1006,14 +1006,14 @@ IF the record of an item's main file, or one with tags of another file that the 
 | `a.png` is renamed to `b.png`, and `旅行/_photocase.json` is removed | `旅行/b.png` |
 | another program edits `a.png`, which gives it another size, and `旅行/_photocase.json` is removed | `旅行/a.png` |
 | `a.png` is copied to `b.png`, another program then edits `a.png`, which gives it another size, and `旅行/_photocase.json` is removed | `旅行/a.png` |
-| another program writes the record anew, with nothing but the tag, and `a.png` is renamed to `b.png`, which a record without a size does not follow (RECORDS-23.3) | `旅行/b.png` |
+| another program writes the record anew, with nothing but the tag, and `a.png` is renamed to `b.png`, which a record without a size does not follow (RECORDS-23.4) | `旅行/b.png` |
 | `旅行` is copied to `備份` with its tag file, and `旅行/_photocase.json` is removed | `旅行/a.png` |
 | the same, and another program edits both photos, which gives them other sizes | `旅行/a.png` |
 
 #### Scenario: a program that keeps a copy of what it edits
 
-- **WHEN** the record of `旅行/a.png` has the tag `分級|限制級` and states the photo's modification time, the library is refreshed, and exiftool edits the photo, which leaves what it was beside it as `a.png_original`, so that this file gets the record (`docs/specs/records/spec.md`, Purpose)
-- **THEN** at each of the next two refreshes the record of `旅行/a.png` is not known
+- **WHEN** the record of `旅行/a.png` has the tag `分級|限制級` and states the photo's modification time, the library is refreshed, and exiftool edits the photo, which leaves what it was beside it as `a.png_original`
+- **THEN** at each of the next two refreshes `旅行/a.png` has the tag
 
 #### Scenario: a copy that has a record of its own
 
@@ -1035,7 +1035,7 @@ IF the record of an item's main file, or one with tags of another file that the 
 |---|---|
 | `a.png` is moved to `旅行`, the library is brought up to date, and a photo of another size comes to `a.png` | `a.png` |
 | `a.png` is copied to `旅行` | `旅行/a.png` |
-| `a.png` is moved to `旅行`, and a copy of it comes to `京都`, so that its record waits for a person where it was (RECORDS-25.3) | `京都/a.png`, `旅行/a.png` |
+| `a.png` is moved to `旅行`, and a copy of it comes to `京都`, so that its record waits for a person where it was (RECORDS-25.4) | `京都/a.png`, `旅行/a.png` |
 | `a.png` is moved to `旅行`, and a copy of it comes there as `c.png` | `旅行/c.png` |
 | `a.png` is moved to `旅行`, the library is refreshed, and `旅行` is copied to `備份` with its tag file, so that `旅行/a.png` gets a new identifier (RECORDS-41.1) | |
 | both tag files are removed | |
