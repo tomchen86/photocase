@@ -402,6 +402,88 @@ import Testing
         #expect(list["旅行/b.png"]?.record == .values(RecordValues(rating: 4)))
     }
 
+    /// The raw, or the video, has no record of its own, and goes on without the main file whose record is lost.
+    @Test(arguments: ["b.CR2", "b.mov"], [false, true])
+    func PHOTOLIST_37_2_doesNotKnowWhatWasBesideAPhotoThatIsGone(other: String, isMoved: Bool) async throws {
+        try folder.image("封面.png")
+        let size = try folder.image("旅行/b.jpg")
+        try folder.fixture("plain.jpg", to: "旅行/\(other)")
+        var library = try folder.library()
+        try library.restrict([Self.restricted], at: at("08:00"))
+        try folder.writeTagFile(in: "旅行", [written("b.jpg", size: size, ["tags": [Self.restricted.text]])])
+        #expect(try await library.refresh().list["旅行/b.jpg"]?.record == .values(RecordValues(tags: [Self.restricted])))
+
+        try folder.remove("旅行/b.jpg")
+        try folder.remove("旅行/_photocase.json")
+        #expect(try await library.refresh().list["旅行/\(other)"]?.record == .unreadable)
+        if isMoved { try folder.move("旅行/\(other)", to: "京都/\(other)") }
+        #expect(try await library.refresh().list["\(isMoved ? "京都" : "旅行")/\(other)"]?.record == .unreadable)
+    }
+
+    /// The app gave the tag, so the log has it too. Another device moved the pair with its record, and the drive has brought
+    /// the raw and not yet the photo and the new tag file.
+    @Test func PHOTOLIST_37_2_doesNotKnowARawThatADriveBringsBeforeItsJPEG() async throws {
+        try folder.image("封面.png")
+        try folder.image("旅行/b.jpg")
+        try folder.fixture("plain.jpg", to: "旅行/b.CR2")
+        var library = try folder.library()
+        try library.restrict([Self.restricted], at: at("08:00"))
+        try library.set("旅行/b.jpg", at: at("08:30")) { $0.tags = [Self.restricted] }
+        try await library.refresh()
+        #expect(shown(try await library.refresh().list) == ["封面.png"])
+
+        for name in ["b.jpg", "b.CR2"] { try folder.move("旅行/\(name)", to: "京都/\(name)") }
+        try library.bringUpToDate()
+        #expect(folder.writtenRecord("京都/b.jpg") != nil)
+        let elsewhere = try TestFolder()
+        let late = ["京都/b.jpg", "京都/_photocase.json"]
+        for path in late { try folder.move(path, away: elsewhere) }
+
+        for _ in 1...2 {
+            #expect(shown(try await library.refresh().list) == ["封面.png"])
+        }
+        for path in late {
+            if folder.has(path) { try folder.remove(path) }
+            try elsewhere.move(path, away: folder)
+        }
+        let list = try await library.refresh().list
+        #expect(list["京都/b.jpg"]?.record == .values(RecordValues(tags: [Self.restricted])))
+        #expect(list.items.allSatisfy { $0.record != .unreadable })
+    }
+
+    /// Another photo, which is private too, has the old path of one whose record is lost.
+    @Test(arguments: [false, true])
+    func PHOTOLIST_37_2_takesTheRecordOfAPhotoAtTheOldPathForNoOther(isIdentified: Bool) async throws {
+        try folder.image("封面.png")
+        let size = try folder.image("匯入/a.png", .blue)
+        var library = try folder.library()
+        try library.restrict([Self.restricted], at: at("08:00"))
+        let record = written("a.png", size: size, ["tags": [Self.restricted.text]])
+        try folder.writeTagFile(in: "匯入", [record])
+        try await library.refresh()
+
+        try folder.move("匯入/a.png", to: "旅行/a.png")
+        let other = try folder.image("匯入/a.png", .red, width: 60, height: 80)
+        try #require(other != size)
+        var new = written("a.png", size: other, ["tags": [Self.restricted.text]])
+        if isIdentified {
+            try folder.setModified("匯入/a.png", at("09:00"))
+            new["modified"] = stamp(at("09:00"))
+            new["photo"] = "匯入/a.png/\(other)/\(stamp(at("09:00")))"
+        }
+        try folder.writeTagFile(in: "匯入", [new])
+
+        for _ in 1...2 {
+            let list = try await library.refresh().list
+            #expect(list["旅行/a.png"]?.record == .unreadable)
+            #expect(list["匯入/a.png"]?.record == .values(RecordValues(tags: [Self.restricted])))
+        }
+        try folder.writeTagFile(in: "旅行", [record])
+        let list = try await library.refresh().list
+        #expect(list.items.allSatisfy { $0.record != .unreadable })
+        #expect(list["旅行/a.png"]?.record == .values(RecordValues(tags: [Self.restricted])))
+    }
+
     // MARK: - `.xmp` files
 
     @Test func PHOTOLIST_6_3_doesNotKnowTheRecordOfAPhotoWhoseXMPFileTheDriveCannotFetch() async throws {

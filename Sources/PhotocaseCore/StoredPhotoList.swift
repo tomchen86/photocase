@@ -62,6 +62,8 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
             var place: String
             /// The identifier of its photo.
             var photo: String
+            /// What its file was like then. Nil where the identifier says the same.
+            var stamp: FileStamp?
             var tags: [String]?
             /// Those of the tags that were restricted at a refresh since a refresh last found the record.
             var restricted: [String]?
@@ -76,9 +78,9 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var records: [Record]
         /// The files that can be the photo.
         var photos: [String]
-        /// The size and the time that the photo had at each place that it left since. Nil where it left none.
+        /// The size and the time that the photo had at each place where it is no longer as it was. Nil where there is none.
         var gone: [FileStamp]?
-        /// The items that have or had such a file beside their main file.
+        /// The other items that have or had such a file.
         var items: [Item]?
         /// True when the records wait for a person, or nil when they are lost.
         var waits: Bool?

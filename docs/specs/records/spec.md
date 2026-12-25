@@ -14,7 +14,7 @@ Another program can write a record or a line of a log without an identifier, or 
 
 Some volumes cut a time to two seconds. So two modification times are the same, here and in what follows, when they are at most two seconds apart, and identifiers that differ only by such times, or only in the composition of their characters, are one.
 
-A file fits a photo when it has the size and the modification time that a record, a change, a move, or the identifier states for this photo. Where nothing states a time for the photo, the size is enough, but only for a file at a place that is stated for the photo, or, where a record of it has no file at its place, for one in the folder of this record or with its filename. A file that is no photo or video by its name (`docs/specs/photo-list/spec.md`, Purpose), such as the `IMG_0001.jpg_original` that exiftool leaves of a photo it edits, fits no photo that has the name of one at any place that is stated for it. A file fits a record that states no time by its size alone.
+A file fits a photo when it has the size and the modification time that a record, a change, a move, or the identifier states for this photo. Where nothing states a time for the photo, the size is enough, but only for a file at a place that is stated for the photo, or, where a record of it has no file at its place, for one in the folder of this record or with its filename. A file that is no photo or video by its name (`docs/specs/photo-list/spec.md`, Purpose), such as the `IMG_0001.jpg_original` that exiftool leaves of a photo it edits, fits no photo that has the name of one at any place that is stated for it, nor a record of such a photo. A file fits a record that states no time by its size alone.
 
 The core finds out for all photos together which file each of them is, in the steps below. Each step looks only for photos that have no file yet, and only among files that are no photo's yet. A file that a step finds for two photos is that of the one that a later line of the logs is about, or else of the one whose identifier comes first in the order of its code points, but neither's where nothing states a time for either. Where a step looks at the places of a photo's records, it takes them in the order of their paths. A record of a photo is out of date where the last logged move about the photo that names the record's place took the photo away from there, and the photo has a record at another place too. Where it has no other, it can have been moved back in Finder. In steps 4 and 5, a file that fits no record of the photo, but only what else the library states, does not count where another one fits a record of it, or where one that is no photo's yet is at the place of a record of it that is not out of date: it is like what the photo was before another program changed it. Steps 1 to 5 are taken once with times that are equal, and then once with times that are the same.
 
@@ -1576,9 +1576,9 @@ WHEN the core reads a first record, the core SHALL read the file's XMP and nothi
 - **WHEN** a file carries only the `xmp:Rating` `-1` and a `dc:title` of three spaces
 - **THEN** the photo has no record, and its folder has no tag file
 
-### Requirement: RECORDS-31.1 A bare name read from a file becomes the full path of the one tag that has it
+### Requirement: RECORDS-31.2 A bare name read from a file becomes the full path of the one tag that has it
 
-WHEN a tag read for a first record is one name and exactly one tag of the tag list has that name (TAGS-5.1), the core SHALL record that tag's path as the tag list writes it, and SHALL record the name as it was read where no tag or more than one tag has it.
+WHEN a tag read for a first record is one name, the core SHALL record the path of the one tag of the tag list that has that name (TAGS-5.1), or of the first of several that are all restricted, as the tag list writes it, or, where no tag of the tag list has it, that of the last of the restricted tags that have it, of one that this update stops restricting only where no other has it, and SHALL otherwise record the name as it was read.
 
 #### Scenario: one tag has the name
 
@@ -1594,11 +1594,27 @@ WHEN a tag read for a first record is one name and exactly one tag of the tag li
 
 - **WHEN** the tag list has the tags `場景|海邊`, `主題|海邊`, and `場景|夜景`, and a file carries the `dc:subject`s `海邊` and `夜景`
 - **THEN** the first record's tags are `海邊` and `場景|夜景`
+- **AND** they are `場景|海邊` and `場景|夜景` where `場景` and `主題|海邊` are restricted, since the photo is private whichever it has
 
 #### Scenario: no tag has the name
 
 - **WHEN** the tag list has the category `海邊`, no tag of that name, and the tag `場景|山`, and a file carries the `dc:subject`s `海邊`, `夜景`, and `山`
 - **THEN** the first record's tags are `海邊`, `夜景`, and `場景|山`
+
+#### Scenario: a restricted tag that the tag list lacks
+
+- **WHEN** `分級|限制級` is restricted, the tag list has only the tag `場景|山`, or the library has no tag list, and a file carries the `dc:subject`s `限制級` and `夜景`
+- **THEN** the first record's tags are `分級|限制級` and `夜景`
+
+#### Scenario: a tag that another device has just restricted
+
+- **WHEN** no tag of the tag list is `限制級`, a device opens the library, another device then restricts `分級|限制級`, a file carries the `dc:subject` `限制級`, and the first device brings the library up to date, or opens it again before that
+- **THEN** the first record's tag is `分級|限制級`
+
+#### Scenario: a restricted tag that has two names
+
+- **WHEN** the category of the restricted tag `分級|限制級` was renamed to `Rating`, the library then lost its tag list, and a file carries the `dc:subject` `限制級`
+- **THEN** the first record's tag is `Rating|限制級`, which is restricted as the older name is
 
 #### Scenario: a tag outside every category
 

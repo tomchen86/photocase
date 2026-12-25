@@ -14,7 +14,7 @@ struct KnownFiles {
         var photo: PhotoPath
         /// Whether the file is no longer there.
         var isGone: Bool
-        /// Whether another file comes from there too.
+        /// Whether another file comes from there too, or the file can still be there, in a folder that lists nothing for now.
         var isShared = false
     }
 
@@ -31,7 +31,10 @@ struct KnownFiles {
         folders = listing.mapValues { $0.mapValues { File(stamp: $0) } }
     }
 
-    init(_ listing: [String: [String: FileStamp]], last: StoredPhotoList?, thumbnails: Thumbnails) {
+    init(
+        _ listing: [String: [String: FileStamp]], last: StoredPhotoList?, thumbnails: Thumbnails,
+        isUnlisted: (String) -> Bool = { _ in false }
+    ) {
         self.init(listing)
         guard let last else { return }
         var lastFiles: [PhotoPath: StoredPhotoList.File] = [:]
@@ -86,7 +89,8 @@ struct KnownFiles {
                     } else {
                         Origin(
                             photo: gone[index % gone.count], isGone: true,
-                            isShared: kept == nil && photos.count > gone.count)
+                            isShared: kept == nil && photos.count > gone.count
+                                || isUnlisted(gone[index % gone.count].folder))
                     }
             }
         }

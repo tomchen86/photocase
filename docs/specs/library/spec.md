@@ -1508,6 +1508,51 @@ WHEN one of two tags, of which a change in a log put one in the place of the oth
 - **WHEN** records have the tags `分級|限制級` and `分級|成人`, the restricted tag is `分級|限制級`, the restricted tags are set to `分級|成人` alone, `分級|限制級` is then merged into `分級|成人`, the tag list is saved, and the library is brought up to date
 - **THEN** the restricted tags are `分級|成人` and `分級|限制級`
 
+### Requirement: LIBRARY-34.1 The core says which restricted names are one tag
+
+WHEN it is asked for a library's restricted tags as the tags that they name, the core SHALL give each restricted name once, and of two that are one name (TAGS-5.1) the first, in the order of the restricted tags, as an entry where the tag list has it, where it leads to no other restricted tag, or where another name leads to it, and otherwise as an old name of the entry that it leads to, which is the name reached by following, from each name that the tag list lacks, the latest change in the logs that put another in its place, each made no earlier than the one before and no name twice, SHALL say of each entry whether the tag list has it, and SHALL write nothing.
+
+#### Scenario: a tag that was renamed twice
+
+- **WHEN** the restricted tag `分級|限制級`, which a record has, is renamed to `R18` at 09:00 and to `成人` at 09:10, the tag list is saved each time, and the library is brought up to date
+- **THEN** there is one entry, `分級|成人`, which the tag list has, with the old names `分級|限制級` and `分級|R18` in the order in which the restricted tags have them
+- **AND** no file of the library has changed
+
+#### Scenario: a merge
+
+- **WHEN** the restricted tags `分級|限制級` and `分級|輔導級`, which records have, are merged into `分級|成人`, and the tag list is saved
+- **THEN** there is one entry, `分級|成人`, with the two others as its old names
+
+#### Scenario: a tag that is deleted
+
+- **WHEN** the restricted tag `分級|限制級`, which a record has, is deleted, or is first renamed to `R18` and then deleted, and the tag list is saved each time
+- **THEN** there is one entry, `分級|限制級` without an old name, or `分級|R18` with the old name `分級|限制級`, and it says that the tag list lacks it
+
+#### Scenario: a new tag has the old name
+
+- **WHEN** the restricted tag `分級|限制級`, which a record has, is renamed to `R18`, the tag list is saved, a tag `限制級` is added to `分級`, and the tag list is saved
+- **THEN** there are two entries, `分級|限制級` and `分級|R18`, both without an old name
+
+#### Scenario: an old name that was used again and deleted
+
+- **WHEN** the restricted tags `分級|限制級` and `分級|輔導級`, which a record has, are renamed, the first to `R18` at 09:00 and the second to `限制級` at 10:00, `分級|限制級` is then deleted, and the tag list is saved each time
+- **THEN** there are two entries, `分級|R18` without an old name, and `分級|限制級`, which the tag list lacks, with the old name `分級|輔導級`
+
+#### Scenario: the new name is not restricted
+
+- **WHEN** the restricted tag `分級|限制級`, which a record has, is renamed to `R18`, the tag list is saved, and the restricted tags are set to `分級|限制級` alone
+- **THEN** there is one entry, `分級|限制級`, which the tag list lacks
+
+#### Scenario: a category
+
+- **WHEN** the restricted category `分級`, in which a record has the tag `分級|限制級`, is renamed to `Rating`, and the tag list is saved
+- **THEN** there are two entries, `分級`, which the tag list lacks, and `Rating`
+
+#### Scenario: one name written twice
+
+- **WHEN** the settings hold the restricted tags `人物|家人`, `人物|家人`, and `分級|限制級`, and the tag list has only `人物|家人`
+- **THEN** there are two entries, `人物|家人`, and `分級|限制級`, which the tag list lacks
+
 ### Requirement: LIBRARY-38.1 The settings state the last known change of each restricted tag
 
 WHEN the core writes the restricted tags to the settings (LIBRARY-19.2, LIBRARY-22.3, LIBRARY-23.3, LIBRARY-26.2), it SHALL also state there, as `restrictedTagsSince`, for each of them that is restricted once the logs are applied (LIBRARY-23.3, LIBRARY-32.1), the time of the last change in the logs that names it, in its `restrictedTags` (`changed`) or in its `tagChanges` (`time`, RECORDS-36.1), or the one that the settings stated for it already where that is later, SHALL leave the time of one that stays in the settings only until the records have changed (LIBRARY-26.2) as it is, and SHALL state none for any other tag, taking two paths with the same names (TAGS-5.1) as one tag, so that a device to which the settings come before a log takes nothing off for a change that they took into account (LIBRARY-23.3).

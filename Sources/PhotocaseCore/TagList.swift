@@ -60,6 +60,11 @@ public struct TagList: Sendable {
         return CategoryStyle(color: node.color, icon: node.icon)
     }
 
+    /// Whether a file with the other one would say the same.
+    package func isSame(as other: TagList) -> Bool {
+        json == other.json
+    }
+
     /// Every group of categories and tags that share a name.
     public var sameNameGroups: [[TagListItem]] {
         var order: [String] = []
