@@ -212,7 +212,7 @@ WHILE restricted photos are hidden, the app SHALL name a hidden item in no list,
 
 #### Scenario: a category with something hidden in it
 
-- **WHEN** restricted photos are hidden, `分級|限制級` is restricted, and `分級` is renamed, moved, merged into another one of its name, or deleted
+- **WHEN** restricted photos are hidden, `分級|限制級` is restricted, and `分級` is renamed, moved, merged into another one of its name, or that one into it, or deleted
 - **THEN** the app asks nothing, changes nothing, and says that something in `分級` is not shown now and that `隱藏私密照片` has to be turned off, without `限制級` and without a number
 - **AND** the same where only a hidden photo has a tag in `分級` that the tag list lacks
 - **AND** a tag can still be added to `分級`, and it can be pinned
@@ -281,7 +281,7 @@ WHILE a change is saved, the app SHALL go on to do what a person asks for in oth
 
 #### Scenario: how far it is
 
-- **WHEN** a tag of two photos in two folders is deleted, and another program holds the tag file of the second one
+- **WHEN** a tag of two photos in two folders is deleted, and another program reads the tag file of the second one for a while
 - **THEN** the text has `1／2`, and no number where restricted photos are hidden
 
 ### Requirement: TAGMANAGER-12.1 What was not changed is told
@@ -363,7 +363,7 @@ WHEN a person pins an item, the app SHALL put it after the other pins, WHEN they
 
 - **WHEN** the pins are `地點`, `分級|限制級`, `作品`, and `人物`, `分級|限制級` is restricted, restricted photos are hidden, and `人物` is dragged before `地點`, and then `地點` to the end
 - **THEN** the sidebar has `人物`, `地點`, `作品`, and then `人物`, `作品`, `地點`
-- **AND** with restricted photos shown, `限制級` is still among them
+- **AND** with restricted photos shown, `人物`, `作品`, `地點`, and `限制級`
 
 ### Requirement: TAGMANAGER-16.1 A top-level category has a colour and an icon to choose
 

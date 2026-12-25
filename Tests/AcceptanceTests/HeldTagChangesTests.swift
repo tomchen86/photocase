@@ -81,7 +81,7 @@ extension HeldLibraryTests {
         try await addKyoto(restricted: ["分級|限制級"])
         if hides { await app.perform(.hideRestricted) }
         try await app.choose("刪除…", on: "地點|京都")
-        let held = await HeldFile(folder.url.appendingPathComponent("旅行/_photocase.json"))
+        let held = await HeldFile(folder.url.appendingPathComponent("旅行/_photocase.json"), othersCanRead: true)
         defer { held.letGo() }
 
         app.model.answer(agree: true)

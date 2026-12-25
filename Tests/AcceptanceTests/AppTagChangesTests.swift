@@ -154,6 +154,7 @@ import Testing
         let log = ScreenLog(app.model)
 
         try await app.add(.addCategory, "地點", in: .some(nil))
+        app.model.show(.allPhotos)
         await app.refresh()
 
         #expect(app.photos == ["a.png"] && app.model.tagForm == nil)

@@ -18,7 +18,8 @@ import Testing
     @Test func TAGMANAGER_14_1_listsTheNamesThatAreUsedMoreThanOnce() async throws {
         try folder.images("a.png")
         try folder.makeLibrary(
-            tags: ["人物|小明", "朋友|小明", "作品|原神", "類型|cosplay"], categories: ["角色|原神"],
+            tags: ["人物|小明", "朋友|小明", "作品|原神", "類型|cosplay"],
+            categories: ["人物", "朋友", "作品", "角色|原神", "類型"],
             photos: ["a.png": ["Cosplay"]])
         try await app.add(folder)
 
@@ -95,7 +96,7 @@ import Testing
         #expect(app.lines(.pins) == ["人物 0", "作品 0", "地點 0"])
 
         await app.perform(.hideRestricted)
-        #expect(app.lines(.pins).count == 4 && app.lines(.pins).contains("限制級 0"))
+        #expect(app.lines(.pins) == ["人物 0", "作品 0", "地點 0", "限制級 0"])
     }
 
     // MARK: - Colours and icons

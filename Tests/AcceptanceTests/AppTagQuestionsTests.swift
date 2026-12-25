@@ -145,6 +145,7 @@ import Testing
         try expectQuestion(change.says, since: tagList)
         try await app.answer(agree: true)
         #expect(app.model.question == nil && folder.data(tagListFile) != tagList)
+        app.model.show(.allPhotos)
         await app.perform(.hideRestricted)
         let hidden: Set<String> =
             switch change {
@@ -172,7 +173,7 @@ import Testing
 
     // MARK: - While restricted photos are hidden
 
-    @Test(arguments: ["重新命名", "移到…", "合併到「作品 › 分級」", "刪除…", ""], [true, false])
+    @Test(arguments: ["重新命名", "移到…", "合併到「作品 › 分級」", "合併到「分級」", "刪除…", ""], [true, false])
     func TAGMANAGER_9_1_changesNoCategoryWithSomethingHiddenInIt(line: String, isInTagList: Bool) async throws {
         try folder.images("a.png", "b.png")
         try folder.makeLibrary(
@@ -188,7 +189,7 @@ import Testing
             app.model.drop("分級", on: "作品")
             await app.model.finishWork()
         } else {
-            try await app.choose(line, on: "分級")
+            try await app.choose(line, on: line == "合併到「分級」" ? "作品|分級" : "分級")
         }
 
         #expect(app.model.question == nil && app.model.tagForm == nil)
