@@ -4,7 +4,7 @@ import PhotocaseCore
 /// The library that is open: what the app knows of it, and the work that goes on in its files.
 ///
 /// Whatever takes time runs away from the main actor, and what it found is taken here. Each opening has an object of its
-/// own, and the app shows only the one that it holds: what ends late in another one reaches nobody (BROWSE-25.1). Of
+/// own, and the app shows only the one that it holds: what ends late in another one reaches nobody (BROWSE-25.2). Of
 /// one opening, a refresh that began before a save ended is dropped (`isOutOfDate`).
 @MainActor final class OpenLibrary {
     enum Event {
@@ -328,7 +328,7 @@ import PhotocaseCore
             tell(self, .changed)
         }
         // Where this fails, the refresh fails too, and tells why.
-        guard let list = known?.all, let found = try? await Self.bringUpToDate(&library, comparedWith: list), !isLeft
+        guard let before = known, let found = try? await Self.bringUpToDate(&library, comparedWith: before), !isLeft
         else { return }
         if isOutOfDate { return }
         self.library = library
@@ -397,9 +397,9 @@ import PhotocaseCore
     /// of them where that cannot be told. It is the same while restricted photos are shown, since the switch can be
     /// turned on at any moment.
     private func hideWhatTheFilesRestrict(isTriedAgain: Bool) async {
-        guard var library, let list = known?.all else { return }
+        guard var library, let before = known else { return }
         do {
-            let found = try await Self.bringUpToDate(&library, comparedWith: list)
+            let found = try await Self.bringUpToDate(&library, comparedWith: before)
             if isOutOfDate { return }
             self.library = library
             known?.hideToo(found)
@@ -568,10 +568,10 @@ extension OpenLibrary {
         return (photos, CellFileTable(for: photos.items, in: library, surroundings.cloudDrive))
     }
 
-    @concurrent private static func bringUpToDate(_ library: inout Library, comparedWith list: SortedPhotos)
+    @concurrent private static func bringUpToDate(_ library: inout Library, comparedWith known: KnownPhotos)
         async throws -> Restrictions
     {
-        try Restrictions(bringingUpToDate: &library, comparedWith: list)
+        try Restrictions(bringingUpToDate: &library, comparedWith: known)
     }
 
     /// Refreshes a library once, or, on a Mac, watches it, and tells how far each refresh is and how it ended.

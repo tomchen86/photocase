@@ -87,9 +87,73 @@ import Testing
         #expect(try tags(of: "限制級", in: &library) == [restricted.count == 2 ? "分級|限制級" : "限制級"])
     }
 
-    private func restrict(_ tags: [TagPath], in library: inout Library) throws {
+    /// The iPhone took one of the two off, and only its log is here. The photo can have that one.
+    @Test func keepsTheNameWhereOneOfTwoPrivateTagsIsTakenOff() throws {
+        var library = try Library.open(folder, as: device)
+        var list = library.tagList
+        for tag in ["分級|限制級", "舊的|限制級"] as [TagPath] { try list.add(tag) }
+        try library.save(list, at: at(0))
+        try restrict(["分級|限制級", "舊的|限制級"], in: &library, at: at(10))
+        let settings = folder.appendingPathComponent(Library.settingsFile)
+        let before = try Data(contentsOf: settings)
+        var other = try Library.open(folder, as: DeviceFolder.phone)
+        try restrict(["分級|限制級"], in: &other, at: at(20))
+        try before.write(to: settings)
+
+        #expect(try tags(of: "限制級", in: &library) == ["限制級"])
+    }
+
+    /// The iPhone took one of the two off and restricted it again. Of its log only the first line is here, and its settings
+    /// state the time of the second change (LIBRARY-38.1). So the photo has one of two that stay private.
+    @Test func takesOneOfTwoPrivateTagsWhereTheSettingsKnowMoreThanTheLog() throws {
+        var library = try Library.open(folder, as: device)
+        var list = library.tagList
+        for tag in ["分級|限制級", "舊的|限制級"] as [TagPath] { try list.add(tag) }
+        try library.save(list, at: at(0))
+        try restrict(["分級|限制級", "舊的|限制級"], in: &library, at: at(10))
+        var other = try Library.open(folder, as: DeviceFolder.phone)
+        try restrict(["分級|限制級"], in: &other, at: at(20))
+        let log = folder.appendingPathComponent(DeviceFolder.phone.log)
+        let first = try Data(contentsOf: log)
+        try restrict(["分級|限制級", "舊的|限制級"], in: &other, at: at(30))
+        try first.write(to: log)
+
+        #expect(try tags(of: "限制級", in: &library) == ["分級|限制級"])
+        #expect(library.rules.restrictedTags == ["分級|限制級", "舊的|限制級"])
+    }
+
+    /// The iPhone took both off and had not heard that one of them had got another name. That one is restricted again beside
+    /// its new name (LIBRARY-32.1), and with the other a photo that can have it would show.
+    @Test func takesTheTagThatItsOtherNameKeepsRestricted() throws {
+        var library = try Library.open(folder, as: device)
+        var list = library.tagList
+        try list.add("分級|限制級")
+        try library.save(list, at: at(0))
+        try restrict(["分級|限制級", "舊的|限制級"], in: &library, at: at(10))
+        try Data("b".utf8).write(to: folder.appendingPathComponent("b.jpg"))
+        try library.change(["b.jpg"], at: at(20)) { $1.tags = ["分級|限制級"] }
+        let settings = folder.appendingPathComponent(Library.settingsFile)
+        let before = try Data(contentsOf: settings)
+        var other = try Library.open(folder, as: DeviceFolder.phone)
+        try restrict([], in: &other, at: at(40))
+        let log = folder.appendingPathComponent(DeviceFolder.phone.log)
+        let line = try Data(contentsOf: log)
+        // Its log comes after the rename, and its settings do not come.
+        try FileManager.default.removeItem(at: log)
+        try before.write(to: settings)
+        list = library.tagList
+        try list.rename("分級|限制級", to: "R18")
+        try library.save(list, at: at(30))
+        #expect(library.rules.restrictedTags == ["分級|限制級", "舊的|限制級", "分級|R18"])
+        try line.write(to: log)
+
+        #expect(try tags(of: "限制級", in: &library) == ["分級|限制級"])
+        #expect(library.rules.restrictedTags == ["分級|限制級", "分級|R18"])
+    }
+
+    private func restrict(_ tags: [TagPath], in library: inout Library, at time: Date = Date()) throws {
         var rules = library.rules
         rules.restrictedTags = tags
-        try library.save(rules)
+        try library.save(rules, at: time)
     }
 }
