@@ -11,9 +11,6 @@
         let open: Place
         @Binding var renamedLine: TagPath?
         @State private var selected: Place?
-        /// What is dragged, which the system does not tell before it is dropped.
-        @State private var dragged: TagPath?
-        @State private var target: Place?
         /// Which of the two lists has the keys, and which had them before the field in a line of it.
         @FocusState private var side: Side?
         @State private var lastSide: Side?
@@ -141,56 +138,43 @@
 
         private func drag(_ row: PlaceRow) -> NSItemProvider? {
             guard let item = row.place.item else { return nil }
-            // The mark of the last drag, where that ended without a word.
-            (dragged, target) = (item, nil)
             let provider = NSItemProvider()
             provider.registerDataRepresentation(for: .draggedTag, visibility: .all) { done in
-                done(Data(row.title.utf8), nil)
+                done(Data(item.text.utf8), nil)
                 return nil
             }
             return provider
         }
 
-        private func target(_ place: Place) -> some ViewModifier {
-            Target(
-                isMarked: target == place,
-                drop: Drop(model: model, place: place, dragged: dragged, target: $target))
-        }
+        private func target(_ place: Place) -> some ViewModifier { Target(drop: Drop(model: model, place: place)) }
 
         private struct Target: ViewModifier {
-            let isMarked: Bool
             let drop: Drop
 
             func body(content: Content) -> some View {
                 content.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
-                    .background(
-                        isMarked ? AnyShapeStyle(.tint.opacity(0.3)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 5)
-                    )
                     .onDrop(of: [.draggedTag], delegate: drop)
             }
         }
 
-        /// Takes what can go there, and nothing else is marked.
+        /// Takes what can go there. The list marks the line that does, and no state of this view may change with it: once
+        /// the line is drawn again, the list takes the drag for one that has left it.
         private struct Drop: DropDelegate {
             let model: AppModel
             let place: Place
-            let dragged: TagPath?
-            @Binding var target: Place?
+
+            /// The drop delegate gets the item only once it is dropped, but the drag's pasteboard has it before.
+            private var dragged: TagPath? {
+                NSPasteboard(name: .drag).string(forType: .init(UTType.draggedTag.identifier)).map { TagPath($0) }
+            }
 
             func validateDrop(info: DropInfo) -> Bool {
                 dragged.map { model.canDrop($0, on: place.item) } ?? false
             }
 
-            func dropEntered(info: DropInfo) { target = place }
-
             func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
 
-            func dropExited(info: DropInfo) {
-                if target == place { target = nil }
-            }
-
             func performDrop(info: DropInfo) -> Bool {
-                target = nil
                 guard let dragged else { return false }
                 model.drop(dragged, on: place.item)
                 return true
