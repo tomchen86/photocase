@@ -529,9 +529,9 @@ private struct LibraryOfDevices {
             guard let photo = here.photos[number],
                 before[number]!.values.contains(where: { $0.stamp?.isSame(as: photo.stamp) == true })
             else { return nil }
+            // The log that gives the tag, or takes it along, can come after a tag file. In the end it is there.
+            let isComing = truth[number].lines.contains { here.lines[$0.key] < $0.value }
             guard let places = after[number]?.keys else {
-                // The log that gives the tag, or takes it along, can come after a tag file. In the end it is there.
-                let isComing = truth[number].lines.contains { here.lines[$0.key] < $0.value }
                 let canLose = canLoseTag(number, record(at: photo.place, on: device))
                 return isComing || canLose || !canBeTaken(number, on: device)
                     ? nil : "\(now): on \(device), no record has the tag of \(number)"
@@ -543,7 +543,7 @@ private struct LibraryOfDevices {
                     files.contains($0) || reported.contains($0) || here.unreadable.contains($0.folder)
                         || here.unlisted.contains($0.folder)
                 }
-            return isKnown || isUnclear(number)
+            return isKnown || isComing || isUnclear(number)
                 ? nil : "\(now): on \(device), nobody is told of the record with the tag of \(number)"
         }
     }
