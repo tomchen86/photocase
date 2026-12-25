@@ -105,7 +105,7 @@ final class Mover {
             // Somebody can have removed a folder in which no photo was left.
             try? makeFolder(file.from.folder)
             onStep(.move(file.to, to: file.from))
-            if (try? rename(file.to, to: file.from)) != nil { moved.remove(file.from) }
+            if (try? rename(file.to, to: file.from)) != nil || !isThere(file.to.path) { moved.remove(file.from) }
         }
     }
 
@@ -358,18 +358,18 @@ final class Mover {
             try library.append(line)
         }
         var upToDate = UpToDateRecords(now, try DeviceLogs(in: library).lines)
-        for (item, _) in left {
-            var changes = RecordChanges()
-            for file in item.files {
-                let place = moved.contains(file.from) ? file.to : file.from
-                changes.add(upToDate.changes(at: place), ofPhotoAt: place)
-            }
-            do {
-                try upToDate.write(changes, in: library) { onStep(.writeTagFile(in: $0)) }
-            } catch {
-                // The next update does it, from the log.
-                try library.checkIsThere()
-            }
+        var changes = RecordChanges()
+        for file in left.flatMap(\.item.files) {
+            let place = moved.contains(file.from) ? file.to : file.from
+            changes.add(upToDate.changes(at: place), ofPhotoAt: place)
+        }
+        upToDate.complete(&changes)
+        do {
+            // All at once: a second write of a folder would not see what others changed before the first (RECORDS-37.1).
+            try upToDate.write(changes, in: library) { onStep(.writeTagFile(in: $0)) }
+        } catch {
+            // The next update does it, from the log.
+            try library.checkIsThere()
         }
     }
 }

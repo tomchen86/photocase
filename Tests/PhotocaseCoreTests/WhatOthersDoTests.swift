@@ -185,6 +185,99 @@ import Testing
         #expect(try library.record(of: "旅行/a.png")?.values.title == "夜景")
     }
 
+    /// Two photos of one folder are left, and another program changes the record of the second one while the log gets the line that
+    /// takes back what was to happen to them.
+    @Test(arguments: [false, true]) func keepsWhatChangesWhileItTakesBack(isUndo: Bool) async throws {
+        let names: [PhotoPath] = isUndo ? ["旅行/a.png", "旅行/b.png"] : ["a.png", "b.png"]
+        for name in ["a.png", "b.png"] { try photo(name, "the photo \(name)") }
+        var library = try Library.open(folder, as: mac)
+        try library.change(["a.png", "b.png"], at: time(0)) { $1.title = "海邊" }
+        let plan = try plan(
+            ["path": "a.png", "folder": "旅行", "rating": 5], ["path": "b.png", "folder": "旅行", "rating": 5])
+        let id = isUndo ? try await library.organize(by: plan, at: time(5)).run?.id : nil
+        for name in names { try setLocked(name.path, true) }
+
+        let lines = Mutex(0)
+        let onStep: @Sendable (OrganizingStep) -> Void = { step in
+            guard step == .log,
+                lines.withLock({
+                    $0 += 1
+                    return $0
+                }) == 2
+            else { return }
+            #expect(throws: Never.self) {
+                let path = TagFile.path(in: names[1].folder)
+                var tags = try TagFile(json: JSONObject(data: Data(self.text(path, in: self.folder).utf8)))
+                tags["b.png"]?.record.values.title = "夜景"
+                tags["b.png"]?.record.changed = self.time(20)
+                try tags.write(to: self.folder.appendingPathComponent(path))
+            }
+        }
+        let left =
+            if let id { try library.undo(id, at: time(10), onStep: onStep).left } else {
+                try await library.organize(by: plan, at: time(10), onStep: onStep).left.map(\.photo)
+            }
+
+        #expect(left == names)
+        for name in names { try setLocked(name.path, false) }
+        try library.bringUpToDate()
+        #expect(try library.record(of: names[1])?.values.title == "夜景")
+    }
+
+    /// The record cannot be written at the new place, and somebody takes the photo elsewhere before the run puts it back.
+    @Test func takesBackTheMoveOfAPhotoThatIsTakenFromItsNewPlace() async throws {
+        try photo("a.png")
+        try write(#"{"records": []}"#, to: "旅行/_photocase.json")
+        try setLocked("旅行/_photocase.json", true)
+        var library = try Library.open(folder, as: mac)
+
+        let report = try await library.organize(
+            by: plan(["path": "a.png", "folder": "旅行", "rating": 5]), at: time(20)
+        ) { step in
+            guard step == .move("旅行/a.png", to: "a.png") else { return }
+            #expect(throws: Never.self) {
+                let photo = self.folder.appendingPathComponent("旅行/a.png")
+                try FileManager.default.moveItem(at: photo, to: self.folder.appendingPathComponent("b.png"))
+            }
+        }
+
+        #expect(report.left.map(\.photo) == ["a.png"])
+        let back = try #require(library.loggedChanges().first { $0.undoes != nil })
+        #expect(back.moves.map(\.from) == ["旅行/a.png"] && back.moves.map(\.to) == ["a.png"])
+        try setLocked("旅行/_photocase.json", false)
+        try library.bringUpToDate()
+        #expect(try library.record(of: "b.png")?.values == RecordValues())
+    }
+
+    /// On the phone, the second photo has got the name of the first one. Its tag file comes before the photos do, and no log has
+    /// either record. The run leaves the first photo, which gets its record back, and the second one keeps its own too.
+    @Test func keepsTheRecordOfAnotherPhotoAtThePlaceOfOneThatItLeaves() async throws {
+        try photo("a.png", "the first photo")
+        try photo("b.png", "the second one", seconds: 100)
+        func record(_ name: String, of photo: String, _ title: String) throws -> String {
+            let stamp = try #require(FileStamp(of: folder.appendingPathComponent(photo)))
+            return #"{"filename": "\#(name)", "size": \#(stamp.size), "modified": "\#(stamp.modified.timestamp)", "#
+                + #""photo": "\#(PhotoIdentifier(place: PhotoPath(photo), stamp: stamp).text)", "title": "\#(title)"}"#
+        }
+        func tagFile(_ records: String...) -> String { #"{"records": [\#(records.joined(separator: ", "))]}"# }
+        try write(
+            tagFile(record("a.png", of: "a.png", "海邊"), record("b.png", of: "b.png", "夜景")), to: "_photocase.json")
+        let fromPhone = try tagFile(record("a.png", of: "b.png", "夜景"), record("c.png", of: "a.png", "海邊"))
+        var library = try Library.open(folder, as: mac)
+
+        let report = try await library.organize(
+            by: plan(["path": "a.png", "folder": "旅行", "rating": 5]), at: time(20)
+        ) { step in
+            guard step == .log, !self.isThere("_photocase/logs") else { return }
+            #expect(throws: Never.self) { try self.write(fromPhone, to: "_photocase.json") }
+        }
+
+        #expect(report.left == [LeftItem(photo: "a.png", reason: .changed)])
+        try library.bringUpToDate()
+        #expect(try library.record(of: "a.png")?.values == RecordValues(title: "海邊"))
+        #expect(try library.record(of: "b.png")?.values == RecordValues(title: "夜景"))
+    }
+
     /// Two photos were moved in Finder, one of them to another folder. The update writes the old folder first for the other
     /// one, and only later takes out the record that has gone. Another program changes this one just before.
     @Test func takesOutNoRecordThatChangesDuringAnUpdate() throws {
