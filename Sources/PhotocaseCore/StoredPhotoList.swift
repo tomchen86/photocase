@@ -55,7 +55,7 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var files: [String] { ((others ?? []) + [main]).inOrder }
     }
 
-    /// Records that are lost, or wait for a person at a place without a file, and whose they are (PHOTOLIST-37.2).
+    /// Records that are lost, or wait for a person at a place without a file, and whose they are (PHOTOLIST-37.3).
     struct Away: Codable, Equatable, Sendable {
         struct Record: Codable, Equatable, Sendable {
             /// Where the record was at last.

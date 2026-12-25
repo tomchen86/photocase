@@ -86,7 +86,7 @@ import Testing
     }
 
     /// Each time, a drive brings the tag file from before the photo got its tag. The core writes the record twice, and then
-    /// leaves the file as it is (RECORDS-43.1). The log still tells what the record has.
+    /// leaves the file as it is (RECORDS-43.2). The log still tells what the record has.
     @Test func hidesItWhereTheRefreshLeavesAnOlderTagFile() async throws {
         var (library, _) = try await refreshed(with: "分級|限制級")
         let known = try known(in: library)

@@ -32,7 +32,7 @@ struct KnownRecords {
     /// The records that are lost, or that wait for a person, as the photo list keeps them.
     private(set) var away: [StoredPhotoList.Away] = []
     /// The files that can be the photo of a lost record, and the main files of the items that have or had such a file: the
-    /// record of an item with one of these as its main file is not known (PHOTOLIST-37.2).
+    /// record of an item with one of these as its main file is not known (PHOTOLIST-37.3).
     private(set) var filesWithout: Set<PhotoPath> = []
     /// Files of folders that list nothing for now whose records are found nowhere else. The list keeps these with the files,
     /// also where a file like one of them appeared at another path: its record says that it is another photo.
