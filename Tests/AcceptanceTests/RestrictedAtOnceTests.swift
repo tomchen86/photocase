@@ -14,8 +14,10 @@ import Testing
     }
 
     /// A library on the MacBook with these tags, restricted tags, and tags of the photo.
-    func makeLibrary(tags: [TagPath], restricted: [TagPath] = [], photo tagsOfPhoto: [TagPath]) throws -> Library {
-        var library = try folder.library(as: macBook)
+    func makeLibrary(
+        tags: [TagPath], restricted: [TagPath] = [], photo tagsOfPhoto: [TagPath], in drive: TestCloudDrive? = nil
+    ) throws -> Library {
+        var library = try folder.library(as: macBook, in: drive)
         try library.save(try makeTagList(tags: tags), at: at("07:50"))
         if !restricted.isEmpty { try library.restrict(restricted, at: at("08:00")) }
         try library.set(photo, at: at("08:30")) { $0.tags = tagsOfPhoto }
@@ -171,15 +173,24 @@ import Testing
         try folder.expectRestricted(["私人"], in: library)
     }
 
-    /// The tag file from before the tag comes back. The MacBook's log says that the photo has the tag.
-    @Test func PHOTOLIST_6_4_hasTheTagThatAnOlderTagFileLacks() async throws {
-        var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: [])
+    /// The tag file from before the tag comes back. The MacBook's log has the tag, or else the iPhone gave it, whose log is
+    /// not there, and the drive keeps the tag file that has it as another version.
+    @Test(arguments: [false, true])
+    func PHOTOLIST_6_4_hasTheTagThatAnOlderTagFileLacks(isKept: Bool) async throws {
+        let (drive, tagFile) = (TestCloudDrive(folder), "旅行/_photocase.json")
+        var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: [], in: drive)
         try library.set(photo, at: at("08:40")) { $0.rating = 3 }
-        let before = try #require(folder.data("旅行/_photocase.json"))
-        try library.set(photo, at: at("09:00")) { $0.tags = ["分級|限制級"] }
+        let before = try #require(folder.text(tagFile))
+        let app = isKept ? try folder.library(as: iPhone) : library
+        try app.set(photo, at: at("09:00")) { $0.tags = ["分級|限制級"] }
+        let given = try #require(folder.text(tagFile))
+        if isKept {
+            try FileManager.default.removeItem(at: folder.url.appendingPathComponent(folder.logFolder(iPhone)))
+        }
 
         try await expectHidden(tags: ["分級|限制級"], rating: 3, in: &library) { folder in
-            try before.write(to: folder.url.appendingPathComponent("旅行/_photocase.json"))
+            if isKept { drive.keep(given, asVersion: "1", of: tagFile) }
+            try folder.write(before, to: tagFile)
         }
     }
 
