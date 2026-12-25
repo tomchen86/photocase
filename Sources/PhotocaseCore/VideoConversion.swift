@@ -56,9 +56,9 @@ extension Library {
         guard device != nil else { throw RecordsError.noDevice }
         try bringUpToDate()
         guard let format = PhotoFormat(filename: video.filename), format.family == .video,
-            try PhotoFolders(in: self).files[video.folder]?[video.filename] != nil
+            let stamp = try PhotoFolders(in: self).files[video.folder]?[video.filename]
         else { throw ConversionError.notAVideo(video) }
-        let values = try record(of: video)?.values
+        var values = try record(of: video)?.values
         let original = file(of: video)
 
         let conversion: VideoConversion
@@ -97,6 +97,11 @@ extension Library {
                 of: OpenableFile(url: copy, cloudDrive: SystemCloudDrive()), as: format)
         else { throw ConversionError.stillDoesNotPlay(video) }
 
+        // Somebody can have said more about the original while the converter worked, such as that it is private, or have
+        // hidden it in another folder. Its tag file can be gone for the moment.
+        try bringUpToDate()
+        guard FileStamp(of: original.url)?.isSame(as: stamp) == true else { throw ConversionError.changed(video) }
+        if let record = try record(of: video) { values = record.values }
         try add(copy, as: new, modifiedAsAt: original.url, of: video)
         do {
             if let values { try change([new], at: time) { $1 = values } }
@@ -107,13 +112,13 @@ extension Library {
         return new
     }
 
-    /// Throws where something has a name already, also in other letters (Purpose of `docs/specs/organize/spec.md`).
+    /// Throws where something has a name already, also in other letters (Purpose of `docs/specs/organize/spec.md`): a file, or a
+    /// record whose file is missing, and which the new file would take the place of.
     private func checkIsFree(_ place: PhotoPath) throws {
-        let folder = folder.appendingPathComponent(place.folder, isDirectory: true)
+        let files = try FileManager.default.contentsOfDirectory(atPath: url(ofFolder: place.folder).path)
         let key = FileName.key(place.filename)
-        if let taken = try FileManager.default.contentsOfDirectory(atPath: folder.path).first(where: {
-            FileName.key($0) == key
-        }) {
+        let records = try readTagFile(in: place.folder, listing: files).names
+        if let taken = (files + records).first(where: { FileName.key($0) == key }) {
             throw ConversionError.nameTaken(PhotoPath(folder: place.folder, filename: taken))
         }
     }
@@ -121,7 +126,9 @@ extension Library {
     /// Puts a file into the library, whole from the first moment, and replaces none.
     private func add(_ file: URL, as place: PhotoPath, modifiedAsAt original: URL, of video: PhotoPath) throws {
         let manager = FileManager.default
-        let hidden = url(of: PhotoPath(folder: place.folder, filename: ".photocase-\(UUID().uuidString)"))
+        // Somebody can have put a link in the place of the folder meanwhile, which leads out of the library.
+        let folder = try url(ofFolder: place.folder)
+        let hidden = folder.appendingPathComponent(".photocase-\(UUID().uuidString)", isDirectory: false)
         defer { try? manager.removeItem(at: hidden) }
         do {
             try manager.copyItem(at: file, to: hidden)
@@ -132,7 +139,7 @@ extension Library {
         }
         try checkIsFree(place)
         // A volume that cannot rename a file without replacing another one has only the look just before.
-        let new = url(of: place).path
+        let new = folder.appendingPathComponent(place.filename, isDirectory: false).path
         guard renamex_np(hidden.path, new, UInt32(RENAME_EXCL)) != 0 else { return }
         switch errno {
         case EEXIST:
@@ -223,8 +230,10 @@ public enum ConversionError: Error, Equatable, Sendable {
     case needsNewPicture(PhotoPath)
     /// This device has no converter.
     case noConverter
-    /// This file, which is there already, has the name that the new one would get.
+    /// This file, or a record whose file is missing, has the name that the new one would get.
     case nameTaken(PhotoPath)
+    /// Somebody moved or changed the original while the converter worked.
+    case changed(PhotoPath)
     /// The converter failed.
     case failed(PhotoPath)
     /// The converter gave a file that the system does not play.

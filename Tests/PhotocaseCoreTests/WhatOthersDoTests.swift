@@ -191,4 +191,59 @@ import Testing
             #expect(try library.record(of: "匯入/a.png") == nil)
         }
     }
+
+    // MARK: - A conversion
+
+    /// Stands in for ffmpeg, and gives a video that the system plays.
+    private struct Converter: VideoConverter {
+        let meanwhile: @Sendable () throws -> Void
+
+        func codecs(of video: URL) async throws -> VideoCodecs {
+            VideoCodecs(picture: "h264", pixelFormat: "yuv420p", sound: "aac")
+        }
+
+        func convert(_ video: URL, to copy: URL, making conversion: VideoConversion) async throws {
+            try FileManager.default.copyItem(at: fixture("utc.mp4"), to: copy)
+            try meanwhile()
+        }
+    }
+
+    /// Somebody moves the folder to another disk while the converter works, and leaves a link in its place.
+    @Test func writesNoConvertedVideoThroughALink() async throws {
+        try write("", to: "旅行/z.txt")
+        try FileManager.default.copyItem(at: fixture("clip.mkv"), to: folder.appendingPathComponent("旅行/a.mkv"))
+        var library = try Library.open(folder, as: mac)
+        let (inside, outside) = (folder.appendingPathComponent("旅行"), base.appendingPathComponent("disk"))
+
+        await #expect(throws: LibraryError.unreadable(file: "旅行")) {
+            try await library.convert(
+                "旅行/a.mkv",
+                with: Converter {
+                    try FileManager.default.moveItem(at: inside, to: outside)
+                    try FileManager.default.createSymbolicLink(at: inside, withDestinationURL: outside)
+                })
+        }
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: outside.path).sorted() == ["a.mkv", "z.txt"])
+    }
+
+    /// Without its values, the copy of a private video would show once the original is gone.
+    @Test func leavesNoConvertedVideoWhoseRecordCannotBeWritten() async throws {
+        let tagFile = "旅行/_photocase.json"
+        try write(#"{"records": [{"filename": "a.mkv", "tags": ["分級|限制級"]}]}"#, to: tagFile)
+        try FileManager.default.copyItem(at: fixture("clip.mkv"), to: folder.appendingPathComponent("旅行/a.mkv"))
+        var library = try Library.open(folder, as: mac)
+        defer { try? setLocked(tagFile, false) }
+
+        await #expect(throws: (any Error).self) {
+            try await library.convert("旅行/a.mkv", with: Converter { try self.setLocked(tagFile, true) })
+        }
+
+        #expect(!isThere("旅行/a.mp4"))
+        // The log has said by then what the copy has. That keeps the name from no other copy, which has it from the next update.
+        try setLocked(tagFile, false)
+        try await library.convert("旅行/a.mkv", with: Converter {})
+        try library.bringUpToDate()
+        #expect(try library.record(of: "旅行/a.mp4")?.values.tags == ["分級|限制級"])
+    }
 }

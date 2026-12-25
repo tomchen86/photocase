@@ -233,6 +233,11 @@ extension Library {
         return url
     }
 
+    /// The place of a folder of the library. Throws where a link is on the way, which leads out of it.
+    func url(ofFolder path: String) throws -> URL {
+        path.isEmpty ? folder.resolvingSymlinksInPath() : try metadataURL(path)
+    }
+
     // A coordinated read requests the provider's copy of metadata. Never use this for a photo or sidecar.
     func readMetadata(_ file: String, at url: URL) throws -> Data {
         var wasOpened = false

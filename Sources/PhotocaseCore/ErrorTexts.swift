@@ -99,7 +99,8 @@ extension ConversionError: LocalizedError {
         case .notDownloaded(let video): "「\(video.path)」還沒下載，或現在讀不到，所以不能轉檔"
         case .needsNewPicture(let video): "「\(video.path)」的畫面要重新壓縮才能播放，畫質會變差一點，所以要先說可以"
         case .noConverter: "這台裝置沒有轉檔用的程式"
-        case .nameTaken(let file): "「\(file.path)」已經在那裡了，轉好的影片不能用這個名稱"
+        case .nameTaken(let file): "「\(file.path)」這個名稱已經有檔案或記錄在用，轉好的影片不能用；先把原檔改名再轉"
+        case .changed(let video): "「\(video.path)」在轉檔的時候被搬走或改過，所以轉好的沒有放進圖庫"
         case .failed(let video): "「\(video.path)」轉檔失敗"
         case .stillDoesNotPlay(let video): "「\(video.path)」轉好以後還是不能播放，所以沒有放進圖庫"
         }
