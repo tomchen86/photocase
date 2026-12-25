@@ -6,11 +6,14 @@ struct Settings {
     private(set) var rules: OrganizingRules
     /// The time of the last change to the restricted tags. It is a floor for the next one, never a cutoff for the logs.
     private var changed: Date?
+    /// Whether there was a file.
+    private(set) var wereThere = true
     private static let timeKey = "restrictedTagsChanged"
 
     init(in library: Library) throws {
-        let object = try library.readObject(Library.settingsFile) ?? JSONObject()
-        self = try Library.parse(Library.settingsFile) { try Settings(json: object) }
+        let object = try library.readObject(Library.settingsFile)
+        self = try Library.parse(Library.settingsFile) { try Settings(json: object ?? JSONObject()) }
+        wereThere = object != nil
     }
 
     init(json: JSONObject) throws {
@@ -89,9 +92,12 @@ extension Library {
         TagSet(rules.restrictedTags + settings.restrictedTags + logs.restrictedTags.restricted)
     }
 
-    /// Replaces the settings. This library then has the rules that they hold.
-    mutating func write(_ settings: Settings) throws {
-        try write(.object(settings.object), to: Self.settingsFile)
+    /// Replaces the settings. This library then has the rules that they hold, also where it makes no new ones
+    /// (`makesNoSettings`) and a person did not ask for them.
+    mutating func write(_ settings: Settings, isAsked: Bool = false) throws {
+        if settings.wereThere || isAsked || !makesNoSettings {
+            try write(.object(settings.object), to: Self.settingsFile)
+        }
         rules = settings.rules
     }
 }

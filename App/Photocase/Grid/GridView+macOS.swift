@@ -1,0 +1,314 @@
+#if os(macOS)
+    import PhotocaseAppModel
+    import PhotocaseCore
+    import SwiftUI
+
+    typealias HostingController = NSHostingController
+
+    /// The grid of the photos of a place.
+    struct PhotoGrid: NSViewRepresentable {
+        let model: AppModel
+        let index: Int
+        @Environment(\.dynamicTypeSize) private var typeSize
+
+        func makeCoordinator() -> GridController { GridController(model: model) }
+
+        func makeNSView(context: Context) -> NSScrollView {
+            let scroller = GridScroller(context.coordinator)
+            scroller.documentView = context.coordinator.view
+            scroller.drawsBackground = false
+            scroller.hasVerticalScroller = true
+            return scroller
+        }
+
+        func updateNSView(_ scroller: NSScrollView, context: Context) { context.coordinator.update(index, typeSize) }
+    }
+
+    final class GridScroller: NSScrollView {
+        private unowned let controller: GridController
+
+        init(_ controller: GridController) {
+            self.controller = controller
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        override func layout() {
+            super.layout()
+            controller.viewHasSize()
+        }
+    }
+
+    /// The system's collection view, with what the grid needs of it.
+    final class GridView: NSCollectionView {
+        private unowned let controller: GridController
+
+        init(_ controller: GridController) {
+            self.controller = controller
+            super.init(frame: .zero)
+            wantsLayer = true
+            backgroundColors = [.clear]
+            collectionViewLayout = controller.placing
+            register(PhotoItem.self, forItemWithIdentifier: PhotoItem.name)
+            register(TileItem.self, forItemWithIdentifier: TileItem.name)
+            register(HeadView.self, forSupplementaryViewOfKind: GridPlacing.head, withIdentifier: HeadView.name)
+            (dataSource, delegate) = (controller, controller)
+            addGestureRecognizer(NSMagnificationGestureRecognizer(target: self, action: #selector(pinch)))
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(scrolls), name: NSScrollView.willStartLiveScrollNotification, object: nil)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        // MARK: For the controller
+
+        private var clip: NSClipView? { enclosingScrollView?.contentView }
+        var top: CGFloat { clip?.bounds.minY ?? 0 }
+        var viewport: CGSize { clip?.bounds.size ?? .zero }
+        var insets: NSEdgeInsets { enclosingScrollView?.contentInsets ?? NSEdgeInsets() }
+        var pixels: CGFloat { window?.backingScaleFactor ?? 2 }
+        var pictures: CALayer { layer ?? CALayer() }
+        var isOnScreen: Bool { window?.occlusionState.contains(.visible) == true }
+
+        var faces: [(IndexPath, PhotoFace)] {
+            indexPathsForVisibleItems().compactMap { place in
+                (item(at: place) as? PhotoItem).map { (place, $0.photoView.face) }
+            }
+        }
+
+        func layOutNow() {
+            collectionViewLayout?.invalidateLayout()
+            layoutSubtreeIfNeeded()
+        }
+
+        func scroll(to top: CGFloat) {
+            guard let clip else { return }
+            clip.scroll(to: CGPoint(x: clip.bounds.minX, y: top))
+            enclosingScrollView?.reflectScrolledClipView(clip)
+        }
+
+        func stopScrolling() {
+            scroll(to: top)
+        }
+
+        // MARK: Fingers, the pointer, and keys
+
+        @objc private func pinch(_ fingers: NSMagnificationGestureRecognizer) {
+            switch fingers.state {
+            case .began, .changed:
+                let place = fingers.location(in: self)
+                controller.pinch(to: 1 + fingers.magnification, at: CGPoint(x: place.x, y: place.y - top))
+            case .ended, .cancelled, .failed: controller.endPinch()
+            default: break
+            }
+        }
+
+        @objc private func scrolls(_ notification: Notification) {
+            if notification.object as? NSScrollView == enclosingScrollView { controller.endZoom() }
+        }
+
+        override var acceptsFirstResponder: Bool { true }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            // The arrow keys go to the photos until a person presses something else.
+            if let window, window.firstResponder === window { window.makeFirstResponder(self) }
+        }
+
+        override func keyDown(with event: NSEvent) {
+            let arrows: [NSEvent.SpecialKey: AppModel.Direction] = [
+                .leftArrow: .left, .rightArrow: .right, .upArrow: .up, .downArrow: .down,
+            ]
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard modifiers.isEmpty, let direction = event.specialKey.flatMap({ arrows[$0] }) else {
+                return super.keyDown(with: event)
+            }
+            controller.model.moveSelection(direction)
+        }
+
+        override func performKeyEquivalent(with event: NSEvent) -> Bool {
+            // The plus sign is on the same key, above this one, and few people press ⇧ for it.
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard modifiers == .command, event.charactersIgnoringModifiers == "=",
+                controller.model.state(of: .larger).isEnabled
+            else { return super.performKeyEquivalent(with: event) }
+            controller.model.perform(.larger)
+            return true
+        }
+
+        override func menu(for event: NSEvent) -> NSMenu? {
+            guard let place = indexPathForItem(at: convert(event.locationInWindow, from: nil)),
+                let photo = controller.photo(at: place)
+            else { return nil }
+            let menu = NSMenu()
+            for item in controller.model.menu(on: photo) {
+                menu.addItem(
+                    ActingMenuItem(item.title, symbol: item.action.symbol) { [weak self] in
+                        self?.perform(item, on: photo, at: place)
+                    })
+            }
+            return menu.items.isEmpty ? nil : menu
+        }
+
+        private func perform(_ item: FileMenuItem, on photo: PhotoPath, at place: IndexPath) {
+            switch item.action {
+            case .copy:
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.writeObjects([item.file as NSURL])
+            case .share:
+                let view = self.item(at: place)?.view ?? self
+                NSSharingServicePicker(items: [item.file]).show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
+            case .showInFinder: NSWorkspace.shared.activateFileViewerSelecting([item.file])
+            case .showInFolder: controller.model.showInFolder(photo)
+            }
+        }
+    }
+
+    extension GridController: NSCollectionViewDataSource, NSCollectionViewDelegate {
+        func numberOfSections(in collectionView: NSCollectionView) -> Int { parts.count }
+
+        func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int {
+            parts[section].count
+        }
+
+        func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt place: IndexPath)
+            -> NSCollectionViewItem
+        {
+            let name = isPhoto(place) ? PhotoItem.name : TileItem.name
+            let item = collectionView.makeItem(withIdentifier: name, for: place)
+            (item as? PhotoItem)?.show(place, self)
+            (item as? TileItem)?.show(tile(at: place))
+            return item
+        }
+
+        func collectionView(
+            _ collectionView: NSCollectionView,
+            viewForSupplementaryElementOfKind kind: NSCollectionView.SupplementaryElementKind, at place: IndexPath
+        ) -> NSView {
+            let view = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: HeadView.name, for: place)
+            (view as? HeadView)?.show(head(of: place.section))
+            return view
+        }
+
+        func collectionView(
+            _ collectionView: NSCollectionView, willDisplay item: NSCollectionViewItem,
+            forRepresentedObjectAt place: IndexPath
+        ) {
+            (item as? PhotoItem)?.show(place, self)
+        }
+
+        func collectionView(
+            _ collectionView: NSCollectionView, didEndDisplaying item: NSCollectionViewItem,
+            forRepresentedObjectAt place: IndexPath
+        ) {
+            (item as? PhotoItem)?.photoView.face.rest()
+        }
+    }
+
+    private final class PhotoItem: NSCollectionViewItem {
+        static let name = NSUserInterfaceItemIdentifier("photo")
+        let photoView = PhotoView()
+
+        override func loadView() { view = photoView }
+
+        func show(_ place: IndexPath, _ controller: GridController) {
+            photoView.press = { [weak self, weak controller] in
+                guard let self, let controller, let view = collectionView, let place = view.indexPath(for: self),
+                    let photo = controller.photo(at: place)
+                else { return }
+                view.window?.makeFirstResponder(view)
+                controller.model.press(photo)
+            }
+            controller.show(place, in: photoView.face)
+        }
+    }
+
+    private final class PhotoView: NSView {
+        let face = PhotoFace()
+        var press: () -> Void = {}
+
+        init() {
+            super.init(frame: .zero)
+            wantsLayer = true
+            layer?.addSublayer(face.layer)
+            setAccessibilityElement(true)
+            setAccessibilityRole(.image)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        override var isFlipped: Bool { true }
+
+        override func layout() {
+            super.layout()
+            face.layOut(in: bounds.size)
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            // The system asks for a menu by itself only with the right button.
+            if event.modifierFlags.contains(.control) { rightMouseDown(with: event) } else { press() }
+        }
+
+        override func accessibilityLabel() -> String? { face.cell?.name }
+        override func isAccessibilitySelected() -> Bool { face.isSelected }
+        override func accessibilityPerformPress() -> Bool {
+            press()
+            return true
+        }
+    }
+
+    /// A place above the photos.
+    private final class TileItem: NSCollectionViewItem {
+        static let name = NSUserInterfaceItemIdentifier("place")
+
+        override func loadView() { view = NSHostingView(rootView: AnyView(EmptyView())) }
+
+        func show(_ tile: some View) {
+            (view as? NSHostingView<AnyView>)?.fill(with: tile)
+        }
+    }
+
+    /// A text of the grid.
+    private final class HeadView: NSView, NSCollectionViewElement {
+        static let name = NSUserInterfaceItemIdentifier("head")
+        private let host = NSHostingView(rootView: AnyView(EmptyView()))
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            host.frame = bounds
+            host.autoresizingMask = [.width, .height]
+            addSubview(host)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        /// It lies over the photos, which can be pressed through it.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        func show(_ text: some View) { host.fill(with: text) }
+    }
+
+    extension NSHostingView<AnyView> {
+        /// Shows a view in the size that the grid gives it, whatever bar is above.
+        fileprivate func fill(with view: some View) {
+            (sizingOptions, safeAreaRegions) = ([], [])
+            rootView = AnyView(view)
+        }
+    }
+
+    private final class ActingMenuItem: NSMenuItem {
+        private let act: () -> Void
+
+        init(_ title: String, symbol: String, act: @escaping () -> Void) {
+            self.act = act
+            super.init(title: title, action: #selector(choose), keyEquivalent: "")
+            target = self
+            image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        }
+
+        @available(*, unavailable) required init(coder: NSCoder) { fatalError() }
+
+        @objc private func choose() { act() }
+    }
+#endif

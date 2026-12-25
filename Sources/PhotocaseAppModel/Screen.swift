@@ -337,6 +337,8 @@ public struct SettingsScreen: Equatable, Sendable {
     public var tagsToRestrict: [PlaceRow]
     /// How many photos that are restricted now will not be once this is saved, or nil when that is none.
     public var photosToShow: String?
+    /// Whether a person can enter something now: not while a save runs, so that nothing is entered that is then dropped.
+    public var canEnter: Bool
     /// Whether it can be saved now: not while a save runs, nor after one that failed until the refresh has ended.
     public var canSave: Bool
 
@@ -355,7 +357,7 @@ public struct SettingsScreen: Equatable, Sendable {
     public init(
         rules: OrganizingRules, folderRules: [SortMenu.Choice<String>] = [], help: Help = Help(),
         restrictedTags: [RestrictedTagRow] = [], tagsToRestrict: [PlaceRow] = [], photosToShow: String? = nil,
-        canSave: Bool = true
+        canEnter: Bool = true, canSave: Bool = true
     ) {
         self.rules = rules
         self.folderRules = folderRules
@@ -363,6 +365,7 @@ public struct SettingsScreen: Equatable, Sendable {
         self.restrictedTags = restrictedTags
         self.tagsToRestrict = tagsToRestrict
         self.photosToShow = photosToShow
+        self.canEnter = canEnter
         self.canSave = canSave
     }
 }

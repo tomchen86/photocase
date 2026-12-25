@@ -25,27 +25,28 @@ extension TagPath: ExpressibleByStringLiteral {
 }
 
 extension TagPath {
-    var key: [String] { Names.keys(names) }
+    /// The same for two paths that name one category or tag (TAGS-5.1).
+    package var key: [String] { Names.keys(names) }
 }
 
 extension [TagPath] {
-    var distinct: [TagPath] {
+    package var distinct: [TagPath] {
         var seen = Set<[String]>()
         return filter { seen.insert($0.key).inserted }
     }
 
     /// Those that name none of `others`.
-    func without(_ others: [TagPath]) -> [TagPath] {
+    package func without(_ others: [TagPath]) -> [TagPath] {
         let others = TagSet(others)
         return filter { !others.contains($0) }
     }
 }
 
 /// Categories and tags, such as the restricted ones, by their names.
-struct TagSet {
+package struct TagSet: Sendable {
     private var keys: Set<[String]>
 
-    init(_ tags: [TagPath]) {
+    package init(_ tags: [TagPath]) {
         keys = Set(tags.map(\.key))
     }
 
@@ -58,7 +59,7 @@ struct TagSet {
     }
 
     /// Whether a path is one of them.
-    func contains(_ tag: TagPath) -> Bool {
+    package func contains(_ tag: TagPath) -> Bool {
         keys.contains(tag.key)
     }
 
@@ -69,7 +70,7 @@ struct TagSet {
     }
 
     /// Whether a path is one of them or inside one: with the restricted tags, whether it is restricted.
-    func covers(_ tag: TagPath) -> Bool {
+    package func covers(_ tag: TagPath) -> Bool {
         contains(tag) || holds(tag)
     }
 }
