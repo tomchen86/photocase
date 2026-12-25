@@ -46,16 +46,7 @@ extension Library {
         }
         progress?(RefreshProgress(done: 0, total: items.count))
 
-        let upToDate: (report: UpToDateReport, settings: Settings)
-        do {
-            upToDate = try bringUpToDate(logs: logs, folders: folders, files: &files)
-        } catch LibraryError.concurrentChange(let file) {
-            var update = UpToDateRecords(folders, logs.lines)
-            let reported = update.withoutFile
-            folders.withhold(update.changesOfAll())
-            records = listWithoutReading(files, reported: reported, in: folders, after: last)
-            throw LibraryError.concurrentChange(file: file)
-        }
+        let upToDate = try bringUpToDate(logs: logs, folders: folders, files: &files, after: last, records: &records)
         let mains = try await read(items, files: &files, thumbnails: thumbnails, progress: progress)
 
         let tags = try tagFiles(of: files, asListed: folders)
@@ -71,6 +62,23 @@ extension Library {
             thumbnails.clean(keeping: needed) { list.thumbnails(ofMainFiles: false) }
         }
         return RefreshReport(list: PhotoList(list), upToDate: upToDate.report)
+    }
+
+    /// Brings the library up to date for a list after `last`. Where a record changes meanwhile, `records` gets a list of the
+    /// records that were found, for whoever starts over: the next look can find less.
+    mutating func bringUpToDate(
+        logs: DeviceLogs, folders: PhotoFolders, files: inout KnownFiles, after last: StoredPhotoList?,
+        records: inout StoredPhotoList?
+    ) throws -> (report: UpToDateReport, settings: Settings) {
+        do {
+            return try bringUpToDate(logs: logs, folders: folders, files: &files)
+        } catch LibraryError.concurrentChange(let file) {
+            var update = UpToDateRecords(folders, logs.lines)
+            let reported = update.withoutFile
+            folders.withhold(update.changesOfAll())
+            records = listWithoutReading(files, reported: reported, in: folders, after: last)
+            throw LibraryError.concurrentChange(file: file)
+        }
     }
 
     /// A list with the records as `folders` have them, once these are up to date.
@@ -137,8 +145,7 @@ extension Library {
     /// as at its start: it may be the only one that says that a tag in `tags` is restricted.
     ///
     /// A tag that was restricted in `last`, the settings as the update left them, stays so unless a log says that it no
-    /// longer is: the drive can have put older settings here. A tag that a record still has, and that lines since `before`
-    /// gave another name, is restricted while that name is: the tag file of another device can come after its log.
+    /// longer is: the drive can have put older settings here.
     private mutating func readRulesAgain(
         after tags: [String: TagFile], since before: DeviceLogs, _ last: Settings
     ) throws {
@@ -150,10 +157,14 @@ extension Library {
         now.merge(last)
         now.apply(logs)
         rules = now.rules
+        restrictOlderNames(in: tags, of: logs.since(before))
+    }
 
-        let since = logs.since(before)
-        let (names, restricted) = (TagNames(since), TagSet(rules.restrictedTags))
-        let older = since.lines.flatMap(\.tagChanges).map(\.from).distinct.filter { tag in
+    /// Restricts each tag that a record in `tags` still has, and that `lines`, which came since the update read the logs,
+    /// gave another name, while that name is restricted: the tag file of another device can come after its log.
+    mutating func restrictOlderNames(in tags: [String: TagFile], of lines: DeviceLogs) {
+        let (names, restricted) = (TagNames(lines), TagSet(rules.restrictedTags))
+        let older = lines.lines.flatMap(\.tagChanges).map(\.from).distinct.filter { tag in
             !restricted.covers(tag) && names.replacements(of: tag).contains(where: restricted.covers)
         }
         guard !older.isEmpty else { return }

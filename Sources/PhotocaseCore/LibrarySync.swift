@@ -8,22 +8,15 @@ extension Library {
     @discardableResult
     public mutating func bringUpToDate() throws -> UpToDateReport {
         try whereItIsThere {
-            do {
-                return try readAndBringUpToDate()
-            } catch LibraryError.concurrentChange {
-                // Nobody did anything wrong, and the next look finds both changes (RECORDS-45.1).
-                return try readAndBringUpToDate()
+            try startingOver {
+                try checkFiles()
+                // The logs first: a change that is written meanwhile is then in neither, or in the tag files alone.
+                let logs = try DeviceLogs(in: self)
+                let snapshot = try PhotoFolders(in: self)
+                var files = KnownFiles(snapshot.files)
+                return try bringUpToDate(logs: logs, folders: snapshot, files: &files).report
             }
         }
-    }
-
-    private mutating func readAndBringUpToDate() throws -> UpToDateReport {
-        try checkFiles()
-        // The logs first: a change that is written meanwhile is then in neither, or in the tag files alone.
-        let logs = try DeviceLogs(in: self)
-        let snapshot = try PhotoFolders(in: self)
-        var files = KnownFiles(snapshot.files)
-        return try bringUpToDate(logs: logs, folders: snapshot, files: &files).report
     }
 
     /// Does the same, and gives the photo list with the records as they are then, also of a photo whose record is not
@@ -33,22 +26,41 @@ extension Library {
     /// Throws `LibraryError.foundNoPhotos`, and writes nothing, where no photo of the last list is at its place.
     package mutating func bringUpToDateWithList() throws -> RefreshReport {
         try whereItIsThere {
-            let last = try storedPhotoList()
-            try checkFiles()
-            let logs = try DeviceLogs(in: self)
-            let folders = try PhotoFolders(in: self)
-            if let photos = last?.folders.filter({ !$0.items.isEmpty }), !photos.isEmpty,
-                !photos.contains(where: { folder in
-                    folder.items.contains { folders.files[folder.path]?[$0.main] != nil }
-                })
-            {
-                throw LibraryError.foundNoPhotos
+            // Those that the first look found, where it starts over.
+            var records: StoredPhotoList?
+            return try startingOver {
+                let last = try storedPhotoList()
+                try checkFiles()
+                let logs = try DeviceLogs(in: self)
+                let folders = try PhotoFolders(in: self)
+                if let photos = last?.folders.filter({ !$0.items.isEmpty }), !photos.isEmpty,
+                    !photos.contains(where: { folder in
+                        folder.items.contains { folders.files[folder.path]?[$0.main] != nil }
+                    })
+                {
+                    throw LibraryError.foundNoPhotos
+                }
+                // What the last refresh knows to carry nothing is not opened again.
+                var files = KnownFiles(folders.files, last: last, thumbnails: try Thumbnails(in: self))
+                let report = try bringUpToDate(
+                    logs: logs, folders: folders, files: &files, after: last, records: &records
+                ).report
+                // The settings of another device can come meanwhile, and before its tag files.
+                restrictOlderNames(
+                    in: folders.folders.mapValues(\.tags), of: try logs.current(in: self).since(logs))
+                let list = listWithoutReading(files, reported: report.notMoved, in: folders, after: records ?? last)
+                return RefreshReport(list: PhotoList(list), upToDate: report)
             }
-            // What the last refresh knows to carry nothing is not opened again.
-            var files = KnownFiles(folders.files, last: last, thumbnails: try Thumbnails(in: self))
-            let report = try bringUpToDate(logs: logs, folders: folders, files: &files).report
-            let list = listWithoutReading(files, reported: report.notMoved, in: folders, after: last)
-            return RefreshReport(list: PhotoList(list), upToDate: report)
+        }
+    }
+
+    /// Runs `body`, and once more where another program changes a record meanwhile (RECORDS-45.1). Nobody did anything wrong,
+    /// and the next look finds both changes.
+    private func startingOver<Value>(_ body: () throws -> Value) throws -> Value {
+        do {
+            return try body()
+        } catch LibraryError.concurrentChange {
+            return try body()
         }
     }
 

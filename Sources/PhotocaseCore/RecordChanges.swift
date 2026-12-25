@@ -4,6 +4,9 @@ extension Library {
     /// Changes what is recorded for photos, as one change in the device's log. `edit` is given each photo's values
     /// as its record holds them at that moment, empty where it has no record, and changes them. Returns the change
     /// as the log holds it, or nil when no record changed.
+    ///
+    /// Where a photo gets a tag that only a log restricts, the settings restrict it first (LIBRARY-26.2). The rules of this
+    /// library value have it once it is brought up to date.
     @discardableResult
     public func change(
         _ photos: [PhotoPath],

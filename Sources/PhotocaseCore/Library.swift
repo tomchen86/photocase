@@ -15,7 +15,8 @@ public struct Library: Sendable {
     let changesMade = ChangesMade()
     let filesHad = FilesHad()
     /// Whether settings that this library was opened without are made only where a person saves them, and not from the
-    /// logs, as LIBRARY-23.2 has it: made from these alone, they would look like the library's own on every device.
+    /// logs, as LIBRARY-23.3 has it: made from these alone, they would look like the library's own on every device. Until
+    /// then, `rules` alone has what the logs restrict.
     package var makesNoSettings = false
 
     /// The name of the folder with a library's own files.
@@ -48,12 +49,14 @@ public struct Library: Sendable {
         return library
     }
 
-    /// Takes the tag list and the rules as the files hold them now.
+    /// Takes the tag list and the rules as the files hold them now: where the library has no settings and makes none, with
+    /// what the logs restrict.
     package mutating func readAgain() throws {
         // In this order, what is restricted is never older than the names, also while somebody renames a tag.
         tagList = try readTagList()
-        let settings = try Settings(in: self)
-        if settings.wereThere { rules = settings.rules }
+        var settings = try Settings(in: self)
+        if settings.areInMemoryOnly { settings.apply(try DeviceLogs(in: self)) }
+        rules = settings.rules
     }
 
     /// Which of the settings and the tag list this library has not had, when it was opened or since, by their paths. All
@@ -81,13 +84,17 @@ public struct Library: Sendable {
     }
 
     /// Does the same with the rules in which `rules` differ from `old`, whatever this library has. Settings that the library
-    /// was opened without (`makesNoSettings`) are made also where nothing differs, with the restricted tags of `old`.
+    /// was opened without (`makesNoSettings`) are made also where nothing differs, with the restricted tags of `old`, those
+    /// that this library knows by now, and the times that the logs have of them (LIBRARY-38.1).
     package mutating func save(_ rules: OrganizingRules, changedFrom old: OrganizingRules, at time: Date = Date())
         throws
     {
         try holding(Self.settingsFile) {
             var settings = try Settings(in: self)
-            if makesNoSettings, !settings.wereThere { settings.restrict(old.restrictedTags, after: nil) }
+            if settings.areInMemoryOnly {
+                let restricted = (settings.restrictedTags + old.restrictedTags).distinct
+                settings.restrict(restricted, after: try DeviceLogs(in: self))
+            }
             try settings.change(from: old, to: rules)
             var added = rules.restrictedTags.distinct.without(old.restrictedTags)
             let removed = old.restrictedTags.distinct.without(rules.restrictedTags)

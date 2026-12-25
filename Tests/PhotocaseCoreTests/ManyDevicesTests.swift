@@ -35,8 +35,8 @@ import Testing
 
     /// Here each device has a folder of its own, with the whole core. People make tags private and public again on each of
     /// them, and rename private ones, while a drive brings the settings, the tag list, the tag files, and the logs one by
-    /// one, and what a device does can be cut off at one of its files. One such library takes more than half a second, so
-    /// only each thirtieth seed has it.
+    /// one, or takes the settings away, and what a device does can be cut off at one of its files. One such library takes
+    /// more than half a second, so only each thirtieth seed has it.
     @Test func whatIsPrivateStaysSoUntilAPersonShowsIt() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("tags-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -1240,6 +1240,13 @@ private struct TagsOnDevices {
 
     private func rules(on device: Int) -> [TagPath] { devices[device].folder.library.rules.restrictedTags }
 
+    /// What somebody sees on a device before something is done there. Without settings, the open library has what is
+    /// restricted.
+    private func look(on device: Int) throws -> Look {
+        let files = devices[device].files
+        return try Look(files, restricting: files[Library.settingsFile] == nil ? rules(on: device) : nil)
+    }
+
     // MARK: - What happens
 
     private mutating func step() async throws {
@@ -1287,7 +1294,9 @@ private struct TagsOnDevices {
             }
             guard let id = changes.randomElement(using: &lot)?.id else { return }
             try run(on: device) { _ in { try $0.undo(id, at: time) } }
-        case 73..<76: devices[device].folder.library = try devices[device].folder.open()
+        case 73..<76 where devices[device].files[Library.settingsFile] != nil:
+            devices[device].folder.library = try devices[device].folder.open()
+        case 73..<80: try openWithoutSettings(on: device)
         default:
             let files = waiting(for: device)
             // The settings often come before the logs.
@@ -1321,6 +1330,20 @@ private struct TagsOnDevices {
             }
             if lot.isDrawn(60) { try await update(on: other) }
         }
+    }
+
+    /// The drive has taken the settings away, or did so before. The app opens the library without them, and makes none until
+    /// they come back or a person saves some (BROWSE-38.1). What only they restricted is not known here then.
+    private mutating func openWithoutSettings(on device: Int) throws {
+        let (folder, file) = (devices[device].folder, Library.settingsFile)
+        let settings = folder.folder.appendingPathComponent(file)
+        folder.drive.remove(folder.drive.otherVersions(of: settings), of: settings)
+        devices[device].files[file] = nil
+        devices[device].versions[file] = -1
+        (devices[device].known, devices[device].knownBeside) = ([], [])
+        try devices[device].folder.goOnWithoutSettings()
+        let before = try Look(devices[device].files, restricting: [])
+        try didRun(on: device, since: before, takingOff: [], isUpdate: true, isCut: false)
     }
 
     /// One of the changes that a person can make in a tag list, or nil where it is not possible.
@@ -1357,14 +1380,29 @@ private struct TagsOnDevices {
         }
     }
 
-    /// An update, or a refresh, in which it is the same.
+    /// An update, the one of the app, which also gives a list, or a refresh, in which it is the same.
     private mutating func update(on device: Int, isWhole: Bool = false) async throws {
+        var list: PhotoList?
         if lot.isDrawn(30) {
-            let before = try Look(devices[device].files)
-            try await devices[device].folder.library.refresh()
+            let before = try look(on: device)
+            list = try await devices[device].folder.library.refresh().list
             try didRun(on: device, since: before, takingOff: [], isUpdate: true, isCut: false)
+        } else if lot.isDrawn(50) {
+            try run(on: device, isUpdate: true, isWhole: isWhole) { _ in
+                { library in
+                    // One that is cut off gives none.
+                    list = nil
+                    list = try library.bringUpToDateWithList().list
+                }
+            }
         } else {
             try run(on: device, isUpdate: true, isWhole: isWhole) { _ in { try $0.bringUpToDate() } }
+        }
+        guard hasSecrets, let list else { return }
+        let (look, filter) = (try look(on: device), PhotoFilter(hiddenTags: rules(on: device)))
+        for item in list.items.filter(filter.matches)
+        where Self.secretPhotos.contains(item.photo.path) && look.hides(item.photo.path) {
+            problems.append("a list shows \(item.photo.path) on \(device)")
         }
     }
 
@@ -1387,7 +1425,7 @@ private struct TagsOnDevices {
         let run = try work(here.library)
         var stop = isWhole || !lot.isDrawn(20) ? nil : try drawStop(of: work, on: device, off, isUpdate: isUpdate)
         while true {
-            let before = try Look(devices[device].files)
+            let before = try look(on: device)
             var isCut = false
             do {
                 if let stop {
@@ -1401,7 +1439,7 @@ private struct TagsOnDevices {
             } catch {
                 guard let stop else { throw error }
                 isCut = true
-                let look = try Look(here.files)
+                let look = try devices[device].folder.look
                 let leaks = leaks(in: look, since: before, stop.done, stop.end, off, isUpdate: isUpdate)
                 if !leaks.isEmpty { problems.append("cut off at \(stop.file), \(device) shows \(leaks)") }
             }
@@ -1419,11 +1457,11 @@ private struct TagsOnDevices {
         var whole = try start.copy(to: folder.appendingPathComponent("whole"))
         defer { try? FileManager.default.removeItem(at: whole.folder) }
         do { try work(whole.library)(&whole.library) } catch is TagListError { return nil }
-        let done = try Look(whole.files)
+        let done = try whole.look
         guard let file = try whole.files(otherThanIn: start).sorted().randomElement(using: &lot) else { return nil }
         try whole.library.bringUpToDate()
-        let end = try Look(whole.files)
-        let leaks = leaks(in: done, since: try Look(devices[device].files), done, end, off, isUpdate: isUpdate)
+        let end = try whole.look
+        let leaks = leaks(in: done, since: try look(on: device), done, end, off, isUpdate: isUpdate)
         if !leaks.isEmpty { problems.append("before an update, \(device) shows \(leaks)") }
         return Stop(
             file: file, isLast: isUpdate && file == Library.settingsFile && lot.isDrawn(50), done: done, end: end)
@@ -1447,7 +1485,7 @@ private struct TagsOnDevices {
     ) throws {
         let here = devices[device].folder
         let (files, lines) = (try here.files, try DeviceLogs(in: here.library).lines)
-        let after = try Look(files)
+        let after = try here.look
         devices[device].lines = lines
         let knew = devices[device].known.union(isUpdate ? devices[device].knownBeside : [])
         let left = before.restrictedTags.without(after.restrictedTags).without(off)
@@ -1488,21 +1526,23 @@ private struct TagsOnDevices {
     }
 
     /// The names of the private tag, as far as these lines tell: each that a change put in the place of another one, or the
-    /// other way round, but for one that a person took off later, where the other one stayed (LIBRARY-33.2).
+    /// other way round, but for one that a person took off later, where the other one stayed. Only a change that puts it in
+    /// the place of that one again brings it back, and not one the other way round, such as an undo (LIBRARY-33.2).
     private func secretNames(in lines: [LoggedChange]) -> [TagPath] {
+        let changes = lines.flatMap { line in line.tagChanges.map { (from: $0.from, to: $0.to, time: line.time) } }
         var names = [Self.secret]
         var next = 0
         while next < names.count {
             let name = names[next]
-            for line in lines {
-                for change in line.tagChanges where change.from == name || change.to == name {
-                    let other = change.from == name ? change.to : change.from
-                    let isOff = lines.compactMap(\.restrictedTags).contains { change in
-                        change.changed > line.time && change.removed.contains(other)
-                            && TagSet(change.added).covers(name)
-                    }
-                    if !names.contains(other), !isOff { names.append(other) }
+            let own = changes.filter { $0.from == name || $0.to == name }
+            for change in own {
+                let other = change.from == name ? change.to : change.from
+                let first = own.filter { $0.from == other || $0.to == other }.map(\.time).min()!
+                let since = change.to == other ? change.time : first
+                let isOff = lines.compactMap(\.restrictedTags).contains {
+                    $0.changed > since && $0.removed.contains(other) && TagSet($0.added).covers(name)
                 }
+                if !names.contains(other), !isOff { names.append(other) }
             }
             next += 1
         }
@@ -1535,7 +1575,12 @@ private struct TagsOnDevices {
             // The last change of a tag says whether it is restricted. Another name of it can keep it so.
             let changes = lines.compactMap(\.restrictedTags).sorted { $0.changed < $1.changed }
             for tag in changes.flatMap({ $0.added + $0.removed }).distinct {
-                let isAdded = changes.last { ($0.added + $0.removed).contains(tag) }!.added.contains(tag)
+                let named = changes.filter { ($0.added + $0.removed).contains(tag) }
+                let isAdded = named.last!.added.contains(tag)
+                // Of what two devices did at the same time, either can stay (LIBRARY-38.1).
+                if named.contains(where: { $0.changed == named.last!.changed && $0.added.contains(tag) != isAdded }) {
+                    continue
+                }
                 let hasOtherNames = lines.flatMap(\.tagChanges).contains { $0.from == tag || $0.to == tag }
                 if look.restrictedTags.contains(tag) != isAdded, isAdded || !hasOtherNames {
                     problems.append("the last change of \(tag.text) is not what \(number) has")

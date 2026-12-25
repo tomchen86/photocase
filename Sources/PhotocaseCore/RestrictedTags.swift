@@ -9,15 +9,18 @@ struct Settings {
     /// The time of the last change that is known of a restricted tag, by the tag's key (LIBRARY-38.1).
     private var since: [[String]: Date] = [:]
     private let file: JSONObject
-    /// Whether there was a file.
-    private(set) var wereThere = true
+    /// Whether the library has no file with settings and makes none (`Library.makesNoSettings`).
+    private(set) var areInMemoryOnly = false
     private static let timeKey = "restrictedTagsChanged"
     private static let sinceKey = "restrictedTagsSince"
 
     init(in library: Library) throws {
         let object = try library.readObject(Library.settingsFile)
         self = try Library.parse(Library.settingsFile) { try Settings(json: object ?? JSONObject()) }
-        wereThere = object != nil
+        guard object == nil, library.makesNoSettings else { return }
+        // Nothing but the library itself keeps then what is restricted until every record has changed (LIBRARY-26.2).
+        areInMemoryOnly = true
+        state(library.rules.restrictedTags, since: [:], changed: nil)
     }
 
     init(json: JSONObject) throws {
@@ -29,8 +32,8 @@ struct Settings {
     }
 
     var restrictedTags: [TagPath] { rules.restrictedTags }
-    /// Whether these are other settings than the file held.
-    var isChanged: Bool { object != file }
+    /// Whether these are other settings than the file held, and belong in it.
+    var isChanged: Bool { !areInMemoryOnly && object != file }
 
     /// Changes each rule in which `new` differs from `old`. The restricted tags are not among them.
     mutating func change(from old: OrganizingRules, to new: OrganizingRules) throws {
@@ -153,10 +156,10 @@ extension Library {
         TagSet(rules.restrictedTags + settings.restrictedTags + logs.restrictedTags.restricted)
     }
 
-    /// Replaces the settings where these are other ones. New ones of a library that makes none (`makesNoSettings`) are
-    /// written only where a person asked for them, and then also as they are. This library then has the rules that they hold.
+    /// Replaces the settings where these are other ones. Those that are in memory only are written where a person asked for
+    /// it, also as they are. This library then has the rules that they hold.
     mutating func write(_ settings: Settings, isAsked: Bool = false) throws {
-        if settings.wereThere || !makesNoSettings ? settings.isChanged : isAsked {
+        if settings.isChanged || settings.areInMemoryOnly && isAsked {
             try write(.object(settings.object), to: Self.settingsFile)
         }
         rules = settings.rules
