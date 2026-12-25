@@ -312,6 +312,18 @@ import Testing
         #expect(record?.values.tags == ["海邊", "場景|夜景"])
     }
 
+    /// The photo is private whichever of the two it has. By its bare name it would show.
+    @Test func RECORDS_31_2_takesTheFirstOfTwoTagsThatAreBothRestricted() throws {
+        try folder.photo("收藏/IMG_0002.CR2", bytes: 2000)
+        try folder.write(exiftoolXMP(Carried(subjects: ["海邊", "夜景"])), to: "收藏/IMG_0002.xmp")
+        var library = try library(tags: ["場景|海邊", "主題|海邊", "場景|夜景"])
+        try library.restrict(["場景", "主題|海邊"], at: at("09:00"))
+
+        try library.bringUpToDate()
+
+        #expect(try library.record(of: "收藏/IMG_0002.CR2")?.values.tags == ["場景|海邊", "場景|夜景"])
+    }
+
     @Test func RECORDS_31_2_keepsABareNameThatNoTagHas() throws {
         let record = try firstRecord(
             fromXMP: exiftoolXMP(Carried(subjects: ["海邊", "夜景", "山"])),

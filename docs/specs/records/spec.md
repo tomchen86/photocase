@@ -1573,7 +1573,7 @@ WHEN the core reads a first record, the core SHALL read the file's XMP and nothi
 
 ### Requirement: RECORDS-31.2 A bare name read from a file becomes the full path of the one tag that has it
 
-WHEN a tag read for a first record is one name, the core SHALL record the path of the one tag of the tag list that has that name (TAGS-5.1), as the tag list writes it, or, where no tag of the tag list has it, that of the last of the restricted tags that have it, of one that this update stops restricting only where no other has it, and SHALL otherwise record the name as it was read.
+WHEN a tag read for a first record is one name, the core SHALL record the path of the one tag of the tag list that has that name (TAGS-5.1), or of the first of several that are all restricted, as the tag list writes it, or, where no tag of the tag list has it, that of the last of the restricted tags that have it, of one that this update stops restricting only where no other has it, and SHALL otherwise record the name as it was read.
 
 #### Scenario: one tag has the name
 
@@ -1589,6 +1589,7 @@ WHEN a tag read for a first record is one name, the core SHALL record the path o
 
 - **WHEN** the tag list has the tags `場景|海邊`, `主題|海邊`, and `場景|夜景`, and a file carries the `dc:subject`s `海邊` and `夜景`
 - **THEN** the first record's tags are `海邊` and `場景|夜景`
+- **AND** they are `場景|海邊` and `場景|夜景` where `場景` and `主題|海邊` are restricted, since the photo is private whichever it has
 
 #### Scenario: no tag has the name
 
