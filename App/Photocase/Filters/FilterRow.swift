@@ -61,6 +61,7 @@ struct FilterRow: View {
 private struct FilterCapsule: View {
     let model: AppModel
     let capsule: FilterBar.Capsule
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button {
@@ -76,7 +77,7 @@ private struct FilterCapsule: View {
         .background(alignment: .leading) {
             // As wide as the panel, so that both begin at the same edge, and the panel stays there when the text of the
             // capsule gets longer.
-            Color.clear.frame(width: FilterPanelView.width).popover(isPresented: isOpen, arrowEdge: .top) {
+            Color.clear.frame(width: FilterPanelView.width(typeSize)).popover(isPresented: isOpen, arrowEdge: .top) {
                 FilterPanelView(model: model)
             }
         }

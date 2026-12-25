@@ -4,15 +4,17 @@ import SwiftUI
 
 /// What a capsule opens: beside it, or from the bottom where the window is as narrow as an iPhone.
 struct FilterPanelView: View {
-    static let width = 340.0
-
     let model: AppModel
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    static func width(_ typeSize: DynamicTypeSize) -> Double { typeSize.isAccessibilitySize ? 480 : 340 }
 
     var body: some View {
+        let width = Self.width(typeSize)
         options
-            .frame(idealWidth: Self.width, idealHeight: height)
+            .frame(idealWidth: width, idealHeight: height)
             #if os(macOS)
-                .frame(width: Self.width, height: height)
+                .frame(width: width, height: height)
             #else
                 .presentationDetents([.medium, .large])
             #endif
@@ -98,7 +100,7 @@ private struct OptionRow: View {
     }
 
     private var line: some View {
-        HStack {
+        CountedLine(count: option.count) {
             if let symbol = option.option.symbol {
                 Label {
                     Text(verbatim: option.title)
@@ -108,16 +110,34 @@ private struct OptionRow: View {
             } else {
                 Text(verbatim: option.title)
             }
-            Spacer()
-            NumberOfPhotos(count: option.count)
         }
     }
 }
 
-private struct NumberOfPhotos: View {
+/// What a line of a panel is about, and how many photos that has: at its end, or under it where a person has chosen a
+/// text so large that both have no room beside each other.
+private struct CountedLine<Title: View>: View {
     let count: Int?
+    @ViewBuilder let title: Title
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading) {
+                title
+                number
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack {
+                title
+                Spacer(minLength: 4)
+                number
+            }
+        }
+    }
+
+    @ViewBuilder private var number: some View {
         if let count { Text(count, format: .number).monospacedDigit().foregroundStyle(.secondary).fixedSize() }
     }
 }
@@ -287,21 +307,21 @@ private struct TagRow: View {
     }
 
     private var name: some View {
-        HStack(spacing: 8) {
-            Image(systemName: line.symbol).symbolVariant(.fill).foregroundStyle(Color(named: line.color))
-                .accessibilityHidden(true)
-            Text(verbatim: line.title)
-            if line.chosenInside > 0 {
-                Text(line.chosenInside, format: .number)
-                    .font(.caption.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1)
-                    .background(.tint, in: .capsule)
+        CountedLine(count: line.count) {
+            HStack(spacing: 8) {
+                Image(systemName: line.symbol).symbolVariant(.fill).foregroundStyle(Color(named: line.color))
+                    .accessibilityHidden(true)
+                Text(verbatim: line.title)
+                if line.chosenInside > 0 {
+                    Text(line.chosenInside, format: .number)
+                        .font(.caption.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(.tint, in: .capsule)
+                }
             }
-            Spacer(minLength: 4)
-            NumberOfPhotos(count: line.count)
         }
     }
 
