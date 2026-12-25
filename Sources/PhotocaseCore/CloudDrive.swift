@@ -56,11 +56,11 @@ public struct SystemCloudDrive: CloudDrive {
     }
 }
 
-/// What is read and written during a coordinated write has its purpose. With another one it would wait for whoever
-/// waits to move the folder around both files, and that one waits for the first write to end.
+/// What is read and written during a coordinated access has its purpose. With another one it would wait for whoever
+/// waits to move the folder around both files, and that one waits for the first access to end.
 ///
 /// A third one can still come between: it asks for the second file before us, but after the one who moves the folder. It
-/// waits for the move, and we wait for it, so nobody would ever go on. During a coordinated write nothing is therefore
+/// waits for the move, and we wait for it, so nobody would ever go on. During a coordinated access nothing is therefore
 /// waited for longer than `limit`.
 enum Coordination {
     @TaskLocal fileprivate static var purpose: String?
@@ -69,10 +69,10 @@ enum Coordination {
     /// The shared queues get no thread while each of Swift's threads waits for a file.
     private static let giveUps = DispatchQueue(label: "photocase.give-up")
 
-    /// Runs `body` when it is this program's turn to read or to write the file. Throws `CocoaError.fileLocking` where
-    /// somebody else kept the file too long, or the system suspended the app meanwhile.
-    fileprivate static func access<Value>(
-        _ file: URL, isReading: Bool = false, _ body: (URL) throws -> Value
+    /// Runs `body` when it is this program's turn to write the file, or to read it, with `options`. Throws
+    /// `CocoaError.fileLocking` where somebody else kept the file too long, or the system suspended the app meanwhile.
+    static func access<Value>(
+        _ file: URL, reading options: NSFileCoordinator.ReadingOptions? = nil, _ body: (URL) throws -> Value
     ) throws -> Value {
         nonisolated(unsafe) let coordinator = NSFileCoordinator()
         let giveUp = DispatchWorkItem { coordinator.cancel() }
@@ -86,8 +86,8 @@ enum Coordination {
             result = Result { try $purpose.withValue(coordinator.purposeIdentifier) { try body(url) } }
         }
         var refusal: NSError?
-        if isReading {
-            coordinator.coordinate(readingItemAt: file, options: [], error: &refusal, byAccessor: run)
+        if let options {
+            coordinator.coordinate(readingItemAt: file, options: options, error: &refusal, byAccessor: run)
         } else {
             coordinator.coordinate(writingItemAt: file, options: .forMerging, error: &refusal, byAccessor: run)
         }
@@ -96,7 +96,7 @@ enum Coordination {
         if (refusal as? CocoaError)?.code == .userCancelled {
             throw CocoaError(.fileLocking, userInfo: [NSFilePathErrorKey: file.path])
         }
-        throw refusal ?? CocoaError(isReading ? .fileReadUnknown : .fileWriteUnknown)
+        throw refusal ?? CocoaError(options == nil ? .fileWriteUnknown : .fileReadUnknown)
     }
 }
 
@@ -121,7 +121,7 @@ final class FilesHad: Sendable {
 }
 
 /// Whether there is something at a path, or nil where the system does not let the core look.
-private func isThere(_ url: URL) -> Bool? {
+func isThere(_ url: URL) -> Bool? {
     var info = stat()
     if lstat(url.path, &info) == 0 { return true }
     return errno == ENOENT || errno == ENOTDIR ? false : nil
@@ -144,7 +144,7 @@ extension Library {
             case false where filesHad.has(file):
                 // A drive that replaces a file can take it away for a moment, but not while somebody else reads it.
                 let url = folder.resolvingSymlinksInPath().appendingPathComponent(file)
-                let isGone = try Coordination.access(url, isReading: true) { _ in isThere(url) == false }
+                let isGone = try Coordination.access(url, reading: []) { _ in isThere(url) == false }
                 if isGone { throw LibraryError.missing(file: file) }
             default: break
             }
@@ -173,7 +173,11 @@ extension Library {
                 try write(url)
             }
         }
-        if isCoordinated { try coordinatedWrite(to: url, run) } else { try run(url) }
+        guard isCoordinated else { return try run(url) }
+        try coordinatedWrite(to: url) { url in
+            try run(url)
+            if remembered != nil { _ = try? contents(of: file, at: url) }
+        }
     }
 
     /// Makes the folders in `_photocase` that a file needs. Never the library's folder, nor `_photocase` in a library that
@@ -218,13 +222,63 @@ extension Library {
         return url
     }
 
-    // A coordinated read requests the provider's copy of metadata. Never use this for a photo or sidecar.
+    /// What a file of the library holds. One that is not downloaded holds what this device remembers of it, unless it has
+    /// changed since (LIBRARY-36.1).
     func readMetadata(_ file: String, at url: URL) throws -> Data {
+        try remembered(file, at: url) ?? fetchMetadata(file, at: url)
+    }
+
+    private func remembered(_ file: String, at url: URL) -> Data? {
+        guard let remembered, !cloudDrive.isDownloaded(url) else { return nil }
+        return remembered.data(of: file, at: url)
+    }
+
+    /// Has the drive fetch those of these files that are not downloaded, since the core is about to change them. Returns
+    /// whether one of them holds something else than this device remembers: what was worked out from it is wrong then.
+    @discardableResult
+    func fetch(_ files: [String]) throws -> Bool {
+        var (isOther, failure): (Bool, (any Error)?) = (false, nil)
+        for file in files {
+            let url = try metadataURL(file)
+            // One that came just now is not known. Whoever writes it reads it again, and the drive has to bring it first.
+            guard remembered != nil, !cloudDrive.isDownloaded(url), isThere(url) == true else { continue }
+            let known = remembered(file, at: url)
+            do {
+                let data = try fetchMetadata(file, at: url)
+                if let known, data != known { isOther = true }
+            } catch {
+                failure = failure ?? error
+            }
+        }
+        if let failure, !isOther { throw failure }
+        return isOther
+    }
+
+    /// Works out a change, and which files it is to write, from what the library's files hold: once more where one of those
+    /// holds something else than this device remembers. Throws before anything is written where the drive cannot fetch one
+    /// of them (LIBRARY-31.2).
+    func workingOut<Change>(_ workOut: () throws -> (change: Change, files: [String])) throws -> Change {
+        while true {
+            let (change, files) = try workOut()
+            if try !fetch(files) { return change }
+        }
+    }
+
+    /// Reads a file where it is this program's turn, and remembers what it holds, but for a template.
+    private func contents(of file: String, at url: URL) throws -> Data {
+        let stamp = remembered.flatMap { _ in FileStamp(of: url) }
+        let data = try Data(contentsOf: url)
+        if !file.hasPrefix(Self.templatesFolder) { remembered?.keep(data, of: file, stamp) }
+        return data
+    }
+
+    // A coordinated read requests the provider's copy of metadata. Never use this for a photo.
+    private func fetchMetadata(_ file: String, at url: URL) throws -> Data {
         var wasOpened = false
         do {
-            return try Coordination.access(url, isReading: true) { source in
+            return try Coordination.access(url, reading: []) { source in
                 wasOpened = true
-                return try Data(contentsOf: source)
+                return try contents(of: file, at: source)
             }
         } catch {
             // The error alone does not tell a file that the drive could not fetch from one that cannot be read.
@@ -240,12 +294,21 @@ extension Library {
     /// Lets nobody else read or write a library file until `body` ends, so that what `body` reads in it is still there
     /// when it writes (LIBRARY-27.2). Whoever needs more than one file holds the tag list first and then the settings,
     /// and writes to the log and to the tag files inside: no two then wait for each other. `Coordination` says what a
-    /// third one can do.
-    func holding<Value>(_ file: String, _ body: () throws -> Value) throws -> Value {
+    /// third one can do. A drive fetches a file for whoever holds it, so nobody holds one that he does not change: with
+    /// `isChanging` false, others can still look at it, and the drive is not asked for it.
+    func holding<Value>(_ file: String, isChanging: Bool = true, _ body: () throws -> Value) throws -> Value {
         let url = try metadataURL(file)
         var result: Result<Value, any Error>?
         do {
-            try coordinatedWrite(to: url) { _ in result = Result { try whereItIsThere(body) } }
+            // Whoever wants to write the file waits for both alike.
+            try Coordination.access(url, reading: isChanging ? nil : .immediatelyAvailableMetadataOnly) { _ in
+                result = Result {
+                    try whereItIsThere {
+                        if isChanging { try fetch([file]) }
+                        return try body()
+                    }
+                }
+            }
         } catch {
             // The drive fetches a file before it lets anybody change it.
             guard isThere(url) == true, !cloudDrive.isDownloaded(url) else { throw error }
@@ -253,6 +316,21 @@ extension Library {
         }
         guard let result else { throw CocoaError(.fileWriteUnknown) }
         return try result.get()
+    }
+
+    /// Works out what a file is to hold, and whether that is something else than it does, and then has `write` write it.
+    /// Nobody else changes the file meanwhile. Where it stays as this device remembers it, the drive is not asked for it.
+    func changing<Work, Value>(
+        _ file: String, _ workOut: () throws -> (work: Work, isChange: Bool), write: (Work) throws -> Value
+    ) throws -> Value {
+        if try remembered(file, at: metadataURL(file)) != nil {
+            let value = try holding(file, isChanging: false) { () -> Value? in
+                let (work, isChange) = try workOut()
+                return isChange ? nil : try write(work)
+            }
+            if let value { return value }
+        }
+        return try holding(file) { try write(workOut().work) }
     }
 
     /// Nil where there is no such file. Settings and a tag list are looked for by reading them, and are missing where this

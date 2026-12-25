@@ -579,7 +579,7 @@ import Testing
 
     /// Each time, the drive brings the tag file of a device that has another view of things, and so no record there. The
     /// photo stays private here whatever the file says.
-    @Test func RECORDS_43_1_makesTheSameChangesNoThirdTime() async throws {
+    @Test func RECORDS_43_2_makesTheSameChangesNoThirdTime() async throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
         let theirs = #"{"records": []}"#
         var library = try folder.library()

@@ -1606,6 +1606,11 @@ WHEN a tag read for a first record is one name, the core SHALL record the path o
 - **WHEN** `分級|限制級` is restricted, the tag list has only the tag `場景|山`, or the library has no tag list, and a file carries the `dc:subject`s `限制級` and `夜景`
 - **THEN** the first record's tags are `分級|限制級` and `夜景`
 
+#### Scenario: a tag that another device has just restricted
+
+- **WHEN** no tag of the tag list is `限制級`, a device opens the library, another device then restricts `分級|限制級`, a file carries the `dc:subject` `限制級`, and the first device brings the library up to date, or opens it again before that
+- **THEN** the first record's tag is `分級|限制級`
+
 #### Scenario: a restricted tag that has two names
 
 - **WHEN** the category of the restricted tag `分級|限制級` was renamed to `Rating`, the library then lost its tag list, and a file carries the `dc:subject` `限制級`
@@ -1621,9 +1626,9 @@ WHEN a tag read for a first record is one name, the core SHALL record the path o
 - **WHEN** the tag list has the tags `主題|場景|海邊` and `場景|夜景`, and a file carries the `lr:hierarchicalSubject` `場景|海邊` and the `dc:subject` `夜景`
 - **THEN** the first record's tags are `場景|海邊` and `場景|夜景`
 
-### Requirement: RECORDS-32.1 A file that is not downloaded is not read
+### Requirement: RECORDS-32.2 A photo that is not downloaded is not read, and an `.xmp` file is fetched
 
-IF the file that a photo's first record would be read from is in a cloud drive and not downloaded, THEN the core SHALL NOT read or download it, and SHALL leave the photo without a record until that file is downloaded.
+IF the file that a photo's first record would be read from (RECORDS-29.1) is in a cloud drive and not downloaded, THEN the core SHALL have the drive fetch it where it is an `.xmp` file, SHALL NOT read or download it where it is the photo, and SHALL leave the photo without a record, and go on with everything else, until it can read that file.
 
 #### Scenario: a photo that is not downloaded
 
@@ -1638,11 +1643,11 @@ IF the file that a photo's first record would be read from is in a cloud drive a
 
 #### Scenario: the `.xmp` file is not downloaded
 
-- **WHEN** `IMG_0001.jpg` is downloaded and carries the title `稻妻的雷`, and `IMG_0001.xmp` beside it carries the rating 2 and is not downloaded
-- **THEN** the photo has no record
-- **AND** once `IMG_0001.xmp` is downloaded and the library is brought up to date again, the record has the rating 2 and no title
+- **WHEN** `IMG_0001.jpg`, `IMG_0002.jpg`, and `IMG_0003.jpg` are downloaded and carry the title `稻妻的雷`, the `.xmp` files beside them carry the ratings 2, 3, and 5 and are not downloaded, the drive cannot fetch `IMG_0002.xmp`, `IMG_0003.jpg` has a record with the rating 1, and the library is brought up to date
+- **THEN** the record of `IMG_0001.jpg` has the rating 2 and no title, `IMG_0002.jpg` has no record, `IMG_0003.jpg` has the rating 1, `IMG_0003.xmp` was not read, and nothing is reported
+- **AND** once the drive can fetch `IMG_0002.xmp` and the library is brought up to date again, the record of `IMG_0002.jpg` has the rating 3 and no title
 
-### Requirement: RECORDS-33.1 (manual) Bringing a library up to date downloads nothing
+### Requirement: RECORDS-33.1 (manual) Bringing a library up to date downloads no photo
 
 WHILE a library in iCloud Drive or in Google Drive holds photos that are not downloaded, the core SHALL NOT download any of them when the library is brought up to date.
 
@@ -1827,12 +1832,24 @@ WHEN a library is brought up to date and a file fits the record at its place, bu
 - **THEN** both photos have the tag and the rating 4, since nobody can say which of them the `iPhone` had, the one in `備份` with the time 10:00 and the other with 09:00
 - **AND** where the copy is called `複本`, it is the one with the time 09:00
 
-### Requirement: RECORDS-43.1 The same changes are not made to the tag files again and again
+### Requirement: RECORDS-43.2 When the tag files are left as they are
 
-WHEN a library is brought up to date, and what this would change in the tag files is just what the core has changed in them twice already since it opened the library, the core SHALL leave the tag files as they are, and SHALL take the records that it would have written for those of the photos, also in the photo list (PHOTOLIST-6.2).
+WHEN a library is brought up to date, and what this would change in the tag files is just what the core has changed in them twice already since it opened the library, or the drive cannot fetch one of the tag files that this would change, the core SHALL leave the tag files and their other versions (RECORDS-13.1) as they are, and SHALL take the records that it would have written for those of the photos, also in the photo list (PHOTOLIST-6.3).
 
 #### Scenario: a drive that brings another device's tag file each time
 
 - **WHEN** the app of the `MacBook` has the library open, its log holds a change that gave `匯入/IMG_0001.jpg` the tag `分級|限制級`, the cloud drive brings a tag file of `匯入` without a record, from a device that takes the photo for another one, and the library is refreshed, and this happens four times
 - **THEN** the core writes the record twice and then leaves the tag file as the drive brought it, and each time the photo has the tag in the photo list
 - **AND** when the photo then gets the rating 5 in the app, its record in the tag file has the tag and the rating
+
+#### Scenario: a tag file that the drive cannot fetch
+
+- **WHEN** the core knows what the tag files of `旅行` and `京都` hold (LIBRARY-36.1), the tag `私人|日記` in the one and `地點|京都` in the other, the `iPhone`'s log then arrives with a change that gave each photo the other's tag, the tag file of `旅行` is not downloaded, the drive cannot fetch it, and the library is refreshed
+- **THEN** each photo has the other's tag in the photo list, and both tag files are as they were
+- **AND** once the drive can fetch the file and the library is brought up to date, the records have these tags
+
+#### Scenario: another version of a tag file that the drive cannot fetch
+
+- **WHEN** the core knows what the tag file of `京都` holds, a record with the tag `地點|京都`, the cloud drive keeps another version of it in which that record changed later and has the tag `私人|日記`, the file is not downloaded, the drive cannot fetch it, and the library is refreshed
+- **THEN** the photo has the tag `私人|日記` in the photo list, the tag file is as it was, and the cloud drive still keeps that version
+- **AND** once the drive can fetch the file and the library is brought up to date, the record has the tag `私人|日記`, and the cloud drive keeps no other version

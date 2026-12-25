@@ -675,7 +675,7 @@ WHILE the app opens, refreshes, updates, or saves a library, it SHALL go on to d
 
 ### Requirement: BROWSE-28.2 Restricted photos are hidden by a switch
 
-WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number, section, and cover the photos that SEARCH-16.1 hides, with the restricted tags of the open library, SHALL, where it leaves one out since its record is not known (PHOTOLIST-6.2), say that there are photos that it does not show for now, and that they show once the switch is off, and SHALL list nowhere but in the settings, and name in no text about a problem, a restricted category or tag, what is inside one, a folder that has no shown photo, or a tag that the tag list lacks and no shown photo has. Where the app explains the switch (BROWSE-33.2), it SHALL say that a photo that has just arrived `可能會短暫出現`.
+WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number, section, and cover the photos that SEARCH-16.1 hides, with the restricted tags of the open library, SHALL, where it leaves one out since its record is not known (PHOTOLIST-6.3), say that there are photos that it does not show for now, and that they show once the switch is off, and SHALL list nowhere but in the settings, and name in no text about a problem, a restricted category or tag, what is inside one, a folder that has no shown photo, or a tag that the tag list lacks and no shown photo has. Where the app explains the switch (BROWSE-33.2), it SHALL say that a photo that has just arrived `可能會短暫出現`.
 
 #### Scenario: a library with restricted photos
 
@@ -698,13 +698,13 @@ WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number
 
 #### Scenario: a photo whose record is not known
 
-- **WHEN** the switch is on, the restricted tag is `分級|限制級`, `a.png` and `旅行/b.png` are shown, and then `旅行/b.xmp`, which is not downloaded, comes beside `旅行/b.png`, a photo without a record, or `旅行/_photocase.json`, which alone has the record of `旅行/b.png`, is removed
+- **WHEN** the switch is on, the restricted tag is `分級|限制級`, `a.png` and `旅行/b.png` are shown, and then `旅行/b.xmp`, which is not downloaded and which the drive cannot fetch, comes beside `旅行/b.png`, a photo without a record, or `旅行/_photocase.json`, which alone has the record of `旅行/b.png`, is removed
 - **THEN** once the library is refreshed, only `a.png` is shown, and a text has `先不顯示` and `隱藏私密照片`, and neither `旅行` nor `b.png`
 - **AND** both photos are shown without that text once the switch is off, and also while it is on where the library restricts nothing
 
 ### Requirement: BROWSE-29.2 A photo that could be restricted is not shown at any moment
 
-WHILE restricted photos are hidden, the app SHALL show a photo only once it is sure that the photo is not restricted: not before the library was brought up to date since it was opened, not where the last list, or the photo's record as the tag files hold it by then, says that it is, not where that record is not known by then (PHOTOLIST-6.2, PHOTOLIST-37.1), not where the file that the last list tells of is no longer there, and not where the photo could be the one of a record that waits for its file and has a restricted tag (RECORDS-25.4); and IF the library cannot be brought up to date, when it is opened or by a later refresh, or has lost one of its own files or every photo (LIBRARY-35.1, PHOTOLIST-36.1), THEN the app SHALL show none of its photos, and say what is wrong and what helps: to connect to the network (`連上網路`) where a file is not downloaded, or to turn `隱藏私密照片` off, except that BROWSE-26.2 holds alone where another program holds a file, before the third time, and BROWSE-38.1 where a person opened the library without the file that it lacks.
+WHILE restricted photos are hidden, the app SHALL show a photo only once it is sure that the photo is not restricted: not before the library was brought up to date since it was opened, not where the last list, or the photo's record as the tag files hold it by then, says that it is, not where that record is not known by then (PHOTOLIST-6.3, PHOTOLIST-37.2), not where the file that the last list tells of is no longer there, and not where the photo could be the one of a record that waits for its file and has a restricted tag (RECORDS-25.4); and IF the library cannot be brought up to date, when it is opened or by a later refresh, or has lost one of its own files or every photo (LIBRARY-35.1, PHOTOLIST-36.1), THEN the app SHALL show none of its photos, and say what is wrong and what helps: to connect to the network (`連上網路`) where a file is not downloaded, or to turn `隱藏私密照片` off, except that BROWSE-26.2 holds alone where another program holds a file, before the third time, and BROWSE-38.1 where a person opened the library without the file that it lacks.
 
 #### Scenario: moments
 
@@ -719,7 +719,7 @@ WHILE restricted photos are hidden, the app SHALL show a photo only once it is s
 | the tag of `b.png` is renamed from `分級|限制級` to `分級|R18`, and the old name is taken off the restricted tags |
 | another program gave `b.png` the tag in the tag file, and then renamed it to `c.png`, which takes the record with it |
 | `b.png`, which had the tag, was renamed by another program to `c.png` beside a new `d.png` of the same size and modification time, so that neither is known to be the one; then neither `c.png` nor `d.png` is shown |
-| `b.xmp`, which is not downloaded, comes beside `b.png`, which has no record |
+| `b.xmp`, which is not downloaded and which the drive cannot fetch, comes beside `b.png`, which has no record |
 | the tag file is removed that alone has the record of `b.png`, with the tag `地點|京都` |
 
 #### Scenario: while the library is being brought up to date
