@@ -103,20 +103,19 @@ struct ViewerScreen: View {
     #if os(macOS)
         private func side(_ command: Command, _ symbol: String) -> some View {
             CommandButton(model: model, command: command, symbol: symbol)
-                .labelStyle(SideLabel())
-                .buttonStyle(.plain)
+                .buttonStyle(SideButton())
                 .opacity(model.state(of: command).isEnabled ? 1 : 0)
         }
 
-        private struct SideLabel: LabelStyle {
+        private struct SideButton: ButtonStyle {
             func makeBody(configuration: Configuration) -> some View {
-                configuration.icon
+                configuration.label
+                    .labelStyle(.iconOnly)
                     .font(.title2.weight(.semibold))
                     .frame(width: 40, height: 72)
                     .contentShape(.rect)
                     .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 12))
                     .padding(8)
-                    .accessibilityLabel { _ in configuration.title }
             }
         }
     #endif
@@ -149,15 +148,15 @@ struct ViewerScreen: View {
         }
     }
 
-    private struct BarIcon: LabelStyle {
+    private struct BarIcon: ButtonStyle {
         static let size = 44.0
 
         func makeBody(configuration: Configuration) -> some View {
-            configuration.icon
+            configuration.label
+                .labelStyle(.iconOnly)
                 .font(.body.weight(.medium))
                 .frame(width: Self.size, height: Self.size)
                 .contentShape(.circle)
-                .accessibilityLabel { _ in configuration.title }
         }
     }
 #endif
@@ -166,9 +165,8 @@ extension View {
     /// A button above the photo. On a Mac the bar of the window draws it.
     fileprivate func onGlass(isOn: Bool = false) -> some View {
         #if os(iOS)
-            labelStyle(BarIcon())
-                .menuStyle(.button)
-                .buttonStyle(.plain)
+            menuStyle(.button)
+                .buttonStyle(BarIcon())
                 .glassEffect(.regular.tint(isOn ? .accentColor : nil).interactive(), in: .circle)
                 .foregroundStyle(isOn ? .white : .primary)
                 .accessibilityShowsLargeContentViewer()

@@ -58,17 +58,26 @@ import SwiftUI
         }
     }
 
-    /// Makes the player of the open video, once nothing moves any more: the system's first one holds everything up for a
-    /// fifth of a second.
-    /// - Returns: Whether it did.
-    func startPlayback() -> Bool {
-        guard isOpen, playback == nil else { return false }
-        switch drawing?.kind {
-        case .video(let file): start(SystemPlayback(file))
-        case .webVideo(let file): start(WebPlayback(file))
-        default: return false
+    /// Makes the player of the open video a moment after the last movement: the system's first one holds everything up for
+    /// a fifth of a second, and a finger on the row goes over many videos.
+    /// - Parameter hasStarted: Called once it is there.
+    func startPlayback(_ hasStarted: @escaping () -> Void) {
+        guard isOpen, playback == nil, playing == nil, let make = player else { return }
+        playing = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled, let self else { return }
+            start(make())
+            hasStarted()
         }
-        return true
+    }
+
+    /// Makes the player for the video, if it is one that can be played.
+    private var player: (() -> Playback)? {
+        switch drawing?.kind {
+        case .video(let file): { SystemPlayback(file) }
+        case .webVideo(let file): { WebPlayback(file) }
+        default: nil
+        }
     }
 
     /// The next frame of an animated image.
@@ -110,7 +119,7 @@ import SwiftUI
     private func clear() {
         playing?.cancel()
         playback?.stop()
-        playback = nil
+        (playing, playback) = (nil, nil)
         picture.clear()
         picture.show(thumbnail)
         hasPicture = false

@@ -44,7 +44,7 @@ import SwiftUI
     private var side = Spring(pace: 13)
     private var up = Spring(pace: 16)
     /// How much of the grid the background covers.
-    private var cover = Spring(pace: 21)
+    private var cover = Spring(pace: 24)
     private var coast: (x: Coast, y: Coast)?
     private var flight: Flight?
     private var hand: Hand?
@@ -157,7 +157,7 @@ import SwiftUI
     private func startOpening(_ page: Page) {
         isOpening = false
         if page.shape != nil, !reducesMotion, let cell = behind.grid?.place(of: page.photo, on: view) {
-            flight = Flight(from: cell.frame, radius: cell.radius, left: Spring(value: 1, pace: 21))
+            flight = Flight(from: cell.frame, radius: cell.radius, left: Spring(value: 1, pace: 24))
         } else {
             isFading = true
         }
@@ -181,8 +181,8 @@ import SwiftUI
         view.show(name: nil, on: page.view)
         (closing, ticks) = (page, 0)
         behind.grid?.view.takeKeys()
-        flight = Flight(from: from, left: Spring(value: 1, pace: 28))
-        (cover.target, cover.pace) = (0, 28)
+        flight = Flight(from: from, left: Spring(value: 1, pace: 30))
+        (cover.target, cover.pace) = (0, 30)
         move()
     }
 
@@ -204,7 +204,7 @@ import SwiftUI
     private func finishClosing() {
         closing?.close()
         (closing, flight) = (nil, nil)
-        cover = Spring(pace: 21)
+        cover = Spring(pace: 24)
         behind.grid?.empty(nil)
         view.fade(to: 1)
         view.show(cover: 0)
@@ -221,7 +221,7 @@ import SwiftUI
         guard model.drawing(of: page.photo) != nil else { return finishClosing() }
         // The grid needs a moment to have the cell on the screen.
         let cell = reducesMotion ? nil : behind.grid?.place(of: page.photo, on: view)
-        if ticks < 4, cell == nil { flight?.left = Spring(value: 1, pace: 28) }
+        if ticks < 4, cell == nil { flight?.left = Spring(value: 1, pace: 30) }
         guard let flight else { return }
         view.show(cover: cover.value)
         if let cell {
@@ -327,9 +327,9 @@ import SwiftUI
         draw()
         guard let open, let page = pages[open] else { return }
         if hand == nil { page.sharpen(pixels: view.pixels, window: view.bounds) }
-        if page.startPlayback() {
-            play()
-            view.arrangeSoon()
+        page.startPlayback { [weak self] in
+            self?.play()
+            self?.view.arrangeSoon()
         }
     }
 
