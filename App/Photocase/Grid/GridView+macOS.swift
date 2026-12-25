@@ -32,7 +32,8 @@
     }
 
     final class GridScroller: NSScrollView {
-        private unowned let controller: GridController
+        /// Gone before the grid is, which the system still lays out while it leaves the window.
+        private weak var controller: GridController?
 
         init(_ controller: GridController) {
             self.controller = controller
@@ -50,18 +51,18 @@
             let more = max(0, bars.top - (safeAreaInsets.top - additionalSafeAreaInsets.top))
             if additionalSafeAreaInsets.top != more { additionalSafeAreaInsets.top = more }
             super.layout()
-            controller.viewHasSize()
+            controller?.viewHasSize()
         }
 
         override func reflectScrolledClipView(_ clip: NSClipView) {
             super.reflectScrolledClipView(clip)
-            controller.watch()
+            controller?.watch()
         }
     }
 
     /// The system's collection view, with what the grid needs of it.
     final class GridView: NSCollectionView {
-        private unowned let controller: GridController
+        private weak var controller: GridController?
 
         init(_ controller: GridController) {
             self.controller = controller
@@ -86,6 +87,7 @@
         var top: CGFloat { clip?.bounds.minY ?? 0 }
         var viewport: CGSize { clip?.bounds.size ?? .zero }
         var insets: NSEdgeInsets { enclosingScrollView?.contentInsets ?? NSEdgeInsets() }
+        var bar: CGFloat { insets.top }
         var pixels: CGFloat { window?.backingScaleFactor ?? 2 }
         var pictures: CALayer { layer ?? CALayer() }
         var isOnScreen: Bool { window?.occlusionState.contains(.visible) == true }
@@ -117,14 +119,14 @@
             switch fingers.state {
             case .began, .changed:
                 let place = fingers.location(in: self)
-                controller.pinch(to: 1 + fingers.magnification, at: CGPoint(x: place.x, y: place.y - top))
-            case .ended, .cancelled, .failed: controller.endPinch()
+                controller?.pinch(to: 1 + fingers.magnification, at: CGPoint(x: place.x, y: place.y - top))
+            case .ended, .cancelled, .failed: controller?.endPinch()
             default: break
             }
         }
 
         @objc private func scrolls(_ notification: Notification) {
-            if notification.object as? NSScrollView == enclosingScrollView { controller.endZoom() }
+            if notification.object as? NSScrollView == enclosingScrollView { controller?.endZoom() }
         }
 
         override var acceptsFirstResponder: Bool { true }
@@ -144,8 +146,8 @@
             ]
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
             if modifiers.isEmpty, let direction = event.specialKey.flatMap({ arrows[$0] }) {
-                controller.model.moveSelection(direction)
-            } else if !modifiers.isEmpty || event.characters != " " || !controller.model.press(.space) {
+                controller?.model.moveSelection(direction)
+            } else if !modifiers.isEmpty || event.characters != " " || controller?.model.press(.space) != true {
                 super.keyDown(with: event)
             }
         }
@@ -154,14 +156,14 @@
             // The plus sign is on the same key, above this one, and few people press ⇧ for it.
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
             guard modifiers == .command, event.charactersIgnoringModifiers == "=",
-                controller.model.state(of: .larger).isEnabled
+                let model = controller?.model, model.state(of: .larger).isEnabled
             else { return super.performKeyEquivalent(with: event) }
-            controller.model.perform(.larger)
+            model.perform(.larger)
             return true
         }
 
         override func menu(for event: NSEvent) -> NSMenu? {
-            guard let place = indexPathForItem(at: convert(event.locationInWindow, from: nil)),
+            guard let controller, let place = indexPathForItem(at: convert(event.locationInWindow, from: nil)),
                 let photo = controller.photo(at: place)
             else { return nil }
             let menu = NSMenu()

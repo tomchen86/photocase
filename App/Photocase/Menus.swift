@@ -233,7 +233,7 @@ struct MenuBar: Commands {
             CommandButton(model: model, command: .addLibrary, hasKey: true) { picker.open(to: .add) }
             LibrariesInMenuBar(model: model)
         }
-        CommandGroup(after: .textEditing) { item(.search) }
+        CommandGroup(after: .pasteboard) { item(.search) }
         SidebarCommands()
         CommandGroup(after: .sidebar) {
             Divider()

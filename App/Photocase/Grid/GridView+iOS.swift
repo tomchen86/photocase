@@ -26,17 +26,20 @@
 
     /// The system's collection view, with what the grid needs of it.
     final class GridView: UICollectionView {
-        private unowned let controller: GridController
+        /// Gone before the grid is, which the system still lays out while it leaves the screen.
+        private weak var controller: GridController?
         /// The system draws it above everything else for as long as its menu is open.
         fileprivate(set) var photoOfMenu: PhotoPath?
+        /// Of a refresh that a person pulls for.
+        private let sign = UIRefreshControl()
 
         init(_ controller: GridController) {
             self.controller = controller
             super.init(frame: .zero, collectionViewLayout: controller.placing)
             backgroundColor = .clear
             alwaysBounceVertical = true
-            // The photos reach under the camera at the side.
-            contentInsetAdjustmentBehavior = .scrollableAxes
+            // It knows itself what covers it, and the photos reach under the camera at the side.
+            contentInsetAdjustmentBehavior = .never
             topEdgeEffect.style = .soft
             register(PhotoCell.self, forCellWithReuseIdentifier: "photo")
             register(HostingCell.self, forCellWithReuseIdentifier: "place")
@@ -46,17 +49,25 @@
             let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinch))
             pinch.delegate = controller
             addGestureRecognizer(pinch)
-            refreshControl = UIRefreshControl(
-                frame: .zero, primaryAction: UIAction { [unowned self] _ in self.controller.model.perform(.refresh) })
+            sign.addAction(
+                UIAction { [unowned self] _ in self.controller?.model.perform(.refresh) }, for: .valueChanged)
+            addSubview(sign)
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            controller.viewHasSize()
-            controller.viewWasLaidOut()
-            controller.watch()
+            controller?.viewHasSize()
+            controller?.viewWasLaidOut()
+            controller?.watch()
+            hideSignUnderRow()
+        }
+
+        /// While a person pulls, an iPhone draws the sign where the row is, which makes room only once the refresh runs.
+        private func hideSignUnderRow() {
+            let isUnderRow = !sign.isRefreshing && sign.superview !== self && controller?.model.filterBar != nil
+            if sign.isHidden != isUnderRow { sign.isHidden = isUnderRow }
         }
 
         // MARK: For the controller
@@ -76,22 +87,17 @@
 
         /// What covers the grid. The system tells its scroll views only of its own bars, or of none.
         var bars = EdgeInsets() {
-            didSet { stayClearOfBars() }
+            didSet {
+                guard bars != oldValue else { return }
+                let top = contentOffset
+                contentInset = UIEdgeInsets(top: bars.top, left: 0, bottom: bars.bottom, right: 0)
+                // Under a finger the system would put it at its top for a moment.
+                if isDragging { contentOffset = top }
+                setNeedsLayout()
+            }
         }
 
-        override func safeAreaInsetsDidChange() {
-            super.safeAreaInsetsDidChange()
-            stayClearOfBars()
-        }
-
-        private func stayClearOfBars() {
-            let more = UIEdgeInsets(
-                top: max(0, bars.top - safeAreaInsets.top), left: 0,
-                bottom: max(0, bars.bottom - safeAreaInsets.bottom), right: 0)
-            guard more != contentInset else { return }
-            contentInset = more
-            setNeedsLayout()
-        }
+        var bar: CGFloat { insets.top }
 
         func layOutNow() {
             collectionViewLayout.invalidateLayout()
@@ -99,7 +105,8 @@
         }
 
         func scroll(to top: CGFloat) {
-            contentOffset.y = top
+            // The system lays the grid out within its own animation when a refresh ends that was pulled for.
+            UIView.performWithoutAnimation { contentOffset.y = top }
         }
 
         func stopScrolling() {
@@ -109,10 +116,8 @@
         /// The sign at the top stays for as long as the refresh runs that a person pulled for. To end it stops a grid
         /// that glides, so that waits until the grid is at rest.
         func showRefresh(_ isRunning: Bool) {
-            guard !isRunning, !isDragging, !isDecelerating, let refreshControl, refreshControl.isRefreshing else {
-                return
-            }
-            refreshControl.endRefreshing()
+            guard !isRunning, !isDragging, !isDecelerating, sign.isRefreshing else { return }
+            sign.endRefreshing()
         }
 
         func closeMenu() {
@@ -128,10 +133,10 @@
                 // The same two fingers would scroll it, too.
                 isScrollEnabled = false
                 let place = fingers.location(in: self)
-                controller.pinch(to: fingers.scale, at: CGPoint(x: place.x, y: place.y - top))
+                controller?.pinch(to: fingers.scale, at: CGPoint(x: place.x, y: place.y - top))
             case .ended, .cancelled, .failed:
                 isScrollEnabled = true
-                controller.endPinch()
+                controller?.endPinch()
             default: break
             }
         }
@@ -156,7 +161,7 @@
             return arrows + [UIKeyCommand(input: " ", modifierFlags: [], action: #selector(pressSpace))]
         }
 
-        @objc private func pressSpace() { controller.model.press(.space) }
+        @objc private func pressSpace() { controller?.model.press(.space) }
 
         private static let arrows: [String: AppModel.Direction] = [
             UIKeyCommand.inputLeftArrow: .left, UIKeyCommand.inputRightArrow: .right,
@@ -164,7 +169,7 @@
         ]
 
         @objc private func pressArrow(_ command: UIKeyCommand) {
-            if let direction = command.input.flatMap({ Self.arrows[$0] }) { controller.model.moveSelection(direction) }
+            if let direction = command.input.flatMap({ Self.arrows[$0] }) { controller?.model.moveSelection(direction) }
         }
     }
 
