@@ -258,7 +258,7 @@ struct WhichFile {
     /// identifier states for this photo. Where nothing states a time for the photo, the size is enough, but only for a
     /// file at a place that is stated for the photo, or, where a record of it has no file at its place, for one in the
     /// folder of this record or with its filename. A file that is no photo or video by its name […] fits no photo that has
-    /// the name of one at any place that is stated for it."
+    /// the name of one at any place that is stated for it, nor a record of such a photo."
     private func fits(_ file: Int, _ photo: Int, _ seconds: Int) -> Bool {
         let (place, stamp, photo) = (files[file].place, files[file].stamp, photos[photo])
         guard files[file].isNamedAsPhoto || !photo.isNamedAsPhoto else { return false }

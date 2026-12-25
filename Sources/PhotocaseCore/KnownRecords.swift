@@ -413,11 +413,12 @@ struct KnownRecords {
     /// The files that can be the photos of known records.
     ///
     /// "A file that is gone from its path, or changed there, is the same photo as a photo or a video that appeared at
-    /// another path, whatever the name is there, with its size and the same modification time, within two seconds […],
-    /// unless that one's record states the identifier of another photo that the list had. Unless the core finds the record
-    /// for such a one, the file that is at its path now is the same photo too, changed. Where the file is gone, the same
-    /// photo is also one that appeared at another path together with a file of its item that has this size and time and is
-    /// no photo or video by its name".
+    /// another path, then or at a later refresh while the record is lost, whatever the name is there, with its size and
+    /// the same modification time, within two seconds […], unless that one's record states the identifier of another photo
+    /// that the list had and that was not itself missing. Unless the core finds the record for such a one, the file that
+    /// is at its path now is the same photo too, changed. Where the file is gone, the same photo is also one that appeared
+    /// at another path beside a file that has this size and time, is no photo or video by its name, and begins with the
+    /// name of that photo, […] or, where it begins with the name of none, is in its item."
     private func candidates(for group: Group) -> Candidates {
         var (here, looks) = (Set<PhotoPath>(), Set<Look>())
         for photo in group.photos {
