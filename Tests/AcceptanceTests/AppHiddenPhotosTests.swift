@@ -226,7 +226,7 @@ import Testing
         #expect(app.model.notice?.text.contains("_photocase.json") == true)
     }
 
-    /// A tag file that cannot be read, and one that is not downloaded, in a folder whose photos are all hidden.
+    /// A tag file that cannot be read, and a new one that is not downloaded, in a folder whose photos are all hidden.
     @Test(arguments: [true, false])
     func BROWSE_28_2_namesNoHiddenFolderInAText(isDownloaded: Bool) async throws {
         try folder.image("a.png")
@@ -241,6 +241,7 @@ import Testing
         if isDownloaded {
             try folder.write(#"{"records": ["#, to: file)
         } else {
+            try folder.write(#"{"records": []}"#, to: file)
             try folder.setReadable(file, false)
             app.drive.setNotDownloaded([file])
         }
