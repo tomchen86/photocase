@@ -61,13 +61,15 @@
             controller?.viewHasSize()
             controller?.viewWasLaidOut()
             controller?.watch()
-            hideSignUnderRow()
+            showSign()
         }
 
-        /// While a person pulls, an iPhone draws the sign where the row is, which makes room only once the refresh runs.
-        private func hideSignUnderRow() {
-            let isUnderRow = !sign.isRefreshing && sign.superview !== self && controller?.model.filterBar != nil
-            if sign.isHidden != isUnderRow { sign.isHidden = isUnderRow }
+        /// The sign is seen while the refresh runs, and before that only while a person pulls and it stands above the
+        /// photos: on an iPhone it is where the row is, which makes room only once the refresh runs.
+        private func showSign() {
+            let isUnderRow = sign.superview !== self && controller?.model.filterBar != nil
+            let isPulled = top < -insets.top && !isUnderRow
+            if sign.isHidden == (sign.isRefreshing || isPulled) { sign.isHidden.toggle() }
         }
 
         // MARK: For the controller
