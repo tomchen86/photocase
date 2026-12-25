@@ -26,6 +26,9 @@ import Testing
         let preview = try await Library.open(folder.url).dryRun(of: drawn.plan, restricted: .everything)
         #expect(try folder.contents() == before, "seed \(seed): a dry run")
         let after = before.after(preview)
+        try await expectAllOrNothingWithoutAFile(seed, in: folder, after) {
+            try await $0.organize(by: drawn.plan, at: time(10), restricted: .everything).left.map(\.photo)
+        }
 
         var library = try Library.open(folder.url, as: Self.mac)
         let moments = Moments(folder)
@@ -38,6 +41,9 @@ import Testing
             return
         }
         #expect(try folder.contents().differences(from: after) == "", "seed \(seed): the run")
+        try await expectAllOrNothingWithoutAFile(seed, in: folder, before) {
+            try $0.undo(run.id, at: time(11), onStep: nil).left
+        }
 
         for (index, moment) in moments.kept.enumerated() {
             let note: Comment = "seed \(seed): a run that is cut off before change \(index), \(moment.step)"
@@ -78,6 +84,32 @@ import Testing
         }
     }
 
+    /// Runs or undoes something where the drive cannot fetch one of the library's own files, which the device had read before.
+    private func expectAllOrNothingWithoutAFile(
+        _ seed: Int, in folder: LibraryFolder, _ expected: Contents,
+        _ work: (inout Library) async throws -> [PhotoPath]
+    ) async throws {
+        var lot = Lot(state: UInt64(seed) &+ 3_000_000)
+        let (copy, install, drive) = (try LibraryFolder(copyOf: folder), try LibraryFolder(), ForgetfulDrive())
+        var library = try Library.open(copy.url, as: Self.mac, cloudDrive: drive, keptIn: install.url)
+        try library.bringUpToDate()
+        let start = try copy.contents()
+        let file = lot.one(of: start.ownFiles.keys.sorted())
+        let note: Comment = "seed \(seed): without \(file)"
+        drive.throwOut([file], of: copy)
+        try copy.allow(false, file)
+        var isRefused = false
+        do { #expect(try await work(&library) == [], note) } catch LibraryError.notDownloaded(file, _) {
+            isRefused = true
+        }
+        try copy.allow(true, file)
+        if isRefused {
+            #expect(try copy.contents() == start, note)
+            #expect(try await work(&library) == [], note)
+        }
+        #expect(try copy.contents().differences(from: expected) == "", "seed \(seed): \(isRefused) without \(file)")
+    }
+
     private func expectUndone(
         _ run: String, in folder: LibraryFolder, as device: Device, _ before: Contents, _ note: Comment
     ) throws {
@@ -94,7 +126,8 @@ import Testing
     }
 
     /// The app, other programs, and a drive change the library before some of the steps, and now and then the whole library
-    /// goes away at one of them, as a disk that is pulled out.
+    /// goes away at one of them, as a disk that is pulled out. The drive also throws out the library's own files, and what the
+    /// Mac remembers of one is often wrong: others change it within the same second, and leave it as long as it was.
     @Test(arguments: seeds) func loseNothingWhateverOthersDoMeanwhile(seed: Int) async throws {
         var lot = Lot(state: UInt64(seed) &+ 1_000_000)
         let drawn = DrawnLibrary(by: &lot)
@@ -106,12 +139,12 @@ import Testing
         let run = Mutex<String?>(nil)
         var left: [PhotoPath] = []
         do {
-            var library = try Library.open(folder.url, as: Self.mac)
+            var library = try others.library()
             left = try await library.organize(
                 by: drawn.plan, at: time(10), restricted: .everything,
                 onStep: { others.act(before: $0, at: time(10)) }, onLogged: { id in run.withLock { $0 = id } }
             ).left.map(\.photo)
-        } catch  where others.isGone {}
+        } catch  where others.canStop(by: error) {}
         try others.bringBack()
         let problems =
             try others.halfDone(left, of: after.moves, since: before) + others.problems(left: left, where: after)
@@ -121,9 +154,9 @@ import Testing
         let start = try folder.contents()
         left = []
         do {
-            var library = try Library.open(folder.url, as: Self.mac)
+            var library = try others.library()
             left = try library.undo(id, at: time(11)) { others.act(before: $0, at: time(11)) }.left
-        } catch  where others.isGone {}
+        } catch  where others.canStop(by: error) {}
         try others.bringBack()
         let back = after.moves.map { PlannedFile(from: $0.to, to: $0.from) }
         let more = try others.halfDone(left, of: back, since: start) + others.problems(left: left, where: before)
@@ -131,12 +164,13 @@ import Testing
     }
 
     /// A drive drops tag files that alone said which photos are private. Programs then change photos, and runs and undos move
-    /// them. A listing and a dry run take each of them for restricted all the time (PHOTOLIST-37.2, ORGANIZE-19.1).
+    /// them. A listing and a dry run take each of them for restricted all the time (PHOTOLIST-37.3, ORGANIZE-19.1).
     @Test(arguments: seeds) func hideEveryPhotoWhoseRecordIsLost(seed: Int) async throws {
         var lot = Lot(state: UInt64(seed) &+ 2_000_000)
         let drawn = DrawnLibrary(by: &lot)
         let (folder, cache) = (try drawn.folder(), try LibraryFolder())
-        var library = try Library.open(folder.url, as: Self.mac)
+        let (install, drive) = (try LibraryFolder(), ForgetfulDrive())
+        var library = try Library.open(folder.url, as: Self.mac, cloudDrive: drive, keptIn: install.url)
         try await library.refresh()
         // Two that are alike to the core can be taken for each other (ADR-0012).
         let secret = drawn.files.filter { file in
@@ -144,6 +178,16 @@ import Testing
                 && drawn.files.filter { $0.size == file.size && $0.modified == file.modified }.count == 1
         }
         let names = Set(secret.map(\.name))
+        // The photo list of a device to which none of these have come.
+        let other = try LibraryFolder(copyOf: folder)
+        for file in secret { try FileManager.default.removeItem(at: other.url(of: file.place)) }
+        try other.write(Data("another photo".utf8), to: "z.jpg", modified: time(1))
+        try FileManager.default.removeItem(at: other.url.appendingPathComponent(PhotoListCache.folder))
+        var stranger = try Library.open(other.url, as: Self.phone)
+        try await stranger.refresh()
+        let list = try Data(contentsOf: other.url.appendingPathComponent(PhotoListCache.list))
+        // Whether it is there, so that only the Mac knows of them (PHOTOLIST-37.3).
+        var isStrange = false
         var (done, runs): ([String], [String]) = ([], [])
         for step in 0..<Int.random(in: 3...7, using: &lot) {
             let now = try folder.contents()
@@ -161,7 +205,12 @@ import Testing
                 try FileManager.default.setAttributes(
                     [.modificationDate: time(1 + step)], ofItemAtPath: folder.url(of: place).path)
                 done.append("\(place.path) is changed")
-            case 4: try await library.refresh()
+            case 4:
+                try await library.refresh()
+                (isStrange, done) = (false, done + ["a refresh"])
+            case 6:
+                try list.write(to: folder.url.appendingPathComponent(PhotoListCache.list), options: .atomic)
+                (isStrange, done) = (true, done + ["the list of a device that knows none of them"])
             case 5 where !runs.isEmpty:
                 done.append("run \(runs.count) is undone")
                 try library.undo(runs.removeLast(), at: time(10 + step), onStep: nil)
@@ -173,6 +222,9 @@ import Testing
                     done.append("run \(runs.count): \(run.moves.map { "\($0.from.path) to \($0.to.path)" })")
                 } catch is PlanError { continue }
             }
+            let away = try folder.contents().ownFiles.keys.sorted().filter { _ in lot.isDrawn(30) }
+            drive.throwOut(away + (lot.isDrawn(30) ? [PhotoListCache.list] : []), of: folder)
+            done.append("\(away) thrown out")
             let copy = try LibraryFolder(copyOf: folder)
             let found = try copy.contents().photos.filter { names.contains(Others.name(in: $0.value)) }.map(\.key)
             func isShown(_ main: PhotoPath) -> Bool {
@@ -183,9 +235,16 @@ import Testing
             for item in all {
                 // One that is no main file, or that a record could be waiting for, is refused.
                 let plan = try JSONSerialization.data(withJSONObject: ["items": [item]])
-                let preview = try? await Library.open(copy.url).dryRun(of: plan)
-                shown +=
-                    preview?.items.filter { !$0.isRestricted }.map { "\($0.files[0].from.path) in a dry run" } ?? []
+                let previews = [
+                    try? await library.dryRun(of: plan),
+                    isStrange ? nil : try? await Library.open(copy.url).dryRun(of: plan),
+                ]
+                shown += previews.compactMap(\.self).flatMap(\.items).filter { !$0.isRestricted }
+                    .map { "\($0.files[0].from.path) in a dry run" }
+            }
+            guard !isStrange else {
+                #expect(shown == [], "seed \(seed): \(done)")
+                continue
             }
             var other = try Library.open(copy.url, as: Self.phone)
             let items = try await other.list(.path(""), previews: false, cache: cache.url)
@@ -342,6 +401,12 @@ private final class LibraryFolder: Sendable {
 
     func url(of place: PhotoPath) -> URL { url.appendingPathComponent(place.path) }
 
+    /// Whether somebody can read a file. The drive cannot fetch one that nobody can read.
+    func allow(_ canRead: Bool, _ file: String) throws {
+        try FileManager.default.setAttributes(
+            [.posixPermissions: canRead ? 0o644 : 0o000], ofItemAtPath: url.appendingPathComponent(file).path)
+    }
+
     /// Writes a new file. Fails where something is there.
     func write(_ data: Data, to place: PhotoPath, modified: Date) throws {
         let file = url(of: place)
@@ -376,6 +441,23 @@ private final class LibraryFolder: Sendable {
         }
         return contents
     }
+}
+
+/// A drive that has thrown some files out, and fetches each of them again for whoever reads it.
+private final class ForgetfulDrive: CloudDrive {
+    private let away = Mutex<Set<String>>([])
+
+    func throwOut(_ files: [String], of folder: LibraryFolder) {
+        away.withLock { $0 = Set(files.map { folder.url.lastPathComponent + "/" + $0 }) }
+    }
+
+    func isDownloaded(_ file: URL) -> Bool {
+        let path = file.path
+        return !away.withLock { $0.contains(where: path.hasSuffix) }
+    }
+    func otherVersions(of file: URL) -> [FileVersion] { [] }
+    func remove(_ versions: [FileVersion], of file: URL) {}
+    func download(_ file: URL) {}
 }
 
 /// What a library holds.
@@ -538,6 +620,11 @@ private final class Others: Sendable {
         var isUndone = false
         /// How many lines the run has logged. The second one says what it leaves.
         var lines = 0
+        /// What the drive does is drawn from here.
+        var ofDrive: Lot
+        /// The tag file that the drive cannot fetch until the next step.
+        var lacked: String?
+        var hasLacked = false
     }
 
     private let folder: LibraryFolder
@@ -547,13 +634,15 @@ private final class Others: Sendable {
     /// The library of an iPad that is offline since before the run, and that has given each photo a rating.
     private let offline: LibraryFolder
     private let state: Mutex<State>
+    private let drive = ForgetfulDrive()
+    private let install: LibraryFolder
 
     /// `after` is what the run makes of the library.
     init(_ folder: LibraryFolder, _ drawn: DrawnLibrary, _ lot: Lot, _ after: Contents) throws {
         (self.folder, moves, offline) = (folder, after.moves, try LibraryFolder(copyOf: folder))
-        first = try folder.contents()
+        (first, install) = (try folder.contents(), try LibraryFolder())
         let pad = try Library.open(offline.url, as: RunsByLotTests.pad)
-        var state = State(lot: lot)
+        var state = State(lot: lot, ofDrive: Lot(state: lot.state &+ 4_000_000))
         for file in drawn.files {
             let place = after.moves.first { $0.from == file.place }?.to ?? file.place
             state.photos[file.name] = Photo(
@@ -576,11 +665,39 @@ private final class Others: Sendable {
     var done: [String] { state.withLock { $0.done } }
     var isGone: Bool { state.withLock { $0.isGone } }
 
+    /// The library that the Mac has open.
+    func library() throws -> Library {
+        try Library.open(folder.url, as: RunsByLotTests.mac, cloudDrive: drive, keptIn: install.url)
+    }
+
+    /// Whether a run can end with this error: it has to read a tag file to say what it leaves.
+    func canStop(by error: any Error) -> Bool {
+        guard case LibraryError.notDownloaded = error else { return isGone }
+        return state.withLock { $0.hasLacked }
+    }
+
+    /// The drive throws out some of the library's own files, one of which it then cannot fetch.
+    private func throwOut(before step: OrganizingStep, _ state: inout State) throws {
+        guard state.ofDrive.isDrawn(40) else { return }
+        let files = try folder.contents().ownFiles.keys.sorted().filter { _ in state.ofDrive.isDrawn(50) }
+        drive.throwOut(files, of: folder)
+        state.done.append("\(files) thrown out before \(step)")
+        let tagFiles = files.filter { $0.hasSuffix(TagFile.name) }
+        guard !tagFiles.isEmpty, state.ofDrive.isDrawn(25) else { return }
+        let file = state.ofDrive.one(of: tagFiles)
+        try folder.allow(false, file)
+        (state.lacked, state.hasLacked) = (file, true)
+        for name in state.photos.keys { state.photos[name]?.isTouched = true }
+        state.done.append("no \(file) before \(step)")
+    }
+
     private var away: URL { folder.url.appendingPathExtension("away") }
 
     /// Puts the library back where it was, if it went away. Nothing may have come to its place.
     func bringBack() throws {
         try state.withLock { state in
+            if let file = state.lacked { try folder.allow(true, file) }
+            state.lacked = nil
             guard state.isGone else { return }
             // Fails where something is there.
             try FileManager.default.moveItem(at: away, to: folder.url)
@@ -591,6 +708,15 @@ private final class Others: Sendable {
     func act(before step: OrganizingStep, at time: Date) {
         state.withLock { state in
             if step == .log { state.lines += 1 }
+            defer {
+                if !state.isGone {
+                    do { try throwOut(before: step, &state) } catch { Issue.record(error) }
+                }
+            }
+            if let file = state.lacked, !state.isGone {
+                do { try folder.allow(true, file) } catch { Issue.record(error) }
+                state.lacked = nil
+            }
             // A photo can be for a moment where the record of another one has just come, until the run has seen this.
             let isInBetween = state.awaited.contains { FileManager.default.fileExists(atPath: folder.url(of: $0).path) }
             guard !state.isGone, !isInBetween, state.lot.isDrawn(20) else { return }

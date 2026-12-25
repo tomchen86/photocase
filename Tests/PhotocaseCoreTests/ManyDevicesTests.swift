@@ -917,7 +917,7 @@ private struct LibraryOfDevices {
         return problems
     }
 
-    /// What was beside a private main file, and shows although this one is gone with its record (PHOTOLIST-37.2).
+    /// What was beside a private main file, and shows although this one is gone with its record (PHOTOLIST-37.3).
     private func besidesThatShow(
         _ listed: [Int: Photo], since last: KeptList, now kept: inout KeptList, on device: Int
     ) -> [String] {
@@ -1043,7 +1043,7 @@ private struct LibraryOfDevices {
     }
 
     /// Whether a photo shows also where its record is lost: a record of its own that states a time is believed, one of the
-    /// main file beside it that states a later one than then (PHOTOLIST-37.2), and one that waits is reported
+    /// main file beside it that states a later one than then (PHOTOLIST-37.3), and one that waits is reported
     /// (RECORDS-25.4).
     private func isBelieved(
         _ photo: Photo, in item: StoredPhotoList.Item, since last: (main: Int, time: Date)?, on device: Int
@@ -1065,7 +1065,7 @@ private struct LibraryOfDevices {
         return main.map { ($0.key, records[place]?.record.changed) }
     }
 
-    /// Whether a photo was private in the last list, and has not got another record that states a time (PHOTOLIST-37.2),
+    /// Whether a photo was private in the last list, and has not got another record that states a time (PHOTOLIST-37.3),
     /// nor does another photo have its record now.
     private func isStillPrivate(
         _ number: Int, _ photo: Photo, since list: KeptList, now: StoredPhotoList, on device: Int
