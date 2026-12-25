@@ -391,10 +391,13 @@ struct KnownRecords {
         var result: [PhotoPath: Int] = [:]
         let left = group.photos.flatMap { photo in (lastOthers[photo] ?? []).filter { items[$0]?.photo != photo } }
         for (last, time, areLost) in group.items.map({ ($0, $1, areLost) }) + left.map({ ($0, 0, false) }) {
+            let wasBeside = (lastOthers[last] ?? []).contains(where: group.photos.contains)
             for place in places(ofMain: last) {
                 // It can be in another item now, and then the time is that of another record.
                 let main = items[place]?.photo ?? place
-                let time = areLost && main == place ? time : max(time, lastChange(at: main))
+                // A change from before such a file came beside it, or came back, says nothing of the two together.
+                let isNew = !wasBeside && photos.contains { $0 != main && items[$0]?.photo == main }
+                let time = areLost && main == place && !isNew ? time : max(time, lastChange(at: main))
                 result[main] = max(result[main] ?? 0, time)
             }
         }

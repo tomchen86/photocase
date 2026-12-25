@@ -455,6 +455,19 @@ import Testing
         #expect(unknown(list(others, ["乙/a.jpg": record([], changed: 4_000)], after: beside)).isEmpty)
     }
 
+    /// A person changed the photo while the raw was not beside it.
+    @Test func hidesAPhotoOnceItsRawIsBack() {
+        let (jpeg, raw, away): (PhotoPath, PhotoPath, PhotoPath) = ("甲/a.jpg", "甲/a.cr2", "乙/a.cr2")
+        let first = list([jpeg: old, raw: new], [raw: record([secret])])
+        let left = list([jpeg: old, away: new], [:], after: first)
+        #expect(unknown(left) == ["乙/a.cr2", "甲/a.jpg"])
+        let changed = list([jpeg: old, away: new], [jpeg: record([], changed: 3_000)], after: left)
+        #expect(unknown(changed) == ["乙/a.cr2"])
+        let back = list([jpeg: old, raw: new], [jpeg: record([], changed: 3_000)], after: changed)
+        #expect(unknown(back) == ["甲/a.jpg"])
+        #expect(unknown(list([jpeg: old, raw: new], [jpeg: record([], changed: 4_000)], after: back)).isEmpty)
+    }
+
     /// Nothing is lost where the record stays, so what was beside the file is a photo without one.
     @Test func showsWhatWasBesideAPhotoWhoseRecordStays() {
         let records: [PhotoPath: StoredRecord] = ["甲/a.jpg": record([secret])]
