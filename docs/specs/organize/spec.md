@@ -836,7 +836,7 @@ WHEN asked to convert a video that the app does not play, the core SHALL have it
 
 ### Requirement: ORGANIZE-25.1 A conversion that cannot be done leaves nothing behind
 
-IF the library has no video at the path, the app plays it, its file is damaged or not downloaded, its folder's tag file cannot be read, its picture would be made new and nobody asked for that, there is no converter on this Mac, a file, or a record whose file is missing, has the name that the new one would get, before the conversion or by its end, the original is no longer there by its end, or has another size or modification time, or the converter fails or gives a file that the system does not play, THEN the core SHALL refuse, SHALL say which of these it is, and SHALL leave the library as it was.
+IF the library has no video at the path, the app plays it, its file is damaged or not downloaded, its folder's tag file cannot be read, its picture would be made new and nobody asked for that, there is no converter on this Mac, a file, or a record whose file is missing, has the name that the new one would get, before the conversion or by its end, the original is no longer there by its end, or has another size or modification time, or the converter fails or gives a file that the system does not play, THEN the core SHALL refuse, SHALL say which of these it is, and SHALL leave the library as it was, but for what bringing it up to date changes.
 
 #### Scenario: each reason
 
