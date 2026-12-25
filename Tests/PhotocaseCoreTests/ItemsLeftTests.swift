@@ -90,6 +90,40 @@ import Testing
         #expect(values?.title == taken.after.title && values?.rating == (isChangedThere ? 5 : 3))
     }
 
+    /// Another program changes a photo before its turn, or at the last moment, and the library holds a file that is like what
+    /// the photo was, as one of the same burst. The record says that there is such a file, which therefore does not get it.
+    @Test(arguments: [false, true], [false, true])
+    func keepTheRecordBesideAFileThatIsAlike(isBeforeItsTurn: Bool, isUpdatedMeanwhile: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try write("the first photo", to: "c.png")
+        for path in ["a.png", "b.png"] {
+            try write("a photo", to: path)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSince1970: 1_798_000_000)],
+                ofItemAtPath: folder.appendingPathComponent(path).path)
+        }
+        var library = try Library.open(folder, as: mac)
+        try library.change(["a.png"]) { _, values in (values.title, values.rating) = ("清水寺", 3) }
+
+        let items = ["c.png", "a.png"].map { ["path": $0, "folder": "旅行", "rating": 5] as [String: Any] }
+        let report = try await library.organize(by: plan(items)) { step in
+            guard case .move(let photo, _) = step, photo == (isBeforeItsTurn ? "c.png" : "a.png") else { return }
+            #expect(throws: Never.self) {
+                try write("a photo with a frame", to: "a.png")
+                var app = try Library.open(folder, as: phone)
+                if isUpdatedMeanwhile { try app.bringUpToDate() }
+            }
+        }
+
+        #expect(report.left == (isBeforeItsTurn ? [LeftItem(photo: "a.png", reason: .changed)] : []))
+        for _ in 1...2 {
+            let values = try library.record(of: isBeforeItsTurn ? "a.png" : "旅行/a.png")?.values
+            #expect(values?.title == "清水寺" && values?.rating == (isBeforeItsTurn ? 3 : 5))
+            #expect(try library.record(of: "b.png") == nil)
+            try library.bringUpToDate()
+        }
+    }
+
     /// Somebody removes the folder that a photo has just left, with the tag file in it, and the new folder's tag file cannot be
     /// written. So the photo goes back, and only the log has its record.
     @Test func goBackIntoAFolderThatSomebodyRemoved() async throws {
