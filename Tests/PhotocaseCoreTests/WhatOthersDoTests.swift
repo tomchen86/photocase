@@ -485,6 +485,32 @@ import Testing
         #expect(try library.undo(id, at: time(20)).left == first && isThere("京都/a.png"))
     }
 
+    /// Where a run broke off before it came to the photo, the undo has no move to state, only the values that it gives back.
+    @Test func reportsNoPhotoThatARunNeverCameTo() async throws {
+        try photo("a.png")
+        try write("", to: "京都/z.txt")
+        let copy = base.appendingPathComponent("copy")
+        var library = try Library.open(folder, as: mac)
+        let report = try await library.organize(
+            by: plan(["path": "a.png", "folder": "旅行", "rating": 5]), at: time(0)
+        ) { step in
+            guard case .move = step else { return }
+            #expect(throws: Never.self) { try FileManager.default.copyItem(at: self.folder, to: copy) }
+        }
+        let id = try #require(report.run?.id)
+        try FileManager.default.removeItem(at: folder)
+        try FileManager.default.moveItem(at: copy, to: folder)
+        library = try Library.open(folder, as: mac)
+        try library.bringUpToDate()
+        #expect(try library.record(of: "a.png")?.values.rating == 5)
+        #expect(try library.undo(id, at: time(10)).left == [])
+        #expect(try library.record(of: "a.png")?.values.rating != 5)
+        try FileManager.default.moveItem(
+            at: folder.appendingPathComponent("a.png"), to: folder.appendingPathComponent("京都/a.png"))
+
+        #expect(try library.undo(id, at: time(20)) == UndoReport(undo: nil, left: []))
+    }
+
     /// What an undo finds in a tag file beside the photo, or where it would go back.
     enum TagFileFound: CaseIterable { case unreadableAtOldPlace, unreadableAtNewPlace, recordThatWaits }
 

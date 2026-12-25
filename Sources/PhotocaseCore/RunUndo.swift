@@ -183,11 +183,13 @@ struct CheckedUndo {
         let moves = item.map { run.moves[$0] }
         let (main, places) = (moves[0], item.map(place))
         let entry = run.records.first { $0.photo == main.to }
+        let photo = photos.moves[item[0]]
         guard let place = places[0], !places.contains(where: { $0 == nil }) else {
-            if !moves.allSatisfy({ movedBack.contains(Self.key($0.from, $0.to)) }) { left.append(main.to) }
+            // An undo states no move of a file that the run never came to, only the values that it gives back.
+            let isBack = moves.allSatisfy { movedBack.contains(Self.key($0.from, $0.to)) }
+            if !isBack, photo.flatMap({ givenBack[$0] }) == nil { left.append(main.to) }
             return
         }
-        let photo = photos.moves[item[0]]
         let hasGivenValues = entry.map { hasValues(of: $0, photo, recordAt: place.path) } ?? false
         let files = zip(moves, places).compactMap { move, place in place.map { (move, $0.path, isMoved: $0.isMoved) } }
         guard files.contains(where: \.isMoved) else {
