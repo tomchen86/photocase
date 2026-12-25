@@ -3,15 +3,15 @@ import PhotocaseCore
 
 // The open photo, as values (`docs/specs/viewer/spec.md`). The views draw these and decide nothing (ADR-0013).
 
-/// The photo that is open, and what is on the screen with it.
+/// The photo that is open, and what is on the screen with it. What it is apart from: `AppModel.viewedPhotos`, which are
+/// many, and `AppModel.zoom`, which changes with every movement of the fingers.
 public struct Viewer: Equatable, Sendable {
     public var photo: PhotoPath
-    /// Those that a person can go to, `photo` among them, in order. The row of small pictures shows them.
-    public var photos: [PhotoPath]
+    /// The one before the open photo, which a swipe shows while the finger moves.
+    public var previous: PhotoPath?
+    public var next: PhotoPath?
     /// Nil while they are closed.
     public var details: [DetailRow]?
-    /// Nil until the view has told how large the picture and the window are.
-    public var zoom: Zoom?
     /// Whether the buttons and the row are hidden, so that only the photo is on the screen.
     public var isAlone = false
     /// Whether the window is in full screen. The view follows it, and tells when the system changed it.
@@ -22,17 +22,8 @@ public struct Viewer: Equatable, Sendable {
     public var isPlaying = false
     public var isMuted = false
 
-    public init(photo: PhotoPath, photos: [PhotoPath]) {
-        (self.photo, self.photos) = (photo, photos)
-    }
-
-    /// The one before the open photo, which a swipe shows while the finger moves.
-    public var previous: PhotoPath? { neighbour(-1) }
-    public var next: PhotoPath? { neighbour(1) }
-
-    private func neighbour(_ step: Int) -> PhotoPath? {
-        guard let place = photos.firstIndex(of: photo), photos.indices.contains(place + step) else { return nil }
-        return photos[place + step]
+    public init(photo: PhotoPath, previous: PhotoPath? = nil, next: PhotoPath? = nil) {
+        (self.photo, self.previous, self.next) = (photo, previous, next)
     }
 }
 
@@ -87,11 +78,11 @@ public struct PhotoDrawing: Equatable, Sendable {
         case picture(URL)
         /// Plays without controls.
         case animation(URL)
-        /// With the system's player.
+        /// With the system's player (VIEWER-21.1).
         case video(URL)
         /// With the system's web engine.
         case webVideo(URL)
-        /// With what the app says meanwhile.
+        /// It is downloaded, or read (VIEWER-5.1), with what the app says meanwhile.
         case downloading(String)
         case problem(Problem)
     }
@@ -116,6 +107,8 @@ public struct PhotoDrawing: Equatable, Sendable {
     public var kind: Kind
     /// What is there until the file is drawn, and behind a problem.
     public var thumbnail: URL?
+    /// How large it is, as the photo list says, so that the view can call `fit` before it has drawn the file.
+    public var pixels: CGSize?
     /// Another one each time the file is another, so that the view draws it again.
     public var version: Int
     /// What assistive technology calls it.
@@ -157,7 +150,8 @@ extension AppModel {
     /// - Returns: Whether the app did something with it.
     @discardableResult public func press(_ key: Key) -> Bool { false }
 
-    /// Shows a photo that was pressed in the row of small pictures.
+    /// Shows a photo that was pressed in the row of small pictures, or the one at which a swipe ended: a refresh can have
+    /// ended during it, so that `next` is another one by then.
     public func jump(to photo: PhotoPath) {}
 
     /// The view asks for the open photo and for those beside it. Nil for a photo that is not shown.

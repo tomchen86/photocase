@@ -81,9 +81,27 @@ import Testing
 
         #expect(app.viewed == "c.png")
         #expect(app.model.notice?.text.contains("隱藏私密照片") == true)
-        #expect(app.model.viewer?.photos == ["a.png", "c.png"])
+        #expect(app.model.viewedPhotos == ["a.png", "c.png"])
         app.model.perform(.previous)
         #expect(app.viewed == "a.png")
+        #expect(app.model.notice == nil)
+        await app.model.finishWork()
+    }
+
+    enum Ending: CaseIterable { case closes, turnsTheSwitchOff }
+
+    @Test(arguments: Ending.allCases)
+    func VIEWER_4_1_takesTheTextAwayWithItsReason(ending: Ending) async throws {
+        try await openThree(["b.png": [restricted]])
+        try app.view("b.png")
+        app.model.perform(.hideRestricted)
+        #expect(app.model.notice != nil)
+
+        switch ending {
+        case .closes: app.model.perform(.back)
+        case .turnsTheSwitchOff: app.model.perform(.hideRestricted)
+        }
+
         #expect(app.model.notice == nil)
         await app.model.finishWork()
     }
@@ -126,14 +144,24 @@ import Testing
         await app.model.finishWork()
 
         #expect(app.viewed == "p19.png")
-        #expect(app.model.viewer?.photos.count == 13)
+        #expect(app.model.viewedPhotos.count == 13)
         for screen in screens + log.screens {
             #expect(!hidden.contains(where: screen.names))
         }
     }
 
-    /// The list cannot say what a file carries that no device has read.
-    @Test func VIEWER_5_1_showsNoPhotoBeforeItIsKnownWhatItCarries() async throws {
+    private func isDrawn(_ photo: String, in screens: [Screen]) -> Bool {
+        screens.flatMap(\.drawings).contains {
+            if case .picture(let file) = $0.kind { file.lastPathComponent == photo } else { false }
+        }
+    }
+
+    private func isRead(_ photo: PhotoPath) -> Bool {
+        if case .downloading(let text) = app.model.drawing(of: photo)?.kind { text.contains("正在讀取") } else { false }
+    }
+
+    /// Another program downloaded it, and no device has read it.
+    @Test func VIEWER_5_1_showsNoPhotoThatNobodyHasRead() async throws {
         try folder.image("a.png")
         try folder.fixture("tagged.jpg", to: "b.jpg")
         try folder.image("c.png")
@@ -142,25 +170,40 @@ import Testing
         try await open()
         await app.perform(.hideRestricted)
         #expect(app.photos == ["a.png", "b.jpg", "c.png"])
-        try app.view("b.jpg")
-        #expect(try await app.wait { app.downloads.underWay == ["b.jpg"] })
+        app.drive.bring("b.jpg")
         let log = ScreenLog(app.model)
 
-        app.drive.hold(endOfTheRefresh)
-        app.downloads.arrive()
-        #expect(try await app.wait { app.drive.isHolding })
-        guard case .downloading = app.model.drawing(of: "b.jpg")?.kind else {
-            Issue.record("the app does not wait for what the photo carries")
-            return
-        }
-        await app.letGo()
+        try app.view("a.png")
+        _ = try await app.drawing()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!isDrawn("b.jpg", in: [Screen(app.model)]))
+        app.model.perform(.next)
 
         #expect(try await app.wait { app.viewed == "c.png" })
         #expect(app.model.notice?.text.contains("隱藏私密照片") == true)
-        #expect(
-            !log.screens.flatMap(\.drawings).contains {
-                if case .picture(let file) = $0.kind { file.lastPathComponent == "b.jpg" } else { false }
-            })
+        #expect(!isDrawn("b.jpg", in: log.screens))
+        #expect(app.downloads.asked == [])
+    }
+
+    /// The list has the tags of the photo that was there.
+    @Test func VIEWER_5_1_drawsNoOtherFileInThePlaceOfAPhoto() async throws {
+        try folder.image("a.png")
+        try folder.image("b.png", .blue, bytes: 9000)
+        try folder.image("c.png")
+        try folder.makeLibrary(tags: [restricted], restricted: [restricted], photos: ["b.png": [restricted]])
+        try await open()
+        await app.perform(.hideRestricted)
+        #expect(app.photos == ["a.png", "c.png"])
+        try folder.remove("a.png")
+        try folder.move("b.png", to: "a.png")
+        let log = ScreenLog(app.model)
+
+        try app.view("a.png")
+
+        #expect(try await app.wait { isRead("a.png") || app.viewed == "c.png" })
+        #expect(try await app.wait { app.viewed == "c.png" })
+        await app.model.finishWork()
+        #expect(!isDrawn("a.png", in: log.screens))
     }
 
     // MARK: - What the system keeps of the screen

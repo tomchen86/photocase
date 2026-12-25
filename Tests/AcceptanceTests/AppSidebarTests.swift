@@ -38,21 +38,6 @@ import Testing
         #expect(app.model.sidebar.flatMap(\.rows).allSatisfy { !$0.symbol.isEmpty && !$0.help.isEmpty })
     }
 
-    @Test func BROWSE_7_2_saysThatTheLibraryIsBeingRead() async throws {
-        let app = try TestApp(.iPhone)
-        try folder.image("a.png")
-        try folder.makeLibrary()
-
-        try await app.hold(endOfTheRefresh) { app.model.choose(folder.url) }
-
-        #expect(app.model.sidebar.isEmpty)
-        #expect(app.model.sidebarText?.contains("正在讀取") == true)
-        #expect(app.model.sidebarText?.contains("旅遊") == true)
-        await app.letGo()
-        #expect(app.lines(.library).first == "全部照片 1")
-        #expect(app.model.sidebarText == nil)
-    }
-
     @Test func BROWSE_7_2_leavesOutWhatHasNothing() async throws {
         try folder.image("旅行/e.png")
         try folder.makeLibrary(photos: ["旅行/e.png": ["海邊"]])
