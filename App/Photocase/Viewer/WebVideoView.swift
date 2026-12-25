@@ -90,8 +90,15 @@ import WebKit
 
     func close() {
         hasEnded = {}
-        tell("v.pause(); v.removeAttribute('src'); v.load()")
         web.navigationDelegate = nil
+        // The engine takes the video off the lock screen only after it has lost its sound, and only while it is there.
+        Task { [web] in
+            _ = try? await web.evaluateJavaScript(
+                "document.querySelectorAll('video').forEach(v => { v.muted = true; v.pause(); v.src = ''; v.load() }); 0",
+                in: nil, contentWorld: .defaultClient)
+            try? await Task.sleep(for: .seconds(1))
+            web.removeFromSuperview()
+        }
     }
 
     // MARK: Going nowhere else
