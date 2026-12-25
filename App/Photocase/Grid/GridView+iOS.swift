@@ -11,13 +11,15 @@
         let index: Int
         /// What covers it.
         let bars: EdgeInsets
+        let behind: GridBehind
+        var inset: CGFloat = 0
         @Environment(\.dynamicTypeSize) private var typeSize
 
-        func makeCoordinator() -> GridController { GridController(model: model) }
+        func makeCoordinator() -> GridController { GridController(model: model, behind: behind) }
         func makeUIView(context: Context) -> GridView { context.coordinator.view }
         func updateUIView(_ view: GridView, context: Context) {
             view.bars = bars
-            context.coordinator.update(index, typeSize)
+            context.coordinator.update(index, typeSize, inset)
             view.showRefresh(model.isRefreshing)
         }
     }
@@ -33,7 +35,8 @@
             super.init(frame: .zero, collectionViewLayout: controller.placing)
             backgroundColor = .clear
             alwaysBounceVertical = true
-            contentInsetAdjustmentBehavior = .always
+            // The photos reach under the camera at the side.
+            contentInsetAdjustmentBehavior = .scrollableAxes
             topEdgeEffect.style = .soft
             register(PhotoCell.self, forCellWithReuseIdentifier: "photo")
             register(HostingCell.self, forCellWithReuseIdentifier: "place")
@@ -53,6 +56,7 @@
             super.layoutSubviews()
             controller.viewHasSize()
             controller.viewWasLaidOut()
+            controller.watch()
         }
 
         // MARK: For the controller
@@ -136,18 +140,23 @@
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            // The arrow keys go to the photos.
-            if window != nil, traitCollection.userInterfaceIdiom == .pad { becomeFirstResponder() }
+            if window != nil { takeKeys() }
         }
+
+        /// The arrow keys of an iPad go to the photos.
+        func takeKeys() { takeKeysOfKeyboard() }
 
         override var keyCommands: [UIKeyCommand]? {
             guard traitCollection.userInterfaceIdiom == .pad else { return super.keyCommands }
-            return Self.arrows.keys.map { key in
+            let arrows = Self.arrows.keys.map { key in
                 let command = UIKeyCommand(input: key, modifierFlags: [], action: #selector(pressArrow))
                 command.wantsPriorityOverSystemBehavior = true
                 return command
             }
+            return arrows + [UIKeyCommand(input: " ", modifierFlags: [], action: #selector(pressSpace))]
         }
+
+        @objc private func pressSpace() { controller.model.press(.space) }
 
         private static let arrows: [String: AppModel.Direction] = [
             UIKeyCommand.inputLeftArrow: .left, UIKeyCommand.inputRightArrow: .right,
@@ -237,25 +246,11 @@
                 UIMenu(
                     children: items.map { item in
                         UIAction(title: item.title, image: UIImage(systemName: item.action.symbol)) { _ in
-                            self?.perform(item, on: photo, at: place)
+                            guard let self else { return }
+                            self.model.perform(item, on: photo, from: self.view.cellForItem(at: place) ?? self.view)
                         }
                     })
             })
-        }
-
-        private func perform(_ item: FileMenuItem, on photo: PhotoPath, at place: IndexPath) {
-            switch item.action {
-            case .copy:
-                if let file = NSItemProvider(contentsOf: item.file) { UIPasteboard.general.itemProviders = [file] }
-            case .share:
-                let sheet = UIActivityViewController(activityItems: [item.file], applicationActivities: nil)
-                sheet.popoverPresentationController?.sourceView = view.cellForItem(at: place) ?? view
-                var top = view.window?.rootViewController
-                while let next = top?.presentedViewController { top = next }
-                top?.present(sheet, animated: true)
-            case .showInFolder: model.showInFolder(photo)
-            case .showInFinder, .open, .openElsewhere: break
-            }
         }
     }
 

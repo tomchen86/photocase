@@ -5,10 +5,13 @@ import SwiftUI
 struct PlaceView: View {
     let model: AppModel
     let picker: FolderPicker
+    let behind: GridBehind
     let index: Int
     @State private var width = 0.0
     /// What the bars cover of the grid, with the row of capsules among them.
     @State private var bars = EdgeInsets()
+    /// How far the camera and the corners of an iPhone that is held sideways reach into it, on each side.
+    @State private var camera = CameraRoom()
     /// What it showed last. It stays while the place that a person has just left slides away.
     @State private var last: (place: Place, title: String)?
     #if os(iOS)
@@ -24,9 +27,21 @@ struct PlaceView: View {
     }
 
     private var title: String {
+        #if os(macOS)
+            // The open photo has the bar of the window.
+            if let photo = model.viewer?.photo, let name = model.drawing(of: photo)?.name { return name }
+        #endif
         if let grid { return grid.title }
         // A place that is hidden now is not named any more, not even on its way out.
         return last.flatMap { model.isThere($0.place) ? $0.title : nil } ?? ""
+    }
+
+    private var isPhone: Bool {
+        #if os(iOS)
+            UIDevice.current.userInterfaceIdiom == .phone
+        #else
+            false
+        #endif
     }
 
     private var isCompact: Bool {
@@ -40,10 +55,10 @@ struct PlaceView: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onGeometryChange(for: Double.self) {
-                $0.size.width
+            .onGeometryChange(for: CameraRoom.self) { [isPhone] in
+                CameraRoom($0, isPhone: isPhone)
             } action: {
-                width = $0
+                (camera, width) = ($0, $0.width)
             }
             .onChange(of: width) { model.fit(width: width, isCompact: isCompact) }
             .onChange(of: isCompact) { model.fit(width: width, isCompact: isCompact) }
@@ -52,7 +67,7 @@ struct PlaceView: View {
                 if let place, let grid { last = (place, grid.title) }
             }
             .navigationTitle(Text(verbatim: title))
-            .navigationSubtitle(Text(verbatim: grid?.path ?? ""))
+            .navigationSubtitle(Text(verbatim: isPhotoInBar ? "" : grid?.path ?? ""))
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #else
@@ -65,11 +80,24 @@ struct PlaceView: View {
                         CommandButton(model: model, command: .back, symbol: "chevron.backward")
                     }
                 #endif
-                ToolbarItemGroup(placement: .primaryAction) {
-                    SortMenu(model: model)
-                    FilterButton(model: model)
+                if isPhotoInBar, let photo = model.viewer?.photo {
+                    ToolbarItemGroup(placement: .primaryAction) { ViewerButtons(model: model, photo: photo) }
+                } else {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        SortMenu(model: model)
+                        FilterButton(model: model)
+                    }
                 }
             }
+    }
+
+    /// Whether the bar above is about the open photo. An iPhone and an iPad have one of its own over it.
+    private var isPhotoInBar: Bool {
+        #if os(macOS)
+            model.viewer != nil
+        #else
+            false
+        #endif
     }
 
     @ViewBuilder private var content: some View {
@@ -95,20 +123,22 @@ struct PlaceView: View {
             if place == .allTags {
                 AllTags(model: model)
             } else {
-                PhotoGrid(model: model, index: index, bars: bars)
-                    .ignoresSafeArea(edges: .vertical)
-                    .onGeometryChange(for: EdgeInsets.self) {
-                        $0.safeAreaInsets
-                    } action: {
-                        bars = $0
-                    }
-                    .overlay {
-                        if let grid, grid.inside.isEmpty, let text = grid.emptyText { nothing(text) }
-                    }
-                    .safeAreaBar(edge: .top, spacing: 0) {
-                        if let bar = model.filterBar { FilterRow(model: model, bar: bar) }
-                    }
-                    .searchField(model)
+                PhotoGrid(
+                    model: model, index: index, bars: bars, behind: behind, inset: max(camera.leading, camera.trailing)
+                )
+                .ignoresSafeArea(edges: camera.edges)
+                .onGeometryChange(for: EdgeInsets.self) {
+                    $0.safeAreaInsets
+                } action: {
+                    bars = $0
+                }
+                .overlay {
+                    if let grid, grid.inside.isEmpty, let text = grid.emptyText { nothing(text) }
+                }
+                .safeAreaBar(edge: .top, spacing: 0) {
+                    if let bar = model.filterBar { FilterRow(model: model, bar: bar) }
+                }
+                .searchField(model)
             }
         }
     }
@@ -155,6 +185,32 @@ struct PlaceView: View {
                 RemoveLibrary(model: model)
             }
         }
+    }
+}
+
+/// What the photos cover beside the safe area, so that they reach both edges of an iPhone (BROWSE-39.1).
+private struct CameraRoom: Equatable {
+    /// Of the grid.
+    var width = 0.0
+    var leading = 0.0
+    var trailing = 0.0
+
+    init() {}
+
+    init(_ place: GeometryProxy, isPhone: Bool) {
+        if isPhone {
+            // The sidebar of a large phone takes more than that, and the photos stay beside it.
+            let camera = [place.safeAreaInsets.leading, place.safeAreaInsets.trailing].map { $0 < 100 ? $0 : 0 }
+            (leading, trailing) = (camera[0], camera[1])
+        }
+        width = place.size.width + leading + trailing
+    }
+
+    var edges: Edge.Set {
+        var edges = Edge.Set.vertical
+        if leading > 0 { edges.insert(.leading) }
+        if trailing > 0 { edges.insert(.trailing) }
+        return edges
     }
 }
 
