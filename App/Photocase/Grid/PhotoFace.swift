@@ -1,0 +1,174 @@
+import PhotocaseAppModel
+import PhotocaseCore
+import SwiftUI
+
+/// What a photo of the grid looks like: its thumbnail or a symbol, its mark, and a ring where it is selected. Layers
+/// alone, since a screen has hundreds of them, and the same for each system.
+@MainActor final class PhotoFace {
+    let layer = StillLayer()
+    private let picture = StillLayer()
+    private let symbol = StillLayer()
+    private let badge = StillLayer()
+
+    private(set) var photo: PhotoPath?
+    private(set) var cell: Cell?
+    private(set) var isSelected = false
+    private var radius: CGFloat = 0
+    private var size = CGSize.zero
+    private var thumbnail: CGImage?
+    private var isResting = true
+    private var loading: Task<Void, Never>?
+    private var playing: Task<Void, Never>?
+
+    init() {
+        picture.masksToBounds = true
+        [picture, symbol, badge].forEach(layer.addSublayer)
+    }
+
+    /// - Parameter cell: Nil for a photo that is gone or hidden, of which nothing stays.
+    func show(_ photo: PhotoPath?, _ cell: Cell?, isSelected: Bool, radius: CGFloat, scale: CGFloat) {
+        let isOther = isResting || photo != self.photo || cell?.thumbnail != self.cell?.thumbnail
+        let old = self.cell
+        (self.photo, self.cell, self.radius, isResting) = (photo, cell, radius, false)
+        self.isSelected = isSelected
+        if isOther { load(cell?.thumbnail) }
+        if isOther || cell?.moving != old?.moving { play(cell?.moving) }
+        if cell?.placeholder != old?.placeholder {
+            symbol.show(cell.flatMap { Self.symbol($0.placeholder, scale) }, scale)
+        }
+        if cell?.badge != old?.badge { badge.show(cell?.badge.flatMap { Self.badge($0, scale) }, scale) }
+        picture.borderWidth = isSelected ? 3 : 0
+        picture.borderColor = Self.accent
+        layOut(in: size)
+    }
+
+    /// It is off the screen, until it is shown again. Its picture goes at once: it may be hidden by then.
+    func rest() {
+        stop()
+        isResting = true
+        show(thumbnail: nil)
+    }
+
+    private func stop() {
+        loading?.cancel()
+        playing?.cancel()
+    }
+
+    func layOut(in size: CGSize) {
+        self.size = size
+        layer.frame.size = size
+        let whole = CGRect(origin: .zero, size: size)
+        let shown = thumbnail.map { CGSize(width: $0.width, height: $0.height) }
+        if let shown, cell?.isSquare == false {
+            let scale = min(size.width / shown.width, size.height / shown.height)
+            picture.frame = whole.insetBy(
+                dx: (size.width - shown.width * scale) / 2, dy: (size.height - shown.height * scale) / 2)
+        } else {
+            picture.frame = whole
+        }
+        picture.contentsGravity = .resizeAspectFill
+        picture.cornerRadius = radius
+        picture.backgroundColor = CGColor(gray: 0.5, alpha: 0.2)
+        symbol.isHidden = cell?.thumbnail != nil
+        symbol.position = CGPoint(x: whole.midX, y: whole.midY)
+        // Where it would cover the picture, the picture is too small for it.
+        badge.isHidden = badge.bounds.width > size.width - 8
+        badge.position = CGPoint(
+            x: picture.frame.maxX - 5 - badge.bounds.midX, y: picture.frame.maxY - 5 - badge.bounds.midY)
+    }
+
+    /// A copy of the picture as it is drawn now.
+    func copy() -> CALayer {
+        let copy = StillLayer()
+        copy.frame = picture.frame
+        copy.contents = picture.contents
+        copy.contentsGravity = picture.contentsGravity
+        copy.cornerRadius = picture.cornerRadius
+        copy.masksToBounds = true
+        copy.backgroundColor = picture.backgroundColor
+        return copy
+    }
+
+    private func load(_ file: URL?) {
+        stop()
+        show(thumbnail: file.flatMap(Thumbnails.shared.known))
+        guard let file, thumbnail == nil else { return }
+        loading = Task { [weak self] in
+            let image = await Thumbnails.shared.image(file)
+            guard !Task.isCancelled else { return }
+            self?.show(thumbnail: image)
+        }
+    }
+
+    private func show(thumbnail: CGImage?) {
+        self.thumbnail = thumbnail
+        picture.contents = thumbnail
+        layOut(in: size)
+    }
+
+    private func play(_ file: URL?) {
+        playing?.cancel()
+        // Standing still, it is its thumbnail.
+        picture.contents = thumbnail
+        guard let file else { return }
+        playing = Task { [weak self] in
+            await MovingImage.play(file) { image in
+                if !Task.isCancelled { self?.picture.contents = image }
+            }
+        }
+    }
+
+    // MARK: Symbols and marks
+
+    private static var accent: CGColor {
+        #if os(macOS)
+            NSColor.controlAccentColor.cgColor
+        #else
+            UIColor.tintColor.cgColor
+        #endif
+    }
+
+    private static var drawings: [String: CGImage] = [:]
+
+    private static func symbol(_ name: String, _ scale: CGFloat) -> CGImage? {
+        draw("symbol \(name)", scale) { Image(systemName: name).font(.system(size: 20)).foregroundStyle(.gray) }
+    }
+
+    private static func badge(_ badge: Cell.Badge, _ scale: CGFloat) -> CGImage? {
+        switch badge {
+        case .video:
+            draw("video", scale) {
+                Image(systemName: "video.fill").font(.system(size: 12)).foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.6), radius: 2).padding(2)
+            }
+        case .animated(let text):
+            draw("text \(text)", scale) {
+                Text(verbatim: text).font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 4).padding(.vertical, 1)
+                    .background(.black.opacity(0.5), in: .rect(cornerRadius: 3))
+            }
+        }
+    }
+
+    private static func draw(_ name: String, _ scale: CGFloat, @ViewBuilder _ view: () -> some View) -> CGImage? {
+        let key = "\(name) \(scale)"
+        if let drawing = drawings[key] { return drawing }
+        let renderer = ImageRenderer(content: view())
+        renderer.scale = scale
+        drawings[key] = renderer.cgImage
+        return drawings[key]
+    }
+}
+
+/// A layer that never moves by itself.
+final class StillLayer: CALayer {
+    override func action(forKey event: String) -> (any CAAction)? { nil }
+
+    /// Shows a drawing in its own size.
+    fileprivate func show(_ drawing: CGImage?, _ scale: CGFloat) {
+        contents = drawing
+        contentsScale = scale
+        bounds.size =
+            drawing.map { CGSize(width: CGFloat($0.width) / scale, height: CGFloat($0.height) / scale) } ?? .zero
+    }
+}

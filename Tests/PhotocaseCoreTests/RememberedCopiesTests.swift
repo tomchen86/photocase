@@ -20,18 +20,18 @@ import Testing
 
     /// The library in which each write is cut off elsewhere. Here the device has thrown out each of its files in turn, all of
     /// which it had read before.
-    @Test(arguments: CutOffTests.Work.allCases, [true, false])
-    func changesAllOrNothingWithoutAFile(_ work: CutOffTests.Work, versions: Bool) throws {
+    @Test(arguments: CutOffTests.Work.allCases, CutOffTests.Start.allCases)
+    func changesAllOrNothingWithoutAFile(_ work: CutOffTests.Work, _ kind: CutOffTests.Start) throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        let start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: versions)
+        let start = try cutOff.libraryThatHasNotHeardOfThePhone(kind)
         for file in try start.files.keys { try start.replaceNote("", with: "one", in: file) }
-        let before = try Look(start.files)
+        let before = try Look(start.files, restricting: start.library.rules.restrictedTags)
         var whole = try start.copy(to: root.appendingPathComponent("whole"))
         try CutOffTests.start(work, in: whole.library)(&whole.library)
         let written = try whole.files(otherThanIn: start)
-        let done = try Look(whole.files)
+        let done = try whole.look
         try whole.library.bringUpToDate()
-        let end = try Look(whole.files)
+        let end = try whole.look
 
         // A device does not remember templates.
         for file in try start.files.keys.sorted() where !file.contains("/templates/") {
@@ -58,7 +58,7 @@ import Testing
                     #expect(after == files, "\(file)")
                     try run(&here.library)
                 } else if isLeft {
-                    let look = try Look(after)
+                    let look = try here.look
                     #expect(
                         after.filter { $0.key.hasSuffix(TagFile.name) }
                             == files.filter { $0.key.hasSuffix(TagFile.name) })
@@ -68,10 +68,10 @@ import Testing
                     #expect(try here.recordsOfAnUpdate(without: [file]) == end.names.filter { $0.key != "" }, "\(file)")
                     try run(&here.library)
                 }
-                #expect(try Look(here.files) == done, "\(file)")
+                #expect(try here.look == done, "\(file)")
                 #expect(try here.note(in: file) == (drive == .bringsAnother ? "two" : "one"), "\(file)")
                 try here.library.bringUpToDate()
-                #expect(try Look(here.files) == end, "\(file)")
+                #expect(try here.look == end, "\(file)")
                 try FileManager.default.removeItem(at: here.folder)
                 try FileManager.default.removeItem(at: install)
             }
@@ -83,6 +83,7 @@ import Testing
         var here = try start.copy(to: root.appendingPathComponent("here"))
         here.install = install
         here.library = try here.open()
+        (here.library.rules, here.library.tagList) = (start.library.rules, start.library.tagList)
         for photo in Self.photos { _ = try here.library.record(of: photo) }
         _ = try here.library.loggedChanges()
         return here
@@ -92,7 +93,7 @@ import Testing
     /// change that went by what the device remembers would take the tag off again. An undo leaves such a photo as it is.
     @Test(arguments: [false, true]) func changesTheRecordThatTheDriveBrings(isUndone: Bool) throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
         try start.library.bringUpToDate()
         let photo: PhotoPath = "旅行/2.jpg"
         try start.library.change([photo], at: at(290)) { $1.rating = 3 }
@@ -121,7 +122,7 @@ import Testing
     /// somebody moved it, and only then hear of the other one.
     @Test func movesTheRecordThatTheDriveBrings() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
         try start.library.bringUpToDate()
         var here = try remembering(start)
         try here.replace(Self.tagFile) { $0.replacingOccurrences(of: "地點|京都", with: "私人|日記") }
@@ -137,7 +138,7 @@ import Testing
     /// The tag list says which tag a keyword is. Here it has to change too, since the drive keeps another version of it.
     @Test func readsAFirstRecordByTheTagListThatTheDriveBrings() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
         try start.library.bringUpToDate()
         var other = try start.copy(to: root.appendingPathComponent("other"))
         try other.save(at: 300) { try $0.addTag("奈良", in: "地點") }
@@ -163,7 +164,7 @@ import Testing
     /// The settings keep a tag that was made public until every record can change, so until then nobody needs them.
     @Test func needsTheSettingsOnlyWhereTheyChange() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        let start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        let start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
         var here = try remembering(start)
         try here.without([Self.tagFile]) { try here.library.bringUpToDate() }
         let files = try here.files
@@ -192,7 +193,7 @@ import Testing
     /// The library is up to date, and the drive can fetch none of the files that stay as they are.
     @Test(arguments: Little.allCases) func needsOnlyTheFilesThatItChanges(_ little: Little) throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
         try start.library.bringUpToDate()
         var whole = try start.copy(to: root.appendingPathComponent("whole"))
         let work = try Self.start(little, in: &whole)
@@ -263,7 +264,7 @@ import Testing
     /// them waits until it is through.
     @Test(arguments: FilesHad.all) func letsNobodyChangeWhatItGoesBy(_ file: String) throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
         try start.library.bringUpToDate()
         try start.save(at: 280) { try $0.addTag("大阪", in: "地點") }
         try start.library.change(["京都/3.jpg"], at: at(290)) { $1.tags = ["地點|大阪"] }
@@ -306,7 +307,7 @@ import Testing
 
     @Test func keepsVersionsThatChangeNothingOfAFileThatIsAway() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
         try start.library.bringUpToDate()
         let files = [Library.settingsFile, Library.tagListFile, Self.tagFile]
         for file in files { start.drive.keep(try start.contents(file), of: file) }
@@ -326,7 +327,7 @@ import Testing
     /// what came after it.
     @Test func showsWhatAVersionAndALogSayOfOnePhoto() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
         try start.library.bringUpToDate()
         let phone = try start.copy(to: root.appendingPathComponent("other"), as: DeviceFolder.phone)
         var here = try remembering(start)
@@ -347,7 +348,7 @@ import Testing
     /// first time.
     @Test func leavesAVersionThatItTookInTwice() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var here = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        var here = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
         try here.library.bringUpToDate()
         let old = try here.contents(Self.tagFile)
         try here.library.change(["旅行/1.jpg"], at: at(300)) { $1.title = "新" }
@@ -379,7 +380,7 @@ import Testing
     /// The list stays in the cache where the drive cannot fetch it, for whoever opens the library, and so do its thumbnails.
     @Test func keepsTheThumbnailsOfAListThatItCannotReplace() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var here = try remembering(cutOff.libraryThatHasNotHeardOfThePhone(versions: false))
+        var here = try remembering(cutOff.libraryThatHasNotHeardOfThePhone(.files))
         try await here.library.refresh()
         let photo = here.folder.appendingPathComponent("旅行/1.jpg")
         let name = Thumbnails.name(of: "旅行/1.jpg", try #require(FileStamp(of: photo)))
@@ -404,7 +405,7 @@ import Testing
     /// then, so only the device's own list has the record, and later the tag file is as it was before.
     @Test func knowsARecordOfAListThatItCouldNotWrite() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
         try start.library.bringUpToDate()
         let phone = try start.copy(to: root.appendingPathComponent("other"), as: DeviceFolder.phone)
         let photo: PhotoPath = "旅行/5.jpg"
@@ -422,6 +423,7 @@ import Testing
         #expect(record(in: report) == .values(RecordValues(tags: ["私人|日記"])))
 
         try here.replace(Self.tagFile, with: before)
+        #expect(try record(in: here.library.bringUpToDateWithList()) == .unreadable)
         #expect(try await record(in: here.library.refresh()) == .unreadable)
     }
 
@@ -429,7 +431,7 @@ import Testing
     /// not fetch that list, and has gone again since. A list that another device wrote meanwhile counts as ever.
     @Test(arguments: [false, true]) func goesOnFromAListThatItCouldNotWrite(isWrittenByAnother: Bool) async throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
         try start.library.bringUpToDate()
         let photo: PhotoPath = "旅行/5.jpg"
         try Data(repeating: 1, count: 105).write(to: start.folder.appendingPathComponent(photo.path))
@@ -447,6 +449,7 @@ import Testing
             here.library = try here.open()
             #expect(try here.library.photoList() == last)
             try here.replace(Self.tagFile, with: tags)
+            #expect(try record(in: here.library.bringUpToDateWithList().list) == .unreadable)
             #expect(try await record(in: here.library.refresh().list) == .unreadable)
         }
         if isWrittenByAnother { try here.replace(PhotoListCache.list, with: list + Data("\n".utf8)) }
@@ -459,7 +462,7 @@ import Testing
     /// The drive brings the name of another version of a file after the core has read it, and cannot fetch that any more.
     @Test(arguments: [tagFile, PhotoListCache.list]) func leavesAFileThatComesMeanwhile(_ file: String) async throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var here = try remembering(cutOff.libraryThatHasNotHeardOfThePhone(versions: false))
+        var here = try remembering(cutOff.libraryThatHasNotHeardOfThePhone(.files))
         if file == PhotoListCache.list {
             try await here.library.refresh()
             try Data(repeating: 1, count: 105).write(to: here.folder.appendingPathComponent("京都/5.jpg"))
@@ -491,7 +494,7 @@ import Testing
     /// What the device knew before that moment counts.
     @Test func knowsTheRecordsFromBeforeARefreshThatFoundNothing() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
         try start.library.bringUpToDate()
         // Only the tag file has the record.
         for device in [DeviceFolder.mac, DeviceFolder.phone] { try start.replace(device.log, with: Data()) }
@@ -515,12 +518,42 @@ import Testing
         #expect(found == .unreadable)
     }
 
+    /// The drive has the list in the cache away for a moment, and a tag file. The update of the app also knows the records of
+    /// the device's own list, and still does where it starts over since another program changes a record meanwhile.
+    @Test(arguments: [false, true]) func knowsItsOwnRecordsInTheUpdateOfTheApp(startsOver: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
+        try start.library.bringUpToDate()
+        // Only the tag files have the records.
+        for device in [DeviceFolder.mac, DeviceFolder.phone] { try start.replace(device.log, with: Data()) }
+        let photo: PhotoPath = "京都/4.jpg"
+        let phone = try start.copy(to: root.appendingPathComponent("other"), as: DeviceFolder.phone)
+        try phone.library.change([photo], at: at(300)) { $1.rating = 5 }
+        let other = try start.copy(to: root.appendingPathComponent("third"))
+        try other.library.change([photo], at: at(200)) { $1.title = "京都" }
+        let written = try other.contents(Self.otherTagFile)
+        var here = try remembering(start)
+        try await here.library.refresh()
+
+        for file in [PhotoListCache.list, Self.tagFile] {
+            try FileManager.default.removeItem(at: here.folder.appendingPathComponent(file))
+        }
+        try here.replace(DeviceFolder.phone.log, with: phone.contents(DeviceFolder.phone.log))
+        let file = here.folder.appendingPathComponent(Self.otherTagFile)
+        here.drive.whenAsked(for: Self.otherTagFile) { if startsOver, $0 == 1 { try written.write(to: file) } }
+        let list = try here.library.bringUpToDateWithList().list
+
+        #expect(list.items.first { $0.photo == "旅行/1.jpg" }?.record == .unreadable)
+        let values = try #require(try here.library.record(of: photo)).values
+        #expect(values.rating == 5 && values.title == (startsOver ? "京都" : ""))
+    }
+
     // MARK: - The copies themselves
 
     /// An update goes on without one that is not here.
     @Test func remembersNoTemplate() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var here = try remembering(cutOff.libraryThatHasNotHeardOfThePhone(versions: false))
+        var here = try remembering(cutOff.libraryThatHasNotHeardOfThePhone(.files))
         let file = Library.templateFile("旅行")
         _ = try here.library.template(named: "旅行")
 
@@ -534,7 +567,7 @@ import Testing
     /// Its folder cannot be written any more, and a file gets other contents, as long and as old as they were.
     @Test func believesNoCopyThatItCouldNotRenew() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        let start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        let start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
         try start.replaceNote("", with: "one", in: Self.tagFile)
         let here = try remembering(start)
         let copies = install.appendingPathComponent("library-files")
@@ -588,7 +621,7 @@ import Testing
         throws
     {
         defer { try? FileManager.default.removeItem(at: root) }
-        var other = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        var other = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
         let real = try other.copy(to: root.appendingPathComponent("real")).folder
         let link = root.appendingPathComponent("link")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
@@ -623,7 +656,7 @@ import Testing
     /// A library that is still open keeps nothing of itself any more once it was forgotten.
     @Test func keepsNothingOfALibraryThatWasForgotten() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        var here = try remembering(cutOff.libraryThatHasNotHeardOfThePhone(versions: false))
+        var here = try remembering(cutOff.libraryThatHasNotHeardOfThePhone(.files))
         try Library.forget(here.folder, keptIn: install)
         try here.library.bringUpToDate()
         #expect(try FileManager.default.contentsOfDirectory(atPath: install.path) == [])

@@ -8,22 +8,63 @@ extension Library {
     @discardableResult
     public mutating func bringUpToDate() throws -> UpToDateReport {
         try whereItIsThere {
-            do {
-                return try readAndBringUpToDate()
-            } catch LibraryError.concurrentChange {
-                // Nobody did anything wrong, and the next look finds both changes (RECORDS-45.1).
-                return try readAndBringUpToDate()
+            try startingOver {
+                try checkFiles()
+                // The logs first: a change that is written meanwhile is then in neither, or in the tag files alone.
+                let logs = try DeviceLogs(in: self)
+                let snapshot = try PhotoFolders(in: self)
+                var files = KnownFiles(snapshot.files)
+                return try bringUpToDate(logs: logs, folders: snapshot, files: &files).report
             }
         }
     }
 
-    private mutating func readAndBringUpToDate() throws -> UpToDateReport {
-        try checkFiles()
-        // The logs first: a change that is written meanwhile is then in neither, or in the tag files alone.
-        let logs = try DeviceLogs(in: self)
-        let snapshot = try PhotoFolders(in: self)
-        var files = KnownFiles(snapshot.files)
-        return try bringUpToDate(logs: logs, folders: snapshot, files: &files).report
+    /// Does the same, and gives the photo list with the records as they are then, also of a photo whose record is not
+    /// known. It is that of a refresh, but it reads no photo and is not kept: of a new photo it says only which record it
+    /// has, and of several videos that are one item, any can be the main file.
+    ///
+    /// Throws `LibraryError.foundNoPhotos`, and writes nothing, where no photo of the last list is at its place.
+    package mutating func bringUpToDateWithList() throws -> RefreshReport {
+        try whereItIsThere {
+            // Those that the first look found, where it starts over.
+            var records: StoredPhotoList?
+            return try startingOver {
+                let (last, _, ownData) = lastPhotoLists(try photoListData())
+                let own = ownData.flatMap { try? StoredPhotoList(data: $0) }
+                try checkFiles()
+                let logs = try DeviceLogs(in: self)
+                let folders = try PhotoFolders(in: self)
+                if let photos = last?.folders.filter({ !$0.items.isEmpty }), !photos.isEmpty,
+                    !photos.contains(where: { folder in
+                        folder.items.contains { folders.files[folder.path]?[$0.main] != nil }
+                    })
+                {
+                    throw LibraryError.foundNoPhotos
+                }
+                // What the last refresh knows to carry nothing is not opened again.
+                var files = KnownFiles(folders.files, last: last, thumbnails: try Thumbnails(in: self))
+                var report = try bringUpToDate(
+                    logs: logs, folders: folders, files: &files, after: last, and: own, records: &records
+                ).report
+                let tags = folders.folders.mapValues(\.tags)
+                report.takeTags(from: tags)
+                // The settings of another device can come meanwhile, and before its tag files.
+                restrictOlderNames(in: tags, of: try logs.current(in: self).since(logs))
+                let list = listWithoutReading(
+                    files, reported: report.notMoved, in: folders, after: records ?? last, and: own)
+                return RefreshReport(list: PhotoList(list), upToDate: report)
+            }
+        }
+    }
+
+    /// Runs `body`, and once more where another program changes a record meanwhile (RECORDS-45.1). Nobody did anything wrong,
+    /// and the next look finds both changes.
+    private func startingOver<Value>(_ body: () throws -> Value) throws -> Value {
+        do {
+            return try body()
+        } catch LibraryError.concurrentChange {
+            return try body()
+        }
     }
 
     /// Reads the tag list and the settings before an update writes anything: one that the drive cannot fetch stops all
@@ -46,6 +87,8 @@ extension Library {
         // None of these steps appends to a log or assigns a new time.
         var report = UpToDateReport(unreadable: logs.unreadable + snapshot.unreadable)
         let settings = try mergeSettings(logs, report: &report)
+        // What a log restricts is hidden from here on, also in the first records, and where the update stops.
+        rules = settings.merged.rules
         let tagLists = try mergeTagList(report: &report)
         for folder in snapshot.ordered {
             folder.versions = try takeVersions(of: TagFile.path(in: folder.path), report: &report) { object in
@@ -55,7 +98,8 @@ extension Library {
         var records = UpToDateRecords(snapshot, logs.lines)
         report.notMoved = records.withoutFile
         var changes = records.changesOfAll()
-        records.readFirstRecords(in: self, tagList: tagLists.merged, files: &files, into: &changes)
+        records.readFirstRecords(
+            in: self, ended: settings.merged.ended(by: logs), tagList: tagLists.merged, files: &files, into: &changes)
         let isLeft: Bool
         do {
             isLeft = try changesMade.hasTwice(changes, in: snapshot) || !fetchTagFiles(for: changes, in: snapshot)
@@ -64,8 +108,6 @@ extension Library {
             let changesSettings = settings.merged.isChanged || last.isChanged
             let changesTagList = !tagLists.merged.isWritten(as: tagLists.file)
             let own = (changesSettings ? [Self.settingsFile] : []) + (changesTagList ? [Self.tagListFile] : [])
-            // What a log restricts is hidden here also where the settings cannot get it now.
-            rules = settings.merged.rules
             if try fetch(own) { throw LibraryError.concurrentChange(file: own[0]) }
 
             // What is restricted is in the settings before the tag list or a record has it, and what no longer is stays

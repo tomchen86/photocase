@@ -295,7 +295,7 @@ import Testing
 
     // MARK: - A bare name
 
-    @Test func RECORDS_31_1_recordsTheFullPathOfTheOneTagThatHasABareName() throws {
+    @Test func RECORDS_31_2_recordsTheFullPathOfTheOneTagThatHasABareName() throws {
         try folder.fixture("tagged.jpg", to: "收藏/IMG_0001.jpg")
         var library = try library(tags: ["場景|海邊", "角色|原神|雷電將軍"])
 
@@ -304,14 +304,14 @@ import Testing
         #expect(try library.values(of: "收藏/IMG_0001.jpg")?.tags == ["角色|原神|雷電將軍", "場景|海邊"])
     }
 
-    @Test func RECORDS_31_1_findsTheTagHoweverTheBareNameIsWritten() throws {
+    @Test func RECORDS_31_2_findsTheTagHoweverTheBareNameIsWritten() throws {
         let record = try firstRecord(
             fromXMP: exiftoolXMP(Carried(subjects: ["ｃｏｓｐｌａｙ"])), tags: ["類型|Cosplay"])
 
         #expect(record?.values.tags == ["類型|Cosplay"])
     }
 
-    @Test func RECORDS_31_1_keepsABareNameThatTwoTagsHave() throws {
+    @Test func RECORDS_31_2_keepsABareNameThatTwoTagsHave() throws {
         let record = try firstRecord(
             fromXMP: exiftoolXMP(Carried(subjects: ["海邊", "夜景"])),
             tags: ["場景|海邊", "主題|海邊", "場景|夜景"])
@@ -319,7 +319,19 @@ import Testing
         #expect(record?.values.tags == ["海邊", "場景|夜景"])
     }
 
-    @Test func RECORDS_31_1_keepsABareNameThatNoTagHas() throws {
+    /// The photo is private whichever of the two it has. By its bare name it would show.
+    @Test func RECORDS_31_2_takesTheFirstOfTwoTagsThatAreBothRestricted() throws {
+        try folder.photo("收藏/IMG_0002.CR2", bytes: 2000)
+        try folder.write(exiftoolXMP(Carried(subjects: ["海邊", "夜景"])), to: "收藏/IMG_0002.xmp")
+        var library = try library(tags: ["場景|海邊", "主題|海邊", "場景|夜景"])
+        try library.restrict(["場景", "主題|海邊"], at: at("09:00"))
+
+        try library.bringUpToDate()
+
+        #expect(try library.record(of: "收藏/IMG_0002.CR2")?.values.tags == ["場景|海邊", "場景|夜景"])
+    }
+
+    @Test func RECORDS_31_2_keepsABareNameThatNoTagHas() throws {
         let record = try firstRecord(
             fromXMP: exiftoolXMP(Carried(subjects: ["海邊", "夜景", "山"])),
             tags: ["場景|山"], categories: ["海邊"])
@@ -327,13 +339,55 @@ import Testing
         #expect(record?.values.tags == ["海邊", "夜景", "場景|山"])
     }
 
-    @Test func RECORDS_31_1_findsATagOutsideEveryCategory() throws {
+    @Test(arguments: [["場景|山"], []] as [[TagPath]])
+    func RECORDS_31_2_findsARestrictedTagThatTheTagListLacks(tags: [TagPath]) throws {
+        try folder.photo("收藏/IMG_0002.CR2", bytes: 2000)
+        try folder.write(exiftoolXMP(Carried(subjects: ["限制級", "夜景"])), to: "收藏/IMG_0002.xmp")
+        var library = try library(tags: tags)
+        try library.restrict(["分級|限制級"], at: at("09:00"))
+
+        try library.bringUpToDate()
+
+        #expect(try library.record(of: "收藏/IMG_0002.CR2")?.values.tags == ["分級|限制級", "夜景"])
+    }
+
+    /// The library that brings itself up to date can have been opened before the other device restricted the tag.
+    @Test(arguments: [false, true])
+    func RECORDS_31_2_takesTheTagThatAnotherDeviceHasJustRestricted(isOpenedAfter: Bool) throws {
+        try folder.photo("收藏/IMG_0002.CR2", bytes: 2000)
+        try folder.write(exiftoolXMP(Carried(subjects: ["限制級"])), to: "收藏/IMG_0002.xmp")
+        var library = try folder.library(as: macBook)
+        var other = try folder.library(as: iPhone)
+        try other.restrict(["分級|限制級"], at: at("09:00"))
+        if isOpenedAfter { library = try folder.library(as: macBook) }
+
+        try library.bringUpToDate()
+
+        #expect(try library.record(of: "收藏/IMG_0002.CR2")?.values.tags == ["分級|限制級"])
+    }
+
+    /// A renamed tag stays restricted by its old name too. Recorded without a category, the photo would show.
+    @Test func RECORDS_31_2_findsTheNewerNameOfARestrictedTag() throws {
+        var library = try library(tags: ["分級|限制級"])
+        try library.restrict(["分級|限制級"], at: at("09:00"))
+        try library.editTagList(at: at("09:10")) { try $0.rename("分級", to: "Rating") }
+        try folder.remove("_photocase/tag-list.json")
+        try folder.photo("收藏/IMG_0002.CR2", bytes: 2000)
+        try folder.write(exiftoolXMP(Carried(subjects: ["限制級"])), to: "收藏/IMG_0002.xmp")
+        library = try folder.library()
+
+        try library.bringUpToDate()
+
+        #expect(try library.record(of: "收藏/IMG_0002.CR2")?.values.tags == ["Rating|限制級"])
+    }
+
+    @Test func RECORDS_31_2_findsATagOutsideEveryCategory() throws {
         let record = try firstRecord(fromXMP: exiftoolXMP(Carried(subjects: ["cosplay"])), tags: ["Cosplay"])
 
         #expect(record?.values.tags == ["Cosplay"])
     }
 
-    @Test func RECORDS_31_1_recordsAPathOfTwoNamesAsItWasRead() throws {
+    @Test func RECORDS_31_2_recordsAPathOfTwoNamesAsItWasRead() throws {
         let record = try firstRecord(
             fromXMP: exiftoolXMP(Carried(hierarchical: ["場景|海邊"], subjects: ["夜景"])),
             tags: ["主題|場景|海邊", "場景|夜景"])

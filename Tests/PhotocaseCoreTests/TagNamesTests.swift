@@ -74,6 +74,24 @@ import Testing
         #expect(library.rules.restrictedTags == ["其他|日記", "私人|日記"])
     }
 
+    /// 私人|札記 has another name, and none that stays restricted as far as the device knows that takes 私人 off. So its line says
+    /// nothing of that tag, and what the iPhone restricted before, which this device had not heard of, stays.
+    @Test func aTagWithoutAnotherRestrictedNameIsNotTakenOffWithItsCategory() throws {
+        _ = try library(restricted: ["私人"], mac: [renamed("私人|日記", to: "私人|札記", at: "08:00:00.000")])
+        let install = folder.appendingPathExtension("install")
+        defer { try? FileManager.default.removeItem(at: install) }
+        var library = try Library.open(folder, as: Device.ofInstall(keptIn: install, name: "iPad"))
+        var rules = library.rules
+        rules.restrictedTags = []
+        try library.save(rules, at: JSONValue.string("2026-12-20T10:00:00.000Z").date())
+        #expect(try library.loggedChanges().last?.restrictedTags?.removed == ["私人"])
+
+        library = try self.library(phone: [restrictions(added: ["私人|札記"], at: "09:30:00.000")])
+        try library.bringUpToDate()
+
+        #expect(library.rules.restrictedTags == ["私人|札記", "私人|日記"])
+    }
+
     /// Neither change is the later one, so the name stays hidden.
     @Test(arguments: [("09:00:00.000", "09:00:00.000"), ("08:00:00.000", "09:00:00.000")])
     func aNameIsNotTakenOffByAChangeOfTheSameTimeAsTheOneThatGaveIt(first: String, second: String) throws {

@@ -16,6 +16,10 @@ public struct Library: Sendable {
     private(set) var remembered: RememberedFiles?
     let changesMade = ChangesMade()
     let filesHad = FilesHad()
+    /// Whether settings that this library was opened without are made only where a person saves them, and not from the
+    /// logs, as LIBRARY-23.3 has it: made from these alone, they would look like the library's own on every device. Until
+    /// then, `rules` alone has what the logs restrict.
+    package var makesNoSettings = false
 
     /// The name of the folder with a library's own files.
     static let ownFolder = "_photocase"
@@ -55,17 +59,27 @@ public struct Library: Sendable {
             try library.checkIsThere()
             library.remembered = RememberedFiles(of: folder, keptIn: install)
         }
-        // In this order, what is restricted is never older than the names, also while somebody renames a tag.
-        library.tagList = try library.readTagList()
-        library.rules = try Settings(in: library).rules
+        try library.readAgain()
         return library
     }
 
+    /// Takes the tag list and the rules as the files hold them now: where the library has no settings and makes none, with
+    /// what the logs restrict.
+    package mutating func readAgain() throws {
+        // In this order, what is restricted is never older than the names, also while somebody renames a tag.
+        tagList = try readTagList()
+        var settings = try Settings(in: self)
+        if settings.areInMemoryOnly { settings.apply(try DeviceLogs(in: self)) }
+        rules = settings.rules
+    }
+
+    /// Which of the settings and the tag list this library has not had, when it was opened or since, by their paths. All
+    /// copies of this value have the same answer.
+    package var filesNotHad: [String] { FilesHad.all.filter { !filesHad.has($0) } }
+
     /// Creates a library in a folder from a template.
     public static func create(in folder: URL, from template: Template) throws -> Library {
-        guard !exists(settingsFile, in: folder), !exists(tagListFile, in: folder) else {
-            throw LibraryError.alreadyALibrary
-        }
+        guard !isLibrary(folder) else { throw LibraryError.alreadyALibrary }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let library = Library(folder: folder, rules: template.rules, tagList: template.tagList.forTemplate)
         var settings = JSONObject()
@@ -80,7 +94,15 @@ public struct Library: Sendable {
     /// which the two differ. This library then has the rules that the settings hold. Where a device changes the
     /// restricted tags, the change goes to its log first, with `time` as the time of the change (LIBRARY-22.3).
     public mutating func save(_ rules: OrganizingRules, at time: Date = Date()) throws {
-        let old = self.rules
+        try save(rules, changedFrom: self.rules, at: time)
+    }
+
+    /// Does the same with the rules in which `rules` differ from `old`, whatever this library has. Settings that the library
+    /// was opened without (`makesNoSettings`) are made also where nothing differs, with the restricted tags of `old`, those
+    /// that this library knows by now, and the times that the logs have of them (LIBRARY-38.1).
+    package mutating func save(_ rules: OrganizingRules, changedFrom old: OrganizingRules, at time: Date = Date())
+        throws
+    {
         try save(rules, at: time) { _ in old }
     }
 
@@ -91,6 +113,10 @@ public struct Library: Sendable {
         try changing(Self.settingsFile) {
             var settings = try Settings(in: self)
             let old = try old(settings)
+            if settings.areInMemoryOnly {
+                let restricted = (settings.restrictedTags + old.restrictedTags).distinct
+                settings.restrict(restricted, after: try DeviceLogs(in: self))
+            }
             try settings.change(from: old, to: rules)
             var added = rules.restrictedTags.distinct.without(old.restrictedTags)
             let removed = old.restrictedTags.distinct.without(rules.restrictedTags)
@@ -109,7 +135,7 @@ public struct Library: Sendable {
             return ((line, settings), settings.isChanged)
         } write: { line, settings in
             try log(line)
-            try write(settings)
+            try write(settings, isAsked: true)
         }
     }
 
@@ -254,7 +280,14 @@ public struct Library: Sendable {
             } else {
                 try addRestrictedTagsOfSettings()
             }
-            try write(applied, over: file)
+            do {
+                try write(applied, over: file)
+            } catch {
+                // Of the restricted tags in the settings, those that the template lacks are ones that this library did not
+                // know. It still does not, so that the template takes none of them off when it is applied once more.
+                if replacingRules { rules.restrictedTags = template.rules.restrictedTags }
+                throw error
+            }
         }
     }
 
@@ -267,6 +300,37 @@ public struct Library: Sendable {
     /// Whether a name can be a template's file name.
     private static func isTemplateName(_ name: String) -> Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !name.hasPrefix(".") && !name.contains("/")
+    }
+
+    /// Whether a folder has settings or a tag list.
+    package static func isLibrary(_ folder: URL) -> Bool {
+        exists(settingsFile, in: folder) || exists(tagListFile, in: folder)
+    }
+
+    /// Whether a folder holds something that only a library has: a folder for the library's own files, or, at any
+    /// depth but in no package, a tag file.
+    package static func hasPartOfALibrary(_ folder: URL) -> Bool {
+        if exists(ownFolder, in: folder) { return true }
+        guard
+            let files = FileManager.default.enumerator(
+                at: folder, includingPropertiesForKeys: [.isPackageKey], options: .skipsHiddenFiles)
+        else { return false }
+        for case let file as URL in files {
+            if file.lastPathComponent == TagFile.name { return true }
+            if file.hasDirectoryPath, Package.isPackage(file) { files.skipDescendants() }
+        }
+        return false
+    }
+
+    /// Whether a path in a library is its folder for its own files, or in there.
+    package static func isOwnFile(_ path: String) -> Bool {
+        path.split(separator: "/").first.map(isOwnFolder) ?? false
+    }
+
+    /// The folder whose tag file a path in a library is, or nil for another file.
+    package static func folder(ofTagFile path: String) -> String? {
+        let file = PhotoPath(path)
+        return file.filename == TagFile.name ? file.folder : nil
     }
 
     private static func exists(_ file: String, in folder: URL) -> Bool {

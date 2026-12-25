@@ -162,25 +162,10 @@ struct Thumbnails: Sendable {
         }
         for name in unneeded { try? FileManager.default.removeItem(at: file(name)) }
     }
-
-    /// Removes the other versions that a cloud drive keeps of these thumbnails. Asking is slow for tens of thousands
-    /// of files one after another.
-    func removeOtherVersions(of mains: Set<String>) async {
-        let kept = Array(names.intersection(mains))
-        await withTaskGroup(of: Void.self) { group in
-            for start in stride(from: 0, to: kept.count, by: 500) {
-                group.addTask {
-                    for name in kept[start..<min(start + 500, kept.count)] {
-                        library.cloudDrive.removeOtherVersions(of: file(name))
-                    }
-                }
-            }
-        }
-    }
 }
 
 extension CloudDrive {
-    /// Removes the other versions of a file of the cache. Nothing in them is worth taking, and what cannot be removed
+    /// Removes the other versions of the photo list. Nothing in them is worth taking, and what cannot be removed
     /// now, a later refresh removes.
     func removeOtherVersions(of file: URL) {
         guard let versions = try? otherVersions(of: file), !versions.isEmpty else { return }

@@ -5,6 +5,9 @@ extension Library {
     /// as its record holds them at that moment, empty where it has no record, and changes them: more than once where a
     /// tag file turns out to hold something else than this device remembers. Returns the change as the log holds it, or
     /// nil when no record changed.
+    ///
+    /// Where a photo gets a tag that only a log restricts, the settings restrict it first (LIBRARY-26.2). The rules of this
+    /// library value have it once it is brought up to date.
     @discardableResult
     public func change(
         _ photos: [PhotoPath],
@@ -60,14 +63,14 @@ extension Library {
         let tags = changes.tags
         let undo: LoggedChange?
         if logs.canRestrict(tags) {
-            let names = TagNames(logs)
-            let replaced = entries.flatMap(\.after.tags).distinct
-                .map { (tag: $0, by: names.replacements(of: $0, since: original.time)) }
             undo = try logAndRestrict(
                 entries, tagChanges: tagChanges.distinct, undoing: id, at: time, before: tags, after: logs
-            ) { _, _, restricted in
+            ) { _, logs, restricted in
                 // The tags in whose place the undone change, or a later one, had put a restricted one (LIBRARY-25.1).
-                replaced.filter { $0.by.contains(where: restricted.covers) }.map(\.tag)
+                let names = TagNames(logs)
+                return entries.flatMap(\.after.tags).distinct.filter {
+                    names.replacements(of: $0, since: original.time).contains(where: restricted.covers)
+                }
             }
         } else {
             undo = try log(line(entries, undoing: id, at: time))
