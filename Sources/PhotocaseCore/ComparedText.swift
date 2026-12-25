@@ -2,16 +2,16 @@ import Foundation
 import Synchronization
 
 /// A text that is compared as the names of tags are (TAGS-5.1), to look for it in others or for others in it.
-struct ComparedText: Sendable {
+package struct ComparedText: Sendable {
     /// The scalars of the key of each character. The first of each character has `start` added.
     private let scalars: [UInt32]
 
-    init(_ text: String) {
+    package init(_ text: String) {
         scalars = Self.keys.withLock { $0.scalars(of: text) }
     }
 
     /// Whether this is the same name as one or more characters of another text that follow each other.
-    func isIn(_ other: ComparedText) -> Bool {
+    package func isIn(_ other: ComparedText) -> Bool {
         let others = other.scalars
         let count = scalars.count
         guard count > 0, count <= others.count else { return false }

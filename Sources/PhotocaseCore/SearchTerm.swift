@@ -17,11 +17,16 @@ struct SearchTerm {
     private(set) var problem: SearchProblem?
     /// The term as a description of the expression has it.
     private(set) var words: String
+    /// The term without quotes.
+    let text: String
+    /// Whether it is neither a condition nor a date.
+    let isWord: Bool
 
     init(_ typed: String) {
         words = typed
-        let text = typed.unquoted
+        text = typed.unquoted
         let sign = typed.first?.halfWidthSign
+        isWord = sign != "#" && sign != "@"
         let condition = sign == "#" ? Condition(typed) : nil
         let example = condition?.example ?? (sign == "@" ? "@2025、@2025/3、@2025/3/14 或 @2025/1-2025/3" : nil)
         func report(_ what: String, isUnfinished: Bool) -> SearchProblem {
