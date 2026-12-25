@@ -32,9 +32,7 @@ import Testing
 
     /// Lets nothing be written into the folder of the tag file of `旅行`, or into another one.
     private func setWritable(_ isWritable: Bool, _ path: String = "旅行") throws {
-        try FileManager.default.setAttributes(
-            [.posixPermissions: isWritable ? 0o755 : 0o555],
-            ofItemAtPath: folder.url.appendingPathComponent(path).path)
+        try folder.setWritable(path, isWritable)
     }
 
     // MARK: - Records that are not known

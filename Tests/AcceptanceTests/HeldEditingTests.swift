@@ -122,12 +122,17 @@ extension HeldLibraryTests {
             #expect(log.screens.allSatisfy { $0.notice == nil })
         }
 
-        /// The drive answers nothing, so the save neither ends nor fails.
+        /// The drive answers nothing when the change is tried again, so that neither ends nor fails.
         @Test func EDITING_12_1_asksWhereASaveDoesNotEnd() async throws {
-            try folder.image("a.png")
+            try folder.image("旅行/a.png")
             try folder.makeLibrary()
-            try await open("a.png")
-            try await app.hold(duringTheUpdate) { app.model.rate(4) }
+            try await open("旅行/a.png")
+            try folder.setWritable("旅行", false)
+            defer { try? folder.setWritable("旅行", true) }
+            app.model.rate(4)
+            #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
+            try folder.setWritable("旅行", true)
+            try await app.hold(duringTheUpdate) { app.model.tryAgain() }
 
             app.model.quit()
 
