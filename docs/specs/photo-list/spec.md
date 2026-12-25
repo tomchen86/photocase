@@ -18,6 +18,8 @@ The system supports a format when it opens files of that format. The answer is t
 
 The cache is the folder `_photocase/cache`. A file is unchanged when it has the size and the modification time, in whole seconds, that it had at the last refresh, or, where the core kept what it knows of a file that was not listed (PHOTOLIST-36.1), at the last one that found it.
 
+The photo list that the core goes by is the one in the cache. Where the last refresh on this device could not replace that one (PHOTOLIST-32.2), it is the one that this refresh gave, until the cache holds another one or its folder is gone.
+
 What the core knows of a file is what refreshes have recorded of it, on whichever device: its facts (PHOTOLIST-2.1 to PHOTOLIST-5.1, and how a video is coded) or that it is damaged, its thumbnail or that none can be made, and that it carries nothing for a first record (RECORDS-28.4). It can know one of these and not another: of a raw that came with its JPEG, it knows only the last. The core knows them for as long as the file is unchanged. Where none can be made because the system cannot decode the codec, that is, like the support of a format, the answer of the device that asks. The core tells it by how the video is coded, without reading the file again.
 
 The core also knows the record that a refresh, this one included, last found for a file, whether the file has changed since or not, for as long as the photo list names the file, or keeps what the core knows of it (PHOTOLIST-36.1). Where the list does not name that file at its path with its size and its modification time, as when another device wrote it while the file was not there, or where there is no list, as while a drive replaces it, the one that the last refresh on this device gave (LIBRARY-36.1) counts for this, and for nothing else, as long as the folder of the cache is there. That record is lost when the core does not find it any more once the library is up to date:
@@ -849,7 +851,7 @@ WHILE a library is watched, the core SHALL refresh it once for changes that foll
 
 ### Requirement: PHOTOLIST-32.2 A cache file that is not downloaded is still there
 
-IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHALL fetch the photo list before it uses it, unless it knows what the list holds (LIBRARY-36.1), SHALL fail the refresh and write nothing where a list that it does not know cannot be fetched, SHALL give the list that it would have written, and leave the one in the cache as it is, where one that it knows cannot be fetched, SHALL NOT make a thumbnail again because it is not downloaded, and SHALL make a missing thumbnail only once its photo is downloaded.
+IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHALL fetch the photo list before it uses it, unless it knows what the list holds (LIBRARY-36.1), SHALL fail the refresh and write nothing where a list that it does not know cannot be fetched, SHALL give the list that it would have written, go by that one from then on (Purpose), and leave the one in the cache and its thumbnails as they are, where one that it knows cannot be fetched, SHALL NOT make a thumbnail again because it is not downloaded, and SHALL make a missing thumbnail only once its photo is downloaded.
 
 #### Scenario: a new device, with everything in the cloud
 
@@ -865,8 +867,13 @@ IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHA
 #### Scenario: a known list that cannot be fetched
 
 - **WHEN** the core knows what the photo list holds, `a.png` and `b.png`, the list is not downloaded, the drive cannot fetch it, `b.png` is deleted, `c.png` is added, and an app opens the library and refreshes it
-- **THEN** the refresh gives `a.png` and `c.png`, each with its thumbnail, and the photo list in the cache is as it was
+- **THEN** the refresh gives `a.png` and `c.png`, each with its thumbnail, so does whoever opens the library on this device after it, and the photo list in the cache is as it was
 - **AND** once the drive can fetch it, a refresh gives the same, and so does whoever opens the library then
+
+#### Scenario: a private photo that only the list knows which could not be written
+
+- **WHEN** the core knows that the photo list holds `大阪/IMG_0004.jpg` without a record, the drive cannot fetch the list, a tag file comes that gives the photo the restricted tag `私人`, the library is refreshed, the tag file is gone again, and the library is refreshed, or opened and refreshed
+- **THEN** the photo's record is not known (PHOTOLIST-37.2), and is not once the drive can fetch the list either, on whichever device
 
 #### Scenario: a missing thumbnail of a photo in the cloud
 

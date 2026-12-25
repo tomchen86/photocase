@@ -1337,7 +1337,7 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 
 ### Requirement: LIBRARY-36.1 A device knows what a file holds that has not changed since
 
-WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in the folder `library-files` there, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and the photo list that its last refresh gave (PHOTOLIST-37.2), SHALL go on without what it cannot keep there, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
+WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in the folder `library-files` there, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and the photo list that its last refresh gave that found an item (PHOTOLIST-32.2, PHOTOLIST-37.2), SHALL go on without what it cannot keep there, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
 
 #### Scenario: a phone without a network
 
