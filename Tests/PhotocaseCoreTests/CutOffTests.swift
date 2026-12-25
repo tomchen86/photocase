@@ -13,6 +13,8 @@ import Testing
     enum Work: CaseIterable { case update, rating, savedTagList, undo, rules, template }
 
     private static let (settings, tagList, log) = (Library.settingsFile, Library.tagListFile, "a log")
+    /// The core asks for its versions once an update has written what becomes private, and before the tag files.
+    static let template = "templates/旅行.json"
 
     /// The files that each of these writes. An update writes the settings twice.
     private static func written(by work: Work, versions: Bool) -> Set<String> {
@@ -48,7 +50,7 @@ import Testing
             var stopped = try start.copy(to: root.appendingPathComponent("stopped"))
             let run = try Self.start(work, in: stopped.library)
             #expect(throws: (any Error).self, "\(file)") {
-                try stopped.lock(file, once: isLast ? "京都/_photocase.json" : nil) { try run(&stopped.library) }
+                try stopped.lock(file, once: isLast ? Self.template : nil) { try run(&stopped.library) }
             }
             let (look, there) = (try Look(stopped.files), try stopped.open())
             #expect(there.rules.restrictedTags == look.restrictedTags, "\(file)")
@@ -64,7 +66,7 @@ import Testing
     }
 
     /// Makes the change that a person makes in this library, for a run that can be cut off and made again.
-    private static func start(_ work: Work, in library: Library) throws -> (inout Library) throws -> Void {
+    static func start(_ work: Work, in library: Library) throws -> (inout Library) throws -> Void {
         let photos: [PhotoPath] = ["旅行/1.jpg", "旅行/2.jpg", "京都/3.jpg", "京都/4.jpg"]
         var (tagList, rules) = (library.tagList, library.rules)
         switch work {
@@ -93,7 +95,7 @@ import Testing
 
     /// The MacBook's library. On the iPhone, which knew of no restricted tag, each private tag got another name, and one of
     /// them was taken off. Its log has come, and nobody has brought the library up to date since.
-    private func libraryThatHasNotHeardOfThePhone(versions: Bool) throws -> DeviceFolder {
+    func libraryThatHasNotHeardOfThePhone(versions: Bool) throws -> DeviceFolder {
         var mac = try DeviceFolder(
             root.appendingPathComponent("mac"), DeviceFolder.mac,
             photos: ["旅行/1.jpg", "旅行/2.jpg", "京都/3.jpg", "京都/4.jpg"])
@@ -120,6 +122,7 @@ import Testing
         try phone.save(at: 130) { try $0.merge("朋友|阿明", into: "工作|專案") }
         try phone.restrict(["工作"], at: 140)
 
+        try mac.library.saveAsTemplate(named: "旅行")
         try mac.replace(DeviceFolder.phone.log, with: try phone.contents(DeviceFolder.phone.log))
         if versions {
             for file in [Self.settings, Self.tagList, "旅行/_photocase.json", "京都/_photocase.json"] {
@@ -138,11 +141,12 @@ extension Device {
 /// A time on 2026-12-20, in minutes after 06:00 UTC.
 func at(_ minutes: Double) -> Date { Date(timeIntervalSince1970: 1_797_746_400 + minutes * 60) }
 
-/// A drive that keeps other versions of files, by the last two parts of their paths. `asked` hears of each file before the
-/// core gets its versions.
+/// A drive that keeps other versions of files, and has thrown some out, by the last two parts of their paths. `asked` hears
+/// of each file before the core gets its versions.
 final class KeptVersions: CloudDrive {
     fileprivate let versions: Mutex<[String: [FileVersion]]>
     fileprivate let asked = Mutex<@Sendable (String) -> Void>({ _ in })
+    private let away = Mutex<Set<String>>([])
 
     init(_ versions: [String: [FileVersion]] = [:]) { self.versions = Mutex(versions) }
 
@@ -150,8 +154,12 @@ final class KeptVersions: CloudDrive {
         versions.withLock { $0[file, default: []].append(FileVersion(id: UUID().uuidString, contents: contents)) }
     }
 
+    func versions(of file: String) -> Int { versions.withLock { $0[file]?.count ?? 0 } }
+
+    func throwOut(_ files: [String]) { away.withLock { $0 = Set(files.map { name(URL(fileURLWithPath: "/" + $0)) }) } }
+
     private func name(_ file: URL) -> String { file.pathComponents.suffix(2).joined(separator: "/") }
-    func isDownloaded(_ file: URL) -> Bool { true }
+    func isDownloaded(_ file: URL) -> Bool { !away.withLock { $0.contains(name(file)) } }
     func otherVersions(of file: URL) -> [FileVersion] {
         asked.withLock { $0 }(name(file))
         return versions.withLock { $0[name(file)] ?? [] }
@@ -169,6 +177,8 @@ struct DeviceFolder {
     let folder: URL
     let device: Device
     let drive: KeptVersions
+    /// Where the device remembers what the library's own files held.
+    var install: URL?
     var library: Library
 
     init(_ folder: URL, _ device: Device, photos: [PhotoPath]) throws {
@@ -194,7 +204,7 @@ struct DeviceFolder {
         try DeviceFolder(copyOf: self, at: folder, device ?? self.device)
     }
 
-    func open() throws -> Library { try Library.open(folder, as: device, cloudDrive: drive) }
+    func open() throws -> Library { try Library.open(folder, as: device, cloudDrive: drive, keptIn: install) }
 
     mutating func save(at minutes: Double, _ edit: (inout TagList) throws -> Void) throws {
         var tagList = library.tagList
@@ -210,10 +220,11 @@ struct DeviceFolder {
 
     func contents(_ file: String) throws -> Data { try Data(contentsOf: folder.appendingPathComponent(file)) }
 
-    func replace(_ file: String, with contents: Data) throws {
+    func replace(_ file: String, with contents: Data, at time: Date = Date()) throws {
         let url = folder.appendingPathComponent(file)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try contents.write(to: url, options: .atomic)
+        try FileManager.default.setAttributes([.modificationDate: time], ofItemAtPath: url.path)
     }
 
     /// The library's files but for its cache, by their paths.

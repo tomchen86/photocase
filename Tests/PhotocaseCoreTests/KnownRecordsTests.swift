@@ -25,10 +25,12 @@ import Testing
     }
 
     /// The photo list of a refresh. The next one, for which nothing has changed, makes the same. `unlisted` is a folder that
-    /// lists nothing for now.
+    /// lists nothing for now, and `own` the list that the last refresh on this device gave, where another device has
+    /// written `last` since.
     func list(
         _ files: [PhotoPath: FileStamp], _ records: [PhotoPath: StoredRecord], reported: [RecordWithoutFile] = [],
-        isRestricted: Bool = true, unlisted: String? = nil, after last: StoredPhotoList? = nil
+        isRestricted: Bool = true, unlisted: String? = nil, after last: StoredPhotoList? = nil,
+        and own: StoredPhotoList? = nil
     ) -> StoredPhotoList {
         let listing = Dictionary(grouping: files, by: \.key.folder).mapValues { files in
             Dictionary(uniqueKeysWithValues: files.map { ($0.key.filename, $0.value) })
@@ -36,15 +38,14 @@ import Testing
         var tags = listing.mapValues { _ in TagFile() }
         for (place, record) in records { tags[place.folder, default: TagFile()][place.filename] = record }
         let items = listing.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
-        func next(_ last: StoredPhotoList?) -> StoredPhotoList {
+        func next(_ last: StoredPhotoList?, _ own: StoredPhotoList? = nil) -> StoredPhotoList {
             StoredPhotoList(
                 items: items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) },
                 files: KnownFiles(listing, last: last, thumbnails: thumbnails),
                 records: RecordsNow(tags: tags, reported: reported, restricted: isRestricted ? [secret] : []),
-                after: last,
-                isUnlisted: { $0 == unlisted }, mayGetRecord: { _ in false })
+                after: last, and: own, isUnlisted: { $0 == unlisted }, mayGetRecord: { _ in false })
         }
-        let list = next(last)
+        let list = next(last, own)
         #expect(next(list) == list)
         return list
     }
@@ -186,6 +187,51 @@ import Testing
             ["乙/c.jpg": old], [waiting: record([secret])], reported: reported, unlisted: "甲",
             after: list([place: old, waiting: old], records))
         #expect(unknown(list([place: old, "乙/c.jpg": old], records, reported: reported, after: away)).isEmpty)
+    }
+
+    // MARK: - What only the list of this device's last refresh knows
+
+    /// Another device wrote the list while it did not have `甲/a.jpg`, or there is no list for a moment.
+    @Test func remembersWhatTheOtherListDoesNotName() {
+        let (place, other): (PhotoPath, PhotoPath) = ("甲/a.jpg", "乙/b.jpg")
+        let own = list([place: old], [place: record([secret])])
+        let files = [place: old, other: new]
+        for last in [list([other: new], [:]), list([place: new, other: new], [:]), nil] {
+            #expect(unknown(list(files, [:], after: last, and: own)) == [place.path])
+            #expect(unknown(list(files, [place: record([secret])], after: last, and: own)).isEmpty)
+            // The folder of the photo can list nothing meanwhile.
+            let away = list([other: new], [:], unlisted: "甲", after: last, and: own)
+            #expect(unknown(list(files, [:], after: away)) == [place.path])
+        }
+        // One that names the photo as it is says what is known of it.
+        #expect(unknown(list(files, [:], after: list(files, [:]), and: own)).isEmpty)
+    }
+
+    /// The other device has listed a photo at its new place already, before the tag file there had come.
+    @Test func looksForAPhotoSinceThisDevicesList() {
+        let own = list(["甲/a.jpg": old], ["甲/a.jpg": record([secret])])
+        let files: [PhotoPath: FileStamp] = ["乙/a.jpg": old]
+        #expect(unknown(list(files, [:], after: list(files, [:]), and: own)) == ["乙/a.jpg"])
+    }
+
+    /// Each list knows one of two photos that are alike, and one record has come.
+    @Test func takesOneRecordForOnePhotoOfBothLists() {
+        let (own, other) = (list(["甲/a.jpg": old], ["甲/a.jpg": record([secret])]), "甲/b.jpg" as PhotoPath)
+        let files: [PhotoPath: FileStamp] = ["乙/c.jpg": old, "乙/d.jpg": old]
+        let last = list([other: old], [other: record([secret])])
+        #expect(unknown(list(files, ["乙/c.jpg": record([secret])], after: last, and: own)) == ["乙/d.jpg"])
+        // Where both know the same one, it is lost once.
+        let lost = [own, own].map { list(["甲/a.jpg": old], [:], after: $0) }
+        #expect(list(["甲/a.jpg": old], [:], after: lost[0], and: lost[1]) == lost[0])
+    }
+
+    /// The tag was restricted when one of the lists was made.
+    @Test(arguments: [false, true]) func remembersWhatWasRestrictedInEitherList(isInOwn: Bool) {
+        let files: [PhotoPath: FileStamp] = ["甲/a.jpg": old]
+        let last = list(["乙/b.jpg": new], [:], isRestricted: !isInOwn)
+        let own = list(files, ["甲/a.jpg": record([secret])], isRestricted: isInOwn)
+        let first = ["甲/a.jpg": record([])] as [PhotoPath: StoredRecord]
+        #expect(unknown(list(files, first, isRestricted: false, after: last, and: own)) == ["甲/a.jpg"])
     }
 
     /// A tag counts that was restricted at a refresh since, or at the one that found the record, though it is not any more.
