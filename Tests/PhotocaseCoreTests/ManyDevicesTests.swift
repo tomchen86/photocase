@@ -532,7 +532,8 @@ private struct LibraryOfDevices {
             // The log that gives the tag, or takes it along, can come after a tag file. In the end it is there.
             let isComing = truth[number].lines.contains { here.lines[$0.key] < $0.value }
             guard let places = after[number]?.keys else {
-                return isComing || canLoseTag(number, record(at: photo.place, on: device))
+                let canLose = canLoseTag(number, record(at: photo.place, on: device))
+                return isComing || canLose || !isSeen(number, on: device)
                     ? nil : "\(now): on \(device), no record has the tag of \(number)"
             }
             // What is in a folder that lists nothing for now, only the photo list knows.
@@ -544,6 +545,14 @@ private struct LibraryOfDevices {
                 }
             return isKnown || isComing || isUnclear(number)
                 ? nil : "\(now): on \(device), nobody is told of the record with the tag of \(number)"
+        }
+    }
+
+    /// Whether this device lists a file that is like a photo. It lists none where the photo is in a folder that lists nothing for
+    /// now. To the core this photo is gone, and so is its record once another photo is at the place (RECORDS-48.1).
+    private func isSeen(_ number: Int, on device: Int) -> Bool {
+        listed(on: device).contains { file in
+            file.place.isNamedAsPhoto && truth[number].stamps.contains { $0.isSame(as: file.stamp) }
         }
     }
 
