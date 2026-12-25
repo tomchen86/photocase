@@ -72,7 +72,7 @@ extension Library {
         // The update did this, but the plan was checked since, and the drive can have brought older settings (LIBRARY-26.2).
         try restrict(before: now.tags(of: items), after: now.logs)
         onStep(.log)
-        try append(line)
+        try log(line)
         onLogged(line.id)
         try mover.move(moved)
         let places = Set(mover.moved.map { FileName.key($0.path) })

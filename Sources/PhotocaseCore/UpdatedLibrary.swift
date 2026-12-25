@@ -89,7 +89,7 @@ struct UpdatedLibrary {
         names = ComparedNames(folders)
         files = KnownFiles(folders.files, last: last, thumbnails: thumbnails, isUnlisted: folders.isUnlisted)
         waiting = try library.bringUpToDate(
-            logs: logs, folders: folders, files: &files, after: last, records: &found
+            logs: logs, folders: folders, files: &files, after: last, and: nil, records: &found
         ).report.notMoved
         lastRecords = found ?? last
         // The settings of another device can come meanwhile, and before its tag files.
@@ -134,7 +134,7 @@ struct UpdatedLibrary {
         let now = RecordsNow(
             tags: folders.folders.mapValues(\.tags), reported: waiting, restricted: restricted, moves: logs.moves)
         let known = KnownRecords(
-            after: lastRecords,
+            after: lastRecords, and: nil,
             items: items.indices.map { MainFile(photo: items[$0].photo(main(of: $0)), files: items[$0].files) },
             files: files, records: now, isUnlisted: folders.isUnlisted)
         return (now, known.filesWithout)

@@ -505,7 +505,7 @@ import Testing
         list.folders[0].items = [.init(main: "a.mp4", others: ["a.m4v"])]
         let index = try #require(list.folders[0].files.firstIndex { $0.name == "a.mp4" })
         list.folders[0].files[index].known = nil
-        try library.write(list)
+        #expect(try library.write(photoList: list.data()))
         #expect(try await refresh().keys.sorted() == ["a.m4v"])
         #expect(try await refresh().keys.sorted() == ["a.m4v"])
     }

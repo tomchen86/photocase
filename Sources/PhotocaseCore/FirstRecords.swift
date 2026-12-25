@@ -1,12 +1,14 @@
 import Foundation
 
 extension UpToDateRecords {
-    /// Adds to `changes` the first record of each photo that has none once they are made. The library still has the
-    /// restricted tags that the logs `ended`.
+    /// Adds to `changes` the first record of each photo that has none once they are made. The library already has the rules
+    /// that this update writes, and in them still the restricted tags that the logs `ended`; `tagList` is the one that it
+    /// writes.
     mutating func readFirstRecords(
-        in library: Library, ended: [TagPath], files: inout KnownFiles, into changes: inout RecordChanges
+        in library: Library, ended: [TagPath], tagList: TagList, files: inout KnownFiles,
+        into changes: inout RecordChanges
     ) {
-        let listed = Dictionary(grouping: library.tagList.tags) { $0.key.last }
+        let listed = Dictionary(grouping: tagList.tags) { $0.key.last }
         // Of those with one name the last counts: one that stays restricted, and the newest name of a tag.
         let tags = library.rules.restrictedTags
         let staying = tags.without(ended)
@@ -29,9 +31,10 @@ extension UpToDateRecords {
 }
 
 extension Library {
-    /// What the first of the `.xmp` files that carries anything holds, or else the photo itself. Check availability
-    /// before even opening a file. One that cannot be read now means wait, unless it is known to carry nothing. So does
-    /// one that is no longer the file that was listed: what it holds would be recorded for another one.
+    /// What the first of the `.xmp` files that carries anything holds, or else the photo itself. The drive fetches an `.xmp`
+    /// file, and never a photo: check whether that is here before even opening it (RECORDS-32.2). One that cannot be read
+    /// now means wait, unless it is known to carry nothing. So does one that is no longer the file that was listed: what it
+    /// holds would be recorded for another one.
     fileprivate func carried(by photo: String, sidecars: [String], in folder: String, files: inout KnownFiles)
         -> RecordValues?
     {
@@ -43,9 +46,11 @@ extension Library {
             let path = PhotoPath(folder: folder, filename: name)
             if files[path]?.known.carriesNothing == true { continue }
             let file = self.folder.appendingPathComponent(path.path)
-            guard cloudDrive.isDownloaded(file), let data = try? Data(contentsOf: file, options: .mappedIfSafe) else {
-                return nil
+            func contents() throws -> Data? {
+                if cloudDrive.isDownloaded(file) { return try Data(contentsOf: file, options: .mappedIfSafe) }
+                return name == photo ? nil : try Coordination.access(file, reading: []) { try Data(contentsOf: $0) }
             }
+            guard let data = try? contents() else { return nil }
             // A container that is broken carries nothing, however often it is read.
             let packet = name == photo ? (try? EmbeddedXMP.packet(in: data)) ?? nil : data
             let values = packet.flatMap(XMPReader.read)

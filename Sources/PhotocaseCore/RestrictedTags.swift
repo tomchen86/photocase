@@ -166,20 +166,30 @@ extension Library {
     }
 
     /// Restricts in the settings what only the logs restrict of `tags`, which records are about to get (LIBRARY-26.2).
-    /// Reads them only where there can be such a tag, and holds them only where there is one: a drive fetches a file for
-    /// whoever is to write it. Calls `willWrite` just before it writes them.
+    /// Reads them only where there can be such a tag. Calls `willWrite` just before it writes them.
     func restrict(before tags: [TagPath], after logs: DeviceLogs, willWrite: () -> Void = {}) throws {
         guard logs.canRestrict(tags) else { return }
-        func changedSettings() throws -> Settings? {
+        try changeSettings({ $0.restrict([], before: tags, after: logs) }, willWrite: willWrite)
+    }
+
+    /// Changes the settings as they are now, and holds them only where that changes something. Returns what they hold then.
+    /// Calls `willWrite` just before it writes them.
+    @discardableResult
+    func changeSettings(_ change: (inout Settings) throws -> Void, willWrite: () -> Void = {}) throws -> Settings {
+        func changed() throws -> Settings {
             var settings = try Settings(in: self)
-            settings.restrict([], before: tags, after: logs)
-            return settings.isChanged ? settings : nil
+            try change(&settings)
+            return settings
         }
-        guard try changedSettings() != nil else { return }
-        try holding(Self.settingsFile) {
-            guard let settings = try changedSettings() else { return }
-            willWrite()
-            try write(.object(settings.object), to: Self.settingsFile)
+        let settings = try changed()
+        guard settings.isChanged else { return settings }
+        return try holding(Self.settingsFile) {
+            let settings = try changed()
+            if settings.isChanged {
+                willWrite()
+                try write(.object(settings.object), to: Self.settingsFile)
+            }
+            return settings
         }
     }
 
@@ -193,7 +203,7 @@ extension Library {
         onStep: (OrganizingStep) -> Void = { _ in },
         didLog: (LoggedChange) -> Void = { _ in }
     ) throws -> LoggedChange? {
-        try holding(Self.settingsFile) {
+        try changing(Self.settingsFile) {
             var logs = try logs.current(in: self)
             var settings = try Settings(in: self)
             let own = own(settings, logs, restrictedTags(in: settings, logs))
@@ -204,15 +214,17 @@ extension Library {
             }
             let line = try line(
                 records, moves: moves, tagChanges: tagChanges, restrictions: change, undoing: undoing, at: time)
-            if let line {
-                onStep(.log)
-                try append(line)
-                logs.append(line)
-                didLog(line)
-            }
+            if let line { logs.append(line) }
             settings.restrict(own, before: tags, after: logs)
             // A saved tag list keeps only the first of the restricted tags with the same names (LIBRARY-17.3).
             if settings.isChanged, undoing == nil { settings.restrict(settings.restrictedTags.distinct, after: logs) }
+            return ((line, settings), settings.isChanged)
+        } write: { line, settings in
+            if let line {
+                onStep(.log)
+                try log(line)
+                didLog(line)
+            }
             if settings.isChanged { onStep(.writeSettings) }
             try write(settings)
             return line

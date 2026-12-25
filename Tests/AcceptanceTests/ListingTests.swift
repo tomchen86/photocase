@@ -180,16 +180,18 @@ import Testing
         #expect(first.item.record == .values(RecordValues(tags: ["分级|限制级"])))
     }
 
-    @Test func ORGANIZE_19_1_restrictsAPhotoWhoseXMPFileIsNotDownloaded() async throws {
+    @Test func ORGANIZE_19_1_restrictsAPhotoWhoseXMPFileTheDriveCannotFetch() async throws {
         try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
         try folder.image("a.png")
         try folder.write(exiftoolXMP(Carried(rating: "2")), to: "a.xmp")
         drive.setNotDownloaded(["a.xmp"])
+        try folder.setReadable("a.xmp", false)
 
         let waiting = try await list(.unfiled)
         #expect(waiting == [ListedItem(photo: "a.png", isRestricted: true, isDownloaded: true)])
 
         drive.setNotDownloaded([])
+        try folder.setReadable("a.xmp", true)
         let items = try await list(.unfiled)
         #expect(items.map(\.isRestricted) == [false])
         #expect(items.first?.details?.preview.file != nil)

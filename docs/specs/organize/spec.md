@@ -16,11 +16,11 @@ A name is taken in a folder when one of these has it there:
 - a record whose file is missing;
 - an item that stands earlier in the plan and gets it.
 
-The restricted tags are those that the library has once it is brought up to date, every other name of such a tag among them (LIBRARY-23.3, LIBRARY-32.1). An item is restricted when the app does not find it while restricted items are hidden (SEARCH-16.1), or when one of its files could be that of a record that waits for its file and has a restricted tag (RECORDS-25.4). The record of an item is not known when a refresh at that moment would say so (PHOTOLIST-6.2), as where the record that the last photo list had is lost (PHOTOLIST-37.2). A dry run, a run, and an undo do not refresh the library, and go by the last photo list all the same.
+The restricted tags are those that the library has once it is brought up to date, every other name of such a tag among them (LIBRARY-23.3, LIBRARY-32.1). An item is restricted when the app does not find it while restricted items are hidden (SEARCH-16.1), or when one of its files could be that of a record that waits for its file and has a restricted tag (RECORDS-25.4). The record of an item is not known when a refresh at that moment would say so (PHOTOLIST-6.3), as where the record that the last photo list had is lost (PHOTOLIST-37.3). A dry run, a run, and an undo do not refresh the library, and go by the last photo list all the same.
 
 A folder misses a file that the last photo list has in it, or in a folder inside it, also one that the list only keeps because the folder listed nothing (PHOTOLIST-36.1), when the file is not there now, the run or the undo has not moved it, and it had not been put elsewhere before the run or the undo began. It had been when it was gone by then, and, of the files with its size and, within two seconds, its modification time, at least as many had appeared at paths that the list does not have as were gone from those that it has: one photo that is elsewhere now does not stand for two. In an undo, a folder also misses a file that the run was to move there, or to a folder inside it, when that is at neither of its two places. A drive can list a folder without what it holds.
 
-A file of the library itself that is not downloaded, and that the drive cannot fetch, is not one that cannot be read: a listing, a dry run, a run, and an undo are then refused (LIBRARY-31.1). They are refused too where the library's folder, its settings, or its tag list is gone (LIBRARY-35.1), a run and an undo also in the middle of their work, which leaves everything as where they are cut off (ORGANIZE-11.1).
+A file of the library itself that is not downloaded, and that the drive cannot fetch, is not one that cannot be read: a listing, a dry run, a run, and an undo are then refused where the core does not know what the file holds, and a run and an undo also where they would change it (LIBRARY-31.2). They are refused too where the library's folder, its settings, or its tag list is gone (LIBRARY-35.1), a run and an undo also in the middle of their work, which leaves everything as where they are cut off (ORGANIZE-11.1).
 
 The app plays a video when the system plays it (PHOTOLIST-11.1) or when its format is `webm`.
 
@@ -82,7 +82,7 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 |---|---|
 | the plan | it is not a JSON object with a list `items` of objects, or it has a field that a plan does not have; it moves or renames an item, and the library's volume cannot rename a file without replacing one, as with exFAT and FAT32, for which the mistake names the formats that can, APFS and Mac OS Extended |
 | an item | it has a field that ORGANIZE-1.1 does not name, or one with a value of another kind than it says, `null` included |
-| `path` | it is missing; no item has this main file, and where the file belongs to an item, the mistake names the main file; the plan names the item twice; the folder's tag file cannot be read; one of the item's files could be that of a record that waits for its file (RECORDS-25.4), whose place the mistake names; the plan gives the item a tag, a title, a description, a rating, or a source while its record is not known (Purpose), or while the main file has no record and the file that its first record would come from is not downloaded (RECORDS-32.1) or cannot be read, unless the core knows that this file carries nothing (`docs/specs/photo-list/spec.md`, Purpose) |
+| `path` | it is missing; no item has this main file, and where the file belongs to an item, the mistake names the main file; the plan names the item twice; the folder's tag file cannot be read; one of the item's files could be that of a record that waits for its file (RECORDS-25.4), whose place the mistake names; the plan gives the item a tag, a title, a description, a rating, or a source while its record is not known (Purpose), or while the main file has no record and the file that its first record would come from is a photo that is not downloaded or an `.xmp` file that the drive cannot fetch (RECORDS-32.2), or cannot be read, unless the core knows that this file carries nothing (`docs/specs/photo-list/spec.md`, Purpose) |
 | `folder` | a name in it is empty, starts with `.`, is `_photocase` in any mix of capital and small letters, or is that of a symbolic link, of a file, or of a package, also one that is not there yet (RECORDS-44.1); its tag file cannot be read; it misses a file (Purpose), and it, or the nearest folder above it where it is not there itself, lists nothing at all, not even a hidden file |
 | `date` | it is not a day of the calendar written as `2026-08-14` |
 | `keywords` | the filename rule needs a date, the plan gives none, and the core does not know it, because the item is pending (PHOTOLIST-22.1) |
@@ -124,7 +124,7 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 - **WHEN** `IMG_0005.jpg`, which carries tags, is not downloaded and has no record, and a plan moves it to `旅行` with the rating 5
 - **THEN** the core refuses the plan and names the `path` of that item
 - **AND** a plan that only moves it is done, and once the photo is downloaded and the library brought up to date, `旅行/IMG_0005.jpg` has these tags
-- **AND** it is the same for a photo that is downloaded and has beside it an `.xmp` file that is not
+- **AND** it is the same for a photo that is downloaded and has beside it an `.xmp` file that is not, and that the drive cannot fetch
 - **AND** a plan with the rating 5 is done for a photo that is not downloaded where the library was refreshed while it was, and it carries nothing
 
 #### Scenario: a value for a photo whose record is lost
@@ -611,7 +611,7 @@ WHEN asked what needs organizing, the core SHALL refresh the library (PHOTOLIST-
 
 ### Requirement: ORGANIZE-16.1 What is said about a listed item
 
-The core SHALL say for each listed item its path, whether it is restricted, and whether its main file is downloaded, and, unless ORGANIZE-19.1 says otherwise, when it was taken and whether the photo or the file says so (PHOTOLIST-4.1), its coordinates and the name of the place (ORGANIZE-20.1), its camera (PHOTOLIST-3.1), what its record holds, that it has none, or that it is not known (PHOTOLIST-6.2), and its preview, or why it has none.
+The core SHALL say for each listed item its path, whether it is restricted, and whether its main file is downloaded, and, unless ORGANIZE-19.1 says otherwise, when it was taken and whether the photo or the file says so (PHOTOLIST-4.1), its coordinates and the name of the place (ORGANIZE-20.1), its camera (PHOTOLIST-3.1), what its record holds, that it has none, or that it is not known (PHOTOLIST-6.3), and its preview, or why it has none.
 
 #### Scenario: a video of a phone, and a picture from a chat
 
@@ -705,11 +705,11 @@ WHERE a library restricts tags, the core SHALL say of a restricted item (Purpose
 - **THEN** its record has that tag, and it is said of the item that it is restricted and downloaded, and nothing else
 - **AND** when it is listed again while it is not downloaded, the drive is not asked for it
 
-#### Scenario: an `.xmp` file that is not downloaded
+#### Scenario: an `.xmp` file that the drive cannot fetch
 
-- **WHEN** a library has a restricted tag, `a.png` is downloaded and has no record, `a.xmp` beside it is not downloaded, and the photo is listed
+- **WHEN** a library has a restricted tag, `a.png` is downloaded and has no record, `a.xmp` beside it is not downloaded, the drive cannot fetch it, and the photo is listed
 - **THEN** it is said that it is restricted and downloaded, and nothing else
-- **AND** once `a.xmp` is downloaded and turns out to carry only a rating, the photo is not restricted, and has a preview
+- **AND** once the drive can fetch `a.xmp`, and it turns out to carry only a rating, the photo is not restricted, and has a preview
 
 #### Scenario: a photo whose record is lost
 
@@ -936,7 +936,7 @@ The tool SHALL offer the commands of the table below, SHALL print what the table
 | `videos [<path>]` | ORGANIZE-23.1 | text |
 | `convert <path>… [--reencode]` | ORGANIZE-24.1; `--reencode` asks for a new picture where one is needed | text |
 
-An item of `list` has `path`, `taken` as `2026-08-14T23:30:05`, `takenFrom`, which is `photo` or `file`, `place`, `coordinates` with `latitude` and `longitude`, `camera`, `record`, `restricted`, `downloaded`, and `preview`, the path of the file, or `noPreview`, the reason as text. A `record` has `tags`, `title`, `description`, `rating`, and `source`, and is `null` where the photo has none. What is not known, as a record can be (PHOTOLIST-6.2), or not there, is left out.
+An item of `list` has `path`, `taken` as `2026-08-14T23:30:05`, `takenFrom`, which is `photo` or `file`, `place`, `coordinates` with `latitude` and `longitude`, `camera`, `record`, `restricted`, `downloaded`, and `preview`, the path of the file, or `noPreview`, the reason as text. A `record` has `tags`, `title`, `description`, `rating`, and `source`, and is `null` where the photo has none. What is not known, as a record can be (PHOTOLIST-6.3), or not there, is left out.
 
 `--restricted` asks for restricted photos (ORGANIZE-19.1). Without it, such an item of `list` has only `path`, `restricted`, and `downloaded`, `show` prints only the first two of it, and no text names anything else that the photo or its record holds. Without it, `undo` refuses where it would take a restricted tag off a photo, names the photo, and changes nothing. `videos` and `convert` treat a restricted video like any other. The tag list and the rules are printed all the same, with the names of restricted tags.
 
@@ -954,7 +954,7 @@ A part is left where `apply` or `undo` left an item, or broke off after it had b
 - **WHEN** a library restricts `分級|限制級`, `a.png` has the tag `分級|限制級|血腥`, which the tag list does not have, the title `秘密`, the description `不要給人看`, and the source `https://example.com/secret`, and `list`, `show a.png`, `apply` with `--dry-run` and a plan that moves the photo to `旅行`, `apply` with the same plan, `history`, `undo`, and `apply` with a plan that gives the photo the title `夜景` are run
 - **THEN** none of them prints a word of what the record holds, `list` prints of `a.png` only `path`, `restricted`, and `downloaded`, `show` only `path` and `restricted`, the dry run names `旅行/a.png`, and all end with 0 but the last, which ends with 2 and names `a.png` and `--restricted`
 - **AND** with `--restricted`, `list` prints every field of `a.png`, `show` prints its record, a dry run of the last plan prints `夜景`, and a run of it is done
-- **AND** where only the tag file said that a photo has the tag, and it is removed after a `refresh`, `show` still prints only `path` and `restricted` (PHOTOLIST-37.2), also with `--restricted`, and `list --restricted` prints no `record` of it
+- **AND** where only the tag file said that a photo has the tag, and it is removed after a `refresh`, `show` still prints only `path` and `restricted` (PHOTOLIST-37.3), also with `--restricted`, and `list --restricted` prints no `record` of it
 - **AND** where that photo is moved to `京都` in Finder instead, `show` says of it there that it is restricted
 
 #### Scenario: an undo that would open a photo

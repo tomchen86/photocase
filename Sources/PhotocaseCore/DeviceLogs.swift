@@ -72,11 +72,20 @@ struct DeviceLogs {
         return times
     }
 
+    /// The log in which a device puts what it changes at a time. The day belongs to the clock, not to the time that a record
+    /// gets.
+    static func file(of device: Device, at time: Date) -> String {
+        "\(directory)/\(device.id)/\(time.timestamp.prefix(10)).jsonl"
+    }
+
+    /// The logs that were read.
+    var files: [String] { Array(sizes.keys) }
+
     /// With a line that this device has just written.
     mutating func append(_ line: LoggedChange) { lines.append(line) }
 
     init(in library: Library) throws {
-        for (id, path, file) in try Self.files(in: library) {
+        for (id, path, file) in try Self.all(in: library) {
             let data = try library.readMetadata(path, at: file)
             sizes[path] = data.count
             // Split bytes first so even a torn UTF-8 character cannot hide the rest of the log.
@@ -97,7 +106,7 @@ struct DeviceLogs {
     /// The logs as they are now: these ones where nothing came to them since they were read.
     func current(in library: Library) throws -> DeviceLogs {
         var now: [String: Int] = [:]
-        for (_, path, file) in try Self.files(in: library) {
+        for (_, path, file) in try Self.all(in: library) {
             now[path] = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize
         }
         return try now == sizes ? self : DeviceLogs(in: library)
@@ -118,7 +127,7 @@ struct DeviceLogs {
     }
 
     /// Every log, in the order of the devices' identifiers and then of the days.
-    private static func files(in library: Library) throws -> [(device: String, path: String, url: URL)] {
+    private static func all(in library: Library) throws -> [(device: String, path: String, url: URL)] {
         let root = try library.metadataURL(directory)
         let manager = FileManager.default
         guard manager.fileExists(atPath: root.path) else { return [] }
@@ -178,19 +187,7 @@ extension Library {
         try DeviceLogs(in: self).lines.sorted { $0.time < $1.time }
     }
 
-    /// Logs a change to this library. Returns nil where there is nothing to log.
-    @discardableResult
-    func log(
-        _ records: [LoggedRecord], moves: [LoggedMove] = [], tagChanges: [LoggedTagChange] = [],
-        restrictions: LoggedRestrictedTags? = nil, undoing: String? = nil, at time: Date
-    ) throws -> LoggedChange? {
-        let line = try line(
-            records, moves: moves, tagChanges: tagChanges, restrictions: restrictions, undoing: undoing, at: time)
-        if let line { try append(line) }
-        return line
-    }
-
-    /// A line for this device's log that is in no log yet. Nil where there is nothing to log.
+    /// The line with which this device logs a change, or nil where that changes nothing.
     func line(
         _ records: [LoggedRecord], moves: [LoggedMove] = [], tagChanges: [LoggedTagChange] = [],
         restrictions: LoggedRestrictedTags? = nil, undoing: String? = nil, at time: Date
@@ -206,10 +203,12 @@ extension Library {
     }
 
     /// The single point at which a user operation is committed. If a subsequent write fails, the next
-    /// replay can finish the operation. The log day belongs to the clock, not a record's adjusted time.
-    func append(_ change: LoggedChange) throws {
-        let day = change.time.timestamp.prefix(10)
-        let path = "\(DeviceLogs.directory)/\(change.device.id)/\(day).jsonl"
+    /// replay can finish the operation.
+    @discardableResult
+    func log(_ change: LoggedChange?) throws -> LoggedChange? {
+        guard let change else { return nil }
+        let path = DeviceLogs.file(of: change.device, at: change.time)
+        try fetch([path])
         try write(to: path) { url in
             let line = Data(change.json.line.utf8)
             if !FileManager.default.fileExists(atPath: url.path) {
@@ -243,6 +242,7 @@ extension Library {
             // Where the power goes while a run moves photos, the line has to be there and not only in the disk's memory.
             if !change.moves.isEmpty { _ = fcntl(handle.fileDescriptor, F_FULLFSYNC) }
         }
+        return change
     }
 }
 

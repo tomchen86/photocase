@@ -355,7 +355,7 @@ final class Mover {
         }
         if let line = try library.line(entries, moves: back, undoing: line.id, at: line.time) {
             onStep(.log)
-            try library.append(line)
+            try library.log(line)
         }
         let logs = try DeviceLogs(in: library)
         var upToDate = UpToDateRecords(now, logs.lines)

@@ -1070,7 +1070,7 @@ WHEN a record that an undo changed then has a tag in whose place the undone chan
 
 ### Requirement: LIBRARY-26.2 A tag is restricted before a record or the tag list has it
 
-WHEN bringing a library up to date, a change to records, an undo, or a saved tag list in which a category or a tag was renamed, moved, merged into another, or deleted replaces the tag list or a tag file, the core SHALL first write to the settings each tag that it restricts itself (LIBRARY-17.3, LIBRARY-19.2, LIBRARY-23.3, LIBRARY-24.1, LIBRARY-25.1, LIBRARY-32.1), and each restricted tag that the logs hold (LIBRARY-23.3, LIBRARY-32.1) and the settings lack, where it is, or holds, a tag of a record that the core writes or a path that a category or a tag gets, with the times that LIBRARY-23.3 gives them, and SHALL take out of the settings a tag that a log says is no longer restricted (LIBRARY-23.3) only when it brings the library up to date, after it replaced every tag file that it changes, and not where it leaves one as it is (RECORDS-43.1).
+WHEN bringing a library up to date, a change to records, an undo, or a saved tag list in which a category or a tag was renamed, moved, merged into another, or deleted replaces the tag list or a tag file, the core SHALL first write to the settings each tag that it restricts itself (LIBRARY-17.3, LIBRARY-19.2, LIBRARY-23.3, LIBRARY-24.1, LIBRARY-25.1, LIBRARY-32.1), and each restricted tag that the logs hold (LIBRARY-23.3, LIBRARY-32.1) and the settings lack, where it is, or holds, a tag of a record that the core writes or a path that a category or a tag gets, with the times that LIBRARY-23.3 gives them, and SHALL take out of the settings a tag that a log says is no longer restricted (LIBRARY-23.3) only when it brings the library up to date, after it replaced every tag file that it changes, and not where it leaves one as it is (RECORDS-43.2).
 
 #### Scenario: an update that is cut off at any of its files
 
@@ -1144,7 +1144,7 @@ WHEN bringing a library up to date, a change to records, an undo, or a saved tag
 
 #### Scenario: a tag that was taken off, and records that the core does not write
 
-- **WHEN** the app of the `MacBook` has the library open, the `iPhone`'s log holds a change of 10:00 that put the restricted tag `私人` in the place of the restricted tag `朋友|阿明` in a record, the cloud drive brings the tag file as it was before each time that the library was brought up to date, until the core leaves the tag file as it is (RECORDS-43.1), and the `iPhone`'s log then says that `朋友|阿明` was taken off at 10:05 and `私人` stays
+- **WHEN** the app of the `MacBook` has the library open, the `iPhone`'s log holds a change of 10:00 that put the restricted tag `私人` in the place of the restricted tag `朋友|阿明` in a record, the cloud drive brings the tag file as it was before each time that the library was brought up to date, until the core leaves the tag file as it is (RECORDS-43.2), and the `iPhone`'s log then says that `朋友|阿明` was taken off at 10:05 and `私人` stays
 - **THEN** once the library is brought up to date again, the tag file still has the tag `朋友|阿明`, and the settings still hold the restricted tags `朋友|阿明` and `私人`
 - **AND** once the library is opened again and brought up to date, the record has the tag `私人`, and the restricted tag is `私人`
 
@@ -1287,9 +1287,9 @@ IF a library's folder `_photocase/templates` is there and cannot be read, THEN t
 - **WHEN** a library has no folder `_photocase/templates`
 - **THEN** the library has no templates, and nothing is reported
 
-### Requirement: LIBRARY-31.1 A library file that the drive cannot fetch is reported as not downloaded
+### Requirement: LIBRARY-31.2 A library file that the drive cannot fetch is reported as not downloaded
 
-IF the settings, the tag list, a template, a tag file, or a log is not downloaded and reading it fails, THEN the core SHALL report that file as not downloaded, with the error that the system gave, and not as a file that cannot be read, and SHALL refuse what it was asked to do and write nothing, except that bringing a library up to date SHALL go on without such a template, SHALL report it among the files that cannot be read, and SHALL keep its other versions.
+IF the settings, the tag list, a template, a tag file, or a log is not downloaded, the core has to read it (LIBRARY-36.1), and reading it fails, THEN the core SHALL report that file as not downloaded, with the error that the system gave, and not as a file that cannot be read, and SHALL refuse what it was asked to do and write nothing, except that bringing a library up to date SHALL go on without such a template, SHALL report it among the files that cannot be read, and SHALL keep its other versions, and SHALL do as RECORDS-43.2 says without a tag file that it would only have changed.
 
 #### Scenario: a folder is opened
 
@@ -1326,6 +1326,17 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 - **WHEN** a library is open, a run has moved a photo of `京都`, one of `_photocase/settings.json`, `_photocase/tag-list.json`, `旅行/_photocase.json`, and the `iPhone`'s log is then not downloaded, reading it fails, and the library is asked for a listing, for a dry run or a run of another plan for that photo, or for the undo of the run (`docs/specs/organize/spec.md`)
 - **THEN** each time the core reports that file as not downloaded, with the system's error, and no file or folder has changed
 
+#### Scenario: a run where the core knows what the files hold
+
+- **WHEN** the core knows what the library's own files hold (LIBRARY-36.1), a run has moved a photo from `京都` to `大阪`, and `京都/_photocase.json`, `大阪/_photocase.json`, and the log of this device are then not downloaded and cannot be fetched
+- **THEN** a listing of the photo, and a dry run of a plan that moves it back to `京都`, give what they gave before
+- **AND** the core refuses to run this plan, and to undo the run, where any one of the three cannot be fetched, reports that file as not downloaded, with the system's error, and no file or folder has changed
+
+#### Scenario: a change where the core knows what the tag file holds
+
+- **WHEN** the core knows what `旅行/_photocase.json` holds (LIBRARY-36.1), the file is not downloaded, reading it fails, and `旅行/IMG_0001.jpg` gets the rating 4, the change that gave this photo a tag is undone, or that tag is renamed and the tag list is saved
+- **THEN** the core reports that file as not downloaded, with the system's error, and no file has changed
+
 #### Scenario: the settings or the tag list are not downloaded once the library is open
 
 - **WHEN** a library is open, `_photocase/settings.json`, or `_photocase/tag-list.json`, is then not downloaded, reading it fails, the cloud drive keeps another version of the tag list with a tag that the tag list lacks, a log holds a change that gave a photo a rating that its tag file lacks, and the library is brought up to date
@@ -1346,6 +1357,79 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 
 - **WHEN** no file of the library is downloaded, and the cloud drive fetches each one that is read
 - **THEN** the folder opens, its template, records, and logged changes are read, and it is brought up to date, and nothing is reported
+
+### Requirement: LIBRARY-36.1 A device knows what a file holds that has not changed since
+
+WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in the folder `library-files` there, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and the photo list that its last refresh gave that found an item (PHOTOLIST-32.2, PHOTOLIST-37.3), SHALL go on without what it cannot keep there, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
+
+#### Scenario: a phone without a network
+
+- **WHEN** an app has refreshed a library with the restricted tag `私人`, in which `旅行/IMG_0001.jpg` has the tag `私人|日記` and the rating 4, and has then given `京都/IMG_0002.jpg` the tag `私人|日記`, neither the settings, the tag list, the photo list, a tag file, nor a log is downloaded any more, the drive can fetch none of them and gives them the same modification times or ones that are two seconds later, and the app opens the library again and brings it up to date or refreshes it
+- **THEN** the library has its restricted tag, its tag list, its photo list, its records, and its logged changes, nothing is reported, and no file has changed
+
+#### Scenario: a file that the core does not know
+
+- **WHEN** the settings, a tag file, or a log of the `iPhone` is not downloaded, the drive cannot fetch it, and the library is opened and brought up to date in one of these cases
+- **THEN** the core reports that file as not downloaded (LIBRARY-31.2), and no file has changed
+- **AND** once the drive has fetched it, the library is brought up to date, and is so again when the drive can no longer fetch it
+
+| Case |
+|---|
+| the app has never opened the library |
+| the file has become longer since |
+| its modification time is a minute later |
+| the library was copied to another folder |
+| only another install has opened the library |
+| what the core kept is gone |
+| what the core kept is cut in half |
+
+#### Scenario: a file that is downloaded
+
+- **WHEN** an app has brought a library up to date, another program writes `私人|週記` in the place of `私人|日記` into a tag file, which has the same size and modification time after that and is downloaded, and the app opens the library again
+- **THEN** the record has the tag `私人|週記`
+
+#### Scenario: a device that is full
+
+- **WHEN** nothing can be written in the install's folder, and an app opens a library and refreshes it
+- **THEN** it has the list and the records of that library, and nothing is reported
+
+#### Scenario: a file that has to change
+
+- **WHEN** another program writes `地點|大阪` in the place of `地點|京都` into the record of `旅行/IMG_0003.jpg` in the same way, the tag file is not downloaded, the drive can fetch it, and `旅行/IMG_0001.jpg` gets the rating 4
+- **THEN** `旅行/IMG_0001.jpg` has the rating 4, and `旅行/IMG_0003.jpg` the tag `地點|大阪`
+
+#### Scenario: a file that does not have to change
+
+- **WHEN** a library is opened and brought up to date, and there is nothing to change
+- **THEN** the core asks for neither the settings, the tag list, nor a tag file in order to write it, since a drive then fetches it first
+- **AND** once another tag is restricted, it has asked for the settings, and for neither of the others
+
+#### Scenario: where it is kept
+
+- **WHEN** an app opens a library and brings it up to date, and there is nothing to change
+- **THEN** the library's folder holds what it held, and the core put one thing into the install's folder, `library-files`, which is marked as excluded from backups
+
+### Requirement: LIBRARY-37.1 A device forgets what is gone
+
+WHEN a library is brought up to date, the core SHALL delete what the install's folder holds (LIBRARY-36.1) of a file that is no longer in the library, and the list of its last refresh once the folder `_photocase/cache` is gone, and WHEN it is asked to forget the library of a folder there, it SHALL delete all that it keeps of that library, also where the folder is gone, and SHALL leave the library itself and what it keeps of others as they are.
+
+#### Scenario: a folder that a person deletes
+
+- **WHEN** an app has brought a library up to date in which another program gave `京都/IMG_0002.jpg` the title `清水寺`, the folder `京都` is deleted, and the app brings the library up to date
+- **THEN** no file in the install's folder holds `清水寺`
+- **AND** the app can still open the library and bring it up to date where the drive can fetch none of its files
+
+#### Scenario: a cache that a person deletes
+
+- **WHEN** an app has refreshed a library in which `大阪/IMG_0004.jpg` has no record, the folder `_photocase/cache` is deleted, and the app brings the library up to date
+- **THEN** no file in the install's folder names `IMG_0004.jpg`
+
+#### Scenario: a library that an app forgets
+
+- **WHEN** an app has opened two libraries and refreshed both, and is asked to forget the first, whose folder is where it was, or was moved away since
+- **THEN** the first library's folder holds what it held, and once it is at its place, none of its files is known any more: where the drive cannot fetch its settings, the core reports them as not downloaded (LIBRARY-31.2)
+- **AND** the app can still open the second where the drive can fetch none of its files
+- **AND** once it is asked to forget both, the install's folder holds no file but those that it held at first
 
 ### Requirement: LIBRARY-32.1 Every name of a restricted tag is restricted
 

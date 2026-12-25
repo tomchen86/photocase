@@ -337,6 +337,13 @@ struct TagFile {
         }
     }
 
+    /// What this has and `file` does not: the records, by their names, and, by that of the tag file itself, the fields that
+    /// the core does not recognize. Each with what `file` has there.
+    func changes(from file: TagFile) -> [(name: String, before: JSONValue?, after: JSONValue?)] {
+        let records = names.filter { self[$0] != file[$0] }.map { ($0, file[$0]?.json, self[$0]?.json) }
+        return extras == file.extras ? records : records + [(Self.name, .object(file.extras), .object(extras))]
+    }
+
     private var object: JSONObject {
         var result = extras
         result["records"] = .array(records.map(\.stored.json))

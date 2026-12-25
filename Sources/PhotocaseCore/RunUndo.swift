@@ -75,7 +75,7 @@ extension Library {
             let line = try line(entries, moves: moves, undoing: undone.id, at: time)
             if let line {
                 onStep(.log)
-                try append(line)
+                try log(line)
             }
             return line
         }
