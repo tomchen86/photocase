@@ -1,0 +1,153 @@
+#if os(iOS)
+    import PhotocaseAppModel
+    import SwiftUI
+
+    /// The stage over the whole window. Without an open photo the fingers go through it to the grid.
+    struct StageArea: UIViewRepresentable {
+        let model: AppModel
+        let state: StageState
+        let behind: GridBehind
+        /// How far the open photo goes up for its details.
+        let room: CGFloat
+        @Environment(\.accessibilityReduceMotion) private var reducesMotion
+
+        func makeCoordinator() -> Stage { Stage(model, state, behind) }
+        func makeUIView(context: Context) -> StageView { context.coordinator.view }
+        func updateUIView(_ view: StageView, context: Context) {
+            context.coordinator.reducesMotion = reducesMotion
+            context.coordinator.room = room
+            context.coordinator.update()
+        }
+    }
+
+    /// What the stage draws on, and the fingers and the keys on it.
+    final class StageView: UIView, UIGestureRecognizerDelegate {
+        private unowned let stage: Stage
+        private let background = UIView()
+        private var isAlone: Bool?
+        private lazy var pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched))
+        private lazy var pan = UIPanGestureRecognizer(target: self, action: #selector(dragged))
+
+        init(_ stage: Stage) {
+            self.stage = stage
+            super.init(frame: .zero)
+            background.alpha = 0
+            addSubview(background)
+            let twice = UITapGestureRecognizer(target: self, action: #selector(tappedTwice))
+            twice.numberOfTapsRequired = 2
+            let once = UITapGestureRecognizer(target: self, action: #selector(tapped))
+            once.require(toFail: twice)
+            pan.maximumNumberOfTouches = 1
+            // The trackpad of an iPad.
+            pan.allowedScrollTypesMask = .continuous
+            for fingers in [pinch, pan, twice, once] {
+                fingers.delegate = self
+                addGestureRecognizer(fingers)
+            }
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            background.frame = bounds
+            stage.arrange()
+        }
+
+        override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+            stage.open != nil && super.point(inside: point, with: event)
+        }
+
+        // MARK: For the stage
+
+        var pixels: CGFloat { traitCollection.displayScale }
+        var canPull: Bool { true }
+        /// Whether a drag up opens the details, which are at the side of an iPad.
+        var opensDetails: Bool { traitCollection.userInterfaceIdiom == .phone }
+
+        func addPage(_ page: PageView) { addSubview(page) }
+        func arrangeSoon() { setNeedsLayout() }
+        func fade(to alpha: CGFloat) { self.alpha = alpha }
+        func show(cover: CGFloat) { background.alpha = cover }
+        func show(name: String?, on page: PageView) { page.show(name: name) }
+
+        func show(isAlone: Bool) {
+            guard isAlone != self.isAlone else { return }
+            let isFirst = self.isAlone == nil || stage.open == nil
+            self.isAlone = isAlone
+            UIView.animate(withDuration: isFirst ? 0 : 0.2) { [background] in
+                background.backgroundColor = isAlone ? .black : .systemBackground
+            }
+        }
+
+        /// The keys of an iPad go to the photo, and back to the grid once it is closed.
+        func takeKeys() {
+            if traitCollection.userInterfaceIdiom == .pad { becomeFirstResponder() }
+        }
+
+        func makeLink(_ target: Stage, _ action: Selector) -> CADisplayLink {
+            CADisplayLink(target: target, selector: action)
+        }
+
+        // MARK: Fingers
+
+        func gestureRecognizer(
+            _ one: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        ) -> Bool {
+            // A second finger may come down while the first one moves the photo.
+            [pinch, pan].contains(one) && [pinch, pan].contains(other)
+        }
+
+        @objc private func tapped() { stage.tap() }
+        @objc private func tappedTwice(_ finger: UITapGestureRecognizer) {
+            stage.doubleTap(at: finger.location(in: self))
+        }
+
+        @objc private func pinched(_ fingers: UIPinchGestureRecognizer) {
+            switch fingers.state {
+            case .began: stage.beginPinch(at: fingers.location(in: self))
+            case .changed:
+                // With one finger left it says where that one is, and no longer the middle.
+                if fingers.numberOfTouches > 1 { stage.pinch(by: fingers.scale, at: fingers.location(in: self)) }
+            case .ended, .cancelled, .failed: stage.endPinch()
+            default: break
+            }
+        }
+
+        @objc private func dragged(_ finger: UIPanGestureRecognizer) {
+            switch finger.state {
+            case .began:
+                let (way, speed) = (finger.translation(in: self), finger.velocity(in: self))
+                stage.beginDrag(towards: way == .zero ? speed : way)
+                finger.setTranslation(.zero, in: self)
+            case .changed:
+                stage.drag(by: finger.translation(in: self))
+                finger.setTranslation(.zero, in: self)
+            case .ended, .cancelled, .failed: stage.endDrag(finger.velocity(in: self))
+            default: break
+            }
+        }
+
+        // MARK: Keys
+
+        override var canBecomeFirstResponder: Bool { stage.open != nil }
+
+        override var keyCommands: [UIKeyCommand]? {
+            guard traitCollection.userInterfaceIdiom == .pad else { return super.keyCommands }
+            return Self.keys.map { key in
+                let command = UIKeyCommand(input: key.input, modifierFlags: key.flags, action: #selector(pressed))
+                command.wantsPriorityOverSystemBehavior = true
+                return command
+            }
+        }
+
+        private static let keys: [(input: String, flags: UIKeyModifierFlags, key: AppModel.Key)] = [
+            (" ", [], .space), (UIKeyCommand.inputEscape, [], .escape), (UIKeyCommand.inputUpArrow, .command, .up),
+        ]
+
+        @objc private func pressed(_ command: UIKeyCommand) {
+            let pressed = Self.keys.first { $0.input == command.input && $0.flags == command.modifierFlags }
+            if let pressed { _ = stage.press(pressed.key) }
+        }
+    }
+#endif

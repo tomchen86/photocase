@@ -25,6 +25,15 @@ struct Sidebar: View {
                 }
             }
         }
+        .overlay {
+            if let text = model.sidebarText {
+                ContentUnavailableView {
+                    ProgressView()
+                } description: {
+                    Text(verbatim: text)
+                }
+            }
+        }
         .listStyle(.sidebar)
         .navigationTitle("照片庫")
         #if os(macOS)
