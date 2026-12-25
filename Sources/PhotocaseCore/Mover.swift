@@ -57,6 +57,7 @@ final class Mover {
     /// Does all items, once the log has the line on the disk (RECORDS-38.1), and takes back in the log what the line says of
     /// those that it leaves (RECORDS-42.1).
     func move(_ items: [MovedItem]) throws {
+        nameRecords(of: items)
         for item in items {
             do {
                 try move(item)
@@ -192,6 +193,26 @@ final class Mover {
     private func checkName(of file: MovedItem.File, in tags: TagFile) throws {
         guard file.isMoved, let there = tags[file.to.filename] else { return }
         guard there.stated.photo == moves[file.from]?.stated.photo else { throw Refusal(reason: .nameTaken) }
+    }
+
+    /// Lets each record that states no identifier say which photo it is about, and how many files are like that one. The log
+    /// states the time of the photo from here on. Without this number one of those files would be taken for the photo, and
+    /// get its record, as soon as another program changes the photo: before its turn, or after the run left it or was cut off.
+    private func nameRecords(of items: [MovedItem]) {
+        let files = items.flatMap(\.files).filter { $0.before != nil && $0.before?.stated.photo == nil }
+        for (folder, files) in Dictionary(grouping: files, by: \.from.folder).sorted(by: { $0.key < $1.key }) {
+            // Where the tag file cannot be written, the turn of each item says so.
+            try? changeTags(in: folder) { tags in
+                for file in files {
+                    guard var record = tags[file.from.filename], record.stated.photo == nil, isAsChecked(file, record),
+                        let after = file.after
+                    else { continue }
+                    record.record.size = after.record.size
+                    (record.modified, record.stated) = (after.modified, after.stated)
+                    tags[file.from.filename] = record
+                }
+            }
+        }
     }
 
     /// Puts the records of an item into the tag file of the folder where it is now, and then takes them out of the old one.

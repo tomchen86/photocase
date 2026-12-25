@@ -90,11 +90,21 @@ import Testing
         #expect(values?.title == taken.after.title && values?.rating == (isChangedThere ? 5 : 3))
     }
 
-    /// Another program changes a photo before its turn, or at the last moment, and the library holds a file that is like what
-    /// the photo was, as one of the same burst. The record says that there is such a file, which therefore does not get it.
-    @Test(arguments: [false, true], [false, true])
-    func keepTheRecordBesideAFileThatIsAlike(isBeforeItsTurn: Bool, isUpdatedMeanwhile: Bool) async throws {
-        defer { try? FileManager.default.removeItem(at: folder) }
+    /// When another program changes a photo that a run names.
+    enum Moment: CaseIterable {
+        case beforeItsTurn, beforeItsTurnAndAnUpdate, atTheLastMoment, onceItWasLeft, onceTheRunWasCutOff
+    }
+
+    /// The library holds a file that is like what the photo was, as one of the same burst. The record says that there is such
+    /// a file, which therefore does not get it. One that stated no identifier says so once the run is logged.
+    @Test(arguments: Moment.allCases, [false, true])
+    func keepTheRecordBesideAFileThatIsAlike(isChanged moment: Moment, statesIdentifier: Bool) async throws {
+        let photo = folder.appendingPathComponent("a.png")
+        let copy = folder.appendingPathExtension("copy")
+        defer {
+            try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: photo.path)
+            for url in [folder, copy] { try? FileManager.default.removeItem(at: url) }
+        }
         try write("the first photo", to: "c.png")
         for path in ["a.png", "b.png"] {
             try write("a photo", to: path)
@@ -103,22 +113,44 @@ import Testing
                 ofItemAtPath: folder.appendingPathComponent(path).path)
         }
         var library = try Library.open(folder, as: mac)
-        try library.change(["a.png"]) { _, values in (values.title, values.rating) = ("清水寺", 3) }
+        if statesIdentifier {
+            try library.change(["a.png"]) { _, values in (values.title, values.rating) = ("清水寺", 3) }
+        } else {
+            let record = #"{"filename": "a.png", "size": 7, "title": "清水寺", "changed": "2026-12-01T00:00:00Z"}"#
+            try write(#"{"records": [\#(record)]}"#, to: "_photocase.json")
+        }
+        try FileManager.default.setAttributes([.immutable: moment == .onceItWasLeft], ofItemAtPath: photo.path)
 
-        let items = ["c.png", "a.png"].map { ["path": $0, "folder": "旅行", "rating": 5] as [String: Any] }
+        let items = ["c.png", "a.png"].map { ["path": $0, "folder": "旅行"] }
         let report = try await library.organize(by: plan(items)) { step in
-            guard case .move(let photo, _) = step, photo == (isBeforeItsTurn ? "c.png" : "a.png") else { return }
+            guard case .move(let file, _) = step else { return }
             #expect(throws: Never.self) {
-                try write("a photo with a frame", to: "a.png")
-                var app = try Library.open(folder, as: phone)
-                if isUpdatedMeanwhile { try app.bringUpToDate() }
+                switch (moment, file) {
+                case (.beforeItsTurn, "c.png"), (.beforeItsTurnAndAnUpdate, "c.png"), (.atTheLastMoment, "a.png"):
+                    try write("a photo with a frame", to: "a.png")
+                    var app = try Library.open(folder, as: phone)
+                    if moment == .beforeItsTurnAndAnUpdate { try app.bringUpToDate() }
+                case (.onceTheRunWasCutOff, "c.png"): try FileManager.default.copyItem(at: folder, to: copy)
+                default: break
+                }
             }
         }
 
-        #expect(report.left == (isBeforeItsTurn ? [LeftItem(photo: "a.png", reason: .changed)] : []))
+        let isLeft = ![.atTheLastMoment, .onceTheRunWasCutOff].contains(moment)
+        #expect(report.left.map(\.photo) == (isLeft ? ["a.png"] : []))
+        if moment == .onceTheRunWasCutOff {
+            try FileManager.default.removeItem(at: folder)
+            try FileManager.default.moveItem(at: copy, to: folder)
+        }
+        if [.onceItWasLeft, .onceTheRunWasCutOff].contains(moment) {
+            try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: photo.path)
+            try library.bringUpToDate()
+            try write("a photo with a frame", to: "a.png")
+            try library.bringUpToDate()
+        }
         for _ in 1...2 {
-            let values = try library.record(of: isBeforeItsTurn ? "a.png" : "旅行/a.png")?.values
-            #expect(values?.title == "清水寺" && values?.rating == (isBeforeItsTurn ? 3 : 5))
+            let place = moment == .atTheLastMoment ? "旅行/a.png" : "a.png"
+            #expect(try library.record(of: PhotoPath(place))?.values.title == "清水寺")
             #expect(try library.record(of: "b.png") == nil)
             try library.bringUpToDate()
         }
