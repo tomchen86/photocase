@@ -9,12 +9,15 @@ struct Settings {
     /// The time of the last change that is known of a restricted tag, by the tag's key (LIBRARY-38.1).
     private var since: [[String]: Date] = [:]
     private let file: JSONObject
+    /// Whether there was a file.
+    private(set) var wereThere = true
     private static let timeKey = "restrictedTagsChanged"
     private static let sinceKey = "restrictedTagsSince"
 
     init(in library: Library) throws {
-        let object = try library.readObject(Library.settingsFile) ?? JSONObject()
-        self = try Library.parse(Library.settingsFile) { try Settings(json: object) }
+        let object = try library.readObject(Library.settingsFile)
+        self = try Library.parse(Library.settingsFile) { try Settings(json: object ?? JSONObject()) }
+        wereThere = object != nil
     }
 
     init(json: JSONObject) throws {
@@ -150,9 +153,12 @@ extension Library {
         TagSet(rules.restrictedTags + settings.restrictedTags + logs.restrictedTags.restricted)
     }
 
-    /// Replaces the settings where these are other ones. This library then has the rules that they hold.
-    mutating func write(_ settings: Settings) throws {
-        if settings.isChanged { try write(.object(settings.object), to: Self.settingsFile) }
+    /// Replaces the settings where these are other ones. New ones of a library that makes none (`makesNoSettings`) are
+    /// written only where a person asked for them, and then also as they are. This library then has the rules that they hold.
+    mutating func write(_ settings: Settings, isAsked: Bool = false) throws {
+        if settings.wereThere || !makesNoSettings ? settings.isChanged : isAsked {
+            try write(.object(settings.object), to: Self.settingsFile)
+        }
         rules = settings.rules
     }
 

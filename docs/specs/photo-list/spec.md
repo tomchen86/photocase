@@ -458,14 +458,14 @@ WHEN a library is refreshed and a file of the cache is missing, or the photo lis
 - **WHEN** a library that holds `a.png` in red is refreshed, the photo list is deleted, `a.png` is replaced by a photo in blue, and the library is refreshed
 - **THEN** the thumbnail of `a.png` is blue
 
-### Requirement: PHOTOLIST-16.1 Other versions of a cache file are removed
+### Requirement: PHOTOLIST-16.2 Other versions of the photo list are removed
 
-WHEN a library is refreshed and the cloud drive keeps other versions of the photo list of the core's own format, or of a thumbnail, the core SHALL take nothing from them and SHALL remove them.
+WHEN a library is refreshed and the cloud drive keeps other versions of the photo list of the core's own format, the core SHALL take nothing from them and SHALL remove them, and it SHALL NOT ask the drive for other versions of a thumbnail.
 
 #### Scenario: two devices refreshed the library
 
 - **WHEN** a library that holds `a.png` is refreshed, the cloud drive keeps another version of the photo list that lists `b.png`, and another version of the thumbnail of `a.png`, and the library is refreshed again
-- **THEN** the one item is `a.png`, with the thumbnail it had, and the cloud drive keeps no other version of either file
+- **THEN** the one item is `a.png`, with the thumbnail it had, the cloud drive keeps no other version of the list, and nobody has asked it for one of the thumbnail
 
 #### Scenario: a version that cannot be read
 

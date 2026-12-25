@@ -1,0 +1,68 @@
+import Foundation
+import PhotocaseAppModel
+import PhotocaseCore
+import Testing
+
+/// What each command is called, and what it tells.
+@Suite @MainActor struct AppCommandsTests {
+    static let names: [Command: (title: String, key: String?)] = [
+        .addLibrary: ("加入照片庫…", "⌘O"), .libraryMenu: ("照片庫", nil), .settings: ("設定…", "⌘,"),
+        .back: ("返回", "⌘["), .showAllPhotos: ("全部照片", "⌘1"), .showUnfiled: ("未歸檔", "⌘2"),
+        .showAllTags: ("所有標籤", "⌘3"), .showUntagged: ("未標籤", "⌘4"), .refresh: ("重新整理", "⌘R"),
+        .larger: ("放大縮圖", "⌘+"), .smaller: ("縮小縮圖", "⌘−"), .square: ("以正方形顯示縮圖", nil),
+        .includeSubfolders: ("顯示子資料夾中的照片", "⌥⌘S"), .hideRestricted: ("隱藏私密照片", "⇧⌘H"),
+        .sortMenu: ("排序", nil),
+    ]
+
+    @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
+    func BROWSE_33_1_namesEveryCommand(device: Surroundings.Device) async throws {
+        let app = try TestApp(device)
+        let folder = try TestFolder(named: "旅遊")
+        try folder.makeLibrary()
+        try await app.add(folder)
+
+        for command in Command.allCases {
+            let expected = try #require(Self.names[command])
+            let state = app.model.state(of: command)
+            #expect(state.title == expected.title)
+            #expect(state.key == expected.key, "\(command)")
+            #expect(!state.help.isEmpty && state.help != state.title, "\(command)")
+            #expect(expected.key.map(state.help.contains) ?? true, "\(command): \(state.help)")
+        }
+    }
+
+    @Test func BROWSE_33_1_namesTheTagThatAButtonTakesOff() async throws {
+        let app = try TestApp()
+        let folder = try TestFolder(named: "旅遊")
+        try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
+        try await app.add(folder)
+        try await app.openSettings()
+
+        #expect(app.model.settings?.restrictedTags.first?.help.contains("限制級") == true)
+    }
+
+    @Test func BROWSE_33_1_offersWhatCanBeDoneWithoutALibrary() async throws {
+        let app = try TestApp()
+        app.model.start()
+        await app.model.finishWork()
+
+        let enabled = Command.allCases.filter { app.model.state(of: $0).isEnabled }
+        #expect(Set(enabled) == [.addLibrary, .libraryMenu, .larger, .smaller, .square, .hideRestricted])
+    }
+
+    @Test func BROWSE_33_1_goesToThePlacesOfTheSidebar() async throws {
+        let app = try TestApp()
+        let folder = try TestFolder(named: "旅遊")
+        try folder.makeLibrary()
+        try folder.image("a.png")
+        try await app.add(folder)
+
+        for (command, place) in [
+            (Command.showUnfiled, Place.unfiled), (.showAllTags, .allTags), (.showUntagged, .untagged),
+            (.showAllPhotos, .allPhotos),
+        ] {
+            app.model.perform(command)
+            #expect(app.model.places == [place])
+        }
+    }
+}

@@ -26,6 +26,32 @@ extension Library {
         return try bringUpToDate(logs: logs, folders: snapshot, files: &files).report
     }
 
+    /// Does the same, and gives the photo list with the records as they are then, also of a photo whose record is not
+    /// known. It is that of a refresh, but it reads no photo and is not kept: of a new photo it says only which record it
+    /// has, and of several videos that are one item, any can be the main file.
+    ///
+    /// Throws `LibraryError.foundNoPhotos`, and writes nothing, where no photo of the last list is at its place.
+    package mutating func bringUpToDateWithList() throws -> RefreshReport {
+        try whereItIsThere {
+            let last = try storedPhotoList()
+            try checkFiles()
+            let logs = try DeviceLogs(in: self)
+            let folders = try PhotoFolders(in: self)
+            if let photos = last?.folders.filter({ !$0.items.isEmpty }), !photos.isEmpty,
+                !photos.contains(where: { folder in
+                    folder.items.contains { folders.files[folder.path]?[$0.main] != nil }
+                })
+            {
+                throw LibraryError.foundNoPhotos
+            }
+            // What the last refresh knows to carry nothing is not opened again.
+            var files = KnownFiles(folders.files, last: last, thumbnails: try Thumbnails(in: self))
+            let report = try bringUpToDate(logs: logs, folders: folders, files: &files).report
+            let list = listWithoutReading(files, reported: report.notMoved, in: folders, after: last)
+            return RefreshReport(list: PhotoList(list), upToDate: report)
+        }
+    }
+
     /// Reads the tag list and the settings before an update writes anything: one that the drive cannot fetch stops all
     /// of it (LIBRARY-31.1). While somebody saves a tag list, this waits, and the update then reads the records that
     /// this save wrote.
@@ -42,7 +68,7 @@ extension Library {
         // None of these steps appends to a log or assigns a new time. What is restricted is in the settings before the tag
         // list or a record has it, and what no longer is stays there until every record has changed (LIBRARY-26.2).
         var report = UpToDateReport(unreadable: logs.unreadable + snapshot.unreadable)
-        try mergeSettings(logs, report: &report)
+        let ended = try mergeSettings(logs, report: &report)
         try mergeTagList(report: &report)
         try mergeTemplates(report: &report)
         for folder in snapshot.ordered {
@@ -56,7 +82,7 @@ extension Library {
         var records = UpToDateRecords(snapshot, logs.lines)
         report.notMoved = records.withoutFile
         var changes = records.changesOfAll()
-        records.readFirstRecords(in: self, files: &files, into: &changes)
+        records.readFirstRecords(in: self, ended: ended, files: &files, into: &changes)
         let isLeft = changesMade.hasTwice(changes, in: snapshot)
         if isLeft {
             snapshot.withhold(changes)
@@ -80,8 +106,8 @@ extension Library {
     }
 
     /// Joins the versions of the settings, and restricts what the logs do, with what came to them since the update read
-    /// them.
-    private mutating func mergeSettings(_ logs: DeviceLogs, report: inout UpToDateReport) throws {
+    /// them. Gives the tags that the update stops restricting once every record is up to date.
+    private mutating func mergeSettings(_ logs: DeviceLogs, report: inout UpToDateReport) throws -> [TagPath] {
         try holding(Self.settingsFile) {
             var settings = try Settings(in: self)
             try mergeVersions(of: Self.settingsFile, report: &report) { object in
@@ -90,6 +116,7 @@ extension Library {
                 settings.apply(try logs.current(in: self))
                 try write(settings)
             }
+            return settings.ended(by: logs)
         }
     }
 
@@ -100,6 +127,7 @@ extension Library {
             try mergeVersions(of: Self.tagListFile, report: &report) { object in
                 try merged.addMissing(from: TagList(json: object))
             } save: {
+                // First records take the names of their tags from it.
                 try write(merged, over: current)
             }
         }
