@@ -8,7 +8,7 @@
 A person makes a tag private so that its photos are gone from the screen now. ADR-0011 hides every name of the tag, and ADR-0016 writes what hides a photo first. Both work out what is private only while a library is brought up to date. A save of the rules wrote no more than what the person changed, and that left photos on the screen until the next update:
 
 - A photo can still have an older name of the tag, as after an undo that gave it back. The person picks the name that the tag list has, and the photos with the older one stay.
-- A person takes a category off that holds a tag which is private by itself. Where only a log, or another version of the settings, says so, and no update has read it yet, the photos of that tag show, although they were hidden before the save.
+- A person takes a category off that holds a tag which is private by itself, or under a new name outside it. Where only a log, or another version of the settings, says so, and no update has read it yet, the photos of that tag show, although they were hidden before the save.
 
 A library that is watched starts no update for what the app itself writes, so this can last until something else happens in the library.
 
