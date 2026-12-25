@@ -4,36 +4,45 @@ import Testing
 
 @testable import PhotocaseCore
 
-/// Items that a run has begun with and has to put back.
+/// Items that a run leaves while the app has the library open. Their records may be in no tag file any more, or in that of
+/// another folder.
 @Suite struct ItemsLeftTests {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("photocase-left-\(UUID().uuidString)")
+    let mac = Device(id: "11111111-1111-4111-8111-111111111111", name: "MacBook")
+    let phone = Device(id: "22222222-2222-4222-8222-222222222222", name: "iPhone")
+
+    private func write(_ text: String, to path: String) throws {
+        let file = folder.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: file)
+    }
+
+    private func plan(_ items: [[String: Any]]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: ["items": items])
+    }
+
     /// The app brings the library up to date once the first file is at its new place, and so takes the record along. The
     /// second file cannot be moved, and the first goes back.
     @Test(arguments: [nil, 5])
     func keepTheRecordThatTheAppHadTakenAlong(rating: Int?) async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "photocase-left-\(UUID().uuidString)")
         let sidecar = folder.appendingPathComponent("匯入/a.xmp")
         defer {
             try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: sidecar.path)
             try? FileManager.default.removeItem(at: folder)
         }
-        try FileManager.default.createDirectory(
-            at: sidecar.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("a photo".utf8).write(to: folder.appendingPathComponent("匯入/a.png"))
-        try Data("no XMP".utf8).write(to: sidecar)
-        let device = Device(id: "11111111-1111-4111-8111-111111111111", name: "MacBook")
-        var library = try Library.open(folder, as: device)
+        try write("a photo", to: "匯入/a.png")
+        try write("no XMP", to: "匯入/a.xmp")
+        var library = try Library.open(folder, as: mac)
         try library.change(["匯入/a.png"]) { _, values in (values.title, values.rating) = ("清水寺", 3) }
         try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: sidecar.path)
 
         var item: [String: Any] = ["path": "匯入/a.png", "folder": "旅行"]
         item["rating"] = rating
-        let plan = try JSONSerialization.data(withJSONObject: ["items": [item]])
         let updates = Mutex(0)
-        let report = try await library.organize(by: plan) { step in
+        let report = try await library.organize(by: plan([item])) { step in
             guard case .move("匯入/a.xmp", _) = step else { return }
             #expect(throws: Never.self) {
-                var app = try Library.open(folder, as: Device(id: UUID().uuidString.lowercased(), name: "iPhone"))
+                var app = try Library.open(folder, as: phone)
                 try app.bringUpToDate()
                 #expect(try app.record(of: "旅行/a.png")?.values.title == "清水寺")
             }
@@ -46,5 +55,101 @@ import Testing
             #expect(values?.title == "清水寺" && values?.rating == 3)
             try library.bringUpToDate()
         }
+    }
+
+    /// Somebody takes a photo elsewhere in Finder before its turn, and the app brings the library up to date, which gives it
+    /// there what the run had logged for it. The app can change it there too.
+    @Test(arguments: [false, true])
+    func keepTheRecordWhereSomebodyTookThePhoto(isChangedThere: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try write("a photo", to: "a.png")
+        try write("another photo", to: "b.png")
+        try FileManager.default.createDirectory(
+            at: folder.appendingPathComponent("存檔"), withIntermediateDirectories: true)
+        var library = try Library.open(folder, as: mac)
+        try library.change(["b.png"]) { _, values in (values.title, values.rating) = ("清水寺", 3) }
+
+        let items = ["a.png", "b.png"].map { ["path": $0, "folder": "旅行", "rating": 5] as [String: Any] }
+        let report = try await library.organize(by: plan(items)) { step in
+            guard case .move("a.png", _) = step else { return }
+            #expect(throws: Never.self) {
+                try FileManager.default.moveItem(
+                    at: folder.appendingPathComponent("b.png"), to: folder.appendingPathComponent("存檔/b.png"))
+                var app = try Library.open(folder, as: phone)
+                try app.bringUpToDate()
+                #expect(try app.record(of: "存檔/b.png")?.values.rating == 5)
+                if isChangedThere { try app.change(["存檔/b.png"]) { $1.title = "夜景" } }
+            }
+        }
+
+        #expect(report.left.map(\.photo) == ["b.png"])
+        let taken = try #require(try library.loggedChanges().first { $0.undoes == report.run?.id }?.records.first)
+        #expect(taken.after.title == (isChangedThere ? "夜景" : "清水寺"))
+        try library.bringUpToDate()
+        let values = try library.record(of: "存檔/b.png")?.values
+        #expect(values?.title == taken.after.title && values?.rating == (isChangedThere ? 5 : 3))
+    }
+
+    /// Somebody removes the folder that a photo has just left, with the tag file in it, and the new folder's tag file cannot be
+    /// written. So the photo goes back, and only the log has its record.
+    @Test func goBackIntoAFolderThatSomebodyRemoved() async throws {
+        let tagFile = folder.appendingPathComponent("旅行/_photocase.json")
+        defer {
+            try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: tagFile.path)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        try write("a photo", to: "匯入/a.png")
+        try write("another photo", to: "旅行/c.png")
+        var library = try Library.open(folder, as: mac)
+        try library.change(["匯入/a.png", "旅行/c.png"]) { _, values in (values.title, values.rating) = ("清水寺", 3) }
+
+        let items = try plan([["path": "匯入/a.png", "folder": "旅行", "rating": 5]])
+        let report = try await library.organize(by: items) { step in
+            guard case .writeTagFile("旅行") = step else { return }
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent("匯入"))
+            try? FileManager.default.setAttributes([.immutable: true], ofItemAtPath: tagFile.path)
+        }
+
+        #expect(report.left.map(\.photo) == ["匯入/a.png"])
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: tagFile.path)
+        try library.bringUpToDate()
+        let values = try library.record(of: "匯入/a.png")?.values
+        #expect(values?.title == "清水寺" && values?.rating == 3)
+    }
+
+    /// A drive brings the record of a photo that has not come yet, from a version that stated no identifiers, to where a run
+    /// is to put another photo, before the turn of this one or at the last moment. Where the run did put it there, the next
+    /// update would give it that record, or drop the record.
+    @Test(arguments: [false, true], [false, true])
+    func doNotGetTheRecordOfAPhotoThatHasNotCome(hasRecord: Bool, isBeforeItsTurn: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try write("a photo", to: "a.png")
+        try write("another photo", to: "旅行/c.png")
+        var library = try Library.open(folder, as: mac)
+        var item: [String: Any] = ["path": "a.png", "folder": "旅行"]
+        if hasRecord {
+            try library.change(["a.png"]) { _, values in (values.title, values.rating) = ("清水寺", 3) }
+            item["rating"] = 5
+        }
+
+        let missing =
+            #"{"records": [{"filename": "a.png", "size": 1200, "title": "金閣寺", "changed": "2040-01-01T00:00:00Z"}]}"#
+        let hasMoved = Mutex(false)
+        let report = try await library.organize(by: plan([item])) { step in
+            switch step {
+            case .log where isBeforeItsTurn, .move("a.png", _) where !isBeforeItsTurn:
+                #expect(throws: Never.self) { try write(missing, to: "旅行/_photocase.json") }
+            case .move: hasMoved.withLock { $0 = true }
+            default: break
+            }
+        }
+
+        #expect(report.left == [LeftItem(photo: "a.png", reason: .nameTaken)])
+        #expect(hasMoved.withLock { $0 } != isBeforeItsTurn, "it goes back only where it went")
+        try library.bringUpToDate()
+        let values = try library.record(of: "a.png")?.values
+        #expect(values?.title == (hasRecord ? "清水寺" : nil) && values?.rating == (hasRecord ? 3 : nil))
+        let there = try Data(contentsOf: folder.appendingPathComponent("旅行/_photocase.json"))
+        #expect(try TagFile(json: JSONObject(data: there))["a.png"]?.record.values.title == "金閣寺")
     }
 }

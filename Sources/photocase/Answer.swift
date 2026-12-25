@@ -181,7 +181,7 @@ extension Answer {
                 let reason =
                     switch left.reason {
                     case .changed: "檢查計畫以後，它的檔案或記錄又變了"
-                    case .nameTaken: "那個名稱已經有別的檔案在用"
+                    case .nameTaken: "那個名稱已經有別的檔案或記錄在用"
                     case .failed: "檔案、記錄或資料夾沒辦法搬、寫或建立，例如檔案被鎖住"
                     }
                 return "- \(name(left.photo))：\(reason)"

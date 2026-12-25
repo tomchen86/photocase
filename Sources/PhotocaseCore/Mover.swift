@@ -32,6 +32,8 @@ final class Mover {
     let library: Library
     /// Nil where nothing is moved.
     private let line: LoggedChange?
+    /// What the line says of each file that goes to another place, by its old one.
+    private let moves: [PhotoPath: LoggedMove]
     /// The folders as they were when the run or the undo began.
     private let folders: PhotoFolders
     let onStep: (OrganizingStep) -> Void
@@ -39,9 +41,6 @@ final class Mover {
     /// Where the files were that are at their new places now.
     private(set) var moved: Set<PhotoPath> = []
     private(set) var madeFolders: Set<String> = []
-    /// Where the files were whose records `putBack` took out of the tag file of the new folder. The app can have taken the old
-    /// ones out before that, and then only the log has them.
-    private var withdrawn: Set<PhotoPath> = []
     /// The tag files as they were last read or written here, and what told that state of the file from another.
     private var tagFiles: [String: (tags: TagFile, state: FileState?)] = [:]
 
@@ -50,6 +49,7 @@ final class Mover {
     ) {
         self.library = library
         self.line = line
+        moves = Dictionary((line?.moves ?? []).map { ($0.from, $0) }, uniquingKeysWith: { first, _ in first })
         self.folders = folders
         self.onStep = onStep
     }
@@ -73,8 +73,10 @@ final class Mover {
     private func move(_ item: MovedItem) throws {
         try library.checkIsThere()
         try checkFiles(of: item)
-        for file in item.files where !isAsChecked(file, try tags(in: file.from.folder)[file.from.filename]) {
-            throw Refusal(reason: .changed)
+        for file in item.files {
+            let record = try tags(in: file.from.folder)[file.from.filename]
+            guard isAsChecked(file, record) else { throw Refusal(reason: .changed) }
+            try checkName(of: file, in: tags(in: file.to.folder))
         }
         for file in item.files where file.isMoved {
             try makeFolder(file.to.folder)
@@ -92,12 +94,11 @@ final class Mover {
         guard let folder = files.first?.to.folder else { return }
         // The tag file of the old folder can be the one that cannot be written. The log holds all of this record.
         try? changeTags(in: folder) { tags in
-            for file in files where tags[file.to.filename] == file.after {
-                tags[file.to.filename] = nil
-                withdrawn.insert(file.from)
-            }
+            for file in files where tags[file.to.filename] == file.after { tags[file.to.filename] = nil }
         }
         for file in files.reversed() {
+            // Somebody can have removed a folder in which no photo was left.
+            try? makeFolder(file.from.folder)
             onStep(.move(file.to, to: file.from))
             if (try? rename(file.to, to: file.from)) != nil { moved.remove(file.from) }
         }
@@ -186,6 +187,13 @@ final class Mover {
         }
     }
 
+    /// Throws where the record of another photo has the name that a file gets, since a drive can bring that before its photo.
+    /// Once the file is there, the next update would give it this record, or drop it (RECORDS-23.5).
+    private func checkName(of file: MovedItem.File, in tags: TagFile) throws {
+        guard file.isMoved, let there = tags[file.to.filename] else { return }
+        guard there.stated.photo == moves[file.from]?.stated.photo else { throw Refusal(reason: .nameTaken) }
+    }
+
     /// Puts the records of an item into the tag file of the folder where it is now, and then takes them out of the old one.
     /// The app can have brought the library up to date meanwhile, and have done a part of this.
     private func moveRecords(of item: MovedItem) throws {
@@ -202,11 +210,13 @@ final class Mover {
                 if file.isMoved { tags[file.from.filename] = nil }
             }
             for file in files {
+                try checkName(of: file, in: tags)
                 guard let record = file.after else { continue }
-                if file.isMoved, let there = tags[file.to.filename] {
-                    guard there.stated.photo == record.stated.photo else { throw Refusal(reason: .nameTaken) }
-                    // The app has put it there, and somebody can have changed it since.
-                    if !record.record.changed.isLater(than: there.record.changed) { continue }
+                // The app has put it there, and somebody can have changed it since.
+                if file.isMoved, let there = tags[file.to.filename],
+                    !record.record.changed.isLater(than: there.record.changed)
+                {
+                    continue
                 }
                 if tags[file.to.filename] != record { tags[file.to.filename] = record }
             }
@@ -269,12 +279,19 @@ final class Mover {
     /// before the run where the record has the time that the first line gives it" (RECORDS-42.1).
     private func takeBack(from line: LoggedChange) throws {
         let now = try PhotoFolders(in: library)
-        let moves = Dictionary(line.moves.map { ($0.from, $0) }, uniquingKeysWith: { first, _ in first })
+        let records = Dictionary(grouping: now.ordered.flatMap { $0.tags.records.map(\.stored) }, by: \.stated.photo)
+        /// The record that a photo has, also where somebody has taken the photo elsewhere and an update has taken the record
+        /// along. One that states no photo is about the file that is there. Where no tag file has it any more, since the app
+        /// had moved it before `putBack`, or since its folder is gone, it is the one from before.
         func record(of file: MovedItem.File, _ photo: String?) -> StoredRecord? {
-            Set([file.from, file.to]).compactMap { now.folders[$0.folder]?.tags[$0.filename] }
-                .filter { [nil, photo].contains($0.stated.photo) }
-                .max { $1.record.changed.isLater(than: $0.record.changed) }
-                ?? (withdrawn.contains(file.from) ? file.before : nil)
+            let place = moved.contains(file.from) ? file.to : file.from
+            let here = Set([file.from, file.to]).compactMap { other in
+                now.folders[other.folder]?.tags[other.filename].flatMap { record in
+                    record.stated.photo == photo || record.stated.photo == nil && other == place ? record : nil
+                }
+            }
+            let all = here.isEmpty && photo != nil ? records[photo] ?? [] : here
+            return all.max { $1.record.changed.isLater(than: $0.record.changed) } ?? file.before
         }
         var (back, entries): ([LoggedMove], [LoggedRecord]) = ([], [])
         for (item, _) in left {
@@ -300,15 +317,15 @@ final class Mover {
             onStep(.log)
             try library.append(line)
         }
-        var records = UpToDateRecords(now, try DeviceLogs(in: library).lines)
+        var upToDate = UpToDateRecords(now, try DeviceLogs(in: library).lines)
         for (item, _) in left {
             var changes = RecordChanges()
             for file in item.files {
                 let place = moved.contains(file.from) ? file.to : file.from
-                changes.add(records.changes(at: place), ofPhotoAt: place)
+                changes.add(upToDate.changes(at: place), ofPhotoAt: place)
             }
             do {
-                try records.write(changes, in: library) { onStep(.writeTagFile(in: $0)) }
+                try upToDate.write(changes, in: library) { onStep(.writeTagFile(in: $0)) }
             } catch {
                 // The next update does it, from the log.
                 try library.checkIsThere()
