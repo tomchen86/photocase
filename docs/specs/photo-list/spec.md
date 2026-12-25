@@ -18,7 +18,7 @@ The system supports a format when it opens files of that format. The answer is t
 
 The cache is the folder `_photocase/cache`. A file is unchanged when it has the size and the modification time, in whole seconds, that it had at the last refresh, or, where the core kept what it knows of a file that was not listed (PHOTOLIST-36.1), at the last one that found it.
 
-The photo list that the core goes by is the one in the cache. Where the last refresh on this device could not replace that one (PHOTOLIST-32.2), it is the one that this refresh gave, until the cache holds another one or its folder is gone.
+The photo list that the core goes by is the one in the cache. Where the last refresh on this device could not replace that one (PHOTOLIST-32.2), it is the one that this refresh gave, as long as the cache still holds the list that could not be replaced.
 
 What the core knows of a file is what refreshes have recorded of it, on whichever device: its facts (PHOTOLIST-2.1 to PHOTOLIST-5.1, and how a video is coded) or that it is damaged, its thumbnail or that none can be made, and that it carries nothing for a first record (RECORDS-28.4). It can know one of these and not another: of a raw that came with its JPEG, it knows only the last. The core knows them for as long as the file is unchanged. Where none can be made because the system cannot decode the codec, that is, like the support of a format, the answer of the device that asks. The core tells it by how the video is coded, without reading the file again.
 
@@ -852,7 +852,7 @@ WHILE a library is watched, the core SHALL refresh it once for changes that foll
 
 ### Requirement: PHOTOLIST-32.2 A cache file that is not downloaded is still there
 
-IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHALL fetch the photo list before it uses it, unless it knows what the list holds (LIBRARY-36.1), SHALL fail the refresh and write nothing where a list that it does not know cannot be fetched, SHALL give the list that it would have written, go by that one from then on (Purpose), and leave the one in the cache and its thumbnails as they are, where one that it knows cannot be fetched, SHALL NOT make a thumbnail again because it is not downloaded, and SHALL make a missing thumbnail only once its photo is downloaded.
+IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHALL fetch the photo list before it uses it, unless it knows what the list holds (LIBRARY-36.1), SHALL fail the refresh and write nothing where a list that it does not know cannot be fetched, SHALL give the list that it would have written, go by that one from then on (Purpose), and leave the one in the cache and its thumbnails as they are, except that a file that was moved takes its thumbnail along (PHOTOLIST-19.1), where one that it knows cannot be fetched, SHALL NOT make a thumbnail again because it is not downloaded, and SHALL make a missing thumbnail only once its photo is downloaded.
 
 #### Scenario: a new device, with everything in the cloud
 

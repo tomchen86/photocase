@@ -9,6 +9,8 @@ final class RememberedFiles: Sendable {
     private static let folderName = "library-files"
     /// Before the name of a file that says under which path the library was opened.
     private static let opened = "opened-"
+    /// Before the name of a folder that is being deleted.
+    private static let gone = "gone-"
 
     private let folder: URL
     /// The files of which something else is remembered than they last held, since that could not be kept.
@@ -33,9 +35,16 @@ final class RememberedFiles: Sendable {
         let manager = FileManager.default
         guard manager.fileExists(atPath: all.path) else { return }
         let names = names(of: library)
+        // Also what is left of a deletion that was cut off.
         for folder in try manager.contentsOfDirectory(at: all, includingPropertiesForKeys: nil)
-        where names.contains(where: { manager.fileExists(atPath: folder.appendingPathComponent(opened + $0).path) }) {
-            try manager.removeItem(at: folder)
+        where folder.lastPathComponent.hasPrefix(gone)
+            || names.contains(where: { manager.fileExists(atPath: folder.appendingPathComponent(opened + $0).path) })
+        {
+            // A library that is still read goes on writing under the old name, where nothing is any more. Otherwise the
+            // deletion would fail half way, after what says whose copies these are.
+            let away = all.appendingPathComponent(gone + UUID().uuidString, isDirectory: true)
+            guard rename(folder.path, away.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
+            try manager.removeItem(at: away)
         }
         // Only where it is empty.
         rmdir(all.path)
