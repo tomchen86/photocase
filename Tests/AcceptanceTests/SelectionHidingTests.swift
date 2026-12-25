@@ -41,11 +41,15 @@ import Testing
         let log = ScreenLog(app.model)
 
         // A view can still have it for a moment.
-        app.model.press("b.png", with: .command)
-        app.model.press("b.png", with: .shift)
+        for keys in [.command, .shift] as [SelectionKeys] {
+            app.model.press("b.png", with: keys)
+            #expect(app.marked == "a c")
+        }
+        app.model.choose(.copy, on: "b.png")
+        #expect(await app.handedOver() == nil)
         app.frame("a b c")
-        app.model.endFrame()
         #expect(app.marked == "a c")
+        app.model.endFrame()
         #expect(app.model.photosToDrag(from: "b.png") == [])
         #expect(app.model.menu(on: PhotoPath("b.png")) == [])
         await app.model.finishWork()
@@ -67,9 +71,10 @@ import Testing
         let expected = way == "a c" ? "a c" : "c"
         #expect(pad.marked == expected)
         let log = ScreenLog(pad.model)
-        pad.slide("b")
-        pad.slide("c")
-        #expect(pad.marked == expected)
+        for photo in ["b", "c"] {
+            pad.slide(photo)
+            #expect(pad.marked == expected)
+        }
         pad.model.endSlide()
         await pad.model.finishWork()
         #expect(pad.marked == expected)
