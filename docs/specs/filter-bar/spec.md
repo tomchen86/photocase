@@ -147,11 +147,17 @@ WHILE restricted photos are hidden, the app SHALL from the first moment on count
 
 - **WHEN** `a.png` has the tag `地點|京都`, `b.png` that one and the restricted `分級|限制級`, the panel `標籤` is open, `京都` is required and `限制級` excluded or required, `限` is entered, and `隱藏私密照片` is turned on
 - **THEN** at no moment after that is `b.png` in the grid or in a number, or `限制級` in the row, the panel, a suggestion, or that help text
+- **AND** a tag that only `b.png` has is neither suggested nor in the panel
 
 #### Scenario: another device restricts a tag
 
 - **WHEN** restricted photos are hidden, the tag `地點|京都` of `a.png` is required, the panel `標籤` is open, another device restricts it, and the library is refreshed
 - **THEN** the condition is off, and neither the row nor the panel has `京都`
+
+#### Scenario: nobody knows what is hidden
+
+- **WHEN** `限制級` is required, the library cannot be brought up to date, `隱藏私密照片` is turned on, and later the library is refreshed again
+- **THEN** there is neither a photo nor the row (BROWSE-29.2), the help text of `篩選` does not name `限制級`, and the condition is off once photos are shown again
 
 #### Scenario: a name that is typed
 
