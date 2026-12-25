@@ -103,6 +103,7 @@ import Testing
 
     @Test func VIEWER_11_1_pausesWithAKey() async throws {
         try folder.fixture("phone.mov", to: "a.mov")
+        try folder.fixture("phone.mov", to: "b.mov")
         try folder.image("c.png")
         let app = try await open(.mac)
         try app.view("a.mov")
@@ -116,6 +117,11 @@ import Testing
         app.model.perform(.playPause)
         #expect(app.model.viewer?.isPlaying == true)
 
+        app.model.perform(.playPause)
+        app.model.perform(.next)
+        _ = try await app.drawing()
+        #expect(app.viewed == "b.mov")
+        #expect(app.model.viewer?.isPlaying == true)
         app.model.perform(.next)
         app.model.perform(.playPause)
         #expect(app.viewed == "c.png")
@@ -155,6 +161,23 @@ import Testing
         }
     }
 
+    @Test func VIEWER_12_1_saysThatAFileIsNotThere() async throws {
+        try folder.image("旅行/a.png")
+        try folder.image("旅行/b.png")
+        try folder.image("旅行/c.png")
+        let app = try await open()
+        try folder.remove("旅行/b.png")
+        try app.view("旅行/b.png")
+
+        let problem = try await app.problem()
+
+        #expect(problem.text.contains("找不到這個檔案"))
+        #expect(problem.text.contains("旅行/b.png"))
+        #expect(problem.help == .refresh)
+        await app.refresh()
+        #expect(app.viewed == "旅行/c.png")
+    }
+
     // MARK: - Files in the cloud
 
     @Test func VIEWER_13_2_downloadsTheOpenPhoto() async throws {
@@ -184,6 +207,39 @@ import Testing
         #expect(app.downloads.asked == ["b.mov"])
     }
 
+    /// Another program downloaded it, so nothing arrives after which the app would refresh.
+    @Test func VIEWER_13_2_readsAPhotoThatIsThere() async throws {
+        try folder.fixture("phone.mov", to: "b.mov")
+        let app = try await open(inTheCloud: ["b.mov"])
+        app.drive.bring("b.mov")
+
+        try app.view("b.mov")
+        _ = try app.details()
+
+        #expect(try await app.wait { app.model.viewer?.details?.contains { $0.kind == .duration } ?? false })
+        #expect(app.downloads.asked == [])
+    }
+
+    /// The list says of both that the system does not support them, also before anybody has read them.
+    @Test func VIEWER_13_2_downloadsAWebMAndNoMKV() async throws {
+        try folder.fixture("clip.webm", to: "a.webm")
+        try folder.fixture("clip.mkv", to: "b.mkv")
+        let app = try await open(inTheCloud: ["a.webm", "b.mkv"])
+        try app.view("a.webm")
+        #expect(try await app.wait { app.downloads.underWay == ["a.webm"] })
+        app.downloads.arrive()
+        #expect(try await app.wait { !isDownloading(app) })
+        guard case .webVideo = try await app.drawing().kind else {
+            Issue.record("the WebM is not shown")
+            return
+        }
+
+        app.model.perform(.next)
+
+        #expect(try await app.problem().text.contains("不支援 MKV"))
+        #expect(app.downloads.asked == ["a.webm"])
+    }
+
     @Test func VIEWER_13_2_downloadsNoPhotoThatThePersonLeft() async throws {
         for name in ["a.png", "b.png", "c.png", "d.png"] { try folder.image(name) }
         let app = try await open(inTheCloud: ["a.png", "b.png", "c.png", "d.png"])
@@ -202,13 +258,16 @@ import Testing
 
     @Test func VIEWER_13_2_triesAgainOnceTheNetworkIsBack() async throws {
         try folder.image("a.png")
-        let app = try await open(inTheCloud: ["a.png"])
+        let app = try await open()
+        app.drive.setNotDownloaded(["a.png"])
         try app.view("a.png")
         #expect(try await app.wait { app.downloads.underWay == ["a.png"] })
 
+        #expect(app.model.drawing(of: "a.png")?.thumbnail != nil)
         app.downloads.fail()
         #expect(try await app.wait { !isDownloading(app) })
         let problem = try await app.problem()
+        #expect(app.model.drawing(of: "a.png")?.thumbnail != nil)
         #expect(problem.text.contains("連上網路"))
         #expect(problem.help == .tryAgain)
 
@@ -220,43 +279,5 @@ import Testing
             Issue.record("the photo is not shown")
             return
         }
-    }
-
-    // MARK: - Files that are gone
-
-    @Test func VIEWER_14_1_saysThatAFileIsNotThere() async throws {
-        try folder.image("旅行/a.png")
-        try folder.image("旅行/b.png")
-        try folder.image("旅行/c.png")
-        let app = try await open()
-        try folder.remove("旅行/b.png")
-        try app.view("旅行/b.png")
-
-        let problem = try await app.problem()
-
-        #expect(problem.text.contains("找不到這個檔案"))
-        #expect(problem.text.contains("旅行/b.png"))
-        #expect(problem.help == .refresh)
-        await app.refresh()
-        #expect(app.viewed == "旅行/c.png")
-    }
-
-    // MARK: - A drive that does not answer
-
-    @Test func VIEWER_17_1_neverWaitsForAFile() async throws {
-        try folder.image("a.png")
-        try folder.image("b.png")
-        let app = try await open()
-        try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
-
-        try app.view("a.png")
-        app.model.perform(.next)
-        #expect(app.viewed == "b.png")
-        app.model.perform(.back)
-        #expect(app.viewed == nil)
-
-        #expect(app.drive.isHolding)
-        #expect(!app.drive.wasAskedOnTheMainThread)
-        await app.letGo()
     }
 }

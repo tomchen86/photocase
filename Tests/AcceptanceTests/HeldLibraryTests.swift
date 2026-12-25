@@ -550,7 +550,7 @@ import Testing
         try setWritable(false)
         defer { try? setWritable(true) }
 
-        try await app.hold(tagListFile) { app.model.saveSettings() }
+        try await app.hold(settingsFile) { app.model.saveSettings() }
         #expect(app.model.notice != nil)
         #expect(app.photos == ["b.png"])
         try setWritable(true)
@@ -624,7 +624,7 @@ import Testing
         app.model.takeOffRestriction(of: "地點|京都")
         try setWritable(false)
         defer { try? setWritable(true) }
-        try await app.hold(tagListFile) { app.model.saveSettings() }
+        try await app.hold(settingsFile) { app.model.saveSettings() }
         try setWritable(true)
         await app.letGo()
         #expect(app.model.notice != nil)

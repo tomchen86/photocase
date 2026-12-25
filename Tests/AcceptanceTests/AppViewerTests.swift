@@ -35,6 +35,9 @@ import Testing
         let viewer = try app.view("b.png")
 
         #expect(viewer.details == nil)
+        _ = try app.details()
+        app.model.perform(.back)
+        #expect(try app.view("b.png").details == nil)
         #expect(!viewer.isAlone)
         #expect(!viewer.isFullScreen)
         #expect(app.model.places == [.allPhotos])
@@ -89,6 +92,8 @@ import Testing
         try app.view("旅行/a.png")
         app.model.perform(.next)
         #expect(app.viewed == "旅行/b.png")
+        // A drag down shows the grid behind it.
+        #expect(app.model.inView?.photo == "旅行/b.png")
 
         switch way {
         case .command: app.model.perform(.back)
@@ -118,20 +123,21 @@ import Testing
         #expect(app.model.selected == "b.png")
     }
 
-    @Test func VIEWER_2_1_goesToTheNextOneWhereThePlaceHasLostThePhoto() async throws {
+    @Test(arguments: [("b.png", "c.png"), ("c.png", "b.png")])
+    func VIEWER_2_1_goesToTheNearestOneWhereThePlaceHasLostThePhoto(photo: PhotoPath, nearest: PhotoPath) async throws {
         for name in ["a.png", "b.png", "c.png"] { try folder.image(name) }
         try folder.makeLibrary(photos: ["a.png": ["海邊"], "b.png": ["海邊"], "c.png": ["海邊"]])
         let app = try await open()
         app.model.show(.tag("海邊"))
-        try app.view("b.png")
-        try folder.library(as: iPhone).set("b.png", at: at("09:00")) { $0.tags = [] }
+        try app.view(photo)
+        try folder.library(as: iPhone).set(photo, at: at("09:00")) { $0.tags = [] }
         await app.refresh()
-        #expect(app.viewed == "b.png")
+        #expect(app.viewed == photo.path)
 
         app.model.perform(.back)
 
-        #expect(app.photos == ["a.png", "c.png"])
-        #expect(app.model.inView?.photo == "c.png")
+        #expect(app.photos.count == 2 && !app.photos.contains(photo.path))
+        #expect(app.model.inView?.photo == nearest)
     }
 
     @Test func VIEWER_2_1_leavesFullScreenFirst() async throws {
@@ -155,7 +161,8 @@ import Testing
         try makePhotos("旅行/a.png", "旅行/b.png", "旅行/c.png", "z.png")
         let app = try await open()
         app.model.show(.folder("旅行"))
-        #expect(try app.view("旅行/b.png").photos == ["旅行/a.png", "旅行/b.png", "旅行/c.png"])
+        try app.view("旅行/b.png")
+        #expect(app.model.viewedPhotos == ["旅行/a.png", "旅行/b.png", "旅行/c.png"])
 
         let forth = (0..<3).map { _ in go(.next, in: app) }
         let back = (0..<5).map { _ in go(.previous, in: app) }
@@ -199,16 +206,16 @@ import Testing
             app.model.fit(
                 "a.png", picture: CGSize(width: row.width, height: row.height), window: CGSize(width: 402, height: 874),
                 screenScale: 3)
-            let first = try #require(app.model.viewer?.zoom)
+            let first = try #require(app.model.zoom)
             #expect(abs(first.scale - row.fits) < 0.0005 && first.scale == first.fitting, "\(row)")
 
             app.model.doubleTap()
-            let second = try #require(app.model.viewer?.zoom)
+            let second = try #require(app.model.zoom)
             #expect(abs(second.scale / first.scale - row.times) < 0.005, "\(row): \(second.scale / first.scale)")
             #expect(second.isZoomed)
 
             app.model.doubleTap()
-            #expect(app.model.viewer?.zoom == first, "\(row)")
+            #expect(app.model.zoom == first, "\(row)")
         }
     }
 
@@ -219,7 +226,7 @@ import Testing
         app.model.fit(
             "a.png", picture: CGSize(width: 4000, height: 3000), window: CGSize(width: 1000, height: 750),
             screenScale: 2)
-        #expect(app.model.viewer?.zoom?.scale == 0.25)
+        #expect(app.model.zoom?.scale == 0.25)
         let size = app.model.layout.size
 
         let steps: [(Command, Double)] = [
@@ -227,10 +234,10 @@ import Testing
         ]
         for (command, scale) in steps {
             app.model.perform(command)
-            #expect(try abs(#require(app.model.viewer?.zoom?.scale) - scale) < 0.0001, "\(command)")
+            #expect(try abs(#require(app.model.zoom?.scale) - scale) < 0.0001, "\(command)")
         }
         for _ in 0..<10 { app.model.perform(.larger) }
-        #expect(app.model.viewer?.zoom?.scale == 2)
+        #expect(app.model.zoom?.scale == 2)
         #expect(app.model.layout.size == size)
     }
 
@@ -247,7 +254,29 @@ import Testing
         app.model.zoom(to: fingers)
         app.model.endZoom()
 
-        #expect(app.model.viewer?.zoom?.scale == end)
+        #expect(app.model.zoom?.scale == end)
+    }
+
+    @Test func VIEWER_3_1_leavesThePhotoAsItIsWhenARefreshEnds() async throws {
+        try folder.fixture("phone.mov", to: "a.mov")
+        try folder.makeLibrary()
+        let app = try await open()
+        try app.view("a.mov")
+        _ = try await app.drawing()
+        app.model.fit(
+            "a.mov", picture: CGSize(width: 4000, height: 3000), window: CGSize(width: 1000, height: 750),
+            screenScale: 2)
+        app.model.tap()
+        app.model.zoom(to: 1)
+        app.model.endZoom()
+        app.model.setPlaying(false)
+        let before = (try app.viewer(), app.model.zoom)
+        try folder.image("c.png")
+
+        await app.refresh()
+
+        #expect(try app.viewer() == before.0)
+        #expect(app.model.zoom == before.1 && before.1?.isZoomed == true)
     }
 
     @Test func VIEWER_6_1_beginsEachPhotoAtTheScaleThatFits() async throws {
@@ -262,25 +291,25 @@ import Testing
         fit("a.png", 1000)
         app.model.zoom(to: 1)
         app.model.endZoom()
-        #expect(app.model.viewer?.zoom?.isZoomed == true)
+        #expect(app.model.zoom?.isZoomed == true)
 
         app.model.perform(.next)
-        #expect(app.model.viewer?.zoom?.isZoomed != true)
+        #expect(app.model.zoom?.isZoomed != true)
         fit("b.png", 1000)
-        #expect(app.model.viewer?.zoom == Zoom(scale: 0.25, fitting: 0.25))
+        #expect(app.model.zoom == Zoom(scale: 0.25, fitting: 0.25))
         app.model.perform(.previous)
         fit("a.png", 1000)
-        #expect(app.model.viewer?.zoom == Zoom(scale: 0.25, fitting: 0.25))
+        #expect(app.model.zoom == Zoom(scale: 0.25, fitting: 0.25))
 
         // Another window.
         fit("a.png", 2000)
-        #expect(app.model.viewer?.zoom == Zoom(scale: 0.5, fitting: 0.5))
+        #expect(app.model.zoom == Zoom(scale: 0.5, fitting: 0.5))
         app.model.zoom(to: 0.75)
         app.model.endZoom()
         fit("a.png", 1000)
-        #expect(app.model.viewer?.zoom == Zoom(scale: 0.75, fitting: 0.25))
+        #expect(app.model.zoom == Zoom(scale: 0.75, fitting: 0.25))
         fit("a.png", 4000)
-        #expect(app.model.viewer?.zoom == Zoom(scale: 1, fitting: 1))
+        #expect(app.model.zoom == Zoom(scale: 1, fitting: 1))
     }
 
     // MARK: - Only the photo
@@ -302,7 +331,7 @@ import Testing
         #expect(app.model.viewer?.isAlone == false)
         app.model.tap()
         #expect(app.model.viewer?.isAlone == false)
-        #expect(app.model.viewer?.zoom?.scale == 1)
+        #expect(app.model.zoom?.scale == 1)
 
         app.model.doubleTap()
         app.model.tap()
@@ -322,10 +351,16 @@ import Testing
         #expect(app.viewed == "b.png")
         #expect(app.model.viewer?.isAlone == true)
         #expect(app.model.viewer?.details == nil)
+        #expect(!app.model.state(of: .details).isEnabled && !app.model.state(of: .row).isEnabled)
 
         app.model.setFullScreen(false)
         #expect(app.model.viewer?.isAlone == false)
         #expect(app.model.viewer?.details != nil)
+
+        app.model.perform(.back)
+        app.model.setFullScreen(true)
+        let opened = try app.view("a.png")
+        #expect(opened.isFullScreen && opened.isAlone)
     }
 
     // MARK: - The details
@@ -349,12 +384,14 @@ import Testing
         let full = try app.details()
         #expect(
             app.model.viewer?.details?.map(\.name) == [
-                "標題", "說明", "日期", "星等", "標籤", "來源", "資料夾", "檔名", "大小", "尺寸",
+                "標題", "描述", "日期", "星等", "標籤", "來源", "資料夾", "檔名", "大小", "尺寸",
             ])
         #expect(
-            DetailRow.Kind.allCases.compactMap { full[$0]?.text }.filter { !$0.contains("年") }
-                == ["清水寺", "雨後", "4", "京都、海邊", "example.com", "旅行", "a.png", "2 MB", "80 × 60"])
+            DetailRow.Kind.allCases.compactMap { full[$0]?.text }.filter { !$0.contains("年") && !$0.contains("京都") }
+                == ["清水寺", "雨後", "4", "example.com", "旅行", "a.png", "2 MB", "80 × 60"])
         #expect(full[.date]?.text.contains("2026年8月14日") == true)
+        // As this device writes the time, with 23 or with 11.
+        #expect(full[.date]?.text.contains(":30") == true)
         #expect(full[.date]?.text.contains("檔案的修改時間") == false)
         #expect(full[.tags]?.places.map(\.title) == ["京都", "海邊"])
         #expect(full[.tags]?.places.map(\.detail) == ["地點", nil])
@@ -364,7 +401,7 @@ import Testing
         try app.view("b.png")
         let empty = try app.details()
         let words: [(DetailRow.Kind, String)] = [
-            (.title, "沒有標題"), (.description, "沒有說明"), (.rating, "沒有評分"), (.tags, "還沒有標籤"),
+            (.title, "沒有標題"), (.description, "沒有描述"), (.rating, "沒有評分"), (.tags, "還沒有標籤"),
             (.source, "沒有來源"),
         ]
         for (kind, text) in words {
@@ -458,13 +495,13 @@ import Testing
         try folder.makeLibrary()
         let app = try await open()
         #expect(try app.view("p01.png").showsRow)
-        #expect(try app.viewer().photos.map(\.path) == names)
+        #expect(app.model.viewedPhotos.map(\.path) == names)
         app.model.zoom(to: 1)
 
         app.model.jump(to: "p20.png")
 
         #expect(app.viewed == "p20.png")
-        #expect(app.model.viewer?.zoom?.isZoomed != true)
+        #expect(app.model.zoom?.isZoomed != true)
         app.model.perform(.next)
         #expect(app.viewed == "p21.png")
     }

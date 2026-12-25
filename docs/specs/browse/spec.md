@@ -853,7 +853,7 @@ IF a save fails, THEN the app SHALL say that it was not finished and why, until 
 
 ### Requirement: BROWSE-33.2 Every command says what it does
 
-WHILE no photo is open, the app SHALL have the commands below with these names and keys on every device with a keyboard, and those of VIEWER-16.1 while one is, and SHALL tell for each of them, for the pointer that rests on its button and for assistive technology, what it does and its key.
+The app SHALL have the commands below with these names and keys on every device with a keyboard, also while a photo is open, but for `放大縮圖` and `縮小縮圖`, in whose place VIEWER-16.1 then has others, and SHALL tell for each of them, for the pointer that rests on its button and for assistive technology, what it does and its key.
 
 | Command | Key |
 |---|---|
@@ -933,7 +933,7 @@ WHILE an iPhone is held sideways, the app SHALL let the photos of the grid reach
 
 ### Requirement: BROWSE-40.1 The app switcher shows no photo of a library that restricts some
 
-WHILE the app is not in front on an iPhone or an iPad, and the open library restricts a tag, the app SHALL cover all of its window, whether or not restricted photos are hidden, so that the picture that the system keeps of it has no photo.
+WHILE the app is not in front on an iPhone or an iPad, and the open library restricts a tag, the app SHALL cover all of its window, and what lies over it, such as the details or the sharing of a photo, whether or not restricted photos are hidden, so that the picture that the system keeps of it has no photo.
 
 #### Scenario: leaving the app
 

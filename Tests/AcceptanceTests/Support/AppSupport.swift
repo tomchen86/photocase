@@ -237,7 +237,9 @@ func outline(_ rows: [PlaceRow]) -> [String] {
     var settings: SettingsScreen?
     var activity: Activity?
     var notice: Notice?
+    var question: Question?
     var viewer: Viewer?
+    var viewedPhotos: [PhotoPath]
     /// The open photo, and those that a swipe shows beside it.
     var drawings: [PhotoDrawing]
     var sidebarText: String?
@@ -253,7 +255,9 @@ func outline(_ rows: [PlaceRow]) -> [String] {
         settings = model.settings
         activity = model.activity
         notice = model.notice
+        question = model.question
         viewer = model.viewer
+        viewedPhotos = model.viewedPhotos
         drawings = [viewer?.photo, viewer?.previous, viewer?.next].compactMap { $0.flatMap(model.drawing) }
         sidebarText = model.sidebarText
     }
@@ -269,7 +273,8 @@ func outline(_ rows: [PlaceRow]) -> [String] {
 
     /// Whether anything but the settings, which name every tag, has a text in it.
     func names(_ text: String) -> Bool {
-        "\((main, sidebar, places, grids, marked, allTags, activity, viewer, drawings))".contains(text)
+        "\((main, sidebar, places, grids, marked, allTags, activity, notice, question, viewer, viewedPhotos, drawings))"
+            .contains(text)
     }
 }
 

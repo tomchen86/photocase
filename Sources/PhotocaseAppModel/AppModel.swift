@@ -42,6 +42,10 @@ public final class AppModel {
 
     /// The photo that is open, or nil while the grid is there.
     public private(set) var viewer: Viewer?
+    /// The photos that a person can go to, the open one among them, in order. The row of small pictures shows them.
+    public private(set) var viewedPhotos: [PhotoPath] = []
+    /// How large the open photo is. Nil until the view has told how large the picture and the window are.
+    public private(set) var zoom: Zoom?
     /// What stands in the sidebar while it has no section.
     public private(set) var sidebarText: String?
     /// Whether the window shows nothing of the library, for the picture that the system keeps of it.
