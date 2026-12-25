@@ -79,14 +79,14 @@ extension Library {
         let tags = changes.tags
         let undo: LoggedChange?
         if logs.canRestrict(tags) {
-            let names = TagNames(logs)
-            let replaced = entries.flatMap(\.after.tags).distinct
-                .map { (tag: $0, by: names.replacements(of: $0, since: original.time)) }
             undo = try logAndRestrict(
                 entries, tagChanges: tagChanges.distinct, undoing: id, at: time, before: tags, after: logs
-            ) { _, _, restricted in
+            ) { _, logs, restricted in
                 // The tags in whose place the undone change, or a later one, had put a restricted one (LIBRARY-25.1).
-                replaced.filter { $0.by.contains(where: restricted.covers) }.map(\.tag)
+                let names = TagNames(logs)
+                return entries.flatMap(\.after.tags).distinct.filter {
+                    names.replacements(of: $0, since: original.time).contains(where: restricted.covers)
+                }
             }
         } else {
             undo = try log(entries, undoing: id, at: time)

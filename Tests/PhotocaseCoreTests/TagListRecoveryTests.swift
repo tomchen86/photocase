@@ -176,6 +176,32 @@ import Testing
         #expect(library.tagList.tags.contains("新"))
     }
 
+    /// Another device took the new name off after the save was cut off. The tag has a private name here still, and the save is
+    /// made only now.
+    @Test func aSaveThatIsMadeAgainRestrictsANameThatWasTakenOffMeanwhile() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var library = try setup()
+        var list = library.tagList
+        try list.rename("人物|乙", to: "丁")
+        let path = folder.appendingPathComponent(Library.tagListFile).path
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path) }
+        #expect(throws: (any Error).self) { try library.save(list, at: time) }
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path)
+        let phone = try Device.ofInstall(keptIn: root.appendingPathComponent("phone"), name: "iPhone")
+        var other = try Library.open(folder, as: phone)
+        #expect(other.rules.restrictedTags == ["人物|乙", "人物|丁"])
+        var rules = other.rules
+        rules.restrictedTags = ["人物|乙"]
+        try other.save(rules, at: time.addingTimeInterval(60))
+
+        try library.save(list, at: time.addingTimeInterval(120))
+        try library.bringUpToDate()
+
+        #expect(try library.record(of: second)?.values.tags == ["人物|丁"])
+        #expect(library.rules.restrictedTags == ["人物|乙", "人物|丁"])
+    }
+
     @Test func unrelatedLogRepairWaitsForSync() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         var library = try setup()

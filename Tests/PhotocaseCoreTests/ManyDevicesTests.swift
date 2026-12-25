@@ -1396,7 +1396,8 @@ private struct TagsOnDevices {
             } catch {
                 guard let stop else { throw error }
                 isCut = true
-                let leaks = leaks(in: try Look(here.files), since: before, stop.done, stop.end, off)
+                let look = try Look(here.files)
+                let leaks = leaks(in: look, since: before, stop.done, stop.end, off, isUpdate: isUpdate)
                 if !leaks.isEmpty { problems.append("cut off at \(stop.file), \(device) shows \(leaks)") }
             }
             try didRun(on: device, since: before, takingOff: off, isUpdate: isUpdate, isCut: isCut)
@@ -1417,7 +1418,7 @@ private struct TagsOnDevices {
         guard let file = try whole.files(otherThanIn: start).sorted().randomElement(using: &lot) else { return nil }
         try whole.library.bringUpToDate()
         let end = try Look(whole.files)
-        let leaks = leaks(in: done, since: try Look(devices[device].files), done, end, off)
+        let leaks = leaks(in: done, since: try Look(devices[device].files), done, end, off, isUpdate: isUpdate)
         if !leaks.isEmpty { problems.append("before an update, \(device) shows \(leaks)") }
         return Stop(
             file: file, isLast: isUpdate && file == Library.settingsFile && lot.isDrawn(50), done: done, end: end)
@@ -1427,9 +1428,9 @@ private struct TagsOnDevices {
     /// have yet, once a person takes a category that it is in or another name of it off, and the name of a tag that was only
     /// added.
     private func leaks(
-        in look: Look, since before: Look, _ done: Look, _ end: Look, _ off: [TagPath]
+        in look: Look, since before: Look, _ done: Look, _ end: Look, _ off: [TagPath], isUpdate: Bool
     ) -> [String] {
-        let isAdded = done.names[""]!.count > before.names[""]!.count
+        let isAdded = !isUpdate && done.names[""]!.count > before.names[""]!.count
         return look.leaks(since: before, done: done, until: end) { tag, place in
             !off.isEmpty && !before.restrictedTags.contains(tag) || isAdded && place.isEmpty
         }
