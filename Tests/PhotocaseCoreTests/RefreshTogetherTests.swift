@@ -402,7 +402,8 @@ import Testing
         let library = try Library.open(root)
         let last = try #require(try library.storedPhotoList())
         let files = KnownFiles(
-            try PhotoFolders(in: library).files, last: last, thumbnails: try Thumbnails(in: library))
+            try PhotoFolders(in: library).files, last: last, thumbnails: try Thumbnails(in: library)
+        ) { _ in false }
         #expect(files["甲/a.jpg"]?.origin?.isShared == true)
         let items = try await refresh()
         #expect(items.count == 2)

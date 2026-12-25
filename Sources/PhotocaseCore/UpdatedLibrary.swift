@@ -85,7 +85,7 @@ struct UpdatedLibrary {
         logs = try DeviceLogs(in: library)
         folders = try PhotoFolders(in: library)
         names = ComparedNames(folders)
-        files = KnownFiles(folders.files, last: last, thumbnails: thumbnails)
+        files = KnownFiles(folders.files, last: last, thumbnails: thumbnails, isUnlisted: folders.isUnlisted)
         waiting = try library.bringUpToDate(logs: logs, folders: folders, files: &files).notMoved
         restricted = library.rules.restrictedTags
         records = UpToDateRecords(folders, logs.lines)

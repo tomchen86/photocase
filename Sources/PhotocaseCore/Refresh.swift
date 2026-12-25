@@ -46,7 +46,7 @@ extension Library {
         try checkFiles()
         let logs = try DeviceLogs(in: self)
         let folders = try PhotoFolders(in: self)
-        var files = KnownFiles(folders.files, last: last, thumbnails: thumbnails)
+        var files = KnownFiles(folders.files, last: last, thumbnails: thumbnails, isUnlisted: folders.isUnlisted)
         let items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
         if items.isEmpty, last?.folders.contains(where: { !$0.items.isEmpty }) == true {
             throw LibraryError.foundNoPhotos
