@@ -554,7 +554,7 @@ private struct LibraryOfDevices {
     private func canBeTaken(_ number: Int, on device: Int) -> Bool {
         listed(on: device).contains { file in
             let own = record(at: file.place, on: device)
-            return truth[number].stamps.contains { $0.isSame(as: file.stamp) }
+            return file.place.isNamedAsPhoto && truth[number].stamps.contains { $0.isSame(as: file.stamp) }
                 && (devices[device].unreadable.contains(file.place.folder) || own?.record.changed == nil
                     || own?.stamp?.isSame(as: file.stamp) != true)
         }
