@@ -333,6 +333,19 @@ import Testing
         #expect(text.contains("家人") && text.contains("已經不在標籤清單裡"))
     }
 
+    @Test func TAGMANAGER_10_1_dropsATextThatNamesWhatIsHidden() async throws {
+        try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
+        try await app.add(folder)
+        try await app.choose("刪除…", on: "分級|限制級")
+        _ = try deleteElsewhere("分級|限制級")
+        try await app.answer(agree: true)
+        #expect(app.model.notice?.text.contains("限制級") == true)
+
+        await app.perform(.hideRestricted)
+
+        #expect(app.model.notice?.text.contains("限制級") != true)
+    }
+
     @Test func TAGMANAGER_10_1_keepsWhatIsTypedWhenARefreshEnds() async throws {
         try folder.makeLibrary(categories: ["地點"])
         try await app.add(folder)

@@ -234,7 +234,7 @@ WHILE restricted photos are hidden, the app SHALL name a hidden item in no list,
 
 ### Requirement: TAGMANAGER-10.1 Only what a person was told is done
 
-WHEN a person saves or agrees to a change, the app SHALL first bring the library up to date, and SHALL ask again, with what is so by then, where its question would now say something else or there was none; IF the library cannot be brought up to date, or an item that the change is about is gone, THEN SHALL say so, SHALL keep what was typed, and SHALL change nothing; and WHEN another library is opened, or an item that the question or the form is about is hidden, SHALL drop both.
+WHEN a person saves or agrees to a change, the app SHALL first bring the library up to date, and SHALL ask again, with what is so by then, where its question would now say something else or there was none; IF the library cannot be brought up to date, or an item that the change is about is gone, THEN SHALL say so, SHALL keep what was typed, and SHALL change nothing; and WHEN another library is opened, or an item that a question, a form, or a text of this spec is about is hidden, also while the library is brought up to date, SHALL drop all three.
 
 #### Scenario: a photo that gets the tag meanwhile
 
@@ -263,6 +263,8 @@ WHEN a person saves or agrees to a change, the app SHALL first bring the library
 
 - **WHEN** the app asks whether to delete `分級|限制級`, which is restricted, or its new name is typed, and restricted photos are hidden, or another library is opened
 - **THEN** neither the question nor the name is there any more, and nothing has changed
+- **AND** the same where the person has agreed, the library is still being brought up to date, and the app would ask again
+- **AND** a text that names `限制級`, such as that it is not in the tag list any more, is gone too
 
 ### Requirement: TAGMANAGER-11.1 A change is saved while a person goes on
 

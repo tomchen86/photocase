@@ -100,6 +100,29 @@ extension HeldLibraryTests {
         #expect(try folder.tags(of: "旅行/b.png") == [])
     }
 
+    /// The app would ask again, since `旅行/b.png` has the tag by then.
+    @Test func TAGMANAGER_10_1_asksNothingAboutWhatIsHiddenMeanwhile() async throws {
+        try folder.images("a.png", "旅行/b.png")
+        try folder.makeLibrary(
+            tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["a.png": ["分級|限制級"]])
+        try await app.add(folder)
+        try await app.choose("刪除…", on: "分級|限制級")
+        try #require(try app.asked().contains("限制級"))
+        try folder.library(as: iPhone).set("旅行/b.png", at: at("10:00")) { $0.tags = ["分級|限制級"] }
+        let tagList = folder.data(tagListFile)
+        let held = await HeldFile(folder.url.appendingPathComponent(settingsFile))
+        defer { held.letGo() }
+
+        app.model.answer(agree: true)
+        try await Task.sleep(for: .milliseconds(200))
+        app.model.perform(.hideRestricted)
+        held.letGo()
+        await app.model.finishWork()
+
+        #expect(app.model.question == nil && app.model.notice?.text.contains("限制級") != true)
+        #expect(folder.data(tagListFile) == tagList && app.photos == [])
+    }
+
     @Test func TAGMANAGER_12_1_tellsOfAChangeThatFailsOnceAnotherLibraryIsOpen() async throws {
         try await addKyoto()
         let other = try TestFolder(named: "乙")
