@@ -844,7 +844,12 @@ private struct LibraryOfDevices {
         for (number, photo) in last?.hidden ?? [:] where listed[number] == nil {
             let main = last?.mains[number]
             // The item is still there, and had this photo beside its main file.
-            let isKnown = main.map { main in listed.values.contains(main) } == true && !hasRecordWithoutFile(number)
+            let isBeside = main.map { main in listed.values.contains(main) } == true
+            // Another one is at its path. To the core, that can be this one, changed.
+            let isReplaced = listed.values.contains {
+                $0.place == photo.place && item(of: $0, in: list)?.recordIsUnreadable == true
+            }
+            let isKnown = (isBeside || isReplaced) && !hasRecordWithoutFile(number)
             guard here.unlisted.contains(photo.place.folder) || isKnown,
                 last.map({ hasAnotherItsRecord(number, since: photo, $0, now: list, on: device) }) != true
             else { continue }
