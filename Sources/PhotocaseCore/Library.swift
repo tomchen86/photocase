@@ -178,7 +178,7 @@ public struct Library: Sendable {
             }
             try write(saved, over: file)
             for change in changes { change.didWriteTagList() }
-            try records?.write(recordChanges, in: self)
+            try records?.write(recordChanges, in: self, progress: progress)
             for change in changes { change.didWriteRecords() }
             return TagListSaveReport(
                 change: followed.isEmpty ? unfinished.last { !$0.records.isEmpty } : line,

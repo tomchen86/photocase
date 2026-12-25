@@ -2,16 +2,22 @@ import Synchronization
 
 extension UpToDateRecords {
     /// Makes changes in the tag files, those of one folder at once where that can be. The record that goes from a place is
-    /// at its photo's own place first, so a write that fails never takes the only one.
-    func write(_ changes: RecordChanges, in library: Library) throws {
+    /// at its photo's own place first, so a write that fails never takes the only one. `progress` is told how many records
+    /// are written, before the first tag file and after each.
+    func write(
+        _ changes: RecordChanges, in library: Library, progress: (@Sendable (RefreshProgress) -> Void)? = nil
+    ) throws {
         struct Write: Hashable {
             var round: Int
             var folder: String
         }
         let rounds = rounds(of: changes)
-        let writes = Dictionary(grouping: changes.at.values) {
+        let writes = Dictionary(grouping: changes.at.values.filter { folders.folders[$0.place.folder] != nil }) {
             Write(round: rounds[$0.place] ?? 0, folder: $0.place.folder)
         }
+        var written = RefreshProgress(done: 0, total: writes.values.joined().count { $0.record != nil })
+        let progress = written.total > 0 ? progress : nil
+        progress?(written)
         var done: [(folder: PhotoFolder, old: [(name: String, record: StoredRecord?)])] = []
         var made: [(place: PhotoPath, before: StoredRecord?, after: StoredRecord?)] = []
         defer { for change in made { library.changesMade.add(change.place, change.before, change.after) } }
@@ -25,6 +31,8 @@ extension UpToDateRecords {
                 for change in changes { folder.tags[change.place.filename] = change.record }
                 try folder.tags.writeIfChanged(in: library, folder: folder.path)
                 made += zip(changes, old).map { ($0.place, $1.record, $0.record) }
+                written.done += changes.count { $0.record != nil }
+                progress?(written)
             }
         } catch {
             // Photos that exchanged their places cannot all have their records there first.
