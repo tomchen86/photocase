@@ -138,10 +138,12 @@ import Testing
         #expect(library.tagList.root == (try Library.open(root).tagList.root))
     }
 
-    /// Nor are they older than a record that waits, whose photo could be either of two files (RECORDS-25.4).
-    @Test func hasTheTagThatFollowedMeanwhileInARecordThatWaits() async throws {
+    /// Nor are they older than a record that waits, whose photo could be either of two files (RECORDS-25.4), also where no
+    /// photo is left in the record's own folder.
+    @Test(arguments: ["", "新/"])
+    func hasTheTagThatFollowedMeanwhileInARecordThatWaits(folder: String) async throws {
         let app = try library(restricting: [Self.old])
-        for photo in ["b.jpg", "c.jpg"] { try put("plain.jpg", at: photo) }
+        for photo in ["b.jpg", "c.jpg"] { try put("plain.jpg", at: folder + photo) }
         try FileManager.default.removeItem(at: file("a.jpg"))
         var library = try Library.open(root)
         let report = try await library.refresh {
@@ -158,6 +160,23 @@ import Testing
         }
         #expect(library.rules.restrictedTags == ["分級|R18"])
         #expect(report.upToDate.notMoved.map(\.tags) == [["分級|R18"]])
+    }
+
+    /// A photo has left a folder that lists nothing for now, and no log tells of it, so its record is not known. That stays
+    /// so where the folder's tag file is back before the refresh ends: it still tells of the photo at its old place.
+    @Test func doesNotKnowTheRecordOfAPhotoThatLeftAFolderWhichIsBackMeanwhile() async throws {
+        try library(restricting: [Self.old])
+        try FileManager.default.createDirectory(at: file("旅行"), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: file("a.jpg"), to: file("旅行/a.jpg"))
+        #expect(try await refresh()["旅行/a.jpg"]?.record == .values(RecordValues(tags: [Self.old])))
+        try FileManager.default.removeItem(at: file("_photocase/logs"))
+        let (tagFile, aside) = (file("旅行/_photocase.json"), file("_photocase/aside"))
+        try FileManager.default.moveItem(at: tagFile, to: aside)
+        try FileManager.default.moveItem(at: file("旅行/a.jpg"), to: file("b.jpg"))
+
+        let items = try await refresh(after: 1) { try? FileManager.default.moveItem(at: aside, to: tagFile) }
+        #expect(FileManager.default.fileExists(atPath: tagFile.path))
+        #expect(items["b.jpg"]?.record == .unreadable)
     }
 
     @Test func hasTheTagThatWasRestrictedMeanwhile() async throws {

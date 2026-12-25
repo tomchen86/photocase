@@ -117,9 +117,12 @@ extension Library {
     /// the app changed meanwhile. A record that has gone since then stays as the update left it: without it, a photo would
     /// lose its restricted tags. Without those files that cannot be read, or that could not be read then and have gone.
     private func tagFiles(of files: KnownFiles, asListed listed: PhotoFolders) throws -> [String: TagFile] {
-        // A folder without a file can have records all the same, such as one that waits for a person.
-        var result = listed.folders.filter { files.folders[$0.key] == nil }.mapValues(\.tags)
-        for (path, files) in files.folders {
+        // A folder without a file can have records all the same, such as one that waits for a person. Not one that listed
+        // nothing: where its tag file is back by now, the photos that it tells of can be elsewhere.
+        let withRecords = listed.folders.filter { !$0.value.tags.names.isEmpty }.keys
+        var result: [String: TagFile] = [:]
+        for path in Set(files.folders.keys).union(withRecords) {
+            let files = files.folders[path] ?? [:]
             let folder = folder.appendingPathComponent(path, isDirectory: true)
             let before = listed.folders[path]
             var tags = before.map { _ in TagFile() }

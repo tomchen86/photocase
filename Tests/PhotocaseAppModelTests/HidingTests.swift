@@ -47,6 +47,12 @@ import Testing
         return (library, notMoved)
     }
 
+    /// What the app knows of a library that it has just opened.
+    private func known(in library: Library) throws -> KnownPhotos {
+        let list = SortedPhotos(try #require(try library.photoList()), locale: Locale(identifier: "zh_Hant_TW"))
+        return KnownPhotos(last: list, restrictedTags: library.rules.restrictedTags)
+    }
+
     @Test func hidesWhatARestrictedRecordCouldBelongTo() async throws {
         let (library, notMoved) = try await refreshed(with: "分級|限制級")
         #expect(Restrictions(in: library, notMoved: notMoved).files == ["c.png", "d.png"])
@@ -61,22 +67,36 @@ import Testing
     @Test func showsWhatAnotherRecordCouldBelongTo() async throws {
         var (library, notMoved) = try await refreshed(with: "地點|京都")
         #expect(Restrictions(in: library, notMoved: notMoved).files.isEmpty)
-        let list = SortedPhotos(try #require(try library.photoList()), locale: Locale(identifier: "zh_Hant_TW"))
-        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: list).files.isEmpty)
+        let known = try known(in: library)
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files.isEmpty)
+    }
+
+    /// What the app hides already stays so until a refresh has succeeded. Nothing in the library says that this tag is
+    /// restricted: a save was to do that, and failed.
+    @Test func hidesWhatCouldHaveATagThatIsRestrictedAlready() async throws {
+        var (library, _) = try await refreshed(with: "地點|京都")
+        var known = try known(in: library)
+        known.saved(restricting: ["地點|京都"])
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files == ["c.png", "d.png"])
+
+        // One of the two gets a record of its own, so the other one takes that which waited.
+        try library.change(["d.png"]) { $1.tags = ["地點|京都"] }
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files == ["c.png", "d.png"])
+        #expect(try library.record(of: "c.png")?.values.tags == ["地點|京都"])
     }
 
     /// Each time, a drive brings the tag file from before the photo got its tag. The core writes the record twice, and then
     /// leaves the file as it is (RECORDS-43.1). The log still tells what the record has.
     @Test func hidesItWhereTheRefreshLeavesAnOlderTagFile() async throws {
         var (library, _) = try await refreshed(with: "分級|限制級")
-        let list = SortedPhotos(try #require(try library.photoList()), locale: Locale(identifier: "zh_Hant_TW"))
+        let known = try known(in: library)
         for _ in 1...3 {
             try before.write(to: photos.appendingPathComponent("_photocase.json"))
             let notMoved = try await library.refresh().upToDate.notMoved
             #expect(Restrictions(in: library, notMoved: notMoved).files == ["c.png", "d.png"])
         }
         #expect(try library.record(of: "b.png")?.values.tags == [])
-        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: list).files == ["c.png", "d.png"])
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files == ["c.png", "d.png"])
     }
 
     /// What shows is as the refresh left it, whatever the drive brings by then.

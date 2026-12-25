@@ -256,7 +256,7 @@ public struct RecordWithoutFile: Equatable, Sendable {
     public var record: PhotoPath
     public var couldTake: [PhotoPath]
     /// The tags that the record has for the photo list that comes with this report. Nil without a list, and where the tag
-    /// file could not be read.
+    /// file could not be read or no longer has the record.
     package var tags: [TagPath]?
 
     public init(record: PhotoPath, couldTake: [PhotoPath]) {
