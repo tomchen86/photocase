@@ -26,9 +26,13 @@ import Testing
 
     /// Whether a screen has the hidden photo, its number, or the name of the restricted tag.
     private func tells(_ screen: Screen) -> Bool {
-        let numbers = screen.filters.panel?.allLines.compactMap(\.count) ?? []
-        return screen.photos.contains("b.png") || screen.names("限制級") || (screen.count ?? 0) > 1
-            || screen.filters.bar?.count == "2 張" || numbers.contains { $0 > 1 }
+        screen.photos.contains("b.png") || screen.names("限制級") || (screen.count ?? 0) > 1
+            || screen.filters.bar?.count == "2 張" || numbers(screen).contains { $0 > 1 }
+    }
+
+    /// Those beside the tags in the panel.
+    private func numbers(_ screen: Screen) -> [Int] {
+        screen.filters.panel?.allLines.compactMap(\.count) ?? []
     }
 
     @Test(arguments: [TagChoices.State.required, .excluded], [true, false])
@@ -40,12 +44,15 @@ import Testing
         if hasRow { try await app.open(.tags) } else { await app.perform(.filter) }
         #expect(Screen(app.model).filters.help.contains("限制級"))
         #expect(app.photos == (state == .required ? ["b.png"] : []))
+        #expect(!hasRow || numbers(Screen(app.model)).contains(1))
 
         app.model.perform(.hideRestricted)
         let log = ScreenLog(app.model)
         await app.model.finishWork()
 
         #expect(!log.screens.contains(where: tells))
+        // Only the hidden photo has what was entered.
+        #expect(log.screens.allSatisfy { numbers($0).allSatisfy { $0 == 0 } })
         #expect(app.photos.isEmpty)
         await app.search("")
         #expect(app.photos == ["a.png"])
