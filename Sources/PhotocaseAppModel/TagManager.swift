@@ -118,7 +118,7 @@ public struct TagForm: Equatable, Sendable {
 
     public var kind: Kind
     public var title: String
-    /// What a category, or a tag, is for.
+    /// What a category, or a tag, is for, or how many photos change with one that is renamed or moved.
     public var text: String?
     public var name: String
     /// The category that it goes into. Nil is none.
@@ -129,11 +129,14 @@ public struct TagForm: Equatable, Sendable {
     public var problem: String?
     /// What the button that saves it says.
     public var agree: String
+    /// False while it is saved.
+    public var canEnter: Bool
     public var canSave: Bool
 
     public init(
         kind: Kind, title: String, text: String? = nil, name: String = "", category: TagPath? = nil,
-        categories: [SortMenu.Choice<TagPath?>] = [], problem: String? = nil, agree: String, canSave: Bool = false
+        categories: [SortMenu.Choice<TagPath?>] = [], problem: String? = nil, agree: String, canEnter: Bool = true,
+        canSave: Bool = false
     ) {
         self.kind = kind
         self.title = title
@@ -143,6 +146,7 @@ public struct TagForm: Equatable, Sendable {
         self.categories = categories
         self.problem = problem
         self.agree = agree
+        self.canEnter = canEnter
         self.canSave = canSave
     }
 }
@@ -175,6 +179,9 @@ extension AppModel {
     public func saveTagForm() {}
 
     public func closeTagForm() {}
+
+    /// Whether a category or a tag that is dragged can go into a category, or out of all of them. A view marks only these.
+    public func canDrop(_ tag: TagPath, on category: TagPath?) -> Bool { false }
 
     /// A category or a tag was dragged onto a category, or out of all of them.
     public func drop(_ tag: TagPath, on category: TagPath?) {}

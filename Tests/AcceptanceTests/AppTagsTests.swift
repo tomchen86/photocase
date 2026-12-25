@@ -148,8 +148,11 @@ import Testing
         try folder.images("a.png")
         try folder.makeLibrary(tags: ["地點|京都"], photos: ["a.png": ["地點|京都"]])
         try await app.add(folder)
-        #expect(app.model.state(of: .addTag).title == "新增標籤…" && app.model.state(of: .addTag).key == "⌘N")
-        #expect(app.model.state(of: .addCategory).title == "新增分類…" && app.model.state(of: .addCategory).key == "⇧⌘N")
+        for (command, title, key) in [(Command.addTag, "新增標籤…", "⌘N"), (.addCategory, "新增分類…", "⇧⌘N")] {
+            let state = app.model.state(of: command)
+            #expect(state.title == title && state.key == key && state.isEnabled)
+            #expect(state.help.contains(key) && state.help.count > title.count + key.count)
+        }
 
         app.model.perform(.addCategory)
         let form = try #require(app.model.tagForm)
@@ -354,6 +357,7 @@ import Testing
 
         try await app.choose("移到…", on: "地點|京都")
         #expect(app.model.tagForm?.categories.map(\.title) == ["不放在分類裡", "地點 › 關西", "作品"])
+        #expect(app.model.tagForm?.text?.contains("1 張") == true)
         try await app.save(in: "地點|關西")
 
         #expect(app.photos == ["a.png"])
@@ -369,6 +373,13 @@ import Testing
         try folder.makeLibrary(tags: ["待整理"], categories: ["地點|關西"])
         try await app.add(folder)
 
+        #expect(app.model.canDrop("待整理", on: "地點") && app.model.canDrop("地點|關西", on: nil))
+        for (item, target) in [("地點", "地點|關西"), ("地點", "地點"), ("地點|關西", "地點"), ("地點", "待整理")]
+            as [(TagPath, TagPath)]
+        {
+            #expect(!app.model.canDrop(item, on: target))
+        }
+        #expect(!app.model.canDrop("待整理", on: nil))
         app.model.drop("待整理", on: "地點")
         #expect(try await app.wait { app.allTags == ["地點 0", "  關西 0", "  待整理 0"] })
         await app.model.finishWork()
@@ -402,5 +413,31 @@ import Testing
         #expect(try folder.tags(of: "a.png") == (renames ? ["沙灘"] : []))
         #expect(try folder.tagList().tags == (renames ? ["沙灘"] : []))
         #expect(app.allTags == (renames ? ["沙灘 1"] : []))
+    }
+
+    /// The core leaves a tag alone that the tag list lacks (RECORDS-26.1).
+    @Test func TAGMANAGER_6_1_deletesACategoryWithWhatOnlyPhotosHave() async throws {
+        try folder.images("a.png", "b.png")
+        try folder.makeLibrary(
+            tags: ["角色|原神|胡桃"], photos: ["a.png": ["角色|原神|胡桃"], "b.png": ["角色|原神|新角色"]])
+        try await app.add(folder)
+
+        try await app.choose("刪除…", on: "角色|原神")
+        #expect(try app.asked().contains("2 個標籤") && app.asked().contains("2 張"))
+        try await app.answer(agree: true)
+
+        #expect(app.allTags == ["角色 0"])
+        #expect(try folder.tags(of: "a.png") == [] && folder.tags(of: "b.png") == [])
+    }
+
+    @Test func TAGMANAGER_6_1_pinsATagThatOnlyPhotosHave() async throws {
+        try folder.images("a.png")
+        try folder.makeLibrary(categories: ["地點"], photos: ["a.png": ["海邊"]])
+        try await app.add(folder)
+
+        try await app.choose("釘選到側邊欄", on: "海邊")
+
+        #expect(app.lines(.pins).last == "海邊 1")
+        #expect(try folder.tagList().tags == ["海邊"])
     }
 }

@@ -32,7 +32,7 @@ On the Mac, each once with the pointer and once with the keyboard alone (Full Ke
 | Do | See |
 |---|---|
 | open `所有標籤` | the categories at the left as a tree, the tags of the open one at the right in a table with `標籤` and `照片` |
-| select a tag and press Return, type a name, and press Esc | the name is a field in its line, and is as it was afterwards. Nothing was saved |
+| select a tag and press Return, type a name, and press Esc | the name is a field in its line, with how many photos change beside it, and is as it was afterwards. Nothing was saved |
 | the same, and press Return at the end | the tag has the new name and is still selected |
 | the same with the name of a neighbour | the question about merging, and with Esc the field again, with the name |
 | select a tag and press ⌫ | the question. With Esc nothing has changed |

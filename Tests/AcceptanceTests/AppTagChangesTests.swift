@@ -44,6 +44,57 @@ import Testing
         #expect(app.allTags == ["人物 2", "  親人 2"])
     }
 
+    /// A refresh finishes the photos (TAGMANAGER-13.1), so nothing is left to try again.
+    @Test func TAGMANAGER_12_1_saysNothingMoreOnceARefreshHasFinishedTheChange() async throws {
+        try await addFamily()
+        try folder.setReplaceable(tagFile, false)
+        defer { try? folder.setReplaceable(tagFile, true) }
+        try await app.rename("人物|家人", to: "親人")
+        // It is told before a refresh that fails, and stays where the person goes.
+        let settings = try #require(folder.text(settingsFile))
+        try folder.write("not json", to: settingsFile)
+        await app.refresh()
+        app.model.show(.allPhotos)
+        #expect(app.model.notice?.text.contains("標籤還沒有改好") == true)
+
+        try folder.write(settings, to: settingsFile)
+        try folder.setReplaceable(tagFile, true)
+        await app.refresh()
+
+        #expect(try folder.tags(of: "旅行/b.png") == ["人物|親人"])
+        #expect(app.model.notice == nil)
+    }
+
+    @Test func TAGMANAGER_12_1_namesNoFolderThatIsHiddenLater() async throws {
+        let file = "秘密/_photocase.json"
+        try folder.images("a.png", "秘密/b.png")
+        try folder.makeLibrary(
+            tags: ["地點|京都", "私人"], restricted: ["私人"],
+            photos: ["a.png": ["地點|京都"], "秘密/b.png": ["地點|京都", "私人"]])
+        try await app.add(folder)
+        try folder.setReplaceable(file, false)
+        defer { try? folder.setReplaceable(file, true) }
+        try await app.rename("地點|京都", to: "Kyoto")
+        #expect(app.model.notice?.text.contains(file) == true)
+
+        await app.perform(.hideRestricted)
+
+        let text = try #require(app.model.notice?.text)
+        #expect(text.contains("標籤還沒有改好") && !text.contains("秘密"))
+    }
+
+    @Test func TAGMANAGER_12_1_takesAwayATextOnceThePersonGoesOn() async throws {
+        try folder.makeLibrary(tags: ["作品|原神"], categories: ["角色|原神"])
+        try await app.add(folder)
+        app.model.drop("作品|原神", on: "角色")
+        await app.model.finishWork()
+        #expect(app.model.notice?.text.contains("不能在同一層同名") == true)
+
+        app.model.show(.allPhotos)
+
+        #expect(app.model.notice == nil)
+    }
+
     @Test(arguments: [true, false])
     func TAGMANAGER_12_1_namesATagFileThatCannotBeRead(hides: Bool) async throws {
         try await addFamily(restricted: ["分級|限制級"])
@@ -127,6 +178,21 @@ import Testing
         #expect(text.contains("人物 › 家人") && text.contains("又出現了"))
     }
 
+    @Test func TAGMANAGER_13_1_saysNothingOfAHiddenItemThatIsThereAgain() async throws {
+        try await addFamily(restricted: ["人物|家人"])
+        try await app.choose("刪除…", on: "人物|家人")
+        try await app.answer(agree: true)
+        await app.perform(.hideRestricted)
+
+        var library = try folder.library(as: iPhone)
+        try library.editTagList(at: at("23:00")) { try $0.addTag("家人", in: "人物") }
+        await app.refresh()
+
+        #expect(app.allTags == ["人物 0"] && app.model.notice == nil)
+        await app.perform(.hideRestricted)
+        #expect(app.allTags == ["人物 0", "  家人 0"])
+    }
+
     @Test func TAGMANAGER_13_1_saysNothingOfAnItemThatThePersonAddedAgain() async throws {
         try await addFamily()
         try await app.rename("人物|家人", to: "親人")
@@ -138,11 +204,13 @@ import Testing
         #expect(app.model.notice == nil)
     }
 
-    @Test(arguments: [settingsFile, tagListFile])
-    func TAGMANAGER_13_1_keepsPrivatePhotosHiddenWithoutTheFile(file: String) async throws {
+    /// A change that photos follow goes another way through the core than one that none does.
+    @Test(arguments: [settingsFile, tagListFile], ["add", "rename", "delete"])
+    func TAGMANAGER_13_1_keepsPrivatePhotosHiddenWithoutTheFile(file: String, change: String) async throws {
         try folder.images("a.png", "b.png")
         try folder.makeLibrary(
-            tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["b.png": ["分級|限制級"]])
+            tags: ["分級|限制級", "人物|家人"], restricted: ["分級|限制級"],
+            photos: ["a.png": ["人物|家人"], "b.png": ["分級|限制級"]])
         try await app.add(folder)
         await app.perform(.hideRestricted)
         #expect(app.photos == ["a.png"])
@@ -154,13 +222,22 @@ import Testing
         #expect(app.photos == ["a.png"])
         let log = ScreenLog(app.model)
 
-        try await app.add(.addCategory, "地點", in: .some(nil))
+        switch change {
+        case "add": try await app.add(.addCategory, "地點", in: .some(nil))
+        case "rename": try await app.rename("人物|家人", to: "親人")
+        default:
+            try await app.choose("刪除…", on: "人物|家人")
+            try await app.answer(agree: true)
+        }
         app.model.show(.allPhotos)
         await app.refresh()
 
         #expect(app.photos == ["a.png"] && app.model.tagForm == nil)
         #expect(!log.screens.contains { $0.names("b.png") || $0.count == 2 })
-        #expect(try folder.tagList().categories.contains("地點"))
+        let tags = try folder.tagList()
+        #expect(tags.categories.contains("地點") == (change == "add"))
+        #expect(tags.tags.contains("人物|親人") == (change == "rename"))
+        #expect(try folder.tags(of: "a.png") == ["add": ["人物|家人"], "rename": ["人物|親人"]][change] ?? [])
         await app.restart()
         // Only the person makes settings again (BROWSE-38.1).
         #expect(app.model.canOpenWithoutFile == (file == settingsFile))
