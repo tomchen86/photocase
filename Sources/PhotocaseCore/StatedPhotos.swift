@@ -2,6 +2,13 @@
 struct ListedFile {
     let place: PhotoPath
     let stamp: FileStamp
+    let isNamedAsPhoto: Bool
+
+    init(place: PhotoPath, stamp: FileStamp) {
+        self.place = place
+        self.stamp = stamp
+        isNamedAsPhoto = place.isNamedAsPhoto
+    }
 }
 
 /// A record in a tag file.
@@ -75,6 +82,17 @@ struct StatedPhoto {
     var sizes: [Int] = []
     /// Whether a record or a log states it with `copies`.
     var hasCopies = false
+    /// Whether it is a photo or a video by its name at any place that is stated for it.
+    var isNamedAsPhoto = false
+
+    fileprivate mutating func add(_ place: PhotoPath) {
+        if !isNamedAsPhoto { isNamedAsPhoto = place.isNamedAsPhoto }
+    }
+
+    fileprivate mutating func add(_ identifier: PhotoIdentifier) {
+        add(identifier.place)
+        add(identifier.stamp)
+    }
 
     fileprivate mutating func add(_ stamp: FileStamp) {
         if !stamps.contains(stamp) { stamps.append(stamp) }
@@ -85,6 +103,7 @@ struct StatedPhoto {
     }
 
     fileprivate mutating func add(_ statement: Statement) {
+        add(statement.place)
         if let stamp = statement.stamp { add(stamp) } else if let size = statement.size { add(size: size) }
         if statement.identifier.copies != nil { hasCopies = true }
     }
@@ -228,7 +247,7 @@ struct StatedPhotos {
                 if last?.number != identifier.number || last?.stamp.isSame(as: identifier.stamp) != true {
                     photos.append(StatedPhoto(identifier: identifier, isIdentified: true))
                 }
-                photos[photos.count - 1].add(identifier.stamp)
+                photos[photos.count - 1].add(identifier)
                 add(identifier, of: photos.count - 1)
                 photoOf[number] = photos.count - 1
                 last = identifier
@@ -290,8 +309,10 @@ struct StatedPhotos {
         photoOfMention = photoOf.compactMap(\.self)
         for (index, photo) in photoOfMention.enumerated() {
             photos[photo].mentions.append(index)
-            if mentions[index].isMove { photos[photo].moves.append(index) }
             photos[photo].add(statements[index])
+            guard let move = move(index) else { continue }
+            photos[photo].moves.append(index)
+            photos[photo].add(move.to)
         }
     }
 
@@ -376,6 +397,7 @@ struct StatedPhotos {
         for stamp in other.stamps { photos[photo].add(stamp) }
         for size in other.sizes { photos[photo].add(size: size) }
         photos[photo].hasCopies = photos[photo].hasCopies || other.hasCopies
+        photos[photo].isNamedAsPhoto = photos[photo].isNamedAsPhoto || other.isNamedAsPhoto
     }
 
     /// Takes a record that states no identifier for one of the photo whose file it is about.
@@ -413,6 +435,6 @@ struct StatedPhotos {
         add(identifier, of: photo)
         photos[photo].identifier = identifier
         photos[photo].isIdentified = true
-        photos[photo].add(stamp)
+        photos[photo].add(identifier)
     }
 }

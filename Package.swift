@@ -13,13 +13,14 @@ let package = Package(
         .target(name: "PhotocaseCore"),
         // The command-line tool an agent uses to organize a library.
         .executableTarget(name: "photocase", dependencies: ["PhotocaseCore"]),
-        .testTarget(name: "PhotocaseCoreTests", dependencies: ["PhotocaseCore"]),
+        // The tool too: one test checks what it prints.
+        .testTarget(name: "PhotocaseCoreTests", dependencies: ["PhotocaseCore", "photocase"]),
         // The tests that cite requirement IDs (AGENTS.md, "Acceptance tests").
         .testTarget(
             name: "AcceptanceTests",
             // The tool too: some tests run it as a person would.
             dependencies: ["PhotocaseCore", "photocase"],
-            // Small photo files that carry tags (RECORDS-28.3). How they were made: Fixtures/make.sh.
+            // Small photo files that carry tags (RECORDS-28.4). How they were made: Fixtures/make.sh.
             resources: [.copy("Fixtures")]
         ),
     ]

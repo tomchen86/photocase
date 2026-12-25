@@ -179,7 +179,8 @@ public enum ItemRecord: Equatable, Sendable {
     /// The photo has no record.
     case none
     case values(RecordValues)
-    /// The folder's tag file cannot be read, so nobody knows what is recorded.
+    /// Nobody knows what is recorded: the folder's tag file or an `.xmp` file cannot be read, or the record that a photo
+    /// had is not there any more.
     case unreadable
 }
 

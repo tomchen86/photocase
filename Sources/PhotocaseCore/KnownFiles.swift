@@ -14,7 +14,7 @@ struct KnownFiles {
         var photo: PhotoPath
         /// Whether the file is no longer there.
         var isGone: Bool
-        /// Whether another file comes from there too.
+        /// Whether another file comes from there too, or the file can still be there, in a folder that lists nothing for now.
         var isShared = false
     }
 
@@ -31,11 +31,14 @@ struct KnownFiles {
         folders = listing.mapValues { $0.mapValues { File(stamp: $0) } }
     }
 
-    init(_ listing: [String: [String: FileStamp]], last: StoredPhotoList?, thumbnails: Thumbnails) {
+    init(
+        _ listing: [String: [String: FileStamp]], last: StoredPhotoList?, thumbnails: Thumbnails,
+        isUnlisted: (String) -> Bool = { _ in false }
+    ) {
         self.init(listing)
         guard let last else { return }
         var lastFiles: [PhotoPath: StoredPhotoList.File] = [:]
-        for folder in last.folders {
+        for folder in last.allFolders {
             for file in folder.files { lastFiles[PhotoPath(folder: folder.path, filename: file.name)] = file }
             for item in folder.items { lastItems[PhotoPath(folder: folder.path, filename: item.main)] = item }
         }
@@ -86,11 +89,15 @@ struct KnownFiles {
                     } else {
                         Origin(
                             photo: gone[index % gone.count], isGone: true,
-                            isShared: kept == nil && photos.count > gone.count)
+                            isShared: kept == nil && photos.count > gone.count
+                                || isUnlisted(gone[index % gone.count].folder))
                     }
             }
         }
     }
+
+    /// Where the files were that are at another path now.
+    var origins: Set<PhotoPath> { Set(folders.values.flatMap { $0.values.compactMap(\.origin?.photo) }) }
 
     /// The main file that the last list names for an item, unless one of its files came, went, or changed since. An item
     /// whose files were all moved to one folder together is still the same item.
@@ -115,6 +122,8 @@ struct ItemFiles: Sendable {
     /// The files that can be the main file, in order. More than one only where all are videos: which of them the
     /// system plays decides then.
     var candidates: [String]
+
+    func photo(_ name: String) -> PhotoPath { PhotoPath(folder: folder, filename: name) }
 
     /// The items of a folder with files of these names.
     static func items(in folder: String, names: some Sequence<String>) -> [ItemFiles] {

@@ -17,15 +17,17 @@ extension Library {
         let distinct = photos.filter { seen.insert($0).inserted }
         guard !distinct.isEmpty else { return nil }
         for photo in distinct where !photo.isValid { throw RecordsError.notAPhoto(photo) }
-        // Which photo a file is can depend on any other file and record. The logs come first, as in an update.
-        let logs = try DeviceLogs(in: self)
-        var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
-        try records.folders.checkTagFiles(of: distinct)
+        return try whereItIsThere {
+            // Which photo a file is can depend on any other file and record. The logs come first, as in an update.
+            let logs = try DeviceLogs(in: self)
+            var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
+            try records.folders.checkTagFiles(of: distinct)
 
-        let (changes, entries) = try records.edit(distinct, at: time, edit)
-        let change = try log(entries, at: time)
-        try records.write(changes, in: self)
-        return change
+            let (changes, entries) = try records.edit(distinct, at: time, edit)
+            let change = try log(entries, at: time)
+            try records.write(changes, in: self)
+            return change
+        }
     }
 
     /// Undoes what a change that a log holds did to records, and logs the undo. A tag that a record gets back is
@@ -34,6 +36,10 @@ extension Library {
     public mutating func undo(_ id: String, at time: Date = Date()) throws -> UndoReport {
         // An undo is itself a new change: the line that it undoes stays as it is.
         guard device != nil else { throw RecordsError.noDevice }
+        return try whereItIsThere { try undoLogged(id, at: time) }
+    }
+
+    private mutating func undoLogged(_ id: String, at time: Date) throws -> UndoReport {
         let logs = try DeviceLogs(in: self)
         guard let line = logs.lines.firstIndex(where: { $0.id == id }) else {
             throw RecordsError.noLoggedChange(id: id)
