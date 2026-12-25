@@ -359,6 +359,7 @@ import Testing
         try folder.write(exiftoolXMP(Carried(rating: "2")), to: "IMG_0005.xmp")
         let drive = TestCloudDrive(folder)
         drive.setNotDownloaded(["IMG_0005.xmp"])
+        try folder.setReadable("IMG_0005.xmp", false)
         let item: [String: Any] = ["path": "IMG_0005.jpg", "title": "海邊"]
 
         let error = await #expect(throws: PlanError.self) { try await folder.organize([item], in: drive) }
@@ -366,6 +367,7 @@ import Testing
         #expect(try folder.allValues() == [:])
 
         drive.setNotDownloaded([])
+        try folder.setReadable("IMG_0005.xmp", true)
         try await folder.organize([item], in: drive)
         #expect(try folder.allValues() == ["IMG_0005.jpg": RecordValues(title: "海邊", rating: 2)])
     }

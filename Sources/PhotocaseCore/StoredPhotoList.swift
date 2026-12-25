@@ -46,7 +46,7 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var others: [String]?
         /// What the tag file has of the main file. Nil when it has no record of it, or cannot be read.
         var record: Values?
-        /// True when nobody knows what is recorded, whatever the tag file has (PHOTOLIST-6.2), or else nil.
+        /// True when nobody knows what is recorded, whatever the tag file has (PHOTOLIST-6.3), or else nil.
         var recordIsUnreadable: Bool?
         var otherTags: [String]?
         /// The last change that the main file's record states, in milliseconds since 1970, where another file has tags.
@@ -55,7 +55,7 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var files: [String] { ((others ?? []) + [main]).inOrder }
     }
 
-    /// Records that are lost, or wait for a person at a place without a file, and whose they are (PHOTOLIST-37.1).
+    /// Records that are lost, or wait for a person at a place without a file, and whose they are (PHOTOLIST-37.2).
     struct Away: Codable, Equatable, Sendable {
         struct Record: Codable, Equatable, Sendable {
             /// Where the record was at last.

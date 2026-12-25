@@ -12,7 +12,7 @@ import Testing
     init() throws {
         tool = try Tool()
         folder = try TestFolder()
-        try folder.makeLibrary()
+        try folder.makeEmptyLibrary()
     }
 
     /// The path of a folder as the system names it, whichever way a program writes it.
@@ -30,7 +30,7 @@ import Testing
 
     @Test func ORGANIZE_27_1_usesTheDefaultLibraryUnlessAnotherIsNamed() throws {
         let other = try TestFolder()
-        try other.makeLibrary()
+        try other.makeEmptyLibrary()
         try folder.image("a.png")
         try other.image("b.png")
 

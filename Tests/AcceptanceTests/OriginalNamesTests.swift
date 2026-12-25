@@ -69,7 +69,7 @@ import Testing
     }
 
     /// The record that the run makes for the name says nothing of what the `.xmp` file holds.
-    @Test func RECORDS_40_1_doesNotKnowTheRecordWhereTheXMPFileIsNotDownloaded() async throws {
+    @Test func RECORDS_40_1_doesNotKnowTheRecordWhereTheDriveCannotFetchTheXMPFile() async throws {
         let restricted: TagPath = "分級|限制級"
         try folder.nameBy("{keywords}")
         try folder.setRules { $0.restrictedTags = [restricted] }
@@ -77,6 +77,7 @@ import Testing
         try folder.write(lightroomXMP(Carried(hierarchical: [restricted.text])), to: "a.xmp")
         let drive = TestCloudDrive(folder)
         drive.setNotDownloaded(["a.xmp", "海邊.xmp"])
+        try folder.setReadable("a.xmp", false)
 
         try await folder.organize([["path": "a.png", "keywords": "海邊"]], in: drive)
 
@@ -90,6 +91,7 @@ import Testing
         #expect(error?.mistakes.map(\.field) == ["path"])
 
         drive.setNotDownloaded([])
+        try folder.setReadable("海邊.xmp", true)
         #expect(
             try await folder.refresh(in: drive).list["海邊.png"]?.record == .values(RecordValues(tags: [restricted])))
         #expect(folder.originalFilename("海邊.png") == "a.png")
