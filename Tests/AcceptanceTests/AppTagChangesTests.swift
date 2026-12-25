@@ -44,6 +44,27 @@ import Testing
         #expect(app.allTags == ["人物 2", "  親人 2"])
     }
 
+    @Test func TAGMANAGER_12_1_savesAPhotosChangeWithTheSameTry() async throws {
+        try await addFamily()
+        try folder.setReplaceable(tagFile, false)
+        defer { try? folder.setReplaceable(tagFile, true) }
+        try await app.rename("人物|家人", to: "親人")
+        #expect(app.model.notice?.text.contains("標籤還沒有改好") == true)
+
+        app.model.show(.allPhotos)
+        try app.view("旅行/b.png")
+        app.model.rate(4)
+
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
+        #expect(app.model.notice?.text.contains("b.png") == true && app.model.notice?.offersToTryAgain == true)
+        try folder.setReplaceable(tagFile, true)
+        app.model.tryAgain()
+        #expect(try await app.wait { app.model.notice == nil })
+        await app.model.finishWork()
+        #expect(app.model.notice == nil)
+        #expect(try folder.library().values(of: "旅行/b.png") == RecordValues(tags: ["人物|親人"], rating: 4))
+    }
+
     /// A refresh finishes the photos (TAGMANAGER-13.1), so nothing is left to try again.
     @Test func TAGMANAGER_12_1_saysNothingMoreOnceARefreshHasFinishedTheChange() async throws {
         try await addFamily()
@@ -124,6 +145,88 @@ import Testing
         await app.model.finishWork()
         #expect(try folder.tags(of: "旅行/b.png") == ["人物|親人"])
         #expect(app.model.tagForm == nil && log.screens.allSatisfy { $0.notice == nil })
+    }
+
+    // MARK: - A photo that waits for its tag
+
+    /// `b.jpg` is not downloaded, and gets the tag `地點|京都`, which `a.png` has. The photo is closed then.
+    private func addAWaitingPhoto(tags: [TagPath] = [], categories: [TagPath] = [], restricted: [TagPath] = [])
+        async throws
+    {
+        try folder.images("a.png", "c.png")
+        try folder.fixture("tagged.jpg", to: "b.jpg")
+        try folder.makeLibrary(
+            tags: ["地點|京都"] + tags, categories: categories, restricted: restricted,
+            photos: ["a.png": ["地點|京都"]])
+        app.drive.setNotDownloaded(["b.jpg"])
+        try await app.add(folder)
+        try app.view("b.jpg")
+        #expect(try await app.wait { app.downloads.underWay == ["b.jpg"] })
+        app.model.add("地點|京都")
+        try #require(try app.details()[.tags]?.places.map(\.place) == [.tag("地點|京都")])
+        app.model.perform(.back)
+    }
+
+    enum Becomes: CaseIterable, Sendable {
+        case renamed, moved, merged, deleted, inARenamedCategory
+
+        var tag: TagPath? {
+            switch self {
+            case .renamed: "地點|Kyoto"
+            case .moved: "作品|京都"
+            case .merged: "城市|京都"
+            case .deleted: nil
+            case .inARenamedCategory: "Places|京都"
+            }
+        }
+    }
+
+    @Test(arguments: Becomes.allCases)
+    func TAGMANAGER_11_1_givesAWaitingPhotoWhatBecameOfItsTag(becomes: Becomes) async throws {
+        try await addAWaitingPhoto(tags: becomes == .merged ? ["城市|京都"] : [], categories: ["作品"])
+
+        switch becomes {
+        case .renamed: try await app.rename("地點|京都", to: "Kyoto")
+        case .moved: try await app.move("地點|京都", to: "作品")
+        case .merged:
+            try await app.choose("合併到「城市 › 京都」", on: "地點|京都")
+            try await app.answer(agree: true)
+        case .deleted:
+            try await app.choose("刪除…", on: "地點|京都")
+            try await app.answer(agree: true)
+        case .inARenamedCategory: try await app.rename("地點", to: "Places")
+        }
+
+        let new = [becomes.tag].compactMap { $0 }
+        #expect(try folder.tags(of: "a.png") == new && folder.writtenRecord("b.jpg") == nil)
+        app.model.show(.allPhotos)
+        try app.view("b.jpg")
+        #expect(try app.details()[.tags]?.places.map(\.place) == new.map(Place.tag))
+        app.downloads.arrive()
+
+        // The file carries the first two.
+        #expect(try await app.wait { (try? folder.tags(of: "b.jpg"))?.contains("海邊") == true })
+        await app.model.finishWork()
+        #expect(try folder.tags(of: "b.jpg") == ["角色|原神|雷電將軍", "海邊"] + new)
+        #expect(try !folder.tagList().tags.contains("地點|京都"))
+        #expect(app.model.notice == nil)
+    }
+
+    @Test func TAGMANAGER_11_1_hidesAWaitingPhotoWhoseTagBecamePrivate() async throws {
+        try await addAWaitingPhoto(categories: ["私人"], restricted: ["私人"])
+        try await app.move("地點|京都", to: "私人")
+        try await app.answer(agree: true)
+        app.model.show(.allPhotos)
+        #expect(Set(app.photos) == ["a.png", "b.jpg", "c.png"])
+
+        await app.perform(.hideRestricted)
+
+        #expect(app.photos == ["c.png"])
+        let log = ScreenLog(app.model)
+        app.downloads.arrive()
+        #expect(try await app.wait { (try? folder.tags(of: "b.jpg"))?.contains("私人|京都") == true })
+        await app.model.finishWork()
+        #expect(!log.screens.contains { $0.names("b.jpg") || $0.count == 2 })
     }
 
     // MARK: - Cut off
