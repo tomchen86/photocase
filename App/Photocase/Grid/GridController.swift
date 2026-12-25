@@ -217,10 +217,10 @@ import SwiftUI
 
     /// Where the grid stands, for as long as nobody scrolls it. While a phone turns, the view has several sizes one after
     /// another, and the photo at the top must be the same through all of them.
-    private var rest: (photos: [KeptPhoto], top: CGFloat, viewport: CGSize)?
+    private var rest: (photos: [KeptPhoto], top: CGFloat, viewport: CGSize, bar: CGFloat)?
 
     private func rest(on photo: KeptPhoto?) {
-        rest = ((photo.map { [$0] } ?? []) + visiblePhotos(), clearTop, view.viewport)
+        rest = ((photo.map { [$0] } ?? []) + visiblePhotos(), clearTop, view.viewport, view.insets.top)
     }
 
     /// Where the bar at the top ends. It stays the same when the bar gets another height.
@@ -252,7 +252,11 @@ import SwiftUI
             guard rest.photos.isEmpty else { return scroll(toKeep: rest.photos) }
             // At the very top, or among the folders above the photos. A photo that is seen only on the way is not kept.
             scroll(to: rest.top - view.insets.top)
-            self.rest = ([], clearTop, view.viewport)
+            self.rest = ([], clearTop, view.viewport, view.insets.top)
+        } else if let rest, rest.bar != view.insets.top, rest.top < 1 {
+            // It stays at the very top when the bar gets another height.
+            scroll(to: range.lowerBound)
+            self.rest = ([], clearTop, view.viewport, view.insets.top)
         } else if rest.map({ abs($0.top - clearTop) >= 1 }) ?? true {
             rest(on: nil)
         }

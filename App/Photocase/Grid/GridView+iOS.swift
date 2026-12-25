@@ -85,9 +85,8 @@
                 top: max(0, bars.top - safeAreaInsets.top), left: 0,
                 bottom: max(0, bars.bottom - safeAreaInsets.bottom), right: 0)
             guard more != contentInset else { return }
-            let isAtTop = contentOffset.y <= 1 - adjustedContentInset.top
             contentInset = more
-            if isAtTop { contentOffset.y = -adjustedContentInset.top }
+            setNeedsLayout()
         }
 
         func layOutNow() {
