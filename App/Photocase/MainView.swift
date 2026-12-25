@@ -35,8 +35,9 @@ struct MainView: View {
             #if os(macOS)
                 .overlay {
                     if model.viewer != nil {
+                        // It goes at once, since the photo can be one that is hidden now.
                         ViewerScreen(model: model, behind: behind).transition(
-                            .opacity.animation(.easeOut(duration: 0.15)))
+                            .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.15)), removal: .identity))
                     }
                 }
                 .inspector(

@@ -54,10 +54,21 @@ import SwiftUI
                 }
                 if !Task.isCancelled, !hasShown { self?.has(nil) }
             }
-        case .video(let file): if isOpen { start(SystemPlayback(file)) }
-        case .webVideo(let file): if isOpen { start(WebPlayback(file)) }
-        case .waiting, .downloading, .problem: break
+        case .video, .webVideo, .waiting, .downloading, .problem: break
         }
+    }
+
+    /// Makes the player of the open video, once nothing moves any more: the system's first one holds everything up for a
+    /// fifth of a second.
+    /// - Returns: Whether it did.
+    func startPlayback() -> Bool {
+        guard isOpen, playback == nil else { return false }
+        switch drawing?.kind {
+        case .video(let file): start(SystemPlayback(file))
+        case .webVideo(let file): start(WebPlayback(file))
+        default: return false
+        }
+        return true
     }
 
     /// The next frame of an animated image.

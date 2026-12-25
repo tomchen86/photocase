@@ -8,6 +8,8 @@ struct ViewerScreen: View {
     let model: AppModel
     let behind: GridBehind
     @State private var state = StageState()
+    /// The one that was open last.
+    @State private var last: PhotoPath?
     #if os(iOS)
         @State private var height = 0.0
         @Environment(\.horizontalSizeClass) private var width
@@ -68,8 +70,13 @@ struct ViewerScreen: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: model.viewer?.isAlone)
-        .animation(.easeOut(duration: 0.2), value: model.viewer == nil || state.isLeaving)
+        .animation(.easeOut(duration: 0.2), value: state.playback == nil)
+        .animation(isLastHidden ? nil : .easeOut(duration: 0.2), value: model.viewer == nil || state.isLeaving)
+        .onChange(of: model.viewer?.photo) { last = $1 ?? last }
     }
+
+    /// Then its name and the small pictures beside it go at once, and do not fade.
+    private var isLastHidden: Bool { last.map { model.drawing(of: $0) == nil } ?? false }
 
     private func surroundings(_ viewer: Viewer) -> some View {
         VStack(spacing: 10) {

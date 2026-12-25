@@ -83,7 +83,7 @@ import SwiftUI
     /// Draws what is new since the last time. SwiftUI calls it whenever something changes that it read.
     func update() {
         // Asked in any case, so that SwiftUI calls again.
-        let (viewer, isCovered, zoom) = (model.viewer, model.isCovered, model.zoom)
+        let (viewer, _, zoom) = (model.viewer, model.isCovered, model.zoom)
         guard let viewer else { return leave() }
         if open != viewer.photo {
             if open == nil {
@@ -103,13 +103,18 @@ import SwiftUI
             pages[photo] = nil
         }
         for photo in sides.keys { show(photo) }
-        pages[viewer.photo]?.playback?.play(viewer.isPlaying && !isCovered, isMuted: viewer.isMuted)
+        play()
         up.target = viewer.details == nil ? 0 : room
         view.show(isAlone: viewer.isAlone)
         behind.grid?.empty(viewer.photo)
         if hand == nil, let zoom, let scale, scale != CGFloat(zoom.scale) { settle(around: nil) }
         view.arrangeSoon()
         move()
+    }
+
+    private func play() {
+        guard let open, let viewer = model.viewer else { return }
+        pages[open]?.playback?.play(viewer.isPlaying && !model.isCovered, isMuted: viewer.isMuted)
     }
 
     private func show(_ photo: PhotoPath) {
@@ -212,6 +217,8 @@ import SwiftUI
 
     /// Lets the photo shrink into its cell, or fade where there is none.
     private func drawClosing(_ page: Page) {
+        // It was hidden on its way.
+        guard model.drawing(of: page.photo) != nil else { return finishClosing() }
         // The grid needs a moment to have the cell on the screen.
         let cell = reducesMotion ? nil : behind.grid?.place(of: page.photo, on: view)
         if ticks < 4, cell == nil { flight?.left = Spring(value: 1, pace: 28) }
@@ -318,7 +325,12 @@ import SwiftUI
         if !isPulling { cover.value = cover.target }
         for page in pages.values { page.left = nil }
         draw()
-        if hand == nil, let open { pages[open]?.sharpen(pixels: view.pixels, window: view.bounds) }
+        guard let open, let page = pages[open] else { return }
+        if hand == nil { page.sharpen(pixels: view.pixels, window: view.bounds) }
+        if page.startPlayback() {
+            play()
+            view.arrangeSoon()
+        }
     }
 
     /// Ends every movement where it belongs.
