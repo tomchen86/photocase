@@ -113,13 +113,16 @@ extension Library {
     }
 
     /// Brings the library up to date, and gives what the record of a video holds, for that of its copy: as the tag file has it,
-    /// and not only as this device remembers it. Throws where that record could not be written (LIBRARY-31.2).
+    /// and not only as this device remembers it, also where it remembers none. Throws where the drive cannot bring the tag
+    /// file, or where the record could not be written (LIBRARY-31.2).
     private mutating func valuesToCopy(of video: PhotoPath, as device: Device, at time: Date) throws -> RecordValues? {
         while true {
             try bringUpToDate()
-            guard let record = try record(of: video) else { return nil }
-            let isOther = try fetch([TagFile.path(in: video.folder), DeviceLogs.file(of: device, at: time)])
-            if !isOther { return record.values }
+            let values = try record(of: video)?.values
+            let log = values == nil ? [] : [DeviceLogs.file(of: device, at: time)]
+            let isOther = try fetch([TagFile.path(in: video.folder)] + log)
+            // The drive can have brought the tag file by itself meanwhile.
+            if try !isOther && record(of: video)?.values == values { return values }
         }
     }
 

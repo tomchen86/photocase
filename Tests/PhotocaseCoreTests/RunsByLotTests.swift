@@ -605,7 +605,7 @@ private final class Others: Sendable {
         var photos: [String: Photo] = [:]
         var done: [String] = []
         var locked: [PhotoPath] = []
-        /// Where these programs have put a file.
+        /// Where these programs have put a file, or have taken the folder away in which one was about to go.
         var filled: Set<PhotoPath> = []
         /// Where a drive has brought the record of a photo that has not come yet.
         var awaited: Set<PhotoPath> = []
@@ -906,7 +906,10 @@ private final class Others: Sendable {
             guard let path = empty.min(), !places.contains(where: { hasLeftItsRecord($0) }) else { return nil }
             try FileManager.default.removeItem(at: folder.url.appendingPathComponent(path))
             state.awaited = state.awaited.filter { $0.folder != path && !$0.folder.hasPrefix(path + "/") }
-            if case .move(let from, _) = step { touch(from) }
+            if case .move(let from, let to) = step {
+                touch(from)
+                if to.folder == path || to.folder.hasPrefix(path + "/") { state.filled.insert(to) }
+            }
             return "the empty folder \(path) removed"
         case 11:
             // The drive brings the record of a photo that has not come yet. An older version of the core states no identifier.

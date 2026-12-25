@@ -358,15 +358,15 @@ extension Library {
     }
 
     /// Nil where there is no such file. Settings and a tag list are looked for by reading them, and are missing where this
-    /// library had them.
-    func readObject(_ file: String) throws -> JSONObject? {
+    /// library had them. With `isFetched`, what this device remembers of the file does not do.
+    func readObject(_ file: String, isFetched: Bool = false) throws -> JSONObject? {
         if let object = draft?[file] { return object }
         let url = try metadataURL(file)
         let canBeMissing = FilesHad.all.contains(file)
         guard canBeMissing || isThere(url) != false else { return nil }
         let data: Data
         do {
-            data = try readMetadata(file, at: url)
+            data = try isFetched ? fetchMetadata(file, at: url) : readMetadata(file, at: url)
         } catch {
             guard canBeMissing else { throw error }
             try checkIsThere()

@@ -49,10 +49,11 @@ extension Library {
                 ).report
                 let tags = folders.folders.mapValues(\.tags)
                 report.takeTags(from: tags)
-                // The settings of another device can come meanwhile, and before its tag files.
-                restrictOlderNames(in: tags, of: try logs.current(in: self).since(logs))
+                // The settings of another device can come meanwhile, and before its tag files. A run can have begun too.
+                let logsNow = try logs.current(in: self)
+                restrictOlderNames(in: tags, of: logsNow.since(logs))
                 let list = listWithoutReading(
-                    files, reported: report.notMoved, logs, in: folders, after: records ?? last, and: own)
+                    files, reported: report.notMoved, logsNow, in: folders, after: records ?? last, and: own)
                 return RefreshReport(list: PhotoList(list), upToDate: report)
             }
         }

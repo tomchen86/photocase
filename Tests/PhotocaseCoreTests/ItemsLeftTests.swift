@@ -224,8 +224,13 @@ import Testing
         #expect(try TagFile(json: JSONObject(data: there))["a.png"]?.record.values.title == "金閣寺")
     }
 
+    enum Old: CaseIterable { case other, alike, alikeAtTheLastMoment, unreadable }
+
     /// The same, to the place that a photo has just left, and that it would go back to since the file beside it cannot move.
-    @Test(arguments: [false, true]) func leaveItsOldPlaceToAPhotoThatHasNotCome(statesPhoto: Bool) async throws {
+    /// Both photos can have been tagged together, so that their records have the same values and the same time. This record can
+    /// also come just before the photo leaves, or nobody can read it when the photo would go back.
+    @Test(arguments: [false, true], Old.allCases)
+    func leaveItsOldPlaceToAPhotoThatHasNotCome(statesPhoto: Bool, old: Old) async throws {
         let sidecar = folder.appendingPathComponent("匯入/a.xmp")
         defer {
             try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: sidecar.path)
@@ -233,10 +238,15 @@ import Testing
         }
         try write("a photo", to: "匯入/a.png")
         try write("no XMP", to: "匯入/a.xmp")
-        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: sidecar.path)
+        let isAlike = old == .alike || old == .alikeAtTheLastMoment
+        if old != .alikeAtTheLastMoment {
+            try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: sidecar.path)
+        }
         var library = try Library.open(folder, as: mac)
+        if isAlike { try library.change(["匯入/a.png"]) { $1.title = "金閣寺" } }
+        let changed = isAlike ? try library.record(of: "匯入/a.png")?.changed : Date()
         var missing = StoredRecord(
-            Record(filename: "a.png", size: 1200, values: RecordValues(title: "金閣寺"), changed: Date()))
+            Record(filename: "a.png", size: 1200, values: RecordValues(title: "金閣寺"), changed: changed))
         if statesPhoto {
             let stamp = FileStamp(size: 1200, modified: Date().wholeSecond)
             missing.modified = stamp.modified
@@ -247,21 +257,58 @@ import Testing
         let (brought, tagFile) = (tags, folder.appendingPathComponent("匯入/_photocase.json"))
 
         let items = try plan([["path": "匯入/a.png", "folder": "旅行"]])
+        let moment: OrganizingStep =
+            old == .alikeAtTheLastMoment
+            ? .move("匯入/a.png", to: "旅行/a.png") : .move("旅行/a.png", to: "匯入/a.png")
         let report = try await library.organize(by: items) { step in
-            guard step == .move("旅行/a.png", to: "匯入/a.png") else { return }
+            guard step == moment else { return }
             #expect(throws: Never.self) {
                 var tags = brought
+                try tags.write(to: tagFile)
+                guard old == .unreadable else { return }
+                try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: tagFile.path)
+            }
+        }
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: tagFile.path)
+        #expect(report.left.map(\.photo) == ["匯入/a.png"])
+        for _ in 1...2 {
+            try library.bringUpToDate()
+            #expect(try Data(contentsOf: folder.appendingPathComponent("旅行/a.png")) == Data("a photo".utf8))
+            let there = try TagFile(json: JSONObject(data: Data(contentsOf: tagFile)))["a.png"]
+            #expect(there?.record.values.title == "金閣寺" && there?.record.size == 1200)
+            #expect(try library.record(of: "旅行/a.png")?.values.title.isEmpty != isAlike)
+        }
+    }
+
+    /// The app can list a photo at both places while the run moves it. It takes the one at the old place for a copy then, whose
+    /// record gets an identifier of its own (RECORDS-41.1). That is no other photo, so nothing keeps this one from going back.
+    @Test func goBackToARecordThatTheAppTookForThatOfACopy() async throws {
+        let sidecar = folder.appendingPathComponent("匯入/a.xmp")
+        defer {
+            try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: sidecar.path)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        try write("a photo", to: "匯入/a.png")
+        try write("no XMP", to: "匯入/a.xmp")
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: sidecar.path)
+        var library = try Library.open(folder, as: mac)
+        try library.change(["匯入/a.png"]) { $1.title = "金閣寺" }
+        let tagFile = folder.appendingPathComponent("匯入/_photocase.json")
+
+        let report = try await library.organize(by: plan([["path": "匯入/a.png", "folder": "旅行"]])) { step in
+            guard step == .move("旅行/a.png", to: "匯入/a.png") else { return }
+            #expect(throws: Never.self) {
+                var tags = try TagFile(json: JSONObject(data: Data(contentsOf: tagFile)))
+                let own = try #require(tags["a.png"])
+                tags["a.png"]?.stated.photo = (own.stated.photo ?? "") + "/2"
                 try tags.write(to: tagFile)
             }
         }
 
         #expect(report.left.map(\.photo) == ["匯入/a.png"])
-        for _ in 1...2 {
-            try library.bringUpToDate()
-            #expect(try Data(contentsOf: folder.appendingPathComponent("旅行/a.png")) == Data("a photo".utf8))
-            #expect(
-                try TagFile(json: JSONObject(data: Data(contentsOf: tagFile)))["a.png"]?.record.values.title == "金閣寺")
-            #expect(try library.record(of: "旅行/a.png")?.values.title.isEmpty != false)
-        }
+        #expect(try Data(contentsOf: folder.appendingPathComponent("匯入/a.png")) == Data("a photo".utf8))
+        try library.bringUpToDate()
+        #expect(try library.record(of: "匯入/a.png")?.values.title == "金閣寺")
     }
 }

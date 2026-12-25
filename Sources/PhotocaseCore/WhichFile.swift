@@ -354,6 +354,11 @@ struct WhichFile {
             .filter { !$0.isEmpty }
     }
 
+    /// Where the library has photos and videos with this size and time.
+    func places(ofPhotosFitting stamp: FileStamp) -> [PhotoPath] {
+        files(fitting: [stamp], isNamedAsPhoto: true).flatMap { $0.map { stated.files[$0].place } }
+    }
+
     /// How many files of the library fit a photo of which this is stated.
     func count(fitting stamps: [FileStamp], isNamedAsPhoto: Bool) -> Int {
         files(fitting: stamps, isNamedAsPhoto: isNamedAsPhoto).reduce(0) { $0 + $1.count }

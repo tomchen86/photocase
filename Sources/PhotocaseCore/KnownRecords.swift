@@ -8,6 +8,22 @@ struct RecordsNow {
     /// What runs and their undos moved, in the order of the changes.
     var moves: [LoggedMove]
 
+    /// Gives each file that a refresh listed its own record again, as `folders` have it, where that of another photo has come to
+    /// its place since: a run can give the name of one photo to another. One with a restricted tag stays, since its photo is at
+    /// this place now.
+    mutating func takeOutThoseOfOthers(than files: KnownFiles, in folders: PhotoFolders) {
+        let restricted = TagSet(restricted)
+        for (path, files) in files.folders {
+            guard let listed = folders.folders[path] else { continue }
+            for (name, file) in files {
+                guard let now = tags[path]?[name], now.isOfAnotherPhoto(than: listed.tags[name], file.stamp),
+                    !now.record.values.tags.contains(where: restricted.covers)
+                else { continue }
+                tags[path]?[name] = listed.tags[name]
+            }
+        }
+    }
+
     /// One that only has the first name of its photo is none (RECORDS-40.1).
     subscript(place: PhotoPath) -> StoredRecord? {
         tags[place.folder]?[place.filename].flatMap { $0.isOnlyAName ? nil : $0 }
@@ -21,6 +37,20 @@ struct RecordsNow {
             self[report.record]?.record.values.tags.contains(where: restricted.covers) == true
         }
         return Set(waiting.flatMap(\.couldTake))
+    }
+}
+
+extension StoredRecord {
+    /// Whether it is about another photo than `own`, the record that a file had, or than the file itself where that had none.
+    fileprivate func isOfAnotherPhoto(than own: StoredRecord?, _ stamp: FileStamp) -> Bool {
+        guard let own else { return self.stamp.map { !$0.isSame(as: stamp) } ?? false }
+        guard stated.photo != own.stated.photo else { return false }
+        if let photo = stated.photo.flatMap(PhotoIdentifier.init),
+            let old = own.stated.photo.flatMap(PhotoIdentifier.init)
+        {
+            return !photo.isSame(old)
+        }
+        return record.size != own.record.size
     }
 }
 

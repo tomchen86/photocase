@@ -43,8 +43,9 @@ final class Mover {
     private(set) var madeFolders: Set<String> = []
     /// The records that files have got at their new places, by their old ones.
     private var given: [PhotoPath: StoredRecord] = [:]
-    /// The tag files as they were last read or written here, and what told that state of the file from another.
-    private var tagFiles: [String: (tags: TagFile, state: FileState?)] = [:]
+    /// The tag files as they were last read or written here, what told that state of the file from another, and whether the file
+    /// itself was read, and not only what this device remembers of it.
+    private var tagFiles: [String: (tags: TagFile, state: FileState?, isFetched: Bool)] = [:]
 
     init(
         _ line: LoggedChange?, in library: Library, _ folders: PhotoFolders, onStep: @escaping (OrganizingStep) -> Void
@@ -93,7 +94,8 @@ final class Mover {
     }
 
     /// "SHALL leave the whole item as it is then, with every file at its old place, or, where something has come to that
-    /// place since the file was moved, with this file […] at the new one" (ORGANIZE-9.1). The records come after all items.
+    /// place since the file was moved, […] with this file […] at the new one" (ORGANIZE-9.1). The records come after all
+    /// items.
     private func putBack(_ item: MovedItem) {
         let files = item.files.filter { moved.contains($0.from) }
         guard let folder = files.first?.to.folder else { return }
@@ -107,17 +109,22 @@ final class Mover {
             // Somebody can have removed a folder in which no photo was left.
             try? makeFolder(file.from.folder)
             onStep(.move(file.to, to: file.from))
-            guard !hasOtherRecord(file) else { continue }
+            // One that somebody has taken elsewhere does not stay there, and the log says so.
+            if isThere(file.to.path), hasOtherRecord(file) { continue }
             if (try? rename(file.to, to: file.from)) != nil || !isThere(file.to.path) { moved.remove(file.from) }
         }
     }
 
-    /// Whether the record of another photo has come to the old name of a file that has gone from there. Back at that place, the
-    /// file would get this record, or the next update would drop it (RECORDS-23.5).
+    /// Whether the record of another photo has come to the old name of a file that has gone from there, or whether this cannot
+    /// be told. Back at that place, the file would get this record, or the next update would drop it (RECORDS-23.5).
     private func hasOtherRecord(_ file: MovedItem.File) -> Bool {
-        try? fetchTags(in: file.from.folder)
-        guard let there = try? tags(in: file.from.folder)[file.from.filename] else { return false }
-        return !isAsChecked(file, there) && there.stated.photo != moves[file.from]?.stated.photo
+        do {
+            try fetchTags(in: file.from.folder)
+            guard let there = try tags(in: file.from.folder)[file.from.filename] else { return false }
+            return there.statesPhoto ? isOfAnotherPhoto(there, than: file) : !isAsChecked(file, there)
+        } catch {
+            return true
+        }
     }
 
     // MARK: - Files
@@ -197,10 +204,25 @@ final class Mover {
     private func isAsChecked(_ file: MovedItem.File, _ record: StoredRecord?) -> Bool {
         // The tag file does not have a record that was withheld from it (RECORDS-43.2).
         let withheld = folders.folders[file.from.folder]?.withheld[file.from.filename].map { [$0] } ?? []
-        return ([file.before, file.after] + withheld).contains {
+        let own = [file.before, file.after] + withheld
+        if own.contains(record) { return true }
+        if let record, isOfAnotherPhoto(record, than: file) { return false }
+        return own.contains {
             ($0?.record.values ?? RecordValues()) == (record?.record.values ?? RecordValues())
                 && $0?.record.changed == record?.record.changed
         }
+    }
+
+    /// Whether a record says that it is about another photo than this file, since a drive can bring it before its photo. The
+    /// values and the time do not tell apart the records of photos that were tagged together.
+    private func isOfAnotherPhoto(_ record: StoredRecord, than file: MovedItem.File) -> Bool {
+        // The app can list a photo at both places while it moves. What it takes for a copy gets an identifier of its own.
+        if record.stamp?.isSame(as: file.stamp) == true { return false }
+        guard let photo = record.stated.photo.flatMap(PhotoIdentifier.init) else {
+            return record.record.size.map { $0 != file.stamp.size } ?? false
+        }
+        return ![moves[file.from]?.stated.photo, file.before?.stated.photo, file.after?.stated.photo]
+            .contains { $0.flatMap(PhotoIdentifier.init)?.isSame(photo) == true }
     }
 
     /// Throws where the record of another photo has the name that a file gets, since a drive can bring that before its photo.
@@ -239,6 +261,8 @@ final class Mover {
         try changeTags(in: folder) { tags in
             for file in files {
                 let isHere = file.from.folder == folder
+                // The device can have thrown it out again since the turn began.
+                if !isHere, file.before != nil { try fetchTags(in: file.from.folder) }
                 let old = isHere ? tags[file.from.filename] : try self.tags(in: file.from.folder)[file.from.filename]
                 guard old == nil || isAsChecked(file, old) else { throw Refusal(reason: .changed) }
                 given[file.from] = record(of: file, from: old)
@@ -295,20 +319,31 @@ final class Mover {
         }
     }
 
-    /// The records of a folder, as its tag file holds them now. Read again only where it has changed.
+    /// The records of a folder, as its tag file holds them now, or as this device remembers them. Read again only where the file
+    /// has changed.
     func tags(in folder: String) throws -> TagFile {
-        let path = TagFile.path(in: folder)
-        let state = FileState(try library.metadataURL(path))
+        let state = FileState(try library.metadataURL(TagFile.path(in: folder)))
         if let known = tagFiles[folder], known.state == state { return known.tags }
-        let tags = try library.readObject(path).map { json in try Library.parse(path) { try TagFile(json: json) } }
-        tagFiles[folder] = (tags ?? TagFile(), state)
-        return tags ?? TagFile()
+        return try readTags(in: folder, state, isFetched: false)
     }
 
-    /// Has the drive bring a tag file that is about to change or to go, so that nothing goes by what this device remembers of
-    /// it (LIBRARY-36.1).
+    /// Has the drive bring a tag file that is about to change or to go, and reads the file itself, so that nothing goes by what
+    /// this device remembers of it (LIBRARY-36.1). The drive can bring the file or throw it out at any moment, so nobody can
+    /// tell which of the two `tags` has read.
     func fetchTags(in folder: String) throws {
-        if try library.fetch([TagFile.path(in: folder)]) { tagFiles[folder] = nil }
+        let path = TagFile.path(in: folder)
+        let isOther = try library.fetch([path])
+        let state = FileState(try library.metadataURL(path))
+        if !isOther, let known = tagFiles[folder], known.isFetched, known.state == state { return }
+        _ = try readTags(in: folder, state, isFetched: true)
+    }
+
+    private func readTags(in folder: String, _ state: FileState?, isFetched: Bool) throws -> TagFile {
+        let path = TagFile.path(in: folder)
+        let json = try library.readObject(path, isFetched: isFetched)
+        let tags = try json.map { json in try Library.parse(path) { try TagFile(json: json) } } ?? TagFile()
+        tagFiles[folder] = (tags, state, isFetched)
+        return tags
     }
 
     /// Changes the records of a folder, as its tag file holds them while nobody else can write it.
@@ -323,7 +358,7 @@ final class Mover {
             try change(&tags)
             guard tags.isChanged else { return }
             try tags.write(to: url)
-            tagFiles[folder] = (tags, FileState(url))
+            tagFiles[folder] = (tags, FileState(url), true)
         }
     }
 

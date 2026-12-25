@@ -176,7 +176,7 @@ extension Answer {
         var lines = ["整理好了：" + counts(of: run, without: report.left.map(\.photo))]
         lines.append("要復原：" + command("undo \(run.id)", in: library))
         if !report.left.isEmpty {
-            lines.append("這些照片沒有動：")
+            lines.append("這些照片沒有整理好：")
             lines += report.left.map { left in
                 let reason =
                     switch left.reason {

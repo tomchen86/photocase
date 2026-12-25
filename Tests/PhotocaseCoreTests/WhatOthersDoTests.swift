@@ -224,8 +224,10 @@ import Testing
         #expect(try library.record(of: names[1])?.values.title == "夜景")
     }
 
-    /// The record cannot be written at the new place, and somebody takes the photo elsewhere before the run puts it back.
-    @Test func takesBackTheMoveOfAPhotoThatIsTakenFromItsNewPlace() async throws {
+    /// The record cannot be written at the new place, and somebody takes the photo elsewhere before the run puts it back. The
+    /// record of a photo that has not come yet can wait at the old place by then.
+    @Test(arguments: [false, true])
+    func takesBackTheMoveOfAPhotoThatIsTakenFromItsNewPlace(isAwaited: Bool) async throws {
         try photo("a.png")
         try write(#"{"records": []}"#, to: "旅行/_photocase.json")
         try setLocked("旅行/_photocase.json", true)
@@ -238,6 +240,9 @@ import Testing
             #expect(throws: Never.self) {
                 let photo = self.folder.appendingPathComponent("旅行/a.png")
                 try FileManager.default.moveItem(at: photo, to: self.folder.appendingPathComponent("b.png"))
+                guard isAwaited else { return }
+                try self.write(
+                    #"{"records": [{"filename": "a.png", "size": 1200, "title": "金閣寺"}]}"#, to: "_photocase.json")
             }
         }
 
@@ -247,6 +252,7 @@ import Testing
         try setLocked("旅行/_photocase.json", false)
         try library.bringUpToDate()
         #expect(try library.record(of: "b.png")?.values == RecordValues())
+        #expect(try library.record(of: "a.png")?.values.title == (isAwaited ? "金閣寺" : nil))
     }
 
     /// On the phone, the second photo has got the name of the first one. Its tag file comes before the photos do, and no log has

@@ -62,9 +62,10 @@ extension Library {
         let tags = try tagFiles(of: files, asListed: folders)
         upToDate.report.takeTags(from: tags)
         try readRulesAgain(after: tags, since: logs, upToDate.settings)
-        let now = RecordsNow(
+        var now = RecordsNow(
             tags: tags, reported: upToDate.report.notMoved, restricted: rules.restrictedTags,
             moves: try logs.current(in: self).moves)
+        now.takeOutThoseOfOthers(than: files, in: folders)
         let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last, and: own)
         // Where a drive lists no photo yet, the cache may be all that there is of them (PHOTOLIST-36.1).
         var isInCache = false
@@ -116,10 +117,48 @@ extension Library {
         of items: [MainFile], files: KnownFiles, records: RecordsNow, in folders: PhotoFolders,
         after last: StoredPhotoList?, and own: StoredPhotoList?
     ) -> StoredPhotoList {
-        StoredPhotoList(
+        let restricted = Self.restrictedFiles(of: items, records)
+        return StoredPhotoList(
             items: items, files: files, records: records, after: last, and: own, isUnlisted: folders.isUnlisted
         ) {
-            hasSidecarToRead($0, files, in: folders)
+            records[$0] == nil && hasSidecarToRead($0, files, in: folders) || wasMoved($0, files, restricted)
+        }
+    }
+
+    /// The photos and videos of the items with a restricted tag, by their names, and by the places where runs and undos have
+    /// moved them.
+    private static func restrictedFiles(of items: [MainFile], _ records: RecordsNow)
+        -> (named: [String: [PhotoPath]], movedTo: [PhotoPath: [PhotoPath]])
+    {
+        guard !records.restricted.isEmpty else { return ([:], [:]) }
+        let restricted = TagSet(records.restricted)
+        let files = items.flatMap { item in
+            let files = item.files.map { PhotoPath(folder: item.photo.folder, filename: $0) }.filter(\.isNamedAsPhoto)
+            return files.contains { records[$0]?.record.values.tags.contains(where: restricted.covers) == true }
+                ? files : []
+        }
+        let places = Set(files)
+        let moves = records.moves.filter { places.contains($0.from) }
+        return (
+            Dictionary(grouping: files, by: \.filename),
+            Dictionary(grouping: moves, by: \.to).mapValues { $0.map(\.from) }
+        )
+    }
+
+    /// Whether a photo without a record, or with only a first one, can be a restricted one that the folders list at another
+    /// place too. A person moved it while they were listed, and it kept its name, or a run or an undo did, and the log says so.
+    /// Its record comes after it. Where both are there, this one is a copy.
+    private func wasMoved(
+        _ photo: PhotoPath, _ files: KnownFiles,
+        _ restricted: (named: [String: [PhotoPath]], movedTo: [PhotoPath: [PhotoPath]])
+    ) -> Bool {
+        guard let stamp = files[photo]?.stamp else { return false }
+        let others = (restricted.named[photo.filename] ?? []) + (restricted.movedTo[photo] ?? [])
+        return others.contains { other in
+            other != photo && files[other]?.stamp.isSame(as: stamp) == true
+                && [photo, other].contains {
+                    FileStamp(of: folder.appendingPathComponent($0.path)) != files[$0]?.stamp
+                }
         }
     }
 
@@ -290,7 +329,8 @@ struct MainFile {
 
 extension StoredPhotoList {
     /// `last` is the list before this one, and `own` the one that the last refresh on this device gave, where that is
-    /// another one. `mayGetRecord` tells of a photo without a record whether it can turn out to have one (PHOTOLIST-6.3).
+    /// another one. `mayGetRecord` tells of a photo without a record, or with one that states no time, as a first record does,
+    /// whether it can turn out to have another (PHOTOLIST-6.3).
     init(
         items: [MainFile], files: KnownFiles, records: RecordsNow, after last: StoredPhotoList?,
         and own: StoredPhotoList?, isUnlisted: @escaping (String) -> Bool, mayGetRecord: (PhotoPath) -> Bool
@@ -305,7 +345,7 @@ extension StoredPhotoList {
                     tags == nil || known.filesWithout.contains(item.photo)
                     || item.files.contains { name in
                         let photo = PhotoPath(folder: path, filename: name)
-                        return records[photo] == nil && photo.isNamedAsPhoto && mayGetRecord(photo)
+                        return records[photo]?.record.changed == nil && photo.isNamedAsPhoto && mayGetRecord(photo)
                     }
                 return Item(item, records: records, isUnknown: isUnknown)
             }
