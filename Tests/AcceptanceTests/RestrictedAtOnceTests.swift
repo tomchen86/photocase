@@ -1,0 +1,172 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// What a save of the rules, or a refresh, hides at once and not only with the next update. A library that is watched
+/// starts none for what the app itself writes, so until then private photos would show.
+@Suite struct RestrictedAtOnceTests {
+    let folder: TestFolder
+    let photo: PhotoPath = "旅行/a.png"
+
+    init() throws {
+        folder = try TestFolder()
+        try folder.image(photo.path)
+    }
+
+    /// A library on the MacBook with these tags, restricted tags, and tags of the photo.
+    func makeLibrary(tags: [TagPath], restricted: [TagPath] = [], photo tagsOfPhoto: [TagPath]) throws -> Library {
+        var library = try folder.library(as: macBook)
+        try library.save(try makeTagList(tags: tags), at: at("07:50"))
+        if !restricted.isEmpty { try library.restrict(restricted, at: at("08:00")) }
+        try library.set(photo, at: at("08:30")) { $0.tags = tagsOfPhoto }
+        return library
+    }
+
+    /// A line of the iPhone's log that gives the photo one tag in the place of another. It is a rename where the line says so.
+    func replaced(_ old: String, by new: String, at time: String, isRename: Bool = false, restricts: [String] = [])
+        throws -> String
+    {
+        let size = try #require(folder.data(photo.path)).count
+        let change = logged(
+            photo, size: size, changed: at(time), before: ["tags": [old]], after: ["tags": [new]])
+        return logLine(
+            id: "p-\(time)", time: at(time), [change],
+            restrictedTags: restricts.isEmpty ? nil : loggedRestricted(changed: at(time), added: restricts),
+            tagChanges: isRename ? [old: new] : nil)
+    }
+
+    /// A line of the iPhone's log that changes the restricted tags alone.
+    func restricted(at time: String, added: [String] = [], removed: [String] = []) -> String {
+        let change = loggedRestricted(changed: at(time), added: added, removed: removed)
+        return logLine(id: "p-\(time)", time: at(time), [], restrictedTags: change)
+    }
+
+    /// Expects these restricted tags, in this order, in the library and in the folder when it is opened again.
+    func expectRestricted(
+        _ expected: [TagPath], in library: Library, sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        #expect(library.rules.restrictedTags == expected, "in the library", sourceLocation: sourceLocation)
+        #expect(try folder.library().rules.restrictedTags == expected, "in the folder", sourceLocation: sourceLocation)
+    }
+
+    /// Expects that the last line of the MacBook's log states these changes to the restricted tags.
+    func expectLogged(
+        added: [String] = [], removed: [String] = [], sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        let change = folder.loggedRestrictedTags(try folder.logLines(macBook).last)
+        #expect(change?.added == added, sourceLocation: sourceLocation)
+        #expect(change?.removed == removed, sourceLocation: sourceLocation)
+    }
+
+    // MARK: - A save of the rules
+
+    @Test func LIBRARY_39_1_restrictsTheOlderNameThatAPhotoHas() throws {
+        var library = try makeLibrary(tags: ["分級|限制級"], photo: ["分級|限制級"])
+        let renamed = try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
+        try library.undo(try #require(renamed.change).id, at: at("09:10"))
+
+        try library.restrict(["分級|R18"], at: at("09:30"))
+
+        #expect(try library.values(of: photo)?.tags == ["分級|限制級"])
+        try expectRestricted(["分級|R18", "分級|限制級"], in: library)
+        try expectLogged(added: ["分級|R18"])
+        let files = folder.allFiles
+        try library.bringUpToDate()
+        #expect(folder.allFiles == files)
+    }
+
+    @Test func LIBRARY_39_1_restrictsWhatOnlyALogRestricts() throws {
+        var library = try makeLibrary(tags: ["私人", "工作"], photo: ["私人"])
+        try folder.writeLog(iPhone, [restricted(at: "09:00", added: ["私人"])])
+
+        try library.restrict(["工作"], at: at("10:00"))
+
+        try expectRestricted(["私人", "工作"], in: library)
+        try expectLogged(added: ["工作"])
+    }
+
+    @Test func LIBRARY_39_1_keepsATagPrivateWhoseCategoryIsTakenOff() throws {
+        var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級"], photo: ["分級|限制級"])
+        try folder.writeLog(iPhone, [restricted(at: "09:00", added: ["分級|限制級"])])
+
+        try library.restrict([], at: at("10:00"))
+
+        try expectRestricted(["分級|限制級"], in: library)
+        try expectLogged(removed: ["分級"])
+        try library.bringUpToDate()
+        try expectRestricted(["分級|限制級"], in: library)
+    }
+
+    /// The name that lies between the two is known from the iPhone's log alone. The line has to say that it stays, or the
+    /// name that the person takes off comes back through it.
+    @Test func LIBRARY_39_1_leavesANameOffWhoseNextNameOnlyALogTells() throws {
+        _ = try makeLibrary(tags: ["分級|限制級", "分級|大人"], photo: ["分級|限制級"])
+        try folder.write(#"{"restrictedTags": ["分級|限制級", "分級|大人"]}"#, to: settingsFile)
+        var library = try folder.library()
+        try folder.writeLog(
+            iPhone,
+            [
+                try replaced("分級|限制級", by: "分級|成人", at: "09:00", isRename: true),
+                try replaced("分級|成人", by: "分級|大人", at: "09:10", isRename: true),
+            ])
+
+        try library.restrict(["分級|大人"], at: at("10:00"))
+
+        try folder.expectRestricted(["分級|大人", "分級|成人"], in: library)
+        try library.bringUpToDate()
+        #expect(try library.values(of: photo)?.tags == ["分級|大人"])
+        try folder.expectRestricted(["分級|大人", "分級|成人"], in: library)
+    }
+
+    @Test func LIBRARY_39_1_leavesItToAnUpdateToTakeATagOff() throws {
+        var library = try makeLibrary(
+            tags: ["朋友|阿明", "私人", "工作"], restricted: ["朋友|阿明"], photo: ["朋友|阿明"])
+        try folder.writeLog(
+            iPhone,
+            [
+                try replaced("朋友|阿明", by: "私人", at: "09:00", restricts: ["私人"]),
+                restricted(at: "09:10", removed: ["朋友|阿明"]),
+            ])
+
+        try library.restrict(["朋友|阿明", "工作"], at: at("10:00"))
+
+        #expect(try library.values(of: photo)?.tags == ["朋友|阿明"])
+        try expectRestricted(["朋友|阿明", "私人", "工作"], in: library)
+        try library.bringUpToDate()
+        #expect(try library.values(of: photo)?.tags == ["私人"])
+        try expectRestricted(["私人", "工作"], in: library)
+    }
+
+    // MARK: - A refresh
+
+    /// The iPhone gave the photo another private tag and then made the first one public. Its log comes once the refresh has
+    /// brought the library up to date, with its settings or before them.
+    @Test(arguments: [false, true])
+    func LIBRARY_40_1_keepsATagRestrictedThatALogTakesOffDuringTheRefresh(withTheSettings: Bool) async throws {
+        var library = try makeLibrary(tags: ["朋友|阿明", "私人"], restricted: ["朋友|阿明"], photo: ["朋友|阿明"])
+        let lines = [
+            try replaced("朋友|阿明", by: "私人", at: "10:00", restricts: ["私人"]),
+            restricted(at: "10:05", removed: ["朋友|阿明"]),
+        ]
+        let time = stamp(at("10:05"))
+        let settings = #"{"restrictedTags": ["私人"], "restrictedTagsChanged": "\#(time)"}"#
+
+        nonisolated(unsafe) let folder = folder
+        let list = try await library.refresh { step in
+            guard step.done == 1 else { return }
+            do {
+                try folder.writeLog(iPhone, lines)
+                if withTheSettings { try folder.write(settings, to: settingsFile) }
+            } catch { Issue.record(error) }
+        }.list
+
+        let item = try #require(list[photo.path])
+        #expect(item.record == .values(RecordValues(tags: ["朋友|阿明"])))
+        #expect(Set(library.rules.restrictedTags) == ["朋友|阿明", "私人"])
+        #expect(!PhotoFilter(hiddenTags: library.rules.restrictedTags).matches(item))
+
+        let next = try #require(try await library.refresh().list[photo.path])
+        #expect(next.record == .values(RecordValues(tags: ["私人"])))
+        try expectRestricted(["私人"], in: library)
+    }
+}

@@ -27,7 +27,7 @@ The core finds out for all photos together which file each of them is, in the st
 7. The file at the place of a record of the photo that is not out of date, whatever its size and time are now: another program can change a photo.
 8. In the same way, the file where the last move about the photo ends, or else one at the place of any other record of the photo.
 
-A photo that has no file then is missing. No file in a folder whose tag file cannot be read is looked at for any of this.
+A photo that has no file then is missing. A file in a folder whose tag file cannot be read becomes no photo's in any of this. But it can be the photo that it fits: for such a photo, steps 3 to 5 find no file, and step 6 finds another name only by a move.
 
 Bringing a library up to date is one step that the app and the tool ask for. In it the core joins the versions a cloud drive kept of a file, gives each photo the newest record that the library holds for it, where the photo is, and reads first records, in this order. It gives no record a time of its own, so two devices that bring the same files up to date get the same result. The rules for the library's own files in that step are in `docs/specs/library/spec.md`.
 
@@ -1837,3 +1837,30 @@ WHEN a library is brought up to date, and what this would change in the tag file
 - **WHEN** the core knows what the tag file of `京都` holds, a record with the tag `地點|京都`, the cloud drive keeps another version of it in which that record changed later and has the tag `私人|日記`, the file is not downloaded, the drive cannot fetch it, and the library is refreshed
 - **THEN** the photo has the tag `私人|日記` in the photo list, the tag file is as it was, and the cloud drive still keeps that version
 - **AND** once the drive can fetch the file and the library is brought up to date, the record has the tag `私人|日記`, and the cloud drive keeps no other version
+
+### Requirement: RECORDS-46.1 A photo that can be in a folder whose tag file cannot be read
+
+WHEN a library is brought up to date, and a file in a folder whose tag file cannot be read (RECORDS-5.1) fits a photo (Purpose), the core SHALL give what the library holds for this photo to no file elsewhere that only looks like it, but only to one that is at the place of a record of the photo or where the last move about it ends (steps 1, 2, 7, and 8), and SHALL leave a record of the photo that has no file then where it is.
+
+#### Scenario: a photo that is like one in that folder
+
+- **WHEN** `秘密/b.png` gets the tag `分級|限制級` in the app, `龍/a.png`, which has the same size and modification time and no record, then comes into the library, `秘密/_photocase.json` holds `not json`, and the library is brought up to date
+- **THEN** `龍/a.png` has no record, and the core reports `秘密/_photocase.json` alone
+- **AND** once `秘密/_photocase.json` holds again what it did, and the library is brought up to date, `秘密/b.png` has the tag, and `龍/a.png` has no record
+- **AND** where `龍/a.png` has a record of its own, with the rating 3, it has this rating and no tag, both times
+
+#### Scenario: a photo at the path from which a run moved the other
+
+- **WHEN** a run moved `匯入/b.png`, whose record has the tag `分級|限制級`, to `秘密`, a file with the same size and modification time is at `匯入/b.png` again, `秘密/_photocase.json` holds `not json`, and the library is brought up to date
+- **THEN** `匯入/b.png` has no record, also once `秘密/_photocase.json` holds again what it did and the library is brought up to date, and `秘密/b.png` then has the tag
+
+#### Scenario: a photo that was moved into that folder
+
+- **WHEN** the record of `旅行/c.png` has the tag `分級|限制級`, the photo is moved to `秘密` in Finder, `龍/a.png` has the same size and modification time and no record, `秘密/_photocase.json` holds `not json`, and the library is brought up to date
+- **THEN** the record stays in `旅行`, and `龍/a.png` has none
+- **AND** once `秘密/_photocase.json` can be read and the library is brought up to date, `秘密/c.png` has the tag, and `龍/a.png` has no record
+
+#### Scenario: a photo that another program changed, and its copies
+
+- **WHEN** `旅行/a.png`, which has the tag `分級|限制級`, is copied to `龍/a.png` and to `秘密/b.png` in Finder, another program then changes `旅行/a.png`, `秘密/_photocase.json` holds `not json`, and the library is brought up to date
+- **THEN** `龍/a.png` has no record, and when `旅行/a.png` then gets the rating 4, it has the tag and the rating

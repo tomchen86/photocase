@@ -1,0 +1,110 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// A folder whose tag file cannot be read for a while. Its files are still there, and each can be the photo that it fits, so
+/// no file elsewhere that only looks like the photo gets what the library knows of it.
+@Suite struct UnreadableTagFileTests {
+    let folder: TestFolder
+    let hidden: TagPath = "分級|限制級"
+
+    init() throws {
+        folder = try TestFolder()
+    }
+
+    /// Writes a photo. All that are written so have one size and one modification time.
+    func photo(_ path: PhotoPath) throws {
+        try folder.photo(path.path, bytes: 1200, modified: at("07:00"))
+    }
+
+    /// Puts something in the place of the tag file of `秘密` that cannot be read. Returns what the file held.
+    func breakTheTagFile() throws -> String {
+        let records = folder.text(tagFile) ?? #"{"records": []}"#
+        try folder.write("not json", to: tagFile)
+        return records
+    }
+
+    var tagFile: String { folder.tagFile(in: "秘密") }
+
+    /// What there is of `龍/a.png` when the tag file goes: no record, or one of its own.
+    @Test(arguments: [false, true])
+    func RECORDS_46_1_givesNothingToAPhotoThatIsLikeOneThere(hasARecord: Bool) throws {
+        let (there, other): (PhotoPath, PhotoPath) = ("秘密/b.png", "龍/a.png")
+        try photo(there)
+        var library = try folder.library()
+        try library.set(there, at: at("08:30")) { $0.tags = [hidden] }
+        try photo(other)
+        if hasARecord { try library.set(other, at: at("08:40")) { $0.rating = 3 } }
+        let expected = hasARecord ? RecordValues(rating: 3) : nil
+
+        let records = try breakTheTagFile()
+        let report = try library.bringUpToDate()
+        #expect(report == UpToDateReport(unreadable: [tagFile]))
+        #expect(try library.values(of: other) == expected)
+
+        try folder.write(records, to: tagFile)
+        try library.bringUpToDate()
+        #expect(try library.values(of: there) == RecordValues(tags: [hidden]))
+        #expect(try library.values(of: other) == expected)
+    }
+
+    @Test func RECORDS_46_1_givesNothingToAPhotoAtThePathThatARunMovedTheOtherFrom() throws {
+        let (there, other): (PhotoPath, PhotoPath) = ("秘密/b.png", "匯入/b.png")
+        for place in [there, other] { try photo(place) }
+        let identifier = "匯入/b.png/1200/\(stamp(at("07:00")))"
+        var record = written("b.png", size: 1200, changed: at("08:30"), ["tags": [hidden.text], "photo": identifier])
+        record["modified"] = stamp(at("07:00"))
+        try folder.writeTagFile(in: "秘密", [record])
+        let move = loggedMove(other, to: there, size: 1200, modified: at("07:00"), record: record, photo: identifier)
+        try folder.writeLog(iPhone, [runLine(id: "p1", time: at("09:00"), moves: [move])])
+        var library = try folder.library()
+
+        let records = try breakTheTagFile()
+        try library.bringUpToDate()
+        #expect(try library.values(of: other) == nil)
+
+        try folder.write(records, to: tagFile)
+        try library.bringUpToDate()
+        #expect(try library.values(of: there) == RecordValues(tags: [hidden]))
+        #expect(try library.values(of: other) == nil)
+    }
+
+    @Test func RECORDS_46_1_leavesTheRecordOfAPhotoThatWasMovedThere() throws {
+        let (before, there, other): (PhotoPath, PhotoPath, PhotoPath) = ("旅行/c.png", "秘密/c.png", "龍/a.png")
+        try photo(before)
+        var library = try folder.library()
+        try library.set(before, at: at("08:30")) { $0.tags = [hidden] }
+        try folder.move(before.path, to: there.path)
+        try photo(other)
+
+        let records = try breakTheTagFile()
+        try library.bringUpToDate()
+        #expect(tagTexts(folder.writtenRecord(before)) == [hidden.text])
+        #expect(try library.values(of: other) == nil)
+
+        try folder.write(records, to: tagFile)
+        try library.bringUpToDate()
+        #expect(try folder.allValues() == [there.path: RecordValues(tags: [hidden])])
+    }
+
+    /// Another program changed the photo, so its copies look more like it than its own file does. That file is at the place
+    /// of its record all the same.
+    @Test func RECORDS_46_1_leavesAPhotoItsRecordWhereItIs() throws {
+        let (photo, other): (PhotoPath, PhotoPath) = ("旅行/a.png", "龍/a.png")
+        try self.photo(photo)
+        var library = try folder.library()
+        try library.set(photo, at: at("08:30")) { $0.tags = [hidden] }
+        for copy in ["秘密/b.png", other] { try self.photo(copy) }
+        try folder.photo(photo.path, bytes: 1300, modified: at("09:00"))
+
+        let records = try breakTheTagFile()
+        try library.bringUpToDate()
+        #expect(try library.values(of: other) == nil)
+        try library.set(photo, at: at("10:00")) { $0.rating = 4 }
+        #expect(try library.values(of: photo) == RecordValues(tags: [hidden], rating: 4))
+
+        try folder.write(records, to: tagFile)
+        try library.bringUpToDate()
+        #expect(try folder.allValues() == [photo.path: RecordValues(tags: [hidden], rating: 4)])
+    }
+}
