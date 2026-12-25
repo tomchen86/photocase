@@ -314,8 +314,7 @@ struct TagFile {
     mutating func writeIfChanged(in library: Library, folder: String) throws {
         guard dirty else { return }
         let path = Self.path(in: folder)
-        let file = try library.metadataURL(path)
-        try coordinatedWrite(to: file) { target in
+        try library.write(to: path) { target in
             // Planning may span many folders. Read the current file again under the write claim.
             // Carry over concurrent edits to other records and to fields the core doesn't own.
             let latest: JSONObject?

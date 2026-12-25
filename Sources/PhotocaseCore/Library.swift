@@ -13,6 +13,7 @@ public struct Library: Sendable {
     /// What the core asks about the cloud drive the library is in.
     var cloudDrive: any CloudDrive = SystemCloudDrive()
     let changesMade = ChangesMade()
+    let filesHad = FilesHad()
 
     /// The name of the folder with a library's own files.
     static let ownFolder = "_photocase"
@@ -27,7 +28,7 @@ public struct Library: Sendable {
     static let tagListFile = "_photocase/tag-list.json"
     static let templatesFolder = "_photocase/templates"
 
-    /// Opens a folder as a library. Writes nothing.
+    /// Opens a folder as a library. Writes nothing. Refuses a folder that is not there.
     public static func open(_ folder: URL) throws -> Library {
         try open(folder, as: nil)
     }
@@ -51,6 +52,7 @@ public struct Library: Sendable {
         guard !exists(settingsFile, in: folder), !exists(tagListFile, in: folder) else {
             throw LibraryError.alreadyALibrary
         }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let library = Library(folder: folder, rules: template.rules, tagList: template.tagList.forTemplate)
         var settings = JSONObject()
         template.rules.write(into: &settings)
@@ -293,6 +295,12 @@ public enum LibraryError: Error, Equatable, Sendable {
     /// Another program changed the same record of a tag file after the core read it, or took the file away. The next
     /// update applies what the log holds of the change (RECORDS-37.1).
     case concurrentChange(file: String)
+    /// The settings or the tag list, which the open library had, is no longer there (LIBRARY-35.1). `file` is its path
+    /// inside the library. Where the library's folder itself is gone, the error is `CocoaError.fileReadNoSuchFile` with
+    /// the folder's path.
+    case missing(file: String)
+    /// A refresh found no photo and no video, and the last photo list has some (PHOTOLIST-36.1).
+    case foundNoPhotos
     /// The folder already has settings or a tag list, so no library is created there from a template.
     case alreadyALibrary
     /// A template's name cannot be empty, be only white space, start with `.`, or contain `/`.

@@ -2,12 +2,21 @@ import Foundation
 
 /// The photo list as the cache keeps it (ADR-0010). It holds what every device can use, and no answer that is only this
 /// device's: whether the system supports a format, plays a video, or can make a thumbnail of one. `PhotoList` is what
-/// a device makes of it. Any change of what is here is another `format`.
+/// a device makes of it. Any change of what is here is another `format`, but for a value that can be missing.
 struct StoredPhotoList: Codable, Equatable, Sendable {
     static let format = 1
 
     /// Each folder that holds a file, in the order of the paths.
     var folders: [Folder]
+    /// The same of those folders that list nothing at all for now, and of those inside them, as they were when they last
+    /// did (PHOTOLIST-36.1). Nil when there are none.
+    var unlisted: [Folder]?
+    /// The records that no file has any more. Nil when there are none.
+    var away: [Away]?
+    /// The restricted tags of the refresh that made the list, in order. Nil when there are none.
+    var restricted: [String]?
+
+    var allFolders: [Folder] { folders + (unlisted ?? []) }
 
     struct Folder: Codable, Equatable, Sendable {
         var path: String
@@ -23,6 +32,10 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var modified: Int
         /// Nil when nothing is known.
         var known: FileKnowledge?
+        /// The identifier that the file's record states, where that is not made of the path, the size, and the time here.
+        var photo: String?
+        /// The tags of the file's record, where the file is in an item and not its main file. Nil when it has no record.
+        var tags: [String]?
 
         var stamp: FileStamp { FileStamp(size: size, modified: modified) }
     }
@@ -31,13 +44,46 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var main: String
         /// The other files. Nil when there are none.
         var others: [String]?
-        /// Nil when the main file has no record, or nobody knows whether it has one.
+        /// What the tag file has of the main file. Nil when it has no record of it, or cannot be read.
         var record: Values?
-        /// True when the folder's tag file cannot be read, or else nil.
+        /// True when nobody knows what is recorded, whatever the tag file has (PHOTOLIST-6.2), or else nil.
         var recordIsUnreadable: Bool?
         var otherTags: [String]?
+        /// The last change that the main file's record states, in milliseconds since 1970, where another file has tags.
+        var changed: Int?
 
         var files: [String] { ((others ?? []) + [main]).inOrder }
+    }
+
+    /// Records that are lost, or wait for a person at a place without a file, and whose they are (PHOTOLIST-37.1).
+    struct Away: Codable, Equatable, Sendable {
+        struct Record: Codable, Equatable, Sendable {
+            /// Where the record was at last.
+            var place: String
+            /// The identifier of its photo.
+            var photo: String
+            /// What its file was like then. Nil where the identifier says the same.
+            var stamp: FileStamp?
+            var tags: [String]?
+            /// Those of the tags that were restricted at a refresh since a refresh last found the record.
+            var restricted: [String]?
+        }
+        struct Item: Codable, Equatable, Sendable {
+            var main: String
+            /// The last change that the main file's record stated when the records were lost, in milliseconds since 1970,
+            /// or 0 when it stated none.
+            var changed: Int
+        }
+
+        var records: [Record]
+        /// The files that can be the photo.
+        var photos: [String]
+        /// The size and the time that the photo had at each place where it is no longer as it was. Nil where there is none.
+        var gone: [FileStamp]?
+        /// The other items that have or had such a file.
+        var items: [Item]?
+        /// True when the records wait for a person, or nil when they are lost.
+        var waits: Bool?
     }
 
     /// What a record holds. Nil is an empty value.
@@ -115,8 +161,8 @@ extension StoredPhotoList {
     /// Throws for a list that is damaged: anything but what `data()` writes.
     init(data: Data) throws {
         self = try JSONDecoder().decode(Self.self, from: data)
-        guard Set(folders.map(\.path)).count == folders.count else { throw UnexpectedContent() }
-        for folder in folders {
+        guard Set(allFolders.map(\.path)).count == allFolders.count else { throw UnexpectedContent() }
+        for folder in allFolders {
             let names = Set(folder.files.map(\.name))
             guard PhotoPath.isFolder(folder.path), names.count == folder.files.count,
                 names.allSatisfy({ !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("/") && !$0.contains("\0") }),
@@ -124,6 +170,9 @@ extension StoredPhotoList {
                 folder.items.allSatisfy({ (0...5).contains($0.record?.rating ?? 0) }),
                 folder.files.allSatisfy({ $0.known?.taken == nil || $0.known?.dateTaken != nil })
             else { throw UnexpectedContent() }
+        }
+        guard (away ?? []).flatMap(\.records).allSatisfy({ PhotoIdentifier($0.photo) != nil }) else {
+            throw UnexpectedContent()
         }
     }
 

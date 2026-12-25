@@ -5,7 +5,10 @@ extension Sequence {
     /// one. Swift's own order of strings will not do: a name that another one starts with can come before it or after
     /// it, by how each string is stored. A list in another order would be written again.
     func inOrder(of name: (Element) -> String) -> [Element] {
-        map { (name: Array(name($0).precomposedStringWithCanonicalMapping.utf8), element: $0) }
+        let all = Array(self)
+        // Most photos are the only file of their item.
+        guard all.count > 1 else { return all }
+        return all.map { (name: Array(name($0).precomposedStringWithCanonicalMapping.utf8), element: $0) }
             .sorted { $0.name.lexicographicallyPrecedes($1.name) }
             .map(\.element)
     }

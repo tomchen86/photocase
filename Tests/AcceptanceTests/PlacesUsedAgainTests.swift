@@ -53,7 +53,7 @@ import Testing
     }
 
     @Test(arguments: [true, false])
-    func RECORDS_23_3_givesANewPhotoNothingOfTheOneBefore(stated: Bool) throws {
+    func RECORDS_23_4_givesANewPhotoNothingOfTheOneBefore(stated: Bool) throws {
         try useTheFolderAgain(stated: stated)
 
         try folder.bringUpToDate(as: iPhone)
@@ -61,7 +61,7 @@ import Testing
         #expect(try folder.allRecords() == ["旅行/DSC00001.ARW": rated("DSC00001.ARW", 4, changed: at("09:00"))])
     }
 
-    @Test func RECORDS_23_3_startsANewPhotoWithoutValues() throws {
+    @Test func RECORDS_23_4_startsANewPhotoWithoutValues() throws {
         try useTheFolderAgain()
 
         try folder.library(as: macBook).set("匯入/DSC00001.ARW", at: at("11:00")) { $0.rating = 1 }
@@ -81,7 +81,7 @@ import Testing
     }
 
     /// The record says neither which photo it is of nor when that was last modified. So it is that of the photo at its place.
-    @Test func RECORDS_23_3_leavesANewPhotoTheRecordThatAnotherProgramWroteForIt() throws {
+    @Test func RECORDS_23_4_leavesANewPhotoTheRecordThatAnotherProgramWroteForIt() throws {
         try useTheFolderAgain()
         try folder.writeTagFile(
             in: "匯入", [written("DSC00001.ARW", size: 1200, changed: at("11:00"), ["rating": 1])])
@@ -113,7 +113,7 @@ import Testing
 
     /// `logged` is whether the drive has brought the log of the change too, and not only the tag file.
     @Test(arguments: [true, false])
-    func RECORDS_23_3_keepsTheFirstPhotosRecordWhenTheNewOneGoes(logged: Bool) throws {
+    func RECORDS_23_4_keepsTheFirstPhotosRecordWhenTheNewOneGoes(logged: Bool) throws {
         try useTheFolderAgain()
         if logged { try rateTheNewPhoto() }
         try folder.writeTagFile(
@@ -126,7 +126,7 @@ import Testing
         #expect(try folder.library().record(of: "旅行/DSC00001.ARW") == rated("DSC00001.ARW", 4, changed: at("09:00")))
     }
 
-    @Test func RECORDS_23_3_tellsThePhotosApartThatTwoRunsTookFromOnePlace() throws {
+    @Test func RECORDS_23_4_tellsThePhotosApartThatTwoRunsTookFromOnePlace() throws {
         try useTheFolderAgain()
         try rateTheNewPhoto()
         let record = written(
@@ -171,7 +171,7 @@ import Testing
             ])
     }
 
-    @Test func RECORDS_23_3_doesNotFollowBySizeWhatALogKnows() throws {
+    @Test func RECORDS_23_4_doesNotFollowBySizeWhatALogKnows() throws {
         // Without a log, the record in `匯入` would go to the only photo of its name and size in another folder.
         try useTheFolderAgain()
         try rateTheNewPhoto()
@@ -189,7 +189,7 @@ import Testing
     /// Which photo the `iPhone` had as `匯入/DSC00001.ARW` when it gave that the rating 2, half an hour after a run of
     /// which it had not heard, and whether the drive brought the tag file that it wrote beside its log.
     @Test(arguments: [true, false], [true, false])
-    func RECORDS_23_3_givesAChangeToThePhotoThatTheDeviceHadThere(new: Bool, withTagFile: Bool) throws {
+    func RECORDS_23_4_givesAChangeToThePhotoThatTheDeviceHadThere(new: Bool, withTagFile: Bool) throws {
         try useTheFolderAgain()
         try folder.writeLog(
             iPhone,
@@ -224,7 +224,7 @@ import Testing
                     ] : ["旅行/DSC00001.ARW": changed]))
     }
 
-    @Test func RECORDS_23_3_tellsTwoPhotosOfOneBurstApart() throws {
+    @Test func RECORDS_23_4_tellsTwoPhotosOfOneBurstApart() throws {
         // The second photo has the name that the first had, and is like it in size and in the second it was taken.
         let (firstID, secondID) = (
             "旅行/海邊.ARW/1200/\(stamp(shot))", "旅行/海邊 (2).ARW/1200/\(stamp(shot))"
@@ -296,7 +296,7 @@ import Testing
         (true, 1200, true), (true, 900, true), (false, 1200, true), (false, 900, true), (true, 1200, false),
         (false, 900, false),
     ])
-    func RECORDS_23_3_tellsPhotosApartThatOneChangeGaveTheSameValues(byARun: Bool, size: Int, isLogged: Bool) throws {
+    func RECORDS_23_4_tellsPhotosApartThatOneChangeGaveTheSameValues(byARun: Bool, size: Int, isLogged: Bool) throws {
         try folder.photo("旅行/夕陽.jpg", bytes: 1200, modified: shot)
         try folder.photo("旅行/海邊.jpg", bytes: size, modified: another)
         let first = written("海邊.jpg", size: 1200, changed: at("09:00"), ["rating": 4])
@@ -374,7 +374,7 @@ import Testing
             ])
     }
 
-    @Test func RECORDS_23_3_givesTheOldRecordToThePhotoThatMovedAndNotToTheNewOne() throws {
+    @Test func RECORDS_23_4_givesTheOldRecordToThePhotoThatMovedAndNotToTheNewOne() throws {
         let record = written(
             "IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 4, "modified": stamp(shot)])
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: shot)
@@ -387,7 +387,7 @@ import Testing
         #expect(try folder.allRecords() == ["旅行/IMG_0001.jpg": rated("IMG_0001.jpg", 4, changed: at("08:00"))])
     }
 
-    @Test func RECORDS_23_3_givesTheValuesOfARunToItsPhotoAndNotToTheOneInTheNewPlace() throws {
+    @Test func RECORDS_23_4_givesTheValuesOfARunToItsPhotoAndNotToTheOneInTheNewPlace() throws {
         let record = written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["title": "清水寺"])
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: another)
@@ -404,7 +404,7 @@ import Testing
             ])
     }
 
-    @Test func RECORDS_23_3_doesNotCountTheValuesOfARunThatLeftThePhoto() throws {
+    @Test func RECORDS_23_4_doesNotCountTheValuesOfARunThatLeftThePhoto() throws {
         let record = written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["title": "清水寺"])
         let takenBack = at("10:00:00.001")
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: shot)
@@ -439,7 +439,7 @@ import Testing
             ])
     }
 
-    @Test func RECORDS_23_3_countsTheValuesOfARunThatRepeatsOneThatIsUndone() throws {
+    @Test func RECORDS_23_4_countsTheValuesOfARunThatRepeatsOneThatIsUndone() throws {
         let titled = written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["title": "清水寺"])
         let putBack = written("IMG_0001.jpg", size: 1200, changed: at("11:00"), ["title": "清水寺"])
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
@@ -487,7 +487,7 @@ import Testing
     // MARK: - A photo that another program changes
 
     /// The run was cut off before it wrote the record in `旅行`. Only the log says where the photo is.
-    @Test func RECORDS_23_3_findsAPhotoThatChangedAfterARunThatWasCutOff() throws {
+    @Test func RECORDS_23_4_findsAPhotoThatChangedAfterARunThatWasCutOff() throws {
         let record = written(
             "IMG_0001.jpg", size: 1200, changed: at("08:00"), ["title": "清水寺", "modified": stamp(shot)])
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1300, modified: another)
@@ -506,7 +506,7 @@ import Testing
 
     /// Whether the run gave the photo a rating, and whether it was undone.
     @Test(arguments: [true, false], [true, false])
-    func RECORDS_23_3_leavesAPhotoItsRecordWhenAnotherProgramChangesIt(rated: Bool, undone: Bool) throws {
+    func RECORDS_23_4_leavesAPhotoItsRecordWhenAnotherProgramChangesIt(rated: Bool, undone: Bool) throws {
         func titled(_ time: String, _ rating: Int? = nil) -> [String: Any] {
             var values: [String: Any] = ["title": "清水寺"]
             values["rating"] = rating
@@ -547,7 +547,7 @@ import Testing
 
     /// `movedOn` is whether a run of 10:01, of which the `iPhone` had not heard, has moved the photo to `京都`.
     @Test(arguments: [false, true])
-    func RECORDS_23_3_givesAPhotoAChangeOfADeviceWhoseClockIsBehind(movedOn: Bool) throws {
+    func RECORDS_23_4_givesAPhotoAChangeOfADeviceWhoseClockIsBehind(movedOn: Bool) throws {
         // The `iPhone` saw the first run and its rating, and so gave the record a later time than its own.
         let changed = utc("2026-12-20T10:00:00.001Z")
         let place: PhotoPath = movedOn ? "京都/IMG_0001.jpg" : "旅行/IMG_0001.jpg"
@@ -586,7 +586,7 @@ import Testing
 
     // MARK: - Photos of one size
 
-    @Test func RECORDS_23_3_givesTheRecordOfAPhotoThatHasNotComeYetToNoOtherOfItsSize() throws {
+    @Test func RECORDS_23_4_givesTheRecordOfAPhotoThatHasNotComeYetToNoOtherOfItsSize() throws {
         try folder.photo("旅行/DSC00050.ARW", bytes: 1200, modified: another)
         try folder.writeTagFile(in: "旅行", [written("DSC00001.ARW", size: 1200, changed: at("10:00"), ["rating": 5])])
         try folder.writeTagFile(in: "匯入", [])
@@ -602,7 +602,7 @@ import Testing
         #expect(try folder.allRecords() == ["旅行/DSC00001.ARW": rated("DSC00001.ARW", 5, changed: at("10:00"))])
     }
 
-    @Test func RECORDS_23_3_givesAPhotoThatARunMovedNoRecordOfOneOfItsSizeThatIsGone() throws {
+    @Test func RECORDS_23_4_givesAPhotoThatARunMovedNoRecordOfOneOfItsSizeThatIsGone() throws {
         // Without the log, the new photo would be the only one that could take the record.
         try folder.photo("旅行/DSC00009.ARW", bytes: 1200, modified: shot)
         try folder.writeTagFile(in: "旅行", [written("DSC00001.ARW", size: 1200, changed: at("08:00"), ["rating": 4])])
@@ -614,7 +614,7 @@ import Testing
         #expect(report == UpToDateReport())
     }
 
-    @Test func RECORDS_23_3_followsAPhotoThatOneRunLeftAndAnotherMovedElsewhere() throws {
+    @Test func RECORDS_23_4_followsAPhotoThatOneRunLeftAndAnotherMovedElsewhere() throws {
         try folder.photo("京都/IMG_0001.jpg", bytes: 1200, modified: shot)
         try folder.writeLog(
             macBook,
@@ -641,7 +641,7 @@ import Testing
         #expect(try folder.allRecords() == ["京都/IMG_0001.jpg": rated("IMG_0001.jpg", 4, changed: at("09:00"))])
     }
 
-    @Test func RECORDS_23_3_followsAPhotoThatIsRenamedInFinderAfterARun() throws {
+    @Test func RECORDS_23_4_followsAPhotoThatIsRenamedInFinderAfterARun() throws {
         try folder.photo("旅行/清水寺.jpg", bytes: 1200, modified: shot)
         try folder.photo("旅行/b.jpg", bytes: 1200, modified: another)
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("10:00"), ["rating": 5])])

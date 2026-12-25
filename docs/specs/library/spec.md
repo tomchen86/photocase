@@ -34,6 +34,53 @@ WHEN the core opens a folder, the core SHALL treat it as a library, with the def
 - **THEN** the library has the rules from that file and an empty tag list
 - **AND** the folder holds no `_photocase/tag-list.json` and no `_photocase/templates`
 
+### Requirement: LIBRARY-35.1 A library whose own files are gone is not begun anew
+
+IF the folder of a library is not there, or settings or a tag list that an open library had, when it was opened or since, are no longer there, THEN the core SHALL refuse to open a folder that is not there, SHALL refuse everything that could write in the open library, such as bringing it up to date, refreshing it, saving its rules, its tag list, or a template, applying a template, changing records, and undoing a change, SHALL name what is missing, SHALL write nothing once it finds this, also where it finds it only while it works, and so make neither the folder, nor `_photocase`, nor one of the two files in the place of what is gone, and SHALL leave the library with the rules and the tag list that it had by then.
+
+#### Scenario: the library's own folder is moved away
+
+- **WHEN** a library is open that has a restricted tag, a tag list, a template, a change in its log, a photo list, and photos, `_photocase` is moved out of its folder, and the core is asked for any one of these: to bring the library up to date, to refresh it, to save another folder rule, a tag list with one more tag, or a template, to apply a template, to give a photo a rating, or to undo the change
+- **THEN** the core refuses and names `_photocase/settings.json` or `_photocase/tag-list.json`, the folder holds what it held, without a `_photocase`, and the library has the restricted tag and the tag list as before
+- **AND** once `_photocase` is back, the same library does what it is asked for
+
+#### Scenario: one of the two files is gone
+
+- **WHEN** a library is open that has settings and a tag list, only the settings, or only the tag list, are removed, and the core is asked for any one of these
+- **THEN** the core refuses and names that file, no file has changed, and the library has the rules and the tag list as before
+
+#### Scenario: the library's folder is moved away
+
+- **WHEN** the folder of an open library is moved to another place, and the core is asked for any one of these, or to open the folder at its old place
+- **THEN** the core refuses and names the folder, there is nothing at the old place, and no file at the new one has changed
+- **AND** it is the same for a library that has neither settings nor a tag list
+
+#### Scenario: moved away during a refresh
+
+- **WHEN** a library with settings, a tag list, and 12 photos, one of which carries tags, is refreshed for the first time, and `_photocase`, or the whole folder, is moved away once the refresh has found the 12 items, once the first of them is done, or once the last one is
+- **THEN** the refresh fails and names what is missing, and there is no `_photocase` in the folder, or no folder at the old place
+- **AND** where it goes once the items are found, no photo has a record
+
+#### Scenario: moved away during a change
+
+- **WHEN** `a.png` is given the rating 5, and `_photocase` is moved away once the core has read the record and before it writes
+- **THEN** the core refuses and names what is missing, there is no `_photocase` in the folder, and the record is as it was
+
+#### Scenario: moved away while the library is watched
+
+- **WHEN** a library is watched that has a restricted tag, another program moves `_photocase` away, and later back
+- **THEN** the core reports what is missing, makes no `_photocase`, and then gives the library with the restricted tag
+
+#### Scenario: a person deletes the library's own folder
+
+- **WHEN** `_photocase` of an open library is deleted, the folder rule is changed to `{yyyy}` through that library, the folder is then opened again, and the same is done
+- **THEN** the core refuses the first change, and after the second the folder holds `_photocase` with nothing but the settings, whose folder rule is `{yyyy}`
+
+#### Scenario: settings that came after the library was opened
+
+- **WHEN** a folder without `_photocase` is opened, a folder rule is saved, or the settings of another device arrive and the library is brought up to date, `_photocase` is then moved away, and another folder rule is saved
+- **THEN** the core refuses the last one, and makes no `_photocase`
+
 ### Requirement: LIBRARY-2.1 A library keeps its own files in `_photocase`
 
 The core SHALL keep a library's settings in `_photocase/settings.json`, its tag list in `_photocase/tag-list.json`, and each of its templates in `_photocase/templates/<the template's name>.json`, as JSON files in a folder of the library's folder that is not hidden.
