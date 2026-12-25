@@ -195,6 +195,13 @@ import Testing
 
         #expect(app.model.settings == nil)
         #expect(app.model.notice?.text.contains("還沒下載") == true)
+
+        let moved = try TestFolder(moving: folder, to: "別處")
+        await app.refresh()
+
+        #expect(app.model.main != .photos)
+        #expect(app.model.notice == nil)
+        try moved.setReadable(moved.logFile(iPhone), true)
     }
 
     @Test func BROWSE_31_1_countsOnlyPhotosThatNoOtherTagRestricts() async throws {

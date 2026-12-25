@@ -178,7 +178,8 @@ import Testing
     }
 
     /// The way out where the settings are gone for good.
-    @Test func BROWSE_38_1_makesSettingsOnceAPersonSavesThem() async throws {
+    @Test(arguments: [true, false])
+    func BROWSE_38_1_makesSettingsOnceAPersonSavesThem(changesARule: Bool) async throws {
         let library = try await addPrivatePhotos(to: app)
         try library.remove(settingsFile)
         await app.restart()
@@ -187,15 +188,46 @@ import Testing
 
         try await app.openSettings()
         #expect(app.model.settings?.restrictedTags.map(\.tag) == ["私人"])
-        app.model.enterSettings { $0.folderRule = "{yyyy}" }
+        let folderRule = changesARule ? "{yyyy}" : try #require(app.model.settings).rules.folderRule
+        app.model.enterSettings { $0.folderRule = folderRule }
         await app.saveSettings()
 
         #expect(app.model.notice == nil)
         let rules = try library.library(as: nil).rules
-        #expect(rules.folderRule == "{yyyy}" && rules.restrictedTags == ["私人"])
+        #expect(rules.folderRule == folderRule && rules.restrictedTags == ["私人"])
         await app.restart()
         #expect(Set(app.photos) == ["a.png", "b.png"])
         #expect(!app.model.canOpenWithoutFile)
+    }
+
+    @Test func BROWSE_38_1_goesOnWithoutTheOneFileOnly() async throws {
+        let library = try await addPrivatePhotos(to: app)
+        try library.remove(settingsFile)
+        await app.restart()
+        try library.remove(tagListFile)
+
+        app.model.openWithoutFile()
+        await app.model.finishWork()
+
+        #expect(app.photos.isEmpty)
+        #expect(!app.model.canOpenWithoutFile)
+    }
+
+    /// What the person agreed to is for one opening, also where that failed.
+    @Test func BROWSE_38_1_asksAgainAfterAnOpeningThatFailed() async throws {
+        let library = try await addPrivatePhotos(to: app)
+        try library.remove(settingsFile)
+        await app.restart()
+        let moved = try TestFolder(moving: library, to: "丙")
+        app.model.openWithoutFile()
+        await app.model.finishWork()
+        #expect(try #require(reason).contains("找不到"))
+        app.access.follow(library, to: moved)
+
+        await app.comeToFront()
+
+        #expect(app.photos.isEmpty)
+        #expect(app.model.canOpenWithoutFile)
     }
 
     /// What the person agreed to is over once the file is there again.
