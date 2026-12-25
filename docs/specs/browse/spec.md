@@ -72,7 +72,7 @@ The app SHALL list its libraries at the top of the sidebar by the names of their
 
 ### Requirement: BROWSE-3.2 What the app keeps on the device
 
-The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each and where its folder was last, the identifier of the device (RECORDS-17.1), the preferences below, what the core keeps there of the libraries in the list (LIBRARY-36.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, SHALL then open the library that was open last, and SHALL have the core forget (LIBRARY-37.1) a library that a person removes from the list, also where it could not be opened or its folder is gone, and the old place of one that it finds at another, unless another library in the list is there.
+The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each and where its folder was last, the identifier of the device (RECORDS-17.1), the preferences below, what the core keeps there of the libraries in the list (LIBRARY-36.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, and SHALL then open the library that was open last.
 
 | Preference | Kept for | At first |
 |---|---|---|
@@ -100,15 +100,20 @@ The app SHALL keep outside the libraries, in its own folder on the device, only 
 - **THEN** of the files in the app's own folder only those in `library-files` (LIBRARY-36.1) hold `IMG_4711`, `清水寺`, `京都`, or `旅行`, and the file `device-id` there has the name of the folder that the library has for the device's log
 - **AND** once the library is removed from the list, no file there holds any of these names
 
+### Requirement: BROWSE-42.1 What is kept of a library goes with it
+
+WHEN a person removes a library from the list, also one that could not be opened or whose folder is gone, and WHEN the app finds the folder of a library at another place, the app SHALL have the core forget (LIBRARY-37.1) what it keeps of the library at the place where its folder was last, without waiting for a drive, unless another library in the list is there.
+
 #### Scenario: a library that is removed
 
 - **WHEN** something of the table is so, and a library whose tag list has `私人|日記` is removed from the list
-- **THEN** no file in the app's own folder holds `日記`
+- **THEN** no file in the app's own folder holds `日記`, also before the drive answers
 
 | What is so |
 |---|
 | the library is open |
 | its folder is gone, and the app was started again since |
+| its folder was moved to a place that the system can tell, and another library is open since before that |
 | the app could never open it, since it lacks `_photocase/settings.json`, and another library is open |
 | the app opens it for the first time, and the cloud drive does not answer |
 
@@ -117,6 +122,7 @@ The app SHALL keep outside the libraries, in its own folder on the device, only 
 - **WHEN** only `京都/_photocase.json` of a library has the title `清水寺`, the library's folder is moved, the folder `京都` is deleted there, and the app comes to the front, is started, or is shown the new place by the person (BROWSE-4.2)
 - **THEN** no file in the app's own folder holds `清水寺`
 - **AND** where a new library was made at the old place and added to the list, and then the moved one is opened or removed from the list, the app still shows the new one without a network (BROWSE-41.1)
+- **AND** where the folder `Trip` of a library is renamed to `TRIP` instead, and the app comes to the front, the app shows it without a network
 
 ### Requirement: BROWSE-4.2 A library that cannot be opened stays in the list
 
@@ -133,7 +139,7 @@ IF the app cannot find or open the folder of a library, does not find both setti
 | the folder is there without `_photocase`, as when its drive has not listed everything yet | `旅遊`, `_photocase` |
 | only `_photocase/settings.json`, or only `_photocase/tag-list.json`, is not there | `旅遊`, the name of that file, `私密照片可能會出現` |
 | `_photocase/settings.json` is `{"folderRule": ` | `旅遊`, `settings.json` |
-| `_photocase/tag-list.json` has changed, is not downloaded, and cannot be fetched | `旅遊`, `tag-list.json`, `還沒下載` |
+| `_photocase/tag-list.json` holds what the app has not read yet, is not downloaded, and cannot be fetched | `旅遊`, `tag-list.json`, `還沒下載` |
 
 #### Scenario: a library is opened without one of the two files
 
@@ -188,7 +194,7 @@ WHERE a person opens a library without its settings or without its tag list (BRO
 
 ### Requirement: BROWSE-41.1 A library is shown without a network
 
-WHILE the settings, the tag list, the photo list, a tag file, or a log of a library is not downloaded, and the cloud drive cannot fetch it, the app SHALL open and refresh the library, and hide its restricted photos, as if the file were downloaded, where it is as the app last read or wrote it (LIBRARY-36.1), and otherwise SHALL say that it is not downloaded (BROWSE-4.2, BROWSE-26.2), and, while restricted photos are hidden, show no photo (BROWSE-29.2).
+WHILE the settings, the tag list, the photo list, a tag file, or a log of a library is not downloaded, and the cloud drive cannot fetch it, the app SHALL open and refresh the library, and hide its restricted photos, as if the file were downloaded, where it is as the app last read or wrote it at the same place (LIBRARY-36.1), and otherwise SHALL say that it is not downloaded (BROWSE-4.2, BROWSE-26.2), and, while restricted photos are hidden, show no photo (BROWSE-29.2).
 
 #### Scenario: a phone without a network
 
@@ -721,8 +727,8 @@ WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number
 
 #### Scenario: a photo whose tags are not known
 
-- **WHEN** the switch is on, the restricted tag is `分級|限制級`, and `旅行/_photocase.json` cannot be read, or has changed, is not downloaded, and cannot be fetched
-- **THEN** no photo of `旅行` is shown, and the app says that a file with tags cannot be read, without the name `旅行`
+- **WHEN** the switch is on, the restricted tag is `分級|限制級`, and `旅行/_photocase.json` cannot be read, or holds what the app has not read yet, is not downloaded, and cannot be fetched
+- **THEN** no photo of `旅行` is shown, and the app says that a file with tags cannot be read, or that it is not downloaded, without the name `旅行`
 
 #### Scenario: a photo whose record is not known
 

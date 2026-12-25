@@ -340,6 +340,29 @@ import Testing
         #expect(install.allFiles == first)
     }
 
+    /// Each file that is read is kept, and a person can remove the library before the last one.
+    @Test func LIBRARY_37_1_forgetsALibraryThatIsStillRead() async throws {
+        for number in 0..<600 {
+            let record = written("IMG_1.jpg", size: 5, changed: at("08:45"), ["tags": ["私人|日記"]])
+            try folder.writeTagFile(in: "\(number)", [record])
+        }
+        let reading = Task.detached { [folder = folder.url, install = install.url] in
+            var library = try Library.open(folder, as: macBook, keptIn: install)
+            try library.bringUpToDate()
+        }
+        var (turns, copies) = (0, 0)
+        while copies < 100, turns < 10_000 {
+            try await Task.sleep(for: .milliseconds(1))
+            (turns, copies) = (turns + 1, install.contents.count)
+        }
+        try #require(copies >= 100, "the library is not read")
+
+        try Library.forget(folder.url, keptIn: install.url)
+
+        try await reading.value
+        #expect(install.allFiles.isEmpty)
+    }
+
     // MARK: - A file that has to change
 
     @Test func PHOTOLIST_32_2_givesTheListThatItCannotWrite() async throws {

@@ -84,13 +84,23 @@ import Testing
     // MARK: - A library that is removed
 
     enum Removed: CaseIterable {
-        case open, gone, neverOpened, notAnswering
+        case open, gone, moved, neverOpened
+    }
+
+    private func addOther() async throws -> TestFolder {
+        let other = try TestFolder(named: "乙")
+        try other.makeLibrary()
+        try await app.add(other)
+        return other
     }
 
     @Test(arguments: Removed.allCases)
-    func BROWSE_3_2_keepsNothingOfALibraryThatIsRemoved(what: Removed) async throws {
+    func BROWSE_42_1_keepsNothingOfALibraryThatIsRemoved(what: Removed) async throws {
         try folder.image("a.png")
         try folder.makeLibrary(tags: ["私人|日記"])
+        // A folder goes with its last mention.
+        var folders: [TestFolder] = []
+        defer { folders = [] }
         switch what {
         case .open:
             try await app.add(folder)
@@ -99,21 +109,20 @@ import Testing
             _ = try TestFolder(moving: folder, to: "別處")
             await app.restart()
             #expect(app.libraries == ["*旅遊?"])
+        case .moved:
+            try await app.add(folder)
+            folders.append(try await addOther())
+            folders.append(try TestFolder(moving: folder, to: "別處"))
+            app.access.follow(folder, to: folders[1])
         case .neverOpened:
             try folder.remove(settingsFile)
             try await app.add(folder)
             #expect(app.libraries == ["*旅遊?"])
-            let other = try TestFolder(named: "乙")
-            try other.makeLibrary()
-            try await app.add(other)
-        case .notAnswering:
-            try await app.hold(settingsFile) { app.model.choose(folder.url) }
+            folders.append(try await addOther())
         }
         try #require(!app.own.files(holding: "日記").isEmpty)
 
-        app.model.remove(try app.entry("旅遊").id)
-        app.model.answer(agree: true)
-        await app.letGo()
+        try await app.remove("旅遊")
 
         #expect(app.own.files(holding: "日記") == [])
     }
@@ -126,7 +135,7 @@ import Testing
 
     /// Only the app can say that the old place is no library's any more.
     @Test(arguments: Found.allCases)
-    func BROWSE_3_2_keepsNothingAtThePlaceThatALibraryLeft(how: Found) async throws {
+    func BROWSE_42_1_keepsNothingAtThePlaceThatALibraryLeft(how: Found) async throws {
         try folder.image("a.png")
         let size = try folder.image("京都/b.png", .blue, bytes: 3000)
         try folder.makeLibrary()
@@ -156,7 +165,7 @@ import Testing
 
     /// A person gives a library's folder another name, and makes a new library with the old one.
     @Test(arguments: [true, false])
-    func BROWSE_3_2_keepsWhatItHasOfANewLibraryAtTheOldPlace(isOldOneRemoved: Bool) async throws {
+    func BROWSE_42_1_keepsWhatItHasOfANewLibraryAtTheOldPlace(isOldOneRemoved: Bool) async throws {
         try folder.image("a.png")
         try folder.makeLibrary()
         try await app.add(folder)
@@ -180,5 +189,22 @@ import Testing
         await app.restart()
 
         #expect(app.photos == ["new.png"])
+    }
+
+    /// To most disks, `Trip` and `TRIP` are one place.
+    @Test func BROWSE_42_1_keepsWhatItHasOfALibraryThatGetsCapitals() async throws {
+        let trip = try TestFolder(named: "Trip")
+        try trip.image("a.png")
+        try trip.makeLibrary()
+        try await app.add(trip)
+        let renamed = try TestFolder(renaming: trip, to: "TRIP")
+        app.access.follow(trip, to: renamed)
+        await app.comeToFront()
+        #expect(app.libraries == ["*TRIP"])
+        try app.throwOutAll(of: renamed)
+
+        await app.restart()
+
+        #expect(app.photos == ["a.png"])
     }
 }
