@@ -948,9 +948,11 @@ import PhotocaseCore
             var tagList = change.tagList
             // One that is in the log already ends as it began.
             if tagList?.hasBegunToBeSaved != true {
-                let answer = try await Self.answer(
+                let (answer, found) = try await Self.answer(
                     to: change, in: &library, known, changes.all, surroundings.locale)
                 guard changes.ofTags?.id == change.id else { return }
+                // What another device restricted meanwhile is hidden with the change, and not only by a refresh after it.
+                if !isLeft, known?.isUpToDate == true { known?.hideToo(found) }
                 switch answer {
                 case .asks(let question, let names): return end(change, .asks(question, naming: names))
                 case .refused(let text, let names): return end(change, .refused(.cannotBe(text, naming: names)))
@@ -967,7 +969,9 @@ import PhotocaseCore
                 of: RefreshProgress.self, bufferingPolicy: .bufferingNewest(1))
             Task { for await progress in events { note(progress, of: change) } }
             defer { progress.finish() }
-            let saved = try await Self.save(tagList, in: library, comparedWith: known) { progress.yield($0) }
+            let saved = try await Self.save(
+                tagList, in: library, comparedWith: known, ofPhotos: change.edit.isOfPhotos
+            ) { progress.yield($0) }
             guard changes.ofTags?.id == change.id else { return }
             await (changes.library ?? self).take(saved, of: change)
         } catch {
@@ -988,9 +992,11 @@ import PhotocaseCore
         known?.saved(restricting: saved.library.rules.restrictedTags + saved.found.tags)
         // Where the library was opened again, another list can be on the screen, and the refresh of that tells the rest.
         if !isLeft, known?.isUpToDate == true { known?.hideToo(saved.found) }
-        known?.take(saved.items)
-        self.saved = Saved()
-        changes.update(where: { $0.stage == .saved }, to: { $0.stage = .known })
+        if change.edit.isOfPhotos {
+            known?.take(saved.items)
+            self.saved = Saved()
+            changes.update(where: { $0.stage == .saved }, to: { $0.stage = .known })
+        }
         noteMade(change.edit)
         await makePhotos()
         guard changes.ofTags?.id == change.id else { return }
@@ -1135,19 +1141,20 @@ extension OpenLibrary {
         )
     }
 
-    /// What is so by now of a change of the categories and tags. `library` then has the tag list and the rules of that
-    /// moment.
+    /// What is so by now of a change of the categories and tags, and what is restricted. `library` then has the tag list
+    /// and the rules of that moment.
     @concurrent private static func answer(
         to change: UnsavedTagChange, in library: inout Library, _ known: KnownPhotos?, _ waiting: [UnsavedChange],
         _ locale: Locale
-    ) async throws -> TagAnswer {
+    ) async throws -> (TagAnswer, Restrictions) {
         let now = try library.bringUpToDateWithList()
         var known = known ?? KnownPhotos(last: SortedPhotos(unsorted: []), restrictedTags: [])
-        known.hideToo(Restrictions(in: library, broughtUpToDate: now, comparedWith: known))
+        let found = Restrictions(in: library, broughtUpToDate: now, comparedWith: known)
+        known.hideToo(found)
         known.take(allOf: now.list)
         let photos = PhotosToShow(known, waiting, tagList: library.tagList, locale: locale)
         guard let scene = TagScene(photos, hides: change.hides) else { throw Problem.recordNotKnown }
-        return scene.answer(change.edit, agreedTo: change.agreed)
+        return (scene.answer(change.edit, agreedTo: change.agreed), found)
     }
 
     private struct SavedTags: Sendable {
@@ -1158,13 +1165,19 @@ extension OpenLibrary {
         var unreadable: [String]
     }
 
-    /// Saves a tag list, and gives what the library's files have after that.
+    /// Saves a tag list, and gives what the library's files have after that. `library` was brought up to date before.
+    /// - Parameter ofPhotos: Whether photos change with it. If not, no look at all of them is worth the wait.
     @concurrent private static func save(
-        _ tagList: TagList, in library: Library, comparedWith known: KnownPhotos?,
+        _ tagList: TagList, in library: Library, comparedWith known: KnownPhotos?, ofPhotos: Bool,
         progress: @escaping @Sendable (RefreshProgress) -> Void
     ) async throws -> SavedTags {
         var library = library
         let report = try library.save(tagList, progress: progress)
+        guard ofPhotos else {
+            return SavedTags(
+                library: library, items: [], found: Restrictions(in: library, notMoved: []),
+                unreadable: report.unreadable)
+        }
         let known = known ?? KnownPhotos(last: SortedPhotos(unsorted: []), restrictedTags: [])
         // What a log restricts is in the rules only after an update, where the library has no settings. The change is saved
         // also where that fails, and then the refresh tells why.
