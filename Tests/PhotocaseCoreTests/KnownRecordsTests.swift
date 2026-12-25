@@ -511,4 +511,15 @@ import Testing
         #expect(unknown(list(both, [:], after: last)) == [now.path])
         // This one was there all the time, and the other one is deleted.
         #expect(unknown(list([before: old], [:], after: list(both, records))).isEmpty)
-    }}
+    }
+
+    /// Their times are the same, but not equal, and the public one comes first in the last list.
+    @Test func givesAPrivatePhotoItsRecordBeforeAPublicOneLikeIt() {
+        let later = FileStamp(size: old.size, modified: old.modified + 1)
+        let first = list(["乙/1.jpg": old, "甲/1.jpg": later], ["乙/1.jpg": record([]), "甲/1.jpg": record([secret])])
+        let records: [PhotoPath: StoredRecord] = [
+            "丙/1.jpg": record([secret], photo: "丙/1.jpg"), "丙/2.jpg": record([], photo: "丙/2.jpg"),
+        ]
+        #expect(unknown(list(["丙/1.jpg": later, "丙/2.jpg": old], records, after: first)).isEmpty)
+    }
+}

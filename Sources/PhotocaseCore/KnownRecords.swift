@@ -168,7 +168,13 @@ struct KnownRecords {
                 }
             }
         }
-        away = groups.flatMap { look(for: $0) }.map(Self.stored)
+        // Those with a restricted tag choose first: files that are alike, but not equal in time, are in two groups.
+        var kept = [[Group]](repeating: [], count: groups.count)
+        let isFirst = groups.map { $0.records.contains { !$0.restricted.isEmpty } }
+        for index in groups.indices.filter({ isFirst[$0] }) + groups.indices.filter({ !isFirst[$0] }) {
+            kept[index] = look(for: groups[index])
+        }
+        away = kept.joined().map(Self.stored)
     }
 
     /// The records that the last list knows, without those that are still at their files.
