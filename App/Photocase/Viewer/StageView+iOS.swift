@@ -85,6 +85,15 @@
             if traitCollection.userInterfaceIdiom == .pad { becomeFirstResponder() }
         }
 
+        /// Hides the grid and the sidebar from assistive technology. SwiftUI would leave it the bars above them.
+        func hideGrid(_ isHidden: Bool) {
+            var controllers = [window?.rootViewController].compactMap(\.self)
+            while let controller = controllers.popLast() {
+                if controller is UISplitViewController { controller.view.accessibilityElementsHidden = isHidden }
+                controllers += controller.children
+            }
+        }
+
         func makeLink(_ target: Stage, _ action: Selector) -> CADisplayLink {
             CADisplayLink(target: target, selector: action)
         }

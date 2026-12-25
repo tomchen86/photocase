@@ -127,7 +127,7 @@ struct MainView: View {
             places
         #else
             ZStack {
-                places.accessibilityHidden(model.viewer != nil)
+                places
                 ViewerScreen(model: model, behind: behind)
             }
             .background { Cover(model: model) }

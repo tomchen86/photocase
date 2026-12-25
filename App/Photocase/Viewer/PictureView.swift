@@ -100,6 +100,7 @@ import SwiftUI
     /// Fetches what the screen can show at the present size, once the photo rests.
     /// - Parameter pixels: How many the screen has for a point.
     func sharpen(_ visible: CGRect, pixels: CGFloat) {
+        self.pixels = pixels
         guard let file, bounds.width > 0 else { return }
         let needed = bounds.width * pixels / file.size.width
         guard needed > sharpness * 1.05, sharpness < 0.99 else { return dropDetail() }
@@ -118,6 +119,8 @@ import SwiftUI
     }
 
     private var visible = CGRect.zero
+    /// How many the screen has for a point.
+    private var pixels: CGFloat = 1
 
     /// Brings the tiles for a part of the picture, which is in this view's points.
     func showTiles(_ visible: CGRect) {
@@ -126,6 +129,8 @@ import SwiftUI
         let (width, height) = (CGFloat(detail.image.width), CGFloat(detail.image.height))
         let (across, down) = (bounds.width / width, bounds.height / height)
         tiles.setAffineTransform(CGAffineTransform(scaleX: across, y: down))
+        // On its way back to the size of the window it needs no more of them, and all would come into sight at once.
+        guard across * pixels > 0.4 else { return }
         let part = CGRect(
             x: visible.minX / across, y: visible.minY / down, width: visible.width / across,
             height: visible.height / down

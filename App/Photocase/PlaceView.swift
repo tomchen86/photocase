@@ -138,6 +138,8 @@ struct PlaceView: View {
                 .safeAreaBar(edge: .top, spacing: 0) {
                     if let bar = model.filterBar { FilterRow(model: model, bar: bar) }
                 }
+                // An open photo lies over the grid and over the row.
+                .accessibilityHidden(model.viewer != nil)
                 .searchField(model)
             }
         }

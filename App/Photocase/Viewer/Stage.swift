@@ -94,6 +94,7 @@ import SwiftUI
             standStill()
             open = viewer.photo
             view.takeKeys()
+            view.hideGrid(true)
         }
         sides = [viewer.photo: 0]
         if let previous = viewer.previous { sides[previous] = -1 }
@@ -172,6 +173,7 @@ import SwiftUI
         for page in pages.values { page.close() }
         (open, pages, sides, isOpening, isFading) = (nil, [:], [:], false, false)
         standStill()
+        view.hideGrid(false)
         (scale, fitted, up) = (nil, nil, Spring(pace: up.pace))
         // Nothing of a photo that is hidden now stays, not even on its way out.
         guard let page, model.drawing(of: photo) != nil, !model.isCovered, page.shape != nil else {

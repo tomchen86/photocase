@@ -50,8 +50,6 @@ struct ViewerScreen: View {
             .persistentSystemOverlays(model.viewer?.isAlone == true ? .hidden : .automatic)
             .allowsHitTesting(model.viewer != nil)
             .accessibilityHidden(model.viewer == nil)
-            // The bar above the grid is not SwiftUI's, and would still be read out.
-            .accessibilityAddTraits(model.viewer == nil ? [] : .isModal)
             .accessibilityAction(.escape) { model.perform(.back) }
         #else
             photo
@@ -273,17 +271,18 @@ private struct FileMessage: View {
     let model: AppModel
     let kind: PhotoDrawing.Kind
     @State private var anchor = Anchor()
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         switch kind {
         case .downloading(let text):
             card {
-                ProgressView()
-                Text(verbatim: text).monospacedDigit()
+                ProgressView().allowsHitTesting(false)
+                Text(verbatim: text).monospacedDigit().allowsHitTesting(false)
             }
         case .problem(let problem):
             card {
-                Text(verbatim: problem.text)
+                Text(verbatim: problem.text).allowsHitTesting(false)
                 switch problem.help {
                 case .openElsewhere(let file):
                     Button("用其他 App 打開") {
@@ -312,7 +311,10 @@ private struct FileMessage: View {
             ScrollView { content }
         }
         .frame(maxWidth: 420)
-        .glassEffect(in: .rect(cornerRadius: 22))
+        // Only the button is for the fingers. A swipe that begins on the rest goes on to the next photo.
+        .background { Color.clear.glassEffect(in: .rect(cornerRadius: 22)).allowsHitTesting(false) }
+        // The photo is alone on black, and the text is not in the glass, which would see to that.
+        .environment(\.colorScheme, model.viewer?.isAlone == true ? .dark : colorScheme)
         .padding(.horizontal, 24)
         .padding(.vertical, 90)
     }
