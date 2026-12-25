@@ -1469,15 +1469,15 @@ private struct TagsOnDevices {
             file: file, isLast: isUpdate && file == Library.settingsFile && lot.isDrawn(50), done: done, end: end)
     }
 
-    /// What shows too early. Two things may, until the next update: a tag that a log restricts and that the settings do not
-    /// have yet, once a person takes a category that it is in or another name of it off, and the name of a tag that was only
-    /// added.
+    /// What shows too early. Two things may, until the next update: a tag that a person takes off, or whose category or other
+    /// name they do, where a log restricts it in a way that the settings do not have yet, and the name of a tag that was
+    /// only added.
     private func leaks(
         in look: Look, since before: Look, _ done: Look, _ end: Look, _ off: [TagPath], isUpdate: Bool
     ) -> [String] {
         let isAdded = !isUpdate && done.names[""]!.count > before.names[""]!.count
         return look.leaks(since: before, done: done, until: end) { tag, place in
-            !off.isEmpty && !before.restrictedTags.contains(tag) || isAdded && place.isEmpty
+            off.contains(tag) || !off.isEmpty && !before.restrictedTags.contains(tag) || isAdded && place.isEmpty
         }
     }
 
