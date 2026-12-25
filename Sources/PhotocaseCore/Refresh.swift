@@ -46,10 +46,11 @@ extension Library {
         }
         progress?(RefreshProgress(done: 0, total: items.count))
 
-        let upToDate = try bringUpToDate(logs: logs, folders: folders, files: &files, after: last, records: &records)
+        var upToDate = try bringUpToDate(logs: logs, folders: folders, files: &files, after: last, records: &records)
         let mains = try await read(items, files: &files, thumbnails: thumbnails, progress: progress)
 
         let tags = try tagFiles(of: files, asListed: folders)
+        upToDate.report.takeTags(from: tags)
         try readRulesAgain(after: tags, since: logs, upToDate.settings)
         let now = RecordsNow(tags: tags, reported: upToDate.report.notMoved, restricted: rules.restrictedTags)
         let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last)

@@ -138,6 +138,28 @@ import Testing
         #expect(library.tagList.root == (try Library.open(root).tagList.root))
     }
 
+    /// Nor are they older than a record that waits, whose photo could be either of two files (RECORDS-25.4).
+    @Test func hasTheTagThatFollowedMeanwhileInARecordThatWaits() async throws {
+        let app = try library(restricting: [Self.old])
+        for photo in ["b.jpg", "c.jpg"] { try put("plain.jpg", at: photo) }
+        try FileManager.default.removeItem(at: file("a.jpg"))
+        var library = try Library.open(root)
+        let report = try await library.refresh {
+            guard $0.done == 2 else { return }
+            do {
+                var app = app
+                var tagList = app.tagList
+                _ = try tagList.rename(Self.old, to: "R18")
+                try app.save(tagList)
+                var rules = app.rules
+                rules.restrictedTags = ["分級|R18"]
+                try app.save(rules)
+            } catch { Issue.record(error) }
+        }
+        #expect(library.rules.restrictedTags == ["分級|R18"])
+        #expect(report.upToDate.notMoved.map(\.tags) == [["分級|R18"]])
+    }
+
     @Test func hasTheTagThatWasRestrictedMeanwhile() async throws {
         let app = try library(restricting: [])
         let (tags, library) = try await refreshed {

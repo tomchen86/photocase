@@ -293,4 +293,27 @@ import Testing
         #expect(mac.library.rules.restrictedTags == ["分級|R18"])
         #expect(try mac.library.record(of: "旅行/1.jpg")?.values.tags == ["分級|R18"])
     }
+
+    /// An old name hides a photo only where the line with the new one has just come, and the new one is private. Here a
+    /// person took the old name of the private tag off, and gave it to a photo. And the iPhone's line, which has just come,
+    /// gives another public tag of that photo a new name.
+    @Test func showsAPhotoWithOldNamesThatArePublic() throws {
+        var (mac, phone) = try library {
+            try $0.save(at: 100) { try $0.rename("分級|限制級", to: "R18") }
+            try $0.restrict(["分級|R18"], at: 110)
+            try $0.save(at: 120) { try $0.add("地點|京都") }
+        }
+        for file in try phone.files(otherThanIn: mac) { try mac.replace(file, with: phone.contents(file)) }
+        try mac.library.bringUpToDate()
+        try mac.library.change(["旅行/2.jpg"], at: at(130)) { $1.tags = ["分級|限制級", "地點|京都"] }
+        try phone.replace(Self.tagFile, with: mac.contents(Self.tagFile))
+        try phone.save(at: 140) { try $0.rename("地點|京都", to: "平安京") }
+        let log = mac.folder.appendingPathComponent(DeviceFolder.phone.log)
+        let lines = try phone.contents(DeviceFolder.phone.log)
+        mac.drive.whenAsked(for: Self.tagFile) { if $0 == 1 { try lines.write(to: log) } }
+
+        #expect(try shown(in: &mac).map(\.photo) == ["旅行/2.jpg"])
+        #expect(try mac.library.record(of: "旅行/2.jpg")?.values.tags == ["分級|限制級", "地點|京都"])
+        #expect(mac.library.rules.restrictedTags == ["分級|R18"])
+    }
 }

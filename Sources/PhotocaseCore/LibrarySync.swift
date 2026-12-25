@@ -42,12 +42,13 @@ extension Library {
                 }
                 // What the last refresh knows to carry nothing is not opened again.
                 var files = KnownFiles(folders.files, last: last, thumbnails: try Thumbnails(in: self))
-                let report = try bringUpToDate(
+                var report = try bringUpToDate(
                     logs: logs, folders: folders, files: &files, after: last, records: &records
                 ).report
+                let tags = folders.folders.mapValues(\.tags)
+                report.takeTags(from: tags)
                 // The settings of another device can come meanwhile, and before its tag files.
-                restrictOlderNames(
-                    in: folders.folders.mapValues(\.tags), of: try logs.current(in: self).since(logs))
+                restrictOlderNames(in: tags, of: try logs.current(in: self).since(logs))
                 let list = listWithoutReading(files, reported: report.notMoved, in: folders, after: records ?? last)
                 return RefreshReport(list: PhotoList(list), upToDate: report)
             }

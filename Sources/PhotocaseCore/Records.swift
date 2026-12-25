@@ -240,6 +240,14 @@ public struct UpToDateReport: Equatable, Sendable {
         self.tagListCollisions = tagListCollisions
         self.notMoved = notMoved
     }
+
+    /// Takes the tags of the records that wait from the tag files that a photo list is made of, by folder.
+    mutating func takeTags(from files: [String: TagFile]) {
+        for index in notMoved.indices {
+            let place = notMoved[index].record
+            notMoved[index].tags = files[place.folder]?[place.filename]?.record.values.tags
+        }
+    }
 }
 
 /// A record whose file is missing, with the files that could take it.
@@ -247,6 +255,9 @@ public struct RecordWithoutFile: Equatable, Sendable {
     /// Where the record is: its folder and the filename it states.
     public var record: PhotoPath
     public var couldTake: [PhotoPath]
+    /// The tags that the record has for the photo list that comes with this report. Nil without a list, and where the tag
+    /// file could not be read.
+    package var tags: [TagPath]?
 
     public init(record: PhotoPath, couldTake: [PhotoPath]) {
         self.record = record

@@ -87,6 +87,22 @@ import Testing
         #expect(try tags(of: "限制級", in: &library) == [restricted.count == 2 ? "分級|限制級" : "限制級"])
     }
 
+    /// The iPhone took one of the two off, and only its log is here. The photo can have that one.
+    @Test func keepsTheNameWhereOneOfTwoPrivateTagsIsTakenOff() throws {
+        var library = try Library.open(folder, as: device)
+        var list = library.tagList
+        for tag in ["分級|限制級", "舊的|限制級"] as [TagPath] { try list.add(tag) }
+        try library.save(list, at: at(0))
+        try restrict(["分級|限制級", "舊的|限制級"], in: &library, at: at(10))
+        let settings = folder.appendingPathComponent(Library.settingsFile)
+        let before = try Data(contentsOf: settings)
+        var other = try Library.open(folder, as: DeviceFolder.phone)
+        try restrict(["分級|限制級"], in: &other, at: at(20))
+        try before.write(to: settings)
+
+        #expect(try tags(of: "限制級", in: &library) == ["限制級"])
+    }
+
     /// The iPhone took one of the two off and restricted it again. Of its log only the first line is here, and its settings
     /// state the time of the second change (LIBRARY-38.1). So the photo has one of two that stay private.
     @Test func takesOneOfTwoPrivateTagsWhereTheSettingsKnowMoreThanTheLog() throws {

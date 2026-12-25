@@ -101,19 +101,13 @@ struct Restrictions: Sendable {
     private(set) var candidates: Set<PhotoPath> = []
 
     /// What is known right after a refresh, whose list has the records as they are: a record that waits for its file can
-    /// be that of a photo which has none.
+    /// be that of a photo which has none. Reads no file again, since the restricted tags could then be older than a record.
     init(in library: Library, notMoved: [RecordWithoutFile]) {
         tags = library.rules.restrictedTags
-        let waiting = notMoved.map { (record: try? library.record(of: $0.record), couldTake: $0.couldTake) }
-        if waiting.isEmpty { return }
-        // What hides a record is read after it (ADR-0016), and what this library knew counts too: another device can have
-        // given the tag another name since, and a drive brings its files in any order.
-        var now = library
-        let isRead = (try? now.readAgain()) != nil
-        let restricted = TagSet(tags + now.rules.restrictedTags)
-        for (record, couldTake) in waiting {
-            candidates.formUnion(couldTake)
-            if !isRead || record?.isRestricted(by: restricted) ?? true { files.formUnion(couldTake) }
+        let restricted = TagSet(tags)
+        for waiting in notMoved {
+            candidates.formUnion(waiting.couldTake)
+            if waiting.tags?.contains(where: restricted.covers) ?? true { files.formUnion(waiting.couldTake) }
         }
     }
 
@@ -125,12 +119,6 @@ struct Restrictions: Sendable {
         let filter = PhotoFilter(hiddenTags: tags)
         let shown = Set(now.list.items.filter(filter.matches).flatMap(\.allFiles))
         files.formUnion(list.items.map(\.photo).filter { !shown.contains($0) })
-    }
-}
-
-extension Record {
-    fileprivate func isRestricted(by tags: TagSet) -> Bool {
-        values.tags.contains(where: tags.covers)
     }
 }
 

@@ -10,6 +10,8 @@ import Testing
         .appendingPathComponent("photocase-hiding-\(UUID().uuidString)", isDirectory: true)
     private var photos: URL { folder.appendingPathComponent("photos", isDirectory: true) }
     private var settings: URL { photos.appendingPathComponent("_photocase/settings.json") }
+    /// The tag file from before the photo of `refreshed` got its tag.
+    private var before = Data()
 
     init() throws { try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true) }
     deinit { try? FileManager.default.removeItem(at: folder) }
@@ -33,13 +35,15 @@ import Testing
         var rules = library.rules
         rules.restrictedTags = ["分級|限制級"]
         try library.save(rules)
+        try library.change(["b.png"], at: Date(timeIntervalSinceNow: -60)) { $1.rating = 3 }
+        before = try Data(contentsOf: file("_photocase.json"))
         try library.change(["b.png"]) { $1.tags = [tag] }
         let time = try #require(FileManager.default.attributesOfItem(atPath: file("b.png").path)[.modificationDate])
         try FileManager.default.copyItem(at: file("b.png"), to: file("d.png"))
         try FileManager.default.setAttributes([.modificationDate: time], ofItemAtPath: file("d.png").path)
         try FileManager.default.moveItem(at: file("b.png"), to: file("c.png"))
         let notMoved = try await library.refresh().upToDate.notMoved
-        #expect(notMoved == [RecordWithoutFile(record: "b.png", couldTake: ["c.png", "d.png"])])
+        #expect(notMoved.map(\.record) == ["b.png"] && notMoved.first?.couldTake == ["c.png", "d.png"])
         return (library, notMoved)
     }
 
@@ -48,12 +52,34 @@ import Testing
         #expect(Restrictions(in: library, notMoved: notMoved).files == ["c.png", "d.png"])
     }
 
-    @Test func showsWhatAnotherRecordCouldBelongTo() async throws {
-        let (library, notMoved) = try await refreshed(with: "地點|京都")
-        #expect(Restrictions(in: library, notMoved: notMoved).files.isEmpty)
+    @Test func hidesWhatARecordCouldBelongToThatIsNotKnown() async throws {
+        let (library, _) = try await refreshed(with: "地點|京都")
+        let notKnown = RecordWithoutFile(record: "b.png", couldTake: ["c.png", "d.png"])
+        #expect(Restrictions(in: library, notMoved: [notKnown]).files == ["c.png", "d.png"])
     }
 
-    /// The app reads the record again after the refresh, which read the rules.
+    @Test func showsWhatAnotherRecordCouldBelongTo() async throws {
+        var (library, notMoved) = try await refreshed(with: "地點|京都")
+        #expect(Restrictions(in: library, notMoved: notMoved).files.isEmpty)
+        let list = SortedPhotos(try #require(try library.photoList()), locale: Locale(identifier: "zh_Hant_TW"))
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: list).files.isEmpty)
+    }
+
+    /// Each time, a drive brings the tag file from before the photo got its tag. The core writes the record twice, and then
+    /// leaves the file as it is (RECORDS-43.1). The log still tells what the record has.
+    @Test func hidesItWhereTheRefreshLeavesAnOlderTagFile() async throws {
+        var (library, _) = try await refreshed(with: "分級|限制級")
+        let list = SortedPhotos(try #require(try library.photoList()), locale: Locale(identifier: "zh_Hant_TW"))
+        for _ in 1...3 {
+            try before.write(to: photos.appendingPathComponent("_photocase.json"))
+            let notMoved = try await library.refresh().upToDate.notMoved
+            #expect(Restrictions(in: library, notMoved: notMoved).files == ["c.png", "d.png"])
+        }
+        #expect(try library.record(of: "b.png")?.values.tags == [])
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: list).files == ["c.png", "d.png"])
+    }
+
+    /// What shows is as the refresh left it, whatever the drive brings by then.
     @Test func hidesItWhereAnotherDeviceRenamesTheTagRightAfterTheRefresh() async throws {
         let (library, notMoved) = try await refreshed(with: "分級|限制級")
         var phone = try open(on: "iPhone")
@@ -73,13 +99,6 @@ import Testing
         try Data(text.replacingOccurrences(of: "限制級", with: "R18").utf8).write(to: settings)
         #expect(try open(on: "iPhone").rules.restrictedTags == ["分級|R18"])
         #expect(try library.record(of: "b.png")?.values.tags == ["分級|限制級"])
-
-        #expect(Restrictions(in: library, notMoved: notMoved).files == ["c.png", "d.png"])
-    }
-
-    @Test func hidesItWhereTheSettingsCannotBeReadByThen() async throws {
-        let (library, notMoved) = try await refreshed(with: "地點|京都")
-        try Data("{".utf8).write(to: settings)
 
         #expect(Restrictions(in: library, notMoved: notMoved).files == ["c.png", "d.png"])
     }
