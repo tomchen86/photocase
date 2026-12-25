@@ -250,8 +250,11 @@ struct KnownRecords {
             if own.isEmpty, candidates.files.isEmpty, !places.isEmpty { continue }
             let photos = candidates.files.union(own.map(\.file))
             if let (files, found) = report(of: known, among: places, at: photos, others: &others) {
-                if waiting.last?.files != files { waiting.append((files, [], [], [])) }
-                waiting[waiting.count - 1].photos.formUnion(photos.intersection(files))
+                // Once for all records that wait for the same files.
+                if waiting.last?.files != files {
+                    waiting.append((files, candidates.files.intersection(files), [], []))
+                }
+                waiting[waiting.count - 1].photos.formUnion(own.map(\.file).filter(files.contains))
                 waiting[waiting.count - 1].last.append(known)
                 waiting[waiting.count - 1].now.append(found)
             } else if own.isEmpty {
