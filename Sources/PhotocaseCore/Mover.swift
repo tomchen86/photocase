@@ -123,8 +123,17 @@ final class Mover {
             guard let there = try tags(in: file.from.folder)[file.from.filename] else { return false }
             return there.statesPhoto ? isOfAnotherPhoto(there, than: file) : !isAsChecked(file, there)
         } catch {
-            return true
+            return !hasOtherRecordAtItsNewPlace(file)
         }
+    }
+
+    /// Whether the record of another photo has come to the new name of a file, which should not stay there then where nothing is
+    /// known of its old place.
+    private func hasOtherRecordAtItsNewPlace(_ file: MovedItem.File) -> Bool {
+        guard (try? fetchTags(in: file.to.folder)) != nil,
+            let there = try? tags(in: file.to.folder)[file.to.filename]
+        else { return false }
+        return isOfAnotherPhoto(there, than: file)
     }
 
     // MARK: - Files
