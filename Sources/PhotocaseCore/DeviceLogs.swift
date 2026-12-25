@@ -203,15 +203,21 @@ extension Library {
                 opened.st_dev == listed.st_dev, opened.st_ino == listed.st_ino
             else { throw LibraryError.unreadable(file: path) }
             let end = try handle.seekToEnd()
-            if end > 0 {
-                try handle.seek(toOffset: end - 1)
-                if try handle.read(upToCount: 1)?.first != 0x0A {
-                    // Preserve the previous line, even if an interruption cut it off.
-                    try handle.write(contentsOf: [0x0A])
+            do {
+                if end > 0 {
+                    try handle.seek(toOffset: end - 1)
+                    if try handle.read(upToCount: 1)?.first != 0x0A {
+                        // Preserve the previous line, even if an interruption cut it off.
+                        try handle.write(contentsOf: [0x0A])
+                    }
                 }
+                try handle.write(contentsOf: line)
+                try handle.synchronize()
+            } catch {
+                // The change is refused then, so nothing of its line may count later.
+                try? handle.truncate(atOffset: end)
+                throw error
             }
-            try handle.write(contentsOf: line)
-            try handle.synchronize()
             // Where the power goes while a run moves photos, the line has to be there and not only in the disk's memory.
             if !change.moves.isEmpty { _ = fcntl(handle.fileDescriptor, F_FULLFSYNC) }
         }

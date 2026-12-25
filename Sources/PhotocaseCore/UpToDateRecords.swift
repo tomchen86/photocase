@@ -254,7 +254,8 @@ struct UpToDateRecords {
             guard let move = stated.move(mention) else { continue }
             // A run moves whole items. For an undo, the main file can have been back at its old place already.
             let isUndo = stated.lines[stated.mentions[mention].line].undoes != nil
-            let before = known[move.from]
+            // Somebody can have taken the photo there from where a run had put it.
+            let before = known[move.from] ?? last
             let isMain = isUndo ? before?.isMain ?? stated.isOfMainFile(mention) : stated.isOfMainFile(mention)
             var name = move.stored?.originalFilename ?? before?.name
             known[move.from] = (name, isMain)

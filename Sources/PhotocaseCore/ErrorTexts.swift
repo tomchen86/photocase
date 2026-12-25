@@ -59,30 +59,34 @@ extension LibraryPathError: LocalizedError {
     }
 }
 
+/// What is wrong, and then what it is about, each in a line of its own. No name in it can add another line.
+private func list(_ title: String, _ lines: [String]) -> String {
+    ([title] + lines.map { "- " + $0.split(whereSeparator: \.isNewline).joined(separator: " ") }).joined(
+        separator: "\n")
+}
+
 extension PlanError: LocalizedError {
     public var errorDescription: String? {
-        (["計畫有 \(mistakes.count) 個地方不對，所以什麼都沒有動："] + mistakes.map(\.text)).joined(separator: "\n")
+        list("計畫有 \(mistakes.count) 個地方不對，所以什麼都沒有動：", mistakes.map(\.text))
     }
 }
 
 extension PlanMistake {
     fileprivate var text: String {
         let place = [item.map { "第 \($0 + 1) 項" }, path.map { "「\($0)」" }, field.map { "的 \($0)" }].compactMap(\.self)
-        return "- " + (place.isEmpty ? "" : place.joined(separator: " ") + "：") + explanation
+        return (place.isEmpty ? "" : place.joined(separator: " ") + "：") + explanation
     }
 }
 
 extension OpeningUndoError: LocalizedError {
     public var errorDescription: String? {
-        (["這次復原會拿掉這些照片的限制標籤，所以什麼都沒有動。使用者同意後，再加上 --restricted 執行一次："]
-            + photos.map { "- 「\($0.path)」" }).joined(separator: "\n")
+        list("這次復原會拿掉這些照片的限制標籤，所以什麼都沒有動。使用者同意後，再加上 --restricted 執行一次：", photos.map { "「\($0.path)」" })
     }
 }
 
 extension AddingTagsError: LocalizedError {
     public var errorDescription: String? {
-        (["這些標籤加不進去，所以一個都沒有加："]
-            + refused.map { "- 「\($0.tag.text)」：\($0.reason.localizedDescription)" }).joined(separator: "\n")
+        list("這些標籤加不進去，所以一個都沒有加：", refused.map { "「\($0.tag.text)」：\($0.reason.localizedDescription)" })
     }
 }
 

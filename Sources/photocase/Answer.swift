@@ -145,7 +145,7 @@ extension Answer {
         var seen = Set<TagPath>()
         let newTags = preview.items.flatMap(\.newTags).filter { seen.insert($0).inserted }
         if !newTags.isEmpty {
-            lines.append("標籤清單還沒有這些新標籤，要先加上才能整理：" + newTags.map(\.text).joined(separator: "、"))
+            lines.append("標籤清單還沒有這些新標籤，要先加上才能整理：" + newTags.map { oneLine($0.text) }.joined(separator: "、"))
         }
         if !preview.removedFolders.isEmpty {
             lines.append("搬完會空掉而移除的資料夾：" + preview.removedFolders.map(oneLine).joined(separator: "、"))
@@ -296,12 +296,16 @@ extension Answer {
 
     private static func text(of error: any Error) -> String {
         if let refusal = error as? Refusal { return refusal.text }
-        if let text = (error as? any LocalizedError)?.errorDescription { return text }
+        if let text = (error as? any LocalizedError)?.errorDescription {
+            // These have a line for each photo, tag, or item that they name.
+            let isList = error is PlanError || error is OpeningUndoError || error is AddingTagsError
+            return isList ? text : oneLine(text)
+        }
         // What is left are the errors of the system, which name a file and no more.
         let error = error as NSError
         let file = (error.userInfo[NSFilePathErrorKey] as? String) ?? (error.userInfo[NSURLErrorKey] as? URL)?.path
-        if let file, (error as? CocoaError)?.code == .fileReadNoSuchFile { return "找不到「\(file)」" }
-        return "系統不讓 photocase 讀寫\(file.map { "「\($0)」" } ?? "檔案")：\(error.localizedDescription)"
+        if let file, (error as? CocoaError)?.code == .fileReadNoSuchFile { return oneLine("找不到「\(file)」") }
+        return oneLine("系統不讓 photocase 讀寫\(file.map { "「\($0)」" } ?? "檔案")：\(error.localizedDescription)")
     }
 
     // MARK: Words

@@ -81,7 +81,10 @@ struct Tool {
         case .undo:
             let hasBegun = Mutex(false)
             do {
-                let report = try library.undo(names[0], restricted: restricted) { _ in hasBegun.withLock { $0 = true } }
+                let report = try library.undo(names[0], restricted: restricted) { step in
+                    // An undo that cannot be logged is refused, and has changed nothing.
+                    if step != .log { hasBegun.withLock { $0 = true } }
+                }
                 return .undo(report, in: library)
             } catch  where hasBegun.withLock({ $0 }) {
                 return .brokenOff(error, undoOf: names[0], in: library)

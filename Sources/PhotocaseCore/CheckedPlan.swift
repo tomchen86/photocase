@@ -364,13 +364,20 @@ private struct PlanCheck {
             throw Mistake(#"「tags」要是一個清單，像 ["地點|京都"]，不能是 \#(item["tags"]?.line ?? "")"#)
         }
         let own = Dictionary(before.tags.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
-        var (all, new, unknown): ([TagPath], [TagPath], [String]) = ([], [], [])
+        var (all, new): ([TagPath], [TagPath]) = ([], [])
+        var (unknown, wrong): ([String], [String]) = ([], [])
         for value in values {
-            guard case .string(let text) = value else { throw Mistake("「tags」裡的標籤要是文字，不能是 \(value.line)") }
-            guard let names = try? TagPath(text).names.map(Names.valid) else { throw Mistake("標籤「\(text)」裡有一個名稱是空的") }
+            guard case .string(let text) = value else {
+                wrong.append("「tags」裡的標籤要是文字，不能是 \(value.line)")
+                continue
+            }
+            guard let names = try? TagPath(text).names.map(Names.valid) else {
+                wrong.append("標籤「\(text)」裡有一個名稱是空的")
+                continue
+            }
             let tag = TagPath(names: names)
             switch library.tagList.find(tag) {
-            case .category: throw Mistake("「\(text)」是一個分類，不是標籤")
+            case .category: wrong.append("「\(text)」是一個分類，不是標籤")
             case .tag(let parent, let index)?:
                 all.append(TagPath(names: library.tagList.names(of: .tag(parent: parent, index: index))))
             case nil:
@@ -384,9 +391,10 @@ private struct PlanCheck {
                 }
             }
         }
-        guard unknown.isEmpty else {
-            throw Mistake("標籤清單沒有\(unknown.joined(separator: "、"))，要先用 photocase add-tags 加上")
+        if !unknown.isEmpty {
+            wrong.append("標籤清單沒有\(unknown.joined(separator: "、"))，要先用 photocase add-tags 加上")
         }
+        guard wrong.isEmpty else { throw Mistake(wrong.joined(separator: "；")) }
         return ((all + before.tags.filter(restrictedTags.covers)).distinct, new.distinct)
     }
 }
