@@ -41,14 +41,6 @@ import Testing
         return logLine(id: "p-\(time)", time: at(time), [], restrictedTags: change)
     }
 
-    /// Expects these restricted tags, in this order, in the library and in the folder when it is opened again.
-    func expectRestricted(
-        _ expected: [TagPath], in library: Library, sourceLocation: SourceLocation = #_sourceLocation
-    ) throws {
-        #expect(library.rules.restrictedTags == expected, "in the library", sourceLocation: sourceLocation)
-        #expect(try folder.library().rules.restrictedTags == expected, "in the folder", sourceLocation: sourceLocation)
-    }
-
     /// Expects that the last line of the MacBook's log states these changes to the restricted tags.
     func expectLogged(
         added: [String] = [], removed: [String] = [], sourceLocation: SourceLocation = #_sourceLocation
@@ -60,15 +52,24 @@ import Testing
 
     // MARK: - A save of the rules
 
-    @Test func LIBRARY_39_1_restrictsTheOlderNameThatAPhotoHas() throws {
+    /// The new name is restricted by a person, or by the rules of a template.
+    @Test(arguments: [false, true])
+    func LIBRARY_39_1_restrictsTheOlderNameThatAPhotoHas(byATemplate: Bool) throws {
         var library = try makeLibrary(tags: ["分級|限制級"], photo: ["分級|限制級"])
         let renamed = try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
         try library.undo(try #require(renamed.change).id, at: at("09:10"))
 
-        try library.restrict(["分級|R18"], at: at("09:30"))
+        if byATemplate {
+            var rules = library.rules
+            rules.restrictedTags = ["分級|R18"]
+            let template = Template(name: "分級", tagList: library.tagList, rules: rules)
+            try library.apply(template, replacingRules: true)
+        } else {
+            try library.restrict(["分級|R18"], at: at("09:30"))
+        }
 
         #expect(try library.values(of: photo)?.tags == ["分級|限制級"])
-        try expectRestricted(["分級|R18", "分級|限制級"], in: library)
+        try folder.expectRestricted(["分級|R18", "分級|限制級"], in: library)
         try expectLogged(added: ["分級|R18"])
         let files = folder.allFiles
         try library.bringUpToDate()
@@ -81,20 +82,28 @@ import Testing
 
         try library.restrict(["工作"], at: at("10:00"))
 
-        try expectRestricted(["私人", "工作"], in: library)
+        try folder.expectRestricted(["私人", "工作"], in: library)
         try expectLogged(added: ["工作"])
     }
 
-    @Test func LIBRARY_39_1_keepsATagPrivateWhoseCategoryIsTakenOff() throws {
-        var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級"], photo: ["分級|限制級"])
-        try folder.writeLog(iPhone, [restricted(at: "09:00", added: ["分級|限制級"])])
+    /// The iPhone's log says that the tag is private by itself, or another version of the settings does.
+    @Test(arguments: [false, true])
+    func LIBRARY_39_1_keepsATagPrivateWhoseCategoryIsTakenOff(byAnotherVersion: Bool) throws {
+        _ = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級"], photo: ["分級|限制級"])
+        let drive = TestCloudDrive(folder)
+        var library = try folder.library(in: drive)
+        if byAnotherVersion {
+            drive.keep(#"{"restrictedTags": ["分級|限制級"]}"#, asVersion: "v1", of: settingsFile)
+        } else {
+            try folder.writeLog(iPhone, [restricted(at: "09:00", added: ["分級|限制級"])])
+        }
 
         try library.restrict([], at: at("10:00"))
 
-        try expectRestricted(["分級|限制級"], in: library)
+        try folder.expectRestricted(["分級|限制級"], in: library)
         try expectLogged(removed: ["分級"])
         try library.bringUpToDate()
-        try expectRestricted(["分級|限制級"], in: library)
+        try folder.expectRestricted(["分級|限制級"], in: library)
     }
 
     /// The name that lies between the two is known from the iPhone's log alone. The line has to say that it stays, or the
@@ -131,10 +140,10 @@ import Testing
         try library.restrict(["朋友|阿明", "工作"], at: at("10:00"))
 
         #expect(try library.values(of: photo)?.tags == ["朋友|阿明"])
-        try expectRestricted(["朋友|阿明", "私人", "工作"], in: library)
+        try folder.expectRestricted(["朋友|阿明", "私人", "工作"], in: library)
         try library.bringUpToDate()
         #expect(try library.values(of: photo)?.tags == ["私人"])
-        try expectRestricted(["私人", "工作"], in: library)
+        try folder.expectRestricted(["私人", "工作"], in: library)
     }
 
     // MARK: - A refresh
@@ -167,6 +176,6 @@ import Testing
 
         let next = try #require(try await library.refresh().list[photo.path])
         #expect(next.record == .values(RecordValues(tags: ["私人"])))
-        try expectRestricted(["私人"], in: library)
+        try folder.expectRestricted(["私人"], in: library)
     }
 }

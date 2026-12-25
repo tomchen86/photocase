@@ -1840,7 +1840,7 @@ WHEN a library is brought up to date, and what this would change in the tag file
 
 ### Requirement: RECORDS-46.1 A photo that can be in a folder whose tag file cannot be read
 
-WHEN a library is brought up to date, and a file in a folder whose tag file cannot be read (RECORDS-5.1) fits a photo (Purpose), the core SHALL give what the library holds for this photo to no file elsewhere that only looks like it, but only to one that is at the place of a record of the photo or where the last move about it ends (steps 1, 2, 7, and 8), and SHALL leave a record of the photo that has no file then where it is.
+WHEN a library is brought up to date, and a file in a folder whose tag file cannot be read (RECORDS-5.1) fits a photo (Purpose), the core SHALL give what the library holds for this photo to no file elsewhere that only looks like it, but only to one that is at the place of a record of the photo or where the last move about it ends (steps 1, 2, 7, and 8), and SHALL leave a record of the photo that has no file then where it is (RECORDS-25.4).
 
 #### Scenario: a photo that is like one in that folder
 
@@ -1857,7 +1857,7 @@ WHEN a library is brought up to date, and a file in a folder whose tag file cann
 #### Scenario: a photo that was moved into that folder
 
 - **WHEN** the record of `旅行/c.png` has the tag `分級|限制級`, the photo is moved to `秘密` in Finder, `龍/a.png` has the same size and modification time and no record, `秘密/_photocase.json` holds `not json`, and the library is brought up to date
-- **THEN** the record stays in `旅行`, and `龍/a.png` has none
+- **THEN** the record stays in `旅行`, `龍/a.png` has none, and the core reports `秘密/_photocase.json`, and `旅行/c.png` with `龍/a.png`
 - **AND** once `秘密/_photocase.json` can be read and the library is brought up to date, `秘密/c.png` has the tag, and `龍/a.png` has no record
 
 #### Scenario: a photo that another program changed, and its copies

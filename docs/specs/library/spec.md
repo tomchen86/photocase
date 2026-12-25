@@ -1144,7 +1144,7 @@ WHEN bringing a library up to date, a change to records, an undo, or a saved tag
 
 ### Requirement: LIBRARY-27.2 A save changes the file as it is at that moment
 
-WHEN the rules, the tag list, or a template is saved, a template is applied, or a change is undone, the core SHALL read each file that it writes as it is at that moment, SHALL make in it only the change that is saved or undone, which for the rules is what differs from those the library had and for a tag list what was done to it since it was read or last saved, beside what it has to restrict as well (LIBRARY-22.3, LIBRARY-26.2), SHALL put a restricted tag that it adds after those the settings hold, SHALL replace the file in one step, so that a reader never sees part of a file, and SHALL then have, in the library that saved, what that file holds.
+WHEN the rules, the tag list, or a template is saved, a template is applied, or a change is undone, the core SHALL read each file that it writes as it is at that moment, SHALL make in it only the change that is saved or undone, which for the rules is what differs from those the library had and for a tag list what was done to it since it was read or last saved, beside what it has to restrict as well (LIBRARY-22.3, LIBRARY-26.2, LIBRARY-39.1), SHALL put a restricted tag that it adds after those the settings hold, SHALL replace the file in one step, so that a reader never sees part of a file, and SHALL then have, in the library that saved, what that file holds.
 
 #### Scenario: rules saved through two libraries
 
@@ -1537,15 +1537,16 @@ WHEN the core writes the restricted tags to the settings (LIBRARY-19.2, LIBRARY-
 - **THEN** the restricted tags of the `iPhone`'s library are `分級|限制級` and `分級|R18`
 - **AND** they are the same where the `MacBook` made that rename at 09:00, the `iPhone` took `分級|限制級` off instead and left `分級|R18` restricted, and the `MacBook` undoes the rename at 11:00
 
-### Requirement: LIBRARY-39.1 A change to the restricted tags restricts at once what the next update would
+### Requirement: LIBRARY-39.1 A save of the rules restricts at once what an update would
 
-WHEN a device changes the restricted tags by saving the rules (LIBRARY-22.3), the core SHALL first add to those of the settings each tag that bringing the library up to date at that moment would add because of the logs (LIBRARY-23.3, LIBRARY-32.1), which then count as restricted by the settings, SHALL then make the change, SHALL then add in the same way each tag that an update right after the change would add, SHALL write all of this in one step, and SHALL leave it to an update to take a tag off that a log says is no longer restricted (LIBRARY-26.2).
+WHEN a device changes the restricted tags by saving the rules (LIBRARY-22.3), or by applying a template with its rules (LIBRARY-13.2), the core SHALL first add to those of the settings each tag that bringing the library up to date at that moment would add (LIBRARY-19.2, LIBRARY-23.3, LIBRARY-32.1), with its time (LIBRARY-38.1), SHALL then make the change as if the settings had held these tags, SHALL then add in the same way each tag that an update right after the change would add, SHALL write all of this in one step, and SHALL leave it to an update to take a tag off that a log says is no longer restricted (LIBRARY-26.2).
 
 #### Scenario: photos that have an older name of the tag
 
 - **WHEN** a record has the tag `分級|限制級`, no tag is restricted, the `MacBook` renames the tag to `R18` at 09:00 and saves the tag list, undoes that at 09:10, and restricts `分級|R18` at 09:30
 - **THEN** the record has the tag `分級|限制級`, and the restricted tags are `分級|R18` and `分級|限制級`, in the library that saved them and in the folder when it is opened again
 - **AND** the line of the change of 09:30 in the device's log states `分級|R18` alone as `added`, and bringing the library up to date then changes no file
+- **AND** it is the same where a template that restricts `分級|R18` is applied instead, replacing the rules
 
 #### Scenario: a restriction that only a log holds
 
@@ -1555,13 +1556,13 @@ WHEN a device changes the restricted tags by saving the rules (LIBRARY-22.3), th
 
 #### Scenario: a category is taken off, and a tag in it is private by itself
 
-- **WHEN** the restricted tag of the settings is `分級`, the `iPhone`'s log, which has come since the `MacBook` last brought the library up to date, holds a change of 09:00 that restricted `分級|限制級`, and the `MacBook` takes `分級` off the restricted tags at 10:00
+- **WHEN** the restricted tag of the settings is `分級`, the `iPhone`'s log, which has come since the `MacBook` last brought the library up to date, holds a change of 09:00 that restricted `分級|限制級`, or, instead of that log, the cloud drive keeps another version of the settings that restricts this tag, and the `MacBook` takes `分級` off the restricted tags at 10:00
 - **THEN** the restricted tag is `分級|限制級`, in the library that saved them and in the folder when it is opened again, also once the library is brought up to date
 
 #### Scenario: a name is taken off, and its next name is known from a log alone
 
 - **WHEN** the restricted tags of the settings are `分級|限制級` and `分級|大人`, which no log says, the `iPhone`'s log, which has come since the `MacBook` last brought the library up to date, holds a save of the tag list of 09:00 that renamed `分級|限制級`, which a record had, to `成人`, and one of 09:10 that renamed that to `大人`, neither of which changed a restricted tag, and the `MacBook` sets the restricted tags to `分級|大人` alone at 10:00
-- **THEN** the restricted tags are `分級|大人` and `分級|成人`, in any order, and not `分級|限制級`, in the library that saved them and in the folder when it is opened again, also once the library is brought up to date
+- **THEN** the restricted tags are `分級|大人` and `分級|成人`, and not `分級|限制級`, in the library that saved them and in the folder when it is opened again, also once the library is brought up to date
 
 #### Scenario: a tag that a log took off, and that a record still has
 
@@ -1571,7 +1572,7 @@ WHEN a device changes the restricted tags by saving the rules (LIBRARY-22.3), th
 
 ### Requirement: LIBRARY-40.1 A refresh leaves a tag restricted that a log took off meanwhile
 
-IF a log that comes after a refresh has brought the library up to date (PHOTOLIST-26.2) says that a tag which was restricted then no longer is (LIBRARY-23.3), THEN the core SHALL still restrict this tag in the library that was refreshed, and leave it to the next update to take the tag off, since the list of that refresh does not have yet what the same log changed in the records.
+IF a log that comes during a refresh, once this has brought the library up to date (PHOTOLIST-26.2), says that a tag which was restricted then no longer is (LIBRARY-23.3), THEN the core SHALL leave the tag restricted in the library that was refreshed, and SHALL leave it to the next update to take the tag off, since the list of that refresh does not have yet what the same log changed in the records.
 
 #### Scenario: a photo gets another private tag during a refresh
 

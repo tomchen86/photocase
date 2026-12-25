@@ -78,7 +78,9 @@ import Testing
         try photo(other)
 
         let records = try breakTheTagFile()
-        try library.bringUpToDate()
+        let report = try library.bringUpToDate()
+        let waiting = RecordWithoutFile(record: before, couldTake: [other])
+        #expect(report == UpToDateReport(unreadable: [tagFile], notMoved: [waiting]))
         #expect(tagTexts(folder.writtenRecord(before)) == [hidden.text])
         #expect(try library.values(of: other) == nil)
 
