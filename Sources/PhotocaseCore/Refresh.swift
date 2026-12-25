@@ -34,7 +34,9 @@ extension Library {
     ) async throws -> RefreshReport {
         // The list comes first: without it, nothing may be written. The folders are listed once, and what is read
         // later is kept under the size and the time that a file has here, where it still has them after it was read.
-        let last = try storedPhotoList()
+        let inCache = try photoListData()
+        let last = inCache.flatMap { try? StoredPhotoList(data: $0) }
+        let own = listOfLastRefresh(besides: inCache)
         let thumbnails = try Thumbnails(in: self)
         try checkFiles()
         let logs = try DeviceLogs(in: self)
@@ -56,7 +58,7 @@ extension Library {
             let now = RecordsNow(
                 tags: folders.folders.mapValues(\.tags), reported: reported, restricted: rules.restrictedTags)
             let mains = items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) }
-            records = list(of: mains, files: files, records: now, in: folders, after: last)
+            records = list(of: mains, files: files, records: now, in: folders, after: last, and: own)
             throw LibraryError.concurrentChange(file: file)
         }
         let mains = try await read(items, files: &files, thumbnails: thumbnails, progress: progress)
@@ -64,11 +66,16 @@ extension Library {
         let tags = try tagFiles(of: files, asListed: folders)
         try readRulesAgain(after: tags, since: logs, upToDate.settings)
         let now = RecordsNow(tags: tags, reported: upToDate.report.notMoved, restricted: rules.restrictedTags)
-        let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last)
+        let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last, and: own)
         // Where a drive lists no photo yet, the cache may be all that there is of them (PHOTOLIST-36.1).
-        if !items.isEmpty, list != last { try write(list) }
+        var isInCache = false
+        if !items.isEmpty, let data = try list == last ? inCache : list.data() {
+            isInCache = try data == inCache || write(photoList: data)
+            remembered?.keep(listOfLastRefresh: data)
+        }
         try checkIsThere()
-        if !items.isEmpty {
+        // Another list there still has its thumbnails (PHOTOLIST-32.2).
+        if isInCache {
             cloudDrive.removeOtherVersions(of: try metadataURL(PhotoListCache.list))
             let needed = list.thumbnails(ofMainFiles: true)
             thumbnails.clean(keeping: needed) { list.thumbnails(ofMainFiles: false) }
@@ -79,9 +86,11 @@ extension Library {
 
     private func list(
         of items: [MainFile], files: KnownFiles, records: RecordsNow, in folders: PhotoFolders,
-        after last: StoredPhotoList?
+        after last: StoredPhotoList?, and own: StoredPhotoList?
     ) -> StoredPhotoList {
-        StoredPhotoList(items: items, files: files, records: records, after: last, isUnlisted: folders.isUnlisted) {
+        StoredPhotoList(
+            items: items, files: files, records: records, after: last, and: own, isUnlisted: folders.isUnlisted
+        ) {
             hasSidecarToRead($0, files, in: folders)
         }
     }
@@ -222,20 +231,24 @@ struct MainFile {
 }
 
 extension StoredPhotoList {
-    /// `last` is the list before this one. `mayGetRecord` tells of a photo without a record whether it can turn out to have
-    /// one (PHOTOLIST-6.2).
+    /// `last` is the list before this one, and `own` the one that the last refresh on this device gave, where that is
+    /// another one. `mayGetRecord` tells of a photo without a record whether it can turn out to have one (PHOTOLIST-6.3).
     init(
         items: [MainFile], files: KnownFiles, records: RecordsNow, after last: StoredPhotoList?,
-        isUnlisted: @escaping (String) -> Bool, mayGetRecord: (PhotoPath) -> Bool
+        and own: StoredPhotoList? = nil, isUnlisted: @escaping (String) -> Bool, mayGetRecord: (PhotoPath) -> Bool
     ) {
-        let known = KnownRecords(after: last, items: items, files: files, records: records, isUnlisted: isUnlisted)
+        let known = KnownRecords(
+            after: last, and: own, items: items, files: files, records: records, isUnlisted: isUnlisted)
         let items = Dictionary(grouping: items, by: \.photo.folder)
         folders = files.folders.inOrder(of: \.key).map { path, files in
             let tags = records.tags[path]
             let items = (items[path] ?? []).inOrder(of: \.photo.filename).map { item in
                 let isUnknown =
                     tags == nil || known.filesWithout.contains(item.photo)
-                    || tags?[item.photo.filename] == nil && mayGetRecord(item.photo)
+                    || item.files.contains { name in
+                        let photo = PhotoPath(folder: path, filename: name)
+                        return tags?[name] == nil && photo.isNamedAsPhoto && mayGetRecord(photo)
+                    }
                 return Item(item, tags: tags, isUnknown: isUnknown)
             }
             let others = Set(items.flatMap { $0.others ?? [] })

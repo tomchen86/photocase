@@ -275,6 +275,9 @@ struct TagFile {
         }
     }
 
+    /// Whether it has something that is not written yet.
+    var isChanged: Bool { dirty }
+
     var names: [String] { order.compactMap(\.self) }
 
     /// The records in the file's order.
@@ -303,6 +306,13 @@ struct TagFile {
             if let current = self[name], !candidate.record.changed.isLater(than: current.record.changed) { continue }
             self[name] = candidate
         }
+    }
+
+    /// What this has and `file` does not: the records, by their names, and, by that of the tag file itself, the fields that
+    /// the core does not recognize. Each with what `file` has there.
+    func changes(from file: TagFile) -> [(name: String, before: JSONValue?, after: JSONValue?)] {
+        let records = names.filter { self[$0] != file[$0] }.map { ($0, file[$0]?.json, self[$0]?.json) }
+        return extras == file.extras ? records : records + [(Self.name, .object(file.extras), .object(extras))]
     }
 
     private var object: JSONObject {

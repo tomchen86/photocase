@@ -13,8 +13,8 @@ extension UpToDateRecords {
             Write(round: rounds[$0.place] ?? 0, folder: $0.place.folder)
         }
         var done: [(folder: PhotoFolder, old: [(name: String, record: StoredRecord?)])] = []
-        var made: [(place: PhotoPath, before: StoredRecord?, after: StoredRecord?)] = []
-        defer { for change in made { library.changesMade.add(change.place, change.before, change.after) } }
+        var made: [TagFileChange] = []
+        defer { library.changesMade.add(made) }
         do {
             for (write, changes) in writes.sorted(by: { ($0.key.round, $0.key.folder) < ($1.key.round, $1.key.folder) })
             {
@@ -24,7 +24,7 @@ extension UpToDateRecords {
                 done.append((folder, old))
                 for change in changes { folder.tags[change.place.filename] = change.record }
                 try folder.tags.writeIfChanged(in: library, folder: folder.path)
-                made += zip(changes, old).map { ($0.place, $1.record, $0.record) }
+                made += zip(changes, old).map { ($0.place, $1.record?.json, $0.record?.json) }
             }
         } catch {
             // Photos that exchanged their places cannot all have their records there first.
@@ -69,12 +69,27 @@ extension UpToDateRecords {
     }
 }
 
+/// A place in a tag file, and what is there before and after a change.
+typealias TagFileChange = (place: PhotoPath, before: JSONValue?, after: JSONValue?)
+
+extension PhotoFolder {
+    /// What its other versions change in the tag file.
+    var changesOfVersions: [TagFileChange] {
+        versions.isEmpty ? [] : tags.changes(from: beforeVersions).map { (photo($0.name), $0.before, $0.after) }
+    }
+}
+
 extension PhotoFolders {
-    /// Has the records that the tag files would get, without writing them.
+    /// Has the records that the tag files would get, those of their other versions too, without writing them.
     func withhold(_ changes: RecordChanges) {
+        for folder in folders.values {
+            for change in folder.changesOfVersions {
+                folder.withheld[change.place.filename] = .some(folder.beforeVersions[change.place.filename])
+            }
+        }
         for change in changes.at.values {
             guard let folder = folders[change.place.folder] else { continue }
-            folder.withheld[change.place.filename] = .some(folder.tags[change.place.filename])
+            folder.withheld[change.place.filename] = .some(folder.beforeVersions[change.place.filename])
             folder.tags[change.place.filename] = change.record
         }
     }
@@ -94,26 +109,29 @@ final class ChangesMade: Sendable {
     /// much memory as the tag files.
     private let times = Mutex<[Int: Int]>([:])
 
-    private static func number(_ place: PhotoPath, _ before: StoredRecord?, _ after: StoredRecord?) -> Int {
+    private static func number(_ change: TagFileChange) -> Int {
         var hasher = Hasher()
-        hasher.combine(place)
-        hasher.combine(before?.json.line)
-        hasher.combine(after?.json.line)
+        hasher.combine(change.place)
+        hasher.combine(change.before?.line)
+        hasher.combine(change.after?.line)
         return hasher.finalize()
     }
 
-    func add(_ place: PhotoPath, _ before: StoredRecord?, _ after: StoredRecord?) {
-        let number = Self.number(place, before, after)
-        times.withLock { $0[number, default: 0] += 1 }
+    func add(_ changes: [TagFileChange]) {
+        let numbers = changes.map(Self.number)
+        times.withLock { times in for number in numbers { times[number, default: 0] += 1 } }
     }
 
-    /// Whether there are changes, and each of them was made twice already (RECORDS-43.1).
+    /// Whether there are changes, with those of the other versions, and each of them was made twice already (RECORDS-43.2).
     func hasTwice(_ changes: RecordChanges, in folders: PhotoFolders) -> Bool {
         let times = times.withLock { $0 }
-        return !changes.at.isEmpty
+        guard !times.isEmpty else { return false }
+        func isTwice(_ change: TagFileChange) -> Bool { times[Self.number(change), default: 0] > 1 }
+        let ofVersions = folders.folders.values.lazy.map(\.changesOfVersions).filter { !$0.isEmpty }
+        return !(changes.at.isEmpty && ofVersions.isEmpty) && ofVersions.allSatisfy { $0.allSatisfy(isTwice) }
             && changes.at.values.allSatisfy { change in
                 let before = folders.folders[change.place.folder]?.tags[change.place.filename]
-                return !times.isEmpty && times[Self.number(change.place, before, change.record), default: 0] > 1
+                return isTwice((change.place, before?.json, change.record?.json))
             }
     }
 }

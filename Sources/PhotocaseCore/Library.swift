@@ -12,6 +12,8 @@ public struct Library: Sendable {
     public internal(set) var device: Device? = nil
     /// What the core asks about the cloud drive the library is in.
     var cloudDrive: any CloudDrive = SystemCloudDrive()
+    /// What this device remembers of the library's own files, or nil where nobody said where to keep that.
+    private(set) var remembered: RememberedFiles?
     let changesMade = ChangesMade()
     let filesHad = FilesHad()
 
@@ -34,19 +36,25 @@ public struct Library: Sendable {
     }
 
     /// Deletes what the core keeps in an install's folder of the library in `folder`, as when a person removes it from the
-    /// app (LIBRARY-37.1). The library itself stays as it is. The core does not keep anything there yet.
-    public static func forget(_ folder: URL, keptIn install: URL) throws {}
+    /// app (LIBRARY-37.1). The library itself stays as it is, and its folder can be gone.
+    public static func forget(_ folder: URL, keptIn install: URL) throws {
+        try RememberedFiles.forget(folder, keptIn: install)
+    }
 
     /// Opens a folder as a library on a device. Without a device, records can be read and the library brought up
     /// to date, and a change to records is refused with `RecordsError.noDevice`. `install` is the folder in which the app
-    /// or the tool keeps its own data on this device (`Device.ofInstall`): there the core is to keep what the library's
-    /// own files held, for when the drive cannot fetch one of them (LIBRARY-36.1). It does not yet.
+    /// or the tool keeps its own data on this device (`Device.ofInstall`): there the core keeps what the library's own
+    /// files held, for when the drive cannot fetch one of them (LIBRARY-36.1), until it is to `forget` the library.
     public static func open(
         _ folder: URL, as device: Device?, cloudDrive: any CloudDrive = SystemCloudDrive(), keptIn install: URL? = nil
     ) throws -> Library {
         // Without a device, records can be read and the library brought up to date, but not edited.
         var library = Library(
             folder: folder, rules: .defaults, tagList: TagList(), device: device, cloudDrive: cloudDrive)
+        if let install {
+            try library.checkIsThere()
+            library.remembered = RememberedFiles(of: folder, keptIn: install)
+        }
         // In this order, what is restricted is never older than the names, also while somebody renames a tag.
         library.tagList = try library.readTagList()
         library.rules = try Settings(in: library).rules
@@ -72,25 +80,35 @@ public struct Library: Sendable {
     /// which the two differ. This library then has the rules that the settings hold. Where a device changes the
     /// restricted tags, the change goes to its log first, with `time` as the time of the change (LIBRARY-22.3).
     public mutating func save(_ rules: OrganizingRules, at time: Date = Date()) throws {
-        try save(rules, changedFrom: self.rules, at: time)
+        let old = self.rules
+        try save(rules, at: time) { _ in old }
     }
 
-    private mutating func save(_ rules: OrganizingRules, changedFrom old: OrganizingRules, at time: Date) throws {
-        try holding(Self.settingsFile) {
+    /// `old` tells from the settings as they are now which rules `rules` are a change of.
+    private mutating func save(
+        _ rules: OrganizingRules, at time: Date, changedFrom old: (Settings) throws -> OrganizingRules
+    ) throws {
+        try changing(Self.settingsFile) {
             var settings = try Settings(in: self)
+            let old = try old(settings)
             try settings.change(from: old, to: rules)
             var added = rules.restrictedTags.distinct.without(old.restrictedTags)
             let removed = old.restrictedTags.distinct.without(rules.restrictedTags)
+            var line: LoggedChange?
             if !added.isEmpty || !removed.isEmpty {
                 var logs = try device.map { _ in try DeviceLogs(in: self) }
                 if let known = logs {
                     let change = settings.change(adding: added, takingOff: removed, in: rules, known, at: time)
-                    try log([], restrictions: change, at: time).map { logs?.append($0) }
+                    line = try self.line([], restrictions: change, at: time)
+                    if let line { logs?.append(line) }
                     added = change.added
                 }
                 let kept = settings.restrictedTags.without(removed)
                 settings.restrict(kept + added.without(kept), after: logs)
             }
+            return ((line, settings), settings.isChanged)
+        } write: { line, settings in
+            try log(line)
             try write(settings)
         }
     }
@@ -104,10 +122,8 @@ public struct Library: Sendable {
     /// the records follow the tags (RECORDS-26.1, RECORDS-27.1), with `time` as the time of the change.
     @discardableResult
     public mutating func save(_ tagList: TagList, at time: Date = Date()) throws -> TagListSaveReport {
-        try holding(Self.tagListFile) {
+        try changing(Self.tagListFile) {
             let changes = tagList.changes.filter { !$0.isApplied }
-            // An earlier save that was cut off after it wrote its line in the log is finished from that line.
-            let unfinished = changes.flatMap(\.logged)
             let file = try readTagList()
             var saved = file
             var made: [(change: TagListChange, moves: [PathMove])] = []
@@ -121,23 +137,28 @@ public struct Library: Sendable {
                 throw refusal
             }
             saved.changes = []
-
+            return ((changes, file, saved, made), !saved.isWritten(as: file))
+        } write: { changes, file, saved, made in
+            // An earlier save that was cut off after it wrote its line in the log is finished from that line.
+            let unfinished = changes.flatMap(\.logged)
             var line: LoggedChange?
             var records: UpToDateRecords?
             var recordChanges = RecordChanges()
             var followed: [FollowedRecord] = []
             if made.contains(where: { !$0.moves.isEmpty }) || !unfinished.isEmpty {
-                let logs = try DeviceLogs(in: self)
-                if unfinished.contains(where: { !$0.records.isEmpty })
-                    || made.contains(where: { $0.moves.contains { !$0.isCategory } })
-                {
-                    var upToDate = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
-                    for (_, photo) in unfinished.flatMap(upToDate.entries) {
-                        recordChanges.add(upToDate.changes(of: photo))
-                    }
-                    followed = try upToDate.followTags(made, at: time, into: &recordChanges)
-                    upToDate.complete(&recordChanges)
-                    records = upToDate
+                let logs: DeviceLogs
+                (logs, records, recordChanges, followed) = try workingOut {
+                    let logs = try DeviceLogs(in: self)
+                    guard
+                        unfinished.contains(where: { !$0.records.isEmpty })
+                            || made.contains(where: { $0.moves.contains { !$0.isCategory } })
+                    else { return ((logs, nil, RecordChanges(), []), []) }
+                    var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
+                    var changes = RecordChanges()
+                    for (_, photo) in unfinished.flatMap(records.entries) { changes.add(records.changes(of: photo)) }
+                    let followed = try records.followTags(made, at: time, into: &changes)
+                    records.complete(&changes)
+                    return ((logs, records, changes, followed), changes.files)
                 }
                 // What a save that was cut off logged is restricted too, unless a later change took it off, and is not
                 // logged again.
@@ -213,20 +234,22 @@ public struct Library: Sendable {
     /// when `replacingRules` is true. A restricted tag that this library does not know yet stays (LIBRARY-27.2). Writes
     /// what it changed.
     public mutating func apply(_ template: Template, replacingRules: Bool) throws {
-        try holding(Self.tagListFile) {
+        try changing(Self.tagListFile) {
             let file = try readTagList()
             var applied = file
             try applied.addMissing(from: template.tagList.forTemplate)
+            return ((file, applied), !applied.isWritten(as: file))
+        } write: { file, applied in
             if replacingRules {
-                try holding(Self.settingsFile) {
+                let library = self
+                try save(template.rules, at: Date()) { settings in
                     // Each rule becomes the template's, also one that only the file has different. A tag that it
                     // restricts is added, also where this library has it, when the settings lack it or a log ended it.
-                    let settings = try Settings(in: self)
-                    let ended = try device.map { _ in settings.ended(by: try DeviceLogs(in: self)) } ?? []
+                    let ended = try library.device.map { _ in settings.ended(by: try DeviceLogs(in: library)) } ?? []
                     let missing = template.rules.restrictedTags.without(settings.restrictedTags.without(ended))
                     var old = settings.rules
-                    old.restrictedTags = rules.restrictedTags.without(missing)
-                    try save(template.rules, changedFrom: old, at: Date())
+                    old.restrictedTags = library.rules.restrictedTags.without(missing)
+                    return old
                 }
             } else {
                 try addRestrictedTagsOfSettings()
@@ -275,10 +298,7 @@ public struct Library: Sendable {
 
     /// Replaces the tag list that `file` was read from, where the two differ. This library then has it.
     mutating func write(_ tagList: TagList, over file: TagList) throws {
-        let json = JSONValue.object(tagList.json)
-        if json.text != JSONValue.object(file.json).text {
-            try write(json, to: Self.tagListFile)
-        }
+        if !tagList.isWritten(as: file) { try write(.object(tagList.json), to: Self.tagListFile) }
         self.tagList = tagList
     }
 }
@@ -290,7 +310,7 @@ public enum LibraryError: Error, Equatable, Sendable {
     /// rules for names. `file` is its path inside the library, such as `_photocase/settings.json`.
     /// This also covers a path through a link or a metadata file that is not a regular file.
     case unreadable(file: String)
-    /// A library file is not downloaded and reading it failed, with the error that the system gave (LIBRARY-31.1).
+    /// A library file is not downloaded and reading it failed, with the error that the system gave (LIBRARY-31.2).
     case notDownloaded(file: String, error: NSError? = nil)
     /// Another program changed the same record of a tag file after the core read it, or took the file away. The next
     /// update applies what the log holds of the change (RECORDS-37.1).
