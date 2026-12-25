@@ -150,13 +150,14 @@ IF the app cannot find or open the folder of a library, does not find both setti
 
 ### Requirement: BROWSE-38.1 A library that a person opened without one of its two files
 
-WHERE a person opens a library without its settings or without its tag list (BROWSE-4.2), the app SHALL go on without that file until it is there again or the library is opened the next time, SHALL hide what the logs restrict, and SHALL, in the place of LIBRARY-23.2, make no settings from the logs, but only where the person saves the settings.
+WHERE a person opens a library without its settings or without its tag list (BROWSE-4.2), the app SHALL go on without that file until it is there again or the library is opened the next time, SHALL hide what the logs restrict, and SHALL, in the place of LIBRARY-23.2, make no settings from the logs, but only where the person saves the settings, also as they are, and then with the restricted tags that these showed.
 
 #### Scenario: a library is opened without its settings, and a log restricts a tag
 
 - **WHEN** the settings of a library restrict `分級|限制級` and `私人`, of which the log knows only `私人`, `b.png` has the first tag and `c.png` the second, `a.png` has neither, restricted photos are hidden, only `_photocase/settings.json` is not there, and the person opens the library without it
 - **THEN** the app shows `a.png` and `b.png`, there is no new `_photocase/settings.json`, also after a refresh, and the app names the file again when it is started once more
 - **AND** where the person saves another folder rule instead, in settings that show `私人` as the one restricted tag, `_photocase/settings.json` holds this rule and this tag, and the app does not name the file when it is started once more
+- **AND** where the person saves these settings as they are, `_photocase/settings.json` holds this tag, and the app does not name the file either
 
 #### Scenario: the file was there again
 
@@ -804,6 +805,7 @@ WHILE the settings are open, the app SHALL offer the categories and tags of All 
 
 - **WHEN** a library is open, a log arrives that is not downloaded and cannot be fetched, and the settings are asked for
 - **THEN** they do not open, and the app says that this log is not downloaded
+- **AND** where the folder of the library is gone after that, and the library is refreshed, the app says only this
 
 #### Scenario: a photo that stays restricted
 

@@ -332,6 +332,21 @@ import Testing
         #expect(try library.record(of: "收藏/IMG_0002.CR2")?.values.tags == ["分級|限制級", "夜景"])
     }
 
+    /// A renamed tag stays restricted by its old name too. Recorded without a category, the photo would show.
+    @Test func RECORDS_31_2_findsTheNewerNameOfARestrictedTag() throws {
+        var library = try library(tags: ["分級|限制級"])
+        try library.restrict(["分級|限制級"], at: at("09:00"))
+        try library.editTagList(at: at("09:10")) { try $0.rename("分級", to: "Rating") }
+        try folder.remove("_photocase/tag-list.json")
+        try folder.photo("收藏/IMG_0002.CR2", bytes: 2000)
+        try folder.write(exiftoolXMP(Carried(subjects: ["限制級"])), to: "收藏/IMG_0002.xmp")
+        library = try folder.library()
+
+        try library.bringUpToDate()
+
+        #expect(try library.record(of: "收藏/IMG_0002.CR2")?.values.tags == ["Rating|限制級"])
+    }
+
     @Test func RECORDS_31_2_findsATagOutsideEveryCategory() throws {
         let record = try firstRecord(fromXMP: exiftoolXMP(Carried(subjects: ["cosplay"])), tags: ["Cosplay"])
 

@@ -1573,7 +1573,7 @@ WHEN the core reads a first record, the core SHALL read the file's XMP and nothi
 
 ### Requirement: RECORDS-31.2 A bare name read from a file becomes the full path of the one tag that has it
 
-WHEN a tag read for a first record is one name, the core SHALL record the path of the one tag of the tag list that has that name (TAGS-5.1), as the tag list writes it, or, where no tag of the tag list has it, that of the one restricted tag that has it, and SHALL otherwise record the name as it was read.
+WHEN a tag read for a first record is one name, the core SHALL record the path of the one tag of the tag list that has that name (TAGS-5.1), as the tag list writes it, or, where no tag of the tag list has it, that of the last of the restricted tags that have it, and SHALL otherwise record the name as it was read.
 
 #### Scenario: one tag has the name
 
@@ -1599,6 +1599,11 @@ WHEN a tag read for a first record is one name, the core SHALL record the path o
 
 - **WHEN** `分級|限制級` is restricted, the tag list has only the tag `場景|山`, or the library has no tag list, and a file carries the `dc:subject`s `限制級` and `夜景`
 - **THEN** the first record's tags are `分級|限制級` and `夜景`
+
+#### Scenario: a restricted tag that has two names
+
+- **WHEN** the category of the restricted tag `分級|限制級` was renamed to `Rating`, the library then lost its tag list, and a file carries the `dc:subject` `限制級`
+- **THEN** the first record's tag is `Rating|限制級`, which is restricted as the older name is
 
 #### Scenario: a tag outside every category
 
