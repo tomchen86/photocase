@@ -9,8 +9,9 @@ struct WhichFile {
     /// The record at the place of each file.
     let recordAt: [Int?]
     private let alike: [Look: Alike]
-    /// How many files that have a size and a time in common, or a size, are no photo's yet.
-    private var free: [Look: Int] = [:]
+    /// How many files that have a size and a time in common, or a size, are no photo's yet, and how many of them are photos
+    /// or videos by their names.
+    private var free: [Look: (files: Int, photos: Int)] = [:]
 
     /// What many files can have in common.
     private enum Look: Hashable {
@@ -53,7 +54,7 @@ struct WhichFile {
         repeat {
             file = Array(repeating: nil, count: stated.photos.count)
             photo = Array(repeating: nil, count: stated.files.count)
-            free = alike.mapValues(\.files.count)
+            free = alike.mapValues { ($0.files.count, $0.photos) }
             // "Steps 1 to 5 are taken once with times that are equal, and then once with times that are the same."
             for seconds in [0, FileStamp.sameTime] {
                 take(find { step1($0, seconds) })
@@ -237,7 +238,10 @@ struct WhichFile {
         self.file[photo] = file
         self.photo[file] = photo
         let stamp = files[file].stamp
-        for look in [Look.stamp(stamp), .size(stamp.size)] { free[look, default: 0] -= 1 }
+        for look in [Look.stamp(stamp), .size(stamp.size)] {
+            free[look]?.files -= 1
+            if files[file].isNamedAsPhoto { free[look]?.photos -= 1 }
+        }
     }
 
     private func free(at place: PhotoPath) -> Int? {
@@ -315,14 +319,14 @@ struct WhichFile {
     /// is not out of date: it is like what the photo was before another program changed it." The one that fits a record is
     /// no photo's yet either, as in all steps.
     private func counts(_ file: Int, for photo: Int, _ seconds: Int) -> Bool {
-        let records = photos[photo].records
+        let (records, isNamedAsPhoto) = (photos[photo].records, photos[photo].isNamedAsPhoto)
         return records.contains { fits(file, record: $0, seconds) }
             || !records.contains { record in
                 let statement = stated.records[record].statement
                 let looks =
                     statement.stamp.map { listed([$0], seconds).map(Look.stamp) }
                     ?? statement.size.map { [.size($0)] } ?? []
-                return looks.contains { free[$0, default: 0] > 0 }
+                return looks.contains { free[$0].map { isNamedAsPhoto ? $0.photos : $0.files } ?? 0 > 0 }
                     || !isOutOfDate(record) && freeFile(of: record) != nil
             }
     }
