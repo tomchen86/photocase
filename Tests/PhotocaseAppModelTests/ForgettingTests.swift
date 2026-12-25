@@ -81,7 +81,12 @@ import Testing
     }
 
     private func wait(until condition: () -> Bool) async throws {
-        for _ in 0..<6000 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+        // Not `for … where`, which goes on asking once the condition holds.
+        var turns = 0
+        while !condition(), turns < 6000 {
+            try await Task.sleep(for: .milliseconds(10))
+            turns += 1
+        }
         try #require(condition())
     }
 
@@ -108,6 +113,22 @@ import Testing
         await model.finishWork()
 
         #expect(count() == 0)
+    }
+
+    /// An app that is ended while it deletes still has the library in its list, so a person can remove it again.
+    @Test func keepsALibraryInTheListUntilItsCopiesAreGone() async throws {
+        let library = try library("旅遊")
+        let model = start()
+        model.choose(library)
+        await model.finishWork()
+        let kept = try #require(try FileManager.default.contentsOfDirectory(atPath: copies.path).first)
+        for number in 0..<3000 { try Data().write(to: copies.appendingPathComponent("\(kept)/\(number)")) }
+
+        try remove("旅遊", from: model)
+        try await wait { Kept.read(in: own).libraries.isEmpty }
+
+        #expect(count() == 0)
+        await model.finishWork()
     }
 
     @Test func keepsWhatAnOpeningKeepsThatEndsAfterAnotherLibraryWasOpened() async throws {
