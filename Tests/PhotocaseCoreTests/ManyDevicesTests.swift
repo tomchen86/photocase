@@ -1380,7 +1380,7 @@ private struct TagsOnDevices {
     }
 
     /// The drive has taken the settings away, or did so before. The app opens the library without them, and makes none until
-    /// they come back or a person saves some (BROWSE-38.1). What only they restricted is not known here then.
+    /// they come back or a person saves some (BROWSE-38.2). What only they restricted is not known here then.
     private mutating func openWithoutSettings(on device: Int) throws {
         let (folder, file) = (devices[device].folder, Library.settingsFile)
         let settings = folder.folder.appendingPathComponent(file)
@@ -1673,7 +1673,7 @@ private struct TagsOnDevices {
         }
 
         if devices[device].files[Library.settingsFile] == nil {
-            // Only a person's save makes some again (BROWSE-38.1).
+            // Only a person's save makes some again (BROWSE-38.2).
             let hasSettings = files[Library.settingsFile] != nil
             if hasSettings, !savesRules { problems.append("\(device) has settings that nobody saved") }
             if !hasSettings, savesRules, !isCut { problems.append("\(device) lacks settings that a person saved") }

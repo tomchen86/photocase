@@ -2,6 +2,7 @@
 
 - Date: 2026-12-24
 - Status: Accepted
+- Since then: only the app names its folder, not the tool; and the Purpose of `docs/specs/photo-list/spec.md` says until when a device goes by the list of its own last refresh.
 
 ## Context
 
