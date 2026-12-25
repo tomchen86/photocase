@@ -37,6 +37,9 @@ struct UpToDateRecords {
     private(set) var which: WhichFile
     /// The records that copies of other photos get (RECORDS-41.1), by the number of the copy.
     private var copies: [Int: RecordChange] = [:]
+    /// Where the record of a missing photo is kept, by its number, while other photos are at the places of all its records
+    /// (RECORDS-48.1).
+    private var kept: [Int: PhotoPath] = [:]
 
     init(_ folders: PhotoFolders, _ lines: [LoggedChange]) {
         self.folders = folders
@@ -46,8 +49,40 @@ struct UpToDateRecords {
             for (name, stored) in folder.tags.records { records.append((folder.photo(name), stored)) }
             for (name, stamp) in folder.photos { files.append(ListedFile(place: folder.photo(name), stamp: stamp)) }
         }
+        for (path, listed) in folders.files where folders.folders[path] == nil {
+            for (name, stamp) in listed where !PhotoPath.isSidecar(name) {
+                files.append(
+                    ListedFile(place: PhotoPath(folder: path, filename: name), stamp: stamp, isUnknown: true))
+            }
+        }
         which = WhichFile(StatedPhotos(lines: lines, records: records, files: files))
+        kept = placesToKeep()
     }
+
+    /// The place for the record of each photo that is missing while the files of other photos are at the places of all its
+    /// records, where a file counts for it in step 5 or one in a folder whose tag file cannot be read fits it: "in the tag
+    /// file that has the first of these records, under the filename of that one with ` (2)` after it, or with the first
+    /// number from 2 on for which the folder has neither a file nor a record of that name".
+    private func placesToKeep() -> [Int: PhotoPath] {
+        let displaced = photos.indices.filter { photo in
+            which.file[photo] == nil && !photos[photo].records.isEmpty
+                && photos[photo].records.allSatisfy { isTaken(stated.records[$0]) }
+        }
+        let files = which.filesThatCount(for: displaced)
+        var kept: [Int: PhotoPath] = [:]
+        for photo in displaced where files[photo] != nil || which.canBeUnknown.contains(photo) {
+            let first = stated.records[photos[photo].records[0]].place
+            kept[photo] = (2...).lazy.map { PhotoPath(folder: first.folder, filename: "\(first.filename) (\($0))") }
+                .first {
+                    folders.files[$0.folder]?[$0.filename] == nil
+                        && folders.folders[$0.folder]?.tags[$0.filename] == nil
+                }
+        }
+        return kept
+    }
+
+    /// Whether the file of a photo is at the place of a record, as that of another one is where the record's own is missing.
+    private func isTaken(_ record: ListedRecord) -> Bool { record.file.flatMap { which.photo[$0] } != nil }
 
     private var stated: StatedPhotos { which.stated }
     private var photos: [StatedPhoto] { which.stated.photos }
@@ -61,13 +96,14 @@ struct UpToDateRecords {
 
     /// The records whose photo is missing and could be one of several files, or one that has a first record (RECORDS-25.4).
     var withoutFile: [RecordWithoutFile] {
-        let waiting = stated.records.filter { record in
-            guard let photo = record.photo, which.file[photo] == nil else { return false }
-            return record.file.flatMap { which.photo[$0] } == nil
+        let waiting = stated.records.enumerated().compactMap { index, record -> (place: PhotoPath, photo: Int)? in
+            guard let photo = record.photo, which.file[photo] == nil else { return nil }
+            guard isTaken(record) else { return (record.place, photo) }
+            return photos[photo].records.first == index ? kept[photo].map { ($0, photo) } : nil
         }
-        let files = which.filesThatCount(for: Array(Set(waiting.compactMap(\.photo))))
-        return waiting.compactMap { record in
-            record.photo.flatMap { files[$0] }.map { RecordWithoutFile(record: record.place, couldTake: $0) }
+        let files = which.filesThatCount(for: Array(Set(waiting.map(\.photo))))
+        return waiting.compactMap { place, photo in
+            files[photo].map { RecordWithoutFile(record: place, couldTake: $0) }
         }
     }
 
@@ -109,21 +145,28 @@ struct UpToDateRecords {
     }
 
     /// "SHALL leave each record of a photo that is missing at its place, unless the file of another photo is there, as the
-    /// newest that the library holds for this photo".
+    /// newest that the library holds for this photo", and keeps this one at another place where all of them go
+    /// (RECORDS-48.1).
     private func changes(ofMissing photo: Int, _ newest: StoredRecord) -> [RecordChange] {
-        photos[photo].records.compactMap { index in
-            let old = stated.records[index]
-            if old.file.flatMap({ which.photo[$0] }) != nil {
-                return RecordChange(place: old.place, record: nil, last: photo)
-            }
+        let (records, kept) = (photos[photo].records.map { stated.records[$0] }, kept[photo])
+        func record(at place: PhotoPath, from old: ListedRecord) -> StoredRecord {
             var record = newest
-            if record.record.filename != old.place.filename { record.record.filename = old.place.filename }
-            if photos[photo].isIdentified { record.stated.photo = photos[photo].identifier?.text }
+            if record.record.filename != place.filename { record.record.filename = place.filename }
+            if photos[photo].isIdentified || place != old.place, let identifier = photos[photo].identifier {
+                record.stated.photo = identifier.text
+            }
             // The photo is not there for its copies to be counted anew.
             if record.stated.copies == nil { record.stated.copies = old.stored.stated.copies }
+            return record
+        }
+        let changes = records.compactMap { old -> RecordChange? in
+            if isTaken(old) { return RecordChange(place: old.place, record: nil, last: photo) }
+            let record = record(at: old.place, from: old)
             guard hasMore(record, than: old), record != old.stored else { return nil }
             return RecordChange(place: old.place, record: record, last: photo)
         }
+        guard let kept else { return changes }
+        return changes + [RecordChange(place: kept, record: record(at: kept, from: records[0]), last: nil)]
     }
 
     /// Whether there is something to write to a record: the core leaves one that states no identifier "as it is until it
@@ -203,9 +246,9 @@ struct UpToDateRecords {
         which.recordAt[file].flatMap { stated.records[$0].photo }
     }
 
-    /// Where a photo is, or nil where it is missing.
+    /// Where a photo is, or nil where it is missing and its record is not kept at another place (RECORDS-48.1).
     func place(of photo: Int) -> PhotoPath? {
-        which.file[photo].map { stated.files[$0].place }
+        which.file[photo].map { stated.files[$0].place } ?? kept[photo]
     }
 
     // MARK: - The newest record (RECORDS-18.3, 39.1)
@@ -264,10 +307,10 @@ struct UpToDateRecords {
 
     func hasFile(at place: PhotoPath) -> Bool { stated.fileAt[place] != nil }
 
-    /// The photo at a place, or the one that the record there is about where there is no file.
+    /// The photo at a place, or the one that the record there is about, or is once it is kept there, where there is no file.
     func photo(at place: PhotoPath) -> Int? {
         if let file = stated.fileAt[place] { return which.photo[file] }
-        return stated.recordAt[place].flatMap { stated.records[$0].photo }
+        return stated.recordAt[place].flatMap { stated.records[$0].photo } ?? kept.first { $0.value == place }?.key
     }
 
     /// The record that a place has now, once `changes` are made, where it is about the photo there.
