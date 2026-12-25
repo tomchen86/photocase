@@ -1,0 +1,55 @@
+# Manual checks: filter bar
+
+Steps for the requirements of `docs/specs/filter-bar/spec.md` that are marked `(manual)`. An agent can do all of them. The rights, the builds, the devices, the way to copy a library, and the UI test in a project outside the repository are those of `Tests/Manual/browse.md`, "Before"; keep the recordings and the screenshots outside the repository, and name them in the PR.
+
+## Before
+
+Make the libraries, in a new folder outside every cloud drive, and give their photos tags. Never use a person's own library.
+
+```
+swift Tests/Manual/make-library.swift <folder>/small 2000
+swift Tests/Manual/tag-library.swift <folder>/small
+swift Tests/Manual/make-library.swift <folder>/large 30000
+swift Tests/Manual/tag-library.swift <folder>/large
+```
+
+In `small`, 1000 photos have the tag `京都`, 666 `夜景`, 40 `漫畫`, and 20 the restricted `限制級`; 500 have the title `海邊` with a number; 333 have the rating 5; and six are animated.
+
+## FILTERBAR-15.1 How the row and the panels look
+
+With `small`, at All Photos, on the Mac, the iPhone, and the iPad, once in the light and once in the dark appearance (`xcrun simctl ui <udid> appearance dark`). A screenshot of each:
+
+| On | Do | See |
+|---|---|---|
+| all | nothing | the four capsules right under the toolbar, grey, with no line between them and the toolbar |
+| all | scroll down by half a thumbnail | the photos fade out under the row as they do under the toolbar, without an edge, and every capsule can be read |
+| all | choose `動圖` and `3 星以上` | both capsules have the accent colour and white text, the others are grey, and `0 張` and `清除` stand beside them |
+| all | enter `#rating>=9` | the first capsule is red with white text, and its sign is another than that of `#video`, which is grey |
+| Mac, iPad | press `標籤`, press the box of `京都`, and then that of `夜景` | the panel is under the capsule, its leading edge in line with that of the capsule, and stays there while the text of the capsule grows |
+| iPhone, and an iPad window as narrow as it can be | press `標籤` | a sheet comes from the bottom, and the list scrolls in it |
+| iPhone | choose `照片`, `動圖`, `3 星以上`, and three tags | the capsules scroll sideways, and the number and `清除` are on the screen all the time |
+| all | press the box of `京都` once more, and look at the list in greyscale (`sips -m "/System/Library/ColorSync/Profiles/Generic Gray Profile.icc" <file> --out <file>`) | off, required, and excluded can still be told apart |
+| all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each box has its tag and `不管`, `要有`, or `不要有`, each option its name, its number, and whether it is chosen, and the button `篩選` what is set |
+| iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the row and of the panels grows, and none is cut off without a way to read it |
+
+## FILTERBAR-16.1 Typing is the system's
+
+With `small`, on an iPhone with the system's Zhuyin keyboard. A new simulator on a Mac in Traditional Chinese has it; elsewhere a UI test adds it in Settings, General, Keyboard, Keyboards.
+
+A UI test types: `typeText` for what is finished, and taps on the keys of the keyboard for the rest. Record.
+
+1. Choose `照片` in the panel `種類`, so that the row says how many photos there are, and enter `-漫畫 `: `1960 張`.
+2. Tap ㄏ, ㄞ, and ˇ, a second apart. The grid, its number of photos, and what is offered under the field do not change, while the unfinished word is underlined in the field.
+3. Choose `海` and tap Return until the word is finished. The row says `480 張`, and the field still has `-漫畫 海`.
+4. Tap Return once more. The field has only `海`, the capsule of the tags says `不含漫畫`, and the row still `480 張`.
+
+On the Mac, with `small`, the cursor in the search field, and `海邊` in it: ← and → move the cursor and not the selection in the grid, Space writes a space, and Esc does what it does in the system's own search fields. ⌘F puts the cursor back, and ⌥⌘F hides and shows the row, both also from the grid.
+
+## FILTERBAR-17.1 A large library is narrowed down quickly
+
+With `large`, on the Mac and on the iPhone, in the Release configuration, after the first refresh has ended, with the panel closed unless a step opens it. Record.
+
+1. Enter `夜景 角色 京都`, a character each 0.1 seconds, and delete it as fast. Each character is in the field at most 0.1 seconds after its key, and the grid has the result at most 0.5 seconds after the last one.
+2. Open each panel, and press an option in it: `照片`, `3 星以上`, the box of `角色`, and `只看沒有標籤的`. The option is marked at most 0.1 seconds after the press, and the result and the numbers are there at most 0.5 seconds after it.
+3. With `海邊` in the field, scroll the grid for 10 seconds, with one flick after another. No frame stays for longer than 0.1 seconds.
+4. Do 1 again while a refresh runs (⌘R, or pull the grid down).
