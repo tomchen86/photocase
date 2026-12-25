@@ -125,6 +125,9 @@ struct SameNamesList<Line: View>: View {
                     }
                 } label: {
                     Label("合併", systemImage: TagAction.merge(into: tag).symbol).labelStyle(.iconOnly)
+                        #if os(iOS)
+                            .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+                        #endif
                 }
                 .buttonStyle(.borderless)
                 .fixedSize()

@@ -80,7 +80,7 @@ private struct StyleChoices: View {
                     Label {
                         Text(verbatim: color.title)
                     } icon: {
-                        Swatch(color: Color(named: color.value))
+                        Swatch(color: Color(named: color.value), name: color.title)
                     }
                     .tag(Optional(color.value))
                 }
@@ -117,12 +117,14 @@ private struct StyleChoices: View {
     ]
 }
 
-/// A menu draws a symbol in its own colour, but a picture as it is.
+/// A menu draws a symbol in its own colour, but a picture as it is. A picture without a name hides its whole line from
+/// VoiceOver.
 private struct Swatch: View {
     let color: Color
+    let name: String
 
     var body: some View {
-        Image(size: CGSize(width: 16, height: 16)) { context in
+        Image(size: CGSize(width: 16, height: 16), label: Text(verbatim: name)) { context in
             context.fill(Path(ellipseIn: CGRect(x: 1, y: 1, width: 14, height: 14)), with: .color(color))
         }
     }
