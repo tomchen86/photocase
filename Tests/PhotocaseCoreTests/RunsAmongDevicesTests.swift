@@ -100,6 +100,26 @@ import Testing
         #expect(settingsWritten > 0)
     }
 
+    /// The iPhone, which knew of no restricted tag, gave the private tag another name. The undo of a rating writes that name
+    /// into the record before the library is brought up to date.
+    @Test func restrictsBeforeAnUndoWhatOnlyALogRestricts() throws {
+        var mac = try library(["旅行/1.jpg": ["分級|限制級"]], restricting: ["分級|限制級"])
+        let id = try #require(try mac.library.change(["旅行/1.jpg"], at: at(30)) { $1.rating = 5 }).id
+        var phone = try mac.copy(to: root.appendingPathComponent("phone"), as: DeviceFolder.phone)
+        try phone.replace(Library.settingsFile, with: Data("{}".utf8))
+        try FileManager.default.removeItem(at: phone.folder.appendingPathComponent(DeviceFolder.mac.log))
+        phone.library = try phone.open()
+        try phone.save(at: 100) { try $0.rename("分級|限制級", to: "成人") }
+        try mac.replace(DeviceFolder.phone.log, with: phone.contents(DeviceFolder.phone.log))
+        let steps = Mutex<[OrganizingStep]>([])
+
+        try mac.library.undo(id, at: at(200)) { step in steps.withLock { $0.append(step) } }
+
+        let look = try Look(mac.files)
+        #expect(look.names["旅行/1.jpg"] == ["分級|成人"] && look.hides("旅行/1.jpg"))
+        #expect(steps.withLock { $0 }.prefix(2) == [.log, .writeSettings])
+    }
+
     /// Another program changes the record each time that the run or the undo could have read it, before its line is logged.
     @Test(arguments: [false, true]) func startsOverWhereARecordChangesMeanwhile(isUndo: Bool) async throws {
         var start = try library(["旅行/1.jpg": []], restricting: [])
