@@ -144,14 +144,19 @@ import Testing
         #expect(try app.page().tags.rows.lines == ["京都 0"])
     }
 
+    static let commands: [Command: (title: String, key: String)] = [
+        .addTag: ("新增標籤…", "⌘N"), .addCategory: ("新增分類…", "⇧⌘N"),
+    ]
+
     @Test func TAGMANAGER_3_1_addsACategoryFromThePhotos() async throws {
         try folder.images("a.png")
         try folder.makeLibrary(tags: ["地點|京都"], photos: ["a.png": ["地點|京都"]])
         try await app.add(folder)
-        for (command, title, key) in [(Command.addTag, "新增標籤…", "⌘N"), (.addCategory, "新增分類…", "⇧⌘N")] {
+        for (command, expected) in Self.commands {
             let state = app.model.state(of: command)
-            #expect(state.title == title && state.key == key && state.isEnabled)
-            #expect(state.help.contains(key) && state.help.count > title.count + key.count)
+            #expect(state.title == expected.title && state.key == expected.key && state.isEnabled)
+            #expect(
+                state.help.contains(expected.key) && state.help.count > expected.title.count + expected.key.count)
         }
 
         app.model.perform(.addCategory)

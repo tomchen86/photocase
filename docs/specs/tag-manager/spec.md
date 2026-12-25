@@ -271,7 +271,7 @@ WHEN a person saves or agrees to a change, the app SHALL first bring the library
 
 ### Requirement: TAGMANAGER-11.1 A change is saved while a person goes on
 
-WHILE a change is saved, the app SHALL go on to do what a person asks for in other places, SHALL offer no other change, SHALL let nothing be typed into the form that is saved, SHALL show, once it has taken more than half a second, `正在更改標籤`, with the numbers of photos that are done and that there are (RECORDS-47.1) while `隱藏私密照片` is off, and WHEN it is saved, SHALL show it in every list, number, and place at one moment, without waiting for a refresh, and SHALL take nothing from a refresh that began before, but refresh once more.
+WHILE a change is saved, the app SHALL go on to do what a person asks for in other places, SHALL offer no other change, SHALL let nothing be typed into the form that is saved, SHALL show, once it has taken more than half a second, `正在更改標籤`, with the numbers of photos that are done and that there are (RECORDS-47.1) while `隱藏私密照片` is off, and WHEN it is saved, SHALL show it in every list, number, and place at one moment, without waiting for a refresh, and SHALL take nothing from a refresh that began before, but refresh once more. A change of a photo (EDITING-1.1) that is not saved by then, or that comes from a line which was still on the screen, the app SHALL show and save as if it had been saved before the change of the tags, and where the field for a tag has an old name that no other tag has, SHALL put the new one there, or nothing where the tag was deleted.
 
 #### Scenario: a change that takes long
 
@@ -284,6 +284,18 @@ WHILE a change is saved, the app SHALL go on to do what a person asks for in oth
 - **WHEN** a refresh is held by the drive after it has read the photos, `地點|京都` is renamed to `Kyoto`, and the refresh ends
 - **THEN** `Kyoto` has its photos before the refresh ends, and at no moment after that is there `京都`
 
+#### Scenario: a photo that waits for its tag
+
+- **WHEN** `b.jpg` is not downloaded and has no record, the person gives it the tag `地點|京都` (EDITING-10.1), this is renamed to `Kyoto`, moved, merged into `城市|京都`, or deleted, or its category is renamed, and the photo arrives
+- **THEN** its details have what became of the tag, or no tag, before it arrives, and so has its record afterwards, and `地點|京都` is nowhere
+- **AND** where the tag was moved into `私人`, which is restricted, the photo is hidden once `隱藏私密照片` is on, also before it arrives
+
+#### Scenario: a photo that is changed meanwhile
+
+- **WHEN** `地點|京都` is renamed to `Kyoto`, and while that is saved the person takes `京都` off `a.png`, picks it for `c.png`, and types `京都` in the field for a tag of `d.png`
+- **THEN** once it is saved, `a.png` has no tag, `c.png` has `地點|Kyoto`, the field has `Kyoto`, and Return gives `d.png` that tag
+- **AND** where the tag was deleted instead, neither photo has a tag, the field is empty, and a press on `京都` in a tree that is still open gives no photo a tag
+
 #### Scenario: how far it is
 
 - **WHEN** a tag of two photos in two folders is deleted, and another program reads the tag file of the second one for a while
@@ -291,7 +303,7 @@ WHILE a change is saved, the app SHALL go on to do what a person asks for in oth
 
 ### Requirement: TAGMANAGER-12.1 What was not changed is told
 
-IF a change that was begun cannot be saved, THEN the app SHALL try it by itself once more after a second, twice at most, where another program held a file, and otherwise say that it is not finished (`標籤還沒有改好`), with the name of the library and the reason in the words of BROWSE-26.2, which name a file only as far as BROWSE-28.2 lets them at each moment, also where another library is open by then, SHALL refresh the library, and, once that has ended, offer to try again while this library is open, until the change is saved, also by a refresh (TAGMANAGER-13.1), or the person begins another one; IF a tag file cannot be read (RECORDS-5.1), THEN SHALL say after the change that the photos of that file did not get it, with the name of the file as far as BROWSE-28.2 lets it; and SHALL tell of a change that failed before a refresh that failed, and take away each other text of this spec once the person goes to another place, turns `隱藏私密照片` on or off, or begins another change.
+IF a change that was begun cannot be saved, THEN the app SHALL try it by itself once more after a second, twice at most, where another program held a file, and otherwise say that it is not finished (`標籤還沒有改好`), with the name of the library and the reason in the words of BROWSE-26.2, which name a file only as far as BROWSE-28.2 lets them at each moment, also where another library is open by then, SHALL refresh the library, and, once that has ended, offer to try again while this library is open, until the change is saved, also by a refresh (TAGMANAGER-13.1), or the person begins another one; IF a tag file cannot be read (RECORDS-5.1), THEN SHALL say after the change that the photos of that file did not get it, with the name of the file as far as BROWSE-28.2 lets it; and SHALL tell of a change that failed after a change of a photo that is not saved (EDITING-11.1) and before a refresh that failed, SHALL save both with one try, and SHALL take away each other text of this spec once the person goes to another place, turns `隱藏私密照片` on or off, or begins another change.
 
 #### Scenario: a file that cannot be written
 
@@ -299,6 +311,11 @@ IF a change that was begun cannot be saved, THEN the app SHALL try it by itself 
 - **THEN** the app says `標籤還沒有改好` with `旅遊`, the name of the library, and offers to try again
 - **AND** once the file can be written and the person tries again, or the library is refreshed, both photos have `地點|Kyoto`, and the text is gone
 - **AND** where the folder is `秘密`, and its only photo has a restricted tag too, the text names `秘密/_photocase.json`, and not any more once restricted photos are hidden
+
+#### Scenario: a photo's change fails too
+
+- **WHEN** the same change has failed, and the person gives `旅行/b.png` 4 stars
+- **THEN** the app says `還沒有存好` with `b.png`, and once the file can be written and the person tries again, the photo has `地點|Kyoto` and 4 stars, and neither text is there
 
 #### Scenario: another library is open
 

@@ -71,6 +71,8 @@ import Testing
 
     // MARK: - The templates
 
+    static let commands: [Command: String] = [.saveAsTemplate: "把這個照片庫存成範本…", .importTemplate: "匯入範本檔…"]
+
     @Test(arguments: ["there", "gone", "not json"])
     func TEMPLATES_1_1_offersTheTemplatesOfEachLibrary(other: String) async throws {
         try folder.makeLibrary()
@@ -93,8 +95,7 @@ import Testing
         #expect(app.model.templates.map(\.canBeShared) == [false, false, true] + (other == "there" ? [true] : []))
         #expect(try template("我的收藏").text.contains("地點") && !template("我的收藏").text.contains("京都"))
         #expect(try template("生活照片").text.contains("人物"))
-        #expect(app.model.state(of: .saveAsTemplate).title == "把這個照片庫存成範本…")
-        #expect(app.model.state(of: .importTemplate).title == "匯入範本檔…")
+        for (command, title) in Self.commands { #expect(app.model.state(of: command).title == title) }
     }
 
     @Test(arguments: [true, false])

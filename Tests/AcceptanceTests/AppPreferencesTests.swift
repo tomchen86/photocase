@@ -36,7 +36,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_3_1_keepsThePreferencesAndTheOpenLibrary() async throws {
+    @Test func BROWSE_3_2_keepsThePreferencesAndTheOpenLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
@@ -73,7 +73,7 @@ import Testing
         #expect(app.photos == ["旅行/a.png"])
     }
 
-    @Test func BROWSE_3_1_keepsAnOrderForEachLibrary() async throws {
+    @Test func BROWSE_3_2_keepsAnOrderForEachLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
@@ -99,7 +99,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_3_1_keepsNothingOfWhatALibraryHolds() async throws {
+    @Test func BROWSE_3_2_keepsNothingOfWhatALibraryHolds() async throws {
         let app = try TestApp(.mac)
         let folder = try TestFolder(named: "照片")
         try folder.image("旅行/IMG_4711.png")

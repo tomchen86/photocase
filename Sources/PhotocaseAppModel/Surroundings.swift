@@ -2,7 +2,7 @@ import Foundation
 import PhotocaseCore
 
 /// Everything around the app that a test replaces: the kind of device, the app's own folder, the saved access to
-/// folders, the cloud drive, and time (ADR-0013).
+/// folders, the cloud drive with its downloads, and time (ADR-0013).
 public struct Surroundings: Sendable {
     public enum Device: Sendable {
         case mac, iPad, iPhone
@@ -16,6 +16,7 @@ public struct Surroundings: Sendable {
     public var ownFolder: URL
     public var folderAccess: any FolderAccess
     public var cloudDrive: any CloudDrive
+    public var photoDownloads: any PhotoDownloads
     /// What the app waits by, such as the two seconds before it shows how far a refresh is.
     public var clock: any Clock<Duration>
     /// The language and the region whose order names follow.
@@ -23,14 +24,15 @@ public struct Surroundings: Sendable {
 
     public init(
         device: Device, deviceName: String, ownFolder: URL, folderAccess: any FolderAccess,
-        cloudDrive: any CloudDrive = SystemCloudDrive(), clock: any Clock<Duration> = ContinuousClock(),
-        locale: Locale = .current
+        cloudDrive: any CloudDrive = SystemCloudDrive(), photoDownloads: any PhotoDownloads = SystemPhotoDownloads(),
+        clock: any Clock<Duration> = ContinuousClock(), locale: Locale = .current
     ) {
         self.device = device
         self.deviceName = deviceName
         self.ownFolder = ownFolder
         self.folderAccess = folderAccess
         self.cloudDrive = cloudDrive
+        self.photoDownloads = photoDownloads
         self.clock = clock
         self.locale = locale
     }

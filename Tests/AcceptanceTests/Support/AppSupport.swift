@@ -12,7 +12,8 @@ import Testing
     /// The app's own folder.
     let own: TestFolder
     let access = TestFolderAccess()
-    let drive = AppDrive()
+    let drive: AppDrive
+    let downloads: TestDownloads
     let clock = TestClock()
     private(set) var model: AppModel
 
@@ -20,24 +21,27 @@ import Testing
     init(_ device: Surroundings.Device = .iPad) throws {
         self.device = device
         own = try TestFolder()
-        model = Self.model(device, own, access, drive, clock)
+        drive = AppDrive()
+        downloads = TestDownloads(from: drive)
+        model = Self.model(device, own, access, downloads, clock)
     }
 
     private static func model(
-        _ device: Surroundings.Device, _ own: TestFolder, _ access: TestFolderAccess, _ drive: AppDrive,
+        _ device: Surroundings.Device, _ own: TestFolder, _ access: TestFolderAccess, _ downloads: TestDownloads,
         _ clock: TestClock
     ) -> AppModel {
         let model = AppModel(
             Surroundings(
-                device: device, deviceName: "Test", ownFolder: own.url, folderAccess: access, cloudDrive: drive,
-                clock: clock, locale: Locale(identifier: "zh-Hant-TW")))
+                device: device, deviceName: "Test", ownFolder: own.url, folderAccess: access,
+                cloudDrive: downloads.drive, photoDownloads: downloads, clock: clock,
+                locale: Locale(identifier: "zh-Hant-TW")))
         model.fit(width: 1000, isCompact: false)
         return model
     }
 
     /// Quits the app and starts it again, without waiting for what it then does.
     func startAgain() {
-        model = Self.model(device, own, access, drive, clock)
+        model = Self.model(device, own, access, downloads, clock)
         model.start()
     }
 
@@ -97,7 +101,51 @@ import Testing
         await model.finishWork()
     }
 
+    /// Opens a photo of the grid, as a double click does.
+    @discardableResult func view(
+        _ photo: PhotoPath, sourceLocation: SourceLocation = #_sourceLocation
+    ) throws -> Viewer {
+        model.view(photo)
+        let viewer = try viewer(sourceLocation: sourceLocation)
+        #expect(viewer.photo == photo, sourceLocation: sourceLocation)
+        return viewer
+    }
+
     // MARK: What is on the screen
+
+    func viewer(sourceLocation: SourceLocation = #_sourceLocation) throws -> Viewer {
+        try #require(model.viewer, "no photo is open", sourceLocation: sourceLocation)
+    }
+
+    /// The path of the photo that is open.
+    var viewed: String? { model.viewer?.photo.path }
+
+    /// How the open photo is drawn, once somebody has looked at its file.
+    func drawing(sourceLocation: SourceLocation = #_sourceLocation) async throws -> PhotoDrawing {
+        let photo = try viewer(sourceLocation: sourceLocation).photo
+        _ = try await wait { model.drawing(of: photo).map { $0.kind != .waiting } ?? false }
+        return try #require(model.drawing(of: photo), "\(photo) is not drawn", sourceLocation: sourceLocation)
+    }
+
+    /// The text of the problem that stands in the place of the open photo.
+    func problem(sourceLocation: SourceLocation = #_sourceLocation) async throws -> PhotoDrawing.Problem {
+        let drawing = try await drawing(sourceLocation: sourceLocation)
+        guard case .problem(let problem) = drawing.kind else {
+            throw UnexpectedDrawing(kind: drawing.kind)
+        }
+        return problem
+    }
+
+    struct UnexpectedDrawing: Error {
+        var kind: PhotoDrawing.Kind
+    }
+
+    /// Opens or closes the details with ⌘I, and gives what they say then.
+    func details(sourceLocation: SourceLocation = #_sourceLocation) throws -> [DetailRow.Kind: DetailRow] {
+        if try viewer(sourceLocation: sourceLocation).details == nil { model.perform(.details) }
+        let rows = try #require(model.viewer?.details, "the details are closed", sourceLocation: sourceLocation)
+        return Dictionary(uniqueKeysWithValues: rows.map { ($0.kind, $0) })
+    }
 
     /// The photos in the grid, in order. Empty while the main part shows something else.
     var photos: [String] { Screen(model).photos }
@@ -131,12 +179,15 @@ import Testing
     }
 
     /// Waits until something holds on the screen, and returns whether it does. Time goes on meanwhile, ten times as fast
-    /// as on a clock. The limit is far above what the app needs, so that a slow machine does not fail a test.
-    func wait(seconds: Double = 30, until condition: () -> Bool) async throws -> Bool {
-        let deadline = ContinuousClock.now + .seconds(seconds)
-        while ContinuousClock.now < deadline {
+    /// as on a clock. The limit is far above what the app needs, and counts turns, not the time: a machine that stands
+    /// still for half a minute, as GitHub's did, must not use it up.
+    /// - Parameter time: What passes for the app at each look. Zero where the app gives up after a time.
+    func wait(
+        seconds: Double = 60, passing time: Duration = .milliseconds(200), until condition: () -> Bool
+    ) async throws -> Bool {
+        for _ in 0..<Int(seconds * 50) {
             if condition() { return true }
-            clock.advance(by: .milliseconds(200))
+            clock.advance(by: time)
             try await Task.sleep(for: .milliseconds(20))
         }
         return condition()
@@ -154,10 +205,7 @@ extension TestApp {
     func hold(_ part: String, _ start: () -> Void, sourceLocation: SourceLocation = #_sourceLocation) async throws {
         drive.hold(part)
         start()
-        let deadline = ContinuousClock.now + .seconds(60)
-        while !drive.isHolding, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        for _ in 0..<6000 where !drive.isHolding { try await Task.sleep(for: .milliseconds(10)) }
         try #require(drive.isHolding, "the app does not look at the library", sourceLocation: sourceLocation)
     }
 
@@ -189,6 +237,12 @@ func outline(_ rows: [PlaceRow]) -> [String] {
     var settings: SettingsScreen?
     var activity: Activity?
     var notice: Notice?
+    var question: Question?
+    var viewer: Viewer?
+    var viewedPhotos: [PhotoPath]
+    /// The open photo, and those that a swipe shows beside it.
+    var drawings: [PhotoDrawing]
+    var sidebarText: String?
 
     init(_ model: AppModel) {
         main = model.main
@@ -201,6 +255,11 @@ func outline(_ rows: [PlaceRow]) -> [String] {
         settings = model.settings
         activity = model.activity
         notice = model.notice
+        question = model.question
+        viewer = model.viewer
+        viewedPhotos = model.viewedPhotos
+        drawings = [viewer?.photo, viewer?.previous, viewer?.next].compactMap { $0.flatMap(model.drawing) }
+        sidebarText = model.sidebarText
     }
 
     var photos: [String] {
@@ -214,7 +273,8 @@ func outline(_ rows: [PlaceRow]) -> [String] {
 
     /// Whether anything but the settings, which name every tag, has a text in it.
     func names(_ text: String) -> Bool {
-        "\((main, sidebar, places, grids, marked, allTags, activity))".contains(text)
+        "\((main, sidebar, places, grids, marked, allTags, activity, notice, question, viewer, viewedPhotos, drawings))"
+            .contains(text)
     }
 }
 
@@ -318,6 +378,11 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
         condition.withLock { missing = files }
     }
 
+    /// The file is on this device now.
+    func bring(_ file: String) {
+        condition.withLock { missing = missing.filter { !file.contains($0) } }
+    }
+
     /// Does not answer any more when it is asked about the other versions of files with this in their path, until
     /// `letGo` or until it holds others.
     func hold(_ part: String) {
@@ -395,6 +460,65 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
     private func noteThread() {
         guard Thread.isMainThread else { return }
         condition.withLock { asked = true }
+    }
+}
+
+/// The downloads of a drive. Each goes on until a test ends it, or the app stops it.
+final class TestDownloads: PhotoDownloads, @unchecked Sendable {
+    let drive: AppDrive
+    private let lock = NSLock()
+    private var waiting: [UUID: (file: String, continuation: CheckedContinuation<Void, any Error>)] = [:]
+    private var stopped: Set<UUID> = []
+    private var files: [String] = []
+
+    init(from drive: AppDrive) { self.drive = drive }
+
+    /// The names of the files that were asked for, one after another.
+    var asked: [String] { lock.withLock { files } }
+
+    /// The names of those that are on their way now.
+    var underWay: [String] { lock.withLock { waiting.values.map(\.file).sorted() } }
+
+    /// Every file that is on its way is on this device now.
+    func arrive() {
+        for download in takeAll() {
+            drive.bring("/" + download.file)
+            download.continuation.resume()
+        }
+    }
+
+    /// The drive cannot fetch any of them.
+    func fail() {
+        for download in takeAll() { download.continuation.resume(throwing: CocoaError(.ubiquitousFileUnavailable)) }
+    }
+
+    private func takeAll() -> [(file: String, continuation: CheckedContinuation<Void, any Error>)] {
+        lock.withLock {
+            defer { waiting = [:] }
+            return Array(waiting.values)
+        }
+    }
+
+    func download(_ photo: URL) async throws {
+        let (id, name) = (UUID(), photo.lastPathComponent)
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let isStopped = lock.withLock {
+                    files.append(name)
+                    if stopped.remove(id) != nil { return true }
+                    waiting[id] = (name, continuation)
+                    return false
+                }
+                if isStopped { continuation.resume(throwing: CancellationError()) }
+            }
+        } onCancel: {
+            let download = lock.withLock {
+                let download = waiting.removeValue(forKey: id)
+                if download == nil { stopped.insert(id) }
+                return download
+            }
+            download?.continuation.resume(throwing: CancellationError())
+        }
     }
 }
 

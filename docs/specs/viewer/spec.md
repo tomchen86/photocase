@@ -1,0 +1,422 @@
+# Viewer
+
+## Purpose
+
+What a person sees and does when one photo is open: opening it from the grid and going back, going on to the next one, zooming, playing, and reading what is known of it. The grid and the places are in `docs/specs/browse/spec.md`, whose words hold here too: a photo is an item of the photo list, so a video is one, the shown photos are those that are not hidden, and texts on the screen stand in code marks.
+
+The photos that a person can go to are, while a photo is open, those that the place had when it was opened, in their order then, without those that are gone or hidden since. A photo is restricted, or could be, as BROWSE-28.2 and BROWSE-29.2 say.
+
+The scale of a photo is how many points wide one pixel of it is on the screen. It is zoomed while its scale is above the one that fits (VIEWER-6.1).
+
+## Requirements
+
+### Requirement: VIEWER-1.1 A photo is opened from the grid
+
+WHEN a person double-clicks a photo on a Mac, presses Space or ⌘↓ while a photo is selected on a Mac or an iPad, taps a photo on an iPad, or on an iPhone at a size at which BROWSE-15.1 does not zoom in, or chooses `打開` in its menu (BROWSE-20.2), the app SHALL show that photo alone, at the scale that fits, with its buttons, but in full screen on a Mac without them (VIEWER-7.1), and without its details.
+
+#### Scenario: each way
+
+- **WHEN** `b.png` is opened in one of these ways
+- **THEN** it is open, and its details are not
+
+| Device | Way |
+|---|---|
+| Mac | a double click |
+| Mac, iPad | selected by an arrow key, and then Space, or ⌘↓ |
+| iPad | a tap |
+| iPhone | a tap at the third size, but not at the first |
+| all | `打開` in the menu |
+
+- **AND** a click on a Mac opens nothing, and neither does Space while no photo is selected
+
+### Requirement: VIEWER-2.1 Back to the grid
+
+WHEN a person presses the back button, or on a Mac or an iPad ⌘[, ⌘↑, Space, or Esc, or on a Mac double-clicks the photo, the app SHALL close it and show the place where it was opened, with the photo that was open last on the screen, or, where the place does not have it any more, the nearest one after it that it has, or before it where there is none after, and selected on a Mac, and on an iPad where a photo was selected before; except that Esc in full screen SHALL only leave full screen; and WHILE a photo is open, SHALL have it on the screen of the grid behind it, so that a drag down shows it there (VIEWER-19.1).
+
+#### Scenario: after going on
+
+- **WHEN** `a.png`, `b.png`, and `c.png` are in `旅行`, `a.png` is opened there, the person goes on to `b.png`, and closes it in each of the ways
+- **THEN** the app shows `旅行` with `b.png` on the screen, on a Mac selected, and on an iPhone not
+- **AND** ⌘[ once more goes back to the place before `旅行`
+
+#### Scenario: Esc in full screen
+
+- **WHEN** a photo is open in full screen, and Esc is pressed twice
+- **THEN** the first leaves full screen, with the photo open, and the second closes it
+
+### Requirement: VIEWER-3.1 The previous and the next photo
+
+WHEN a person presses ← or →, or swipes, while a photo is open, the app SHALL show the one before or after it among those that they can go to, at the scale that fits, once for each time, also where the last one was not drawn yet, and at an end SHALL stay; and WHEN a refresh ends meanwhile, SHALL leave the order, the scale, and whether a video plays as they are, and put no new photo into the order.
+
+#### Scenario: from end to end
+
+- **WHEN** `旅行/a.png`, `旅行/b.png`, `旅行/c.png`, and `z.png` are sorted by filename, `旅行/b.png` is opened in `旅行`, and → is pressed three times at once, and then ← five times
+- **THEN** `旅行/c.png` is open, and then `旅行/a.png`, and at no moment `z.png`
+
+#### Scenario: a photo that arrives
+
+- **WHEN** `a.png` and `c.png` are sorted by filename, `a.png` is open, `b.png` is added, the library is refreshed, and → is pressed
+- **THEN** `c.png` is open
+- **AND** once the photo is closed, the grid has all three
+
+### Requirement: VIEWER-4.1 A photo that goes while it is open
+
+WHEN the open photo is not among the shown ones any more, the app SHALL show at once the next one that a person can go to, or the one before where there is none, or the grid where there is neither, and SHALL say, until the person opens or goes on to a photo, closes it, goes to another place, or turns the switch off, and before anything that BROWSE-26.2 tells, `「隱藏私密照片」是打開的，所以不再顯示剛才那張照片。` where it is hidden, and else that the photo `已經不在原來的地方` and may have been moved, renamed, or deleted; and WHILE no photo of the library may be shown (BROWSE-29.2), the app SHALL have none open.
+
+#### Scenario: gone, and hidden
+
+- **WHEN** `a.png`, `b.png`, and `c.png` are sorted by filename, `b.png` is open, something of the table happens, and the library is refreshed
+- **THEN** `c.png` is open, with the text of the row
+
+| What happens | The text has |
+|---|---|
+| another program deletes `b.png` | `已經不在原來的地方` |
+| another program renames it to `d.png` | `已經不在原來的地方` |
+| restricted photos are hidden, and another device gives it a restricted tag | `隱藏私密照片`, and not `b.png` |
+
+- **AND** where it was `c.png` that went, `b.png` is open, and where it was the only photo that may be shown, the grid is there with the text
+
+#### Scenario: the switch
+
+- **WHEN** `b.png`, which has a restricted tag, is open while restricted photos are shown, and the switch is turned on
+- **THEN** `c.png` is open at once, with that text, and the text is gone after →, and also once the switch is turned off again
+
+#### Scenario: a library that goes away
+
+- **WHEN** a photo is open, `_photocase` is moved away, and the library is refreshed
+- **THEN** the photo is still open where restricted photos are not hidden, and is closed where they are
+
+### Requirement: VIEWER-5.1 A restricted photo is at no moment on the screen
+
+WHILE restricted photos are hidden, the app SHALL have nothing of a photo that is hidden, or that could be restricted, in the open photo, those beside it, the row of small pictures, the details, or a number, also while a person goes on quickly, and where the library restricts a tag, SHALL draw the file of an open photo, or of one beside it, only where it is still the file that the last list tells of, and never that of a pending photo without a record (PHOTOLIST-22.1), which could carry such a tag. Where the open one's is there and may not be drawn, the app SHALL say `正在讀取` and refresh the library, once each time that the photo is opened or gone to, and where it may not be drawn after that either, SHALL say that it cannot be read now (`現在讀不到`), and offer to refresh again.
+
+#### Scenario: going on quickly
+
+- **WHEN** of 20 photos every third one has a restricted tag, restricted photos are hidden, the first one that is shown is opened, → is pressed 30 times at once, and the switch was turned on before, or is turned on in the middle of it
+- **THEN** at no moment from then on has the open photo, the one before or after it, or the row a restricted one
+
+#### Scenario: a photo that carries a restricted tag
+
+- **WHEN** restricted photos are hidden, `b.jpg` carries the restricted tag, is not downloaded, and has no record, so that the grid shows a symbol for it, and it is opened
+- **THEN** the app says that it is being downloaded, and then `正在讀取` until the refresh after that has ended, and at no moment shows the photo itself
+- **AND** then the next one is open, with the text of VIEWER-4.1
+- **AND** where another program downloaded it after the last refresh, it is not shown beside `a.png` either, and when it is gone to, the app says `正在讀取`, and then the next one is open, without being asked
+- **AND** where it was opened before the switch was turned on, and was drawn already while that refresh runs, the app draws it no longer from the moment on in which the switch is turned on
+
+#### Scenario: another photo in the place of an open one
+
+- **WHEN** restricted photos are hidden, `a.png` is shown and `b.png` is not, another program deletes `a.png` and renames `b.png` to `a.png`, and `a.png` is opened before a refresh
+- **THEN** at no moment does the app draw that file, and it says `正在讀取` until the refresh that it begins has ended
+- **AND** where `c.png` is opened instead, the app does not draw that file beside it either
+- **AND** it is the same where `a.png` was drawn before, the person went on, `b.png` took its place only then, and they go back to it
+
+#### Scenario: a photo that cannot be read
+
+- **WHEN** restricted photos are hidden, `b.png` has no record, and the app has no right to read it, and it is opened
+- **THEN** the app never draws it, refreshes the library once, and says `現在讀不到`
+
+### Requirement: VIEWER-6.1 How large a photo can be
+
+The app SHALL show a photo, and a video, at first at the scale at which all of it fits into the window, but at most at 1, SHALL let no way of zooming end below that scale or above 2, and SHALL zoom as the table says.
+
+| Way | Scale |
+|---|---|
+| a double tap on an iPhone or an iPad on a photo that is not zoomed | the one at which it fills the window, at least twice the one that fits, and at most 2 |
+| a double tap on a zoomed one | the one that fits |
+| Z on a photo that is not zoomed | 100%: one pixel of the photo on one of the screen, where that is larger |
+| Z on a zoomed one | the one that fits |
+| ⌘+, ⌘− | half as large again, and back |
+
+#### Scenario: on an iPhone
+
+- **WHEN** a photo is shown in a window of 402 x 874 points, and is tapped twice
+- **THEN** its scales are
+
+| Photo in pixels | Fits at | After the double tap |
+|---|---|---|
+| 3000 x 4000 | 0.134 | 2 times as large |
+| 3000 x 3000 | 0.134 | 2.17 times |
+| 4000 x 3000 | 0.1005 | 2.90 times |
+| 1000 x 5000 | 0.1748 | 2.30 times |
+| 240 x 160 | 1 | 2 times |
+
+- **AND** after another double tap each has the first one again
+
+#### Scenario: on a Mac
+
+- **WHEN** a photo of 4000 x 3000 pixels is shown in a window of 1000 x 750 points on a screen with two pixels for each point
+- **THEN** it has the scale 0.25, after Z 0.5, and after Z again 0.25
+- **AND** after ⌘+ it has 0.375, after ⌘− 0.25, after ⌘− once more still 0.25, and after ⌘+ ten times 2
+
+#### Scenario: another photo, and another window
+
+- **WHEN** a photo is zoomed, and the person goes on to the next one, or back
+- **THEN** each has the scale that fits it
+- **AND** where the window gets another size, a photo that was not zoomed fits the new one, and a zoomed one keeps its scale, or gets the one that fits where that is larger
+
+### Requirement: VIEWER-7.1 Only the photo
+
+WHEN a person taps the open photo on an iPhone or an iPad, the app SHALL hide its buttons and the row of small pictures, and show them again with the next tap, and WHILE the window is in full screen on a Mac, also where it was before the photo was opened, SHALL show only the photo, in both cases on black; a tap SHALL change neither the scale nor whether a video plays, and SHALL never hide the buttons of a zoomed photo.
+
+#### Scenario: taps
+
+- **WHEN** a photo is tapped, then zoomed, and tapped twice, a second apart
+- **THEN** its buttons are hidden, are there after the first of the two taps, and stay after the second, and the photo stays zoomed
+- **AND** they are there again when a photo is opened the next time
+
+#### Scenario: full screen
+
+- **WHEN** a photo is open on a Mac, the window goes into full screen, and → is pressed
+- **THEN** the next photo is there without buttons, row, or details
+- **AND** `資訊` and `顯示縮圖列` cannot be used there
+- **AND** out of full screen, the buttons are there, and the details where they were open before
+- **AND** a photo that is opened in a window that is in full screen already is alone too
+
+### Requirement: VIEWER-8.1 What the details say
+
+WHILE the details are open, the app SHALL list what is known of the open photo under these names and in this order, SHALL leave out a line of the second kind of which nothing is known, and SHALL say, in the place of the title, the description, the rating, the tags, and the source, that they cannot be read now (`現在讀不到`) where the photo's record is not known (PHOTOLIST-37.1).
+
+| Line | What it says | Without it |
+|---|---|---|
+| `標題`, `描述` | the text | `沒有標題`, `沒有描述` |
+| `日期` | the day and the time taken, and `檔案的修改時間` where they are only that | left out |
+| `星等` | the number of stars | `沒有評分` |
+| `標籤` | the tags, each by its name with the category it is in | `還沒有標籤` |
+| `來源` | the text, or the host of a web address | `沒有來源` |
+| `資料夾` | its path, or `照片庫` | |
+| `檔名` | the filename | |
+| `大小`, `尺寸`, `長度`, `相機` | the size as the Finder writes it; the width and the height in pixels; how long a video is; the camera | left out |
+
+#### Scenario: a photo with everything, and one with nothing
+
+- **WHEN** `旅行/a.png`, of 80 x 60 pixels and 2,000,000 bytes, was taken on 2026-08-14 at 23:30 and has the title `清水寺`, the description `雨後`, the rating 4, the tags `地點|京都` and `海邊`, and the source `https://example.com/works/1`, and `b.png`, a photo of 80 x 60 pixels that states no date, has no record
+- **THEN** the details are
+
+| Line | `旅行/a.png` | `b.png` |
+|---|---|---|
+| `標題` | `清水寺` | `沒有標題` |
+| `描述` | `雨後` | `沒有描述` |
+| `日期` | with `2026年8月14日` and the time | with `檔案的修改時間` |
+| `星等` | `4` | `沒有評分` |
+| `標籤` | `京都` in `地點`, `海邊` | `還沒有標籤` |
+| `來源` | `example.com` | `沒有來源` |
+| `資料夾` | `旅行` | `照片庫` |
+| `檔名` | `a.png` | `b.png` |
+| `大小` | `2 MB` | its size |
+| `尺寸` | `80 × 60` | `80 × 60` |
+
+- **AND** a video has the line `長度`, such as `0:01`, and a photo that is not downloaded and that no device has read has none of `日期`, `尺寸`, `長度`, and `相機`
+
+#### Scenario: a record that is not known
+
+- **WHEN** restricted photos are not hidden, `旅行/_photocase.json` cannot be read, and `旅行/a.png` is open with its details
+- **THEN** its five lines of the record have `現在讀不到`, and the others are as before
+
+### Requirement: VIEWER-9.1 The details stay, and lead on
+
+WHEN a person presses ⓘ or ⌘I, the app SHALL open or close the details, which SHALL stay open from photo to photo until the photo is closed, and SHALL have each change that a refresh brings; WHEN they press a tag or the folder there, SHALL close the photo and show that place, from which they can go back; and WHERE the source is a web address of `http` or `https`, SHALL offer to open it (`打開來源網址`), and no other source.
+
+#### Scenario: from photo to photo
+
+- **WHEN** the details of `a.png` are open, and → is pressed
+- **THEN** they are open, and say what is known of `b.png`
+- **AND** once another device's record gives `b.png` the rating 5, and the library is refreshed, they say `5`
+
+#### Scenario: a tag and a folder
+
+- **WHEN** `旅行/a.png` with the tag `地點|京都` is opened in All Photos, and the tag, or the folder, is pressed in its details
+- **THEN** the app shows `地點|京都`, or `旅行`, without an open photo, and goes back to All Photos when the person asks for it
+
+#### Scenario: sources
+
+- **WHEN** the source is one of these
+- **THEN** the app offers to open it, or not
+
+| Source | Offered |
+|---|---|
+| `https://example.com/a?b=c` | yes |
+| `HTTP://example.com` | yes |
+| `example.com/a` | no |
+| `file:///etc/hosts` | no |
+| `javascript:alert(1)` | no |
+| `向阿姨借的相簿` | no |
+
+### Requirement: VIEWER-10.1 How each file is shown
+
+The app SHALL show the file of an open photo as its row says, with its thumbnail until it is drawn, and again where a refresh finds that the file has changed.
+
+| File | How |
+|---|---|
+| a photo, a raw | the picture of the original file |
+| an animated image | plays, without controls |
+| a video that the system plays | played by the system's player |
+| a WebM | played by the system's web engine |
+
+#### Scenario: each kind
+
+- **WHEN** `a.png`, the animated `b.gif`, `c.webp`, and `d.png`, `e.mov`, and `f.webm` are opened one after another
+- **THEN** the first is shown as a picture, the next three are played, `e.mov` has the system's player, and `f.webm` the web engine, each with its own file
+
+#### Scenario: a file that is replaced
+
+- **WHEN** `a.png` is open, another program writes another picture into it, and the library is refreshed
+- **THEN** the app draws the file again, and `a.png` stays open
+
+### Requirement: VIEWER-11.1 Videos play when they are opened
+
+WHEN a video is opened, or gone to, the app SHALL play it from the start, on an iPhone and an iPad without sound until the person turns it on, which holds until the photo is closed, SHALL stop the one that was open before, and WHEN they press ⌥Space, SHALL pause it or play on.
+
+#### Scenario: sound
+
+- **WHEN** `a.mov` is opened, → is pressed after the sound was turned on, so that `b.mov` is open, and the photo is closed and `a.mov` opened again
+- **THEN** on an iPhone and an iPad the first plays without sound, `b.mov` with it, and the last without it, and on a Mac all three with it
+
+#### Scenario: pausing
+
+- **WHEN** ⌥Space is pressed twice while `a.mov` plays, and once while `c.png` is open
+- **THEN** the video pauses and plays on, and nothing happens to the photo
+
+### Requirement: VIEWER-12.1 A file that cannot be shown says why
+
+IF the system cannot show an open photo or play an open video, or fails at it, or its file is not where the photo list says, THEN the app SHALL say why in the words of the table, with the thumbnail behind it where there is one, and SHALL offer what the table says.
+
+| Why | The text has | Offered |
+|---|---|---|
+| the system does not know the format | `不支援`, and the format, such as `MKV` | another app |
+| it does not know the way in which the video is encoded | `不支援`, and its name: `VP9`, `VP8`, `AV1`, or `HEVC`, and otherwise the four characters that the file has | another app |
+| the file is damaged | `檔案壞了` | another app |
+| the player or the web engine fails | `播不了` | another app |
+| the file is not there | `找不到這個檔案`, and its path in the library | to refresh the library |
+
+#### Scenario: each reason
+
+- **WHEN** `clip.mkv`, `vp9.mp4`, `hev1.mp4`, a JPEG and an MP4 whose bytes are neither, and a WebM at which the web engine fails are opened
+- **THEN** the texts are those of the first row with `MKV`, the second with `VP9` and with `HEVC`, the third twice, and the fourth, and each is offered to another app
+
+#### Scenario: deleted since the last refresh
+
+- **WHEN** another program deletes `旅行/b.png`, and it is opened on an iPad
+- **THEN** the app says `找不到這個檔案` and `旅行/b.png`
+- **AND** once the library is refreshed, the next photo is open (VIEWER-4.1)
+
+### Requirement: VIEWER-13.2 A photo that is not downloaded is fetched
+
+WHEN the open photo is in a cloud drive and not downloaded, the app SHALL download it, unless its format is one that the app cannot show (VIEWER-12.1), and no other photo, SHALL show meanwhile that it does (`正在下載`), with the file's size, SHALL then show it, SHALL give the download up when the person goes on or closes the photo, unless a change of the photo waits for it (EDITING-10.1), and IF the drive cannot fetch it, THEN SHALL say so, with `連上網路`, and offer to try again; and WHEN the open photo is there and still pending (PHOTOLIST-24.1), SHALL refresh the library, once each time that it is opened or gone to.
+
+#### Scenario: a video in the cloud
+
+- **WHEN** `b.mov` is not downloaded and that no device has read, is opened, and arrives
+- **THEN** the app says `正在下載` until then, and then plays it, and its details have `長度`
+- **AND** where another program downloaded it after the last refresh, its details have `長度` too, without being asked
+- **AND** a WebM that is not downloaded is downloaded and played, and an MKV is not downloaded, and the app says `不支援`
+
+#### Scenario: going on
+
+- **WHEN** `a.png`, `b.png`, `c.png`, and `d.png` are not downloaded, `a.png` is opened, and → is pressed twice before anything arrives
+- **THEN** `c.png` is being downloaded and nothing else is, and `d.png` was never asked for
+
+#### Scenario: no network
+
+- **WHEN** the drive cannot fetch `a.png`
+- **THEN** the app says so with `連上網路`, and shows the photo once the network is back and the person tries again
+
+### Requirement: VIEWER-15.1 The row of small pictures
+
+WHILE a photo is open, the app SHALL have below it a row with the thumbnails of the photos that a person can go to, in their order, with the open one marked, and SHALL show at once the one that they press; on a Mac ⌥S SHALL show and hide the row, which is hidden at first.
+
+#### Scenario: a jump
+
+- **WHEN** 30 photos are sorted by filename, the first one is open, and the 20th is pressed in the row
+- **THEN** the 20th is open, at the scale that fits, and → goes to the 21st
+
+#### Scenario: on a Mac
+
+- **WHEN** a photo is opened on a Mac, ⌥S is pressed, the photo is closed, and another one is opened
+- **THEN** the row is hidden at first, and is there after ⌥S and also for the second photo
+
+### Requirement: VIEWER-16.1 The commands of an open photo
+
+The app SHALL have, beside those of BROWSE-33.2 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL offer for the open photo what the menu on it in the grid has (BROWSE-20.2), without `打開`, and always with `在資料夾中顯示`.
+
+| Command | Key | Of use while |
+|---|---|---|
+| `打開照片` | ⌘↓ | no photo is open, and one is selected |
+| `上一張`, `下一張` | ←, → | a photo is open that has one before, or after, it |
+| `資訊` | ⌘I | a photo is open, and not in full screen |
+| `放大照片`, `縮小照片`, in the place of `放大縮圖` and `縮小縮圖` | ⌘+, ⌘− | a photo is open whose scale can grow, or shrink |
+| `符合視窗／原始大小` | Z | a photo is open and drawn |
+| `播放／暫停` | ⌥Space | a video is open that can be played |
+| `顯示縮圖列` | ⌥S | a photo is open on a Mac, and not in full screen |
+
+#### Scenario: what each says
+
+- **WHEN** no library is open, a library is open, and a video in it is open between two photos
+- **THEN** each command has its name, its key, and a text that is more than its name and has the key, and can be used only where its row says
+
+#### Scenario: the menu
+
+- **WHEN** `旅行/a.png` is open in `旅行` on a Mac, and `在資料夾中顯示` is chosen
+- **THEN** the menu had `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, and `在資料夾中顯示`, each with the file, and the photo is closed and selected in `旅行`
+
+### Requirement: VIEWER-18.1 (manual) A photo grows out of its place and back into it
+
+WHEN a photo is opened from the grid, or closed, on an iPhone or an iPad, the app SHALL let it grow out of its thumbnail, or shrink into that of the photo that was open last, with no other photo, no empty screen, and no jump in between, and SHALL do neither, and only fade, WHILE the system asks for less motion.
+
+#### Scenario: opening and closing
+
+- **WHEN** photos of three shapes are opened and closed by the back button in the simulator of an iPhone and an iPad, and the screen is recorded (`Tests/Manual/viewer.md`)
+- **THEN** each is in its place after 0.25 to 0.4 seconds, and back in its cell after 0.2 to 0.3, and never goes past the end
+- **AND** a photo that was gone to since, and whose cell was not on the screen, shrinks into its own cell
+
+### Requirement: VIEWER-19.1 (manual) What the fingers do
+
+WHILE a photo or a video is open, the app SHALL follow the fingers as the table says, on an iPhone, on an iPad, and, for the rows that name it, on the trackpad of a Mac.
+
+| Movement | What happens |
+|---|---|
+| two fingers move apart, or a double tap; also on a Mac by pinching | the photo grows in proportion around the point under them, which stays under them |
+| let go below the scale that fits, or above 2 | it glides back to that scale |
+| rest on a zoomed photo | it has the detail of its file, a second later at the latest, also a photo of 100 megapixels, for which nothing stops |
+| a drag on a zoomed photo; also on a Mac | it moves with the finger, never closes, never opens the details, and never goes on to another photo |
+| a new drag that begins while a zoomed photo rests at its left or right edge | goes on to the photo there |
+| a swipe to the side on one that is not zoomed; also with two fingers on a Mac | the photo follows the finger, with a gap to the next one; it goes on past half the width or with a flick, and else glides back; a second flick before it rests counts too; from the left edge of the screen it is the previous photo, not the way back |
+| a drag down on one that is not zoomed | the photo follows the finger from 10 points on and shrinks a little, with the grid behind it; let go, it goes back into its cell; pushed up again by 6 points or more before that, it stays open |
+| a drag up on an iPhone, and down again | opens the details, and closes them |
+| a drag to the side on the row of small pictures | the photo in the middle of the row is the open one, at once |
+
+#### Scenario: each movement
+
+- **WHEN** the steps of `Tests/Manual/viewer.md` are done in the simulators, with a photo and with a video, and the screen is recorded
+- **THEN** each row holds in the frames, and the point under the fingers is never more than 8 points away from them while a photo is zoomed
+- **AND** a photo of 6000 x 4000 pixels with black and white lines, each one pixel wide, has the single lines in a screenshot at the largest scale
+
+### Requirement: VIEWER-21.1 (manual) Videos play as the system plays them
+
+WHILE a video is open, the app SHALL give it the system's controls, or its own that look like them where the system's cannot stay on the screen at their size and work while the video is zoomed, SHALL play on while it is zoomed, moved, or the details open, SHALL let the page in which a WebM plays load and run nothing but that file, and SHALL let nothing of a video be seen or heard once its photo is not open any more, or outside the app: no picture in picture, no AirPlay, and no name or picture on the lock screen.
+
+#### Scenario: zoomed
+
+- **WHEN** a MOV and a WebM are opened on a Mac, an iPhone, and an iPad, zoomed, and paused and moved on by their controls
+- **THEN** the pictures go on in every frame until the pause, and the controls are as large as before and all of them on the screen
+
+#### Scenario: a WebM with a hostile name
+
+- **WHEN** a WebM is opened whose filename has a tag of HTML with an address on this machine in it (`Tests/Manual/viewer.md`)
+- **THEN** it plays, and nobody asks for that address
+- **AND** nobody does either where a file with the name of a WebM is a page of HTML that shows a picture from that address, which the app says it cannot play
+
+### Requirement: VIEWER-22.1 (manual) An open photo for everybody
+
+The app SHALL let the text of the details and of the messages of an open photo grow with the size that the person has set, SHALL name each button, the photo, and each picture of the row for assistive technology, SHALL show for each button that is only an icon its text under the resting pointer, and SHALL have the commands of an open photo in these places.
+
+| Place | Commands |
+|---|---|
+| above the photo | its name (BROWSE-18.2), back, sharing, `資訊`, and a menu with the rest of what VIEWER-16.1 offers |
+| beside it on a Mac | `上一張`, `下一張` |
+| below it | the row of small pictures |
+| the menu bar of a Mac, and the list of an iPad while ⌘ is held | every command of VIEWER-16.1 |
+
+#### Scenario: on each kind of device
+
+- **WHEN** the steps of `Tests/Manual/viewer.md` are done on a Mac, an iPhone, and an iPad
+- **THEN** each is as the requirement says, and at the largest size of text no line of the details is cut off

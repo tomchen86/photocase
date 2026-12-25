@@ -77,6 +77,52 @@ extension HeldLibraryTests {
         #expect(!log.screens[first...].contains { $0.names("京都") })
     }
 
+    @Test(arguments: [true, false])
+    func TAGMANAGER_11_1_savesWhatAPhotoGetsMeanwhileUnderTheNewName(renames: Bool) async throws {
+        try folder.images("a.png", "b.png", "c.png", "d.png")
+        try folder.makeLibrary(
+            tags: ["地點|京都"], photos: ["a.png": ["地點|京都"], "b.png": ["地點|京都"]])
+        try await app.add(folder)
+        app.model.sort(by: .filename)
+        try await app.choose(renames ? "重新命名" : "刪除…", on: "地點|京都")
+        let held = await HeldFile(folder.url.appendingPathComponent(settingsFile))
+        defer { held.letGo() }
+        if renames {
+            app.model.enterTag(name: "Kyoto")
+            app.model.saveTagForm()
+        } else {
+            app.model.answer(agree: true)
+        }
+
+        app.model.show(.allPhotos)
+        try app.view("a.png")
+        _ = try app.details()
+        app.model.takeOff("地點|京都")
+        app.model.jump(to: "c.png")
+        app.model.pick("地點|京都", for: "c.png")
+        app.model.jump(to: "d.png")
+        try #require(app.viewed == "d.png")
+        #expect(try app.details()[.tags]?.places == [])
+        app.model.beginTyping(.tag)
+        app.model.typeTag("京都")
+        #expect(try folder.tagList().tags == ["地點|京都"])
+        held.letGo()
+
+        #expect(try await app.wait { app.model.viewer?.tagEntry.text == (renames ? "Kyoto" : "") })
+        app.model.addTypedTag()
+        // The tree can still have the line for a moment.
+        if !renames { app.model.pick("地點|京都", for: "d.png") }
+        await app.model.finishWork()
+
+        let new: [TagPath] = renames ? ["地點|Kyoto"] : []
+        #expect(try folder.tags(of: "a.png") == [])
+        for photo in ["b.png", "c.png", "d.png"] as [PhotoPath] {
+            #expect(try folder.tags(of: photo) == new, "\(photo)")
+        }
+        #expect(try folder.tagList().tags == new)
+        #expect(app.allTags == (renames ? ["地點 3", "  Kyoto 3"] : ["地點 0"]))
+    }
+
     @Test(arguments: [false, true])
     func TAGMANAGER_11_1_showsHowFarAChangeIs(hides: Bool) async throws {
         try await addKyoto(restricted: ["分級|限制級"])

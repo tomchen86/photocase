@@ -161,6 +161,7 @@
                 NSSharingServicePicker(items: [item.file]).show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
             case .showInFinder: NSWorkspace.shared.activateFileViewerSelecting([item.file])
             case .showInFolder: controller.model.showInFolder(photo)
+            case .open, .openElsewhere: break
             }
         }
     }
