@@ -18,7 +18,7 @@ The system supports a format when it opens files of that format. The answer is t
 
 The cache is the folder `_photocase/cache`. A file is unchanged when it has the size and the modification time, in whole seconds, that it had at the last refresh, or, where the core kept what it knows of a file that was not listed (PHOTOLIST-36.1), at the last one that found it.
 
-The photo list that the core goes by is the one in the cache. Where the last refresh on this device could not replace that one (PHOTOLIST-32.2), it is the one that this refresh gave, until the cache holds another one or its folder is gone.
+The photo list that the core goes by is the one in the cache. Where the last refresh on this device could not replace that one (PHOTOLIST-32.2), it is the one that this refresh gave, as long as the cache still holds the list that could not be replaced.
 
 What the core knows of a file is what refreshes have recorded of it, on whichever device: its facts (PHOTOLIST-2.1 to PHOTOLIST-5.1, and how a video is coded) or that it is damaged, its thumbnail or that none can be made, and that it carries nothing for a first record (RECORDS-28.4). It can know one of these and not another: of a raw that came with its JPEG, it knows only the last. The core knows them for as long as the file is unchanged. Where none can be made because the system cannot decode the codec, that is, like the support of a format, the answer of the device that asks. The core tells it by how the video is coded, without reading the file again.
 
@@ -852,7 +852,7 @@ WHILE a library is watched, the core SHALL refresh it once for changes that foll
 
 ### Requirement: PHOTOLIST-32.2 A cache file that is not downloaded is still there
 
-IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHALL fetch the photo list before it uses it, unless it knows what the list holds (LIBRARY-36.1), SHALL fail the refresh and write nothing where a list that it does not know cannot be fetched, SHALL give the list that it would have written, go by that one from then on (Purpose), and leave the one in the cache and its thumbnails as they are, where one that it knows cannot be fetched, SHALL NOT make a thumbnail again because it is not downloaded, and SHALL make a missing thumbnail only once its photo is downloaded.
+IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHALL fetch the photo list before it uses it, unless it knows what the list holds (LIBRARY-36.1), SHALL fail the refresh and write nothing where a list that it does not know cannot be fetched, SHALL give the list that it would have written, go by that one from then on (Purpose), and leave the one in the cache and its thumbnails as they are, except that a file that was moved takes its thumbnail along (PHOTOLIST-19.1), where one that it knows cannot be fetched, SHALL NOT make a thumbnail again because it is not downloaded, and SHALL make a missing thumbnail only once its photo is downloaded.
 
 #### Scenario: a new device, with everything in the cloud
 
@@ -1079,6 +1079,12 @@ IF the record of an item's main file, or one with tags of another file that the 
 - **THEN** neither of the two shows while restricted items are hidden (SEARCH-16.1)
 - **AND** once the JPEG and the tag file are there, a refresh gives `京都/b.jpg` the tag, and no record is unknown
 
+#### Scenario: a photo that is moved while the folders are listed
+
+- **WHEN** a library restricts `分級|限制級`, `a.png` has this tag, and the photo is moved to `旅行` when a refresh has listed the library's folder and not yet `旅行`
+- **THEN** the record of `旅行/a.png` is not known, and the photo does not show while restricted items are hidden (SEARCH-16.1)
+- **AND** the next refresh gives it the tag
+
 #### Scenario: another private photo at the old path
 
 - **WHEN** a library is refreshed in which `匯入/a.png` has the tag `分級|限制級`, which only the tag file says, `a.png` is moved to `旅行`, a photo of another size comes to `匯入/a.png`, of which the tag file then has a record with this tag, and the library is refreshed twice
@@ -1115,3 +1121,13 @@ IF the record of an item's main file, or one with tags of another file that the 
 
 - **WHEN** a library that was never refreshed holds `旅行/a.png`, whose record has the tag `分級|限制級`, which only the tag file says, and `旅行/b.png`, to which the `iPhone`'s log gives the rating 4, and `旅行/_photocase.json` is removed once a refresh has found the items
 - **THEN** in the list of that refresh the record of `旅行/a.png` is not known, and `旅行/b.png` has the rating 4
+
+### Requirement: PHOTOLIST-38.1 What a run has left apart is not known
+
+WHILE some of the photos and videos that a run or an undo was to move as one item are at their old places and others at their new ones, as where it was cut off (ORGANIZE-11.1) or could not put one back (ORGANIZE-9.1), and the record of one of them has a restricted tag, the core SHALL say of each other one that the record of its item is not known.
+
+#### Scenario: a run that is cut off between two files of one item
+
+- **WHEN** a library restricts `分級|限制級`, a tag that `匯入/IMG_0001.HEIC` and the raw `匯入/IMG_0002.CR2` have, and not `IMG_0001.MOV` and `IMG_0002.jpg` beside them, a run that moves all of them to `旅行` is cut off before any one of its changes, and the library is refreshed
+- **THEN** none of the four files shows while restricted items are hidden (SEARCH-16.1)
+- **AND** once the run is undone, a refresh gives both items their tags, and no record is unknown

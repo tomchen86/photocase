@@ -342,7 +342,7 @@ The core SHALL write in a name that it makes by the filename rule a space in the
 
 ### Requirement: ORGANIZE-9.1 What changed since the check is left
 
-IF, at an item's turn, the record of one of its files has neither the values and the time that it had when the plan was checked nor those that the run gives it, its main file is gone or has another size or modification time, or, where the run moves the item, another file of it has come or gone since, or has another size or modification time, something has the name that one of its files would get, or a file, a record, or the folder cannot be moved, written, or made, THEN the core SHALL leave the whole item as it is then, with every file at its old place, or, where something has come to that place since the file was moved, with this file and its record at the new one, SHALL do the other items, SHALL take back in the log what the run's line states of it (RECORDS-42.1), and SHALL say at the end which items it left and why.
+IF, at an item's turn, the record of one of its files has neither the values and the time that it had when the plan was checked nor those that the run gives it, its main file is gone or has another size or modification time, or, where the run moves the item, another file of it has come or gone since, or has another size or modification time, something has the name that one of its files would get, or a file, a record, or the folder cannot be moved, written, or made, THEN the core SHALL leave the whole item as it is then, with every file at its old place, or, where something has come to that place since the file was moved, such as the record of another photo, or the core cannot read the tag file there, with this file and its record at the new one, SHALL do the other items, SHALL take back in the log what the run's line states of it (RECORDS-42.1), and SHALL say at the end which items it left and why.
 
 #### Scenario: a photo that is gone, or changed
 
@@ -369,6 +369,13 @@ IF, at an item's turn, the record of one of its files has neither the values and
 
 - **WHEN** a plan moves `IMG_0001.HEIC`, with `IMG_0001.MOV`, to `旅行`, and as soon as one of the two is there, another program puts a file at its old place, and the other one is locked in Finder
 - **THEN** that file is as the other program wrote it, the first is in `旅行` and the other at its old place, the record is with the `.HEIC`, and the core reports `IMG_0001.HEIC`
+
+#### Scenario: a record that comes to the old place
+
+- **WHEN** `匯入/IMG_0001.HEIC`, with `IMG_0001.MOV`, got the tag `分級|限制級` at 08:00, a plan moves it to `旅行`, `IMG_0001.MOV` is locked in Finder, and as soon as `IMG_0001.HEIC` is there, a cloud drive brings the tag file of `匯入` from the `iPhone`, where another photo has this name and got the same tag at the same time, but not yet that photo
+- **THEN** `IMG_0001.HEIC` is in `旅行` with its record, `IMG_0001.MOV` is at its old place, and the core reports `匯入/IMG_0001.HEIC`
+- **AND** once the library is brought up to date and the other photo has come to `匯入`, it has the tag too
+- **AND** it is the same where the core cannot read this tag file until the run is over
 
 #### Scenario: a record that changed
 
@@ -532,7 +539,7 @@ WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichev
 
 ### Requirement: ORGANIZE-13.1 An undo leaves what changed since
 
-IF a file that a run moved is neither where the run put it nor back where the run found it, or has another size or modification time, the item has got another file, something has the name that one of its files would get back, a file, a record, or the folder cannot be moved, written, or made, or the record no longer has the values that the run gave it, with the time from the run or from a line that undoes an undo of it (RECORDS-42.1), nor those that a cut-off undo of the run gave it, THEN the core SHALL leave the whole item as it is, SHALL replace no file, SHALL state nothing of the item in the log where it finds this before it logs the undo, SHALL report the item, unless the run never came to it or an undo of the run has put it back already, and SHALL undo the rest of the run.
+IF a file that a run moved is neither where the run put it nor back where the run found it, or has another size or modification time, the item has got another file, something has the name that one of its files would get back, a file, a record, or the folder cannot be moved, written, or made, or the record no longer has the values that the run gave it, with the time from the run or from a line that undoes an undo of it (RECORDS-42.1), nor those that a cut-off undo of the run gave it, THEN the core SHALL leave the whole item as it is, but for a file to whose place something has come since the undo moved it, as in ORGANIZE-9.1, SHALL replace no file, SHALL state nothing of the item in the log where it finds this before it logs the undo, SHALL report the item, unless the run never came to it or an undo of the run has put it back already, and SHALL undo the rest of the run.
 
 | After a run moved `IMG_0001.HEIC`, with its `.MOV`, and `IMG_0002.jpg` to `旅行` and gave each the rating 5 | When it is undone |
 |---|---|

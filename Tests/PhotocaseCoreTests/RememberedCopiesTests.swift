@@ -457,6 +457,30 @@ import Testing
         #expect(record(in: last) == (isWrittenByAnother ? ItemRecord.none : .unreadable))
         #expect(
             try record(in: here.copy(to: root.appendingPathComponent("third")).library.photoList()) == record(in: last))
+        // It has replaced the list in the cache now, so that whichever comes there counts.
+        try here.replace(PhotoListCache.list, with: list)
+        #expect(try record(in: here.library.photoList()) == ItemRecord.none)
+    }
+
+    /// A device that opens the library for the first time has no list of its own yet. Another one had refreshed the library
+    /// while a tag file made a photo private, which has gone since.
+    @Test func goesByTheListOfAnotherDeviceAtFirst() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
+        try start.library.bringUpToDate()
+        let photo: PhotoPath = "旅行/5.jpg"
+        try Data(repeating: 1, count: 105).write(to: start.folder.appendingPathComponent(photo.path))
+        let phone = try start.copy(to: root.appendingPathComponent("other"), as: DeviceFolder.phone)
+        try phone.library.change([photo], at: at(300)) { $1.tags = ["私人|日記"] }
+        let tags = try start.contents(Self.tagFile)
+        try start.replace(Self.tagFile, with: phone.contents(Self.tagFile))
+        let last = try await start.library.refresh().list
+        #expect(last.items.first { $0.photo == photo }?.record == .values(RecordValues(tags: ["私人|日記"])))
+        try start.replace(Self.tagFile, with: tags)
+
+        var here = try remembering(start)
+        #expect(try here.library.photoList() == start.library.photoList())
+        #expect(try await here.library.refresh().list.items.first { $0.photo == photo }?.record == .unreadable)
     }
 
     /// The drive brings the name of another version of a file after the core has read it, and cannot fetch that any more.
@@ -660,6 +684,39 @@ import Testing
         var here = try remembering(cutOff.libraryThatHasNotHeardOfThePhone(.files))
         try Library.forget(here.folder, keptIn: install)
         try here.library.bringUpToDate()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: install.path) == [])
+    }
+
+    /// Each file that a refresh reads is kept, and a person can remove the library meanwhile.
+    @Test func forgetsWhatIsKeptMeanwhile() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("file")
+        try Data("one".utf8).write(to: file)
+        let (copies, stamp) = (RememberedFiles(of: root, keptIn: install), FileStamp(of: file))
+        for number in 0..<500 { copies.keep(Data("one".utf8), of: "\(number)", stamp) }
+        let keeping = Task.detached {
+            for number in 500... {
+                copies.keep(Data("one".utf8), of: "\(number)", stamp)
+                if Task.isCancelled { return }
+            }
+        }
+        while copies.data(of: "500", at: file) == nil { try await Task.sleep(for: .milliseconds(1)) }
+        let result = Result { try Library.forget(root, keptIn: install) }
+        keeping.cancel()
+        await keeping.value
+        try result.get()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: install.path) == [])
+    }
+
+    /// An app can be ended while it deletes thousands of copies, and what says whose they are can be gone by then.
+    @Test func deletesWhatIsLeftOfADeletionThatWasCutOff() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let here = try remembering(cutOff.libraryThatHasNotHeardOfThePhone(.files))
+        let left = install.appendingPathComponent("library-files/gone-1")
+        try FileManager.default.createDirectory(at: left, withIntermediateDirectories: true)
+        try Data("私人|日記".utf8).write(to: left.appendingPathComponent("one"))
+        try Library.forget(here.folder, keptIn: install)
         #expect(try FileManager.default.contentsOfDirectory(atPath: install.path) == [])
     }
 }

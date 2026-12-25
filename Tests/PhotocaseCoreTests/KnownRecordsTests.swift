@@ -253,6 +253,18 @@ import Testing
         let both = list(files, [:], after: last, and: own)
         #expect(Set(unknown(both)) == ["甲/a.jpg", "乙/a.jpg"] && both.away?.flatMap(\.records).count == 1)
         #expect(unknown(list(files, ["乙/a.jpg": record([secret], photo: "甲/a.jpg")], after: both)).isEmpty)
+        // It was gone for a moment, while the other photo was at its path already.
+        let without = list(["甲/a.jpg": FileStamp(size: 7, modified: 3_000)], [:], after: own)
+        #expect(Set(unknown(list(files, [:], after: last, and: without))) == ["甲/a.jpg", "乙/a.jpg"])
+    }
+
+    /// The library's list knows that a record is lost, and only this device has seen another photo at that path since. Where
+    /// that one is moved, it is not taken for the lost one.
+    @Test func takesNoOtherPhotoForTheLostOne() {
+        let found = list(["甲/a.jpg": old], ["甲/a.jpg": record([secret], photo: "甲/a.jpg")])
+        let last = list(["甲/a.jpg": old], [:], after: found)
+        let own = list(["甲/a.jpg": new], [:])
+        #expect(unknown(list(["乙/a.jpg": old, "乙/b.jpg": new], [:], after: last, and: own)) == ["乙/a.jpg"])
     }
 
     /// A tag counts that was restricted at a refresh since, or at the one that found the record, though it is not any more.

@@ -173,6 +173,35 @@ import Testing
         }
     }
 
+    /// The video of the Live Photo has no record, and that of the JPEG does not say that its raw is private.
+    @Test func PHOTOLIST_38_1_hidesWhatARunThatIsCutOffHasLeftApart() async throws {
+        let restricted: [TagPath] = ["地點|京都", "分級|限制級"]
+        var library = try folder.library()
+        try library.restrict(restricted, at: at("09:00"))
+        let log = StepLog(folder)
+        let report = try await folder.organize(items, restricted: .everything, onStep: { log.add($0) })
+        let run = try #require(report.run)
+
+        var apart: Set<String> = []
+        for (index, moment) in log.moments.enumerated() {
+            let step = "cut off before change \(index), \(moment.step)"
+            let list = try await moment.copy.refresh(as: iPhone).list
+            let shown = list.items.filter(PhotoFilter(hiddenTags: restricted).matches).map(\.photo.path)
+            #expect(!shown.contains { $0.contains("IMG_0001") || $0.contains("IMG_0002") }, "\(step): \(shown)")
+            let unknown = list.items.filter { $0.record == .unreadable }.map(\.photo.path)
+            guard !unknown.isEmpty else { continue }
+            apart.formUnion(unknown)
+
+            #expect(try moment.copy.undo(run.id, as: iPhone).left == [], "\(step)")
+
+            let items = try await moment.copy.refresh(as: iPhone).list
+            #expect(items["匯入/IMG_0001.HEIC"]?.record == .values(RecordValues(tags: ["地點|京都"])), "\(step)")
+            #expect(items["匯入/IMG_0002.jpg"]?.otherTags == ["分級|限制級"], "\(step)")
+            #expect(!items.items.contains { $0.record == .unreadable }, "\(step)")
+        }
+        #expect(apart == ["匯入/IMG_0001.MOV", "旅行/清水寺 IMG_0002.jpg"])
+    }
+
     @Test(arguments: [true, false])
     func ORGANIZE_11_1_putsBackWhateverACutOffRunHasDone(broughtUpToDateBefore: Bool) async throws {
         let before = (folders: folder.photoFolders, values: try folder.allValues())
