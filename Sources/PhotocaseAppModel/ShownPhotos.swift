@@ -268,7 +268,7 @@ extension PlaceRow {
             case .allTags: ("tag", .showAllTags)
             default: ("photo.on.rectangle", .showAllPhotos)
             }
-        self.init(place: place, title: place.title, count: count, symbol: symbol, help: command.help)
+        self.init(place: place, title: place.title, count: count, symbol: symbol, help: command.help(isViewing: false))
     }
 }
 

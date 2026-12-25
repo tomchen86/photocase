@@ -1,5 +1,6 @@
 extension Command {
-    var title: String {
+    /// - Parameter isViewing: Whether a photo is open, which some commands are about then.
+    func title(isViewing: Bool) -> String {
         switch self {
         case .addLibrary: text("加入照片庫…")
         case .libraryMenu: text("照片庫")
@@ -10,14 +11,20 @@ extension Command {
         case .showUntagged: Place.untagged.title
         case .showAllTags: Place.allTags.title
         case .refresh: text("重新整理")
-        case .larger: text("放大縮圖")
-        case .smaller: text("縮小縮圖")
+        case .larger: isViewing ? text("放大照片") : text("放大縮圖")
+        case .smaller: isViewing ? text("縮小照片") : text("縮小縮圖")
         case .square: text("以正方形顯示縮圖")
         case .includeSubfolders: text("顯示子資料夾中的照片")
         case .hideRestricted: text("隱藏私密照片")
         case .sortMenu: text("排序")
         case .filter, .search: ""
-        case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: ""
+        case .openPhoto: text("打開照片")
+        case .previous: text("上一張")
+        case .next: text("下一張")
+        case .details: text("資訊")
+        case .actualSize: text("符合視窗／原始大小")
+        case .playPause: text("播放／暫停")
+        case .row: text("顯示縮圖列")
         }
     }
 
@@ -37,16 +44,23 @@ extension Command {
         case .includeSubfolders: "⌥⌘S"
         case .hideRestricted: "⇧⌘H"
         case .libraryMenu, .square, .sortMenu, .filter, .search: nil
-        case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: nil
+        case .openPhoto: "⌘↓"
+        case .previous: "←"
+        case .next: "→"
+        case .details: "⌘I"
+        case .actualSize: "Z"
+        case .playPause: "⌥Space"
+        case .row: "⌥S"
         }
     }
 
     /// What it does, and its key (BROWSE-33.3).
-    var help: String {
-        key.map { text("\(explanation)（\($0)）") } ?? explanation
+    func help(isViewing: Bool) -> String {
+        let explanation = explanation(isViewing: isViewing)
+        return key.map { text("\(explanation)（\($0)）") } ?? explanation
     }
 
-    private var explanation: String {
+    private func explanation(isViewing: Bool) -> String {
         switch self {
         case .addLibrary: text("選一個資料夾，當作照片庫打開")
         case .libraryMenu: text("切換、加入或移除照片庫")
@@ -57,14 +71,20 @@ extension Command {
         case .showUntagged: text("顯示沒有標籤的照片")
         case .showAllTags: text("列出所有分類和標籤")
         case .refresh: text("重新讀取這個照片庫，找出新增和更動過的照片")
-        case .larger: text("把縮圖放大一級")
-        case .smaller: text("把縮圖縮小一級")
+        case .larger: isViewing ? text("把照片放大一半") : text("把縮圖放大一級")
+        case .smaller: isViewing ? text("把照片縮小回去，最小是整張都看得到") : text("把縮圖縮小一級")
         case .square: text("把縮圖裁成正方形，關掉時顯示整張照片")
         case .includeSubfolders: text("看一個資料夾時，也顯示它裡面各個資料夾的照片")
         case .hideRestricted: text("不顯示有私密標籤的照片，也不算進張數。剛加進來的照片，在讀到它的標籤以前可能會短暫出現")
         case .sortMenu: text("選擇照片的排列順序，以及縮圖怎麼顯示")
         case .filter, .search: ""
-        case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: ""
+        case .openPhoto: text("打開選取的照片")
+        case .previous: text("看前面那一張")
+        case .next: text("看後面那一張")
+        case .details: text("顯示或收起這張照片的標籤、日期、尺寸等等")
+        case .actualSize: text("在整張都看得到和原始大小之間切換")
+        case .playPause: text("播放影片，或是暫停")
+        case .row: text("在照片下面顯示或隱藏一排縮圖")
         }
     }
 }
