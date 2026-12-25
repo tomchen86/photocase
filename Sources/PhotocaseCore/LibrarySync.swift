@@ -6,35 +6,39 @@ extension Library {
     /// order. Afterwards this library has the rules and the tag list that its files hold.
     @discardableResult
     public mutating func bringUpToDate() throws -> UpToDateReport {
-        try bringUpToDateWithFolders().report
-    }
-
-    /// Does the same, and gives also what each folder holds afterwards: the names of its files, and its records, or nil
-    /// where its tag file cannot be read.
-    package mutating func bringUpToDateWithFolders() throws -> (
-        report: UpToDateReport, folders: [String: (names: Set<String>, records: [Record]?)]
-    ) {
         try whereItIsThere {
             try checkFiles()
             // The logs first: a change that is written meanwhile is then in neither, or in the tag files alone.
             let logs = try DeviceLogs(in: self)
             let snapshot = try PhotoFolders(in: self)
-            // What the last refresh knows to carry nothing is not opened again.
             var files = KnownFiles(snapshot.files)
-            if cloudDrive.isDownloaded(try metadataURL(PhotoListCache.list)), let last = try? storedPhotoList(),
-                let thumbnails = try? Thumbnails(in: self)
+            return try bringUpToDate(logs: logs, folders: snapshot, files: &files)
+        }
+    }
+
+    /// Does the same, and gives the photo list with the records as they are then, also of a photo whose record is not
+    /// known. It is that of a refresh, but it reads no photo and is not kept: of a new photo it says only which record it
+    /// has, and of several videos that are one item, any can be the main file.
+    ///
+    /// Throws `LibraryError.foundNoPhotos`, and writes nothing, where no photo of the last list is at its place.
+    package mutating func bringUpToDateWithList() throws -> RefreshReport {
+        try whereItIsThere {
+            let last = try storedPhotoList()
+            try checkFiles()
+            let logs = try DeviceLogs(in: self)
+            let folders = try PhotoFolders(in: self)
+            if let photos = last?.folders.filter({ !$0.items.isEmpty }), !photos.isEmpty,
+                !photos.contains(where: { folder in
+                    folder.items.contains { folders.files[folder.path]?[$0.main] != nil }
+                })
             {
-                files = KnownFiles(snapshot.files, last: last, thumbnails: thumbnails)
+                throw LibraryError.foundNoPhotos
             }
-            let report = try bringUpToDate(logs: logs, folders: snapshot, files: &files)
-            let folders = snapshot.files.map { path, files in
-                let tags = snapshot.folders[path]?.tags
-                return (
-                    path,
-                    (names: Set(files.keys), records: tags.map { tags in tags.names.compactMap { tags[$0]?.record } })
-                )
-            }
-            return (report, Dictionary(uniqueKeysWithValues: folders))
+            // What the last refresh knows to carry nothing is not opened again.
+            var files = KnownFiles(folders.files, last: last, thumbnails: try Thumbnails(in: self))
+            let report = try bringUpToDate(logs: logs, folders: folders, files: &files)
+            let list = listWithoutReading(files, reported: report.notMoved, in: folders, after: last)
+            return RefreshReport(list: PhotoList(list), upToDate: report)
         }
     }
 

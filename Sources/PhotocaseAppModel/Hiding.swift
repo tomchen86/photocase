@@ -1,7 +1,7 @@
 import Foundation
 import PhotocaseCore
 
-// Which photos are shown (BROWSE-28.1, BROWSE-29.1). It is decided here and nowhere else: everything on the screen is
+// Which photos are shown (BROWSE-28.2, BROWSE-29.2). It is decided here and nowhere else: everything on the screen is
 // made from a `ShownPhotos`, and `PhotosToShow` is the only one that makes them.
 
 /// What the app knows of the photos of the open library, and which of them could be restricted.
@@ -71,6 +71,8 @@ struct PhotosToShow: Sendable {
     let whileShowing: ShownPhotos
     /// Nil where no photo may be shown.
     let whileHiding: ShownPhotos?
+    /// Whether that one lacks a photo of which the last list says that its record is not known.
+    let hidesNotKnown: Bool
     private let known: KnownPhotos
     private let tagList: TagList
 
@@ -80,6 +82,9 @@ struct PhotosToShow: Sendable {
         whileHiding = known.notHidden.map {
             ShownPhotos($0, tagList: tagList, leavingOut: known.restrictedTags, locale: locale)
         }
+        hidesNotKnown =
+            whileHiding != nil && !known.restrictedTags.isEmpty
+            && known.all.items.contains { $0.record == .unreadable }
     }
 
     /// Whether they would be the same again.
@@ -107,31 +112,14 @@ struct Restrictions: Sendable {
         }
     }
 
-    /// Brings the library up to date, and compares its files with an older list. Throws where that cannot be done.
+    /// Brings the library up to date, and compares its files with an older list: a photo of that one stays if one that is
+    /// there now has the same file and is not hidden. Throws where that cannot be done.
     init(bringingUpToDate library: inout Library, comparedWith list: SortedPhotos) throws {
-        let (report, now) = try library.bringUpToDateWithFolders()
-        self.init(in: library, notMoved: report.notMoved)
-        let restricted = TagSet(tags)
-        for (folder, items) in Dictionary(grouping: list.items, by: \.photo.folder) {
-            guard let now = now[folder] else {
-                // The folder is gone, or has another name.
-                files.formUnion(items.map(\.photo))
-                continue
-            }
-            // A photo has the restricted tags of the files beside it that have its name (PHOTOLIST-34.1).
-            let hidden = now.records.map {
-                Set($0.filter { $0.isRestricted(by: restricted) }.map { stem($0.filename) })
-            }
-            files.formUnion(
-                items.map(\.photo).filter { photo in
-                    !now.names.contains(photo.filename) || hidden?.contains(stem(photo.filename)) ?? !tags.isEmpty
-                })
-        }
-    }
-
-    /// The name up to its last dot, by which files are one item (PHOTOLIST-7.1).
-    private func stem(_ filename: String) -> Substring {
-        filename[..<(filename.lastIndex(of: ".") ?? filename.endIndex)]
+        let now = try library.bringUpToDateWithList()
+        self.init(in: library, notMoved: now.upToDate.notMoved)
+        let filter = PhotoFilter(hiddenTags: tags)
+        let shown = Set(now.list.items.filter(filter.matches).flatMap(\.allFiles))
+        files.formUnion(list.items.map(\.photo).filter { !shown.contains($0) })
     }
 }
 

@@ -123,6 +123,10 @@ struct PlaceView: View {
             Button("再試一次") { model.tryAgain() }
                 .buttonStyle(.borderedProminent)
                 .help("再打開這個照片庫一次")
+            if model.canOpenWithoutFile {
+                Button("不等它就打開") { model.openWithoutFile() }
+                    .help("不等缺少的那個檔案，現在就打開這個照片庫")
+            }
             if let library = model.libraries.first(where: \.isOpen) {
                 Button("找出資料夾…") { picker.open(to: .locate(library.id)) }
                     .help("選這個照片庫的資料夾現在的位置")

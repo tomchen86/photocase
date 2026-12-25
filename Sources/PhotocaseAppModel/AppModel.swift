@@ -148,7 +148,7 @@ public final class AppModel {
         return Cell(item, files: cellFiles[photo], isSquare: kept.isSquare, moves: !reducesMotion)
     }
 
-    /// Whether a place is there, also one that a person has just left. One that is hidden is not (BROWSE-28.1).
+    /// Whether a place is there, also one that a person has just left. One that is hidden is not (BROWSE-28.2).
     public func isThere(_ place: Place) -> Bool {
         shown?.path(from: [place]) == [place]
     }
@@ -345,7 +345,7 @@ public final class AppModel {
         }
     }
 
-    /// A share can list a folder as empty while it is not (BROWSE-6.1).
+    /// A share can list a folder as empty while it is not (BROWSE-6.2).
     private func lookAgain(at folder: URL, for wish: Wish) {
         wish.waitsFor = folder.lastPathComponent
         showTexts()
@@ -430,7 +430,9 @@ public final class AppModel {
 
     /// Opens the library that is `unavailable` without the file that it lacks, until that is there again or the library is
     /// opened the next time (BROWSE-38.1).
-    public func openWithoutFile() {}
+    public func openWithoutFile() {
+        open?.openWithoutFile()
+    }
 
     // MARK: Places
 
@@ -679,6 +681,7 @@ extension AppModel {
     }
 
     private func showMain() {
+        canOpenWithoutFile = open?.lacksOneFile ?? false
         main = mainArea
     }
 
@@ -688,17 +691,18 @@ extension AppModel {
             return wish?.waitsFor.map { .reading(words(.listsNothing, library: $0)) } ?? .noLibrary
         }
         if shown != nil { return places.last == .allTags ? .allTags : .photos }
-        switch open.problem {
-        case nil: return .reading(text("正在讀取「\(libraryName)」…"))
-        case .listsNothing: return .reading(words(.listsNothing, library: libraryName))
-        case let problem?:
-            // Where it is only the switch that keeps the photos away (BROWSE-29.1).
-            let help = text("現在沒辦法知道哪些照片是私密的，所以全部先不顯示。關掉「隱藏私密照片」就看得到。")
-            return .unavailable(words(problem, library: libraryName) + (open.isMissing ? "" : help))
+        guard let problem = open.problem else { return .reading(text("正在讀取「\(libraryName)」…")) }
+        var words = words(problem, library: libraryName)
+        if open.lacksOneFile { words += text("可以不等它就打開，但是私密照片可能會出現。") }
+        // Where it is only the switch that keeps the photos away (BROWSE-29.2).
+        if open.photos != nil {
+            words += text("現在沒辦法知道哪些照片是私密的，所以全部先不顯示。關掉「隱藏私密照片」就看得到。")
         }
+        if case .listsNothing = problem { return .reading(words) }
+        return .unavailable(words)
     }
 
-    /// What is wrong, without a name that is hidden (BROWSE-28.1).
+    /// What is wrong, without a name that is hidden (BROWSE-28.2).
     private func words(_ problem: Problem, library name: String) -> String {
         problem.words(library: name, in: open?.folder, mayName: mayName)
     }
@@ -723,7 +727,7 @@ extension AppModel {
         isRefreshing = open?.isRefreshing ?? false
     }
 
-    /// The first of several problems (BROWSE-26.1).
+    /// The first of several problems (BROWSE-26.2).
     private var currentNotice: Notice? {
         if let wishProblem { return Notice(text: wishProblem, offersToTryAgain: false) }
         guard let open else { return nil }
@@ -745,9 +749,13 @@ extension AppModel {
         if let problem = open.problem {
             return Notice(text: words(problem, library: libraryName), offersToTryAgain: true)
         }
-        return Problem.words(unreadable: open.unreadable, library: libraryName, mayName: mayName).map {
-            Notice(text: $0, offersToTryAgain: true)
+        if let text = Problem.words(unreadable: open.unreadable, library: libraryName, mayName: mayName) {
+            return Notice(text: text, offersToTryAgain: true)
         }
+        guard kept.hidesRestricted, open.photos?.hidesNotKnown == true else { return nil }
+        return Notice(
+            text: text("「\(libraryName)」裡有些照片的標籤還讀不到，所以先不顯示。關掉「隱藏私密照片」就看得到。"),
+            offersToTryAgain: true)
     }
 
     /// What takes long (BROWSE-24.1).

@@ -65,7 +65,7 @@ struct SettingsEditing: Sendable {
 }
 
 extension PlaceRow {
-    /// The settings name restricted tags, and show no photo that has one (BROWSE-28.1).
+    /// The settings name restricted tags, and show no photo that has one (BROWSE-28.2).
     fileprivate var withoutCovers: PlaceRow {
         var row = self
         (row.cover, row.inside) = (nil, inside.map(\.withoutCovers))

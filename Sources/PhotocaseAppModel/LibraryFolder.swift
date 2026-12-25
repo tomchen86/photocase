@@ -7,7 +7,8 @@ import PhotocaseCore
 struct FoundFolder: Sendable {
     let url: URL
     let isOnNetworkShare: Bool
-    /// Why it is no library, or none that can be read now.
+    /// Why it is no library, or none that can be read now. Nil where it has one of the two files that a library has: what
+    /// it is that lacks the other, only the library tells once it was opened (`OpenLibrary.open`).
     let problem: Problem?
 
     /// Throws `Problem.folderNotFound`.
@@ -52,7 +53,7 @@ enum ChosenFolder: Sendable {
         }
     }
 
-    /// Makes the folder a library, once the person agreed (BROWSE-1.1).
+    /// Makes the folder a library, once the person agreed (BROWSE-1.2).
     @concurrent static func makeLibrary(_ access: Data, _ folderAccess: any FolderAccess) async throws {
         let url = try folderAccess.open(access)
         defer { folderAccess.close(url) }

@@ -14,6 +14,9 @@ public struct Library: Sendable {
     var cloudDrive: any CloudDrive = SystemCloudDrive()
     let changesMade = ChangesMade()
     let filesHad = FilesHad()
+    /// Whether settings that this library was opened without are made only where a person saves them, and not from the
+    /// logs, as LIBRARY-23.2 has it: made from these alone, they would look like the library's own on every device.
+    package var makesNoSettings = false
 
     /// The name of the folder with a library's own files.
     static let ownFolder = "_photocase"
@@ -41,11 +44,21 @@ public struct Library: Sendable {
         // Without a device, records can be read and the library brought up to date, but not edited.
         var library = Library(
             folder: folder, rules: .defaults, tagList: TagList(), device: device, cloudDrive: cloudDrive)
-        // In this order, what is restricted is never older than the names, also while somebody renames a tag.
-        library.tagList = try library.readTagList()
-        library.rules = try Settings(in: library).rules
+        try library.readAgain()
         return library
     }
+
+    /// Takes the tag list and the rules as the files hold them now.
+    package mutating func readAgain() throws {
+        // In this order, what is restricted is never older than the names, also while somebody renames a tag.
+        tagList = try readTagList()
+        let settings = try Settings(in: self)
+        if settings.wereThere { rules = settings.rules }
+    }
+
+    /// Which of the settings and the tag list this library has not had, when it was opened or since, by their paths. All
+    /// copies of this value have the same answer.
+    package var filesNotHad: [String] { FilesHad.all.filter { !filesHad.has($0) } }
 
     /// Creates a library in a folder from a template.
     public static func create(in folder: URL, from template: Template) throws -> Library {
@@ -91,7 +104,7 @@ public struct Library: Sendable {
                     try log([], restrictions: change, at: time)
                 }
             }
-            if settings.object != file { try write(settings) }
+            if settings.object != file { try write(settings, isAsked: true) }
             self.rules = settings.rules
         }
     }
@@ -253,12 +266,18 @@ public struct Library: Sendable {
     }
 
     /// Whether a folder holds something that only a library has: a folder for the library's own files, or, at any
-    /// depth, a tag file.
+    /// depth but in no package, a tag file.
     package static func hasPartOfALibrary(_ folder: URL) -> Bool {
         if exists(ownFolder, in: folder) { return true }
-        let files = FileManager.default.enumerator(
-            at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-        return files?.contains { ($0 as? URL)?.lastPathComponent == TagFile.name } ?? false
+        guard
+            let files = FileManager.default.enumerator(
+                at: folder, includingPropertiesForKeys: [.isPackageKey], options: .skipsHiddenFiles)
+        else { return false }
+        for case let file as URL in files {
+            if file.lastPathComponent == TagFile.name { return true }
+            if file.hasDirectoryPath, Package.isPackage(file) { files.skipDescendants() }
+        }
+        return false
     }
 
     /// Whether a path in a library is its folder for its own files, or in there.

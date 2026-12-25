@@ -25,6 +25,15 @@ enum Problem: Error {
         if case .failed(let error) = self { (error as? CocoaError)?.code == .fileLocking } else { false }
     }
 
+    /// Whether the folder is there and does not list what it had, which on a network share can be over in a moment
+    /// (ADR-0006).
+    var isPartNotListed: Bool {
+        switch self {
+        case .noLibraryFiles, .listsNothing, .failed(LibraryError.missing), .failed(LibraryError.foundNoPhotos): true
+        case .folderNotFound, .failed: false
+        }
+    }
+
     /// What is wrong, in the words of a person.
     /// - Parameter folder: Where the library is, for errors that name a file by its whole path.
     /// - Parameter mayName: Whether the text may name a file, given by its path in the library.
@@ -56,6 +65,10 @@ enum Problem: Error {
             return text("「\(name)」的 \(named(file)) 讀不了：內容不完整，或是格式不對。")
         case LibraryError.notDownloaded(let file, _):
             return text("「\(name)」的 \(named(file)) 還沒下載。請連上網路後再試一次。")
+        case LibraryError.missing(let file):
+            return text("「\(name)」裡沒有 \(named(file))。所在的磁碟或雲端硬碟可能還沒準備好，也可能是有人移走了它。")
+        case LibraryError.foundNoPhotos:
+            return text("找不到「\(name)」的照片。所在的磁碟或雲端硬碟可能還沒準備好，也可能是有人移走了它們。")
         case LibraryError.concurrentChange(let file):
             return text("另一個程式正在更改「\(name)」的 \(named(file))。")
         case let error as CocoaError:

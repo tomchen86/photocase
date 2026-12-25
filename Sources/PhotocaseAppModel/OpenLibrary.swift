@@ -41,8 +41,11 @@ import PhotocaseCore
     /// What finds the folder again.
     private(set) var access: Data
     /// The folder that the system lets the app into, until it is closed.
-    private(set) var folder: URL?
-    private var isOnNetworkShare = false
+    var folder: URL? { found?.url }
+    private var found: FoundFolder?
+    private var isOnNetworkShare: Bool { found?.isOnNetworkShare ?? false }
+    /// The file without which a person wants to open the library, until it was opened.
+    private var agreed: [String] = []
     private var known: KnownPhotos?
     /// The files of `known`, which get to `files` together with the photos.
     private var knownFiles = CellFileTable()
@@ -66,6 +69,13 @@ import PhotocaseCore
     var isMissing: Bool {
         if case .listsNothing = problem { return false }
         return known == nil && problem != nil
+    }
+
+    /// Whether it cannot be opened only since one of its two files is not there.
+    var lacksOneFile: Bool { library == nil && missingFile != nil }
+
+    private var missingFile: String? {
+        if case .failed(LibraryError.missing(let file)) = problem { file } else { nil }
     }
 
     var restrictedTags: [TagPath] { known?.restrictedTags ?? [] }
@@ -94,6 +104,13 @@ import PhotocaseCore
         if settings?.problem != nil { save() } else { refresh() }
     }
 
+    /// Opens the library without the file that it lacks (BROWSE-38.1).
+    func openWithoutFile() {
+        guard lacksOneFile, let missingFile else { return }
+        agreed = [missingFile]
+        refresh()
+    }
+
     // MARK: - Work
 
     private func begin() {
@@ -120,22 +137,49 @@ import PhotocaseCore
     private func closeFolder() {
         guard isLeft, running == 0, let folder else { return }
         surroundings.folderAccess.close(folder)
-        self.folder = nil
+        found = nil
     }
 
-    /// Looks where the folder is now, and keeps the right to it instead of the one before. Throws where it is gone, or is
-    /// no library that can be read.
+    /// Looks where the folder is now, and keeps the right to it instead of the one before. Throws where it is gone.
     private func findFolder() async throws -> URL {
         let found = try await FoundFolder.find(access, surroundings.folderAccess)
         if let folder { surroundings.folderAccess.close(folder) }
-        folder = found.url
-        isOnNetworkShare = found.isOnNetworkShare
-        if let problem = found.problem { throw problem }
+        self.found = found
         return found.url
     }
 
     private func isOpen(at folder: URL) -> Bool {
         library?.folder.path == folder.path
+    }
+
+    /// The files that the library can lack when it is opened anew: those that a person agreed to, for as long as it did
+    /// not have them (BROWSE-38.1). What an open library lacks, it knows itself, and the core refuses to work in it.
+    private var canLack: [String] { library?.filesNotHad ?? agreed }
+
+    /// The library where its folder is now: the open one, unless the folder was moved.
+    private func findLibrary() async throws -> Library {
+        let folder = try await findFolder()
+        if let library, isOpen(at: folder) { return library }
+        return try await Self.open(folder, without: canLack, surroundings).library
+    }
+
+    /// What is wrong after an error of the core, which names one of the two files also where both are gone.
+    private func problem(_ error: any Error) -> Problem {
+        switch error {
+        case LibraryError.missing:
+            return found?.problem ?? Problem(error)
+        // The system says the same of a folder in it that went just now.
+        case let error as CocoaError
+        where error.code == .fileReadNoSuchFile && (error.filePath ?? error.url?.path) == folder?.path:
+            return .folderNotFound
+        default:
+            return Problem(error)
+        }
+    }
+
+    private func note(_ problem: Problem) {
+        self.problem = problem
+        if isOnNetworkShare, problem.isPartNotListed { refresh(after: .seconds(5)) }
     }
 
     /// The Mac came to the front. Where all is as before, there is nothing to do: a Mac hears of every other change.
@@ -200,6 +244,7 @@ import PhotocaseCore
     }
 
     private func refresh(after duration: Duration) {
+        waiting?.cancel()
         waiting = Task {
             try? await surroundings.clock.sleep(for: duration)
             if !Task.isCancelled { refresh() }
@@ -217,7 +262,7 @@ import PhotocaseCore
             do {
                 try await openAndRefresh(number)
             } catch {
-                if !isLeft { refreshCannotBegin(Problem(error)) }
+                if !isLeft { refreshCannotBegin(problem(error)) }
             }
             if number == self.number, isRefreshing { noteRefreshEnds() }
         }
@@ -247,9 +292,9 @@ import PhotocaseCore
         let folder = try await findFolder()
         if isLeft { return }
         if !isOpen(at: folder) {
-            let (library, newAccess) = try await Self.open(folder, surroundings)
+            let (library, newAccess) = try await Self.open(folder, without: canLack, surroundings)
             if isLeft { return }
-            (self.library, problem) = (library, nil)
+            (self.library, problem, agreed) = (library, nil, [])
             if let newAccess { access = newAccess }
         }
         await showLastList()
@@ -292,24 +337,21 @@ import PhotocaseCore
         if !isLeft { tell(self, .changed) }
     }
 
-    /// The folder cannot be used now, before a refresh or after one.
+    /// The folder is gone, before a refresh or after one, or the library cannot be opened where it is now.
     private func refreshCannotBegin(_ problem: Problem) {
-        // A watching would go on to write its list there.
+        // There is nothing left to watch.
         refreshing?.cancel()
         let isTriedAgain = isTriedAgain(after: problem)
         if !isTriedAgain {
-            switch problem {
-            case .folderNotFound, .failed: forget()
-            // What is open stays as it is (BROWSE-6.1, BROWSE-26.1).
-            case .listsNothing: refresh(after: .seconds(5))
-            case .noLibraryFiles: break
-            }
-            self.problem = problem
+            forget()
+            // A person can have agreed while this refresh ran.
+            if !isAskedAgain { agreed = [] }
+            note(problem)
         }
         refreshEnded(isTriedAgain: isTriedAgain)
     }
 
-    /// Whether the app refreshes again in a second, since another program held a file: twice in a row (BROWSE-26.1).
+    /// Whether the app refreshes again in a second, since another program held a file: twice in a row (BROWSE-26.2).
     private func isTriedAgain(after problem: Problem) -> Bool {
         locks = problem.isLock ? locks + 1 : 0
         guard locks == 1 || locks == 2 else { return false }
@@ -327,7 +369,7 @@ import PhotocaseCore
                 return refreshEnded(isTriedAgain: true)
             }
         } catch {
-            if !isLeft { refreshCannotBegin(Problem(error)) }
+            if !isLeft { refreshCannotBegin(problem(error)) }
             return
         }
         var isTriedAgain = false
@@ -341,11 +383,11 @@ import PhotocaseCore
                 (problem, settingsProblem, locks, restrictedBySave) = (nil, nil, 0, [])
             }
         case .failure(let error):
-            let problem = Problem(error)
+            let problem = problem(error)
             if !isOutOfDate { isTriedAgain = self.isTriedAgain(after: problem) }
             await hideWhatTheFilesRestrict(isTriedAgain: isTriedAgain)
             if isLeft { return }
-            if !isOutOfDate, !isTriedAgain { self.problem = problem }
+            if !isOutOfDate, !isTriedAgain { note(problem) }
         }
         await makePhotos()
         if !isLeft { refreshEnded(isTriedAgain: isTriedAgain) }
@@ -394,10 +436,10 @@ import PhotocaseCore
         isOpeningSettings = true
         run { [self] in
             do {
-                let editing = try await Self.settings(in: try await findFolder(), surroundings)
+                let editing = try await Self.settings(in: try await findLibrary())
                 (settings, settingsProblem) = (editing, nil)
             } catch {
-                settingsProblem = Problem(error)
+                settingsProblem = problem(error)
             }
             isOpeningSettings = false
             if !isLeft { tell(self, .changed) }
@@ -445,9 +487,9 @@ import PhotocaseCore
         run { [self, editing] in
             let result: Result<Library, Problem>
             do {
-                result = .success(try await Self.save(editing, in: try await findFolder(), surroundings))
+                result = .success(try await Self.save(editing, in: try await findLibrary()))
             } catch {
-                result = .failure(Problem(error))
+                result = .failure(problem(error))
             }
             slowSave?.cancel()
             if !isLeft { await saveEnded(result, of: editing) }
@@ -502,12 +544,18 @@ extension OpenLibrary {
         case ended(Result<WatchedRefresh, any Error>)
     }
 
-    /// Opens a folder as a library, and saves the access to it again, which is out of date where it was moved.
-    @concurrent private static func open(_ folder: URL, _ surroundings: Surroundings) async throws
-        -> (library: Library, access: Data?)
-    {
+    /// Opens a folder as a library, and saves the access to it again, which is out of date where it was moved. Throws
+    /// `LibraryError.missing` where it lacks one of its two files that is not among `files`: the opened library tells it,
+    /// since a file can go just before the core reads it.
+    @concurrent private static func open(
+        _ folder: URL, without files: [String], _ surroundings: Surroundings
+    ) async throws -> (library: Library, access: Data?) {
         let device = try Device.ofInstall(keptIn: surroundings.ownFolder, name: surroundings.deviceName)
-        let library = try Library.open(folder, as: device, cloudDrive: surroundings.cloudDrive)
+        var library = try Library.open(folder, as: device, cloudDrive: surroundings.cloudDrive)
+        if let file = library.filesNotHad.first(where: { !files.contains($0) }) {
+            throw LibraryError.missing(file: file)
+        }
+        library.makesNoSettings = true
         return (library, try? surroundings.folderAccess.save(folder))
     }
 
@@ -568,17 +616,16 @@ extension OpenLibrary {
         )
     }
 
-    @concurrent private static func settings(in folder: URL, _ surroundings: Surroundings) async throws
-        -> SettingsEditing
-    {
-        try SettingsEditing(of: Library.open(folder, as: nil, cloudDrive: surroundings.cloudDrive))
+    @concurrent private static func settings(in library: Library) async throws -> SettingsEditing {
+        var library = library
+        try library.readAgain()
+        return try SettingsEditing(of: library)
     }
 
-    /// Changes only what the person changed, in the library as it is now.
-    @concurrent private static func save(
-        _ editing: SettingsEditing, in folder: URL, _ surroundings: Surroundings
-    ) async throws -> Library {
-        var (library, _) = try await open(folder, surroundings)
+    /// Changes only what the person changed, in the library as it is now. A copy of the open library knows which files it
+    /// had, and makes none of them anew.
+    @concurrent private static func save(_ editing: SettingsEditing, in library: Library) async throws -> Library {
+        var library = library
         // A save that failed can have changed what is as it was when the settings were opened.
         for old in [editing.opened] + editing.tried { try library.save(editing.entered, changedFrom: old) }
         return library

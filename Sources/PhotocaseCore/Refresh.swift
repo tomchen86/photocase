@@ -53,10 +53,7 @@ extension Library {
             var update = UpToDateRecords(folders, logs.lines)
             let reported = update.withoutFile
             folders.withhold(update.changesOfAll())
-            let now = RecordsNow(
-                tags: folders.folders.mapValues(\.tags), reported: reported, restricted: rules.restrictedTags)
-            let mains = items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) }
-            records = list(of: mains, files: files, records: now, in: folders, after: last)
+            records = listWithoutReading(files, reported: reported, in: folders, after: last)
             throw LibraryError.concurrentChange(file: file)
         }
         let mains = try await read(items, files: &files, thumbnails: thumbnails, progress: progress)
@@ -74,6 +71,17 @@ extension Library {
             thumbnails.clean(keeping: needed) { list.thumbnails(ofMainFiles: false) }
         }
         return RefreshReport(list: PhotoList(list), upToDate: upToDate)
+    }
+
+    /// A list with the records as `folders` have them, once these are up to date.
+    func listWithoutReading(
+        _ files: KnownFiles, reported: [RecordWithoutFile], in folders: PhotoFolders, after last: StoredPhotoList?
+    ) -> StoredPhotoList {
+        let items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
+        let mains = items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) }
+        let now = RecordsNow(
+            tags: folders.folders.mapValues(\.tags), reported: reported, restricted: rules.restrictedTags)
+        return list(of: mains, files: files, records: now, in: folders, after: last)
     }
 
     private func list(
