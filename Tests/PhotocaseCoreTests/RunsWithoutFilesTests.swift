@@ -305,12 +305,22 @@ import Testing
 
         #expect(item?.isRestricted == true && item?.files.first?.to == "京都/1.jpg")
         #expect(try mac.files == files)
-        // It asks for no file either where the drive could fetch it: what it remembers is enough.
-        try mac.replace(Self.there) { $0.replacingOccurrences(of: "one", with: "two") }
-        let source = try await mac.without([Self.there, Self.here], canFetch: true) {
-            try await mac.library.dryRun(of: plan, restricted: .everything).items.first?.before?.source
+    }
+
+    /// The drive could fetch the tag file that the change of the iPhone belongs in. What this device remembers is enough.
+    @Test func fetchesNothingForADryRun() async throws {
+        let mac = try library()
+        let phone = try mac.copy(to: root.appendingPathComponent("phone"), as: DeviceFolder.phone)
+        try phone.library.change(["旅行/1.jpg"], at: at(50)) { $1.rating = 4 }
+        try mac.replace(DeviceFolder.phone.log, with: phone.contents(DeviceFolder.phone.log))
+        try mac.replace(Self.there) { $0.replacingOccurrences(of: #""title": "one""#, with: #""title": "two""#) }
+        let plan = try Self.plan(["path": "旅行/2.jpg", "folder": "京都"])
+
+        let title = try await mac.without([Self.there, Self.here], canFetch: true) {
+            try await mac.library.dryRun(of: plan).items.first?.before?.title
         }
-        #expect(source == "one")
+
+        #expect(title == "one")
     }
 
     /// The core leaves the tag files as they are once it has made the same changes to them twice (RECORDS-43.2). A dry run
