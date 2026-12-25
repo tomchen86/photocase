@@ -22,7 +22,7 @@ A refresh had the same gap at its other end. It brings the library up to date, r
 - **A saved tag list and an undo stay as they are.** They already restrict what the photos get that they change (ADR-0016), so no photo shows because of them.
 - **A refresh takes no tag off for a log that came after its update.** An update has done so all along with a log that comes while it runs.
 
-This narrows ADR-0011, by which the other names of a tag are restricted once the library is brought up to date, and the row "Saved rules, a template" in the table of ADR-0016: the settings then get more than the person changed.
+This narrows ADR-0011, by which the other names of a tag are restricted once the library is brought up to date. It also narrows "who reads, reads the records first and the restricted tags after them" of ADR-0016: of what came in between, a refresh takes over what hides something, and leaves the rest to the next one. The order in which a save writes its files stays as it is there.
 
 The other way was that the app brings the library up to date after each save of the rules. That reads every folder of the library, the photos show until it ends, and each app and tool has to think of it.
 
