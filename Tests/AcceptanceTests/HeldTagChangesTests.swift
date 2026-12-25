@@ -46,6 +46,7 @@ extension HeldLibraryTests {
         #expect(Set(app.photos) == ["a.png", "旅行/b.png"])
         #expect(app.menu(on: "地點|京都") == ["看照片"])
         #expect(!app.model.state(of: .addTag).isEnabled && !app.model.state(of: .addCategory).isEnabled)
+        #expect(app.model.tagForm?.canEnter != true && !app.model.canDrop("地點|京都", on: nil))
         #expect(try folder.tagList().tags == ["地點|京都"])
         held.letGo()
         await app.model.finishWork()
@@ -121,6 +122,28 @@ extension HeldLibraryTests {
 
         #expect(app.model.question == nil && app.model.notice?.text.contains("限制級") != true)
         #expect(folder.data(tagListFile) == tagList && app.photos == [])
+    }
+
+    /// The app would ask, since another device has added `私人|Kyoto` by then, which is hidden once the answer is there.
+    @Test func TAGMANAGER_10_1_asksNothingThatWasFoundBeforePhotosWereHidden() async throws {
+        try await addKyoto(restricted: ["私人"])
+        var library = try folder.library(as: iPhone)
+        try library.editTagList(at: at("10:00")) {
+            try $0.addCategory("私人", in: nil)
+            try $0.addTag("Kyoto", in: "私人")
+        }
+        let tagList = folder.data(tagListFile)
+        let held = await HeldFile(folder.url.appendingPathComponent(settingsFile))
+        defer { held.letGo() }
+
+        try await beginToRename()
+        try await Task.sleep(for: .milliseconds(200))
+        app.model.perform(.hideRestricted)
+        held.letGo()
+        await app.model.finishWork()
+
+        #expect(app.model.question == nil && app.model.tagForm == nil)
+        #expect(app.model.notice?.text.contains("私人") != true && folder.data(tagListFile) == tagList)
     }
 
     @Test func TAGMANAGER_12_1_tellsOfAChangeThatFailsOnceAnotherLibraryIsOpen() async throws {

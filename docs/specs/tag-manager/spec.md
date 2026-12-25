@@ -58,7 +58,7 @@ WHEN a person clicks an item in All Tags, among the pins, or above the photos of
 
 ### Requirement: TAGMANAGER-3.1 An item is added to the category that a person chooses
 
-WHEN a person asks for `新增標籤…` (⌘N) or `新增分類…` (⇧⌘N), or for one of the two in the menu of a category, the app SHALL ask for a name, and with a list of all categories for the one that it goes into, SHALL have chosen at first the category of the menu, or the one that is open in All Tags or with its photos, and otherwise none, SHALL say what a tag or a category is for, and WHEN it is saved, SHALL add the item there and show it in All Tags.
+WHEN a person asks for `新增標籤…` (⌘N) or `新增分類…` (⇧⌘N), or for one of the two in the menu of a category, the app SHALL ask for a name, and with a list of all categories for the one that it goes into, SHALL have chosen at first the category of the menu, or the one that is open in All Tags or with its photos, and otherwise none, SHALL say what a tag or a category is for, as it does for the two commands, and WHEN it is saved, SHALL add the item there and show it in All Tags.
 
 | What | Its first choice, which is none | What the app says |
 |---|---|---|
@@ -89,7 +89,7 @@ IF a name that a person has typed, or that an item has where it is to go, cannot
 | the name is empty or has only white space | nothing, but it cannot be saved |
 | the name has a `|` | `名稱不能有「|」` |
 | one is added where the tag list has one of this name and kind | `已經有「地點 › 京都」了` |
-| the tag list has one of this name there that is hidden | `已經有「分級 › 限制級」了`, that it is private and not listed for now, and `隱藏私密照片` |
+| one is added, renamed, or moved to where one of this name and kind is hidden | `已經有「分級 › 限制級」了`, that it is private and not listed for now, and `隱藏私密照片` |
 | the tag list has one of this name and of the other kind there | `已經有叫「京都」的標籤`, or `的分類`, and `不能在同一層同名` |
 
 #### Scenario: each kind
@@ -97,6 +97,7 @@ IF a name that a person has typed, or that an item has where it is to go, cannot
 - **WHEN** the tag list has the tags `地點|京都` and `分級|限制級`, of which the second is restricted, and the names of the table are typed for a tag in `地點`, for a category in `地點`, and, while restricted photos are hidden, for a tag in `分級`
 - **THEN** each is refused with its text, the field still has the name, and the tag list has not changed
 - **AND** `京都` can be added to `分級`, though the name is used elsewhere (TAGMANAGER-5.1)
+- **AND** while restricted photos are hidden, `分級|普遍級` cannot be renamed to `限制級`, nor `作品|限制級` be moved or dragged to `分級`, with the same text and without a question about merging
 
 #### Scenario: renamed or moved onto the other kind
 
@@ -105,7 +106,7 @@ IF a name that a person has typed, or that an item has where it is to go, cannot
 
 ### Requirement: TAGMANAGER-5.1 A name that is used already is told before the change
 
-WHEN an item is to be added, or renamed to another name (TAGS-5.1), and other items of All Tags have that name elsewhere, the app SHALL say before it saves where they are, each with its path, its kind, and its number of photos, six at most and then how many more there are, and that the Finder and other apps take them for the same tag, and SHALL save it only where the person agrees; and WHEN an item is renamed or moved to where one of the same name and kind is, SHALL ask whether to merge the two (TAGMANAGER-7.1).
+WHEN an item is to be added, or renamed to another name (TAGS-5.1), and other items of All Tags have that name elsewhere, the app SHALL say before it saves where they are, each with its path, its kind, and its number of photos, six at most and then how many more there are, and that the Finder and other apps take them for the same tag, and SHALL save it only where the person agrees (`仍要新增`, `仍要改名`); and WHEN an item is renamed or moved to where one of the same name and kind is that is not hidden (TAGMANAGER-4.1), SHALL ask whether to merge the two (TAGMANAGER-7.1).
 
 #### Scenario: a name that is used elsewhere
 
@@ -130,7 +131,7 @@ WHEN an item is to be added, or renamed to another name (TAGS-5.1), and other it
 
 ### Requirement: TAGMANAGER-6.1 A renamed or moved item takes its photos along
 
-WHEN a person gives an item another name, or moves it to a category that they choose from a list or, on a Mac, drag it onto, or to the top level, the app SHALL change it in the tag list and on every photo that has it, SHALL let the page or the photos of it that are open stay open, SHALL offer for a move none of the categories that it is in directly, that it is itself, or that are in it, and SHALL first put the tags that only photos have into the tag list, where the change is about them, so that they follow it too.
+WHEN a person gives an item another name, or moves it to a category that they choose from a list or, on a Mac, drag it onto, or to the top level, the app SHALL change it in the tag list and on every photo that has it, SHALL let the page or the photos of it that are open stay open, SHALL say in the form for it how many photos that is (`2 張`), SHALL offer for a move, and mark while it is dragged, none of the categories that it is in directly, that it is itself, or that are in it, and SHALL first put the categories and tags that only photos have into the tag list, where this or another change is about them or what they are in, so that they follow it too.
 
 #### Scenario: a category is renamed
 
@@ -140,17 +141,18 @@ WHEN a person gives an item another name, or moves it to a category that they ch
 #### Scenario: a tag is moved
 
 - **WHEN** `地點|京都`, of which the photos are shown, is to be moved, and the tag list has the categories `地點`, `地點|關西`, and `作品`
-- **THEN** the list has `不放在分類裡`, `地點 › 關西`, and `作品`, and once `地點 › 關西` is chosen, the same photos are shown, with that path
+- **THEN** the form says `1 張`, and has the list `不放在分類裡`, `地點 › 關西`, and `作品`, and once `地點 › 關西` is chosen, the same photos are shown, with that path
 
 #### Scenario: a tag is dragged
 
 - **WHEN** `待整理` is dragged onto `地點` on a Mac, then out of all categories, and the category `地點` is dragged onto `地點|關西`, which is in it
-- **THEN** the tag is in `地點`, and then in no category, and the last changes nothing and is not told
+- **THEN** the tag is in `地點`, and then in no category, and the last is not marked, changes nothing, and is not told
 
 #### Scenario: a tag that only photos have
 
 - **WHEN** the tag list lacks `海邊`, which `a.png` has, and it is renamed to `沙灘`, or deleted
 - **THEN** `a.png` has `沙灘`, which the tag list has too, or no tag
+- **AND** `海邊` can be pinned, and where only `b.png` has the tag `角色|原神|新角色`, and `角色|原神` is deleted, `b.png` has no tag
 
 ### Requirement: TAGMANAGER-7.1 Deleting and merging ask first
 
@@ -208,7 +210,7 @@ WHEN a change would leave photos that are restricted now without a restricted ta
 
 ### Requirement: TAGMANAGER-9.1 Nothing hidden is named, counted, or changed unseen
 
-WHILE restricted photos are hidden, the app SHALL name a hidden item in no list, question, or text of this spec, but for one whose name and place are those that the person gave, SHALL say in each question before it renames, moves, merges, or deletes, whether or not there are any, that photos that are not shown change too (`沒有顯示的照片也會一起改`), and IF something in a category is hidden and that category is renamed, moved, or deleted, or is one of two that are merged, THEN SHALL change nothing and say that `隱藏私密照片` has to be turned off first, without saying what is in it.
+WHILE restricted photos are hidden, the app SHALL name a hidden item in no list, question, or text of this spec, but for one whose name and place are those that the person gave, SHALL say in each question and each form before it renames, moves, merges, or deletes, whether or not there are any, that photos that are not shown change too (`沒有顯示的照片也會一起改`), and IF something in a category is hidden and that category is renamed, moved, or deleted, or is one of two that are merged, THEN SHALL change nothing and say that `隱藏私密照片` has to be turned off first, without saying what is in it.
 
 #### Scenario: a category with something hidden in it
 
@@ -226,6 +228,7 @@ WHILE restricted photos are hidden, the app SHALL name a hidden item in no list,
 
 - **WHEN** restricted photos are hidden, `a.png` has `地點|京都`, and `b.png` has it and a restricted tag, and `地點|京都` is deleted
 - **THEN** the question has `1 張` and `沒有顯示的照片也會一起改`, which it also has where no hidden photo has the tag, and neither photo has it afterwards
+- **AND** the form for another name or another place of `地點|京都` says both too
 
 #### Scenario: a name that turns out to be private
 
@@ -234,7 +237,7 @@ WHILE restricted photos are hidden, the app SHALL name a hidden item in no list,
 
 ### Requirement: TAGMANAGER-10.1 Only what a person was told is done
 
-WHEN a person saves or agrees to a change, the app SHALL first bring the library up to date, and SHALL ask again, with what is so by then, where its question would now say something else or there was none; IF the library cannot be brought up to date, or an item that the change is about is gone, THEN SHALL say so, SHALL keep what was typed, and SHALL change nothing; and WHEN another library is opened, or an item that a question, a form, or a text of this spec is about is hidden, also while the library is brought up to date, SHALL drop all three.
+WHEN a person saves or agrees to a change, the app SHALL first bring the library up to date, and SHALL ask again, with what is so by then, where its question would now say something else or there was none; IF the library cannot be brought up to date, or an item that the change is about is gone, THEN SHALL say so, SHALL keep what was typed, and SHALL change nothing; and WHEN another library is opened, `隱藏私密照片` is turned on, or an item that is named there is hidden otherwise, SHALL drop each question, form, and text of this spec but that of a change that failed (TAGMANAGER-12.1), and, where the library is still brought up to date then, SHALL make the change that the person agreed to only where nothing is left to ask or to say.
 
 #### Scenario: a photo that gets the tag meanwhile
 
@@ -261,14 +264,14 @@ WHEN a person saves or agrees to a change, the app SHALL first bring the library
 
 #### Scenario: hidden, or another library
 
-- **WHEN** the app asks whether to delete `分級|限制級`, which is restricted, or its new name is typed, and restricted photos are hidden, or another library is opened
-- **THEN** neither the question nor the name is there any more, and nothing has changed
+- **WHEN** the app asks whether to delete `分級|限制級`, which is restricted, or `分級`, or whether to add `人物|小明`, since there is `私人|小明`, or a name is typed for one of them, or for a new tag in `私人` or in `人物`, and `隱藏私密照片` is turned on, or another library is opened
+- **THEN** neither the question nor the form is there any more, and nothing has changed
 - **AND** the same where the person has agreed, the library is still being brought up to date, and the app would ask again
 - **AND** a text that names `限制級`, such as that it is not in the tag list any more, is gone too
 
 ### Requirement: TAGMANAGER-11.1 A change is saved while a person goes on
 
-WHILE a change is saved, the app SHALL go on to do what a person asks for in other places, SHALL offer no other change, SHALL show, once it has taken more than half a second, `正在更改標籤`, with the numbers of photos that are done and that there are (RECORDS-47.1) while `隱藏私密照片` is off, and WHEN it is saved, SHALL show it in every list, number, and place at one moment, without waiting for a refresh, and SHALL take nothing from a refresh that began before, but refresh once more.
+WHILE a change is saved, the app SHALL go on to do what a person asks for in other places, SHALL offer no other change, SHALL let nothing be typed into the form that is saved, SHALL show, once it has taken more than half a second, `正在更改標籤`, with the numbers of photos that are done and that there are (RECORDS-47.1) while `隱藏私密照片` is off, and WHEN it is saved, SHALL show it in every list, number, and place at one moment, without waiting for a refresh, and SHALL take nothing from a refresh that began before, but refresh once more.
 
 #### Scenario: a change that takes long
 
@@ -288,13 +291,14 @@ WHILE a change is saved, the app SHALL go on to do what a person asks for in oth
 
 ### Requirement: TAGMANAGER-12.1 What was not changed is told
 
-IF a change that was begun cannot be saved, THEN the app SHALL try it by itself once more after a second, twice at most, where another program held a file, and otherwise say that it is not finished (`標籤還沒有改好`), with the name of the library and the reason in the words of BROWSE-26.2, also where another library is open by then, SHALL refresh the library, and, once that has ended, offer to try again, until the change is saved or the person begins another one; and IF a tag file cannot be read (RECORDS-5.1), THEN SHALL say after the change that the photos of that file did not get it, with the name of the file as far as BROWSE-28.2 lets it.
+IF a change that was begun cannot be saved, THEN the app SHALL try it by itself once more after a second, twice at most, where another program held a file, and otherwise say that it is not finished (`標籤還沒有改好`), with the name of the library and the reason in the words of BROWSE-26.2, which name a file only as far as BROWSE-28.2 lets them at each moment, also where another library is open by then, SHALL refresh the library, and, once that has ended, offer to try again while this library is open, until the change is saved, also by a refresh (TAGMANAGER-13.1), or the person begins another one; IF a tag file cannot be read (RECORDS-5.1), THEN SHALL say after the change that the photos of that file did not get it, with the name of the file as far as BROWSE-28.2 lets it; and SHALL tell of a change that failed before a refresh that failed, and take away each other text of this spec once the person goes to another place, turns `隱藏私密照片` on or off, or begins another change.
 
 #### Scenario: a file that cannot be written
 
 - **WHEN** the tag file of `旅行` cannot be replaced, `地點|京都`, which `a.png` and `旅行/b.png` have, is renamed to `Kyoto`, and the refresh after it has ended
 - **THEN** the app says `標籤還沒有改好` with `旅遊`, the name of the library, and offers to try again
-- **AND** once the file can be written and the person tries again, both photos have `地點|Kyoto`, and the text is gone
+- **AND** once the file can be written and the person tries again, or the library is refreshed, both photos have `地點|Kyoto`, and the text is gone
+- **AND** where the folder is `秘密`, and its only photo has a restricted tag too, the text names `秘密/_photocase.json`, and not any more once restricted photos are hidden
 
 #### Scenario: another library is open
 
@@ -307,6 +311,11 @@ IF a change that was begun cannot be saved, THEN the app SHALL try it by itself 
 - **THEN** `a.png` has `地點|Kyoto`, the file still holds `not json`, and the app names `旅行/_photocase.json` and says that the photos there were not changed (`沒有改到`)
 - **AND** it does not name the file where the library restricts a tag and restricted photos are hidden
 
+#### Scenario: a text that has been read
+
+- **WHEN** the app says that a tag cannot be dragged to where a category has its name, and the person goes to All Photos
+- **THEN** the text is gone
+
 #### Scenario: another program has the file for a moment
 
 - **WHEN** a change ends once with `CocoaError.fileLocking`
@@ -314,7 +323,7 @@ IF a change that was begun cannot be saved, THEN the app SHALL try it by itself 
 
 ### Requirement: TAGMANAGER-13.1 A change that was cut off, or that another device undid
 
-WHEN a library is refreshed after a change that was cut off, the app SHALL give the photos what they were to get, with nobody asking for it, and, where the tag list still has the old name, SHALL let the person make the same change again, which ends as if it had not been cut off; and WHEN a refresh brings back an item that the person renamed, moved, merged, or deleted since the library was opened, SHALL say that it is there again (`又出現了`), with its path unless it is hidden.
+WHEN a library is refreshed after a change that was cut off, the app SHALL give the photos what they were to get, with nobody asking for it, and, where the tag list still has the old name, SHALL let the person make the same change again, which ends as if it had not been cut off; WHEN a refresh brings back an item that the person renamed, moved, merged, or deleted since the library was opened, SHALL say that it is there again (`又出現了`), with its path, and nothing of one that is hidden; and WHILE the library lacks its settings or its tag list (BROWSE-38.1), SHALL hide after each change what its logs restrict.
 
 #### Scenario: the app quits in the middle
 
@@ -324,22 +333,22 @@ WHEN a library is refreshed after a change that was cut off, the app SHALL give 
 #### Scenario: the app quits before the tag list is written
 
 - **WHEN** the same happens while the tag list cannot be replaced
-- **THEN** both photos have `人物|親人`, `家人` 0 is still in All Tags, and once `家人` is renamed to `親人` again, or merged as the app then asks, only `親人` 2 is there
+- **THEN** both photos have `人物|親人`, `家人` 0 is still in All Tags, and once `家人` is renamed to `親人` again, and the person agrees to merge the two, only `親人` 2 is there
 
 #### Scenario: another device's tag list
 
 - **WHEN** `人物|家人` is renamed to `親人`, and the drive brings a tag list that still has `人物|家人` beside `人物|親人`
 - **THEN** the app lists both, and says that `人物 › 家人` is there again
-- **AND** it says nothing where the person added a tag `家人` to `人物` again
+- **AND** it says nothing where the person added a tag `家人` to `人物` again, or where `人物|家人` is restricted and restricted photos are hidden
 
 #### Scenario: a library that has no settings, or lost its tag list
 
-- **WHEN** a library is opened without `_photocase/settings.json` or `_photocase/tag-list.json` (BROWSE-38.1), a log of it restricts the tag of `b.png`, restricted photos are hidden, and the category `地點` is added
-- **THEN** `b.png` is shown at no moment, the tag list has `地點`, and the library opens the next time without a question about the tag list
+- **WHEN** a library is opened without `_photocase/settings.json` or `_photocase/tag-list.json` (BROWSE-38.1), a log of it restricts the tag of `b.png`, restricted photos are hidden, and the category `地點` is added, or `人物|家人` renamed or deleted
+- **THEN** `b.png` is shown at no moment, the tag list has the change, and the library opens the next time without a question about the tag list
 
 ### Requirement: TAGMANAGER-14.1 Names that are used more than once are listed
 
-WHEN a person opens `同名的分類和標籤` in All Tags, the app SHALL list each name that several of its items have (TAGS-5.1), in the order of All Tags, with the path, the kind, and the number of photos of each of them, SHALL say that such items can be merged where they are the same thing, and left where they are not, and SHALL offer on each what TAGMANAGER-2.1 says, with the items that it can be merged into.
+WHEN a person opens `同名的分類和標籤` in All Tags, the app SHALL list each name that several of its items have (TAGS-5.1), in the order of All Tags, with the path, the kind, and the number of photos of each of them, SHALL say that such items can be merged where they are the same thing (`合併成一個`), and left where they are not, and SHALL offer on each what TAGMANAGER-2.1 says, with the items that it can be merged into.
 
 #### Scenario: two groups
 
@@ -390,7 +399,7 @@ The app SHALL show and take what this spec says in the ways of the table, SHALL 
 | Where | How |
 |---|---|
 | iPhone, iPad, and a narrow window | All Tags is a list of which each level slides in, as in the system's settings; a swipe on a line offers to delete and to rename it, and pressing it long its menu |
-| Mac | the categories as a tree at the left, and at the right the tags of the open one as a table with the columns `標籤` and `照片`; Return, or `重新命名`, makes the name a field in its line, where Return saves it and Esc leaves it as it was; ⌫ deletes; a double click shows the photos; an item is dragged onto a category, or onto `不在分類裡`, and a pin between two others |
+| Mac | the categories as a tree at the left, and at the right the tags of the open one as a table with the columns `標籤` and `照片`; Return, or `重新命名`, makes the name a field in its line, with what the form for it says beside it, where Return saves it and Esc leaves it as it was; ⌫ deletes; a double click shows the photos; an item is dragged onto a category, or onto `不在分類裡`, and a pin between two others |
 | all | one button with `新增標籤…` and `新增分類…` beside the heading or in the toolbar, both also in the menu bar, and none at the end of a list; the page of a category has a button for its menu and one that pins it or takes it off |
 
 #### Scenario: on each kind of device

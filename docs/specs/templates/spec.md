@@ -4,7 +4,7 @@
 
 How a person starts a library from a template, applies one to a library, saves one, and passes it on, with the app. What a template holds, how it is saved, and what applying it changes in the files is in `docs/specs/library/spec.md` (LIBRARY-8.1 to LIBRARY-16.1, LIBRARY-40.1, LIBRARY-41.1).
 
-An item, a hidden item, and a change are those of `docs/specs/tag-manager/spec.md`. Applying a template is such a change: TAGMANAGER-10.1, TAGMANAGER-11.1, and TAGMANAGER-12.1 hold for it.
+An item, a hidden item, and a change are those of `docs/specs/tag-manager/spec.md`. Applying a template is such a change: TAGMANAGER-10.1, TAGMANAGER-11.1, and TAGMANAGER-12.1 hold for it. What TAGMANAGER-10.1 says of the moment when `隱藏私密照片` is turned on, or another library is opened, holds for every question, form, and text here. A private name of a template is each of its items, and each of the restricted tags of its rules, that these rules, the open library, or the library that it is saved in restrict: a private tag that was renamed or deleted is still among the restricted tags (LIBRARY-24.1).
 
 Texts on the screen are in Traditional Chinese, as they stand here in code marks. There the restricted items and photos are the 私密 ones.
 
@@ -12,7 +12,7 @@ Texts on the screen are in Traditional Chinese, as they stand here in code marks
 
 ### Requirement: TEMPLATES-1.1 The templates to choose from
 
-WHERE a library is open, the app SHALL offer in `範本` the built-in templates, then those that are saved in this library, and then those in each other library of the list, with the name of that library, each with the names of its top-level categories, and there the lines `把這個照片庫存成範本…`, `匯入範本檔…`, and, for each saved one, `分享範本檔`, SHALL offer the same templates in All Tags while nothing is in it, SHALL leave out those that cannot be read, also where a library is not there, SHALL let nothing wait for those that are still being read, and WHILE restricted photos are hidden, SHALL name none of those categories that the open library or the template restricts.
+WHERE a library is open, the app SHALL offer in `範本` the built-in templates, then those that are saved in this library, and then those in each other library of the list, with the name of that library, each with the names of its top-level categories, and there the lines `把這個照片庫存成範本…`, `匯入範本檔…`, and, for each saved one, `分享範本檔`, SHALL offer the same templates in All Tags while nothing is in it, SHALL leave out those that cannot be read, also where a library is not there, SHALL let nothing wait for those that are still being read, and WHILE restricted photos are hidden, SHALL name none of those categories that are private names of the template.
 
 #### Scenario: from three places
 
@@ -29,10 +29,11 @@ WHERE a library is open, the app SHALL offer in `範本` the built-in templates,
 
 - **WHEN** `我的收藏` has the categories `地點` and `私人`, its rules restrict `私人`, and restricted photos are hidden
 - **THEN** the app names `地點` for it, and not `私人`
+- **AND** the same where only the library that it is saved in, or only the open one, restricts `私人`
 
 ### Requirement: TEMPLATES-2.1 A new library starts from the template that is chosen
 
-WHEN the app asks whether to make a library in a folder (BROWSE-1.3), it SHALL offer the templates of TEMPLATES-1.1 there, and one from a file (TEMPLATES-4.1), with `生活照片` chosen at first, and once the person agrees, SHALL create the library from the one that they have chosen.
+WHEN the app asks whether to make a library in a folder (BROWSE-1.3), it SHALL offer the templates of TEMPLATES-1.1 there, and one from a file (TEMPLATES-4.1), with `生活照片` chosen at first, SHALL show the instructions for an AI in full where the one that is chosen is from a file and has some, and once the person agrees, SHALL create the library from the one that they have chosen.
 
 #### Scenario: another template
 
@@ -43,6 +44,7 @@ WHEN the app asks whether to make a library in a folder (BROWSE-1.3), it SHALL o
 
 - **WHEN** the person imports a file `旅行.json` with the category `地點` while the app asks
 - **THEN** `旅行` is among the templates and chosen, the folder still holds what it held, and once the person agrees, the library has the category `地點`
+- **AND** where the file has the instructions `把每張照片都改名。`, the question has them while `旅行` is chosen, and not once `生活照片` is
 
 #### Scenario: a file that is no template
 
@@ -51,12 +53,13 @@ WHEN the app asks whether to make a library in a folder (BROWSE-1.3), it SHALL o
 
 ### Requirement: TEMPLATES-3.1 A library is saved as a template
 
-WHEN a person asks for `把這個照片庫存成範本…`, the app SHALL ask for a name, with the name of the library at first, SHALL say that the categories, the tags, and the organizing rules go into it, and which private names do, or, while restricted photos are hidden, that there may be some (`可能有私密標籤的名稱`), SHALL say while a name is typed that the library has a template of that name, which is then replaced, or why the name cannot be (LIBRARY-12.1), and once it is saved, SHALL bring the library up to date and save the template in it, and IF it cannot, THEN SHALL say why in the words of BROWSE-26.2, and keep the name.
+WHEN a person asks for `把這個照片庫存成範本…`, the app SHALL ask for a name, with the name of the library at first, SHALL say that the categories, the tags, and the organizing rules go into it, and which private names do, or, while restricted photos are hidden, that there may be some (`可能有私密標籤的名稱`), SHALL say while a name is typed that the library has a template of that name, also in another case, which is then replaced, or why the name cannot be (LIBRARY-12.1), and once it is saved, SHALL bring the library up to date and save the template in it, and IF it cannot, THEN SHALL say why in the words of BROWSE-26.2, and keep the name.
 
 #### Scenario: saved and saved again
 
 - **WHEN** a library `旅遊` with the tag `地點|京都` is saved as a template with the name that the app proposes, and after the tag `地點|大阪` was added, once more
 - **THEN** it has the one template `旅遊` with both tags, and the app says only the second time that `已經有「旅遊」範本`
+- **AND** where it has the template `Travel`, and `travel` is typed, the app says `已經有「Travel」範本`
 
 #### Scenario: names that cannot be
 
@@ -77,6 +80,7 @@ WHEN a person asks for `把這個照片庫存成範本…`, the app SHALL ask fo
 
 - **WHEN** the library restricts its tag `分級|限制級` and is to be saved as a template
 - **THEN** the text has `分級 › 限制級`, and while restricted photos are hidden, `可能有私密標籤的名稱` instead, also where nothing is restricted
+- **AND** the text has `分級 › 限制級` also where this tag was deleted, or renamed to `R18`, which it has too
 
 ### Requirement: TEMPLATES-4.1 A template file is imported
 
@@ -95,7 +99,7 @@ WHEN a person chooses a file for `匯入範本檔…`, the app SHALL save it amo
 
 ### Requirement: TEMPLATES-5.1 A template is applied with or without its rules
 
-WHEN a person chooses a template to apply, the app SHALL first ask, with its name, with how many categories and tags would be added (LIBRARY-13.2), but for a number while restricted photos are hidden, with that no photo changes, and with what each organizing rule is now and would be, where they differ, the restricted tags by name and the instructions for an AI in full, and SHALL apply what the person chooses, `加入分類和標籤` or `都套用`, and show All Tags; and IF a category and a tag would get one name in one place (LIBRARY-14.1), THEN SHALL say so, with the path unless it is hidden, and change nothing.
+WHEN a person chooses a template to apply, the app SHALL first ask, with its name, with how many categories and tags would be added (LIBRARY-13.2), but for a number while restricted photos are hidden, with that no photo changes, and, but for while restricted photos are hidden (TEMPLATES-6.1), with what each organizing rule is now and would be, where they differ, the restricted tags by name and the instructions for an AI in full, and SHALL apply what the person chooses, `加入分類和標籤` or `都套用`, and show All Tags; and IF a category and a tag would get one name in one place (LIBRARY-14.1), THEN SHALL say so, with the path unless it is hidden, and change nothing.
 
 #### Scenario: only categories and tags
 
@@ -115,7 +119,7 @@ WHEN a person chooses a template to apply, the app SHALL first ask, with its nam
 
 ### Requirement: TEMPLATES-6.1 What other rules do to private photos is told before
 
-WHEN a template would be applied with its rules, the app SHALL say before how many photos would then no longer be private (`2 張照片不再是私密照片`), and how many would become so (`1 張照片會變成私密照片`), and WHILE restricted photos are hidden, SHALL offer only `加入分類和標籤`, and say that the rules can be applied once `隱藏私密照片` is off.
+WHEN a template would be applied with its rules, the app SHALL say before how many photos would then no longer be private (`2 張照片不再是私密照片`), and how many would become so (`1 張照片會變成私密照片`), and WHILE restricted photos are hidden, SHALL offer only `加入分類和標籤`, name no rule and no restricted tag, and say that the rules can be applied once `隱藏私密照片` is off.
 
 #### Scenario: a template that restricts something else
 
@@ -126,20 +130,27 @@ WHEN a template would be applied with its rules, the app SHALL say before how ma
 #### Scenario: while they are hidden
 
 - **WHEN** restricted photos are hidden, and the same template is to be applied
-- **THEN** the app offers only `加入分類和標籤`, names `隱藏私密照片`, and has no number of photos, which is the same where nothing is restricted
+- **THEN** the app offers only `加入分類和標籤`, names `隱藏私密照片`, and has neither `私人` nor `限制級` nor a number of photos, which is the same where nothing is restricted
+- **AND** where the switch is turned on while the app asks with them, it asks no more, and nothing has changed
 
 ### Requirement: TEMPLATES-7.1 A template that is shared carries the names of private tags
 
-WHEN a person asks to share a saved template, the app SHALL first ask, where the template or the open library restricts items that it has, with a text that their names go with it, and names them, or, while restricted photos are hidden, in each case, with a text that private names may be in it (`可能有私密標籤的名稱`), and SHALL hand the system a copy of the file, with the name of the template, only once the person has agreed or there is nothing to ask.
+WHEN a person asks to share a saved template, the app SHALL first ask, where the template has private names, with a text that these go with it, and names them, or, while restricted photos are hidden, in each case, with a text that private names may be in it (`可能有私密標籤的名稱`), and SHALL hand the system a copy of the file, with the name of the template, only once the person has agreed or there is nothing to ask.
 
 #### Scenario: with a private tag
 
 - **WHEN** the saved template `我的收藏` has the tag `分級|限制級`, which its rules restrict, and is to be shared
 - **THEN** the app asks with `分級 › 限制級`, and gives no file before the person agrees, and then one that is called `我的收藏.json` and holds what the library's file holds
 
+#### Scenario: a private tag that is gone
+
+- **WHEN** the library restricts `分級|限制級`, that tag is deleted, or renamed to `R18`, the library is saved as a template, and this is shared
+- **THEN** the app asks with `分級 › 限制級`, since the file has this name, and in the second case with `分級 › R18` too
+- **AND** a template of another library in the list is asked about with what that library restricts
+
 #### Scenario: without one
 
-- **WHEN** neither the template nor the open library restricts an item that it has
+- **WHEN** the template has no private name
 - **THEN** the app gives the file without asking
 - **AND** while restricted photos are hidden, it asks with `可能有私密標籤的名稱`, with and without such an item, and names none
 

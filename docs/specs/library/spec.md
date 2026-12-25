@@ -1506,7 +1506,7 @@ WHEN the core writes the restricted tags to the settings (LIBRARY-19.2, LIBRARY-
 
 ### Requirement: LIBRARY-40.1 A file from elsewhere is read as a template
 
-WHEN a file that is in no library is read as a template, the core SHALL give a template with the name of the file without its `.json`, and with the categories, the tags, and the organizing rules that the file states, SHALL take a file with `categories` or `tags` at its top, as a tag list has them, for a template with the default rules, and SHALL change nothing; and IF the file is neither, or the core could not read it as a template of a library (LIBRARY-4.1), THEN SHALL refuse it and name it.
+WHEN a file that is in no library is read as a template, the core SHALL give a template with the name of the file without its `.json`, and with the categories, the tags, and the organizing rules that the file states, SHALL take a file with `categories` or `tags` at its top, as a tag list has them, for a template with the default rules, and SHALL change nothing; and IF the file is neither, the core could not read it as a template of a library (LIBRARY-4.1), or more than 200 of its arrays and objects are in each other, THEN SHALL refuse it and name it.
 
 #### Scenario: a template of another library
 
@@ -1520,18 +1520,19 @@ WHEN a file that is in no library is read as a template, the core SHALL give a t
 
 #### Scenario: files that are refused
 
-- **WHEN** the file holds `not json`, `[]`, `{}`, `{"photos": []}`, `{"tagList": []}`, `{"tagList": {"tags": ["地點|京都"]}}`, `{"tagList": {"tags": ["京都"], "categories": [{"name": "京都"}]}}`, or `{"rules": {"renaming": "yes"}}`, or is a folder, or is not there
+- **WHEN** the file holds `not json`, `[]`, `{}`, `{"photos": []}`, `{"tagList": []}`, `{"tagList": {"tags": ["地點|京都"]}}`, `{"tagList": {"tags": ["京都"], "categories": [{"name": "京都"}]}}`, or `{"rules": {"renaming": "yes"}}`, or 240 categories in each other, or is a folder, or is not there
 - **THEN** the core refuses it and names `旅行.json`
 
 ### Requirement: LIBRARY-41.1 A template is added to a library's templates
 
-WHEN a template is added to those of a library, the core SHALL write what LIBRARY-11.1 says of it, and nothing else, to a file of its own there, SHALL call it by its name, or, where the library has a template of this name, by the name with the lowest number from 2 on that is free, SHALL say by which, and SHALL change no other file; and IF the name cannot be that of a template (LIBRARY-12.1), THEN SHALL refuse and write nothing.
+WHEN a template is added to those of a library, the core SHALL write what LIBRARY-11.1 says of it, and nothing else, to a file of its own there, SHALL call it by its name, or, where the library has a template of this name, also in another case, by the name with the lowest number from 2 on that is free, SHALL say by which, and SHALL change no other file; and IF the name cannot be that of a template (LIBRARY-12.1), THEN SHALL refuse and write nothing.
 
 #### Scenario: a name that is free, and one that is not
 
 - **WHEN** a library without templates gets the template `旅行` with the category `地點` added, and then two more of that name with the tags `海邊` and `山`
 - **THEN** the core says `旅行`, `旅行 2`, and `旅行 3`, and these are the library's templates, each with what it had
 - **AND** neither the tag list nor the settings have changed
+- **AND** where the library has the template `Travel`, one that is called `travel` becomes `travel 2`, and `Travel` is as it was
 
 #### Scenario: a name that cannot be
 

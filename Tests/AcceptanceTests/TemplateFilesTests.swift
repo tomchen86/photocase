@@ -63,6 +63,21 @@ import Testing
         #expect(throws: LibraryError.unreadable(file: "旅行.json")) { try read("旅行.json") }
     }
 
+    /// A file from somebody else must not end the app: each level takes room on the stack.
+    @Test(arguments: [(90, true), (240, false), (50_000, false)])
+    func LIBRARY_40_1_refusesWhatIsNestedTooDeep(categories: Int, isRead: Bool) throws {
+        let text =
+            #"{"categories": "# + String(repeating: #"[{"name": "a", "categories": "#, count: categories) + "[]"
+            + String(repeating: "}]", count: categories) + "}"
+        try elsewhere.write(text, to: "旅行.json")
+
+        if isRead {
+            #expect(try read("旅行.json").tagList.categories.count == categories)
+        } else {
+            #expect(throws: LibraryError.unreadable(file: "旅行.json")) { try read("旅行.json") }
+        }
+    }
+
     @Test func LIBRARY_41_1_addsATemplateUnderANameThatIsFree() throws {
         var library = try folder.library(as: macBook)
         try library.save(try makeTagList(tags: ["待整理"]), at: at("08:00"))
@@ -77,6 +92,20 @@ import Testing
         #expect(saved.map { $0.categories } == [["地點"], [], []])
         #expect(saved.map { $0.tags } == [[], ["海邊"], ["山"]])
         #expect(folder.allFiles.filter { !$0.key.hasPrefix("_photocase/templates/") } == before)
+    }
+
+    /// Most disks take both names for the same file.
+    @Test func LIBRARY_41_1_replacesNoTemplateOfTheSameNameInAnotherCase() throws {
+        var library = try folder.library(as: macBook)
+        try library.save(try makeTagList(tags: ["海邊"]), at: at("08:00"))
+        try library.saveAsTemplate(named: "Travel")
+        let old = folder.data("_photocase/templates/Travel.json")
+
+        let name = try library.add(
+            Template(name: "travel", tagList: try makeTagList(tags: ["山"]), rules: defaultRules))
+
+        #expect(name == "travel 2" && folder.data("_photocase/templates/Travel.json") == old)
+        #expect(Set(try library.templateNames()) == ["Travel", "travel 2"])
     }
 
     @Test(arguments: [".旅行", "旅行/2026"])

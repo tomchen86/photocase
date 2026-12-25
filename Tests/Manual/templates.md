@@ -11,6 +11,8 @@ printf '%s' '{"tagList": {"categories": [{"name": "地點", "tags": ["京都"]}]
 printf 'not json' > <folder>/壞的.json
 ```
 
+In a simulator, copy all of it to On My iPhone, as step 4 of `Tests/Manual/browse.md` does with the libraries: the picker opens there.
+
 ## TEMPLATES-8.1 Files come and go in the ways of the system
 
 On a Mac, an iPhone, and an iPad:

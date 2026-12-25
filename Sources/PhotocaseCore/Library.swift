@@ -119,7 +119,7 @@ public struct Library: Sendable {
     ///
     /// The new path of a restricted category or tag is restricted beside the old one (LIBRARY-17.3, LIBRARY-24.1), and
     /// the records follow the tags (RECORDS-26.1, RECORDS-27.1), with `time` as the time of the change. `progress` is told
-    /// how many of the records are written.
+    /// how many of the records are written, while the files are held: it hands that on and returns at once.
     @discardableResult
     public mutating func save(
         _ tagList: TagList, at time: Date = Date(), progress: (@Sendable (RefreshProgress) -> Void)? = nil

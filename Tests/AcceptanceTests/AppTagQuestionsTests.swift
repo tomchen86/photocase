@@ -243,6 +243,51 @@ import Testing
         #expect(app.photos == ["a.png"])
     }
 
+    /// Nothing is asked about most new names, so the form says it.
+    @Test(arguments: ["重新命名", "移到…"], [true, false])
+    func TAGMANAGER_9_1_saysInTheFormThatPhotosThatAreNotShownChangeToo(line: String, hides: Bool) async throws {
+        try folder.images("a.png", "b.png")
+        try folder.makeLibrary(
+            tags: ["地點|京都", "私人"], restricted: ["私人"],
+            photos: ["a.png": ["地點|京都"], "b.png": ["地點|京都", "私人"]])
+        try await app.add(folder)
+        if hides { await app.perform(.hideRestricted) }
+
+        try await app.choose(line, on: "地點|京都")
+
+        let text = try #require(app.model.tagForm?.text)
+        #expect(text.contains(hides ? "1 張" : "2 張") && text.contains("沒有顯示的照片也會一起改") == hides)
+    }
+
+    @Test(arguments: ["重新命名", "移到…", ""])
+    func TAGMANAGER_4_1_mergesNothingIntoWhatIsHidden(line: String) async throws {
+        try folder.images("a.png")
+        try folder.makeLibrary(
+            tags: ["分級|普遍級", "分級|限制級", "作品|限制級"], restricted: ["分級|限制級"],
+            photos: ["a.png": ["分級|普遍級", "作品|限制級"]])
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+        let tagList = folder.data(tagListFile)
+
+        switch line {
+        case "":
+            app.model.drop("作品|限制級", on: "分級")
+            await app.model.finishWork()
+        case "移到…":
+            try await app.choose(line, on: "作品|限制級")
+            app.model.enterTag(category: "分級")
+        default:
+            try await app.choose(line, on: "分級|普遍級")
+            app.model.enterTag(name: "限制級")
+        }
+
+        #expect(app.model.question == nil && app.model.tagForm?.canSave != true)
+        let text = try #require(line.isEmpty ? app.model.notice?.text : app.model.tagForm?.problem)
+        #expect(text.contains("已經有「分級 › 限制級」了") && text.contains("隱藏私密照片"))
+        #expect(folder.data(tagListFile) == tagList)
+        #expect(try folder.tags(of: "a.png") == ["分級|普遍級", "作品|限制級"])
+    }
+
     @Test func TAGMANAGER_9_1_asksBeforeANameTurnsOutToBePrivate() async throws {
         try folder.images("a.png")
         try folder.makeLibrary(tags: ["分級|普遍級"], restricted: ["分級|限制級"])
@@ -344,6 +389,39 @@ import Testing
         await app.perform(.hideRestricted)
 
         #expect(app.model.notice?.text.contains("限制級") != true)
+    }
+
+    enum Open: CaseIterable, Sendable {
+        case namesake, category, addToAHidden, add, rename
+    }
+
+    /// Each of them can have the name of something private in it, or a number of private photos, also where it is about
+    /// something that stays in the lists.
+    @Test(arguments: Open.allCases)
+    func TAGMANAGER_10_1_dropsWhateverIsOpenOncePhotosAreHidden(open: Open) async throws {
+        try folder.images("a.png")
+        try folder.makeLibrary(
+            tags: ["私人|小明", "分級|限制級"], categories: ["人物"], restricted: ["私人", "分級|限制級"],
+            photos: ["a.png": ["私人|小明", "分級|限制級"]])
+        try await app.add(folder)
+        let tagList = folder.data(tagListFile)
+        switch open {
+        case .namesake:
+            try await app.add(.addTag, "小明", in: "人物")
+            #expect(try app.asked().contains("私人 › 小明"))
+        case .category: try await app.choose("刪除…", on: "分級")
+        case .addToAHidden: try await app.choose("新增標籤…", on: "私人")
+        case .add: try await app.choose("新增標籤…", on: "人物")
+        case .rename: try await app.choose("重新命名", on: "人物")
+        }
+        #expect(app.model.question != nil || app.model.tagForm != nil)
+
+        await app.perform(.hideRestricted)
+
+        #expect(app.model.question == nil && app.model.tagForm == nil && app.model.notice == nil)
+        app.model.answer(agree: true)
+        await app.model.finishWork()
+        #expect(folder.data(tagListFile) == tagList)
     }
 
     @Test func TAGMANAGER_10_1_keepsWhatIsTypedWhenARefreshEnds() async throws {

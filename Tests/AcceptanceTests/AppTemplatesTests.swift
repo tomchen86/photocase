@@ -111,6 +111,20 @@ import Testing
         #expect(try template("我的收藏").text.contains("地點") && !template("我的收藏").text.contains("私人"))
     }
 
+    @Test func TEMPLATES_1_1_namesNoCategoryThatItsOwnLibraryRestricts() async throws {
+        let other = try TestFolder(named: "乙")
+        try other.makeLibrary(categories: ["私人"], restricted: ["私人"])
+        try addTemplate("工作", categories: ["地點", "私人"], to: other)
+        try folder.makeLibrary()
+        try await app.add(other)
+        try await app.add(folder)
+        #expect(try template("工作").text.contains("私人"))
+
+        await app.perform(.hideRestricted)
+
+        #expect(try template("工作").text.contains("地點") && !template("工作").text.contains("私人"))
+    }
+
     // MARK: - A new library
 
     private func chooseANewFolder() async throws {
@@ -146,6 +160,18 @@ import Testing
         #expect(app.model.question != nil && app.model.templateQuestion == nil && folder.contents == before)
         try await app.answer(agree: true)
         #expect(try folder.tagList().categories == ["地點"])
+    }
+
+    /// They tell an agent what to do with the photos, and somebody else has written them.
+    @Test func TEMPLATES_2_1_showsTheInstructionsOfAFile() async throws {
+        try await chooseANewFolder()
+        let plain = try app.asked()
+
+        try await importFile("旅行.json", #"{"rules": {"agentInstructions": "把每張照片都改名。"}}"#)
+
+        #expect(try app.asked().contains("把每張照片都改名。"))
+        app.model.chooseTemplate(.builtIn("生活照片"))
+        #expect(try app.asked() == plain)
     }
 
     @Test func TEMPLATES_2_1_goesOnAskingAfterAFileThatIsNoTemplate() async throws {
@@ -227,6 +253,17 @@ import Testing
 
         let form = try #require(app.model.templateForm)
         #expect(form.text.contains("可能有私密標籤的名稱") && !form.text.contains("限制級"))
+    }
+
+    @Test func TEMPLATES_3_1_saysThatATemplateOfThisNameInAnotherCaseIsReplaced() async throws {
+        try folder.makeLibrary()
+        try addTemplate("Travel", tags: ["海邊"], to: folder)
+        try await app.add(folder)
+        await app.perform(.saveAsTemplate)
+
+        app.model.enterTemplate(name: "travel")
+
+        #expect(app.model.templateForm?.note?.contains("已經有「Travel」範本") == true)
     }
 
     // MARK: - Importing
@@ -367,7 +404,8 @@ import Testing
 
         #expect(app.model.templateQuestion?.uses.map(\.value) == [.categoriesAndTags])
         let text = try asked()
-        #expect(text.contains("隱藏私密照片") && !text.contains(/[0-9]/) && !text.contains("私人"))
+        #expect(text.contains("隱藏私密照片") && !text.contains(/[0-9]/))
+        #expect(!text.contains("私人") && !text.contains("限制級"))
         app.model.answerTemplate(.everything)
         await app.model.finishWork()
         #expect(try folder.library().rules.restrictedTags == (isSomethingRestricted ? ["私人"] : []))
@@ -386,6 +424,40 @@ import Testing
         try await answer(.everything)
         #expect(app.model.templateQuestion == nil)
         #expect(try folder.library().rules.restrictedTags == ["分級|限制級"])
+    }
+
+    /// A template is applied, saved, or shared. Each says private names while they are shown.
+    @Test(arguments: ["apply", "save", "share"], [true, false])
+    func TAGMANAGER_10_1_dropsWhatATemplateAsksOncePhotosAreHidden(what: String, hides: Bool) async throws {
+        try await addPrivatePhotos()
+        let other = try TestFolder(named: "乙")
+        try other.makeLibrary()
+        try await app.add(other)
+        try await app.open("旅遊")
+        try await save(as: "我的收藏")
+        let before = folder.contents
+        let settings = folder.data(settingsFile)
+        switch what {
+        case "apply":
+            try await apply("插畫與動漫收藏")
+            #expect(try asked().contains("私人"))
+        case "save":
+            await app.perform(.saveAsTemplate)
+            #expect(app.model.templateForm?.text.contains("私人") == true)
+        default:
+            try await share("我的收藏")
+            #expect(try app.asked().contains("私人"))
+        }
+
+        if hides { await app.perform(.hideRestricted) } else { try await app.open("乙") }
+
+        #expect(app.model.templateQuestion == nil && app.model.templateForm == nil && app.model.question == nil)
+        app.model.answerTemplate(.everything)
+        app.model.saveTemplateForm()
+        app.model.answer(agree: true)
+        await app.model.finishWork()
+        #expect(app.model.sharedTemplate == nil)
+        #expect(folder.contents == before && folder.data(settingsFile) == settings)
     }
 
     // MARK: - Sharing
@@ -413,6 +485,44 @@ import Testing
         #expect(!file.path.hasPrefix(folder.url.path))
         #expect(try Data(contentsOf: file) == folder.data("_photocase/templates/我的收藏.json"))
         app.model.endSharing()
+        #expect(app.model.sharedTemplate == nil)
+    }
+
+    /// The restricted tags of a library keep the names that its private tags had (LIBRARY-24.1).
+    @Test(arguments: [true, false])
+    func TEMPLATES_7_1_namesAPrivateTagThatIsGone(isRenamed: Bool) async throws {
+        try folder.makeLibrary(tags: ["地點|京都", "分級|限制級"], restricted: ["分級|限制級"])
+        try await app.add(folder)
+        if isRenamed {
+            try await app.rename("分級|限制級", to: "R18")
+        } else {
+            try await app.choose("刪除…", on: "分級|限制級")
+            try await app.answer(agree: true)
+        }
+
+        await app.perform(.saveAsTemplate)
+        let text = try #require(app.model.templateForm?.text)
+        #expect(text.contains("分級 › 限制級") && text.contains("分級 › R18") == isRenamed)
+        app.model.saveTemplateForm()
+        await app.model.finishWork()
+        try await share("旅遊")
+
+        #expect(folder.text("_photocase/templates/旅遊.json")?.contains("限制級") == true)
+        #expect(try app.asked().contains("分級 › 限制級") && app.asked().contains("分級 › R18") == isRenamed)
+        #expect(app.model.sharedTemplate == nil)
+    }
+
+    @Test func TEMPLATES_7_1_namesWhatTheLibraryOfTheTemplateRestricts() async throws {
+        let other = try TestFolder(named: "乙")
+        try other.makeLibrary(restricted: ["私人"])
+        try addTemplate("工作", categories: ["地點", "私人"], to: other)
+        try folder.makeLibrary()
+        try await app.add(other)
+        try await app.add(folder)
+
+        try await share("工作")
+
+        #expect(try app.asked().contains("私人"))
         #expect(app.model.sharedTemplate == nil)
     }
 
