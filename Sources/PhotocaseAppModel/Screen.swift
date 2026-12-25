@@ -244,7 +244,7 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case addLibrary, libraryMenu, settings
     case back, showAllPhotos, showUnfiled, showUntagged, showAllTags
     case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu
-    case addTag, addCategory
+    case addTag, addCategory, saveAsTemplate, importTemplate
 }
 
 public struct CommandState: Equatable, Sendable {

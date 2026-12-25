@@ -53,7 +53,7 @@ enum ChosenFolder: Sendable {
         }
     }
 
-    /// Makes the folder a library, once the person agreed (BROWSE-1.2).
+    /// Makes the folder a library, once the person agreed (BROWSE-1.3).
     @concurrent static func makeLibrary(_ access: Data, _ folderAccess: any FolderAccess) async throws {
         let url = try folderAccess.open(access)
         defer { folderAccess.close(url) }

@@ -36,6 +36,16 @@ public final class AppModel {
     public private(set) var question: Question?
     /// What a person enters for a category or a tag, or nil while they do not.
     public private(set) var tagForm: TagForm?
+    /// The templates to choose from, for the open library and for one that is to be made.
+    public private(set) var templates: [TemplateRow] = []
+    /// The template that a library is made from, while `question` asks whether to make one.
+    public private(set) var newLibraryTemplate: TemplateRow.ID?
+    /// What a person enters to save the library as a template, or nil while they do not.
+    public private(set) var templateForm: TemplateForm?
+    /// Whether and how to apply a template, while the app asks that.
+    public private(set) var templateQuestion: TemplateQuestion?
+    /// The file for the system's sharing, until `endSharing`.
+    public private(set) var sharedTemplate: URL?
     public private(set) var activity: Activity?
     public private(set) var notice: Notice?
     /// Whether a refresh is under way, which `activity` tells only once it takes long. The sign that the grid was pulled
@@ -136,7 +146,7 @@ public final class AppModel {
         case .refresh: return open != nil
         case .back: return places.count > 1
         case .showAllPhotos, .showUnfiled, .showUntagged, .showAllTags, .sortMenu: return shown != nil
-        case .addTag, .addCategory: return false
+        case .addTag, .addCategory, .saveAsTemplate, .importTemplate: return false
         case .includeSubfolders:
             if case .folder = places.last { return shown != nil }
             return false
@@ -209,7 +219,7 @@ public final class AppModel {
         switch command {
         // The view opens the menu, or the system's picker.
         case .addLibrary, .libraryMenu, .sortMenu: break
-        case .addTag, .addCategory: break
+        case .addTag, .addCategory, .saveAsTemplate, .importTemplate: break
         case .settings: open?.openSettings()
         case .back:
             path.removeLast()

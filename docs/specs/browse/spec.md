@@ -14,15 +14,15 @@ Texts on the screen are in Traditional Chinese, as they stand here in code marks
 
 ## Requirements
 
-### Requirement: BROWSE-1.2 A chosen folder becomes a library once the person agrees
+### Requirement: BROWSE-1.3 A chosen folder becomes a library once the person agrees
 
-WHEN a person chooses a folder, the app SHALL add it to its list of libraries, once, SHALL open it, and SHALL show its photos without any other tool having run, except that BROWSE-4.2 holds where the folder has only settings or only a tag list, and that where it has neither, it SHALL first ask, with the name of the folder, that a folder `_photocase` is made in it, that tags are written in files `_photocase.json` beside the photos, and that the photos stay as they are, and, where it holds a folder `_photocase` or, at any depth but in no package (RECORDS-44.1), a tag file, that it `可能是還沒同步完的照片庫`, SHALL write nothing and list nothing before the person agrees, and SHALL then create the library from the built-in template `生活照片` (LIBRARY-9.2), or, where it cannot, say so and list nothing.
+WHEN a person chooses a folder, the app SHALL add it to its list of libraries, once, SHALL open it, and SHALL show its photos without any other tool having run, except that BROWSE-4.2 holds where the folder has only settings or only a tag list, and that where it has neither, it SHALL first ask, with the name of the folder, that a folder `_photocase` is made in it, that tags are written in files `_photocase.json` beside the photos, and that the photos stay as they are, and, where it holds a folder `_photocase` or, at any depth but in no package (RECORDS-44.1), a tag file, that it `可能是還沒同步完的照片庫`, SHALL write nothing and list nothing before the person agrees, and SHALL then create the library (LIBRARY-9.2) from the template that the person has chosen there (TEMPLATES-2.1), or, where it cannot, say so and list nothing.
 
 #### Scenario: the first library
 
 - **WHEN** the app is started for the first time, and the folder `旅遊` with `a.png`, `京都/b.png`, and `筆記.txt` is chosen
 - **THEN** the app shows that it has no library, and asks with a text that names `旅遊`, `_photocase`, and `_photocase.json`, while the folder holds what it held
-- **AND** once the person agrees, the app shows `a.png` and `京都/b.png`, the library has the categories and the rules of `生活照片`, and the three files are as they were
+- **AND** once the person agrees, the app shows `a.png` and `京都/b.png`, the library has the categories and the rules of `生活照片`, which was chosen at first, and the three files are as they were
 
 #### Scenario: a library that has not arrived yet
 
@@ -601,7 +601,7 @@ WHEN a refresh ends, the app SHALL take over its photos and its rules only where
 
 ### Requirement: BROWSE-26.2 A problem leaves the photos and is told in words
 
-IF a refresh fails, THEN the app SHALL keep the photos and the rules that it has, SHALL, while restricted photos are hidden, hide until a refresh succeeds also what the library's files restrict by then, by their restricted tags and by the records of the photos, or all of them where BROWSE-29.2 says so, SHALL say what is wrong in words that name the file, or that it cannot find the library's photos where there is none any more (PHOTOLIST-36.1), not in those of a program, until a refresh ends without it, except that where another program held a file (`CocoaError.fileLocking`), it SHALL start the refresh again by itself after a second, twice at most, and say so only where the third one fails so too; and IF a refresh reports files that it cannot read (RECORDS-5.1), THEN the app SHALL name them, as far as BROWSE-28.2 lets it. Of several problems it SHALL tell first a library that could not be made or located (BROWSE-1.2, BROWSE-4.2), until a refresh ends, then a save that failed (BROWSE-32.1), then a refresh that failed, then files that cannot be read, and then photos whose records are not known (BROWSE-28.2).
+IF a refresh fails, THEN the app SHALL keep the photos and the rules that it has, SHALL, while restricted photos are hidden, hide until a refresh succeeds also what the library's files restrict by then, by their restricted tags and by the records of the photos, or all of them where BROWSE-29.2 says so, SHALL say what is wrong in words that name the file, or that it cannot find the library's photos where there is none any more (PHOTOLIST-36.1), not in those of a program, until a refresh ends without it, except that where another program held a file (`CocoaError.fileLocking`), it SHALL start the refresh again by itself after a second, twice at most, and say so only where the third one fails so too; and IF a refresh reports files that it cannot read (RECORDS-5.1), THEN the app SHALL name them, as far as BROWSE-28.2 lets it. Of several problems it SHALL tell first a library that could not be made or located (BROWSE-1.3, BROWSE-4.2), until a refresh ends, then a save that failed (BROWSE-32.1), then a refresh that failed, then files that cannot be read, and then photos whose records are not known (BROWSE-28.2).
 
 #### Scenario: settings that cannot be read
 
