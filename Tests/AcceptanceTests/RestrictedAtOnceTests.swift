@@ -200,11 +200,12 @@ import Testing
         tags: [TagPath], rating: Int = 0, in library: inout Library, _ comes: @escaping (TestFolder) throws -> Void
     ) async throws {
         nonisolated(unsafe) let (folder, comes) = (folder, comes)
-        let first = try await library.refresh { step in
+        var list = try await library.refresh { step in
             guard step.done == 1 else { return }
             do { try comes(folder) } catch { Issue.record(error) }
         }.list
-        for list in [first, try await library.refresh().list] {
+        for isNext in [false, true] {
+            if isNext { list = try await library.refresh().list }
             let item = try #require(list[photo.path])
             #expect(item.record == .values(RecordValues(tags: tags, rating: rating)))
             #expect(!PhotoFilter(hiddenTags: library.rules.restrictedTags).matches(item))
