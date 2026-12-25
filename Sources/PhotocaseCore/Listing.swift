@@ -13,7 +13,93 @@ extension Library {
         _ part: LibraryPart, restricted: RestrictedPhotos = .placesOnly, previews: Bool = true,
         places: (any PlaceNames)? = nil, cache: URL, patience: Duration = .seconds(60)
     ) async throws -> [ListedItem] {
-        []
+        try await list(
+            part, first: nil, restricted: restricted, previews: previews, places: places, cache: cache,
+            patience: patience
+        ).items
+    }
+
+    /// Lists as `list(_:restricted:previews:places:cache:patience:)` does, but only the first `count` items, and says how
+    /// many more there are.
+    public mutating func list(
+        _ part: LibraryPart, first count: Int?, restricted: RestrictedPhotos = .placesOnly, previews: Bool = true,
+        places: (any PlaceNames)? = nil, cache: URL, patience: Duration = .seconds(60)
+    ) async throws -> Listing {
+        var asked = Set<PhotoPath>()
+        while true {
+            let (report, records) = try await refreshed()
+            let found = try items(of: report.list, in: part)
+            let shown = found.prefix(count ?? found.count)
+            let filesOfPrivateRecords = records.filesOfPrivateRecords
+            let hidden = Set(
+                shown.filter { item in
+                    item.isHidden(by: rules.restrictedTags)
+                        || item.files.contains {
+                            filesOfPrivateRecords.contains(PhotoPath(folder: item.photo.folder, filename: $0))
+                        }
+                }.map(\.photo))
+            /// Those of which more is said than where they are.
+            let told = shown.filter { restricted == .everything || !hidden.contains($0.photo) }
+
+            if previews {
+                let missing = told.map(\.photo).filter { !isDownloaded($0) && asked.insert($0).inserted }
+                // A file that arrived can say that it is private, and what comes with it can be another photo.
+                if try await fetch(missing, patience: patience) { continue }
+            }
+            let downloaded = Set(shown.map(\.photo).filter(isDownloaded))
+            let pictures = previews ? try await makePreviews(of: told, in: cache) : [:]
+            let names = try await names(of: told, by: places, in: cache)
+            let details = Dictionary(
+                uniqueKeysWithValues: told.map { item in
+                    let preview = pictures[item.photo] ?? .notAskedFor
+                    return (item.photo, ListedDetails(item: item, placeName: names[item.photo], preview: preview))
+                })
+            let items = shown.map { item in
+                ListedItem(
+                    photo: item.photo, isRestricted: hidden.contains(item.photo),
+                    isDownloaded: downloaded.contains(item.photo), details: details[item.photo])
+            }
+            return Listing(items: items, more: found.count - shown.count)
+        }
+    }
+
+    /// The items of a part of the library, in the order of their paths. Throws where the library has nothing at a path.
+    func items(of list: PhotoList, in part: LibraryPart) throws -> [PhotoItem] {
+        func items(at path: String) throws -> [PhotoItem] {
+            if path.isEmpty { return list.items }
+            let found = list.items.filter { item in
+                item.photo.folder == path || item.photo.folder.hasPrefix(path + "/") || item.photo.path == path
+            }
+            guard try !found.isEmpty || PhotoPath.isFolder(path) && hasFolder(path) else {
+                throw LibraryPathError.nothingThere(path)
+            }
+            return found
+        }
+        let found =
+            switch part {
+            case .unfiled: list.unfiled
+            case .untagged(let folder): try items(at: folder).filter(\.isUntagged)
+            case .path(let path): try items(at: path)
+            }
+        return found.inOrder(of: \.photo.path)
+    }
+
+    private func isDownloaded(_ photo: PhotoPath) -> Bool { cloudDrive.isDownloaded(url(of: photo)) }
+
+    func url(of photo: PhotoPath) -> URL { folder.appendingPathComponent(photo.path, isDirectory: false) }
+
+    /// Asks the drive for files, and waits until each has arrived, or until none has for so long. Returns whether one has.
+    private func fetch(_ photos: [PhotoPath], patience: Duration) async throws -> Bool {
+        var waiting = photos.filter { (try? cloudDrive.download(url(of: $0))) != nil }
+        var hasArrived = false
+        var last = ContinuousClock.now
+        while true {
+            let left = waiting.filter { !isDownloaded($0) }
+            if left.count < waiting.count { (hasArrived, last) = (true, .now) }
+            waiting = left
+            guard !waiting.isEmpty, last.duration(to: .now) < patience else { return hasArrived }
+            try await Task.sleep(for: min(patience / 10, .milliseconds(250)))
+        }
     }
 }
 
@@ -32,6 +118,18 @@ public enum RestrictedPhotos: Equatable, Sendable {
     case placesOnly
     /// As much as of any other photo. Only the user can say so.
     case everything
+}
+
+/// The start of a part of a library, or all of it.
+public struct Listing: Equatable, Sendable {
+    public var items: [ListedItem]
+    /// How many more items the part has.
+    public var more: Int
+
+    public init(items: [ListedItem] = [], more: Int = 0) {
+        self.items = items
+        self.more = more
+    }
 }
 
 /// An item of a library as an agent is shown it.

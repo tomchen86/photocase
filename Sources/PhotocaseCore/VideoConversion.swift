@@ -4,12 +4,46 @@ import Foundation
 
 extension Library {
     /// Refreshes the library and says of each video in a folder, at any depth, whether the app plays it. `folder` is a
-    /// path from the library's folder, empty for the whole library. Without a converter, the core cannot look into
-    /// files of a format that the system does not open.
+    /// path from the library's folder, empty for the whole library, or that of one video. Without a converter, the core
+    /// cannot look into files of a format that the system does not open.
     public mutating func checkVideos(in folder: String = "", with converter: (any VideoConverter)?) async throws
         -> [CheckedVideo]
     {
-        []
+        let list = try await refresh().list
+        var videos: [CheckedVideo] = []
+        for item in try items(of: list, in: .path(folder)) where item.kind == .video {
+            let finding: CheckedVideo.Finding
+            do {
+                finding = try await self.finding(item.playback, of: item.photo, with: converter)
+            } catch is CannotReadNow {
+                finding = .notDownloaded
+            }
+            videos.append(CheckedVideo(video: item.photo, finding: finding))
+        }
+        return videos
+    }
+
+    private func file(of video: PhotoPath) -> OpenableFile { OpenableFile(url: url(of: video), cloudDrive: cloudDrive) }
+
+    /// What the app does with a video, once it is known whether the system plays it.
+    private func finding(_ playback: Playback?, of video: PhotoPath, with converter: (any VideoConverter)?)
+        async throws
+        -> CheckedVideo.Finding
+    {
+        // The app has a player of its own for this format (Purpose of `docs/specs/organize/spec.md`).
+        if PhotoFormat(filename: video.filename)?.name == "webm" { return .plays }
+        let file = file(of: video)
+        switch playback {
+        case .plays: return .plays
+        case .damaged: return .damaged
+        case nil: return .notDownloaded
+        case .unsupportedCodec: return .needs(VideoConversion(try await VideoFile.codecs(of: file)))
+        case .unsupportedFormat:
+            try file.checkIsDownloaded()
+            guard let converter else { return .needsConverter }
+            guard let codecs = try? await converter.codecs(of: file.url) else { return .damaged }
+            return .needs(VideoConversion(codecs))
+        }
     }
 
     /// Makes a copy of a video that the app plays, beside the original and with the values of its record, and returns
@@ -19,7 +53,105 @@ extension Library {
     public mutating func convert(
         _ video: PhotoPath, newPicture: Bool = false, with converter: (any VideoConverter)?, at time: Date = Date()
     ) async throws -> PhotoPath {
-        video
+        guard device != nil else { throw RecordsError.noDevice }
+        try bringUpToDate()
+        guard let format = PhotoFormat(filename: video.filename), format.family == .video,
+            try PhotoFolders(in: self).files[video.folder]?[video.filename] != nil
+        else { throw ConversionError.notAVideo(video) }
+        let values = try record(of: video)?.values
+        let original = file(of: video)
+
+        let conversion: VideoConversion
+        do {
+            let playback = try await VideoFile.playback(of: original, as: format)
+            switch try await finding(playback, of: video, with: converter) {
+            case .plays: throw ConversionError.plays(video)
+            case .damaged: throw ConversionError.damaged(video)
+            case .notDownloaded: throw ConversionError.notDownloaded(video)
+            case .needsConverter: throw ConversionError.noConverter
+            case .needs(.picture) where !newPicture: throw ConversionError.needsNewPicture(video)
+            case .needs(let needed): conversion = needed
+            }
+        } catch is CannotReadNow {
+            throw ConversionError.notDownloaded(video)
+        }
+        guard let converter else { throw ConversionError.noConverter }
+
+        let ending = format.ending == "mp4" ? "mov" : "mp4"
+        let new = PhotoPath(folder: video.folder, filename: "\(video.stem).\(ending)")
+        try checkIsFree(new)
+        // A drive would send a file that is not whole yet to every device.
+        let work = FileManager.default.temporaryDirectory
+            .appendingPathComponent("photocase-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: work) }
+        let copy = work.appendingPathComponent(new.filename, isDirectory: false)
+        do {
+            try await converter.convert(original.url, to: copy, making: conversion)
+        } catch {
+            try Task.checkCancellation()
+            throw ConversionError.failed(video)
+        }
+        guard let format = PhotoFormat(filename: new.filename),
+            case .plays? = try? await VideoFile.playback(
+                of: OpenableFile(url: copy, cloudDrive: SystemCloudDrive()), as: format)
+        else { throw ConversionError.stillDoesNotPlay(video) }
+
+        try add(copy, as: new, modifiedAsAt: original.url, of: video)
+        do {
+            if let values { try change([new], at: time) { $1 = values } }
+        } catch {
+            try? FileManager.default.removeItem(at: url(of: new))
+            throw error
+        }
+        return new
+    }
+
+    /// Throws where something has a name already, also in other letters (Purpose of `docs/specs/organize/spec.md`).
+    private func checkIsFree(_ place: PhotoPath) throws {
+        let folder = folder.appendingPathComponent(place.folder, isDirectory: true)
+        let key = FileName.key(place.filename)
+        if let taken = try FileManager.default.contentsOfDirectory(atPath: folder.path).first(where: {
+            FileName.key($0) == key
+        }) {
+            throw ConversionError.nameTaken(PhotoPath(folder: place.folder, filename: taken))
+        }
+    }
+
+    /// Puts a file into the library, whole from the first moment, and replaces none.
+    private func add(_ file: URL, as place: PhotoPath, modifiedAsAt original: URL, of video: PhotoPath) throws {
+        let manager = FileManager.default
+        let hidden = url(of: PhotoPath(folder: place.folder, filename: ".photocase-\(UUID().uuidString)"))
+        defer { try? manager.removeItem(at: hidden) }
+        do {
+            try manager.copyItem(at: file, to: hidden)
+            let modified = try manager.attributesOfItem(atPath: original.path)[.modificationDate]
+            try manager.setAttributes([.modificationDate: modified ?? Date()], ofItemAtPath: hidden.path)
+        } catch {
+            throw ConversionError.failed(video)
+        }
+        try checkIsFree(place)
+        // A volume that cannot rename a file without replacing another one has only the look just before.
+        let new = url(of: place).path
+        guard renamex_np(hidden.path, new, UInt32(RENAME_EXCL)) != 0 else { return }
+        switch errno {
+        case EEXIST:
+            try checkIsFree(place)
+            throw ConversionError.nameTaken(place)
+        case ENOTSUP where rename(hidden.path, new) == 0: return
+        default: throw ConversionError.failed(video)
+        }
+    }
+}
+
+extension VideoConversion {
+    /// The table of ORGANIZE-23.1.
+    fileprivate init(_ codecs: VideoCodecs) {
+        let keepsPicture =
+            codecs.picture == "hevc"
+            || codecs.picture == "h264" && ["yuv420p", "yuvj420p"].contains(codecs.pixelFormat)
+        let keepsSound = codecs.sound.map(["aac", "ac3", "eac3", "alac", "mp3"].contains) ?? true
+        self = keepsPicture ? keepsSound ? .container : .sound : .picture
     }
 }
 
