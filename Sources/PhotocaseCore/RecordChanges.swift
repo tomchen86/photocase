@@ -34,17 +34,20 @@ extension Library {
     /// restricted where the undone change, or a later one, had replaced it by a restricted one (LIBRARY-25.1).
     @discardableResult
     public mutating func undo(_ id: String, at time: Date = Date()) throws -> UndoReport {
-        // An undo is itself a new change: the line that it undoes stays as it is.
-        guard device != nil else { throw RecordsError.noDevice }
-        return try whereItIsThere { try undoLogged(id, at: time) }
+        try undo(id, at: time, onStep: nil)
     }
 
-    private mutating func undoLogged(_ id: String, at time: Date) throws -> UndoReport {
+    mutating func undoLogged(
+        _ id: String, at time: Date, restricted: RestrictedPhotos, onStep: @escaping (OrganizingStep) -> Void
+    ) throws -> UndoReport {
         let logs = try DeviceLogs(in: self)
         guard let line = logs.lines.firstIndex(where: { $0.id == id }) else {
             throw RecordsError.noLoggedChange(id: id)
         }
         let original = logs.lines[line]
+        guard original.moves.isEmpty else {
+            return try undoMoves(of: id, at: time, restricted: restricted, onStep: onStep)
+        }
         var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
         try records.folders.checkTagFiles(of: original.records.map(\.photo))
 
@@ -74,34 +77,31 @@ extension Library {
             changes.add(own, ofPhotoAt: entry.photo)
         }
         records.complete(&changes)
-        let undo = try holding(Self.settingsFile) {
-            let restricted = try restrict(
-                entries.flatMap(\.after.tags).distinct, givenBackSince: original, logs, at: time)
-            let undo = try log(
-                entries, tagChanges: tagChanges.distinct, restrictions: restricted?.change, undoing: id, at: time)
-            if let settings = restricted?.settings { try write(settings) }
-            return undo
-        }
-        try records.write(changes, in: self)
+        let undo = try logUndo(
+            of: original, logs, entries, tagChanges: tagChanges.distinct, at: time, restricted: restricted,
+            onStep: onStep)
+        try records.write(changes, in: self) { onStep(.writeTagFile(in: $0)) }
         return UndoReport(undo: undo, left: left)
     }
 
-    /// Restricts each of the tags that records have after an undo and in whose place the undone change, or a later one,
-    /// had put a restricted one (LIBRARY-25.1). Returns nil where that is none of them. Only a tag that was replaced
-    /// needs the settings.
-    private func restrict(_ tags: [TagPath], givenBackSince undone: LoggedChange, _ logs: DeviceLogs, at time: Date)
-        throws -> (change: LoggedRestrictedTags, settings: Settings)?
+    /// The tags to restrict of those that records have after an undo: each in whose place the undone change, or a later one,
+    /// had put a restricted one (LIBRARY-25.1). Nil where that is none of them. Only a tag that was replaced needs the
+    /// settings.
+    func restrictedTags(
+        givenBackBy entries: [LoggedRecord], since undone: LoggedChange, _ logs: DeviceLogs, at time: Date
+    )
+        throws -> LoggedRestrictedTags?
     {
         let names = TagNames(logs)
-        let replaced = tags.map { ($0, by: names.replacements(of: $0, since: undone.time)) }.filter { !$0.by.isEmpty }
+        let replaced = entries.flatMap(\.after.tags).distinct.map {
+            ($0, by: names.replacements(of: $0, since: undone.time))
+        }.filter { !$0.by.isEmpty }
         guard !replaced.isEmpty else { return nil }
         let logs = try logs.current(in: self)
-        var settings = try Settings(in: self)
+        let settings = try Settings(in: self)
         let restricted = restrictedTags(in: settings, logs)
         let added = replaced.filter { $0.by.contains(where: restricted.covers) }.map(\.0)
         guard !added.isEmpty else { return nil }
-        let changed = settings.nextChange(after: logs, at: time)
-        settings.restrict(settings.restrictedTags + added.without(settings.restrictedTags), changed: changed)
-        return (LoggedRestrictedTags(changed: changed, added: added, removed: []), settings)
+        return LoggedRestrictedTags(changed: settings.nextChange(after: logs, at: time), added: added, removed: [])
     }
 }

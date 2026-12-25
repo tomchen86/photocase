@@ -28,6 +28,13 @@ public struct PhotoPath: Hashable, Sendable {
     public var path: String {
         folder.isEmpty ? filename : folder + "/" + filename
     }
+
+    /// The filename up to its last dot, which the files of one item share.
+    var stem: String { Self.stem(of: filename) }
+
+    static func stem(of filename: String) -> String {
+        String(filename[..<(filename.lastIndex(of: ".") ?? filename.endIndex)])
+    }
 }
 
 extension PhotoPath: ExpressibleByStringLiteral {
@@ -103,6 +110,27 @@ public struct LoggedChange: Equatable, Sendable {
     /// The tags that a save of the tag list, or its undo, put in the place of others in the records.
     var tagChanges: [LoggedTagChange] = []
 
+    /// How many items the change moves, and how many records it gives other values. `left` are the items that a report says
+    /// were left, as it names them: they do not count.
+    public func counts(without left: [PhotoPath] = []) -> (moved: Int, changed: Int) {
+        let mainFiles = movesOfItems.map { moves[$0[0]] }
+        let leftThere = mainFiles.filter { left.contains($0.from) }
+        // An entry names a photo that moves by its new place.
+        let still = Set(left).subtracting(leftThere.map(\.from)).union(leftThere.map(\.to))
+        return (mainFiles.count - leftThere.count, records.count { !still.contains($0.photo) })
+    }
+
+    /// Which of the moves are those of each item, by their numbers.
+    var movesOfItems: [[Int]] {
+        moves.indices.reduce(into: []) { items, move in
+            if move > 0, moves[move].isOfTheItem(of: moves[move - 1]) {
+                items[items.count - 1].append(move)
+            } else {
+                items.append([move])
+            }
+        }
+    }
+
     public init(
         id: String,
         device: Device,
@@ -158,6 +186,20 @@ public struct LoggedMove: Equatable, Sendable {
 
     /// The file's record from before the run, under its old name, or nil where it had none.
     public var record: Record? { stored?.record }
+
+    /// The size and the time that it states of the file, where it states both.
+    var stamp: FileStamp? {
+        guard let size, let modified else { return nil }
+        return FileStamp(size: size, modified: modified.wholeSecond)
+    }
+
+    /// Whether this file belongs to the item of the one that its line moves just before it. Such files differ only in what
+    /// comes after the last dot of their names, but a photo that shares its name with another one is an item of its own.
+    func isOfTheItem(of previous: LoggedMove) -> Bool {
+        from.folder == previous.from.folder && from.stem == previous.from.stem
+            && to.folder == previous.to.folder && to.stem == previous.to.stem
+            && PhotoFormat(filename: from.filename)?.family != .photo
+    }
 
     public init(from: PhotoPath, to: PhotoPath, size: Int?, modified: Date?, record: Record? = nil) {
         self.init(
@@ -235,9 +277,10 @@ public struct TagListSaveReport: Equatable, Sendable {
 
 /// What an undo did.
 public struct UndoReport: Equatable, Sendable {
-    /// The undo as the device's log now holds it, or nil when no record was put back.
+    /// The undo as the device's log now holds it, or nil when nothing was put back.
     public var undo: LoggedChange?
-    /// The photos whose records were left as they are: they changed again, or the photo is no longer there.
+    /// The photos that were left as they are: they or their records changed again, they are no longer there, or, where a
+    /// run had moved them, they cannot go back.
     public var left: [PhotoPath]
 
     public init(undo: LoggedChange? = nil, left: [PhotoPath] = []) {

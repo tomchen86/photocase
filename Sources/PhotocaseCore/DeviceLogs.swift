@@ -86,6 +86,9 @@ struct DeviceLogs {
         return try now == sizes ? self : DeviceLogs(in: library)
     }
 
+    /// What runs and their undos moved, in the order of the changes. It may not have come to every move.
+    var moves: [LoggedMove] { lines.inOrderOfChanges.flatMap { lines[$0].moves } }
+
     /// Only the lines that came to them since `before` was read.
     func since(_ before: DeviceLogs) -> DeviceLogs {
         var result = self
@@ -153,34 +156,52 @@ extension Library {
         try DeviceLogs(in: self).lines.sorted { $0.time < $1.time }
     }
 
-    /// The single point at which a user operation is committed. If a subsequent write fails, the next
-    /// replay can finish the operation. The log day belongs to the clock, not a record's adjusted time.
+    /// Logs a change to this library. Returns nil where there is nothing to log.
     @discardableResult
     func log(
-        _ records: [LoggedRecord], tagChanges: [LoggedTagChange] = [], restrictions: LoggedRestrictedTags? = nil,
-        undoing: String? = nil, at time: Date
+        _ records: [LoggedRecord], moves: [LoggedMove] = [], tagChanges: [LoggedTagChange] = [],
+        restrictions: LoggedRestrictedTags? = nil, undoing: String? = nil, at time: Date
     ) throws -> LoggedChange? {
-        guard !records.isEmpty || restrictions != nil else { return nil }
+        let line = try line(
+            records, moves: moves, tagChanges: tagChanges, restrictions: restrictions, undoing: undoing, at: time)
+        if let line { try append(line) }
+        return line
+    }
+
+    /// A line for this device's log that is in no log yet. Nil where there is nothing to log.
+    func line(
+        _ records: [LoggedRecord], moves: [LoggedMove] = [], tagChanges: [LoggedTagChange] = [],
+        restrictions: LoggedRestrictedTags? = nil, undoing: String? = nil, at time: Date
+    ) throws -> LoggedChange? {
+        guard !records.isEmpty || !moves.isEmpty || restrictions != nil else { return nil }
         guard let device else { throw RecordsError.noDevice }
         var change = LoggedChange(
             id: UUID().uuidString.lowercased(), device: device, time: time.atMillisecond, undoes: undoing,
             records: records, restrictedTags: restrictions)
+        change.moves = moves
         change.tagChanges = tagChanges
+        return change
+    }
+
+    /// The single point at which a user operation is committed. If a subsequent write fails, the next
+    /// replay can finish the operation. The log day belongs to the clock, not a record's adjusted time.
+    func append(_ change: LoggedChange) throws {
         let day = change.time.timestamp.prefix(10)
-        let path = "\(DeviceLogs.directory)/\(device.id)/\(day).jsonl"
+        let path = "\(DeviceLogs.directory)/\(change.device.id)/\(day).jsonl"
         try write(to: path) { url in
             let line = Data(change.json.line.utf8)
-            guard FileManager.default.fileExists(atPath: url.path) else {
-                try line.write(to: url, options: .withoutOverwriting)
-                return
-            }
-            // Do not open a log that is also a hard link to another file, possibly a photo.
-            var info = stat()
-            guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else {
-                throw LibraryError.unreadable(file: path)
+            if !FileManager.default.fileExists(atPath: url.path) {
+                try Data().write(to: url, options: .withoutOverwriting)
             }
             let handle = try FileHandle(forUpdating: url)
             defer { try? handle.close() }
+            // Do not write to a log that is also a link to another file, possibly a photo. What was opened is asked: the
+            // path can have become such a link just before.
+            var (opened, listed) = (stat(), stat())
+            guard fstat(handle.fileDescriptor, &opened) == 0, lstat(url.path, &listed) == 0,
+                opened.st_mode & S_IFMT == S_IFREG, opened.st_nlink == 1,
+                opened.st_dev == listed.st_dev, opened.st_ino == listed.st_ino
+            else { throw LibraryError.unreadable(file: path) }
             let end = try handle.seekToEnd()
             if end > 0 {
                 try handle.seek(toOffset: end - 1)
@@ -191,8 +212,9 @@ extension Library {
             }
             try handle.write(contentsOf: line)
             try handle.synchronize()
+            // Where the power goes while a run moves photos, the line has to be there and not only in the disk's memory.
+            if !change.moves.isEmpty { _ = fcntl(handle.fileDescriptor, F_FULLFSYNC) }
         }
-        return change
     }
 }
 
@@ -208,7 +230,7 @@ extension LoggedChange {
         records = try entries.map { try LoggedRecord(json: $0.objectValue()) }
         restrictedTags = try json["restrictedTags"].map { try LoggedRestrictedTags(json: $0.objectValue()) }
         tagChanges = try json.objects("tagChanges").map(LoggedTagChange.init)
-        moves = try json.objects("moves").compactMap(LoggedMove.init)
+        moves = try json.objects("moves").map(LoggedMove.init)
     }
 
     fileprivate var json: JSONValue {
@@ -217,6 +239,7 @@ extension LoggedChange {
             ("records", .array(records.map(\.json))),
         ])
         line["undoes"] = undoes.map(JSONValue.string)
+        if !moves.isEmpty { line["moves"] = .array(moves.map(\.json)) }
         line["restrictedTags"] = restrictedTags?.json
         if !tagChanges.isEmpty { line["tagChanges"] = .array(tagChanges.map(\.json)) }
         return .object(line)
@@ -235,16 +258,26 @@ extension LoggedTagChange {
 }
 
 extension LoggedMove {
-    /// Nil for an `.xmp` file, which a run moves with its photo and which is no photo itself.
-    fileprivate init?(json: JSONObject) throws {
-        let names = try ["filename", "toFilename"].map { try json.required($0).stringValue() }
-        guard !names.contains(where: PhotoPath.isSidecar) else { return nil }
-        from = try json.place("folder", "filename")
-        to = try json.place("toFolder", "toFilename")
+    fileprivate init(json: JSONObject) throws {
+        // A run moves an `.xmp` file with its photo too, though it is no photo itself.
+        from = try json.place("folder", "filename", PhotoPath.canBeMoved)
+        to = try json.place("toFolder", "toFilename", PhotoPath.canBeMoved)
         size = try json["size"]?.integer()
         modified = try json["modified"]?.wholeSecond()
         stated = try StatedIdentifier(json: json)
         stored = try json["record"].map { try StoredRecord(json: $0.objectValue()) }
+    }
+
+    fileprivate var json: JSONValue {
+        var move = JSONObject([("folder", .string(from.folder)), ("filename", .string(from.filename))])
+        move["size"] = size.map { .number(String($0)) }
+        move["modified"] = modified.map { .string($0.timestamp) }
+        move["photo"] = stated.photo.map(JSONValue.string)
+        move["copies"] = stated.copies.map { .number(String($0)) }
+        move["toFolder"] = .string(to.folder)
+        move["toFilename"] = .string(to.filename)
+        move["record"] = stored?.json
+        return .object(move)
     }
 }
 
@@ -256,9 +289,11 @@ extension JSONObject {
         return try values.map { try $0.objectValue() }
     }
 
-    fileprivate func place(_ folder: String, _ filename: String) throws -> PhotoPath {
+    fileprivate func place(
+        _ folder: String, _ filename: String, _ isFilename: (String) -> Bool = PhotoPath.isFilename
+    ) throws -> PhotoPath {
         let photo = try PhotoPath(folder: required(folder).stringValue(), filename: required(filename).stringValue())
-        guard photo.isValid else { throw UnexpectedContent() }
+        guard PhotoPath.isFolder(photo.folder), isFilename(photo.filename) else { throw UnexpectedContent() }
         return photo
     }
 }

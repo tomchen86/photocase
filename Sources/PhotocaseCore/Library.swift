@@ -14,6 +14,8 @@ public struct Library: Sendable {
     var cloudDrive: any CloudDrive = SystemCloudDrive()
     let changesMade = ChangesMade()
     let filesHad = FilesHad()
+    /// Has what this library value would write, where it writes nothing.
+    var draft: Draft?
 
     /// The name of the folder with a library's own files.
     static let ownFolder = "_photocase"

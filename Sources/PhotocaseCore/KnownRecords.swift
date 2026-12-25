@@ -5,8 +5,23 @@ struct RecordsNow {
     /// Those that the update reports (RECORDS-25.4).
     var reported: [RecordWithoutFile]
     var restricted: [TagPath]
+    /// What runs and their undos moved, in the order of the changes.
+    var moves: [LoggedMove] = []
 
-    subscript(place: PhotoPath) -> StoredRecord? { tags[place.folder]?[place.filename] }
+    /// One that only has the first name of its photo is none (RECORDS-40.1).
+    subscript(place: PhotoPath) -> StoredRecord? {
+        tags[place.folder]?[place.filename].flatMap { $0.isOnlyAName ? nil : $0 }
+    }
+
+    /// The files that "could be that of a record that waits for its file and has a restricted tag (RECORDS-25.4)" (Purpose of
+    /// `docs/specs/organize/spec.md`).
+    var filesOfPrivateRecords: Set<PhotoPath> {
+        let restricted = TagSet(restricted)
+        let waiting = reported.filter { report in
+            self[report.record]?.record.values.tags.contains(where: restricted.covers) == true
+        }
+        return Set(waiting.flatMap(\.couldTake))
+    }
 }
 
 /// What has become of the records that the core knows, once a refresh has brought the library up to date. Each is "the
@@ -17,7 +32,7 @@ struct KnownRecords {
     /// The records that are lost, or that wait for a person, as the photo list keeps them.
     private(set) var away: [StoredPhotoList.Away] = []
     /// The files that can be the photo of a lost record, and the main files of the items that have or had such a file
-    /// beside them: the record of an item with one of these as its main file is not known (PHOTOLIST-37.1).
+    /// beside them: the record of an item with one of these as its main file is not known (PHOTOLIST-37.2).
     private(set) var filesWithout: Set<PhotoPath> = []
     /// Files of folders that list nothing for now whose records are found nowhere else. The list keeps these with the files,
     /// also where a file like one of them appeared at another path: its record says that it is another photo.
@@ -102,6 +117,9 @@ struct KnownRecords {
     private var others: [FileStamp: [PhotoPath]] = [:]
     /// The item of each file.
     private var items: [PhotoPath: MainFile] = [:]
+    /// The logged moves by the paths where they begin, and by the identifiers of their photos, in the order of the changes.
+    private var movesFrom: [PhotoPath: [Int]] = [:]
+    private var movesOf: [String: [Int]] = [:]
     /// The places whose record is taken for a known one that states another identifier. One record is not two.
     private var taken: Set<PhotoPath> = []
 
@@ -129,7 +147,7 @@ struct KnownRecords {
             stated[known.photo.place, default: []].append((known.photo, nil))
         }
         for (folder, tags) in now.tags.inOrder(of: \.key) {
-            for (name, record) in tags.records {
+            for (name, record) in tags.records where !record.isOnlyAName {
                 let place = PhotoPath(folder: folder, filename: name)
                 guard files[place] == nil || reported[place] != nil else { continue }
                 let photo = record.stated.photo.flatMap(PhotoIdentifier.init)
@@ -139,6 +157,10 @@ struct KnownRecords {
                 else { continue }
                 unheardOf[stamp, default: []].append(place)
             }
+        }
+        for (index, move) in now.moves.enumerated() {
+            movesFrom[move.from, default: []].append(index)
+            if let photo = move.stated.photo { movesOf[photo, default: []].append(index) }
         }
         for item in items {
             for name in item.files { self.items[PhotoPath(folder: item.photo.folder, filename: name)] = item }
@@ -388,7 +410,8 @@ struct KnownRecords {
     /// unless that one's record states the identifier of another photo that the list had. Unless the core finds the record
     /// for such a one, the file that is at its path now is the same photo too, changed. Where the file is gone, the same
     /// photo is also one that appeared at another path together with a file of its item that has this size and time and is
-    /// no photo or video by its name".
+    /// no photo or video by its name". "Changed or not, it is also the one that runs and undos have moved from its path
+    /// since, as the logs say".
     private func candidates(for group: Group) -> Candidates {
         var (here, looks) = (Set<PhotoPath>(), Set<Look>())
         for photo in group.photos {
@@ -399,6 +422,7 @@ struct KnownRecords {
         let photos = group.state == .isAtItsFile ? [] : Set(group.photos)
         let gone = group.gone.union(looks.filter(\.isGone).map(\.stamp))
         let direct = here.union(gone.union(looks.map(\.stamp)).flatMap { files(like: $0, in: appeared) })
+            .union(group.photos.flatMap(files(movedFrom:)))
         let edited = gone.flatMap { files(like: $0, in: others) }.flatMap(photos(beside:))
         var result = Candidates(files: direct.union(edited), gone: gone)
         for file in result.files.subtracting(here).inOrder(of: \.path) + here.inOrder(of: \.path) {
@@ -430,6 +454,26 @@ struct KnownRecords {
     private func files(like stamp: FileStamp, in files: [FileStamp: [PhotoPath]]) -> [PhotoPath] {
         (stamp.modified - FileStamp.sameTime...stamp.modified + FileStamp.sameTime).flatMap {
             files[FileStamp(size: stamp.size, modified: $0)] ?? []
+        }
+    }
+
+    /// The photos that runs and undos have moved from a path since the last list: at any place that these moves name, since
+    /// one of them may not have been made, or else wherever somebody took them from there.
+    private func files(movedFrom place: PhotoPath) -> [PhotoPath] {
+        guard let last = lastFiles[place]?.stamp, look(of: place) != nil else { return [] }
+        return (movesFrom[place] ?? []).flatMap { first -> [PhotoPath] in
+            let photo = now.moves[first].stated.photo
+            guard let stamp = now.moves[first].stamp else { return [] }
+            let places = (photo.flatMap { movesOf[$0] } ?? [first]).filter { $0 >= first }.map { now.moves[$0].to }
+            // The last list knew the photo of an earlier move as another one, with a path of its own.
+            let known = (photo.flatMap(PhotoIdentifier.init).map(filesOfLast) ?? []).compactMap(\.self)
+            let isAnother =
+                !stamp.isSame(as: last)
+                && (known.contains { $0 != place }
+                    || places.contains { $0 != place && lastFiles[$0]?.stamp.isSame(as: stamp) == true })
+            guard !isAnother else { return [] }
+            let found = places.filter(hasAppeared)
+            return found.isEmpty ? files(like: stamp, in: appeared) : found
         }
     }
 

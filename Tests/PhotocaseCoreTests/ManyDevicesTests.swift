@@ -409,8 +409,12 @@ private struct LibraryOfDevices {
             folders[name] = PhotoFolder(path: name, tags: tags ?? TagFile())
         }
         for file in listed(on: device) { folders[file.place.folder]?.photos[file.place.filename] = file.stamp }
-        let lines = zip(self.lines, here.lines).flatMap { lines, count in lines.prefix(count) }
-        return UpToDateRecords(PhotoFolders(folders: folders, files: [:], unreadable: []), lines)
+        return UpToDateRecords(PhotoFolders(folders: folders, files: [:], unreadable: []), lines(on: device))
+    }
+
+    /// What a device has of the logs.
+    private func lines(on device: Int) -> [LoggedChange] {
+        zip(lines, devices[device].lines).flatMap { lines, count in lines.prefix(count) }
     }
 
     /// What was written about a photo that a device does not have, because it was deleted or the drive has yet to bring
@@ -449,7 +453,7 @@ private struct LibraryOfDevices {
             devices[device].photos.map { ($0.value.place, truth[$0.key].carried) }, uniquingKeysWith: { one, _ in one })
         for place in records.placesWithoutRecord(after: changes) {
             guard let tag = carried[place].flatMap(\.self) else { continue }
-            records.firstRecord(RecordValues(tags: [tag]), at: place).map { changes.add([$0]) }
+            records.firstRecord(RecordValues(tags: [tag]), at: place, after: changes).map { changes.add([$0]) }
         }
         // RECORDS-43.1
         let isWithheld = writing && devices[device].changesMade.hasTwice(changes, in: records.folders)
@@ -457,6 +461,7 @@ private struct LibraryOfDevices {
         records.folders.withhold(changes)
         self.records.tags = records.folders.folders.mapValues(\.tags)
         self.records.reported = reported
+        self.records.moves = lines(on: device).inOrderOfChanges.flatMap { lines(on: device)[$0].moves }
         hasWithheld = isWithheld
         return isWithheld ? [] : changes.at.values.inOrder(of: \.place.path)
     }

@@ -23,6 +23,16 @@ public struct SystemCloudDrive: CloudDrive {
         }
     }
 
+    public func download(_ file: URL) throws {
+        // To read a file in turn with others is what makes any drive fetch it, not only iCloud Drive. Nobody waits here.
+        NSFileCoordinator().coordinate(with: [.readingIntent(with: file, options: .withoutChanges)], queue: Self.queue)
+        {
+            _ in
+        }
+    }
+
+    private static let queue = OperationQueue()
+
     public func otherVersions(of file: URL) throws -> [FileVersion] {
         let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: file) ?? []
         return try conflicts.map { version in
@@ -130,6 +140,10 @@ private func isThere(_ url: URL) -> Bool? {
 // MARK: - A library whose own files are gone (LIBRARY-35.1)
 
 extension Library {
+    /// The settings and the tag list, as far as the folder had none when it was opened. A drive can bring a library's own
+    /// files after its photos, and what these files restrict is not known until then.
+    public var missingFiles: [String] { FilesHad.all.filter { !filesHad.has($0) } }
+
     /// Throws where the library's folder is gone, or settings or a tag list that this library had: read as empty ones, they
     /// would be made anew, beside the library that somebody only moved away.
     func checkIsThere() throws {
@@ -166,6 +180,7 @@ extension Library {
     /// The one way in which the core writes a file of a library: `write` is given its place, and `_photocase` has the
     /// folders that it needs. Coordinated, unless the file is one that a refresh writes by the thousand.
     func write(to file: String, isCoordinated: Bool = true, _ write: (URL) throws -> Void) throws {
+        if let draft { return draft.noteChange() }
         let url = try metadataURL(file)
         func run(_ url: URL) throws {
             try whereItIsThere {
@@ -242,6 +257,8 @@ extension Library {
     /// and writes to the log and to the tag files inside: no two then wait for each other. `Coordination` says what a
     /// third one can do.
     func holding<Value>(_ file: String, _ body: () throws -> Value) throws -> Value {
+        // Whoever writes nothing keeps nobody waiting.
+        if draft != nil { return try whereItIsThere(body) }
         let url = try metadataURL(file)
         var result: Result<Value, any Error>?
         do {
@@ -258,6 +275,7 @@ extension Library {
     /// Nil where there is no such file. Settings and a tag list are looked for by reading them, and are missing where this
     /// library had them.
     func readObject(_ file: String) throws -> JSONObject? {
+        if let object = draft?[file] { return object }
         let url = try metadataURL(file)
         let canBeMissing = FilesHad.all.contains(file)
         guard canBeMissing || isThere(url) != false else { return nil }
@@ -275,6 +293,10 @@ extension Library {
     }
 
     func write(_ value: JSONValue, to file: String) throws {
+        if let draft {
+            draft[file] = try value.objectValue()
+            return
+        }
         try write(to: file) { try Data(value.text.utf8).write(to: $0, options: .atomic) }
         filesHad.add(file)
     }

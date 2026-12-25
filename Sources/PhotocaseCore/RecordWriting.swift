@@ -2,8 +2,9 @@ import Synchronization
 
 extension UpToDateRecords {
     /// Makes changes in the tag files, those of one folder at once where that can be. The record that goes from a place is
-    /// at its photo's own place first, so a write that fails never takes the only one.
-    func write(_ changes: RecordChanges, in library: Library) throws {
+    /// at its photo's own place first, so a write that fails never takes the only one. `willWrite` is called before each
+    /// write with the folder.
+    func write(_ changes: RecordChanges, in library: Library, willWrite: (String) -> Void = { _ in }) throws {
         struct Write: Hashable {
             var round: Int
             var folder: String
@@ -21,8 +22,9 @@ extension UpToDateRecords {
                 let old = changes.map { (name: $0.place.filename, record: folder.tags[$0.place.filename]) }
                 done.append((folder, old))
                 for change in changes { folder.tags[change.place.filename] = change.record }
+                willWrite(folder.path)
                 try folder.tags.writeIfChanged(in: library, folder: folder.path)
-                for (change, old) in zip(changes, old) {
+                for (change, old) in zip(changes, old) where library.draft == nil {
                     library.changesMade.add(change.place, old.record, change.record)
                 }
             }

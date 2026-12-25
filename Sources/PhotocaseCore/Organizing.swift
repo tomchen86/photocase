@@ -7,7 +7,16 @@ extension Library {
     /// Says what a run of a plan would do, and changes nothing. `plan` is the plan's JSON. Throws `PlanError` where a
     /// run would refuse the plan, but for a tag that the tag list does not have.
     public func dryRun(of plan: Data, restricted: RestrictedPhotos = .placesOnly) async throws -> OrganizingPreview {
-        OrganizingPreview()
+        var library = asDraft
+        var now = try library.updated()
+        let checked = try await CheckedPlan(plan, of: library, &now, restricted: restricted, takesNewTags: true)
+        let items = checked.items.map { item in
+            let isShown = !item.isRestricted || restricted == .everything
+            return PlannedItem(
+                files: item.files, isRestricted: item.isRestricted, before: isShown ? item.before : nil,
+                after: isShown ? item.after : nil, newTags: item.newTags)
+        }
+        return OrganizingPreview(items: items, removedFolders: checked.removedFolders(in: library, now))
     }
 
     /// Brings the library up to date and does what a plan says, as one change in the device's log. `plan` is the
@@ -16,22 +25,66 @@ extension Library {
     ///
     /// `onStep` is called just before each change that the run makes to a file or a folder of the library, the cache
     /// aside, and the run goes on when it returns. What bringing the library up to date changes comes before the first
-    /// step, which is always the log.
+    /// step, which is always the log. `onLogged` is called with the identifier of the run once the log has it, before
+    /// anything is moved: from then on, the run can be undone, also where it fails.
     @discardableResult
     public mutating func organize(
         by plan: Data, at time: Date = Date(), restricted: RestrictedPhotos = .placesOnly,
-        onStep: (@Sendable (OrganizingStep) -> Void)? = nil
+        onStep: (@Sendable (OrganizingStep) -> Void)? = nil, onLogged: (@Sendable (String) -> Void)? = nil
     ) async throws -> OrganizingReport {
-        OrganizingReport()
+        guard device != nil else { throw RecordsError.noDevice }
+        // A plan that is refused, or changes nothing, changes nothing at all, so the first look writes nothing.
+        var library = asDraft
+        var now = try library.updated()
+        var checked = try await CheckedPlan(plan, of: library, &now, restricted: restricted, takesNewTags: false)
+        guard checked.items.contains(where: { $0.isMoved || $0.before != $0.after }) else { return OrganizingReport() }
+        if library.draft?.hasChanges == true {
+            now = try updated()
+            checked = try await CheckedPlan(plan, of: self, &now, restricted: restricted, takesNewTags: false)
+        } else {
+            (rules, tagList) = (library.rules, library.tagList)
+        }
+        return try run(checked, &now, at: time, onStep: { onStep?($0) }, onLogged: { onLogged?($0) })
+    }
+
+    /// Reads the library, and brings it up to date.
+    private mutating func updated() throws -> UpdatedLibrary { try whereItIsThere { try UpdatedLibrary(&self) } }
+
+    private func run(
+        _ plan: CheckedPlan, _ now: inout UpdatedLibrary, at time: Date, onStep: @escaping (OrganizingStep) -> Void,
+        onLogged: (String) -> Void
+    ) throws -> OrganizingReport {
+        let items = try plan.items.compactMap { item in
+            let files = item.isMoved ? item.files : [item.files[0]]
+            return try now.log(files, item.after, as: item.files[0].from, at: time)
+        }
+        guard let line = try line(items.compactMap(\.entry), moves: items.flatMap(\.moves), at: time) else {
+            return OrganizingReport()
+        }
+        let mover = Mover(line, in: self, now.folders, onStep: onStep)
+        let moved = now.items(items, by: line)
+        onStep(.log)
+        try append(line)
+        onLogged(line.id)
+        try mover.move(moved)
+        let places = Set(mover.moved.map { FileName.key($0.path) })
+        try mover.removeEmptiedFolders { now.missing.isAny(in: $0, but: places) }
+        return OrganizingReport(run: line, left: mover.left.map { LeftItem(photo: $0.item.name, reason: $0.reason) })
     }
 
     /// Undoes a change as `undo(_:at:)` does, which undoes a run in the same way. `onStep` is called as in a run. Where
     /// the change is a run, the report names of each item that was left the main file, where the run had put it.
+    ///
+    /// Throws `OpeningUndoError`, and changes nothing, where the undo would take a restricted tag off a photo while
+    /// `restricted` is `placesOnly`.
     @discardableResult
     public mutating func undo(
-        _ id: String, at time: Date = Date(), onStep: (@Sendable (OrganizingStep) -> Void)?
+        _ id: String, at time: Date = Date(), restricted: RestrictedPhotos = .everything,
+        onStep: (@Sendable (OrganizingStep) -> Void)?
     ) throws -> UndoReport {
-        try undo(id, at: time)
+        // An undo is itself a new change: the line that it undoes stays as it is.
+        guard device != nil else { throw RecordsError.noDevice }
+        return try whereItIsThere { try undoLogged(id, at: time, restricted: restricted) { onStep?($0) } }
     }
 }
 
@@ -141,6 +194,16 @@ public struct PlanError: Error, Equatable, Sendable {
 
     public init(mistakes: [PlanMistake]) {
         self.mistakes = mistakes
+    }
+}
+
+/// Why an undo was refused: it would take a restricted tag off these photos.
+public struct OpeningUndoError: Error, Equatable, Sendable {
+    /// Where the photos are.
+    public var photos: [PhotoPath]
+
+    public init(photos: [PhotoPath]) {
+        self.photos = photos
     }
 }
 

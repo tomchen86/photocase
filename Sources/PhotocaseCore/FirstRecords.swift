@@ -16,7 +16,7 @@ extension UpToDateRecords {
                     else { return path }
                     return matches[0]
                 }.distinct
-            if let change = firstRecord(values, at: photo) { changes.add([change]) }
+            if let change = firstRecord(values, at: photo, after: changes) { changes.add([change]) }
         }
     }
 }
