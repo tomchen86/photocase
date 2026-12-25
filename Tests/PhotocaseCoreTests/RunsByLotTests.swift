@@ -843,6 +843,9 @@ private final class Others: Sendable {
             // The records with this tag follow it.
             for (name, photo) in state.photos where photo.isPrivate || photo.isGivenValues {
                 state.photos[name]?.isChangedLater = true
+                // Such a change states all values as they are by the logs. Those of a run that is logged are newer than what
+                // the iPad did, and stay in it where the run then leaves the photo (RECORDS-42.1).
+                if photo.isGivenValues, step != .log { state.photos[name]?.earlyRating = nil }
             }
             for (place, data) in now.photos where state.photos[Self.name(in: data)]?.isPrivate == true { touch(place) }
             return "another name for the restricted tag"
