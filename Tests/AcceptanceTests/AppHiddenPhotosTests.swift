@@ -177,6 +177,7 @@ import Testing
         case .sidecarNotDownloaded:
             try folder.write(exiftoolXMP(Carried(rating: "3")), to: "旅行/b.xmp")
             app.drive.setNotDownloaded(["旅行/b.xmp"])
+            try folder.setReadable("旅行/b.xmp", false)
         case .recordGone: try folder.remove("旅行/_photocase.json")
         }
         await app.refresh()
@@ -196,6 +197,7 @@ import Testing
         try folder.makeLibrary()
         try folder.write(exiftoolXMP(Carried(rating: "3")), to: "a.xmp")
         app.drive.setNotDownloaded(["a.xmp"])
+        try folder.setReadable("a.xmp", false)
         try await app.add(folder)
 
         await app.perform(.hideRestricted)
@@ -212,6 +214,7 @@ import Testing
         try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
         try folder.write(exiftoolXMP(Carried(rating: "3")), to: "旅行/c.xmp")
         app.drive.setNotDownloaded(["旅行/c.xmp"])
+        try folder.setReadable("旅行/c.xmp", false)
         try await app.add(folder)
         await app.perform(.hideRestricted)
         #expect(app.model.notice?.text.contains("先不顯示") == true)
@@ -401,6 +404,7 @@ import Testing
         case .sidecarNotDownloaded:
             try folder.write(exiftoolXMP(Carried(hierarchical: [restricted.text])), to: "秘密/b.xmp")
             app.drive.setNotDownloaded(["秘密/b.xmp"])
+            try folder.setReadable("秘密/b.xmp", false)
         case .recordGone:
             try folder.remove("秘密/_photocase.json")
         }

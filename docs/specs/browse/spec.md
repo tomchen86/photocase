@@ -683,7 +683,7 @@ WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number
 
 #### Scenario: a photo whose record is not known
 
-- **WHEN** the switch is on, the restricted tag is `分級|限制級`, `a.png` and `旅行/b.png` are shown, and then `旅行/b.xmp`, which is not downloaded, comes beside `旅行/b.png`, a photo without a record, or `旅行/_photocase.json`, which alone has the record of `旅行/b.png`, is removed
+- **WHEN** the switch is on, the restricted tag is `分級|限制級`, `a.png` and `旅行/b.png` are shown, and then `旅行/b.xmp`, which is not downloaded and which the drive cannot fetch, comes beside `旅行/b.png`, a photo without a record, or `旅行/_photocase.json`, which alone has the record of `旅行/b.png`, is removed
 - **THEN** once the library is refreshed, only `a.png` is shown, and a text has `先不顯示` and `隱藏私密照片`, and neither `旅行` nor `b.png`
 - **AND** both photos are shown without that text once the switch is off, and also while it is on where the library restricts nothing
 
@@ -704,7 +704,7 @@ WHILE restricted photos are hidden, the app SHALL show a photo only once it is s
 | the tag of `b.png` is renamed from `分級|限制級` to `分級|R18`, and the old name is taken off the restricted tags |
 | another program gave `b.png` the tag in the tag file, and then renamed it to `c.png`, which takes the record with it |
 | `b.png`, which had the tag, was renamed by another program to `c.png` beside a new `d.png` of the same size and modification time, so that neither is known to be the one; then neither `c.png` nor `d.png` is shown |
-| `b.xmp`, which is not downloaded, comes beside `b.png`, which has no record |
+| `b.xmp`, which is not downloaded and which the drive cannot fetch, comes beside `b.png`, which has no record |
 | the tag file is removed that alone has the record of `b.png`, with the tag `地點|京都` |
 
 #### Scenario: while the library is being brought up to date

@@ -131,10 +131,10 @@ import Testing
     }
 
     /// Waits until something holds on the screen, and returns whether it does. Time goes on meanwhile, ten times as fast
-    /// as on a clock. The limit is far above what the app needs, so that a slow machine does not fail a test.
-    func wait(seconds: Double = 30, until condition: () -> Bool) async throws -> Bool {
-        let deadline = ContinuousClock.now + .seconds(seconds)
-        while ContinuousClock.now < deadline {
+    /// as on a clock. The limit is far above what the app needs, and counts turns, not the time: a machine that stands
+    /// still for half a minute, as GitHub's did, must not use it up.
+    func wait(seconds: Double = 60, until condition: () -> Bool) async throws -> Bool {
+        for _ in 0..<Int(seconds * 50) {
             if condition() { return true }
             clock.advance(by: .milliseconds(200))
             try await Task.sleep(for: .milliseconds(20))
@@ -154,10 +154,7 @@ extension TestApp {
     func hold(_ part: String, _ start: () -> Void, sourceLocation: SourceLocation = #_sourceLocation) async throws {
         drive.hold(part)
         start()
-        let deadline = ContinuousClock.now + .seconds(60)
-        while !drive.isHolding, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        for _ in 0..<6000 where !drive.isHolding { try await Task.sleep(for: .milliseconds(10)) }
         try #require(drive.isHolding, "the app does not look at the library", sourceLocation: sourceLocation)
     }
 
