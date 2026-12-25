@@ -100,7 +100,7 @@ import Testing
         let folder = try drawn.folder()
         let before = try folder.contents()
         let after = before.after(try await Library.open(folder.url).dryRun(of: drawn.plan, restricted: .everything))
-        let others = Others(folder, drawn, lot)
+        let others = Others(folder, drawn, lot, after.moves)
 
         let run = Mutex<String?>(nil)
         var left: [PhotoPath] = []
@@ -243,6 +243,8 @@ private struct DrawnLibrary {
     private(set) var files: [File] = []
     private(set) var plan = Data()
     private var rule = ""
+    /// Whether the app wrote the records, with identifiers and a log, or another program did, with neither.
+    private var isOfTheApp = false
 
     init(by lot: inout Lot) {
         for _ in 0..<Int.random(in: 3...7, using: &lot) {
@@ -287,6 +289,7 @@ private struct DrawnLibrary {
         }
         items.shuffle(using: &lot)
         plan = (try? JSONSerialization.data(withJSONObject: ["items": items])) ?? Data()
+        isOfTheApp = lot.isDrawn(50)
     }
 
     /// Makes the library in a new folder.
@@ -300,6 +303,14 @@ private struct DrawnLibrary {
         (rules.renaming, rules.filenameRule, rules.restrictedTags) = (true, rule, [Self.restricted])
         try library.save(rules)
         for file in files { try folder.write(file.data, to: file.place, modified: file.modified) }
+        guard !isOfTheApp else {
+            let app = try Library.open(folder.url, as: RunsByLotTests.phone)
+            for file in files {
+                guard let values = file.values else { continue }
+                try app.change([file.place], at: time(8)) { $1 = values }
+            }
+            return folder
+        }
         for (path, files) in Dictionary(grouping: files.filter { $0.values != nil }, by: \.place.folder) {
             var tags = TagFile()
             for file in files {
@@ -516,10 +527,12 @@ private final class Others: Sendable {
 
     private let folder: LibraryFolder
     private let first: Contents
+    /// Where each file of the run was, and where it goes.
+    private let moves: [PlannedFile]
     private let state: Mutex<State>
 
-    init(_ folder: LibraryFolder, _ drawn: DrawnLibrary, _ lot: Lot) {
-        self.folder = folder
+    init(_ folder: LibraryFolder, _ drawn: DrawnLibrary, _ lot: Lot, _ moves: [PlannedFile]) {
+        (self.folder, self.moves) = (folder, moves)
         first = (try? folder.contents()) ?? Contents()
         var state = State(lot: lot)
         for file in drawn.files {
@@ -584,15 +597,20 @@ private final class Others: Sendable {
         // The place that the step is about, or another one.
         var target = PhotoPath(
             folder: state.lot.one(of: ["", "匯入", "旅行"]), filename: state.lot.one(of: ["c.jpg", "a.jpg"]))
-        var isInTheWayOf: PhotoPath?
-        if case .move(let from, let to) = step, state.lot.isDrawn(70) { (target, isInTheWayOf) = (to, from) }
+        if case .move(_, let to) = step, state.lot.isDrawn(70) { target = to }
         var app = try Library.open(folder.url, as: RunsByLotTests.phone)
-        /// Everything that these programs do to a file can change what becomes of its whole item.
+        /// Everything that these programs do to a file can change what becomes of its whole item, and what they put at a
+        /// place, what becomes of the item that is to get this name.
         func touch(_ place: PhotoPath?) {
             guard let place else { return }
-            let names = now.photos.filter { $0.key.folder == place.folder && $0.key.stem == place.stem }.values
-                .map(Self.name)
-            let items = Set(names.compactMap { state.photos[$0]?.item })
+            func hasItsName(_ other: PhotoPath) -> Bool {
+                FileName.key(other.folder) == FileName.key(place.folder)
+                    && FileName.key(other.stem) == FileName.key(place.stem)
+            }
+            let names = now.photos.filter { hasItsName($0.key) }.values.map(Self.name)
+            let others = moves.filter { hasItsName($0.from) || hasItsName($0.to) }.map(\.from)
+            let items = Set(names.compactMap { state.photos[$0]?.item }).union(
+                others.map { PhotoPath(folder: $0.folder, filename: $0.stem) })
             for (name, photo) in state.photos where photo.item.map(items.contains) == true {
                 state.photos[name]?.isTouched = true
             }
@@ -623,7 +641,6 @@ private final class Others: Sendable {
             state.photos[new] = Photo(data: data, isTouched: true)
             state.filled.insert(target)
             touch(target)
-            touch(isInTheWayOf)
             return "\(new) at \(target.path)"
         case 4:
             guard let data = now.photos[place], let modified = FileStamp(of: folder.url(of: place))?.modified,
@@ -635,7 +652,6 @@ private final class Others: Sendable {
             state.filled.insert(target)
             touch(place)
             touch(target)
-            touch(isInTheWayOf)
             return "a copy of \(name) at \(target.path)"
         case 5:
             // Of two files that are alike to the core, the one that is left can get the record of the other (ADR-0012).
@@ -652,8 +668,10 @@ private final class Others: Sendable {
             guard state.photos[name]?.copies == 1, let data = state.photos[name]?.data,
                 let own = FileStamp(of: folder.url(of: place))
             else { return nil }
-            let isTwin = stamps.filter { own.isSame(as: $0) }.count > 1
-            guard !isTwin || !state.hasOldTagFile else { return nil }
+            // It keeps its record where that says how many files are alike. Else one of these gets it (ADR-0012).
+            let twins = stamps.filter { own.isSame(as: $0) }.count - 1
+            let record = now.records[place.folder]?.first { $0.record.filename == place.filename }
+            guard twins == 0 || twins <= record?.stated.copies ?? 0 && !state.hasOldTagFile else { return nil }
             let new = folder.url.appendingPathComponent(".new")
             try (data + Data("edited".utf8)).write(to: new)
             guard rename(new.path, folder.url(of: place).path) == 0 else {
@@ -662,7 +680,7 @@ private final class Others: Sendable {
             }
             state.photos[name]?.data = data + Data("edited".utf8)
             state.photos[name]?.isEdited = true
-            if isTwin { state.isTwinEdited = true }
+            if twins > 0 { state.isTwinEdited = true }
             touch(place)
             return "\(name) edited at \(place.path)"
         case 7:
