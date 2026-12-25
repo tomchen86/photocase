@@ -1373,7 +1373,7 @@ private struct TagsOnDevices {
         _ tags: [TagPath], takingOff off: [TagPath] = [], on device: Int, isWhole: Bool = false
     ) throws {
         let time = at(now + devices[device].clock)
-        try run(on: device, takingOff: off, isWhole: isWhole) { library in
+        try run(on: device, takingOff: off, isWhole: isWhole, savesRules: true) { library in
             var rules = library.rules
             rules.restrictedTags = tags
             return { [rules] in try $0.save(rules, at: time) }
@@ -1419,7 +1419,8 @@ private struct TagsOnDevices {
 
     /// Does something on a device, sometimes cut off at one of the files that it writes, and then sometimes once more.
     private mutating func run(
-        on device: Int, takingOff off: [TagPath] = [], isUpdate: Bool = false, isWhole: Bool = false, _ work: Work
+        on device: Int, takingOff off: [TagPath] = [], isUpdate: Bool = false, isWhole: Bool = false,
+        savesRules: Bool = false, _ work: Work
     ) throws {
         let here = devices[device].folder
         let run = try work(here.library)
@@ -1443,7 +1444,8 @@ private struct TagsOnDevices {
                 let leaks = leaks(in: look, since: before, stop.done, stop.end, off, isUpdate: isUpdate)
                 if !leaks.isEmpty { problems.append("cut off at \(stop.file), \(device) shows \(leaks)") }
             }
-            try didRun(on: device, since: before, takingOff: off, isUpdate: isUpdate, isCut: isCut)
+            try didRun(
+                on: device, since: before, takingOff: off, isUpdate: isUpdate, isCut: isCut, savesRules: savesRules)
             guard isCut, lot.isDrawn(50) else { return }
             stop = nil
         }
@@ -1481,7 +1483,8 @@ private struct TagsOnDevices {
 
     /// Checks what became of the restricted tags, and passes on to the drive what the device wrote.
     private mutating func didRun(
-        on device: Int, since before: Look, takingOff off: [TagPath], isUpdate: Bool, isCut: Bool
+        on device: Int, since before: Look, takingOff off: [TagPath], isUpdate: Bool, isCut: Bool,
+        savesRules: Bool = false
     ) throws {
         let here = devices[device].folder
         let (files, lines) = (try here.files, try DeviceLogs(in: here.library).lines)
@@ -1497,6 +1500,13 @@ private struct TagsOnDevices {
             where !after.restricted.covers(tag) || !TagSet(here.library.rules.restrictedTags).covers(tag) {
                 problems.append("\(tag.text) shows on \(device)")
             }
+        }
+
+        if devices[device].files[Library.settingsFile] == nil {
+            // Only a person's save makes some again (BROWSE-38.1).
+            let hasSettings = files[Library.settingsFile] != nil
+            if hasSettings, !savesRules { problems.append("\(device) has settings that nobody saved") }
+            if !hasSettings, savesRules, !isCut { problems.append("\(device) lacks settings that a person saved") }
         }
 
         if isUpdate && !isCut || files[Library.settingsFile] != devices[device].files[Library.settingsFile] {
