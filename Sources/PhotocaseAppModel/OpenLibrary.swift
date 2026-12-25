@@ -4,7 +4,7 @@ import PhotocaseCore
 /// The library that is open: what the app knows of it, and the work that goes on in its files.
 ///
 /// Whatever takes time runs away from the main actor, and what it found is taken here. Each opening has an object of its
-/// own, and the app shows only the one that it holds: what ends late in another one reaches nobody (BROWSE-25.1). Of
+/// own, and the app shows only the one that it holds: what ends late in another one reaches nobody (BROWSE-25.2). Of
 /// one opening, a refresh that began before a save ended is dropped (`isOutOfDate`).
 @MainActor final class OpenLibrary {
     enum Event {

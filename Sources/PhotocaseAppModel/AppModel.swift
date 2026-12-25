@@ -47,6 +47,9 @@ public final class AppModel {
     /// Whether the window shows nothing of the library, for the picture that the system keeps of it.
     public private(set) var isCovered = false
 
+    /// Whether nothing is left to save, or to ask, after `quit`. The view then ends the app.
+    public private(set) var quits = false
+
     /// Whether the system asks for less motion.
     public var reducesMotion = false
     /// Whether the device is in Low Power Mode.
@@ -147,6 +150,7 @@ public final class AppModel {
             if case .folder = places.last { return shown != nil }
             return false
         case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: return false
+        case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5, .fewerStars, .moreStars: return false
         }
     }
 
@@ -217,6 +221,7 @@ public final class AppModel {
         // The view opens the menu, or the system's picker.
         case .addLibrary, .libraryMenu, .sortMenu: break
         case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: break
+        case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5, .fewerStars, .moreStars: break
         case .settings: open?.openSettings()
         case .back:
             path.removeLast()

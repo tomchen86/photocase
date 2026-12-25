@@ -17,6 +17,7 @@ extension Command {
         case .hideRestricted: text("隱藏私密照片")
         case .sortMenu: text("排序")
         case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: ""
+        case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5, .fewerStars, .moreStars: ""
         }
     }
 
@@ -37,6 +38,7 @@ extension Command {
         case .hideRestricted: "⇧⌘H"
         case .libraryMenu, .square, .sortMenu: nil
         case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: nil
+        case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5, .fewerStars, .moreStars: nil
         }
     }
 
@@ -63,6 +65,7 @@ extension Command {
         case .hideRestricted: text("不顯示有私密標籤的照片，也不算進張數。剛加進來的照片，在讀到它的標籤以前可能會短暫出現")
         case .sortMenu: text("選擇照片的排列順序，以及縮圖怎麼顯示")
         case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: ""
+        case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5, .fewerStars, .moreStars: ""
         }
     }
 }

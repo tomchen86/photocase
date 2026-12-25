@@ -21,6 +21,11 @@ public struct Viewer: Equatable, Sendable {
     /// Whether the video plays. The view follows it, and tells when the system's controls changed it.
     public var isPlaying = false
     public var isMuted = false
+    /// Whether the photo's record can be changed now.
+    public var canChange = false
+    /// The text that the person is typing. The details have it too.
+    public var typing: EditedText?
+    public var tagEntry = TagEntry()
 
     public init(photo: PhotoPath, photos: [PhotoPath]) {
         (self.photo, self.photos) = (photo, photos)

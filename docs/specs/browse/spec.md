@@ -589,9 +589,9 @@ WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在更�
 - **WHEN** the settings are saved while another program holds their file for longer than half a second
 - **THEN** the app shows `正在儲存`, and nothing again once the save has ended
 
-### Requirement: BROWSE-25.1 A result that is out of date is not shown
+### Requirement: BROWSE-25.2 A result that is out of date is not shown
 
-WHEN a refresh ends, the app SHALL take over its photos and its rules only where the library was neither left nor saved since the refresh began, and SHALL refresh the library once more where it was saved; a save that failed counts too, since it can have changed files.
+WHEN a refresh ends, the app SHALL take over its photos and its rules only where the library was neither left nor its settings saved since the refresh began, and SHALL refresh the library once more where they were saved; a save that failed counts too, since it can have changed files; and where only records of photos were changed meanwhile (EDITING-1.1), SHALL take over the photos, but those records as it saved them, SHALL hide what the refresh or such a record restricts, and SHALL refresh once more only where a change failed.
 
 #### Scenario: the library is switched during a refresh
 
@@ -608,6 +608,12 @@ WHEN a refresh ends, the app SHALL take over its photos and its rules only where
 - **WHEN** restricted photos are hidden, a refresh runs that has read the rules already, the tag `地點|京都` of `a.png` is restricted in the settings and saved, and the refresh ends
 - **THEN** the app does not show `a.png` at any moment after the save, and shows a photo that was added since that refresh began
 - **AND** it does not show `a.png` either where that save fails once the device's log has the tag
+
+#### Scenario: photos are rated during a refresh
+
+- **WHEN** a refresh runs that has read the records already, `c.png` was added before it, `a.png` is rated while it runs, and it ends
+- **THEN** the app shows `c.png`, and the new rating of `a.png`, and no other refresh begins
+- **AND** where restricted photos are hidden, and `b.png` got a restricted tag instead, `b.png` is at no moment shown again
 
 ### Requirement: BROWSE-26.2 A problem leaves the photos and is told in words
 

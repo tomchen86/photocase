@@ -1,0 +1,61 @@
+import Foundation
+import PhotocaseCore
+
+// What a person changes of the open photo (`docs/specs/editing/spec.md`).
+
+/// A text of the details that is typed.
+public enum EditedText: Sendable, CaseIterable {
+    case title, description, source
+}
+
+/// The field for a tag, with what is offered for the text in it (EDITING-4.1).
+public struct TagEntry: Equatable, Sendable {
+    public var text: String
+    /// The tags to add, the best one first.
+    public var offered: [PlaceRow]
+    /// What the line says that adds a tag of this name, or nil where there is none.
+    public var new: String?
+    /// Why the text cannot be a name.
+    public var problem: String?
+
+    public init(text: String = "", offered: [PlaceRow] = [], new: String? = nil, problem: String? = nil) {
+        self.text = text
+        self.offered = offered
+        self.new = new
+        self.problem = problem
+    }
+}
+
+extension AppModel {
+    /// - Parameter stars: From 0, which is no rating, to 5.
+    public func rate(_ stars: Int) {}
+
+    /// Adds a tag that is offered.
+    public func add(_ tag: TagPath) {}
+
+    public func takeOff(_ tag: TagPath) {}
+
+    /// Adds the tag that was pressed among `allTags`, or takes it off. Nothing where it is a category.
+    public func pick(_ tag: TagPath) {}
+
+    /// The person is in the field of a text.
+    public func beginTyping(_ text: EditedText) {}
+
+    /// The field that the person is in has this text now.
+    public func type(_ text: String) {}
+
+    /// The person left the field, or pressed Return in it.
+    public func endTyping() {}
+
+    /// The field for a tag has this text now.
+    public func typeTag(_ text: String) {}
+
+    /// Return in the field for a tag, or a press on the line for a new one.
+    public func addTypedTag() {}
+
+    /// Makes a tag of the name in the field in a category of the tag list, and adds it.
+    public func addTypedTag(in category: TagPath) {}
+
+    /// The person quits the app. Once it may, `quits` is true.
+    public func quit() {}
+}
