@@ -1836,3 +1836,22 @@ WHEN a library is brought up to date, and what this would change in the tag file
 - **WHEN** the app of the `MacBook` has the library open, its log holds a change that gave `匯入/IMG_0001.jpg` the tag `分級|限制級`, the cloud drive brings a tag file of `匯入` without a record, from a device that takes the photo for another one, and the library is refreshed, and this happens four times
 - **THEN** the core writes the record twice and then leaves the tag file as the drive brought it, and each time the photo has the tag in the photo list
 - **AND** when the photo then gets the rating 5 in the app, its record in the tag file has the tag and the rating
+
+### Requirement: RECORDS-47.1 A saved tag list says how far it is
+
+WHILE the core saves a tag list that changes records (RECORDS-26.1, RECORDS-27.1), it SHALL report how many records it writes and how many of them are written, once the change is in the device's log and the tag list, before it writes the first tag file, and after each tag file.
+
+#### Scenario: a tag that three photos have
+
+- **WHEN** two photos in `旅行` and one in `京都` have the tag `人物|家人`, `地點|京都` is the only tag of another one, `人物|家人` is renamed to `親人`, and the tag list is saved
+- **THEN** the core reports 0 of 3 while the log and the tag list have the new name and no tag file has it, then 1 or 2 of 3 once one of the two tag files has it, and then 3 of 3
+
+#### Scenario: a save that is made again
+
+- **WHEN** the same save fails, since the tag file of `京都` cannot be written, and the same tag list is saved again once it can be
+- **THEN** the second save reports 0 of the records that lack the new name, and at the end all of them
+
+#### Scenario: no record changes
+
+- **WHEN** a tag that no photo has is renamed, or one is added, and the tag list is saved
+- **THEN** the core reports nothing

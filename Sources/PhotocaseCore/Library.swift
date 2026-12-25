@@ -118,9 +118,12 @@ public struct Library: Sendable {
     /// `TagListError`, where one does not fit the file any more (LIBRARY-28.1).
     ///
     /// The new path of a restricted category or tag is restricted beside the old one (LIBRARY-17.3, LIBRARY-24.1), and
-    /// the records follow the tags (RECORDS-26.1, RECORDS-27.1), with `time` as the time of the change.
+    /// the records follow the tags (RECORDS-26.1, RECORDS-27.1), with `time` as the time of the change. `progress` is told
+    /// how many of the records are written.
     @discardableResult
-    public mutating func save(_ tagList: TagList, at time: Date = Date()) throws -> TagListSaveReport {
+    public mutating func save(
+        _ tagList: TagList, at time: Date = Date(), progress: (@Sendable (RefreshProgress) -> Void)? = nil
+    ) throws -> TagListSaveReport {
         try holding(Self.tagListFile) {
             let changes = tagList.changes.filter { !$0.isApplied }
             // An earlier save that was cut off after it wrote its line in the log is finished from that line.
