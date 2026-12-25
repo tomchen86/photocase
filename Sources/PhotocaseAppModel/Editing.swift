@@ -44,7 +44,8 @@ extension AppModel {
     public func takeOff(_ tag: TagPath) {}
 
     /// Adds the tag that was pressed among `allTags`, or takes it off. Nothing where it is a category.
-    public func pick(_ tag: TagPath) {}
+    /// - Parameter photo: The one for which the tree was opened. Nothing where it is not open any more.
+    public func pick(_ tag: TagPath, for photo: PhotoPath) {}
 
     /// The person is in a field.
     public func beginTyping(_ text: EditedText) {}

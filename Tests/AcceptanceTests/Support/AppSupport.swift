@@ -180,11 +180,14 @@ import Testing
 
     /// Waits until something holds on the screen, and returns whether it does. Time goes on meanwhile, ten times as fast
     /// as on a clock. The limit is far above what the app needs, so that a slow machine does not fail a test.
-    func wait(seconds: Double = 30, until condition: () -> Bool) async throws -> Bool {
+    /// - Parameter time: What passes for the app at each look. Zero where the app gives up after a time.
+    func wait(
+        seconds: Double = 30, passing time: Duration = .milliseconds(200), until condition: () -> Bool
+    ) async throws -> Bool {
         let deadline = ContinuousClock.now + .seconds(seconds)
         while ContinuousClock.now < deadline {
             if condition() { return true }
-            clock.advance(by: .milliseconds(200))
+            clock.advance(by: time)
             try await Task.sleep(for: .milliseconds(20))
         }
         return condition()

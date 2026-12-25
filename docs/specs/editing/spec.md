@@ -15,7 +15,7 @@ WHILE the details are open, the app SHALL let a person change the tags, the titl
 | Change | Saved when |
 |---|---|
 | a rating, a tag that is added or taken off | it is made |
-| a text | the person leaves its field, presses Return in the title or the source, goes on to another photo, closes the photo, goes to another place or library, or to another app, or has typed nothing for two seconds, and also where the photo is not shown any more (VIEWER-4.1) |
+| a text | the person leaves its field, also by closing the details or going into full screen, presses Return in the title or the source, goes on to another photo, closes the photo, goes to another place or library, or to another app, or has typed nothing for two seconds, and also where the photo is not shown any more (VIEWER-4.1) |
 
 #### Scenario: each kind
 
@@ -32,6 +32,7 @@ WHILE the details are open, the app SHALL let a person change the tags, the titl
 
 - **WHEN** a title is typed for `a.png`, and restricted photos are hidden while it has a restricted tag, or another device gives it one while they are hidden, or another program deletes it, and the library is refreshed
 - **THEN** `b.png` is open, with nobody in a field, and the record of `a.png` has the title, or, where the photo is gone, a text has it (EDITING-11.1)
+- **AND** where the library's folder is moved away, or `_photocase` while restricted photos are hidden, so that no photo is open (VIEWER-4.1), the record has the title once the library is back, or the person shows where it is now (BROWSE-4.2)
 
 #### Scenario: a source
 
@@ -88,12 +89,13 @@ WHEN a person types in the field for a tag, the app SHALL offer at most eight ta
 
 ### Requirement: EDITING-5.1 Tags are picked by category, and made in one
 
-WHEN a person asks for the tag list in the details (`從標籤清單選擇`), the app SHALL show the categories and tags of All Tags as a tree, with those marked that the photo has, and SHALL add, or take off, the tag that they press, and only tags; and WHEN they choose a category for a name that was typed (`新增到某個分類…`), SHALL put the new tag into the tag list there and give it to the photo, SHALL offer for it every category but one in which a category has that name (TAGS-6.1), and SHALL treat a tag list that cannot be saved as a change that cannot be (EDITING-11.1).
+WHEN a person asks for the tag list in the details (`從標籤清單選擇`), the app SHALL show the categories and tags of All Tags as a tree, with those marked that the photo has, SHALL add, or take off, the tag that they press, and only tags, and SHALL close the tree, and change no other photo by it, once the photo is not open any more; and WHEN they choose a category for a name that was typed (`新增到某個分類…`), SHALL put the new tag into the tag list there and give it to the photo, SHALL offer for it every category but one in which a category has that name (TAGS-6.1), and SHALL treat a tag list that cannot be saved as a change that cannot be (EDITING-11.1).
 
 #### Scenario: picking
 
 - **WHEN** the tag list has `地點|京都` and `地點|大阪`, the photo has `地點|京都`, and `地點`, `地點|大阪`, and `地點|京都` are pressed
 - **THEN** nothing happens at the first, and then the photo has both, and then only `地點|大阪`
+- **AND** where the photo went while its tree was open (VIEWER-4.1), and a tag is pressed there, the photo that is open then does not get it
 
 #### Scenario: a new tag in a category
 
@@ -145,7 +147,7 @@ The app SHALL have, beside the commands of VIEWER-16.1, `評 1 顆星` to `評 5
 
 ### Requirement: EDITING-9.1 A photo whose record is not known
 
-IF the record of the open photo is not known (PHOTOLIST-37.1), THEN the app SHALL ask when a person begins to change it, by a star, a tag, or going into the field of a text, with the name of the photo, that its tags cannot be read now, and that a change begins a new one (`新的記錄`), SHALL do what they began, and ask no more for this photo, only once they agree, and SHALL take the question away once the photo is not open any more; and where the tag file of its folder is there and cannot be read (RECORDS-5.1), SHALL let nothing be changed, and say so in the details.
+IF the record of the open photo is not known (PHOTOLIST-37.1), THEN the app SHALL ask when a person begins to change it, by a star, a tag, or going into the field of a text, with the name of the photo, that its tags cannot be read now, and that a change begins a new one (`新的記錄`), SHALL do what they began, and ask no more for this photo, only once they agree, and SHALL take the question away once the photo is not open any more; and where the tag file of its folder is there and cannot be read (RECORDS-5.1), SHALL let nothing be changed, and say so in the details. A change that was made or begun before that SHALL be kept as EDITING-11.1 says, and saved only once the record is known again, or the person agrees.
 
 #### Scenario: a tag file that is gone
 
@@ -164,9 +166,15 @@ IF the record of the open photo is not known (PHOTOLIST-37.1), THEN the app SHAL
 - **WHEN** `旅行/_photocase.json` holds `{"records": [`, and `旅行/a.png` is open
 - **THEN** neither a star, a tag, nor a text can be changed, and the file is as it was
 
+#### Scenario: a record that is lost while a text is typed
+
+- **WHEN** a title is typed for `旅行/a.png`, which has the tag `海邊`, `旅行/_photocase.json` is removed, or holds `{"records": [` by then, the library is refreshed, and the person leaves the field
+- **THEN** the field had the title until then, a text has `還沒有存好`, and nothing is written into `旅行`, also where restricted photos are hidden, so that the photo went
+- **AND** once the file is there again as it was, the record has the tag and the title
+
 ### Requirement: EDITING-10.1 A photo without a record that no device has read
 
-WHEN a person changes an open photo that has no record and that no device has read (PHOTOLIST-22.1), the app SHALL show the change, SHALL go on with its download also after the person went on or the photo went (VIEWER-4.1), SHALL save the change only once the photo is there and what it carries is in its record (RECORDS-28.4), SHALL say, where BROWSE-24.1 says what takes long, while the photo is not open, that the change is saved only then, and that the app has to stay open until then (`下載完才會存好`), and IF the drive cannot fetch the photo, THEN SHALL keep the change as EDITING-11.1 says.
+WHEN a person changes an open photo that has no record and is pending (PHOTOLIST-22.1), the app SHALL show the change, SHALL go on with its download also after the person went on or the photo went (VIEWER-4.1), SHALL save the change only once what the photo carries is in its record (RECORDS-28.4), SHALL say, where BROWSE-24.1 says what takes long, while the photo is not open, that the change is saved only then, and that the app has to stay open until then (`下載完才會存好`), and IF the drive cannot fetch the photo, or the app cannot read it, THEN SHALL keep the change as EDITING-11.1 says.
 
 #### Scenario: a photo that carries tags
 
@@ -174,10 +182,11 @@ WHEN a person changes an open photo that has no record and that no device has re
 - **THEN** nothing was written before it arrived, and then the record has both tags and the rating 4
 - **AND** it is the same where the person went on to another photo before it arrived, and until then a text has `b.jpg` and `下載完才會存好`
 - **AND** where another program downloaded the photo after the last refresh, its record has what it carries too
+- **AND** where the app has no right to read the photo, a text has `還沒有存好`, and there is no record before it has
 
 ### Requirement: EDITING-11.1 A change that cannot be saved is not lost
 
-IF a change cannot be saved, THEN the app SHALL keep it and show it, also after the person went on to another photo, place, or library and came back, SHALL save it by itself after a second, twice at most, where another program held or changed the file, and otherwise say that the change is not saved (`還沒有存好`), with the name of the photo, that of its library where another one is open, and the reason in the words of BROWSE-26.2, and in the place that it gives a save that failed, until it is saved, and offer to try again, which SHALL save every change that is kept; SHALL try again also with the next change and after each refresh that succeeds, each time so that the tag file has the change also where only the log had it; where the photo is not there any more, SHALL say so with the text that was typed, in the place of the text of VIEWER-4.1, until the person closes a photo or goes to another place, and keep it no longer; and SHALL name in none of these a photo that is hidden, nor what was typed for it.
+IF a change cannot be saved, THEN the app SHALL keep it and show it, also after the person went on to another photo, place, or library and came back, or showed where the library is now (BROWSE-4.2), SHALL save it by itself after a second, twice at most, where another program held or changed the file, and otherwise say that the change is not saved (`還沒有存好`), with the name of the photo, that of its library where another one is open, and the reason in the words of BROWSE-26.2, and in the place that it gives a save that failed, until it is saved, and offer to try again, which SHALL save every change that is kept; SHALL try again also with the next change and after each refresh that succeeds, each time so that the tag file has the change also where only the log had it; where the photo is not there any more, SHALL say so with the text that was typed, in the place of the text of VIEWER-4.1, until the person closes a photo or goes to another place, and keep it no longer; and SHALL name in none of these a photo that is hidden, nor what was typed for it.
 
 #### Scenario: another program holds the tag file
 
@@ -200,6 +209,7 @@ IF a change cannot be saved, THEN the app SHALL keep it and show it, also after 
 
 - **WHEN** the title `清水寺` is typed for `a.png`, another program deletes the photo, and the person leaves the field
 - **THEN** a text has `a.png` and `清水寺`, also after a refresh, until the person goes to another place, and no record was made for `a.png`
+- **AND** where `b.jpg` is deleted while its rating waits for its download, the app says so too, and waits for it no longer
 
 #### Scenario: a hidden photo
 
@@ -209,23 +219,29 @@ IF a change cannot be saved, THEN the app SHALL keep it and show it, also after 
 
 ### Requirement: EDITING-12.1 Leaving for good with a change that is not saved
 
-WHEN a person quits the app on a Mac, or takes a library from the list (BROWSE-2.1), while a change is not saved, the app SHALL save it first, without waiting for a refresh or a download, and IF it cannot, THEN SHALL ask before it does so, with the number of photos whose changes would be lost.
+WHEN a person quits the app on a Mac, or takes a library from the list (BROWSE-2.1), while a change is not saved, the app SHALL save it first, without waiting for a refresh or a download, and IF it cannot, or has not after five seconds, THEN SHALL ask before it does so, with the number of photos whose changes would be lost; and WHEN the app starts, and changes that were not saved were lost as it ended, to which nobody had agreed, SHALL say of how many photos (`上次有 1 張照片的更改沒有存好`), without a name, in the place of the text of VIEWER-4.1, until the person goes to another place.
 
 #### Scenario: quitting
 
 - **WHEN** a title was typed a moment ago, and the app is quit
 - **THEN** it quits without asking once the record has the title
 - **AND** where nothing can be written in the library, or the photo is still being downloaded, it asks, with `1 張`, and stays open where the person does not agree
-- **AND** it quits also while the drive holds a refresh
+- **AND** it quits also while the drive holds a refresh, and asks where the drive does not answer while it saves
 
 #### Scenario: a library that is taken from the list
 
 - **WHEN** nothing can be written in the library, a photo in it is rated, and the library is to be taken from the list
 - **THEN** the question whether to do so has `1 張` and `還沒有存好`
 
+#### Scenario: an app that the system ended
+
+- **WHEN** `b.jpg` is not downloaded, gets 2 stars, and the app is ended without being asked, and started again
+- **THEN** a text has `上次有 1 張照片的更改沒有存好`, without `b.jpg`, until the person goes to another place, and after one more start there is none
+- **AND** there is none where every change was saved, or where the person quit and agreed to lose it
+
 ### Requirement: EDITING-13.1 Changes never wait, and never make a person wait
 
-WHILE a refresh or a save runs, the app SHALL take further changes, also of other photos, SHALL save them one save after another in the order in which they were made, without waiting for a refresh to end, or, for another photo, for a change that cannot be saved yet, and once a change is saved SHALL have the photo's record as it is then in every place, number, and cover without a refresh, and hide the photo where the library restricts one of its tags by then.
+WHILE a refresh or a save runs, the app SHALL take further changes, also of other photos, SHALL save them one save after another in the order in which they were made, without waiting for a refresh to end, or, for another photo, for a change that cannot be saved yet, and once a change is saved SHALL have the photo's record as it is then in every place, number, and cover without a refresh, and hide every photo with a tag that the library restricts by then.
 
 #### Scenario: one photo after another
 
@@ -239,8 +255,8 @@ WHILE a refresh or a save runs, the app SHALL take further changes, also of othe
 
 #### Scenario: what another device restricted
 
-- **WHEN** restricted photos are hidden, another device restricts `海邊`, gives it to `a.png`, no refresh has run since, and the person gives `a.png` 4 stars
-- **THEN** `b.png` is open once that is saved, with the text of VIEWER-4.1, and at no moment does the app show `海邊`
+- **WHEN** restricted photos are hidden, `c.png` has the tag `海邊`, another device restricts it, and gives it to `a.png`, no refresh has run since, and the person gives `a.png` 4 stars
+- **THEN** `b.png` is open once that is saved, with the text of VIEWER-4.1, the grid has neither `a.png` nor `c.png`, and at no moment do the details show `海邊`
 
 ### Requirement: EDITING-14.1 (manual) Editing with every kind of input
 

@@ -155,7 +155,62 @@ import Testing
         #expect(app.model.viewer?.canChange == true)
     }
 
+    enum Loss: CaseIterable { case removed, broken, removedWhileHiding }
+
+    /// A new record would not have what the lost one says, and the photo would show without it.
+    @Test(arguments: Loss.allCases)
+    func EDITING_9_1_keepsATextWhoseRecordIsLost(loss: Loss) async throws {
+        let size = try folder.image("旅行/a.png")
+        try folder.image("z.png")
+        try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
+        try folder.writeTagFile(
+            in: "旅行", [written("a.png", size: size, changed: at("09:00"), ["tags": ["海邊"]])])
+        let file = folder.tagFile(in: "旅行")
+        let whole = try #require(folder.text(file))
+        try await open("旅行/a.png")
+        if loss == .removedWhileHiding { await app.perform(.hideRestricted) }
+        type("清水寺", in: .title)
+        #expect(app.model.viewer?.typing == .title)
+
+        if loss == .broken { try folder.write(#"{"records": ["#, to: file) } else { try folder.remove(file) }
+        let lost = folder.text(file)
+        await app.refresh()
+        if loss == .removedWhileHiding {
+            #expect(app.viewed == "z.png")
+        } else {
+            #expect(try app.details()[.title]?.text == "清水寺")
+            app.model.endTyping()
+            #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
+        }
+        await app.refresh()
+        #expect(app.model.question == nil)
+        #expect(folder.text(file) == lost)
+
+        try folder.write(whole, to: file)
+        await app.refresh()
+        #expect(try await app.wait { (try? recorded("旅行/a.png")) == RecordValues(tags: ["海邊"], title: "清水寺") })
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") != true })
+    }
+
     // MARK: - A photo that is not downloaded
+
+    /// What it carries could restrict it, and is not taken over once there is a record.
+    @Test func EDITING_10_1_beginsNoRecordForAPhotoThatCannotBeRead() async throws {
+        try folder.fixture("tagged.jpg", to: "b.jpg")
+        try folder.setReadable("b.jpg", false)
+        try folder.makeLibrary()
+        try await open("b.jpg")
+
+        app.model.rate(2)
+
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
+        #expect(folder.writtenRecord("b.jpg") == nil)
+        try folder.setReadable("b.jpg", true)
+        app.model.tryAgain()
+        #expect(try await app.wait { folder.writtenRecord("b.jpg")?["rating"] as? Int == 2 })
+        #expect(try recorded("b.jpg")?.title == "稻妻的雷")
+        #expect(try await app.wait { app.model.notice == nil })
+    }
 
     @Test func EDITING_10_1_savesOnlyOnceItIsKnownWhatThePhotoCarries() async throws {
         try folder.fixture("tagged.jpg", to: "b.jpg")
@@ -360,6 +415,62 @@ import Testing
         #expect(app.model.notice == nil)
     }
 
+    @Test func EDITING_11_1_waitsForNoPhotoThatWent() async throws {
+        try folder.image("a.png")
+        try folder.fixture("tagged.jpg", to: "b.jpg")
+        try folder.makeLibrary()
+        app.drive.setNotDownloaded(["b.jpg"])
+        try await open("b.jpg")
+        app.model.rate(2)
+        app.model.perform(.previous)
+        #expect(try await app.wait { app.model.activity?.text.contains("下載完才會存好") == true })
+
+        try folder.remove("b.jpg")
+        await app.refresh()
+
+        #expect(try await app.wait { app.model.activity == nil })
+        #expect(try await app.wait { app.model.notice?.text.contains("b.jpg") == true })
+        app.model.quit()
+        #expect(try await app.wait(passing: .zero) { app.model.quits })
+    }
+
+    enum Return: CaseIterable { case isBack, isLocated, isWholeAgain }
+
+    /// The library goes while a title is typed, and nobody left the field.
+    @Test(arguments: Return.allCases)
+    func EDITING_1_1_keepsATextWhoseLibraryGoes(library: Return) async throws {
+        // It hears of nothing by itself.
+        let app = try TestApp(.iPad)
+        try folder.image("a.png")
+        try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
+        try await app.add(folder)
+        if library == .isWholeAgain { await app.perform(.hideRestricted) }
+        try app.view("a.png")
+        _ = try app.details()
+        app.model.beginTyping(.title)
+        app.model.type("清水寺")
+
+        var now = folder
+        if library == .isWholeAgain {
+            try folder.move("_photocase", to: "weg")
+        } else {
+            now = try TestFolder(moving: folder, to: "別處")
+        }
+        await app.refresh()
+        #expect(app.viewed == nil)
+        switch library {
+        case .isWholeAgain: try folder.move("weg", to: "_photocase")
+        case .isBack:
+            try FileManager.default.moveItem(at: now.url, to: folder.url)
+            now = folder
+        case .isLocated: app.model.locate(try app.entry("旅遊").id, at: now.url)
+        }
+        await app.model.finishWork()
+        await app.refresh()
+
+        #expect(try await app.wait { now.writtenRecord("a.png")?["title"] as? String == "清水寺" })
+    }
+
     /// The change waits for the photo, so it is nowhere but in the app.
     @Test func EDITING_11_1_showsNoPrivatePhotoAfterAnotherLibrary() async throws {
         let restricted: TagPath = "分級|限制級"
@@ -462,7 +573,59 @@ import Testing
         #expect(try recorded("旅行/a.png")?.tags == [restricted])
     }
 
+    // MARK: - Leaving the field
+
+    @Test(arguments: [true, false])
+    func EDITING_1_1_leavesTheFieldWithTheDetails(isFullScreen: Bool) async throws {
+        try folder.image("a.png")
+        try folder.image("b.png")
+        try folder.makeLibrary()
+        try await open("a.png")
+        type("清水寺", in: .title)
+        #expect(app.model.viewer?.typing == .title)
+
+        if isFullScreen { app.model.setFullScreen(true) } else { app.model.perform(.details) }
+
+        #expect(app.model.viewer?.typing == nil)
+        await app.model.finishWork()
+        #expect(try recorded("a.png")?.title == "清水寺")
+        // The keys are for the photo again.
+        app.model.perform(.next)
+        #expect(app.viewed == "b.png")
+    }
+
     // MARK: - Quitting
+
+    /// As iOS ends an app that is not in front.
+    @Test(arguments: [true, false])
+    func EDITING_12_1_saysAfterTheNextStartWhatWasLost(agrees: Bool) async throws {
+        try folder.fixture("tagged.jpg", to: "b.jpg")
+        try folder.image("c.png")
+        try folder.makeLibrary()
+        app.drive.setNotDownloaded(["b.jpg"])
+        try await open("c.png")
+        app.model.rate(5)
+        await app.restart()
+        #expect(app.model.notice == nil)
+        try app.view("b.jpg")
+        app.model.rate(2)
+        if agrees {
+            app.model.quit()
+            #expect(try await app.wait { app.model.question != nil })
+            app.model.answer(agree: true)
+            #expect(app.model.quits)
+        }
+
+        await app.restart()
+
+        let text = app.model.notice?.text
+        #expect(text?.contains("上次有 1 張照片的更改沒有存好") == (agrees ? nil : true))
+        #expect(text?.contains("b.jpg") != true)
+        app.model.show(.untagged)
+        #expect(app.model.notice == nil)
+        await app.restart()
+        #expect(app.model.notice == nil)
+    }
 
     @Test func EDITING_12_1_savesBeforeItQuits() async throws {
         try folder.image("a.png")
@@ -472,7 +635,7 @@ import Testing
 
         app.model.quit()
 
-        #expect(try await app.wait { app.model.quits })
+        #expect(try await app.wait(passing: .zero) { app.model.quits })
         #expect(app.model.question == nil)
         #expect(try recorded("a.png")?.title == "清水寺")
     }

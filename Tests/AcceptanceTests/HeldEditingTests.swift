@@ -122,6 +122,21 @@ extension HeldLibraryTests {
             #expect(log.screens.allSatisfy { $0.notice == nil })
         }
 
+        /// The drive answers nothing, so the save neither ends nor fails.
+        @Test func EDITING_12_1_asksWhereASaveDoesNotEnd() async throws {
+            try folder.image("a.png")
+            try folder.makeLibrary()
+            try await open("a.png")
+            try await app.hold(duringTheUpdate) { app.model.rate(4) }
+
+            app.model.quit()
+
+            #expect(try await app.wait { app.model.question?.text.contains("1 張") == true })
+            #expect(!app.model.quits)
+            #expect(app.drive.isHolding)
+            await app.letGo()
+        }
+
         @Test func EDITING_12_1_quitsDuringARefresh() async throws {
             try folder.image("a.png")
             try folder.makeLibrary()
@@ -132,7 +147,7 @@ extension HeldLibraryTests {
 
             app.model.quit()
 
-            #expect(try await app.wait { app.model.quits })
+            #expect(try await app.wait(passing: .zero) { app.model.quits })
             #expect(app.drive.isHolding)
             #expect(try recorded("a.png")?.title == "清水寺")
             await app.letGo()

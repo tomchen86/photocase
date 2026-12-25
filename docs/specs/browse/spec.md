@@ -70,9 +70,9 @@ The app SHALL list its libraries at the top of the sidebar by the names of their
 - **THEN** the list is `甲`, which is open, and every file of `乙` is as it was
 - **AND** nothing is removed where the person does not agree, and once `甲` is removed too, the app shows that it has no library
 
-### Requirement: BROWSE-3.1 What the app keeps on the device
+### Requirement: BROWSE-3.2 What the app keeps on the device
 
-The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each, the identifier of the device (RECORDS-17.1), and the preferences below, and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, and SHALL then open the library that was open last.
+The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each, the identifier of the device (RECORDS-17.1), the preferences below, and how many photos have a change that is not saved (EDITING-12.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, and SHALL then open the library that was open last.
 
 | Preference | Kept for | At first |
 |---|---|---|

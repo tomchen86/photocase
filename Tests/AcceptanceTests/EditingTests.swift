@@ -289,14 +289,34 @@ import Testing
         func places() throws -> [Place]? { try app.details()[.tags]?.places.map(\.place) }
         #expect(outline(app.model.allTags) == ["地點 1", "  京都 1", "  大阪 0"])
 
-        app.model.pick("地點")
+        app.model.pick("地點", for: "a.png")
         #expect(try places() == [.tag("地點|京都")])
-        app.model.pick("地點|大阪")
+        app.model.pick("地點|大阪", for: "a.png")
         #expect(try places() == [.tag("地點|京都"), .tag("地點|大阪")])
-        app.model.pick("地點|京都")
+        app.model.pick("地點|京都", for: "a.png")
         #expect(try places() == [.tag("地點|大阪")])
         await app.model.finishWork()
         #expect(try recorded("a.png")?.tags == ["地點|大阪"])
+    }
+
+    /// The tree can still be on the screen for a moment, and cover the photo that is open now.
+    @Test func EDITING_5_1_picksNothingForAPhotoThatWent() async throws {
+        try folder.image("a.png")
+        try folder.image("b.png")
+        try folder.makeLibrary(tags: ["地點|京都"])
+        try await open("a.png")
+        try folder.remove("a.png")
+        await app.refresh()
+        #expect(app.viewed == "b.png")
+
+        app.model.pick("地點|京都", for: "a.png")
+        await app.model.finishWork()
+
+        #expect(try recorded("b.png") == nil)
+        #expect(try app.details()[.tags]?.places == [])
+        app.model.pick("地點|京都", for: "b.png")
+        await app.model.finishWork()
+        #expect(try recorded("b.png")?.tags == ["地點|京都"])
     }
 
     @Test(arguments: ["奈良", "京都"])
@@ -369,7 +389,8 @@ import Testing
     @Test func EDITING_13_1_hidesWhatASaveFindsRestricted() async throws {
         try folder.image("a.png")
         try folder.image("b.png")
-        try folder.makeLibrary(tags: [restricted, "海邊"], restricted: [restricted])
+        try folder.image("c.png")
+        try folder.makeLibrary(tags: [restricted, "海邊"], restricted: [restricted], photos: ["c.png": ["海邊"]])
         try await open("a.png", hiding: true)
         app.model.perform(.back)
         #expect(!outline(app.model.allTags).contains("限制級 0"))
