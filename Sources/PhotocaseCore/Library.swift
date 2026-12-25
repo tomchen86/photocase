@@ -208,7 +208,7 @@ public struct Library: Sendable {
 
     /// Reads one of the templates saved in this library.
     public func template(named name: String) throws -> Template {
-        guard Self.isTemplateName(name), let object = try readObject(Self.templateFile(name)) else {
+        guard Self.isTemplateName(name), let object = try readTemplateObject(Self.templateFile(name)) else {
             throw LibraryError.noTemplate(named: name)
         }
         return try Self.parse(Self.templateFile(name)) { try Template(name: name, json: object) }
@@ -220,7 +220,7 @@ public struct Library: Sendable {
         let file = Self.templateFile(name)
         try holding(file) {
             var object = JSONObject()
-            if let existing = try readObject(file) {
+            if let existing = try readTemplateObject(file) {
                 _ = try Self.parse(file) { try Template(name: name, json: existing) }
                 object = existing
             }
@@ -231,7 +231,29 @@ public struct Library: Sendable {
 
     /// Saves a template that was read elsewhere among those of this library, and returns the name that it has here: its
     /// own, or that with a number where it is taken (LIBRARY-41.1).
-    public func add(_ template: Template) throws -> String { "" }
+    public func add(_ template: Template) throws -> String {
+        guard Self.isTemplateName(template.name) else { throw LibraryError.invalidTemplateName(template.name) }
+        let taken = try templateNames()
+        var object = JSONObject()
+        template.write(into: &object)
+        var number = 0
+        while true {
+            number += 1
+            let name = number == 1 ? template.name : "\(template.name) \(number)"
+            // Not every disk takes both for the same file.
+            guard !taken.contains(where: { $0.compare(name, options: .caseInsensitive) == .orderedSame }) else {
+                continue
+            }
+            let file = Self.templateFile(name)
+            let isAdded = try holding(file) {
+                // What has the name is no template, or somebody saved one just now.
+                guard isThere(try metadataURL(file)) == false else { return false }
+                try write(.object(object), to: file)
+                return true
+            }
+            if isAdded { return name }
+        }
+    }
 
     /// Adds the template's categories and tags that the library's tag list lacks, and replaces the organizing rules only
     /// when `replacingRules` is true. A restricted tag that this library does not know yet stays (LIBRARY-27.2). Writes
@@ -270,6 +292,10 @@ public struct Library: Sendable {
 
     static func templateFile(_ name: String) -> String {
         "\(templatesFolder)/\(name).json"
+    }
+
+    private func readTemplateObject(_ file: String) throws -> JSONObject? {
+        try readObject(file, nestingLimit: Template.nestingLimit)
     }
 
     /// Whether a name can be a template's file name.

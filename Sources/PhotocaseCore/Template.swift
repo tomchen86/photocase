@@ -15,10 +15,35 @@ public struct Template: Sendable {
         self.rules = rules
     }
 
+    /// The bytes that a file from elsewhere can have, which is room for some 30,000 tags. What the core makes of a file
+    /// can take a hundred times as much, and an iPhone ends an app that takes too much.
+    static let sizeLimit = 1_000_000
+
     /// Reads a file that is in no library: a template, or a tag list (LIBRARY-40.1). Throws `LibraryError.unreadable` with
-    /// the file's name where it is neither.
+    /// the file's name where it is neither. Waits until a drive has fetched the file.
     public static func read(_ file: URL) throws -> Template {
-        Template(name: "", tagList: TagList(), rules: .defaults)
+        let filename = file.lastPathComponent
+        // Whatever else there is, such as a pipe, could give no end of bytes, or keep us waiting for the first.
+        func check(_ url: URL) throws {
+            var info = stat()
+            guard stat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= sizeLimit else {
+                throw UnexpectedContent()
+            }
+        }
+        do {
+            // The system already waits for a pipe before it is our turn.
+            try check(file)
+            let data = try Coordination.access(file, isReading: true) { url in
+                try check(url)
+                return try Data(contentsOf: url)
+            }
+            let isNamedJSON = file.pathExtension.lowercased() == "json"
+            return try Template(
+                name: isNamedJSON ? file.deletingPathExtension().lastPathComponent : filename,
+                fromElsewhere: JSONObject(data: data, nestingLimit: nestingLimit))
+        } catch {
+            throw LibraryError.unreadable(file: filename)
+        }
     }
 
     /// The templates that come with the core.

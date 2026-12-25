@@ -106,9 +106,9 @@ extension JSONValue {
 }
 
 extension JSONObject {
-    init(data: Data) throws {
+    init(data: Data, nestingLimit: Int = JSONValue.nestingLimit) throws {
         guard let text = String(data: data, encoding: .utf8) else { throw UnexpectedContent() }
-        self = try JSONValue.parse(text).objectValue()
+        self = try JSONValue.parse(text, nestingLimit: nestingLimit).objectValue()
     }
 
     func required(_ key: String) throws -> JSONValue {

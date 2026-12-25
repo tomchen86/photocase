@@ -71,7 +71,7 @@ enum Coordination {
 
     /// Runs `body` when it is this program's turn to read or to write the file. Throws `CocoaError.fileLocking` where
     /// somebody else kept the file too long, or the system suspended the app meanwhile.
-    fileprivate static func access<Value>(
+    static func access<Value>(
         _ file: URL, isReading: Bool = false, _ body: (URL) throws -> Value
     ) throws -> Value {
         nonisolated(unsafe) let coordinator = NSFileCoordinator()
@@ -257,7 +257,7 @@ extension Library {
 
     /// Nil where there is no such file. Settings and a tag list are looked for by reading them, and are missing where this
     /// library had them.
-    func readObject(_ file: String) throws -> JSONObject? {
+    func readObject(_ file: String, nestingLimit: Int = JSONValue.nestingLimit) throws -> JSONObject? {
         let url = try metadataURL(file)
         let canBeMissing = FilesHad.all.contains(file)
         guard canBeMissing || isThere(url) != false else { return nil }
@@ -271,7 +271,7 @@ extension Library {
             throw error
         }
         filesHad.add(file)
-        return try Self.parse(file) { try JSONObject(data: data) }
+        return try Self.parse(file) { try JSONObject(data: data, nestingLimit: nestingLimit) }
     }
 
     func write(_ value: JSONValue, to file: String) throws {
