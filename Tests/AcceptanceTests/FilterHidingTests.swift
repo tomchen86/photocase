@@ -132,8 +132,8 @@ import Testing
     @Test(arguments: ["〇", "-〇", "#tag:〇"])
     func FILTERBAR_9_1_takesAHiddenNameForNone(text: String) async throws {
         try await addLibrary()
-        #expect(await answer(to: text, "限制級") != answer(to: text, "不存在"))
-        app.model.clearFilters()
+        await app.search(text.replacing("〇", with: "限制級"))
+        #expect(app.photos == (text.hasPrefix("-") ? ["a.png"] : ["b.png"]))
 
         await app.perform(.hideRestricted)
 

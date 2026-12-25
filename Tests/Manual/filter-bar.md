@@ -23,7 +23,7 @@ With `small`, at All Photos, on the Mac, the iPhone, and the iPad, once in the l
 |---|---|---|
 | all | nothing | the four capsules right under the toolbar, grey, with no line between them and the toolbar |
 | all | scroll down by half a thumbnail | the photos fade out under the row as they do under the toolbar, without an edge, and every capsule can be read |
-| all | choose `動圖` and `3 星以上` | both capsules have the accent colour and white text, the others are grey, and `0 張` and `清除` stand beside them |
+| all | choose `動圖` and `3 星以上` | both capsules have the accent colour and white text, the others are grey, `0 張` and `清除` stand beside them, and the icon of `篩選` has the accent colour, also once it is pressed and the row is gone |
 | all | enter `#rating>=9` | the first capsule is red with white text, and its sign is another than that of `#video`, which is grey |
 | Mac, iPad | press `標籤`, press the box of `京都`, and then that of `夜景` | the panel is under the capsule, its leading edge in line with that of the capsule, and stays there while the text of the capsule grows |
 | iPhone, and an iPad window as narrow as it can be | press `標籤` | a sheet comes from the bottom, and the list scrolls in it |

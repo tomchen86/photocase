@@ -254,7 +254,7 @@ WHILE a result is worked out, the app SHALL go on to do what a person asks, SHAL
 
 ### Requirement: FILTERBAR-15.1 (manual) How the row and the panels look
 
-The app SHALL have the row right under the toolbar without a line between them, with the photos that scroll under it fading out as under the system's bars, SHALL fill a marked capsule with the accent colour, and one with a mistake with red, both with white text, and leave the others grey, SHALL open a panel under the leading edge of its capsule on a Mac and an iPad, where it stays when the text of the capsule changes, and as a sheet from the bottom on an iPhone and in a window as narrow, SHALL let the capsules scroll sideways where they do not fit, with the number and `清除` still on the screen, and SHALL show each state by a sign too, and not by its colour alone.
+The app SHALL have the row right under the toolbar without a line between them, with the photos that scroll under it fading out as under the system's bars, SHALL fill a marked capsule with the accent colour, and one with a mistake with red, both with white text, and leave the others grey, SHALL give the icon of `篩選` the accent colour while it is marked (FILTERBAR-3.1), SHALL open a panel under the leading edge of its capsule on a Mac and an iPad, where it stays when the text of the capsule changes, and as a sheet from the bottom on an iPhone and in a window as narrow, SHALL let the capsules scroll sideways where they do not fit, with the number and `清除` still on the screen, and SHALL show each state by a sign too, and not by its colour alone.
 
 #### Scenario: on each kind of device
 
