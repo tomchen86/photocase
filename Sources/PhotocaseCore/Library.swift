@@ -80,13 +80,16 @@ public struct Library: Sendable {
         try save(rules, changedFrom: self.rules, at: time)
     }
 
-    /// Does the same with the rules in which `rules` differ from `old`, whatever this library has.
+    /// Does the same with the rules in which `rules` differ from `old`, whatever this library has. Settings that the library
+    /// was opened without (`makesNoSettings`) are made also where nothing differs, with the restricted tags of `old`.
     package mutating func save(_ rules: OrganizingRules, changedFrom old: OrganizingRules, at time: Date = Date())
         throws
     {
         try holding(Self.settingsFile) {
             var settings = try Settings(in: self)
             let file = settings.object
+            let isNew = makesNoSettings && !settings.wereThere
+            if isNew { settings.restrict(old.restrictedTags, changed: nil) }
             try settings.change(from: old, to: rules)
             let added = rules.restrictedTags.distinct.without(old.restrictedTags)
             let removed = old.restrictedTags.distinct.without(rules.restrictedTags)
@@ -104,7 +107,7 @@ public struct Library: Sendable {
                     try log([], restrictions: change, at: time)
                 }
             }
-            if settings.object != file { try write(settings, isAsked: true) }
+            if isNew || settings.object != file { try write(settings, isAsked: true) }
             self.rules = settings.rules
         }
     }

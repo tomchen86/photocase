@@ -75,7 +75,7 @@ extension Library {
         var records = UpToDateRecords(snapshot, logs.lines)
         report.notMoved = records.withoutFile
         var changes = records.changesOfAll()
-        records.readFirstRecords(in: self, files: &files, into: &changes)
+        records.readFirstRecords(in: self, ended: logs.restrictedTags.ended, files: &files, into: &changes)
         if changesMade.hasTwice(changes, in: snapshot) {
             snapshot.withhold(changes)
         } else {
@@ -114,6 +114,8 @@ extension Library {
             } save: {
                 try write(merged, over: current)
             }
+            // First records take the names of their tags from it.
+            tagList = merged
         }
     }
 

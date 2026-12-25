@@ -218,7 +218,7 @@ import PhotocaseCore
     /// Nothing of the library can be shown, since its folder is gone or its own files cannot be read.
     private func forget() {
         version += 1
-        (library, known, photos, unreadable) = (nil, nil, nil, [])
+        (library, known, photos, settingsProblem, unreadable) = (nil, nil, nil, nil, [])
         (files, knownFiles) = (CellFileTable(), CellFileTable())
     }
 
