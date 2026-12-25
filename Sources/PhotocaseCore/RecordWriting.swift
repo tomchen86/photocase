@@ -109,11 +109,13 @@ extension TagFile {
 }
 
 /// How often the core has made each change to a tag file since it opened the library. All copies of the library value share
-/// this.
+/// this, but for one that writes nothing, which goes on counting for itself.
 final class ChangesMade: Sendable {
     /// By what tells a change: its place, and the record from before and after. Kept as they are, the records would take as
     /// much memory as the tag files.
-    private let times = Mutex<[Int: Int]>([:])
+    private let times: Mutex<[Int: Int]>
+
+    init(_ other: ChangesMade? = nil) { times = Mutex(other?.times.withLock { $0 } ?? [:]) }
 
     private static func number(_ change: TagFileChange) -> Int {
         var hasher = Hasher()

@@ -12,24 +12,24 @@ private func goThrough(_ folders: Set<String>, isGone: (String) throws -> Bool) 
     }
 }
 
-extension CheckedPlan {
-    /// The folders that a run would remove, each before the one that it is in.
-    func removedFolders(in library: Library, _ now: UpdatedLibrary) -> [String] {
-        let files = items.flatMap(\.files).filter { $0.from != $0.to }
+extension UpdatedLibrary {
+    /// The folders that go where files go to other places, each before the one that it is in.
+    func removedFolders(by files: [PlannedFile], in library: Library) -> [String] {
+        let files = files.filter { $0.from != $0.to }
         let moved = Set(files.map(\.from.path))
         let movedKeys = Set(moved.map(FileName.key))
         let targets = Set(files.map(\.to.folder))
         var gone: [String] = []
         goThrough(Set(files.map(\.from.folder))) { folder in
             if gone.contains(folder) { return true }
-            guard let tags = now.folders.folders[folder]?.tags, tags.hasNoField,
+            guard let tags = folders.folders[folder]?.tags, tags.hasNoField,
                 !targets.contains(where: { $0 == folder || $0.hasPrefix(folder + "/") }),
                 tags.names.allSatisfy({ moved.contains(PhotoPath(folder: folder, filename: $0).path) }),
-                (now.folders.entries[folder] ?? [:]).keys.allSatisfy({ name in
+                (folders.entries[folder] ?? [:]).keys.allSatisfy({ name in
                     let path = PhotoPath(folder: folder, filename: name).path
                     return moved.contains(path) || gone.contains(path) || [".DS_Store", TagFile.name].contains(name)
                 }),
-                !library.hasOtherVersions(ofTagFileIn: folder), !now.missing.isAny(in: folder, but: movedKeys)
+                !library.hasOtherVersions(ofTagFileIn: folder), !missing.isAny(in: folder, but: movedKeys)
             else { return false }
             gone.append(folder)
             return true
@@ -76,7 +76,10 @@ extension Mover {
             let tagFile = url.appendingPathComponent(TagFile.name)
             if FileManager.default.fileExists(atPath: tagFile.path) {
                 var isGone = false
-                try coordinatedWrite(to: tagFile) { file in isGone = try isEmpty() && unlink(file.path) == 0 }
+                try coordinatedWrite(to: tagFile) { file in
+                    try fetchTags(in: folder)
+                    isGone = try isEmpty() && unlink(file.path) == 0
+                }
                 guard isGone else { return false }
             }
             unlink(url.appendingPathComponent(".DS_Store").path)

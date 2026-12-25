@@ -16,7 +16,8 @@ extension Library {
                 files: item.files, isRestricted: item.isRestricted, before: isShown ? item.before : nil,
                 after: isShown ? item.after : nil, newTags: item.newTags)
         }
-        return OrganizingPreview(items: items, removedFolders: checked.removedFolders(in: library, now))
+        return OrganizingPreview(
+            items: items, removedFolders: now.removedFolders(by: items.flatMap(\.files), in: library))
     }
 
     /// Brings the library up to date and does what a plan says, as one change in the device's log. `plan` is the
@@ -33,18 +34,22 @@ extension Library {
         onStep: (@Sendable (OrganizingStep) -> Void)? = nil, onLogged: (@Sendable (String) -> Void)? = nil
     ) async throws -> OrganizingReport {
         guard device != nil else { throw RecordsError.noDevice }
-        // A plan that is refused, or changes nothing, changes nothing at all, so the first look writes nothing.
-        var library = asDraft
-        var now = try library.updated()
-        var checked = try await CheckedPlan(plan, of: library, &now, restricted: restricted, takesNewTags: false)
-        guard checked.items.contains(where: { $0.isMoved || $0.before != $0.after }) else { return OrganizingReport() }
-        if library.draft?.hasChanges == true {
-            now = try updated()
-            checked = try await CheckedPlan(plan, of: self, &now, restricted: restricted, takesNewTags: false)
-        } else {
-            (rules, tagList) = (library.rules, library.tagList)
+        while true {
+            // A plan that is refused, or changes nothing, changes nothing at all, so the first look writes nothing.
+            var library = asDraft
+            guard var work = try await library.workOut(plan, at: time, restricted) else { return OrganizingReport() }
+            // The drive brings what is to change before anything is written. Where that holds something else than this device
+            // remembers, all of it is worked out again (LIBRARY-31.2).
+            if try fetch(work.files) { continue }
+            if library.draft?.hasChanges == true {
+                guard let now = try await workOut(plan, at: time, restricted) else { return OrganizingReport() }
+                if try fetch(now.files) { continue }
+                work = now
+            } else {
+                (rules, tagList) = (library.rules, library.tagList)
+            }
+            return try run(work, onStep: { onStep?($0) }, onLogged: { onLogged?($0) })
         }
-        return try run(checked, &now, at: time, onStep: { onStep?($0) }, onLogged: { onLogged?($0) })
     }
 
     /// Reads the library, and brings it up to date. Starts over once where a record changes meanwhile (RECORDS-45.1).
@@ -56,25 +61,41 @@ extension Library {
         }
     }
 
-    private func run(
-        _ plan: CheckedPlan, _ now: inout UpdatedLibrary, at time: Date, onStep: @escaping (OrganizingStep) -> Void,
-        onLogged: (String) -> Void
-    ) throws -> OrganizingReport {
+    /// Brings the library up to date, checks a plan, and says what a run of it does, or nil where that is nothing.
+    private mutating func workOut(_ plan: Data, at time: Date, _ restricted: RestrictedPhotos) async throws
+        -> WorkedOut?
+    {
+        var now = try updated()
+        let plan = try await CheckedPlan(plan, of: self, &now, restricted: restricted, takesNewTags: false)
         let items = try plan.items.compactMap { item in
             let files = item.isMoved ? item.files : [item.files[0]]
             return try now.log(files, item.after, as: item.files[0].from, at: time)
         }
-        guard let line = try line(items.compactMap(\.entry), moves: items.flatMap(\.moves), at: time) else {
-            return OrganizingReport()
-        }
-        let mover = Mover(line, in: self, now.folders, onStep: onStep)
+        return try workedOut(items, now, at: time)
+    }
+
+    /// What a run or an undo does, once its items are known, or nil where that is nothing.
+    func workedOut(_ items: [LoggedItem], _ now: UpdatedLibrary, undoing id: String? = nil, at time: Date) throws
+        -> WorkedOut?
+    {
+        let (entries, moves) = (items.compactMap(\.entry), items.flatMap(\.moves))
+        guard let line = try line(entries, moves: moves, undoing: id, at: time) else { return nil }
         let moved = now.items(items, by: line)
+        let files = now.tagFiles(changedBy: moved, in: self) + [DeviceLogs.file(of: line.device, at: line.time)]
+        return WorkedOut(now: now, items: moved, line: line, tags: now.tags(of: items), files: files)
+    }
+
+    private func run(_ work: WorkedOut, onStep: @escaping (OrganizingStep) -> Void, onLogged: (String) -> Void) throws
+        -> OrganizingReport
+    {
+        let (now, line) = (work.now, work.line)
+        let mover = Mover(line, in: self, now.folders, onStep: onStep)
         // The update did this, but the plan was checked since, and the drive can have brought older settings (LIBRARY-26.2).
-        try restrict(before: now.tags(of: items), after: now.logs)
+        try restrict(before: work.tags, after: now.logs)
         onStep(.log)
         try log(line)
         onLogged(line.id)
-        try mover.move(moved)
+        try mover.move(work.items)
         let places = Set(mover.moved.map { FileName.key($0.path) })
         try mover.removeEmptiedFolders { now.missing.isAny(in: $0, but: places) }
         return OrganizingReport(run: line, left: mover.left.map { LeftItem(photo: $0.item.name, reason: $0.reason) })
@@ -94,6 +115,17 @@ extension Library {
         guard device != nil else { throw RecordsError.noDevice }
         return try whereItIsThere { try undoLogged(id, at: time, restricted: restricted) { onStep?($0) } }
     }
+}
+
+/// What a run or an undo is about to do, before anything of it is written.
+struct WorkedOut {
+    let now: UpdatedLibrary
+    let items: [MovedItem]
+    let line: LoggedChange
+    /// The tags that the records of the items have, or get.
+    let tags: [TagPath]
+    /// Which of the library's own files it changes.
+    let files: [String]
 }
 
 /// One change to the files of a library that a run or an undo is about to make. Folders are paths from the library's

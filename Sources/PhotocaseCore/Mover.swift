@@ -184,7 +184,7 @@ final class Mover {
 
     /// Whether a record holds what it did when the run or the undo began, or what the line in the log gives it.
     private func isAsChecked(_ file: MovedItem.File, _ record: StoredRecord?) -> Bool {
-        // The tag file does not have a record that was withheld from it (RECORDS-43.1).
+        // The tag file does not have a record that was withheld from it (RECORDS-43.2).
         let withheld = folders.folders[file.from.folder]?.withheld[file.from.filename].map { [$0] } ?? []
         return ([file.before, file.after] + withheld).contains {
             ($0?.record.values ?? RecordValues()) == (record?.record.values ?? RecordValues())
@@ -294,6 +294,12 @@ final class Mover {
         return tags ?? TagFile()
     }
 
+    /// Has the drive bring a tag file that is about to change or to go, so that nothing goes by what this device remembers of
+    /// it (LIBRARY-36.1).
+    func fetchTags(in folder: String) throws {
+        if try library.fetch([TagFile.path(in: folder)]) { tagFiles[folder] = nil }
+    }
+
     /// Changes the records of a folder, as its tag file holds them while nobody else can write it.
     private func changeTags(in folder: String, _ change: (inout TagFile) throws -> Void) throws {
         var expected = try tags(in: folder)
@@ -301,6 +307,7 @@ final class Mover {
         guard expected.isChanged else { return }
         onStep(.writeTagFile(in: folder))
         try library.write(to: TagFile.path(in: folder)) { url in
+            try fetchTags(in: folder)
             var tags = try self.tags(in: folder)
             try change(&tags)
             guard tags.isChanged else { return }
@@ -315,6 +322,10 @@ final class Mover {
     /// "the values that the first line gives it as `before`, and as `after` those that the photo's record would have then
     /// without that first line" (RECORDS-42.1).
     private func takeBack(from line: LoggedChange) throws {
+        // The line states what records hold. Where the drive cannot bring one of them, what this device remembers has to do:
+        // without the line, the log would go on saying what is not so.
+        let folders = Set(left.flatMap(\.item.files).flatMap { [$0.from.folder, $0.to.folder] })
+        _ = try? library.fetch(folders.map(TagFile.path(in:)))
         let now = try PhotoFolders(in: library)
         let lines = try DeviceLogs(in: library).lines
         // Another device can have written about the photo meanwhile, under another name of it, or in its log alone. Somebody can

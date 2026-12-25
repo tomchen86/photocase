@@ -255,8 +255,10 @@ extension Library {
 
     /// Has the drive fetch those of these files that are not downloaded, since the core is about to change them. Returns
     /// whether one of them holds something else than this device remembers: what was worked out from it is wrong then.
+    /// A value that writes nothing goes by what this device remembers.
     @discardableResult
     func fetch(_ files: [String]) throws -> Bool {
+        guard draft == nil else { return false }
         var (isOther, failure): (Bool, (any Error)?) = (false, nil)
         for file in files {
             let url = try metadataURL(file)

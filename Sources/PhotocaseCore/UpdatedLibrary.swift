@@ -50,7 +50,7 @@ extension Library {
     var asDraft: Library {
         let draft = Draft(cloudDrive)
         var library = self
-        (library.draft, library.cloudDrive) = (draft, draft)
+        (library.draft, library.cloudDrive, library.changesMade) = (draft, draft, ChangesMade(changesMade))
         return library
     }
 }
@@ -71,6 +71,8 @@ struct UpdatedLibrary {
     private let restricted: [TagPath]
     /// The records that the last refresh found, or a look since then that did not come to its end.
     private let lastRecords: StoredPhotoList?
+    /// The list that the last refresh on this device gave, where that is another one.
+    private let ownList: StoredPhotoList?
     private let thumbnails: Thumbnails
     private let items: [ItemFiles]
     /// The number of the item of each file.
@@ -81,7 +83,8 @@ struct UpdatedLibrary {
     /// Brings a library up to date. Like a refresh, this opens no file that is known to carry nothing. Where a record
     /// changes meanwhile, `found` gets those that were found, for whoever starts over: the next look can find less.
     init(_ library: inout Library, records found: inout StoredPhotoList?) throws {
-        let last = try library.storedPhotoList()
+        let (last, _, own) = library.lastPhotoLists(try library.photoListData())
+        ownList = own.flatMap { try? StoredPhotoList(data: $0) }
         thumbnails = try Thumbnails(in: library)
         try library.checkFiles()
         logs = try DeviceLogs(in: library)
@@ -89,7 +92,7 @@ struct UpdatedLibrary {
         names = ComparedNames(folders)
         files = KnownFiles(folders.files, last: last, thumbnails: thumbnails, isUnlisted: folders.isUnlisted)
         waiting = try library.bringUpToDate(
-            logs: logs, folders: folders, files: &files, after: last, and: nil, records: &found
+            logs: logs, folders: folders, files: &files, after: last, and: ownList, records: &found
         ).report.notMoved
         lastRecords = found ?? last
         // The settings of another device can come meanwhile, and before its tag files.
@@ -134,7 +137,7 @@ struct UpdatedLibrary {
         let now = RecordsNow(
             tags: folders.folders.mapValues(\.tags), reported: waiting, restricted: restricted, moves: logs.moves)
         let known = KnownRecords(
-            after: lastRecords, and: nil,
+            after: lastRecords, and: ownList,
             items: items.indices.map { MainFile(photo: items[$0].photo(main(of: $0)), files: items[$0].files) },
             files: files, records: now, isUnlisted: folders.isUnlisted)
         return (now, known.filesWithout)
@@ -191,5 +194,17 @@ extension UpdatedLibrary {
             }
             return MovedItem(name: item.name, files: files, entry: item.entry)
         }
+    }
+
+    /// The tag files that change, or go, where this is done to items: all that a run or an undo writes but its line in the
+    /// log. Of a tag file that stays as it is, it is enough what this device remembers (LIBRARY-31.2, LIBRARY-36.1).
+    func tagFiles(changedBy items: [MovedItem], in library: Library) -> [String] {
+        let files = items.flatMap(\.files)
+        var changed = Set(removedFolders(by: files.map { PlannedFile(from: $0.from, to: $0.to) }, in: library))
+        for file in files where file.isMoved || file.before != file.after {
+            if file.before != nil { changed.insert(file.from.folder) }
+            if file.after != nil { changed.insert(file.to.folder) }
+        }
+        return changed.sorted().map(TagFile.path(in:))
     }
 }

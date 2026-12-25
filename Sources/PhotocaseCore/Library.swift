@@ -14,7 +14,7 @@ public struct Library: Sendable {
     var cloudDrive: any CloudDrive = SystemCloudDrive()
     /// What this device remembers of the library's own files, or nil where nobody said where to keep that.
     private(set) var remembered: RememberedFiles?
-    let changesMade = ChangesMade()
+    var changesMade = ChangesMade()
     let filesHad = FilesHad()
     /// Has what this library value would write, where it writes nothing.
     var draft: Draft?

@@ -1,25 +1,42 @@
 import Foundation
 
+/// A run, the library that it is undone in, what that does, or nil where it is nothing, and the items that stay as they are.
+private typealias UndoOfRun = (run: LoggedChange, now: UpdatedLibrary, work: WorkedOut?, left: [PhotoPath])
+
 extension Library {
     /// Undoes a run, or the undo of one, as a run backwards (ADR-0012): what is still where the change put it goes back,
     /// with the values from before (ORGANIZE-12.1).
     mutating func undoMoves(
         of id: String, at time: Date, restricted: RestrictedPhotos, onStep: @escaping (OrganizingStep) -> Void
     ) throws -> UndoReport {
-        // An undo that is refused changes nothing at all, so the first look writes nothing.
-        var library = asDraft
-        var (run, now, check, items) = try library.checkedUndo(of: id, at: time)
-        try library.checkTags(items.compactMap(\.entry), items.flatMap(\.moves), now.logs, restricted)
-        if library.draft?.hasChanges == true {
-            (run, now, check, items) = try checkedUndo(of: id, at: time)
-        } else {
-            (rules, tagList) = (library.rules, library.tagList)
+        while true {
+            // An undo that is refused changes nothing at all, so the first look writes nothing.
+            var library = asDraft
+            var undo = try library.checkedUndo(of: id, at: time)
+            if let line = undo.work?.line { try library.checkTags(line.records, line.moves, undo.now.logs, restricted) }
+            // As before a run (LIBRARY-31.2).
+            if try fetch(undo.work?.files ?? []) { continue }
+            if library.draft?.hasChanges == true {
+                undo = try checkedUndo(of: id, at: time)
+                if try fetch(undo.work?.files ?? []) { continue }
+            } else {
+                (rules, tagList) = (library.rules, library.tagList)
+            }
+            return try self.undo(undo, at: time, restricted: restricted, onStep: onStep)
         }
-        let line = try logUndo(
-            of: run, now.logs, items.compactMap(\.entry), moves: items.flatMap(\.moves), before: now.tags(of: items),
-            at: time, restricted: restricted, onStep: onStep)
+    }
+
+    private mutating func undo(
+        _ undo: UndoOfRun, at time: Date, restricted: RestrictedPhotos, onStep: @escaping (OrganizingStep) -> Void
+    ) throws -> UndoReport {
+        let (run, now) = (undo.run, undo.now)
+        let line = try undo.work.flatMap { work in
+            try logUndo(
+                of: run, now.logs, work.line.records, moves: work.line.moves, before: work.tags, at: time,
+                restricted: restricted, onStep: onStep)
+        }
         let mover = Mover(line, in: self, now.folders, onStep: onStep)
-        if let line { try mover.move(now.items(items, by: line)) }
+        if let work = undo.work { try mover.move(work.items) }
 
         let moved = Set(mover.moved.map { FileName.key($0.path) })
         try mover.removeEmptiedFolders(Set(run.moves.map(\.to.folder))) { folder in
@@ -36,17 +53,16 @@ extension Library {
                     }
                 }
         }
-        return UndoReport(undo: line, left: check.left + mover.left.map(\.item.name))
+        return UndoReport(undo: line, left: undo.left + mover.left.map(\.item.name))
     }
 
     /// Brings the library up to date, and finds what the undo of a run does.
-    private mutating func checkedUndo(of id: String, at time: Date) throws -> (
-        run: LoggedChange, now: UpdatedLibrary, check: CheckedUndo, items: [LoggedItem]
-    ) {
+    private mutating func checkedUndo(of id: String, at time: Date) throws -> UndoOfRun {
         var now = try updated()
         guard let run = now.logs.lines.first(where: { $0.id == id }) else { throw RecordsError.noLoggedChange(id: id) }
         let check = CheckedUndo(of: run, now)
-        return (run, now, check, try check.items.compactMap { try now.log($0.files, $0.values, as: $0.name, at: time) })
+        let items = try check.items.compactMap { try now.log($0.files, $0.values, as: $0.name, at: time) }
+        return (run, now, try workedOut(items, now, undoing: id, at: time), check.left)
     }
 
     /// Throws where an undo would take a restricted tag off a photo and nobody has asked for that.
