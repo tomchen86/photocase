@@ -162,9 +162,11 @@ import Testing
         #expect(report.upToDate.notMoved.map(\.tags) == [["分級|R18"]])
     }
 
-    /// A photo has left a folder that lists nothing for now, and no log tells of it, so its record is not known. That stays
-    /// so where the folder's tag file is back before the refresh ends: it still tells of the photo at its old place.
-    @Test func doesNotKnowTheRecordOfAPhotoThatLeftAFolderWhichIsBackMeanwhile() async throws {
+    /// A photo has left a folder that lists nothing for now, and no log tells of it, so its record is not known. Where the
+    /// folder's tag file is back before the refresh ends, it still tells of the photo at its old place: the photo then has
+    /// its record, unless two files can be it.
+    @Test(arguments: [false, true])
+    func knowsTheRecordOfAPhotoThatLeftAFolderWhoseTagFileIsBackMeanwhile(isCopied: Bool) async throws {
         try library(restricting: [Self.old])
         try FileManager.default.createDirectory(at: file("旅行"), withIntermediateDirectories: true)
         try FileManager.default.moveItem(at: file("a.jpg"), to: file("旅行/a.jpg"))
@@ -173,10 +175,77 @@ import Testing
         let (tagFile, aside) = (file("旅行/_photocase.json"), file("_photocase/aside"))
         try FileManager.default.moveItem(at: tagFile, to: aside)
         try FileManager.default.moveItem(at: file("旅行/a.jpg"), to: file("b.jpg"))
+        if isCopied { try put("plain.jpg", at: "c.jpg") }
 
         let items = try await refresh(after: 1) { try? FileManager.default.moveItem(at: aside, to: tagFile) }
         #expect(FileManager.default.fileExists(atPath: tagFile.path))
-        #expect(items["b.jpg"]?.record == .unreadable)
+        #expect(items.count == (isCopied ? 2 : 1))
+        for item in items.values {
+            #expect(item.record == (isCopied ? .unreadable : .values(RecordValues(tags: [Self.old]))))
+        }
+    }
+
+    enum Bringing: CaseIterable { case newFolder, otherVersion, readableAgain }
+
+    /// Only a tag file says that a photo is private, and none that the refresh read at its start: one in a folder that was
+    /// not there yet, to which another device moved the photo, another version that the drive kept beside the one that it
+    /// left alone, or one that could not be read then and lacks the photo, which carries the tag itself.
+    @Test(arguments: Bringing.allCases)
+    func hidesWhatOnlyATagFileHidesThatComesMeanwhile(_ bringing: Bringing) async throws {
+        var library = try library(restricting: [Self.old])
+        let logs = file("_photocase/logs")
+        let (tagFile, aside) = (file(TagFile.name), file("_photocase/aside.json"))
+        try FileManager.default.moveItem(at: tagFile, to: aside)
+        let (new, drive) = (file("京都"), KeptVersions())
+        switch bringing {
+        case .newFolder: break
+        case .otherVersion:
+            try library.change(["a.jpg"]) { $1.rating = 3 }
+        case .readableAgain:
+            try put("tagged.jpg", at: "a.jpg")
+            try Data("{".utf8).write(to: tagFile)
+            var rules = library.rules
+            rules.restrictedTags = ["海邊"]
+            try library.save(rules)
+        }
+        try FileManager.default.removeItem(at: logs)
+        library = try Library.open(root, as: nil, cloudDrive: drive)
+
+        let report = try await library.refresh {
+            guard $0.done == 1 else { return }
+            do {
+                switch bringing {
+                case .newFolder:
+                    try FileManager.default.createDirectory(at: new, withIntermediateDirectories: true)
+                    try FileManager.default.moveItem(at: aside, to: new.appendingPathComponent(TagFile.name))
+                case .otherVersion:
+                    drive.keep(
+                        try Data(contentsOf: aside), of: tagFile.pathComponents.suffix(2).joined(separator: "/"))
+                case .readableAgain: try Data(#"{"records": []}"#.utf8).write(to: tagFile)
+                }
+            } catch { Issue.record(error) }
+        }
+        let filter = PhotoFilter(hiddenTags: library.rules.restrictedTags)
+        #expect(report.list.items.count == 1)
+        #expect(!report.list.items.contains(where: filter.matches))
+        #expect(report.list.items.first?.record != .unreadable)
+    }
+
+    /// What an update writes itself is nothing that has come: the records are then not worked out once more.
+    @Test func takesNothingForNewThatTheUpdateWrote() throws {
+        let app = try library(restricting: [Self.old])
+        try put("tagged.jpg", at: "旅行/b.jpg")
+        try put("plain.jpg", at: "旅行/c.jpg", later: 60)
+        try FileManager.default.moveItem(at: file("a.jpg"), to: file("旅行/a.jpg"))
+        var library = try Library.open(root)
+        var folders = try PhotoFolders(in: library)
+        var files = KnownFiles(folders.files)
+        _ = try library.bringUpToDate(logs: DeviceLogs(in: library), folders: folders, files: &files)
+        #expect(folders.folders["旅行"]?.tags.names.sorted() == ["a.jpg", "b.jpg"])
+        #expect(try !folders.takeTagFilesNow(in: library))
+        try app.change(["旅行/c.jpg"]) { $1.rating = 3 }
+        #expect(try folders.takeTagFilesNow(in: library))
+        #expect(folders.folders["旅行"]?.tags.names.sorted() == ["a.jpg", "b.jpg", "c.jpg"])
     }
 
     @Test func hasTheTagThatWasRestrictedMeanwhile() async throws {
@@ -249,7 +318,7 @@ import Testing
             try app.save(tagList)
             try before.write(to: tagFile)
         }
-        #expect(tags == [Self.old])
+        #expect(tags == ["分級|R18"])
         #expect(Set(library.rules.restrictedTags) == [Self.old, "分級|R18"])
     }
 
@@ -271,7 +340,7 @@ import Testing
             try app.save(tagList)
             try before.write(to: tagFile)
         }
-        #expect(tags == [Self.old])
+        #expect(tags == ["分級|R18"])
         #expect(Set(refreshed.rules.restrictedTags) == [Self.old, "分級|R18"])
     }
 
@@ -346,7 +415,7 @@ import Testing
             if settings == .withTheLog { try after.write(to: settingsFile) }
             for (log, aside) in logs { try FileManager.default.moveItem(at: aside, to: log) }
         }
-        #expect(tags == [Self.old])
+        #expect(tags == ["分級|成人"])
         #expect(Set(library.rules.restrictedTags) == [Self.old, "分級|成人"])
         let (next, last) = try await refreshed {}
         #expect(next == ["分級|成人"])

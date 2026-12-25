@@ -278,6 +278,9 @@ struct TagFile {
     /// Whether it has something that is not written yet.
     var isChanged: Bool { dirty }
 
+    /// Whether the file held the same when this was read, or written, as when the other one was.
+    func isRead(like other: TagFile) -> Bool { baseline == other.baseline }
+
     var names: [String] { order.compactMap(\.self) }
 
     /// The records in the file's order.

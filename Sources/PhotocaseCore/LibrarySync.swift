@@ -43,13 +43,13 @@ extension Library {
                 }
                 // What the last refresh knows to carry nothing is not opened again.
                 var files = KnownFiles(folders.files, last: last, thumbnails: try Thumbnails(in: self))
-                var report = try bringUpToDate(
-                    logs: logs, folders: folders, files: &files, after: last, and: own, records: &records
-                ).report
-                let tags = folders.folders.mapValues(\.tags)
-                report.takeTags(from: tags)
+                var (report, _, now) = try bringUpToDate(
+                    logs: logs, folders: folders, files: &files, after: last, and: own, records: &records)
                 // The settings of another device can come meanwhile, and before its tag files.
-                restrictOlderNames(in: tags, of: try logs.current(in: self).since(logs))
+                let new = now.since(logs)
+                restrictOlderNames(in: folders, of: new)
+                if !new.lines.isEmpty { report.notMoved = workOutRecords(in: folders, now, files: &files) }
+                report.takeTags(from: folders.folders.mapValues(\.tags))
                 let list = listWithoutReading(
                     files, reported: report.notMoved, in: folders, after: records ?? last, and: own)
                 return RefreshReport(list: PhotoList(list), upToDate: report)
@@ -76,13 +76,14 @@ extension Library {
     }
 
     /// Does the same, after `checkFiles`, with folders that were listed already, and once. Opens no file that is known to
-    /// carry nothing, and keeps in `files` which ones carry nothing. Gives the settings as it leaves them too.
+    /// carry nothing, and keeps in `files` which ones carry nothing. Gives the settings as it leaves them too, and the logs
+    /// that are applied to them.
     ///
     /// All is worked out first, and the drive fetches what is to change: what this device only remembers of a file is good
     /// enough to go by, and not to write to it. Without the settings or the tag list, nothing is written, and without a tag
     /// file, none of them.
     mutating func bringUpToDate(logs: DeviceLogs, folders snapshot: PhotoFolders, files: inout KnownFiles) throws
-        -> (report: UpToDateReport, settings: Settings)
+        -> (report: UpToDateReport, settings: Settings, logs: DeviceLogs)
     {
         // None of these steps appends to a log or assigns a new time.
         var report = UpToDateReport(unreadable: logs.unreadable + snapshot.unreadable)
@@ -90,11 +91,7 @@ extension Library {
         // What a log restricts is hidden from here on, also in the first records, and where the update stops.
         rules = settings.merged.rules
         let tagLists = try mergeTagList(report: &report)
-        for folder in snapshot.ordered {
-            folder.versions = try takeVersions(of: TagFile.path(in: folder.path), report: &report) { object in
-                folder.tags.merge(try TagFile(json: object))
-            }
-        }
+        try mergeTagFiles(of: snapshot, report: &report)
         var records = UpToDateRecords(snapshot, logs.lines)
         report.notMoved = records.withoutFile
         var changes = records.changesOfAll()
@@ -149,7 +146,7 @@ extension Library {
         let own = [Self.settingsFile, Self.tagListFile, PhotoListCache.folder, PhotoListCache.list] + now.files
         let tagFiles = snapshot.folders.keys.map(TagFile.path(in:)) + snapshot.unreadable
         remembered?.forget(allBut: (own + tagFiles).filter { isThere(folder.appendingPathComponent($0)) != false })
-        return (report, left)
+        return (report, left, now)
     }
 
     /// The settings with what their other versions hold, and with what the logs restrict, also those lines that came to
@@ -174,6 +171,17 @@ extension Library {
             try merged.addMissing(from: TagList(json: object))
         }
         return (merged, file, versions)
+    }
+
+    /// Has the tag files take in their other versions. Returns whether they have any.
+    @discardableResult
+    func mergeTagFiles(of folders: PhotoFolders, report: inout UpToDateReport) throws -> Bool {
+        for folder in folders.ordered {
+            folder.versions = try takeVersions(of: TagFile.path(in: folder.path), report: &report) { object in
+                folder.tags.merge(try TagFile(json: object))
+            }
+        }
+        return folders.folders.values.contains { !$0.versions.isEmpty }
     }
 
     /// Has `write` replace a file, and then removes the versions that it took in. Where these change nothing in a file that
