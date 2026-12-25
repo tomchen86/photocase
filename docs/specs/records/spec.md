@@ -959,7 +959,7 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 
 #### Scenario: a photo that is imported again, and that another program changes
 
-- **WHEN** `匯入/IMG_0001.jpg`, a file of 1,200 bytes, has the tag `分級|限制級`, a run moves it to `旅行`, or somebody does in Finder, the same photo is imported once more as `匯入/IMG_0001.jpg`, the library is brought up to date, another program changes `旅行/IMG_0001.jpg`, so that it has 1,500 bytes and a later modification time, and the library is brought up to date again
+- **WHEN** `匯入/IMG_0001.jpg`, a file of 1,200 bytes, has the tag `分級|限制級`, a run moves it to `旅行`, or somebody does in Finder and the library is brought up to date, the same photo is imported once more as `匯入/IMG_0001.jpg`, the library is brought up to date, another program changes `旅行/IMG_0001.jpg`, so that it has 1,500 bytes and a later modification time, and the library is brought up to date again
 - **THEN** the record of `旅行/IMG_0001.jpg` still has the tag, and `匯入/IMG_0001.jpg` has no record
 - **AND** when the photo is then moved to `京都` in Finder, its record goes along
 - **AND** it is the same the other way round, where the run was undone, the copy comes to `旅行`, and the photo in `匯入` is changed
@@ -1551,6 +1551,11 @@ WHEN the core reads a first record, the core SHALL read the file's XMP and nothi
 - **WHEN** a file carries the `lr:hierarchicalSubject`s `角色|原神|雷電將軍` and `地點|京都`, and the `dc:subject`s `原神`, `雷電將軍`, `京都`, `海邊`, and `夜景`
 - **THEN** the first record's tags are `角色|原神|雷電將軍`, `地點|京都`, `海邊`, `夜景`, in this order
 
+#### Scenario: a name that begins with a joining character
+
+- **WHEN** a file carries the `lr:hierarchicalSubject` `私人|🏽`, whose second name is a skin tone alone, and the `dc:subject` `私人`
+- **THEN** the first record's tag is `私人|🏽`, which is in the category `私人`
+
 #### Scenario: ratings
 
 - **WHEN** a file carries the `xmp:Rating` `3.7`, `7`, or `5`
@@ -1664,7 +1669,7 @@ IF a library was opened without naming a device, THEN the core SHALL refuse, thr
 
 ### Requirement: RECORDS-35.1 The core lists the changes that the logs hold
 
-The core SHALL list the changes that the logs of every device hold, in the order of their times, those of the same time in the order of the code points of the devices' identifiers and then of the lines of the log, each with the identifier and the name of the device that logged it, its `id`, its time, the `id` of the change it undoes, what it did to the restricted tags (LIBRARY-22.2), and for each of its records the photo, the size, the time it gave the record, and the values from before and after.
+The core SHALL list the changes that the logs of every device hold, in the order of their times, those of the same time in the order of the code points of the devices' identifiers and then of the lines of the log, each with the identifier and the name of the device that logged it, its `id`, its time, the `id` of the change it undoes, what it did to the restricted tags (LIBRARY-22.3), and for each of its records the photo, the size, the time it gave the record, and the values from before and after.
 
 #### Scenario: the logs of two devices
 
@@ -1734,6 +1739,26 @@ IF another program changes a record after the core has read its tag file for a c
 - **WHEN** the record of `旅行/IMG_0001.jpg` has the rating 2, changed at 08:00, the photo gets the rating 5 at 09:00, and while that change is made another program gives the record the rating 3 and the time 08:30
 - **THEN** the core reports `旅行/_photocase.json` as changed meanwhile, the record has the rating 3 and the time 08:30, and the device's log holds the change to the rating 5
 - **AND** once the library is brought up to date, the record has the rating 5 and the time 09:00
+
+### Requirement: RECORDS-45.1 Bringing a library up to date starts over where a record changes meanwhile
+
+IF another program changes a record, or takes its tag file away, after the core has read that file to bring the library up to date and before the core writes that record, THEN the core SHALL leave the file as the other program left it and SHALL start over from the beginning, with what the files then hold, and where the same happens once more, SHALL stop and report the tag file as changed meanwhile.
+
+#### Scenario: a tag given meanwhile
+
+- **WHEN** the record of `旅行/IMG_0001.jpg` has the rating 2, changed at 08:00, the `iPhone`'s log holds a change of 09:00 to the rating 5, the library is brought up to date, by itself or in a refresh, and while it is, another program gives the record the tag `地點|京都` and the time 08:30
+- **THEN** nothing is reported, and the record has the tag `地點|京都`, the rating 5, and the time 09:00
+
+#### Scenario: a tag file that goes meanwhile
+
+- **WHEN** the same happens, but the other program removes `旅行/_photocase.json` instead
+- **THEN** nothing is reported, and the record has the rating 5
+
+#### Scenario: a record that changes each time
+
+- **WHEN** the same happens, and the other program gives the record another tag each time that the core has read it
+- **THEN** the core reports `旅行/_photocase.json` as changed meanwhile, and the record has the second tag and the rating 2
+- **AND** once the library is brought up to date and nobody changes the record meanwhile, it has the second tag and the rating 5
 
 ### Requirement: RECORDS-39.1 A tag stays until a change takes it off
 

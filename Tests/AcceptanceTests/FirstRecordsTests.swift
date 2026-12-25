@@ -253,6 +253,13 @@ import Testing
         #expect(record?.values == RecordValues(tags: ["角色|原神|雷電將軍", "地點|京都", "海邊", "夜景"]))
     }
 
+    @Test func RECORDS_30_1_readsAPathWithANameThatBeginsWithAJoiningCharacter() throws {
+        let record = try firstRecord(
+            fromXMP: exiftoolXMP(Carried(hierarchical: ["私人|\u{1F3FD}"], subjects: ["私人"])))
+
+        #expect(record?.values == RecordValues(tags: [TagPath(names: ["私人", "\u{1F3FD}"])]))
+    }
+
     @Test(arguments: [("3.7", 3), ("7", 5), ("5", 5)])
     func RECORDS_30_1_readsARatingAsAWholeNumberUpToFive(written: String, rating: Int) throws {
         let record = try firstRecord(fromXMP: lightroomXMP(Carried(rating: written)))

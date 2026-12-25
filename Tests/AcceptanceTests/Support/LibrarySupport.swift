@@ -33,6 +33,14 @@ extension TestFolder {
         try body()
     }
 
+    /// Runs `body` while one file of the library cannot be replaced or changed. Every other one can be.
+    func withAFileThatCannotBeReplaced(_ path: String, _ body: () throws -> Void) throws {
+        let item = url.appendingPathComponent(path).path
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: item)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: item) }
+        try body()
+    }
+
     /// Runs `body` while nothing can be written in `_photocase` but the logs of the devices that already have one.
     func withLibraryFilesThatCannotBeWritten(_ body: () throws -> Void) throws {
         try withPermissions(0o444, on: settingsFile) {

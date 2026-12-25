@@ -24,7 +24,7 @@ import Testing
 
     // MARK: - The rules
 
-    @Test func LIBRARY_27_1_changesOnlyTheRulesThatDiffer() throws {
+    @Test func LIBRARY_27_2_changesOnlyTheRulesThatDiffer() throws {
         var first = try folder.library(as: macBook)
         var second = try folder.library(as: iPhone)
         var rules = first.rules
@@ -45,7 +45,7 @@ import Testing
         }
     }
 
-    @Test func LIBRARY_27_1_addsAndTakesAwayRestrictedTagsFromAnOlderCopy() throws {
+    @Test func LIBRARY_27_2_addsAndTakesAwayRestrictedTagsFromAnOlderCopy() throws {
         try folder.write(#"{"restrictedTags": ["人物|家人", "分級|限制級"]}"#, to: settingsFile)
         var first = try folder.library(as: macBook)
         var second = try folder.library(as: iPhone)
@@ -62,7 +62,7 @@ import Testing
         }
     }
 
-    @Test func LIBRARY_27_1_restrictsATagOnceThatTwoLibrariesRestrict() throws {
+    @Test func LIBRARY_27_2_restrictsATagOnceThatTwoLibrariesRestrict() throws {
         try folder.write(#"{"restrictedTags": ["人物|家人"]}"#, to: settingsFile)
         var first = try folder.library(as: macBook)
         var second = try folder.library(as: iPhone)
@@ -75,9 +75,31 @@ import Testing
         }
     }
 
+    /// Who saves last sees `分級|R18` restricted, so the record that has it stays hidden.
+    @Test func LIBRARY_27_2_keepsTheNameRestrictedThatTheLastSaveLeaves() throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try writeTagList(tags: ["分級|限制級"])
+        var first = try folder.library(as: macBook)
+        try first.set("旅行/IMG_0001.jpg", at: at("08:30")) { $0.tags = ["分級|限制級"] }
+        try first.restrict(["分級|限制級"], at: at("08:40"))
+        try first.editTagList(at: at("08:50")) { try $0.rename("分級|限制級", to: "R18") }
+        var second = try folder.library(as: macBook)
+        try second.restrict(["分級|限制級"], at: at("09:00"))
+
+        try first.restrict(["分級|R18"], at: at("09:10"))
+
+        for library in try both(first) {
+            #expect(library.rules.restrictedTags == ["分級|R18"])
+        }
+        try first.bringUpToDate()
+        for library in try both(first) {
+            #expect(library.rules.restrictedTags == ["分級|R18"])
+        }
+    }
+
     // MARK: - The tag list
 
-    @Test func LIBRARY_27_1_keepsWhatAnotherLibraryAddedAndPinned() throws {
+    @Test func LIBRARY_27_2_keepsWhatAnotherLibraryAddedAndPinned() throws {
         try writeTagList(tags: ["人物|家人"])
         var first = try folder.library(as: macBook)
         var second = try folder.library(as: iPhone)
@@ -99,7 +121,7 @@ import Testing
         }
     }
 
-    @Test func LIBRARY_27_1_keepsTheChangesOfTwoCopiesOfOneTagList() throws {
+    @Test func LIBRARY_27_2_keepsTheChangesOfTwoCopiesOfOneTagList() throws {
         try writeTagList(tags: ["分級|限制級", "人物|家人"])
         var library = try folder.library(as: macBook)
         var first = library.tagList
@@ -115,7 +137,7 @@ import Testing
         }
     }
 
-    @Test func LIBRARY_27_1_leavesTheTagListWhenNothingWasDoneToTheCopyThatIsSaved() throws {
+    @Test func LIBRARY_27_2_leavesTheTagListWhenNothingWasDoneToTheCopyThatIsSaved() throws {
         try writeTagList(tags: ["人物|家人"])
         var first = try folder.library(as: macBook)
         var second = try folder.library(as: iPhone)
@@ -127,7 +149,7 @@ import Testing
         #expect(folder.allFiles == files)
     }
 
-    @Test func LIBRARY_27_1_renamesWithACategoryATagThatAnotherLibraryAddedToIt() throws {
+    @Test func LIBRARY_27_2_renamesWithACategoryATagThatAnotherLibraryAddedToIt() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try writeTagList(tags: ["人物|家人"])
         var first = try folder.library(as: macBook)
@@ -143,7 +165,7 @@ import Testing
         #expect(try first.values(of: "旅行/IMG_0001.jpg")?.tags == ["People|朋友"])
     }
 
-    @Test func LIBRARY_27_1_keepsTheFieldsThatAnotherProgramWroteMeanwhile() throws {
+    @Test func LIBRARY_27_2_keepsTheFieldsThatAnotherProgramWroteMeanwhile() throws {
         try writeTagList(tags: ["人物|家人"])
         var library = try folder.library(as: macBook)
         try folder.write(
@@ -162,7 +184,7 @@ import Testing
     // MARK: - A tag that a tag list or an undo restricts
 
     @Test(arguments: [false, true])
-    func LIBRARY_27_1_keepsARuleThatAnotherLibraryChangedWhenATagIsRestricted(undoing: Bool) throws {
+    func LIBRARY_27_2_keepsARuleThatAnotherLibraryChangedWhenATagIsRestricted(undoing: Bool) throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try writeTagList(tags: ["分級|限制級"])
         var first = try folder.library(as: macBook)
@@ -189,7 +211,7 @@ import Testing
         }
     }
 
-    @Test func LIBRARY_27_1_undoesBesideATagThatWasRestrictedByHand() throws {
+    @Test func LIBRARY_27_2_undoesBesideATagThatWasRestrictedByHand() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try writeTagList(tags: ["分級|限制級"])
         var library = try folder.library(as: macBook)
@@ -208,7 +230,7 @@ import Testing
 
     // MARK: - A template
 
-    @Test func LIBRARY_27_1_appliesATemplateToTheFilesAsTheyAre() throws {
+    @Test func LIBRARY_27_2_appliesATemplateToTheFilesAsTheyAre() throws {
         try writeTagList(tags: ["人物|家人"])
         var first = try folder.library(as: macBook)
         var second = try folder.library(as: iPhone)
@@ -245,7 +267,7 @@ import Testing
         #expect(second.rules == defaultRules)
     }
 
-    @Test func LIBRARY_27_1_savesOverATemplateAsAnotherProgramLeftIt() throws {
+    @Test func LIBRARY_27_2_savesOverATemplateAsAnotherProgramLeftIt() throws {
         try writeTagList(tags: ["人物|家人"])
         let library = try folder.library(as: macBook)
         try library.saveAsTemplate(named: "旅行")
@@ -261,7 +283,7 @@ import Testing
     // MARK: - In one step
 
     @Test(arguments: [settingsFile, tagListFile, templatesFolder + "/旅行.json"])
-    func LIBRARY_27_1_replacesAFileInOneStep(file: String) throws {
+    func LIBRARY_27_2_replacesAFileInOneStep(file: String) throws {
         try writeTagList(tags: ["人物|家人"])
         var library = try folder.library(as: macBook)
         try library.restrict(["人物|家人"], at: at("08:00"))

@@ -150,7 +150,7 @@ IF the app cannot find or open the folder of a library, does not find both setti
 
 ### Requirement: BROWSE-38.1 A library that a person opened without one of its two files
 
-WHERE a person opens a library without its settings or without its tag list (BROWSE-4.2), the app SHALL go on without that file until it is there again or the library is opened the next time, SHALL hide what the logs restrict, and SHALL, in the place of LIBRARY-23.2, make no settings from the logs, but only where the person saves the settings, also as they are, and then with the restricted tags that these showed.
+WHERE a person opens a library without its settings or without its tag list (BROWSE-4.2), the app SHALL go on without that file until it is there again or the library is opened the next time, SHALL hide what the logs restrict, and SHALL, in the place of LIBRARY-23.3, make no settings from the logs, but only where the person saves the settings, also as they are, and then with the restricted tags that these showed.
 
 #### Scenario: a library is opened without its settings, and a log restricts a tag
 
