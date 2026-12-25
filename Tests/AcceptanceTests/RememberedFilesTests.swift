@@ -362,12 +362,35 @@ import Testing
         try await without([file]) {
             library = try open()
             try expectNewList(try await library.refresh().list, of: library)
+            library = try open()
+            try expectNewList(try library.photoList(), of: library)
         }
         #expect(folder.text(file) == list)
 
         try expectNewList(try await library.refresh().list, of: library)
         library = try open()
         try expectNewList(try library.photoList(), of: library)
+    }
+
+    /// Only the tag file says that this photo is private, and it comes and goes while the drive cannot fetch the list.
+    @Test(arguments: [false, true])
+    func PHOTOLIST_32_2_goesByTheListThatItCouldNotWrite(isOpenedAgain: Bool) async throws {
+        let photo = "大阪/IMG_0004.jpg"
+        try folder.photo(photo, bytes: 600)
+        var library = try open()
+        try #require(try await library.refresh().list[photo]?.record == ItemRecord.none)
+
+        try await without([try folder.photoListFile()]) {
+            try folder.writeTagFile(
+                in: "大阪", [written("IMG_0004.jpg", size: 600, changed: at("08:45"), ["tags": ["私人"]])])
+            #expect(try await library.refresh().list[photo]?.record == .values(RecordValues(tags: ["私人"])))
+            try folder.remove("大阪/_photocase.json")
+            if isOpenedAgain { library = try open() }
+            #expect(try await library.refresh().list[photo]?.record == .unreadable)
+        }
+        #expect(try await library.refresh().list[photo]?.record == .unreadable)
+        var phone = try folder.library(as: iPhone)
+        #expect(try await phone.refresh().list[photo]?.record == .unreadable)
     }
 
     /// What a person does to the private photo.
