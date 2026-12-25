@@ -438,6 +438,9 @@ import Testing
         for last in [first, lost] {
             let apart: [PhotoPath: FileStamp] = ["甲/a.jpg": old, "乙/a.cr2": new]
             #expect(unknown(list(apart, [:], after: last)) == ["乙/a.cr2", "甲/a.jpg"])
+            // Another raw is at its path.
+            let another = apart.merging(["甲/a.cr2": FileStamp(size: 7, modified: 3_000)]) { $1 }
+            #expect(unknown(list(another, [:], after: last)) == ["乙/a.cr2", "甲/a.jpg"])
             // Its own record was there before that, and a person changes it.
             let its = list(apart, ["乙/a.cr2": record([], changed: 3_000)], after: last)
             #expect(unknown(its) == ["乙/a.cr2", "甲/a.jpg"])
@@ -478,8 +481,10 @@ import Testing
     /// It is still beside the photo, from which a person took the tag. Another file is like the photo was.
     @Test func showsAPhotoWithWhatIsBesideIt() {
         let first = list(["甲/a.jpg": old, "甲/a.cr2": new], ["甲/a.jpg": record([secret])])
-        let files: [PhotoPath: FileStamp] = ["甲/a.jpg": new, "甲/a.cr2": new, "乙/a.jpg": old]
-        #expect(unknown(list(files, ["甲/a.jpg": record([], changed: 3_000)], after: first)) == ["乙/a.jpg"])
+        for raw in [new, FileStamp(size: 7, modified: 3_000)] {
+            let files: [PhotoPath: FileStamp] = ["甲/a.jpg": new, "甲/a.cr2": raw, "乙/a.jpg": old]
+            #expect(unknown(list(files, ["甲/a.jpg": record([], changed: 3_000)], after: first)) == ["乙/a.jpg"])
+        }
     }
 
     /// Without a restricted tag, one record that is found is enough.

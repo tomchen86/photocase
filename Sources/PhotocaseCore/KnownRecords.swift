@@ -389,10 +389,13 @@ struct KnownRecords {
     /// `areLost` says whether the records were lost then and are still, so that the time of that counts.
     private func items(with photos: [PhotoPath], of group: Group, areLost: Bool) -> [PhotoPath: Int] {
         var result: [PhotoPath: Int] = [:]
-        let left = group.photos.flatMap { photo in (lastOthers[photo] ?? []).filter { items[$0]?.photo != photo } }
-        for (last, time, areLost) in group.items.map({ ($0, $1, areLost) }) + left.map({ ($0, 0, false) }) {
+        let left = group.photos.flatMap { photo in
+            // Another file can be at its path now.
+            (lastOthers[photo] ?? []).map { ($0, places(ofMain: $0).filter { items[$0]?.photo != photo }, 0, false) }
+        }
+        for (last, places, time, areLost) in group.items.map({ ($0, places(ofMain: $0), $1, areLost) }) + left {
             let wasBeside = (lastOthers[last] ?? []).contains(where: group.photos.contains)
-            for place in places(ofMain: last) {
+            for place in places {
                 // It can be in another item now, and then the time is that of another record.
                 let main = items[place]?.photo ?? place
                 // A change from before such a file came beside it, or came back, says nothing of the two together.
