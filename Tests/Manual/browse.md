@@ -91,3 +91,11 @@ Each time the app shows the photos without asking for the folder, with the folde
 With `small` and one more library. Take a screenshot of each menu of the requirement's table, open, on the Mac, the iPhone, and the iPad, once at All Photos and once in a folder, and compare it with its row. At All Photos `顯示子資料夾中的照片` is grey, and so is `返回` on the Mac, while the iPhone and the iPad do not show it there.
 
 Start the app on the iPhone: the photos are on the screen, not the sidebar. Hold the app's icon on the iPad: it offers no new window.
+
+## BROWSE-39.1 The photos reach both edges
+
+On an iPhone with a camera in the screen, with `small`. Turn it to each side (`XCUIDevice.shared.orientation`), at All Photos, at the second and the third size, and in a library with a folder in a folder, and take a screenshot of each. In the rows of pixels between two labels, the first and the last pixel at the left and at the right edge belong to a photo. The labels, the title, and the lines above the photos begin and end inside the safe area.
+
+## What the system keeps of the screen (BROWSE-40.1)
+
+The tests check when the window is covered. That the system's picture has the cover is to be seen: with a library whose settings restrict a tag, open a photo on the iPhone, press the home button, open the app switcher, and take a screenshot of it. It shows the cover, and so do the pictures in `Library/SplashBoard/Snapshots` of the app's folder (`xcrun simctl get_app_container <udid> <bundle identifier> data`). Do the same from the grid, and with restricted photos hidden.

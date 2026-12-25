@@ -248,7 +248,7 @@ The app SHALL show the file of an open photo as its row says, with its thumbnail
 
 ### Requirement: VIEWER-11.1 Videos play when they are opened
 
-WHEN a video is opened, or gone to, the app SHALL play it from the start, on an iPhone and an iPad without sound until the person turns it on, which holds until the photo is closed, SHALL stop the one that was open before, and WHEN they press ⌥Space, SHALL pause it or play on. Videos in the grid SHALL NOT play.
+WHEN a video is opened, or gone to, the app SHALL play it from the start, on an iPhone and an iPad without sound until the person turns it on, which holds until the photo is closed, SHALL stop the one that was open before, and WHEN they press ⌥Space, SHALL pause it or play on.
 
 #### Scenario: sound
 
