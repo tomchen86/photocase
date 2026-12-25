@@ -5,9 +5,7 @@ extension UpToDateRecords {
     mutating func readFirstRecords(in library: Library, files: inout KnownFiles, into changes: inout RecordChanges) {
         let paths = Dictionary(grouping: library.tagList.tags) { Names.key($0.names.last ?? "") }
         for photo in placesWithoutRecord(after: changes) {
-            let stem = (photo.filename as NSString).deletingPathExtension
-            let sidecars = (folders.folders[photo.folder]?.sidecars[stem] ?? [])
-                .sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+            let sidecars = folders.folders[photo.folder]?.sidecars(of: photo.filename) ?? []
             guard let xmp = library.carried(by: photo.filename, sidecars: sidecars, in: photo.folder, files: &files)
             else { continue }
             var values = xmp
@@ -94,7 +92,7 @@ private final class XMPReader: NSObject, XMLParserDelegate {
 
     private var values: RecordValues {
         func path(_ text: String) -> TagPath? {
-            let names = text.split(separator: "|").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let names = TagPath(text).names.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
             return names.isEmpty ? nil : TagPath(names: names)
         }

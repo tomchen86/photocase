@@ -792,7 +792,7 @@ enum Names {
     /// The name without the white space around it, or `invalidName` when that is empty or has `|`.
     static func valid(_ name: String) throws -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !trimmed.contains("|") else { throw TagListError.invalidName(name) }
+        guard !trimmed.isEmpty, !trimmed.unicodeScalars.contains("|") else { throw TagListError.invalidName(name) }
         return trimmed
     }
 

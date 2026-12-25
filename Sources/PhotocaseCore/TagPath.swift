@@ -7,9 +7,10 @@ public struct TagPath: Hashable, Sendable {
         self.names = names
     }
 
-    /// Reads a path as the library's files write it, with `|` between the names: `角色|原神|雷電將軍`.
+    /// Reads a path as the library's files write it, with `|` between the names: `角色|原神|雷電將軍`. To Swift, a `|` and
+    /// a joining character after it, such as a skin tone, are one character.
     public init(_ text: String) {
-        names = text.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+        names = text.unicodeScalars.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
     }
 
     /// The path as the library's files write it, with `|` between the names.

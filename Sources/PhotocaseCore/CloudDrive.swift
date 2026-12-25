@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// The system's answers: iCloud Drive's unresolved conflict versions, and whether a file is downloaded.
 public struct SystemCloudDrive: CloudDrive {
@@ -105,6 +106,96 @@ func coordinatedWrite(to file: URL, _ write: (URL) throws -> Void) throws {
     try Coordination.access(file, write)
 }
 
+/// Which of its settings and its tag list a library had, when it was opened or since. All copies of the library value share
+/// this.
+final class FilesHad: Sendable {
+    static let all = [Library.settingsFile, Library.tagListFile]
+    private let had = Mutex<Set<String>>([])
+
+    func add(_ file: String) {
+        if Self.all.contains(file) { _ = had.withLock { $0.insert(file) } }
+    }
+
+    func has(_ file: String) -> Bool { had.withLock { $0.contains(file) } }
+    var isEmpty: Bool { had.withLock { $0.isEmpty } }
+}
+
+/// Whether there is something at a path, or nil where the system does not let the core look.
+private func isThere(_ url: URL) -> Bool? {
+    var info = stat()
+    if lstat(url.path, &info) == 0 { return true }
+    return errno == ENOENT || errno == ENOTDIR ? false : nil
+}
+
+// MARK: - A library whose own files are gone (LIBRARY-35.1)
+
+extension Library {
+    /// Throws where the library's folder is gone, or settings or a tag list that this library had: read as empty ones, they
+    /// would be made anew, beside the library that somebody only moved away.
+    func checkIsThere() throws {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory), isDirectory.boolValue
+        else {
+            throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: folder.path])
+        }
+        for file in FilesHad.all {
+            switch isThere(folder.appendingPathComponent(file)) {
+            case true: filesHad.add(file)
+            case false where filesHad.has(file):
+                // A drive that replaces a file can take it away for a moment, but not while somebody else reads it.
+                let url = folder.resolvingSymlinksInPath().appendingPathComponent(file)
+                let isGone = try Coordination.access(url, isReading: true) { _ in isThere(url) == false }
+                if isGone { throw LibraryError.missing(file: file) }
+            default: break
+            }
+        }
+    }
+
+    /// Runs what reads or writes many files of the library, or changes one, where the library is still there. Where that
+    /// fails since it was moved away meanwhile, the error names what is gone: the system names what it looked for.
+    func whereItIsThere<Value>(_ body: () throws -> Value) throws -> Value {
+        try checkIsThere()
+        do {
+            return try body()
+        } catch {
+            try checkIsThere()
+            throw error
+        }
+    }
+
+    /// The one way in which the core writes a file of a library: `write` is given its place, and `_photocase` has the
+    /// folders that it needs. Coordinated, unless the file is one that a refresh writes by the thousand.
+    func write(to file: String, isCoordinated: Bool = true, _ write: (URL) throws -> Void) throws {
+        let url = try metadataURL(file)
+        func run(_ url: URL) throws {
+            try whereItIsThere {
+                try makeFolders(for: file)
+                try write(url)
+            }
+        }
+        if isCoordinated { try coordinatedWrite(to: url, run) } else { try run(url) }
+    }
+
+    /// Makes the folders in `_photocase` that a file needs. Never the library's folder, nor `_photocase` in a library that
+    /// had one of the two files: it was moved away just now.
+    private func makeFolders(for file: String) throws {
+        let names = file.split(separator: "/").dropLast()
+        guard names.first.map(Self.isOwnFolder) == true else { return }
+        var url = folder.resolvingSymlinksInPath()
+        for (index, name) in names.enumerated() {
+            url.appendPathComponent(String(name), isDirectory: true)
+            guard isThere(url) == false, index > 0 || filesHad.isEmpty else { continue }
+            do {
+                try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+            } catch CocoaError.fileWriteFileExists {
+                // Another thumbnail is written at the same time.
+            }
+        }
+    }
+}
+
+// MARK: - The library's files
+
 extension Library {
     /// Only real directories and files under the library can hold its metadata. Do not follow a symlink
     /// into a photo, another install's log, or a directory outside the library. A link to the library itself, such as
@@ -147,43 +238,44 @@ extension Library {
     }
 
     /// Lets nobody else read or write a library file until `body` ends, so that what `body` reads in it is still there
-    /// when it writes (LIBRARY-27.1). Whoever needs more than one file holds the tag list first and then the settings,
+    /// when it writes (LIBRARY-27.2). Whoever needs more than one file holds the tag list first and then the settings,
     /// and writes to the log and to the tag files inside: no two then wait for each other. `Coordination` says what a
     /// third one can do.
     func holding<Value>(_ file: String, _ body: () throws -> Value) throws -> Value {
         let url = try metadataURL(file)
         var result: Result<Value, any Error>?
         do {
-            try coordinatedWrite(to: url) { _ in
-                // Where somebody moved the library away, a save would make a new one here, and the change would be lost.
-                guard FileManager.default.fileExists(atPath: folder.path) else {
-                    throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: folder.path])
-                }
-                result = Result { try body() }
-            }
+            try coordinatedWrite(to: url) { _ in result = Result { try whereItIsThere(body) } }
         } catch {
             // The drive fetches a file before it lets anybody change it.
-            guard FileManager.default.fileExists(atPath: url.path), !cloudDrive.isDownloaded(url) else { throw error }
+            guard isThere(url) == true, !cloudDrive.isDownloaded(url) else { throw error }
             throw LibraryError.notDownloaded(file: file, error: error as NSError)
         }
         guard let result else { throw CocoaError(.fileWriteUnknown) }
         return try result.get()
     }
 
+    /// Nil where there is no such file. Settings and a tag list are looked for by reading them, and are missing where this
+    /// library had them.
     func readObject(_ file: String) throws -> JSONObject? {
         let url = try metadataURL(file)
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return nil }
-        guard !isDirectory.boolValue else { throw LibraryError.unreadable(file: file) }
-        let data = try readMetadata(file, at: url)
+        let canBeMissing = FilesHad.all.contains(file)
+        guard canBeMissing || isThere(url) != false else { return nil }
+        let data: Data
+        do {
+            data = try readMetadata(file, at: url)
+        } catch {
+            guard canBeMissing else { throw error }
+            try checkIsThere()
+            guard filesHad.has(file) else { return nil }
+            throw error
+        }
+        filesHad.add(file)
         return try Self.parse(file) { try JSONObject(data: data) }
     }
 
     func write(_ value: JSONValue, to file: String) throws {
-        let url = try metadataURL(file)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try coordinatedWrite(to: url) { target in
-            try Data(value.text.utf8).write(to: target, options: .atomic)
-        }
+        try write(to: file) { try Data(value.text.utf8).write(to: $0, options: .atomic) }
+        filesHad.add(file)
     }
 }

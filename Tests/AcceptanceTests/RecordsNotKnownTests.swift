@@ -326,6 +326,7 @@ import Testing
     @Test(arguments: [
         ("moved", ["a.png", "風景/d.jpg"]), ("copied", ["旅行/a.png", "風景/d.jpg"]),
         ("moved with a copy", ["京都/a.png", "旅行/a.png", "風景/d.jpg"]),
+        ("moved twice, the second time with a copy", ["旅行/b.png", "旅行/c.png", "風景/d.jpg"]),
         ("moved, and copied beside it", ["旅行/c.png", "風景/d.jpg"]), ("copied with its folder", ["風景/d.jpg"]),
         ("left without tag files", ["風景/d.jpg"]),
     ])
@@ -348,6 +349,11 @@ import Testing
         case "moved with a copy":
             try folder.copy("a.png", to: "京都/a.png")
             try folder.move("a.png", to: "旅行/a.png")
+        case "moved twice, the second time with a copy":
+            try folder.move("a.png", to: "旅行/a.png")
+            try library.bringUpToDate()
+            try folder.copy("旅行/a.png", to: "旅行/b.png")
+            try folder.move("旅行/a.png", to: "旅行/c.png")
         case "moved, and copied beside it":
             try folder.copy("a.png", to: "旅行/c.png")
             try folder.move("a.png", to: "旅行/a.png")

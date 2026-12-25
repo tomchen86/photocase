@@ -126,7 +126,7 @@ public struct LoggedRestrictedTags: Equatable, Sendable {
     /// The time the change gave the restricted tags.
     public var changed: Date
     /// The tags that the change restricts, also those that were restricted before, and the other names that stay of a
-    /// tag in `removed` (LIBRARY-22.2).
+    /// tag in `removed` (LIBRARY-22.3).
     public var added: [TagPath]
     /// The tags that stopped being restricted.
     public var removed: [TagPath]
