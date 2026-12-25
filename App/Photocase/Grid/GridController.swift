@@ -273,7 +273,7 @@ import SwiftUI
     private var rest: (photos: [KeptPhoto], top: CGFloat, viewport: CGSize, bar: CGFloat)?
 
     private func rest(on photo: KeptPhoto?) {
-        rest = ((photo.map { [$0] } ?? []) + visiblePhotos(), clearTop, view.viewport, view.bar)
+        rest = ((photo.map { [$0] } ?? []) + visiblePhotos(), clearTop, view.viewport, view.insets.top)
     }
 
     /// Where the bar at the top ends. It stays the same when the bar gets another height.
@@ -305,12 +305,12 @@ import SwiftUI
             guard rest.photos.isEmpty else { return scroll(toKeep: rest.photos) }
             // At the very top, or among the folders above the photos. A photo that is seen only on the way is not kept.
             scroll(to: rest.top - view.insets.top)
-            self.rest = ([], clearTop, view.viewport, view.bar)
+            self.rest = ([], clearTop, view.viewport, view.insets.top)
             return
         }
-        if let rest, rest.bar != view.bar {
+        if let rest, rest.bar != view.insets.top {
             // The label at the top goes along with the bar, and the grid stays at its very top.
-            self.rest?.bar = view.bar
+            self.rest?.bar = view.insets.top
             placing.invalidateLayout()
             if abs(rest.top) < 1 { scroll(to: range.lowerBound) }
         }

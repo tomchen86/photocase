@@ -51,7 +51,7 @@
             addGestureRecognizer(pinch)
             sign.addAction(
                 UIAction { [unowned self] _ in self.controller?.model.perform(.refresh) }, for: .valueChanged)
-            addSubview(sign)
+            refreshControl = sign
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -96,8 +96,6 @@
                 setNeedsLayout()
             }
         }
-
-        var bar: CGFloat { insets.top }
 
         func layOutNow() {
             collectionViewLayout.invalidateLayout()

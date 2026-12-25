@@ -87,7 +87,6 @@
         var top: CGFloat { clip?.bounds.minY ?? 0 }
         var viewport: CGSize { clip?.bounds.size ?? .zero }
         var insets: NSEdgeInsets { enclosingScrollView?.contentInsets ?? NSEdgeInsets() }
-        var bar: CGFloat { insets.top }
         var pixels: CGFloat { window?.backingScaleFactor ?? 2 }
         var pictures: CALayer { layer ?? CALayer() }
         var isOnScreen: Bool { window?.occlusionState.contains(.visible) == true }
