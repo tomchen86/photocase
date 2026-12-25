@@ -373,6 +373,11 @@ final class TestCloudDrive: CloudDrive, @unchecked Sendable {
     private var asked: [String] = []
     private var kept: [String: [FileVersion]] = [:]
     private var removed: [Removal] = []
+    private var questions: Set<String> = []
+    /// Is told of a file before its other versions are removed, when the core has just taken them in.
+    var whenRemoving: ((String) -> Void)?
+    /// Is told of a file before the drive says whether it is downloaded.
+    var whenAskedFor: ((String) -> Void)?
 
     init(_ folder: TestFolder) {
         root = Self.plain(folder.url.path)
@@ -407,8 +412,14 @@ final class TestCloudDrive: CloudDrive, @unchecked Sendable {
         lock.withLock { removed }
     }
 
+    /// The files of which somebody asked for other versions.
+    var asked: Set<String> {
+        lock.withLock { questions }
+    }
+
     func isDownloaded(_ file: URL) -> Bool {
         let path = relative(file)
+        whenAskedFor?(path)
         return lock.withLock { !missing.contains(path) }
     }
 
@@ -422,13 +433,17 @@ final class TestCloudDrive: CloudDrive, @unchecked Sendable {
 
     func otherVersions(of file: URL) throws -> [FileVersion] {
         let path = relative(file)
-        return lock.withLock { kept[path, default: []] }
+        return lock.withLock {
+            questions.insert(path)
+            return kept[path, default: []]
+        }
     }
 
     func remove(_ versions: [FileVersion], of file: URL) throws {
         let path = relative(file)
         let fileThen = try? String(contentsOf: file, encoding: .utf8)
         guard !versions.isEmpty else { return }
+        whenRemoving?(path)
         lock.withLock {
             let ids = Set(versions.map(\.id))
             kept[path]?.removeAll { ids.contains($0.id) }

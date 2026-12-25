@@ -1,0 +1,93 @@
+# Manual checks: browse
+
+Steps for the requirements of `docs/specs/browse/spec.md` that are marked `(manual)`. An agent can do all of them but the two that say so. Keep the recordings and the screenshots outside the repository, and name them in the PR.
+
+## Before
+
+A person gives the agent's terminal these rights once, in System Settings, Privacy & Security: Screen Recording, for `screencapture -v`, and Accessibility, for keys and the pointer on the Mac. A UI test on the Mac also asks for a password once, unless `automationmodetool enable-automationmode-without-authentication` was run.
+
+1. Make the libraries, in a new folder outside every cloud drive. Never use a person's own library.
+
+   ```
+   swift Tests/Manual/make-library.swift <folder>/small 2000
+   swift Tests/Manual/make-library.swift <folder>/large 30000
+   ```
+
+2. Build the app, for the Mac and for the simulator, in the Release configuration, since a debug build scrolls worse:
+
+   ```
+   xcodebuild build -quiet -project App/Photocase.xcodeproj -scheme Photocase -configuration Release -destination 'generic/platform=macOS' -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO
+   xcodebuild build -quiet -project App/Photocase.xcodeproj -scheme Photocase -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/xcode CODE_SIGNING_ALLOWED=NO
+   ```
+
+3. Make an iPhone and an iPad of your own (`xcrun simctl create`), boot them, and install the app (`xcrun simctl install <udid> <app>`).
+4. Copy the libraries to On My iPhone. The folder is `File Provider Storage` in the container that this command prints for `group.com.apple.FileProvider.LocalStorage`, once the Files app was opened there:
+
+   ```
+   xcrun simctl get_app_container <udid> com.apple.DocumentsApp groups
+   ```
+
+5. In the app, choose the folder in the system's picker and agree to make a library.
+
+Fingers are played by a UI test. The repository has none, so make a throwaway project outside it that drives the installed app by its bundle identifier. `XCUIElement.pinch(withScale:velocity:)` cannot rest halfway: BROWSE-14.1 needs finger paths (`XCPointerEventPath`), which are not public API, so they stay in that project. `xcrun simctl io <udid> recordVideo <file>` records the screen of a simulator, and `screencapture -v <file>` that of a Mac. Cut a recording into its frames to measure (`ffmpeg -i <file> -vsync passthrough <folder>/%05d.png`), and count a run only if nine in ten of the frames in which something moves came on time.
+
+## BROWSE-14.1 The grid follows the fingers as one piece
+
+With `small`, on the iPhone and on the iPad, at the third size, with a photo in the middle of the screen under the fingers:
+
+1. Record. Put two fingers down, move them slowly to 1.1 times their distance, and rest for a second. Go on to 1.4, rest for a second, and lift them.
+2. Do the same to 0.95 and 0.8.
+3. Do it once more to 1.1, and lift the fingers there. (On an iPhone that is 402 points wide the columns change at 1.16 and at 0.89, on an iPad later.)
+
+Look at the frames. While the fingers rest, no two frames differ. The number of columns changes once on the way, within about 0.2 seconds, and never back. The middle of the photo that was under the fingers is within 8 points of its height in every frame. After the fingers are lifted the grid is still after less than 0.6 seconds, no thumbnail is ever larger or smaller than both its size at the lifting and at the end, and in step 3 the columns are those of the beginning.
+
+On the Mac, scroll halfway down, and press ⌘+ twice and ⌘− twice, a second apart. The grid glides to each size, and the middle of the photo that was in the middle of the screen is within 8 points of its height in every frame.
+
+A person does the pinch with the trackpad of a Mac: no script can play that.
+
+## BROWSE-34.1 A large library stays quick
+
+With `large`, on the Mac and on the iPhone, after the first refresh has ended:
+
+1. Record. Scroll from the top for 10 seconds, with one flick after another.
+2. Pinch from the smallest size to the largest and back. On the Mac press ⌘+ four times and ⌘− four times.
+3. Press ten folders in the sidebar, two seconds apart.
+4. Press ⌘R, or pull the grid down, and do 1 and 3 again while the refresh runs.
+
+Look at the frames. While something moves, no frame stays for longer than 0.1 seconds. The first row of each folder is there at most 0.3 seconds after the frame in which its line in the sidebar is marked. A thumbnail may still be missing then, but not its place.
+
+## BROWSE-35.1 What the system gives stays
+
+With `small`. A screenshot of each:
+
+| On | Do | See |
+|---|---|---|
+| Mac, iPad | press the button for the sidebar, and ⌃⌘S | the sidebar goes and comes back, and the grid takes its place |
+| iPhone | open a folder above the photos, and swipe from the left edge | the place before |
+| iPhone, iPad | scroll far down, and tap the status bar | the top of the grid |
+| Mac | open each menu | the system's own lines are there (Hide, Quit, Close, Minimize, Enter Full Screen, Help), but none for a second window, and the app's have the names and keys of BROWSE-33.1 |
+| iPad | hold ⌘ on the keyboard | the same names and keys |
+| iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the sidebar, the settings, and the messages grows, and none is cut off without a way to read it |
+| Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.1 |
+| all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each photo has its name, each line of the sidebar its name and number, and each button its text |
+| all | scroll slowly through a month at the third size | its label stays at the top until the next one pushes it away |
+| all | put `IMG_00300.gif` on the screen, and record two seconds | it moves in the grid. It stands still with Reduce Motion on (Settings, Accessibility, Motion) |
+| Mac | scroll halfway down, let another program copy a newer photo into the library, and wait | the photo at the top of the screen stays where it is |
+| all | open the settings and close them with the system's gesture or Esc | the library's rules have not changed |
+
+Reading aloud with VoiceOver on a phone is for a person: the simulator has none.
+
+## BROWSE-36.1 Access to a folder outlasts a restart
+
+This is about the system's rights, so build both apps again without `CODE_SIGNING_ALLOWED=NO`, with the signing and the entitlements that the app ships with. `codesign -d --entitlements - <app>` shows them. Say in the PR which they were.
+
+1. On the Mac, choose `small` in the picker. Quit the app, move `small` to another folder on the same volume, and start the app.
+2. In the simulator, choose `small` in On My iPhone. Stop the app (`xcrun simctl terminate`), rename the folder in the Files app, and start the app.
+
+Each time the app shows the photos without asking for the folder, with the folder's name of now, and after a rule is changed in the settings, `_photocase/settings.json` at the new place has it, and nothing was made at the old one.
+
+## BROWSE-37.1 Where the commands are
+
+With `small` and one more library. Take a screenshot of each menu of the requirement's table, open, on the Mac, the iPhone, and the iPad, once at All Photos and once in a folder, and compare it with its row. At All Photos `顯示子資料夾中的照片` is grey, and so is `返回` on the Mac, while the iPhone and the iPad do not show it there.
+
+Start the app on the iPhone: the photos are on the screen, not the sidebar. Hold the app's icon on the iPad: it offers no new window.

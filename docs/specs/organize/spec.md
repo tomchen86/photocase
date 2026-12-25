@@ -16,7 +16,7 @@ A name is taken in a folder when one of these has it there:
 - a record whose file is missing;
 - an item that stands earlier in the plan and gets it.
 
-The restricted tags are those that the library has once it is brought up to date, every other name of such a tag among them (LIBRARY-23.2, LIBRARY-32.1). An item is restricted when the app does not find it while restricted items are hidden (SEARCH-16.1), or when one of its files could be that of a record that waits for its file and has a restricted tag (RECORDS-25.4). The record of an item is not known when a refresh at that moment would say so (PHOTOLIST-6.2), as where the record that the last photo list had is lost (PHOTOLIST-37.2). A dry run, a run, and an undo do not refresh the library, and go by the last photo list all the same.
+The restricted tags are those that the library has once it is brought up to date, every other name of such a tag among them (LIBRARY-23.3, LIBRARY-32.1). An item is restricted when the app does not find it while restricted items are hidden (SEARCH-16.1), or when one of its files could be that of a record that waits for its file and has a restricted tag (RECORDS-25.4). The record of an item is not known when a refresh at that moment would say so (PHOTOLIST-6.2), as where the record that the last photo list had is lost (PHOTOLIST-37.2). A dry run, a run, and an undo do not refresh the library, and go by the last photo list all the same.
 
 A folder misses a file that the last photo list has in it, or in a folder inside it, also one that the list only keeps because the folder listed nothing (PHOTOLIST-36.1), when the file is not there now, the run or the undo has not moved it, and it had not been put elsewhere before the run or the undo began. It had been when it was gone by then, and, of the files with its size and, within two seconds, its modification time, at least as many had appeared at paths that the list does not have as were gone from those that it has: one photo that is elsewhere now does not stand for two. In an undo, a folder also misses a file that the run was to move there, or to a folder inside it, when that is at neither of its two places. A drive can list a folder without what it holds.
 
@@ -522,7 +522,7 @@ WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichev
 #### Scenario: a tag that got another name since, which was restricted
 
 - **WHEN** `a.jpg` and `b.jpg` have the tag `分級|R18`, a run moves the first to `旅行` and gives it the tag `地點|京都` instead, the tag `分級|R18` is then renamed to `分級|限制級`, this one is restricted, and the run is undone
-- **THEN** `a.jpg` has the tag `分級|R18` again, and the library restricts both names (LIBRARY-25.1), the first before a tag file has it (LIBRARY-26.1)
+- **THEN** `a.jpg` has the tag `分級|R18` again, and the library restricts both names (LIBRARY-25.1), the first before a tag file has it (LIBRARY-26.2)
 - **AND** where the undo is cut off before any one of its changes and the library is brought up to date, both names are restricted wherever the photo has the tag
 
 #### Scenario: a photo that got its tags in the app after the run
@@ -785,7 +785,7 @@ WHEN asked to add tags to the tag list, the core SHALL add each of them with eve
 #### Scenario: a tag list that changes meanwhile
 
 - **WHEN** the tags `場景|海邊` and `類型|cosplay` are added, and before they are saved, another device's tag list arrives, which has the tag `地點|京都`, or the tag `類型|Cosplay`
-- **THEN** the tag list has all three tags, or the core refuses both, and the tag list is as the other device wrote it (LIBRARY-27.1, LIBRARY-28.1)
+- **THEN** the tag list has all three tags, or the core refuses both, and the tag list is as the other device wrote it (LIBRARY-27.2, LIBRARY-28.1)
 
 ### Requirement: ORGANIZE-23.1 Which videos the app plays, and how the others would be converted
 
