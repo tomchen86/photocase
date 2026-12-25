@@ -1402,13 +1402,18 @@ private struct TagsOnDevices {
     }
 
     /// Whether the last change to the restricted tags that names a tag in the logs here took it off, and nobody who wrote
-    /// the settings knew of a later one that names it (LIBRARY-23.3, LIBRARY-38.1).
+    /// the settings knew of a later one that names it (LIBRARY-23.3, LIBRARY-38.1). One that only gives its place to
+    /// another name of it, beside which a person took it off, does not bring it back (LIBRARY-33.2).
     private func isTakenOff(_ tag: TagPath, in lines: [LoggedChange], by known: Set<String>) -> Bool {
         let changes = lines.compactMap(\.restrictedTags).filter { ($0.added + $0.removed).contains(tag) }
         guard let last = changes.max(by: { $0.changed < $1.changed }), last.removed.contains(tag) else { return false }
+        let names = self.lines.filter { $0.time < last.changed }.flatMap(\.tagChanges)
+            .compactMap { $0.from == tag ? $0.to : $0.to == tag ? $0.from : nil }
+            .filter(TagSet(last.added).covers)
         return !self.lines.contains { line in
             known.contains(line.id)
-                && (line.time > last.changed && line.tagChanges.contains { $0.from == tag || $0.to == tag }
+                && (line.time > last.changed
+                    && line.tagChanges.contains { $0.to == tag || $0.from == tag && !names.contains($0.to) }
                     || line.restrictedTags.map { $0.changed > last.changed && $0.added.contains(tag) } ?? false)
         }
     }
