@@ -569,8 +569,8 @@ private struct LibraryOfDevices {
             && !given.contains { $0.stated.photo == own?.stated.photo }
     }
 
-    /// What photos elsewhere get of one that is in a folder whose tag file cannot be read (RECORDS-46.1). At a place where that
-    /// one was, another photo can have come.
+    /// What photos elsewhere get of one that is in a folder whose tag file cannot be read (RECORDS-46.1). Another photo that
+    /// came to a place where that one was can get the record there, and take it along.
     private func strays(of changes: RecordChanges, on device: Int) -> [String] {
         let here = devices[device]
         return here.photos.flatMap { number, photo in
@@ -578,8 +578,9 @@ private struct LibraryOfDevices {
             return changes.at.values.filter { change in
                 let old = record(at: change.place, on: device)?.record.values.tags ?? []
                 return (change.record?.record.values.tags.without(old) ?? []).contains(Self.mark(number))
-                    && here.photos.values.contains { $0.place == change.place }
-                    && !truth[number].places.contains(change.place)
+                    && here.photos.contains {
+                        $0.value.place == change.place && truth[$0.key].places.isDisjoint(with: truth[number].places)
+                    }
             }.map { "\(now): \($0.place.path) gets the tag of \(number) on \(device)" }
         }
     }
