@@ -253,10 +253,10 @@ WHEN a person saves or agrees to a change, the app SHALL first bring the library
 - **WHEN** a name is typed for a new tag in `地點`, another program adds the category `作品`, and a refresh ends
 - **THEN** the name and `地點` are still there, and `作品` can be chosen
 
-#### Scenario: a log that is not downloaded
+#### Scenario: a file that is not downloaded
 
-- **WHEN** a log arrives that is not downloaded and cannot be fetched, and a tag is added
-- **THEN** the app says that this log is not downloaded, with `連上網路`, the name is still in the field, and the tag list has not changed
+- **WHEN** a log arrives that is not downloaded and cannot be fetched, or the tag file of `旅行` is so, and a tag is added
+- **THEN** the app says that this file is not downloaded, with `連上網路`, the name is still in the field, and the tag list has not changed
 - **AND** once it can be fetched, the tag can be saved
 
 #### Scenario: hidden, or another library

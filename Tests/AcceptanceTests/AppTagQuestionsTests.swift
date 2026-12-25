@@ -361,21 +361,24 @@ import Testing
         #expect(app.model.tagForm?.categories.map(\.title) == ["不放在分類裡", "地點", "作品"])
     }
 
-    @Test func TAGMANAGER_10_1_changesNothingWhereTheLibraryCannotBeBroughtUpToDate() async throws {
-        try folder.makeLibrary(categories: ["地點"])
+    @Test(arguments: [true, false])
+    func TAGMANAGER_10_1_changesNothingWhereTheLibraryCannotBeBroughtUpToDate(isALog: Bool) async throws {
+        try folder.images("a.png", "旅行/b.png")
+        try folder.makeLibrary(categories: ["地點"], photos: ["旅行/b.png": ["海邊"]])
         try await app.add(folder)
         let tagList = folder.data(tagListFile)
-        try folder.writeLog(iPhone, [logLine(id: "1", time: at("09:00"), [])])
+        if isALog { try folder.writeLog(iPhone, [logLine(id: "1", time: at("09:00"), [])]) }
         // As a drive has it that cannot be reached.
-        try folder.setReadable(folder.logFile(iPhone), false)
-        app.drive.setNotDownloaded([folder.logFile(iPhone)])
+        let file = isALog ? folder.logFile(iPhone) : "旅行/_photocase.json"
+        try folder.setReadable(file, false)
+        app.drive.setNotDownloaded([file])
 
         try await app.add(.addTag, "京都", in: "地點")
 
         let problem = try #require(app.model.tagForm?.problem)
-        #expect(problem.contains("還沒下載") && problem.contains("連上網路"))
+        #expect(problem.contains(file) && problem.contains("還沒下載") && problem.contains("連上網路"))
         #expect(app.model.tagForm?.name == "京都" && folder.data(tagListFile) == tagList)
-        try folder.setReadable(folder.logFile(iPhone), true)
+        try folder.setReadable(file, true)
         app.drive.setNotDownloaded([])
         try await app.save()
         #expect(app.model.tagForm == nil)
