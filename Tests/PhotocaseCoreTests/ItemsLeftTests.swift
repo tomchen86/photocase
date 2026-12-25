@@ -223,4 +223,45 @@ import Testing
         let there = try Data(contentsOf: folder.appendingPathComponent("旅行/_photocase.json"))
         #expect(try TagFile(json: JSONObject(data: there))["a.png"]?.record.values.title == "金閣寺")
     }
+
+    /// The same, to the place that a photo has just left, and that it would go back to since the file beside it cannot move.
+    @Test(arguments: [false, true]) func leaveItsOldPlaceToAPhotoThatHasNotCome(statesPhoto: Bool) async throws {
+        let sidecar = folder.appendingPathComponent("匯入/a.xmp")
+        defer {
+            try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: sidecar.path)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        try write("a photo", to: "匯入/a.png")
+        try write("no XMP", to: "匯入/a.xmp")
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: sidecar.path)
+        var library = try Library.open(folder, as: mac)
+        var missing = StoredRecord(
+            Record(filename: "a.png", size: 1200, values: RecordValues(title: "金閣寺"), changed: Date()))
+        if statesPhoto {
+            let stamp = FileStamp(size: 1200, modified: Date().wholeSecond)
+            missing.modified = stamp.modified
+            missing.stated.photo = PhotoIdentifier(place: "匯入/a.png", stamp: stamp).text
+        }
+        var tags = TagFile()
+        tags["a.png"] = missing
+        let (brought, tagFile) = (tags, folder.appendingPathComponent("匯入/_photocase.json"))
+
+        let items = try plan([["path": "匯入/a.png", "folder": "旅行"]])
+        let report = try await library.organize(by: items) { step in
+            guard step == .move("旅行/a.png", to: "匯入/a.png") else { return }
+            #expect(throws: Never.self) {
+                var tags = brought
+                try tags.write(to: tagFile)
+            }
+        }
+
+        #expect(report.left.map(\.photo) == ["匯入/a.png"])
+        for _ in 1...2 {
+            try library.bringUpToDate()
+            #expect(try Data(contentsOf: folder.appendingPathComponent("旅行/a.png")) == Data("a photo".utf8))
+            #expect(
+                try TagFile(json: JSONObject(data: Data(contentsOf: tagFile)))["a.png"]?.record.values.title == "金閣寺")
+            #expect(try library.record(of: "旅行/a.png")?.values.title.isEmpty != false)
+        }
+    }
 }

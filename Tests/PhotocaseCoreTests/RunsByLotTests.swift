@@ -926,6 +926,7 @@ private final class Others: Sendable {
             tags[to.filename] = record
             try tags.write(to: folder.url.appendingPathComponent(path))
             state.awaited.insert(to)
+            state.filled.insert(to)
             touch(from)
             return "the record of a photo that has not come at \(to.path)"
         case 12:

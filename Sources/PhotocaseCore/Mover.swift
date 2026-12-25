@@ -107,8 +107,17 @@ final class Mover {
             // Somebody can have removed a folder in which no photo was left.
             try? makeFolder(file.from.folder)
             onStep(.move(file.to, to: file.from))
+            guard !hasOtherRecord(file) else { continue }
             if (try? rename(file.to, to: file.from)) != nil || !isThere(file.to.path) { moved.remove(file.from) }
         }
+    }
+
+    /// Whether the record of another photo has come to the old name of a file that has gone from there. Back at that place, the
+    /// file would get this record, or the next update would drop it (RECORDS-23.5).
+    private func hasOtherRecord(_ file: MovedItem.File) -> Bool {
+        try? fetchTags(in: file.from.folder)
+        guard let there = try? tags(in: file.from.folder)[file.from.filename] else { return false }
+        return !isAsChecked(file, there) && there.stated.photo != moves[file.from]?.stated.photo
     }
 
     // MARK: - Files
