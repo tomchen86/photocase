@@ -348,6 +348,37 @@ import Testing
         }
     }
 
+    /// Both photos got their tag together, so that only the photo that a record states tells the two records apart.
+    @Test func ORGANIZE_13_1_leavesThePlaceToTheRecordOfAnotherPhoto() async throws {
+        let (new, video, tagFile): (PhotoPath, PhotoPath, String) = (
+            "旅行/IMG_0001.HEIC", "旅行/IMG_0001.MOV", "旅行/_photocase.json"
+        )
+        let (folder, phone) = (folder, try TestFolder())
+        let restricted = RecordValues(tags: ["分級|限制級"])
+        try folder.photo("匯入/IMG_0001.HEIC", bytes: 1200)
+        try folder.photo("匯入/IMG_0001.MOV", bytes: 900)
+        try folder.library().set("匯入/IMG_0001.HEIC", at: at("08:00")) { $0 = restricted }
+        try phone.photo(new.path, bytes: 1500)
+        try phone.library(as: iPhone).set(new, at: at("08:00")) { $0 = restricted }
+        let brought = String(decoding: try #require(phone.data(tagFile)), as: UTF8.self)
+        let run = try #require(try await folder.organize([["path": "匯入/IMG_0001.HEIC", "folder": "旅行"]]).run)
+        try folder.setLocked(video.path, true)
+        defer { try? folder.setLocked(video.path, false) }
+        let drive = Meanwhile(before: { $0.moves(video) }) { try folder.write(brought, to: tagFile) }
+
+        let report = try folder.undo(run.id, onStep: { drive.add($0) })
+
+        #expect(drive.happened)
+        #expect(report.left == [new])
+        #expect(Set(folder.photoFiles.keys) == ["匯入/IMG_0001.HEIC", video.path])
+        try folder.bringUpToDate()
+        try folder.photo(new.path, bytes: 1500)
+        for _ in 1...2 {
+            #expect(try folder.allValues() == ["匯入/IMG_0001.HEIC": restricted, new.path: restricted])
+            try folder.bringUpToDate()
+        }
+    }
+
     @Test func ORGANIZE_13_1_leavesAPhotoWhoseOldFolderIsAFileNow() async throws {
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200)
         let run = try #require(

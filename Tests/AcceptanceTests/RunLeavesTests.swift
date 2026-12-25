@@ -192,6 +192,41 @@ import Testing
         }
     }
 
+    /// Both photos got their tag together, so that only the photo that a record states tells the two records apart.
+    @Test(arguments: [true, false])
+    func ORGANIZE_9_1_leavesTheOldPlaceToTheRecordOfAnotherPhoto(canBeRead: Bool) async throws {
+        let (photo, video, tagFile): (PhotoPath, PhotoPath, String) = (
+            "匯入/IMG_0001.HEIC", "匯入/IMG_0001.MOV", "匯入/_photocase.json"
+        )
+        let (folder, phone) = (folder, try TestFolder())
+        let restricted = RecordValues(tags: ["分級|限制級"])
+        try folder.photo(photo.path, bytes: 1200)
+        try folder.photo(video.path, bytes: 900)
+        try folder.library().set(photo, at: at("08:00")) { $0 = restricted }
+        try phone.photo(photo.path, bytes: 1500)
+        try phone.library(as: iPhone).set(photo, at: at("08:00")) { $0 = restricted }
+        let brought = String(decoding: try #require(phone.data(tagFile)), as: UTF8.self)
+        try folder.setLocked(video.path, true)
+        defer { try? folder.setLocked(video.path, false) }
+        let drive = Meanwhile(before: { $0.moves(video) }) {
+            try folder.write(brought, to: tagFile)
+            if !canBeRead { try folder.setRights(0o000, of: tagFile) }
+        }
+
+        let report = try await folder.organize([["path": photo.path, "folder": "旅行"]], onStep: { drive.add($0) })
+
+        #expect(drive.happened)
+        try folder.setRights(0o644, of: tagFile)
+        #expect(report.left == [LeftItem(photo: photo, reason: .failed)])
+        #expect(Set(folder.photoFiles.keys) == ["旅行/IMG_0001.HEIC", video.path])
+        try folder.bringUpToDate()
+        try folder.photo(photo.path, bytes: 1500)
+        for _ in 1...2 {
+            #expect(try folder.allValues() == ["旅行/IMG_0001.HEIC": restricted, photo.path: restricted])
+            try folder.bringUpToDate()
+        }
+    }
+
     /// Who gives a photo the title 夜景. The other program leaves the time in the record as it was.
     enum Writer: String, Sendable, CaseIterable {
         case app, anotherProgram

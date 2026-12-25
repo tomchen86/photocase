@@ -1079,6 +1079,12 @@ IF the record of an item's main file, or one with tags of another file that the 
 - **THEN** neither of the two shows while restricted items are hidden (SEARCH-16.1)
 - **AND** once the JPEG and the tag file are there, a refresh gives `京都/b.jpg` the tag, and no record is unknown
 
+#### Scenario: a photo that is moved while the folders are listed
+
+- **WHEN** a library restricts `分級|限制級`, `a.png` has this tag, and the photo is moved to `旅行` when a refresh has listed the library's folder and not yet `旅行`
+- **THEN** the record of `旅行/a.png` is not known, and the photo does not show while restricted items are hidden (SEARCH-16.1)
+- **AND** the next refresh gives it the tag
+
 #### Scenario: another private photo at the old path
 
 - **WHEN** a library is refreshed in which `匯入/a.png` has the tag `分級|限制級`, which only the tag file says, `a.png` is moved to `旅行`, a photo of another size comes to `匯入/a.png`, of which the tag file then has a record with this tag, and the library is refreshed twice
@@ -1115,3 +1121,13 @@ IF the record of an item's main file, or one with tags of another file that the 
 
 - **WHEN** a library that was never refreshed holds `旅行/a.png`, whose record has the tag `分級|限制級`, which only the tag file says, and `旅行/b.png`, to which the `iPhone`'s log gives the rating 4, and `旅行/_photocase.json` is removed once a refresh has found the items
 - **THEN** in the list of that refresh the record of `旅行/a.png` is not known, and `旅行/b.png` has the rating 4
+
+### Requirement: PHOTOLIST-38.1 What a run has left apart is not known
+
+WHILE some of the photos and videos that a run or an undo was to move as one item are at their old places and others at their new ones, as where it was cut off (ORGANIZE-11.1) or could not put one back (ORGANIZE-9.1), and the record of one of them has a restricted tag, the core SHALL say of each other one that the record of its item is not known.
+
+#### Scenario: a run that is cut off between two files of one item
+
+- **WHEN** a library restricts `分級|限制級`, a tag that `匯入/IMG_0001.HEIC` and the raw `匯入/IMG_0002.CR2` have, and not `IMG_0001.MOV` and `IMG_0002.jpg` beside them, a run that moves all of them to `旅行` is cut off before any one of its changes, and the library is refreshed
+- **THEN** none of the four files shows while restricted items are hidden (SEARCH-16.1)
+- **AND** once the run is undone, a refresh gives both items their tags, and no record is unknown

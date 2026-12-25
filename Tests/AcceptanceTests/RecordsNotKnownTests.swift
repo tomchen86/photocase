@@ -426,6 +426,33 @@ import Testing
         #expect(list["旅行/b.png"]?.record == .values(RecordValues(rating: 4)))
     }
 
+    /// Whoever moves a photo meanwhile, such as the command-line tool, moves its file first and then its record.
+    @Test func PHOTOLIST_37_3_doesNotKnowTheRecordOfAPhotoThatIsMovedWhileTheFoldersAreListed() async throws {
+        try folder.image("a.png", .blue)
+        try folder.image("旅行/b.png")
+        var library = try folder.library()
+        try library.restrict([Self.restricted], at: at("08:00"))
+        try library.set("a.png", at: at("09:00")) { $0.tags = [Self.restricted] }
+        let (drive, install) = (TestCloudDrive(folder), try TestFolder())
+        nonisolated(unsafe) let folder = folder
+        drive.whenAskedFor = { [weak drive] file in
+            // The library's folder has been listed, and its tag file is about to be read.
+            guard file == "_photocase.json" else { return }
+            drive?.whenAskedFor = nil
+            do { try folder.move("a.png", to: "旅行/a.png") } catch { Issue.record(error) }
+        }
+        // A device that remembers the library's own files asks the drive before it reads one.
+        library = try Library.open(folder.url, as: macBook, cloudDrive: drive, keptIn: install.url)
+
+        let list = try await library.refresh().list
+
+        #expect(list["旅行/a.png"]?.record == .unreadable)
+        #expect(shown(list) == ["旅行/b.png"])
+        let next = try await library.refresh().list
+        #expect(next.paths == ["旅行/a.png", "旅行/b.png"])
+        #expect(next["旅行/a.png"]?.record == .values(RecordValues(tags: [Self.restricted])))
+    }
+
     /// The raw, or the video, has no record of its own, and goes on without the main file whose record is lost.
     @Test(arguments: ["b.CR2", "b.mov"], [false, true])
     func PHOTOLIST_37_3_doesNotKnowWhatWasBesideAPhotoThatIsGone(other: String, isMoved: Bool) async throws {
