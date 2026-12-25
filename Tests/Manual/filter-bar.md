@@ -38,7 +38,7 @@ With `small`, on an iPhone with the system's Zhuyin keyboard. A new simulator on
 
 A UI test types: `typeText` for what is finished, and taps on the keys of the keyboard for the rest. Record.
 
-1. Choose `照片` in the panel `種類`, so that the row says how many photos there are, and enter `-漫畫 `: `1960 張`.
+1. Choose `照片` in the panel `種類`, so that the row says how many photos there are, and enter `-漫畫 `: `1,960 張`.
 2. Tap ㄏ, ㄞ, and ˇ, a second apart. The grid, its number of photos, and what is offered under the field do not change, while the unfinished word is underlined in the field.
 3. Choose `海` and tap Return until the word is finished. The row says `480 張`, and the field still has `-漫畫 海`.
 4. Tap Return once more. The field has only `海`, the capsule of the tags says `不含漫畫`, and the row still `480 張`.
