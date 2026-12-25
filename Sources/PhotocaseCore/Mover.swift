@@ -76,6 +76,8 @@ final class Mover {
     private func move(_ item: MovedItem) throws {
         try library.checkIsThere()
         try checkFiles(of: item)
+        // The record that goes along has to be the one that is there.
+        for folder in Set(item.files.filter { $0.before != nil }.map(\.from.folder)) { try fetchTags(in: folder) }
         for file in item.files {
             let record = try tags(in: file.from.folder)[file.from.filename]
             guard isAsChecked(file, record) else { throw Refusal(reason: .changed) }
