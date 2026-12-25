@@ -28,15 +28,17 @@ struct MainView: View {
                     }
             }
         }
-        .fileImporter(isPresented: $picker.isOpen, allowedContentTypes: [.folder]) { result in
-            guard case .success(let folder) = result else { return }
+        .fileImporter(isPresented: $picker.isOpen, allowedContentTypes: picker.types) { result in
+            guard case .success(let file) = result else { return }
             switch picker.purpose {
-            case .add: model.choose(folder)
-            case .locate(let library): model.locate(library, at: folder)
+            case .add: model.choose(file)
+            case .locate(let library): model.locate(library, at: file)
+            case .importTemplate: model.importTemplate(file)
             }
         }
         // Over a sheet, only the sheet can ask.
-        .modifier(Asking(model: model, canAsk: !hasTagSheet))
+        .modifier(Asking(model: model, canAsk: !hasTagSheet && model.templateSheet == nil))
+        .modifier(TemplateSheets(model: model))
         .sheet(
             isPresented: Binding {
                 model.settings != nil

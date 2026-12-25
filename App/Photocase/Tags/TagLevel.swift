@@ -64,14 +64,30 @@ struct TagsMissing: View {
 
     var body: some View {
         if let text = page.emptyText {
-            ContentUnavailableView {
-                Label("沒有標籤", systemImage: "tag")
-            } description: {
-                Text(verbatim: text)
-            } actions: {
-                CommandButton(model: model, command: .addTag)
-                CommandButton(model: model, command: .addCategory)
+            // It scrolls where there are more templates than have room.
+            ViewThatFits(in: .vertical) {
+                explanation(text)
+                ScrollView { explanation(text) }
             }
+        }
+    }
+
+    private func explanation(_ text: String) -> some View {
+        ContentUnavailableView {
+            Label("沒有標籤", systemImage: "tag")
+        } description: {
+            Text(verbatim: text)
+        } actions: {
+            // A Mac would put all of them side by side.
+            VStack(spacing: 12) {
+                HStack(spacing: 12) {
+                    CommandButton(model: model, command: .addTag)
+                    CommandButton(model: model, command: .addCategory)
+                }
+                // Only All Tags has no line for its own photos.
+                if page.photos == nil { TemplatesToStartFrom(model: model) }
+            }
+            .frame(maxWidth: 420)
         }
     }
 }

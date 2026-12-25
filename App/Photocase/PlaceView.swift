@@ -79,7 +79,9 @@ struct PlaceView: View {
                     }
                 #endif
                 if let tagPlace {
-                    ToolbarItemGroup(placement: .primaryAction) { TagTools(model: model, place: tagPlace) }
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        TagTools(model: model, picker: picker, place: tagPlace)
+                    }
                 } else {
                     ToolbarItem(placement: .primaryAction) { SortMenu(model: model) }
                 }
