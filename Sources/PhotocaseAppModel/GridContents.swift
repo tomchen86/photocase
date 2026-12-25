@@ -54,7 +54,7 @@ extension Grid {
     private static func emptyText(_ place: Place, hasInside: Bool, _ look: Look) -> String? {
         let reason: String
         switch place {
-        case .allTags: return nil
+        case .allTags, .category, .sameNames: return nil
         case .allPhotos: reason = text("這裡還沒有照片。把照片放進這個照片庫的資料夾，就會出現在這裡。")
         case .unfiled: reason = text("沒有未歸檔的照片，每一張都在資料夾裡。")
         case .untagged: reason = text("每一張都有標籤了。")

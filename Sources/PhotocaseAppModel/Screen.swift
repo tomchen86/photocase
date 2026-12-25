@@ -33,14 +33,18 @@ public enum MainArea: Equatable, Sendable {
     case unavailable(String)
     /// `AppModel.grid`.
     case photos
-    /// `AppModel.allTags`.
+    /// All Tags or one of its pages: `AppModel.tagPage`, or `AppModel.sameNames`.
     case allTags
 }
 
 /// Where a person looks.
 public enum Place: Hashable, Sendable {
     case allPhotos, unfiled, untagged, allTags
-    /// A category, or a tag.
+    /// What is in a category, to arrange it: a page of All Tags.
+    case category(TagPath)
+    /// The names that are used more than once: a page of All Tags.
+    case sameNames
+    /// The photos of a category, or of a tag.
     case tag(TagPath)
     /// A folder, by its path in the library.
     case folder(String)
@@ -240,6 +244,7 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case addLibrary, libraryMenu, settings
     case back, showAllPhotos, showUnfiled, showUntagged, showAllTags
     case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu
+    case addTag, addCategory
 }
 
 public struct CommandState: Equatable, Sendable {

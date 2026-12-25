@@ -103,7 +103,7 @@ final class ShownPhotos: Sendable {
         switch place {
         case .tag(let tag): .tag(tag.key)
         case .folder(let folder): .folder(folder)
-        case .allPhotos, .unfiled, .untagged, .allTags: nil
+        case .allPhotos, .unfiled, .untagged, .allTags, .category, .sameNames: nil
         }
     }
 
@@ -143,7 +143,7 @@ final class ShownPhotos: Sendable {
         let places: [Int]
         switch place {
         case .allPhotos: places = Array(photos.items.indices)
-        case .allTags: places = []
+        case .allTags, .category, .sameNames: places = []
         case .unfiled: places = placesInFolder[""] ?? []
         case .untagged:
             let filter = PhotoFilter(untaggedOnly: true)
@@ -179,7 +179,7 @@ extension Place {
 
 // MARK: - Lines
 
-/// The lines of the categories and the tags (BROWSE-8.1).
+/// The lines of the categories and the tags (BROWSE-8.2).
 private struct TagRows {
     /// All of them, as a tree.
     private(set) var rows: [PlaceRow] = []
@@ -283,7 +283,7 @@ extension Place {
         case .allPhotos: text("全部照片")
         case .unfiled: text("未歸檔")
         case .untagged: text("未標籤")
-        case .allTags: text("所有標籤")
+        case .allTags, .category, .sameNames: text("所有標籤")
         case .tag(let tag): tag.names.last ?? ""
         case .folder(let folder): PhotoPath(folder).filename
         }
@@ -295,7 +295,7 @@ extension Place {
             switch self {
             case .tag(let tag): tag.names
             case .folder(let folder): folder.split(separator: "/").map(String.init)
-            case .allPhotos, .unfiled, .untagged, .allTags: []
+            case .allPhotos, .unfiled, .untagged, .allTags, .category, .sameNames: []
             }
         return names.count > 1 ? TagPath(names: names.dropLast()).title : nil
     }

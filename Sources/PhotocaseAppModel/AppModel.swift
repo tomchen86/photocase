@@ -34,6 +34,8 @@ public final class AppModel {
     /// The screen for the organizing rules, or nil while it is closed.
     public private(set) var settings: SettingsScreen?
     public private(set) var question: Question?
+    /// What a person enters for a category or a tag, or nil while they do not.
+    public private(set) var tagForm: TagForm?
     public private(set) var activity: Activity?
     public private(set) var notice: Notice?
     /// Whether a refresh is under way, which `activity` tells only once it takes long. The sign that the grid was pulled
@@ -134,6 +136,7 @@ public final class AppModel {
         case .refresh: return open != nil
         case .back: return places.count > 1
         case .showAllPhotos, .showUnfiled, .showUntagged, .showAllTags, .sortMenu: return shown != nil
+        case .addTag, .addCategory: return false
         case .includeSubfolders:
             if case .folder = places.last { return shown != nil }
             return false
@@ -206,6 +209,7 @@ public final class AppModel {
         switch command {
         // The view opens the menu, or the system's picker.
         case .addLibrary, .libraryMenu, .sortMenu: break
+        case .addTag, .addCategory: break
         case .settings: open?.openSettings()
         case .back:
             path.removeLast()

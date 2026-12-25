@@ -1,0 +1,125 @@
+import Foundation
+import PhotocaseAppModel
+import PhotocaseCore
+import Testing
+
+/// Changes of the categories and tags while a library does not answer.
+extension HeldLibraryTests {
+    /// `a.png` and `旅行/b.png` have the tag `地點|京都`.
+    private func addKyoto(restricted: [TagPath] = []) async throws {
+        try folder.images("a.png", "旅行/b.png")
+        try folder.makeLibrary(
+            tags: ["地點|京都"], restricted: restricted,
+            photos: ["a.png": ["地點|京都"], "旅行/b.png": ["地點|京都"]])
+        try await app.add(folder)
+        try #require(app.allTags == ["地點 2", "  京都 2"])
+    }
+
+    /// Begins to rename `地點|京都`, without waiting for it.
+    private func beginToRename() async throws {
+        try await app.choose("重新命名", on: "地點|京都")
+        app.model.enterTag(name: "Kyoto")
+        app.model.saveTagForm()
+    }
+
+    /// Whether any moment had something else than the tag with its two photos under one of the two names.
+    private func showedSomethingBetween(_ log: ScreenLog) -> Bool {
+        !log.screens.allSatisfy { [["地點 2", "  京都 2"], ["地點 2", "  Kyoto 2"]].contains(outline($0.allTags)) }
+    }
+
+    @Test func TAGMANAGER_11_1_goesOnWhileAChangeIsSaved() async throws {
+        try await addKyoto()
+        app.model.show(.tag("地點|京都"))
+        let log = ScreenLog(app.model)
+        let held = await HeldFile(folder.url.appendingPathComponent(settingsFile))
+        defer { held.letGo() }
+
+        try await beginToRename()
+        try await Task.sleep(for: .milliseconds(200))
+        app.clock.advance(by: .milliseconds(400))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(app.model.activity == nil)
+
+        #expect(try await app.wait(seconds: 10) { app.model.activity?.text.contains("正在更改標籤") == true })
+        #expect(app.allTags == ["地點 2", "  京都 2"])
+        app.model.show(.allPhotos)
+        #expect(Set(app.photos) == ["a.png", "旅行/b.png"])
+        #expect(app.menu(on: "地點|京都") == ["看照片"])
+        #expect(!app.model.state(of: .addTag).isEnabled && !app.model.state(of: .addCategory).isEnabled)
+        #expect(try folder.tagList().tags == ["地點|京都"])
+        held.letGo()
+        await app.model.finishWork()
+
+        #expect(app.allTags == ["地點 2", "  Kyoto 2"])
+        #expect(app.model.activity == nil && app.model.state(of: .addTag).isEnabled)
+        #expect(!showedSomethingBetween(log))
+        #expect(!app.drive.wasAskedOnTheMainThread)
+    }
+
+    @Test func TAGMANAGER_11_1_takesNothingFromARefreshThatBeganBefore() async throws {
+        try await addKyoto()
+        let log = ScreenLog(app.model)
+
+        try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
+        let line = try #require(app.model.tagMenu(on: .tag("地點|京都")).first { $0.title == "重新命名" })
+        app.model.perform(line.action, on: "地點|京都")
+        #expect(try await app.wait(seconds: 5) { app.model.tagForm != nil })
+        app.model.enterTag(name: "Kyoto")
+        app.model.saveTagForm()
+
+        #expect(try await app.wait { app.allTags == ["地點 2", "  Kyoto 2"] })
+        #expect(app.drive.isHolding)
+        await app.letGo()
+        #expect(app.allTags == ["地點 2", "  Kyoto 2"])
+        #expect(!showedSomethingBetween(log))
+        let first = try #require(log.screens.firstIndex { $0.names("Kyoto") })
+        #expect(!log.screens[first...].contains { $0.names("京都") })
+    }
+
+    @Test(arguments: [false, true])
+    func TAGMANAGER_11_1_showsHowFarAChangeIs(hides: Bool) async throws {
+        try await addKyoto(restricted: ["分級|限制級"])
+        if hides { await app.perform(.hideRestricted) }
+        try await app.choose("刪除…", on: "地點|京都")
+        let held = await HeldFile(folder.url.appendingPathComponent("旅行/_photocase.json"))
+        defer { held.letGo() }
+
+        app.model.answer(agree: true)
+
+        #expect(try await app.wait(seconds: 10) { app.model.activity?.text.contains("正在更改標籤") == true })
+        if hides {
+            #expect(app.model.activity?.progress == nil)
+            #expect(app.model.activity?.text.contains(/[0-9]/) == false)
+        } else {
+            #expect(try await app.wait(seconds: 10) { app.model.activity?.text.contains("1／2") == true })
+            #expect(app.model.activity?.progress == RefreshProgress(done: 1, total: 2))
+        }
+        held.letGo()
+        await app.model.finishWork()
+        #expect(app.model.activity == nil && app.allTags == ["地點 0"])
+        #expect(try folder.tags(of: "旅行/b.png") == [])
+    }
+
+    @Test func TAGMANAGER_12_1_tellsOfAChangeThatFailsOnceAnotherLibraryIsOpen() async throws {
+        try await addKyoto()
+        let other = try TestFolder(named: "乙")
+        try other.image("c.png")
+        try other.makeLibrary()
+        try await app.add(other)
+        try await app.open("甲")
+        let tagFile = "旅行/_photocase.json"
+        try folder.setReplaceable(tagFile, false)
+        defer { try? folder.setReplaceable(tagFile, true) }
+        let held = await HeldFile(folder.url.appendingPathComponent(settingsFile))
+        defer { held.letGo() }
+
+        try await beginToRename()
+        app.model.open(try app.entry("乙").id)
+        held.letGo()
+        await app.model.finishWork()
+
+        #expect(app.photos == ["c.png"])
+        let text = try #require(app.model.notice?.text)
+        #expect(text.contains("標籤還沒有改好") && text.contains("甲"))
+    }
+}
