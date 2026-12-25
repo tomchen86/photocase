@@ -115,25 +115,18 @@ final class Mover {
         }
     }
 
-    /// Whether the record of another photo has come to the old name of a file that has gone from there, or whether this cannot
-    /// be told. Back at that place, the file would get this record, or the next update would drop it (RECORDS-23.5).
+    /// Whether the record of another photo has come to the old name of a file that has gone from there. Back at that place, the
+    /// file would get this record, or the next update would drop it (RECORDS-23.5). Where nobody can tell, the file stays at its
+    /// new place, unless such a record has come there.
     private func hasOtherRecord(_ file: MovedItem.File) -> Bool {
-        do {
-            try fetchTags(in: file.from.folder)
-            guard let there = try tags(in: file.from.folder)[file.from.filename] else { return false }
-            return there.statesPhoto ? isOfAnotherPhoto(there, than: file) : !isAsChecked(file, there)
-        } catch {
-            return !hasOtherRecordAtItsNewPlace(file)
-        }
+        hasOtherRecord(file, at: file.from) ?? (hasOtherRecord(file, at: file.to) != true)
     }
 
-    /// Whether the record of another photo has come to the new name of a file, which should not stay there then where nothing is
-    /// known of its old place.
-    private func hasOtherRecordAtItsNewPlace(_ file: MovedItem.File) -> Bool {
-        guard (try? fetchTags(in: file.to.folder)) != nil,
-            let there = try? tags(in: file.to.folder)[file.to.filename]
-        else { return false }
-        return isOfAnotherPhoto(there, than: file)
+    /// Nil where the tag file cannot be read.
+    private func hasOtherRecord(_ file: MovedItem.File, at place: PhotoPath) -> Bool? {
+        guard (try? fetchTags(in: place.folder)) != nil, let tags = try? tags(in: place.folder) else { return nil }
+        guard let there = tags[place.filename] else { return false }
+        return there.statesPhoto ? isOfAnotherPhoto(there, than: file) : !isAsChecked(file, there)
     }
 
     // MARK: - Files
@@ -270,7 +263,7 @@ final class Mover {
         try changeTags(in: folder) { tags in
             for file in files {
                 let isHere = file.from.folder == folder
-                // The device can have thrown it out again since the turn began.
+                // The drive can have thrown it out again since the turn began.
                 if !isHere, file.before != nil { try fetchTags(in: file.from.folder) }
                 let old = isHere ? tags[file.from.filename] : try self.tags(in: file.from.folder)[file.from.filename]
                 guard old == nil || isAsChecked(file, old) else { throw Refusal(reason: .changed) }

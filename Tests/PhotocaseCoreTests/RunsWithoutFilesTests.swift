@@ -312,6 +312,53 @@ import Testing
         }
     }
 
+    /// The undo of a run has moved a photo back, and the file beside it cannot move. By then the drive has brought the record of
+    /// another photo to that place, and has thrown out the tag file of the folder that the undo took the photo from, and cannot
+    /// bring that again. So nothing says that the photo cannot go there once more, and here it would get this record, or the next
+    /// update would drop that.
+    @Test(arguments: [false, true]) func leavesItsNewPlaceToARecordThatTheDriveBrings(statesPhoto: Bool) async throws {
+        var mac = try library(restricting: ["私人|日記"])
+        try mac.replace("旅行/1.xmp", with: Data("no XMP".utf8))
+        let undo = try await Self.work(true, in: &mac)
+        let sidecar = mac.folder.appendingPathComponent("京都/1.xmp").path
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: sidecar)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: sidecar) }
+        let size = try #require(FileStamp(of: mac.folder.appendingPathComponent("京都/1.jpg"))).size + 1
+        var other = StoredRecord(
+            Record(filename: "1.jpg", size: size, values: RecordValues(tags: ["私人|日記"]), changed: at(100)))
+        if statesPhoto {
+            other.modified = 1_700_000_000
+            other.stated.photo =
+                PhotoIdentifier(place: "旅行/1.jpg", stamp: FileStamp(size: size, modified: 1_700_000_000)).text
+        } else {
+            other.record.size = nil
+        }
+        let (device, brought) = (mac, other)
+        let there = mac.folder.appendingPathComponent(Self.there)
+        let here = mac.folder.appendingPathComponent(Self.here)
+
+        let left = try await undo(&mac.library) { step in
+            guard step == .move("旅行/1.jpg", to: "京都/1.jpg") else { return }
+            do {
+                var tags = try TagFile(json: JSONObject(data: Data(contentsOf: there)))
+                tags["1.jpg"] = brought
+                try tags.write(to: there)
+                try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: here.path)
+            } catch { Issue.record(error) }
+            device.drive.throwOut([Self.here])
+        }
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: here.path)
+        mac.drive.throwOut([])
+        #expect(left == 1)
+        for _ in 1...2 {
+            #expect(mac.isThere("京都/1.jpg") && !mac.isThere("旅行/1.jpg"))
+            #expect(try values(of: "旅行/1.jpg", in: mac) == other.record.values)
+            #expect(try values(of: "京都/1.jpg", in: mac)?.source == "one")
+            try mac.library.bringUpToDate()
+        }
+    }
+
     /// A drive whose answer about the tag file of `旅行` depends on the number of the question.
     private final class AskedDrive: CloudDrive {
         let isThere: @Sendable (Int) -> Bool
@@ -335,7 +382,7 @@ import Testing
     /// the core has read it, whichever question it asks then, and can bring it again or not. The file beside the photo cannot
     /// move, and the photo does not go back there.
     @Test(arguments: [false, true]) func leavesItsOldPlaceToARecordThatTheDriveBrings(canFetch: Bool) async throws {
-        var start = try library()
+        let start = try library()
         try start.replace("旅行/1.xmp", with: Data("no XMP".utf8))
         let size = try #require(FileStamp(of: start.folder.appendingPathComponent("旅行/1.jpg"))).size
         var (moment, asked) = (0, 1)
@@ -602,7 +649,7 @@ import Testing
 
     /// The same while the converter works, and the drive brings the tag file by itself, whichever question the core asks then.
     @Test func givesACopyWhatTheDriveBringsByItself() async throws {
-        var start = try library(restricting: ["私人|日記"])
+        let start = try library(restricting: ["私人|日記"])
         try start.replace("旅行/6.mkv", with: Data("a video".utf8))
         try start.library.change(["旅行/6.mkv"], at: at(30)) { $1.tags = ["地點|京都"] }
         var (moment, asked) = (0, 1)
