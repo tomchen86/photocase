@@ -21,8 +21,9 @@ import Testing
         try folder.makeLibrary()
         try await app.add(folder)
 
-        for command in Command.allCases {
-            let expected = try #require(Self.names[command])
+        let ofAnOpenPhoto = Set(AppViewerTests.commands.keys)
+        #expect(Set(Self.names.keys).union(ofAnOpenPhoto) == Set(Command.allCases))
+        for (command, expected) in Self.names {
             let state = app.model.state(of: command)
             #expect(state.title == expected.title)
             #expect(state.key == expected.key, "\(command)")

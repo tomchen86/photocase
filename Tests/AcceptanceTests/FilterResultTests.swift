@@ -85,6 +85,23 @@ import Testing
         #expect(folder.filesOutsideCache == files)
     }
 
+    /// Space would open a photo that is not on the screen.
+    @Test func FILTERBAR_1_1_selectsNoPhotoThatIsNotFound() async throws {
+        let app = try TestApp(.mac)
+        for photo in ["山.png", "海邊.png"] { try folder.image(photo) }
+        try folder.makeLibrary()
+        try await app.add(folder)
+        app.model.press("山.png")
+        #expect(app.model.selected == "山.png")
+
+        await app.search("海邊")
+
+        #expect(app.photos == ["海邊.png"])
+        #expect(app.model.selected == nil)
+        #expect(!app.model.press(.space))
+        #expect(app.viewed == nil)
+    }
+
     // MARK: - Nothing is found
 
     @Test func FILTERBAR_13_1_saysWhatFoundNothing() async throws {

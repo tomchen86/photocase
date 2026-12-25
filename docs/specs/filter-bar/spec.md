@@ -10,7 +10,7 @@ The conditions are what a person sets in the panels: kinds and formats, a lowest
 
 ### Requirement: FILTERBAR-1.1 The grid has the result
 
-WHILE a search text is entered or a condition is set, the app SHALL have in the grid of each place only the photos that the search text finds (SEARCH-1.1) and the conditions find (SEARCH-15.1), and nothing of what is inside the place (BROWSE-10.1), SHALL leave the numbers of the sidebar and of All Tags as they are, SHALL keep the search text and the conditions when a person goes to another place, and SHALL write them nowhere, and have none after another library is opened or the app is started again.
+WHILE a search text is entered or a condition is set, the app SHALL have in the grid of each place only the photos that the search text finds (SEARCH-1.1) and the conditions find (SEARCH-15.1), and nothing of what is inside the place (BROWSE-10.1), SHALL have no photo selected that is not there, SHALL leave the numbers of the sidebar and of All Tags as they are, SHALL keep the search text and the conditions when a person goes to another place, and SHALL write them nowhere, and have none after another library is opened or the app is started again.
 
 #### Scenario: in one place, and in another
 
@@ -18,6 +18,11 @@ WHILE a search text is entered or a condition is set, the app SHALL have in the 
 - **THEN** the grid has `a.png` and `b.png`, without the folder `京都` above them, and then only `a.png`
 - **AND** All Photos has `旅行/a.png` and `d.png`, and `旅行` again only `a.png`, while the sidebar has the numbers of before
 - **AND** once the search text and the condition are gone, `旅行` has its three photos, with `京都` above them
+
+#### Scenario: a selected photo
+
+- **WHEN** `山.png` is selected on a Mac, `海邊` is entered, which does not find it, and Space is pressed in the grid
+- **THEN** no photo is selected, and none is opened
 
 #### Scenario: another library, and a restart
 
@@ -53,7 +58,7 @@ WHILE the grid of a place is on the screen and the row is not hidden (FILTERBAR-
 
 ### Requirement: FILTERBAR-3.1 The row can be hidden
 
-The app SHALL hide the row and show it again by `篩選` (BROWSE-33.3), which stands above the grid and is on while it does not hide the row, SHALL keep and apply the conditions while the row is hidden, SHALL mark the icon of that button WHILE a condition is set, and then have its help text say what is set, and SHALL put the cursor into the search field by `搜尋`; and WHILE there is no grid on the screen, as in All Tags, SHALL have neither the row, a panel, nor the search field, and let neither command be used.
+The app SHALL hide the row and show it again by `篩選` (BROWSE-33.3), which stands above the grid and is on while it does not hide the row, SHALL keep and apply the conditions while the row is hidden, SHALL mark the icon of that button WHILE a condition is set, and then have its help text say what is set, and SHALL put the cursor into the search field by `搜尋`; and WHILE there is no grid on the screen, as in All Tags, SHALL have neither the row, a panel, nor the search field, and let neither command be used; and WHILE a photo is open (VIEWER-1.1), SHALL leave the row as it is with the grid behind the photo, and have neither a panel nor the search field, nor let either command be used.
 
 #### Scenario: a hidden row
 
@@ -65,6 +70,11 @@ The app SHALL hide the row and show it again by `篩選` (BROWSE-33.3), which st
 
 - **WHEN** a condition is set, All Tags is shown, and then All Photos
 - **THEN** in All Tags there is no row and neither command can be used, and in All Photos the row is there with the condition
+
+#### Scenario: an open photo
+
+- **WHEN** a search text is entered, a condition is set, a panel is open, a photo is opened, ⌥⌘F and ⌘F are pressed, and the photo is closed
+- **THEN** while it is open there is no panel and neither command can be used, and then the row, the search text, and the grid are as before
 
 ### Requirement: FILTERBAR-4.1 A panel has the options of its capsule
 

@@ -157,4 +157,34 @@ import Testing
         #expect(app.capsules == ["*照片", "星等", "標籤", "其他"])
         #expect(commands.map { app.model.state(of: $0).isEnabled } == [true, true])
     }
+
+    @Test func FILTERBAR_3_1_leavesTheRowBehindAnOpenPhoto() async throws {
+        for photo in ["a.png", "b.png"] { try folder.image(photo) }
+        try folder.makeLibrary()
+        try await app.add(folder)
+        await app.search("a")
+        await app.toggle(.kind(.photo))
+        try await app.open(.kind)
+        let bar = try #require(app.model.filterBar)
+
+        try app.view("a.png")
+
+        #expect(app.model.filterPanel == nil)
+        #expect(app.model.filterBar == bar)
+        let request = app.model.searchRequest
+        for command in [Command.filter, .search] {
+            #expect(!app.model.state(of: command).isEnabled)
+            await app.perform(command)
+        }
+        #expect(app.viewed == "a.png")
+        #expect(app.model.searchRequest == request)
+
+        await app.perform(.back)
+        #expect(app.viewed == nil)
+        #expect(app.model.filterBar == bar)
+        #expect(app.model.filterPanel == nil)
+        #expect(app.model.searchText == "a")
+        #expect(app.photos == ["a.png"])
+        #expect(app.model.state(of: .filter).isEnabled && app.model.state(of: .search).isEnabled)
+    }
 }

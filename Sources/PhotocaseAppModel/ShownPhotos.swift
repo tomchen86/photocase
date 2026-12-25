@@ -223,7 +223,7 @@ private struct TagRows {
     }
 }
 
-/// The lines of the folders (BROWSE-7.1).
+/// The lines of the folders (BROWSE-7.2).
 private struct FolderRows {
     private let locale: Locale
     /// The newest photo of each folder and those inside it.

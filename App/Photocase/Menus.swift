@@ -199,6 +199,8 @@ extension FileMenuItem.Action {
         case .share: "square.and.arrow.up"
         case .showInFinder: "macwindow"
         case .showInFolder: "folder"
+        case .open: "photo"
+        case .openElsewhere: "arrow.up.forward.app"
         }
     }
 }

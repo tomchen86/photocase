@@ -27,6 +27,7 @@ With `small`, at All Photos, on the Mac, the iPhone, and the iPad, once in the l
 | all | enter `#video`, then `#`, and then `#rating>=9` | the first capsule has the accent colour, then it is grey, and then red; the first and the last have white text, and each of the three another symbol |
 | Mac, iPad | press `標籤`, press the box of `京都`, and then that of `夜景` | the panel is under the capsule, its leading edge in line with that of the capsule, and stays there while the text of the capsule grows |
 | iPhone, and an iPad window as narrow as it can be | press `標籤` | a sheet comes from the bottom, and the list scrolls in it |
+| all | enter `海邊`, open a photo, and close it | above the open photo there is neither a capsule nor the search field, and the row comes back with the grid, without moving it |
 | iPhone | choose `照片`, `動圖`, `3 星以上`, and three tags | the capsules scroll sideways, and the number and `清除` are on the screen all the time |
 | all | press the box of `京都` once more, and look at the list in greyscale (`sips -m "/System/Library/ColorSync/Profiles/Generic Gray Profile.icc" <file> --out <file>`) | off, required, and excluded can still be told apart; in colour, a required box has the accent colour with a white ✓, and an excluded one is red with a white ✕ |
 | all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each box has its tag and `不管`, `要有`, or `不要有`, each option its name, its number, and whether it is chosen, and the button `篩選` what is set |

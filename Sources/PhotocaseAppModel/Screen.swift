@@ -219,6 +219,10 @@ public struct Cell: Equatable, Sendable {
 public struct FileMenuItem: Equatable, Sendable {
     public enum Action: Sendable {
         case copy, share, showInFinder
+        /// Opens the photo here (`AppModel.view`).
+        case open
+        /// Lets the person choose another app for the file.
+        case openElsewhere
         /// Goes to the folder that the photo is in (`AppModel.showInFolder`).
         case showInFolder
     }
@@ -240,6 +244,7 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case addLibrary, libraryMenu, settings
     case back, showAllPhotos, showUnfiled, showUntagged, showAllTags
     case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu
+    case openPhoto, previous, next, details, actualSize, playPause, row
     /// Shows and hides the row of capsules, and puts the cursor into the search field.
     case filter, search
 }
