@@ -22,8 +22,9 @@ import Testing
     }
 
     /// Here each device keeps a photo list, a drive lists files late and keeps tag files away, or the photo list, or brings
-    /// that of another device, exiftool edits photos, and only a tag file says that a photo is private. With `comesLate`, a drive also takes photos away before it brings them
-    /// to where another device moved them, and their records before or after them.
+    /// that of another device, exiftool edits photos, and only a tag file says that a photo is private. With `comesLate`, a
+    /// drive also takes photos away before it brings them to where another device moved them, and their records before or
+    /// after them.
     @Test(arguments: [false, true]) func noPrivatePhotoShowsOnceAListHadIt(comesLate: Bool) throws {
         let thumbnails = try KnownFilesTests().noThumbnails()
         for seed in Self.seeds {
@@ -1473,21 +1474,23 @@ private struct TagsOnDevices {
     }
 
     /// The names of the private tag, as far as these lines tell: each that a change put in the place of another one, or the
-    /// other way round, but for one that a person took off later, where the other one stayed (LIBRARY-33.2).
+    /// other way round, but for one that a person took off later, where the other one stayed. Only a change that puts it in
+    /// the place of that one again brings it back, and not one the other way round, such as an undo (LIBRARY-33.2).
     private func secretNames(in lines: [LoggedChange]) -> [TagPath] {
+        let changes = lines.flatMap { line in line.tagChanges.map { (from: $0.from, to: $0.to, time: line.time) } }
         var names = [Self.secret]
         var next = 0
         while next < names.count {
             let name = names[next]
-            for line in lines {
-                for change in line.tagChanges where change.from == name || change.to == name {
-                    let other = change.from == name ? change.to : change.from
-                    let isOff = lines.compactMap(\.restrictedTags).contains { change in
-                        change.changed > line.time && change.removed.contains(other)
-                            && TagSet(change.added).covers(name)
-                    }
-                    if !names.contains(other), !isOff { names.append(other) }
+            let own = changes.filter { $0.from == name || $0.to == name }
+            for change in own {
+                let other = change.from == name ? change.to : change.from
+                let first = own.filter { $0.from == other || $0.to == other }.map(\.time).min()!
+                let since = change.to == other ? change.time : first
+                let isOff = lines.compactMap(\.restrictedTags).contains {
+                    $0.changed > since && $0.removed.contains(other) && TagSet($0.added).covers(name)
                 }
+                if !names.contains(other), !isOff { names.append(other) }
             }
             next += 1
         }
