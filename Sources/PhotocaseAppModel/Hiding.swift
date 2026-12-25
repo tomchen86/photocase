@@ -104,11 +104,16 @@ struct Restrictions: Sendable {
     /// be that of a photo which has none.
     init(in library: Library, notMoved: [RecordWithoutFile]) {
         tags = library.rules.restrictedTags
-        let restricted = TagSet(tags)
-        for waiting in notMoved {
-            candidates.formUnion(waiting.couldTake)
-            let record = try? library.record(of: waiting.record)
-            if record?.isRestricted(by: restricted) ?? true { files.formUnion(waiting.couldTake) }
+        let waiting = notMoved.map { (record: try? library.record(of: $0.record), couldTake: $0.couldTake) }
+        if waiting.isEmpty { return }
+        // What hides a record is read after it (ADR-0016), and what this library knew counts too: another device can have
+        // given the tag another name since, and a drive brings its files in any order.
+        var now = library
+        let isRead = (try? now.readAgain()) != nil
+        let restricted = TagSet(tags + now.rules.restrictedTags)
+        for (record, couldTake) in waiting {
+            candidates.formUnion(couldTake)
+            if !isRead || record?.isRestricted(by: restricted) ?? true { files.formUnion(couldTake) }
         }
     }
 
