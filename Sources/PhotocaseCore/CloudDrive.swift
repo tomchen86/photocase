@@ -121,7 +121,7 @@ final class FilesHad: Sendable {
 }
 
 /// Whether there is something at a path, or nil where the system does not let the core look.
-private func isThere(_ url: URL) -> Bool? {
+func isThere(_ url: URL) -> Bool? {
     var info = stat()
     if lstat(url.path, &info) == 0 { return true }
     return errno == ENOENT || errno == ENOTDIR ? false : nil

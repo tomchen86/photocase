@@ -607,11 +607,10 @@ extension OpenLibrary {
         of refreshed: WatchedRefresh, last: SortedPhotos?, _ surroundings: Surroundings
     ) async -> (list: SortedPhotos, files: CellFileTable, found: Restrictions) {
         let list = refreshed.report.list
-        let same = last.flatMap { $0.list == list ? $0 : nil }
+        let same = last.flatMap { $0.list == list && $0.list.hasFiles(of: list) ? $0 : nil }
         let photos = same ?? SortedPhotos(list, locale: surroundings.locale)
         return (
-            // Not of `photos`: a file of which only the time has changed has a thumbnail of another name.
-            photos, CellFileTable(for: list.items, in: refreshed.library, surroundings.cloudDrive),
+            photos, CellFileTable(for: photos.items, in: refreshed.library, surroundings.cloudDrive),
             Restrictions(in: refreshed.library, notMoved: refreshed.report.upToDate.notMoved)
         )
     }

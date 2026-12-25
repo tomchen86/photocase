@@ -116,7 +116,7 @@ extension Cell {
 
 extension PhotoItem {
     /// The title, or the filename of a photo without one (BROWSE-18.2).
-    fileprivate var name: String {
+    var name: String {
         if case .values(let values) = record, !values.title.isEmpty { values.title } else { photo.filename }
     }
 }
