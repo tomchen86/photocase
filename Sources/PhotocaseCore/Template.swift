@@ -1,3 +1,5 @@
+import Foundation
+
 /// A set of categories, tags, and organizing rules that a library can be created from or that can be applied to one.
 public struct Template: Sendable {
     /// The template's name. A saved template's file is named after it.
@@ -11,6 +13,12 @@ public struct Template: Sendable {
         self.name = name
         self.tagList = tagList
         self.rules = rules
+    }
+
+    /// Reads a file that is in no library: a template, or a tag list (LIBRARY-40.1). Throws `LibraryError.unreadable` with
+    /// the file's name where it is neither.
+    public static func read(_ file: URL) throws -> Template {
+        Template(name: "", tagList: TagList(), rules: .defaults)
     }
 
     /// The templates that come with the core.

@@ -230,6 +230,10 @@ public struct Library: Sendable {
         }
     }
 
+    /// Saves a template that was read elsewhere among those of this library, and returns the name that it has here: its
+    /// own, or that with a number where it is taken (LIBRARY-41.1).
+    public func add(_ template: Template) throws -> String { "" }
+
     /// Adds the template's categories and tags that the library's tag list lacks, and replaces the organizing rules only
     /// when `replacingRules` is true. A restricted tag that this library does not know yet stays (LIBRARY-27.1). Writes
     /// what it changed.
