@@ -1856,8 +1856,8 @@ WHEN a library is brought up to date, and a file in a folder whose tag file cann
 
 #### Scenario: a photo that was moved into that folder
 
-- **WHEN** the record of `旅行/c.png` has the tag `分級|限制級`, the photo is moved to `秘密` in Finder, `龍/a.png` has the same size and modification time and no record, `秘密/_photocase.json` holds `not json`, and the library is brought up to date
-- **THEN** the record stays in `旅行`, `龍/a.png` has none, and the core reports `秘密/_photocase.json`, and `旅行/c.png` with `龍/a.png`
+- **WHEN** the record of `旅行/c.png` has the tag `分級|限制級`, the photo is moved to `秘密` in Finder, `龍/a.png` has the same size and modification time and no record, `旅行/d.png`, which has the same size, another modification time, and the rating 3, is moved to `京都`, `秘密/_photocase.json` holds `not json`, and the library is brought up to date
+- **THEN** the record stays in `旅行`, `龍/a.png` has none, `京都/d.png` has its rating, and the core reports `秘密/_photocase.json`, and `旅行/c.png` with `龍/a.png`
 - **AND** once `秘密/_photocase.json` can be read and the library is brought up to date, `秘密/c.png` has the tag, and `龍/a.png` has no record
 
 #### Scenario: a photo that another program changed, and its copies

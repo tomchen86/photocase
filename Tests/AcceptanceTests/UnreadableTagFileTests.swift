@@ -72,9 +72,13 @@ import Testing
     @Test func RECORDS_46_1_leavesTheRecordOfAPhotoThatWasMovedThere() throws {
         let (before, there, other): (PhotoPath, PhotoPath, PhotoPath) = ("旅行/c.png", "秘密/c.png", "龍/a.png")
         try photo(before)
+        // A photo with the same size that fits no file in `秘密` follows its file as ever.
+        try folder.photo("旅行/d.png", bytes: 1200, modified: at("07:30"))
         var library = try folder.library()
         try library.set(before, at: at("08:30")) { $0.tags = [hidden] }
+        try library.set("旅行/d.png", at: at("08:40")) { $0.rating = 3 }
         try folder.move(before.path, to: there.path)
+        try folder.move("旅行/d.png", to: "京都/d.png")
         try photo(other)
 
         let records = try breakTheTagFile()
@@ -83,10 +87,12 @@ import Testing
         #expect(report == UpToDateReport(unreadable: [tagFile], notMoved: [waiting]))
         #expect(tagTexts(folder.writtenRecord(before)) == [hidden.text])
         #expect(try library.values(of: other) == nil)
+        #expect(try library.values(of: "京都/d.png") == RecordValues(rating: 3))
 
         try folder.write(records, to: tagFile)
         try library.bringUpToDate()
-        #expect(try folder.allValues() == [there.path: RecordValues(tags: [hidden])])
+        let expected = [there.path: RecordValues(tags: [hidden]), "京都/d.png": RecordValues(rating: 3)]
+        #expect(try folder.allValues() == expected)
     }
 
     /// Another program changed the photo, so its copies look more like it than its own file does. That file is at the place

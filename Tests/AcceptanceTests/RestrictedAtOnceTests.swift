@@ -41,11 +41,14 @@ import Testing
         return logLine(id: "p-\(time)", time: at(time), [], restrictedTags: change)
     }
 
-    /// Expects that the last line of the MacBook's log states these changes to the restricted tags.
+    /// Expects that the last line of the MacBook's log states these changes to the restricted tags. Its file is that of
+    /// the day on which the test runs where a template was applied.
     func expectLogged(
         added: [String] = [], removed: [String] = [], sourceLocation: SourceLocation = #_sourceLocation
     ) throws {
-        let change = folder.loggedRestrictedTags(try folder.logLines(macBook).last)
+        let last = try #require(folder.files(under: folder.logFolder(macBook)).keys.max())
+        let day = URL(fileURLWithPath: last).deletingPathExtension().lastPathComponent
+        let change = folder.loggedRestrictedTags(try folder.logLines(macBook, day: day).last)
         #expect(change?.added == added, sourceLocation: sourceLocation)
         #expect(change?.removed == removed, sourceLocation: sourceLocation)
     }
