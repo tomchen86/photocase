@@ -43,7 +43,7 @@ private struct SearchField: ViewModifier {
                 } set: {
                     typing.enter($0, in: model)
                 },
-                isPresented: $isOpen, prompt: Text("搜尋：空白＝而且、OR、-不要、(括號)")
+                isPresented: $isOpen, placement: placement, prompt: Text("搜尋：空白＝而且、OR、-不要、(括號)")
             )
             .searchFocused($hasCursor)
             .searchSuggestions { if !isNarrow { suggestions } }
@@ -63,6 +63,15 @@ private struct SearchField: ViewModifier {
         #else
             false
         #endif
+    }
+
+    /// In a narrow window of an iPad the system's own place is gone while the photos are scrolled, and stays so.
+    private var placement: SearchFieldPlacement {
+        #if os(iOS)
+            let isPad = UIDevice.current.userInterfaceIdiom == .pad
+            if isPad, isNarrow { return .navigationBarDrawer(displayMode: .always) }
+        #endif
+        return .automatic
     }
 
     private var suggestions: some View {

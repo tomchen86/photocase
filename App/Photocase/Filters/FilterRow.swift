@@ -47,9 +47,14 @@ struct FilterRow: View {
     @ViewBuilder private var result: some View {
         if let count = bar.count {
             HStack(spacing: 10) {
-                Text(verbatim: count).monospacedDigit().foregroundStyle(.secondary)
-                Button("清除") { model.clearFilters() }
-                    .help("清除所有篩選條件，搜尋的文字會留著")
+                Text(verbatim: count).monospacedDigit()
+                Button {
+                    model.clearFilters()
+                } label: {
+                    CapsuleLabel(text: String(localized: "清除"), color: nil)
+                }
+                .buttonStyle(.plain)
+                .help("清除所有篩選條件，搜尋的文字會留著")
             }
             .font(.callout)
             .fixedSize()
@@ -94,7 +99,7 @@ private struct FilterCapsule: View {
 }
 
 private struct CapsuleLabel: View {
-    let symbol: String
+    var symbol: String?
     let text: String
     /// Nil where nothing is set.
     let color: Color?
@@ -102,7 +107,9 @@ private struct CapsuleLabel: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: symbol).symbolVariant(color == nil ? .none : .fill).font(.caption)
+            if let symbol {
+                Image(systemName: symbol).symbolVariant(color == nil ? .none : .fill).font(.caption)
+            }
             Text(verbatim: text).lineLimit(1)
             if opens { Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).opacity(0.6) }
         }
