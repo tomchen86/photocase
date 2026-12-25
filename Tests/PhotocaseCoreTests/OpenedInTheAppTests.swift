@@ -74,8 +74,14 @@ import Testing
 
     /// Settings that are gone for good are asked for at each start until a person saves new ones, and these can be right as
     /// they are. What the log restricts is in them at once.
-    @Test func makesSettingsThatAPersonSavesAsTheyAre() throws {
-        let device = try #require(try makeLibrary().device)
+    @Test(arguments: [["私人"], []] as [[TagPath]]) func makesSettingsThatAPersonSavesAsTheyAre(restricted: [TagPath])
+        throws
+    {
+        var before = try makeLibrary()
+        var rules = before.rules
+        rules.restrictedTags = restricted
+        try before.save(rules)
+        let device = try #require(before.device)
         try FileManager.default.removeItem(at: settings)
         var library = try Library.open(folder, as: device)
         library.makesNoSettings = true
@@ -85,7 +91,7 @@ import Testing
         try library.save(library.rules)
 
         #expect(library.filesNotHad.isEmpty)
-        #expect(try Library.open(folder).rules.restrictedTags == ["私人"])
+        #expect(try Library.open(folder).rules.restrictedTags == restricted)
     }
 
     /// The new name of a restricted tag is in the log, and the settings are made only where a person saves them.

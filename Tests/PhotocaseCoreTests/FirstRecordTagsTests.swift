@@ -56,19 +56,35 @@ import Testing
     }
 
     /// Until the end of an update, the settings also have what another device no longer restricts. With the name of that
-    /// tag, a photo that can have the private one would show.
-    @Test func takesTheTagThatStaysRestricted() throws {
+    /// tag, a photo that can have the private one would show. Where none stays, it is still the tag that the photo has.
+    @Test(arguments: [["分級|限制級"], []] as [[TagPath]]) func takesTheTagThatStaysRestricted(staying: [TagPath]) throws {
         var library = try Library.open(folder, as: device)
         try restrict(["分級|限制級", "舊的|限制級"], in: &library)
         let settings = folder.appendingPathComponent(Library.settingsFile)
         let before = try Data(contentsOf: settings)
         var other = try Library.open(folder, as: Device(id: UUID().uuidString.lowercased(), name: "iPhone"))
-        try restrict(["分級|限制級"], in: &other)
+        try restrict(staying, in: &other)
         // Its log is here, and its settings are not yet.
         try before.write(to: settings)
 
-        #expect(try tags(of: "限制級", in: &library) == ["分級|限制級"])
-        #expect(library.rules.restrictedTags == ["分級|限制級"])
+        #expect(try tags(of: "限制級", in: &library) == [staying.last ?? "舊的|限制級"])
+        #expect(library.rules.restrictedTags == staying)
+    }
+
+    /// Nobody can tell which of the two the photo has. Where both are private, by themselves or by their category, it is.
+    @Test(arguments: [["分級|限制級", "舊的"], ["分級|限制級"]] as [[TagPath]]) func takesOneOfTwoPrivateTags(restricted: [TagPath])
+        throws
+    {
+        var library = try Library.open(folder, as: device)
+        var list = library.tagList
+        for category in ["分級", "舊的"] {
+            try list.addCategory(category, in: nil)
+            try list.addTag("限制級", in: TagPath(category))
+        }
+        try library.save(list)
+        try restrict(restricted, in: &library)
+
+        #expect(try tags(of: "限制級", in: &library) == [restricted.count == 2 ? "分級|限制級" : "限制級"])
     }
 
     private func restrict(_ tags: [TagPath], in library: inout Library) throws {

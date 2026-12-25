@@ -9,7 +9,9 @@ extension UpToDateRecords {
         let listed = Dictionary(grouping: library.tagList.tags) { $0.key.last }
         // Of those with one name the last counts: one that stays restricted, and the newest name of a tag.
         let tags = library.rules.restrictedTags
-        let restricted = Dictionary((tags + tags.without(ended)).map { ($0.key.last, $0) }) { $1 }
+        let staying = tags.without(ended)
+        let restricted = Dictionary((tags + staying).map { ($0.key.last, $0) }) { $1 }
+        let areHidden = TagSet(staying)
         for photo in placesWithoutRecord(after: changes) {
             let sidecars = folders.folders[photo.folder]?.sidecars(of: photo.filename) ?? []
             guard let xmp = library.carried(by: photo.filename, sidecars: sidecars, in: photo.folder, files: &files)
@@ -19,7 +21,7 @@ extension UpToDateRecords {
                 values.tags.map { path in
                     guard path.names.count == 1 else { return path }
                     guard let tags = listed[path.key.last] else { return restricted[path.key.last] ?? path }
-                    return tags.count == 1 ? tags[0] : path
+                    return tags.count == 1 || tags.allSatisfy(areHidden.covers) ? tags[0] : path
                 }.distinct
             if let change = firstRecord(values, at: photo) { changes.add([change]) }
         }
