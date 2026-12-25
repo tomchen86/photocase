@@ -54,12 +54,11 @@ extension Library {
     public mutating func convert(
         _ video: PhotoPath, newPicture: Bool = false, with converter: (any VideoConverter)?, at time: Date = Date()
     ) async throws -> PhotoPath {
-        guard device != nil else { throw RecordsError.noDevice }
-        try bringUpToDate()
+        guard let device else { throw RecordsError.noDevice }
+        var values = try valuesToCopy(of: video, as: device, at: time)
         guard let format = PhotoFormat(filename: video.filename), format.family == .video,
             let stamp = try PhotoFolders(in: self).files[video.folder]?[video.filename]
         else { throw ConversionError.notAVideo(video) }
-        var values = try record(of: video)?.values
         let original = file(of: video)
 
         let conversion: VideoConversion
@@ -100,9 +99,9 @@ extension Library {
 
         // Somebody can have said more about the original while the converter worked, such as that it is private, or have
         // hidden it in another folder. Its tag file can be gone for the moment.
-        try bringUpToDate()
+        let latest = try valuesToCopy(of: video, as: device, at: time)
         guard FileStamp(of: original.url)?.isSame(as: stamp) == true else { throw ConversionError.changed(video) }
-        if let record = try record(of: video) { values = record.values }
+        values = latest ?? values
         try add(copy, as: new, modifiedAsAt: original.url, of: video)
         do {
             if let values { try change([new], at: time) { $1 = values } }
@@ -111,6 +110,17 @@ extension Library {
             throw error
         }
         return new
+    }
+
+    /// Brings the library up to date, and gives what the record of a video holds, for that of its copy: as the tag file has it,
+    /// and not only as this device remembers it. Throws where that record could not be written (LIBRARY-31.2).
+    private mutating func valuesToCopy(of video: PhotoPath, as device: Device, at time: Date) throws -> RecordValues? {
+        while true {
+            try bringUpToDate()
+            guard let record = try record(of: video) else { return nil }
+            let isOther = try fetch([TagFile.path(in: video.folder), DeviceLogs.file(of: device, at: time)])
+            if !isOther { return record.values }
+        }
     }
 
     /// Throws where something has a name already, also in other letters (Purpose of `docs/specs/organize/spec.md`): a file, or a
