@@ -49,31 +49,43 @@ struct RecordsNow {
         func isPrivate(_ place: PhotoPath) -> Bool {
             self[place]?.record.values.tags.contains(where: restricted.covers) == true
         }
-        func isThere(_ place: PhotoPath, _ move: LoggedMove) -> Bool {
-            guard let file = files[place], let stamp = move.stamp else { return false }
-            return file.stamp.isSame(as: stamp)
+        /// Whether the record at a place is about the photo of a move, or nil where one of the two does not say.
+        func isOwn(_ place: PhotoPath, _ move: LoggedMove) -> Bool? {
+            guard let photo = move.stated.photo, let there = tags[place.folder]?[place.filename]?.stated.photo else {
+                return nil
+            }
+            guard photo != there else { return true }
+            return PhotoIdentifier(there).flatMap { there in PhotoIdentifier(photo).map(there.isSame) }
+        }
+        /// Where the file of a move is: at the place of its record, since another program can have changed the file, or somebody
+        /// can have copied it, or else where one is like it. Nil where that is at both places, or at none.
+        func place(of move: LoggedMove) -> PhotoPath? {
+            let places = [move.from, move.to].filter { files[$0] != nil }
+            if let own = places.first(where: { isOwn($0, move) == true }) { return own }
+            let alike = places.filter { files[$0].map { move.isFit(by: $0.stamp) } == true }
+            return alike.count == 1 ? alike[0] : nil
         }
         // The folders are listed one after the other, so one that moves meanwhile can be at neither place.
         func isMissed(_ move: LoggedMove) -> Bool {
-            guard files[move.from] == nil, files[move.to] == nil, let stamp = move.stamp else { return false }
-            return [move.from, move.to].contains {
-                FileStamp(of: library.appendingPathComponent($0.path))?.isSame(as: stamp) == true
-            }
+            files[move.from] == nil && files[move.to] == nil
+                && [move.from, move.to].contains { FileStamp(of: library.appendingPathComponent($0.path)) != nil }
+        }
+        // It can still be at the old place, where the update could not take it along.
+        func hasPrivateRecord(_ move: LoggedMove) -> Bool {
+            [move.from, move.to].contains { isPrivate($0) && isOwn($0, move) != false }
         }
         var (result, next): (Set<PhotoPath>, Int) = ([], 0)
         while next < moves.count {
             let first = next
             repeat { next += 1 } while next < moves.count && moves[next].isOfTheItem(of: moves[next - 1])
             let photos = moves[first..<next].filter(\.from.isNamedAsPhoto)
-            // Somebody has copied one that is at both places.
-            let old = photos.filter { isThere($0.from, $0) && !isThere($0.to, $0) }.map(\.from)
-            let new = photos.filter { isThere($0.to, $0) && !isThere($0.from, $0) }.map(\.to)
-            guard !(old + new).isEmpty else { continue }
-            let missed = photos.filter(isMissed)
-            guard !old.isEmpty && !new.isEmpty || !missed.isEmpty,
-                (old + new + missed.flatMap { [$0.from, $0.to] }).contains(where: isPrivate)
+            let places = Set(photos.compactMap(place))
+            guard !places.isEmpty,
+                !places.isDisjoint(with: photos.map(\.from)) && !places.isDisjoint(with: photos.map(\.to))
+                    || photos.contains(where: isMissed),
+                photos.contains(where: hasPrivateRecord)
             else { continue }
-            result.formUnion((old + new).filter { !isPrivate($0) })
+            result.formUnion(places.filter { !isPrivate($0) })
         }
         return result
     }

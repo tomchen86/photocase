@@ -347,14 +347,21 @@ import Testing
             photos == (listed == .privatePhoto ? ["旅行/a.jpg"] : listed == .publicPhoto ? [] : ["匯入/a.jpg", "旅行/a.jpg"]))
     }
 
-    enum Apart: CaseIterable { case video, videoOfAPublicPhoto, copy, anotherVideo }
+    enum Apart: CaseIterable {
+        case video, videoOfAPublicPhoto, copy, anotherVideo
+        /// Another program has changed the photo at its new place, somebody has copied it back to the old one, or its record is
+        /// still in the old folder, since nobody can read the tag file of the new one.
+        case videoOfAChangedPhoto, videoOfACopiedPhoto, videoOfAPhotoWithoutItsRecord
+    }
 
     /// A photo is at its new place, and its video at the old one, as where a run is cut off between the two. The video has no
-    /// record. It is not known only where its photo is private, and where it is this video, and not a copy of it.
+    /// record. It is not known only where its photo is private, and where it is this video, and not a copy of it. A dry run says
+    /// the same.
     @Test(arguments: Apart.allCases)
     func doesNotKnowTheRecordOfAVideoThatIsApartFromItsPrivatePhoto(_ apart: Apart) async throws {
         try library(restricting: apart == .videoOfAPublicPhoto ? [] : [Self.old])
         try put("phone.mov", at: "a.mov")
+        let before = try Data(contentsOf: file(TagFile.name))
         var library = try Library.open(root, as: DeviceFolder.mac)
         let plan = Data(#"{"items": [{"path": "a.jpg", "folder": "旅行"}]}"#.utf8)
         let run = try await library.organize(by: plan, at: at(0), restricted: .everything)
@@ -363,11 +370,43 @@ import Testing
         try FileManager.default.copyItem(at: new, to: old)
         if apart != .copy { try FileManager.default.removeItem(at: new) }
         if apart == .anotherVideo { try (Data(contentsOf: old) + Data([0])).write(to: old) }
+        let photo = file("旅行/a.jpg")
+        if apart == .videoOfAChangedPhoto { try (Data(contentsOf: photo) + Data([0])).write(to: photo) }
+        if apart == .videoOfACopiedPhoto { try FileManager.default.copyItem(at: photo, to: file("a.jpg")) }
+        let isAlone = apart == .videoOfAPhotoWithoutItsRecord
+        if isAlone {
+            try before.write(to: file(TagFile.name))
+            try Data("{".utf8).write(to: file("旅行/_photocase.json"))
+        }
+
+        let video: PhotoPath = apart == .videoOfACopiedPhoto ? "a.jpg" : "a.mov"
+        let move = Data(#"{"items": [{"path": "\#(video.path)", "folder": "夜"}]}"#.utf8)
+        let preview = try await Library.open(root, as: DeviceFolder.mac).dryRun(of: move)
+        let items = try await refresh()
+
+        let isKnown = [.videoOfAPublicPhoto, .copy, .anotherVideo].contains(apart)
+        #expect(preview.items.map(\.isRestricted) == [!isKnown])
+        #expect(items[video.path]?.record == (isKnown ? ItemRecord.none : .unreadable))
+        #expect(items["旅行/a.jpg"]?.record == (isAlone ? .unreadable : .values(RecordValues(tags: [Self.old]))))
+    }
+
+    /// The old place of a photo has another one now, which is private, and beside it the video that a run has left there. The one
+    /// that was moved is known: it is not private.
+    @Test func knowsAPhotoWhoseOldPlaceAPrivateOneHas() async throws {
+        let app = try library(restricting: [Self.old])
+        let (hidden, shown) = (RecordValues(tags: [Self.old]), RecordValues(rating: 3))
+        try app.change(["a.jpg"]) { $1 = shown }
+        try put("phone.mov", at: "a.mov")
+        var library = try Library.open(root, as: DeviceFolder.mac)
+        let plan = Data(#"{"items": [{"path": "a.jpg", "folder": "旅行"}]}"#.utf8)
+        #expect(try await library.organize(by: plan, at: at(0)).run?.moves.count == 2)
+        try FileManager.default.moveItem(at: file("旅行/a.mov"), to: file("a.mov"))
+        try put("plain.jpg", at: "a.jpg", later: 60)
+        try app.change(["a.jpg"]) { $1 = hidden }
 
         let items = try await refresh()
 
-        #expect(items["旅行/a.jpg"]?.record == .values(RecordValues(tags: [Self.old])))
-        #expect(items["a.mov"]?.record == (apart == .video ? .unreadable : ItemRecord.none))
+        #expect(items["旅行/a.jpg"]?.record == .values(shown) && items["a.jpg"]?.record == .values(hidden))
     }
 
     /// The same while an undo goes on: the photo's new folder is listed before it comes and its old one after it has gone, so

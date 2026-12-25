@@ -116,6 +116,8 @@ private struct PlanCheck {
     private let records: RecordsNow
     /// The main files whose records are lost.
     private let filesWithout: Set<PhotoPath>
+    /// What a run or an undo has left apart from a private photo (PHOTOLIST-38.1).
+    private let filesLeftApart: Set<PhotoPath>
     private let filesOfPrivateRecords: Set<PhotoPath>
     /// The places of the records that wait for each file.
     private var waiting: [PhotoPath: [PhotoPath]] = [:]
@@ -138,6 +140,7 @@ private struct PlanCheck {
         self.mistakes = mistakes
         restrictedTags = TagSet(library.rules.restrictedTags)
         (records, filesWithout) = now.knownRecords()
+        filesLeftApart = records.filesLeftApart(in: now.files, of: library.folder)
         filesOfPrivateRecords = records.filesOfPrivateRecords
         for record in now.waiting {
             for file in record.couldTake { waiting[file, default: []].append(record.record) }
@@ -243,7 +246,8 @@ private struct PlanCheck {
         }
         return !files.contains { name in
             let photo = PhotoPath(folder: main.folder, filename: name)
-            return records[photo] == nil && photo.isNamedAsPhoto && hasSidecarToRead(photo)
+            return filesLeftApart.contains(photo)
+                || records[photo] == nil && photo.isNamedAsPhoto && hasSidecarToRead(photo)
         }
     }
 
