@@ -686,6 +686,17 @@ import Testing
         try here.library.bringUpToDate()
         #expect(try FileManager.default.contentsOfDirectory(atPath: install.path) == [])
     }
+
+    /// An app can be ended while it deletes thousands of copies, and what says whose they are can be gone by then.
+    @Test func deletesWhatIsLeftOfADeletionThatWasCutOff() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let here = try remembering(cutOff.libraryThatHasNotHeardOfThePhone(.files))
+        let left = install.appendingPathComponent("library-files/gone-1")
+        try FileManager.default.createDirectory(at: left, withIntermediateDirectories: true)
+        try Data("私人|日記".utf8).write(to: left.appendingPathComponent("one"))
+        try Library.forget(here.folder, keptIn: install)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: install.path) == [])
+    }
 }
 
 extension DeviceFolder {
