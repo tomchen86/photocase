@@ -36,6 +36,14 @@ final class TestFolder {
         try FileManager.default.moveItem(at: folder.url, to: url)
     }
 
+    /// Gives a folder another name where it is, also one that differs only in capitals.
+    init(renaming folder: TestFolder, to name: String) throws {
+        origin = folder
+        whole = folder.whole
+        url = folder.url.deletingLastPathComponent().appendingPathComponent(name, isDirectory: true)
+        try #require(rename(folder.url.path, url.path) == 0)
+    }
+
     deinit {
         try? FileManager.default.removeItem(at: whole)
     }
