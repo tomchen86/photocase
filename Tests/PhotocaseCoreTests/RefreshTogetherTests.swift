@@ -57,7 +57,7 @@ import Testing
             utimes(file("a.jpg").path, [longAgo, timeval(tv_sec: Int(time.timeIntervalSince1970), tv_usec: 0)]) == 0)
 
         var library = try Library.open(root)
-        try library.bringUpToDate()
+        _ = try library.bringUpToDateWithList()
 
         var status = stat()
         #expect(stat(file("a.jpg").path, &status) == 0)
