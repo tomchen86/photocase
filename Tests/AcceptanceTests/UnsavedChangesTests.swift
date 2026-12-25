@@ -493,8 +493,8 @@ import Testing
         #expect(app.photos == ["a.png"])
         #expect(!log.screens.contains { $0.names("b.jpg") })
         app.downloads.arrive()
-        #expect(try await app.wait { folder.writtenRecord("b.jpg") != nil })
-        #expect(try recorded("b.jpg")?.tags.contains(restricted) == true)
+        // The record has what the file carries first, and then the change.
+        #expect(try await app.wait { (try? recorded("b.jpg"))??.tags.contains(restricted) == true })
     }
 
     @Test func EDITING_11_1_namesNoHiddenPhotoThatWent() async throws {
