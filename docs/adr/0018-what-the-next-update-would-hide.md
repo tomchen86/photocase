@@ -17,7 +17,7 @@ A refresh had the same gap at its other end. It brings the library up to date, r
 ## Decision
 
 - **A save of the rules comes out as if the library were brought up to date right before it and right after it, as far as that hides something.** Before, since the line that it writes to the log has to say which other names of a tag stay private: a name that a person takes off would otherwise come back through one that only a log tells. After, since what the person has just made private has other names too.
-- **It takes nothing off.** Only an update does that, after it has changed every record (ADR-0016). So a tag that a log made public meanwhile stays private until then.
+- **It takes nothing off.** Only an update does that, after it has changed every record (ADR-0016). So a tag that a log made public meanwhile stays private until then. A tag in a category that the person makes public does too, where it has another name that stays private: a photo can still have the old one.
 - **The line in the log says what the person did, and no more.** Every device works out the rest for itself, as before.
 - **The list of a refresh comes out as if the library were brought up to date once more when the list is made.** That is worked out and not written: the next refresh writes it.
 - **A saved tag list and an undo stay as they are.** They already restrict what the photos get that they change (ADR-0016), so no photo shows because of them.

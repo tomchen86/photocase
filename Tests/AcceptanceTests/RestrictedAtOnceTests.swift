@@ -111,6 +111,23 @@ import Testing
         try folder.expectRestricted(["分級|限制級"], in: library)
     }
 
+    /// The iPhone moved the tag into another category, and only its log says so: the photo still has the old name, which is
+    /// in the category that the person takes off.
+    @Test func LIBRARY_39_1_keepsTheOldNamePrivateWhoseCategoryIsTakenOff() throws {
+        var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級"], photo: ["分級|限制級"])
+        let moved = try replaced(
+            "分級|限制級", by: "朋友|限制級", at: "09:00", isRename: true, restricts: ["朋友|限制級"])
+        try folder.writeLog(iPhone, [moved])
+
+        try library.restrict([], at: at("10:00"))
+
+        #expect(try library.values(of: photo)?.tags == ["分級|限制級"])
+        try folder.expectRestricted(["朋友|限制級", "分級|限制級"], in: library)
+        try library.bringUpToDate()
+        #expect(try library.values(of: photo)?.tags == ["朋友|限制級"])
+        try folder.expectRestricted(["朋友|限制級"], in: library)
+    }
+
     /// The name that lies between the two is known from the iPhone's log alone. The line has to say that it stays, or the
     /// name that the person takes off comes back through it.
     @Test func LIBRARY_39_1_leavesANameOffWhoseNextNameOnlyALogTells() throws {
