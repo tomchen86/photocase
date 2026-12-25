@@ -46,7 +46,7 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var others: [String]?
         /// What the tag file has of the main file. Nil when it has no record of it, or cannot be read.
         var record: Values?
-        /// True when nobody knows what is recorded, whatever the tag file has (PHOTOLIST-6.2), or else nil.
+        /// True when nobody knows what is recorded, whatever the tag file has (PHOTOLIST-6.3), or else nil.
         var recordIsUnreadable: Bool?
         var otherTags: [String]?
         /// The last change that the main file's record states, in milliseconds since 1970, where another file has tags.
@@ -55,13 +55,15 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var files: [String] { ((others ?? []) + [main]).inOrder }
     }
 
-    /// Records that are lost, or wait for a person at a place without a file, and whose they are (PHOTOLIST-37.1).
+    /// Records that are lost, or wait for a person at a place without a file, and whose they are (PHOTOLIST-37.2).
     struct Away: Codable, Equatable, Sendable {
         struct Record: Codable, Equatable, Sendable {
             /// Where the record was at last.
             var place: String
             /// The identifier of its photo.
             var photo: String
+            /// What its file was like then. Nil where the identifier says the same.
+            var stamp: FileStamp?
             var tags: [String]?
             /// Those of the tags that were restricted at a refresh since a refresh last found the record.
             var restricted: [String]?
@@ -76,9 +78,9 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var records: [Record]
         /// The files that can be the photo.
         var photos: [String]
-        /// The size and the time that the photo had at each place that it left since. Nil where it left none.
+        /// The size and the time that the photo had at each place where it is no longer as it was. Nil where there is none.
         var gone: [FileStamp]?
-        /// The items that have or had such a file beside their main file.
+        /// The other items that have or had such a file.
         var items: [Item]?
         /// True when the records wait for a person, or nil when they are lost.
         var waits: Bool?

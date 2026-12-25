@@ -12,8 +12,14 @@ public struct Library: Sendable {
     public internal(set) var device: Device? = nil
     /// What the core asks about the cloud drive the library is in.
     var cloudDrive: any CloudDrive = SystemCloudDrive()
+    /// What this device remembers of the library's own files, or nil where nobody said where to keep that.
+    private(set) var remembered: RememberedFiles?
     let changesMade = ChangesMade()
     let filesHad = FilesHad()
+    /// Whether settings that this library was opened without are made only where a person saves them, and not from the
+    /// logs, as LIBRARY-23.3 has it: made from these alone, they would look like the library's own on every device. Until
+    /// then, `rules` alone has what the logs restrict.
+    package var makesNoSettings = false
 
     /// The name of the folder with a library's own files.
     static let ownFolder = "_photocase"
@@ -34,30 +40,46 @@ public struct Library: Sendable {
     }
 
     /// Deletes what the core keeps in an install's folder of the library in `folder`, as when a person removes it from the
-    /// app (LIBRARY-37.1). The library itself stays as it is. The core does not keep anything there yet.
-    public static func forget(_ folder: URL, keptIn install: URL) throws {}
+    /// app (LIBRARY-37.1). The library itself stays as it is, and its folder can be gone.
+    public static func forget(_ folder: URL, keptIn install: URL) throws {
+        try RememberedFiles.forget(folder, keptIn: install)
+    }
 
     /// Opens a folder as a library on a device. Without a device, records can be read and the library brought up
     /// to date, and a change to records is refused with `RecordsError.noDevice`. `install` is the folder in which the app
-    /// or the tool keeps its own data on this device (`Device.ofInstall`): there the core is to keep what the library's
-    /// own files held, for when the drive cannot fetch one of them (LIBRARY-36.1). It does not yet.
+    /// or the tool keeps its own data on this device (`Device.ofInstall`): there the core keeps what the library's own
+    /// files held, for when the drive cannot fetch one of them (LIBRARY-36.1), until it is to `forget` the library.
     public static func open(
         _ folder: URL, as device: Device?, cloudDrive: any CloudDrive = SystemCloudDrive(), keptIn install: URL? = nil
     ) throws -> Library {
         // Without a device, records can be read and the library brought up to date, but not edited.
         var library = Library(
             folder: folder, rules: .defaults, tagList: TagList(), device: device, cloudDrive: cloudDrive)
-        // In this order, what is restricted is never older than the names, also while somebody renames a tag.
-        library.tagList = try library.readTagList()
-        library.rules = try Settings(in: library).rules
+        if let install {
+            try library.checkIsThere()
+            library.remembered = RememberedFiles(of: folder, keptIn: install)
+        }
+        try library.readAgain()
         return library
     }
 
+    /// Takes the tag list and the rules as the files hold them now: where the library has no settings and makes none, with
+    /// what the logs restrict.
+    package mutating func readAgain() throws {
+        // In this order, what is restricted is never older than the names, also while somebody renames a tag.
+        tagList = try readTagList()
+        var settings = try Settings(in: self)
+        if settings.areInMemoryOnly { settings.apply(try DeviceLogs(in: self)) }
+        rules = settings.rules
+    }
+
+    /// Which of the settings and the tag list this library has not had, when it was opened or since, by their paths. All
+    /// copies of this value have the same answer.
+    package var filesNotHad: [String] { FilesHad.all.filter { !filesHad.has($0) } }
+
     /// Creates a library in a folder from a template.
     public static func create(in folder: URL, from template: Template) throws -> Library {
-        guard !exists(settingsFile, in: folder), !exists(tagListFile, in: folder) else {
-            throw LibraryError.alreadyALibrary
-        }
+        guard !isLibrary(folder) else { throw LibraryError.alreadyALibrary }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let library = Library(folder: folder, rules: template.rules, tagList: template.tagList.forTemplate)
         var settings = JSONObject()
@@ -75,23 +97,45 @@ public struct Library: Sendable {
         try save(rules, changedFrom: self.rules, at: time)
     }
 
-    private mutating func save(_ rules: OrganizingRules, changedFrom old: OrganizingRules, at time: Date) throws {
-        try holding(Self.settingsFile) {
+    /// Does the same with the rules in which `rules` differ from `old`, whatever this library has. Settings that the library
+    /// was opened without (`makesNoSettings`) are made also where nothing differs, with the restricted tags of `old`, those
+    /// that this library knows by now, and the times that the logs have of them (LIBRARY-38.1).
+    package mutating func save(_ rules: OrganizingRules, changedFrom old: OrganizingRules, at time: Date = Date())
+        throws
+    {
+        try save(rules, at: time) { _ in old }
+    }
+
+    /// `old` tells from the settings as they are now which rules `rules` are a change of.
+    private mutating func save(
+        _ rules: OrganizingRules, at time: Date, changedFrom old: (Settings) throws -> OrganizingRules
+    ) throws {
+        try changing(Self.settingsFile) {
             var settings = try Settings(in: self)
+            let old = try old(settings)
+            if settings.areInMemoryOnly {
+                let restricted = (settings.restrictedTags + old.restrictedTags).distinct
+                settings.restrict(restricted, after: try DeviceLogs(in: self))
+            }
             try settings.change(from: old, to: rules)
             var added = rules.restrictedTags.distinct.without(old.restrictedTags)
             let removed = old.restrictedTags.distinct.without(rules.restrictedTags)
+            var line: LoggedChange?
             if !added.isEmpty || !removed.isEmpty {
                 var logs = try device.map { _ in try DeviceLogs(in: self) }
                 if let known = logs {
                     let change = settings.change(adding: added, takingOff: removed, in: rules, known, at: time)
-                    try log([], restrictions: change, at: time).map { logs?.append($0) }
+                    line = try self.line([], restrictions: change, at: time)
+                    if let line { logs?.append(line) }
                     added = change.added
                 }
                 let kept = settings.restrictedTags.without(removed)
                 settings.restrict(kept + added.without(kept), after: logs)
             }
-            try write(settings)
+            return ((line, settings), settings.isChanged)
+        } write: { line, settings in
+            try log(line)
+            try write(settings, isAsked: true)
         }
     }
 
@@ -104,10 +148,8 @@ public struct Library: Sendable {
     /// the records follow the tags (RECORDS-26.1, RECORDS-27.1), with `time` as the time of the change.
     @discardableResult
     public mutating func save(_ tagList: TagList, at time: Date = Date()) throws -> TagListSaveReport {
-        try holding(Self.tagListFile) {
+        try changing(Self.tagListFile) {
             let changes = tagList.changes.filter { !$0.isApplied }
-            // An earlier save that was cut off after it wrote its line in the log is finished from that line.
-            let unfinished = changes.flatMap(\.logged)
             let file = try readTagList()
             var saved = file
             var made: [(change: TagListChange, moves: [PathMove])] = []
@@ -121,23 +163,28 @@ public struct Library: Sendable {
                 throw refusal
             }
             saved.changes = []
-
+            return ((changes, file, saved, made), !saved.isWritten(as: file))
+        } write: { changes, file, saved, made in
+            // An earlier save that was cut off after it wrote its line in the log is finished from that line.
+            let unfinished = changes.flatMap(\.logged)
             var line: LoggedChange?
             var records: UpToDateRecords?
             var recordChanges = RecordChanges()
             var followed: [FollowedRecord] = []
             if made.contains(where: { !$0.moves.isEmpty }) || !unfinished.isEmpty {
-                let logs = try DeviceLogs(in: self)
-                if unfinished.contains(where: { !$0.records.isEmpty })
-                    || made.contains(where: { $0.moves.contains { !$0.isCategory } })
-                {
-                    var upToDate = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
-                    for (_, photo) in unfinished.flatMap(upToDate.entries) {
-                        recordChanges.add(upToDate.changes(of: photo))
-                    }
-                    followed = try upToDate.followTags(made, at: time, into: &recordChanges)
-                    upToDate.complete(&recordChanges)
-                    records = upToDate
+                let logs: DeviceLogs
+                (logs, records, recordChanges, followed) = try workingOut {
+                    let logs = try DeviceLogs(in: self)
+                    guard
+                        unfinished.contains(where: { !$0.records.isEmpty })
+                            || made.contains(where: { $0.moves.contains { !$0.isCategory } })
+                    else { return ((logs, nil, RecordChanges(), []), []) }
+                    var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
+                    var changes = RecordChanges()
+                    for (_, photo) in unfinished.flatMap(records.entries) { changes.add(records.changes(of: photo)) }
+                    let followed = try records.followTags(made, at: time, into: &changes)
+                    records.complete(&changes)
+                    return ((logs, records, changes, followed), changes.files)
                 }
                 // What a save that was cut off logged is restricted too, unless a later change took it off, and is not
                 // logged again.
@@ -213,25 +260,34 @@ public struct Library: Sendable {
     /// when `replacingRules` is true. A restricted tag that this library does not know yet stays (LIBRARY-27.2). Writes
     /// what it changed.
     public mutating func apply(_ template: Template, replacingRules: Bool) throws {
-        try holding(Self.tagListFile) {
+        try changing(Self.tagListFile) {
             let file = try readTagList()
             var applied = file
             try applied.addMissing(from: template.tagList.forTemplate)
+            return ((file, applied), !applied.isWritten(as: file))
+        } write: { file, applied in
             if replacingRules {
-                try holding(Self.settingsFile) {
+                let library = self
+                try save(template.rules, at: Date()) { settings in
                     // Each rule becomes the template's, also one that only the file has different. A tag that it
                     // restricts is added, also where this library has it, when the settings lack it or a log ended it.
-                    let settings = try Settings(in: self)
-                    let ended = try device.map { _ in settings.ended(by: try DeviceLogs(in: self)) } ?? []
+                    let ended = try library.device.map { _ in settings.ended(by: try DeviceLogs(in: library)) } ?? []
                     let missing = template.rules.restrictedTags.without(settings.restrictedTags.without(ended))
                     var old = settings.rules
-                    old.restrictedTags = rules.restrictedTags.without(missing)
-                    try save(template.rules, changedFrom: old, at: Date())
+                    old.restrictedTags = library.rules.restrictedTags.without(missing)
+                    return old
                 }
             } else {
                 try addRestrictedTagsOfSettings()
             }
-            try write(applied, over: file)
+            do {
+                try write(applied, over: file)
+            } catch {
+                // Of the restricted tags in the settings, those that the template lacks are ones that this library did not
+                // know. It still does not, so that the template takes none of them off when it is applied once more.
+                if replacingRules { rules.restrictedTags = template.rules.restrictedTags }
+                throw error
+            }
         }
     }
 
@@ -244,6 +300,37 @@ public struct Library: Sendable {
     /// Whether a name can be a template's file name.
     private static func isTemplateName(_ name: String) -> Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !name.hasPrefix(".") && !name.contains("/")
+    }
+
+    /// Whether a folder has settings or a tag list.
+    package static func isLibrary(_ folder: URL) -> Bool {
+        exists(settingsFile, in: folder) || exists(tagListFile, in: folder)
+    }
+
+    /// Whether a folder holds something that only a library has: a folder for the library's own files, or, at any
+    /// depth but in no package, a tag file.
+    package static func hasPartOfALibrary(_ folder: URL) -> Bool {
+        if exists(ownFolder, in: folder) { return true }
+        guard
+            let files = FileManager.default.enumerator(
+                at: folder, includingPropertiesForKeys: [.isPackageKey], options: .skipsHiddenFiles)
+        else { return false }
+        for case let file as URL in files {
+            if file.lastPathComponent == TagFile.name { return true }
+            if file.hasDirectoryPath, Package.isPackage(file) { files.skipDescendants() }
+        }
+        return false
+    }
+
+    /// Whether a path in a library is its folder for its own files, or in there.
+    package static func isOwnFile(_ path: String) -> Bool {
+        path.split(separator: "/").first.map(isOwnFolder) ?? false
+    }
+
+    /// The folder whose tag file a path in a library is, or nil for another file.
+    package static func folder(ofTagFile path: String) -> String? {
+        let file = PhotoPath(path)
+        return file.filename == TagFile.name ? file.folder : nil
     }
 
     private static func exists(_ file: String, in folder: URL) -> Bool {
@@ -275,10 +362,7 @@ public struct Library: Sendable {
 
     /// Replaces the tag list that `file` was read from, where the two differ. This library then has it.
     mutating func write(_ tagList: TagList, over file: TagList) throws {
-        let json = JSONValue.object(tagList.json)
-        if json.text != JSONValue.object(file.json).text {
-            try write(json, to: Self.tagListFile)
-        }
+        if !tagList.isWritten(as: file) { try write(.object(tagList.json), to: Self.tagListFile) }
         self.tagList = tagList
     }
 }
@@ -290,7 +374,7 @@ public enum LibraryError: Error, Equatable, Sendable {
     /// rules for names. `file` is its path inside the library, such as `_photocase/settings.json`.
     /// This also covers a path through a link or a metadata file that is not a regular file.
     case unreadable(file: String)
-    /// A library file is not downloaded and reading it failed, with the error that the system gave (LIBRARY-31.1).
+    /// A library file is not downloaded and reading it failed, with the error that the system gave (LIBRARY-31.2).
     case notDownloaded(file: String, error: NSError? = nil)
     /// Another program changed the same record of a tag file after the core read it, or took the file away. The next
     /// update applies what the log holds of the change (RECORDS-37.1).

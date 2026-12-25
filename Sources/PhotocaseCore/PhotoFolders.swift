@@ -104,13 +104,17 @@ final class PhotoFolder {
     var photos: [String: FileStamp] = [:]
     /// The names of the `.xmp` files, by their names without the extension.
     var sidecars: [String: [String]] = [:]
-    /// The records that `tags` has and the tag file does not get (RECORDS-43.1), by the names of the photos, each with
+    /// The other versions of the tag file that `tags` has taken in, and the tag file without what they hold.
+    var versions: [FileVersion] = []
+    var beforeVersions: TagFile
+    /// The records that `tags` has and the tag file does not get (RECORDS-43.2), by the names of the photos, each with
     /// the one that the tag file has.
     var withheld: [String: StoredRecord?] = [:]
 
     init(path: String, tags: TagFile) {
         self.path = path
         self.tags = tags
+        beforeVersions = tags
     }
 
     func photo(_ filename: String) -> PhotoPath {

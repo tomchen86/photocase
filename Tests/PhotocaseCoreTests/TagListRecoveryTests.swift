@@ -146,6 +146,62 @@ import Testing
         #expect(try library.record(of: second)?.values.tags == ["人物|甲"])
     }
 
+    /// The library that applies the template does not know that a tag became private meanwhile. It does not know it better
+    /// for having written the settings, and nobody decided to show the tag.
+    @Test(arguments: [false, true])
+    func aTemplateThatIsAppliedOnceMoreTakesOffNoTagThatItsLibraryDidNotKnow(isCutOff: Bool) throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var library = try setup()
+        var other = try Library.open(folder, as: library.device)
+        var rules = other.rules
+        rules.restrictedTags = ["人物|乙", "人物|甲"]
+        try other.save(rules, at: time)
+        var tagList = TagList()
+        try tagList.addTag("新", in: nil)
+        rules.restrictedTags = ["新"]
+        let template = Template(name: "旅行", tagList: tagList, rules: rules)
+
+        if isCutOff {
+            let path = folder.appendingPathComponent(Library.tagListFile).path
+            try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: path)
+            defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path) }
+            #expect(throws: (any Error).self) { try library.apply(template, replacingRules: true) }
+            #expect(library.rules.restrictedTags == ["新"])
+            #expect(try Library.open(folder).rules.restrictedTags == ["人物|甲", "新"])
+        }
+        try library.apply(template, replacingRules: true)
+
+        #expect(library.rules.restrictedTags == ["人物|甲", "新"])
+        #expect(try Library.open(folder).rules.restrictedTags == ["人物|甲", "新"])
+        #expect(library.tagList.tags.contains("新"))
+    }
+
+    /// Another device took the new name off after the save was cut off. The tag has a private name here still, and the save is
+    /// made only now.
+    @Test func aSaveThatIsMadeAgainRestrictsANameThatWasTakenOffMeanwhile() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var library = try setup()
+        var list = library.tagList
+        try list.rename("人物|乙", to: "丁")
+        let path = folder.appendingPathComponent(Library.tagListFile).path
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: path)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path) }
+        #expect(throws: (any Error).self) { try library.save(list, at: time) }
+        try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path)
+        let phone = try Device.ofInstall(keptIn: root.appendingPathComponent("phone"), name: "iPhone")
+        var other = try Library.open(folder, as: phone)
+        #expect(other.rules.restrictedTags == ["人物|乙", "人物|丁"])
+        var rules = other.rules
+        rules.restrictedTags = ["人物|乙"]
+        try other.save(rules, at: time.addingTimeInterval(60))
+
+        try library.save(list, at: time.addingTimeInterval(120))
+        try library.bringUpToDate()
+
+        #expect(try library.record(of: second)?.values.tags == ["人物|丁"])
+        #expect(library.rules.restrictedTags == ["人物|乙", "人物|丁"])
+    }
+
     @Test func unrelatedLogRepairWaitsForSync() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         var library = try setup()

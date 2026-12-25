@@ -48,6 +48,22 @@ import Testing
         #expect(record.size == items["舊/a.jpg"]?.size)
     }
 
+    /// An update without a refresh, as at each start of the app: to open thousands of photos takes minutes on a share.
+    @Test func opensNoPhotoInAnUpdateThatIsKnownToCarryNothing() async throws {
+        try put("plain.jpg", at: "a.jpg")
+        try await refresh()
+        let longAgo = timeval(tv_sec: 1_000_000_000, tv_usec: 0)
+        #expect(
+            utimes(file("a.jpg").path, [longAgo, timeval(tv_sec: Int(time.timeIntervalSince1970), tv_usec: 0)]) == 0)
+
+        var library = try Library.open(root)
+        _ = try library.bringUpToDateWithList()
+
+        var status = stat()
+        #expect(stat(file("a.jpg").path, &status) == 0)
+        #expect(status.st_atimespec.tv_sec == longAgo.tv_sec)
+    }
+
     /// The app gives a tag once the refresh has listed the folders, and before it takes the photo's first record from the
     /// file. `other` has a record already in the second case, so that there is a tag file from the start.
     @Test(arguments: [false, true])
@@ -120,6 +136,47 @@ import Testing
         #expect(library.rules.restrictedTags == [Self.old] + tags)
         #expect(library.rules == (try Library.open(root).rules))
         #expect(library.tagList.root == (try Library.open(root).tagList.root))
+    }
+
+    /// Nor are they older than a record that waits, whose photo could be either of two files (RECORDS-25.4), also where no
+    /// photo is left in the record's own folder.
+    @Test(arguments: ["", "新/"])
+    func hasTheTagThatFollowedMeanwhileInARecordThatWaits(folder: String) async throws {
+        let app = try library(restricting: [Self.old])
+        for photo in ["b.jpg", "c.jpg"] { try put("plain.jpg", at: folder + photo) }
+        try FileManager.default.removeItem(at: file("a.jpg"))
+        var library = try Library.open(root)
+        let report = try await library.refresh {
+            guard $0.done == 2 else { return }
+            do {
+                var app = app
+                var tagList = app.tagList
+                _ = try tagList.rename(Self.old, to: "R18")
+                try app.save(tagList)
+                var rules = app.rules
+                rules.restrictedTags = ["分級|R18"]
+                try app.save(rules)
+            } catch { Issue.record(error) }
+        }
+        #expect(library.rules.restrictedTags == ["分級|R18"])
+        #expect(report.upToDate.notMoved.map(\.tags) == [["分級|R18"]])
+    }
+
+    /// A photo has left a folder that lists nothing for now, and no log tells of it, so its record is not known. That stays
+    /// so where the folder's tag file is back before the refresh ends: it still tells of the photo at its old place.
+    @Test func doesNotKnowTheRecordOfAPhotoThatLeftAFolderWhichIsBackMeanwhile() async throws {
+        try library(restricting: [Self.old])
+        try FileManager.default.createDirectory(at: file("旅行"), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: file("a.jpg"), to: file("旅行/a.jpg"))
+        #expect(try await refresh()["旅行/a.jpg"]?.record == .values(RecordValues(tags: [Self.old])))
+        try FileManager.default.removeItem(at: file("_photocase/logs"))
+        let (tagFile, aside) = (file("旅行/_photocase.json"), file("_photocase/aside"))
+        try FileManager.default.moveItem(at: tagFile, to: aside)
+        try FileManager.default.moveItem(at: file("旅行/a.jpg"), to: file("b.jpg"))
+
+        let items = try await refresh(after: 1) { try? FileManager.default.moveItem(at: aside, to: tagFile) }
+        #expect(FileManager.default.fileExists(atPath: tagFile.path))
+        #expect(items["b.jpg"]?.record == .unreadable)
     }
 
     @Test func hasTheTagThatWasRestrictedMeanwhile() async throws {
@@ -447,7 +504,7 @@ import Testing
         list.folders[0].items = [.init(main: "a.mp4", others: ["a.m4v"])]
         let index = try #require(list.folders[0].files.firstIndex { $0.name == "a.mp4" })
         list.folders[0].files[index].known = nil
-        try library.write(list)
+        #expect(try library.write(photoList: list.data()))
         #expect(try await refresh().keys.sorted() == ["a.m4v"])
         #expect(try await refresh().keys.sorted() == ["a.m4v"])
     }

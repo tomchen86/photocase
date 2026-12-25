@@ -1,0 +1,388 @@
+import Foundation
+import PhotocaseCore
+
+// What is on the screen, as values. The views draw these and decide nothing (ADR-0013).
+
+/// A library in the app's list.
+public struct LibraryEntry: Identifiable, Equatable, Sendable {
+    public var id: UUID
+    /// The name of the library's folder.
+    public var name: String
+    /// The folder above it, where another library in the list has the same name.
+    public var detail: String?
+    public var isOpen: Bool
+    /// Whether the app could not open it the last time it tried.
+    public var isMissing: Bool
+
+    public init(id: UUID, name: String, detail: String? = nil, isOpen: Bool, isMissing: Bool) {
+        self.id = id
+        self.name = name
+        self.detail = detail
+        self.isOpen = isOpen
+        self.isMissing = isMissing
+    }
+}
+
+/// What the main part of the window shows.
+public enum MainArea: Equatable, Sendable {
+    /// The app has no library.
+    case noLibrary
+    /// A library is open and nothing of it can be shown yet, with what the app is doing.
+    case reading(String)
+    /// The library that was chosen cannot be opened, with the reason, which names it.
+    case unavailable(String)
+    /// `AppModel.grid`.
+    case photos
+    /// `AppModel.allTags`.
+    case allTags
+}
+
+/// Where a person looks.
+public enum Place: Hashable, Sendable {
+    case allPhotos, unfiled, untagged, allTags
+    /// A category, or a tag.
+    case tag(TagPath)
+    /// A folder, by its path in the library.
+    case folder(String)
+}
+
+/// A line that leads to a place: in the sidebar, among all tags, and above the photos of a folder or a category.
+public struct PlaceRow: Equatable, Sendable {
+    public var place: Place
+    public var title: String
+    /// What tells it from another of the same name.
+    public var detail: String?
+    /// The number of photos there. Nil for all tags.
+    public var count: Int?
+    /// The name of the system's symbol beside it.
+    public var symbol: String
+    /// The name of its colour, as `CategoryStyle.color` has it.
+    public var color: String?
+    /// What the pointer on it, and assistive technology, tell.
+    public var help: String
+    /// The newest photo there, for a line above the photos.
+    public var cover: PhotoItem?
+    public var inside: [PlaceRow]
+
+    public init(
+        place: Place, title: String, detail: String? = nil, count: Int?, symbol: String, color: String? = nil,
+        help: String, cover: PhotoItem? = nil, inside: [PlaceRow] = []
+    ) {
+        self.place = place
+        self.title = title
+        self.detail = detail
+        self.count = count
+        self.symbol = symbol
+        self.color = color
+        self.help = help
+        self.cover = cover
+        self.inside = inside
+    }
+}
+
+public struct SidebarSection: Equatable, Sendable {
+    public enum Kind: String, Sendable, CaseIterable {
+        case library, pins, folders
+    }
+
+    public var kind: Kind
+    public var title: String
+    public var isFolded: Bool
+    public var rows: [PlaceRow]
+
+    public init(kind: Kind, title: String, isFolded: Bool, rows: [PlaceRow]) {
+        self.kind = kind
+        self.title = title
+        self.isFolded = isFolded
+        self.rows = rows
+    }
+}
+
+/// The photos of a place.
+public struct Grid: Equatable, Sendable {
+    public var title: String
+    /// What the folder, the category, or the tag is in, such as `地點 › 關西`. Nil at the top.
+    public var path: String?
+    /// The folders, or the categories and tags, that are directly inside the place.
+    public var inside: [PlaceRow]
+    /// What stands above `inside`, such as `資料夾`. Nil where there is nothing inside.
+    public var insideTitle: String?
+    /// What stands above the photos. Nil where there is nothing inside, or no photo.
+    public var photosTitle: String?
+    public var sections: [GridSection]
+    /// What stands there when the place has no photo.
+    public var emptyText: String?
+
+    public init(
+        title: String = "", path: String? = nil, inside: [PlaceRow] = [], insideTitle: String? = nil,
+        photosTitle: String? = nil, sections: [GridSection] = [], emptyText: String? = nil
+    ) {
+        self.title = title
+        self.path = path
+        self.inside = inside
+        self.insideTitle = insideTitle
+        self.photosTitle = photosTitle
+        self.sections = sections
+        self.emptyText = emptyText
+    }
+}
+
+public struct GridSection: Equatable, Sendable {
+    /// The date and the number of photos, such as `2026年8月` and `12 張`. Nil where the grid is not divided.
+    public var label: Label?
+    public var items: [PhotoItem]
+
+    public struct Label: Equatable, Sendable {
+        public var date: String
+        public var count: String
+
+        public init(date: String, count: String) {
+            self.date = date
+            self.count = count
+        }
+    }
+
+    public init(label: Label?, items: [PhotoItem]) {
+        self.label = label
+        self.items = items
+    }
+}
+
+/// The photo that the view brings on the screen.
+public struct PhotoInView: Equatable, Sendable {
+    public var photo: PhotoPath
+    /// Another number each time a person asks for a photo, so that the view scrolls again where it is the same one. It
+    /// stays while two fingers move.
+    public var request: Int
+
+    public init(photo: PhotoPath, request: Int) {
+        self.photo = photo
+        self.request = request
+    }
+}
+
+/// How large the thumbnails are. Apart from `Grid`, since it changes with every movement of two fingers.
+public struct GridLayout: Equatable, Sendable {
+    /// From 0, the smallest, to 4.
+    public var size: Int
+    public var columns: Int
+    /// How wide a thumbnail of this size is, in points, before `scale`.
+    public var width: Double
+    /// The points between two thumbnails, and those at the left and the right edge of the grid, before `scale`.
+    public var spacing: Double
+    public var edge: Double
+    /// How much larger than that the whole grid is drawn: 1 unless two fingers are on it.
+    public var scale: Double
+
+    public init(size: Int, columns: Int, width: Double, spacing: Double, edge: Double, scale: Double) {
+        self.size = size
+        self.columns = columns
+        self.width = width
+        self.spacing = spacing
+        self.edge = edge
+        self.scale = scale
+    }
+}
+
+/// One photo in the grid.
+public struct Cell: Equatable, Sendable {
+    public var thumbnail: URL?
+    /// The system's symbol that stands there without a thumbnail.
+    public var placeholder: String
+    /// Whether the thumbnail is cut to a square. Otherwise all of it is seen.
+    public var isSquare: Bool
+    public var badge: Badge?
+    /// The animated image that moves in the grid, or nil for one that stands still.
+    public var moving: URL?
+    /// What assistive technology calls the photo.
+    public var name: String
+
+    public enum Badge: Equatable, Sendable {
+        case video
+        /// With its text, such as `GIF`.
+        case animated(String)
+    }
+
+    public init(
+        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, moving: URL? = nil, name: String
+    ) {
+        self.thumbnail = thumbnail
+        self.placeholder = placeholder
+        self.isSquare = isSquare
+        self.badge = badge
+        self.moving = moving
+        self.name = name
+    }
+}
+
+/// A line of the menu on a photo or on a folder.
+public struct FileMenuItem: Equatable, Sendable {
+    public enum Action: Sendable {
+        case copy, share, showInFinder
+        /// Goes to the folder that the photo is in (`AppModel.showInFolder`).
+        case showInFolder
+    }
+
+    public var action: Action
+    public var title: String
+    /// What the view hands to the system.
+    public var file: URL
+
+    public init(action: Action, title: String, file: URL) {
+        self.action = action
+        self.title = title
+        self.file = file
+    }
+}
+
+/// Everything that has a button, a line in a menu, or a key.
+public enum Command: Hashable, Sendable, CaseIterable {
+    case addLibrary, libraryMenu, settings
+    case back, showAllPhotos, showUnfiled, showUntagged, showAllTags
+    case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu
+}
+
+public struct CommandState: Equatable, Sendable {
+    public var title: String
+    /// What the pointer on its button, and assistive technology, tell.
+    public var help: String
+    /// Its key, as a menu writes it, such as `⇧⌘H`.
+    public var key: String?
+    public var isEnabled: Bool
+    /// Whether it is switched on. Nil for a command that is no switch.
+    public var isOn: Bool?
+
+    public init(title: String, help: String, key: String? = nil, isEnabled: Bool, isOn: Bool? = nil) {
+        self.title = title
+        self.help = help
+        self.key = key
+        self.isEnabled = isEnabled
+        self.isOn = isOn
+    }
+}
+
+/// The two groups of the menu for sorting, each with one that is chosen.
+public struct SortMenu: Equatable, Sendable {
+    public var order: PhotoOrder
+    public var keys: [Choice<PhotoOrder.Key>]
+    /// `true` is ascending.
+    public var directions: [Choice<Bool>]
+
+    public struct Choice<Value: Equatable & Sendable>: Equatable, Sendable {
+        public var value: Value
+        public var title: String
+
+        public init(_ value: Value, title: String) {
+            self.value = value
+            self.title = title
+        }
+    }
+
+    public init(order: PhotoOrder, keys: [Choice<PhotoOrder.Key>], directions: [Choice<Bool>]) {
+        self.order = order
+        self.keys = keys
+        self.directions = directions
+    }
+}
+
+/// What the app asks before it does something. Nothing is done until it is answered.
+public struct Question: Equatable, Sendable {
+    public var title: String
+    public var text: String
+    /// What the button that agrees says.
+    public var agree: String
+
+    public init(title: String, text: String, agree: String) {
+        self.title = title
+        self.text = text
+        self.agree = agree
+    }
+}
+
+/// Something that takes long enough for a person to wonder.
+public struct Activity: Equatable, Sendable {
+    public var text: String
+    /// How far it is, where the app knows.
+    public var progress: RefreshProgress?
+
+    public init(text: String, progress: RefreshProgress? = nil) {
+        self.text = text
+        self.progress = progress
+    }
+}
+
+/// Something that went wrong, beside what is on the screen.
+public struct Notice: Equatable, Sendable {
+    public var text: String
+    /// Whether `AppModel.tryAgain` does it once more.
+    public var offersToTryAgain: Bool
+
+    public init(text: String, offersToTryAgain: Bool) {
+        self.text = text
+        self.offersToTryAgain = offersToTryAgain
+    }
+}
+
+/// The screen for the library's organizing rules, while it is open.
+public struct SettingsScreen: Equatable, Sendable {
+    /// What a person entered so far.
+    public var rules: OrganizingRules
+    /// The folder rules to choose from, beside one that is typed.
+    public var folderRules: [SortMenu.Choice<String>]
+    /// What can be entered in the fields of the three rules.
+    public var help: Help
+    /// The restricted tags of `rules`, one line for each tag.
+    public var restrictedTags: [RestrictedTagRow]
+    /// The menu of categories and tags to restrict.
+    public var tagsToRestrict: [PlaceRow]
+    /// How many photos that are restricted now will not be once this is saved, or nil when that is none.
+    public var photosToShow: String?
+    /// Whether a person can enter something now: not while a save runs, so that nothing is entered that is then dropped.
+    public var canEnter: Bool
+    /// Whether it can be saved now: not while a save runs, nor after one that failed until the refresh has ended.
+    public var canSave: Bool
+
+    public struct Help: Equatable, Sendable {
+        public var folderRule: String
+        public var screenshotsFolderRule: String
+        public var filenameRule: String
+
+        public init(folderRule: String = "", screenshotsFolderRule: String = "", filenameRule: String = "") {
+            self.folderRule = folderRule
+            self.screenshotsFolderRule = screenshotsFolderRule
+            self.filenameRule = filenameRule
+        }
+    }
+
+    public init(
+        rules: OrganizingRules, folderRules: [SortMenu.Choice<String>] = [], help: Help = Help(),
+        restrictedTags: [RestrictedTagRow] = [], tagsToRestrict: [PlaceRow] = [], photosToShow: String? = nil,
+        canEnter: Bool = true, canSave: Bool = true
+    ) {
+        self.rules = rules
+        self.folderRules = folderRules
+        self.help = help
+        self.restrictedTags = restrictedTags
+        self.tagsToRestrict = tagsToRestrict
+        self.photosToShow = photosToShow
+        self.canEnter = canEnter
+        self.canSave = canSave
+    }
+}
+
+public struct RestrictedTagRow: Equatable, Sendable {
+    public var tag: TagPath
+    /// Its path, such as `分級 › 限制級`.
+    public var title: String
+    /// Its old names, or that the tag list has it no more. Nil when there is nothing to say.
+    public var detail: String?
+    /// What the button that takes it off tells.
+    public var help: String
+
+    public init(tag: TagPath, title: String, detail: String? = nil, help: String) {
+        self.tag = tag
+        self.title = title
+        self.detail = detail
+        self.help = help
+    }
+}

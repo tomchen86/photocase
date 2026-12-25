@@ -1,0 +1,279 @@
+import PhotocaseAppModel
+import PhotocaseCore
+import SwiftUI
+
+/// A command as a button or, where it can be on, a switch, with what it does for the pointer and for assistive
+/// technology.
+struct CommandButton: View {
+    let model: AppModel
+    let command: Command
+    var symbol: String?
+    /// Only the menu bar has the keys, so that each works once.
+    var hasKey = false
+    /// What the view does itself, for a command that opens something of the system's.
+    var action: (() -> Void)?
+
+    var body: some View {
+        let state = model.state(of: command)
+        Group {
+            if let isOn = state.isOn {
+                Toggle(
+                    isOn: Binding {
+                        isOn
+                    } set: { _ in
+                        model.perform(command)
+                    }
+                ) { label(state) }
+            } else {
+                Button(action: action ?? { model.perform(command) }) { label(state) }
+            }
+        }
+        .disabled(!state.isEnabled)
+        .help(Text(verbatim: state.help))
+        .keyboardShortcut(hasKey ? KeyboardShortcut(sign: state.key) : nil)
+    }
+
+    @ViewBuilder private func label(_ state: CommandState) -> some View {
+        if let symbol {
+            Label {
+                Text(verbatim: state.title)
+            } icon: {
+                Image(systemName: symbol)
+            }
+        } else {
+            Text(verbatim: state.title)
+        }
+    }
+}
+
+extension KeyboardShortcut {
+    /// - Parameter sign: As `CommandState.key` has it, such as `⇧⌘H`.
+    fileprivate init?(sign: String?) {
+        guard let sign, let key = sign.last else { return nil }
+        let signs: [Character: SwiftUI.EventModifiers] = [
+            "⌘": .command, "⌥": .option, "⇧": .shift, "⌃": .control,
+        ]
+        let modifiers = sign.dropLast().compactMap { signs[$0] }
+        // A menu writes a minus sign, and the keyboard has a hyphen.
+        let character = key == "−" ? "-" : Character(key.lowercased())
+        self.init(KeyEquivalent(character), modifiers: SwiftUI.EventModifiers(modifiers))
+    }
+}
+
+/// The menu above the grid.
+struct SortMenu: View {
+    let model: AppModel
+
+    var body: some View {
+        let state = model.state(of: .sortMenu)
+        Menu {
+            SortChoices(model: model)
+            Section {
+                CommandButton(model: model, command: .includeSubfolders)
+                CommandButton(model: model, command: .square)
+                CommandButton(model: model, command: .hideRestricted)
+            }
+            Section {
+                CommandButton(model: model, command: .larger, symbol: "plus.magnifyingglass")
+                CommandButton(model: model, command: .smaller, symbol: "minus.magnifyingglass")
+            }
+        } label: {
+            Label {
+                Text(verbatim: state.title)
+            } icon: {
+                Image(systemName: "arrow.up.arrow.down")
+            }
+        }
+        .help(Text(verbatim: state.help))
+    }
+}
+
+private struct SortChoices: View {
+    let model: AppModel
+
+    var body: some View {
+        let menu = model.sortMenu
+        Group {
+            Picker(
+                "排序方式",
+                selection: Binding {
+                    menu.order.key
+                } set: {
+                    model.sort(by: $0)
+                }
+            ) {
+                ForEach(menu.keys, id: \.value) { Text(verbatim: $0.title).tag($0.value) }
+            }
+            Picker(
+                "順序",
+                selection: Binding {
+                    menu.order.ascending
+                } set: {
+                    model.sort(ascending: $0)
+                }
+            ) {
+                ForEach(menu.directions, id: \.value) { Text(verbatim: $0.title).tag($0.value) }
+            }
+        }
+        .pickerStyle(.inline)
+        .disabled(!model.state(of: .sortMenu).isEnabled)
+    }
+}
+
+/// The menu above the sidebar.
+struct LibraryMenu: View {
+    let model: AppModel
+    let picker: FolderPicker
+
+    var body: some View {
+        let state = model.state(of: .libraryMenu)
+        Menu {
+            Libraries(model: model)
+            Section {
+                CommandButton(model: model, command: .addLibrary, symbol: "plus") { picker.open(to: .add) }
+                RemoveLibrary(model: model)
+            }
+            #if os(iOS)
+                Section { CommandButton(model: model, command: .settings, symbol: "gearshape") }
+            #endif
+        } label: {
+            Label {
+                Text(verbatim: state.title)
+            } icon: {
+                Image(systemName: "books.vertical")
+            }
+        }
+        .disabled(!state.isEnabled)
+        .help(Text(verbatim: state.help))
+    }
+}
+
+/// The libraries of the list, the open one with a tick.
+private struct Libraries: View {
+    let model: AppModel
+
+    var body: some View {
+        Section {
+            ForEach(model.libraries) { library in
+                Toggle(
+                    isOn: Binding {
+                        library.isOpen
+                    } set: { _ in
+                        model.open(library.id)
+                    }
+                ) {
+                    Text(verbatim: library.name)
+                    if library.isMissing {
+                        // Also where only the folder above tells two libraries apart.
+                        if let above = library.detail { Text("\(above)，打不開") } else { Text("打不開") }
+                    } else if let above = library.detail {
+                        Text(verbatim: above)
+                    }
+                    if library.isMissing { Image(systemName: "exclamationmark.triangle") }
+                }
+            }
+        }
+    }
+}
+
+/// The menu on a folder. It is empty, and so there is none, for any other place.
+struct PlaceMenu: View {
+    let model: AppModel
+    let place: Place
+
+    var body: some View {
+        #if os(macOS)
+            ForEach(model.menu(on: place), id: \.action) { item in
+                Button(item.title, systemImage: item.action.symbol) {
+                    NSWorkspace.shared.activateFileViewerSelecting([item.file])
+                }
+            }
+        #endif
+    }
+}
+
+extension FileMenuItem.Action {
+    var symbol: String {
+        switch self {
+        case .copy: "doc.on.doc"
+        case .share: "square.and.arrow.up"
+        case .showInFinder: "macwindow"
+        case .showInFolder: "folder"
+        }
+    }
+}
+
+struct RemoveLibrary: View {
+    let model: AppModel
+
+    var body: some View {
+        if let library = model.libraries.first(where: \.isOpen) {
+            Button("從清單移除「\(library.name)」", systemImage: "minus.circle") { model.remove(library.id) }
+                .disabled(!model.state(of: .libraryMenu).isEnabled)
+                .help("只從清單移除，照片庫的檔案都不會更動")
+        }
+    }
+}
+
+/// Every command: the menus of a Mac, and what an iPad lists while ⌘ is held.
+struct MenuBar: Commands {
+    let model: AppModel
+    let picker: FolderPicker
+
+    var body: some Commands {
+        CommandGroup(replacing: .appSettings) { item(.settings) }
+        CommandGroup(replacing: .newItem) {
+            CommandButton(model: model, command: .addLibrary, hasKey: true) { picker.open(to: .add) }
+            LibrariesInMenuBar(model: model)
+        }
+        SidebarCommands()
+        CommandGroup(after: .sidebar) {
+            Divider()
+            item(.refresh)
+            Divider()
+            SortMenuInMenuBar(model: model)
+            item(.includeSubfolders)
+            item(.square)
+            item(.hideRestricted)
+            Divider()
+            item(.larger)
+            item(.smaller)
+            Divider()
+        }
+        CommandMenu("前往") {
+            item(.back)
+            Divider()
+            item(.showAllPhotos)
+            item(.showUnfiled)
+            item(.showAllTags)
+            item(.showUntagged)
+        }
+    }
+
+    private func item(_ command: Command) -> some View {
+        CommandButton(model: model, command: command, hasKey: true)
+    }
+}
+
+private struct LibrariesInMenuBar: View {
+    let model: AppModel
+
+    var body: some View {
+        let state = model.state(of: .libraryMenu)
+        Menu(content: { Libraries(model: model) }, label: { Text(verbatim: state.title) })
+            .disabled(!state.isEnabled || model.libraries.isEmpty)
+            .help(Text(verbatim: state.help))
+        RemoveLibrary(model: model)
+    }
+}
+
+private struct SortMenuInMenuBar: View {
+    let model: AppModel
+
+    var body: some View {
+        let state = model.state(of: .sortMenu)
+        Menu(content: { SortChoices(model: model) }, label: { Text(verbatim: state.title) })
+            .disabled(!state.isEnabled)
+            .help(Text(verbatim: state.help))
+    }
+}

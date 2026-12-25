@@ -72,11 +72,20 @@ struct DeviceLogs {
         return times
     }
 
+    /// The log in which a device puts what it changes at a time. The day belongs to the clock, not to the time that a record
+    /// gets.
+    static func file(of device: Device, at time: Date) -> String {
+        "\(directory)/\(device.id)/\(time.timestamp.prefix(10)).jsonl"
+    }
+
+    /// The logs that were read.
+    var files: [String] { Array(sizes.keys) }
+
     /// With a line that this device has just written.
     mutating func append(_ line: LoggedChange) { lines.append(line) }
 
     init(in library: Library) throws {
-        for (id, path, file) in try Self.files(in: library) {
+        for (id, path, file) in try Self.all(in: library) {
             let data = try library.readMetadata(path, at: file)
             sizes[path] = data.count
             // Split bytes first so even a torn UTF-8 character cannot hide the rest of the log.
@@ -97,7 +106,7 @@ struct DeviceLogs {
     /// The logs as they are now: these ones where nothing came to them since they were read.
     func current(in library: Library) throws -> DeviceLogs {
         var now: [String: Int] = [:]
-        for (_, path, file) in try Self.files(in: library) {
+        for (_, path, file) in try Self.all(in: library) {
             now[path] = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize
         }
         return try now == sizes ? self : DeviceLogs(in: library)
@@ -115,7 +124,7 @@ struct DeviceLogs {
     }
 
     /// Every log, in the order of the devices' identifiers and then of the days.
-    private static func files(in library: Library) throws -> [(device: String, path: String, url: URL)] {
+    private static func all(in library: Library) throws -> [(device: String, path: String, url: URL)] {
         let root = try library.metadataURL(directory)
         let manager = FileManager.default
         guard manager.fileExists(atPath: root.path) else { return [] }
@@ -170,10 +179,8 @@ extension Library {
         try DeviceLogs(in: self).lines.sorted { $0.time < $1.time }
     }
 
-    /// The single point at which a user operation is committed. If a subsequent write fails, the next
-    /// replay can finish the operation. The log day belongs to the clock, not a record's adjusted time.
-    @discardableResult
-    func log(
+    /// The line with which this device logs a change, or nil where that changes nothing.
+    func line(
         _ records: [LoggedRecord], tagChanges: [LoggedTagChange] = [], restrictions: LoggedRestrictedTags? = nil,
         undoing: String? = nil, at time: Date
     ) throws -> LoggedChange? {
@@ -183,8 +190,16 @@ extension Library {
             id: UUID().uuidString.lowercased(), device: device, time: time.atMillisecond, undoes: undoing,
             records: records, restrictedTags: restrictions)
         change.tagChanges = tagChanges
-        let day = change.time.timestamp.prefix(10)
-        let path = "\(DeviceLogs.directory)/\(device.id)/\(day).jsonl"
+        return change
+    }
+
+    /// The single point at which a user operation is committed. If a subsequent write fails, the next
+    /// replay can finish the operation.
+    @discardableResult
+    func log(_ change: LoggedChange?) throws -> LoggedChange? {
+        guard let change else { return nil }
+        let path = DeviceLogs.file(of: change.device, at: change.time)
+        try fetch([path])
         try write(to: path) { url in
             let line = Data(change.json.line.utf8)
             guard FileManager.default.fileExists(atPath: url.path) else {

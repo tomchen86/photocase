@@ -4,15 +4,40 @@ import Testing
 /// An empty folder of its own for one test, removed when the test ends. Paths are written from the folder, with `/`.
 final class TestFolder {
     let url: URL
+    /// What is removed at the end.
+    private let whole: URL
+    /// The folder that this one is after a move, which has to last as long.
+    private let origin: TestFolder?
 
     init() throws {
         url = FileManager.default.temporaryDirectory
             .appendingPathComponent("photocase-test-\(UUID().uuidString)", isDirectory: true)
+        whole = url
+        origin = nil
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     }
 
+    /// A folder with this name, in one with the name `above`.
+    init(named name: String, in above: String = "照片庫") throws {
+        whole = FileManager.default.temporaryDirectory
+            .appendingPathComponent("photocase-test-\(UUID().uuidString)", isDirectory: true)
+        url = whole.appendingPathComponent(above, isDirectory: true).appendingPathComponent(name, isDirectory: true)
+        origin = nil
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    }
+
+    /// Moves a folder to another place, with this name.
+    init(moving folder: TestFolder, to name: String) throws {
+        origin = folder
+        whole = FileManager.default.temporaryDirectory
+            .appendingPathComponent("photocase-test-\(UUID().uuidString)", isDirectory: true)
+        url = whole.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: whole, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: folder.url, to: url)
+    }
+
     deinit {
-        try? FileManager.default.removeItem(at: url)
+        try? FileManager.default.removeItem(at: whole)
     }
 
     /// Writes a file, making the folders above it.
