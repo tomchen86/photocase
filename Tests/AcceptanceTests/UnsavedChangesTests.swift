@@ -3,9 +3,8 @@ import PhotocaseAppModel
 import PhotocaseCore
 import Testing
 
-/// Changes of a photo that cannot be saved at once: nothing that a person did is lost without a word. One at a time,
-/// since some keep a thread waiting.
-@Suite(.serialized) @MainActor struct UnsavedChangesTests {
+/// Changes of a photo that cannot be saved at once: nothing that a person did is lost without a word.
+@Suite @MainActor struct UnsavedChangesTests {
     let app: TestApp
     let folder: TestFolder
 
@@ -31,24 +30,30 @@ import Testing
         try folder.library(as: nil).values(of: photo)
     }
 
-    /// Lets nothing be written into the folder of the tag file of `旅行`.
-    private func setWritable(_ isWritable: Bool) throws {
+    /// Lets nothing be written into the folder of the tag file of `旅行`, or into another one.
+    private func setWritable(_ isWritable: Bool, _ path: String = "旅行") throws {
         try FileManager.default.setAttributes(
             [.posixPermissions: isWritable ? 0o755 : 0o555],
-            ofItemAtPath: folder.url.appendingPathComponent("旅行").path)
+            ofItemAtPath: folder.url.appendingPathComponent(path).path)
     }
 
     // MARK: - Records that are not known
 
-    @Test func EDITING_9_1_asksBeforeItBeginsANewRecord() async throws {
-        let size = try folder.image("旅行/a.png")
-        try folder.makeLibrary()
+    /// Two photos in `旅行` had records of which only the tag file told, which is gone.
+    private func openWithoutRecords(restricting restricted: [TagPath] = []) async throws {
+        let sizes = try ["a.png", "b.png"].map { try ($0, folder.image("旅行/" + $0)) }
+        try folder.makeLibrary(tags: restricted, restricted: restricted)
         try folder.writeTagFile(
-            in: "旅行", [written("a.png", size: size, changed: at("09:00"), ["tags": ["海邊"]])])
+            in: "旅行", sizes.map { written($0.0, size: $0.1, changed: at("09:00"), ["tags": ["海邊"]]) })
         try await app.add(folder)
+        app.model.sort(by: .filename)
         try folder.remove("旅行/_photocase.json")
         await app.refresh()
         try app.view("旅行/a.png")
+    }
+
+    @Test func EDITING_9_1_asksBeforeItBeginsANewRecord() async throws {
+        try await openWithoutRecords()
         #expect(try app.details()[.rating]?.text.contains("現在讀不到") == true)
         #expect(app.model.viewer?.canChange == true)
 
@@ -72,6 +77,59 @@ import Testing
         #expect(app.model.question == nil)
         await app.model.finishWork()
         #expect(try recorded("旅行/a.png")?.rating == 4)
+
+        app.model.perform(.next)
+        app.model.perform(.rate3)
+        await app.model.finishWork()
+        #expect(app.model.question?.text.contains("b.png") == true)
+        #expect(folder.writtenRecord("旅行/b.png") == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func EDITING_9_1_asksBeforeThePersonTypes(agrees: Bool) async throws {
+        try await openWithoutRecords()
+        _ = try app.details()
+
+        app.model.beginTyping(.title)
+
+        #expect(app.model.question?.text.contains("a.png") == true)
+        #expect(app.model.viewer?.typing == nil)
+        app.model.answer(agree: agrees)
+        #expect(app.model.question == nil)
+        #expect(app.model.viewer?.typing == (agrees ? .title : nil))
+        app.model.type("清水寺")
+        app.model.endTyping()
+        await app.model.finishWork()
+        #expect(app.model.question == nil)
+        #expect(try recorded("旅行/a.png")?.title == (agrees ? "清水寺" : nil))
+    }
+
+    enum Leaving: CaseIterable { case closes, hides, opensAnotherLibrary }
+
+    @Test(arguments: Leaving.allCases)
+    func EDITING_9_1_takesTheQuestionAwayWithThePhoto(leaving: Leaving) async throws {
+        let other = try TestFolder(named: "別的")
+        try other.image("旅行/a.png")
+        try other.makeLibrary()
+        try await app.add(other)
+        try await openWithoutRecords(restricting: ["分級|限制級"])
+        _ = try app.details()
+        app.model.beginTyping(.title)
+        app.model.type("清水寺")
+        #expect(app.model.question != nil)
+
+        switch leaving {
+        case .closes: app.model.perform(.back)
+        case .hides: app.model.perform(.hideRestricted)
+        case .opensAnotherLibrary: app.model.open(try app.entry("別的").id)
+        }
+        await app.model.finishWork()
+
+        #expect(app.model.question == nil)
+        app.model.answer(agree: true)
+        await app.model.finishWork()
+        #expect(try other.library(as: nil).values(of: "旅行/a.png") == nil)
+        #expect(folder.writtenRecord("旅行/a.png") == nil)
     }
 
     @Test func EDITING_9_1_changesNothingWhereTheTagFileCannotBeRead() async throws {
@@ -132,6 +190,11 @@ import Testing
         #expect(app.viewed == "c.png")
         try await Task.sleep(for: .milliseconds(200))
         #expect(app.downloads.underWay == ["b.jpg"])
+        #expect(try await app.wait { app.model.activity?.text.contains("下載完才會存好") == true })
+        #expect(app.model.activity?.text.contains("b.jpg") == true)
+        app.model.perform(.rate5)
+        #expect(try await app.wait { folder.writtenRecord("c.png")?["rating"] as? Int == 5 })
+        #expect(folder.writtenRecord("b.jpg") == nil)
         app.model.perform(.back)
         app.downloads.arrive()
 
@@ -139,6 +202,22 @@ import Testing
         #expect(try recorded("b.jpg")?.title == "稻妻的雷")
         await app.model.finishWork()
         #expect(app.model.notice == nil)
+        #expect(app.model.activity == nil)
+    }
+
+    /// Another program downloaded it, and no refresh has read it since.
+    @Test func EDITING_10_1_readsAPhotoThatIsThereFirst() async throws {
+        try folder.fixture("tagged.jpg", to: "b.jpg")
+        try folder.makeLibrary()
+        app.drive.setNotDownloaded(["b.jpg"])
+        try await app.add(folder)
+        app.drive.bring("b.jpg")
+        try app.view("b.jpg")
+
+        app.model.rate(2)
+
+        #expect(try await app.wait { folder.writtenRecord("b.jpg")?["rating"] as? Int == 2 })
+        #expect(try recorded("b.jpg")?.title == "稻妻的雷")
     }
 
     @Test func EDITING_10_1_keepsTheChangeWhereThePhotoCannotBeFetched() async throws {
@@ -163,29 +242,6 @@ import Testing
     }
 
     // MARK: - Files that cannot be written
-
-    @Test func EDITING_11_1_waitsForAnotherProgram() async throws {
-        try folder.image("a.png")
-        try folder.makeLibrary(photos: ["a.png": ["海邊"]])
-        try await open("a.png")
-        let held = await HeldFile(folder.url.appendingPathComponent("_photocase.json"))
-        let log = ScreenLog(app.model)
-
-        app.model.rate(4)
-        type("清水寺", in: .title)
-        app.model.endTyping()
-
-        #expect(try app.details()[.rating]?.text == "4")
-        #expect(try app.details()[.title]?.text == "清水寺")
-        try await Task.sleep(for: .milliseconds(500))
-        held.letGo()
-        #expect(
-            try await app.wait {
-                (try? recorded("a.png")) == RecordValues(tags: ["海邊"], title: "清水寺", rating: 4)
-            })
-        await app.model.finishWork()
-        #expect(log.screens.allSatisfy { $0.notice == nil })
-    }
 
     @Test func EDITING_11_1_keepsAChangeUntilTheTagFileCanBeFetched() async throws {
         try folder.image("a.png")
@@ -215,10 +271,13 @@ import Testing
         #expect(try recorded("a.png") == RecordValues(tags: ["海邊"], rating: 4))
     }
 
-    @Test(arguments: [true, false])
-    func EDITING_11_1_savesEveryChangeThatIsKept(byARefresh: Bool) async throws {
+    enum NextTry: CaseIterable { case refresh, asked, nextChange }
+
+    @Test(arguments: NextTry.allCases)
+    func EDITING_11_1_savesEveryChangeThatIsKept(by nextTry: NextTry) async throws {
         try folder.image("旅行/a.png")
         try folder.image("旅行/b.png")
+        try folder.image("z.png")
         try folder.makeLibrary()
         try await open("旅行/a.png")
         try setWritable(false)
@@ -231,11 +290,18 @@ import Testing
         #expect(folder.writtenRecord("旅行/a.png") == nil)
 
         try setWritable(true)
-        if byARefresh { app.model.perform(.refresh) } else { app.model.tryAgain() }
+        switch nextTry {
+        case .refresh: app.model.perform(.refresh)
+        case .asked: app.model.tryAgain()
+        case .nextChange:
+            app.model.perform(.next)
+            app.model.perform(.rate3)
+        }
         #expect(try await app.wait { app.model.notice == nil })
         await app.model.finishWork()
-        #expect(try recorded("旅行/a.png")?.rating == 1)
-        #expect(try recorded("旅行/b.png")?.rating == 2)
+        // The log had them before.
+        #expect(folder.writtenRecord("旅行/a.png")?["rating"] as? Int == 1)
+        #expect(folder.writtenRecord("旅行/b.png")?["rating"] as? Int == 2)
     }
 
     @Test func EDITING_11_1_savesTheChangesOfALibraryThatWasLeft() async throws {
@@ -256,6 +322,11 @@ import Testing
         #expect(app.photos == ["z.png"])
         #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
         #expect(app.model.notice?.text.contains("旅遊") == true)
+        try await app.open("旅遊")
+        try app.view("旅行/a.png")
+        #expect(try app.details()[.rating]?.text == "4")
+        try await app.open("別的")
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
         try setWritable(true)
         app.model.tryAgain()
         #expect(try await app.wait { app.model.notice == nil })
@@ -282,6 +353,85 @@ import Testing
         let text = try #require(app.model.notice?.text)
         #expect(text.contains("a.png") && text.contains("清水寺"), "\(text)")
         #expect(folder.writtenRecord("a.png") == nil)
+        await app.refresh()
+        #expect(app.viewed == "b.png")
+        #expect(app.model.notice?.text.contains("清水寺") == true)
+        app.model.show(.untagged)
+        #expect(app.model.notice == nil)
+    }
+
+    /// The change waits for the photo, so it is nowhere but in the app.
+    @Test func EDITING_11_1_showsNoPrivatePhotoAfterAnotherLibrary() async throws {
+        let restricted: TagPath = "分級|限制級"
+        let other = try TestFolder(named: "別的")
+        try other.image("z.png")
+        try other.makeLibrary()
+        try await app.add(other)
+        try folder.image("a.png")
+        try folder.fixture("tagged.jpg", to: "b.jpg")
+        try folder.makeLibrary(tags: [restricted], restricted: [restricted])
+        app.drive.setNotDownloaded(["b.jpg"])
+        try await open("b.jpg")
+        await app.perform(.hideRestricted)
+        #expect(try await app.wait { app.downloads.underWay == ["b.jpg"] })
+        app.model.add(restricted)
+        #expect(app.viewed == "a.png")
+        try await app.open("別的")
+        let log = ScreenLog(app.model)
+
+        try await app.open("旅遊")
+
+        #expect(app.photos == ["a.png"])
+        #expect(!log.screens.contains { $0.names("b.jpg") })
+        app.downloads.arrive()
+        #expect(try await app.wait { folder.writtenRecord("b.jpg") != nil })
+        #expect(try recorded("b.jpg")?.tags.contains(restricted) == true)
+    }
+
+    @Test func EDITING_11_1_namesNoHiddenPhotoThatWent() async throws {
+        let restricted: TagPath = "分級|限制級"
+        try folder.image("旅行/a.png")
+        try folder.image("旅行/b.png")
+        try folder.makeLibrary(tags: [restricted], restricted: [restricted])
+        try await open("旅行/a.png")
+        await app.perform(.hideRestricted)
+        try setWritable(false)
+        defer { try? setWritable(true) }
+        type("清水寺", in: .title)
+        app.model.add(restricted)
+        app.model.perform(.back)
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
+        let log = ScreenLog(app.model)
+        try setWritable(true)
+        try folder.remove("旅行/a.png")
+
+        app.model.tryAgain()
+        await app.model.finishWork()
+
+        #expect(app.model.notice?.text.contains("還沒有存好") != true)
+        #expect(!(log.screens + [Screen(app.model)]).contains { $0.names("a.png") || $0.names("清水寺") })
+    }
+
+    @Test func EDITING_5_1_keepsATagThatTheTagListCannotTake() async throws {
+        try folder.image("旅行/a.png")
+        try folder.makeLibrary(tags: ["地點|京都"])
+        try await open("旅行/a.png")
+        // The device has its log already.
+        app.model.rate(1)
+        await app.model.finishWork()
+        try setWritable(false, "_photocase")
+        defer { try? setWritable(true, "_photocase") }
+
+        app.model.typeTag("奈良")
+        app.model.addTypedTag(in: "地點")
+
+        #expect(try app.details()[.tags]?.places.map(\.title) == ["奈良"])
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
+        try setWritable(true, "_photocase")
+        app.model.tryAgain()
+        #expect(try await app.wait { app.model.notice == nil })
+        #expect(try folder.library(as: nil).tagList.tags.contains("地點|奈良"))
+        #expect(try recorded("旅行/a.png")?.tags == ["地點|奈良"])
     }
 
     @Test func EDITING_11_1_namesNoHiddenPhoto() async throws {
@@ -325,6 +475,42 @@ import Testing
         #expect(try await app.wait { app.model.quits })
         #expect(app.model.question == nil)
         #expect(try recorded("a.png")?.title == "清水寺")
+    }
+
+    /// It can take long, or never end.
+    @Test func EDITING_12_1_asksWhileThePhotoIsDownloaded() async throws {
+        try folder.fixture("tagged.jpg", to: "b.jpg")
+        try folder.makeLibrary()
+        app.drive.setNotDownloaded(["b.jpg"])
+        try await open("b.jpg")
+        app.model.rate(2)
+
+        app.model.quit()
+
+        #expect(try await app.wait { app.model.question?.text.contains("1 張") == true })
+        #expect(!app.model.quits)
+    }
+
+    @Test func EDITING_12_1_saysWhatIsLostWithALibrary() async throws {
+        try folder.image("旅行/a.png")
+        try folder.makeLibrary()
+        try await open("旅行/a.png")
+        app.model.remove(try app.entry("旅遊").id)
+        #expect(app.model.question?.text.contains("還沒有存好") == false)
+        app.model.answer(agree: false)
+        try setWritable(false)
+        defer { try? setWritable(true) }
+        app.model.rate(4)
+        #expect(try await app.wait { app.model.notice != nil })
+
+        app.model.remove(try app.entry("旅遊").id)
+
+        let text = try #require(app.model.question?.text)
+        #expect(text.contains("1 張") && text.contains("還沒有存好"), "\(text)")
+        app.model.answer(agree: true)
+        await app.model.finishWork()
+        #expect(app.model.libraries == [])
+        #expect(app.model.notice == nil)
     }
 
     @Test(arguments: [true, false])

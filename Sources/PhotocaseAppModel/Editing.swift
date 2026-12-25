@@ -19,12 +19,18 @@ public struct TagEntry: Equatable, Sendable {
     public var new: String?
     /// Why the text cannot be a name.
     public var problem: String?
+    /// The categories in which a tag of this name can be made, in the order of `allTags`.
+    public var categories: [PlaceRow]
 
-    public init(text: String = "", offered: [PlaceRow] = [], new: String? = nil, problem: String? = nil) {
+    public init(
+        text: String = "", offered: [PlaceRow] = [], new: String? = nil, problem: String? = nil,
+        categories: [PlaceRow] = []
+    ) {
         self.text = text
         self.offered = offered
         self.new = new
         self.problem = problem
+        self.categories = categories
     }
 }
 

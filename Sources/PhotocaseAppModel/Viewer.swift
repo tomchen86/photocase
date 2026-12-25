@@ -23,7 +23,8 @@ public struct Viewer: Equatable, Sendable {
     public var isMuted = false
     /// Whether the photo's record can be changed now.
     public var canChange = false
-    /// The field in which the person is. The details have what they typed there.
+    /// The field in which the person is. The text of its line in the details is what the field holds, so of a source the
+    /// whole address. Nil too while a question has to be answered first (EDITING-9.1).
     public var typing: EditedText?
     public var tagEntry = TagEntry()
 

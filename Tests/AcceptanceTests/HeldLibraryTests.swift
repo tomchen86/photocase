@@ -349,6 +349,45 @@ import Testing
         #expect(!log.screens.contains { $0.names("b.png") })
     }
 
+    /// The refresh reads the record of `z/b.png` only after another device has changed what the app wrote.
+    @Test func BROWSE_25_2_hidesWhatAnotherDeviceRestrictedAfterASave() async throws {
+        let restricted: TagPath = "分級|限制級"
+        for name in ["a/a.png", "z/b.png", "z/c.png"] { try folder.image(name) }
+        try folder.makeLibrary(
+            tags: [restricted, "海邊"], restricted: [restricted],
+            photos: ["a/a.png": ["海邊"], "z/b.png": ["海邊"], "z/c.png": ["海邊"]])
+        try await add(folder)
+        app.model.sort(by: .filename)
+        await app.perform(.hideRestricted)
+        try app.view("z/b.png")
+        try await app.hold("/a/_photocase.json") { app.model.perform(.refresh) }
+        app.model.rate(4)
+        #expect(try await app.wait { folder.writtenRecord("z/b.png")?["rating"] as? Int == 4 })
+        try folder.library(as: iPhone).set("z/b.png", at: at("23:00")) { $0.tags = [restricted] }
+
+        await app.letGo()
+
+        #expect(app.photos == ["a/a.png", "z/c.png"])
+        #expect(app.viewed == "z/c.png")
+    }
+
+    @Test func BROWSE_25_2_keepsATagThatWasMadeDuringARefresh() async throws {
+        try folder.image("a.png")
+        try folder.makeLibrary(tags: ["地點|京都"])
+        try await add(folder)
+        try app.view("a.png")
+        _ = try app.details()
+        try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
+
+        app.model.typeTag("奈良")
+        app.model.addTypedTag(in: "地點")
+        #expect(try await app.wait { (try? folder.library(as: nil).tagList.tags.contains("地點|奈良")) == true })
+        app.model.takeOff("地點|奈良")
+        await app.letGo()
+
+        #expect(outline(app.model.allTags) == ["地點 0", "  京都 0", "  奈良 0"])
+    }
+
     // MARK: - A library that is moved during a refresh
 
     @Test(arguments: [true, false])

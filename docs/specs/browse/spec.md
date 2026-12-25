@@ -591,7 +591,7 @@ WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在更�
 
 ### Requirement: BROWSE-25.2 A result that is out of date is not shown
 
-WHEN a refresh ends, the app SHALL take over its photos and its rules only where the library was neither left nor its settings saved since the refresh began, and SHALL refresh the library once more where they were saved; a save that failed counts too, since it can have changed files; and where only records of photos were changed meanwhile (EDITING-1.1), SHALL take over the photos, but those records as it saved them, SHALL hide what the refresh or such a record restricts, and SHALL refresh once more only where a change failed.
+WHEN a refresh ends, the app SHALL take over its photos and its rules only where the library was neither left nor its settings or its tag list saved since the refresh began, and SHALL refresh the library once more where one of them was; a save that failed counts too, since it can have changed files; and where only records of photos were changed meanwhile (EDITING-1.1), SHALL take over the photos, with those records as the tag files have them by then and the changes that are not saved yet, SHALL hide what the refresh or such a record restricts, and SHALL refresh once more only where a change failed.
 
 #### Scenario: the library is switched during a refresh
 
@@ -614,6 +614,7 @@ WHEN a refresh ends, the app SHALL take over its photos and its rules only where
 - **WHEN** a refresh runs that has read the records already, `c.png` was added before it, `a.png` is rated while it runs, and it ends
 - **THEN** the app shows `c.png`, and the new rating of `a.png`, and no other refresh begins
 - **AND** where restricted photos are hidden, and `b.png` got a restricted tag instead, `b.png` is at no moment shown again
+- **AND** nor is it where the app rated it, and another device gave it the tag after that and before the refresh read its record
 
 ### Requirement: BROWSE-26.2 A problem leaves the photos and is told in words
 

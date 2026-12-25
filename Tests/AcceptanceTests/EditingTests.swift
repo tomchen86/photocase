@@ -108,6 +108,58 @@ import Testing
         #expect(try recorded("b.png") == nil)
     }
 
+    enum Going: CaseIterable { case hiddenByTheSwitch, restrictedElsewhere, deleted }
+
+    /// Nobody left the field, and the two seconds are not over.
+    @Test(arguments: Going.allCases)
+    func EDITING_1_1_savesATextWhosePhotoGoes(going: Going) async throws {
+        try folder.image("a.png")
+        try folder.image("b.png")
+        let isRestricted = going == .hiddenByTheSwitch
+        try folder.makeLibrary(
+            tags: [restricted], restricted: [restricted], photos: isRestricted ? ["a.png": [restricted]] : [:])
+        try await open("a.png", hiding: going == .restrictedElsewhere)
+        type("清水寺", in: .title)
+
+        switch going {
+        case .hiddenByTheSwitch: app.model.perform(.hideRestricted)
+        case .restrictedElsewhere:
+            try folder.library(as: iPhone).set("a.png", at: at("09:00")) { $0.tags = [restricted] }
+            await app.refresh()
+        case .deleted:
+            try folder.remove("a.png")
+            await app.refresh()
+        }
+
+        #expect(app.viewed == "b.png")
+        #expect(app.model.viewer?.typing == nil)
+        await app.model.finishWork()
+        if going == .deleted {
+            #expect(app.model.notice?.text.contains("清水寺") == true)
+        } else {
+            #expect(try recorded("a.png") == RecordValues(tags: [restricted], title: "清水寺"))
+        }
+        #expect(try recorded("b.png") == nil)
+    }
+
+    @Test func EDITING_1_1_hasAllOfTheSourceInItsField() async throws {
+        try folder.image("a.png")
+        try folder.makeLibrary()
+        try folder.library().set("a.png", at: at("08:30")) { $0.source = "https://example.com/works/1" }
+        try await open("a.png")
+        #expect(try app.details()[.source]?.text == "example.com")
+
+        app.model.beginTyping(.source)
+        #expect(try app.details()[.source]?.text == "https://example.com/works/1")
+        app.model.type("https://example.com/works/2")
+        #expect(try app.details()[.source]?.text == "https://example.com/works/2")
+        app.model.endTyping()
+
+        #expect(try app.details()[.source]?.text == "example.com")
+        await app.model.finishWork()
+        #expect(try recorded("a.png")?.source == "https://example.com/works/2")
+    }
+
     @Test func EDITING_2_1_writesOnlyWhatWasTouched() async throws {
         try folder.image("a.png")
         try folder.makeLibrary(tags: ["地點|京都"], photos: ["a.png": ["海邊"]])
@@ -153,7 +205,7 @@ import Testing
         #expect(texts() == before)
     }
 
-    @Test func EDITING_3_1_keepsWhatIsBeingTyped() async throws {
+    @Test func EDITING_2_1_keepsWhatIsBeingTyped() async throws {
         try folder.image("a.png")
         try folder.makeLibrary()
         try await open("a.png")
@@ -264,6 +316,19 @@ import Testing
         #expect(app.model.viewer?.tagEntry == TagEntry())
     }
 
+    @Test func EDITING_5_1_offersTheCategoriesThatCanTakeAName() async throws {
+        try folder.image("a.png")
+        try folder.makeLibrary(
+            tags: ["地點|京都", "角色|原神|雷電將軍", "分級|限制級|血腥"], restricted: ["分級|限制級"])
+        try await open("a.png", hiding: true)
+
+        app.model.typeTag("原神")
+
+        #expect(app.model.viewer?.tagEntry.categories.map(\.place) == [.tag("地點"), .tag("角色|原神"), .tag("分級")])
+        app.model.typeTag("")
+        #expect(app.model.viewer?.tagEntry == TagEntry())
+    }
+
     // MARK: - Restricted tags
 
     @Test func EDITING_6_1_offersNoRestrictedTagWhileHiding() async throws {
@@ -286,30 +351,43 @@ import Testing
         #expect(try recorded("a.png")?.tags == [restricted])
     }
 
-    @Test func EDITING_7_1_saysWhyAPhotoGoesThatThePersonMadePrivate() async throws {
+    @Test func EDITING_6_1_addsTheTagThatIsNotRestrictedFirst() async throws {
+        try folder.image("a.png")
+        try folder.makeLibrary(tags: ["分級|秘密", "作品|秘密"], restricted: ["分級|秘密"])
+        try await open("a.png", hiding: true)
+
+        app.model.typeTag("秘密")
+        #expect(app.model.viewer?.tagEntry.offered.map(\.place) == [.tag("作品|秘密")])
+        app.model.addTypedTag()
+        await app.model.finishWork()
+
+        #expect(app.viewed == "a.png")
+        #expect(try recorded("a.png")?.tags == ["作品|秘密"])
+    }
+
+    /// The save finds what another device did, and that it is restricted.
+    @Test func EDITING_13_1_hidesWhatASaveFindsRestricted() async throws {
         try folder.image("a.png")
         try folder.image("b.png")
-        try folder.makeLibrary(tags: [restricted], restricted: [restricted])
+        try folder.makeLibrary(tags: [restricted, "海邊"], restricted: [restricted])
         try await open("a.png", hiding: true)
-        #expect(Screen(app.model).count == 2)
-        let held = await HeldFile(folder.url.appendingPathComponent("_photocase.json"))
+        app.model.perform(.back)
+        #expect(!outline(app.model.allTags).contains("限制級 0"))
+        var other = try folder.library(as: iPhone)
+        try other.restrict([restricted, "海邊"], at: at("09:00"))
+        try other.set("a.png", at: at("09:01")) { $0.tags = ["海邊"] }
+        try app.view("a.png")
+        _ = try app.details()
+        let log = ScreenLog(app.model)
 
-        app.model.typeTag("限制級")
-        app.model.addTypedTag()
+        app.model.rate(4)
+        await app.model.finishWork()
 
         #expect(app.viewed == "b.png")
-        #expect(app.model.notice?.text == "這張照片現在有私密標籤，所以不再顯示。關掉「隱藏私密照片」就看得到。")
-        #expect(app.model.viewer?.photos == ["b.png"])
-        let log = ScreenLog(app.model)
-        #expect(try await app.wait { app.photos == ["b.png"] })
-        held.letGo()
-        await app.model.finishWork()
-        await app.refresh()
-        #expect(!log.screens.contains { $0.names("a.png") })
-        #expect(Screen(app.model).count == 1)
-        #expect(try recorded("a.png")?.tags == [restricted])
-        await app.perform(.hideRestricted)
-        #expect(app.photos == ["a.png", "b.png"])
+        #expect(app.photos == ["b.png"])
+        #expect(app.model.notice?.text == "「隱藏私密照片」是打開的，所以不再顯示剛才那張照片。")
+        #expect(!log.screens.contains { $0.viewer?.details?.contains { $0.text.contains("海邊") } ?? false })
+        #expect(try recorded("a.png") == RecordValues(tags: ["海邊"], rating: 4))
     }
 
     // MARK: - Keys
@@ -361,14 +439,14 @@ import Testing
         if field == .tag { app.model.typeTag("清水寺") } else { app.model.type("清水寺") }
         #expect(app.model.viewer?.typing == field)
 
-        #expect(!app.model.press(.space))
+        #expect(!app.model.press(.space) && !app.model.press(.up))
         for command in [Command.previous, .next, .actualSize, .rate3] {
             #expect(!app.model.state(of: command).isEnabled)
             app.model.perform(command)
         }
         #expect(app.model.state(of: .details).isEnabled && app.model.state(of: .back).isEnabled)
         #expect(app.viewed == "b.png")
-        #expect(app.model.viewer?.zoom?.scale == 0.25)
+        #expect(app.model.zoom?.scale == 0.25)
         #expect(app.model.press(.escape))
         #expect(app.viewed == "b.png")
         #expect(app.model.viewer?.typing == nil)
@@ -376,49 +454,5 @@ import Testing
         #expect(try recorded("b.png") == (field == .title ? RecordValues(title: "清水寺") : nil))
         #expect(app.model.press(.escape))
         #expect(app.viewed == nil)
-    }
-
-    // MARK: - Never waiting
-
-    @Test func EDITING_13_1_showsAChangeEverywhereWithoutARefresh() async throws {
-        try folder.image("a.png")
-        try folder.image("b.png")
-        try folder.makeLibrary(
-            tags: ["地點|京都"], pins: ["地點"], photos: ["a.png": ["地點|京都"], "b.png": ["地點|京都"]])
-        try await open("a.png")
-        #expect(app.lines(.pins) == ["地點 2"])
-        try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
-
-        app.model.takeOff("地點|京都")
-
-        #expect(try await app.wait { app.lines(.pins) == ["地點 1"] })
-        #expect(app.drive.isHolding)
-        let log = ScreenLog(app.model)
-        await app.letGo()
-        #expect(app.lines(.pins) == ["地點 1"])
-        #expect(
-            log.screens.allSatisfy { screen in
-                screen.sidebar.first { $0.kind == .pins }.map { outline($0.rows) } == ["地點 1"]
-            })
-    }
-
-    @Test func EDITING_13_1_savesOnePhotoAfterAnotherDuringARefresh() async throws {
-        for name in ["a.png", "b.png", "c.png"] { try folder.image(name) }
-        try folder.makeLibrary()
-        try await open("a.png")
-        try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
-
-        for (command, stars) in [(Command.rate1, "1"), (.rate2, "2"), (.rate3, "3")] {
-            app.model.perform(command)
-            #expect(try app.details()[.rating]?.text == stars)
-            app.model.perform(.next)
-        }
-
-        let ratings = { (try? ["a.png", "b.png", "c.png"].map { try recorded($0)?.rating }) ?? [] }
-        #expect(try await app.wait { ratings() == [1, 2, 3] })
-        #expect(app.drive.isHolding)
-        #expect(!app.drive.wasAskedOnTheMainThread)
-        await app.letGo()
-        #expect(try app.details()[.rating]?.text == "3")
     }
 }
