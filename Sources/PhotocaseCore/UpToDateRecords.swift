@@ -280,11 +280,14 @@ struct UpToDateRecords {
     func record(of photo: Int, without line: Int, _ before: StoredRecord?) -> StoredRecord? {
         func isOfLine(_ mention: Int) -> Bool { stated.mentions[mention].line == line }
         let given = photos[photo].mentions.filter(isOfLine).compactMap(stated.entry).map(\.changed)
-        let held = records(of: photo).filter { record in !given.contains { $0 == record.record.changed } }
-        var photo = photos[photo]
-        photo.mentions.removeAll(where: isOfLine)
-        photo.moves.removeAll(where: isOfLine)
-        return newest(among: held + [before].compactMap(\.self), changedBy: photo)
+        var others = photos[photo]
+        others.mentions.removeAll(where: isOfLine)
+        others.moves.removeAll(where: isOfLine)
+        func isOfOthers(_ record: StoredRecord) -> Bool { !given.contains { $0 == record.record.changed } }
+        // The one from before was at the photo's place, so of one time it comes before that of a move (RECORDS-18.3).
+        let held = records(of: photo).filter(isOfOthers) + [before].compactMap(\.self)
+        let moved = others.moves.last.flatMap(stated.move)?.stored
+        return newest(among: held + [moved].compactMap(\.self).filter(isOfOthers), changedBy: others)
     }
 
     /// The newest of the records of a photo, with what the logs say about it.

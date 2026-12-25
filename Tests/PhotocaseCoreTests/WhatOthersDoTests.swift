@@ -278,6 +278,67 @@ import Testing
         #expect(try library.record(of: "b.png")?.values == RecordValues(title: "夜景"))
     }
 
+    /// The log of the phone comes while the run is logged. A move in it alone states a record: with the title that another program
+    /// gave the photo there, or as this run gives it, where the phone has had the line of this run already.
+    @Test(arguments: [(5, false), (nil, false), (5, true)])
+    func keepsARecordThatOnlyAMoveOfAnotherDeviceStates(rating: Int?, isOfThisRun: Bool) async throws {
+        try photo("a.png")
+        var library = try Library.open(folder, as: mac)
+        let stamp = try #require(FileStamp(of: folder.appendingPathComponent("a.png")))
+        let file =
+            #""filename": "a.png", "size": \#(stamp.size), "modified": "\#(stamp.modified.timestamp)", "#
+            + #""photo": "\#(PhotoIdentifier(place: "a.png", stamp: stamp).text)""#
+        let values = isOfThisRun ? #""rating": 5"# : #""title": "夜景""#
+        let movedAt = time(isOfThisRun ? 21 : 10).timestamp
+        let line =
+            #"{"id": "33333333-3333-4333-8333-333333333333", "device": "iPhone", "time": "\#(movedAt)", "#
+            + #""records": [], "moves": [{"folder": "", \#(file), "toFolder": "京都", "toFilename": "a.png", "#
+            + #""record": {\#(file), \#(values), "changed": "\#(time(isOfThisRun ? 20 : 0).timestamp)"}}]}"#
+        try setLocked("a.png", true)
+        var item: [String: Any] = ["path": "a.png", "folder": "旅行"]
+        item["rating"] = rating
+
+        let report = try await library.organize(by: plan(item), at: time(20)) { step in
+            guard step == .log, !self.isThere("_photocase/logs") else { return }
+            #expect(throws: Never.self) {
+                try self.write(line + "\n", to: "_photocase/logs/\(self.phone.id)/2026-12-24.jsonl")
+            }
+        }
+
+        #expect(report.left.map(\.photo) == ["a.png"])
+        #expect(try library.loggedChanges().contains { $0.device == phone && $0.moves.count == 1 })
+        try setLocked("a.png", false)
+        try library.bringUpToDate()
+        #expect(try library.record(of: "a.png")?.values == RecordValues(title: isOfThisRun ? "" : "夜景"))
+    }
+
+    /// An earlier run states the record that the photo had then. Another program has changed it since and left its time as it
+    /// was. The app applies the next run to it, which then leaves the photo.
+    @Test func keepsWhatIsNewerThanAnEarlierRunUnderTheSameTime() async throws {
+        try photo("a.png")
+        var library = try Library.open(folder, as: mac)
+        try library.change(["a.png"], at: time(0)) { $1.title = "海邊" }
+        try await library.organize(by: plan(["path": "a.png", "folder": "旅行"]), at: time(10))
+        try write(text("旅行/_photocase.json", in: folder).replacing("海邊", with: "夜景"), to: "旅行/_photocase.json")
+        try setLocked("旅行/a.png", true)
+
+        let report = try await library.organize(
+            by: plan(["path": "旅行/a.png", "folder": "京都", "rating": 5]), at: time(20)
+        ) { step in
+            guard step == .makeFolder("京都") else { return }
+            #expect(throws: Never.self) {
+                var app = try Library.open(self.folder, as: self.mac)
+                try app.bringUpToDate()
+                #expect(try app.record(of: "旅行/a.png")?.values.rating == 5)
+            }
+        }
+
+        #expect(report.left.map(\.photo) == ["旅行/a.png"])
+        try setLocked("旅行/a.png", false)
+        try library.bringUpToDate()
+        #expect(try library.record(of: "旅行/a.png")?.values == RecordValues(title: "夜景"))
+    }
+
     /// Two photos were moved in Finder, one of them to another folder. The update writes the old folder first for the other
     /// one, and only later takes out the record that has gone. Another program changes this one just before.
     @Test func takesOutNoRecordThatChangesDuringAnUpdate() throws {
