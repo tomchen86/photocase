@@ -146,7 +146,7 @@ The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the 
 
 ### Requirement: SELECTION-8.1 The files are handed over together
 
-WHEN a person copies or shares the selected photos or the open one, or chooses that or `用其他 App 打開` in a menu (BROWSE-20.3), the app SHALL hand the system the files of these photos, together and in the order of the grid, as soon as each of them is on the device, SHALL download those that are not, with the text `正在下載` and how many of how many are there, SHALL leave out those that it cannot give, and say how many these are and why, until the selection or the place changes or something else is handed over, and SHALL hand over nothing where it can give none; and SHALL give up what is under way when the person copies or shares anew, goes to another place or library, or goes on from or closes the open photo that it is for.
+WHEN a person copies or shares the selected photos or the open one, or chooses that or `用其他 App 打開` in a menu (BROWSE-20.3), the app SHALL hand the system the files of these photos, together and in the order of the grid, as soon as each of them is on the device, SHALL download those that are not, with the text `正在下載` and how many of how many are there, SHALL leave out those that it cannot give, and say how many these are and why, until the selection or the place changes or something else is handed over, SHALL hand over nothing where it can give none, and SHALL, where they are more than 200 on an iPhone or an iPad, whose system fails with more, hand over and download none, and say `一次最多 200 張` as long; and SHALL give up what is under way when the person copies or shares anew, goes to another place or library, or goes on from or closes the open photo that it is for.
 
 | Why a photo is left out | The text has |
 |---|---|
@@ -171,6 +171,13 @@ WHEN a person copies or shares the selected photos or the open one, or chooses t
 
 - **WHEN** another program has deleted `b` since the last refresh, `a` and `b` are selected, and they are shared
 - **THEN** the app hands over `a`, and says 1 and `找不到`, and where only `b` is selected, it hands over nothing
+
+#### Scenario: too many
+
+- **WHEN** 201 photos are selected, one of them is not downloaded, and they are copied or shared
+- **THEN** on an iPhone and an iPad the app says `一次最多 200 張`, downloads and hands over nothing, and keeps them selected
+- **AND** once one is taken out, it says that no more, and hands over the 200
+- **AND** on a Mac it hands over all 201
 
 ### Requirement: SELECTION-9.1 Photos are dragged out as copies
 

@@ -33,6 +33,8 @@ With `small`. A screenshot of each:
 | iPad, Mac | type `海邊` in the search field, press ⌘A, ⌘C, and then Delete | the word is marked, copied, and gone, and no photo is selected |
 | iPad | put the app beside Files, select three photos, one of them a video, and drag one of them into a folder of Files; then one into a new message of Mail | three files with their names and sizes, and the library has them still; one attachment |
 | iPhone, iPad | share three photos to Files (`儲存到檔案`), copy three, and paste them in Files | three files each time, the same bytes as in the library (`shasum`) |
+| iPhone, iPad | with `large`, copy 200 and paste them in Files, and share 200 there | 200 files each time, and the sharing is open after at most 5 seconds |
+| iPad | with `large`, mark all in a folder with more than 1,000 photos, and drag them into a folder of Files | a file for each photo |
 
 ## On a Mac, by a person
 

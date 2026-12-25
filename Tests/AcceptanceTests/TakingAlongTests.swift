@@ -184,6 +184,34 @@ import Testing
         }
     }
 
+    @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
+    func SELECTION_8_1_handsOverNoMoreThanTheSystemTakes(device: Surroundings.Device) async throws {
+        let names = (100...300).map(String.init)
+        let app = try await TestApp.withPhotos(names.joined(separator: " "), in: folder, on: device)
+        app.drive.setNotDownloaded(["/200.png"])
+        await app.refresh()
+        for command in [Command.copy, .share] {
+            app.model.perform(.selectAll)
+            app.model.perform(command)
+            if device == .mac {
+                #expect(try await app.handedOverWithDownloads() == names.joined(separator: " "))
+                #expect(app.model.notice == nil)
+            } else {
+                #expect(await app.handedOver() == nil)
+                #expect(app.model.notice?.text.contains("一次最多 200 張") == true)
+                #expect(app.model.activity == nil)
+                #expect(app.downloads.underWay == [])
+                #expect(app.model.selection.count == 201)
+
+                app.model.press("300.png", with: .command)
+                #expect(app.model.notice == nil)
+                app.model.perform(command)
+                #expect(try await app.handedOverWithDownloads() == names.dropLast().joined(separator: " "))
+            }
+            app.model.endHandover()
+        }
+    }
+
     /// - Parameter isHiding: Then nobody knows what the photo carries either.
     @Test(arguments: [true, false])
     func SELECTION_8_1_leavesOutAPhotoThatCannotBeRead(isHiding: Bool) async throws {
