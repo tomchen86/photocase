@@ -71,9 +71,9 @@ import Testing
     }
 
     /// Another program changed the photo at `乙`, whose record says that two files are like it. "Those that fit are then the
-    /// copies" (step 3), but not where one of them is in a folder whose tag file cannot be read. The photo is then the file at
-    /// the last place that the logs name (step 4).
-    @Test(arguments: [false, true]) func goesByTheLogsWhereAChangedPhotoCanBeInSuchAFolder(isUnknown: Bool) {
+    /// copies" (step 3), also where one of them is in a folder whose tag file cannot be read, and the other at the last place
+    /// that the logs name (step 4).
+    @Test(arguments: [false, true]) func isTheChangedPhotoAlsoWhereACopyIsInSuchAFolder(isUnknown: Bool) {
         let (old, new) = (FileStamp(size: 5, modified: 1_000), FileStamp(size: 6, modified: 2_000))
         let (place, start): (PhotoPath, PhotoPath) = ("乙/a.png", "甲/a.png")
         let time = Date(timeIntervalSince1970: 1_500)
@@ -91,8 +91,6 @@ import Testing
             ListedFile(place: place, stamp: new), ListedFile(place: start, stamp: old),
             ListedFile(place: "密/b.png", stamp: old, isUnknown: isUnknown),
         ]
-        #expect(
-            WhichFile(StatedPhotos(lines: [line], records: [(place, record)], files: files)).file[0]
-                == (isUnknown ? 1 : 0))
+        #expect(WhichFile(StatedPhotos(lines: [line], records: [(place, record)], files: files)).file[0] == 0)
     }
 }

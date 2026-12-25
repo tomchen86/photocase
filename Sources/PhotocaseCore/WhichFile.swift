@@ -108,9 +108,8 @@ struct WhichFile {
     /// 3. "Where a record of the photo that is not out of date states `copies`, the file at the place of this record, if
     /// another program has changed it since (RECORDS-23.4), it fits no other photo, and no more files of the library fit
     /// the photo than the record says. Those that fit are then the copies. In this step, times that are the same count the
-    /// first time too." None for a photo that can be in a folder whose tag file cannot be read.
+    /// first time too."
     private func step3(_ photo: Int, _ stating: inout [Look: [Int]]) -> Int? {
-        guard !canBeUnknown.contains(photo) else { return nil }
         for record in photos[photo].records where !isOutOfDate(record) {
             let stored = stated.records[record].stored
             guard let copies = stored.stated.copies, let modified = stored.modified, let file = freeFile(of: record),
