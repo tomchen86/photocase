@@ -16,7 +16,7 @@
         func makeCoordinator() -> GridController { GridController(model: model) }
         func makeUIView(context: Context) -> GridView { context.coordinator.view }
         func updateUIView(_ view: GridView, context: Context) {
-            view.stayClear(of: bars)
+            view.bars = bars
             context.coordinator.update(index, typeSize)
             view.showRefresh(model.isRefreshing)
         }
@@ -70,10 +70,20 @@
             }
         }
 
-        /// The system tells its scroll views only of its own bars, or of none.
-        func stayClear(of bars: EdgeInsets) {
+        /// What covers the grid. The system tells its scroll views only of its own bars, or of none.
+        var bars = EdgeInsets() {
+            didSet { stayClearOfBars() }
+        }
+
+        override func safeAreaInsetsDidChange() {
+            super.safeAreaInsetsDidChange()
+            stayClearOfBars()
+        }
+
+        private func stayClearOfBars() {
             let more = UIEdgeInsets(
-                top: bars.top - safeAreaInsets.top, left: 0, bottom: bars.bottom - safeAreaInsets.bottom, right: 0)
+                top: max(0, bars.top - safeAreaInsets.top), left: 0,
+                bottom: max(0, bars.bottom - safeAreaInsets.bottom), right: 0)
             guard more != contentInset else { return }
             let isAtTop = contentOffset.y <= 1 - adjustedContentInset.top
             contentInset = more

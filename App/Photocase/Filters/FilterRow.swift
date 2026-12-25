@@ -150,17 +150,17 @@ struct FilterButton: View {
     let model: AppModel
 
     var body: some View {
-        CommandButton(
-            model: model, command: .filter,
-            symbol: model.isFiltered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease"
-        )
-        #if os(iOS)
-            // The system fills a switch that is on, or a selected button, with the accent colour, as if something were set.
-            .toggleStyle(PlainToggle())
-            .tint(model.isFiltered ? .accentColor : nil)
-        #else
-            .foregroundStyle(model.isFiltered ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-        #endif
+        let symbol = model.isFiltered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease"
+        Group {
+            #if os(iOS)
+                // The system fills a switch that is on with the accent colour, as if something were set.
+                CommandButton(model: model, command: .filter, symbol: symbol, isSwitch: false)
+                    .tint(model.isFiltered ? .accentColor : nil)
+            #else
+                CommandButton(model: model, command: .filter, symbol: symbol)
+                    .foregroundStyle(model.isFiltered ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+            #endif
+        }
         .accessibilityValue(Text(verbatim: spoken))
     }
 
@@ -168,16 +168,4 @@ struct FilterButton: View {
         let row = model.filterBar == nil ? String(localized: "已收起") : String(localized: "已顯示")
         return [row, model.filterText].compactMap(\.self).joined(separator: "，")
     }
-
-    #if os(iOS)
-        private struct PlainToggle: ToggleStyle {
-            func makeBody(configuration: Configuration) -> some View {
-                Button {
-                    configuration.isOn.toggle()
-                } label: {
-                    configuration.label
-                }
-            }
-        }
-    #endif
 }

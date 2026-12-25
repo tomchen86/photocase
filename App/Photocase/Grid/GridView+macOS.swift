@@ -24,8 +24,7 @@
         }
 
         func updateNSView(_ scroller: NSScrollView, context: Context) {
-            let more = bars.top - (scroller.safeAreaInsets.top - scroller.additionalSafeAreaInsets.top)
-            if scroller.additionalSafeAreaInsets.top != more { scroller.additionalSafeAreaInsets.top = more }
+            (scroller as? GridScroller)?.bars = bars
             context.coordinator.update(index, typeSize)
         }
     }
@@ -40,7 +39,14 @@
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
+        var bars = EdgeInsets() {
+            didSet { if bars != oldValue { needsLayout = true } }
+        }
+
         override func layout() {
+            // The system's part is there only once the view is in the window.
+            let more = max(0, bars.top - (safeAreaInsets.top - additionalSafeAreaInsets.top))
+            if additionalSafeAreaInsets.top != more { additionalSafeAreaInsets.top = more }
             super.layout()
             controller.viewHasSize()
         }
