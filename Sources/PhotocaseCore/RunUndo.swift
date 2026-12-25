@@ -6,10 +6,15 @@ extension Library {
     mutating func undoMoves(
         of id: String, at time: Date, restricted: RestrictedPhotos, onStep: @escaping (OrganizingStep) -> Void
     ) throws -> UndoReport {
-        var now = try UpdatedLibrary(&self)
-        guard let run = now.logs.lines.first(where: { $0.id == id }) else { throw RecordsError.noLoggedChange(id: id) }
-        let check = CheckedUndo(of: run, now)
-        let items = try check.items.compactMap { try now.log($0.files, $0.values, as: $0.name, at: time) }
+        // An undo that is refused changes nothing at all, so the first look writes nothing.
+        var library = asDraft
+        var (run, now, check, items) = try library.checkedUndo(of: id, at: time)
+        try library.checkTags(items.compactMap(\.entry), items.flatMap(\.moves), now.logs, restricted)
+        if library.draft?.hasChanges == true {
+            (run, now, check, items) = try checkedUndo(of: id, at: time)
+        } else {
+            (rules, tagList) = (library.rules, library.tagList)
+        }
         let line = try logUndo(
             of: run, now.logs, items.compactMap(\.entry), moves: items.flatMap(\.moves), at: time,
             restricted: restricted, onStep: onStep)
@@ -22,7 +27,9 @@ extension Library {
             // at neither of its two places" (Purpose of `docs/specs/organize/spec.md`).
             now.missing.isAny(in: folder, but: moved)
                 || run.moves.contains { move in
-                    guard move.to.folder == folder || move.to.folder.hasPrefix(folder + "/") else { return false }
+                    guard (FileName.key(move.to.folder) + "/").hasPrefix(FileName.key(folder) + "/") else {
+                        return false
+                    }
                     let oldFolder = now.names.folder(move.from.folder) ?? move.from.folder
                     return ![move.to, PhotoPath(folder: oldFolder, filename: move.from.filename)].contains { place in
                         FileStamp(of: self.folder.appendingPathComponent(place.path)).map(move.isFit) ?? false
@@ -32,6 +39,30 @@ extension Library {
         return UndoReport(undo: line, left: check.left + mover.left.map(\.item.name))
     }
 
+    /// Brings the library up to date, and finds what the undo of a run does.
+    private mutating func checkedUndo(of id: String, at time: Date) throws -> (
+        run: LoggedChange, now: UpdatedLibrary, check: CheckedUndo, items: [LoggedItem]
+    ) {
+        var now = try UpdatedLibrary(&self)
+        guard let run = now.logs.lines.first(where: { $0.id == id }) else { throw RecordsError.noLoggedChange(id: id) }
+        let check = CheckedUndo(of: run, now)
+        return (run, now, check, try check.items.compactMap { try now.log($0.files, $0.values, as: $0.name, at: time) })
+    }
+
+    /// Throws where an undo would take a restricted tag off a photo and nobody has asked for that.
+    private func checkTags(
+        _ entries: [LoggedRecord], _ moves: [LoggedMove], _ logs: DeviceLogs, _ restricted: RestrictedPhotos
+    ) throws {
+        guard restricted == .placesOnly else { return }
+        // Also those that the settings get only once the library is brought up to date.
+        let tags = TagSet(try Settings(in: self).rules.restrictedTags(after: logs))
+        let opened = entries.filter { entry in
+            let kept = TagSet(entry.after.tags)
+            return entry.before.tags.contains { tags.covers($0) && !kept.contains($0) }
+        }.map { entry in moves.first { $0.to == entry.photo }?.from ?? entry.photo }
+        guard opened.isEmpty else { throw OpeningUndoError(photos: opened) }
+    }
+
     /// Logs an undo, and restricts what it gives back before a tag file has it (LIBRARY-25.1, LIBRARY-26.1). Returns nil
     /// where there is nothing to log.
     mutating func logUndo(
@@ -39,14 +70,7 @@ extension Library {
         tagChanges: [LoggedTagChange] = [], at time: Date, restricted: RestrictedPhotos,
         onStep: (OrganizingStep) -> Void
     ) throws -> LoggedChange? {
-        if restricted == .placesOnly {
-            let tags = restrictedTags(in: try Settings(in: self), logs)
-            let opened = entries.filter { entry in
-                let kept = TagSet(entry.after.tags)
-                return entry.before.tags.contains { tags.covers($0) && !kept.contains($0) }
-            }.map { entry in moves.first { $0.to == entry.photo }?.from ?? entry.photo }
-            guard opened.isEmpty else { throw OpeningUndoError(photos: opened) }
-        }
+        try checkTags(entries, moves, logs, restricted)
         let restrictions = try restrictedTags(givenBackBy: entries, since: undone, logs, at: time)
         let line = try line(
             entries, moves: moves, tagChanges: tagChanges, restrictions: restrictions, undoing: undone.id, at: time)
@@ -95,6 +119,8 @@ struct CheckedUndo {
     /// values that its record got.
     private var movedBack: Set<[String]> = []
     private var givenBack: [Int: [LoggedRecord]] = [:]
+    /// What a photo has got where an undo of the run was taken back, or undone.
+    private var givenAgain: [Int: [LoggedRecord]] = [:]
 
     init(of run: LoggedChange, _ now: UpdatedLibrary) {
         (self.now, self.run) = (now, run)
@@ -106,6 +132,11 @@ struct CheckedUndo {
             let takenBack = numbers(undoing: lines[undo].id)
             let moves = Set(takenBack.flatMap { lines[$0].moves.map { Self.key($0.from, $0.to) } })
             movedBack.formUnion(lines[undo].moves.map { Self.key($0.to, $0.from) }.filter { !moves.contains($0) })
+            for line in takenBack {
+                for (entry, photo) in zip(lines[line].records, stated.photos(ofEntriesIn: line)) {
+                    givenAgain[photo, default: []].append(entry)
+                }
+            }
             let photos = Set(takenBack.flatMap(stated.photos(ofEntriesIn:)))
             for (entry, photo) in zip(lines[undo].records, stated.photos(ofEntriesIn: undo))
             where !photos.contains(photo) {
@@ -127,13 +158,19 @@ struct CheckedUndo {
     /// Checks an item that the run did not move (RECORDS-21.1).
     private mutating func check(_ entry: LoggedRecord, of photo: Int) {
         if now.records.place(of: photo) == entry.photo, now.stamp(of: entry.photo).size == entry.size,
-            isAsGiven(entry, recordAt: entry.photo)
+            hasValues(of: entry, photo, recordAt: entry.photo)
         {
             let file = PlannedFile(from: entry.photo, to: entry.photo)
             items.append(Item(name: entry.photo, files: [file], values: entry.before))
         } else if givenBack[photo] == nil {
             left.append(entry.photo)
         }
+    }
+
+    /// Whether a record is as the run gave it, or as it was given that again.
+    private func hasValues(of entry: LoggedRecord, _ photo: Int?, recordAt place: PhotoPath) -> Bool {
+        let again = photo.flatMap { givenAgain[$0] } ?? []
+        return ([entry] + again.filter { $0.after == entry.after }).contains { isAsGiven($0, recordAt: place) }
     }
 
     private func isAsGiven(_ entry: LoggedRecord, recordAt place: PhotoPath) -> Bool {
@@ -150,7 +187,8 @@ struct CheckedUndo {
             if !moves.allSatisfy({ movedBack.contains(Self.key($0.from, $0.to)) }) { left.append(main.to) }
             return
         }
-        let hasGivenValues = entry.map { isAsGiven($0, recordAt: place.path) } ?? false
+        let photo = photos.moves[item[0]]
+        let hasGivenValues = entry.map { hasValues(of: $0, photo, recordAt: place.path) } ?? false
         let files = zip(moves, places).compactMap { move, place in place.map { (move, $0.path, isMoved: $0.isMoved) } }
         guard files.contains(where: \.isMoved) else {
             // The run never came to it, or an undo has put it back already.
@@ -161,9 +199,7 @@ struct CheckedUndo {
             }
             return
         }
-        let hasOtherValues = photos.moves[item[0]].flatMap { givenBack[$0] }?.contains {
-            isAsGiven($0, recordAt: place.path)
-        }
+        let hasOtherValues = photo.flatMap { givenBack[$0] }?.contains { isAsGiven($0, recordAt: place.path) }
         let own = Set(files.filter(\.isMoved).map(\.1))
         guard entry == nil || hasGivenValues || hasOtherValues == true, let folder = oldFolder(of: main),
             files.allSatisfy({ !$0.isMoved || canGoBack($0.0, to: folder, own) })

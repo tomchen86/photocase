@@ -122,7 +122,7 @@ struct DeviceLogs {
 extension [LoggedChange] {
     /// The lines of all logs, by their numbers in the order of the devices, the days, and the lines, as their changes come
     /// one after another: in the order of RECORDS-35.1, but an undo that this puts before the change that it undoes comes
-    /// right after that change.
+    /// right after that change, as does an undo of that undo which would then come before it.
     var inOrderOfChanges: [Int] {
         let byTime = indices.sorted { self[$0].time < self[$1].time }
         var places: [String: Int] = [:]
@@ -130,9 +130,14 @@ extension [LoggedChange] {
         /// The undos that come right after a change, by their places in `byTime`.
         var following: [Int: [Int]] = [:]
         var isMoved = [Bool](repeating: false, count: count)
-        for (place, line) in byTime.enumerated() {
-            guard let undone = self[line].undoes.flatMap({ places[$0] }), undone > place else { continue }
-            following[undone, default: []].append(place)
+        func undone(by place: Int) -> Int? { self[byTime[place]].undoes.flatMap { places[$0] } }
+        for place in byTime.indices {
+            guard let first = undone(by: place) else { continue }
+            var (next, chain): (Int?, Set<Int>) = (first, [])
+            // Another program can have written lines that undo each other.
+            while let undo = next, undo <= place, chain.insert(undo).inserted { next = undone(by: undo) }
+            guard let next, next > place else { continue }
+            following[first, default: []].append(place)
             isMoved[place] = true
         }
         guard !following.isEmpty else { return byTime }
