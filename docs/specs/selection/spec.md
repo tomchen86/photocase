@@ -174,7 +174,7 @@ WHEN a person copies or shares the selected photos or the open one, or chooses t
 
 ### Requirement: SELECTION-9.1 Photos are dragged out as copies
 
-WHEN a person drags a photo out of the grid, the app SHALL drag all that are selected where that photo is one of them, in the order of the grid, and else that photo alone, with the selection as it was, SHALL give the app on which they are dropped the file of each, from the moment of the drop on and as SELECTION-8.1 says, and SHALL allow it nothing but to copy, whatever it asks for.
+WHEN a person drags a photo out of the grid, the app SHALL drag all that are selected where that photo is one of them, in the order of the grid, and else that photo alone, with the selection as it was, SHALL give the app on which they are dropped the file of each, looked for and downloaded only from the drop on, whatever the person does in the app meanwhile, SHALL say of one that it cannot give what SELECTION-8.1 says, and SHALL allow the other app nothing but to copy, whatever it asks for.
 
 #### Scenario: one, and several
 

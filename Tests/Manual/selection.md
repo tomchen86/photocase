@@ -1,0 +1,44 @@
+# Manual checks: selection
+
+Steps for the requirements of `docs/specs/selection/spec.md` that are marked `(manual)`. An agent can do all of them but the last section, which a person does on a Mac in five minutes. What `Tests/Manual/browse.md` says under "Before" holds here too: the rights, the builds, the simulators, the throwaway project that plays the fingers, how a screen is recorded, and which recordings count. Use its library `large` with 30,000 photos, sorted by filename, at the third size, after the first refresh has ended. Points are those of the screen.
+
+## SELECTION-11.1 What the pointer and the fingers do
+
+On the iPhone and on the iPad. Record, and choose `選取`:
+
+| Do | See |
+|---|---|
+| Put a finger on the second photo of a row, move it by 150 points to the side, then down by two rows, and back to the first photo, slowly; lift it | from about 10 points on, all photos from the first one to the finger are marked, in the order of the grid, and fewer on the way back; the grid does not move; in every frame the last marked photo is the one under the finger, or was at most 0.1 seconds before |
+| Put a finger on a photo that is marked, and move it to the side over three others | the four are not marked any more |
+| Put a finger on a photo, and move it up by 300 points | the grid scrolls, and nothing is marked by it, also when the finger then moves to the side |
+| Move a finger to the side, then to 20 points above the lower edge of the grid, rest there for 3 seconds, move it to the middle, rest for a second, and do the same at the upper edge | the grid scrolls by itself while the finger is at the edge, faster at 5 points than at 40, stands still when it is in the middle, and every photo between the first one and the finger is marked, also those that passed; at the end of the grid it stops |
+| Pinch from the third size to the first and back | the size changes as without `選取`, and the marks and the number stay |
+| Go into a folder first, choose `選取`, mark two photos, and swipe from the left edge of the screen | the place before, without a mark, and with the button `選取` |
+| Mark three photos, press one of them for 0.7 seconds, and lift the finger; press it again for 0.7 seconds, and move on by 100 points | the menu of BROWSE-20.3 for several photos; then the three hang on the finger |
+| On the iPad, press ⌘A, ⇧⌘A, and ⌘A on the keyboard | all marks, and the number of 30,000, are there at most 0.1 seconds after the key |
+
+While all 30,000 are marked, scroll for 10 seconds, and move a finger to the side over ten photos: no frame stays for longer than 0.1 seconds while something moves.
+
+## SELECTION-12.1 Selecting for everybody
+
+With `small`. A screenshot of each:
+
+| On | Do | See |
+|---|---|---|
+| iPhone, iPad, Mac | select two photos, and take the colour out of the screenshot (`sips -M` with a grey profile, or any other way) | a tick on each of the two, which a white, a black, and a many-coloured photo do not hide |
+| iPhone, iPad, Mac | read the elements of the screen | the two are selected (`isSelected` in the UI test), the others are not, and each selected and unselected photo has an action that takes it out or selects it, or is pressed for that |
+| iPhone, iPad | choose `選取` | above the grid `完成` in the place of `選取`, below it `分享…`, the number, and `拷貝`, the two buttons grey while nothing is selected, and no button of a place under them |
+| iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | the number and the texts grow, and none is cut off |
+| iPad | hold ⌘ on the keyboard | the names and keys of SELECTION-7.1 |
+| iPad, Mac | type `海邊` in the search field, press ⌘A, ⌘C, and then Delete | the word is marked, copied, and gone, and no photo is selected |
+| iPad | put the app beside Files, select three photos, one of them a video, and drag one of them into a folder of Files; then one into a new message of Mail | three files with their names and sizes, and the library has them still; one attachment |
+| iPhone, iPad | share three photos to Files (`儲存到檔案`), copy three, and paste them in Files | three files each time, the same bytes as in the library (`shasum`) |
+
+## On a Mac, by a person
+
+With `small`, whose folder is open in the Finder too, and an empty folder beside it on the same disk:
+
+1. Press between two photos, and draw a frame over six of them and back over four: four are marked. Hold the pointer at the lower edge of the grid: it scrolls, and what passes is marked. Let go, and press one of them without a key: that one alone is marked.
+2. Mark three with ⌘, and drag one of them into the empty folder; then drag them there again with ⌘ held, which moves files between folders of the Finder. Three files arrive the first time. The second time the Finder copies too, or refuses. The library has all three each time.
+3. Drag the three into a new message in Mail, and one into the address bar of a browser: three attachments, and the photo.
+4. Turn VoiceOver on (⌘F5), go to a photo, and open its actions (⌃⌥⌘Space): it can be selected beside the others, and VoiceOver says of it that it is selected.

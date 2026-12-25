@@ -53,6 +53,7 @@ extension AppModel {
     // MARK: Taking along
 
     /// Does what a line of the menu on a photo says, but for `showInFinder`, which the view does with its files.
+    /// `finishWork` waits until `handover` is there, but not for a download.
     public func choose(_ action: FileMenuItem.Action, on photo: PhotoPath) {}
 
     /// The view has given the files of `handover` to the system, or the system's sharing was closed.

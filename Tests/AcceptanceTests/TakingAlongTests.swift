@@ -235,6 +235,11 @@ import Testing
 
         async let dropped = app.drop(dragged)
         try #require(try await app.wait { app.downloads.underWay == ["a.png"] }, "nothing is downloaded")
+        // It goes on while the person does something else.
+        app.model.show(.unfiled)
+        app.model.press("b.png")
+        #expect(app.viewed == "b.png")
+        app.model.perform(.back)
         if arrives { app.downloads.arrive() } else { app.downloads.fail() }
 
         #expect(await dropped == (arrives ? "a" : ""))
