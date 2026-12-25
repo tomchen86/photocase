@@ -435,12 +435,12 @@ import Testing
         let changed = ["京都/_photocase.json", "大阪/_photocase.json", folder.logFile(macBook)]
         let state = folder.state
 
-        try await without(Set(changed)) {
+        try await without(Set(changed)) { () async throws in
             #expect(try await library.list(.path(moved), previews: false, cache: cache.url) == items)
             #expect(try await library.dryRun(of: back) == preview)
         }
         for file in changed {
-            try await without([file]) {
+            try await without([file]) { () async throws in
                 #expect(
                     try await reports(file) { try await library.organize(by: back, at: at("10:30")) },
                     "a run without \(file)")
