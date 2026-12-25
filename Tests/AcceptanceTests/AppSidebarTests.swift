@@ -15,7 +15,7 @@ import Testing
 
     // MARK: - The sidebar
 
-    @Test func BROWSE_7_1_listsTheLibraryThePinsAndTheFolders() async throws {
+    @Test func BROWSE_7_2_listsTheLibraryThePinsAndTheFolders() async throws {
         for path in ["a.png", "2025/b.png", "2026/c.png", "2026/夏/d.png", "旅行/e.png"] {
             try folder.image(path)
         }
@@ -38,7 +38,22 @@ import Testing
         #expect(app.model.sidebar.flatMap(\.rows).allSatisfy { !$0.symbol.isEmpty && !$0.help.isEmpty })
     }
 
-    @Test func BROWSE_7_1_leavesOutWhatHasNothing() async throws {
+    @Test func BROWSE_7_2_saysThatTheLibraryIsBeingRead() async throws {
+        let app = try TestApp(.iPhone)
+        try folder.image("a.png")
+        try folder.makeLibrary()
+
+        try await app.hold(endOfTheRefresh) { app.model.choose(folder.url) }
+
+        #expect(app.model.sidebar.isEmpty)
+        #expect(app.model.sidebarText?.contains("正在讀取") == true)
+        #expect(app.model.sidebarText?.contains("旅遊") == true)
+        await app.letGo()
+        #expect(app.lines(.library).first == "全部照片 1")
+        #expect(app.model.sidebarText == nil)
+    }
+
+    @Test func BROWSE_7_2_leavesOutWhatHasNothing() async throws {
         try folder.image("旅行/e.png")
         try folder.makeLibrary(photos: ["旅行/e.png": ["海邊"]])
 
@@ -48,7 +63,7 @@ import Testing
         #expect(app.lines(.library) == ["全部照片 1", "所有標籤"])
     }
 
-    @Test func BROWSE_7_1_sortsFoldersAsTheFinderDoes() async throws {
+    @Test func BROWSE_7_2_sortsFoldersAsTheFinderDoes() async throws {
         for path in ["10 月", "9 月", "b", "A", "旅行/2", "旅行/10", "旅行/夏"] {
             try folder.image(path + "/a.png")
         }
@@ -60,7 +75,7 @@ import Testing
             app.lines(.folders) == ["10 月 1", "9 月 1", "旅行 3", "  10 1", "  2 1", "  夏 1", "A 1", "b 1"])
     }
 
-    @Test func BROWSE_7_1_showsTheIconAndTheColourOfACategory() async throws {
+    @Test func BROWSE_7_2_showsTheIconAndTheColourOfACategory() async throws {
         try folder.write("{}", to: settingsFile)
         try folder.write(
             #"{"categories": [{"name": "地點", "color": "red", "icon": "mappin.and.ellipse", "tags": ["京都"]}], "#
@@ -75,7 +90,7 @@ import Testing
         #expect(pins.map(\.color) == ["red", "red"])
     }
 
-    @Test func BROWSE_7_1_foldsASection() async throws {
+    @Test func BROWSE_7_2_foldsASection() async throws {
         try folder.image("旅行/a.png")
         try folder.makeLibrary()
         try await app.add(folder)

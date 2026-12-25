@@ -231,7 +231,7 @@
                 while let next = top?.presentedViewController { top = next }
                 top?.present(sheet, animated: true)
             case .showInFolder: model.showInFolder(photo)
-            case .showInFinder: break
+            case .showInFinder, .open, .openElsewhere: break
             }
         }
     }

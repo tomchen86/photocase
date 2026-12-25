@@ -84,7 +84,7 @@ import Testing
 
     // MARK: - Thumbnails
 
-    @Test func BROWSE_18_1_showsEachKindOfPhoto() async throws {
+    @Test func BROWSE_18_2_showsEachKindOfPhoto() async throws {
         try folder.image("a.png")
         try folder.image("b.gif", frames: 3)
         try folder.image("c.png", frames: 3)
@@ -96,6 +96,7 @@ import Testing
         try library.set("a.png", at: at("08:30")) { $0.title = "清水寺" }
         app.drive.setNotDownloaded(["e.gif", "f.mov"])
         try await app.add(folder)
+        app.model.see(["a.png", "b.gif", "c.png", "d.mov", "e.gif", "f.mov"])
 
         let rows: [(photo: PhotoPath, hasThumbnail: Bool, badge: Cell.Badge?, moves: Bool, name: String)] = [
             ("a.png", true, nil, false, "清水寺"),
@@ -122,16 +123,25 @@ import Testing
         #expect(app.model.cell(of: "b.gif")?.badge == .animated("GIF"))
         app.model.reducesMotion = false
         #expect(app.model.cell(of: "b.gif")?.moving != nil)
+        app.model.savesPower = true
+        #expect(app.model.cell(of: "b.gif")?.moving == nil)
+        app.model.savesPower = false
+        for size in 0...4 {
+            app.setSize(size)
+            app.model.see(["b.gif"])
+            #expect((app.model.cell(of: "b.gif")?.moving != nil) == (size > 1), "at size \(size)")
+        }
 
         app.model.perform(.square)
         #expect(rows.allSatisfy { app.model.cell(of: $0.photo)?.isSquare == false })
     }
 
     /// It was read while it was there, so the list knows all of it, and playing it would download it.
-    @Test func BROWSE_18_1_playsNoImageThatIsNotDownloadedAnyMore() async throws {
+    @Test func BROWSE_18_2_playsNoImageThatIsNotDownloadedAnyMore() async throws {
         try folder.image("b.gif", frames: 3)
         try folder.makeLibrary()
         try await app.add(folder)
+        app.model.see(["b.gif"])
         #expect(app.model.cell(of: "b.gif")?.moving != nil)
         app.drive.setNotDownloaded(["b.gif"])
 
@@ -139,6 +149,26 @@ import Testing
 
         #expect(app.model.cell(of: "b.gif")?.moving == nil)
         #expect(app.model.cell(of: "b.gif")?.badge == .animated("GIF"))
+    }
+
+    @Test func BROWSE_18_2_playsOnlyTheSixNearestTheMiddle() async throws {
+        let photos = (0..<20).map { PhotoPath(String(format: "p%02d.gif", $0)) }
+        for photo in photos { try folder.image(photo.path, frames: 2) }
+        try folder.image("still.png")
+        try folder.makeLibrary()
+        app.drive.setNotDownloaded(["p02.gif"])
+        try await app.add(folder)
+        func moving() -> [PhotoPath] { photos.filter { app.model.cell(of: $0)?.moving != nil } }
+        #expect(moving() == [])
+        let drawn = DrawnCell(app.model, "p00.gif")
+
+        app.model.see(["still.png"] + photos[..<10])
+        #expect(moving() == [0, 1, 3, 4, 5, 6].map { photos[$0] })
+        #expect(try await app.wait { drawn.cell?.moving != nil })
+
+        app.model.see(Array(photos[10...]))
+        #expect(moving() == Array(photos[10..<16]))
+        #expect(try await app.wait { drawn.cell?.moving == nil })
     }
 
     // MARK: - The selected photo
@@ -202,7 +232,7 @@ import Testing
     // MARK: - Menus
 
     @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
-    func BROWSE_20_1_offersWhatCanBeDoneWithAPhoto(device: Surroundings.Device) async throws {
+    func BROWSE_20_2_offersWhatCanBeDoneWithAPhoto(device: Surroundings.Device) async throws {
         let app = try TestApp(device)
         try folder.image("旅行/a.png")
         try folder.makeLibrary()
@@ -211,9 +241,11 @@ import Testing
         let file = folder.url.appendingPathComponent("旅行/a.png").standardizedFileURL.path
 
         let menu = app.model.menu(on: PhotoPath("旅行/a.png"))
-        let titles = ["拷貝", "分享…"] + (isMac ? ["在 Finder 中顯示"] : [])
+        let titles = ["打開", "拷貝", "分享…", "用其他 App 打開"] + (isMac ? ["在 Finder 中顯示"] : [])
         #expect(menu.map(\.title) == titles + ["在資料夾中顯示"])
-        #expect(menu.map(\.action) == [.copy, .share] + (isMac ? [.showInFinder] : []) + [.showInFolder])
+        #expect(
+            menu.map(\.action)
+                == [.open, .copy, .share, .openElsewhere] + (isMac ? [.showInFinder] : []) + [.showInFolder])
         #expect(menu.allSatisfy { $0.file.standardizedFileURL.path == file })
         #expect(app.model.menu(on: Place.folder("旅行")).map(\.title) == (isMac ? ["在 Finder 中顯示"] : []))
         #expect(app.model.menu(on: Place.allPhotos).isEmpty)
@@ -222,7 +254,7 @@ import Testing
         #expect(app.model.menu(on: PhotoPath("旅行/a.png")).map(\.title) == titles)
     }
 
-    @Test func BROWSE_20_1_showsAPhotoInItsFolder() async throws {
+    @Test func BROWSE_20_2_showsAPhotoInItsFolder() async throws {
         let app = try TestApp(.mac)
         try folder.image("旅行/a.png")
         try folder.image("旅行/b.png")

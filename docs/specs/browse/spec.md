@@ -215,9 +215,9 @@ IF a folder on a network share, a library's or one that a person chose, lists no
 - **WHEN** an empty folder that is on no network share is chosen, and the person agrees
 - **THEN** the app says that there are no photos yet
 
-### Requirement: BROWSE-7.1 What the sidebar lists
+### Requirement: BROWSE-7.2 What the sidebar lists
 
-The app SHALL list in the sidebar the sections and lines below, in this order, each line but All Tags with its number of photos, which for a folder counts those of the folders inside it, SHALL leave out a section without lines, and Unfiled and Untagged while they have no photos, and SHALL let a person fold each section.
+WHILE nothing of the open library can be shown yet, the app SHALL say in the sidebar that it is being read (`正在讀取`), with its name, and otherwise SHALL list there the sections and lines below, in this order, each line but All Tags with its number of photos, which for a folder counts those of the folders inside it, SHALL leave out a section without lines, and Unfiled and Untagged while they have no photos, and SHALL let a person fold each section.
 
 | Section | Lines |
 |---|---|
@@ -235,6 +235,11 @@ The app SHALL list in the sidebar the sections and lines below, in this order, e
 | `旅遊` | `全部照片` 5, `未歸檔` 1, `未標籤` 2, `所有標籤` |
 | `釘選` | `地點` 2, `原神` beside `作品` 1, `原神` beside `角色` 0 |
 | `資料夾` | `2026` 2 with `夏` 1 in it, `2025` 1, `旅行` 1 |
+
+#### Scenario: a library that is being read
+
+- **WHEN** `旅遊` is added on an iPhone, and the drive holds its first refresh
+- **THEN** the sidebar has no section, and a text with `正在讀取` and `旅遊`, which is gone once the photos are there
 
 #### Scenario: nothing to organize
 
@@ -426,14 +431,14 @@ WHILE the photos are sorted by date taken, the app SHALL divide them into sectio
 
 - **AND** sorted by filename, the grid is one section without a label
 
-### Requirement: BROWSE-18.1 What a thumbnail shows
+### Requirement: BROWSE-18.2 What a thumbnail shows
 
-The app SHALL show each photo as its thumbnail, cut to a square or whole, as chosen, SHALL mark a video, and an animated image with `GIF` or, of another format, `動圖`, SHALL play an animated image in the grid unless it is not downloaded or the system asks for less motion, SHALL show a symbol where there is no thumbnail, and SHALL call the photo by its title, or by its filename where it has none.
+The app SHALL show each photo as its thumbnail, cut to a square or whole, as chosen, SHALL mark a video, and an animated image with `GIF` or, of another format, `動圖`, SHALL play in the grid, of the animated images on the screen that are downloaded, the six nearest its middle, but none at the two smallest sizes, in Low Power Mode, or while the system asks for less motion, SHALL show a symbol where there is no thumbnail, and SHALL call the photo by its title, or by its filename where it has none.
 
 #### Scenario: photos of each kind
 
 - **WHEN** a library holds `a.png` with the title `清水寺`, the animated `b.gif` and `c.png`, the video `d.mov`, and `e.gif` and `f.mov`, which are not downloaded
-- **THEN** each is shown as its row says
+- **THEN** each is shown as its row says while all six are on the screen
 
 | Photo | Thumbnail | Mark | Plays | Name |
 |---|---|---|---|---|
@@ -444,8 +449,13 @@ The app SHALL show each photo as its thumbnail, cut to a square or whole, as cho
 | `e.gif` | a symbol | `GIF` | no | `e.gif` |
 | `f.mov` | a symbol | video | | `f.mov` |
 
-- **AND** no animated image plays while the system asks for less motion, nor does `b.gif` once it is not downloaded any more
+- **AND** no animated image plays while the system asks for less motion, in Low Power Mode, or at the first and the second size, nor does `b.gif` once it is not downloaded any more
 - **AND** all are square at first, and whole once `以正方形顯示縮圖` is switched off
+
+#### Scenario: many animated images
+
+- **WHEN** ten animated images are on the screen, of which the third from the middle is not downloaded, and then others are scrolled there
+- **THEN** the six nearest the middle that are downloaded play, and after that six of the others, and no more of the first ones
 
 ### Requirement: BROWSE-19.1 A photo is selected by a click and by the arrow keys
 
@@ -477,14 +487,14 @@ WHEN a person clicks a photo on a Mac, the app SHALL select it and no other, and
 - **WHEN** a photo is tapped on an iPad
 - **THEN** none is selected
 
-### Requirement: BROWSE-20.1 The menu on a photo and on a folder
+### Requirement: BROWSE-20.2 The menu on a photo and on a folder
 
-WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to copy and to share its file, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out the last where that folder itself is shown, and on a folder it SHALL offer on a Mac to show it in the Finder.
+WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out the last where that folder itself is shown, and on a folder it SHALL offer on a Mac to show it in the Finder.
 
 #### Scenario: the menus
 
 - **WHEN** the menu is opened on `旅行/a.png` in All Photos, and in `旅行`
-- **THEN** it has `拷貝`, `分享…`, `在 Finder 中顯示`, and `在資料夾中顯示`, each with the file `旅行/a.png`, and in `旅行` not the last
+- **THEN** it has `打開`, `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, and `在資料夾中顯示`, each with the file `旅行/a.png`, and in `旅行` not the last
 - **AND** an iPhone and an iPad do not have `在 Finder 中顯示`
 - **AND** the menu on the folder `旅行` has only `在 Finder 中顯示` on a Mac, and is empty on an iPhone
 
@@ -660,7 +670,7 @@ WHILE the app opens, refreshes, updates, or saves a library, it SHALL go on to d
 
 ### Requirement: BROWSE-28.2 Restricted photos are hidden by a switch
 
-WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number, section, and cover the photos that SEARCH-16.1 hides, with the restricted tags of the open library, SHALL, where it leaves one out since its record is not known (PHOTOLIST-6.2), say that there are photos that it does not show for now, and that they show once the switch is off, and SHALL list nowhere but in the settings, and name in no text about a problem, a restricted category or tag, what is inside one, a folder that has no shown photo, or a tag that the tag list lacks and no shown photo has. Where the app explains the switch (BROWSE-33.1), it SHALL say that a photo that has just arrived `可能會短暫出現`.
+WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number, section, and cover the photos that SEARCH-16.1 hides, with the restricted tags of the open library, SHALL, where it leaves one out since its record is not known (PHOTOLIST-6.2), say that there are photos that it does not show for now, and that they show once the switch is off, and SHALL list nowhere but in the settings, and name in no text about a problem, a restricted category or tag, what is inside one, a folder that has no shown photo, or a tag that the tag list lacks and no shown photo has. Where the app explains the switch (BROWSE-33.2), it SHALL say that a photo that has just arrived `可能會短暫出現`.
 
 #### Scenario: a library with restricted photos
 
@@ -835,9 +845,9 @@ IF a save fails, THEN the app SHALL say that it was not finished and why, until 
 - **WHEN** a save fails, `旅行/_photocase.json` cannot be read, and the refresh after the save succeeds
 - **THEN** the app still says that the save was not finished, and once the settings are closed, names `旅行/_photocase.json`
 
-### Requirement: BROWSE-33.1 Every command says what it does
+### Requirement: BROWSE-33.2 Every command says what it does
 
-The app SHALL have the commands below with these names and keys on every device with a keyboard, and SHALL tell for each of them, for the pointer that rests on its button and for assistive technology, what it does and its key.
+WHILE no photo is open, the app SHALL have the commands below with these names and keys on every device with a keyboard, and those of VIEWER-16.1 while one is, and SHALL tell for each of them, for the pointer that rests on its button and for assistive technology, what it does and its key.
 
 | Command | Key |
 |---|---|
@@ -893,15 +903,34 @@ WHEN the app is started again, it SHALL open a library that was chosen in the sy
 
 ### Requirement: BROWSE-37.1 (manual) Where the commands are
 
-The app SHALL have one window, SHALL begin on an iPhone with the photos and not with the sidebar, and SHALL have the commands of BROWSE-33.1 in the places below, and those of the sidebar and of the grid in the same places on a Mac, an iPhone, and an iPad.
+The app SHALL have one window, SHALL begin on an iPhone with the photos and not with the sidebar, and SHALL have the commands of BROWSE-33.2 in the places below, and those of the sidebar and of the grid in the same places on a Mac, an iPhone, and an iPad.
 
 | Place | Commands |
 |---|---|
 | above the sidebar, the menu `照片庫` | the libraries of the list, `加入照片庫…`, removing the open one from the list, and on an iPhone and an iPad `設定…` |
 | above the grid | `返回`, which on an iPhone and an iPad is the system's own button and is there only where there is a place to go back to, and the menu `排序` with what to sort by, the directions, `顯示子資料夾中的照片`, `以正方形顯示縮圖`, `隱藏私密照片`, `放大縮圖`, and `縮小縮圖` |
-| the menu bar of a Mac | every command of BROWSE-33.1, the libraries of the list, and removing the open one from the list |
+| the menu bar of a Mac | every command of BROWSE-33.2, the libraries of the list, and removing the open one from the list |
 
 #### Scenario: on each kind of device
 
 - **WHEN** each of these menus is opened on a Mac, an iPhone, and an iPad (`Tests/Manual/browse.md`)
 - **THEN** it has the commands of its row, and one that cannot be used now is grey
+
+### Requirement: BROWSE-39.1 (manual) The photos reach both edges
+
+WHILE an iPhone is held sideways, the app SHALL let the photos of the grid reach the left and the right edge of the screen, and SHALL keep titles, labels, and the lines above the photos clear of the camera and the corners.
+
+#### Scenario: held sideways
+
+- **WHEN** All Photos and a folder with folders in it are shown in the simulator of an iPhone with a camera in the screen, turned to each side (`Tests/Manual/browse.md`)
+- **THEN** no strip without photos is beside the grid at either edge, and no text is cut off
+
+### Requirement: BROWSE-40.1 The app switcher shows no photo of a library that restricts some
+
+WHILE the app is not in front on an iPhone or an iPad, and the open library restricts a tag, the app SHALL cover all of its window, whether or not restricted photos are hidden, so that the picture that the system keeps of it has no photo.
+
+#### Scenario: leaving the app
+
+- **WHEN** a library is open that restricts `分級|限制級`, the person goes to another app, and comes back
+- **THEN** the window is covered while the app is away, also where a photo is open, and not after that
+- **AND** it is never covered where the library restricts nothing, nor on a Mac

@@ -40,8 +40,17 @@ public final class AppModel {
     /// down stays until then.
     public private(set) var isRefreshing = false
 
+    /// The photo that is open, or nil while the grid is there.
+    public private(set) var viewer: Viewer?
+    /// What stands in the sidebar while it has no section.
+    public private(set) var sidebarText: String?
+    /// Whether the window shows nothing of the library, for the picture that the system keeps of it.
+    public private(set) var isCovered = false
+
     /// Whether the system asks for less motion.
     public var reducesMotion = false
+    /// Whether the device is in Low Power Mode.
+    public var savesPower = false
 
     // MARK: What it is made from
 
@@ -137,6 +146,7 @@ public final class AppModel {
         case .includeSubfolders:
             if case .folder = places.last { return shown != nil }
             return false
+        case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: return false
         }
     }
 
@@ -206,6 +216,7 @@ public final class AppModel {
         switch command {
         // The view opens the menu, or the system's picker.
         case .addLibrary, .libraryMenu, .sortMenu: break
+        case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: break
         case .settings: open?.openSettings()
         case .back:
             path.removeLast()
