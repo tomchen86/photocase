@@ -194,11 +194,11 @@ import Testing
             app.model.perform(.selectAll)
             app.model.perform(command)
             if device == .mac {
-                #expect(try await app.handedOverWithDownloads() == names.joined(separator: " "))
+                try #require(try await app.handedOverWithDownloads() == names.joined(separator: " "))
                 #expect(app.model.notice == nil)
             } else {
                 #expect(await app.handedOver() == nil)
-                #expect(app.model.notice?.text.contains("一次最多 200 張") == true)
+                try #require(app.model.notice?.text.contains("一次最多 200 張") == true)
                 #expect(app.model.activity == nil)
                 #expect(app.downloads.underWay == [])
                 #expect(app.model.selection.count == 201)
