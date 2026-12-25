@@ -79,10 +79,37 @@ extension HeldLibraryTests {
 
             #expect(try await app.wait { app.viewed == "c.png" })
             #expect(app.model.notice?.text.contains("隱藏私密照片") == true)
-            #expect(
-                !log.screens.flatMap(\.drawings).contains {
-                    if case .picture(let file) = $0.kind { file.lastPathComponent == "b.jpg" } else { false }
-                })
+            #expect(!isDrawn("b.jpg", in: log.screens))
+        }
+
+        /// It was drawn at once, since restricted photos were shown, and nobody knows yet that it is one.
+        @Test func VIEWER_5_1_drawsNoUnreadPhotoOnceTheSwitchIsOn() async throws {
+            try folder.image("a.png")
+            try folder.fixture("tagged.jpg", to: "b.jpg")
+            try folder.image("c.png")
+            try folder.makeLibrary(tags: ["海邊"], restricted: ["海邊"])
+            app.drive.setNotDownloaded(["b.jpg"])
+            try await open()
+            try app.view("b.jpg")
+            #expect(try await app.wait { app.downloads.underWay == ["b.jpg"] })
+            app.drive.hold(endOfTheRefresh)
+            app.downloads.arrive()
+            try #require(
+                try await app.wait { app.drive.isHolding && isDrawn("b.jpg", in: [Screen(app.model)]) })
+
+            app.model.perform(.hideRestricted)
+            let log = ScreenLog(app.model)
+
+            #expect(try await !app.wait(seconds: 0.5) { app.viewed != "b.jpg" })
+            await app.letGo()
+            #expect(try await app.wait { app.viewed == "c.png" })
+            #expect(!isDrawn("b.jpg", in: log.screens))
+        }
+
+        private func isDrawn(_ photo: String, in screens: [Screen]) -> Bool {
+            screens.flatMap(\.drawings).contains {
+                if case .picture(let file) = $0.kind { file.lastPathComponent == photo } else { false }
+            }
         }
     }
 }
