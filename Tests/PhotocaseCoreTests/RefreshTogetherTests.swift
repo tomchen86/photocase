@@ -347,6 +347,53 @@ import Testing
             photos == (listed == .privatePhoto ? ["旅行/a.jpg"] : listed == .publicPhoto ? [] : ["匯入/a.jpg", "旅行/a.jpg"]))
     }
 
+    enum Apart: CaseIterable { case video, videoOfAPublicPhoto, copy, anotherVideo }
+
+    /// A photo is at its new place, and its video at the old one, as where a run is cut off between the two. The video has no
+    /// record. It is not known only where its photo is private, and where it is this video, and not a copy of it.
+    @Test(arguments: Apart.allCases)
+    func doesNotKnowTheRecordOfAVideoThatIsApartFromItsPrivatePhoto(_ apart: Apart) async throws {
+        try library(restricting: apart == .videoOfAPublicPhoto ? [] : [Self.old])
+        try put("phone.mov", at: "a.mov")
+        var library = try Library.open(root, as: DeviceFolder.mac)
+        let plan = Data(#"{"items": [{"path": "a.jpg", "folder": "旅行"}]}"#.utf8)
+        let run = try await library.organize(by: plan, at: at(0), restricted: .everything)
+        #expect(run.run?.moves.map(\.to) == ["旅行/a.jpg", "旅行/a.mov"])
+        let (old, new) = (file("a.mov"), file("旅行/a.mov"))
+        try FileManager.default.copyItem(at: new, to: old)
+        if apart != .copy { try FileManager.default.removeItem(at: new) }
+        if apart == .anotherVideo { try (Data(contentsOf: old) + Data([0])).write(to: old) }
+
+        let items = try await refresh()
+
+        #expect(items["旅行/a.jpg"]?.record == .values(RecordValues(tags: [Self.old])))
+        #expect(items["a.mov"]?.record == (apart == .video ? .unreadable : ItemRecord.none))
+    }
+
+    /// The same while an undo goes on: the photo's new folder is listed before it comes and its old one after it has gone, so
+    /// only its video is listed.
+    @Test(arguments: [true, false])
+    func doesNotKnowTheRecordOfAVideoWhosePhotoMovesWhileTheFoldersAreListed(isPrivate: Bool) async throws {
+        try library(restricting: isPrivate ? [Self.old] : [])
+        try put("phone.mov", at: "a.mov")
+        var library = try Library.open(root, as: DeviceFolder.mac)
+        let plan = Data(#"{"items": [{"path": "a.jpg", "folder": "旅行"}]}"#.utf8)
+        let run = try await library.organize(by: plan, at: at(0), restricted: .everything)
+        let tags = ["", "旅行"].map { file(TagFile.path(in: $0)) }
+        let before = tags.map { (try? Data(contentsOf: $0)) ?? Data(#"{"records": []}"#.utf8) }
+        _ = try library.undo(try #require(run.run).id, at: at(1), onStep: nil)
+        // The undo has written its line, and moved nothing yet.
+        try FileManager.default.createDirectory(at: file("旅行"), withIntermediateDirectories: true)
+        for name in ["a.jpg", "a.mov"] { try FileManager.default.moveItem(at: file(name), to: file("旅行/\(name)")) }
+        for (tags, before) in zip(tags, before) { try before.write(to: tags) }
+        let (old, new) = (file("旅行/a.jpg"), file("a.jpg"))
+
+        let list = try await refreshed(whileListed: { try FileManager.default.moveItem(at: old, to: new) })
+
+        #expect(list.items.map(\.photo) == ["旅行/a.mov"])
+        #expect(list.items.first?.record == (isPrivate ? .unreadable : ItemRecord.none))
+    }
+
     /// Refreshes the library, and changes it when the library's folder is listed and those in it are not, and once more when
     /// the photos are read.
     private func refreshed(

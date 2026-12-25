@@ -119,7 +119,8 @@ extension Library {
     ) -> StoredPhotoList {
         let restricted = Self.restrictedFiles(of: items, records)
         return StoredPhotoList(
-            items: items, files: files, records: records, after: last, and: own, isUnlisted: folders.isUnlisted
+            items: items, files: files, records: records, after: last, and: own, isUnlisted: folders.isUnlisted,
+            apart: records.filesLeftApart(in: files, of: folder)
         ) {
             records[$0] == nil && hasSidecarToRead($0, files, in: folders) || wasMoved($0, files, restricted)
         }
@@ -333,7 +334,8 @@ extension StoredPhotoList {
     /// whether it can turn out to have another (PHOTOLIST-6.3).
     init(
         items: [MainFile], files: KnownFiles, records: RecordsNow, after last: StoredPhotoList?,
-        and own: StoredPhotoList?, isUnlisted: @escaping (String) -> Bool, mayGetRecord: (PhotoPath) -> Bool
+        and own: StoredPhotoList?, isUnlisted: @escaping (String) -> Bool, apart: Set<PhotoPath> = [],
+        mayGetRecord: (PhotoPath) -> Bool
     ) {
         let known = KnownRecords(
             after: last, and: own, items: items, files: files, records: records, isUnlisted: isUnlisted)
@@ -345,7 +347,8 @@ extension StoredPhotoList {
                     tags == nil || known.filesWithout.contains(item.photo)
                     || item.files.contains { name in
                         let photo = PhotoPath(folder: path, filename: name)
-                        return records[photo]?.record.changed == nil && photo.isNamedAsPhoto && mayGetRecord(photo)
+                        return apart.contains(photo)
+                            || records[photo]?.record.changed == nil && photo.isNamedAsPhoto && mayGetRecord(photo)
                     }
                 return Item(item, records: records, isUnknown: isUnknown)
             }

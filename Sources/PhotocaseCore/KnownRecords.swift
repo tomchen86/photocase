@@ -1,3 +1,5 @@
+import Foundation
+
 /// The records of a library once it is up to date.
 struct RecordsNow {
     /// By folder, without the tag files that cannot be read.
@@ -37,6 +39,43 @@ struct RecordsNow {
             self[report.record]?.record.values.tags.contains(where: restricted.covers) == true
         }
         return Set(waiting.flatMap(\.couldTake))
+    }
+
+    /// The files of private items of which a run or an undo has moved only some, since it was cut off, or could not put one
+    /// back (PHOTOLIST-38.1). Without those that have a restricted tag themselves. The video of a Live Photo has no record, so
+    /// nothing else would hide it while it is apart from its photo.
+    func filesLeftApart(in files: KnownFiles, of library: URL) -> Set<PhotoPath> {
+        let restricted = TagSet(restricted)
+        func isPrivate(_ place: PhotoPath) -> Bool {
+            self[place]?.record.values.tags.contains(where: restricted.covers) == true
+        }
+        func isThere(_ place: PhotoPath, _ move: LoggedMove) -> Bool {
+            guard let file = files[place], let stamp = move.stamp else { return false }
+            return file.stamp.isSame(as: stamp)
+        }
+        // The folders are listed one after the other, so one that moves meanwhile can be at neither place.
+        func isMissed(_ move: LoggedMove) -> Bool {
+            guard files[move.from] == nil, files[move.to] == nil, let stamp = move.stamp else { return false }
+            return [move.from, move.to].contains {
+                FileStamp(of: library.appendingPathComponent($0.path))?.isSame(as: stamp) == true
+            }
+        }
+        var (result, next): (Set<PhotoPath>, Int) = ([], 0)
+        while next < moves.count {
+            let first = next
+            repeat { next += 1 } while next < moves.count && moves[next].isOfTheItem(of: moves[next - 1])
+            let photos = moves[first..<next].filter(\.from.isNamedAsPhoto)
+            // Somebody has copied one that is at both places.
+            let old = photos.filter { isThere($0.from, $0) && !isThere($0.to, $0) }.map(\.from)
+            let new = photos.filter { isThere($0.to, $0) && !isThere($0.from, $0) }.map(\.to)
+            guard !(old + new).isEmpty else { continue }
+            let missed = photos.filter(isMissed)
+            guard !old.isEmpty && !new.isEmpty || !missed.isEmpty,
+                (old + new + missed.flatMap { [$0.from, $0.to] }).contains(where: isPrivate)
+            else { continue }
+            result.formUnion((old + new).filter { !isPrivate($0) })
+        }
+        return result
     }
 }
 
