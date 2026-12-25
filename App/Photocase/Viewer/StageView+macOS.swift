@@ -89,6 +89,8 @@
         }
 
         func takeKeys() {}
+        /// `PlaceView` does it.
+        func hideGrid(_ isHidden: Bool) {}
 
         func makeLink(_ target: Stage, _ action: Selector) -> CADisplayLink {
             displayLink(target: target, selector: action)

@@ -120,6 +120,7 @@ struct PlaceView: View {
             } else {
                 PhotoGrid(model: model, index: index, behind: behind, inset: max(camera.leading, camera.trailing))
                     .ignoresSafeArea(edges: camera.edges)
+                    .accessibilityHidden(model.viewer != nil)
                     .overlay {
                         if let grid, grid.inside.isEmpty, let text = grid.emptyText {
                             ContentUnavailableView {
