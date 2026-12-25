@@ -16,9 +16,30 @@ import SwiftUI
     private var sharpness: CGFloat = 0
     private var detail: (halved: Int, image: CGImage)?
     private let tiles = StillLayer()
-    private var shown: [SIMD2<Int>: StillLayer] = [:]
+    private var shown: [SIMD2<Int>: Tile] = [:]
     private var reading: Task<Void, Never>?
     private var readingDetail: (halved: Int, task: Task<Void, Never>)?
+
+    /// A part of the detail. The picture is seen through it until it is there.
+    private struct Tile {
+        let layer = StillLayer()
+        let drawing: Task<Void, Never>
+
+        @MainActor init(_ frame: CGRect, of image: CGImage) {
+            layer.frame = frame
+            // Without it the ends of two tiles let what is behind them through.
+            layer.edgeAntialiasingMask = []
+            drawing = Task { [layer] in
+                let part = await PictureFile.part(frame, of: image)
+                if !Task.isCancelled { layer.contents = part }
+            }
+        }
+
+        @MainActor func remove() {
+            drawing.cancel()
+            layer.removeFromSuperlayer()
+        }
+    }
 
     init() {
         super.init(frame: .zero)
@@ -72,7 +93,7 @@ import SwiftUI
     private func dropDetail() {
         readingDetail?.task.cancel()
         (readingDetail, detail) = (nil, nil)
-        for layer in shown.values { layer.removeFromSuperlayer() }
+        for tile in shown.values { tile.remove() }
         shown = [:]
     }
 
@@ -113,21 +134,17 @@ import SwiftUI
         let side = CGFloat(Self.tile)
         let columns = Int(part.minX / side)...Int((part.maxX - 1) / side)
         let rows = Int(part.minY / side)...Int((part.maxY - 1) / side)
-        for (place, layer) in shown where !columns.contains(place.x) || !rows.contains(place.y) {
-            layer.removeFromSuperlayer()
+        for (place, tile) in shown where !columns.contains(place.x) || !rows.contains(place.y) {
+            tile.remove()
             shown[place] = nil
         }
         for row in rows {
             for column in columns where shown[SIMD2(column, row)] == nil {
                 let frame = CGRect(x: CGFloat(column) * side, y: CGFloat(row) * side, width: side, height: side)
                     .intersection(CGRect(x: 0, y: 0, width: width, height: height))
-                let layer = StillLayer()
-                layer.frame = frame
-                layer.contents = detail.image.cropping(to: frame)
-                // Without it the ends of two tiles let what is behind them through.
-                layer.edgeAntialiasingMask = []
-                tiles.addSublayer(layer)
-                shown[SIMD2(column, row)] = layer
+                let tile = Tile(frame, of: detail.image)
+                tiles.addSublayer(tile.layer)
+                shown[SIMD2(column, row)] = tile
             }
         }
     }

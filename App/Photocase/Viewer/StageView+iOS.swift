@@ -1,4 +1,5 @@
 #if os(iOS)
+    import GameController
     import PhotocaseAppModel
     import SwiftUI
 
@@ -44,6 +45,8 @@
                 fingers.delegate = self
                 addGestureRecognizer(fingers)
             }
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(keyboardConnected), name: .GCKeyboardDidConnect, object: nil)
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -81,9 +84,7 @@
         }
 
         /// The keys of an iPad go to the photo, and back to the grid once it is closed.
-        func takeKeys() {
-            if traitCollection.userInterfaceIdiom == .pad { becomeFirstResponder() }
-        }
+        func takeKeys() { takeKeysOfKeyboard() }
 
         func makeLink(_ target: Stage, _ action: Selector) -> CADisplayLink {
             CADisplayLink(target: target, selector: action)
@@ -123,14 +124,23 @@
             case .changed:
                 stage.drag(by: finger.translation(in: self))
                 finger.setTranslation(.zero, in: self)
-            case .ended, .cancelled, .failed: stage.endDrag(finger.velocity(in: self))
+                moved = CACurrentMediaTime()
+            case .ended, .cancelled, .failed:
+                // The system still says how fast a finger was that has rested since.
+                let rests = CACurrentMediaTime() - moved > 0.08
+                stage.endDrag(rests ? .zero : finger.velocity(in: self))
             default: break
             }
         }
 
+        /// When the finger moved last.
+        private var moved: CFTimeInterval = 0
+
         // MARK: Keys
 
         override var canBecomeFirstResponder: Bool { stage.open != nil }
+
+        @objc private func keyboardConnected() { stage.takeKeys() }
 
         override var keyCommands: [UIKeyCommand]? {
             guard traitCollection.userInterfaceIdiom == .pad else { return super.keyCommands }

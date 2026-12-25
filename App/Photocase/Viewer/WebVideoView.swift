@@ -4,22 +4,25 @@ import WebKit
 /// The page in which a WebM plays. It runs no script of its own, keeps nothing, and can load nothing but the one file,
 /// which it gets under a name of the app's own and as a video, whatever the file is and is called.
 @MainActor final class WebVideoView: PlatformView, WKNavigationDelegate {
-    private static let page = """
+    private static func page(from begin: Double) -> String {
+        """
         <!doctype html><meta name="viewport" content="width=device-width">
         <meta http-equiv="Content-Security-Policy"
           content="default-src 'none'; media-src \(OneFile.scheme):; style-src 'unsafe-inline'">
         <style>html, body { margin: 0; height: 100%; overflow: hidden; background: transparent }
         video { width: 100%; height: 100%; object-fit: fill; display: block }</style>
-        <video src="\(OneFile.scheme)://file/video" muted playsinline preload="auto" disablepictureinpicture
+        <video src="\(OneFile.scheme)://file/video#t=\(begin)" muted playsinline preload="auto" disablepictureinpicture
           x-webkit-airplay="deny" disableremoteplayback></video>
         """
+    }
 
     private let web: WKWebView
     private var isOpen = false
     /// The engine has ended by itself.
     var hasEnded: () -> Void = {}
 
-    init(_ file: URL) {
+    /// - Parameter begin: Where the video begins, in seconds.
+    init(_ file: URL, from begin: Double) {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
@@ -43,7 +46,7 @@ import WebKit
         #endif
         web.navigationDelegate = self
         addSubview(web)
-        web.loadHTMLString(Self.page, baseURL: nil)
+        web.loadHTMLString(Self.page(from: begin), baseURL: nil)
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }

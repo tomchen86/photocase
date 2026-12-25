@@ -121,9 +121,7 @@
         }
 
         /// The arrow keys of an iPad go to the photos.
-        func takeKeys() {
-            if traitCollection.userInterfaceIdiom == .pad { becomeFirstResponder() }
-        }
+        func takeKeys() { takeKeysOfKeyboard() }
 
         override var keyCommands: [UIKeyCommand]? {
             guard traitCollection.userInterfaceIdiom == .pad else { return super.keyCommands }

@@ -209,8 +209,8 @@ final class WebPlayback: Playback {
     @ObservationIgnored private var state: (isPlaying: Bool, isMuted: Bool) = (false, true)
     @ObservationIgnored private var hasSize = false
 
-    init(_ file: URL) {
-        web = WebVideoView(file)
+    init(_ file: URL, from begin: Double) {
+        web = WebVideoView(file, from: begin)
         super.init(view: web)
         web.hasEnded = { [weak self] in self?.fail() }
         watching = Task { [weak self] in

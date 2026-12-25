@@ -62,7 +62,7 @@ import SwiftUI
         var from: CGRect
         var radius: CGFloat = 0
         /// What is left of the way.
-        var left = Spring(value: 1, pace: 24)
+        var left = Spring(value: 1, pace: 30)
     }
 
     /// What the fingers do.
@@ -78,12 +78,17 @@ import SwiftUI
         (self.model, self.state, self.behind) = (model, state, behind)
     }
 
+    #if os(iOS)
+        /// A keyboard was connected.
+        func takeKeys() { open == nil ? behind.grid?.view.takeKeys() : view.takeKeys() }
+    #endif
+
     // MARK: What the model has
 
     /// Draws what is new since the last time. SwiftUI calls it whenever something changes that it read.
     func update() {
         // Asked in any case, so that SwiftUI calls again.
-        let (viewer, _, zoom) = (model.viewer, model.isCovered, model.zoom)
+        let (viewer, isAway, zoom) = (model.viewer, model.isAway, model.zoom)
         guard let viewer else { return leave() }
         if open != viewer.photo {
             if open == nil {
@@ -103,6 +108,7 @@ import SwiftUI
             pages[photo] = nil
         }
         for photo in sides.keys { show(photo) }
+        if isAway { pages[viewer.photo]?.leaveScreen() }
         play()
         up.target = viewer.details == nil ? 0 : room
         view.show(isAlone: viewer.isAlone)
@@ -114,7 +120,7 @@ import SwiftUI
 
     private func play() {
         guard let open, let viewer = model.viewer else { return }
-        pages[open]?.playback?.play(viewer.isPlaying && !model.isCovered, isMuted: viewer.isMuted)
+        pages[open]?.playback?.play(viewer.isPlaying && !model.isAway, isMuted: viewer.isMuted)
     }
 
     private func show(_ photo: PhotoPath) {
@@ -327,6 +333,10 @@ import SwiftUI
         draw()
         guard let open, let page = pages[open] else { return }
         if hand == nil { page.sharpen(pixels: view.pixels, window: view.bounds) }
+        if !model.isAway { startPlayback(page) }
+    }
+
+    private func startPlayback(_ page: Page) {
         page.startPlayback { [weak self] in
             self?.play()
             self?.view.arrangeSoon()

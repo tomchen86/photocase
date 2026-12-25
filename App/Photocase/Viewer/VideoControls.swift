@@ -26,6 +26,7 @@ struct VideoControls: View {
             ) { Text("位置") }
             .labelsHidden()
             .controlSize(.mini)
+            .accessibilityValue(Text(Duration.seconds(playback.time.rounded(.down)), format: Self.clock))
             time(playback.length)
             Button {
                 model.setMuted(!viewer.isMuted)
@@ -42,6 +43,8 @@ struct VideoControls: View {
         .glassEffect()
     }
 
+    private static let clock = Duration.TimeFormatStyle(pattern: .minuteSecond)
+
     private func icon(_ symbol: String, _ name: LocalizedStringKey) -> some View {
         Label(name, systemImage: symbol)
             .labelStyle(.iconOnly)
@@ -51,7 +54,7 @@ struct VideoControls: View {
     }
 
     private func time(_ seconds: Double) -> some View {
-        Text(Duration.seconds(seconds.rounded(.down)), format: .time(pattern: .minuteSecond))
+        Text(Duration.seconds(seconds.rounded(.down)), format: Self.clock)
             .font(.caption)
             .monospacedDigit()
     }

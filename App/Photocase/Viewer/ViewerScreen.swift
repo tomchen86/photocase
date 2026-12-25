@@ -50,6 +50,8 @@ struct ViewerScreen: View {
             .persistentSystemOverlays(model.viewer?.isAlone == true ? .hidden : .automatic)
             .allowsHitTesting(model.viewer != nil)
             .accessibilityHidden(model.viewer == nil)
+            // The bar above the grid is not SwiftUI's, and would still be read out.
+            .accessibilityAddTraits(model.viewer == nil ? [] : .isModal)
             .accessibilityAction(.escape) { model.perform(.back) }
         #else
             photo
@@ -65,8 +67,11 @@ struct ViewerScreen: View {
                 StageArea(model: model, state: state, behind: behind)
             #endif
             if let viewer = model.viewer, !state.isLeaving {
-                if let drawing = model.drawing(of: viewer.photo) { FileMessage(model: model, kind: drawing.kind) }
-                if !viewer.isAlone { surroundings(viewer).transition(.opacity) }
+                // Without a layer of its own, what fades away does so below the stage.
+                if let drawing = model.drawing(of: viewer.photo) {
+                    FileMessage(model: model, kind: drawing.kind).zIndex(1)
+                }
+                if !viewer.isAlone { surroundings(viewer).zIndex(1).transition(.opacity) }
             }
         }
         .animation(.easeOut(duration: 0.2), value: model.viewer?.isAlone)
@@ -92,12 +97,23 @@ struct ViewerScreen: View {
                 .frame(maxHeight: .infinity)
             #endif
             Messages(model: model)
-            if let playback = state.playback, !playback.zoomsItself {
-                VideoControls(model: model, viewer: viewer, playback: playback).padding(.horizontal, 16)
+            if sheet == 0 {
+                if let playback = state.playback, !playback.zoomsItself {
+                    VideoControls(model: model, viewer: viewer, playback: playback).padding(.horizontal, 16)
+                }
+                if viewer.showsRow { PhotoRow(model: model) }
             }
-            if viewer.showsRow { PhotoRow(model: model) }
         }
-        .padding(.bottom, 6)
+        .padding(.bottom, max(6, sheet))
+    }
+
+    /// How much of the photo the details cover on an iPhone.
+    private var sheet: Double {
+        #if os(iOS)
+            areBelow && model.viewer?.details != nil ? height / 2 : 0
+        #else
+            0
+        #endif
     }
 
     #if os(macOS)
@@ -126,8 +142,11 @@ struct ViewerScreen: View {
     private struct ViewerBar: View {
         let model: AppModel
         let photo: PhotoPath
+        @Environment(\.verticalSizeClass) private var tallness
 
         var body: some View {
+            // An iPhone held sideways has no room above it that the system keeps free, and much at its sides.
+            let isSideways = tallness == .compact
             HStack(spacing: 8) {
                 CommandButton(model: model, command: .back, symbol: "chevron.backward").onGlass()
                 Text(verbatim: model.drawing(of: photo)?.name ?? "")
@@ -144,7 +163,8 @@ struct ViewerScreen: View {
             // As the system's bars do: a button that is pressed long shows its name large.
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             // Where the grid has its own.
-            .padding(.horizontal, 16)
+            .padding(.horizontal, isSideways ? -24 : 16)
+            .padding(.top, isSideways ? 24 : 0)
         }
     }
 

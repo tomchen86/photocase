@@ -46,6 +46,23 @@ final class PictureFile: Sendable {
         return await picture(longerSide: Int(max(size.width, size.height)) >> times)
     }
 
+    /// A part of a picture, copied so that the screen can take it as it is. The system would do that on the main thread.
+    @concurrent static func part(_ frame: CGRect, of image: CGImage) async -> CGImage? {
+        guard !Task.isCancelled, let part = image.cropping(to: frame),
+            let context = CGContext(
+                data: nil, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: space(for: image), bitmapInfo: format)
+        else { return nil }
+        context.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+        return context.makeImage()
+    }
+
+    private static let format = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+
+    private static func space(for image: CGImage) -> CGColorSpace {
+        image.colorSpace.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil } ?? CGColorSpaceCreateDeviceRGB()
+    }
+
     private actor Reader {
         static let shared = Reader()
         func read(_ file: PictureFile) -> CGImage? { Task.isCancelled ? nil : file.whole() }
@@ -57,10 +74,7 @@ final class PictureFile: Sendable {
                 source, index, [kCGImageSourceShouldCache: false] as CFDictionary)
         else { return nil }
         let (width, height) = (Int(size.width), Int(size.height))
-        let space =
-            image.colorSpace.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil }
-            ?? CGColorSpaceCreateDeviceRGB()
-        let format = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        let (space, format) = (Self.space(for: image), Self.format)
         guard let memory = Memory(width * height * 4),
             let context = CGContext(
                 data: memory.start, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,

@@ -22,6 +22,8 @@ import SwiftUI
     private var hasPicture = false
     private var fetching: Task<Void, Never>?
     private var playing: Task<Void, Never>?
+    /// Where the open video goes on after the app was away.
+    private var begin = 0.0
 
     init(_ photo: PhotoPath, _ model: AppModel) {
         (self.photo, self.model) = (photo, model)
@@ -71,11 +73,18 @@ import SwiftUI
         }
     }
 
+    /// The app is not in front. The web engine would leave its controls on the lock screen.
+    func leaveScreen() {
+        guard let playback = playback as? WebPlayback else { return }
+        clear()
+        begin = playback.time
+    }
+
     /// Makes the player for the video, if it is one that can be played.
     private var player: (() -> Playback)? {
         switch drawing?.kind {
         case .video(let file): { SystemPlayback(file) }
-        case .webVideo(let file): { WebPlayback(file) }
+        case .webVideo(let file): { [begin] in WebPlayback(file, from: begin) }
         default: nil
         }
     }
@@ -119,7 +128,7 @@ import SwiftUI
     private func clear() {
         playing?.cancel()
         playback?.stop()
-        (playing, playback) = (nil, nil)
+        (playing, playback, begin) = (nil, nil, 0)
         picture.clear()
         picture.show(thumbnail)
         hasPicture = false

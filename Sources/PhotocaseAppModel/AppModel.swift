@@ -48,6 +48,8 @@ public final class AppModel {
     public internal(set) var zoom: Zoom?
     /// What stands in the sidebar while it has no section.
     public private(set) var sidebarText: String?
+    /// Whether something else is in front of the app on an iPhone or an iPad. No video plays meanwhile (VIEWER-21.1).
+    public private(set) var isAway = false
     /// Whether the window shows nothing of the library, for the picture that the system keeps of it.
     public private(set) var isCovered = false
 
@@ -84,7 +86,6 @@ public final class AppModel {
     @ObservationIgnored private var writing: Task<Void, Never>?
     /// The views are drawn once before `start`.
     @ObservationIgnored private var isStarted = false
-    @ObservationIgnored private var isAway = false
 
     // Those of the open photo that `viewing` does not have: they are there also without one, or change with the window.
     @ObservationIgnored var isFullScreen = false
