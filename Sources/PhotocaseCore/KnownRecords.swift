@@ -16,8 +16,8 @@ struct RecordsNow {
 struct KnownRecords {
     /// The records that are lost, or that wait for a person, as the photo list keeps them.
     private(set) var away: [StoredPhotoList.Away] = []
-    /// The files that can be the photo of a lost record, and the main files of the items that have or had such a file
-    /// beside them: the record of an item with one of these as its main file is not known (PHOTOLIST-37.1).
+    /// The files that can be the photo of a lost record, and the main files of the items that have or had such a file: the
+    /// record of an item with one of these as its main file is not known (PHOTOLIST-37.1).
     private(set) var filesWithout: Set<PhotoPath> = []
     /// Files of folders that list nothing for now whose records are found nowhere else. The list keeps these with the files,
     /// also where a file like one of them appeared at another path: its record says that it is another photo.
@@ -47,8 +47,8 @@ struct KnownRecords {
         /// What the photos were like at each place that they left since. The drive can bring one of them later, or its record
         /// to another file than the first that was like it.
         var gone: Set<FileStamp> = []
-        /// The items that have or had one of these files beside their main file, by the main file, each with the time of the
-        /// last change that the record of the main file stated when the records were lost.
+        /// The other items that have or had one of these files, by the main file, each with the time of the last change that
+        /// the record of the main file stated when the records were lost.
         var items: [PhotoPath: Int] = [:]
     }
 
@@ -93,6 +93,8 @@ struct KnownRecords {
     /// The places of the reported records that state no photo of the last list, by the size and the time that they state.
     private var unheardOf: [FileStamp: [PhotoPath]] = [:]
     private var lastFiles: [PhotoPath: StoredPhotoList.File] = [:]
+    /// The photos and videos that the items of the last list had beside their main files, by these.
+    private var lastOthers: [PhotoPath: [PhotoPath]] = [:]
     /// The identifiers that records of the last list stated, by the paths in them, where they are not those of the files
     /// there. Each is with its file, or with nil where the record had none any more.
     private var stated: [PhotoPath: [(photo: PhotoIdentifier, file: PhotoPath?)]] = [:]
@@ -116,6 +118,11 @@ struct KnownRecords {
         guard let last else { return }
         for folder in last.allFolders {
             for file in folder.files { lastFiles[PhotoPath(folder: folder.path, filename: file.name)] = file }
+            for item in folder.items {
+                lastOthers[PhotoPath(folder: folder.path, filename: item.main)] = item.others?.map {
+                    PhotoPath(folder: folder.path, filename: $0)
+                }.filter(\.isNamedAsPhoto)
+            }
         }
         let groups = groups(of: last)
         guard !groups.isEmpty else { return }
@@ -357,15 +364,17 @@ struct KnownRecords {
         return (report.couldTake, Known(place: place, photo: photo, tags: tags, restricted: []))
     }
 
-    /// The items that have or had one of these files beside their main file. `group` has those that did at the last refresh.
-    /// `areLost` says whether its records were lost then and are still, so that the time of that counts.
+    /// The items that have or had one of these files. `group` has those that had one beside their main file at the last
+    /// refresh. Where such a file was the main file itself, what was beside it, and is no longer, had it too.
+    /// `areLost` says whether the records were lost then and are still, so that the time of that counts.
     private func items(with photos: [PhotoPath], of group: Group, areLost: Bool) -> [PhotoPath: Int] {
         var result: [PhotoPath: Int] = [:]
-        for (last, time) in group.items {
+        let left = group.photos.flatMap { photo in (lastOthers[photo] ?? []).filter { items[$0]?.photo != photo } }
+        for (last, time, areLost) in group.items.map({ ($0, $1, areLost) }) + left.map({ ($0, 0, false) }) {
             for place in places(ofMain: last) {
-                // It can be in another item now.
+                // It can be in another item now, and then the time is that of another record.
                 let main = items[place]?.photo ?? place
-                let time = areLost ? time : max(time, lastChange(at: main))
+                let time = areLost && main == place ? time : max(time, lastChange(at: main))
                 result[main] = max(result[main] ?? 0, time)
             }
         }

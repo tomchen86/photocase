@@ -78,7 +78,7 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var photos: [String]
         /// The size and the time that the photo had at each place that it left since. Nil where it left none.
         var gone: [FileStamp]?
-        /// The items that have or had such a file beside their main file.
+        /// The other items that have or had such a file.
         var items: [Item]?
         /// True when the records wait for a person, or nil when they are lost.
         var waits: Bool?

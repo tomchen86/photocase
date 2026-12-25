@@ -425,4 +425,46 @@ import Testing
         #expect(unknown(list(files, records(2), after: away)) == ["乙/a.jpg"])
         #expect(unknown(list(files, records(3), after: away)).isEmpty)
     }
-}
+
+    /// The record of the main file is lost, and then the file goes too.
+    @Test func hidesWhatWasBesideAPhotoWhoseRecordIsLost() {
+        let first = list(["甲/a.jpg": old, "甲/a.cr2": new], ["甲/a.jpg": record([secret])])
+        #expect(unknown(list(["甲/a.cr2": new], [:], after: first)) == ["甲/a.cr2"])
+        let lost = list(["甲/a.jpg": old, "甲/a.cr2": new], [:], after: first)
+        #expect(unknown(lost) == ["甲/a.jpg"])
+        let left = list(["甲/a.cr2": new], [:], after: lost)
+        #expect(unknown(left) == ["甲/a.cr2"])
+        // It goes first, and the photo is still there.
+        for last in [first, lost] {
+            let apart: [PhotoPath: FileStamp] = ["甲/a.jpg": old, "乙/a.cr2": new]
+            #expect(unknown(list(apart, [:], after: last)) == ["乙/a.cr2", "甲/a.jpg"])
+            // Its own record was there before that, and a person changes it.
+            let its = list(apart, ["乙/a.cr2": record([], changed: 3_000)], after: last)
+            #expect(unknown(its) == ["乙/a.cr2", "甲/a.jpg"])
+            #expect(unknown(list(apart, ["乙/a.cr2": record([], changed: 4_000)], after: its)) == ["甲/a.jpg"])
+        }
+        let moved = list(["乙/a.cr2": new], [:], after: left)
+        #expect(unknown(moved) == ["乙/a.cr2"])
+        let both: [PhotoPath: FileStamp] = ["乙/a.cr2": new, "乙/a.jpg": old]
+        #expect(unknown(list(both, [:], after: moved)) == ["乙/a.jpg"])
+        #expect(unknown(list(both, ["乙/a.jpg": record([secret], photo: "甲/a.jpg")], after: moved)).isEmpty)
+        // It comes beside another photo, whose record was changed before that.
+        let others: [PhotoPath: FileStamp] = ["乙/a.cr2": new, "乙/a.jpg": FileStamp(size: 7, modified: 3_000)]
+        let beside = list(others, ["乙/a.jpg": record([], changed: 3_000)], after: moved)
+        #expect(unknown(beside) == ["乙/a.jpg"])
+        #expect(unknown(list(others, ["乙/a.jpg": record([], changed: 4_000)], after: beside)).isEmpty)
+    }
+
+    /// Nothing is lost where the record stays, so what was beside the file is a photo without one.
+    @Test func showsWhatWasBesideAPhotoWhoseRecordStays() {
+        let records: [PhotoPath: StoredRecord] = ["甲/a.jpg": record([secret])]
+        let first = list(["甲/a.jpg": old, "甲/a.cr2": new], records)
+        #expect(unknown(list(["甲/a.cr2": new], records, after: first)).isEmpty)
+    }
+
+    /// It is still beside the photo, from which a person took the tag. Another file is like the photo was.
+    @Test func showsAPhotoWithWhatIsBesideIt() {
+        let first = list(["甲/a.jpg": old, "甲/a.cr2": new], ["甲/a.jpg": record([secret])])
+        let files: [PhotoPath: FileStamp] = ["甲/a.jpg": new, "甲/a.cr2": new, "乙/a.jpg": old]
+        #expect(unknown(list(files, ["甲/a.jpg": record([], changed: 3_000)], after: first)) == ["乙/a.jpg"])
+    }}
