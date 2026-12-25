@@ -14,6 +14,8 @@ extension UpToDateRecords {
             Write(round: rounds[$0.place] ?? 0, folder: $0.place.folder)
         }
         var done: [(folder: PhotoFolder, old: [(name: String, record: StoredRecord?)])] = []
+        // The names of each folder whose turn has not come.
+        var later = Dictionary(grouping: changes.at.keys, by: \.folder).mapValues { Set($0.map(\.filename)) }
         do {
             for (write, changes) in writes.sorted(by: { ($0.key.round, $0.key.folder) < ($1.key.round, $1.key.folder) })
             {
@@ -22,8 +24,10 @@ extension UpToDateRecords {
                 let old = changes.map { (name: $0.place.filename, record: folder.tags[$0.place.filename]) }
                 done.append((folder, old))
                 for change in changes { folder.tags[change.place.filename] = change.record }
+                later[folder.path]?.subtract(changes.map(\.place.filename))
                 willWrite(folder.path)
-                try folder.tags.writeIfChanged(in: library, folder: folder.path)
+                try folder.tags.writeIfChanged(
+                    in: library, folder: folder.path, before: later[folder.path] ?? [])
                 for (change, old) in zip(changes, old) where library.draft == nil {
                     library.changesMade.add(change.place, old.record, change.record)
                 }

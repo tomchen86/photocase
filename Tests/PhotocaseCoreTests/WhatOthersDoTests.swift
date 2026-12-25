@@ -52,6 +52,36 @@ import Testing
 
     private func time(_ minutes: Double) -> Date { Date(timeIntervalSince1970: 1_798_100_000 + 60 * minutes) }
 
+    // MARK: - What a run leaves
+
+    /// Two photos were moved in Finder, one of them to another folder. The update writes the old folder first for the other
+    /// one, and only later takes out the record that has gone. Another program changes this one just before.
+    @Test func takesOutNoRecordThatChangesDuringAnUpdate() throws {
+        for path in ["匯入/a.png", "匯入/b.png"] { try photo(path, "the photo \(path)") }
+        var library = try Library.open(folder, as: mac)
+        try library.change(["匯入/a.png", "匯入/b.png"], at: time(0)) { $1.title = $0.filename == "a.png" ? "海邊" : "山上" }
+        try photo("旅行/a.png", "the photo 匯入/a.png")
+        try photo("匯入/c.png", "the photo 匯入/b.png")
+        for path in ["匯入/a.png", "匯入/b.png"] {
+            try FileManager.default.removeItem(at: folder.appendingPathComponent(path))
+        }
+        let changed = try text("匯入/_photocase.json", in: folder).replacing("海邊", with: "夜景")
+
+        var records = UpToDateRecords(try PhotoFolders(in: library), try DeviceLogs(in: library).lines)
+        let changes = records.changesOfAll()
+        let isChanged = Mutex(false)
+        #expect(throws: LibraryError.concurrentChange(file: "匯入/_photocase.json")) {
+            try records.write(changes, in: library) { _ in
+                guard !isChanged.withLock({ exchange(&$0, with: true) }) else { return }
+                #expect(throws: Never.self) { try self.write(changed, to: "匯入/_photocase.json") }
+            }
+        }
+
+        try library.bringUpToDate()
+        #expect(try library.record(of: "旅行/a.png")?.values.title == "夜景")
+        #expect(try library.record(of: "匯入/c.png")?.values.title == "山上")
+    }
+
     // MARK: - An undo
 
     /// A file is locked when a run is undone, so its photo stays. Once it is not, the run is undone again.

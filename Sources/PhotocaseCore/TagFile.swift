@@ -340,7 +340,9 @@ struct TagFile {
         return result
     }
 
-    mutating func writeIfChanged(in library: Library, folder: String) throws {
+    /// `later` are the names whose records another write is to change. What others change is taken over here, so that write
+    /// would no longer find that one of these has changed since it was read (RECORDS-37.1).
+    mutating func writeIfChanged(in library: Library, folder: String, before later: Set<String> = []) throws {
         guard dirty else { return }
         let path = Self.path(in: folder)
         try library.write(to: path) { target in
@@ -357,6 +359,9 @@ struct TagFile {
                 guard let latest else { throw LibraryError.concurrentChange(file: path) }
                 let old = try baseline.map(Self.init(json:)) ?? TagFile()
                 var merged = try Library.parse(path) { try TagFile(json: latest) }
+                guard later.allSatisfy({ old[$0]?.json == merged[$0]?.json }) else {
+                    throw LibraryError.concurrentChange(file: path)
+                }
                 for name in names + old.names.filter({ entries[$0] == nil }) {
                     guard old[name]?.json != self[name]?.json else { continue }
                     // Never resolve a concurrent edit to the same record by overwriting it.
