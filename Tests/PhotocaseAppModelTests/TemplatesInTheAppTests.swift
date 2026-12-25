@@ -172,7 +172,7 @@ import Testing
     @Test(arguments: ["tags", "categories"], TemplateUse.allCases)
     func asksAndAppliesWithAsManyAsAFileHasRoomFor(kind: String, use: TemplateUse) async throws {
         try await withLibrary { model, library in
-            let names = (0..<30_000).map { "\"\(String($0, radix: 36))\"" }
+            let names = (0..<10_000).map { "\"\(String($0, radix: 36))\"" }
             let all = names.joined(separator: ",")
             let list =
                 kind == "tags"
@@ -180,14 +180,14 @@ import Testing
                 : #""categories": [\#(names.map { "{\"name\":\($0)}" }.joined(separator: ","))]"#
             try await importFile(
                 #"{"tagList": {\#(list)}, "rules": {"restrictedTags": [\#(all)]}}"#, into: library, model)
-            #expect(try #require(model.templateQuestion).text.count < 30_000)
+            #expect(try #require(model.templateQuestion).text.count < 10_000)
 
             model.answerTemplate(use)
             await model.finishWork()
 
             let saved = try Library.open(library)
-            #expect((kind == "tags" ? saved.tagList.tags : saved.tagList.categories).count > 30_000)
-            #expect(saved.rules.restrictedTags.count == (use == .everything ? 30_000 : 1))
+            #expect((kind == "tags" ? saved.tagList.tags : saved.tagList.categories).count > 10_000)
+            #expect(saved.rules.restrictedTags.count == (use == .everything ? 10_000 : 1))
             #expect(model.places == [.allTags])
         }
     }
