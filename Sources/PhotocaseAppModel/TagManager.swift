@@ -217,8 +217,9 @@ extension AppModel {
     public var sameNames: SameNames? { shown?.sameNames }
 
     /// What is known now of the categories, tags, and photos.
-    private var tagScene: TagScene? {
-        shown == nil ? nil : open?.photos.flatMap { TagScene($0, hides: kept.hidesRestricted) }
+    var tagScene: TagScene? {
+        guard shown != nil, let open, let photos = open.photos, let library = open.library else { return nil }
+        return TagScene(photos, rules: library.rules, hides: kept.hidesRestricted)
     }
 
     func showTagForm() {
@@ -388,7 +389,11 @@ extension AppModel {
     private func ask(_ edit: TagEdit) {
         guard let scene = tagScene else { return }
         tagTexts = TagTexts()
-        switch scene.answer(edit) {
+        take(scene.answer(edit), to: edit)
+    }
+
+    func take(_ answer: TagAnswer, to edit: TagEdit) {
+        switch answer {
         case .goes: change(edit)
         case .asks(let question, let names): ask(question, about: edit, naming: names)
         case .refused(let text, let names):
@@ -399,7 +404,11 @@ extension AppModel {
 
     private func ask(_ question: Question, about edit: TagEdit, naming names: [TagPath]) {
         begin(Wish(.change(edit, naming: names)))
-        self.question = question
+        if case .apply = edit {
+            templateQuestion = TemplateQuestion(question, hides: kept.hidesRestricted)
+        } else {
+            self.question = question
+        }
     }
 
     /// - Parameter agreed: The question to which the person agreed, or nil where there was none.
@@ -408,7 +417,11 @@ extension AppModel {
         for library in left where library.changes.ofTags?.isUnderWay == false { library.dropTagChange() }
         tagTexts = TagTexts()
         editedTag?.refusal = nil
-        showsAddedItem = if case .add = edit { true } else { false }
+        showsAddedItem =
+            switch edit {
+            case .add, .apply: true
+            default: false
+            }
         open.change(edit, agreed: agreed, hides: kept.hidesRestricted)
         showTexts()
     }
@@ -490,6 +503,7 @@ extension AppModel {
         case .saved(let unreadable):
             editedTag = nil
             if showsAddedItem, case .add(_, _, let category) = change.edit { go(to: self.path(to: category)) }
+            if showsAddedItem, case .apply = change.edit { go(to: [.allTags]) }
             tagTexts.unreadable = unreadable
             showEverything()
         case .failed:
@@ -521,8 +535,11 @@ extension AppModel {
     /// in it that is not for the screen any more (TAGMANAGER-10.1).
     func dropTagWork() {
         open?.changes.ofTags?.mayAsk = false
-        editedTag = nil
-        if case .change = wish?.kind { begin(nil as Wish?) }
+        (editedTag, typedTemplate) = (nil, nil)
+        switch wish?.kind {
+        case .change, .share: begin(nil as Wish?)
+        default: break
+        }
     }
 
     /// The same where one category or tag became private by something else.

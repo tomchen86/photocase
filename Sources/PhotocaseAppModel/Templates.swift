@@ -71,29 +71,407 @@ public struct TemplateQuestion: Equatable, Sendable {
     }
 }
 
+extension TemplateQuestion {
+    /// - Parameter hides: Whether restricted photos are hidden: what other rules do to them could not be told then.
+    init(_ question: Question, hides: Bool) {
+        self.init(
+            title: question.title, text: question.text,
+            uses: [.init(.categoriesAndTags, title: PhotocaseAppModel.text("加入分類和標籤"))]
+                + (hides ? [] : [.init(.everything, title: PhotocaseAppModel.text("都套用"))]))
+    }
+}
+
+/// What a person has chosen for the library that is to be made.
+struct NewLibrary {
+    /// What the app tells whichever template it is.
+    let text: String
+    private(set) var id = TemplateRow.ID.builtIn("生活照片")
+    private(set) var template = OfferedTemplate.builtIn[0]
+    /// Those from files.
+    private(set) var files: [OfferedTemplate] = []
+    /// The name of a file that was none, until the person chooses something else.
+    var refused: String?
+
+    mutating func choose(_ id: TemplateRow.ID, _ template: OfferedTemplate) {
+        (self.id, self.template, refused) = (id, template, nil)
+    }
+
+    /// Takes one from a file, in the place of an earlier one of its name.
+    mutating func add(_ template: OfferedTemplate) {
+        let name = template.template.name
+        files.removeAll { $0.template.name == name }
+        files.append(template)
+        choose(.file(name), template)
+    }
+
+    /// What somebody else tells an agent to do with the photos. Nil where the file says nothing.
+    var instructions: String? {
+        guard case .file = id else { return nil }
+        let instructions = template.template.rules.agentInstructions
+        let isOwn = instructions == OfferedTemplate.builtIn[0].template.rules.agentInstructions
+        return instructions.isEmpty || isOwn ? nil : instructions
+    }
+}
+
+extension OfferedTemplate {
+    static let builtIn = Template.builtIn.map { OfferedTemplate($0) }
+}
+
+/// What a person has entered to save the library as a template.
+struct TypedTemplate {
+    let id = UUID()
+    var name: String
+    /// Why it could not be saved, until they enter something else.
+    var problem: Problem?
+    var isSaving = false
+    /// The private names that go into it, as they were in these photos.
+    var privateNames: (names: [TagPath], in: ShownPhotos)?
+
+    /// The name that it gets.
+    var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Why it cannot have this name (LIBRARY-12.1).
+    var refusal: String? {
+        if trimmed.contains("/") { return text("名稱不能有「/」，它用來分開資料夾。") }
+        return trimmed.hasPrefix(".") ? text("名稱不能用「.」開頭，那樣的檔案會看不到。") : nil
+    }
+}
+
+// MARK: - The templates to choose from
+
 extension AppModel {
+    /// Reads what each library of the list has.
+    func readTemplates() {
+        for library in kept.libraries { savedTemplates.read(library) }
+    }
+
+    func showTemplates() {
+        // Without that, nobody knows what is private in the open library.
+        let isKnown = !kept.hidesRestricted || open == nil || shown != nil
+        let hidden = kept.hidesRestricted ? open?.restrictedTags ?? [] : nil
+        func row(_ id: TemplateRow.ID, _ offered: OfferedTemplate, in library: KeptLibrary? = nil) -> TemplateRow {
+            TemplateRow(
+                id: id, title: offered.template.name, detail: library?.id == open?.id ? nil : library?.name,
+                text: isKnown ? offered.text(hiding: hidden) : "", canBeShared: library != nil)
+        }
+        var rows = OfferedTemplate.builtIn.map { row(.builtIn($0.template.name), $0) }
+        // The open one is the first.
+        for library in kept.libraries {
+            rows += savedTemplates.all(in: library.id).map {
+                row(.saved($0.template.name, in: library.id), $0, in: library)
+            }
+        }
+        rows += newLibrary?.files.map { row(.file($0.template.name), $0) } ?? []
+        if rows != templates { templates = rows }
+    }
+
+    private func offered(_ id: TemplateRow.ID) -> OfferedTemplate? {
+        switch id {
+        case .builtIn(let name): OfferedTemplate.builtIn.first { $0.template.name == name }
+        case .saved(let name, let library): savedTemplates.template(name, in: library)
+        case .file(let name): newLibrary?.files.first { $0.template.name == name }
+        }
+    }
+
+    // MARK: For a library that is to be made
+
+    func showNewLibrary() {
+        guard let new = newLibrary else { return }
+        newLibraryTemplate = new.id
+        // The instructions can be long, so what is new comes before the rest.
+        let texts = [
+            new.refused.map(Self.notATemplate), new.text,
+            new.instructions.map { text("這個範本有給 AI 的說明，AI 會照著做，請先看過：") + "\n" + $0 },
+        ]
+        question?.text = texts.compactMap(\.self).joined(separator: "\n\n")
+        showTemplates()
+    }
+
+    private static func notATemplate(_ file: String) -> String {
+        text("「\(file)」不是範本檔，也不是標籤清單，或是讀不了。")
+    }
+
     /// A person chose the template for the library that is to be made.
-    public func chooseTemplate(_ template: TemplateRow.ID) {}
+    public func chooseTemplate(_ template: TemplateRow.ID) {
+        guard let offered = offered(template) else { return }
+        newLibrary?.choose(template, offered)
+        showNewLibrary()
+    }
+
+    // MARK: - Importing
 
     /// A person chose a file, for the library that is to be made, or else for the open one.
-    public func importTemplate(_ file: URL) {}
+    public func importTemplate(_ file: URL) {
+        let isForNew = newLibrary != nil
+        if !isForNew {
+            guard state(of: .importTemplate).isEnabled else { return }
+            tagTexts = TagTexts()
+            begin(Wish(.readTemplate))
+        }
+        guard let wish else { return }
+        let library = open
+        run { [self, surroundings] in
+            let read = try? await SavedTemplates.inAThreadOfItsOwn {
+                OfferedTemplate(try surroundings.folderAccess.readTemplate(file))
+            }
+            if !isForNew {
+                if let library, open === library { await take(read, from: file, in: library, for: wish) }
+            } else if self.wish === wish, newLibrary != nil {
+                if let read { newLibrary?.add(read) } else { newLibrary?.refused = file.lastPathComponent }
+                showNewLibrary()
+            }
+        }
+    }
 
-    /// The field of `templateForm` has this name now.
-    public func enterTemplate(name: String) {}
+    private func take(_ read: OfferedTemplate?, from file: URL, in library: OpenLibrary, for wish: Wish) async {
+        let name = file.lastPathComponent
+        guard var template = read?.template else { return refuse(Self.notATemplate(name), wish) }
+        do {
+            template.name = try await library.add(template)
+            readTemplates(of: library.id)
+            if self.wish === wish { ask(toApply: template) }
+        } catch {
+            guard open === library else { return }
+            refuse(text("沒能匯入「\(name)」。") + words(Problem(error), library: libraryName), wish)
+        }
+    }
 
-    public func saveTemplateForm() {}
+    private func readTemplates(of library: KeptLibrary.ID) {
+        if let kept = kept.libraries.first(where: { $0.id == library }) { savedTemplates.read(kept) }
+    }
 
-    public func closeTemplateForm() {}
+    /// Says why nothing came of a wish.
+    private func refuse(_ text: String, _ wish: Wish) {
+        if self.wish === wish { begin(nil) }
+        tagTexts.refusal = (text, [])
+        showTexts()
+    }
+
+    private func run(_ body: @escaping @MainActor () async -> Void) {
+        work.begin()
+        Task {
+            await body()
+            work.end()
+        }
+    }
+
+    // MARK: - Applying
 
     /// A person chose a template for the open library.
-    public func applyTemplate(_ template: TemplateRow.ID) {}
+    public func applyTemplate(_ template: TemplateRow.ID) {
+        guard let template = offered(template)?.template else { return }
+        tagTexts = TagTexts()
+        ask(toApply: template)
+    }
+
+    /// Asks by what is known now. With a file from elsewhere, to find out what it would do can take a while.
+    private func ask(toApply template: Template) {
+        let edit = TagEdit.apply(TemplateToApply(template: template), nil)
+        let wish = Wish(.change(edit, naming: []))
+        begin(wish)
+        guard open?.canChangeTags == true, let scene = tagScene else { return begin(nil) }
+        run { [self] in
+            let answer = await Self.answer(edit, in: scene)
+            guard self.wish === wish else { return }
+            begin(nil)
+            take(answer, to: edit)
+        }
+    }
+
+    @concurrent private static func answer(_ edit: TagEdit, in scene: TagScene) async -> TagAnswer {
+        scene.answer(edit)
+    }
 
     /// Answers `templateQuestion`. Nil is not to apply it.
-    public func answerTemplate(_ use: TemplateUse?) {}
+    public func answerTemplate(_ use: TemplateUse?) {
+        guard let asked = templateQuestion, case .change(.apply(let template, _), _) = wish?.kind else { return }
+        guard let use else { return begin(nil) }
+        guard asked.uses.contains(where: { $0.value == use }) else { return }
+        begin(nil)
+        change(.apply(template, use), agreed: Question(title: asked.title, text: asked.text, agree: ""))
+    }
+
+    // MARK: - Saving
+
+    /// A person wants to save the library as a template.
+    func askForTemplateName() {
+        begin(nil)
+        (typedTemplate, tagTexts) = (TypedTemplate(name: libraryName), TagTexts())
+        if let open { readTemplates(of: open.id) }
+        showTexts()
+    }
+
+    func showTemplateForm() {
+        let form = tagScene.flatMap(templateForm)
+        if form != templateForm { templateForm = form }
+    }
+
+    private func templateForm(_ scene: TagScene) -> TemplateForm? {
+        guard var typed = typedTemplate, let photos = open?.photos?.whileShowing else { return nil }
+        var texts = [text("分類、標籤和整理規則會存進範本，照片不會。之後建立新照片庫，或在其他照片庫，都能套用，也可以把檔案分享給別人。")]
+        if kept.hidesRestricted {
+            texts.append(text("裡面可能有私密標籤的名稱，現在沒有列出來。"))
+        } else {
+            // It takes a while, and a person types.
+            if typed.privateNames?.in !== photos {
+                typed.privateNames = (scene.privateNames, photos)
+                typedTemplate = typed
+            }
+            if let names = typed.privateNames?.names, !names.isEmpty {
+                texts.append(text("這些私密標籤的名稱也會存進去：\(names.listed())"))
+            }
+        }
+        let replaced = replacedTemplate
+        let note =
+            typed.problem.map { words($0, library: libraryName) } ?? typed.refusal
+            ?? replaced.map { text("已經有「\($0)」範本，儲存會取代它。") }
+        return TemplateForm(
+            title: text("把「\(libraryName)」存成範本"), text: texts.joined(separator: "\n"), name: typed.name, note: note,
+            agree: replaced == nil ? text("儲存") : text("取代"),
+            canSave: !typed.isSaving && !typed.trimmed.isEmpty && typed.refusal == nil && open?.canChangeTags == true)
+    }
+
+    /// The template of the open library that has the name which is typed.
+    private var replacedTemplate: String? {
+        guard let open, let typed = typedTemplate else { return nil }
+        return savedTemplates.names(in: open.id).first { $0.isTemplateName(typed.trimmed) }
+    }
+
+    /// The field of `templateForm` has this name now.
+    public func enterTemplate(name: String) {
+        guard var typed = typedTemplate, !typed.isSaving else { return }
+        (typed.name, typed.problem) = (name, nil)
+        typedTemplate = typed
+        showTemplateForm()
+    }
+
+    public func saveTemplateForm() {
+        guard templateForm?.canSave == true, var typed = typedTemplate, let library = open else { return }
+        let replaced = replacedTemplate
+        (typed.isSaving, typed.problem) = (true, nil)
+        typedTemplate = typed
+        showTemplateForm()
+        run { [self] in
+            var isSaved = false
+            do {
+                isSaved = try await library.saveAsTemplate(typed.trimmed, replacing: replaced)
+            } catch {
+                typed.problem = Problem(error)
+            }
+            // Where there is another one that nobody told of, the form says so then.
+            readTemplates(of: library.id)
+            if typedTemplate?.id == typed.id {
+                typed.isSaving = false
+                typedTemplate = isSaved ? nil : typed
+            } else if let problem = typed.problem, open === library {
+                tagTexts.refusal = (text("沒能存成範本。") + words(problem, library: libraryName), [])
+            }
+            showTexts()
+        }
+    }
+
+    /// A save that is under way goes on.
+    public func closeTemplateForm() {
+        typedTemplate = nil
+        showTemplateForm()
+    }
+
+    // MARK: - Sharing
 
     /// A person wants to give a saved template to somebody.
-    public func shareTemplate(_ template: TemplateRow.ID) {}
+    public func shareTemplate(_ template: TemplateRow.ID) {
+        guard case .saved(let name, let id) = template, let library = kept.libraries.first(where: { $0.id == id })
+        else { return }
+        let wish = Wish(.readTemplate)
+        tagTexts = TagTexts()
+        begin(wish)
+        run { [self, surroundings] in
+            do {
+                // The file as it is now: what the person agrees to is what goes out.
+                let file = try await SavedTemplates.inAThreadOfItsOwn {
+                    try surroundings.folderAccess.lookingInto(library.access) {
+                        try SavedTemplate(name, in: $0, surroundings.cloudDrive, readsLogs: true)
+                    }
+                }
+                let restricted = (file.restrictedTags ?? []) + (open?.restrictedTags ?? [])
+                let names = await Self.privateNames(of: file.template, restrictedBy: restricted)
+                if self.wish === wish { share(file, naming: names, for: wish) }
+            } catch {
+                guard self.wish === wish else { return }
+                let why = Problem(error).words(library: library.name, in: nil) { Library.isOwnFile($0) }
+                refuse(text("沒能分享「\(name)」範本。") + why, wish)
+            }
+        }
+    }
+
+    @concurrent private static func privateNames(of template: Template, restrictedBy others: [TagPath]) async
+        -> [TagPath]
+    {
+        template.privateNames(restrictedBy: others)
+    }
+
+    /// Asks first where a private name goes out with the file, or could (TEMPLATES-7.1).
+    private func share(_ file: SavedTemplate, naming names: [TagPath], for wish: Wish) {
+        let name = file.template.name
+        var texts: [String] = []
+        if !kept.hidesRestricted, !names.isEmpty {
+            texts.append(text("這些私密標籤的名稱會跟著檔案給出去：\(names.listed())"))
+        }
+        if kept.hidesRestricted || file.holdsMore || file.restrictedTags == nil {
+            texts.append(text("檔案裡可能有私密標籤的名稱，會跟著給出去。"))
+        }
+        guard !texts.isEmpty else { return handOut(file.contents, named: name, for: wish) }
+        begin(Wish(.share(file.contents, named: name)))
+        question = Question(
+            title: text("分享「\(name)」範本？"), text: texts.joined(separator: "\n"), agree: text("分享"))
+    }
+
+    /// Gives the system a copy, which another app can still read after the sharing is closed.
+    func handOut(_ contents: Data, named name: String, for wish: Wish) {
+        run { [self, folder = Self.sharedTemplates(in: surroundings.ownFolder)] in
+            do {
+                let file = try await Self.copy(contents, named: name, to: folder)
+                guard self.wish === wish else { return }
+                begin(nil)
+                sharedTemplate = file
+            } catch {
+                let why = Problem(error).words(library: name, in: nil) { _ in false }
+                if self.wish === wish { refuse(text("沒能分享「\(name)」範本。") + why, wish) }
+            }
+        }
+    }
+
+    private static func sharedTemplates(in ownFolder: URL) -> URL {
+        ownFolder.appendingPathComponent("shared", isDirectory: true)
+    }
+
+    @concurrent private static func copy(_ contents: Data, named name: String, to folder: URL) async throws -> URL {
+        let folder = folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent(name + ".json", isDirectory: false)
+        try contents.write(to: file)
+        return file
+    }
 
     /// The system's sharing is closed.
-    public func endSharing() {}
+    public func endSharing() {
+        sharedTemplate = nil
+    }
+
+    /// Nobody reads the copies any more that were made before the app was started.
+    func forgetSharedTemplates() {
+        let folder = Self.sharedTemplates(in: surroundings.ownFolder)
+        run { await Self.remove(folder) }
+    }
+
+    @concurrent private static func remove(_ folder: URL) async {
+        try? FileManager.default.removeItem(at: folder)
+    }
+}
+
+extension TagScene {
+    /// Those that go into a template of the library.
+    var privateNames: [TagPath] {
+        Template(name: "", tagList: tagList, rules: rules).privateNames(restrictedBy: restrictedTags)
+    }
 }

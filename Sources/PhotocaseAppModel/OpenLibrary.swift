@@ -448,7 +448,7 @@ import PhotocaseCore
                 (knownFiles, unreadable) = (files, refreshed.report.upToDate.unreadable)
                 (problem, settingsProblem, locks, restrictedBySave) = (nil, nil, 0, [])
                 // The refresh has given the photos what a change lacked that failed.
-                if let change = changes.ofTags, !change.isUnderWay, change.tagList?.isInLibrary == true {
+                if let change = changes.ofTags, !change.isUnderWay, Self.has(change, library) {
                     noteMade(change.edit)
                     changes.ofTags = nil
                 }
@@ -969,9 +969,9 @@ import PhotocaseCore
                 of: RefreshProgress.self, bufferingPolicy: .bufferingNewest(1))
             Task { for await progress in events { note(progress, of: change) } }
             defer { progress.finish() }
-            let saved = try await Self.save(
-                tagList, in: library, comparedWith: known, ofPhotos: change.edit.isOfPhotos
-            ) { progress.yield($0) }
+            let saved = try await Self.save(tagList, after: change.edit, in: library, comparedWith: known) {
+                progress.yield($0)
+            }
             guard changes.ofTags?.id == change.id else { return }
             await (changes.library ?? self).take(saved, of: change)
         } catch {
@@ -989,7 +989,11 @@ import PhotocaseCore
     private func take(_ saved: SavedTags, of change: UnsavedTagChange) async {
         endSlowTagChange()
         if isOpen(at: saved.library.folder) { library = saved.library }
-        known?.saved(restricting: saved.library.rules.restrictedTags + saved.found.tags)
+        let restricted = saved.library.rules.restrictedTags + saved.found.tags
+        // Only the rules of a template take off some, of which the person was told.
+        let takenOff =
+            if case .apply(_, .everything) = change.edit { restrictedTags.without(restricted) } else { [TagPath]() }
+        known?.saved(restricting: restricted, takingOff: takenOff)
         // Where the library was opened again, another list can be on the screen, and the refresh of that tells the rest.
         if !isLeft, known?.isUpToDate == true { known?.hideToo(saved.found) }
         if change.edit.isOfPhotos {
@@ -1059,6 +1063,60 @@ import PhotocaseCore
         }
         refreshAfterTagList()
         tell(self, .ended(change, .failed))
+    }
+}
+
+// MARK: - Templates
+
+extension OpenLibrary {
+    /// Brings the library up to date, and saves it as a template (TEMPLATES-3.1).
+    /// - Parameter replaced: The template of this name, maybe in another case, of which the person was told.
+    /// - Returns: False where there is another one, which nobody told them. Throws a `Problem`.
+    func saveAsTemplate(_ name: String, replacing replaced: String?) async throws -> Bool {
+        begin()
+        defer { end() }
+        do {
+            let library = try await findLibrary()
+            let (isSaved, found) = try await Self.save(
+                library, asTemplate: name, replacing: replaced,
+                comparedWith: known ?? KnownPhotos(last: SortedPhotos(unsorted: []), restrictedTags: []))
+            // What another device restricted meanwhile is hidden at once.
+            if !isLeft, known?.isUpToDate == true, !found.tags.without(restrictedTags).isEmpty {
+                known?.hideToo(found)
+                await makePhotos()
+                if !isLeft { tell(self, .changed) }
+            }
+            return isSaved
+        } catch {
+            throw problem(error)
+        }
+    }
+
+    /// Adds a template from elsewhere to those of the library, and gives the name that it has here (TEMPLATES-4.1). Throws a
+    /// `Problem`.
+    func add(_ template: Template) async throws -> String {
+        begin()
+        defer { end() }
+        do {
+            return try await Self.add(template, to: try await findLibrary())
+        } catch {
+            throw problem(error)
+        }
+    }
+
+    @concurrent private static func save(
+        _ library: Library, asTemplate name: String, replacing replaced: String?, comparedWith known: KnownPhotos
+    ) async throws -> (isSaved: Bool, found: Restrictions) {
+        var library = library
+        let found = try Restrictions(bringingUpToDate: &library, comparedWith: known)
+        let there = try library.templateNames().first { $0.isTemplateName(name) }
+        guard there == nil || there == replaced else { return (false, found) }
+        try library.saveAsTemplate(named: there ?? name)
+        return (true, found)
+    }
+
+    @concurrent private static func add(_ template: Template, to library: Library) async throws -> String {
+        try library.add(template)
     }
 }
 
@@ -1153,7 +1211,9 @@ extension OpenLibrary {
         known.hideToo(found)
         known.take(allOf: now.list)
         let photos = PhotosToShow(known, waiting, tagList: library.tagList, locale: locale)
-        guard let scene = TagScene(photos, hides: change.hides) else { throw Problem.recordNotKnown }
+        guard let scene = TagScene(photos, rules: library.rules, hides: change.hides) else {
+            throw Problem.recordNotKnown
+        }
         return (scene.answer(change.edit, agreedTo: change.agreed), found)
     }
 
@@ -1165,18 +1225,31 @@ extension OpenLibrary {
         var unreadable: [String]
     }
 
-    /// Saves a tag list, and gives what the library's files have after that. `library` was brought up to date before.
-    /// - Parameter ofPhotos: Whether photos change with it. If not, no look at all of them is worth the wait.
+    /// Whether a library has all of a change that was begun.
+    private static func has(_ change: UnsavedTagChange, _ library: Library) -> Bool {
+        guard let tagList = change.tagList else { return false }
+        // The core does that at once, and the tag list tells nothing of it.
+        if case .apply(let template, let use) = change.edit { return template.isIn(library, use) }
+        return tagList.isInLibrary
+    }
+
+    /// Saves a tag list, or applies the template with which it was made, and gives what the library's files have after that.
+    /// `library` was brought up to date before.
     @concurrent private static func save(
-        _ tagList: TagList, in library: Library, comparedWith known: KnownPhotos?, ofPhotos: Bool,
+        _ tagList: TagList, after edit: TagEdit, in library: Library, comparedWith known: KnownPhotos?,
         progress: @escaping @Sendable (RefreshProgress) -> Void
     ) async throws -> SavedTags {
         var library = library
-        let report = try library.save(tagList, progress: progress)
-        guard ofPhotos else {
+        var unreadable: [String] = []
+        if case .apply(let applied, let use) = edit {
+            try library.apply(applied.template, replacingRules: use == .everything)
+        } else {
+            unreadable = try library.save(tagList, progress: progress).unreadable
+        }
+        // Where no photo changes with it, no look at all of them is worth the wait.
+        guard edit.isOfPhotos else {
             return SavedTags(
-                library: library, items: [], found: Restrictions(in: library, notMoved: []),
-                unreadable: report.unreadable)
+                library: library, items: [], found: Restrictions(in: library, notMoved: []), unreadable: unreadable)
         }
         let known = known ?? KnownPhotos(last: SortedPhotos(unsorted: []), restrictedTags: [])
         // What a log restricts is in the rules only after an update, where the library has no settings. The change is saved
@@ -1184,11 +1257,11 @@ extension OpenLibrary {
         guard let now = try? library.bringUpToDateWithList() else {
             return SavedTags(
                 library: library, items: library.withRecordsNow(known.all.items),
-                found: Restrictions(in: library, notMoved: []), unreadable: report.unreadable)
+                found: Restrictions(in: library, notMoved: []), unreadable: unreadable)
         }
         return SavedTags(
             library: library, items: known.changed(in: now.list),
-            found: Restrictions(in: library, broughtUpToDate: now, comparedWith: known), unreadable: report.unreadable)
+            found: Restrictions(in: library, broughtUpToDate: now, comparedWith: known), unreadable: unreadable)
     }
 
     @concurrent private static func settings(in library: Library) async throws -> SettingsEditing {

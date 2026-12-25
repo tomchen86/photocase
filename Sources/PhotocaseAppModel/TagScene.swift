@@ -12,20 +12,21 @@ enum TagAnswer: Sendable {
 }
 
 /// The categories, tags, and photos of one moment, from which the app tells what a change would do (TAGMANAGER-4.1 to
-/// TAGMANAGER-9.1). Only what is shown is named and counted.
+/// TAGMANAGER-9.1), or a template (`TemplateScene.swift`). Only what is shown is named and counted.
 struct TagScene: Sendable {
     /// Also what is hidden.
     private let all: ShownPhotos
     private let shown: ShownPhotos
-    private let tagList: TagList
-    private let restrictedTags: [TagPath]
+    let tagList: TagList
+    let rules: OrganizingRules
+    let restrictedTags: [TagPath]
     private let restricted: TagSet
-    private let hides: Bool
+    let hides: Bool
 
     /// Nil where nothing may be shown.
-    init?(_ photos: PhotosToShow, hides: Bool) {
+    init?(_ photos: PhotosToShow, rules: OrganizingRules, hides: Bool) {
         guard let shown = hides ? photos.whileHiding : photos.whileShowing else { return nil }
-        (all, self.shown, self.hides) = (photos.whileShowing, shown, hides)
+        (all, self.shown, self.rules, self.hides) = (photos.whileShowing, shown, rules, hides)
         (tagList, restrictedTags) = (photos.tagList, photos.restrictedTags)
         restricted = TagSet(restrictedTags)
     }
@@ -93,6 +94,7 @@ struct TagScene: Sendable {
 
     /// - Parameter agreed: The question to which the person has agreed, or nil where there was none.
     func answer(_ edit: TagEdit, agreedTo agreed: Question? = nil) -> TagAnswer {
+        if case .apply(let template, let use) = edit { return answer(template, use, agreedTo: agreed) }
         if let refusal = refusal(of: edit) { return .refused(refusal.text, naming: refusal.names) }
         if let item = edit.item, edit.merged == nil, let target = edit.target, target.key != item.key,
             let there = all.listed(target)
@@ -133,7 +135,7 @@ struct TagScene: Sendable {
         case .delete(let item):
             let isCategory = all.kind(of: item) == .category
             return (isCategory ? text("刪除分類「\(name)」？") : text("刪除標籤「\(name)」？"), text("刪除"))
-        case .pin, .unpin, .movePin, .style: return ("", "")
+        case .pin, .unpin, .movePin, .style, .apply: return ("", "")
         }
     }
 
@@ -162,7 +164,7 @@ struct TagScene: Sendable {
                 (count == 0 ? text("目前沒有照片用到。") : text("會從 \(numberOfPhotos(count))照片上拿掉。"))
                     + text("照片本身不會被刪除。"),
             ].compactMap(\.self)
-        case .add, .rename, .move, .pin, .unpin, .movePin, .style: return []
+        case .add, .rename, .move, .pin, .unpin, .movePin, .style, .apply: return []
         }
     }
 
@@ -230,7 +232,7 @@ struct TagScene: Sendable {
     }
 
     /// How many shown photos have no restricted tag any more after a change, and how many have one then.
-    private func countPhotos(that edit: TagEdit, _ after: TagSet) -> (opened: Int, closed: Int) {
+    func countPhotos(that edit: TagEdit, _ after: TagSet) -> (opened: Int, closed: Int) {
         // Most tags come many times.
         var known: [TagPath: (was: Bool, isNow: Bool)] = [:]
         func look(at tag: TagPath) -> (was: Bool, isNow: Bool) {
@@ -256,7 +258,7 @@ struct TagScene: Sendable {
 
     /// The tag list after a change. What only photos have, and what that is in, is put there first, so that it follows
     /// (TAGMANAGER-6.1).
-    private func applied(_ edit: TagEdit) throws -> TagList {
+    func applied(_ edit: TagEdit) throws -> TagList {
         var list = tagList
         let there = TagSet(list.categories + list.tags)
         let (needed, whole) = ([edit.item, edit.destination], edit.isOfPhotos ? [edit.item, edit.merged] : [])
@@ -280,6 +282,7 @@ struct TagScene: Sendable {
         case .style(let category, let color, let icon):
             let old = list.style(of: category)
             try list.setStyle(CategoryStyle(color: color ?? old.color, icon: icon ?? old.icon), of: category)
+        case .apply(let applied, _): try list.addMissing(from: applied.template.tagList)
         }
         return list
     }
@@ -318,7 +321,7 @@ extension TagEdit {
     fileprivate var cannotBeTakenBack: Bool {
         switch self {
         case .merge, .delete: true
-        case .add, .rename, .move, .pin, .unpin, .movePin, .style: false
+        case .add, .rename, .move, .pin, .unpin, .movePin, .style, .apply: false
         }
     }
 }

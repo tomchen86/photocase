@@ -54,13 +54,11 @@ enum ChosenFolder: Sendable {
     }
 
     /// Makes the folder a library, once the person agreed (BROWSE-1.3).
-    @concurrent static func makeLibrary(_ access: Data, _ folderAccess: any FolderAccess) async throws {
+    @concurrent static func makeLibrary(_ access: Data, from template: Template, _ folderAccess: any FolderAccess)
+        async throws
+    {
         let url = try folderAccess.open(access)
         defer { folderAccess.close(url) }
-        let name = "生活照片"
-        guard let template = Template.builtIn.first(where: { $0.name == name }) else {
-            throw LibraryError.noTemplate(named: name)
-        }
         do {
             _ = try Library.create(in: url, from: template)
         } catch LibraryError.alreadyALibrary {

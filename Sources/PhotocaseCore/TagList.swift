@@ -60,6 +60,14 @@ public struct TagList: Sendable {
         return CategoryStyle(color: node.color, icon: node.icon)
     }
 
+    /// Those of all top-level categories, by the only part of a category's key. To look for each by itself takes as long as
+    /// the square of how many there are.
+    package var styles: [String: CategoryStyle] {
+        Dictionary(
+            root.categories.map { (Names.key($0.name), CategoryStyle(color: $0.color, icon: $0.icon)) },
+            uniquingKeysWith: { first, _ in first })
+    }
+
     /// Whether a file with the other one would say the same.
     package func isSame(as other: TagList) -> Bool {
         json == other.json
