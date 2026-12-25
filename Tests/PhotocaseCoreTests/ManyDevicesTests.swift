@@ -1385,7 +1385,11 @@ private struct TagsOnDevices {
             let isKnown = devices[device].read.contains(file) && !written.contains(file)
             if canFetch || isKnown { problems.append("\(device) needs \(file)") }
             if try here.files != before { problems.append("without \(file), \(device) writes something") }
-            try run(&devices[device].folder.library)
+            do {
+                try run(&devices[device].folder.library)
+            } catch is TagListError {
+                if isPossible { problems.append("\(device) cannot change the tag list any more") }
+            }
         }
         try didRun(on: device, since: try Look(before), takingOff: off, isUpdate: isUpdate, isCut: false)
     }
