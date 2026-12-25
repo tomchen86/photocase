@@ -16,6 +16,12 @@ extension UpToDateRecords {
         var done: [(folder: PhotoFolder, old: [(name: String, record: StoredRecord?)])] = []
         // The names of each folder whose turn has not come.
         var later = Dictionary(grouping: changes.at.keys, by: \.folder).mapValues { Set($0.map(\.filename)) }
+        var made: [(place: PhotoPath, before: StoredRecord?, after: StoredRecord?)] = []
+        defer {
+            if library.draft == nil {
+                for change in made { library.changesMade.add(change.place, change.before, change.after) }
+            }
+        }
         do {
             for (write, changes) in writes.sorted(by: { ($0.key.round, $0.key.folder) < ($1.key.round, $1.key.folder) })
             {
@@ -28,15 +34,15 @@ extension UpToDateRecords {
                 willWrite(folder.path)
                 try folder.tags.writeIfChanged(
                     in: library, folder: folder.path, before: later[folder.path] ?? [])
-                for (change, old) in zip(changes, old) where library.draft == nil {
-                    library.changesMade.add(change.place, old.record, change.record)
-                }
+                made += zip(changes, old).map { ($0.place, $1.record, $0.record) }
             }
         } catch {
             // Photos that exchanged their places cannot all have their records there first.
             let isExchange = changes.at.values.contains { change in
                 first(before: change, in: changes).map { (rounds[$0] ?? 0) > (rounds[change.place] ?? 0) } ?? false
             }
+            // What is taken back does not count as made: the next look makes it once more.
+            if isExchange { made = [] }
             for (folder, old) in isExchange ? done.dropLast().reversed() : [] {
                 for (name, record) in old { folder.tags[name] = record }
                 try? folder.tags.writeIfChanged(in: library, folder: folder.path)
@@ -111,12 +117,13 @@ final class ChangesMade: Sendable {
         times.withLock { $0[number, default: 0] += 1 }
     }
 
-    /// Whether each of these was made twice already (RECORDS-43.1).
+    /// Whether there are changes, and each of them was made twice already (RECORDS-43.1).
     func hasTwice(_ changes: RecordChanges, in folders: PhotoFolders) -> Bool {
         let times = times.withLock { $0 }
-        return changes.at.values.allSatisfy { change in
-            let before = folders.folders[change.place.folder]?.tags[change.place.filename]
-            return !times.isEmpty && times[Self.number(change.place, before, change.record), default: 0] > 1
-        }
+        return !changes.at.isEmpty
+            && changes.at.values.allSatisfy { change in
+                let before = folders.folders[change.place.folder]?.tags[change.place.filename]
+                return !times.isEmpty && times[Self.number(change.place, before, change.record), default: 0] > 1
+            }
     }
 }

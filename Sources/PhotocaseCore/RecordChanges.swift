@@ -4,6 +4,9 @@ extension Library {
     /// Changes what is recorded for photos, as one change in the device's log. `edit` is given each photo's values
     /// as its record holds them at that moment, empty where it has no record, and changes them. Returns the change
     /// as the log holds it, or nil when no record changed.
+    ///
+    /// Where a photo gets a tag that only a log restricts, the settings restrict it first (LIBRARY-26.2). The rules of this
+    /// library value have it once it is brought up to date.
     @discardableResult
     public func change(
         _ photos: [PhotoPath],
@@ -24,6 +27,8 @@ extension Library {
             try records.folders.checkTagFiles(of: distinct)
 
             let (changes, entries) = try records.edit(distinct, at: time, edit)
+            // What hides a photo first. A change that would show one is refused before it is logged (LIBRARY-26.2).
+            try restrict(before: changes.tags, after: logs)
             let change = try log(entries, at: time)
             try records.write(changes, in: self)
             return change
@@ -78,30 +83,9 @@ extension Library {
         }
         records.complete(&changes)
         let undo = try logUndo(
-            of: original, logs, entries, tagChanges: tagChanges.distinct, at: time, restricted: restricted,
-            onStep: onStep)
+            of: original, logs, entries, tagChanges: tagChanges.distinct, before: changes.tags, at: time,
+            restricted: restricted, onStep: onStep)
         try records.write(changes, in: self) { onStep(.writeTagFile(in: $0)) }
         return UndoReport(undo: undo, left: left)
-    }
-
-    /// The tags to restrict of those that records have after an undo: each in whose place the undone change, or a later one,
-    /// had put a restricted one (LIBRARY-25.1). Nil where that is none of them. Only a tag that was replaced needs the
-    /// settings.
-    func restrictedTags(
-        givenBackBy entries: [LoggedRecord], since undone: LoggedChange, _ logs: DeviceLogs, at time: Date
-    )
-        throws -> LoggedRestrictedTags?
-    {
-        let names = TagNames(logs)
-        let replaced = entries.flatMap(\.after.tags).distinct.map {
-            ($0, by: names.replacements(of: $0, since: undone.time))
-        }.filter { !$0.by.isEmpty }
-        guard !replaced.isEmpty else { return nil }
-        let logs = try logs.current(in: self)
-        let settings = try Settings(in: self)
-        let restricted = restrictedTags(in: settings, logs)
-        let added = replaced.filter { $0.by.contains(where: restricted.covers) }.map(\.0)
-        guard !added.isEmpty else { return nil }
-        return LoggedRestrictedTags(changed: settings.nextChange(after: logs, at: time), added: added, removed: [])
     }
 }

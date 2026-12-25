@@ -357,7 +357,8 @@ final class Mover {
             onStep(.log)
             try library.append(line)
         }
-        var upToDate = UpToDateRecords(now, try DeviceLogs(in: library).lines)
+        let logs = try DeviceLogs(in: library)
+        var upToDate = UpToDateRecords(now, logs.lines)
         var changes = RecordChanges()
         for file in left.flatMap(\.item.files) {
             let place = moved.contains(file.from) ? file.to : file.from
@@ -365,6 +366,8 @@ final class Mover {
         }
         upToDate.complete(&changes)
         do {
+            // Another device's log can have come meanwhile, and what hides a photo is written first (LIBRARY-26.2).
+            try library.restrict(before: changes.tags, after: logs) { onStep(.writeSettings) }
             // All at once: a second write of a folder would not see what others changed before the first (RECORDS-37.1).
             try upToDate.write(changes, in: library) { onStep(.writeTagFile(in: $0)) }
         } catch {

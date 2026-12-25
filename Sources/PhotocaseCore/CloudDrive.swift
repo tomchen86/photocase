@@ -258,7 +258,7 @@ extension Library {
     }
 
     /// Lets nobody else read or write a library file until `body` ends, so that what `body` reads in it is still there
-    /// when it writes (LIBRARY-27.1). Whoever needs more than one file holds the tag list first and then the settings,
+    /// when it writes (LIBRARY-27.2). Whoever needs more than one file holds the tag list first and then the settings,
     /// and writes to the log and to the tag files inside: no two then wait for each other. `Coordination` says what a
     /// third one can do.
     func holding<Value>(_ file: String, _ body: () throws -> Value) throws -> Value {

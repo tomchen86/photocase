@@ -202,7 +202,7 @@ import Testing
 
     // MARK: - The order in which the files are written
 
-    @Test func LIBRARY_26_1_restrictsTheNewNameBeforeARecordHasIt() throws {
+    @Test func LIBRARY_26_2_restrictsTheNewNameBeforeARecordHasIt() throws {
         var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
 
         try folder.withPermissions(0o555, on: "旅行") {
@@ -220,7 +220,7 @@ import Testing
 
     /// Where the iPhone did not have the restriction, only the rename connects the two names (LIBRARY-32.1).
     @Test(arguments: [true, false])
-    func LIBRARY_26_1_restrictsAnotherDevicesNewNameBeforeARecordHasIt(restrictedByThePhone: Bool) throws {
+    func LIBRARY_26_2_restrictsAnotherDevicesNewNameBeforeARecordHasIt(restrictedByThePhone: Bool) throws {
         var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
         try folder.writeLog(
             iPhone,
@@ -251,7 +251,7 @@ import Testing
         try folder.expectRestricted(["分級|限制級", "分級|R18"], in: library)
     }
 
-    @Test func LIBRARY_26_1_restrictsATagBeforeARecordOfAnotherVersionHasIt() throws {
+    @Test func LIBRARY_26_2_restrictsATagBeforeARecordOfAnotherVersionHasIt() throws {
         _ = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: ["分級|限制級"])
         try folder.writeLog(
             iPhone,
@@ -278,7 +278,7 @@ import Testing
         try folder.expectRestricted(["分級|限制級", "分級|R18"], in: library)
     }
 
-    @Test func LIBRARY_26_1_keepsATagThatAnotherDeviceTookOffUntilNoRecordHasIt() throws {
+    @Test func LIBRARY_26_2_keepsATagThatAnotherDeviceTookOffUntilNoRecordHasIt() throws {
         var library = try makeLibrary(tags: ["朋友|阿明", "私人"], restricted: ["朋友|阿明", "私人"], photo: ["朋友|阿明"])
         // On the iPhone, a person merged 朋友|阿明 into 私人, and then took 朋友|阿明 off and left 私人.
         try folder.writeLog(
@@ -310,7 +310,7 @@ import Testing
         try folder.expectRestricted(["私人"], in: library)
     }
 
-    @Test func LIBRARY_26_1_restrictsTheTagThatAnUndoGivesBackBeforeTheRecordGetsIt() throws {
+    @Test func LIBRARY_26_2_restrictsTheTagThatAnUndoGivesBackBeforeTheRecordGetsIt() throws {
         var library = try makeLibrary(tags: ["分級|限制級"], restricted: [], photo: ["分級|限制級"])
         let saved = try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
         let change = try #require(saved.change)

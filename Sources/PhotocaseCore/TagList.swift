@@ -60,6 +60,11 @@ public struct TagList: Sendable {
         return CategoryStyle(color: node.color, icon: node.icon)
     }
 
+    /// Whether a file with the other one would say the same.
+    package func isSame(as other: TagList) -> Bool {
+        json == other.json
+    }
+
     /// Every group of categories and tags that share a name.
     public var sameNameGroups: [[TagListItem]] {
         var order: [String] = []
@@ -792,7 +797,7 @@ enum Names {
     /// The name without the white space around it, or `invalidName` when that is empty or has `|`.
     static func valid(_ name: String) throws -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !trimmed.contains("|") else { throw TagListError.invalidName(name) }
+        guard !trimmed.isEmpty, !trimmed.unicodeScalars.contains("|") else { throw TagListError.invalidName(name) }
         return trimmed
     }
 

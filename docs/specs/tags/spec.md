@@ -55,6 +55,11 @@ The core SHALL identify a tag by the names of its categories, outermost first, f
 - **WHEN** the tag `待整理` is at the top level
 - **THEN** its path is written `待整理`
 
+#### Scenario: a name that begins with a joining character
+
+- **WHEN** the path `私人|🏽` is read, whose second name is a skin tone alone, which joins whatever stands before it, or a path whose second name begins with another such character, U+200D or U+0301
+- **THEN** it has two names, of which the first is `私人`
+
 ### Requirement: TAGS-3.1 A name is kept without the white space around it
 
 WHEN a category or a tag is given a name, the core SHALL keep the name without the white space at its start and at its end.
@@ -75,7 +80,7 @@ IF the name given to a category or a tag is empty, is only white space, or conta
 
 #### Scenario: names that are refused
 
-- **WHEN** a tag or a category is added with an empty name, with the name `   ` (three spaces), or with the name `A|B`, or the tag `人物|家人` is renamed to one of them
+- **WHEN** a tag or a category is added with an empty name, with the name `   ` (three spaces), with the name `A|B`, or with `A|🏽`, whose `|` a skin tone joins, or the tag `人物|家人` is renamed to one of them
 - **THEN** the core refuses, and the tag list is unchanged
 
 ### Requirement: TAGS-5.1 Names that differ only in case, width, or Chinese script are the same name

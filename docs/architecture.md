@@ -6,7 +6,8 @@ The system as it is now, on one page. Reasons live in `docs/adr/`.
 flowchart LR
   user([User]) --> app[App]
   agent([User's agent]) --> tool[Command-line tool]
-  app --> core[Core package]
+  app --> model[App model]
+  model --> core[Core package]
   tool --> core
   core --> library[(Library folder)]
 ```
@@ -14,11 +15,12 @@ flowchart LR
 | Part | Responsibility | Where |
 |---|---|---|
 | Core package | The library's file formats and every rule about them | `Sources/` |
-| App | Browsing, viewing, filtering, searching, and editing on Mac, iPhone, and iPad | `App/` |
+| App model | What the app shows and decides, without its views | `Sources/` |
+| App | The views for browsing, viewing, filtering, searching, and editing on Mac, iPhone, and iPad | `App/` |
 | Command-line tool | What an agent needs to organize photos: list, preview, plan, apply, undo | `Sources/` |
 | Library folder | The user's photos, and beside them the settings, the tag list, and the tag files, with the photo list and the thumbnails as caches | outside the repository |
 
-The core and the tool are one Swift package; their tests, the acceptance tests among them, are in `Tests/`. The app is an Xcode project that uses the core through that package.
+The core, the app model, and the tool are one Swift package; their tests, the acceptance tests among them, are in `Tests/`. The app is an Xcode project that uses the package.
 
 Name top-level directories only. File paths go stale.
 
@@ -29,7 +31,7 @@ Cross-cutting rules every part follows. At most ten, each linking the ADR that e
 - The app and the tool never delete a photo (ADR-0003), and never change the contents of a photo file (ADR-0004).
 - The tag files, the tag list, and the settings are the source of truth. The photo list and the thumbnails are caches (ADR-0003, ADR-0010).
 - Everything in a library is a documented file that a person can read. No database file is a source of truth (ADR-0003).
-- A rule is implemented once, in the core package (ADR-0002).
+- A rule is implemented once, in the core package (ADR-0002). What the app decides beyond that is in the app model, never in a view (ADR-0013).
 - Whoever writes one of the library's JSON files keeps the fields it does not recognize (ADR-0003).
 - An organizing run shows what it would change before it changes anything, and logs what it changed so the run can be undone (ADR-0005).
 - Refreshing the photo list never downloads a file from a cloud drive only to read it (ADR-0003).

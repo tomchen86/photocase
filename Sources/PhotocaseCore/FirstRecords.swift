@@ -1,9 +1,17 @@
 import Foundation
 
 extension UpToDateRecords {
-    /// Adds to `changes` the first record of each photo that has none once they are made.
-    mutating func readFirstRecords(in library: Library, files: inout KnownFiles, into changes: inout RecordChanges) {
-        let paths = Dictionary(grouping: library.tagList.tags) { Names.key($0.names.last ?? "") }
+    /// Adds to `changes` the first record of each photo that has none once they are made. The library still has the
+    /// restricted tags that the logs `ended`.
+    mutating func readFirstRecords(
+        in library: Library, ended: [TagPath], files: inout KnownFiles, into changes: inout RecordChanges
+    ) {
+        let listed = Dictionary(grouping: library.tagList.tags) { $0.key.last }
+        // Of those with one name the last counts: one that stays restricted, and the newest name of a tag.
+        let tags = library.rules.restrictedTags
+        let staying = tags.without(ended)
+        let restricted = Dictionary((tags + staying).map { ($0.key.last, $0) }) { $1 }
+        let areHidden = TagSet(staying)
         for photo in placesWithoutRecord(after: changes) {
             let sidecars = folders.folders[photo.folder]?.sidecars(of: photo.filename) ?? []
             guard let xmp = library.carried(by: photo.filename, sidecars: sidecars, in: photo.folder, files: &files)
@@ -11,10 +19,9 @@ extension UpToDateRecords {
             var values = xmp
             values.tags =
                 values.tags.map { path in
-                    guard path.names.count == 1, let name = path.names.first,
-                        let matches = paths[Names.key(name)], matches.count == 1
-                    else { return path }
-                    return matches[0]
+                    guard path.names.count == 1 else { return path }
+                    guard let tags = listed[path.key.last] else { return restricted[path.key.last] ?? path }
+                    return tags.count == 1 || tags.allSatisfy(areHidden.covers) ? tags[0] : path
                 }.distinct
             if let change = firstRecord(values, at: photo, after: changes) { changes.add([change]) }
         }
@@ -92,7 +99,7 @@ private final class XMPReader: NSObject, XMLParserDelegate {
 
     private var values: RecordValues {
         func path(_ text: String) -> TagPath? {
-            let names = text.split(separator: "|").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let names = TagPath(text).names.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
             return names.isEmpty ? nil : TagPath(names: names)
         }

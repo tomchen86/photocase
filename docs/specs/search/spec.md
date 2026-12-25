@@ -481,6 +481,7 @@ WHILE restricted items are hidden, the core SHALL leave out of what a filter fin
 | the tag `分級\|限制級\|R18` | hidden | hidden | |
 | the tag `分級\|全年齡` | | hidden | |
 | the tag `分級說明\|限制級` | | | |
+| the tag `分級\|🏽`, whose second name is a skin tone alone | | hidden | |
 | no record, and `分級\|限制級` on another file | hidden | hidden | |
 | the tag `類型\|插畫` and the rating 5, and `分級\|限制級` on another file | hidden | hidden | |
 | a record that is not known | hidden | hidden | |

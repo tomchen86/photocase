@@ -69,7 +69,8 @@ struct UpdatedLibrary {
     /// The files that the last photo list has and the folders do not.
     let missing: MissingFiles
     private let restricted: [TagPath]
-    private let last: StoredPhotoList?
+    /// The records that the last refresh found, or a look since then that did not come to its end.
+    private let lastRecords: StoredPhotoList?
     private let thumbnails: Thumbnails
     private let items: [ItemFiles]
     /// The number of the item of each file.
@@ -77,16 +78,23 @@ struct UpdatedLibrary {
     /// The main files of the items of which that was read here.
     private var mains: [Int: String] = [:]
 
-    /// Brings a library up to date. Like a refresh, this opens no file that is known to carry nothing.
-    init(_ library: inout Library) throws {
-        last = try library.storedPhotoList()
+    /// Brings a library up to date. Like a refresh, this opens no file that is known to carry nothing. Where a record
+    /// changes meanwhile, `found` gets those that were found, for whoever starts over: the next look can find less.
+    init(_ library: inout Library, records found: inout StoredPhotoList?) throws {
+        let last = try library.storedPhotoList()
         thumbnails = try Thumbnails(in: library)
         try library.checkFiles()
         logs = try DeviceLogs(in: library)
         folders = try PhotoFolders(in: library)
         names = ComparedNames(folders)
         files = KnownFiles(folders.files, last: last, thumbnails: thumbnails, isUnlisted: folders.isUnlisted)
-        waiting = try library.bringUpToDate(logs: logs, folders: folders, files: &files).notMoved
+        waiting = try library.bringUpToDate(
+            logs: logs, folders: folders, files: &files, after: last, records: &found
+        ).report.notMoved
+        lastRecords = found ?? last
+        // The settings of another device can come meanwhile, and before its tag files.
+        library.restrictOlderNames(
+            in: folders.folders.mapValues(\.tags), of: try logs.current(in: library).since(logs))
         restricted = library.rules.restrictedTags
         records = UpToDateRecords(folders, logs.lines)
         missing = MissingFiles(last, folders)
@@ -126,7 +134,7 @@ struct UpdatedLibrary {
         let now = RecordsNow(
             tags: folders.folders.mapValues(\.tags), reported: waiting, restricted: restricted, moves: logs.moves)
         let known = KnownRecords(
-            after: last,
+            after: lastRecords,
             items: items.indices.map { MainFile(photo: items[$0].photo(main(of: $0)), files: items[$0].files) },
             files: files, records: now, isUnlisted: folders.isUnlisted)
         return (now, known.filesWithout)
@@ -157,6 +165,14 @@ extension UpdatedLibrary {
         entry?.photo = files[0].to
         let moves = files.filter { $0.from != $0.to }.map { records.move($0, stamp(of: $0.from)) }
         return moves.isEmpty && entry == nil ? nil : LoggedItem(name: name, files: files, moves: moves, entry: entry)
+    }
+
+    /// The tags that the records of these items have, or get.
+    func tags(of items: [LoggedItem]) -> [TagPath] {
+        items.flatMap { item in
+            (item.entry?.after.tags ?? [])
+                + item.files.flatMap { records.record(at: $0.from, after: RecordChanges())?.record.values.tags ?? [] }
+        }.distinct
     }
 
     /// The items of a line, with the records that their files have once all of it is done, as any update would say it from

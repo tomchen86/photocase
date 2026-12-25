@@ -47,8 +47,14 @@ extension Library {
         return try run(checked, &now, at: time, onStep: { onStep?($0) }, onLogged: { onLogged?($0) })
     }
 
-    /// Reads the library, and brings it up to date.
-    private mutating func updated() throws -> UpdatedLibrary { try whereItIsThere { try UpdatedLibrary(&self) } }
+    /// Reads the library, and brings it up to date. Starts over once where a record changes meanwhile (RECORDS-45.1).
+    mutating func updated() throws -> UpdatedLibrary {
+        try whereItIsThere {
+            // Those that the first look found, where it starts over.
+            var records: StoredPhotoList?
+            return try startingOver { try UpdatedLibrary(&self, records: &records) }
+        }
+    }
 
     private func run(
         _ plan: CheckedPlan, _ now: inout UpdatedLibrary, at time: Date, onStep: @escaping (OrganizingStep) -> Void,
@@ -63,6 +69,8 @@ extension Library {
         }
         let mover = Mover(line, in: self, now.folders, onStep: onStep)
         let moved = now.items(items, by: line)
+        // The update did this, but the plan was checked since, and the drive can have brought older settings (LIBRARY-26.2).
+        try restrict(before: now.tags(of: items), after: now.logs)
         onStep(.log)
         try append(line)
         onLogged(line.id)

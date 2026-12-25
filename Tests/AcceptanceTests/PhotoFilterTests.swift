@@ -85,6 +85,7 @@ import Testing
         item("R18", record: .holding(["分級|限制級|R18"])),
         item("全年齡", record: .holding(["分級|全年齡"])),
         item("分級說明", record: .holding(["分級說明|限制級"])),
+        item("skin tone", record: .holding(["分級|\u{1F3FD}"])),
         item("no record, other", otherTags: ["分級|限制級"]),
         item("插畫, other", record: .holding(["類型|插畫"], rating: 5), otherTags: ["地點|京都", "分級|限制級"]),
         item("not known", record: .unreadable),
@@ -93,8 +94,8 @@ import Testing
 
     /// What is shown with each of the restricted tags.
     static let shown: [(restricted: [TagPath], paths: [String])] = [
-        (["分級|限制級"], ["全年齡", "分級說明", "no record"]),
-        (["人物|家人", "分級|限制級"], ["全年齡", "分級說明", "no record"]),
+        (["分級|限制級"], ["全年齡", "分級說明", "skin tone", "no record"]),
+        (["人物|家人", "分級|限制級"], ["全年齡", "分級說明", "skin tone", "no record"]),
         (["分級"], ["分級說明", "no record"]),
         ([], restrictedOrNot.map(\.photo.path)),
     ]

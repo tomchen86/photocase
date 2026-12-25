@@ -6,7 +6,7 @@ struct RecordsNow {
     var reported: [RecordWithoutFile]
     var restricted: [TagPath]
     /// What runs and their undos moved, in the order of the changes.
-    var moves: [LoggedMove] = []
+    var moves: [LoggedMove]
 
     /// One that only has the first name of its photo is none (RECORDS-40.1).
     subscript(place: PhotoPath) -> StoredRecord? {

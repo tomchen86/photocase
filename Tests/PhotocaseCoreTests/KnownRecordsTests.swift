@@ -40,7 +40,7 @@ import Testing
             StoredPhotoList(
                 items: items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) },
                 files: KnownFiles(listing, last: last, thumbnails: thumbnails) { $0 == unlisted },
-                records: RecordsNow(tags: tags, reported: reported, restricted: isRestricted ? [secret] : []),
+                records: RecordsNow(tags: tags, reported: reported, restricted: isRestricted ? [secret] : [], moves: []),
                 after: last,
                 isUnlisted: { $0 == unlisted }, mayGetRecord: { _ in false })
         }

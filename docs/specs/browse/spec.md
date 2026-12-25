@@ -1,0 +1,907 @@
+# Browse
+
+## Purpose
+
+What a person sees and does when they look through their libraries with the app: the list of libraries, the sidebar, the grid of photos, hiding restricted photos, and the settings of a library. What the core knows of a library is in the other specs; this one says what the app makes of it.
+
+A place is what the main part of the window shows the photos of: All Photos, Unfiled, Untagged, a category or a tag, or a folder; All Tags is one too, and shows a list. Unfiled and Untagged are those of PHOTOLIST-27.1. The photos of a category are those that have a tag inside it at any depth.
+
+A photo here is an item of the photo list, so a video is one too. The shown photos are all photos, or, while restricted photos are hidden, those that are not hidden (BROWSE-28.2, BROWSE-29.2). Every number, section, cover, and place in the app is that of the shown photos, except in the settings of a library, which name every tag and count all photos.
+
+The app refreshes a library as the core does (`docs/specs/photo-list/spec.md`), and saves its settings through the core (`docs/specs/library/spec.md`). The network shares are the folders that the system says are on another computer.
+
+Texts on the screen are in Traditional Chinese, as they stand here in code marks. There the restricted photos are the 私密 ones.
+
+## Requirements
+
+### Requirement: BROWSE-1.2 A chosen folder becomes a library once the person agrees
+
+WHEN a person chooses a folder, the app SHALL add it to its list of libraries, once, SHALL open it, and SHALL show its photos without any other tool having run, except that BROWSE-4.2 holds where the folder has only settings or only a tag list, and that where it has neither, it SHALL first ask, with the name of the folder, that a folder `_photocase` is made in it, that tags are written in files `_photocase.json` beside the photos, and that the photos stay as they are, and, where it holds a folder `_photocase` or, at any depth but in no package (RECORDS-44.1), a tag file, that it `可能是還沒同步完的照片庫`, SHALL write nothing and list nothing before the person agrees, and SHALL then create the library from the built-in template `生活照片` (LIBRARY-9.2), or, where it cannot, say so and list nothing.
+
+#### Scenario: the first library
+
+- **WHEN** the app is started for the first time, and the folder `旅遊` with `a.png`, `京都/b.png`, and `筆記.txt` is chosen
+- **THEN** the app shows that it has no library, and asks with a text that names `旅遊`, `_photocase`, and `_photocase.json`, while the folder holds what it held
+- **AND** once the person agrees, the app shows `a.png` and `京都/b.png`, the library has the categories and the rules of `生活照片`, and the three files are as they were
+
+#### Scenario: a library that has not arrived yet
+
+- **WHEN** a folder is chosen that holds `a.png` and an empty folder `_photocase`, or `旅行/a.png` and `旅行/_photocase.json`, and neither settings nor a tag list
+- **THEN** the text of the question has `可能是還沒同步完的照片庫`, which it does not have for the folder of the first scenario, nor where the only tag file is in `相片圖庫.photoslibrary` or in `目錄 Previews.LRDATA`
+
+#### Scenario: the person does not agree
+
+- **WHEN** the same folder is chosen, and the person does not agree
+- **THEN** the folder holds what it held, and the app has no library
+
+#### Scenario: a folder in which nothing can be written
+
+- **WHEN** nothing can be written in the same folder, it is chosen, and the person agrees
+- **THEN** the app says with the name `旅遊` that it could not make the library, and has no library
+
+#### Scenario: a folder that is a library
+
+- **WHEN** a folder with `_photocase/settings.json`, `_photocase/tag-list.json`, and a photo is chosen
+- **THEN** the app shows the photo without asking, and neither file has changed
+- **AND** where the folder has only one of the two files, the app names the other one, and shows the photo once the person opens the library without it
+
+#### Scenario: a folder that is in the list
+
+- **WHEN** the libraries `甲` and `乙` are in the list, `乙` is open, and the folder of `甲` is chosen
+- **THEN** `甲` is open, and the list has each of the two once
+
+### Requirement: BROWSE-2.1 Libraries are listed, switched, and removed from the list
+
+The app SHALL list its libraries at the top of the sidebar by the names of their folders, the one that was opened last first, each with the name of the folder above it where two have the same name, and the open one marked, SHALL open the one that a person presses, SHALL ask before it removes one from the list, and SHALL then change no file of that library, and open the next one of the list where the removed one was open.
+
+#### Scenario: switching
+
+- **WHEN** `甲` with `a.png` and `乙` with `b.png` were added in this order, and `甲` is pressed
+- **THEN** the list was `乙`, `甲` with `乙` marked, and is `甲`, `乙` with `甲` marked, and the app shows All Photos with `a.png`
+
+#### Scenario: two folders of one name
+
+- **WHEN** the libraries are `家裡/照片` and `備份/照片`
+- **THEN** both are listed as `照片`, one with `家裡` and the other with `備份` beside it
+
+#### Scenario: a library is removed
+
+- **WHEN** `甲` and `乙` are in the list, `乙` is open and is to be removed, and the person agrees
+- **THEN** the list is `甲`, which is open, and every file of `乙` is as it was
+- **AND** nothing is removed where the person does not agree, and once `甲` is removed too, the app shows that it has no library
+
+### Requirement: BROWSE-3.1 What the app keeps on the device
+
+The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each, the identifier of the device (RECORDS-17.1), and the preferences below, and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, and SHALL then open the library that was open last.
+
+| Preference | Kept for | At first |
+|---|---|---|
+| the size of the thumbnails | the device | the middle one of the five |
+| square or uncropped thumbnails | the device | square |
+| whether a folder shows the photos of its subfolders | the device | yes |
+| whether restricted photos are hidden | the device | no |
+| which sections of the sidebar are folded | the device | none |
+| the order of the photos | each library | by date taken, the newest first |
+
+#### Scenario: after a restart
+
+- **WHEN** the app was started for the first time
+- **THEN** each preference is as the table says
+- **AND** once each of them is changed and the app is started again, each is as it was left, and the library that was open is open
+
+#### Scenario: an order for each library
+
+- **WHEN** `甲` is sorted by filename and `乙` by rating, and the person switches between them
+- **THEN** each has its own order, also after a restart, and the size of the thumbnails is the same in both
+
+#### Scenario: nothing of a library is kept
+
+- **WHEN** a library holds `旅行/IMG_4711.png` with the title `清水寺` and the tag `地點|京都`, the folder `旅行`, the tag, and the photo are pressed, and the settings are saved
+- **THEN** no file in the app's own folder holds `IMG_4711`, `清水寺`, `京都`, or `旅行`, and the file `device-id` there has the name of the folder that the library has for the device's log
+
+### Requirement: BROWSE-4.2 A library that cannot be opened stays in the list
+
+IF the app cannot find or open the folder of a library, does not find both settings and a tag list in it, or cannot read one of the library's own files that it needs, THEN the app SHALL say so with the name of the library and what is wrong, SHALL write nothing there, SHALL try again by itself WHEN the app comes to the front, SHALL offer to try again, to locate the folder, to remove the library from the list, and, where only one of the two files is missing from a library that is not open, to open it without that file (BROWSE-38.1), saying that restricted photos can then show, SHALL keep the library in the list, marked, with its preferences, until a person removes it, and SHALL take the folder that a person locates in the place of the one that is gone, where that folder has settings or a tag list, and otherwise say that it is no library.
+
+#### Scenario: what is wrong
+
+- **WHEN** the library `旅遊` is in the list, something of the first column is so, and the app is started
+- **THEN** the app shows a text with the words of the second column, the library is marked in the list, and it shows its photos once that is over and the person tries again
+
+| What is so | The text has |
+|---|---|
+| the folder is gone | `旅遊`, `找不到` |
+| the folder is there without `_photocase`, as when its drive has not listed everything yet | `旅遊`, `_photocase` |
+| only `_photocase/settings.json`, or only `_photocase/tag-list.json`, is not there | `旅遊`, the name of that file, `私密照片可能會出現` |
+| `_photocase/settings.json` is `{"folderRule": ` | `旅遊`, `settings.json` |
+| `_photocase/tag-list.json` is not downloaded and cannot be fetched | `旅遊`, `tag-list.json`, `還沒下載` |
+
+#### Scenario: a library is opened without one of the two files
+
+- **WHEN** only `_photocase/settings.json`, or only `_photocase/tag-list.json`, of the library `旅遊` is not there, the app is started, and the person opens the library without that file
+- **THEN** the app shows its photos, also while restricted photos are hidden, the library is not marked, and the file has not been made
+- **AND** the app names the file again when it is started once more
+- **AND** where neither file is there, the app does not offer this
+
+#### Scenario: one of the two files goes while the settings are open
+
+- **WHEN** the settings of a library that restricts `分級|限制級` are open, `_photocase/settings.json`, or `_photocase/tag-list.json`, is moved away, and another folder rule is saved
+- **THEN** the app says that this was not finished, and names the file, and the folder holds what it held
+- **AND** once the settings are closed, they do not open again, and the app names the file
+- **AND** where the file is back instead, and the person tries again, the settings hold the new folder rule and the restricted tag
+- **AND** it is the same where `_photocase/settings.json` is moved away only once the save has begun and waits for this file
+
+#### Scenario: a drive that is plugged in again
+
+- **WHEN** the app says that it cannot find `旅遊`, the folder is there again, and the app comes to the front
+- **THEN** the app shows its photos
+
+#### Scenario: the folder is located
+
+- **WHEN** the library `旅遊`, sorted by filename, was moved to another place that the system cannot tell, and the person locates it there
+- **THEN** the app shows its photos by filename, and the list has it once, not marked
+- **AND** where the person locates the folder `照片` instead, which has a photo and no `_photocase`, the app says with its name that it is no library, writes nothing there, and `旅遊` is still marked
+- **AND** where the folder that the person locates has only one of the two files, the app names the other one, and offers to open the library without it
+
+#### Scenario: the other libraries
+
+- **WHEN** the libraries are `甲`, which is gone and was open last, and `乙`, and the app is started
+- **THEN** the app says that it cannot find `甲`, lists both, and no place of `甲`, and opens `乙` when it is pressed, with `甲` still in the list and marked
+
+### Requirement: BROWSE-38.1 A library that a person opened without one of its two files
+
+WHERE a person opens a library without its settings or without its tag list (BROWSE-4.2), the app SHALL go on without that file until it is there again or the library is opened the next time, SHALL hide what the logs restrict, and SHALL, in the place of LIBRARY-23.3, make no settings from the logs, but only where the person saves the settings, also as they are, and then with the restricted tags that these showed.
+
+#### Scenario: a library is opened without its settings, and a log restricts a tag
+
+- **WHEN** the settings of a library restrict `分級|限制級` and `私人`, of which the log knows only `私人`, `b.png` has the first tag and `c.png` the second, `a.png` has neither, restricted photos are hidden, only `_photocase/settings.json` is not there, and the person opens the library without it
+- **THEN** the app shows `a.png` and `b.png`, there is no new `_photocase/settings.json`, also after a refresh, and the app names the file again when it is started once more
+- **AND** where the person saves another folder rule instead, in settings that show `私人` as the one restricted tag, `_photocase/settings.json` holds this rule and this tag, and the app does not name the file when it is started once more
+- **AND** where the person saves these settings as they are, `_photocase/settings.json` holds this tag, and the app does not name the file either
+
+#### Scenario: the file was there again
+
+- **WHEN** the person opened that library without `_photocase/settings.json`, the file is there again, the library is refreshed, the settings are opened, the file is moved away once more, and another folder rule is saved
+- **THEN** the app shows only `a.png` after the refresh, and no photo after the save, says that this was not finished, and names the file, and the folder holds what it held
+- **AND** where the folder is renamed after that refresh instead, and the file is moved away there, the app shows no photo once it comes to the front, and names the file
+
+### Requirement: BROWSE-5.1 The app follows a library that is moved
+
+WHEN the app comes to the front, before it saves, and WHEN a refresh or a save has ended, the app SHALL look where the folder of the open library is, SHALL go on with it at its new place where the system can tell it, and otherwise SHALL say that it cannot find the library (BROWSE-4.2), and SHALL NOT show the old place as a library without photos.
+
+#### Scenario: moved while the app is behind another one
+
+- **WHEN** the folder `旅行` of a library is shown, the library's folder is moved to another place that the system can tell, and the app comes to the front
+- **THEN** the app shows the same photos of `旅行`, and the library in the list has the name of its folder now
+- **AND** settings that are then saved are in the new place, and there is nothing at the old one
+
+#### Scenario: another library is at the old place
+
+- **WHEN** the settings of a library are open, its folder is moved to another place that the system can tell, another library is put at the old place, and the settings are saved
+- **THEN** they are saved at the new place, and no file at the old one has changed
+
+#### Scenario: moved during a refresh
+
+- **WHEN** a library's folder is moved while a refresh of it runs, once to a place that the system can tell, and once to one that it cannot
+- **THEN** the app shows the photos the first time, and that it cannot find the library the second time, and at no moment a library without photos
+
+### Requirement: BROWSE-6.2 An empty listing from a network share is not an empty library
+
+IF a folder on a network share, a library's or one that a person chose, lists nothing, or a library there lacks its settings, its tag list, or every photo that it had, THEN the app SHALL say that it is still reading the folder or cannot read it, or what is missing (BROWSE-4.2, BROWSE-26.2), SHALL keep the photos that it shows, as far as BROWSE-29.2 lets it, SHALL neither write in a folder that lists nothing nor ask to make a library there, and SHALL look again every 5 seconds until that is over, and then go on, but no longer at a library once another one is opened, or a person opens it without the file that it lacks, nor at a chosen folder once a library is opened or another folder is chosen.
+
+#### Scenario: a library
+
+- **WHEN** a library on a network share lists nothing when the app is started, and lists its files 5 seconds later
+- **THEN** the app first says that it is still reading, and not that there are no photos, writes nothing, and then shows the photos
+
+#### Scenario: a library that is open
+
+- **WHEN** restricted photos are not hidden, and a library on a network share that shows `a.png` lists nothing when it is refreshed
+- **THEN** the app still shows `a.png`, and says that it cannot read the folder
+
+#### Scenario: a library of which only a part is listed
+
+- **WHEN** restricted photos are not hidden, a library on a network share shows `a.png`, `_photocase`, only one of the two files of BROWSE-4.2, or every photo is not listed any more, the library is refreshed, or the app is started, and all is listed again later
+- **THEN** the app says what is missing, and 5 seconds after all is listed again, it shows `a.png` and says nothing any more, without being asked
+
+#### Scenario: a chosen folder
+
+- **WHEN** a folder on a network share that lists nothing is chosen, and lists `a.png` 5 seconds later
+- **THEN** the app asks whether to make a library there only once the folder lists the photo
+- **AND** where another library was opened before that, it does not ask
+
+#### Scenario: an empty folder on the device
+
+- **WHEN** an empty folder that is on no network share is chosen, and the person agrees
+- **THEN** the app says that there are no photos yet
+
+### Requirement: BROWSE-7.1 What the sidebar lists
+
+The app SHALL list in the sidebar the sections and lines below, in this order, each line but All Tags with its number of photos, which for a folder counts those of the folders inside it, SHALL leave out a section without lines, and Unfiled and Untagged while they have no photos, and SHALL let a person fold each section.
+
+| Section | Lines |
+|---|---|
+| the name of the library | `全部照片`; `未歸檔`, which is Unfiled; `未標籤`, which is Untagged; `所有標籤` |
+| `釘選` | the pinned categories and tags in their order (TAGS-14.1, TAGS-15.1), with the path of the category it is in beside a pin whose name another pin has too |
+| `資料夾` | the folders as a tree (PHOTOLIST-28.1); in each folder those whose names begin with a digit first, from the last to the first, and then the others, both by the order that the Finder has in the person's language |
+
+#### Scenario: a library
+
+- **WHEN** the library `旅遊` holds `a.png` without a tag, `2025/b.png` with `地點|京都`, `2026/c.png` with `地點|京都` and `地點|東京`, `2026/夏/d.png` without a tag, and `旅行/e.png` with `作品|原神`, and the pins are `地點`, `作品|原神`, and `角色|原神`
+- **THEN** the sidebar is
+
+| Section | Lines |
+|---|---|
+| `旅遊` | `全部照片` 5, `未歸檔` 1, `未標籤` 2, `所有標籤` |
+| `釘選` | `地點` 2, `原神` beside `作品` 1, `原神` beside `角色` 0 |
+| `資料夾` | `2026` 2 with `夏` 1 in it, `2025` 1, `旅行` 1 |
+
+#### Scenario: nothing to organize
+
+- **WHEN** the library's only photo is `旅行/e.png`, which has a tag, no pin is set, and the tag list has no category
+- **THEN** the sidebar has neither `未歸檔`, `未標籤`, nor the section `釘選`
+
+#### Scenario: the order of the folders
+
+- **WHEN** the library has the folders `10 月`, `9 月`, `b`, `A`, and `旅行`, each with a photo, in Traditional Chinese as in Taiwan
+- **THEN** they are listed as `10 月`, `9 月`, `旅行`, `A`, `b`
+
+#### Scenario: colours and icons
+
+- **WHEN** the category `地點` with the colour `red` and the icon `mappin.and.ellipse`, and the tag `地點|京都` in it, are pinned
+- **THEN** the line of the category has that icon and that colour, and the line of the tag has that colour
+
+### Requirement: BROWSE-8.1 All Tags lists every category and tag
+
+WHILE All Tags is shown, the app SHALL list the categories and tags of the tag list as a tree in the tag list's order, in each category its categories before its tags, and after them the tags that shown photos have and the tag list lacks, by name in the order that the Finder has, each at its path, with the number of photos that have it or a tag inside it, SHALL show the photos of the one that a person presses, and SHALL change nothing.
+
+#### Scenario: a tree with numbers
+
+- **WHEN** the tag list has the category `地點` with the tag `大阪` and the category `關西` with the tag `京都`, and the tag `待整理`, one photo has `地點|關西|京都`, `地點|奈良`, and `10 月`, and another only `9 月` and `海邊`
+- **THEN** the list is `地點` 1, in it `關西` 1 with `京都` 1, `大阪` 0, and `奈良` 1, then `待整理` 0, `9 月` 1, `10 月` 1, and `海邊` 1
+- **AND** pressing `關西` shows the first photo, and the person can go back to the list
+- **AND** the tag list has not changed
+
+### Requirement: BROWSE-9.1 A folder is shown with or without the photos of its subfolders
+
+WHILE a folder is shown, the app SHALL offer the switch `顯示子資料夾中的照片`, and SHALL show the photos of the folder and of every folder inside it while the switch is on, and only those of the folder itself while it is off.
+
+#### Scenario: the switch
+
+- **WHEN** `旅行` with `旅行/a.png`, `旅行/京都/b.png`, and `旅行/京都/夜/c.png` is shown, beside the folder `旅行記` with `d.png`
+- **THEN** it shows `a.png`, `b.png`, and `c.png`, and only `a.png` once the switch is off
+- **AND** the switch cannot be used while All Photos is shown
+
+### Requirement: BROWSE-10.1 What is inside a folder or a category stands above its photos
+
+The app SHALL show the name of the place as the title of the grid, with the path of the folder or the category that it is in under it, and WHILE a folder or a category is shown, SHALL list above its photos, under `資料夾` or `分類與標籤`, the folders, or the categories and tags, that are directly inside it and have photos, each with its number and its newest photo, in the order of the sidebar or of All Tags, and then the photos under `照片`, or under `照片（含子資料夾）` where those of the folders inside are among them, SHALL open the one that a person presses, and SHALL go back to where they came from when they ask for it, except that choosing a place in the sidebar leaves nothing to go back to.
+
+#### Scenario: folders, and back
+
+- **WHEN** `旅行` holds `c.png`, `京都` with a photo of 2025 and one of 2026, and `大阪` with none, `旅行` is chosen in the sidebar, and `京都` is pressed above the photos
+- **THEN** the title was `旅行`, and above the photos stood `資料夾` with only `京都`, with 2 and the photo of 2026, and then `照片（含子資料夾）`, or `照片` once the photos of subfolders are not shown
+- **AND** the app shows `京都` with `旅行` under the title and no heading, and `旅行` again when the person goes back, after which there is nothing to go back to
+
+#### Scenario: a category
+
+- **WHEN** the category `地點` holds the tags `京都`, which a photo has, and `大阪` and `關西 › 神戶`, which none has, and is shown
+- **THEN** above its photo stands `分類與標籤` with only `京都`, with 1, and then `照片`
+- **AND** `神戶` has `地點 › 關西` under its title
+
+### Requirement: BROWSE-11.1 A place that is gone
+
+IF the folder that is shown has no photos any more, or the category or the tag that is shown is not in All Tags any more (BROWSE-8.1), THEN the app SHALL show the next one above it that is there, or else All Photos, and SHALL NOT go back to a place that is gone.
+
+#### Scenario: a folder that is renamed, and one that is emptied
+
+- **WHEN** `旅行/京都` is shown, and another program renames it to `旅行/京阪`, or moves its photos to `旅行`, and the library is refreshed
+- **THEN** the app shows `旅行`
+
+#### Scenario: a folder at the top
+
+- **WHEN** `旅行` is shown, another program renames it to `遊記`, and the library is refreshed
+- **THEN** the app shows All Photos
+
+#### Scenario: the last photo that was unfiled
+
+- **WHEN** Unfiled is shown, its only photo is moved to a folder, and the library is refreshed
+- **THEN** the app still shows Unfiled, and says that there is no unfiled photo
+
+### Requirement: BROWSE-12.1 The thumbnails have five sizes
+
+The app SHALL show the thumbnails in one of five sizes, in as many columns as fit where a thumbnail is at least as wide as the table says, but at least one, each as wide as fills the row, and SHALL change to the next larger or smaller size, where there is one, by a menu, by ⌘+ and ⌘−, and by pinching (BROWSE-13.1).
+
+| Layout | Smallest widths of the five sizes, in points | Between thumbnails | At the edges |
+|---|---|---|---|
+| the system's narrow one, as on an iPhone | 56, 76, 96, 128, 190 | 2 | 0 |
+| any other | 80, 110, 150, 220, 320 | 2 at the two smallest sizes, otherwise 8 | 12 |
+
+#### Scenario: columns
+
+- **WHEN** the grid has the width of the first column
+- **THEN** the five sizes have the columns of its row
+
+| Width | Columns |
+|---|---|
+| 402, narrow | 6, 5, 4, 3, 2 |
+| 1000 | 11, 8, 6, 4, 3 |
+| 300 | 3, 2, 1, 1, 1 |
+
+#### Scenario: a size at a time
+
+- **WHEN** the app is started for the first time, and the next larger size is asked for three times, and then the next smaller one five times
+- **THEN** the sizes are the fourth, the fifth, and the fifth, and then the fourth, the third, the second, the first, and the first
+- **AND** a larger one cannot be asked for at the fifth, nor a smaller one at the first
+
+### Requirement: BROWSE-13.1 What a pinch shows
+
+WHILE two fingers are on the grid, the app SHALL draw the thumbnails as much larger or smaller than they were as the fingers are farther apart or closer than when they came down, but not below 0.85 times the smallest size or above 1.25 times the largest, SHALL do so in the columns of the size whose thumbnails are nearest to that by ratio, and of equally near ones in those of the size nearest to the one it had, and WHEN the fingers are lifted, SHALL go to that size without changing the columns.
+
+#### Scenario: fingers that move
+
+- **WHEN** the grid is 1000 points wide and has the third size, whose thumbnails are 156 wide, beside 120.25 and 238, and the fingers are as far apart as the first column says, one after another without being lifted
+- **THEN** the grid has the size and the columns of its row, drawn at the scale of its row
+
+| Fingers | Size | Columns | Scale |
+|---|---|---|---|
+| 1.2 | third | 6 | 1.2 |
+| 1.3 | fourth | 4 | 0.852 |
+| 1.4 | fourth | 4 | 0.918 |
+| 1.1 | third | 6 | 1.1 |
+| 1.8 | fifth | 3 | 0.878 |
+| 10 | fifth | 3 | 1.25 |
+| 0.9 | third | 6 | 0.9 |
+| 0.8 | second | 8 | 1.038 |
+| 0.1 | first | 11 | 0.85 |
+
+#### Scenario: the fingers are lifted
+
+- **WHEN** the same grid is pinched to 1.4, or to 1.2, and the fingers are lifted
+- **THEN** it has the fourth size with 4 columns, or the third with 6, at the scale 1, and has it again after a restart
+
+#### Scenario: a window with one column for three sizes
+
+- **WHEN** the grid is 300 points wide, has the fifth size, and two fingers come down and are lifted without moving
+- **THEN** it still has the fifth size
+
+### Requirement: BROWSE-14.1 (manual) The grid follows the fingers as one piece
+
+WHILE a person pinches, the app SHALL scale the whole grid as one piece around the photo under the fingers, SHALL stop wherever the fingers stop, SHALL change the columns with a crossfade of about 0.2 seconds in which the photo under the fingers stays at its height, and after the fingers are lifted SHALL glide to the size in less than 0.6 seconds, without a jump and without going past it, and WHEN the size changes by a menu or a key, SHALL glide to it in the same way around the photo in the middle of the screen.
+
+#### Scenario: a slow pinch, held halfway
+
+- **WHEN** a library of 2,000 photos is pinched slowly from the third size to 1.1 and held, on to 1.4 and held, and the fingers are lifted, on an iPhone and on an iPad, and the screen is recorded (`Tests/Manual/browse.md`)
+- **THEN** the grid stands still while the fingers do, the columns change once, and the photo that was under the fingers is within 8 points of its height at every frame
+
+#### Scenario: a trackpad
+
+- **WHEN** a person does the same with the trackpad of a Mac
+- **THEN** it looks the same
+
+#### Scenario: a key
+
+- **WHEN** ⌘+ and ⌘− are pressed on a Mac, halfway down the same library
+- **THEN** the grid glides to each size, and the photo in the middle of the screen is within 8 points of its height at every frame
+
+### Requirement: BROWSE-15.1 At the two smallest sizes a tap on an iPhone zooms in
+
+WHEN a person taps a photo on an iPhone while the thumbnails have one of the two smallest sizes, the app SHALL show the next larger size with that photo on the screen.
+
+#### Scenario: a tap
+
+- **WHEN** the thumbnails have the first size on an iPhone, and `旅行/b.png` is tapped three times
+- **THEN** they have the second size, and then the third, each time with `旅行/b.png` on the screen, and still the third after the last tap
+- **AND** on an iPad and on a Mac the first size stays
+
+### Requirement: BROWSE-16.1 The photos are sorted as chosen
+
+The app SHALL sort the photos of every place in one of the orders below (SEARCH-18.1), offered in a menu under these names, and SHALL begin with the first direction of a row when a person chooses what to sort by.
+
+| Sort by | Directions |
+|---|---|
+| `拍攝日期` | `新的在前`, `舊的在前` |
+| `檔名` | `A 到 Z`, `Z 到 A` |
+| `標題` | `A 到 Z`, `Z 到 A` |
+| `星等` | `高的在前`, `低的在前` |
+
+#### Scenario: each order
+
+- **WHEN** `b.png` was taken in 2024 and has the title `甲` and the rating 5, `a.png` in 2026 with the title `丙` and the rating 1, and `c.png` in 2025 with the title `乙` and the rating 3, in Traditional Chinese as in Taiwan, and each row is chosen in turn, and then its second direction
+- **THEN** by date they are `a`, `c`, `b`, by filename `a`, `b`, `c`, by title `c`, `a`, `b`, and by rating `b`, `c`, `a`, and each time the other way round in the second direction
+
+### Requirement: BROWSE-17.1 By date taken the grid is divided into sections
+
+WHILE the photos are sorted by date taken, the app SHALL divide them into sections (SEARCH-19.1), by year at the two smallest sizes, by month at the two in the middle, and by day at the largest, each with a label that stays at the top while its photos are scrolled, with its date and its number of photos, and those without a date under `沒有拍攝時間` at the end, and WHILE they are sorted another way, SHALL NOT divide them.
+
+#### Scenario: labels
+
+- **WHEN** two photos were taken on 2026-08-14, one on 2026-08-02, one on 2025-08-14, and one is not downloaded, so that its date is not known
+- **THEN** the labels are, at each size
+
+| Size | Labels |
+|---|---|
+| first, second | `2026年` `3 張`, `2025年` `1 張`, `沒有拍攝時間` `1 張` |
+| third, fourth | `2026年8月` `3 張`, `2025年8月` `1 張`, `沒有拍攝時間` `1 張` |
+| fifth | `2026年8月14日` `2 張`, `2026年8月2日` `1 張`, `2025年8月14日` `1 張`, `沒有拍攝時間` `1 張` |
+
+- **AND** sorted by filename, the grid is one section without a label
+
+### Requirement: BROWSE-18.1 What a thumbnail shows
+
+The app SHALL show each photo as its thumbnail, cut to a square or whole, as chosen, SHALL mark a video, and an animated image with `GIF` or, of another format, `動圖`, SHALL play an animated image in the grid unless it is not downloaded or the system asks for less motion, SHALL show a symbol where there is no thumbnail, and SHALL call the photo by its title, or by its filename where it has none.
+
+#### Scenario: photos of each kind
+
+- **WHEN** a library holds `a.png` with the title `清水寺`, the animated `b.gif` and `c.png`, the video `d.mov`, and `e.gif` and `f.mov`, which are not downloaded
+- **THEN** each is shown as its row says
+
+| Photo | Thumbnail | Mark | Plays | Name |
+|---|---|---|---|---|
+| `a.png` | yes | | | `清水寺` |
+| `b.gif` | yes | `GIF` | yes | `b.gif` |
+| `c.png` | yes | `動圖` | yes | `c.png` |
+| `d.mov` | yes | video | | `d.mov` |
+| `e.gif` | a symbol | `GIF` | no | `e.gif` |
+| `f.mov` | a symbol | video | | `f.mov` |
+
+- **AND** no animated image plays while the system asks for less motion, nor does `b.gif` once it is not downloaded any more
+- **AND** all are square at first, and whole once `以正方形顯示縮圖` is switched off
+
+### Requirement: BROWSE-19.1 A photo is selected by a click and by the arrow keys
+
+WHEN a person clicks a photo on a Mac, the app SHALL select it and no other, and WHEN they press an arrow key on a Mac or an iPad, SHALL select the first photo where none is selected, and otherwise the one beside it in the order of the grid for the left and the right, and for up and down the one in the same column of the row above or below, the last one of a row that is shorter, also across the sections, SHALL keep the selection where there is none, and SHALL bring the selected photo on the screen.
+
+#### Scenario: rows of three in three sections
+
+- **WHEN** the grid has three columns, and sections with the photos `a1` to `a5`, `b1` and `b2`, and `c1` to `c4`, and a key is pressed while the first photo is selected
+- **THEN** the second is selected
+
+| Selected | Key | Then |
+|---|---|---|
+| none | any of the four | `a1` |
+| `a1` | left, up | `a1` |
+| `a5` | right | `b1` |
+| `b1` | left | `a5` |
+| `c4` | right, down | `c4` |
+| `a2` | down | `a5` |
+| `a3` | down | `a5` |
+| `a5` | down | `b2` |
+| `b2` | down | `c2` |
+| `c3` | up | `b2` |
+| `b1` | up | `a4` |
+
+- **AND** where `c4` is selected and was scrolled away, the right key brings it on the screen again
+
+#### Scenario: a tap
+
+- **WHEN** a photo is tapped on an iPad
+- **THEN** none is selected
+
+### Requirement: BROWSE-20.1 The menu on a photo and on a folder
+
+WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to copy and to share its file, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out the last where that folder itself is shown, and on a folder it SHALL offer on a Mac to show it in the Finder.
+
+#### Scenario: the menus
+
+- **WHEN** the menu is opened on `旅行/a.png` in All Photos, and in `旅行`
+- **THEN** it has `拷貝`, `分享…`, `在 Finder 中顯示`, and `在資料夾中顯示`, each with the file `旅行/a.png`, and in `旅行` not the last
+- **AND** an iPhone and an iPad do not have `在 Finder 中顯示`
+- **AND** the menu on the folder `旅行` has only `在 Finder 中顯示` on a Mac, and is empty on an iPhone
+
+#### Scenario: a photo in its folder
+
+- **WHEN** `旅行/a.png`, and then `z.png`, which is in no folder, is shown in its folder from All Photos on a Mac
+- **THEN** the app shows `旅行`, and then Unfiled, with that photo selected and on the screen, and goes back to All Photos when the person asks for it
+
+### Requirement: BROWSE-21.1 An empty grid says why
+
+WHILE the place that is shown has no photos, the app SHALL say why, and what a person can do.
+
+#### Scenario: each place
+
+- **WHEN** a place has no photo
+- **THEN** the text has the words of its row
+
+| Place | The text has |
+|---|---|
+| All Photos of a library without photos | `沒有照片` |
+| Unfiled | `沒有未歸檔的照片` |
+| Untagged | `每一張都有標籤了` |
+| a folder whose photos are all in folders inside it, while these are not included | `子資料夾` |
+| a tag that no photo has | `沒有照片` |
+
+### Requirement: BROWSE-22.1 When the app refreshes a library
+
+The app SHALL refresh the open library, one refresh at a time, when an event of the table happens on that kind of device, and WHEN one happens during a refresh, SHALL refresh once more after it, however many there were.
+
+| Event | Mac | iPhone and iPad |
+|---|---|---|
+| the library is opened, at the start or by switching | yes | yes |
+| another program or a cloud drive changes a file (PHOTOLIST-30.2) | yes | |
+| the app comes to the front | for a library on a network share | yes |
+| `重新整理`, or ⌘R | yes | yes |
+| the grid is pulled down | | yes |
+| `隱藏私密照片` is turned on | for a library on a network share | yes |
+
+#### Scenario: a photo that another program adds
+
+- **WHEN** a library is open on a Mac, and another program adds `new.png`
+- **THEN** the app shows it without being asked, and on an iPhone once the app comes to the front
+
+#### Scenario: a share
+
+- **WHEN** a library on a network share is open on a Mac, and a photo is added whose arrival the system does not tell
+- **THEN** the app shows it once it comes to the front
+
+#### Scenario: asked during a refresh
+
+- **WHEN** a refresh runs, a photo is added that it does not find any more, and a refresh is asked for three times
+- **THEN** the app refreshes the library once more after it, not three times, and shows the photo
+
+### Requirement: BROWSE-23.1 A new list takes the place of the old one
+
+WHEN a library is opened, the app SHALL show the list of its last refresh until the new one is there, and WHEN a refresh ends, SHALL show its list with the place and the selected photo that the person has, and each thumbnail that was made in the place of its symbol, except that a photo that is gone is no longer selected, and that WHILE a person pinches, the photos SHALL stay as they are until the fingers are lifted, but for one that is to be hidden (BROWSE-28.2), which goes at once.
+
+#### Scenario: the list of the last refresh
+
+- **WHEN** the app is started with a library whose list has `a.png`, `b.png` was added since, and the refresh takes long
+- **THEN** the app shows `a.png` while the refresh runs, and both afterwards
+
+#### Scenario: where the person is
+
+- **WHEN** `旅行` is shown by filename with `旅行/b.png` selected, `旅行/a.png` is added, and the library is refreshed
+- **THEN** the app shows `旅行/a.png` and `旅行/b.png` in `旅行`, with `旅行/b.png` selected
+- **AND** once `旅行/b.png` is removed and the library is refreshed, nothing is selected
+
+#### Scenario: a thumbnail that is made
+
+- **WHEN** the thumbnail of `a.png` is not in the library any more, the app is started, and the refresh makes it again
+- **THEN** the app shows a symbol, and then the thumbnail, though the list says the same of the photo
+
+#### Scenario: during a pinch
+
+- **WHEN** a person pinches, a photo is added, and the refresh ends
+- **THEN** the grid shows the photo only once the fingers are lifted
+- **AND** while restricted photos are hidden, a photo that got a restricted tag meanwhile is gone as soon as the refresh has ended
+
+### Requirement: BROWSE-24.1 What takes long shows that it runs
+
+WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在更新照片清單`, with the numbers of photos that are done and that there are (PHOTOLIST-29.1) while `隱藏私密照片` is off, and WHILE a save has run for more than half a second, SHALL show `正在儲存`.
+
+#### Scenario: a refresh
+
+- **WHEN** a refresh of a library with 3 photos runs for 2 seconds, and goes on
+- **THEN** the app shows nothing of it before the 2 seconds are over, then its text with the number 3, and nothing again once it has ended
+- **AND** while restricted photos are hidden, the text has no number
+
+#### Scenario: a save
+
+- **WHEN** the settings are saved while another program holds their file for longer than half a second
+- **THEN** the app shows `正在儲存`, and nothing again once the save has ended
+
+### Requirement: BROWSE-25.1 A result that is out of date is not shown
+
+WHEN a refresh ends, the app SHALL take over its photos and its rules only where the library was neither left nor saved since the refresh began, and SHALL refresh the library once more where it was saved; a save that failed counts too, since it can have changed files.
+
+#### Scenario: the library is switched during a refresh
+
+- **WHEN** a refresh of `甲` with `a.png` runs, `乙` with `b.png` is opened, and the refresh of `甲` ends
+- **THEN** the app shows `b.png`, and at no moment after the switch `a.png`, a number or a folder of `甲`, or how far its refresh is
+
+#### Scenario: the library is opened again during a refresh
+
+- **WHEN** a refresh of `甲` runs, `乙` is opened, `new.png` is added to `甲`, `甲` is opened again and shows it, and then the first refresh ends, which did not find it
+- **THEN** the app goes on to show `new.png`
+
+#### Scenario: a tag is restricted during a refresh
+
+- **WHEN** restricted photos are hidden, a refresh runs that has read the rules already, the tag `地點|京都` of `a.png` is restricted in the settings and saved, and the refresh ends
+- **THEN** the app does not show `a.png` at any moment after the save, and shows a photo that was added since that refresh began
+- **AND** it does not show `a.png` either where that save fails once the device's log has the tag
+
+### Requirement: BROWSE-26.2 A problem leaves the photos and is told in words
+
+IF a refresh fails, THEN the app SHALL keep the photos and the rules that it has, SHALL, while restricted photos are hidden, hide until a refresh succeeds also what the library's files restrict by then, by their restricted tags and by the records of the photos, or all of them where BROWSE-29.2 says so, SHALL say what is wrong in words that name the file, or that it cannot find the library's photos where there is none any more (PHOTOLIST-36.1), not in those of a program, until a refresh ends without it, except that where another program held a file (`CocoaError.fileLocking`), it SHALL start the refresh again by itself after a second, twice at most, and say so only where the third one fails so too; and IF a refresh reports files that it cannot read (RECORDS-5.1), THEN the app SHALL name them, as far as BROWSE-28.2 lets it. Of several problems it SHALL tell first a library that could not be made or located (BROWSE-1.2, BROWSE-4.2), until a refresh ends, then a save that failed (BROWSE-32.1), then a refresh that failed, then files that cannot be read, and then photos whose records are not known (BROWSE-28.2).
+
+#### Scenario: settings that cannot be read
+
+- **WHEN** a library shows `a.png`, restricted photos are not hidden, another program writes `{"folderRule": ` to `_photocase/settings.json`, and the library is refreshed
+- **THEN** the app still shows `a.png`, and a text that names `settings.json`
+- **AND** the text is gone after the file is whole again and the library is refreshed
+
+#### Scenario: a tag file that cannot be read
+
+- **WHEN** `旅行/_photocase.json` holds `{"records": [`, and the library is refreshed
+- **THEN** the app shows the photos of `旅行`, and a text that names `旅行/_photocase.json`
+- **AND** where restricted photos are hidden, and `_photocase.json` cannot be read, the app names this file also where `旅行/c.png` is left out since its record is not known
+
+#### Scenario: another device restricts a tag, and the refresh fails
+
+- **WHEN** restricted photos are hidden, `a.png` has no tag and `b.png` has `地點|京都`, the log of another device arrives, which restricts `地點|京都`, another program gives `c.png` a restricted tag, and a refresh brings the library up to date and then fails, since the photo list cannot be written
+- **THEN** the app shows only `a.png`, and says what is wrong
+- **AND** so it does where restricted photos were shown until then, and the switch is turned on after the refresh failed
+
+#### Scenario: a library whose own files go away
+
+- **WHEN** restricted photos are not hidden, a library shows `a.png`, another program moves `_photocase`, or only `_photocase/settings.json`, or only `_photocase/tag-list.json`, away, and the library is refreshed
+- **THEN** the app still shows `a.png`, says what is gone by its name, and makes nothing in its place
+- **AND** once that is back, a refresh takes the text away, which on a Mac comes without being asked for
+
+#### Scenario: a library whose photos go away
+
+- **WHEN** restricted photos are not hidden, a library shows `a.png` and `旅行/b.png`, neither is there any more, and the library is refreshed, or the app is started
+- **THEN** the app still shows both, says that it cannot find the photos of `旅遊`, with `找不到` and `照片`, and at no moment that there are none
+- **AND** once `a.png` is back, a refresh shows only this one, and the text is gone
+
+#### Scenario: a file that another program holds
+
+- **WHEN** a refresh ends once with `CocoaError.fileLocking`, and a photo was added before it
+- **THEN** the app shows the photo a second later without being asked again, and no text, and those it had all the time, also while restricted photos are hidden
+- **AND** where it ends so three times in a row, the app says that another program holds a file, and starts no fourth one by itself
+
+#### Scenario: a library that cannot be made
+
+- **WHEN** the app names a tag file that cannot be read, and the person agrees to make a library in the folder `唯讀`, in which nothing can be written
+- **THEN** the app says that it could not make the library `唯讀`, and names the tag file again once a refresh has ended
+
+### Requirement: BROWSE-27.1 The app never waits for a library
+
+WHILE the app opens, refreshes, updates, or saves a library, it SHALL go on to do what a person asks of it, and SHALL save, one save after another, without waiting for a refresh to end.
+
+#### Scenario: a drive that does not answer
+
+- **WHEN** the cloud drive does not answer while a library with `a.png` and `旅行/b.png` is being opened, and while it is being refreshed
+- **THEN** the size of the thumbnails changes when it is asked for, and during the refresh the folder `旅行` is shown when it is pressed, before the drive answers
+
+#### Scenario: a save during a refresh
+
+- **WHEN** the settings are changed and saved during a refresh that the cloud drive holds after it brought the library up to date
+- **THEN** `_photocase/settings.json` has the change before the refresh ends
+
+### Requirement: BROWSE-28.2 Restricted photos are hidden by a switch
+
+WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number, section, and cover the photos that SEARCH-16.1 hides, with the restricted tags of the open library, SHALL, where it leaves one out since its record is not known (PHOTOLIST-6.2), say that there are photos that it does not show for now, and that they show once the switch is off, and SHALL list nowhere but in the settings, and name in no text about a problem, a restricted category or tag, what is inside one, a folder that has no shown photo, or a tag that the tag list lacks and no shown photo has. Where the app explains the switch (BROWSE-33.1), it SHALL say that a photo that has just arrived `可能會短暫出現`.
+
+#### Scenario: a library with restricted photos
+
+- **WHEN** the restricted tag is `分級|限制級`, the tag list has the tags `分級|限制級`, `分級|全年齡`, and `地點|京都`, `分級` and `分級|限制級` are pinned, `a.png` of 2026 has `地點|京都`, `旅行/b.png` of 2025 has `分級|限制級` and `海邊`, `秘密/c.png` of 2024 has `分級|限制級`, and `旅行/d.png` of 2023 has no tag, all is shown at first, and the switch is turned on
+- **THEN** All Photos had 4 photos and has `a.png` and `旅行/d.png`, with the sections of 2026 and 2023
+- **AND** the sidebar has `全部照片` 2, `未歸檔` 1, `未標籤` 1, the pin `分級` 0, and the folder `旅行` 1
+- **AND** All Tags has `分級` 0 with only `全年齡` 0, and `地點` 1 with `京都` 1
+- **AND** all is as before once the switch is turned off
+
+#### Scenario: a place that is hidden
+
+- **WHEN** the folder `秘密`, or the tag `分級|限制級`, is shown, and the switch is turned on
+- **THEN** the app shows All Photos, or `分級`
+- **AND** where the person came by such a place to another one, going back leaves it out, and the places on the way back have no hidden photo either
+
+#### Scenario: a photo whose tags are not known
+
+- **WHEN** the switch is on, the restricted tag is `分級|限制級`, and `旅行/_photocase.json` cannot be read, or is not downloaded
+- **THEN** no photo of `旅行` is shown, and the app says that a file with tags cannot be read, without the name `旅行`
+
+#### Scenario: a photo whose record is not known
+
+- **WHEN** the switch is on, the restricted tag is `分級|限制級`, `a.png` and `旅行/b.png` are shown, and then `旅行/b.xmp`, which is not downloaded, comes beside `旅行/b.png`, a photo without a record, or `旅行/_photocase.json`, which alone has the record of `旅行/b.png`, is removed
+- **THEN** once the library is refreshed, only `a.png` is shown, and a text has `先不顯示` and `隱藏私密照片`, and neither `旅行` nor `b.png`
+- **AND** both photos are shown without that text once the switch is off, and also while it is on where the library restricts nothing
+
+### Requirement: BROWSE-29.2 A photo that could be restricted is not shown at any moment
+
+WHILE restricted photos are hidden, the app SHALL show a photo only once it is sure that the photo is not restricted: not before the library was brought up to date since it was opened, not where the last list, or the photo's record as the tag files hold it by then, says that it is, not where that record is not known by then (PHOTOLIST-6.2, PHOTOLIST-37.2), not where the file that the last list tells of is no longer there, and not where the photo could be the one of a record that waits for its file and has a restricted tag (RECORDS-25.4); and IF the library cannot be brought up to date, when it is opened or by a later refresh, or has lost one of its own files or every photo (LIBRARY-35.1, PHOTOLIST-36.1), THEN the app SHALL show none of its photos, and say what is wrong and what helps: to connect to the network (`連上網路`) where a file is not downloaded, or to turn `隱藏私密照片` off, except that BROWSE-26.2 holds alone where another program holds a file, before the third time, and BROWSE-38.1 where a person opened the library without the file that it lacks.
+
+#### Scenario: moments
+
+- **WHEN** restricted photos are hidden, the restricted tag is `分級|限制級`, a library was refreshed with `a.png` without a tag and `b.png`, then something of the table happens, and the app is started
+- **THEN** it shows `a.png` in the end, and at no moment `b.png`, its number, its thumbnail, or its folder
+
+| What happens before the start |
+|---|
+| `b.png` had the tag `分級|限制級` at the last refresh already |
+| the log of another device arrives, which restricts `地點|京都`, the tag of `b.png` |
+| another program gives `b.png` the tag `分級|限制級` in the tag file |
+| the tag of `b.png` is renamed from `分級|限制級` to `分級|R18`, and the old name is taken off the restricted tags |
+| another program gave `b.png` the tag in the tag file, and then renamed it to `c.png`, which takes the record with it |
+| `b.png`, which had the tag, was renamed by another program to `c.png` beside a new `d.png` of the same size and modification time, so that neither is known to be the one; then neither `c.png` nor `d.png` is shown |
+| `b.xmp`, which is not downloaded, comes beside `b.png`, which has no record |
+| the tag file is removed that alone has the record of `b.png`, with the tag `地點|京都` |
+
+#### Scenario: while the library is being brought up to date
+
+- **WHEN** restricted photos are hidden, or the switch is turned on just then, and bringing the library up to date after it was opened takes long
+- **THEN** the app shows no photo and no number of the library until that is done, and then `a.png` while the refresh goes on
+
+#### Scenario: a library that cannot be brought up to date
+
+- **WHEN** restricted photos are hidden, a log of the library is not downloaded and cannot be fetched, and the app is started
+- **THEN** the app shows no photo, and says that the log is not downloaded, with `連上網路` and `隱藏私密照片`
+- **AND** once the switch is turned off, it shows the photos of the last list, and once it is on again, the log can be fetched, and the person tries again, those that are not restricted
+
+#### Scenario: a library that has lost its own files, or its photos
+
+- **WHEN** restricted photos are hidden, a library shows `a.png` and not `b.png`, `_photocase`, only one of the two files of BROWSE-4.2, both photos, or, on a network share, all of it is moved away, and the library is refreshed
+- **THEN** the app shows no photo, says what is wrong, with `隱藏私密照片`, and shows at no moment `b.png` or a library without photos
+- **AND** once that is back, a refresh shows `a.png`
+- **AND** it shows no photo either where the switch is turned on only after the refresh
+
+#### Scenario: settings that go while the library is opened
+
+- **WHEN** restricted photos are hidden, only `_photocase/settings.json` says that the tag of `b.png` is restricted, the app is started, and that file is moved away while the app waits for it
+- **THEN** the app shows no photo at any moment, and makes no new `_photocase/settings.json`
+
+#### Scenario: an `.xmp` file that carries nothing
+
+- **WHEN** restricted photos are hidden, `b.xmp` beside `b.png`, a photo without a record, carried nothing at the last refresh, and the app is started
+- **THEN** the app shows `b.png` once the library was brought up to date, before the refresh has ended
+
+#### Scenario: a log that arrives later
+
+- **WHEN** a library shows `a.png` and `b.png`, the log of another device arrives, which restricts the tag of `b.png`, is not downloaded, and cannot be fetched, and the library is refreshed while restricted photos are hidden, or before the switch is turned on
+- **THEN** from then on the app shows no photo, and says that the log is not downloaded, as when it is started
+- **AND** once the log can be fetched and the person tries again, it shows `a.png`
+
+#### Scenario: another library
+
+- **WHEN** restricted photos are hidden, `甲` restricts nothing, `乙` restricts the tag of its only photo, and `乙` is opened
+- **THEN** the photo is not shown at any moment
+
+### Requirement: BROWSE-30.1 The settings of a library
+
+The app SHALL offer a screen for the organizing rules of the open library (LIBRARY-5.1), with the folder rules below to choose from or one that is typed, and beside three of the fields what can be entered there, SHALL offer to save while no save runs, and WHEN a person saves it, SHALL change in the library only what the person changed, and close the screen, and WHEN they close it otherwise, SHALL change nothing.
+
+| Folder rule | Its name |
+|---|---|
+| `{yyyy}/{yyyy}-{mm} {event}` | `年／年-月 事件（預設）` |
+| `{yyyy}/{yyyy}-{mm}/{event}` | `年／年-月／事件（三層）` |
+| `{yyyy}/{yyyy}-{mm}-{dd} {event}` | `年／年-月-日 事件` |
+| `{place}/{yyyy}-{mm} {event}` | `地點／年-月 事件` |
+| `{yyyy}/{event}` | `年／事件` |
+| `收藏/{類型}/{作者}` | `收藏／類型／作者（插畫收藏）` |
+
+| Field | What stands beside it |
+|---|---|
+| the folder rule | `{yyyy} 年、{mm} 月、{dd} 日、{event} 事件、{place} 地點。也可以用分類的名稱，例如 {類型}、{作者}、{作品}，會換成照片在那個分類裡的標籤。` |
+| the folder rule for screenshots and documents | `留空就不分開` |
+| the filename rule | `{date} 拍攝日期、{keywords} 關鍵字、{original} 原檔名` |
+
+#### Scenario: rules are changed
+
+- **WHEN** the screen is opened, each of the rules but the restricted tags is changed, and it is saved
+- **THEN** the three fields had their texts beside them, the screen is closed, and `_photocase/settings.json` holds the new rules
+- **AND** nothing has changed where the screen is closed without saving, and it then opens with the library's rules
+
+#### Scenario: another device changes a rule meanwhile
+
+- **WHEN** the screen is open, another program restricts `人物|家人` and changes the filename rule to `{original}`, the library is refreshed, and the person changes the folder rule to `{yyyy}` and saves
+- **THEN** the settings hold the folder rule `{yyyy}`, the filename rule `{original}`, and the restricted tag `人物|家人`
+
+#### Scenario: no library is open
+
+- **WHEN** the app has no library
+- **THEN** the screen cannot be opened
+
+### Requirement: BROWSE-31.1 Restricted tags are picked from a menu
+
+WHILE the settings are open, the app SHALL offer the categories and tags of All Tags in a menu, SHALL restrict the one that is picked, SHALL show the restricted tags as LIBRARY-34.1 gives them, each tag in one line with its old names, and with `已不在標籤清單裡` where the tag list lacks it, SHALL take a tag off together with its old names, and SHALL say, before it is saved, how many photos that are restricted now will not be, whether or not they are hidden; and IF the core cannot give the restricted tags, as where a log is not downloaded, THEN the settings SHALL stay closed, and the app SHALL say what is wrong as in BROWSE-26.2.
+
+#### Scenario: a tag is picked
+
+- **WHEN** the tag `分級|限制級` of `b.png` is picked twice from the menu, restricted photos are hidden, and the settings are saved
+- **THEN** the settings showed one line, `分級 › 限制級`, `b.png` was shown until they were saved, and it is not shown afterwards
+
+#### Scenario: a tag with an old name is taken off
+
+- **WHEN** the restricted tag `分級|限制級`, which two photos have, was renamed to `R18`, and `分級 › R18` is taken off
+- **THEN** its line had the old name `分級 › 限制級`, no line is left, the app says that `2 張` will be shown, and after saving neither name is restricted
+- **AND** where both were hidden, they are shown once the settings are saved, and not before
+
+#### Scenario: a name that the tag list lacks
+
+- **WHEN** the restricted tag `分級|限制級` was deleted from the tag list, and no photo has it
+- **THEN** its line has `已不在標籤清單裡`, it can be taken off, and the app says nothing about photos
+
+#### Scenario: a log that is not downloaded
+
+- **WHEN** a library is open, a log arrives that is not downloaded and cannot be fetched, and the settings are asked for
+- **THEN** they do not open, and the app says that this log is not downloaded
+- **AND** where the folder of the library is gone after that, and the library is refreshed, the app says only this
+
+#### Scenario: a photo that stays restricted
+
+- **WHEN** `b.png` has the tags `分級|限制級` and `人物|家人`, both are restricted, and one is taken off
+- **THEN** the app says nothing about photos
+
+### Requirement: BROWSE-32.1 A save that fails is not lost
+
+IF a save fails, THEN the app SHALL say that it was not finished and why, until a save succeeds or the settings are closed, SHALL keep what the person entered, SHALL, while restricted photos are hidden, hide what the save restricts until a refresh that began after it succeeds, SHALL refresh the library, SHALL offer to try again, and to save, only once that refresh has ended, and, where that refresh failed too, SHALL refresh the library again before it saves once more what was entered when the person asked for it.
+
+#### Scenario: a file that cannot be written
+
+- **WHEN** nothing can be written in `_photocase`, the folder rule is changed to `{yyyy}`, and the settings are saved
+- **THEN** the screen is still open with `{yyyy}`, and the app says that this was not finished, offers to try again only once the refresh has ended, and shows the photos all the time
+- **AND** once the folder can be written again and the person tries again, the settings hold `{yyyy}`, and the screen and the text are gone
+- **AND** where that refresh failed too, the library is refreshed before the settings are saved, whether the person tries again or presses the button that saves
+- **AND** where the tag `地點|京都` of `a.png` was restricted in that save, and restricted photos are hidden, `a.png` is hidden though the save failed, and shown again after the refresh only where no file of the library restricts the tag
+
+#### Scenario: a save without every log
+
+- **WHEN** restricted photos are hidden, a log arrives that is not downloaded and cannot be fetched, and settings with one more restricted tag are saved
+- **THEN** the app shows no photo, and keeps what the person entered, also when it comes to the front
+- **AND** once the log can be fetched and the person tries again, the settings are saved and closed, and the photos are shown that are not restricted
+
+#### Scenario: more than one problem
+
+- **WHEN** a save fails, `旅行/_photocase.json` cannot be read, and the refresh after the save succeeds
+- **THEN** the app still says that the save was not finished, and once the settings are closed, names `旅行/_photocase.json`
+
+### Requirement: BROWSE-33.1 Every command says what it does
+
+The app SHALL have the commands below with these names and keys on every device with a keyboard, and SHALL tell for each of them, for the pointer that rests on its button and for assistive technology, what it does and its key.
+
+| Command | Key |
+|---|---|
+| `加入照片庫…` | ⌘O |
+| `照片庫`, which is the menu of the libraries | |
+| `設定…` | ⌘, |
+| `返回` | ⌘[ |
+| `全部照片`, `未歸檔`, `所有標籤`, `未標籤` | ⌘1, ⌘2, ⌘3, ⌘4 |
+| `重新整理` | ⌘R |
+| `放大縮圖`, `縮小縮圖` | ⌘+, ⌘− |
+| `以正方形顯示縮圖` | |
+| `顯示子資料夾中的照片` | ⌥⌘S |
+| `隱藏私密照片` | ⇧⌘H |
+| `排序`, which is the menu for sorting | |
+
+#### Scenario: what each says
+
+- **WHEN** a library is open
+- **THEN** each command has its name and its key, and a text that is more than its name and has the key
+- **AND** so has the button that takes a tag off the restricted ones, with the name of the tag
+
+#### Scenario: what cannot be done
+
+- **WHEN** the app has no library
+- **THEN** only `加入照片庫…`, `照片庫`, and those for how thumbnails look, `放大縮圖`, `縮小縮圖`, `以正方形顯示縮圖`, and `隱藏私密照片`, can be used
+
+### Requirement: BROWSE-34.1 (manual) A large library stays quick
+
+WHILE a library of 30,000 photos is shown, the app SHALL scroll and pinch without visible stutter, and SHALL show the first row of a folder at most 0.3 seconds after it is pressed, also while a refresh runs.
+
+#### Scenario: 30,000 photos
+
+- **WHEN** a library of 30,000 photos in 100 folders is made by the script in `Tests/Manual`, is scrolled from the top for 10 seconds, pinched from the smallest to the largest size and back, and ten folders are pressed one after another, on a Mac and in the simulator of an iPhone, and the screen is recorded (`Tests/Manual/browse.md`)
+- **THEN** no picture of the recording stands still for longer than 0.1 seconds while a finger moves, and each folder has its first row at most 0.3 seconds after the press
+
+### Requirement: BROWSE-35.1 (manual) What the system gives stays
+
+The app SHALL leave in place what the system gives such an app: the button and ⌃⌘S that hide the sidebar, the swipe that goes back, the tap on the status bar that scrolls to the top, the size of the text that the person has set, and the reading aloud of what is on the screen.
+
+#### Scenario: on each kind of device
+
+- **WHEN** the steps of `Tests/Manual/browse.md` are done on a Mac, an iPhone, and an iPad
+- **THEN** each of these works as it does in Apple Photos, every button that is only an icon shows its text under the resting pointer, the label of a section stays at the top while its photos are scrolled, and animated images move in the grid
+
+### Requirement: BROWSE-36.1 (manual) Access to a folder outlasts a restart
+
+WHEN the app is started again, it SHALL open a library that was chosen in the system's folder picker without asking for the folder again, also after the folder was moved on the same volume.
+
+#### Scenario: chosen in the picker
+
+- **WHEN** a library is chosen in the picker on a Mac, and one in On My iPhone in the simulator, the app is quit, the folder is moved, and the app is started
+- **THEN** the app shows the photos of the library at its new place, and saves its settings there
+
+### Requirement: BROWSE-37.1 (manual) Where the commands are
+
+The app SHALL have one window, SHALL begin on an iPhone with the photos and not with the sidebar, and SHALL have the commands of BROWSE-33.1 in the places below, and those of the sidebar and of the grid in the same places on a Mac, an iPhone, and an iPad.
+
+| Place | Commands |
+|---|---|
+| above the sidebar, the menu `照片庫` | the libraries of the list, `加入照片庫…`, removing the open one from the list, and on an iPhone and an iPad `設定…` |
+| above the grid | `返回`, which on an iPhone and an iPad is the system's own button and is there only where there is a place to go back to, and the menu `排序` with what to sort by, the directions, `顯示子資料夾中的照片`, `以正方形顯示縮圖`, `隱藏私密照片`, `放大縮圖`, and `縮小縮圖` |
+| the menu bar of a Mac | every command of BROWSE-33.1, the libraries of the list, and removing the open one from the list |
+
+#### Scenario: on each kind of device
+
+- **WHEN** each of these menus is opened on a Mac, an iPhone, and an iPad (`Tests/Manual/browse.md`)
+- **THEN** it has the commands of its row, and one that cannot be used now is grey

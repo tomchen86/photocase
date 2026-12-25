@@ -16,8 +16,8 @@ extension Library {
             (rules, tagList) = (library.rules, library.tagList)
         }
         let line = try logUndo(
-            of: run, now.logs, items.compactMap(\.entry), moves: items.flatMap(\.moves), at: time,
-            restricted: restricted, onStep: onStep)
+            of: run, now.logs, items.compactMap(\.entry), moves: items.flatMap(\.moves), before: now.tags(of: items),
+            at: time, restricted: restricted, onStep: onStep)
         let mover = Mover(line, in: self, now.folders, onStep: onStep)
         if let line { try mover.move(now.items(items, by: line)) }
 
@@ -43,7 +43,7 @@ extension Library {
     private mutating func checkedUndo(of id: String, at time: Date) throws -> (
         run: LoggedChange, now: UpdatedLibrary, check: CheckedUndo, items: [LoggedItem]
     ) {
-        var now = try UpdatedLibrary(&self)
+        var now = try updated()
         guard let run = now.logs.lines.first(where: { $0.id == id }) else { throw RecordsError.noLoggedChange(id: id) }
         let check = CheckedUndo(of: run, now)
         return (run, now, check, try check.items.compactMap { try now.log($0.files, $0.values, as: $0.name, at: time) })
@@ -55,7 +55,7 @@ extension Library {
     ) throws {
         guard restricted == .placesOnly else { return }
         // Also those that the settings get only once the library is brought up to date.
-        let tags = TagSet(try Settings(in: self).rules.restrictedTags(after: logs))
+        let tags = TagSet(rules.restrictedTags + (try Settings(in: self).restrictedTags(after: logs)))
         let opened = entries.filter { entry in
             let kept = TagSet(entry.after.tags)
             return entry.before.tags.contains { tags.covers($0) && !kept.contains($0) }
@@ -63,30 +63,31 @@ extension Library {
         guard opened.isEmpty else { throw OpeningUndoError(photos: opened) }
     }
 
-    /// Logs an undo, and restricts what it gives back before a tag file has it (LIBRARY-25.1, LIBRARY-26.1). Returns nil
-    /// where there is nothing to log.
+    /// Logs an undo, and then restricts what it gives back, and what only the logs restrict of `tags`, which records are
+    /// about to get (LIBRARY-25.1, LIBRARY-26.2). Returns nil where there is nothing to log.
     mutating func logUndo(
         of undone: LoggedChange, _ logs: DeviceLogs, _ entries: [LoggedRecord], moves: [LoggedMove] = [],
-        tagChanges: [LoggedTagChange] = [], at time: Date, restricted: RestrictedPhotos,
+        tagChanges: [LoggedTagChange] = [], before tags: [TagPath], at time: Date, restricted: RestrictedPhotos,
         onStep: (OrganizingStep) -> Void
     ) throws -> LoggedChange? {
         try checkTags(entries, moves, logs, restricted)
-        let restrictions = try restrictedTags(givenBackBy: entries, since: undone, logs, at: time)
-        let line = try line(
-            entries, moves: moves, tagChanges: tagChanges, restrictions: restrictions, undoing: undone.id, at: time)
-        guard let line else { return nil }
-        onStep(.log)
-        try append(line)
-        if let restrictions {
-            onStep(.writeSettings)
-            try holding(Self.settingsFile) {
-                var settings = try Settings(in: self)
-                let added = restrictions.added.without(settings.restrictedTags)
-                settings.restrict(settings.restrictedTags + added, changed: restrictions.changed)
-                try write(settings)
+        guard logs.canRestrict(tags) else {
+            let line = try line(entries, moves: moves, undoing: undone.id, at: time)
+            if let line {
+                onStep(.log)
+                try append(line)
             }
+            return line
         }
-        return line
+        return try logAndRestrict(
+            entries, moves: moves, tagChanges: tagChanges, undoing: undone.id, at: time, before: tags, after: logs,
+            own: { _, logs, restricted in
+                // The tags in whose place the undone change, or a later one, had put a restricted one (LIBRARY-25.1).
+                let names = TagNames(logs)
+                return entries.flatMap(\.after.tags).distinct.filter {
+                    names.replacements(of: $0, since: undone.time).contains(where: restricted.covers)
+                }
+            }, onStep: onStep)
     }
 }
 
