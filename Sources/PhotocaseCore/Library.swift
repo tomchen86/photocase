@@ -106,31 +106,40 @@ public struct Library: Sendable {
         try save(rules, at: time) { _ in old }
     }
 
-    /// `old` tells from the settings as they are now which rules `rules` are a change of.
+    /// `old` tells from the settings as they are now which rules `rules` are a change of. A change to the restricted tags
+    /// restricts at once what an update would, right before it and right after (LIBRARY-39.1).
     private mutating func save(
         _ rules: OrganizingRules, at time: Date, changedFrom old: (Settings) throws -> OrganizingRules
     ) throws {
         try changing(Self.settingsFile) {
             var settings = try Settings(in: self)
             let old = try old(settings)
-            if settings.areInMemoryOnly {
-                let restricted = (settings.restrictedTags + old.restrictedTags).distinct
-                settings.restrict(restricted, after: try DeviceLogs(in: self))
-            }
-            try settings.change(from: old, to: rules)
             var added = rules.restrictedTags.distinct.without(old.restrictedTags)
             let removed = old.restrictedTags.distinct.without(rules.restrictedTags)
+            let isRestricting = !added.isEmpty || !removed.isEmpty
+            var logs = isRestricting ? try device.map { _ in try DeviceLogs(in: self) } : nil
+            if let logs {
+                // The next update reports what it cannot read, and removes the versions that it takes in.
+                var report = UpToDateReport()
+                settings = try mergeSettings(logs, report: &report).merged
+            }
+            if settings.areInMemoryOnly {
+                let restricted = (settings.restrictedTags + old.restrictedTags).distinct
+                settings.restrict(restricted, after: try logs ?? DeviceLogs(in: self))
+            }
+            try settings.change(from: old, to: rules)
             var line: LoggedChange?
-            if !added.isEmpty || !removed.isEmpty {
-                var logs = try device.map { _ in try DeviceLogs(in: self) }
+            if isRestricting {
                 if let known = logs {
                     let change = settings.change(adding: added, takingOff: removed, in: rules, known, at: time)
                     line = try self.line([], restrictions: change, at: time)
                     if let line { logs?.append(line) }
-                    added = change.added
+                    // A tag that goes only with its category stays until an update has changed the records.
+                    added = change.added + change.removed.without(removed)
                 }
                 let kept = settings.restrictedTags.without(removed)
                 settings.restrict(kept + added.without(kept), after: logs)
+                if let logs { settings.apply(logs) }
             }
             return ((line, settings), settings.isChanged)
         } write: { line, settings in

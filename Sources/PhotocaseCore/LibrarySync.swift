@@ -154,7 +154,7 @@ extension Library {
 
     /// The settings with what their other versions hold, and with what the logs restrict, also those lines that came to
     /// them since the update read them.
-    private func mergeSettings(_ logs: DeviceLogs, report: inout UpToDateReport) throws
+    func mergeSettings(_ logs: DeviceLogs, report: inout UpToDateReport) throws
         -> (merged: Settings, versions: [FileVersion])
     {
         var settings = try Settings(in: self)
