@@ -135,7 +135,7 @@ IF the record of the open photo is not known (PHOTOLIST-37.1), THEN the app SHAL
 
 #### Scenario: a tag file that is gone
 
-- **WHEN** `旅行/a.png` had a record, `旅行/_photocase.json` was removed, the library was refreshed, and the person gives the photo 3 stars
+- **WHEN** `旅行/a.png` had a record of which only the tag file tells, `旅行/_photocase.json` was removed, the library was refreshed, and the person gives the photo 3 stars
 - **THEN** the app asks, and nothing is written
 - **AND** where they do not agree, the details say `現在讀不到` as before, and where they do, the record has 3 stars, and ⌥4 after that asks nothing
 
@@ -146,12 +146,13 @@ IF the record of the open photo is not known (PHOTOLIST-37.1), THEN the app SHAL
 
 ### Requirement: EDITING-10.1 A photo that is not downloaded and has no record
 
-WHEN a person changes an open photo that is not downloaded and has no record, the app SHALL show the change, and SHALL save it only once the photo is downloaded and what it carries is in its record (RECORDS-28.4), and IF the drive cannot fetch the photo, THEN SHALL keep the change as EDITING-11.1 says.
+WHEN a person changes an open photo that is not downloaded and has no record, the app SHALL show the change, SHALL go on with the download also after the person went on, and SHALL save the change only once the photo is there and what it carries is in its record (RECORDS-28.4), and IF the drive cannot fetch the photo, THEN SHALL keep the change as EDITING-11.1 says.
 
 #### Scenario: a photo that carries tags
 
 - **WHEN** `b.jpg` is not downloaded, has no record, and carries the tag `海邊` and the rating 4, the person adds `地點|京都` to it, and the photo arrives
 - **THEN** nothing was written before it arrived, and then the record has both tags and the rating 4
+- **AND** it is the same where the person went on to another photo before it arrived
 
 ### Requirement: EDITING-11.1 A change that cannot be saved is not lost
 

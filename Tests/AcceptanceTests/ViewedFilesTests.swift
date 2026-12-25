@@ -157,7 +157,7 @@ import Testing
 
     // MARK: - Files in the cloud
 
-    @Test func VIEWER_13_1_downloadsTheOpenPhoto() async throws {
+    @Test func VIEWER_13_2_downloadsTheOpenPhoto() async throws {
         try folder.fixture("phone.mov", to: "b.mov")
         let app = try await open(inTheCloud: ["b.mov"])
         try app.view("b.mov")
@@ -184,7 +184,7 @@ import Testing
         #expect(app.downloads.asked == ["b.mov"])
     }
 
-    @Test func VIEWER_13_1_downloadsNoPhotoThatThePersonLeft() async throws {
+    @Test func VIEWER_13_2_downloadsNoPhotoThatThePersonLeft() async throws {
         for name in ["a.png", "b.png", "c.png", "d.png"] { try folder.image(name) }
         let app = try await open(inTheCloud: ["a.png", "b.png", "c.png", "d.png"])
         try app.view("a.png")
@@ -200,7 +200,7 @@ import Testing
         #expect(try await app.wait { app.downloads.underWay == [] })
     }
 
-    @Test func VIEWER_13_1_triesAgainOnceTheNetworkIsBack() async throws {
+    @Test func VIEWER_13_2_triesAgainOnceTheNetworkIsBack() async throws {
         try folder.image("a.png")
         let app = try await open(inTheCloud: ["a.png"])
         try app.view("a.png")

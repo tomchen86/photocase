@@ -276,9 +276,9 @@ IF the system cannot show an open photo or play an open video, or fails at it, T
 - **WHEN** `clip.mkv`, `vp9.mp4`, `hev1.mp4`, a JPEG and an MP4 whose bytes are neither, and a WebM at which the web engine fails are opened
 - **THEN** the texts are those of the first row with `MKV`, the second with `VP9` and with `HEVC`, the third twice, and the last, and each is offered to another app
 
-### Requirement: VIEWER-13.1 A photo that is not downloaded is fetched
+### Requirement: VIEWER-13.2 A photo that is not downloaded is fetched
 
-WHEN the open photo is in a cloud drive and not downloaded, the app SHALL download it, and no other photo, SHALL show meanwhile that it does (`正在下載`), with the file's size, SHALL then show it and refresh the library where no device had read it, SHALL stop the download when the person goes on or closes the photo, and IF the drive cannot fetch it, THEN SHALL say so, with `連上網路`, and offer to try again.
+WHEN the open photo is in a cloud drive and not downloaded, the app SHALL download it, and no other photo, SHALL show meanwhile that it does (`正在下載`), with the file's size, SHALL then show it and refresh the library where no device had read it, SHALL stop the download when the person goes on or closes the photo, unless a change of the photo waits for it (EDITING-10.1), and IF the drive cannot fetch it, THEN SHALL say so, with `連上網路`, and offer to try again.
 
 #### Scenario: a video in the cloud
 

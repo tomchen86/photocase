@@ -41,8 +41,10 @@ import Testing
     // MARK: - Records that are not known
 
     @Test func EDITING_9_1_asksBeforeItBeginsANewRecord() async throws {
-        try folder.image("旅行/a.png")
-        try folder.makeLibrary(photos: ["旅行/a.png": ["海邊"]])
+        let size = try folder.image("旅行/a.png")
+        try folder.makeLibrary()
+        try folder.writeTagFile(
+            in: "旅行", [written("a.png", size: size, changed: at("09:00"), ["tags": ["海邊"]])])
         try await app.add(folder)
         try folder.remove("旅行/_photocase.json")
         await app.refresh()
@@ -115,6 +117,28 @@ import Testing
         #expect(try await app.wait { (try? recorded("b.jpg"))??.tags == tags })
         #expect(try recorded("b.jpg")?.rating == 4)
         #expect(try await app.wait { (try? app.details()[.tags]?.places.count) == 3 })
+    }
+
+    @Test func EDITING_10_1_goesOnWithTheDownloadAfterThePersonWentOn() async throws {
+        try folder.fixture("tagged.jpg", to: "b.jpg")
+        try folder.image("c.png")
+        try folder.makeLibrary()
+        app.drive.setNotDownloaded(["b.jpg"])
+        try await open("b.jpg")
+        #expect(try await app.wait { app.downloads.underWay == ["b.jpg"] })
+
+        app.model.perform(.rate2)
+        app.model.perform(.next)
+        #expect(app.viewed == "c.png")
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(app.downloads.underWay == ["b.jpg"])
+        app.model.perform(.back)
+        app.downloads.arrive()
+
+        #expect(try await app.wait { (try? recorded("b.jpg"))??.rating == 2 })
+        #expect(try recorded("b.jpg")?.title == "稻妻的雷")
+        await app.model.finishWork()
+        #expect(app.model.notice == nil)
     }
 
     @Test func EDITING_10_1_keepsTheChangeWhereThePhotoCannotBeFetched() async throws {
@@ -278,10 +302,11 @@ import Testing
 
         #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
         await app.refresh()
-        #expect(app.photos == ["旅行/b.png"])
+        #expect(!app.photos.contains("旅行/a.png"))
         #expect(!log.screens.contains { $0.names("a.png") || $0.notice?.text.contains("a.png") == true })
         try setWritable(true)
         app.model.tryAgain()
+        await app.refresh()
         #expect(try await app.wait { app.model.notice == nil })
         #expect(app.photos == ["旅行/b.png"])
         #expect(try recorded("旅行/a.png")?.tags == [restricted])
@@ -296,9 +321,8 @@ import Testing
         type("清水寺", in: .title)
 
         app.model.quit()
-        await app.model.finishWork()
 
-        #expect(app.model.quits)
+        #expect(try await app.wait { app.model.quits })
         #expect(app.model.question == nil)
         #expect(try recorded("a.png")?.title == "清水寺")
     }

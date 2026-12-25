@@ -88,7 +88,8 @@ import Testing
 
         switch moment {
         case .leavesTheField: app.model.endTyping()
-        case .goesOn: app.model.perform(.next)
+        // With a swipe, or a press in the row: the keys are for the text.
+        case .goesOn: app.model.jump(to: "b.png")
         case .closes: app.model.perform(.back)
         case .goesToAPlace: app.model.show(.untagged)
         case .opensAnotherLibrary: app.model.open(try app.entry("別的").id)
@@ -126,12 +127,17 @@ import Testing
         #expect(try app.details()[.tags]?.places.map(\.title) == ["夜景", "京都"])
     }
 
+    /// What the library's own files hold, but for its cache.
+    private func texts() -> [String: String] {
+        folder.contents.filter { !$0.contains("/cache/") }.reduce(into: [:]) { $0[$1] = folder.text($1) }
+    }
+
     @Test func EDITING_2_1_writesNothingWhereNothingWasChanged() async throws {
         try folder.image("a.png")
         try folder.makeLibrary(photos: ["a.png": ["海邊"]])
         try await open("a.png")
         #expect(app.model.viewer?.canChange == true)
-        let before = folder.contents.filter { !$0.contains("/cache/") }.map { folder.text($0) }
+        let before = texts()
 
         app.model.beginTyping(.title)
         #expect(app.model.viewer?.typing == .title)
@@ -144,7 +150,7 @@ import Testing
         app.model.rate(0)
         await app.model.finishWork()
 
-        #expect(folder.contents.filter { !$0.contains("/cache/") }.map { folder.text($0) } == before)
+        #expect(texts() == before)
     }
 
     @Test func EDITING_3_1_keepsWhatIsBeingTyped() async throws {
