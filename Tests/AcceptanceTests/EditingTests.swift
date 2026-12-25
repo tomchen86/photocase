@@ -347,7 +347,8 @@ import Testing
         #expect(try recorded("a.png")?.rating == 0)
     }
 
-    @Test func EDITING_8_1_leavesTheKeysToTheText() async throws {
+    @Test(arguments: [EditedText.title, .tag])
+    func EDITING_8_1_leavesTheKeysToTheText(field: EditedText) async throws {
         try folder.image("a.png")
         try folder.image("b.png")
         try folder.image("c.png")
@@ -356,8 +357,9 @@ import Testing
         app.model.fit(
             "b.png", picture: CGSize(width: 4000, height: 3000), window: CGSize(width: 1000, height: 750),
             screenScale: 2)
-        type("清水寺", in: .title)
-        #expect(app.model.viewer?.typing == .title)
+        app.model.beginTyping(field)
+        if field == .tag { app.model.typeTag("清水寺") } else { app.model.type("清水寺") }
+        #expect(app.model.viewer?.typing == field)
 
         #expect(!app.model.press(.space))
         for command in [Command.previous, .next, .actualSize, .rate3] {
@@ -371,7 +373,7 @@ import Testing
         #expect(app.viewed == "b.png")
         #expect(app.model.viewer?.typing == nil)
         await app.model.finishWork()
-        #expect(try recorded("b.png") == RecordValues(title: "清水寺"))
+        #expect(try recorded("b.png") == (field == .title ? RecordValues(title: "清水寺") : nil))
         #expect(app.model.press(.escape))
         #expect(app.viewed == nil)
     }

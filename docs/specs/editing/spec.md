@@ -117,7 +117,7 @@ WHEN a change gives the open photo a restricted tag while restricted photos are 
 
 ### Requirement: EDITING-8.1 Rating with the keys
 
-The app SHALL have, beside the commands of VIEWER-16.1, `評 1 顆星` to `評 5 顆星` with the keys ⌥1 to ⌥5, `清除星等` with ⌥0, and `少一顆星` and `多一顆星` with ⌥[ and ⌥], WHILE a photo is open whose record can be changed, whether or not its details are open; and WHILE a person types a text, only keys with ⌘ and Esc, which leaves the field, SHALL do anything but type.
+The app SHALL have, beside the commands of VIEWER-16.1, `評 1 顆星` to `評 5 顆星` with the keys ⌥1 to ⌥5, `清除星等` with ⌥0, and `少一顆星` and `多一顆星` with ⌥[ and ⌥], WHILE a photo is open whose record can be changed, whether or not its details are open; and WHILE a person is in the field of a text or of a tag, SHALL leave Space, and the key of each command that has no ⌘, to the field, and SHALL only leave the field at Esc.
 
 #### Scenario: keys
 
@@ -128,6 +128,7 @@ The app SHALL have, beside the commands of VIEWER-16.1, `評 1 顆星` to `評 5
 
 - **WHEN** a person types a title, and presses Space, ←, →, Z, ⌥3, and Esc
 - **THEN** the photo stays open, its rating and its scale stay, the last leaves the field and saves the title, and Esc once more closes the photo
+- **AND** it is the same in the field for a tag, but that nothing is saved
 
 ### Requirement: EDITING-9.1 A photo whose record is not known
 

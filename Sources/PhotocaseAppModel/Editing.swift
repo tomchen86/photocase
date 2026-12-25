@@ -3,9 +3,11 @@ import PhotocaseCore
 
 // What a person changes of the open photo (`docs/specs/editing/spec.md`).
 
-/// A text of the details that is typed.
+/// A field of the details in which a person types.
 public enum EditedText: Sendable, CaseIterable {
     case title, description, source
+    /// The field for a tag. Its text is in `TagEntry`, and comes with `typeTag`.
+    case tag
 }
 
 /// The field for a tag, with what is offered for the text in it (EDITING-4.1).
@@ -38,7 +40,7 @@ extension AppModel {
     /// Adds the tag that was pressed among `allTags`, or takes it off. Nothing where it is a category.
     public func pick(_ tag: TagPath) {}
 
-    /// The person is in the field of a text.
+    /// The person is in a field.
     public func beginTyping(_ text: EditedText) {}
 
     /// The field that the person is in has this text now.
