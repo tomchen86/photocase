@@ -1,0 +1,240 @@
+import Foundation
+import PhotocaseAppModel
+import PhotocaseCore
+import Testing
+
+/// While restricted photos are hidden, none of them is selected, counted, or taken along, whatever was begun before.
+@Suite @MainActor struct SelectionHidingTests {
+    let folder: TestFolder
+    let restricted: TagPath = "分級|限制級"
+
+    init() throws {
+        folder = try TestFolder(named: "旅遊")
+    }
+
+    /// The app with `a`, `b`, and `c`, of which `b` is restricted, while restricted photos are shown.
+    private func open(_ device: Surroundings.Device = .iPad) async throws -> TestApp {
+        try await TestApp.withPhotos(
+            "a b c", in: folder, on: device, tags: ["b": [restricted]], restricted: [restricted])
+    }
+
+    /// Whether `b.png`, or a number that counts it, was on the screen or among the files at one of these moments.
+    private func tellsOfB(_ log: ScreenLog) -> Bool {
+        log.screens.contains {
+            $0.names("b.png") || $0.selectionText == "已選取 3 張" || $0.selection.contains("b.png")
+                || $0.handover?.files.contains { $0.lastPathComponent == "b.png" } == true
+        }
+    }
+
+    // MARK: - The selection
+
+    @Test(arguments: [Surroundings.Device.mac, .iPad])
+    func SELECTION_10_1_takesAPhotoOutWithTheSwitch(device: Surroundings.Device) async throws {
+        let app = try await open(device)
+        try app.select("a c b")
+        #expect(app.model.selectionText == "已選取 3 張")
+
+        app.model.perform(.hideRestricted)
+        #expect(app.marked == "a c")
+        #expect(app.model.selectionText == "已選取 2 張")
+        #expect(app.model.photosToDrag(from: "a.png") == ["a.png", "c.png"])
+        let log = ScreenLog(app.model)
+
+        // A view can still have it for a moment.
+        app.model.press("b.png", with: .command)
+        app.model.press("b.png", with: .shift)
+        app.frame("a b c")
+        app.model.endFrame()
+        #expect(app.marked == "a c")
+        #expect(app.model.photosToDrag(from: "b.png") == [])
+        #expect(app.model.menu(on: PhotoPath("b.png")) == [])
+        await app.model.finishWork()
+        #expect(!tellsOfB(log))
+
+        app.model.perform(.hideRestricted)
+        #expect(app.photos.count == 3)
+        #expect(app.marked == "a c")
+    }
+
+    /// A finger that came down on the photo itself counts from the next one.
+    @Test(arguments: ["a c", "b c"])
+    func SELECTION_10_1_takesAPhotoOutUnderAFingerAndAFrame(way: String) async throws {
+        let pad = try await open()
+        pad.model.perform(.select)
+        pad.slide(way)
+        #expect(pad.model.selection.contains("b.png"))
+        pad.model.perform(.hideRestricted)
+        let expected = way == "a c" ? "a c" : "c"
+        #expect(pad.marked == expected)
+        let log = ScreenLog(pad.model)
+        pad.slide("b")
+        pad.slide("c")
+        #expect(pad.marked == expected)
+        pad.model.endSlide()
+        await pad.model.finishWork()
+        #expect(pad.marked == expected)
+        #expect(!tellsOfB(log))
+
+        await pad.perform(.hideRestricted)
+        let mac = try TestApp(.mac)
+        try await mac.addSorted(folder)
+        mac.frame("a b c")
+        #expect(mac.marked == "a b c")
+        mac.model.perform(.hideRestricted)
+        #expect(mac.marked == "a c")
+        mac.frame("a b c")
+        #expect(mac.marked == "a c")
+        mac.model.endFrame()
+        await mac.model.finishWork()
+    }
+
+    @Test func SELECTION_10_1_takesAPhotoOutThatAnotherDeviceRestricts() async throws {
+        let app = try await TestApp.withPhotos("a b", in: folder, on: .iPad, restricted: [restricted])
+        await app.perform(.hideRestricted)
+        try app.select("a b")
+        try folder.library(as: iPhone).set("b.png", at: at("09:00")) { $0.tags = [restricted] }
+
+        await app.refresh()
+
+        #expect(app.marked == "a")
+        #expect(app.model.selectionText == "已選取 1 張")
+        #expect(!Screen(app.model).names("b.png"))
+    }
+
+    // MARK: - What is taken along
+
+    /// - Parameter waitsFor: The photo that is being downloaded when the switch is turned on.
+    @Test(arguments: ["b.png", "c.png"])
+    func SELECTION_10_1_copiesOnlyTheOthersOnceTheSwitchIsOn(waitsFor: String) async throws {
+        let app = try await open()
+        app.drive.setNotDownloaded(["/" + waitsFor])
+        await app.refresh()
+        try app.select("a b c")
+        app.model.perform(.copy)
+        try #require(try await app.wait { app.downloads.underWay == [waitsFor] }, "nothing is downloaded")
+
+        app.model.perform(.hideRestricted)
+        let log = ScreenLog(app.model)
+        #expect(waitsFor != "b.png" || app.model.activity?.text.contains("1") != true)
+        // The restricted one is not waited for.
+        if waitsFor == "c.png" { app.downloads.arrive() }
+
+        #expect(try await app.wait { app.model.handover != nil })
+        #expect(await app.handedOver() == "a c")
+        #expect(app.model.notice == nil)
+        #expect(!tellsOfB(log))
+    }
+
+    @Test func SELECTION_10_1_closesTheSharing() async throws {
+        let app = try await open()
+        try app.select("a c")
+        app.model.perform(.share)
+        #expect(await app.handedOver() == "a c")
+        app.model.perform(.hideRestricted)
+        #expect(app.model.handover != nil)
+        await app.perform(.hideRestricted)
+        app.model.endHandover()
+
+        try app.select("a b c")
+        app.model.perform(.share)
+        #expect(await app.handedOver() == "a b c")
+        app.model.perform(.hideRestricted)
+
+        #expect(app.model.handover == nil)
+        await app.model.finishWork()
+        #expect(app.model.handover == nil)
+        #expect(app.model.notice == nil)
+    }
+
+    /// - Parameter isDropped: Whether the switch is turned on after the drop, while the file is still on its way.
+    @Test(arguments: [true, false])
+    func SELECTION_10_1_givesNoRestrictedPhotoToADrop(isDropped: Bool) async throws {
+        let app = try await open()
+        if isDropped { app.drive.setNotDownloaded(["/b.png"]) }
+        await app.refresh()
+        try app.select("a b c")
+        let dragged = app.model.photosToDrag(from: "b.png")
+        #expect(dragged == ["a.png", "b.png", "c.png"])
+
+        async let dropped = isDropped ? app.drop(dragged) : ""
+        if isDropped { try #require(try await app.wait { app.downloads.underWay == ["b.png"] }) }
+        app.model.perform(.hideRestricted)
+        let log = ScreenLog(app.model)
+        app.downloads.arrive()
+
+        let given = await dropped
+        #expect(isDropped ? given == "a c" : given == "")
+        if !isDropped { #expect(await app.drop(dragged) == "a c") }
+        #expect(app.model.notice == nil)
+        #expect(!tellsOfB(log))
+    }
+
+    // MARK: - Files that are not those of the last list
+
+    enum Moment: CaseIterable { case beforeCopying, whileDownloading, beforeDropping }
+
+    /// Another program puts the restricted photo in the place of a selected one, and nobody has refreshed since.
+    @Test(arguments: Moment.allCases)
+    func SELECTION_10_1_givesNoOtherFileInThePlaceOfAPhoto(moment: Moment) async throws {
+        try folder.image("a.png")
+        try folder.image("b.png", .blue, bytes: 9000)
+        try folder.image("c.png")
+        try folder.makeLibrary(tags: [restricted], restricted: [restricted], photos: ["b.png": [restricted]])
+        let app = try TestApp(.iPad)
+        try await app.addSorted(folder)
+        if moment == .whileDownloading { app.drive.setNotDownloaded(["/c.png"]) }
+        await app.perform(.hideRestricted)
+        await app.refresh()
+        try app.select("a c")
+        func replace() throws {
+            try folder.remove("a.png")
+            try folder.move("b.png", to: "a.png")
+        }
+
+        switch moment {
+        case .beforeCopying:
+            try replace()
+            app.model.perform(.copy)
+            #expect(try await app.wait { app.model.handover != nil })
+            #expect(await app.handedOver() == "c")
+        case .whileDownloading:
+            app.model.perform(.copy)
+            try #require(try await app.wait { app.downloads.underWay == ["c.png"] }, "nothing is downloaded")
+            await app.model.finishWork()
+            try replace()
+            #expect(try await app.handedOverWithDownloads() == "c")
+        case .beforeDropping:
+            let dragged = app.model.photosToDrag(from: "a.png")
+            try replace()
+            #expect(await app.drop(dragged) == "c")
+        }
+
+        await app.model.finishWork()
+        #expect(app.photos == ["c.png"])
+        #expect(app.model.notice == nil)
+    }
+
+    /// Only a refresh after the download finds out what the file carries.
+    @Test(arguments: [("tagged.jpg", "a"), ("plain.jpg", "a b")])
+    func SELECTION_10_1_readsAPhotoBeforeItIsGiven(fixture: String, given: String) async throws {
+        try folder.image("a.png")
+        try folder.fixture(fixture, to: "b.jpg")
+        try folder.makeLibrary(tags: ["海邊"], restricted: ["海邊"])
+        let app = try TestApp(.iPad)
+        app.drive.setNotDownloaded(["b.jpg"])
+        try await app.addSorted(folder)
+        await app.perform(.hideRestricted)
+        #expect(app.photos == ["a.png", "b.jpg"])
+        app.model.perform(.selectAll)
+        app.model.perform(.copy)
+        try #require(try await app.wait { app.downloads.underWay == ["b.jpg"] }, "nothing is downloaded")
+        let log = ScreenLog(app.model)
+
+        #expect(try await app.handedOverWithDownloads() == given)
+
+        let handovers = log.screens.compactMap(\.handover)
+        #expect(handovers.allSatisfy { $0.files.count == given.split(separator: " ").count })
+        #expect(app.model.notice == nil)
+        #expect(app.model.activity == nil)
+    }
+}

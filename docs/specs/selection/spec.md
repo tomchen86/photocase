@@ -1,0 +1,257 @@
+# Selection
+
+## Purpose
+
+How a person selects photos in the grid, one or thousands, and takes them along: copies them, shares them, opens them in another app, or drags them out. The grid, the places, and the menu on a photo are in `docs/specs/browse/spec.md`, and an open photo is in `docs/specs/viewer/spec.md`. Their words hold here too, and texts on the screen stand in code marks.
+
+There is one selection, of none, one, or several photos of the grid on the screen, on a Mac and in the selecting that `選取` begins on an iPhone and an iPad. The order of the photos is the one that the grid has at that moment, across its sections.
+
+The starting photo is the one that a person pressed, or reached with an arrow key, last without ⇧, or with it while none was selected, and after a frame or `全選` the first one that is selected. Where it is not selected any more, the next one after it that is selected takes its place, or the last one before it where there is none after.
+
+## Requirements
+
+### Requirement: SELECTION-1.1 ⌘ and ⇧ select several
+
+WHEN a person presses a photo with ⌘, the app SHALL select it beside the others, or take it out where it was selected; WHEN they press one with ⇧, SHALL select all from the starting photo to that one, or only that one where none is selected, beside what was selected when the starting photo became that, and in the place of what ⇧ added since; WHEN they press an arrow key with ⇧, SHALL do the same with the photo beside the one that they pressed or reached last (BROWSE-19.1); and WHEN they press a photo or an arrow key with neither, SHALL select one photo alone, as BROWSE-19.1 says, the arrow key from the photo that was pressed or reached last, or from the starting photo where that one is not selected any more.
+
+#### Scenario: one press after another
+
+- **WHEN** the grid has the photos `a` to `j`, and a person does on a Mac what the rows say, one after another
+- **THEN** the photos of the row are selected
+
+| Press | Selected |
+|---|---|
+| ⇧ and `c` | `c` |
+| ⌘ and `e`, ⌘ and `g` | `c`, `e`, `g` |
+| ⇧ and `i` | `c`, `e`, `g`, `h`, `i` |
+| ⇧ and `e` | `c`, `e`, `f`, `g` |
+| ⌘ and `f` | `c`, `e`, `g` |
+| ⇧ and `j` | `c`, `e`, `g`, `h`, `i`, `j` |
+| `e` | `e` |
+| → | `f` |
+| ⇧ and →, twice | `f`, `g`, `h` |
+| ⇧ and ← | `f`, `g` |
+| → | `h` |
+
+#### Scenario: the order of the grid
+
+- **WHEN** the grid has the sections 2026 with `d` and `b`, and 2025 with `c` and `a`, and `b` and then, with ⇧, `a` is pressed
+- **THEN** `b`, `c`, and `a` are selected
+- **AND** where the photos are then sorted by filename, and `d` is pressed with ⇧, `b`, `c`, and `d` are
+
+### Requirement: SELECTION-2.1 A frame selects what it touches
+
+WHEN a person draws a frame from an empty spot of the grid on a Mac, the app SHALL at every moment have selected the photos that the frame touches then, beside those that were selected before where ⌘ or ⇧ is held, and else no others, so that a click on an empty spot without these keys selects none.
+
+#### Scenario: a frame that grows and shrinks
+
+- **WHEN** `a` is selected, and a frame touches `c`, then `c`, `d`, `f`, and `g`, then `c` and `d`, and the button is let go
+- **THEN** each time these are selected and no others, and with ⌘ or ⇧ also `a`
+- **AND** without `a`, `f` pressed with ⇧ then selects `c` to `f`, a click on an empty spot with ⌘ or ⇧ leaves them, and one without selects none
+
+### Requirement: SELECTION-3.1 On an iPhone and an iPad a tap selects after `選取`
+
+WHEN a person chooses `選取` on an iPhone or an iPad, or there does with a keyboard what selects several, which is `全選`, or a press with ⌘ or ⇧, the app SHALL begin the selecting, with the photo that an arrow key had selected, and WHILE it goes on, SHALL select a photo that is tapped, or take it out, as a press with ⌘ does, at every size, in the place of BROWSE-15.1 and VIEWER-1.1, and SHALL let the person change the size, the order, and what the grid shows as at any time; and WHEN the person chooses `完成`, or another place or library is shown, SHALL end it, with none selected.
+
+#### Scenario: taps
+
+- **WHEN** `選取` is chosen on an iPhone at the first size, and `a`, `c`, and then `a` again are tapped, and the grid is pinched to the third size, and `d` is tapped
+- **THEN** `c` and `d` are selected, no photo is open, and the grid has the third size
+- **AND** after `完成` none is, and a tap on `d` opens it
+
+#### Scenario: a keyboard
+
+- **WHEN** nobody has chosen `選取` on an iPad, and one of the rows happens
+- **THEN** the selecting goes on, with the photos of the row
+
+| What happens | Selected |
+|---|---|
+| ⌘A | all |
+| `b` is pressed with ⌘ | `b` |
+| → is pressed twice, and then with ⇧ | `b`, `c` |
+| → is pressed twice, and then `d` with ⇧ | `b`, `c`, `d` |
+| → is pressed twice, and then `選取` is chosen | `b` |
+
+- **AND** → alone selects one without beginning it, and on a Mac nothing begins it
+
+### Requirement: SELECTION-4.1 A finger that moves to the side selects a run of photos
+
+WHILE the selecting goes on, WHEN a finger comes down on a photo and moves to the side first (SELECTION-11.1), the app SHALL at every moment until it is lifted have selected all from that photo to the one under the finger, beside what was selected before, or have taken all of these out where that photo was selected before, SHALL leave every other photo as it was before the finger came, and SHALL count from the next photo after the first one that the grid has, or the last one before it, where the first one is gone meanwhile.
+
+#### Scenario: there and back
+
+- **WHEN** `b` and `h` are selected of `a` to `j`, and a finger goes from one photo to others
+- **THEN** the photos of the row are selected
+
+| The finger goes | Selected |
+|---|---|
+| from `d` to `f` | `b`, `d`, `e`, `f`, `h` |
+| from `d` to `i`, and back to `e` | `b`, `d`, `e`, `h` |
+| from `d` to `a` | `a`, `b`, `c`, `d`, `h` |
+| from `h` to `a`, and back to `g` | `b` |
+
+#### Scenario: a refresh in the middle
+
+- **WHEN** a finger has gone from `b` to `d`, a refresh ends that found `c2` after `c` and `b` no more, and the finger goes on to `e`
+- **THEN** `c`, `c2`, `d`, and `e` are selected
+
+### Requirement: SELECTION-5.1 What stays selected
+
+The app SHALL have selected only photos that the grid has, SHALL let a photo go out of the selection at the moment at which it goes out of the grid, and not select it again when it comes back, SHALL keep the others selected while the order, the size, the list of photos, or what the grid shows of its place changes, SHALL have none selected once another place or library is shown, and WHEN a photo that was opened is closed while the selecting goes on or several are selected, SHALL leave the selection as it is, in the place of VIEWER-2.1.
+
+#### Scenario: what happens to the grid
+
+- **WHEN** `旅行` is shown on a Mac with `a`, `b`, `c`, and `d`, where only `a` and `b` have the title `海邊`, the first three are selected, and something of the table happens
+- **THEN** the photos of the row are selected
+
+| What happens | Selected |
+|---|---|
+| the order and the size change, and the library is refreshed after `e` was added | `a`, `b`, `c` |
+| `海邊` is entered in the search field, and taken away again | `a`, `b` |
+| another program deletes `b`, and the library is refreshed | `a`, `c` |
+| All Photos is shown, and then `旅行` again | none |
+| `打開` is chosen in the menu on `d`, and that photo is closed | `a`, `b`, `c` |
+
+### Requirement: SELECTION-6.1 The app says how many are selected
+
+WHILE the selecting goes on, or several photos are selected, the app SHALL say how many are, such as `已選取 3 張`.
+
+#### Scenario: the number
+
+- **WHEN** `選取` is chosen on an iPad, and three photos are tapped
+- **THEN** the app says `已選取 0 張`, and then `已選取 3 張`, and nothing of it after `完成`
+- **AND** on a Mac it says so of two photos, and nothing of one
+
+### Requirement: SELECTION-7.1 The commands for a selection
+
+The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL let Space and `打開照片` (VIEWER-16.1) open nothing WHILE several photos are selected.
+
+| Command | Key | What it does | Of use while |
+|---|---|---|---|
+| `選取`, and `完成` in its place while the selecting goes on | | begins and ends the selecting | on an iPhone or an iPad no photo is open, and the grid has one or the selecting goes on |
+| `全選` | ⌘A | selects every photo of the grid | no photo is open, and the grid has one |
+| `取消全選` | ⇧⌘A | selects none, and lets the selecting go on | no photo is open, and at least one is selected |
+| `拷貝` | ⌘C | copies the open photo, or those that are selected | a photo is open, or at least one is selected |
+| `分享…` | | shares them | the same |
+
+#### Scenario: what each says
+
+- **WHEN** no library is open, a library is open, two photos are selected in it, `選取` is chosen, a photo is open, and All Tags is shown
+- **THEN** each command has its name, its key, and a text that is more than its name and has the key, and can be used only where its row says
+
+#### Scenario: all, and none
+
+- **WHEN** `旅行` with the folder `京都` in it is shown with the search text `海邊`, and ⌘A and then ⇧⌘A is pressed
+- **THEN** every photo of the result is selected and no other, and then none
+
+### Requirement: SELECTION-8.1 The files are handed over together
+
+WHEN a person copies or shares the selected photos or the open one, or chooses that or `用其他 App 打開` in a menu (BROWSE-20.3), the app SHALL hand the system the files of these photos, together and in the order of the grid, as soon as each of them is on the device, SHALL download those that are not, with the text `正在下載` and how many of how many are there, SHALL leave out those that it cannot give, and say how many these are and why, until the selection or the place changes or something else is handed over, and SHALL hand over nothing where it can give none; and SHALL give up what is under way when the person copies or shares anew, goes to another place or library, or goes on from or closes the open photo that it is for.
+
+| Why a photo is left out | The text has |
+|---|---|
+| the drive cannot fetch it | `連上網路` |
+| there is no file in its place any more | `找不到` |
+| the app has no right to read it, or may not give it (SELECTION-10.1) | `現在讀不到` |
+
+#### Scenario: each way
+
+- **WHEN** `c`, `a`, and `b` are selected one after another in a grid by filename, and ⌘C is pressed, `分享…` is chosen, or one of the two in the menu on `b`, on a Mac, an iPhone, and an iPad
+- **THEN** the files of `a`, `b`, and `c` are handed over in this order
+- **AND** in the menu on `d`, which is not selected, only that of `d`, and while `d` is open, ⌘C hands over that of `d`
+
+#### Scenario: photos in the cloud
+
+- **WHEN** `b` and `c` of the selected `a`, `b`, and `c` are not downloaded, and ⌘C is pressed
+- **THEN** the app says `正在下載` with 0 and 2, and hands over nothing until both are there, and then all three
+- **AND** where the drive cannot fetch them, it hands over `a`, and says 2 and `連上網路`, until something else is selected
+- **AND** where another place is shown before they arrive, their downloads end, and nothing is handed over
+
+#### Scenario: a photo that is gone
+
+- **WHEN** another program has deleted `b` since the last refresh, `a` and `b` are selected, and they are shared
+- **THEN** the app hands over `a`, and says 1 and `找不到`, and where only `b` is selected, it hands over nothing
+
+### Requirement: SELECTION-9.1 Photos are dragged out as copies
+
+WHEN a person drags a photo out of the grid, the app SHALL drag all that are selected where that photo is one of them, in the order of the grid, and else that photo alone, with the selection as it was, SHALL give the app on which they are dropped the file of each, from the moment of the drop on and as SELECTION-8.1 says, and SHALL allow it nothing but to copy, whatever it asks for.
+
+#### Scenario: one, and several
+
+- **WHEN** `a` and `c` are selected, `c` is dragged and dropped, and then `b`
+- **THEN** the files of `a` and `c` are given, and then that of `b`, with `a` and `c` still selected and all three in the library
+
+#### Scenario: a photo in the cloud
+
+- **WHEN** `a`, which is not downloaded, is dragged, and then dropped
+- **THEN** nothing is downloaded before the drop, and the file is given once it is there
+- **AND** where the drive cannot fetch it, no file is given, and the app says 1 and `連上網路`
+
+### Requirement: SELECTION-10.1 No restricted photo is selected or taken along
+
+WHILE restricted photos are hidden, the app SHALL at no moment have a photo that is hidden, or that could be restricted (BROWSE-29.2), in the selection, in a number or a text that this spec names, or among the files that it hands over or gives, whatever was pressed, touched, or begun before, SHALL, where the library restricts a tag, give a file only where VIEWER-5.1 would let it draw that file at the moment at which it gives it, after one refresh of the library where it would not at first, SHALL say nothing of one that it leaves out since it is hidden, and SHALL close the system's sharing as soon as one of the photos in it is hidden.
+
+#### Scenario: the switch is turned on
+
+- **WHEN** `b` of `a`, `b`, and `c` has a restricted tag, restricted photos are shown, something of the table happens, and the switch is turned on
+- **THEN** at no moment after that is `b` in the selection, in a number, or in what is handed over or given
+
+| What happens |
+|---|
+| all three are selected, and then the switch is turned on, and off again |
+| a frame, or a finger, has touched all three, and touches them still |
+| ⌘C is pressed, and `c` is being downloaded, or `b` is |
+| the three are shared, and the system's sharing is open; then it is closed |
+| the three are being dragged, and are dropped after it |
+
+#### Scenario: another device restricts a tag
+
+- **WHEN** restricted photos are hidden, `a` and `b` are selected, another device restricts the tag of `b`, and the library is refreshed
+- **THEN** only `a` is selected, and with the selecting the app says `已選取 1 張`
+
+#### Scenario: another photo in the place of a selected one
+
+- **WHEN** restricted photos are hidden, `a` and `c` are selected and `b` has a restricted tag, another program deletes `a` and renames `b` to `a`, and before a refresh they are copied, or dragged and dropped
+- **THEN** the app refreshes the library, and gives only the file of `c`
+- **AND** it is the same where that happens only while `c` is being downloaded
+
+#### Scenario: a photo that nobody has read
+
+- **WHEN** restricted photos are hidden, `b`, which is not downloaded and has no record, carries the restricted tag in its file, and `a` and `b` are copied
+- **THEN** `b` is downloaded, the library is refreshed, and only the file of `a` is handed over, without a text about `b`
+- **AND** where `b` carries no tag, both are
+
+### Requirement: SELECTION-11.1 (manual) What the pointer and the fingers do
+
+The app SHALL follow the pointer and the fingers in the grid as the table says, also with 30,000 photos in it, and SHALL show what is selected, also by `全選`, at most 0.1 seconds later.
+
+| Movement | What happens |
+|---|---|
+| a drag from an empty spot on a Mac | draws a frame; one from a photo drags the photo |
+| a click without a key on one of several selected photos | that one alone is selected, but only once the button is let go, so that a drag takes all |
+| while the selecting goes on, a finger that moves to the side first | selects (SELECTION-4.1), and the grid does not scroll until it is lifted; one that moves up or down first scrolls, and selects nothing |
+| the finger that selects, or the frame, is held at the upper or the lower edge of the grid | the grid scrolls by itself, the faster the nearer the edge, until its end, and what passes is selected |
+| two fingers while the selecting goes on | change the size as BROWSE-13.1 says, and select nothing |
+| a finger from the left edge of the screen | goes back to the place before, as at any time |
+| a long press on a photo | opens the menu, and drags the photos when the finger moves on |
+
+#### Scenario: each movement
+
+- **WHEN** the steps of `Tests/Manual/selection.md` are done in the simulators with the library of 30,000 photos, and the screen is recorded
+- **THEN** each row holds in the frames, and so do those of a Mac on its own screen
+
+### Requirement: SELECTION-12.1 (manual) Selecting for everybody
+
+The app SHALL mark each selected photo with a tick on it beside a colour, and tell assistive technology that it is selected, SHALL let a person select and take out a photo with VoiceOver on every device, SHALL let the number and the texts grow with the size that the person has set, SHALL leave ⌘A, ⇧⌘A, and ⌘C to a text field WHILE the cursor is in it, and SHALL have the commands and the number in these places.
+
+| Place | What is there |
+|---|---|
+| above the grid on an iPhone and an iPad | `選取`, or `完成` |
+| below the grid there while the selecting goes on | `分享…`, the number, and `拷貝` |
+| under the name of the place on a Mac | the number |
+| the menu bar of a Mac, and the list of an iPad while ⌘ is held | every command of SELECTION-7.1, but `選取` not on a Mac |
+
+#### Scenario: on each kind of device
+
+- **WHEN** the steps of `Tests/Manual/selection.md` are done on a Mac, an iPhone, and an iPad
+- **THEN** each is as the requirement says, and photos that are dropped into the Finder, Files, and Mail arrive as their files

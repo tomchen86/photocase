@@ -23,8 +23,17 @@ public final class AppModel {
     public private(set) var grids = [Grid()]
     /// That of the last place.
     public var grid: Grid { grids.last ?? Grid() }
-    /// The photo that is selected. It changes with every arrow key, so it is not in `grid` with all the photos.
+    /// The photo that is selected, or, of several, the one from which the arrow keys go on. It changes with every arrow
+    /// key, so it is not in `grid` with all the photos.
     public private(set) var selected: PhotoPath?
+    /// All that are selected.
+    public private(set) var selection: Set<PhotoPath> = []
+    /// Whether a tap selects on an iPhone or an iPad, from `選取` to `完成`.
+    public private(set) var isSelecting = false
+    /// How many are selected, such as `已選取 3 張`.
+    public private(set) var selectionText: String?
+    /// What the view hands to the system now, or what the system's sharing has while it is open.
+    public private(set) var handover: Handover?
     /// The photo that the view brings on the screen, and keeps there while two fingers change the size. Where a menu or
     /// a key changes it, the view keeps the photo in the middle.
     public private(set) var inView: PhotoInView?
@@ -165,6 +174,7 @@ public final class AppModel {
             if case .folder = places.last { return shown != nil }
             return false
         case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: return false
+        case .select, .selectAll, .selectNone, .copy, .share: return false
         }
     }
 
@@ -236,6 +246,7 @@ public final class AppModel {
         case .addLibrary, .libraryMenu, .sortMenu: break
         case .filter, .search: break
         case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: break
+        case .select, .selectAll, .selectNone, .copy, .share: break
         case .settings: open?.openSettings()
         case .back:
             path.removeLast()
@@ -538,7 +549,7 @@ public final class AppModel {
     }
 
     /// A click on a Mac, or a tap.
-    public func press(_ photo: PhotoPath) {
+    public func press(_ photo: PhotoPath, with keys: SelectionKeys = []) {
         guard place(of: photo) != nil else { return }
         switch surroundings.device {
         case .mac: selected = photo
@@ -555,7 +566,8 @@ public final class AppModel {
     }
 
     /// An arrow key.
-    public func moveSelection(_ direction: Direction) {
+    /// - Parameter extends: Whether ⇧ is held.
+    public func moveSelection(_ direction: Direction, extends: Bool = false) {
         guard surroundings.device != .iPhone, let first = grid.sections.first?.items.first else { return }
         var next = first.photo
         if let place = selected.flatMap(place) {

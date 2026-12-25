@@ -498,9 +498,9 @@ WHEN a person clicks a photo on a Mac, the app SHALL select it and no other, and
 - **WHEN** a photo is tapped on an iPad
 - **THEN** none is selected
 
-### Requirement: BROWSE-20.2 The menu on a photo and on a folder
+### Requirement: BROWSE-20.3 The menu on a photo and on a folder
 
-WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out the last where that folder itself is shown, and on a folder it SHALL offer on a Mac to show it in the Finder.
+WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out the last where that folder itself is shown, SHALL offer the same for all selected photos together where the photo is one of several that are selected (SELECTION-8.1), but to open them here or to show them in their folder not, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder.
 
 #### Scenario: the menus
 
@@ -508,6 +508,13 @@ WHEN a person clicks a photo with the right button or presses it long, the app S
 - **THEN** it has `打開`, `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, and `在資料夾中顯示`, each with the file `旅行/a.png`, and in `旅行` not the last
 - **AND** an iPhone and an iPad do not have `在 Finder 中顯示`
 - **AND** the menu on the folder `旅行` has only `在 Finder 中顯示` on a Mac, and is empty on an iPhone
+
+#### Scenario: several photos
+
+- **WHEN** `旅行/a.png` and `旅行/b.png` are selected, and the menu is opened on `旅行/a.png`, and on `z.png`
+- **THEN** the first has `拷貝`, `分享…`, `用其他 App 打開`, and `在 Finder 中顯示`, each with both files, and on an iPhone and an iPad only the first two
+- **AND** once `z.png` is selected too, it has not `在 Finder 中顯示`
+- **AND** the menu on `z.png`, while it is not selected, is about this photo alone
 
 #### Scenario: a photo in its folder
 

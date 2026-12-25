@@ -230,6 +230,9 @@ func outline(_ rows: [PlaceRow]) -> [String] {
     /// Of each place on the way back too: a swipe shows the one below.
     var grids: [Grid]
     var marked: [PhotoPath?]
+    var selection: Set<PhotoPath>
+    var selectionText: String?
+    var handover: Handover?
     var allTags: [PlaceRow]
     var filters: Filters
     var settings: SettingsScreen?
@@ -249,6 +252,9 @@ func outline(_ rows: [PlaceRow]) -> [String] {
         places = model.places
         grids = model.grids
         marked = [model.selected, model.inView?.photo]
+        selection = model.selection
+        selectionText = model.selectionText
+        handover = model.handover
         allTags = model.allTags
         filters = Filters(model)
         settings = model.settings
@@ -273,7 +279,7 @@ func outline(_ rows: [PlaceRow]) -> [String] {
     /// Whether anything but the settings, which name every tag, has a text in it.
     func names(_ text: String) -> Bool {
         let shown = (main, sidebar, places, grids, marked, allTags, filters, activity, notice, question)
-        return "\((shown, viewer, viewedPhotos, drawings))".contains(text)
+        return "\((shown, viewer, viewedPhotos, drawings, selection, handover))".contains(text)
     }
 }
 

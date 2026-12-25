@@ -229,13 +229,19 @@ public struct FileMenuItem: Equatable, Sendable {
 
     public var action: Action
     public var title: String
-    /// What the view hands to the system.
-    public var file: URL
+    /// Those that the line is about, in the order of the grid: one, or all that are selected.
+    public var files: [URL]
+    /// The first of them.
+    public var file: URL { files[0] }
 
-    public init(action: Action, title: String, file: URL) {
+    public init(action: Action, title: String, files: [URL]) {
         self.action = action
         self.title = title
-        self.file = file
+        self.files = files
+    }
+
+    public init(action: Action, title: String, file: URL) {
+        self.init(action: action, title: title, files: [file])
     }
 }
 
@@ -247,6 +253,11 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case openPhoto, previous, next, details, actualSize, playPause, row
     /// Shows and hides the row of capsules, and puts the cursor into the search field.
     case filter, search
+    /// `選取`, and `完成` while `AppModel.isSelecting`.
+    case select
+    case selectAll, selectNone
+    /// The open photo, or all that are selected.
+    case copy, share
 }
 
 public struct CommandState: Equatable, Sendable {

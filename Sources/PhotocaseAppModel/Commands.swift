@@ -18,6 +18,7 @@ extension Command {
         case .sortMenu: text("排序")
         case .filter, .search: ""
         case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: ""
+        case .select, .selectAll, .selectNone, .copy, .share: ""
         }
     }
 
@@ -38,6 +39,7 @@ extension Command {
         case .hideRestricted: "⇧⌘H"
         case .libraryMenu, .square, .sortMenu, .filter, .search: nil
         case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: nil
+        case .select, .selectAll, .selectNone, .copy, .share: nil
         }
     }
 
@@ -65,6 +67,7 @@ extension Command {
         case .sortMenu: text("選擇照片的排列順序，以及縮圖怎麼顯示")
         case .filter, .search: ""
         case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: ""
+        case .select, .selectAll, .selectNone, .copy, .share: ""
         }
     }
 }
