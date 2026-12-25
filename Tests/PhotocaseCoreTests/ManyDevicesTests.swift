@@ -1292,7 +1292,7 @@ private struct TagsOnDevices {
     ) throws {
         let here = devices[device].folder
         let run = try work(here.library)
-        var stop = isWhole || !lot.isDrawn(20) ? nil : try drawStop(of: work, on: device, isUpdate: isUpdate)
+        var stop = isWhole || !lot.isDrawn(20) ? nil : try drawStop(of: work, on: device, off, isUpdate: isUpdate)
         while true {
             let before = try Look(devices[device].files)
             var isCut = false
@@ -1308,7 +1308,7 @@ private struct TagsOnDevices {
             } catch {
                 guard let stop else { throw error }
                 isCut = true
-                let leaks = try Look(here.files).leaks(since: before, done: stop.done, until: stop.end)
+                let leaks = leaks(in: try Look(here.files), since: before, stop.done, stop.end, off)
                 if !leaks.isEmpty { problems.append("cut off at \(stop.file), \(device) shows \(leaks)") }
             }
             try didRun(on: device, since: before, takingOff: off, isUpdate: isUpdate, isCut: isCut)
@@ -1318,7 +1318,9 @@ private struct TagsOnDevices {
     }
 
     /// Does it in a copy, to know what it writes.
-    private mutating func drawStop(of work: Work, on device: Int, isUpdate: Bool) throws -> Stop? {
+    private mutating func drawStop(
+        of work: Work, on device: Int, _ off: [TagPath], isUpdate: Bool
+    ) throws -> Stop? {
         let start = devices[device].folder
         var whole = try start.copy(to: folder.appendingPathComponent("whole"))
         defer { try? FileManager.default.removeItem(at: whole.folder) }
@@ -1327,10 +1329,22 @@ private struct TagsOnDevices {
         guard let file = try whole.files(otherThanIn: start).sorted().randomElement(using: &lot) else { return nil }
         try whole.library.bringUpToDate()
         let end = try Look(whole.files)
-        let leaks = try done.leaks(since: Look(devices[device].files), done: done, until: end)
+        let leaks = leaks(in: done, since: try Look(devices[device].files), done, end, off)
         if !leaks.isEmpty { problems.append("before an update, \(device) shows \(leaks)") }
         return Stop(
             file: file, isLast: isUpdate && file == Library.settingsFile && lot.isDrawn(50), done: done, end: end)
+    }
+
+    /// What shows too early. Two things may, until the next update: a tag that a log restricts and that the settings do not
+    /// have yet, once a person takes a category that it is in or another name of it off, and the name of a tag that was only
+    /// added.
+    private func leaks(
+        in look: Look, since before: Look, _ done: Look, _ end: Look, _ off: [TagPath]
+    ) -> [String] {
+        let isAdded = done.names[""]!.count > before.names[""]!.count
+        return look.leaks(since: before, done: done, until: end) { tag, place in
+            !off.isEmpty && !before.restrictedTags.contains(tag) || isAdded && place.isEmpty
+        }
     }
 
     /// Checks what became of the restricted tags, and passes on to the drive what the device wrote.

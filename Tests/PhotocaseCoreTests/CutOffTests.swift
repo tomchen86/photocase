@@ -294,14 +294,16 @@ struct Look: Equatable {
 
     /// What shows here, in the middle of a change, and is private: the names that are so at the end, after an update, but
     /// for those that showed at the start at the same place, and the photos that were hidden at the start and are so once
-    /// the change is done.
-    func leaks(since start: Look, done: Look, until end: Look) -> [String] {
+    /// the change is done. `mayShow` is asked for a name and its place.
+    func leaks(
+        since start: Look, done: Look, until end: Look, mayShow: (TagPath, String) -> Bool = { _, _ in false }
+    ) -> [String] {
         func shown(_ look: Look, at place: String) -> [TagPath] {
             (look.names[place] ?? []).filter { !look.restricted.covers($0) }
         }
         let tags = names.keys.flatMap { place in
-            shown(self, at: place).without(shown(start, at: place)).filter(end.restricted.covers)
-                .map { "\($0.text) at \(place)" }
+            shown(self, at: place).without(shown(start, at: place))
+                .filter { end.restricted.covers($0) && !mayShow($0, place) }.map { "\($0.text) at \(place)" }
         }
         return tags + names.keys.filter { start.hides($0) && done.hides($0) && !hides($0) }
     }
