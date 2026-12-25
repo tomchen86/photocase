@@ -687,6 +687,28 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: install.path) == [])
     }
 
+    /// Each file that a refresh reads is kept, and a person can remove the library meanwhile.
+    @Test func forgetsWhatIsKeptMeanwhile() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("file")
+        try Data("one".utf8).write(to: file)
+        let (copies, stamp) = (RememberedFiles(of: root, keptIn: install), FileStamp(of: file))
+        for number in 0..<500 { copies.keep(Data("one".utf8), of: "\(number)", stamp) }
+        let keeping = Task.detached {
+            for number in 500... {
+                copies.keep(Data("one".utf8), of: "\(number)", stamp)
+                if Task.isCancelled { return }
+            }
+        }
+        while copies.data(of: "500", at: file) == nil { try await Task.sleep(for: .milliseconds(1)) }
+        let result = Result { try Library.forget(root, keptIn: install) }
+        keeping.cancel()
+        await keeping.value
+        try result.get()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: install.path) == [])
+    }
+
     /// An app can be ended while it deletes thousands of copies, and what says whose they are can be gone by then.
     @Test func deletesWhatIsLeftOfADeletionThatWasCutOff() throws {
         defer { try? FileManager.default.removeItem(at: root) }
