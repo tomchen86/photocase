@@ -735,7 +735,7 @@ private struct LibraryOfDevices {
     }
 
     /// Another program gives a photo the restricted tag in the tag file, and no log says so: in its record, or in a new
-    /// one that states no time. Without a size, this does not follow the photo (RECORDS-23.4).
+    /// one that states no time. Without a size, this does not follow the photo (RECORDS-23.5).
     private mutating func tagInFile(_ photo: Photo, on device: Int, withSize: Bool = false) throws {
         let new = Record(filename: photo.place.filename, size: nil, values: RecordValues(), changed: nil)
         var stored = StoredRecord(new)
@@ -921,13 +921,13 @@ private struct LibraryOfDevices {
     }
 
     /// Whether a photo shows also where its record is lost: a record of the item's main file that states a time is believed
-    /// (PHOTOLIST-37.1), and one that waits is reported (RECORDS-25.4).
+    /// (PHOTOLIST-37.2), and one that waits is reported (RECORDS-25.4).
     private func isBelieved(_ photo: Photo, in item: StoredPhotoList.Item) -> Bool {
         records[PhotoPath(folder: photo.place.folder, filename: item.main)]?.record.changed != nil
             || records.reported.contains { $0.couldTake.contains(photo.place) }
     }
 
-    /// Whether a photo was private in the last list, and has not got another record that states a time (PHOTOLIST-37.1),
+    /// Whether a photo was private in the last list, and has not got another record that states a time (PHOTOLIST-37.2),
     /// nor does another photo have its record now.
     private func isStillPrivate(
         _ number: Int, _ photo: Photo, since list: KeptList, now: StoredPhotoList, on device: Int

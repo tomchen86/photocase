@@ -64,24 +64,36 @@ import Testing
             try expectUndone(run.id, in: moment.folder, as: lot.isDrawn(50) ? Self.mac : Self.phone, before, note)
         }
 
-        let again = try library.undo(try #require(undo.undo).id, at: time(12), onStep: nil)
+        let undoID = try #require(undo.undo).id
+        let lastMoments = Moments(folder)
+        let again = try library.undo(undoID, at: time(12)) { lastMoments.add($0) }
         #expect(again.left == [], "seed \(seed)")
         #expect(try folder.contents().differences(from: after) == "", "seed \(seed): the undo of the undo")
+        for (index, moment) in lastMoments.kept.enumerated() {
+            let note: Comment = "seed \(seed): the undo of the undo, cut off before change \(index), \(moment.step)"
+            #expect(try moment.folder.contents().strayFiles(from: before, to: after) == [], note)
+            if lot.isDrawn(50) { try moment.folder.bringUpToDate(as: Self.phone) }
+            try expectUndone(undoID, in: moment.folder, as: lot.isDrawn(50) ? Self.mac : Self.phone, after, note)
+        }
     }
 
     private func expectUndone(
         _ run: String, in folder: LibraryFolder, as device: Device, _ before: Contents, _ note: Comment
     ) throws {
         var library = try Library.open(folder.url, as: device)
-        #expect(try library.undo(run, at: time(13)).left == [], note)
+        let isRun = try !library.loggedChanges().contains { $0.id == run && $0.moves.isEmpty }
+        let left = try library.undo(run, at: time(13)).left
+        #expect(!isRun || left == [], note)
         let now = try folder.contents()
         #expect(now.differences(from: before) == "", note)
-        #expect(try library.undo(run, at: time(14)) == UndoReport(), note)
+        // A run that moves nothing is a change like any other: undone again, it reports what it finds changed.
+        #expect(try !isRun || library.undo(run, at: time(14)) == UndoReport(), note)
         try folder.bringUpToDate(as: Self.phone)
         #expect(try folder.contents() == now, note)
     }
 
-    /// The app, other programs, and a drive change the library before some of the steps.
+    /// The app, other programs, and a drive change the library before some of the steps, and now and then the whole library
+    /// goes away at one of them, as a disk that is pulled out.
     @Test(arguments: seeds) func loseNothingWhateverOthersDoMeanwhile(seed: Int) async throws {
         var lot = Lot(state: UInt64(seed) &+ 1_000_000)
         let drawn = DrawnLibrary(by: &lot)
@@ -90,16 +102,108 @@ import Testing
         let after = before.after(try await Library.open(folder.url).dryRun(of: drawn.plan, restricted: .everything))
         let others = Others(folder, drawn, lot)
 
-        var library = try Library.open(folder.url, as: Self.mac)
-        let report = try await library.organize(by: drawn.plan, at: time(10), restricted: .everything) {
-            others.act(before: $0, at: time(10))
-        }
-        let problems = try others.problems(left: report.left.map(\.photo), where: after)
+        let run = Mutex<String?>(nil)
+        var left: [PhotoPath] = []
+        do {
+            var library = try Library.open(folder.url, as: Self.mac)
+            left = try await library.organize(
+                by: drawn.plan, at: time(10), restricted: .everything,
+                onStep: { others.act(before: $0, at: time(10)) }, onLogged: { id in run.withLock { $0 = id } }
+            ).left.map(\.photo)
+        } catch  where others.isGone {}
+        try others.bringBack()
+        let problems =
+            try others.halfDone(left, of: after.moves, since: before) + others.problems(left: left, where: after)
         #expect(problems == [], "seed \(seed): a run, and \(others.done)")
-        guard let run = report.run else { return }
-        let undo = try library.undo(run.id, at: time(11)) { others.act(before: $0, at: time(11)) }
-        let more = try others.problems(left: undo.left, where: before)
+
+        guard let id = run.withLock({ $0 }) else { return }
+        let start = try folder.contents()
+        left = []
+        do {
+            var library = try Library.open(folder.url, as: Self.mac)
+            left = try library.undo(id, at: time(11)) { others.act(before: $0, at: time(11)) }.left
+        } catch  where others.isGone {}
+        try others.bringBack()
+        let back = after.moves.map { PlannedFile(from: $0.to, to: $0.from) }
+        let more = try others.halfDone(left, of: back, since: start) + others.problems(left: left, where: before)
         #expect(more == [], "seed \(seed): its undo, and \(others.done)")
+    }
+
+    /// A drive drops tag files that alone said which photos are private. Programs then change photos, and runs and undos move
+    /// them. A listing and a dry run take each of them for restricted all the time (PHOTOLIST-37.2, ORGANIZE-19.1).
+    @Test(arguments: seeds) func hideEveryPhotoWhoseRecordIsLost(seed: Int) async throws {
+        var lot = Lot(state: UInt64(seed) &+ 2_000_000)
+        let drawn = DrawnLibrary(by: &lot)
+        let (folder, cache) = (try drawn.folder(), try LibraryFolder())
+        var library = try Library.open(folder.url, as: Self.mac)
+        try await library.refresh()
+        // Two that are alike to the core can be taken for each other (ADR-0012).
+        let secret = drawn.files.filter { file in
+            file.values?.tags.contains(DrawnLibrary.restricted) == true
+                && drawn.files.filter { $0.size == file.size && $0.modified == file.modified }.count == 1
+        }
+        let names = Set(secret.map(\.name))
+        var (done, runs): ([String], [String]) = ([], [])
+        for step in 0..<Int.random(in: 3...7, using: &lot) {
+            let now = try folder.contents()
+            let places = now.photos.keys.sorted { $0.path < $1.path }
+            switch step == 0 ? 0 : Int.random(in: 0..<10, using: &lot) {
+            case 0, 1:
+                for path in Set(places.map(\.folder)).sorted() where lot.isDrawn(60) {
+                    try? FileManager.default.removeItem(at: folder.url.appendingPathComponent(TagFile.path(in: path)))
+                    done.append("the tag file of '\(path)' is lost")
+                }
+            case 2, 3:
+                let ofSecret = places.filter { names.contains(Others.name(in: now.photos[$0] ?? Data())) }
+                let place = lot.one(of: ofSecret.isEmpty || lot.isDrawn(20) ? places : ofSecret)
+                try ((now.photos[place] ?? Data()) + Data("edited".utf8)).write(to: folder.url(of: place))
+                try FileManager.default.setAttributes(
+                    [.modificationDate: time(1 + step)], ofItemAtPath: folder.url(of: place).path)
+                done.append("\(place.path) is changed")
+            case 4: try await library.refresh()
+            case 5 where !runs.isEmpty:
+                done.append("run \(runs.count) is undone")
+                try library.undo(runs.removeLast(), at: time(10 + step), onStep: nil)
+            default:
+                let plan = try JSONSerialization.data(withJSONObject: ["items": Self.moves(of: places, &lot)])
+                do {
+                    guard let run = try await library.organize(by: plan, at: time(10 + step)).run else { continue }
+                    runs.append(run.id)
+                    done.append("run \(runs.count): \(run.moves.map { "\($0.from.path) to \($0.to.path)" })")
+                } catch is PlanError { continue }
+            }
+            let copy = try LibraryFolder(copyOf: folder)
+            let found = try copy.contents().photos.filter { names.contains(Others.name(in: $0.value)) }.map(\.key)
+            func isShown(_ main: PhotoPath) -> Bool {
+                found.contains { $0.folder == main.folder && $0.stem == main.stem }
+            }
+            var shown: [String] = []
+            let all = found.map { place in ["path": place.path, "folder": "大阪"] }
+            for item in all {
+                // One that is no main file, or that a record could be waiting for, is refused.
+                let plan = try JSONSerialization.data(withJSONObject: ["items": [item]])
+                let preview = try? await Library.open(copy.url).dryRun(of: plan)
+                shown +=
+                    preview?.items.filter { !$0.isRestricted }.map { "\($0.files[0].from.path) in a dry run" } ?? []
+            }
+            var other = try Library.open(copy.url, as: Self.phone)
+            let items = try await other.list(.path(""), previews: false, cache: cache.url)
+            shown += items.filter { !$0.isRestricted && isShown($0.photo) }.map { "\($0.photo.path) in a listing" }
+            #expect(shown == [], "seed \(seed): \(done)")
+        }
+    }
+
+    private static func moves(of places: [PhotoPath], _ lot: inout Lot) -> [[String: String]] {
+        var items: [[String: String]] = []
+        for (folder, places) in Dictionary(grouping: places, by: \.folder).sorted(by: { $0.key < $1.key }) {
+            let mains = ItemFiles.items(in: folder, names: places.map(\.filename)).map { $0.photo($0.candidates[0]) }
+            for main in mains.sorted(by: { $0.path < $1.path }) where lot.isDrawn(60) {
+                var item = ["path": main.path, "folder": lot.one(of: ["", "匯入", "旅行", "京都/清水寺"])]
+                if lot.isDrawn(40) { item["keywords"] = lot.one(of: ["海邊", "夜景"]) }
+                items.append(item)
+            }
+        }
+        return items
     }
 }
 
@@ -316,7 +420,7 @@ private struct Contents: Equatable {
     }
 
     /// Where each file of a run was, and where it is after that.
-    private var moves: [PlannedFile] = []
+    var moves: [PlannedFile] = []
 
     /// What the records are after the run was cut off, with the files where they are `now`.
     func partly(as after: Contents, _ now: Contents, hasRun: Bool) -> Contents {
@@ -385,6 +489,9 @@ private final class Others: Sendable {
         /// Whether it had a record before the run, or the app gave it one since.
         var hasRecord = false
         var isPrivate = false
+        var isEdited = false
+        /// Which files belong together, or nil for one that came later.
+        var item: PhotoPath?
         /// Whether what others did can change what becomes of it.
         var isTouched = false
     }
@@ -394,8 +501,17 @@ private final class Others: Sendable {
         var photos: [String: Photo] = [:]
         var done: [String] = []
         var locked: [PhotoPath] = []
-        var readOnly: [String] = []
+        /// Where these programs have put a file.
+        var filled: Set<PhotoPath> = []
+        /// Where a drive has brought the record of a photo that has not come yet.
+        var awaited: Set<PhotoPath> = []
         var restricted = [DrawnLibrary.restricted]
+        /// Whether a program has changed one of two files that are alike to the core, or a drive has brought an old tag file.
+        /// Where both happen, the other file gets the record (ADR-0012).
+        var isTwinEdited = false
+        var hasOldTagFile = false
+        /// Whether the library is not at its place.
+        var isGone = false
     }
 
     private let folder: LibraryFolder
@@ -409,17 +525,41 @@ private final class Others: Sendable {
         for file in drawn.files {
             state.photos[file.name] = Photo(
                 data: file.data, hasRecord: file.values != nil,
-                isPrivate: file.values?.tags.contains(DrawnLibrary.restricted) == true)
+                isPrivate: file.values?.tags.contains(DrawnLibrary.restricted) == true,
+                item: PhotoPath(folder: file.place.folder, filename: file.place.stem))
         }
         self.state = Mutex(state)
     }
 
     var done: [String] { state.withLock { $0.done } }
+    var isGone: Bool { state.withLock { $0.isGone } }
+
+    private var away: URL { folder.url.appendingPathExtension("away") }
+
+    /// Puts the library back where it was, if it went away. Nothing may have come to its place.
+    func bringBack() throws {
+        try state.withLock { state in
+            guard state.isGone else { return }
+            // Fails where something is there.
+            try FileManager.default.moveItem(at: away, to: folder.url)
+            state.isGone = false
+        }
+    }
 
     func act(before step: OrganizingStep, at time: Date) {
         state.withLock { state in
-            guard state.lot.isDrawn(20) else { return }
+            // A photo can be for a moment where the record of another one has just come, until the run has seen this.
+            let isInBetween = state.awaited.contains { FileManager.default.fileExists(atPath: folder.url(of: $0).path) }
+            guard !state.isGone, !isInBetween, state.lot.isDrawn(20) else { return }
             do {
+                if state.lot.isDrawn(8) {
+                    // Where a run breaks off, each file can be at either place.
+                    try FileManager.default.moveItem(at: folder.url, to: away)
+                    state.isGone = true
+                    for name in state.photos.keys { state.photos[name]?.isTouched = true }
+                    state.done.append("the library is gone before \(step)")
+                    return
+                }
                 let what = try act(before: step, at: time.addingTimeInterval(1), &state)
                 if let what { state.done.append("\(what) before \(step)") }
             } catch CocoaError.fileWriteFileExists, CocoaError.fileWriteNoPermission, CocoaError.fileNoSuchFile {
@@ -430,7 +570,7 @@ private final class Others: Sendable {
         }
     }
 
-    private static func name(in data: Data) -> String {
+    static func name(in data: Data) -> String {
         String(decoding: data.prefix { $0 != 0x0A }, as: UTF8.self)
     }
 
@@ -444,16 +584,21 @@ private final class Others: Sendable {
         // The place that the step is about, or another one.
         var target = PhotoPath(
             folder: state.lot.one(of: ["", "匯入", "旅行"]), filename: state.lot.one(of: ["c.jpg", "a.jpg"]))
-        if case .move(_, let to) = step, state.lot.isDrawn(70) { target = to }
+        var isInTheWayOf: PhotoPath?
+        if case .move(let from, let to) = step, state.lot.isDrawn(70) { (target, isInTheWayOf) = (to, from) }
         var app = try Library.open(folder.url, as: RunsByLotTests.phone)
-        /// Everything that these programs do to an item can change what becomes of all its files.
-        func touch(_ place: PhotoPath) {
-            for (other, data) in now.photos where other.folder == place.folder && other.stem == place.stem {
-                state.photos[Self.name(in: data)]?.isTouched = true
+        /// Everything that these programs do to a file can change what becomes of its whole item.
+        func touch(_ place: PhotoPath?) {
+            guard let place else { return }
+            let names = now.photos.filter { $0.key.folder == place.folder && $0.key.stem == place.stem }.values
+                .map(Self.name)
+            let items = Set(names.compactMap { state.photos[$0]?.item })
+            for (name, photo) in state.photos where photo.item.map(items.contains) == true {
+                state.photos[name]?.isTouched = true
             }
         }
 
-        switch Int.random(in: 0..<10, using: &state.lot) {
+        switch Int.random(in: 0..<14, using: &state.lot) {
         case 0, 1:
             try app.bringUpToDate()
             return "an update"
@@ -471,29 +616,44 @@ private final class Others: Sendable {
             if isPrivate { state.photos[name]?.isPrivate = true }
             return "a change of \(name) at \(place.path)"
         case 3:
+            guard !state.awaited.contains(target) else { return nil }
             let new = "new \(state.done.count)"
             let data = Data((new + "\n" + String(repeating: ".", count: 300)).utf8)
             try folder.write(data, to: target, modified: time)
             state.photos[new] = Photo(data: data, isTouched: true)
+            state.filled.insert(target)
             touch(target)
+            touch(isInTheWayOf)
             return "\(new) at \(target.path)"
         case 4:
             guard let data = now.photos[place], let modified = FileStamp(of: folder.url(of: place))?.modified,
-                PhotoFormat(filename: place.filename) == PhotoFormat(filename: target.filename)
+                PhotoFormat(filename: place.filename) == PhotoFormat(filename: target.filename),
+                !state.awaited.contains(target)
             else { return nil }
             try folder.write(data, to: target, modified: Date(timeIntervalSince1970: TimeInterval(modified)))
             state.photos[name]?.copies += 1
+            state.filled.insert(target)
             touch(place)
             touch(target)
+            touch(isInTheWayOf)
             return "a copy of \(name) at \(target.path)"
         case 5:
-            guard state.photos[name]?.copies == 1 else { return nil }
+            // Of two files that are alike to the core, the one that is left can get the record of the other (ADR-0012).
+            let stamps = places.compactMap { FileStamp(of: folder.url(of: $0)) }
+            guard state.photos[name]?.copies == 1, let own = FileStamp(of: folder.url(of: place)),
+                stamps.filter({ own.isSame(as: $0) }).count == 1
+            else { return nil }
             try FileManager.default.removeItem(at: folder.url(of: place))
             state.photos[name]?.copies = 0
             touch(place)
             return "\(name) deleted at \(place.path)"
         case 6:
-            guard state.photos[name]?.copies == 1, let data = state.photos[name]?.data else { return nil }
+            let stamps = places.compactMap { FileStamp(of: folder.url(of: $0)) }
+            guard state.photos[name]?.copies == 1, let data = state.photos[name]?.data,
+                let own = FileStamp(of: folder.url(of: place))
+            else { return nil }
+            let isTwin = stamps.filter { own.isSame(as: $0) }.count > 1
+            guard !isTwin || !state.hasOldTagFile else { return nil }
             let new = folder.url.appendingPathComponent(".new")
             try (data + Data("edited".utf8)).write(to: new)
             guard rename(new.path, folder.url(of: place).path) == 0 else {
@@ -501,6 +661,8 @@ private final class Others: Sendable {
                 return nil
             }
             state.photos[name]?.data = data + Data("edited".utf8)
+            state.photos[name]?.isEdited = true
+            if isTwin { state.isTwinEdited = true }
             touch(place)
             return "\(name) edited at \(place.path)"
         case 7:
@@ -517,18 +679,85 @@ private final class Others: Sendable {
                 })
             else { return nil }
             let file = folder.url.appendingPathComponent(path)
-            guard now.ownFiles[path] != nil else { return nil }
+            guard now.ownFiles[path] != nil, !state.isTwinEdited else { return nil }
             try data.write(to: file, options: .atomic)
+            state.hasOldTagFile = true
+            state.awaited = state.awaited.filter { TagFile.path(in: $0.folder) != path }
             for name in state.photos.keys { state.photos[name]?.isTouched = true }
             return "the old \(path)"
+        case 9:
+            // Somebody moves it in Finder to where no plan moves anything. One that is alike can then be taken for it, and
+            // one that a program has changed before the last update has lost its record (ADR-0012).
+            let stamps = places.compactMap { FileStamp(of: folder.url(of: $0)) }
+            guard state.photos[name]?.copies == 1, state.photos[name]?.isEdited == false,
+                let own = FileStamp(of: folder.url(of: place)), stamps.filter({ own.isSame(as: $0) }).count == 1
+            else { return nil }
+            let new = PhotoPath(folder: "存檔", filename: place.filename)
+            try FileManager.default.createDirectory(
+                at: folder.url.appendingPathComponent(new.folder), withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: folder.url(of: place), to: folder.url(of: new))
+            touch(place)
+            return "\(name) moved from \(place.path) to \(new.path)"
+        case 10:
+            // Somebody removes a folder that holds no photo any more, with the tag file in it.
+            let empty = now.folders.filter { folder in
+                !places.contains { $0.folder == folder || $0.folder.hasPrefix(folder + "/") }
+            }
+            guard let path = empty.min() else { return nil }
+            try FileManager.default.removeItem(at: folder.url.appendingPathComponent(path))
+            state.awaited = state.awaited.filter { $0.folder != path && !$0.folder.hasPrefix(path + "/") }
+            if case .move(let from, _) = step { touch(from) }
+            return "the empty folder \(path) removed"
+        case 11:
+            // The drive brings the record of a photo that has not come yet. An older version of the core states no identifier.
+            guard case .move(let from, let to) = step, PhotoPath.isFilename(to.filename), now.photos[to] == nil else {
+                return nil
+            }
+            let path = TagFile.path(in: to.folder)
+            var tags = try now.ownFiles[path].map { try TagFile(json: JSONObject(data: $0)) } ?? TagFile()
+            guard tags[to.filename] == nil else { return nil }
+            var record = StoredRecord(
+                Record(filename: to.filename, size: 7, values: RecordValues(title: "awaited"), changed: time))
+            if state.lot.isDrawn(50) {
+                let stamp = FileStamp(size: 7, modified: time.wholeSecond)
+                record.modified = stamp.modified
+                record.stated.photo = PhotoIdentifier(place: to, stamp: stamp).text
+            }
+            tags[to.filename] = record
+            try tags.write(to: folder.url.appendingPathComponent(path))
+            state.awaited.insert(to)
+            touch(from)
+            return "the record of a photo that has not come at \(to.path)"
+        case 12:
+            // The user undoes in the app what is not even done.
+            guard let last = try app.loggedChanges().last(where: { !$0.moves.isEmpty }) else { return nil }
+            state.filled.formUnion(try app.undo(last.id, at: time).undo?.moves.map(\.to) ?? [])
+            for name in state.photos.keys { state.photos[name]?.isTouched = true }
+            return "an undo"
         default:
             guard state.restricted.count == 1 else { return nil }
             var tags = app.tagList
             try tags.rename(state.restricted[0], to: "R18")
             try app.save(tags, at: time)
             state.restricted.append("分級|R18")
-            for (name, photo) in state.photos where photo.isPrivate { state.photos[name]?.isTouched = true }
+            for (place, data) in now.photos where state.photos[Self.name(in: data)]?.isPrivate == true { touch(place) }
             return "another name for the restricted tag"
+        }
+    }
+
+    /// What was reported as left and was moved all the same, though nothing kept it from going back (ORGANIZE-9.1).
+    /// `start` is the library from before these moves.
+    func halfDone(_ left: [PhotoPath], of moves: [PlannedFile], since start: Contents) throws -> [String] {
+        try state.withLock { state in
+            let now = try folder.contents()
+            let halfDone = moves.filter { file in
+                guard file.from != file.to, now.photos[file.from] == nil, let there = now.photos[file.to],
+                    let old = start.photos[file.from], Self.name(in: old) == Self.name(in: there)
+                else { return false }
+                return left.contains { $0.folder == file.from.folder && $0.stem == file.from.stem }
+                    && !state.locked.contains(file.to) && state.filled.isDisjoint(with: [file.from, file.to])
+            }
+            return halfDone.map { "\($0.from.path) was left, and is at \($0.to.path)" }
         }
     }
 
@@ -539,7 +768,7 @@ private final class Others: Sendable {
             for (place, _) in try folder.contents().photos {
                 try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: folder.url(of: place).path)
             }
-            state.locked = []
+            (state.locked, state.filled) = ([], [])
             try folder.bringUpToDate(as: RunsByLotTests.phone)
             let now = try folder.contents()
             try folder.bringUpToDate(as: RunsByLotTests.mac)
@@ -569,6 +798,9 @@ private final class Others: Sendable {
                     }
                     if left.contains(place) { problems.append("\(name) is reported") }
                 }
+            }
+            for place in state.awaited where now.photos[place] != nil || now.values[place]?.title != "awaited" {
+                problems.append("the record that waits at \(place.path) is lost")
             }
             for (place, values) in now.values where !values.title.isEmpty {
                 if let data = now.photos[place], Self.name(in: data) != values.title {
