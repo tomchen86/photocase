@@ -220,6 +220,28 @@ import Testing
         #expect(app.downloads.asked == [])
     }
 
+    /// Each refresh leaves it as it is.
+    @Test func VIEWER_13_2_refreshesOnceForAPhotoThatCannotBeRead() async throws {
+        try folder.image("a.png")
+        let file = folder.url.appendingPathComponent("a.png").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file) }
+        let app = try await open()
+        func refreshes() -> Int { app.drive.count(of: endOfTheRefresh) }
+        let before = refreshes()
+        await app.refresh()
+        let once = refreshes() - before
+
+        try app.view("a.png")
+
+        #expect(try await app.wait { refreshes() >= before + 2 * once })
+        for _ in 0..<25 {
+            app.clock.advance(by: .milliseconds(200))
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(refreshes() == before + 2 * once)
+    }
+
     /// The list says of both that the system does not support them, also before anybody has read them.
     @Test func VIEWER_13_2_downloadsAWebMAndNoMKV() async throws {
         try folder.fixture("clip.webm", to: "a.webm")
