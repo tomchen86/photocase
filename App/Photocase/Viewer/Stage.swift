@@ -78,11 +78,6 @@ import SwiftUI
         (self.model, self.state, self.behind) = (model, state, behind)
     }
 
-    #if os(iOS)
-        /// A keyboard was connected.
-        func takeKeys() { open == nil ? behind.grid?.view.takeKeys() : view.takeKeys() }
-    #endif
-
     // MARK: What the model has
 
     /// Draws what is new since the last time. SwiftUI calls it whenever something changes that it read.

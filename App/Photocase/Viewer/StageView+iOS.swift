@@ -1,5 +1,4 @@
 #if os(iOS)
-    import GameController
     import PhotocaseAppModel
     import SwiftUI
 
@@ -45,8 +44,6 @@
                 fingers.delegate = self
                 addGestureRecognizer(fingers)
             }
-            NotificationCenter.default.addObserver(
-                self, selector: #selector(keyboardConnected), name: .GCKeyboardDidConnect, object: nil)
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -84,7 +81,9 @@
         }
 
         /// The keys of an iPad go to the photo, and back to the grid once it is closed.
-        func takeKeys() { takeKeysOfKeyboard() }
+        func takeKeys() {
+            if traitCollection.userInterfaceIdiom == .pad { becomeFirstResponder() }
+        }
 
         func makeLink(_ target: Stage, _ action: Selector) -> CADisplayLink {
             CADisplayLink(target: target, selector: action)
@@ -140,7 +139,9 @@
 
         override var canBecomeFirstResponder: Bool { stage.open != nil }
 
-        @objc private func keyboardConnected() { stage.takeKeys() }
+        /// Without a view of its own the system would show its keyboard with every menu that is opened over the photo.
+        override var inputView: UIView? { noInput }
+        private let noInput = UIView()
 
         override var keyCommands: [UIKeyCommand]? {
             guard traitCollection.userInterfaceIdiom == .pad else { return super.keyCommands }
