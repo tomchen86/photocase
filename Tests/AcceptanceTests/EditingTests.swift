@@ -282,6 +282,31 @@ import Testing
         #expect(try recorded("a.png")?.tags.count == 3)
     }
 
+    /// The photo goes with a swipe, or by itself, just before Return is pressed.
+    @Test func EDITING_4_1_givesNoOtherPhotoATagThatWasBeingTyped() async throws {
+        for name in ["a.png", "b.png", "c.png"] { try folder.image(name) }
+        try folder.makeLibrary(categories: ["地點"])
+        try await open("a.png")
+        app.model.beginTyping(.tag)
+        app.model.typeTag("京都")
+        app.model.jump(to: "b.png")
+        #expect(app.model.viewer?.tagEntry.text == "")
+        app.model.addTypedTag()
+
+        app.model.beginTyping(.tag)
+        app.model.typeTag("奈良")
+        try folder.remove("b.png")
+        await app.refresh()
+        #expect(app.viewed == "c.png")
+        #expect(app.model.viewer?.tagEntry.text == "")
+        app.model.addTypedTag()
+        app.model.addTypedTag(in: "地點")
+        await app.model.finishWork()
+
+        #expect(try recorded("b.png") == nil)
+        #expect(try recorded("c.png") == nil)
+    }
+
     @Test func EDITING_5_1_picksTagsByCategory() async throws {
         try folder.image("a.png")
         try folder.makeLibrary(tags: ["地點|京都", "地點|大阪"], photos: ["a.png": ["地點|京都"]])

@@ -52,7 +52,7 @@ With `影片/a.mov` and `影片/b.webm`, on each device:
 2. Open the details while it plays, and close them.
 3. Open it once more from the grid, and leave it alone.
 4. Swipe to the next video while it plays, and wait two seconds. Nothing of the first one is heard, and back at it, it begins at its start.
-5. On the iPhone and the iPad, turn the sound on, and lock the simulator (Device, Lock) while the video plays, and go to the home screen while it plays: nothing is heard, no small player is there, and the lock screen has neither its name nor its picture. The controls have no button for picture in picture or for AirPlay.
+5. On the iPhone and the iPad, turn the sound on, and lock the simulator (Device, Lock) while the video plays, and go to the home screen while it plays: nothing is heard, no small player is there, and the lock screen has neither its name nor its picture. The controls have no button for picture in picture or for AirPlay. A simulator finds no device for AirPlay, so look into the code as well: the player (`allowsExternalPlayback`) and the web view (`allowsAirPlayForMediaPlayback`) are told not to use it.
 
 The counter in the picture goes on in every frame until the pause. The controls are all on the screen and as large as at the fitting size. On the iPhone and the iPad the sound is off until its button is pressed: read the state of that button in the elements of the screen.
 

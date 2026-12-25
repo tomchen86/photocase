@@ -217,6 +217,32 @@ import Testing
         #expect(!isDrawn("a.png", in: log.screens))
     }
 
+    /// The app looked at the file when the photo was open before.
+    @Test func VIEWER_5_1_drawsNoOtherFileInThePlaceOfAPhotoSeenBefore() async throws {
+        for name in ["a.png", "c.png", "d.png"] { try folder.image(name) }
+        try folder.image("b.png", .blue, bytes: 9000)
+        try folder.makeLibrary(tags: [restricted], restricted: [restricted], photos: ["b.png": [restricted]])
+        try await open()
+        await app.perform(.hideRestricted)
+        try app.view("a.png")
+        try #require(try await app.wait { isDrawn("a.png", in: [Screen(app.model)]) })
+        app.model.perform(.next)
+        app.model.perform(.next)
+        _ = try await app.drawing()
+        try folder.remove("a.png")
+        try folder.move("b.png", to: "a.png")
+        let log = ScreenLog(app.model)
+
+        app.model.perform(.previous)
+        #expect(!isDrawn("a.png", in: [Screen(app.model)]))
+        app.model.perform(.previous)
+        #expect(!isDrawn("a.png", in: [Screen(app.model)]))
+
+        #expect(try await app.wait { app.viewed == "c.png" })
+        await app.model.finishWork()
+        #expect(!isDrawn("a.png", in: log.screens))
+    }
+
     /// A refresh cannot find out what it carries, however often it runs.
     @Test func VIEWER_5_1_saysThatAPhotoCannotBeRead() async throws {
         try folder.image("a.png")

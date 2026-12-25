@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import PhotocaseAppModel
 import PhotocaseCore
 import Testing
@@ -183,10 +184,64 @@ import Testing
         await app.refresh()
         #expect(app.model.question == nil)
         #expect(folder.text(file) == lost)
+        if loss == .removedWhileHiding {
+            // The text about the photo that went stands before it. What is kept for the photo does not make it known.
+            app.model.perform(.back)
+            #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
+            let screen = Screen(app.model)
+            #expect(!["旅行", "a.png", "清水寺"].contains(where: screen.names))
+        }
 
         try folder.write(whole, to: file)
         await app.refresh()
         #expect(try await app.wait { (try? recorded("旅行/a.png")) == RecordValues(tags: ["海邊"], title: "清水寺") })
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") != true })
+    }
+
+    /// Nobody was asked while the text was typed, and without an answer it could never be saved.
+    @Test func EDITING_9_1_savesAKeptTextOnceThePersonAgrees() async throws {
+        let size = try folder.image("旅行/a.png")
+        try folder.makeLibrary()
+        try folder.writeTagFile(
+            in: "旅行", [written("a.png", size: size, changed: at("09:00"), ["tags": ["海邊"]])])
+        try await open("旅行/a.png")
+        type("清水寺", in: .title)
+        try folder.remove("旅行/_photocase.json")
+        await app.refresh()
+        app.model.endTyping()
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
+
+        app.model.rate(3)
+
+        #expect(app.model.question?.text.contains("新的記錄") == true)
+        #expect(folder.text("旅行/_photocase.json") == nil)
+        app.model.answer(agree: true)
+        #expect(
+            try await app.wait { (try? recorded("旅行/a.png")) == RecordValues(title: "清水寺", rating: 3) })
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") != true })
+    }
+
+    /// By the last list the record is not known, but the file is there again, as it was.
+    @Test func EDITING_9_1_findsTheRecordWhenItTriesAgain() async throws {
+        // It refreshes only when it is asked to.
+        let app = try TestApp(.iPad)
+        let size = try folder.image("a.png")
+        try folder.makeLibrary()
+        // No log has this record.
+        try folder.writeTagFile([written("a.png", size: size, changed: at("09:00"), ["tags": ["海邊"]])])
+        let whole = try #require(folder.text("_photocase.json"))
+        try await app.add(folder)
+        try app.view("a.png")
+        try folder.write(#"{"records": ["#, to: "_photocase.json")
+        app.model.rate(4)
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
+        await app.refresh()
+
+        try folder.write(whole, to: "_photocase.json")
+        app.model.tryAgain()
+
+        #expect(
+            try await app.wait { (try? recorded("a.png")) == RecordValues(tags: ["海邊"], rating: 4) })
         #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") != true })
     }
 
@@ -228,6 +283,31 @@ import Testing
         #expect(try await app.wait { (try? recorded("b.jpg"))??.tags == tags })
         #expect(try recorded("b.jpg")?.rating == 4)
         #expect(try await app.wait { (try? app.details()[.tags]?.places.count) == 3 })
+    }
+
+    /// It carries a restricted tag. The rating that waits for the download does not make it a photo with a record.
+    @Test func EDITING_10_1_drawsNoRatedPhotoThatNobodyHasRead() async throws {
+        try folder.image("a.png")
+        try folder.fixture("tagged.jpg", to: "b.jpg")
+        try folder.makeLibrary(tags: ["海邊"], restricted: ["海邊"])
+        app.drive.setNotDownloaded(["b.jpg"])
+        try await open("b.jpg")
+        await app.perform(.hideRestricted)
+        #expect(app.viewed == "b.jpg")
+        #expect(try await app.wait { app.downloads.underWay == ["b.jpg"] })
+        app.model.rate(2)
+        let log = ScreenLog(app.model)
+
+        app.downloads.arrive()
+
+        #expect(try await app.wait { app.viewed == "a.png" })
+        await app.model.finishWork()
+        #expect(
+            !(log.screens + [Screen(app.model)]).flatMap(\.drawings).contains {
+                if case .picture(let file) = $0.kind { file.lastPathComponent == "b.jpg" } else { false }
+            })
+        #expect(try await app.wait { (try? recorded("b.jpg"))??.rating == 2 })
+        #expect(try recorded("b.jpg")?.tags.contains("海邊") == true)
     }
 
     @Test func EDITING_10_1_goesOnWithTheDownloadAfterThePersonWentOn() async throws {
@@ -611,7 +691,7 @@ import Testing
             app.model.quit()
             #expect(try await app.wait { app.model.question != nil })
             app.model.answer(agree: true)
-            #expect(app.model.quits)
+            #expect(try await app.wait(passing: .zero) { app.model.quits })
         }
         #expect(!app.own.allFiles.values.contains { String(decoding: $0, as: UTF8.self).contains("b.jpg") })
 
@@ -623,6 +703,54 @@ import Testing
         app.model.show(.untagged)
         #expect(app.model.notice == nil)
         await app.restart()
+        #expect(app.model.notice == nil)
+    }
+
+    /// The text of the last time does not stand before it.
+    @Test func EDITING_12_1_saysFirstWhatIsNotSavedNow() async throws {
+        try folder.image("旅行/a.png")
+        try folder.fixture("tagged.jpg", to: "b.jpg")
+        try folder.makeLibrary()
+        app.drive.setNotDownloaded(["b.jpg"])
+        try await open("b.jpg")
+        app.model.rate(2)
+        await app.restart()
+        try #require(app.model.notice?.text.contains("上次有 1 張") == true)
+
+        try app.view("旅行/a.png")
+        try setWritable(false)
+        defer { try? setWritable(true) }
+        app.model.rate(4)
+
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
+        #expect(app.model.notice?.offersToTryAgain == true)
+    }
+
+    /// Nothing runs any more once the app has quit, so its own file has the right number before.
+    @Test(arguments: [true, false])
+    func EDITING_12_1_hasCountedBeforeItQuits(agrees: Bool) async throws {
+        try folder.fixture("tagged.jpg", to: "b.jpg")
+        try folder.image("c.png")
+        try folder.makeLibrary()
+        app.drive.setNotDownloaded(["b.jpg"])
+        try await open(agrees ? "b.jpg" : "c.png")
+        app.model.rate(2)
+        let (app, quitting) = (app, app.model)
+        withObservationTracking {
+            _ = quitting.quits
+        } onChange: {
+            MainActor.assumeIsolated { app.startAgain() }
+        }
+
+        quitting.quit()
+        if agrees {
+            #expect(try await app.wait { quitting.question != nil })
+            quitting.answer(agree: true)
+        }
+
+        #expect(try await app.wait(passing: .zero) { app.model !== quitting })
+        await app.model.finishWork()
+        #expect(Set(app.photos) == ["b.jpg", "c.png"])
         #expect(app.model.notice == nil)
     }
 
@@ -667,8 +795,8 @@ import Testing
 
         app.model.remove(try app.entry("旅遊").id)
 
-        let text = try #require(app.model.question?.text)
-        #expect(text.contains("1 張") && text.contains("還沒有存好"), "\(text)")
+        #expect(try await app.wait { app.model.question?.text.contains("還沒有存好") == true })
+        #expect(app.model.question?.text.contains("1 張") == true)
         app.model.answer(agree: true)
         await app.model.finishWork()
         #expect(app.model.libraries == [])
@@ -690,7 +818,7 @@ import Testing
         #expect(app.model.question?.text.contains("1 張") == true)
         #expect(!app.model.quits)
         app.model.answer(agree: agrees)
-        #expect(app.model.quits == agrees)
+        #expect(try await app.wait(seconds: agrees ? 30 : 0.5, passing: .zero) { app.model.quits } == agrees)
         #expect(app.model.question == nil)
         #expect(app.viewed == "旅行/a.png")
     }

@@ -101,12 +101,14 @@ WHILE restricted photos are hidden, the app SHALL have nothing of a photo that i
 - **THEN** the app says that it is being downloaded, and then `正在讀取` until the refresh after that has ended, and at no moment shows the photo itself
 - **AND** then the next one is open, with the text of VIEWER-4.1
 - **AND** where another program downloaded it after the last refresh, it is not shown beside `a.png` either, and when it is gone to, the app says `正在讀取`, and then the next one is open, without being asked
+- **AND** where it was opened before the switch was turned on, and was drawn already while that refresh runs, the app draws it no longer from the moment on in which the switch is turned on
 
 #### Scenario: another photo in the place of an open one
 
 - **WHEN** restricted photos are hidden, `a.png` is shown and `b.png` is not, another program deletes `a.png` and renames `b.png` to `a.png`, and `a.png` is opened before a refresh
 - **THEN** at no moment does the app draw that file, and it says `正在讀取` until the refresh that it begins has ended
 - **AND** where `c.png` is opened instead, the app does not draw that file beside it either
+- **AND** it is the same where `a.png` was drawn before, the person went on, `b.png` took its place only then, and they go back to it
 
 #### Scenario: a photo that cannot be read
 
