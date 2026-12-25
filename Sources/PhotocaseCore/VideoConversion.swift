@@ -47,7 +47,8 @@ extension Library {
     }
 
     /// Makes a copy of a video that the app plays, beside the original and with the values of its record, and returns
-    /// where it is. Throws `ConversionError`, and leaves the library as it was, where that cannot be done.
+    /// where it is. Throws `ConversionError`, and changes nothing but what bringing the library up to date does, where that
+    /// cannot be done.
     /// - Parameter newPicture: Whether the picture may be made new where that is needed, which loses quality.
     @discardableResult
     public mutating func convert(

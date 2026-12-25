@@ -27,13 +27,13 @@ import Testing
         let tool = ToolForTests(home: folder.appendingPathComponent("home", isDirectory: true), library: library)
         try FileManager.default.createDirectory(at: tool.home, withIntermediateDirectories: true)
         var asked: Set<String> = []
-        /// Runs the tool, and expects that it ends as said and prints no secret.
+        /// Runs the tool, and expects that it ends as said and prints no secret, and nothing that a terminal would obey.
         @discardableResult
         func run(_ arguments: [String], ends status: Int32 = 0) throws -> String {
             asked.insert(arguments[0])
             let (text, end) = try tool.run(arguments)
             #expect(end == status, "\(arguments): \(text)")
-            for secret in Self.secrets { #expect(!text.contains(secret), "\(arguments): \(text)") }
+            for secret in Self.secrets + ["\u{1B}"] { #expect(!text.contains(secret), "\(arguments): \(text)") }
             return text
         }
         func plan(_ items: [[String: Any]]) throws -> String {
@@ -205,7 +205,9 @@ import Testing
             ],
         ]
         let data = try JSONSerialization.data(withJSONObject: line, options: .withoutEscapingSlashes)
-        try (data + Data("\n".utf8))
+        // Another program wrote the second line. In a terminal its identifier would erase what `history` says of it.
+        let other = #"{"id": "a\u001b[2K", "device": "iPhone", "time": "2026-12-01T09:00:00.000Z", "records": []}"#
+        try (data + Data("\n\(other)\n".utf8))
             .write(to: library.appendingPathComponent("_photocase/logs/\(Self.phone.id)/2026-12-01.jsonl"))
     }
 

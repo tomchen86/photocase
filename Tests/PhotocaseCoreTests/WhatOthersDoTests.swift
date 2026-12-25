@@ -339,6 +339,25 @@ import Testing
         #expect(try library.record(of: "旅行/a.png")?.values == RecordValues(title: "夜景"))
     }
 
+    /// Another program changes a record that the app has written, and leaves its time as it was.
+    @Test func keepsARecordThatChangesUnderItsOldTime() async throws {
+        try photo("a.png")
+        var library = try Library.open(folder, as: mac)
+        try library.change(["a.png"], at: time(0)) { $1.title = "海邊" }
+        let changed = try text("_photocase.json", in: folder).replacing("海邊", with: "夜景")
+
+        let report = try await library.organize(
+            by: plan(["path": "a.png", "folder": "旅行", "rating": 5]), at: time(20)
+        ) { step in
+            guard step == .makeFolder("旅行") else { return }
+            #expect(throws: Never.self) { try self.write(changed, to: "_photocase.json") }
+        }
+
+        #expect(report.left == [LeftItem(photo: "a.png", reason: .changed)])
+        try library.bringUpToDate()
+        #expect(try library.record(of: "a.png")?.values == RecordValues(title: "夜景"))
+    }
+
     /// Two photos were moved in Finder, one of them to another folder. The update writes the old folder first for the other
     /// one, and only later takes out the record that has gone. Another program changes this one just before.
     @Test func takesOutNoRecordThatChangesDuringAnUpdate() throws {
@@ -464,6 +483,36 @@ import Testing
             try library.bringUpToDate()
         }
         #expect(try library.undo(id, at: time(3)) == UndoReport(undo: nil, left: []))
+    }
+
+    /// The phone changes a photo just when a run is undone, and the undo leaves it, since it is locked. The line that takes this
+    /// back gives the photo what the phone said. These are not the values of the run, so a second undo leaves them too.
+    @Test func undoesNoChangeOfAnotherDevice() async throws {
+        try photo("a.png")
+        var library = try Library.open(folder, as: mac)
+        try library.change(["a.png"], at: time(0)) { $1.title = "清水寺" }
+        let run = try await library.organize(
+            by: plan(["path": "a.png", "folder": "旅行", "rating": 5]), at: time(10)
+        ).run
+        let id = try #require(run?.id)
+        try setLocked("旅行/a.png", true)
+        let phoneChanges: @Sendable (OrganizingStep) -> Void = { step in
+            guard case .log = step, !self.isThere("_photocase/logs/\(self.phone.id)") else { return }
+            #expect(throws: Never.self) {
+                let there = try Library.open(self.folder, as: self.phone)
+                try there.change(["旅行/a.png"], at: self.time(15)) { $1.title = "夜景" }
+            }
+        }
+        #expect(try library.undo(id, at: time(20), onStep: phoneChanges).left == ["旅行/a.png"])
+        try setLocked("旅行/a.png", false)
+
+        #expect(try library.undo(id, at: time(30)) == UndoReport(undo: nil, left: ["旅行/a.png"]))
+
+        for _ in 1...2 {
+            let values = try library.record(of: "旅行/a.png")?.values
+            #expect(isThere("旅行/a.png") && values?.title == "夜景" && values?.rating == 5)
+            try library.bringUpToDate()
+        }
     }
 
     /// A second undo reports a photo that is no longer where the run put it, unless the first one has put it back.
@@ -698,6 +747,23 @@ import Testing
         }
 
         #expect(try FileManager.default.contentsOfDirectory(atPath: outside.path).sorted() == ["a.mkv", "z.txt"])
+    }
+
+    /// Of what the phone changes while the converter works, only the log has come: the video is private, and so is the copy.
+    @Test func hidesAConvertedVideoThatOnlyALogHides() async throws {
+        try write("", to: "旅行/z.txt")
+        try FileManager.default.copyItem(at: fixture("clip.mkv"), to: folder.appendingPathComponent("旅行/a.mkv"))
+        var library = try Library.open(folder, as: mac)
+
+        try await library.convert(
+            "旅行/a.mkv",
+            with: Converter {
+                let there = try Library.open(self.folder, as: self.phone)
+                try there.change(["旅行/a.mkv"], at: self.time(0)) { $1.tags = ["分級|限制級"] }
+                try FileManager.default.removeItem(at: self.folder.appendingPathComponent("旅行/_photocase.json"))
+            })
+
+        #expect(try library.record(of: "旅行/a.mp4")?.values.tags == ["分級|限制級"])
     }
 
     /// Without its values, the copy of a private video would show once the original is gone.
