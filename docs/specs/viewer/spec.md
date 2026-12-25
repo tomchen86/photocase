@@ -88,7 +88,7 @@ WHEN the open photo is not among the shown ones any more, the app SHALL show at 
 
 ### Requirement: VIEWER-5.1 A restricted photo is at no moment on the screen
 
-WHILE restricted photos are hidden, the app SHALL have nothing of a photo that is hidden, or that could be restricted, in the open photo, those beside it, the row of small pictures, the details, or a number, also while a person goes on quickly, and where the library restricts a tag, SHALL draw the file of an open photo, or of one beside it, only where it is still the file that the last list tells of, and, for a photo without a record, only once a device has read what the file carries (PHOTOLIST-24.1); where the open one's is not, it SHALL say so (`正在讀取`) and refresh the library.
+WHILE restricted photos are hidden, the app SHALL have nothing of a photo that is hidden, or that could be restricted, in the open photo, those beside it, the row of small pictures, the details, or a number, also while a person goes on quickly, and where the library restricts a tag, SHALL draw the file of an open photo, or of one beside it, only where it is still the file that the last list tells of, and never that of a pending photo without a record (PHOTOLIST-22.1), which could carry such a tag. Where the open one's is there and may not be drawn, the app SHALL say `正在讀取` and refresh the library, once each time that the photo is opened or gone to, and where it may not be drawn after that either, SHALL say that it cannot be read now (`現在讀不到`), and offer to refresh again.
 
 #### Scenario: going on quickly
 
@@ -106,6 +106,12 @@ WHILE restricted photos are hidden, the app SHALL have nothing of a photo that i
 
 - **WHEN** restricted photos are hidden, `a.png` is shown and `b.png` is not, another program deletes `a.png` and renames `b.png` to `a.png`, and `a.png` is opened before a refresh
 - **THEN** at no moment does the app draw that file, and it says `正在讀取` until the refresh that it begins has ended
+- **AND** where `c.png` is opened instead, the app does not draw that file beside it either
+
+#### Scenario: a photo that cannot be read
+
+- **WHEN** restricted photos are hidden, `b.png` has no record, and the app has no right to read it, and it is opened
+- **THEN** the app never draws it, refreshes the library once, and says `現在讀不到`
 
 ### Requirement: VIEWER-6.1 How large a photo can be
 
@@ -148,7 +154,7 @@ The app SHALL show a photo, and a video, at first at the scale at which all of i
 
 ### Requirement: VIEWER-7.1 Only the photo
 
-WHEN a person taps the open photo on an iPhone or an iPad, the app SHALL hide its buttons and the row of small pictures, and show them again with the next tap, and WHILE the window is in full screen on a Mac, also where it was before the photo was opened, SHALL show only the photo, both on black; a tap SHALL change neither the scale nor whether a video plays, and SHALL never hide the buttons of a zoomed photo.
+WHEN a person taps the open photo on an iPhone or an iPad, the app SHALL hide its buttons and the row of small pictures, and show them again with the next tap, and WHILE the window is in full screen on a Mac, also where it was before the photo was opened, SHALL show only the photo, in both cases on black; a tap SHALL change neither the scale nor whether a video plays, and SHALL never hide the buttons of a zoomed photo.
 
 #### Scenario: taps
 
@@ -293,7 +299,7 @@ IF the system cannot show an open photo or play an open video, or fails at it, o
 
 ### Requirement: VIEWER-13.1 A photo that is not downloaded is fetched
 
-WHEN the open photo is in a cloud drive and not downloaded, the app SHALL download it, unless its format is one that the app cannot show (VIEWER-12.1), and no other photo, SHALL show meanwhile that it does (`正在下載`), with the file's size, SHALL then show it, SHALL give the download up when the person goes on or closes the photo, and IF the drive cannot fetch it, THEN SHALL say so, with `連上網路`, and offer to try again; and WHEN the open photo is there and no device has read it, SHALL refresh the library.
+WHEN the open photo is in a cloud drive and not downloaded, the app SHALL download it, unless its format is one that the app cannot show (VIEWER-12.1), and no other photo, SHALL show meanwhile that it does (`正在下載`), with the file's size, SHALL then show it, SHALL give the download up when the person goes on or closes the photo, and IF the drive cannot fetch it, THEN SHALL say so, with `連上網路`, and offer to try again; and WHEN the open photo is there and still pending (PHOTOLIST-24.1), SHALL refresh the library, once each time that it is opened or gone to.
 
 #### Scenario: a video in the cloud
 
@@ -384,7 +390,7 @@ WHILE a photo or a video is open, the app SHALL follow the fingers as the table 
 
 ### Requirement: VIEWER-21.1 (manual) Videos play as the system plays them
 
-WHILE a video is open, the app SHALL give it the system's controls, or its own that look like them where the system's cannot stay on the screen at their size and work while the video is zoomed, SHALL play on while it is zoomed, moved, or the details open, SHALL let the page in which a WebM plays load and run nothing but that file, and SHALL let nothing of a video be seen or heard once its photo is not open any more, or outside the app: no picture in picture, and no name or picture on the lock screen.
+WHILE a video is open, the app SHALL give it the system's controls, or its own that look like them where the system's cannot stay on the screen at their size and work while the video is zoomed, SHALL play on while it is zoomed, moved, or the details open, SHALL let the page in which a WebM plays load and run nothing but that file, and SHALL let nothing of a video be seen or heard once its photo is not open any more, or outside the app: no picture in picture, no AirPlay, and no name or picture on the lock screen.
 
 #### Scenario: zoomed
 

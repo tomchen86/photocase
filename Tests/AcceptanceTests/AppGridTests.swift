@@ -171,6 +171,32 @@ import Testing
         #expect(try await app.wait { drawn.cell?.moving == nil })
     }
 
+    /// The list has the tags of the image that was there.
+    @Test func BROWSE_18_2_playsNoOtherFileInThePlaceOfAnImage() async throws {
+        let restricted: TagPath = "分級|限制級"
+        try folder.image("a.gif", frames: 3)
+        try folder.image("b.gif", .blue, frames: 3, bytes: 9000)
+        try folder.makeLibrary(tags: [restricted], restricted: [restricted], photos: ["b.gif": [restricted]])
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+        app.model.see(["a.gif"])
+        #expect(try await app.wait { app.model.cell(of: "a.gif")?.moving != nil })
+        let thumbnail = app.model.cell(of: "a.gif")?.thumbnail
+
+        app.model.see([])
+        try folder.remove("a.gif")
+        try folder.move("b.gif", to: "a.gif")
+        app.model.see(["a.gif"])
+
+        for _ in 0..<20 {
+            #expect(app.model.cell(of: "a.gif")?.moving == nil)
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(app.model.cell(of: "a.gif")?.thumbnail == thumbnail)
+        await app.refresh()
+        #expect(app.photos == [])
+    }
+
     // MARK: - The selected photo
 
     /// Three columns, with sections of five, two, and four photos.

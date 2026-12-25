@@ -433,7 +433,7 @@ WHILE the photos are sorted by date taken, the app SHALL divide them into sectio
 
 ### Requirement: BROWSE-18.2 What a thumbnail shows
 
-The app SHALL show each photo as its thumbnail, cut to a square or whole, as chosen, SHALL mark a video, and an animated image with `GIF` or, of another format, `動圖`, SHALL play in the grid, of the animated images on the screen that are downloaded, the six nearest its middle, but none at the two smallest sizes, in Low Power Mode, or while the system asks for less motion, SHALL show a symbol where there is no thumbnail, and SHALL call the photo by its title, or by its filename where it has none.
+The app SHALL show each photo as its thumbnail, cut to a square or whole, as chosen, SHALL mark a video, and an animated image with `GIF` or, of another format, `動圖`, SHALL play in the grid, of the animated images on the screen that are downloaded, and whose file VIEWER-5.1 lets it draw, the six nearest its middle, but none at the two smallest sizes, in Low Power Mode, or while the system asks for less motion, SHALL show a symbol where there is no thumbnail, and SHALL call the photo by its title, or by its filename where it has none.
 
 #### Scenario: photos of each kind
 
@@ -456,6 +456,11 @@ The app SHALL show each photo as its thumbnail, cut to a square or whole, as cho
 
 - **WHEN** ten animated images are on the screen, of which the third from the middle is not downloaded, and then others are scrolled there
 - **THEN** the six nearest the middle that are downloaded play, and after that six of the others, and no more of the first ones
+
+#### Scenario: another animated image in the place of one
+
+- **WHEN** restricted photos are hidden, `a.gif` plays and `b.gif` has a restricted tag, `a.gif` is scrolled away, another program deletes it and renames `b.gif` to `a.gif`, and it is scrolled back before a refresh
+- **THEN** at no moment does it play there, and its thumbnail is the one of before
 
 ### Requirement: BROWSE-19.1 A photo is selected by a click and by the arrow keys
 

@@ -186,7 +186,9 @@ import Testing
     }
 
     /// The list has the tags of the photo that was there.
-    @Test func VIEWER_5_1_drawsNoOtherFileInThePlaceOfAPhoto() async throws {
+    /// - Parameter opened: The photo itself, or the one beside it.
+    @Test(arguments: ["a.png", "c.png"] as [PhotoPath])
+    func VIEWER_5_1_drawsNoOtherFileInThePlaceOfAPhoto(opened: PhotoPath) async throws {
         try folder.image("a.png")
         try folder.image("b.png", .blue, bytes: 9000)
         try folder.image("c.png")
@@ -198,12 +200,44 @@ import Testing
         try folder.move("b.png", to: "a.png")
         let log = ScreenLog(app.model)
 
-        try app.view("a.png")
+        try app.view(opened)
 
-        #expect(try await app.wait { isRead("a.png") || app.viewed == "c.png" })
-        #expect(try await app.wait { app.viewed == "c.png" })
+        if opened == "a.png" {
+            #expect(try await app.wait { isRead("a.png") || app.viewed == "c.png" })
+            #expect(try await app.wait { app.viewed == "c.png" })
+        } else {
+            #expect(app.model.viewer?.previous == "a.png")
+            guard case .picture = try await app.drawing().kind else {
+                Issue.record("the open photo is not drawn")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(200))
+        }
         await app.model.finishWork()
         #expect(!isDrawn("a.png", in: log.screens))
+    }
+
+    /// A refresh cannot find out what it carries, however often it runs.
+    @Test func VIEWER_5_1_saysThatAPhotoCannotBeRead() async throws {
+        try folder.image("a.png")
+        try folder.image("b.png")
+        let file = folder.url.appendingPathComponent("b.png").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file) }
+        try folder.makeLibrary(tags: [restricted], restricted: [restricted])
+        try await open()
+        await app.perform(.hideRestricted)
+        #expect(app.photos == ["a.png", "b.png"])
+        let log = ScreenLog(app.model)
+
+        try app.view("b.png")
+
+        func problem() -> PhotoDrawing.Problem? {
+            if case .problem(let problem) = app.model.drawing(of: "b.png")?.kind { problem } else { nil }
+        }
+        #expect(try await app.wait { problem()?.text.contains("現在讀不到") == true })
+        #expect(problem()?.help == .refresh)
+        #expect(!isDrawn("b.png", in: log.screens))
     }
 
     // MARK: - What the system keeps of the screen
