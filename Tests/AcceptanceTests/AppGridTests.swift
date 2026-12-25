@@ -188,10 +188,7 @@ import Testing
         try folder.move("b.gif", to: "a.gif")
         app.model.see(["a.gif"])
 
-        for _ in 0..<20 {
-            #expect(app.model.cell(of: "a.gif")?.moving == nil)
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        #expect(try await !app.wait(seconds: 0.5) { app.model.cell(of: "a.gif")?.moving != nil })
         #expect(app.model.cell(of: "a.gif")?.thumbnail == thumbnail)
         await app.refresh()
         #expect(app.photos == [])
