@@ -23,7 +23,7 @@ import Testing
 
     // MARK: - Sorting
 
-    @Test func SEARCH_18_1_sortsByDateTaken() {
+    @Test func SEARCH_18_2_sortsByDateTaken() {
         let items = [
             item("f2/IMG_10.jpg", taken: "2026-08-14 12:00:00"), item("f2/IMG_2.jpg", taken: "2026-08-14 12:00:00"),
             item("f1/b.jpg", taken: "2026-08-14 12:00:01"), item("f1/a.jpg", taken: "2025-08-14 12:00:00"),
@@ -38,7 +38,7 @@ import Testing
             are: ["f1/b.jpg", "f2/IMG_10.jpg", "f2/IMG_2.jpg", "f1/a.jpg", "f1/IMG_2.jpg", "f1/IMG_1.jpg"])
     }
 
-    @Test func SEARCH_18_1_sortsByFilename() {
+    @Test func SEARCH_18_2_sortsByFilename() {
         let items = [
             "f1/IMG_10.jpg", "f10/IMG_2.jpg", "f2/IMG_2.jpg", "f3/img_3.jpg", "f4/B.jpg", "f5/a.jpg", "f6/１.jpg",
             "f6/1.jpg",
@@ -52,7 +52,7 @@ import Testing
         expect(items, in: PhotoOrder(.filename, ascending: false), are: ascending.reversed())
     }
 
-    @Test func SEARCH_18_1_sortsByTitleOrFilename() {
+    @Test func SEARCH_18_2_sortsByTitleOrFilename() {
         let items = [
             item("5.jpg", record: .holding(title: "a")), item("4.jpg", record: .holding(title: "c 10")),
             item("3.jpg", record: .holding(title: "c 10")), item("1.jpg", record: .holding(title: "c 9")),
@@ -64,7 +64,7 @@ import Testing
         expect(items, in: PhotoOrder(.title, ascending: false), are: ascending.reversed())
     }
 
-    @Test func SEARCH_18_1_sortsByRatingWithTheNewestFirst() {
+    @Test func SEARCH_18_2_sortsByRatingWithTheNewestFirst() {
         let items = [
             item("a.jpg", record: .holding(rating: 5)),
             item("b.jpg", taken: "2024-08-14 12:00:00", record: .holding(rating: 3)),
@@ -88,7 +88,7 @@ import Testing
     @Test(arguments: [
         ("zh-Hant-TW", ["山.jpg", "安.jpg", "海.jpg"]), ("zh-Hans-CN", ["安.jpg", "海.jpg", "山.jpg"]),
     ])
-    func SEARCH_18_1_sortsNamesAsThePersonsLanguageDoes(language: String, paths: [String]) {
+    func SEARCH_18_2_sortsNamesAsThePersonsLanguageDoes(language: String, paths: [String]) {
         let items = ["海.jpg", "山.jpg", "安.jpg"].map { item($0) }
 
         let sorted = items.sorted(in: PhotoOrder(.filename, ascending: true), locale: Locale(identifier: language))

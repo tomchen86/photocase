@@ -11,6 +11,7 @@ import Testing
         var isSquare: Bool?
         var withSubfolders: Bool?
         var hidesRestricted: Bool?
+        var hasRow: Bool
         var folded: [SidebarSection.Kind]
         var order: PhotoOrder
 
@@ -19,24 +20,26 @@ import Testing
             isSquare = app.model.state(of: .square).isOn
             withSubfolders = app.model.state(of: .includeSubfolders).isOn
             hidesRestricted = app.model.state(of: .hideRestricted).isOn
+            hasRow = app.model.filterBar != nil
             folded = app.model.sidebar.filter(\.isFolded).map(\.kind)
             order = app.model.sortMenu.order
         }
 
         init(
-            size: Int, isSquare: Bool, withSubfolders: Bool, hidesRestricted: Bool, folded: [SidebarSection.Kind],
-            order: PhotoOrder
+            size: Int, isSquare: Bool, withSubfolders: Bool, hidesRestricted: Bool, hasRow: Bool,
+            folded: [SidebarSection.Kind], order: PhotoOrder
         ) {
             self.size = size
             self.isSquare = isSquare
             self.withSubfolders = withSubfolders
             self.hidesRestricted = hidesRestricted
+            self.hasRow = hasRow
             self.folded = folded
             self.order = order
         }
     }
 
-    @Test func BROWSE_3_1_keepsThePreferencesAndTheOpenLibrary() async throws {
+    @Test func BROWSE_3_3_keepsThePreferencesAndTheOpenLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
@@ -49,19 +52,20 @@ import Testing
         #expect(
             Shown(app)
                 == Shown(
-                    size: 2, isSquare: true, withSubfolders: true, hidesRestricted: false, folded: [],
+                    size: 2, isSquare: true, withSubfolders: true, hidesRestricted: false, hasRow: true, folded: [],
                     order: PhotoOrder(.taken, ascending: false)))
 
         app.model.show(.folder("旅行"))
         app.model.perform(.includeSubfolders)
         app.model.perform(.square)
         app.model.perform(.larger)
+        app.model.perform(.filter)
         app.model.fold(.folders, true)
         app.model.sort(by: .rating)
         app.model.sort(ascending: true)
         await app.perform(.hideRestricted)
         let changed = Shown(
-            size: 3, isSquare: false, withSubfolders: false, hidesRestricted: true, folded: [.folders],
+            size: 3, isSquare: false, withSubfolders: false, hidesRestricted: true, hasRow: false, folded: [.folders],
             order: PhotoOrder(.rating, ascending: true))
         #expect(Shown(app) == changed)
 
@@ -73,7 +77,7 @@ import Testing
         #expect(app.photos == ["旅行/a.png"])
     }
 
-    @Test func BROWSE_3_1_keepsAnOrderForEachLibrary() async throws {
+    @Test func BROWSE_3_3_keepsAnOrderForEachLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
@@ -99,7 +103,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_3_1_keepsNothingOfWhatALibraryHolds() async throws {
+    @Test func BROWSE_3_3_keepsNothingOfWhatALibraryHolds() async throws {
         let app = try TestApp(.mac)
         let folder = try TestFolder(named: "照片")
         try folder.image("旅行/IMG_4711.png")

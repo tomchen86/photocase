@@ -135,6 +135,7 @@ The core SHALL find the text of a word, or of a condition's value, in another te
 | `畫` | `計畫` | yes |
 | `乾` | `乾坤` | yes |
 | `é` in one character | `Pokémon` with `e` and an accent | yes |
+| `が` in one character | `ながれ` with `か` and a separate mark | yes |
 | `Pokemon` | `Pokémon` | no |
 | `ハ` | `バス` | no |
 | `みく` | `初音ミク` | no |
@@ -530,9 +531,9 @@ The core SHALL report for each kind, each format, each rating from 1 to 5 as the
 | `地點` | 0 | 0 |
 | untagged | 2 | 1 |
 
-### Requirement: SEARCH-18.1 Sorting
+### Requirement: SEARCH-18.2 Sorting
 
-The core SHALL sort items by date taken, by filename, by title, where an item without one goes by its filename, or by rating, in ascending order or in the reverse of it, except that items without a date come last in both when sorted by date, and items without a rating when sorted by rating; SHALL put names in the order that the Finder has in the person's language; and SHALL put items of the same date or title in the order of their filenames, those of the same filename in that of their folders, and those of the same rating always in the descending order by date taken, the newest first, whatever order they were given in.
+The core SHALL sort items by date taken, by filename, by title, where an item without one goes by its filename, or by rating, in ascending order or in the reverse of it, except that items without a date come last in both when sorted by date, and items without a rating when sorted by rating; SHALL put names in the order that the Finder has in the person's language; and SHALL put items of the same date or title in the order of their filenames, those of the same filename in that of their folders, and those of the same rating always in the descending order by date taken, the newest first, whatever order they were given in, except among names with full-width digits, which the Finder puts in no one order.
 
 #### Scenario: by date taken
 
@@ -563,7 +564,7 @@ The core SHALL sort items by date taken, by filename, by title, where an item wi
 
 ### Requirement: SEARCH-19.1 Groups by date
 
-WHEN items are to be shown by date taken in groups of a year, a month, or a day, the core SHALL give them sorted (SEARCH-18.1) in one group for each year, each month of a year, or each day in which an item was taken, with that year, month, or day, and the items without a date in one group without a date at the end.
+WHEN items are to be shown by date taken in groups of a year, a month, or a day, the core SHALL give them sorted (SEARCH-18.2) in one group for each year, each month of a year, or each day in which an item was taken, with that year, month, or day, and the items without a date in one group without a date at the end.
 
 #### Scenario: years, months, and days
 
@@ -577,3 +578,32 @@ WHEN items are to be shown by date taken in groups of a year, a month, or a day,
 
 - **WHEN** there are no items
 - **THEN** there are no groups
+
+### Requirement: SEARCH-20.1 The signs and the words of an expression
+
+The core SHALL say whether an expression has signs, which are brackets, operators, conditions, and dates, also where they are wrong or unfinished (SEARCH-11.1), and SHALL give its words in the order they were typed, each with its whole text without the quotes, whether a `-` stands right before it, and where it stands in the expression, with that `-`.
+
+#### Scenario: words
+
+- **WHEN** each expression is asked for, none of which has signs
+- **THEN** the core gives the words of its row, each at the place that is named
+
+| Expression | Words | With a `-` |
+|---|---|---|
+| `海邊 -漫畫 夜` | `海邊`, `夜` | `漫畫` at `-漫畫` |
+| `　－漫畫　海邊　` | `海邊` | `漫畫` at `－漫畫` |
+| `-"雷電 將軍" 雷電"將 軍"` | `雷電將 軍` at `雷電"將 軍"` | `雷電 將軍` at `-"雷電 將軍"` |
+| `海-山 or "OR" "" "夜` | `海-山`, `or`, `OR` at `"OR"`, `夜` at `"夜` | |
+| `海 --山 - 夜 -` | `海`, `夜` | `山` at `-山` |
+| `-`, `""`, white space, and an empty expression | | |
+
+#### Scenario: signs
+
+- **WHEN** each expression is asked for
+- **THEN** the core says that it has signs, and gives the words of its row
+
+| Expression | Words |
+|---|---|
+| `(海`, `海)`, `海 ()`, `海 AND`, `OR 海`, `海 &`, `海｜` | `海` |
+| `海 #video`, `海 -#nosuch`, `海 #`, `海 ＃title：山`, `海 @2025`, `海 ＠`, `海 @2025/13` | `海` |
+| `-(海 -山)` | `海`, and `山` with a `-` |

@@ -240,6 +240,8 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case addLibrary, libraryMenu, settings
     case back, showAllPhotos, showUnfiled, showUntagged, showAllTags
     case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu
+    /// Shows and hides the row of capsules, and puts the cursor into the search field.
+    case filter, search
 }
 
 public struct CommandState: Equatable, Sendable {

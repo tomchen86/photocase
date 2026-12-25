@@ -1,0 +1,220 @@
+import PhotocaseCore
+
+// What a person narrows the photos of a place down with, as values (`docs/specs/filter-bar/spec.md`). The views draw
+// these and decide nothing (ADR-0013).
+
+/// One of the four capsules, each with a panel of its own.
+public enum FilterFacet: Hashable, Sendable, CaseIterable {
+    case kind, rating, tags, other
+}
+
+/// The row above the grid.
+public struct FilterBar: Equatable, Sendable {
+    /// The capsule before the others. Nil where the search text is plain.
+    public var expression: Expression?
+    /// One for each `FilterFacet`, in their order.
+    public var capsules: [Capsule]
+    /// How many photos the grid has, such as `12 張`, beside the button that clears everything. Nil while no condition is
+    /// set.
+    public var count: String?
+
+    /// How the search text was understood, or what is wrong with it.
+    public struct Expression: Equatable, Sendable {
+        public var text: String
+        public var isMistake: Bool
+
+        public init(text: String, isMistake: Bool) {
+            self.text = text
+            self.isMistake = isMistake
+        }
+    }
+
+    public struct Capsule: Equatable, Sendable {
+        public var facet: FilterFacet
+        /// What is set in it, or its name.
+        public var title: String
+        /// Whether something is set.
+        public var isMarked: Bool
+        /// What the pointer on it, and assistive technology, tell.
+        public var help: String
+
+        public init(facet: FilterFacet, title: String, isMarked: Bool, help: String) {
+            self.facet = facet
+            self.title = title
+            self.isMarked = isMarked
+            self.help = help
+        }
+    }
+
+    public init(expression: Expression? = nil, capsules: [Capsule], count: String? = nil) {
+        self.expression = expression
+        self.capsules = capsules
+        self.count = count
+    }
+}
+
+/// What is open under a capsule.
+public struct FilterPanel: Equatable, Sendable {
+    public var facet: FilterFacet
+    /// The options, each group under its title. Empty for the tags.
+    public var groups: [Group]
+    /// Only for the tags.
+    public var tags: TagChoices?
+    /// The app's own switches that stand there too (`AppModel.state(of:)`).
+    public var switches: [Command]
+    /// What explains the panel, at its end.
+    public var footer: String?
+
+    public struct Group: Equatable, Sendable {
+        public var title: String
+        public var options: [Option]
+
+        public init(title: String, options: [Option]) {
+            self.title = title
+            self.options = options
+        }
+    }
+
+    public struct Option: Equatable, Sendable {
+        public var option: FilterOption
+        public var title: String
+        /// How many photos it finds. Nil until that is known.
+        public var count: Int?
+        public var isChosen: Bool
+
+        public init(option: FilterOption, title: String, count: Int?, isChosen: Bool) {
+            self.option = option
+            self.title = title
+            self.count = count
+            self.isChosen = isChosen
+        }
+    }
+
+    public init(
+        facet: FilterFacet, groups: [Group] = [], tags: TagChoices? = nil, switches: [Command] = [],
+        footer: String? = nil
+    ) {
+        self.facet = facet
+        self.groups = groups
+        self.tags = tags
+        self.switches = switches
+        self.footer = footer
+    }
+}
+
+/// The categories and tags in their panel.
+public struct TagChoices: Equatable, Sendable {
+    /// What is entered in the panel's field.
+    public var searchText: String
+    public var requirement: PhotoFilter.TagRequirement
+    public var requirements: [SortMenu.Choice<PhotoFilter.TagRequirement>]
+    /// Whether a person can choose one of `requirements` now.
+    public var canChooseRequirement: Bool
+    /// The tree, or what was found by `searchText`.
+    public var lines: [Line]
+    /// What stands there without a line.
+    public var emptyText: String?
+
+    public enum State: Sendable {
+        case off, required, excluded
+    }
+
+    public struct Line: Equatable, Sendable {
+        public var tag: TagPath
+        public var title: String
+        /// How many photos have it. Nil until that is known.
+        public var count: Int?
+        /// The name of the system's symbol beside it, and that of its colour, as `PlaceRow` has them.
+        public var symbol: String
+        public var color: String?
+        public var state: State
+        /// What assistive technology calls the state, such as `要有`.
+        public var stateText: String
+        /// What the pointer on its box tells: what a press does.
+        public var help: String
+        /// How many tags inside it are required or excluded.
+        public var chosenInside: Int
+        /// Whether `inside` is unfolded.
+        public var isOpen: Bool
+        public var inside: [Line]
+
+        public init(
+            tag: TagPath, title: String, count: Int?, symbol: String, color: String? = nil, state: State,
+            stateText: String, help: String, chosenInside: Int = 0, isOpen: Bool = false, inside: [Line] = []
+        ) {
+            self.tag = tag
+            self.title = title
+            self.count = count
+            self.symbol = symbol
+            self.color = color
+            self.state = state
+            self.stateText = stateText
+            self.help = help
+            self.chosenInside = chosenInside
+            self.isOpen = isOpen
+            self.inside = inside
+        }
+    }
+
+    public init(
+        searchText: String = "", requirement: PhotoFilter.TagRequirement,
+        requirements: [SortMenu.Choice<PhotoFilter.TagRequirement>], canChooseRequirement: Bool, lines: [Line],
+        emptyText: String? = nil
+    ) {
+        self.searchText = searchText
+        self.requirement = requirement
+        self.requirements = requirements
+        self.canChooseRequirement = canChooseRequirement
+        self.lines = lines
+        self.emptyText = emptyText
+    }
+}
+
+/// A tag that is offered under the search field.
+public struct TagSuggestion: Equatable, Sendable {
+    public var tag: TagPath
+    /// Whether it is offered to be excluded, and not to be required.
+    public var isExcluded: Bool
+    /// Such as `不含 類型 › 漫畫`.
+    public var title: String
+
+    public init(tag: TagPath, isExcluded: Bool, title: String) {
+        self.tag = tag
+        self.isExcluded = isExcluded
+        self.title = title
+    }
+}
+
+// MARK: - What a person does
+
+extension AppModel {
+    /// The search field has this text now.
+    public func search(_ text: String) {}
+
+    /// Return was pressed in the search field.
+    public func submitSearch() {}
+
+    public func accept(_ suggestion: TagSuggestion) {}
+
+    /// A capsule was pressed.
+    public func openPanel(_ facet: FilterFacet) {}
+
+    public func closePanel() {}
+
+    /// Sets an option of the open panel, or takes it off.
+    public func toggle(_ option: FilterOption) {}
+
+    /// The box of a category or a tag was pressed.
+    public func pressBox(of tag: TagPath) {}
+
+    /// Its name, or any other part of its line, was pressed.
+    public func pressName(of tag: TagPath) {}
+
+    public func require(_ requirement: PhotoFilter.TagRequirement) {}
+
+    /// The field of the panel for tags has this text now.
+    public func findTags(_ text: String) {}
+
+    /// Takes every condition off.
+    public func clearFilters() {}
+}

@@ -40,6 +40,19 @@ public final class AppModel {
     /// down stays until then.
     public private(set) var isRefreshing = false
 
+    /// What stands in the search field.
+    public private(set) var searchText = ""
+    /// What is offered under it.
+    public private(set) var suggestions: [TagSuggestion] = []
+    /// Another number each time that the view puts the cursor into the search field.
+    public private(set) var searchRequest = 0
+    /// The row above the grid, or nil while it is not there.
+    public private(set) var filterBar: FilterBar?
+    /// The panel that is open under one of its capsules.
+    public private(set) var filterPanel: FilterPanel?
+    /// Whether a condition is set, so that the icon of the button for the row is marked.
+    public private(set) var isFiltered = false
+
     /// Whether the system asks for less motion.
     public var reducesMotion = false
 
@@ -128,6 +141,7 @@ public final class AppModel {
         // Another library would take the place of the one whose settings a person is changing.
         case .addLibrary, .libraryMenu: return settings == nil
         case .square, .hideRestricted: return true
+        case .filter, .search: return false
         case .larger: return layout.size < GridSizes.largest
         case .smaller: return layout.size > 0
         case .settings: return canOpenSettings
@@ -206,6 +220,7 @@ public final class AppModel {
         switch command {
         // The view opens the menu, or the system's picker.
         case .addLibrary, .libraryMenu, .sortMenu: break
+        case .filter, .search: break
         case .settings: open?.openSettings()
         case .back:
             path.removeLast()
