@@ -64,11 +64,12 @@ extension Library {
             let changesSettings = settings.merged.isChanged || last.isChanged
             let changesTagList = !tagLists.merged.isWritten(as: tagLists.file)
             let own = (changesSettings ? [Self.settingsFile] : []) + (changesTagList ? [Self.tagListFile] : [])
+            // What a log restricts is hidden here also where the settings cannot get it now.
+            rules = settings.merged.rules
             if try fetch(own) { throw LibraryError.concurrentChange(file: own[0]) }
 
             // What is restricted is in the settings before the tag list or a record has it, and what no longer is stays
             // there until every record has changed (LIBRARY-26.2).
-            rules = settings.merged.rules
             if settings.merged.isChanged || !settings.versions.isEmpty {
                 try replace(Self.settingsFile, isChanging: changesSettings) {
                     let settings = try mergeSettings(logs, report: &report)

@@ -18,9 +18,18 @@ enum PhotoListCache {
 }
 
 extension Library {
-    /// The list in the cache, or nil when there is none, or a damaged one.
+    /// The last photo list, or nil when there is none, or a damaged one.
     func storedPhotoList() throws -> StoredPhotoList? {
-        try photoListData().flatMap { try? StoredPhotoList(data: $0) }
+        try lastPhotoLists(photoListData()).last
+    }
+
+    /// The last photo list, which `data` holds, and what holds the one that the last refresh on this device gave, where that is
+    /// another one. The last list is that of the cache, `inCache`, or, as long as this is the one that the last refresh here
+    /// could not replace (PHOTOLIST-32.2), the one that this refresh gave.
+    func lastPhotoLists(_ inCache: Data?) -> (last: StoredPhotoList?, data: Data?, own: Data?) {
+        let own = listOfLastRefresh(besides: inCache)
+        if let own, own.isLater, let list = try? StoredPhotoList(data: own.list) { return (list, own.list, nil) }
+        return (inCache.flatMap { try? StoredPhotoList(data: $0) }, inCache, own?.list)
     }
 
     /// The list in the cache as the file holds it, or nil when there is none that may be read. Fetches a list that is not
@@ -44,11 +53,11 @@ extension Library {
 
     /// The list that the last refresh on this device gave, or nil where that is the one that the cache holds, or where the
     /// cache is gone, and with it all that was known (PHOTOLIST-37.2).
-    func listOfLastRefresh(besides inCache: Data?) -> StoredPhotoList? {
+    private func listOfLastRefresh(besides inCache: Data?) -> (list: Data, isLater: Bool)? {
         guard isThere(folder.appendingPathComponent(PhotoListCache.folder)) == true,
-            let own = remembered?.listOfLastRefresh, own != inCache
+            let own = remembered?.listOfLastRefresh(besides: inCache), own.list != inCache
         else { return nil }
-        return try? StoredPhotoList(data: own)
+        return own
     }
 
     /// Replaces the list in the cache, but not one that only this device remembers, and that the drive cannot fetch
@@ -93,9 +102,8 @@ struct Thumbnails: Sendable {
             && manager.contentsOfDirectory(atPath: cache.path).contains(where: PhotoListCache.isListOfAnotherFormat)
     }
 
-    /// Paths that differ only in how a letter with an accent is written are the same path.
     static func name(of photo: PhotoPath, _ stamp: FileStamp) -> String {
-        "\(photo.path.precomposedStringWithCanonicalMapping.digest)_\(stamp.size)_\(stamp.modified).jpg"
+        "\(photo.path.digest)_\(stamp.size)_\(stamp.modified).jpg"
     }
 
     private func file(_ name: String) -> URL {

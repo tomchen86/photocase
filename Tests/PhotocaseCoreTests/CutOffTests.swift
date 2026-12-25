@@ -145,7 +145,7 @@ func at(_ minutes: Double) -> Date { Date(timeIntervalSince1970: 1_797_746_400 +
 /// of each file before the core gets its versions.
 final class KeptVersions: CloudDrive {
     fileprivate let versions: Mutex<[String: [FileVersion]]>
-    fileprivate let asked = Mutex<@Sendable (String) -> Void>({ _ in })
+    let asked = Mutex<@Sendable (String) -> Void>({ _ in })
     private let away = Mutex<Set<String>>([])
 
     init(_ versions: [String: [FileVersion]] = [:]) { self.versions = Mutex(versions) }

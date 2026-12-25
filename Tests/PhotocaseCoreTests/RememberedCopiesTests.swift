@@ -46,6 +46,9 @@ import Testing
                 try here.without([file], canFetch: drive == .bringsAnother) {
                     if isRefused {
                         #expect(throws: LibraryError.self, "\(file)") { try run(&here.library) }
+                        // What a log restricts is hidden all the same.
+                        let hidden = here.library.rules.restrictedTags
+                        #expect(work != .update || done.restrictedTags.without(hidden) == [], "\(file)")
                     } else {
                         try run(&here.library)
                     }
@@ -146,15 +149,15 @@ import Testing
         let xmp = """
             <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
             <rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/">
-            <dc:subject><rdf:Bag><rdf:li>大阪</rdf:li></rdf:Bag></dc:subject>
+            <dc:subject><rdf:Bag><rdf:li>大阪</rdf:li><rdf:li>奈良</rdf:li></rdf:Bag></dc:subject>
             </rdf:Description></rdf:RDF></x:xmpmeta>
             """
         try Data(xmp.utf8).write(to: photo.appendingPathExtension("xmp"))
 
         try here.without([Library.tagListFile], canFetch: true) { try here.library.bringUpToDate() }
 
-        #expect(try here.library.record(of: "旅行/5.jpg")?.values.tags == ["私人|大阪"])
-        #expect(here.library.tagList.tags.contains("地點|奈良"))
+        let tags = try #require(try here.library.record(of: "旅行/5.jpg")).values.tags
+        #expect(Set(tags) == ["私人|大阪", "地點|奈良"])
     }
 
     /// The settings keep a tag that was made public until every record can change, so until then nobody needs them.
@@ -422,6 +425,68 @@ import Testing
         #expect(try await record(in: here.library.refresh()) == .unreadable)
     }
 
+    /// The list in the cache names a photo without a record. The tag file that makes it private came while the drive could
+    /// not fetch that list, and has gone again since. A list that another device wrote meanwhile counts as ever.
+    @Test(arguments: [false, true]) func goesOnFromAListThatItCouldNotWrite(isWrittenByAnother: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        try start.library.bringUpToDate()
+        let photo: PhotoPath = "旅行/5.jpg"
+        try Data(repeating: 1, count: 105).write(to: start.folder.appendingPathComponent(photo.path))
+        let phone = try start.copy(to: root.appendingPathComponent("other"), as: DeviceFolder.phone)
+        try phone.library.change([photo], at: at(300)) { $1.tags = ["私人|日記"] }
+        var here = try remembering(start)
+        func record(in list: PhotoList?) -> ItemRecord? { list?.items.first { $0.photo == photo }?.record }
+        #expect(try await record(in: here.library.refresh().list) == ItemRecord.none)
+        let (list, tags) = (try here.contents(PhotoListCache.list), try here.contents(Self.tagFile))
+
+        try await here.without([PhotoListCache.list]) {
+            try here.replace(Self.tagFile, with: phone.contents(Self.tagFile))
+            let last = try await here.library.refresh().list
+            #expect(record(in: last) == .values(RecordValues(tags: ["私人|日記"])))
+            here.library = try here.open()
+            #expect(try here.library.photoList() == last)
+            try here.replace(Self.tagFile, with: tags)
+            #expect(try await record(in: here.library.refresh().list) == .unreadable)
+        }
+        if isWrittenByAnother { try here.replace(PhotoListCache.list, with: list + Data("\n".utf8)) }
+        let last = try await here.library.refresh().list
+        #expect(record(in: last) == (isWrittenByAnother ? ItemRecord.none : .unreadable))
+        #expect(
+            try record(in: here.copy(to: root.appendingPathComponent("third")).library.photoList()) == record(in: last))
+    }
+
+    /// The drive brings the name of another version of a file after the core has read it, and cannot fetch that any more.
+    @Test(arguments: [tagFile, PhotoListCache.list]) func leavesAFileThatComesMeanwhile(_ file: String) async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var here = try remembering(cutOff.libraryThatHasNotHeardOfThePhone(versions: false))
+        if file == PhotoListCache.list {
+            try await here.library.refresh()
+            try Data(repeating: 1, count: 105).write(to: here.folder.appendingPathComponent("京都/5.jpg"))
+        }
+        let new = Data(#"{"note": "new"}"#.utf8)
+        let (url, drive) = (here.folder.appendingPathComponent(file), here.drive)
+        drive.asked.withLock {
+            $0 = { asked in
+                guard asked == Self.otherTagFile, drive.isDownloaded(url) else { return }
+                try? new.write(to: url)
+                try? FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+                drive.throwOut([file])
+            }
+        }
+        let other = try here.contents(Self.otherTagFile)
+
+        // Whoever makes the photo list needs every tag file.
+        if file == Self.tagFile { try here.library.bringUpToDate() } else { try await here.library.refresh() }
+
+        #expect(!drive.isDownloaded(url))
+        drive.asked.withLock { $0 = { _ in } }
+        try here.without([]) {}
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+        #expect(try here.contents(file) == new)
+        if file == Self.tagFile { #expect(try here.contents(Self.otherTagFile) == other) }
+    }
+
     /// For a moment the drive lists neither the photos nor the list in the cache, and then the photos without their tag file.
     /// What the device knew before that moment counts.
     @Test func knowsTheRecordsFromBeforeARefreshThatFoundNothing() async throws {
@@ -484,6 +549,10 @@ import Testing
         try here.without([Self.tagFile]) {
             #expect(throws: LibraryError.self) { _ = try here.library.record(of: "旅行/1.jpg") }
         }
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
+        _ = try here.library.record(of: "旅行/1.jpg")
+        try here.without([Self.tagFile]) { _ = try here.library.record(of: "旅行/1.jpg") }
     }
 
     @Test func believesNoCopyOfAFileThatChangedWhileItWasRead() throws {
@@ -495,7 +564,23 @@ import Testing
         copies.keep(Data("one".utf8), of: "file", stamp)
         #expect(copies.data(of: "file", at: file) == Data("one".utf8))
         copies.keep(Data("longer".utf8), of: "file", stamp)
-        #expect(copies.data(of: "file", at: file) == nil)
+        for copies in [copies, RememberedFiles(of: root, keptIn: install)] {
+            #expect(copies.data(of: "file", at: file) == nil)
+        }
+    }
+
+    /// Another device's version of a file can be as long, and only a little later.
+    @Test(arguments: [-3, -2, 2, 3]) func believesACopyWithinTwoSeconds(later seconds: Int) throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let (file, copies) = (root.appendingPathComponent("file"), RememberedFiles(of: root, keptIn: install))
+        for (text, time) in [("one", 100), ("two", 100 + Double(seconds))] {
+            try Data(text.utf8).write(to: file)
+            let date = Date(timeIntervalSince1970: time)
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
+            if text == "one" { copies.keep(Data(text.utf8), of: "file", FileStamp(of: file)) }
+        }
+        #expect(copies.data(of: "file", at: file) == (abs(seconds) > 2 ? nil : Data("one".utf8)))
     }
 
     /// A library that is opened by a link, and forgotten by either name, also once both are gone.
@@ -520,6 +605,19 @@ import Testing
         #expect(try kept() == first)
         try Library.forget(other.folder, keptIn: install)
         #expect(!FileManager.default.fileExists(atPath: copies.path))
+    }
+
+    /// The system takes an accent for the same, whether it is written apart from its letter or not.
+    @Test func knowsAFileByEachWayToWriteItsName() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("file")
+        try Data([1]).write(to: file)
+        let copies = RememberedFiles(of: root, keptIn: install)
+        copies.keep(Data([1]), of: "Cafe\u{301}/_photocase.json", FileStamp(of: file))
+        #expect(copies.data(of: "Caf\u{e9}/_photocase.json", at: file) == Data([1]))
+        copies.forget(allBut: ["Caf\u{e9}/_photocase.json"])
+        #expect(copies.data(of: "Cafe\u{301}/_photocase.json", at: file) == Data([1]))
     }
 
     /// A library that is still open keeps nothing of itself any more once it was forgotten.

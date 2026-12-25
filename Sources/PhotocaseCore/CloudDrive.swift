@@ -233,16 +233,19 @@ extension Library {
         return remembered.data(of: file, at: url)
     }
 
-    /// Has the drive fetch those of these files that the core knows only from what this device remembers, since it is about
-    /// to change them. Returns whether one of them holds something else: what was worked out from it is wrong then.
+    /// Has the drive fetch those of these files that are not downloaded, since the core is about to change them. Returns
+    /// whether one of them holds something else than this device remembers: what was worked out from it is wrong then.
     @discardableResult
     func fetch(_ files: [String]) throws -> Bool {
         var (isOther, failure): (Bool, (any Error)?) = (false, nil)
         for file in files {
             let url = try metadataURL(file)
-            guard let known = remembered(file, at: url) else { continue }
+            // One that came just now is not known. Whoever writes it reads it again, and the drive has to bring it first.
+            guard remembered != nil, !cloudDrive.isDownloaded(url), isThere(url) == true else { continue }
+            let known = remembered(file, at: url)
             do {
-                if try fetchMetadata(file, at: url) != known { isOther = true }
+                let data = try fetchMetadata(file, at: url)
+                if let known, data != known { isOther = true }
             } catch {
                 failure = failure ?? error
             }
@@ -291,15 +294,17 @@ extension Library {
     /// Lets nobody else read or write a library file until `body` ends, so that what `body` reads in it is still there
     /// when it writes (LIBRARY-27.2). Whoever needs more than one file holds the tag list first and then the settings,
     /// and writes to the log and to the tag files inside: no two then wait for each other. `Coordination` says what a
-    /// third one can do. A drive fetches a file for whoever holds it, so nobody holds one that he does not change.
-    func holding<Value>(_ file: String, _ body: () throws -> Value) throws -> Value {
+    /// third one can do. A drive fetches a file for whoever holds it, so nobody holds one that he does not change: with
+    /// `isChanging` false, others can still look at it, and the drive is not asked for it.
+    func holding<Value>(_ file: String, isChanging: Bool = true, _ body: () throws -> Value) throws -> Value {
         let url = try metadataURL(file)
         var result: Result<Value, any Error>?
         do {
-            try coordinatedWrite(to: url) { _ in
+            // Whoever wants to write the file waits for both alike.
+            try Coordination.access(url, reading: isChanging ? nil : .immediatelyAvailableMetadataOnly) { _ in
                 result = Result {
                     try whereItIsThere {
-                        try fetch([file])
+                        if isChanging { try fetch([file]) }
                         return try body()
                     }
                 }
@@ -318,14 +323,10 @@ extension Library {
     func changing<Work, Value>(
         _ file: String, _ workOut: () throws -> (work: Work, isChange: Bool), write: (Work) throws -> Value
     ) throws -> Value {
-        let url = try metadataURL(file)
-        if remembered(file, at: url) != nil {
-            // Whoever wants to write the file waits for this as for any reader, and the drive does not fetch it.
-            let value: Value? = try Coordination.access(url, reading: .immediatelyAvailableMetadataOnly) { _ in
-                try whereItIsThere {
-                    let (work, isChange) = try workOut()
-                    return isChange ? nil : try write(work)
-                }
+        if try remembered(file, at: metadataURL(file)) != nil {
+            let value = try holding(file, isChanging: false) { () -> Value? in
+                let (work, isChange) = try workOut()
+                return isChange ? nil : try write(work)
             }
             if let value { return value }
         }

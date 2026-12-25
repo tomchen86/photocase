@@ -232,6 +232,26 @@ import Testing
         let own = list(files, ["甲/a.jpg": record([secret])], isRestricted: isInOwn)
         let first = ["甲/a.jpg": record([])] as [PhotoPath: StoredRecord]
         #expect(unknown(list(files, first, isRestricted: false, after: last, and: own)) == ["甲/a.jpg"])
+        // Also where both name the photo.
+        let both = [isInOwn, !isInOwn].map { list(files, ["甲/a.jpg": record([secret])], isRestricted: !$0) }
+        #expect(unknown(list(files, first, isRestricted: false, after: both[0], and: both[1])) == ["甲/a.jpg"])
+    }
+
+    /// Both lists know that the record is lost. Another program has changed the photo since the one in the library was made,
+    /// so only this device knows what it was like before somebody moved it.
+    @Test(arguments: [false, true]) func looksForWhatAPhotoWasLikeLast(hadRecord: Bool) {
+        let found = list(["甲/a.jpg": old], ["甲/a.jpg": record([secret], photo: "甲/a.jpg")])
+        let last = list(["甲/a.jpg": old], [:], after: found)
+        let changed = hadRecord ? ["甲/a.jpg": record([secret], photo: "甲/a.jpg")] : [:] as [PhotoPath: StoredRecord]
+        let own = list(["甲/a.jpg": new], changed, after: last)
+        let now = list(["乙/a.jpg": new], [:], after: last, and: own)
+        #expect(unknown(now) == ["乙/a.jpg"])
+        #expect(unknown(list(["乙/a.jpg": new], ["乙/a.jpg": record([secret], photo: "甲/a.jpg")], after: now)).isEmpty)
+        // The list keeps the record once, so that finding it once is enough, also for a photo that is at the old path.
+        let files = ["甲/a.jpg": FileStamp(size: 7, modified: 3_000), "乙/a.jpg": new] as [PhotoPath: FileStamp]
+        let both = list(files, [:], after: last, and: own)
+        #expect(Set(unknown(both)) == ["甲/a.jpg", "乙/a.jpg"] && both.away?.flatMap(\.records).count == 1)
+        #expect(unknown(list(files, ["乙/a.jpg": record([secret], photo: "甲/a.jpg")], after: both)).isEmpty)
     }
 
     /// A tag counts that was restricted at a refresh since, or at the one that found the record, though it is not any more.

@@ -86,13 +86,22 @@ final class RememberedFiles: Sendable {
         }
     }
 
-    /// The photo list that the last refresh on this device gave. It goes with the folder of the cache, and is kept under the
-    /// name of that.
-    var listOfLastRefresh: Data? {
+    /// The photo list that the last refresh on this device gave, after the digits of the one in the cache that it could not
+    /// replace, or of none. It goes with the folder of the cache, and is kept under the name of that.
+    private var listOfLastRefresh: Data? {
         try? Data(contentsOf: copy(of: PhotoListCache.folder), options: .mappedIfSafe)
     }
 
-    func keep(listOfLastRefresh list: Data) {
+    /// The same, and whether it is still to replace the one that the cache holds.
+    func listOfLastRefresh(besides inCache: Data?) -> (list: Data, isLater: Bool)? {
+        let none = Data().digest
+        guard let kept = listOfLastRefresh, kept.count > none.count else { return nil }
+        let replaced = String(decoding: kept.prefix(none.count), as: UTF8.self)
+        return (Data(kept.dropFirst(none.count)), replaced != none && replaced == inCache?.digest)
+    }
+
+    func keep(listOfLastRefresh list: Data, inPlaceOf inCache: Data?) {
+        let list = Data((inCache ?? Data()).digest.utf8) + list
         if list != listOfLastRefresh { try? list.write(to: copy(of: PhotoListCache.folder), options: .atomic) }
     }
 
@@ -107,8 +116,13 @@ final class RememberedFiles: Sendable {
 }
 
 extension String {
-    /// Digits that tell this text from every other one, for the name of a file.
+    /// Digits that tell this text from every other one, for the name of a file. An accent that is written apart from its letter
+    /// makes no other text, as for the system.
+    var digest: String { Data(precomposedStringWithCanonicalMapping.utf8).digest }
+}
+
+extension Data {
     var digest: String {
-        SHA256.hash(data: Data(utf8)).prefix(16).map { ($0 < 16 ? "0" : "") + String($0, radix: 16) }.joined()
+        SHA256.hash(data: self).prefix(16).map { ($0 < 16 ? "0" : "") + String($0, radix: 16) }.joined()
     }
 }

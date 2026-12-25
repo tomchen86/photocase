@@ -35,8 +35,8 @@ extension Library {
         // The list comes first: without it, nothing may be written. The folders are listed once, and what is read
         // later is kept under the size and the time that a file has here, where it still has them after it was read.
         let inCache = try photoListData()
-        let last = inCache.flatMap { try? StoredPhotoList(data: $0) }
-        let own = listOfLastRefresh(besides: inCache)
+        let (last, lastData, ownData) = lastPhotoLists(inCache)
+        let own = ownData.flatMap { try? StoredPhotoList(data: $0) }
         let thumbnails = try Thumbnails(in: self)
         try checkFiles()
         let logs = try DeviceLogs(in: self)
@@ -69,9 +69,9 @@ extension Library {
         let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last, and: own)
         // Where a drive lists no photo yet, the cache may be all that there is of them (PHOTOLIST-36.1).
         var isInCache = false
-        if !items.isEmpty, let data = try list == last ? inCache : list.data() {
+        if !items.isEmpty, let data = try list == last ? lastData : list.data() {
             isInCache = try data == inCache || write(photoList: data)
-            remembered?.keep(listOfLastRefresh: data)
+            remembered?.keep(listOfLastRefresh: data, inPlaceOf: isInCache ? nil : inCache)
         }
         try checkIsThere()
         // Another list there still has its thumbnails (PHOTOLIST-32.2).
