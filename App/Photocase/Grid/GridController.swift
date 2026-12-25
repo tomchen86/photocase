@@ -1,0 +1,411 @@
+import PhotocaseAppModel
+import PhotocaseCore
+import SwiftUI
+
+/// Draws one grid of the model in the system's collection view, brings photos on the screen, and lets the size glide.
+/// What only one of the systems has is in `GridView`.
+@MainActor final class GridController: NSObject {
+    let model: AppModel
+    let placing = GridPlacing()
+    private(set) lazy var view = GridView(self)
+
+    private(set) var parts: [GridPart] = []
+    private var grid: Grid?
+    private var place: Place?
+    private var library: LibraryEntry.ID?
+    private var layout = GridLayout(size: 0, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
+    private var texts = GridPlan.Texts()
+    private var typeSize = DynamicTypeSize.large
+    /// What `update` was asked for before the view had a size.
+    private var waiting: (index: Int, typeSize: DynamicTypeSize)?
+    /// The number of the last photo that the model asked for (`PhotoInView`).
+    private var request: Int?
+
+    /// How much larger the texts are drawn, with everything else.
+    let magnification = Magnification()
+    /// While two fingers are on the grid.
+    private var isPinching = false
+    private var glide: Glide? {
+        didSet { oldValue?.stop() }
+    }
+    private var ghost: Ghost?
+
+    init(model: AppModel) {
+        self.model = model
+        super.init()
+        placing.visible = { [unowned self] in (view.top, view.top + view.insets.top) }
+    }
+
+    // MARK: What the model has
+
+    /// Draws what is new since the last time. SwiftUI calls it whenever something changes that it read.
+    func update(_ index: Int, _ typeSize: DynamicTypeSize) {
+        // A place that a person just left stays as it was while it slides away, but for what is hidden now.
+        guard index < model.grids.count, index < model.places.count else {
+            if let left = self.place, !model.isThere(left) { clear() }
+            return showCells()
+        }
+        let (new, layout, inView) = (model.grids[index], model.layout, model.inView)
+        let (place, library) = (model.places[index], model.libraries.first(where: \.isOpen)?.id)
+        // Asked even while no photo is drawn, or SwiftUI would not call again once there are thumbnails.
+        _ = (model.selected, new.sections.first?.items.first.map { model.cell(of: $0.photo) })
+        waiting = nil
+        guard layout.width > 0, view.viewport.height > 0 else {
+            waiting = (index, typeSize)
+            return
+        }
+
+        let isElsewhere = grid == nil || place != self.place || library != self.library
+        let hasOtherPhotos = isElsewhere || new != grid
+        let isOtherSize = layout.size != self.layout.size
+        let isTop = index == model.grids.count - 1
+        let asked = isTop && inView?.request != request ? inView?.photo : nil
+        if isTop { request = inView?.request }
+
+        // A photo that is asked for, as by an arrow key, does not wait for a glide.
+        let isAsked = asked != nil && !isOtherSize && !isPinching
+        if isElsewhere || isAsked || !view.isOnScreen { endZoom() }
+        if isOtherSize, !isElsewhere, view.isOnScreen { hold(isPinching ? inView?.photo : asked) }
+        let kept = isElsewhere || zoom != nil ? nil : hasOtherPhotos && isAtTop ? [] : photosToKeep()
+
+        var isMoved = false
+        if hasOtherPhotos {
+            (grid, self.place, self.library) = (new, place, library)
+            parts = GridPart.parts(of: new)
+        }
+        let texts =
+            hasOtherPhotos || typeSize != self.typeSize || !layout.hasPlaces(of: self.layout)
+            ? measure(typeSize, layout) : self.texts
+        if hasOtherPhotos || texts != self.texts || !layout.hasPlaces(of: self.layout) {
+            (self.typeSize, self.texts) = (typeSize, texts)
+            placing.plan = GridPlan(parts, layout, texts)
+            rest = nil
+            isMoved = true
+        }
+        let before = self.layout
+        self.layout = layout
+        // The texts begin elsewhere where the photos do.
+        if hasOtherPhotos || layout.edge != before.edge {
+            if !isOtherSize { removeGhost() }
+            view.reloadData()
+        }
+
+        if zoom != nil { moveZoom(from: before) } else if isMoved { stay(at: kept) }
+        if let asked, zoom == nil { bring(asked, toMiddle: isElsewhere) }
+        if isMoved || zoom != nil { view.layOutNow() }
+        showCells()
+    }
+
+    /// Leaves nothing of a place, neither its folders and their names nor its dates.
+    private func clear() {
+        endZoom()
+        (grid, place, parts, placing.plan) = (nil, nil, [], GridPlan())
+        view.reloadData()
+        view.layOutNow()
+    }
+
+    func viewHasSize() {
+        if let waiting, view.viewport.height > 0 { update(waiting.index, waiting.typeSize) }
+    }
+
+    /// Shows what the model has for each photo on the screen: also a thumbnail that was made meanwhile.
+    private func showCells() {
+        for (place, face) in view.faces { show(place, in: face) }
+        if let ghost, !ghost.photos.allSatisfy({ model.cell(of: $0) != nil }) { removeGhost() }
+        #if os(iOS)
+            if let photo = view.photoOfMenu, model.cell(of: photo) == nil { view.closeMenu() }
+        #endif
+    }
+
+    func show(_ place: IndexPath, in face: PhotoFace) {
+        let photo = photo(at: place)
+        // Without a cell the photo is gone or hidden, also where the list is still the old one.
+        face.show(
+            photo, photo.flatMap(model.cell), isSelected: photo != nil && photo == model.selected,
+            radius: layout.edge == 0 ? 0 : layout.spacing > 2 ? 6 : 2, scale: view.pixels)
+    }
+
+    func photo(at place: IndexPath) -> PhotoPath? {
+        guard parts.indices.contains(place.section), case .photos(let section) = parts[place.section],
+            section.items.indices.contains(place.item)
+        else { return nil }
+        return section.items[place.item].photo
+    }
+
+    // MARK: Texts
+
+    /// What stands above a part.
+    func head(of index: Int) -> some View {
+        Magnified(magnification: magnification) {
+            if parts.indices.contains(index) {
+                switch parts[index] {
+                case .places(let title?, _), .title(let title): GridTitle(text: title, margin: layout.margin)
+                case .places: EmptyView()
+                case .note(let text): GridNote(text: text)
+                case .photos(let section):
+                    if let label = section.label { GridLabel(label: label, margin: layout.margin) }
+                }
+            }
+        }
+    }
+
+    /// A folder, a category, or a tag above the photos.
+    func tile(at place: IndexPath) -> some View {
+        Magnified(magnification: magnification) {
+            if case .places(_, let rows) = parts[place.section] {
+                PlaceTile(model: model, row: rows[place.item])
+            }
+        }
+    }
+
+    func isPhoto(_ place: IndexPath) -> Bool {
+        if case .photos = parts[place.section] { true } else { false }
+    }
+
+    private func measure(_ typeSize: DynamicTypeSize, _ layout: GridLayout) -> GridPlan.Texts {
+        let width = CGFloat(layout.columns) * CGFloat(layout.width + layout.spacing) + 2 * CGFloat(layout.edge)
+        func height(_ text: some View, in width: CGFloat = width) -> CGFloat {
+            HostingController(rootView: text.dynamicTypeSize(typeSize))
+                .sizeThatFits(in: CGSize(width: width, height: 10_000)).height.rounded(.up)
+        }
+        var texts = GridPlan.Texts()
+        var longest: GridSection.Label?
+        for part in parts {
+            switch part {
+            case .places(let title, _):
+                texts.title = title.map { height(GridTitle(text: $0, margin: layout.margin)) } ?? 0
+                texts.place = height(PlaceTile.Caption(title: "旅", count: 1), in: 150)
+            case .title(let title): texts.title = height(GridTitle(text: title, margin: layout.margin))
+            case .note(let text): texts.note = height(GridNote(text: text))
+            case .photos(let section):
+                guard let label = section.label else { continue }
+                if longest.map({ $0.length < label.length }) ?? true { longest = label }
+            }
+        }
+        if let longest { texts.label = height(GridLabel(label: longest, margin: layout.margin)) }
+        return texts
+    }
+
+    // MARK: Where the photos are
+
+    /// How far the view can be scrolled, once nothing is drawn larger or smaller.
+    private var range: ClosedRange<CGFloat> {
+        let first = -view.insets.top
+        return first...max(first, placing.plan.height + view.insets.bottom - view.viewport.height)
+    }
+
+    private func scroll(to top: CGFloat) {
+        view.scroll(to: min(max(top, range.lowerBound), range.upperBound))
+    }
+
+    private func place(of photo: PhotoPath) -> IndexPath? {
+        for (index, part) in parts.enumerated() {
+            guard case .photos(let section) = part else { continue }
+            if let item = section.items.firstIndex(where: { $0.photo == photo }) {
+                return IndexPath(item: item, section: index)
+            }
+        }
+        return nil
+    }
+
+    private func planned(_ place: IndexPath) -> CGRect {
+        placing.plan.parts[place.section].frame(of: place.item)
+    }
+
+    /// A photo, and how far below the bar at the top it begins.
+    private typealias KeptPhoto = (photo: PhotoPath, height: CGFloat)
+
+    /// Where the grid stands, for as long as nobody scrolls it. While a phone turns, the view has several sizes one after
+    /// another, and the photo at the top must be the same through all of them.
+    private var rest: (photos: [KeptPhoto], top: CGFloat, viewport: CGSize)?
+
+    private func rest(on photo: KeptPhoto?) {
+        rest = ((photo.map { [$0] } ?? []) + visiblePhotos(), clearTop, view.viewport)
+    }
+
+    /// Where the bar at the top ends. It stays the same when the bar gets another height.
+    private var clearTop: CGFloat { view.top + view.insets.top }
+
+    private var isAtTop: Bool { view.top <= range.lowerBound + 1 }
+
+    private func photosToKeep() -> [KeptPhoto] {
+        if let rest, abs(rest.top - clearTop) < 1 { rest.photos } else { visiblePhotos() }
+    }
+
+    /// The photos on the screen from the top down. Empty at the very top, where the grid stays when newer photos come.
+    private func visiblePhotos() -> [KeptPhoto] {
+        guard !isAtTop else { return [] }
+        let (first, last) = (clearTop, view.top + view.viewport.height)
+        return placing.plan.parts(from: first, to: last).flatMap { index in
+            let part = placing.plan.parts[index]
+            return part.items(from: first, to: last).compactMap { item in
+                photo(at: IndexPath(item: item, section: index)).map { ($0, part.frame(of: item).minY - first) }
+            }
+        }
+    }
+
+    /// The system keeps the middle of the view where it was when the view gets another height, and this the top.
+    func viewWasLaidOut() {
+        guard grid != nil, zoom == nil else { return }
+        if let rest, rest.viewport != view.viewport {
+            self.rest = nil
+            guard rest.photos.isEmpty else { return scroll(toKeep: rest.photos) }
+            // At the very top, or among the folders above the photos. A photo that is seen only on the way is not kept.
+            scroll(to: rest.top - view.insets.top)
+            self.rest = ([], clearTop, view.viewport)
+        } else if rest.map({ abs($0.top - clearTop) >= 1 }) ?? true {
+            rest(on: nil)
+        }
+    }
+
+    /// Scrolls so that the first of these photos that is still there stands where it did.
+    private func stay(at kept: [KeptPhoto]?) {
+        view.layOutNow()
+        if let kept { scroll(toKeep: kept) } else { scroll(to: range.lowerBound) }
+    }
+
+    private func scroll(toKeep photos: [KeptPhoto]) {
+        for photo in photos {
+            guard let place = place(of: photo.photo) else { continue }
+            scroll(to: planned(place).minY - photo.height - view.insets.top)
+            return rest(on: photo)
+        }
+        scroll(to: view.top)
+    }
+
+    /// Scrolls as little as it takes to see all of a photo, or to the middle where it is far away.
+    private func bring(_ photo: PhotoPath, toMiddle: Bool) {
+        guard let place = place(of: photo) else { return }
+        view.layOutNow()
+        let frame = planned(place).insetBy(dx: 0, dy: -8)
+        // The label at the top covers photos too.
+        let label = placing.plan.parts[place.section].isPinned ? texts.label : 0
+        let (first, last) = (view.top + view.insets.top + label, view.top + view.viewport.height - view.insets.bottom)
+        let room = last - first
+        if toMiddle || frame.maxY < first - room || frame.minY > last + room {
+            scroll(to: view.top + frame.midY - (first + last) / 2)
+        } else if frame.minY < first {
+            scroll(to: view.top + frame.minY - first)
+        } else if frame.maxY > last {
+            scroll(to: view.top + min(frame.maxY - last, frame.minY - first))
+        }
+    }
+
+    // MARK: The size
+
+    private var zoom: GridZoom? {
+        get { placing.zoom }
+        set {
+            placing.zoom = newValue
+            magnification.scale = newValue?.scale ?? 1
+        }
+    }
+
+    /// Two fingers have come down at a point of the view, or moved.
+    func pinch(to scale: CGFloat, at point: CGPoint) {
+        guard !isPinching else { return model.pinch(to: scale, around: nil) }
+        endZoom()
+        view.stopScrolling()
+        let place = nearestPlace(to: point)
+        let photo = place.flatMap(photo)
+        if let place, let photo { startZoom(around: photo, at: place) }
+        isPinching = true
+        model.pinch(to: scale, around: photo)
+    }
+
+    func endPinch() {
+        guard isPinching else { return }
+        isPinching = false
+        model.endPinch()
+        startGlide()
+    }
+
+    /// Holds a photo at its height before the size changes, or, without one that is on the screen, the photo in the
+    /// middle. The pictures as they are now fade away over what comes.
+    private func hold(_ asked: PhotoPath?) {
+        glide = nil
+        if zoom == nil {
+            view.stopScrolling()
+            let visible = view.faces.first { photo(at: $0.0) == asked && asked != nil }?.0
+            let middle = CGPoint(
+                x: view.viewport.width / 2, y: (view.viewport.height + view.insets.top - view.insets.bottom) / 2)
+            guard let place = visible ?? nearestPlace(to: middle), let photo = photo(at: place) else { return }
+            startZoom(around: photo, at: place)
+        }
+        guard let zoom else { return }
+        ghost?.remove()
+        let pictures = view.faces.map { (placing.frame(of: $0), $1) }
+        ghost = Ghost(of: pictures, in: view, around: zoom, width: layout.width)
+    }
+
+    private func startZoom(around photo: PhotoPath, at place: IndexPath) {
+        let frame = planned(place)
+        let middle = CGPoint(x: frame.midX, y: frame.midY)
+        zoom = GridZoom(photo: photo, middle: middle, height: frame.midY - view.top, scale: 1)
+    }
+
+    /// Follows the fingers, or lets the grid glide to the size that the model has.
+    private func moveZoom(from before: GridLayout) {
+        guard var zoom else { return }
+        guard let place = place(of: zoom.photo) else {
+            // It was hidden, or it is gone.
+            return endZoom()
+        }
+        let frame = planned(place)
+        let drawnWidth = CGFloat(before.width) * zoom.scale
+        zoom.middle = CGPoint(x: frame.midX, y: frame.midY)
+        zoom.scale = isPinching ? CGFloat(layout.scale) : drawnWidth / CGFloat(layout.width)
+        self.zoom = zoom
+        ghost?.follow(zoom, in: view, width: layout.width)
+        if !isPinching { startGlide() }
+    }
+
+    private func startGlide() {
+        guard glide == nil, let zoom else { return }
+        // At the ends of the grid the photo cannot stay where it is.
+        let height = zoom.middle.y - min(max(zoom.middle.y - zoom.height, range.lowerBound), range.upperBound)
+        glide = Glide(view, from: zoom, to: height) { [weak self] scale, height, isOver in
+            guard let self, var zoom = self.zoom else { return }
+            (zoom.scale, zoom.height) = (scale, height)
+            self.zoom = zoom
+            ghost?.follow(zoom, in: view, width: layout.width)
+            if isOver { endZoom() } else { view.layOutNow() }
+        }
+    }
+
+    /// Goes to the size at once.
+    func endZoom() {
+        glide = nil
+        removeGhost()
+        guard let zoom else { return }
+        self.zoom = nil
+        view.layOutNow()
+        scroll(to: zoom.middle.y - zoom.height)
+        view.layOutNow()
+    }
+
+    private func removeGhost() {
+        ghost?.remove()
+        ghost = nil
+    }
+
+    /// - Parameter point: From the top left corner of the view, not of its content.
+    private func nearestPlace(to point: CGPoint) -> IndexPath? {
+        let (x, y) = (point.x, point.y + view.top)
+        func distance(_ frame: CGRect) -> CGFloat {
+            hypot(max(frame.minX - x, 0, x - frame.maxX), max(frame.minY - y, 0, y - frame.maxY))
+        }
+        return view.faces.map(\.0).min { distance(placing.frame(of: $0)) < distance(placing.frame(of: $1)) }
+    }
+}
+
+extension GridLayout {
+    /// Whether every photo stands in the same place, before the scale.
+    fileprivate func hasPlaces(of other: GridLayout) -> Bool {
+        (columns, width, spacing, edge) == (other.columns, other.width, other.spacing, other.edge)
+    }
+}
+
+extension GridSection.Label {
+    fileprivate var length: Int { date.count + count.count }
+}

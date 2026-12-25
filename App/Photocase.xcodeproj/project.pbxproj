@@ -8,9 +8,11 @@
 
 /* Begin PBXBuildFile section */
 		A1000000000000000000AA11 /* PhotocaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000AA10 /* PhotocaseCore */; };
+		A1000000000000000000AA14 /* PhotocaseAppModel in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000AA13 /* PhotocaseAppModel */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A1000000000000000000AA15 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1000000000000000000AA01 /* Photocase.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Photocase.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -28,6 +30,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000000000000000000AA11 /* PhotocaseCore in Frameworks */,
+				A1000000000000000000AA14 /* PhotocaseAppModel in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -37,6 +40,7 @@
 		A1000000000000000000AA04 = {
 			isa = PBXGroup;
 			children = (
+				A1000000000000000000AA15 /* Info.plist */,
 				A1000000000000000000AA02 /* Photocase */,
 				A1000000000000000000AA05 /* Products */,
 			);
@@ -71,6 +75,7 @@
 			name = Photocase;
 			packageProductDependencies = (
 				A1000000000000000000AA10 /* PhotocaseCore */,
+				A1000000000000000000AA13 /* PhotocaseAppModel */,
 			);
 			productName = Photocase;
 			productReference = A1000000000000000000AA01 /* Photocase.app */;
@@ -184,8 +189,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -214,8 +219,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -270,6 +275,10 @@
 		A1000000000000000000AA10 /* PhotocaseCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = PhotocaseCore;
+		};
+		A1000000000000000000AA13 /* PhotocaseAppModel */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PhotocaseAppModel;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

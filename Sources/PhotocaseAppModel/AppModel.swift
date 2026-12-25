@@ -1,0 +1,773 @@
+import Foundation
+import Observation
+import PhotocaseCore
+
+/// The app without its views: what is on the screen, and what a person can do there (`docs/specs/browse/spec.md`,
+/// ADR-0013). What a person does shows at once. What needs the library's files goes on afterwards, and nobody waits
+/// for it.
+@MainActor @Observable
+public final class AppModel {
+    // MARK: What is on the screen
+
+    /// The libraries at the top of the sidebar.
+    public private(set) var libraries: [LibraryEntry] = []
+    public private(set) var main = MainArea.noLibrary
+    /// Whether the library that is `unavailable` lacks only one of its two files, so that a person can open it without.
+    /// Not where it is open and lost the file since.
+    public private(set) var canOpenWithoutFile = false
+    public private(set) var sidebar: [SidebarSection] = []
+    /// The place that was chosen in the sidebar, and those that were opened from there, one after another. The last one
+    /// is on the screen.
+    public private(set) var places = [Place.allPhotos]
+    /// One for each of `places`, since a swipe back shows the one below while the finger moves.
+    public private(set) var grids = [Grid()]
+    /// That of the last place.
+    public var grid: Grid { grids.last ?? Grid() }
+    /// The photo that is selected. It changes with every arrow key, so it is not in `grid` with all the photos.
+    public private(set) var selected: PhotoPath?
+    /// The photo that the view brings on the screen, and keeps there while two fingers change the size. Where a menu or
+    /// a key changes it, the view keeps the photo in the middle.
+    public private(set) var inView: PhotoInView?
+    public private(set) var layout = GridLayout(size: 2, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
+    public private(set) var allTags: [PlaceRow] = []
+    public private(set) var sortMenu = SortMenu(order: PhotoOrder(.taken, ascending: false), keys: [], directions: [])
+    /// The screen for the organizing rules, or nil while it is closed.
+    public private(set) var settings: SettingsScreen?
+    public private(set) var question: Question?
+    public private(set) var activity: Activity?
+    public private(set) var notice: Notice?
+    /// Whether a refresh is under way, which `activity` tells only once it takes long. The sign that the grid was pulled
+    /// down stays until then.
+    public private(set) var isRefreshing = false
+
+    /// Whether the system asks for less motion.
+    public var reducesMotion = false
+
+    // MARK: What it is made from
+
+    private var kept: Kept
+    private var open: OpenLibrary?
+    /// The photos that are shown, from which everything about photos comes. `PhotosToShow` decides which these are.
+    private var shown: ShownPhotos?
+    private var cellFiles = CellFileTable()
+    private var canOpenSettings = false
+
+    @ObservationIgnored private let surroundings: Surroundings
+    @ObservationIgnored private let work = Work()
+    /// `places`, also while nothing of the library can be shown.
+    @ObservationIgnored private var path = [Place.allPhotos]
+    /// The photos of each of `places`, in order.
+    @ObservationIgnored private var photos: [[PhotoItem]] = [[]]
+    @ObservationIgnored private var drawn: Drawn?
+    @ObservationIgnored private var sizes = GridSizes()
+    /// The size that the grid had when two fingers came down, while they are there.
+    @ObservationIgnored private var sizeBeforePinch: Int?
+    @ObservationIgnored private var wish: Wish?
+    @ObservationIgnored private var wishProblem: String?
+    @ObservationIgnored private var writing: Task<Void, Never>?
+    /// The views are drawn once before `start`.
+    @ObservationIgnored private var isStarted = false
+
+    /// What `photos` and `grids` were made from.
+    private struct Drawn {
+        var shown: ShownPhotos
+        var path: [Place]
+        var look: Look
+        /// Whether `photos` are older, since two fingers were on the grid.
+        var isWaiting = false
+
+        func hasPhotos(of other: Drawn) -> Bool {
+            shown === other.shown && path == other.path && look.order == other.look.order
+                && look.withSubfolders == other.look.withSubfolders
+        }
+
+        func hasGrids(of other: Drawn) -> Bool {
+            hasPhotos(of: other) && look.period == other.look.period && isWaiting == other.isWaiting
+        }
+    }
+
+    /// What a person wants to do with a folder or a library, until it is done.
+    private final class Wish {
+        enum Kind {
+            case add(URL)
+            case locate(KeptLibrary.ID, at: URL)
+            /// The app has asked whether to do it.
+            case make(name: String, access: Data)
+            case remove(KeptLibrary.ID)
+        }
+        let kind: Kind
+        /// The folder on a network share that lists nothing yet.
+        var waitsFor: String?
+
+        init(_ kind: Kind) { self.kind = kind }
+    }
+
+    public init(_ surroundings: Surroundings) {
+        self.surroundings = surroundings
+        // A small file of the app's own, and the only one that is read here: before it is, nobody knows whether
+        // restricted photos are hidden.
+        kept = Kept.read(in: surroundings.ownFolder)
+        layout = sizes.layout(kept.size)
+        showEverything()
+    }
+
+    public func state(of command: Command) -> CommandState {
+        let isOn: Bool? =
+            switch command {
+            case .square: kept.isSquare
+            case .includeSubfolders: kept.withSubfolders
+            case .hideRestricted: kept.hidesRestricted
+            default: nil
+            }
+        return CommandState(
+            title: command.title, help: command.help, key: command.key, isEnabled: isEnabled(command), isOn: isOn)
+    }
+
+    private func isEnabled(_ command: Command) -> Bool {
+        switch command {
+        // Another library would take the place of the one whose settings a person is changing.
+        case .addLibrary, .libraryMenu: return settings == nil
+        case .square, .hideRestricted: return true
+        case .larger: return layout.size < GridSizes.largest
+        case .smaller: return layout.size > 0
+        case .settings: return canOpenSettings
+        case .refresh: return open != nil
+        case .back: return places.count > 1
+        case .showAllPhotos, .showUnfiled, .showUntagged, .showAllTags, .sortMenu: return shown != nil
+        case .includeSubfolders:
+            if case .folder = places.last { return shown != nil }
+            return false
+        }
+    }
+
+    /// How a photo of the grid is drawn. It is asked for each thumbnail that scrolls in, so it answers from memory: each
+    /// refresh finds out which thumbnails there are and which files are downloaded. `Observation` tells a view that asked
+    /// when the answer changes, also where the refresh gave an equal list.
+    public func cell(of photo: PhotoPath) -> Cell? {
+        guard let item = shown?.item(photo) else { return nil }
+        return Cell(item, files: cellFiles[photo], isSquare: kept.isSquare, moves: !reducesMotion)
+    }
+
+    /// Whether a place is there, also one that a person has just left. One that is hidden is not (BROWSE-28.2).
+    public func isThere(_ place: Place) -> Bool {
+        shown?.path(from: [place]) == [place]
+    }
+
+    /// The menu on a photo, by a right click or a long press.
+    public func menu(on photo: PhotoPath) -> [FileMenuItem] {
+        guard shown?.item(photo) != nil,
+            let file = open?.folder?.appendingPathComponent(photo.path, isDirectory: false)
+        else { return [] }
+        var items = [
+            FileMenuItem(action: .copy, title: text("拷貝"), file: file),
+            FileMenuItem(action: .share, title: text("分享…"), file: file),
+        ]
+        if surroundings.device == .mac { items.append(Self.showInFinder(file)) }
+        if places.last != Place(folderOf: photo) {
+            items.append(FileMenuItem(action: .showInFolder, title: text("在資料夾中顯示"), file: file))
+        }
+        return items
+    }
+
+    /// The menu on a folder in the sidebar or above the photos. Empty for every other place.
+    public func menu(on place: Place) -> [FileMenuItem] {
+        guard surroundings.device == .mac, case .folder(let path) = place, shown?.row(of: place) != nil,
+            let folder = open?.folder?.appendingPathComponent(path, isDirectory: true)
+        else { return [] }
+        return [Self.showInFinder(folder)]
+    }
+
+    private static func showInFinder(_ file: URL) -> FileMenuItem {
+        FileMenuItem(action: .showInFinder, title: text("在 Finder 中顯示"), file: file)
+    }
+
+    // MARK: The app
+
+    /// The app was started.
+    public func start() {
+        isStarted = true
+        if let last = kept.libraries.first { open(last.id) }
+    }
+
+    /// The app came back to the front.
+    public func comeToFront() {
+        open?.comeToFront()
+    }
+
+    /// The part of the window for the photos has this width, in points. `isCompact` is the system's narrow layout, as on
+    /// an iPhone held upright.
+    public func fit(width: Double, isCompact: Bool) {
+        sizes = GridSizes(width: width, isCompact: isCompact)
+        layout = sizes.layout(layout.size, scale: layout.scale)
+    }
+
+    public func perform(_ command: Command) {
+        guard isEnabled(command) else { return }
+        switch command {
+        // The view opens the menu, or the system's picker.
+        case .addLibrary, .libraryMenu, .sortMenu: break
+        case .settings: open?.openSettings()
+        case .back:
+            path.removeLast()
+            leavePhoto()
+            showPhotos()
+        case .showAllPhotos: show(.allPhotos)
+        case .showUnfiled: show(.unfiled)
+        case .showUntagged: show(.untagged)
+        case .showAllTags: show(.allTags)
+        case .refresh: open?.refresh()
+        case .larger: setSize(layout.size + 1)
+        case .smaller: setSize(layout.size - 1)
+        case .square: change { $0.isSquare.toggle() }
+        case .includeSubfolders:
+            change { $0.withSubfolders.toggle() }
+            showPhotos()
+        case .hideRestricted:
+            change { $0.hidesRestricted.toggle() }
+            showEverything()
+            if kept.hidesRestricted { open?.hidingWasTurnedOn() }
+        }
+    }
+
+    /// Returns once no opening, refresh, update, or save that the app began is under way. Waiting for a time to pass, or
+    /// for another program to change something, is none of these.
+    public func finishWork() async {
+        await work.finish()
+    }
+
+    /// Changes what the app keeps on the device, and writes it, one time after another.
+    private func change(_ change: (inout Kept) -> Void) {
+        var new = kept
+        change(&new)
+        guard new != kept else { return }
+        kept = new
+        work.begin()
+        writing = Task { [kept, writing, folder = surroundings.ownFolder] in
+            await writing?.value
+            await Self.write(kept, in: folder)
+            work.end()
+        }
+    }
+
+    @concurrent private static func write(_ kept: Kept, in folder: URL) async {
+        // Where the device has no room, the app goes on, and the next change is another try.
+        try? kept.write(in: folder)
+    }
+
+    // MARK: Libraries
+
+    /// A person chose a folder to add as a library.
+    public func choose(_ folder: URL) {
+        begin(Wish(.add(folder)))
+        lookAtTheFolder(folder)
+    }
+
+    /// A person showed where the folder of a library in the list is now.
+    public func locate(_ library: LibraryEntry.ID, at folder: URL) {
+        guard kept.libraries.contains(where: { $0.id == library }) else { return }
+        begin(Wish(.locate(library, at: folder)))
+        lookAtTheFolder(folder)
+    }
+
+    public func open(_ library: LibraryEntry.ID) {
+        guard let place = kept.libraries.firstIndex(where: { $0.id == library }) else { return }
+        begin(nil)
+        if open?.id != library {
+            change { $0.libraries.insert($0.libraries.remove(at: place), at: 0) }
+            open?.leave()
+            open = OpenLibrary(kept.libraries[0], surroundings, work) { [weak self] in self?.hear(of: $1, from: $0) }
+            path = [.allPhotos]
+            leavePhoto()
+            sizeBeforePinch = nil
+            layout = sizes.layout(layout.size)
+        }
+        open?.refresh()
+        showEverything()
+    }
+
+    public func remove(_ library: LibraryEntry.ID) {
+        guard let name = kept.libraries.first(where: { $0.id == library })?.name else { return }
+        begin(Wish(.remove(library)))
+        question = Question(
+            title: text("把「\(name)」從清單移除？"), text: text("只會從清單移除，照片庫裡的檔案都不會更動。"),
+            agree: text("移除"))
+    }
+
+    /// Answers `question`.
+    public func answer(agree: Bool) {
+        guard question != nil, let wish else { return }
+        begin(agree ? wish : nil)
+        guard agree else { return }
+        switch wish.kind {
+        case .make(let name, let access): makeLibrary(name, access, for: wish)
+        case .remove(let library):
+            change { $0.libraries.removeAll { $0.id == library } }
+            if open?.id == library {
+                open?.leave()
+                open = nil
+                if let next = kept.libraries.first { return open(next.id) }
+            }
+            begin(nil)
+            showEverything()
+        case .add, .locate: break
+        }
+    }
+
+    /// Takes a new wish in the place of the one before, of which nothing more comes.
+    private func begin(_ wish: Wish?) {
+        (self.wish, question, wishProblem) = (wish, nil, nil)
+        showTexts()
+    }
+
+    private func end(_ wish: Wish, problem: String) {
+        guard self.wish === wish else { return }
+        (self.wish, wishProblem) = (nil, problem)
+        showTexts()
+    }
+
+    /// Finds out what the folder of `wish` is, and goes on from there.
+    private func lookAtTheFolder(_ folder: URL) {
+        guard let wish else { return }
+        let name = folder.lastPathComponent
+        work.begin()
+        Task {
+            defer { work.end() }
+            do {
+                let found = try await ChosenFolder.look(
+                    at: folder, listed: kept.libraries, surroundings.folderAccess)
+                guard self.wish === wish else { return }
+                take(found, named: name, for: wish)
+                if case .listsNothing = found { lookAgain(at: folder, for: wish) }
+            } catch {
+                let problem = Problem.folderNotFound.words(library: name, in: nil) { _ in false }
+                end(wish, problem: problem)
+            }
+        }
+    }
+
+    /// A share can list a folder as empty while it is not (BROWSE-6.2).
+    private func lookAgain(at folder: URL, for wish: Wish) {
+        wish.waitsFor = folder.lastPathComponent
+        showTexts()
+        Task {
+            try? await surroundings.clock.sleep(for: .seconds(5))
+            if self.wish === wish { lookAtTheFolder(folder) }
+        }
+    }
+
+    private func take(_ found: ChosenFolder, named name: String, for wish: Wish) {
+        switch (found, wish.kind) {
+        case (.listsNothing, _): break
+        case (.listed(let library), _): open(library)
+        case (.library(let access), .locate(let library, _)):
+            change { kept in
+                guard let place = kept.libraries.firstIndex(where: { $0.id == library }) else { return }
+                kept.libraries[place].access = access
+            }
+            // Another folder can be another library, so nothing is left of the one before.
+            if open?.id == library {
+                open?.leave()
+                open = nil
+            }
+            open(library)
+        case (.library(let access), _): add(name, access)
+        case (.other, .locate(let library, _)):
+            let old = kept.libraries.first { $0.id == library }?.name ?? ""
+            end(wish, problem: text("「\(name)」不是照片庫，裡面沒有設定，也沒有標籤清單。「\(old)」還是打不開。"))
+        case (.other(let access, let isPartOfALibrary), _):
+            begin(Wish(.make(name: name, access: access)))
+            let warning = text("這個資料夾裡已經有照片庫的檔案，可能是還沒同步完的照片庫。如果是，請等它同步完再加入。")
+            question = Question(
+                title: text("把「\(name)」變成照片庫？"),
+                text: text("會在「\(name)」裡建立資料夾 _photocase，標籤會寫在照片旁邊的檔案 _photocase.json 裡。照片本身不會更動，也不會搬動。")
+                    + (isPartOfALibrary ? warning : ""),
+                agree: text("變成照片庫"))
+        }
+    }
+
+    private func makeLibrary(_ name: String, _ access: Data, for wish: Wish) {
+        work.begin()
+        Task {
+            defer { work.end() }
+            do {
+                try await ChosenFolder.makeLibrary(access, surroundings.folderAccess)
+                // A library that was opened meanwhile stays open, and this one is in the list.
+                if self.wish === wish { add(name, access) } else { list(name, access) }
+            } catch {
+                let reason = Problem(error).words(library: name, in: nil) { Library.isOwnFile($0) }
+                end(wish, problem: text("沒能把「\(name)」變成照片庫。") + reason)
+            }
+        }
+    }
+
+    @discardableResult private func list(_ name: String, _ access: Data) -> KeptLibrary {
+        let library = KeptLibrary(access: access, name: name)
+        change { $0.libraries.append(library) }
+        showLibraries()
+        return library
+    }
+
+    private func add(_ name: String, _ access: Data) {
+        open(list(name, access).id)
+    }
+
+    /// Does once more what `notice` offers, or else tries again the library that is `unavailable`. One that is open stays
+    /// open, with its settings.
+    public func tryAgain() {
+        open?.tryAgain()
+    }
+
+    private func hear(of event: OpenLibrary.Event, from library: OpenLibrary) {
+        guard library === open else { return }
+        switch event {
+        case .progressed: showTexts()
+        case .refreshed:
+            wishProblem = nil
+            showEverything()
+        case .changed: showEverything()
+        }
+    }
+
+    /// Opens the library that is `unavailable` without the file that it lacks, until that is there again or the library is
+    /// opened the next time (BROWSE-38.1).
+    public func openWithoutFile() {
+        open?.openWithoutFile()
+    }
+
+    // MARK: Places
+
+    /// A person chose a place in the sidebar.
+    public func show(_ place: Place) {
+        go(to: [place])
+    }
+
+    /// A person opened a place from another one, to which they can go back.
+    public func enter(_ place: Place) {
+        go(to: path + [place])
+    }
+
+    private func go(to path: [Place]) {
+        guard shown != nil else { return }
+        self.path = path
+        leavePhoto()
+        showPhotos()
+    }
+
+    /// Goes to the folder that a photo is in, with the photo on the screen.
+    public func showInFolder(_ photo: PhotoPath) {
+        guard shown?.item(photo) != nil else { return }
+        enter(Place(folderOf: photo))
+        if surroundings.device == .mac { selected = photo }
+        bringInView(photo)
+    }
+
+    public func fold(_ section: SidebarSection.Kind, _ isFolded: Bool) {
+        change { kept in
+            if isFolded { kept.folded.insert(section.rawValue) } else { kept.folded.remove(section.rawValue) }
+        }
+        showSidebar()
+    }
+
+    // MARK: The grid
+
+    public func sort(by key: PhotoOrder.Key) {
+        sort(in: PhotoOrder(key, ascending: key.directions[0].value))
+    }
+
+    public func sort(ascending: Bool) {
+        sort(in: PhotoOrder(sortMenu.order.key, ascending: ascending))
+    }
+
+    private func sort(in order: PhotoOrder) {
+        guard open != nil else { return }
+        change { $0.libraries[0].order = order }
+        showPhotos()
+    }
+
+    /// Two fingers are now `scale` times as far apart as when they came down, around a photo.
+    public func pinch(to scale: Double, around photo: PhotoPath?) {
+        if sizeBeforePinch == nil {
+            sizeBeforePinch = layout.size
+            if let photo, place(of: photo) != nil { bringInView(photo) }
+        }
+        let size = layout.size
+        layout = sizes.layout(pinching: scale, from: sizeBeforePinch ?? size)
+        if layout.size != size { showPhotos() }
+    }
+
+    /// The fingers were lifted.
+    public func endPinch() {
+        sizeBeforePinch = nil
+        setSize(layout.size)
+    }
+
+    private func setSize(_ size: Int) {
+        layout = sizes.layout(size)
+        change { $0.size = size }
+        showPhotos()
+    }
+
+    /// A click on a Mac, or a tap.
+    public func press(_ photo: PhotoPath) {
+        guard place(of: photo) != nil else { return }
+        switch surroundings.device {
+        case .mac: selected = photo
+        case .iPad: break
+        case .iPhone:
+            guard layout.size < 2 else { return }
+            setSize(layout.size + 1)
+            bringInView(photo)
+        }
+    }
+
+    public enum Direction: Sendable, CaseIterable {
+        case left, right, up, down
+    }
+
+    /// An arrow key.
+    public func moveSelection(_ direction: Direction) {
+        guard surroundings.device != .iPhone, let first = grid.sections.first?.items.first else { return }
+        var next = first.photo
+        if let place = selected.flatMap(place) {
+            let (section, item) = direction.next(
+                from: place, counts: grid.sections.map(\.items.count), columns: layout.columns)
+            next = grid.sections[section].items[item].photo
+        }
+        selected = next
+        bringInView(next)
+    }
+
+    /// Where a photo is in the grid on the screen.
+    private func place(of photo: PhotoPath) -> (section: Int, item: Int)? {
+        for (section, items) in (grids.last?.sections ?? []).map(\.items).enumerated() {
+            if let item = items.firstIndex(where: { $0.photo == photo }) { return (section, item) }
+        }
+        return nil
+    }
+
+    private func bringInView(_ photo: PhotoPath) {
+        requests += 1
+        inView = PhotoInView(photo: photo, request: requests)
+    }
+
+    @ObservationIgnored private var requests = 0
+
+    private func leavePhoto() {
+        (selected, inView) = (nil, nil)
+    }
+
+    // MARK: Settings
+
+    /// Changes what is entered in the settings.
+    public func enterSettings(_ change: (inout OrganizingRules) -> Void) {
+        open?.enter { change(&$0.entered) }
+        showSettings()
+    }
+
+    /// Restricts a category or a tag that was picked from the menu.
+    public func restrict(_ tag: TagPath) {
+        open?.enter { $0.restrict(tag) }
+        showSettings()
+    }
+
+    /// Takes a tag off the restricted ones, with its old names.
+    public func takeOffRestriction(of tag: TagPath) {
+        open?.enter { $0.takeOff(tag) }
+        showSettings()
+    }
+
+    public func saveSettings() {
+        open?.save()
+    }
+
+    /// Closes the settings and forgets what was entered.
+    public func closeSettings() {
+        open?.closeSettings()
+    }
+}
+
+// MARK: - From what is known to what is on the screen
+
+extension AppModel {
+    private func showEverything() {
+        noteTheFolder()
+        showLibraries()
+        showPhotos()
+        showSettings()
+        showTexts()
+    }
+
+    /// The list says where the open library is now, and whether it could be opened.
+    private func noteTheFolder() {
+        guard let open else { return }
+        change { kept in
+            kept.libraries[0].isMissing = open.isMissing
+            kept.libraries[0].access = open.access
+            if let library = open.library { kept.libraries[0].isFound(at: library.folder) }
+        }
+    }
+
+    private func showLibraries() {
+        libraries = kept.libraries.map { library in
+            let hasNamesake = kept.libraries.count { $0.name == library.name } > 1
+            return LibraryEntry(
+                id: library.id, name: library.name, detail: hasNamesake ? library.above : nil,
+                isOpen: library.id == open?.id, isMissing: library.isMissing)
+        }
+    }
+
+    private var libraryName: String { open == nil ? "" : kept.libraries[0].name }
+
+    /// Shows the photos of `path`, where any may be shown, and what goes with them.
+    private func showPhotos() {
+        let photos = kept.hidesRestricted ? open?.photos?.whileHiding : open?.photos?.whileShowing
+        if photos !== shown { shown = photos }
+        if let files = open?.files, files !== cellFiles { cellFiles = files }
+        let order = open == nil ? PhotoOrder(.taken, ascending: false) : kept.libraries[0].order
+        sortMenu = SortMenu(
+            order: order, keys: PhotoOrder.Key.allCases.map { SortMenu.Choice($0, title: $0.title) },
+            directions: order.key.directions)
+        if let shown {
+            path = shown.path(from: path)
+            draw(
+                shown,
+                Look(
+                    order: order, size: layout.size, withSubfolders: kept.withSubfolders,
+                    hidesRestricted: kept.hidesRestricted))
+            allTags = shown.allTags
+        } else {
+            // Not even where the person was is told, but `path` still has it.
+            (places, grids, self.photos, drawn, allTags) = ([.allPhotos], [Grid()], [[]], nil, [])
+        }
+        if let selected, place(of: selected) == nil { self.selected = nil }
+        if let photo = inView?.photo, place(of: photo) == nil { inView = nil }
+        showSidebar()
+        showMain()
+    }
+
+    /// Makes the grids, or as much of them as has changed.
+    private func draw(_ shown: ShownPhotos, _ look: Look) {
+        var new = Drawn(shown: shown, path: path, look: look)
+        let isPinching = sizeBeforePinch != nil
+        if let drawn, new.hasPhotos(of: drawn), isPinching || !drawn.isWaiting {
+            new.isWaiting = drawn.isWaiting
+        } else if isPinching, path == drawn?.path {
+            // The photos stay until the fingers are lifted, but for those that are hidden now (BROWSE-23.1).
+            if look.hidesRestricted { photos = photos.map { $0.compactMap { shown.item($0.photo) } } }
+            new.isWaiting = true
+        } else {
+            photos = path.map { shown.photos(at: $0, in: look.order, withSubfolders: look.withSubfolders) }
+        }
+        if let drawn, new.hasGrids(of: drawn) {
+            self.drawn = new
+            return
+        }
+        (drawn, places) = (new, path)
+        grids = zip(path, photos).map { Grid($0, photos: $1, in: shown, look) }
+    }
+
+    private func showSidebar() {
+        guard let shown else {
+            sidebar = []
+            return
+        }
+        let rows: [(SidebarSection.Kind, String, [PlaceRow])] = [
+            (.library, libraryName, shown.library), (.pins, text("釘選"), shown.pins),
+            (.folders, text("資料夾"), shown.folders),
+        ]
+        sidebar = rows.filter { !$0.2.isEmpty }.map { kind, title, rows in
+            SidebarSection(kind: kind, title: title, isFolded: kept.folded.contains(kind.rawValue), rows: rows)
+        }
+    }
+
+    private func showMain() {
+        canOpenWithoutFile = open?.lacksOneFile ?? false
+        main = mainArea
+    }
+
+    private var mainArea: MainArea {
+        guard let open else {
+            if !isStarted, let next = kept.libraries.first { return .reading(text("正在讀取「\(next.name)」…")) }
+            return wish?.waitsFor.map { .reading(words(.listsNothing, library: $0)) } ?? .noLibrary
+        }
+        if shown != nil { return places.last == .allTags ? .allTags : .photos }
+        guard let problem = open.problem else { return .reading(text("正在讀取「\(libraryName)」…")) }
+        var words = words(problem, library: libraryName)
+        if open.lacksOneFile { words += text("可以不等它就打開，但是私密照片可能會出現。") }
+        // Where it is only the switch that keeps the photos away (BROWSE-29.2).
+        if open.photos != nil {
+            words += text("現在沒辦法知道哪些照片是私密的，所以全部先不顯示。關掉「隱藏私密照片」就看得到。")
+        }
+        if case .listsNothing = problem { return .reading(words) }
+        return .unavailable(words)
+    }
+
+    /// What is wrong, without a name that is hidden (BROWSE-28.2).
+    private func words(_ problem: Problem, library name: String) -> String {
+        problem.words(library: name, in: open?.folder, mayName: mayName)
+    }
+
+    private func mayName(_ file: String) -> Bool {
+        !kept.hidesRestricted || shown.mayName(file)
+    }
+
+    private func showSettings() {
+        settings = open?.settings.map {
+            SettingsScreen(
+                $0, everything: open?.photos?.whileShowing, restricted: open?.restrictedTags ?? [],
+                isSaving: open?.isSaving ?? false)
+        }
+        canOpenSettings = open?.library != nil
+    }
+
+    private func showTexts() {
+        showMain()
+        notice = currentNotice
+        activity = currentActivity
+        isRefreshing = open?.isRefreshing ?? false
+    }
+
+    /// The first of several problems (BROWSE-26.2).
+    private var currentNotice: Notice? {
+        if let wishProblem { return Notice(text: wishProblem, offersToTryAgain: false) }
+        guard let open else { return nil }
+        if let name = wish?.waitsFor {
+            return Notice(text: words(.listsNothing, library: name), offersToTryAgain: false)
+        }
+        if let editing = open.settings, let problem = editing.problem {
+            return Notice(
+                text: text("「\(libraryName)」的設定還沒有存好，剛才輸入的內容都還在。") + words(problem, library: libraryName),
+                offersToTryAgain: editing.isRefreshed && !open.isSaving)
+        }
+        if let problem = open.settingsProblem {
+            return Notice(
+                text: text("沒能打開「\(libraryName)」的設定。") + words(problem, library: libraryName),
+                offersToTryAgain: false)
+        }
+        // Without photos, the main part tells it.
+        guard shown != nil else { return nil }
+        if let problem = open.problem {
+            return Notice(text: words(problem, library: libraryName), offersToTryAgain: true)
+        }
+        if let text = Problem.words(unreadable: open.unreadable, library: libraryName, mayName: mayName) {
+            return Notice(text: text, offersToTryAgain: true)
+        }
+        guard kept.hidesRestricted, open.photos?.hidesNotKnown == true else { return nil }
+        return Notice(
+            text: text("「\(libraryName)」裡有些照片的標籤還讀不到，所以先不顯示。關掉「隱藏私密照片」就看得到。"),
+            offersToTryAgain: true)
+    }
+
+    /// What takes long (BROWSE-24.1).
+    private var currentActivity: Activity? {
+        guard let open else { return nil }
+        if open.isSaveSlow { return Activity(text: text("正在儲存…")) }
+        guard open.isRefreshSlow else { return nil }
+        // The numbers count the hidden photos too.
+        guard !kept.hidesRestricted, let progress = open.progress, progress.total > 0 else {
+            return Activity(text: text("正在更新照片清單…"))
+        }
+        return Activity(
+            text: text("正在更新照片清單：\(progress.done)／\(progress.total)"), progress: progress)
+    }
+}

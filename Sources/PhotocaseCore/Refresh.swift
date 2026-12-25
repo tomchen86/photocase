@@ -53,10 +53,7 @@ extension Library {
             var update = UpToDateRecords(folders, logs.lines)
             let reported = update.withoutFile
             folders.withhold(update.changesOfAll())
-            let now = RecordsNow(
-                tags: folders.folders.mapValues(\.tags), reported: reported, restricted: rules.restrictedTags)
-            let mains = items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) }
-            records = list(of: mains, files: files, records: now, in: folders, after: last)
+            records = listWithoutReading(files, reported: reported, in: folders, after: last)
             throw LibraryError.concurrentChange(file: file)
         }
         let mains = try await read(items, files: &files, thumbnails: thumbnails, progress: progress)
@@ -72,9 +69,19 @@ extension Library {
             cloudDrive.removeOtherVersions(of: try metadataURL(PhotoListCache.list))
             let needed = list.thumbnails(ofMainFiles: true)
             thumbnails.clean(keeping: needed) { list.thumbnails(ofMainFiles: false) }
-            await thumbnails.removeOtherVersions(of: needed)
         }
         return RefreshReport(list: PhotoList(list), upToDate: upToDate)
+    }
+
+    /// A list with the records as `folders` have them, once these are up to date.
+    func listWithoutReading(
+        _ files: KnownFiles, reported: [RecordWithoutFile], in folders: PhotoFolders, after last: StoredPhotoList?
+    ) -> StoredPhotoList {
+        let items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
+        let mains = items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) }
+        let now = RecordsNow(
+            tags: folders.folders.mapValues(\.tags), reported: reported, restricted: rules.restrictedTags)
+        return list(of: mains, files: files, records: now, in: folders, after: last)
     }
 
     private func list(
@@ -208,6 +215,19 @@ extension Library {
         let file = folder.appendingPathComponent(PhotoListCache.thumbnails, isDirectory: true)
             .appendingPathComponent(Thumbnails.name(of: item.photo, stamp), isDirectory: false)
         return FileManager.default.fileExists(atPath: file.path) ? file : nil
+    }
+
+    /// What `thumbnail(of:)` gives for each of many items, with a single look into the folder of the thumbnails.
+    package func thumbnails(of items: [PhotoItem]) -> [PhotoPath: URL] {
+        let folder = folder.appendingPathComponent(PhotoListCache.thumbnails, isDirectory: true)
+        let names = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+        var files: [PhotoPath: URL] = [:]
+        for item in items {
+            guard let name = item.state.stamp.map({ Thumbnails.name(of: item.photo, $0) }), names.contains(name)
+            else { continue }
+            files[item.photo] = folder.appendingPathComponent(name, isDirectory: false)
+        }
+        return files
     }
 }
 

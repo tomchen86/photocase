@@ -1571,9 +1571,9 @@ WHEN the core reads a first record, the core SHALL read the file's XMP and nothi
 - **WHEN** a file carries only the `xmp:Rating` `-1` and a `dc:title` of three spaces
 - **THEN** the photo has no record, and its folder has no tag file
 
-### Requirement: RECORDS-31.1 A bare name read from a file becomes the full path of the one tag that has it
+### Requirement: RECORDS-31.2 A bare name read from a file becomes the full path of the one tag that has it
 
-WHEN a tag read for a first record is one name and exactly one tag of the tag list has that name (TAGS-5.1), the core SHALL record that tag's path as the tag list writes it, and SHALL record the name as it was read where no tag or more than one tag has it.
+WHEN a tag read for a first record is one name, the core SHALL record the path of the one tag of the tag list that has that name (TAGS-5.1), or of the first of several that are all restricted, as the tag list writes it, or, where no tag of the tag list has it, that of the last of the restricted tags that have it, of one that this update stops restricting only where no other has it, and SHALL otherwise record the name as it was read.
 
 #### Scenario: one tag has the name
 
@@ -1589,11 +1589,22 @@ WHEN a tag read for a first record is one name and exactly one tag of the tag li
 
 - **WHEN** the tag list has the tags `場景|海邊`, `主題|海邊`, and `場景|夜景`, and a file carries the `dc:subject`s `海邊` and `夜景`
 - **THEN** the first record's tags are `海邊` and `場景|夜景`
+- **AND** they are `場景|海邊` and `場景|夜景` where `場景` and `主題|海邊` are restricted, since the photo is private whichever it has
 
 #### Scenario: no tag has the name
 
 - **WHEN** the tag list has the category `海邊`, no tag of that name, and the tag `場景|山`, and a file carries the `dc:subject`s `海邊`, `夜景`, and `山`
 - **THEN** the first record's tags are `海邊`, `夜景`, and `場景|山`
+
+#### Scenario: a restricted tag that the tag list lacks
+
+- **WHEN** `分級|限制級` is restricted, the tag list has only the tag `場景|山`, or the library has no tag list, and a file carries the `dc:subject`s `限制級` and `夜景`
+- **THEN** the first record's tags are `分級|限制級` and `夜景`
+
+#### Scenario: a restricted tag that has two names
+
+- **WHEN** the category of the restricted tag `分級|限制級` was renamed to `Rating`, the library then lost its tag list, and a file carries the `dc:subject` `限制級`
+- **THEN** the first record's tag is `Rating|限制級`, which is restricted as the older name is
 
 #### Scenario: a tag outside every category
 
