@@ -13,7 +13,7 @@ struct WhichFile {
     /// or videos by their names.
     private var free: [Look: (files: Int, photos: Int)] = [:]
     /// The photos that a file in a folder whose tag file cannot be read fits (RECORDS-46.1).
-    private(set) var canBeUnknown: Set<Int> = []
+    private var canBeUnknown: Set<Int> = []
 
     /// What many files can have in common.
     private enum Look: Hashable {
@@ -64,7 +64,7 @@ struct WhichFile {
             photo = Array(repeating: nil, count: stated.files.count)
             free = alike.mapValues { ($0.files.count, $0.photos) }
             // Once for each photo, and not in each step: thousands of raw files can have one size.
-            if hasUnknown { canBeUnknown = Set(photos.indices.filter(isFitByUnknown)) }
+            if hasUnknown { canBeUnknown = Set(photos.indices.filter { isFit($0, onlyByUnknown: true) }) }
             // "Steps 1 to 5 are taken once with times that are equal, and then once with times that are the same."
             for seconds in [0, FileStamp.sameTime] {
                 take(find { step1($0, seconds) })
@@ -387,12 +387,14 @@ struct WhichFile {
         return (looks, places.compactMap { self.stated.fileAt[$0] }.filter { fits($0, photo, seconds) })
     }
 
-    /// Whether a file in a folder whose tag file cannot be read fits a photo.
-    private func isFitByUnknown(_ photo: Int) -> Bool {
+    /// Whether a file of the library fits a photo, and where `onlyByUnknown`, whether one does that is in a folder whose tag
+    /// file cannot be read.
+    func isFit(_ photo: Int, onlyByUnknown: Bool = false) -> Bool {
         let (looks, placed) = looks(of: photo, FileStamp.sameTime)
-        return placed.contains { files[$0].isUnknown }
-            || looks.contains { look in
-                alike[look].map { photos[photo].isNamedAsPhoto ? $0.unknown.photos : $0.unknown.files } ?? 0 > 0
+        return placed.contains { !onlyByUnknown || files[$0].isUnknown }
+            || looks.compactMap { alike[$0] }.contains { alike in
+                let count = onlyByUnknown ? alike.unknown : (alike.files.count, alike.photos)
+                return (photos[photo].isNamedAsPhoto ? count.photos : count.files) > 0
             }
     }
 

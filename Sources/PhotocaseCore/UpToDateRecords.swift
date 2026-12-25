@@ -60,17 +60,16 @@ struct UpToDateRecords {
     }
 
     /// The place for the record of each photo that is missing while the files of other photos are at the places of all its
-    /// records, where a file counts for it in step 5 or one in a folder whose tag file cannot be read fits it: "in the tag
-    /// file that has the first of these records, under the filename of that one with ` (2)` after it, or with the first
-    /// number from 2 on for which the folder has neither a file nor a record of that name".
+    /// records, and that a file of the library fits: "in the tag file that has the first of these records, under the
+    /// filename of that one with ` (2)` after it, or with the first number from 2 on for which the folder has neither a file
+    /// nor a record of that name".
     private func placesToKeep() -> [Int: PhotoPath] {
         let displaced = photos.indices.filter { photo in
             which.file[photo] == nil && !photos[photo].records.isEmpty
-                && photos[photo].records.allSatisfy { isTaken(stated.records[$0]) }
+                && photos[photo].records.allSatisfy { isTaken(stated.records[$0]) } && which.isFit(photo)
         }
-        let files = which.filesThatCount(for: displaced)
         var kept: [Int: PhotoPath] = [:]
-        for photo in displaced where files[photo] != nil || which.canBeUnknown.contains(photo) {
+        for photo in displaced {
             let first = stated.records[photos[photo].records[0]].place
             kept[photo] = (2...).lazy.map { PhotoPath(folder: first.folder, filename: "\(first.filename) (\($0))") }
                 .first {

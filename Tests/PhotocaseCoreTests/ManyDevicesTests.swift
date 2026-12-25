@@ -532,8 +532,7 @@ private struct LibraryOfDevices {
             // The log that gives the tag, or takes it along, can come after a tag file. In the end it is there.
             let isComing = truth[number].lines.contains { here.lines[$0.key] < $0.value }
             guard let places = after[number]?.keys else {
-                let canLose = canLoseTag(number, record(at: photo.place, on: device))
-                return isComing || canLose || !canBeTaken(number, on: device)
+                return isComing || canLoseTag(number, record(at: photo.place, on: device))
                     ? nil : "\(now): on \(device), no record has the tag of \(number)"
             }
             // What is in a folder that lists nothing for now, only the photo list knows.
@@ -548,23 +547,10 @@ private struct LibraryOfDevices {
         }
     }
 
-    /// Whether a file could take the record of a photo: one that looks like it, and has no record that somebody has changed,
-    /// or is in a folder whose tag file cannot be read. Where there is none, and another photo is at the place of the
-    /// record, it is not kept (RECORDS-48.1).
-    private func canBeTaken(_ number: Int, on device: Int) -> Bool {
-        listed(on: device).contains { file in
-            let own = record(at: file.place, on: device)
-            return file.place.isNamedAsPhoto && truth[number].stamps.contains { $0.isSame(as: file.stamp) }
-                && (devices[device].unreadable.contains(file.place.folder) || own?.record.changed == nil
-                    || own?.stamp?.isSame(as: file.stamp) != true)
-        }
-    }
-
     /// Whether a photo that has the record `own` can have lost its tag, by one of two limits of the core.
     private func canLoseTag(_ number: Int, _ own: StoredRecord?) -> Bool {
-        // Where a volume cuts times, a record of another program that states none can get the file first (step 5). And the
-        // time that a device then states for the photo can be that of another one of the same burst.
-        if devices.contains(where: \.cutsTimes), isAlikeAnother(number) || own?.record.changed == nil { return true }
+        // Where a volume cuts times, a record of another program that states none can get the file first (step 5).
+        if devices.contains(where: \.cutsTimes), own?.record.changed == nil { return true }
         // Two devices can give a photo its first record under two names. Once another program changes the photo, nothing says
         // that these are one (step 6), nor that the photo has a tag that was given only under the other name.
         let given = lines.joined().flatMap(\.records).filter {
