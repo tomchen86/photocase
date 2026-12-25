@@ -52,8 +52,8 @@ public final class AppModel {
     public internal(set) var filterPanel: FilterPanel?
     /// Whether a condition is set, so that the icon of the button for the row is marked.
     public internal(set) var isFiltered = false
-    /// What the conditions are, for the help text of that button.
-    var filterText: String?
+    /// What the conditions are, in words, which that button tells too.
+    public internal(set) var filterText: String?
 
     /// The photo that is open, or nil while the grid is there.
     public internal(set) var viewer: Viewer?

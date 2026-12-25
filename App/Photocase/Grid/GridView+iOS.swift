@@ -9,11 +9,14 @@
     struct PhotoGrid: UIViewRepresentable {
         let model: AppModel
         let index: Int
+        /// What covers it.
+        let bars: EdgeInsets
         @Environment(\.dynamicTypeSize) private var typeSize
 
         func makeCoordinator() -> GridController { GridController(model: model) }
         func makeUIView(context: Context) -> GridView { context.coordinator.view }
         func updateUIView(_ view: GridView, context: Context) {
+            view.stayClear(of: bars)
             context.coordinator.update(index, typeSize)
             view.showRefresh(model.isRefreshing)
         }
@@ -31,6 +34,7 @@
             backgroundColor = .clear
             alwaysBounceVertical = true
             contentInsetAdjustmentBehavior = .always
+            topEdgeEffect.style = .soft
             register(PhotoCell.self, forCellWithReuseIdentifier: "photo")
             register(HostingCell.self, forCellWithReuseIdentifier: "place")
             register(
@@ -64,6 +68,16 @@
             indexPathsForVisibleItems.compactMap { place in
                 (cellForItem(at: place) as? PhotoCell).map { (place, $0.face) }
             }
+        }
+
+        /// The system tells its scroll views only of its own bars, or of none.
+        func stayClear(of bars: EdgeInsets) {
+            let more = UIEdgeInsets(
+                top: bars.top - safeAreaInsets.top, left: 0, bottom: bars.bottom - safeAreaInsets.bottom, right: 0)
+            guard more != contentInset else { return }
+            let isAtTop = contentOffset.y <= 1 - adjustedContentInset.top
+            contentInset = more
+            if isAtTop { contentOffset.y = -adjustedContentInset.top }
         }
 
         func layOutNow() {

@@ -9,6 +9,8 @@
     struct PhotoGrid: NSViewRepresentable {
         let model: AppModel
         let index: Int
+        /// What covers it. The system tells its scroll view only of the bar of the window.
+        let bars: EdgeInsets
         @Environment(\.dynamicTypeSize) private var typeSize
 
         func makeCoordinator() -> GridController { GridController(model: model) }
@@ -21,7 +23,11 @@
             return scroller
         }
 
-        func updateNSView(_ scroller: NSScrollView, context: Context) { context.coordinator.update(index, typeSize) }
+        func updateNSView(_ scroller: NSScrollView, context: Context) {
+            let more = bars.top - (scroller.safeAreaInsets.top - scroller.additionalSafeAreaInsets.top)
+            if scroller.additionalSafeAreaInsets.top != more { scroller.additionalSafeAreaInsets.top = more }
+            context.coordinator.update(index, typeSize)
+        }
     }
 
     final class GridScroller: NSScrollView {

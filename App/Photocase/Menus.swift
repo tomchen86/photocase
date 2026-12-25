@@ -228,6 +228,7 @@ struct MenuBar: Commands {
             CommandButton(model: model, command: .addLibrary, hasKey: true) { picker.open(to: .add) }
             LibrariesInMenuBar(model: model)
         }
+        CommandGroup(after: .textEditing) { item(.search) }
         SidebarCommands()
         CommandGroup(after: .sidebar) {
             Divider()
@@ -237,6 +238,7 @@ struct MenuBar: Commands {
             item(.includeSubfolders)
             item(.square)
             item(.hideRestricted)
+            item(.filter)
             Divider()
             item(.larger)
             item(.smaller)

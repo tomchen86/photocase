@@ -110,7 +110,7 @@ public struct Grid: Equatable, Sendable {
     /// What stands above the photos. Nil where there is nothing inside, or no photo.
     public var photosTitle: String?
     public var sections: [GridSection]
-    /// What stands there when the place has no photo.
+    /// What stands there when the place has no photo. The first of several lines is the title of the others.
     public var emptyText: String?
 
     public init(

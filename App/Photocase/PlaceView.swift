@@ -7,6 +7,8 @@ struct PlaceView: View {
     let picker: FolderPicker
     let index: Int
     @State private var width = 0.0
+    /// What the bars cover of the grid, with the row of capsules among them.
+    @State private var bars = EdgeInsets()
     /// What it showed last. It stays while the place that a person has just left slides away.
     @State private var last: (place: Place, title: String)?
     #if os(iOS)
@@ -63,7 +65,10 @@ struct PlaceView: View {
                         CommandButton(model: model, command: .back, symbol: "chevron.backward")
                     }
                 #endif
-                ToolbarItem(placement: .primaryAction) { SortMenu(model: model) }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    SortMenu(model: model)
+                    FilterButton(model: model)
+                }
             }
     }
 
@@ -90,20 +95,37 @@ struct PlaceView: View {
             if place == .allTags {
                 AllTags(model: model)
             } else {
-                PhotoGrid(model: model, index: index)
+                PhotoGrid(model: model, index: index, bars: bars)
                     .ignoresSafeArea(edges: .vertical)
-                    .overlay {
-                        if let grid, grid.inside.isEmpty, let text = grid.emptyText {
-                            ContentUnavailableView {
-                                Label("沒有照片", systemImage: "photo")
-                            } description: {
-                                Text(verbatim: text)
-                            }
-                            .allowsHitTesting(false)
-                        }
+                    .onGeometryChange(for: EdgeInsets.self) {
+                        $0.safeAreaInsets
+                    } action: {
+                        bars = $0
                     }
+                    .overlay {
+                        if let grid, grid.inside.isEmpty, let text = grid.emptyText { nothing(text) }
+                    }
+                    .safeAreaBar(edge: .top, spacing: 0) {
+                        if let bar = model.filterBar { FilterRow(model: model, bar: bar) }
+                    }
+                    .searchField(model)
             }
         }
+    }
+
+    /// - Parameter text: `Grid.emptyText`, where the first of several lines says what is there.
+    private func nothing(_ text: String) -> some View {
+        let lines = text.split(separator: "\n", maxSplits: 1)
+        return ContentUnavailableView {
+            Label {
+                if lines.count > 1 { Text(verbatim: String(lines[0])) } else { Text("沒有照片") }
+            } icon: {
+                Image(systemName: lines.count > 1 ? "magnifyingglass" : "photo")
+            }
+        } description: {
+            Text(verbatim: String(lines.last ?? ""))
+        }
+        .allowsHitTesting(false)
     }
 
     private func unavailable(_ text: String) -> some View {
