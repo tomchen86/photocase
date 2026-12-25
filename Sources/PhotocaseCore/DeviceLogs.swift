@@ -45,18 +45,35 @@ struct DeviceLogs {
         lines.compactMap(\.restrictedTags).sorted { $0.changed < $1.changed }
     }
 
-    /// The tags that the last of the changes that name them restricted, in the order of those changes, and those that
-    /// it stopped restricting.
-    var restrictedTags: (restricted: [TagPath], ended: [TagPath]) {
+    /// The tags that the last of the changes that name them restricted, in the order of those changes, and, by the keys of
+    /// those that it stopped restricting, the time that it gave.
+    var restrictedTags: (restricted: [TagPath], ended: [[String]: Date]) {
         var seen = Set<[String]>()
         var restricted: [TagPath] = []
-        var ended: [TagPath] = []
+        var ended: [[String]: Date] = [:]
         for change in restrictions.reversed() {
             for tag in change.added.reversed() where seen.insert(tag.key).inserted { restricted.append(tag) }
-            for tag in change.removed where seen.insert(tag.key).inserted { ended.append(tag) }
+            for tag in change.removed where seen.insert(tag.key).inserted { ended[tag.key] = change.changed }
         }
         return (restricted.reversed(), ended)
     }
+
+    /// The time of the last change that names each tag, by the tag's key: one to the restricted tags, or one that put it in
+    /// the place of another tag, or another in its place.
+    var lastChanges: [[String]: Date] {
+        var times: [[String]: Date] = [:]
+        func add(_ tags: [TagPath], _ time: Date) {
+            for tag in tags { times[tag.key] = max(times[tag.key] ?? time, time) }
+        }
+        for line in lines {
+            if let change = line.restrictedTags { add(change.added + change.removed, change.changed) }
+            for change in line.tagChanges { add([change.from, change.to], line.time) }
+        }
+        return times
+    }
+
+    /// With a line that this device has just written.
+    mutating func append(_ line: LoggedChange) { lines.append(line) }
 
     init(in library: Library) throws {
         for (id, path, file) in try Self.files(in: library) {

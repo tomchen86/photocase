@@ -12,6 +12,9 @@ struct RecordChange {
 struct RecordChanges {
     private(set) var at: [PhotoPath: RecordChange] = [:]
 
+    /// The tags of the records that places get.
+    var tags: [TagPath] { at.values.flatMap { $0.record?.record.values.tags ?? [] }.distinct }
+
     /// A place that loses the record of one photo can get that of another.
     mutating func add(_ changes: some Sequence<RecordChange>) {
         for change in changes where change.record != nil || at[change.place] == nil { at[change.place] = change }

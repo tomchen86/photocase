@@ -125,7 +125,7 @@ public struct LoggedRestrictedTags: Equatable, Sendable {
     /// The time the change gave the restricted tags.
     public var changed: Date
     /// The tags that the change restricts, also those that were restricted before, and the other names that stay of a
-    /// tag in `removed` (LIBRARY-22.2).
+    /// tag in `removed` (LIBRARY-22.3).
     public var added: [TagPath]
     /// The tags that stopped being restricted.
     public var removed: [TagPath]
@@ -267,6 +267,14 @@ public struct UpToDateReport: Equatable, Sendable {
         self.tagListCollisions = tagListCollisions
         self.notMoved = notMoved
     }
+
+    /// Takes the tags of the records that wait from the tag files that a photo list is made of, by folder.
+    mutating func takeTags(from files: [String: TagFile]) {
+        for index in notMoved.indices {
+            let place = notMoved[index].record
+            notMoved[index].tags = files[place.folder]?[place.filename]?.record.values.tags
+        }
+    }
 }
 
 /// A record whose file is missing, with the files that could take it.
@@ -274,6 +282,9 @@ public struct RecordWithoutFile: Equatable, Sendable {
     /// Where the record is: its folder and the filename it states.
     public var record: PhotoPath
     public var couldTake: [PhotoPath]
+    /// The tags that the record has for the photo list that comes with this report. Nil without a list, and where the tag
+    /// file could not be read or no longer has the record.
+    package var tags: [TagPath]?
 
     public init(record: PhotoPath, couldTake: [PhotoPath]) {
         self.record = record
