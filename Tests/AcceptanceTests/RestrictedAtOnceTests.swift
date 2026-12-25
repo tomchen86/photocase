@@ -190,6 +190,23 @@ import Testing
         try folder.expectRestricted(["私人"], in: library)
     }
 
+    /// The iPhone gives the photo its first tag, or gives it to the raw beside the photo. Neither file has a record.
+    @Test(arguments: [false, true])
+    func PHOTOLIST_6_4_hasTheFirstTagThatALogGivesDuringTheRefresh(toTheRaw: Bool) async throws {
+        let raw: PhotoPath = "旅行/a.CR2"
+        try folder.photo(raw.path, bytes: 900)
+        var library = try folder.library()
+        let file = toTheRaw ? raw : photo
+        let size = try #require(folder.data(file.path)).count
+        let line = logLine(
+            id: "p1", time: at("10:00"), [logged(file, size: size, changed: at("10:00"), after: ["tags": ["私人"]])],
+            restrictedTags: loggedRestricted(changed: at("10:00"), added: ["私人"]))
+
+        try await expectHidden(tags: toTheRaw ? [] : ["私人"], others: toTheRaw ? ["私人"] : [], in: &library) {
+            try $0.writeLog(iPhone, [line])
+        }
+    }
+
     /// The tag file from before the tag comes back. The MacBook's log has the tag, or else the iPhone gave it, whose log is
     /// not there, and the drive keeps the tag file that has it as another version.
     @Test(arguments: [false, true])
@@ -211,10 +228,11 @@ import Testing
         }
     }
 
-    /// Refreshes the library, and `comes` runs once the photo was read. The list has the photo with these tags, one of which
-    /// the library restricts, and the next refresh has it so too.
+    /// Refreshes the library, and `comes` runs once the photo was read. The list has the photo with these tags, and with
+    /// those of the item's other files, one of which the library restricts, and the next refresh has it so too.
     private func expectHidden(
-        tags: [TagPath], rating: Int = 0, in library: inout Library, _ comes: @escaping (TestFolder) throws -> Void
+        tags: [TagPath], rating: Int = 0, others: [TagPath] = [], in library: inout Library,
+        _ comes: @escaping (TestFolder) throws -> Void
     ) async throws {
         nonisolated(unsafe) let (folder, comes) = (folder, comes)
         var list = try await library.refresh { step in
@@ -224,7 +242,8 @@ import Testing
         for isNext in [false, true] {
             if isNext { list = try await library.refresh().list }
             let item = try #require(list[photo.path])
-            #expect(item.record == .values(RecordValues(tags: tags, rating: rating)))
+            #expect(item.record == (tags.isEmpty ? .none : .values(RecordValues(tags: tags, rating: rating))))
+            #expect(item.otherTags == others)
             #expect(!PhotoFilter(hiddenTags: library.rules.restrictedTags).matches(item))
         }
     }

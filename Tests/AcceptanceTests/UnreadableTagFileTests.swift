@@ -26,15 +26,19 @@ import Testing
 
     var tagFile: String { folder.tagFile(in: "秘密") }
 
-    /// What there is of `龍/a.png` when the tag file goes: no record, or one of its own.
-    @Test(arguments: [false, true])
-    func RECORDS_46_1_givesNothingToAPhotoThatIsLikeOneThere(hasARecord: Bool) throws {
+    /// What there is of `龍/a.png` when the tag file goes: no record, or one of its own. The library can have been copied to a
+    /// volume that cuts times, so that those of the photos are two seconds from what the records state.
+    @Test(arguments: [false, true], [0, 2])
+    func RECORDS_46_1_givesNothingToAPhotoThatIsLikeOneThere(hasARecord: Bool, secondsLater: Double) throws {
         let (there, other): (PhotoPath, PhotoPath) = ("秘密/b.png", "龍/a.png")
         try photo(there)
         var library = try folder.library()
         try library.set(there, at: at("08:30")) { $0.tags = [hidden] }
         try photo(other)
         if hasARecord { try library.set(other, at: at("08:40")) { $0.rating = 3 } }
+        for place in [there, other] {
+            try folder.photo(place.path, bytes: 1200, modified: at("07:00").addingTimeInterval(secondsLater))
+        }
         let expected = hasARecord ? RecordValues(rating: 3) : nil
 
         let records = try breakTheTagFile()
@@ -93,6 +97,24 @@ import Testing
         try library.bringUpToDate()
         let expected = [there.path: RecordValues(tags: [hidden]), "京都/d.png": RecordValues(rating: 3)]
         #expect(try folder.allValues() == expected)
+    }
+
+    /// The iPhone's log has come, and its tag file has not. The photo is where the log says, and not only like the one there.
+    @Test func RECORDS_46_1_givesAPhotoWhatOnlyALogHasOfIt() throws {
+        let (photo, other): (PhotoPath, PhotoPath) = ("旅行/a.png", "秘密/b.png")
+        for place in [photo, other] { try self.photo(place) }
+        var library = try folder.library()
+        let given = logged(
+            photo, size: 1200, modified: at("07:00"), changed: at("08:30"), after: ["tags": [hidden.text]])
+        try folder.writeLog(iPhone, [logLine(id: "p1", time: at("08:30"), [given])])
+
+        let records = try breakTheTagFile()
+        try library.bringUpToDate()
+        #expect(try library.values(of: photo) == RecordValues(tags: [hidden]))
+
+        try folder.write(records, to: tagFile)
+        try library.bringUpToDate()
+        #expect(try folder.allValues() == [photo.path: RecordValues(tags: [hidden])])
     }
 
     /// Another program changed the photo, so its copies look more like it than its own file does. That file is at the place

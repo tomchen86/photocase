@@ -27,7 +27,7 @@ The core finds out for all photos together which file each of them is, in the st
 7. The file at the place of a record of the photo that is not out of date, whatever its size and time are now: another program can change a photo.
 8. In the same way, the file where the last move about the photo ends, or else one at the place of any other record of the photo.
 
-A photo that has no file then is missing. A file in a folder whose tag file cannot be read becomes no photo's in any of this. But it can be the photo that it fits: for such a photo, steps 3 to 5 find no file, and step 6 finds another name only by a move.
+A photo that has no file then is missing. A file in a folder whose tag file cannot be read becomes no photo's in any of this. But it can be each photo that it fits. For such a photo, step 4 looks only at the last place that the logs name for it, steps 3 and 5 find no file, though what counts in step 5 is still reported (RECORDS-25.4), and step 6 finds another name only by a move.
 
 Bringing a library up to date is one step that the app and the tool ask for. In it the core joins the versions a cloud drive kept of a file, gives each photo the newest record that the library holds for it, where the photo is, and reads first records, in this order. It gives no record a time of its own, so two devices that bring the same files up to date get the same result. The rules for the library's own files in that step are in `docs/specs/library/spec.md`.
 
@@ -1840,7 +1840,7 @@ WHEN a library is brought up to date, and what this would change in the tag file
 
 ### Requirement: RECORDS-46.1 A photo that can be in a folder whose tag file cannot be read
 
-WHEN a library is brought up to date, and a file in a folder whose tag file cannot be read (RECORDS-5.1) fits a photo (Purpose), the core SHALL give what the library holds for this photo to no file elsewhere that only looks like it, but only to one that is at the place of a record of the photo or where the last move about it ends (steps 1, 2, 7, and 8), and SHALL leave a record of the photo that has no file then where it is (RECORDS-25.4).
+WHEN a library is brought up to date, and a file in a folder whose tag file cannot be read (RECORDS-5.1) fits a photo (Purpose), the core SHALL give what the library holds for this photo to no file elsewhere that only looks like it, but only to one that is at the place of a record of the photo, where the last move about it ends, or at the last place that the logs name for it (steps 1, 2, 4, 7, and 8), and SHALL leave a record of the photo that has no file then where it is (RECORDS-25.4).
 
 #### Scenario: a photo that is like one in that folder
 
@@ -1848,6 +1848,7 @@ WHEN a library is brought up to date, and a file in a folder whose tag file cann
 - **THEN** `龍/a.png` has no record, and the core reports `秘密/_photocase.json` alone
 - **AND** once `秘密/_photocase.json` holds again what it did, and the library is brought up to date, `秘密/b.png` has the tag, and `龍/a.png` has no record
 - **AND** where `龍/a.png` has a record of its own, with the rating 3, it has this rating and no tag, both times
+- **AND** it is the same where both photos then have a modification time that is two seconds later, as on a volume that cuts it
 
 #### Scenario: a photo at the path from which a run moved the other
 
@@ -1864,3 +1865,9 @@ WHEN a library is brought up to date, and a file in a folder whose tag file cann
 
 - **WHEN** `旅行/a.png`, which has the tag `分級|限制級`, is copied to `龍/a.png` and to `秘密/b.png` in Finder, another program then changes `旅行/a.png`, `秘密/_photocase.json` holds `not json`, and the library is brought up to date
 - **THEN** `龍/a.png` has no record, and when `旅行/a.png` then gets the rating 4, it has the tag and the rating
+
+#### Scenario: a photo of which only a log knows
+
+- **WHEN** `旅行/a.png` and `秘密/b.png` have the same size and modification time and no record, the `iPhone`'s log comes, which gave `旅行/a.png` the tag `分級|限制級`, but not yet its tag file, `秘密/_photocase.json` holds `not json`, and the library is brought up to date
+- **THEN** `旅行/a.png` has the tag
+- **AND** once `秘密/_photocase.json` holds again what it did, and the library is brought up to date, `旅行/a.png` still has the tag, and `秘密/b.png` has no record
