@@ -47,6 +47,18 @@ import Testing
         #expect(file?.origin?.isGone == true)
     }
 
+    /// The list keeps the photo of a folder that lists nothing, so its thumbnail is not to be moved.
+    @Test func leavesAFolderThatListsNothingItsThumbnail() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let last = list(["甲"], files: ["a.jpg"], main: "a.jpg", known: FileKnowledge())
+        let thumbnails = try noThumbnails()
+        for isUnlisted in [false, true] {
+            let files = KnownFiles(["乙": ["a.jpg": stamp]], last: last, thumbnails: thumbnails) { _ in isUnlisted }
+            #expect(files["乙/a.jpg"]?.origin?.photo == "甲/a.jpg")
+            #expect(files["乙/a.jpg"]?.origin?.isShared == isUnlisted)
+        }
+    }
+
     @Test func guessesNothingFromTwoFilesWithOtherThumbnails() throws {
         #expect(try found(in: SystemCloudDrive(), thumbnails: [Data([1]), Data([2])])?.known == FileKnowledge())
         #expect(try found(in: SystemCloudDrive(), thumbnails: [Data([1])])?.known == FileKnowledge())
