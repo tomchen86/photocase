@@ -478,6 +478,19 @@ import Testing
         #expect(unknown(list(["甲/a.cr2": new], records, after: first)).isEmpty)
     }
 
+    /// Another photo has its path when the drive brings it to its new folder, before its record or with it.
+    @Test(arguments: ["分級|限制級", "地點|京都"] as [TagPath]) func findsAPhotoThatComesAfterAnotherOneAtItsPath(tag: TagPath) {
+        let first = list(["甲/a.jpg": old], ["甲/a.jpg": record([tag])])
+        let another = list(["甲/a.jpg": new], [:], after: first)
+        #expect(unknown(another) == ["甲/a.jpg"])
+        let files: [PhotoPath: FileStamp] = ["甲/a.jpg": new, "乙/b.jpg": old]
+        let without = list(files, [:], after: another)
+        #expect(unknown(without) == ["乙/b.jpg", "甲/a.jpg"])
+        for last in [another, without] {
+            #expect(unknown(list(files, ["乙/b.jpg": record([tag])], after: last)).isEmpty)
+        }
+    }
+
     /// It is still beside the photo, from which a person took the tag. Another file is like the photo was.
     @Test func showsAPhotoWithWhatIsBesideIt() {
         let first = list(["甲/a.jpg": old, "甲/a.cr2": new], ["甲/a.jpg": record([secret])])

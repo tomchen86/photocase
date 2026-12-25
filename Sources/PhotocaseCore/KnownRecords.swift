@@ -46,8 +46,8 @@ struct KnownRecords {
         var records: [Known] = []
         /// The files that could be their photos.
         var photos: [PhotoPath]
-        /// What the photos were like at each place that they left since. The drive can bring one of them later, or its record
-        /// to another file than the first that was like it.
+        /// What the photos were like at each place that they left since, or where another file can be now. The drive can bring
+        /// one of them later, or its record to another file than the first that was like it.
         var gone: Set<FileStamp> = []
         /// The other items that have or had one of these files, by the main file, each with the time of the last change that
         /// the record of the main file stated when the records were lost.
@@ -75,7 +75,7 @@ struct KnownRecords {
         /// among the others only where it is at the path of a known record, or where the list had no file of this photo:
         /// that of the known record could have been it.
         var stating: [PhotoPath: [Found]] = [:]
-        /// What the photos were like at each place that they left.
+        /// What the photos were like at each place that they left, or where another file can be now.
         var gone: Set<FileStamp>
     }
 
@@ -441,7 +441,7 @@ struct KnownRecords {
         }
         let direct = here.union(back.map(\.place)).union(stamps.flatMap { files(like: $0, in: appeared) })
         let edited = gone.flatMap { files(like: $0, in: others) }.flatMap(photos(beside:))
-        var result = Candidates(files: direct.union(edited), gone: gone)
+        var result = Candidates(files: direct.union(edited), gone: stamps)
         let own = Set(group.records.map(\.stamp))
         for file in result.files.subtracting(here).inOrder(of: \.path) + here.inOrder(of: \.path) {
             guard let record = now[file] else {
