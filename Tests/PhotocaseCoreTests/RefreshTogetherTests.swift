@@ -238,6 +238,22 @@ import Testing
         #expect(library.rules.restrictedTags == [Self.old, "分級|R18"])
     }
 
+    /// Settings that restrict the old name of the tag come once the photo was read. No log says so, only that it was renamed.
+    @Test func knowsTheOtherNameOfATagThatOnlyTheSettingsRestrictedMeanwhile() async throws {
+        var app = try library(restricting: [])
+        var tagList = app.tagList
+        _ = try tagList.rename(Self.old, to: "R18")
+        try app.save(tagList)
+        let (tags, library) = try await refreshed { [root] in
+            var other = try Library.open(root)
+            var rules = other.rules
+            rules.restrictedTags = [Self.old]
+            try other.save(rules)
+        }
+        #expect(tags == ["分級|R18"])
+        #expect(library.rules.restrictedTags == [Self.old, "分級|R18"])
+    }
+
     enum Arrival: CaseIterable { case before, withTheLog, later }
 
     /// Two other devices renamed the tag, one after the other, the second with a clock that is behind. A person took
