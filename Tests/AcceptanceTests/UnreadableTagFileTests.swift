@@ -118,13 +118,20 @@ import Testing
     }
 
     /// Another program changed the photo, so its copies look more like it than its own file does. That file is at the place
-    /// of its record all the same.
-    @Test func RECORDS_46_1_leavesAPhotoItsRecordWhereItIs() throws {
+    /// of its record all the same, also where one of them is at the only place that the log names for the photo.
+    @Test(arguments: [false, true])
+    func RECORDS_46_1_leavesAPhotoItsRecordWhereItIs(cameFromThere: Bool) throws {
         let (photo, other): (PhotoPath, PhotoPath) = ("旅行/a.png", "龍/a.png")
-        try self.photo(photo)
+        let first = cameFromThere ? other : photo
+        try self.photo(first)
         var library = try folder.library()
-        try library.set(photo, at: at("08:30")) { $0.tags = [hidden] }
+        try library.set(first, at: at("08:30")) { $0.tags = [hidden] }
+        if cameFromThere {
+            try folder.move(other.path, to: photo.path)
+            try library.bringUpToDate()
+        }
         for copy in ["秘密/b.png", other] { try self.photo(copy) }
+        if cameFromThere { try library.bringUpToDate() }
         try folder.photo(photo.path, bytes: 1300, modified: at("09:00"))
 
         let records = try breakTheTagFile()
