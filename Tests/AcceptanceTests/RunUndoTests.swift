@@ -419,4 +419,25 @@ import Testing
         #expect(folder.state == state)
         #expect(try folder.allRecords() == records)
     }
+
+    @Test func ORGANIZE_13_1_undoesTheRestOnceAFileIsNoLongerLocked() async throws {
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+        try folder.photo("IMG_0002.jpg", bytes: 800)
+        let (folder, before) = (folder, folder.photoFiles)
+        let run = try #require(
+            try await folder.organize([
+                ["path": "IMG_0001.jpg", "folder": "旅行", "rating": 5],
+                ["path": "IMG_0002.jpg", "folder": "旅行", "rating": 5],
+            ]).run)
+        try folder.setLocked("旅行/IMG_0001.jpg", true)
+        defer { try? folder.setLocked("旅行/IMG_0001.jpg", false) }
+        #expect(try folder.undo(run.id).left == ["旅行/IMG_0001.jpg"])
+        try folder.setLocked("旅行/IMG_0001.jpg", false)
+
+        let second = try folder.undo(run.id, at: at("12:00"))
+
+        #expect(second.left == [])
+        #expect(folder.photoFiles == before)
+        #expect(try folder.allValues() == [:])
+    }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import PhotocaseCore
+import Synchronization
 import Testing
 
 /// The command-line tool: its arguments, what it prints, and how it ends. The rules are the core's, and are tested
@@ -431,6 +432,41 @@ import Testing
         #expect(undo.status == 1)
         #expect(undo.text.contains("旅行/a.jpg") && isChinese(undo.text))
         #expect(Set(folder.photoFiles.keys) == ["旅行/a.jpg", "b.jpg"])
+    }
+
+    /// The library goes away once the photo is in its new folder. The tool cannot write the tag file there before that, since
+    /// the test holds it.
+    @Test(arguments: [false, true]) func ORGANIZE_29_1_saysHowToGoOnWhereItBrokeOff(isUndo: Bool) async throws {
+        try folder.photo("匯入/a.jpg", bytes: 1200)
+        let plan = try tool.plan([["path": "匯入/a.jpg", "folder": "旅行", "rating": 5]])
+        let run = isUndo ? try tool.run(["apply", plan], in: folder).identifier : nil
+        let (tool, folder, command) = (tool, folder, isUndo ? ["undo", run ?? ""] : ["apply", plan])
+        let (target, away) = (isUndo ? "匯入" : "旅行", folder.url.appendingPathExtension("away"))
+        let ended = Mutex<Result<Tool.Result, any Error>?>(nil)
+
+        NSFileCoordinator().coordinate(
+            writingItemAt: folder.url.appendingPathComponent(target + "/_photocase.json"), options: .forMerging,
+            error: nil
+        ) { _ in
+            Thread.detachNewThread {
+                let result = Result { try tool.run(command, in: folder) }
+                ended.withLock { $0 = result }
+            }
+            let photo = folder.url.appendingPathComponent(target + "/a.jpg").path
+            while !FileManager.default.fileExists(atPath: photo), ended.withLock({ $0 == nil }) { usleep(2000) }
+            #expect(throws: Never.self) { try FileManager.default.moveItem(at: folder.url, to: away) }
+        }
+        while ended.withLock({ $0 == nil }) { try await Task.sleep(for: .milliseconds(5)) }
+        try FileManager.default.moveItem(at: away, to: folder.url)
+
+        let end = ended.withLock { $0 }
+        let result = try #require(end).get()
+        let identifier = try #require(run ?? result.identifier)
+        #expect(result.status == 1 && isChinese(result.errors))
+        #expect(result.errors.contains("undo \(identifier)"))
+        #expect(try tool.run(["undo", identifier], in: folder).status == 0)
+        #expect(Set(folder.photoFiles.keys) == ["匯入/a.jpg"])
+        #expect(try folder.library().values(of: "匯入/a.jpg")?.rating ?? 0 == 0)
     }
 
     @Test func ORGANIZE_29_1_endsWithTwoWhereItRefusesAPlan() throws {

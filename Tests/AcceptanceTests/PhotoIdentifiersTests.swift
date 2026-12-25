@@ -1220,4 +1220,51 @@ import Testing
         #expect(Set(folder.photoFiles.keys) == ["匯入/IMG_0001.jpg", "封面.png", "IMG_0002.jpg"])
         try expect(left)
     }
+
+    /// Somebody undoes an earlier run when this one is about to log its moves. That takes the photo away, and brings one that is
+    /// like it to where this run was to move the photo.
+    @Test func RECORDS_42_1_takesBackTheMoveOfAPhotoThatIsGone() async throws {
+        for (photo, title) in [("京都/a.jpg", "甲"), ("旅行/a.jpg", "乙")] {
+            try folder.photo(photo, bytes: 900)
+            try folder.library().set(PhotoPath(photo), at: at("08:00")) { $0.title = title }
+        }
+        let first = try await folder.organize(
+            [["path": "京都/a.jpg", "folder": "匯入"], ["path": "旅行/a.jpg", "folder": "存檔"]], at: at("09:00"))
+        let (folder, id) = (folder, try #require(first.run).id)
+        let undo = Meanwhile(before: { $0 == .log }) {
+            let undone = try folder.undo(id, at: at("10:00"))
+            #expect(undone.left == [])
+        }
+
+        let report = try await folder.organize(
+            [["path": "匯入/a.jpg", "folder": "旅行"]], at: at("10:01"), onStep: { undo.add($0) })
+
+        #expect(undo.happened && report.left.map(\.photo) == ["匯入/a.jpg"])
+        let last = try folder.logLines(macBook).last
+        let back = moves(last)
+        #expect(last?["undoes"] as? String == report.run?.id && back.count == 1)
+        #expect(back.first?["folder"] as? String == "旅行" && back.first?["toFolder"] as? String == "匯入")
+        try expect(["京都/a.jpg": RecordValues(title: "甲"), "旅行/a.jpg": RecordValues(title: "乙")])
+    }
+
+    /// The drive has brought the photo to the `iPhone`, but not the log of the run that moved it there.
+    @Test(arguments: [true, false], [0.0, 1.0])
+    func RECORDS_42_1_keepsWhatAnotherDeviceSaidMeanwhile(hasTagFile: Bool, seconds: Double) async throws {
+        try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行"]], at: at("09:00"))
+        let phone = try TestFolder()
+        try phone.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: shot.addingTimeInterval(seconds))
+        try phone.library(as: iPhone).set("旅行/IMG_0001.jpg", at: at("09:55")) { $0.title = "夜景" }
+        try folder.setLocked("旅行/IMG_0001.jpg", true)
+        let folder = folder
+        defer { try? folder.setLocked("旅行/IMG_0001.jpg", false) }
+        let drive = Meanwhile(before: { $0.moves("旅行/IMG_0001.jpg") }) {
+            try folder.take(iPhone, from: phone, tagFilesIn: hasTagFile ? ["旅行"] : [])
+        }
+
+        let report = try await folder.organize(
+            [["path": "旅行/IMG_0001.jpg", "folder": "京都", "rating": 5]], onStep: { drive.add($0) })
+
+        #expect(drive.happened && report.left.map(\.photo) == ["旅行/IMG_0001.jpg"])
+        try expect(["旅行/IMG_0001.jpg": RecordValues(title: "夜景")])
+    }
 }

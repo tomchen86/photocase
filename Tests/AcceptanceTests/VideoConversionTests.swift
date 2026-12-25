@@ -157,6 +157,23 @@ import Testing
         #expect(try folder.allValues() == ["a.mkv": RecordValues(rating: 4)])
     }
 
+    /// Somebody marks the original as private while it is converted, or its tag file is gone for the moment.
+    @Test(arguments: [true, false])
+    func ORGANIZE_24_1_givesTheCopyWhatTheOriginalHasThen(isPrivate: Bool) async throws {
+        try folder.fixture("clip.mkv", to: "旅行/a.mkv")
+        try folder.write(#"{"records": [{"filename": "a.mkv", "rating": 3}]}"#, to: "旅行/_photocase.json")
+        let folder = folder
+        let converter = TestConverter(["a.mkv": codecs["4.mkv"]].compactMapValues(\.self)) {
+            guard isPrivate else { return try folder.remove("旅行/_photocase.json") }
+            try folder.library(as: iPhone).set("旅行/a.mkv", at: at("09:00")) { $0.tags = ["分級|限制級"] }
+        }
+
+        try await convert("旅行/a.mkv", with: converter)
+
+        let tags: [TagPath] = isPrivate ? ["分級|限制級"] : []
+        #expect(try folder.library().values(of: "旅行/a.mp4") == RecordValues(tags: tags, rating: 3))
+    }
+
     /// How a video is coded says nothing about what it shows.
     @Test func ORGANIZE_19_1_treatsARestrictedVideoLikeAnyOther() async throws {
         try folder.setTags(["分級|限制級"])
@@ -198,6 +215,41 @@ import Testing
         #expect(converter.calls.count == 1)
         #expect(Set(folder.photoFiles.keys) == ["a.mkv", "a.mp4"])
         #expect(folder.data("a.mp4")?.count == 55)
+    }
+
+    /// Somebody can have hidden the original where it is now, and a copy at its old place would show.
+    @Test(arguments: [false, true]) func ORGANIZE_25_1_addsNoCopyOfAVideoThatIsGone(isReplaced: Bool) async throws {
+        try folder.fixture("clip.mkv", to: "a.mkv")
+        let folder = folder
+        let codecs = VideoCodecs(picture: "h264", pixelFormat: "yuv420p", sound: nil)
+        let converter = TestConverter(["a.mkv": codecs]) {
+            try folder.move("a.mkv", to: "旅行/a.mkv")
+            if isReplaced { try folder.photo("a.mkv", bytes: 55) }
+        }
+
+        await #expect(throws: ConversionError.changed("a.mkv")) { try await convert("a.mkv", with: converter) }
+
+        #expect(Set(folder.photoFiles.keys) == Set(["旅行/a.mkv"] + (isReplaced ? ["a.mkv"] : [])))
+    }
+
+    /// Where the new file got this name, the video would come beside the record of the new one, and show.
+    @Test(arguments: ["a.mp4", "A.MP4"], [false, true])
+    func ORGANIZE_25_1_keepsTheRecordOfAVideoThatHasNotCome(name: String, comesMeanwhile: Bool) async throws {
+        try folder.fixture("clip.mkv", to: "a.mkv")
+        let folder = folder
+        let addRecord: @Sendable () throws -> Void = {
+            try folder.writeTagFile([written(name, size: 4711, changed: at("08:00"), ["tags": ["分級|限制級"]])])
+        }
+        if !comesMeanwhile { try addRecord() }
+        let codecs = VideoCodecs(picture: "h264", pixelFormat: "yuv420p", sound: nil)
+        let converter = TestConverter(["a.mkv": codecs]) { if comesMeanwhile { try addRecord() } }
+
+        await #expect(throws: ConversionError.nameTaken(PhotoPath(name))) {
+            try await convert("a.mkv", with: converter)
+        }
+
+        #expect(Set(folder.photoFiles.keys) == ["a.mkv"])
+        #expect(try folder.allValues() == [name: RecordValues(tags: ["分級|限制級"])])
     }
 
     /// Nobody can say which values the new file should get.
