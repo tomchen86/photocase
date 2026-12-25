@@ -103,6 +103,10 @@ private struct KeptList {
     var hidden: [Int: Photo] = [:]
     /// The main files of those that were beside one.
     var mains: [Int: Photo] = [:]
+    /// The main file that each photo that was hidden was beside last, and the last change that its record stated then.
+    var changes: [Int: (main: Int, time: Date)] = [:]
+    /// The private main files of the items that were hidden, by what was beside them, also once these main files are gone.
+    var besides: [Int: (main: Int, photo: Photo)] = [:]
 }
 
 private struct LibraryOfDevices {
@@ -688,38 +692,59 @@ private struct LibraryOfDevices {
         return []
     }
 
-    /// Another device moves a private photo, often a raw beside another photo, and the drive brings what came of it one by
-    /// one, with refreshes in between.
+    /// Another device moves a private photo, often a raw beside another photo, or a photo together with its raw, and the
+    /// drive brings what came of it one by one, with refreshes in between.
     private mutating func moveElsewhere() throws -> [String] {
         let two = devices.indices.shuffled(using: &lot).prefix(2)
         let (device, other) = (two[0], two[1])
-        guard var (number, photo) = photo(on: device) else { return [] }
+        guard let (main, photo) = photo(on: device) else { return [] }
+        var moved = [main]
         let raw = PhotoPath(
             folder: photo.place.folder, filename: photo.place.filename.split(separator: ".")[0] + ".CR2")
         let all = photos + devices.flatMap { $0.photos.values.map(Optional.some) }
         if lot.isDrawn(70), !all.contains(where: { $0?.place == raw }) {
-            photo = Photo(place: raw, stamp: FileStamp(size: 3000, modified: 1_785_000_000 + now * 100))
-            number = photos.count
-            truth.append(Truth(alike: number, places: [raw], stamps: [photo.stamp]))
-            put(photo, as: number, on: device)
+            let new = Photo(place: raw, stamp: FileStamp(size: 3000, modified: 1_785_000_000 + now * 100))
+            let number = photos.count
+            truth.append(Truth(alike: number, places: [raw], stamps: [new.stamp]))
+            put(new, as: number, on: device)
+            moved = lot.isDrawn(40) ? [main, number] : [number]
         }
-        try tagInFile(devices[device].photos[number]!, on: device, withSize: true)
+        try tagInFile(devices[device].photos[moved[0]]!, on: device, withSize: true)
         var problems = try refresh(on: device)
 
         for item in waiting(for: other) { bring(item, to: other) }
         devices[other].unlisted = []
         devices[other].unreadable = []
-        willMove(number, on: other)
-        moveFile(number, to: freePlace(on: other), on: other)
+        guard let places = freePlaces(for: moved, on: other) else { return problems }
+        for (number, place) in zip(moved, places) {
+            willMove(number, on: other)
+            moveFile(number, to: place, on: other)
+        }
         try update(on: other)
-        devices[device].photos[number] = nil
-        if lot.isDrawn(70) { problems += try refresh(on: device) }
-        let folders = Set([photo.place.folder, photos[number]!.place.folder]).sorted()
-        for item in (folders.map(Item.tagFile) + [.photo(number)]).shuffled(using: &lot) {
+        // What is gone from the old folder comes first, at times with its tag file.
+        var folders = Set([photo.place.folder, places[0].folder]).sorted()
+        let old: [Item] = lot.isDrawn(50) ? [.tagFile(photo.place.folder)] : []
+        if !old.isEmpty, folders.count > 1 { folders.removeAll { $0 == photo.place.folder } }
+        for item in (moved.map(Item.photo) + old).shuffled(using: &lot) {
+            if case .photo(let number) = item { devices[device].photos[number] = nil } else { bring(item, to: device) }
+            if lot.isDrawn(70) { problems += try refresh(on: device) }
+        }
+        for item in (folders.map(Item.tagFile) + moved.map(Item.photo)).shuffled(using: &lot) {
             bring(item, to: device)
             if lot.isDrawn(70) { problems += try refresh(on: device) }
         }
         return problems
+    }
+
+    /// Where a photo can go, or where a photo and its raw can go together, under the names that they have.
+    private mutating func freePlaces(for moved: [Int], on device: Int) -> [PhotoPath]? {
+        guard moved.count > 1 else { return [freePlace(on: device)] }
+        // Another device can have given one of them another name meanwhile.
+        let names = moved.compactMap { photos[$0]?.place.filename }
+        guard Set(names).count == moved.count else { return nil }
+        let taken = Set(photos.compactMap { $0?.place } + devices[device].photos.values.map(\.place))
+        return Self.folders.map { folder in names.map { PhotoPath(folder: folder, filename: $0) } }
+            .filter { taken.isDisjoint(with: $0) }.randomElement(using: &lot)
     }
 
     /// The drive brings it again.
@@ -785,8 +810,12 @@ private struct LibraryOfDevices {
             let tags = (item.record?.tags ?? []) + (item.otherTags ?? [])
             let isHidden = item.recordIsUnreadable == true || tags.contains(Self.restricted.text)
             let isStillPrivate = last.map { isStillPrivate(number, photo, since: $0, now: list, on: device) } ?? false
-            if !isHidden, isStillPrivate, !isBelieved(photo, in: item) {
+            if !isHidden, isStillPrivate, !isBelieved(photo, in: item, since: last?.changes[number], on: device) {
                 problems.append("\(self.now): \(number) shows on \(device)")
+            }
+            if isHidden {
+                let main = mainFile(of: item, beside: photo, on: device).map { ($0.main, $0.time ?? .distantPast) }
+                kept.changes[number] = main ?? last?.changes[number]
             }
             if isHidden, isStillPrivate || isPrivate(photo.place) {
                 kept.hidden[number] = photo
@@ -795,6 +824,7 @@ private struct LibraryOfDevices {
                 }
             }
         }
+        if let last { problems += besidesThatShow(listed, since: last, now: &kept, on: device) }
         for (number, photo) in last?.hidden ?? [:] where listed[number] == nil {
             let main = last?.mains[number]
             // The item is still there, and had this photo beside its main file.
@@ -804,6 +834,7 @@ private struct LibraryOfDevices {
             else { continue }
             kept.hidden[number] = photo
             kept.mains[number] = main
+            kept.changes[number] = last?.changes[number]
         }
         devices[device].list = kept
 
@@ -825,6 +856,44 @@ private struct LibraryOfDevices {
             self.list(on: device, after: list) != list
         {
             problems.append("\(self.now): another list on \(device)")
+        }
+        return problems
+    }
+
+    /// What was beside a private main file, and shows although this one is gone with its record (PHOTOLIST-37.1).
+    private func besidesThatShow(
+        _ listed: [Int: Photo], since last: KeptList, now kept: inout KeptList, on device: Int
+    ) -> [String] {
+        var problems: [String] = []
+        for (number, photo) in listed {
+            guard let item = item(of: photo, in: kept.list) else { continue }
+            let tags = (item.record?.tags ?? []) + (item.otherTags ?? [])
+            let isHidden = item.recordIsUnreadable == true || tags.contains(Self.restricted.text)
+            let main = PhotoPath(folder: photo.place.folder, filename: item.main)
+            if isHidden, main != photo.place, let other = listed.first(where: { $0.value.place == main })?.key,
+                kept.hidden[other] != nil
+            {
+                kept.besides[number] = (other, listed[other]!)
+                continue
+            }
+            guard let (other, before) = last.besides[number], let then = last.photos[number],
+                // It is gone, or its record is lost.
+                listed[other].map({ self.item(of: $0, in: kept.list)?.recordIsUnreadable == true }) != false,
+                !isAnother(number, photo, since: then, on: device), !truth[number].wasAnother, !truth[other].wasAnother,
+                !devices[device].unlisted.union(devices[device].unreadable).contains(before.place.folder),
+                !hasRecordWithoutFile(other),
+                !listed.contains(where: { $0.key != other && $0.value.place == before.place }),
+                // Its record says that it is another photo that the list had.
+                identifier(records[photo.place]).map({ stated in
+                    identifiers(in: last.list).contains { $0 != then.place && $1.isSame(stated) }
+                }) != true,
+                !hasAnotherItsRecord(other, since: before, last, now: kept.list, on: device)
+            else { continue }
+            if isHidden {
+                kept.besides[number] = (other, before)
+            } else if !isBelieved(photo, in: item, since: last.changes[number], on: device) {
+                problems.append("\(self.now): \(number) shows on \(device) without \(other), beside which it was")
+            }
         }
         return problems
     }
@@ -915,11 +984,27 @@ private struct LibraryOfDevices {
         records[place]?.record.values.tags.contains(Self.restricted) == true
     }
 
-    /// Whether a photo shows also where its record is lost: a record of the item's main file that states a time is believed
-    /// (PHOTOLIST-37.1), and one that waits is reported (RECORDS-25.4).
-    private func isBelieved(_ photo: Photo, in item: StoredPhotoList.Item) -> Bool {
-        records[PhotoPath(folder: photo.place.folder, filename: item.main)]?.record.changed != nil
-            || records.reported.contains { $0.couldTake.contains(photo.place) }
+    /// Whether a photo shows also where its record is lost: a record of its own that states a time is believed, one of the
+    /// main file beside it that states a later one than then (PHOTOLIST-37.1), and one that waits is reported
+    /// (RECORDS-25.4).
+    private func isBelieved(
+        _ photo: Photo, in item: StoredPhotoList.Item, since last: (main: Int, time: Date)?, on device: Int
+    ) -> Bool {
+        if records.reported.contains(where: { $0.couldTake.contains(photo.place) }) { return true }
+        guard let (main, time) = mainFile(of: item, beside: photo, on: device) else {
+            return records[photo.place]?.record.changed != nil
+        }
+        return main == last?.main && time ?? .distantPast > last?.time ?? .distantPast
+    }
+
+    /// The main file of a photo's item and the last change that its record states, or nil where it is the photo itself.
+    private func mainFile(
+        of item: StoredPhotoList.Item, beside photo: Photo, on device: Int
+    ) -> (main: Int, time: Date?)? {
+        let place = PhotoPath(folder: photo.place.folder, filename: item.main)
+        guard place != photo.place else { return nil }
+        let main = devices[device].photos.first { $0.value.place == place }
+        return main.map { ($0.key, records[place]?.record.changed) }
     }
 
     /// Whether a photo was private in the last list, and has not got another record that states a time (PHOTOLIST-37.1),
@@ -977,7 +1062,10 @@ private struct LibraryOfDevices {
         for (other, photo) in here where other != number {
             // To the core, this one is still there as it was.
             if photo.place == last.place, photo.stamp.isSame(as: last.stamp) { return true }
-            if places.contains(photo.place) || !truth[other].places.isDisjoint(with: same), isPrivate(photo.place) {
+            // One that is not like it has its own.
+            if places.contains(photo.place) || !truth[other].places.isDisjoint(with: same), isPrivate(photo.place),
+                truth[number].stamps.contains(where: { $0.isSame(as: photo.stamp) })
+            {
                 return true
             }
             guard let stated = identifier(records[photo.place]) else { continue }
