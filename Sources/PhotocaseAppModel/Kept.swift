@@ -1,8 +1,8 @@
 import Foundation
 import PhotocaseCore
 
-/// What the app keeps on the device (BROWSE-3.1), beside the identifier that the core keeps there. Nothing of what a
-/// library holds is in it.
+/// What the app keeps on the device (BROWSE-3.2), beside the identifier and the copies of the libraries' small files that
+/// the core keeps there. Nothing of what a library holds is in it.
 struct Kept: Codable, Equatable, Sendable {
     /// The one that was opened last comes first.
     var libraries: [KeptLibrary] = []
@@ -11,6 +11,9 @@ struct Kept: Codable, Equatable, Sendable {
     var withSubfolders = true
     var hidesRestricted = false
     var folded: Set<String> = []
+
+    /// Where the libraries are, or were when their folders were found last.
+    var paths: Set<String> { Set(libraries.compactMap(\.path)) }
 
     private static func file(in folder: URL) -> URL {
         folder.appendingPathComponent("app.json", isDirectory: false)
@@ -46,6 +49,9 @@ struct KeptLibrary: Codable, Equatable, Identifiable, Sendable {
     /// That of the one above it.
     var above = ""
     var isMissing = false
+    /// Where the folder was found last: only to delete what the core keeps of the library there (BROWSE-42.1). Nil where it
+    /// was not found yet, also in what an earlier version wrote, which kept nothing.
+    var path: String?
     private var sortedBy = PhotoOrder.Key.taken.rawValue
     private var isAscending = false
 
