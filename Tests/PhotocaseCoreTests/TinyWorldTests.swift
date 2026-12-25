@@ -20,6 +20,8 @@ import Testing
     struct Failure: Sendable { var seed: Int, kind: String, story: [String], steps: Int }
 
     /// For more: `PHOTOCASE_SEEDS=1-60000 swift test -c release -Xswiftc -enable-testing --filter TinyWorldTests`.
+    /// Of those, 28590, 49314, 53593, and 56944 fail, by a limit of the photo list: a public JPEG with a record from before
+    /// takes the path of a private one, or of the one beside a private raw, and shows with the raw that is there.
     @Test func noPhotoShowsWhosePrivateRecordIsLost() async throws {
         let isGiven = ProcessInfo.processInfo.environment["PHOTOCASE_SEEDS"] != nil
         let lines = await Self.worlds(isGiven ? ManyDevicesTests.seeds : 1...2000, try KnownFilesTests().noThumbnails())
