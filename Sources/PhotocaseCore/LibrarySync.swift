@@ -6,12 +6,14 @@ extension Library {
     /// order. Afterwards this library has the rules and the tag list that its files hold.
     @discardableResult
     public mutating func bringUpToDate() throws -> UpToDateReport {
-        try checkFiles()
-        // The logs first: a change that is written meanwhile is then in neither, or in the tag files alone.
-        let logs = try DeviceLogs(in: self)
-        let snapshot = try PhotoFolders(in: self)
-        var files = KnownFiles(snapshot.files)
-        return try bringUpToDate(logs: logs, folders: snapshot, files: &files)
+        try whereItIsThere {
+            try checkFiles()
+            // The logs first: a change that is written meanwhile is then in neither, or in the tag files alone.
+            let logs = try DeviceLogs(in: self)
+            let snapshot = try PhotoFolders(in: self)
+            var files = KnownFiles(snapshot.files)
+            return try bringUpToDate(logs: logs, folders: snapshot, files: &files)
+        }
     }
 
     /// Reads the tag list and the settings before an update writes anything: one that the drive cannot fetch stops all
@@ -51,7 +53,13 @@ extension Library {
         if changesMade.hasTwice(changes, in: snapshot) {
             snapshot.withhold(changes)
         } else {
-            try records.write(changes, in: self)
+            do {
+                try records.write(changes, in: self)
+            } catch {
+                // What the photos would have now is all that a refresh, which starts over, can know of them.
+                snapshot.withhold(changes)
+                throw error
+            }
         }
         tagList = try readTagList()
         try applyRestrictions(of: logs, takingOff: true)

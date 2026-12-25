@@ -36,6 +36,21 @@ import Testing
         #expect(try tags(of: "京都/IMG_0001.jpg") == nil)
     }
 
+    /// The record was written by hand, without a time of its last change. Its photo was moved in Finder, and then a run on
+    /// another device put a copy at its old place.
+    @Test func aCopyThatARunPutsAtItsPlaceTakesNoRecord() throws {
+        try file("大阪/IMG_0001.jpg")
+        try file("京都/IMG_0001.jpg")
+        var own = record("IMG_0001.jpg", photo: "京都/IMG_0001.jpg", tags: [restricted], changed: "08:00")
+        own["changed"] = nil
+        try records("京都", [own])
+        try log("10:00", moves: [("匯入/IMG_0001.jpg", "京都/IMG_0001.jpg")], records: [])
+        try update()
+
+        #expect(try tags(of: "大阪/IMG_0001.jpg") == [restricted])
+        #expect(try tags(of: "京都/IMG_0001.jpg") == nil)
+    }
+
     /// No identifier and no move names the place of the record that another program writes.
     @Test func aRecordWithoutAnIdentifierIsNoOtherPhotos() throws {
         try file("京都/IMG_0001.jpg")
@@ -47,12 +62,15 @@ import Testing
         #expect(try tags(of: "旅行/IMG_0001.jpg") == [])
     }
 
-    /// The photo was changed, logged, and moved in Finder. This device still has its tag file from before.
-    @Test func aCopyOfWhatAPhotoWasDoesNotHideIt() throws {
+    /// The photo was changed, logged, and moved in Finder. This device still has its tag file from before, with a time or,
+    /// as `main` writes it, without one.
+    @Test(arguments: [true, false]) func aCopyOfWhatAPhotoWasDoesNotHideIt(_ hasTime: Bool) throws {
         try file("備份/IMG_0001.jpg")
         try file("京都/IMG_0001.jpg", 1300, after: 3600)
         try records("備份", [record("IMG_0001.jpg", photo: "備份/IMG_0001.jpg", tags: [], changed: "07:00")])
-        try records("匯入", [record("IMG_0001.jpg", photo: "匯入/IMG_0001.jpg", tags: [restricted], changed: "08:00")])
+        var old = record("IMG_0001.jpg", photo: "匯入/IMG_0001.jpg", tags: [restricted], changed: "08:00")
+        if !hasTime { old["modified"] = nil }
+        try records("匯入", [old])
         try log(
             "09:00", moves: [],
             records: [entry("匯入/IMG_0001.jpg", 1300, after: 3600, photo: "匯入/IMG_0001.jpg", "09:00")])
@@ -62,13 +80,34 @@ import Testing
         #expect(try tags(of: "備份/IMG_0001.jpg") == [])
     }
 
+    /// Two identifiers are one photo, so all steps begin again (step 6), and again with all files. The one that fits the
+    /// record of the changed photo comes before a copy of what this photo was.
+    @Test func allFilesAreFreeWhenTheStepsBeginAgain() throws {
+        try file("備份/IMG_0001.jpg")
+        try file("京都/IMG_0001.jpg", 1300, after: 3600)
+        let now: [String: Any] = ["size": 1300, "modified": taken.addingTimeInterval(3600).timestamp]
+        try records(
+            "匯入",
+            [record("IMG_0001.jpg", photo: "匯入/IMG_0001.jpg", tags: [restricted], changed: "08:00", more: now)])
+        try file("旅行/IMG_0002.jpg", 1500)
+        let one: [String: Any] = ["size": 1500, "photo": "旅行/IMG_0002.jpg/1500/\(taken.timestamp)"]
+        try records("旅行", [record("IMG_0002.jpg", photo: nil, tags: [], changed: "08:00", more: one)])
+        let other = entry("匯入/IMG_0002.jpg", 1500, photo: "匯入/IMG_0002.jpg", "09:00")
+            .merging(["photo": "匯入/IMG_0002.jpg/1500/\(taken.timestamp)"]) { $1 }
+        try log("09:00", moves: [], records: [other])
+        try update()
+
+        #expect(try tags(of: "旅行/IMG_0002.jpg") == [restricted])
+        #expect(try tags(of: "京都/IMG_0001.jpg") == [restricted])
+        #expect(try tags(of: "備份/IMG_0001.jpg") == nil)
+    }
+
     /// The missing photo has a record that `main` wrote, with a size and no time. The size alone does not say that this
-    /// file is that photo.
-    @Test func aRecordWithoutASizeStaysWithItsPhoto() throws {
+    /// file is that photo, whether its own record states when it changed or not.
+    @Test(arguments: ["09:00", nil]) func aRecordWithoutASizeStaysWithItsPhoto(_ changed: String?) throws {
         try file("旅行/IMG_0002.jpg")
-        let own: [String: Any] = [
-            "filename": "IMG_0002.jpg", "tags": [restricted.text], "changed": text("09:00"), "x-agent": 7,
-        ]
+        var own: [String: Any] = ["filename": "IMG_0002.jpg", "tags": [restricted.text], "x-agent": 7]
+        own["changed"] = changed.map(text)
         let missing: [String: Any] = [
             "filename": "IMG_0001.jpg", "size": 1200, "rating": 1, "changed": text("10:00"),
         ]
@@ -102,13 +141,43 @@ import Testing
         try log("09:00", moves: [], records: [entry("旅行/IMG_0001.jpg", photo: "旅行/IMG_0001.jpg", "09:00")])
         try update()
 
-        let file = try JSONObject(data: Data(contentsOf: folder.appendingPathComponent("旅行/_photocase.json")))
-        let stored = try TagFile(json: file)["IMG_0001.jpg"]
-        #expect(stored?.record.values.tags == [restricted])
-        #expect(stored?.stated.copies == 1)
+        #expect(try tags(of: "旅行/IMG_0001.jpg") == [restricted])
+        #expect(try copies("旅行/IMG_0001.jpg") == 1)
+    }
+
+    /// What exiftool leaves of a photo that it edits has the photo's size and time from before. Another file without a
+    /// photo's name is a copy only once no place with a photo's name is stated for the photo any more.
+    @Test func onlyAFileThatCanBeThePhotoIsACopy() throws {
+        try file("匯入/IMG_0001.jpg", 1300, after: 3600)
+        try file("匯入/IMG_0001.jpg_original")
+        try records("匯入", [record("IMG_0001.jpg", photo: "匯入/IMG_0001.jpg", tags: [], changed: "08:00")])
+        try file("底片/IMG_0002.pef", after: 7200)
+        try file("備份/IMG_0002.pef", after: 7200)
+        let raw: [String: Any] = [
+            "photo": "相機/IMG_0002.pef/1200/\(taken.addingTimeInterval(7200).timestamp)",
+            "modified": taken.addingTimeInterval(7200).timestamp,
+        ]
+        try records("底片", [record("IMG_0002.pef", photo: nil, tags: [], changed: "09:00", more: raw)])
+        try records("旅行", [record("IMG_0002.jpg", photo: nil, tags: [], changed: "08:00", more: raw)])
+        try update()
+
+        #expect(try copies("匯入/IMG_0001.jpg") == nil)
+        #expect(try copies("底片/IMG_0002.pef") == 1)
+        #expect(try tags(of: "旅行/IMG_0002.jpg") == nil)
+        let before = try ["匯入", "底片"].map(tagFile)
+        try update()
+        #expect(try ["匯入", "底片"].map(tagFile) == before)
     }
 
     // MARK: - The library
+
+    private func tagFile(_ path: String) throws -> String {
+        try String(contentsOf: folder.appendingPathComponent("\(path)/_photocase.json"), encoding: .utf8)
+    }
+
+    private func copies(_ photo: PhotoPath) throws -> Int? {
+        try TagFile(json: JSONObject(data: Data(tagFile(photo.folder).utf8)))[photo.filename]?.stated.copies
+    }
 
     @discardableResult
     private func update() throws -> UpToDateReport {
