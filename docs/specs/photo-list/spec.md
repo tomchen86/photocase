@@ -153,9 +153,9 @@ WHERE an item's file states coordinates, the core SHALL record the latitude and 
 - **WHEN** a photo states 33.9 S and 151.2 E, another 40.7 N and 74.0 W, a video 35.6586 N and 139.7454 E, and a third photo states none
 - **THEN** the coordinates are -33.9 and 151.2, 40.7 and -74.0, 35.6586 and 139.7454, and none
 
-### Requirement: PHOTOLIST-6.3 An item has what its record holds
+### Requirement: PHOTOLIST-6.4 An item has what its record holds
 
-The core SHALL give each item the tags, title, description, rating, and source of its main file's record, as the tag file holds it when the core makes the list, or, where the tag file or the record in it has gone since the refresh listed the photo, as the refresh had it once the library was up to date, SHALL do the same with the tags of the item's other files (PHOTOLIST-34.1), SHALL say so where the main file has no record, and SHALL say that the record is not known where the folder's tag file cannot be read, where a record is lost (PHOTOLIST-37.2), and where a photo or a video of the item has no record and an `.xmp` file that its first record would come from (RECORDS-29.1) cannot be read, also where the drive cannot fetch it (RECORDS-32.2), or one of these two files has changed since the refresh listed them, unless the core knows that the `.xmp` file carries nothing (Purpose).
+The core SHALL give each item the tags, title, description, rating, and source of its main file's record, as bringing the library up to date (RECORDS-23.4) would leave it with the files that the refresh listed, and with the tag files and the logs that are there when the core makes the list, where a record that has gone since the refresh listed its photo counts as the refresh had it once the library was up to date, SHALL do the same with the tags of the item's other files (PHOTOLIST-34.1), SHALL say so where the main file has no record, and SHALL say that the record is not known where the folder's tag file cannot be read, where a record is lost (PHOTOLIST-37.2), and where a photo or a video of the item has no record and an `.xmp` file that its first record would come from (RECORDS-29.1) cannot be read, also where the drive cannot fetch it (RECORDS-32.2), or one of these two files has changed since the refresh listed them, unless the core knows that the `.xmp` file carries nothing (Purpose).
 
 #### Scenario: a record, and none
 
@@ -171,6 +171,16 @@ The core SHALL give each item the tags, title, description, rating, and source o
 
 - **WHEN** a library that holds `a.png` and `旅行/b.png` is refreshed, and both get the tag `地點|京都` once the first of the two items is done
 - **THEN** both items have the tag in the list of that refresh
+
+#### Scenario: a log that comes during a refresh
+
+- **WHEN** the record of `旅行/a.png` has the restricted tag `朋友|阿明`, the library is refreshed, and once the first item is done, the `iPhone`'s log comes, with its settings or before them, with a change of 10:00 that restricted `私人` and gave the photo this tag in the place of the other, and one of 10:05 that took `朋友|阿明` off the restricted tags
+- **THEN** the photo has the tag `私人` in the list of that refresh, and the library that was refreshed restricts it, so that the photo is left out while restricted items are hidden (SEARCH-16.1)
+
+#### Scenario: an older tag file that comes during a refresh
+
+- **WHEN** a library restricts `分級|限制級`, `旅行/a.png` has the rating 3 and then gets this tag in the app, the library is refreshed, and once the first item is done, the drive puts the tag file from before the tag back
+- **THEN** the photo has the rating and the tag in the list of that refresh, so that it is left out while restricted items are hidden
 
 #### Scenario: a tag file that cannot be read
 

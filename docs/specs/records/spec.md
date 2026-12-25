@@ -1818,7 +1818,7 @@ WHEN a library is brought up to date and a file fits the record at its place, bu
 
 ### Requirement: RECORDS-43.2 When the tag files are left as they are
 
-WHEN a library is brought up to date, and what this would change in the tag files is just what the core has changed in them twice already since it opened the library, or the drive cannot fetch one of the tag files that this would change, the core SHALL leave the tag files and their other versions (RECORDS-13.1) as they are, and SHALL take the records that it would have written for those of the photos, also in the photo list (PHOTOLIST-6.3).
+WHEN a library is brought up to date, and what this would change in the tag files is just what the core has changed in them twice already since it opened the library, or the drive cannot fetch one of the tag files that this would change, the core SHALL leave the tag files and their other versions (RECORDS-13.1) as they are, and SHALL take the records that it would have written for those of the photos, also in the photo list (PHOTOLIST-6.4).
 
 #### Scenario: a drive that brings another device's tag file each time
 

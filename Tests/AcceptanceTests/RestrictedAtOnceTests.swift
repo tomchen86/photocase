@@ -154,7 +154,7 @@ import Testing
     /// The iPhone gave the photo another private tag and then made the first one public. Its log comes once the refresh has
     /// brought the library up to date, with its settings or before them.
     @Test(arguments: [false, true])
-    func LIBRARY_40_1_keepsATagRestrictedThatALogTakesOffDuringTheRefresh(withTheSettings: Bool) async throws {
+    func PHOTOLIST_6_4_hasTheTagThatALogGivesDuringTheRefresh(withTheSettings: Bool) async throws {
         var library = try makeLibrary(tags: ["朋友|阿明", "私人"], restricted: ["朋友|阿明"], photo: ["朋友|阿明"])
         let lines = [
             try replaced("朋友|阿明", by: "私人", at: "10:00", restricts: ["私人"]),
@@ -163,22 +163,40 @@ import Testing
         let time = stamp(at("10:05"))
         let settings = #"{"restrictedTags": ["私人"], "restrictedTagsChanged": "\#(time)"}"#
 
-        nonisolated(unsafe) let folder = folder
-        let list = try await library.refresh { step in
-            guard step.done == 1 else { return }
-            do {
-                try folder.writeLog(iPhone, lines)
-                if withTheSettings { try folder.write(settings, to: settingsFile) }
-            } catch { Issue.record(error) }
-        }.list
-
-        let item = try #require(list[photo.path])
-        #expect(item.record == .values(RecordValues(tags: ["朋友|阿明"])))
-        #expect(Set(library.rules.restrictedTags) == ["朋友|阿明", "私人"])
-        #expect(!PhotoFilter(hiddenTags: library.rules.restrictedTags).matches(item))
-
-        let next = try #require(try await library.refresh().list[photo.path])
-        #expect(next.record == .values(RecordValues(tags: ["私人"])))
+        try await expectHidden(tags: ["私人"], in: &library) { folder in
+            try folder.writeLog(iPhone, lines)
+            if withTheSettings { try folder.write(settings, to: settingsFile) }
+        }
+        try await library.refresh()
         try folder.expectRestricted(["私人"], in: library)
+    }
+
+    /// The tag file from before the tag comes back. The MacBook's log says that the photo has the tag.
+    @Test func PHOTOLIST_6_4_hasTheTagThatAnOlderTagFileLacks() async throws {
+        var library = try makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photo: [])
+        try library.set(photo, at: at("08:40")) { $0.rating = 3 }
+        let before = try #require(folder.data("旅行/_photocase.json"))
+        try library.set(photo, at: at("09:00")) { $0.tags = ["分級|限制級"] }
+
+        try await expectHidden(tags: ["分級|限制級"], rating: 3, in: &library) { folder in
+            try before.write(to: folder.url.appendingPathComponent("旅行/_photocase.json"))
+        }
+    }
+
+    /// Refreshes the library, and `comes` runs once the photo was read. The list has the photo with these tags, one of which
+    /// the library restricts, and the next refresh has it so too.
+    private func expectHidden(
+        tags: [TagPath], rating: Int = 0, in library: inout Library, _ comes: @escaping (TestFolder) throws -> Void
+    ) async throws {
+        nonisolated(unsafe) let (folder, comes) = (folder, comes)
+        let first = try await library.refresh { step in
+            guard step.done == 1 else { return }
+            do { try comes(folder) } catch { Issue.record(error) }
+        }.list
+        for list in [first, try await library.refresh().list] {
+            let item = try #require(list[photo.path])
+            #expect(item.record == .values(RecordValues(tags: tags, rating: rating)))
+            #expect(!PhotoFilter(hiddenTags: library.rules.restrictedTags).matches(item))
+        }
     }
 }
