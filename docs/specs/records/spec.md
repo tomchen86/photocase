@@ -802,7 +802,7 @@ IF asked to undo a change that no log holds, THEN the core SHALL report that and
 
 ### Requirement: RECORDS-23.4 A record is where its photo is
 
-WHEN a library is brought up to date, the core SHALL write the record of each photo (RECORDS-18.3) under the photo's filename to the tag file of the folder where the photo is (Purpose), with the size and the modification time that its file has now where the record states no time for it or another program has changed the file since, which shows in a later time, or in another size at a time that is not earlier, and with the `copies` that the photo has now (Purpose), SHALL then take every other record of this photo out of the tag files, but, where the photo had a record at its own place already, SHALL leave one whose place has no file, if it states a later time for the photo's file than that has now, or if it is not older than the newest and no log states its place for the photo with the size and the time that it states, since the file can have yet to come from another device, SHALL leave each record of a photo that is missing at its place, unless the file of another photo is there, as the newest that the library holds for this photo, SHALL give no file the record of another photo, and SHALL log nothing.
+WHEN a library is brought up to date, the core SHALL write the record of each photo (RECORDS-18.3) under the photo's filename to the tag file of the folder where the photo is (Purpose), with the size and the modification time that its file has now where the record states no time for it or another program has changed the file since, which shows in a later time, or in another size at a time that is not earlier, and with the `copies` that the photo has now (Purpose), SHALL then take every other record of this photo out of the tag files, but, where the photo had a record at its own place already, SHALL leave one whose place has no file, if it states a later time for the photo's file than that has now, or if it is not older than the newest and no log states its place for the photo with the size and the time that it states, since the file can have yet to come from another device, SHALL leave each record of a photo that is missing at its place, unless the file of another photo is there (RECORDS-48.1), as the newest that the library holds for this photo, SHALL give no file the record of another photo, and SHALL log nothing.
 
 #### Scenario: a photo renamed outside the app
 
@@ -1840,7 +1840,7 @@ WHEN a library is brought up to date, and what this would change in the tag file
 
 ### Requirement: RECORDS-46.1 A photo that can be in a folder whose tag file cannot be read
 
-WHEN a library is brought up to date, and a file in a folder whose tag file cannot be read (RECORDS-5.1) fits a photo (Purpose), the core SHALL give what the library holds for this photo to no file elsewhere that only looks like it, but only to one that is at the place of a record of the photo, where the last move about it ends, or at the last place that the logs name for it (steps 1, 2, 4, 7, and 8), and SHALL leave a record of the photo that has no file then where it is (RECORDS-25.4).
+WHEN a library is brought up to date, and a file in a folder whose tag file cannot be read (RECORDS-5.1) fits a photo (Purpose), the core SHALL give what the library holds for this photo to no file elsewhere that only looks like it, but only to one that is at the place of a record of the photo, where the last move about it ends, or at the last place that the logs name for it (steps 1, 2, 4, 7, and 8), and SHALL leave a record of the photo that has no file then where it is (RECORDS-25.4, RECORDS-48.1).
 
 #### Scenario: a photo that is like one in that folder
 
@@ -1871,3 +1871,26 @@ WHEN a library is brought up to date, and a file in a folder whose tag file cann
 - **WHEN** `旅行/a.png` and `秘密/b.png` have the same size and modification time and no record, the `iPhone`'s log comes, which gave `旅行/a.png` the tag `分級|限制級`, but not yet its tag file, `秘密/_photocase.json` holds `not json`, and the library is brought up to date
 - **THEN** `旅行/a.png` has the tag
 - **AND** once `秘密/_photocase.json` holds again what it did, and the library is brought up to date, `旅行/a.png` still has the tag, and `秘密/b.png` has no record
+
+### Requirement: RECORDS-48.1 The record of a missing photo is kept where another photo takes its place
+
+WHEN a library is brought up to date, or a photo is changed, and a photo that has a record is missing, the files of other photos are at the places of all its records, and one file or more count for it in step 5 or a file in a folder whose tag file cannot be read fits it (Purpose), the core SHALL keep the newest record that the library holds for this photo in the tag file that has the first of these records, under the filename of that one with ` (2)` after it, or with the first number from 2 on for which the folder has neither a file nor a record of that name, and SHALL report it there with the files that count (RECORDS-25.4).
+
+#### Scenario: a photo in a folder whose tag file cannot be read, and another one in its place
+
+- **WHEN** `旅行/a.png`, which has the tag `分級|限制級`, is moved to `秘密/c.png` in Finder, `京都/a.png`, a larger photo with the rating 3, is moved to `旅行`, `秘密/_photocase.json` holds `not json`, and the library is brought up to date
+- **THEN** `旅行/a.png` has the rating 3 and no tag, `旅行/_photocase.json` holds a record for `a.png (2)` with the tag, and the core reports `秘密/_photocase.json` alone
+- **AND** once `秘密/_photocase.json` can be read, and the library is brought up to date, `秘密/c.png` has the tag, and no tag file holds another record with it
+- **AND** it is the same where no log holds the tag, and where `旅行/a.png` gets the rating 4 before the library is brought up to date, which it then has
+
+#### Scenario: a photo that can be two files, and another one in its place
+
+- **WHEN** `旅行/a.png`, which has the tag `分級|限制級`, is moved to `龍/b.png` in Finder, `秘密/c.png` has the same size and modification time and no record, `京都/a.png`, a larger photo with the rating 3, is moved to `旅行`, and the library is brought up to date, once and again
+- **THEN** each time the core reports `旅行/a.png (2)` with `秘密/c.png` and `龍/b.png`, the record there has the tag, and neither file has a record
+- **AND** where `旅行` has a file `a.png (2)`, it is `旅行/a.png (3)`
+- **AND** when `秘密/c.png` is deleted, and the library is brought up to date, `龍/b.png` has the tag, and no tag file holds another record with it
+
+#### Scenario: a photo that is gone, and another one in its place
+
+- **WHEN** `旅行/a.png`, which has the tag `分級|限制級`, is deleted, `京都/a.png`, a larger photo with the rating 3, is moved to `旅行`, and the library is brought up to date
+- **THEN** `旅行/a.png` has the rating 3 and no tag, and no tag file holds another record
