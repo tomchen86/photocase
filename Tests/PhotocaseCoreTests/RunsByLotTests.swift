@@ -616,6 +616,13 @@ private final class Others: Sendable {
             }
         }
 
+        /// Whether somebody has moved a photo in Finder whose record has not come along yet.
+        func hasLeftItsRecord(_ place: PhotoPath) -> Bool {
+            let records = now.records[place.folder] ?? []
+            return place.folder == "存檔" && !records.contains { $0.record.filename == place.filename }
+                && state.photos[Self.name(in: now.photos[place] ?? Data())]?.hasRecord == true
+        }
+
         switch Int.random(in: 0..<14, using: &state.lot) {
         case 0, 1:
             try app.bringUpToDate()
@@ -668,10 +675,12 @@ private final class Others: Sendable {
             guard state.photos[name]?.copies == 1, let data = state.photos[name]?.data,
                 let own = FileStamp(of: folder.url(of: place))
             else { return nil }
-            // It keeps its record where that says how many files are alike. Else one of these gets it (ADR-0012).
+            // It keeps its record where that says how many files are alike. Else one of these gets it (ADR-0012). One that
+            // was moved in Finder since the last update loses it.
             let twins = stamps.filter { own.isSame(as: $0) }.count - 1
             let record = now.records[place.folder]?.first { $0.record.filename == place.filename }
-            guard twins == 0 || twins <= record?.stated.copies ?? 0 && !state.hasOldTagFile else { return nil }
+            guard twins == 0 || twins <= record?.stated.copies ?? 0 && !state.hasOldTagFile, !hasLeftItsRecord(place)
+            else { return nil }
             let new = folder.url.appendingPathComponent(".new")
             try (data + Data("edited".utf8)).write(to: new)
             guard rename(new.path, folder.url(of: place).path) == 0 else {
@@ -717,11 +726,12 @@ private final class Others: Sendable {
             touch(place)
             return "\(name) moved from \(place.path) to \(new.path)"
         case 10:
-            // Somebody removes a folder that holds no photo any more, with the tag file in it.
+            // Somebody removes a folder that holds no photo any more, with the tag file in it, but not with the record of one
+            // that was moved in Finder.
             let empty = now.folders.filter { folder in
                 !places.contains { $0.folder == folder || $0.folder.hasPrefix(folder + "/") }
             }
-            guard let path = empty.min() else { return nil }
+            guard let path = empty.min(), !places.contains(where: { hasLeftItsRecord($0) }) else { return nil }
             try FileManager.default.removeItem(at: folder.url.appendingPathComponent(path))
             state.awaited = state.awaited.filter { $0.folder != path && !$0.folder.hasPrefix(path + "/") }
             if case .move(let from, _) = step { touch(from) }
