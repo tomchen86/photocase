@@ -176,12 +176,15 @@ private struct Libraries: View {
     }
 }
 
-/// The menu on a folder. It is empty, and so there is none, for any other place.
+/// The menu on a folder, a category, or a tag. It is empty, and so there is none, for any other place.
 struct PlaceMenu: View {
     let model: AppModel
     let place: Place
+    /// What renames the category or the tag where the menu is, instead of a sheet.
+    var rename: ((TagPath) -> Void)?
 
     var body: some View {
+        if let item = place.item { TagMenu(model: model, item: item, rename: rename) }
         #if os(macOS)
             ForEach(model.menu(on: place), id: \.action) { item in
                 Button(item.title, systemImage: item.action.symbol) {
@@ -225,6 +228,9 @@ struct MenuBar: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appSettings) { item(.settings) }
         CommandGroup(replacing: .newItem) {
+            item(.addTag)
+            item(.addCategory)
+            Divider()
             CommandButton(model: model, command: .addLibrary, hasKey: true) { picker.open(to: .add) }
             LibrariesInMenuBar(model: model)
         }

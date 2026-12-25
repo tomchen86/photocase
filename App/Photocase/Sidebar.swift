@@ -16,9 +16,11 @@ struct Sidebar: View {
                         model.fold(section.kind, !$0)
                     }
                 ) {
-                    PlaceTree(rows: section.rows) { row in
-                        PlaceLabel(row: row)
-                            .contextMenu { PlaceMenu(model: model, place: row.place) }
+                    if section.kind == .pins {
+                        ForEach(section.rows, id: \.place) { line($0) }
+                            .onMove { from, to in movePin(of: section.rows, from, to) }
+                    } else {
+                        PlaceTree(rows: section.rows, line: line)
                     }
                 } header: {
                     Text(verbatim: section.title)
@@ -35,6 +37,15 @@ struct Sidebar: View {
         }
     }
 
+    private func line(_ row: PlaceRow) -> some View {
+        PlaceLabel(row: row).contextMenu { PlaceMenu(model: model, place: row.place) }
+    }
+
+    private func movePin(of rows: [PlaceRow], _ from: IndexSet, _ to: Int) {
+        guard let pin = from.first.flatMap({ rows[$0].place.item }) else { return }
+        model.movePin(pin, before: to < rows.count ? rows[to].place.item : nil)
+    }
+
     private var chosen: Binding<Place?> {
         Binding {
             model.places.first
@@ -46,29 +57,8 @@ struct Sidebar: View {
     }
 }
 
-/// Everything in the tag list and on the photos, as a tree.
-struct AllTags: View {
-    let model: AppModel
-
-    var body: some View {
-        List {
-            PlaceTree(rows: model.allTags, isOpen: true) { row in
-                Button {
-                    model.enter(row.place)
-                } label: {
-                    PlaceLabel(row: row).contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        #if os(iOS)
-            .listStyle(.plain)
-        #endif
-    }
-}
-
 /// Lines with those inside them, which a person opens and closes.
-private struct PlaceTree<Line: View>: View {
+struct PlaceTree<Line: View>: View {
     let rows: [PlaceRow]
     /// Whether what is inside is seen at first.
     var isOpen = false
@@ -99,7 +89,18 @@ private struct PlaceTree<Line: View>: View {
     }
 }
 
-private struct PlaceLabel: View {
+struct PlaceLabel: View {
+    let row: PlaceRow
+
+    var body: some View {
+        PlaceName(row: row)
+            .badge(row.count.map { Text($0, format: .number) })
+            .help(Text(verbatim: row.help))
+    }
+}
+
+/// A line without its number.
+struct PlaceName: View {
     let row: PlaceRow
 
     var body: some View {
@@ -111,14 +112,12 @@ private struct PlaceLabel: View {
                 }
             }
         } icon: {
-            if case .tag = row.place {
-                Image(systemName: row.symbol).symbolVariant(.fill).foregroundStyle(Color(named: row.color))
+            if let color = row.color {
+                Image(systemName: row.symbol).symbolVariant(.fill).foregroundStyle(Color(named: color))
             } else {
                 Image(systemName: row.symbol)
             }
         }
-        .badge(row.count.map { Text($0, format: .number) })
-        .help(Text(verbatim: row.help))
     }
 }
 

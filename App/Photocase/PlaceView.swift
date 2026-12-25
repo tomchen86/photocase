@@ -1,4 +1,5 @@
 import PhotocaseAppModel
+import PhotocaseCore
 import SwiftUI
 
 /// One of the places of `AppModel.places`, or what is there while nothing of the library can be shown.
@@ -6,6 +7,7 @@ struct PlaceView: View {
     let model: AppModel
     let picker: FolderPicker
     let index: Int
+    @Binding var renamedLine: TagPath?
     @State private var width = 0.0
     /// What it showed last. It stays while the place that a person has just left slides away.
     @State private var last: (place: Place, title: String)?
@@ -19,6 +21,19 @@ struct PlaceView: View {
 
     private var place: Place? {
         index < model.places.count ? model.places[index] : nil
+    }
+
+    /// Also on its way out.
+    private var shownPlace: Place? { place ?? last?.place }
+
+    /// The page of All Tags that is shown here. On a Mac that is the open category, beside all of them.
+    private var tagPlace: Place? {
+        guard let shownPlace, shownPlace == .allTags || shownPlace.isBesideCategories else { return nil }
+        #if os(macOS)
+            let next = index + 1
+            if next < model.places.count, model.places[next].isBesideCategories { return model.places[next] }
+        #endif
+        return shownPlace
     }
 
     private var title: String {
@@ -63,7 +78,11 @@ struct PlaceView: View {
                         CommandButton(model: model, command: .back, symbol: "chevron.backward")
                     }
                 #endif
-                ToolbarItem(placement: .primaryAction) { SortMenu(model: model) }
+                if let tagPlace {
+                    ToolbarItemGroup(placement: .primaryAction) { TagTools(model: model, place: tagPlace) }
+                } else {
+                    ToolbarItem(placement: .primaryAction) { SortMenu(model: model) }
+                }
             }
     }
 
@@ -87,8 +106,12 @@ struct PlaceView: View {
         case .unavailable(let text):
             unavailable(text)
         case .photos, .allTags:
-            if place == .allTags {
-                AllTags(model: model)
+            if let tagPlace {
+                #if os(macOS)
+                    TagColumns(model: model, open: tagPlace, renamedLine: $renamedLine)
+                #else
+                    TagLevel(model: model, place: tagPlace, index: index)
+                #endif
             } else {
                 PhotoGrid(model: model, index: index)
                     .ignoresSafeArea(edges: .vertical)
