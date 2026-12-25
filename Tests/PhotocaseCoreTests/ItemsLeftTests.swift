@@ -95,10 +95,13 @@ import Testing
         case beforeItsTurn, beforeItsTurnAndAnUpdate, atTheLastMoment, onceItWasLeft, onceTheRunWasCutOff
     }
 
+    /// What a record states as the identifier of its photo.
+    enum Stated: CaseIterable { case identifier, nothing, otherText }
+
     /// The library holds a file that is like what the photo was, as one of the same burst. The record says that there is such
     /// a file, which therefore does not get it. One that stated no identifier says so once the run is logged.
-    @Test(arguments: Moment.allCases, [false, true])
-    func keepTheRecordBesideAFileThatIsAlike(isChanged moment: Moment, statesIdentifier: Bool) async throws {
+    @Test(arguments: Moment.allCases, Stated.allCases)
+    func keepTheRecordBesideAFileThatIsAlike(isChanged moment: Moment, stated: Stated) async throws {
         let photo = folder.appendingPathComponent("a.png")
         let copy = folder.appendingPathExtension("copy")
         defer {
@@ -113,10 +116,12 @@ import Testing
                 ofItemAtPath: folder.appendingPathComponent(path).path)
         }
         var library = try Library.open(folder, as: mac)
-        if statesIdentifier {
+        if stated == .identifier {
             try library.change(["a.png"]) { _, values in (values.title, values.rating) = ("清水寺", 3) }
         } else {
-            let record = #"{"filename": "a.png", "size": 7, "title": "清水寺", "changed": "2026-12-01T00:00:00Z"}"#
+            let photo = stated == .otherText ? #""photo": "IMG_0001", "# : ""
+            let record =
+                #"{"filename": "a.png", \#(photo)"size": 7, "title": "清水寺", "changed": "2026-12-01T00:00:00Z"}"#
             try write(#"{"records": [\#(record)]}"#, to: "_photocase.json")
         }
         try FileManager.default.setAttributes([.immutable: moment == .onceItWasLeft], ofItemAtPath: photo.path)

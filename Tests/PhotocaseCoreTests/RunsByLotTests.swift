@@ -15,6 +15,7 @@ import Testing
 
     static let mac = Device(id: "11111111-1111-4111-8111-111111111111", name: "MacBook")
     static let phone = Device(id: "22222222-2222-4222-8222-222222222222", name: "iPhone")
+    static let pad = Device(id: "33333333-3333-4333-8333-333333333333", name: "iPad")
 
     /// Opens the library at each moment of a run, of its undo, and of the undo of that, as if the Mac had been switched off.
     @Test(arguments: seeds) func loseNothingWhereverTheyAreCutOff(seed: Int) async throws {
@@ -100,7 +101,7 @@ import Testing
         let folder = try drawn.folder()
         let before = try folder.contents()
         let after = before.after(try await Library.open(folder.url).dryRun(of: drawn.plan, restricted: .everything))
-        let others = Others(folder, drawn, lot, after.moves)
+        let others = try Others(folder, drawn, lot, after)
 
         let run = Mutex<String?>(nil)
         var left: [PhotoPath] = []
@@ -499,6 +500,16 @@ private final class Others: Sendable {
         var copies = 1
         /// Whether it had a record before the run, or the app gave it one since.
         var hasRecord = false
+        /// What the app gave it last, unless somebody has undone a change since.
+        var rating: Int?
+        /// What the iPad gave it before the run, once its log is here, and nil where something newer can count.
+        var earlyRating: Int?
+        /// Whether the app has changed its record since, which is then newer than what the iPad says.
+        var isChangedLater = false
+        /// Whether the run gives it values.
+        var isGivenValues = false
+        /// Whether another one is like it for the core, or it is not where the run or the undo has put it.
+        var isHardToKnow = false
         var isPrivate = false
         var isEdited = false
         /// Which files belong together, or nil for one that came later.
@@ -523,26 +534,44 @@ private final class Others: Sendable {
         var hasOldTagFile = false
         /// Whether the library is not at its place.
         var isGone = false
+        /// Whether somebody undoes the run, or has. What came late then counts no more for a photo that the run gave values.
+        var isUndone = false
+        /// How many lines the run has logged. The second one says what it leaves.
+        var lines = 0
     }
 
     private let folder: LibraryFolder
     private let first: Contents
     /// Where each file of the run was, and where it goes.
     private let moves: [PlannedFile]
+    /// The library of an iPad that is offline since before the run, and that has given each photo a rating.
+    private let offline: LibraryFolder
     private let state: Mutex<State>
 
-    init(_ folder: LibraryFolder, _ drawn: DrawnLibrary, _ lot: Lot, _ moves: [PlannedFile]) {
-        (self.folder, self.moves) = (folder, moves)
-        first = (try? folder.contents()) ?? Contents()
+    /// `after` is what the run makes of the library.
+    init(_ folder: LibraryFolder, _ drawn: DrawnLibrary, _ lot: Lot, _ after: Contents) throws {
+        (self.folder, moves, offline) = (folder, after.moves, try LibraryFolder(copyOf: folder))
+        first = try folder.contents()
+        let pad = try Library.open(offline.url, as: RunsByLotTests.pad)
         var state = State(lot: lot)
         for file in drawn.files {
+            let place = after.moves.first { $0.from == file.place }?.to ?? file.place
             state.photos[file.name] = Photo(
                 data: file.data, hasRecord: file.values != nil,
+                isGivenValues: first.values[file.place] != after.values[place],
+                isHardToKnow: drawn.files.count { $0.size == file.size && $0.modified == file.modified } > 1,
                 isPrivate: file.values?.tags.contains(DrawnLibrary.restricted) == true,
                 item: PhotoPath(folder: file.place.folder, filename: file.place.stem))
+            guard file.place.isNamedAsPhoto else { continue }
+            try pad.change([file.place], at: time(9)) {
+                ($1.title, $1.rating) = (file.name, Self.earlyRating(of: file))
+            }
         }
         self.state = Mutex(state)
     }
+
+    /// Another one than it has.
+    private static func earlyRating(of file: DrawnLibrary.File) -> Int { file.values?.rating == 3 ? 2 : 3 }
 
     var done: [String] { state.withLock { $0.done } }
     var isGone: Bool { state.withLock { $0.isGone } }
@@ -561,6 +590,7 @@ private final class Others: Sendable {
 
     func act(before step: OrganizingStep, at time: Date) {
         state.withLock { state in
+            if step == .log { state.lines += 1 }
             // A photo can be for a moment where the record of another one has just come, until the run has seen this.
             let isInBetween = state.awaited.contains { FileManager.default.fileExists(atPath: folder.url(of: $0).path) }
             guard !state.isGone, !isInBetween, state.lot.isDrawn(20) else { return }
@@ -623,7 +653,14 @@ private final class Others: Sendable {
                 && state.photos[Self.name(in: now.photos[place] ?? Data())]?.hasRecord == true
         }
 
-        switch Int.random(in: 0..<14, using: &state.lot) {
+        /// Whether nothing but the log of the iPad says something of a photo. What another program does to the file before the
+        /// next update can then keep this from it, as with any photo that has no record yet.
+        func isOnlyInALog(_ place: PhotoPath) -> Bool {
+            state.photos[name]?.earlyRating != nil
+                && now.records[place.folder]?.contains { $0.record.filename == place.filename } != true
+        }
+
+        switch Int.random(in: 0..<16, using: &state.lot) {
         case 0, 1:
             try app.bringUpToDate()
             return "an update"
@@ -631,13 +668,17 @@ private final class Others: Sendable {
             guard isPhoto else { return nil }
             let isPrivate = state.lot.isDrawn(30)
             let tag = state.restricted[state.restricted.count - 1]
+            var rating = 0
             try app.change([place], at: time) { _, values in
                 values.title = name
-                values.rating = values.rating == 1 ? 2 : 1
+                rating = values.rating == 1 ? 2 : 1
+                values.rating = rating
                 if isPrivate { values.tags.append(tag) }
             }
             touch(place)
             state.photos[name]?.hasRecord = true
+            state.photos[name]?.isChangedLater = true
+            state.photos[name]?.rating = rating
             if isPrivate { state.photos[name]?.isPrivate = true }
             return "a change of \(name) at \(place.path)"
         case 3:
@@ -652,10 +693,11 @@ private final class Others: Sendable {
         case 4:
             guard let data = now.photos[place], let modified = FileStamp(of: folder.url(of: place))?.modified,
                 PhotoFormat(filename: place.filename) == PhotoFormat(filename: target.filename),
-                !state.awaited.contains(target)
+                !state.awaited.contains(target), !isOnlyInALog(place)
             else { return nil }
             try folder.write(data, to: target, modified: Date(timeIntervalSince1970: TimeInterval(modified)))
             state.photos[name]?.copies += 1
+            state.photos[name]?.isHardToKnow = true
             state.filled.insert(target)
             touch(place)
             touch(target)
@@ -679,7 +721,8 @@ private final class Others: Sendable {
             // was moved in Finder since the last update loses it.
             let twins = stamps.filter { own.isSame(as: $0) }.count - 1
             let record = now.records[place.folder]?.first { $0.record.filename == place.filename }
-            guard twins == 0 || twins <= record?.stated.copies ?? 0 && !state.hasOldTagFile, !hasLeftItsRecord(place)
+            guard twins == 0 || twins <= record?.stated.copies ?? 0 && !state.hasOldTagFile, !hasLeftItsRecord(place),
+                !isOnlyInALog(place)
             else { return nil }
             let new = folder.url.appendingPathComponent(".new")
             try (data + Data("edited".utf8)).write(to: new)
@@ -689,6 +732,7 @@ private final class Others: Sendable {
             }
             state.photos[name]?.data = data + Data("edited".utf8)
             state.photos[name]?.isEdited = true
+            state.photos[name]?.isHardToKnow = true
             if twins > 0 { state.isTwinEdited = true }
             touch(place)
             return "\(name) edited at \(place.path)"
@@ -717,8 +761,10 @@ private final class Others: Sendable {
             // one that a program has changed before the last update has lost its record (ADR-0012).
             let stamps = places.compactMap { FileStamp(of: folder.url(of: $0)) }
             guard state.photos[name]?.copies == 1, state.photos[name]?.isEdited == false,
-                let own = FileStamp(of: folder.url(of: place)), stamps.filter({ own.isSame(as: $0) }).count == 1
+                let own = FileStamp(of: folder.url(of: place)), stamps.filter({ own.isSame(as: $0) }).count == 1,
+                !isOnlyInALog(place)
             else { return nil }
+            state.photos[name]?.isHardToKnow = true
             let new = PhotoPath(folder: "存檔", filename: place.filename)
             try FileManager.default.createDirectory(
                 at: folder.url.appendingPathComponent(new.folder), withIntermediateDirectories: true)
@@ -760,14 +806,44 @@ private final class Others: Sendable {
             // The user undoes in the app what is not even done.
             guard let last = try app.loggedChanges().last(where: { !$0.moves.isEmpty }) else { return nil }
             state.filled.formUnion(try app.undo(last.id, at: time).undo?.moves.map(\.to) ?? [])
-            for name in state.photos.keys { state.photos[name]?.isTouched = true }
+            for name in state.photos.keys {
+                state.photos[name]?.isTouched = true
+                state.photos[name]?.rating = nil
+                state.photos[name]?.earlyRating = nil
+            }
+            state.isUndone = true
             return "an undo"
+        case 13, 14:
+            // The drive brings the log of the iPad, and not its tag files. What comes once a run has said what it leaves is
+            // older than that, and does not count.
+            let log = "_photocase/logs/\(RunsByLotTests.pad.id)"
+            if case .removeFolder = step { return nil }
+            guard step != .log, !now.ownFiles.keys.contains(where: { $0.hasPrefix(log) }) else { return nil }
+            try FileManager.default.copyItem(
+                at: offline.url.appendingPathComponent(log), to: folder.url.appendingPathComponent(log))
+            let given = try offline.contents()
+            for (place, data) in given.photos {
+                let name = Self.name(in: data)
+                guard let photo = state.photos[name] else { continue }
+                state.photos[name]?.isTouched = true
+                guard !photo.isHardToKnow, !photo.isChangedLater,
+                    !((state.isUndone || state.lines > 1) && photo.isGivenValues)
+                else { continue }
+                state.photos[name]?.earlyRating = given.values[place]?.rating
+                // An undo gives one that the run gave values those from before the run, which can be none.
+                if place.isNamedAsPhoto, !photo.isGivenValues { state.photos[name]?.hasRecord = true }
+            }
+            return "the log of the iPad"
         default:
             guard state.restricted.count == 1 else { return nil }
             var tags = app.tagList
             try tags.rename(state.restricted[0], to: "R18")
             try app.save(tags, at: time)
             state.restricted.append("分級|R18")
+            // The records with this tag follow it.
+            for (name, photo) in state.photos where photo.isPrivate || photo.isGivenValues {
+                state.photos[name]?.isChangedLater = true
+            }
             for (place, data) in now.photos where state.photos[Self.name(in: data)]?.isPrivate == true { touch(place) }
             return "another name for the restricted tag"
         }
@@ -802,6 +878,14 @@ private final class Others: Sendable {
             try folder.bringUpToDate(as: RunsByLotTests.mac)
             var problems = try folder.contents() == now ? [] : ["a second update changes the library"]
 
+            if !state.isUndone {
+                // What the run gave a photo is newer than what the iPad did, unless it left the item.
+                let items = Set(left.map { PhotoPath(folder: $0.folder, filename: $0.stem) })
+                for (name, photo) in state.photos where photo.isGivenValues && photo.item.map(items.contains) != true {
+                    state.photos[name]?.earlyRating = nil
+                }
+                state.isUndone = true
+            }
             let places = Dictionary(grouping: now.photos.keys) { now.photos[$0] ?? Data() }
             for (name, photo) in state.photos.sorted(by: { $0.key < $1.key }) {
                 let found = places[photo.data] ?? []
@@ -809,6 +893,10 @@ private final class Others: Sendable {
                 let values = found.compactMap { now.values[$0] }
                 if photo.copies > 0, photo.hasRecord, !values.contains(where: { $0.title == name }) {
                     problems.append("\(name) at \(found.map(\.path)) has lost its record")
+                }
+                let given = photo.rating ?? (photo.isHardToKnow ? nil : photo.earlyRating)
+                if photo.copies > 0, let rating = given, !values.contains(where: { $0.rating == rating }) {
+                    problems.append("\(name) at \(found.map(\.path)) has lost the rating \(rating)")
                 }
                 // A copy that somebody made of the file alone has no record, as beside no run.
                 if photo.isPrivate, photo.copies > 0,

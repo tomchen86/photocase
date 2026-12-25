@@ -236,6 +236,9 @@ struct StoredRecord: Equatable, Sendable {
             && unrecognized.entries.isEmpty
     }
 
+    /// Whether it states which photo it is about. Another program can write "a text that is none".
+    var statesPhoto: Bool { stated.photo.flatMap(PhotoIdentifier.init) != nil }
+
     /// The size and the time that it states of the photo's file, where it states both.
     var stamp: FileStamp? {
         guard let size = record.size, let modified else { return nil }

@@ -54,6 +54,137 @@ import Testing
 
     // MARK: - What a run leaves
 
+    /// How it comes that the phone names the photo in another way than the run does, or that only its log says something.
+    enum Difference: CaseIterable {
+        case oldPlace, oldPlaceAndLog, otherSeconds, noIdentifier, onlyLog, onlyLogOnceTheAppWasThere
+    }
+
+    /// The phone gave the photo a title and a rating before a run. This comes once the run is logged, which therefore leaves
+    /// the photo.
+    @Test(arguments: Difference.allCases) func keepsWhatAnotherDeviceSaid(_ difference: Difference) async throws {
+        let other = base.appendingPathComponent("phone")
+        let isOld = [.oldPlace, .oldPlaceAndLog].contains(difference)
+        try photo(isOld ? "匯入/a.png" : "旅行/a.png")
+        var library = try Library.open(folder, as: mac)
+        if isOld {
+            // The phone has not heard of this run.
+            try await library.organize(by: plan(["path": "匯入/a.png", "folder": "旅行", "rating": 3]), at: time(0))
+        }
+        try photo("旅行/a.png", seconds: difference == .otherSeconds ? 1 : 0, in: other)
+        try Library.open(other, as: phone).change(["旅行/a.png"], at: time(10)) { ($1.title, $1.rating) = ("夜景", 4) }
+        let log =
+            try "_photocase/logs/\(phone.id)/"
+            + #require(
+                FileManager.default.contentsOfDirectory(
+                    atPath: other.appendingPathComponent("_photocase/logs/\(phone.id)").path
+                ).first)
+        let logText = try text(log, in: other)
+        var tags = try text("旅行/_photocase.json", in: other)
+        if difference == .noIdentifier {
+            tags =
+                #"{"records": [{"filename": "a.png", "size": 7, "photo": "IMG_0001", "title": "夜景", "rating": 4, "#
+                + #""changed": "\#(time(10).timestamp)"}]}"#
+        }
+
+        let isOnlyLog = [.onlyLog, .onlyLogOnceTheAppWasThere].contains(difference)
+        let report = try await library.organize(
+            by: plan(["path": "旅行/a.png", "folder": "京都", "rating": 5]), at: time(20)
+        ) { [tags] step in
+            #expect(throws: Never.self) {
+                switch step {
+                case .log where !self.isThere("_photocase/logs/\(self.phone.id)"):
+                    if !isOnlyLog { try self.write(tags, to: "旅行/_photocase.json") }
+                    if [.oldPlaceAndLog, .onlyLog].contains(difference) { try self.write(logText, to: log) }
+                    if isOnlyLog { try self.setLocked("旅行/a.png", true) }
+                case .move where difference == .onlyLogOnceTheAppWasThere:
+                    // The app gives the record what the run had logged for it.
+                    var app = try Library.open(self.folder, as: self.mac)
+                    try app.bringUpToDate()
+                    try self.write(logText, to: log)
+                default: break
+                }
+            }
+        }
+
+        #expect(report.left.map(\.photo) == ["旅行/a.png"])
+        if isOnlyLog { try setLocked("旅行/a.png", false) }
+        for _ in 1...2 {
+            try library.bringUpToDate()
+            let values = try library.record(of: "旅行/a.png")?.values
+            #expect(values?.title == "夜景" && values?.rating == 4)
+        }
+    }
+
+    /// Somebody says once more what a photo has, so that its record gets another time alone. The run leaves it (ORGANIZE-9.1).
+    @Test func leavesAPhotoWhoseRecordGetsAnotherTime() async throws {
+        try photo("a.png")
+        var library = try Library.open(folder, as: mac)
+        try library.change(["a.png"], at: time(0)) { $1.rating = 3 }
+        let again = try text("_photocase.json", in: folder).replacing(time(0).timestamp, with: time(10).timestamp)
+
+        let report = try await library.organize(
+            by: plan(["path": "a.png", "folder": "旅行", "rating": 5]), at: time(20)
+        ) { step in
+            guard case .move = step else { return }
+            #expect(throws: Never.self) { try self.write(again, to: "_photocase.json") }
+        }
+
+        #expect(report.left == [LeftItem(photo: "a.png", reason: .changed)] && isThere("a.png"))
+        try library.bringUpToDate()
+        #expect(try library.record(of: "a.png")?.values.rating == 3)
+    }
+
+    /// Another program wrote the record, so no log holds it. The app gives the photo what the run has logged, and then the run
+    /// leaves it.
+    @Test func givesBackARecordThatNoLogHolds() async throws {
+        try photo("a.png")
+        try write(
+            #"{"records": [{"filename": "a.png", "size": 7, "title": "夜景", "changed": "\#(time(0).timestamp)"}]}"#,
+            to: "_photocase.json")
+        var library = try Library.open(folder, as: mac)
+
+        let report = try await library.organize(
+            by: plan(["path": "a.png", "folder": "旅行", "title": "海邊", "rating": 5]), at: time(20)
+        ) { step in
+            guard case .makeFolder = step else { return }
+            #expect(throws: Never.self) {
+                var app = try Library.open(self.folder, as: self.mac)
+                try app.bringUpToDate()
+                #expect(try app.record(of: "a.png")?.values.title == "海邊")
+                try self.setLocked("a.png", true)
+            }
+        }
+
+        #expect(report.left.map(\.photo) == ["a.png"])
+        try setLocked("a.png", false)
+        for _ in 1...2 {
+            try library.bringUpToDate()
+            let values = try library.record(of: "a.png")?.values
+            #expect(values?.title == "夜景" && values?.rating == 0)
+        }
+    }
+
+    /// Another program changes the record of a photo in its old folder once the run has put it into the new one.
+    @Test func keepsARecordThatChangesAtTheLastMoment() async throws {
+        try photo("匯入/a.png")
+        try write("", to: "匯入/z.txt")
+        var library = try Library.open(folder, as: mac)
+        try library.change(["匯入/a.png"], at: time(0)) { $1.title = "海邊" }
+        let changed = try text("匯入/_photocase.json", in: folder).replacing("海邊", with: "夜景")
+            .replacing(time(0).timestamp, with: time(30).timestamp)
+
+        let report = try await library.organize(
+            by: plan(["path": "匯入/a.png", "folder": "旅行", "rating": 5]), at: time(20)
+        ) { step in
+            guard step == .writeTagFile(in: "匯入") else { return }
+            #expect(throws: Never.self) { try self.write(changed, to: "匯入/_photocase.json") }
+        }
+
+        #expect(report.left.isEmpty)
+        try library.bringUpToDate()
+        #expect(try library.record(of: "旅行/a.png")?.values.title == "夜景")
+    }
+
     /// Two photos were moved in Finder, one of them to another folder. The update writes the old folder first for the other
     /// one, and only later takes out the record that has gone. Another program changes this one just before.
     @Test func takesOutNoRecordThatChangesDuringAnUpdate() throws {
@@ -80,6 +211,75 @@ import Testing
         try library.bringUpToDate()
         #expect(try library.record(of: "旅行/a.png")?.values.title == "夜景")
         #expect(try library.record(of: "匯入/c.png")?.values.title == "山上")
+    }
+
+    /// A drive puts an older log, in which the run is not, in the place of the one that this device has just written.
+    @Test func keepsTheRecordWhereTheLineOfTheRunIsGone() async throws {
+        for path in ["a.png", "b.png"] { try photo(path, "the photo \(path)") }
+        var library = try Library.open(folder, as: mac)
+        try library.change(["a.png", "b.png"], at: time(0)) { ($1.title, $1.rating) = ($0.path, 3) }
+        let days = try FileManager.default.contentsOfDirectory(
+            atPath: folder.appendingPathComponent("_photocase/logs/\(mac.id)").path)
+        let log = try "_photocase/logs/\(mac.id)/" + #require(days.first)
+        let old = try text(log, in: folder)
+        try setLocked("b.png", true)
+
+        let items = ["a.png", "b.png"].map { ["path": $0, "folder": "旅行", "rating": 5] }
+        let report = try await library.organize(by: plan(items[0], items[1]), at: time(20)) { step in
+            guard case .move("a.png", _) = step else { return }
+            #expect(throws: Never.self) { try self.write(old, to: log) }
+        }
+
+        #expect(report.left.map(\.photo) == ["b.png"])
+        try setLocked("b.png", false)
+        for _ in 1...2 {
+            try library.bringUpToDate()
+            let (left, moved) = try (library.record(of: "b.png")?.values, library.record(of: "旅行/a.png")?.values)
+            #expect(left?.title == "b.png" && left?.rating == 3)
+            #expect(moved?.title == "a.png")
+        }
+    }
+
+    /// The second file of a Live Photo is locked. The photo has no record, so nobody needs a tag file for it.
+    @Test func makesNoTagFileForAPhotoWithoutARecord() async throws {
+        try photo("匯入/a.heic")
+        try photo("匯入/a.mov", "a clip")
+        try photo("旅行/c.png")
+        try setLocked("匯入/a.mov", true)
+        var library = try Library.open(folder, as: mac)
+
+        let report = try await library.organize(by: plan(["path": "匯入/a.heic", "folder": "旅行"]))
+
+        #expect(report.left.map(\.photo) == ["匯入/a.heic"] && isThere("匯入/a.heic"))
+        #expect(!isThere("旅行/_photocase.json") && !isThere("匯入/_photocase.json"))
+    }
+
+    /// Another program adds a field of its own to a record, or makes one that holds nothing else, and leaves its time.
+    @Test(arguments: [false, true], [false, true])
+    func takesAFieldAlong(hasRecord: Bool, isAtTheLastMoment: Bool) async throws {
+        try photo("匯入/a.png")
+        var library = try Library.open(folder, as: mac)
+        if hasRecord { try library.change(["匯入/a.png"]) { $1.title = "清水寺" } }
+        var record = TagFile()
+        if hasRecord { record = try TagFile(json: JSONObject(data: Data(text("匯入/_photocase.json", in: folder).utf8))) }
+        var json = try record["a.png"]?.json.objectValue() ?? JSONObject([("filename", .string("a.png"))])
+        json["x-faces"] = .string("Aki")
+        let tags = JSONValue.object(JSONObject([("records", .array([.object(json)]))])).text
+
+        let report = try await library.organize(by: plan(["path": "匯入/a.png", "folder": "旅行"])) { step in
+            switch step {
+            case .log where !isAtTheLastMoment, .writeTagFile("旅行") where isAtTheLastMoment:
+                #expect(throws: Never.self) { try self.write(tags, to: "匯入/_photocase.json") }
+            default: break
+            }
+        }
+
+        // Without a record nothing would be written but this.
+        if !hasRecord, isAtTheLastMoment { return }
+        #expect(report.left.isEmpty)
+        try library.bringUpToDate()
+        #expect(try text("旅行/_photocase.json", in: folder).contains("x-faces"))
+        #expect(try library.record(of: "旅行/a.png")?.values.title == (hasRecord ? "清水寺" : ""))
     }
 
     // MARK: - An undo
@@ -222,6 +422,69 @@ import Testing
         }
     }
 
+    // MARK: - A photo whose record is lost
+
+    /// Another program wrote the record, so no log holds it, and a drive then loses the tag file. Two runs move the photo
+    /// without a refresh between them, and a program changes it where it is now. The photo list has it at its first place.
+    @Test func hidesAPhotoThatTwoRunsHaveMoved() async throws {
+        try photo("匯入/a.png")
+        try write(
+            #"{"records": [{"filename": "a.png", "size": 7, "tags": ["分級|限制級"]}]}"#, to: "匯入/_photocase.json")
+        var library = try Library.open(folder, as: mac)
+        var rules = library.rules
+        rules.restrictedTags = [TagPath("分級|限制級")]
+        try library.save(rules)
+        try await library.refresh()
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("匯入/_photocase.json"))
+
+        for (minutes, places) in [("匯入", "旅行"), ("旅行", "京都")].enumerated() {
+            let plan = try plan(["path": places.0 + "/a.png", "folder": places.1])
+            let report = try await library.organize(by: plan, at: time(Double(minutes)), restricted: .everything)
+            #expect(report.left.isEmpty)
+        }
+        try photo("京都/a.png", "a photo that was edited", seconds: 3600)
+
+        let items = try await library.list(.path(""), previews: false, cache: base.appendingPathComponent("cache"))
+        #expect(items.map(\.photo) == ["京都/a.png"] && items.allSatisfy(\.isRestricted))
+    }
+
+    // MARK: - This device's log
+
+    private func log(_ minutes: Double) -> String {
+        "_photocase/logs/\(mac.id)/\(time(minutes).timestamp.prefix(10)).jsonl"
+    }
+
+    /// The battery was empty while the last line was written. A run that is added to this line could not be undone.
+    @Test func beginsItsLineAfterOneThatWasCutOff() async throws {
+        try photo("匯入/a.png")
+        var library = try Library.open(folder, as: mac)
+        try library.change(["匯入/a.png"], at: time(0)) { $1.title = "海邊" }
+        let old = try text(log(0), in: folder) + #"{"id": "b2", "time": "2026-12-"#
+        try write(old, to: log(0))
+
+        let report = try await library.organize(by: plan(["path": "匯入/a.png", "folder": "旅行"]), at: time(1))
+
+        #expect(try text(log(0), in: folder).hasPrefix(old + "\n"))
+        #expect(try library.undo(#require(report.run).id, at: time(2)).left.isEmpty)
+        #expect(isThere("匯入/a.png") && !isThere("旅行/a.png"))
+        #expect(try library.record(of: "匯入/a.png")?.values.title == "海邊")
+    }
+
+    /// A program that finds files with the same bytes and makes one of them has left a log that is also a photo.
+    @Test func writesNoLogThatIsAlsoAPhoto() async throws {
+        for path in ["a.png", log(0)] { try photo(path) }
+        try FileManager.default.removeItem(at: folder.appendingPathComponent(log(0)))
+        try FileManager.default.linkItem(
+            at: folder.appendingPathComponent("a.png"), to: folder.appendingPathComponent(log(0)))
+        var library = try Library.open(folder, as: mac)
+
+        await #expect(throws: LibraryError.unreadable(file: log(0))) {
+            try await library.organize(by: plan(["path": "a.png", "folder": "旅行"]), at: time(0))
+        }
+
+        #expect(try text("a.png", in: folder) == "a photo")
+    }
+
     // MARK: - A conversion
 
     /// Stands in for ffmpeg, and gives a video that the system plays.
@@ -275,5 +538,52 @@ import Testing
         try await library.convert("旅行/a.mkv", with: Converter {})
         try library.bringUpToDate()
         #expect(try library.record(of: "旅行/a.mp4")?.values.tags == ["分級|限制級"])
+    }
+
+    // MARK: - A volume that tells capital from small letters
+
+    /// On a busy Mac it sometimes finds its own device in use. Then it is asked again.
+    private func hdiutil(_ arguments: String...) throws {
+        for attempt in 1...3 {
+            if attempt > 1 { Thread.sleep(forTimeInterval: 2) }
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+            process.arguments = arguments + ["-quiet"]
+            try process.run()
+            process.waitUntilExit()
+            if process.terminationStatus == 0 { return }
+        }
+        throw CocoaError(.fileWriteUnknown)
+    }
+
+    /// An iPhone has such a volume, and can undo a run. A photo that changes only the letters of its name can meet another file
+    /// there that has just come.
+    @Test(arguments: [false, true]) func replacesNoFileWhoseNameHasOtherLetters(isUndo: Bool) async throws {
+        let (volume, image) = (base.appendingPathComponent("volume"), base.appendingPathComponent("image.dmg").path)
+        try FileManager.default.createDirectory(at: volume, withIntermediateDirectories: true)
+        try hdiutil("create", "-ov", "-size", "8m", "-fs", "Case-sensitive APFS", "-volname", "photocase", image)
+        try hdiutil("attach", "-nobrowse", "-mountpoint", volume.path, image)
+        defer { try? hdiutil("detach", "-force", volume.path) }
+        let folder = volume.appendingPathComponent("library")
+        try photo("旅行/img.png", in: folder)
+        var library = try Library.open(folder, as: mac)
+        var rules = library.rules
+        (rules.renaming, rules.filenameRule) = (true, "{keywords}")
+        try library.save(rules)
+        let plan = try plan(["path": "旅行/img.png", "keywords": "IMG", "rating": 5])
+        let comes: @Sendable (OrganizingStep) -> Void = { step in
+            guard case .move(_, let place) = step else { return }
+            #expect(throws: Never.self) { try self.write("another photo", to: place.path, in: folder) }
+        }
+
+        let report = try await library.organize(by: plan, at: time(0), onStep: isUndo ? nil : comes)
+        #expect(report.left == (isUndo ? [] : [LeftItem(photo: "旅行/img.png", reason: .nameTaken)]))
+        if isUndo {
+            let undo = try library.undo(#require(report.run?.id), at: time(10), onStep: comes)
+            #expect(undo.left == ["旅行/IMG.png"])
+        }
+
+        let (own, other) = isUndo ? ("旅行/IMG.png", "旅行/img.png") : ("旅行/img.png", "旅行/IMG.png")
+        #expect(try text(own, in: folder) == "a photo" && text(other, in: folder) == "another photo")
     }
 }

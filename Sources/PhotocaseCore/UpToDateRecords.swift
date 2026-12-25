@@ -223,13 +223,7 @@ struct UpToDateRecords {
     /// "the newest, by its time, of all that the library holds for this photo", or nil where it holds nothing.
     private func newest(of index: Int) -> StoredRecord? {
         let photo = photos[index]
-        var held = photo.records
-        if let own = which.file[index].flatMap(ownRecord), held.first != own {
-            held.removeAll { $0 == own }
-            held.insert(own, at: 0)
-        }
-        let all =
-            held.map { stated.records[$0].stored } + [photo.moves.last.flatMap(stated.move)?.stored].compactMap(\.self)
+        let all = records(of: index) + [photo.moves.last.flatMap(stated.move)?.stored].compactMap(\.self)
         // One that only has the photo's first name is none here.
         var newest = self.newest(among: all.filter { !$0.isOnlyAName }, changedBy: photo)
         let name = firstName(of: index, all)
@@ -238,6 +232,16 @@ struct UpToDateRecords {
         }
         if newest?.originalFilename != name { newest?.originalFilename = name }
         return newest
+    }
+
+    /// The records that the tag files hold for a photo, the one at its place first.
+    private func records(of photo: Int) -> [StoredRecord] {
+        var held = photos[photo].records
+        if let own = which.file[photo].flatMap(ownRecord), held.first != own {
+            held.removeAll { $0 == own }
+            held.insert(own, at: 0)
+        }
+        return held.map { stated.records[$0].stored }
     }
 
     /// The filename that the item of a photo had before the first run that renamed it, where the photo has another one now.
@@ -272,6 +276,17 @@ struct UpToDateRecords {
         return name.map(PhotoPath.stem) == place?.stem ? nil : name
     }
 
+    /// The record that a photo would have without a line, given by its number. It had `before` when that line was logged.
+    func record(of photo: Int, without line: Int, _ before: StoredRecord?) -> StoredRecord? {
+        func isOfLine(_ mention: Int) -> Bool { stated.mentions[mention].line == line }
+        let given = photos[photo].mentions.filter(isOfLine).compactMap(stated.entry).map(\.changed)
+        let held = records(of: photo).filter { record in !given.contains { $0 == record.record.changed } }
+        var photo = photos[photo]
+        photo.mentions.removeAll(where: isOfLine)
+        photo.moves.removeAll(where: isOfLine)
+        return newest(among: held + [before].compactMap(\.self), changedBy: photo)
+    }
+
     /// The newest of the records of a photo, with what the logs say about it.
     private func newest(among records: [StoredRecord], changedBy photo: StatedPhoto) -> StoredRecord? {
         var newest = records.first
@@ -298,8 +313,9 @@ struct UpToDateRecords {
     }
 
     /// The tags "that the logged changes about the photo leave with it, taken in the order of the times that they gave its
-    /// record: before the first of them it has the tags of that change's `before` and of every older record, and each of
-    /// them gives it the tags that only its `after` states, and takes off those that only its `before` states".
+    /// record, and those of one time in the order of RECORDS-18.3: before the first of them it has the tags of that
+    /// change's `before` and of every older record, and each of them gives it the tags that only its `after` states, and
+    /// takes off those that only its `before` states".
     private func tags(leftBy changes: [LoggedRecord], _ records: [StoredRecord]) -> [TagPath] {
         guard let first = changes.first, let last = changes.last else { return [] }
         let older = records.filter { Optional(first.changed).isLater(than: $0.record.changed) }

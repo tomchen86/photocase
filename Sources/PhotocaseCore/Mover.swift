@@ -41,6 +41,8 @@ final class Mover {
     /// Where the files were that are at their new places now.
     private(set) var moved: Set<PhotoPath> = []
     private(set) var madeFolders: Set<String> = []
+    /// The records that files have got at their new places, by their old ones.
+    private var given: [PhotoPath: StoredRecord] = [:]
     /// The tag files as they were last read or written here, and what told that state of the file from another.
     private var tagFiles: [String: (tags: TagFile, state: FileState?)] = [:]
 
@@ -95,7 +97,9 @@ final class Mover {
         guard let folder = files.first?.to.folder else { return }
         // The tag file of the old folder can be the one that cannot be written. The log holds all of this record.
         try? changeTags(in: folder) { tags in
-            for file in files where tags[file.to.filename] == file.after { tags[file.to.filename] = nil }
+            for file in files {
+                if let record = given[file.from], tags[file.to.filename] == record { tags[file.to.filename] = nil }
+            }
         }
         for file in files.reversed() {
             // Somebody can have removed a folder in which no photo was left.
@@ -129,7 +133,7 @@ final class Mover {
 
     /// The place of a folder of the library. Throws where a link is on the way, which leads out of it.
     func url(of folder: String) throws -> URL {
-        folder.isEmpty ? library.folder.resolvingSymlinksInPath() : try library.metadataURL(folder)
+        try library.url(ofFolder: folder)
     }
 
     private func url(of photo: PhotoPath) throws -> URL {
@@ -195,16 +199,17 @@ final class Mover {
         guard there.stated.photo == moves[file.from]?.stated.photo else { throw Refusal(reason: .nameTaken) }
     }
 
-    /// Lets each record that states no identifier say which photo it is about, and how many files are like that one. The log
-    /// states the time of the photo from here on. Without this number one of those files would be taken for the photo, and
-    /// get its record, as soon as another program changes the photo: before its turn, or after the run left it or was cut off.
+    /// Lets each record that states no identifier, or a text that is none, say which photo it is about, and how many files are
+    /// like that one. The log states the time of the photo from here on. Without this number one of those files would be taken
+    /// for the photo, and get its record, as soon as another program changes the photo: before its turn, or after the run left
+    /// it or was cut off.
     private func nameRecords(of items: [MovedItem]) {
-        let files = items.flatMap(\.files).filter { $0.before != nil && $0.before?.stated.photo == nil }
+        let files = items.flatMap(\.files).filter { $0.before?.statesPhoto == false }
         for (folder, files) in Dictionary(grouping: files, by: \.from.folder).sorted(by: { $0.key < $1.key }) {
             // Where the tag file cannot be written, the turn of each item says so.
             try? changeTags(in: folder) { tags in
                 for file in files {
-                    guard var record = tags[file.from.filename], record.stated.photo == nil, isAsChecked(file, record),
+                    guard var record = tags[file.from.filename], !record.statesPhoto, isAsChecked(file, record),
                         let after = file.after
                     else { continue }
                     record.record.size = after.record.size
@@ -221,18 +226,16 @@ final class Mover {
         let files = item.files
         let folder = files[0].to.folder
         try changeTags(in: folder) { tags in
-            for file in files where file.from.folder != folder {
-                guard let old = try self.tags(in: file.from.folder)[file.from.filename] else { continue }
-                guard isAsChecked(file, old) else { throw Refusal(reason: .changed) }
-            }
-            for file in files where file.from.folder == folder {
-                guard let old = tags[file.from.filename] else { continue }
-                guard isAsChecked(file, old) else { throw Refusal(reason: .changed) }
-                if file.isMoved { tags[file.from.filename] = nil }
+            for file in files {
+                let isHere = file.from.folder == folder
+                let old = isHere ? tags[file.from.filename] : try self.tags(in: file.from.folder)[file.from.filename]
+                guard old == nil || isAsChecked(file, old) else { throw Refusal(reason: .changed) }
+                given[file.from] = record(of: file, from: old)
+                if isHere, file.isMoved, old != nil { tags[file.from.filename] = nil }
             }
             for file in files {
                 try checkName(of: file, in: tags)
-                guard let record = file.after else { continue }
+                guard let record = given[file.from] else { continue }
                 // The app has put it there, and somebody can have changed it since.
                 if file.isMoved, let there = tags[file.to.filename],
                     !record.record.changed.isLater(than: there.record.changed)
@@ -252,6 +255,19 @@ final class Mover {
                 }
             }
         }
+    }
+
+    /// The record that a file gets. Where its old one has changed since the check, that can only be in the fields that the
+    /// core does not recognize, and these go along as they are now.
+    private func record(of file: MovedItem.File, from old: StoredRecord?) -> StoredRecord? {
+        guard var record = old, record != file.before else { return file.after }
+        if let after = file.after {
+            (record.record, record.modified) = (after.record, after.modified)
+            (record.stated, record.originalFilename) = (after.stated, after.originalFilename)
+        } else {
+            record.record.filename = file.to.filename
+        }
+        return record
     }
 
     /// What tells a state of a tag file from every other one.
@@ -296,40 +312,43 @@ final class Mover {
     // MARK: - What is left
 
     /// Says in one more line what is not so of what the first one says, and gives the photos that are left their records:
-    /// "the values that the first line gives it as `before`, and as `after` those that the record has then, but those from
-    /// before the run where the record has the time that the first line gives it" (RECORDS-42.1).
+    /// "the values that the first line gives it as `before`, and as `after` those that the photo's record would have then
+    /// without that first line" (RECORDS-42.1).
     private func takeBack(from line: LoggedChange) throws {
         let now = try PhotoFolders(in: library)
-        let records = Dictionary(grouping: now.ordered.flatMap { $0.tags.records.map(\.stored) }, by: \.stated.photo)
-        /// The record that a photo has, also where somebody has taken the photo elsewhere and an update has taken the record
-        /// along. One that states no photo is about the file that is there. Where no tag file has it any more, since the app
-        /// had moved it before `putBack`, or since its folder is gone, it is the one from before.
-        func record(of file: MovedItem.File, _ photo: String?) -> StoredRecord? {
-            let place = moved.contains(file.from) ? file.to : file.from
-            let here = Set([file.from, file.to]).compactMap { other in
-                now.folders[other.folder]?.tags[other.filename].flatMap { record in
-                    record.stated.photo == photo || record.stated.photo == nil && other == place ? record : nil
-                }
-            }
-            let all = here.isEmpty && photo != nil ? records[photo] ?? [] : here
-            return all.max { $1.record.changed.isLater(than: $0.record.changed) } ?? file.before
+        let lines = try DeviceLogs(in: library).lines
+        // Another device can have written about the photo meanwhile, under another name of it, or in its log alone. Somebody can
+        // have taken it elsewhere, or have removed the folder with its record.
+        let held = UpToDateRecords(now, lines)
+        // Nil where a drive has put an older log in the place of this one.
+        let number = lines.firstIndex { $0.id == line.id }
+        let stated = held.which.stated
+        let photosOfMoves = Dictionary(
+            (number.map(stated.photos(ofMovesIn:)) ?? [:]).map { (line.moves[$0.key].from, $0.value) },
+            uniquingKeysWith: { first, _ in first })
+        let photosOfEntries = Dictionary(
+            zip(line.records.map(\.photo), number.map(stated.photos(ofEntriesIn:)) ?? []),
+            uniquingKeysWith: { first, _ in first })
+        func record(of photo: Int?, _ file: MovedItem.File) -> StoredRecord? {
+            guard let photo, let number else { return file.before }
+            var record = held.record(of: photo, without: number, file.before)
+            // It can be from another place, and one that only a log states has no name.
+            record?.record.filename = file.from.filename
+            return record
         }
         var (back, entries): ([LoggedMove], [LoggedRecord]) = ([], [])
         for (item, _) in left {
             for file in item.files where file.isMoved && !moved.contains(file.from) {
-                guard var move = moves[file.from], now.files[file.from.folder]?[file.from.filename] != nil else {
-                    continue
-                }
-                (move.from, move.to, move.stored) = (move.to, move.from, record(of: file, move.stated.photo))
+                guard var move = moves[file.from] else { continue }
+                (move.from, move.to) = (move.to, move.from)
+                move.stored = record(of: photosOfMoves[file.from], file)
                 back.append(move)
             }
             if var entry = item.entry {
                 let main = item.files[0]
-                let record = record(of: main, entry.stated.photo)
-                let values =
-                    record?.record.changed == entry.changed ? entry.before : record?.record.values ?? RecordValues()
+                let values = record(of: photosOfEntries[entry.photo], main)?.record.values
                 entry.photo = moved.contains(main.from) ? main.to : main.from
-                (entry.before, entry.after) = (entry.after, values)
+                (entry.before, entry.after) = (entry.after, values ?? RecordValues())
                 entry.changed = entry.changed.following(entry.changed)
                 entries.append(entry)
             }
