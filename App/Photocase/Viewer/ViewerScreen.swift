@@ -161,7 +161,8 @@ struct ViewerScreen: View {
             // As the system's bars do: a button that is pressed long shows its name large.
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             // Where the grid has its own.
-            .padding(.horizontal, isSideways ? -24 : 16)
+            .padding(.leading, isSideways ? -24 : 16)
+            .padding(.trailing, isSideways && model.viewer?.details == nil ? -24 : 16)
             .padding(.top, isSideways ? 24 : 0)
         }
     }

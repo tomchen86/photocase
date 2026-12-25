@@ -31,7 +31,9 @@ final class PictureFile: Sendable {
     }
 
     /// The whole picture, so small that its longer side has at most so many pixels.
-    @concurrent func picture(longerSide: Int) async -> CGImage? {
+    @concurrent func picture(longerSide: Int) async -> CGImage? { small(longerSide) }
+
+    private func small(_ longerSide: Int) -> CGImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: longerSide, kCGImageSourceShouldCacheImmediately: true,
@@ -40,11 +42,8 @@ final class PictureFile: Sendable {
     }
 
     /// The picture with all of its pixels, or with every second, fourth, … one. One at a time in the whole app: one of
-    /// 100 megapixels takes 400 MB while it is read.
-    func detail(halved times: Int) async -> CGImage? {
-        guard times > 0 else { return await Reader.shared.read(self) }
-        return await picture(longerSide: Int(max(size.width, size.height)) >> times)
-    }
+    /// 100 megapixels takes hundreds of MB while it is read.
+    func detail(halved times: Int) async -> CGImage? { await Reader.shared.read(self, halved: times) }
 
     /// A part of a picture, copied so that the screen can take it as it is. The system would do that on the main thread.
     @concurrent static func part(_ frame: CGRect, of image: CGImage) async -> CGImage? {
@@ -65,7 +64,10 @@ final class PictureFile: Sendable {
 
     private actor Reader {
         static let shared = Reader()
-        func read(_ file: PictureFile) -> CGImage? { Task.isCancelled ? nil : file.whole() }
+        func read(_ file: PictureFile, halved times: Int) -> CGImage? {
+            if Task.isCancelled { return nil }
+            return times == 0 ? file.whole() : file.small(Int(max(file.size.width, file.size.height)) >> times)
+        }
     }
 
     private func whole() -> CGImage? {
@@ -81,7 +83,16 @@ final class PictureFile: Sendable {
                 space: space, bitmapInfo: format)
         else { return nil }
         context.concatenate(orientation.upright(in: size))
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        // In bands of 27 megapixels: the system takes twice as much memory as the picture that it draws at once.
+        let band = max(16, 27_000_000 / image.width / 16 * 16)
+        for top in stride(from: 0, to: image.height, by: band) {
+            let part = CGRect(x: 0, y: top, width: image.width, height: min(band, image.height - top))
+            guard let part = image.cropping(to: part) else { return nil }
+            autoreleasepool {
+                context.draw(
+                    part, in: CGRect(x: 0, y: image.height - top - part.height, width: part.width, height: part.height))
+            }
+        }
         let provider = CGDataProvider(
             dataInfo: Unmanaged.passRetained(memory).toOpaque(), data: memory.start, size: memory.count
         ) { memory, _, _ in
