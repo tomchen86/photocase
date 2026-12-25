@@ -13,7 +13,8 @@ let package = Package(
         .target(name: "PhotocaseCore"),
         // The command-line tool an agent uses to organize a library.
         .executableTarget(name: "photocase", dependencies: ["PhotocaseCore"]),
-        .testTarget(name: "PhotocaseCoreTests", dependencies: ["PhotocaseCore"]),
+        // The tool too: one test checks what it prints.
+        .testTarget(name: "PhotocaseCoreTests", dependencies: ["PhotocaseCore", "photocase"]),
         // The tests that cite requirement IDs (AGENTS.md, "Acceptance tests").
         .testTarget(
             name: "AcceptanceTests",
