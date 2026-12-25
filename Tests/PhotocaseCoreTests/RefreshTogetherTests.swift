@@ -231,6 +231,64 @@ import Testing
         #expect(report.list.items.first?.record != .unreadable)
     }
 
+    /// The record of a private photo comes, by itself or in another version of its tag file, and two files can be the photo.
+    /// The app hides both by what the report says of this record.
+    @Test(arguments: [false, true])
+    func reportsARecordThatComesMeanwhileAndWaits(inAnotherVersion: Bool) async throws {
+        try library(restricting: [Self.old])
+        let (tagFile, drive) = (file("京都/_photocase.json"), KeptVersions())
+        let record = try Data(contentsOf: file(TagFile.name))
+        for old in ["a.jpg", TagFile.name, "_photocase/logs"] { try FileManager.default.removeItem(at: file(old)) }
+        for photo in ["b.jpg", "c.jpg"] { try put("plain.jpg", at: photo) }
+        try FileManager.default.createDirectory(at: file("京都"), withIntermediateDirectories: true)
+        try Data(#"{"records": []}"#.utf8).write(to: tagFile)
+        var library = try Library.open(root, as: nil, cloudDrive: drive)
+
+        let report = try await library.refresh {
+            guard $0.done == 2 else { return }
+            if inAnotherVersion { return drive.keep(record, of: "京都/_photocase.json") }
+            do { try record.write(to: tagFile) } catch { Issue.record(error) }
+        }
+        #expect(report.upToDate.notMoved.map(\.record) == ["京都/a.jpg"])
+        #expect(report.upToDate.notMoved.map(\.couldTake) == [["b.jpg", "c.jpg"]])
+        #expect(report.upToDate.notMoved.map(\.tags) == [[Self.old]])
+    }
+
+    /// The drive puts an older tag file back, which lacks the photo, and no log tells of its tag: only the refresh knows it.
+    @Test func hasARecordThatIsGoneMeanwhile() async throws {
+        try library(restricting: [Self.old])
+        try FileManager.default.removeItem(at: file("_photocase/logs"))
+        let tagFile = file(TagFile.name)
+        #expect(try await refreshed { try Data(#"{"records": []}"#.utf8).write(to: tagFile) }.tags == [Self.old])
+    }
+
+    /// What is in a tag file now can be anything where a part of it is missing, also that a photo is private.
+    @Test func doesNotKnowTheRecordsOfATagFileThatCannotBeReadMeanwhile() async throws {
+        try library(restricting: [])
+        let tagFile = file(TagFile.name)
+        #expect(try await refresh(after: 1) { try? Data("{".utf8).write(to: tagFile) }["a.jpg"]?.record == .unreadable)
+    }
+
+    /// An update can leave what it worked out unwritten (RECORDS-43.2). Here a record was to follow its photo to the place of
+    /// another one that is gone, and another program changes the tag file there.
+    @Test func hasWhatAnUpdateLeftUnwrittenInATagFileThatChangesMeanwhile() throws {
+        let app = try library(restricting: [Self.old])
+        try put("tagged.jpg", at: "旅行/a.jpg", later: 60)
+        try put("plain.jpg", at: "旅行/c.jpg", later: 120)
+        try app.change(["旅行/a.jpg"]) { $1.rating = 3 }
+        try FileManager.default.removeItem(at: file("旅行/a.jpg"))
+        try FileManager.default.moveItem(at: file("a.jpg"), to: file("旅行/a.jpg"))
+        var folders = try PhotoFolders(in: app)
+        var records = UpToDateRecords(folders, try DeviceLogs(in: app).lines)
+        folders.withhold(records.changesOfAll())
+        #expect(folders.folders["旅行"]?.tags["a.jpg"]?.record.values.tags == [Self.old])
+
+        try app.change(["旅行/c.jpg"]) { $1.rating = 3 }
+        #expect(try folders.takeTagFilesNow(in: app))
+        #expect(folders.folders["旅行"]?.tags["a.jpg"]?.record.values.tags == [Self.old])
+        #expect(folders.folders["旅行"]?.tags["c.jpg"]?.record.values.rating == 3)
+    }
+
     /// What an update writes itself is nothing that has come: the records are then not worked out once more.
     @Test func takesNothingForNewThatTheUpdateWrote() throws {
         let app = try library(restricting: [Self.old])
