@@ -41,6 +41,7 @@ import Testing
         let done = try Look(whole.files)
         try whole.library.bringUpToDate()
         let end = try Look(whole.files)
+        #expect(done.leaks(since: before, done: done, until: end) == [])
 
         let stops = files.sorted().map { (file: $0, isLast: false) }
         for (file, isLast) in stops + (work == .update ? [(Self.settings, true)] : []) {
@@ -71,7 +72,7 @@ import Testing
         case .rating: return { try $0.change(photos, at: at(300)) { $1.rating = 5 } }
         case .savedTagList:
             try tagList.rename("分級|限制級", to: "R18")
-            try tagList.rename("地點|京都", to: "Kyoto")
+            try tagList.move("地點|京都", to: "工作")
             try tagList.rename("分級|大人", to: "成年")
             try tagList.move("朋友|阿明", to: "地點")
             try tagList.rename("私人", to: "秘密")
@@ -117,7 +118,7 @@ import Testing
         try phone.save(at: 110) { try $0.move("私人|日記", to: "地點") }
         try phone.restrict(["朋友|阿明"], at: 120)
         try phone.save(at: 130) { try $0.merge("朋友|阿明", into: "工作|專案") }
-        try phone.restrict(["工作|專案"], at: 140)
+        try phone.restrict(["工作"], at: 140)
 
         try mac.replace(DeviceFolder.phone.log, with: try phone.contents(DeviceFolder.phone.log))
         if versions {

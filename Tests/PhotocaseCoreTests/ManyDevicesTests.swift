@@ -35,13 +35,13 @@ import Testing
 
     /// Here each device has a folder of its own, with the whole core. People make tags private and public again on each of
     /// them, and rename private ones, while a drive brings the settings, the tag list, the tag files, and the logs one by
-    /// one, and what a device does can be cut off at one of its files. This takes a hundred times as long, so only each
-    /// tenth seed has it.
+    /// one, and what a device does can be cut off at one of its files. One such library takes more than half a second, so
+    /// only each thirtieth seed has it.
     @Test func whatIsPrivateStaysSoUntilAPersonShowsIt() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("tags-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let start = try TagsOnDevices.makeStart(in: root)
-        for seed in Self.seeds where seed.isMultiple(of: 10) {
+        for seed in Self.seeds where seed.isMultiple(of: 30) {
             var devices = try TagsOnDevices(seed: seed, start, in: root)
             try await devices.work()
             #expect(devices.problems.isEmpty, "seed \(seed): \(devices.problems.joined(separator: "; "))")
@@ -1156,30 +1156,20 @@ private struct TagsOnDevices {
         let time = at(now + devices[device].clock)
         switch Int.random(in: 0..<100, using: &lot) {
         case 0..<18: try await update(on: device)
-        case 18..<28:
-            let items = library.tagList.items.map(\.path).without(library.rules.restrictedTags)
-            guard let item = items.randomElement(using: &lot) else { return }
-            try restrict(library.rules.restrictedTags + [item], on: device)
-        case 28..<40:
-            let secrets = secretNames(in: lines)
-            let items = library.rules.restrictedTags.filter { !secrets.contains(where: TagSet([$0]).covers) }
-            guard let item = items.randomElement(using: &lot) else { return }
-            let isUpToDate = lot.isDrawn(50)
-            if isUpToDate { try await update(on: device) }
-            let rules = rules(on: device)
-            guard rules.contains(item) else { return }
-            try restrict(rules.without([item]), takingOff: [item], on: device)
-            guard isUpToDate, !self.rules(on: device).contains(item) else { return }
-            try await update(on: device)
-            if self.rules(on: device).contains(item) { problems.append("\(item.text) comes back on \(device)") }
-        case 40..<58:
+        case 18..<44:
+            // Mostly one that somebody has made private or public before.
+            let named = devices[device].lines.compactMap(\.restrictedTags).flatMap { $0.added + $0.removed }.distinct
+            let tags = lot.isDrawn(70) ? named : library.tagList.items.map(\.path)
+            guard let tag = tags.randomElement(using: &lot) else { return }
+            if lot.isDrawn(40) { try await turnTwice(tag, on: device) } else { try await turn(tag, on: device) }
+        case 44..<60:
             guard let edit = edit(of: library.tagList) else { return }
             try run(on: device) { library in
                 var tagList = library.tagList
                 try edit(&tagList)
                 return { [tagList] in try $0.save(tagList, at: time) }
             }
-        case 58..<68:
+        case 60..<68:
             let photo = Self.photos.randomElement(using: &lot)!
             let secrets = secretNames(in: lines)
             let given = library.tagList.tags.randomElement(using: &lot)
@@ -1196,7 +1186,7 @@ private struct TagsOnDevices {
                     }
                 }
             }
-        case 68..<74:
+        case 68..<73:
             let secrets = Set(secretNames(in: lines).map(\.key))
             func isSecret(_ values: RecordValues) -> Bool { !secrets.isDisjoint(with: values.tags.map(\.key)) }
             let changes = devices[device].lines.filter { line in
@@ -1204,8 +1194,39 @@ private struct TagsOnDevices {
             }
             guard let id = changes.randomElement(using: &lot)?.id else { return }
             try run(on: device) { _ in { try $0.undo(id, at: time) } }
-        case 74..<78: devices[device].folder.library = try devices[device].folder.open()
-        default: if let file = waiting(for: device).randomElement(using: &lot) { try bring(file, to: device) }
+        case 73..<76: devices[device].folder.library = try devices[device].folder.open()
+        default:
+            let files = waiting(for: device)
+            // The settings often come before the logs.
+            let settings = lot.isDrawn(40) ? files.first { $0 == Library.settingsFile } : nil
+            if let file = settings ?? files.randomElement(using: &lot) { try bring(file, to: device) }
+        }
+    }
+
+    /// Makes a public tag private, or a private one public. That is for good: no update brings the tag back which knew all
+    /// that this device knew.
+    private mutating func turn(_ tag: TagPath, on device: Int) async throws {
+        let isUpToDate = lot.isDrawn(50)
+        if isUpToDate { try await update(on: device) }
+        let rules = rules(on: device)
+        guard rules.contains(tag) else { return try restrict(rules + [tag], on: device) }
+        guard !secretNames(in: lines).contains(where: TagSet([tag]).covers) else { return }
+        try restrict(rules.without([tag]), takingOff: [tag], on: device)
+        guard isUpToDate, !self.rules(on: device).contains(tag) else { return }
+        try await update(on: device)
+        if self.rules(on: device).contains(tag) { problems.append("\(tag.text) comes back on \(device)") }
+    }
+
+    /// Does that twice, so that all is as it was. Another device hears of each time by the settings, by the log, or not yet.
+    private mutating func turnTwice(_ tag: TagPath, on device: Int) async throws {
+        let other = devices.indices.filter { $0 != device }.randomElement(using: &lot)!
+        for _ in 1...2 {
+            now += 1
+            try await turn(tag, on: device)
+            for file in [devices[device].folder.device.log, Library.settingsFile] where lot.isDrawn(60) {
+                try bring(file, to: other)
+            }
+            if lot.isDrawn(60) { try await update(on: other) }
         }
     }
 
@@ -1256,40 +1277,60 @@ private struct TagsOnDevices {
 
     // MARK: - What the core does
 
+    /// The file at which something is cut off, and what somebody sees once it is done, and after an update.
+    private struct Stop {
+        let file: String
+        /// Whether only the second time counts that an update writes the settings.
+        let isLast: Bool
+        let done: Look
+        let end: Look
+    }
+
     /// Does something on a device, sometimes cut off at one of the files that it writes, and then sometimes once more.
     private mutating func run(
         on device: Int, takingOff off: [TagPath] = [], isUpdate: Bool = false, isWhole: Bool = false, _ work: Work
     ) throws {
-        let start = devices[device].folder
-        let before = try Look(devices[device].files)
-        if !isWhole, lot.isDrawn(20) {
-            var whole = try start.copy(to: folder.appendingPathComponent("whole"))
-            defer { try? FileManager.default.removeItem(at: whole.folder) }
-            do { try work(whole.library)(&whole.library) } catch is TagListError { return }
-            let done = try Look(whole.files)
-            if let file = try whole.files(otherThanIn: start).sorted().randomElement(using: &lot) {
-                try whole.library.bringUpToDate()
-                let end = try Look(whole.files)
-                let run = try work(start.library)
-                let isLast = isUpdate && file == Library.settingsFile && lot.isDrawn(50)
-                do {
-                    try start.lock(file, once: isLast ? "京都/_photocase.json" : nil) {
+        let here = devices[device].folder
+        let run = try work(here.library)
+        var stop = isWhole || !lot.isDrawn(20) ? nil : try drawStop(of: work, on: device, isUpdate: isUpdate)
+        while true {
+            let before = try Look(devices[device].files)
+            var isCut = false
+            do {
+                if let stop {
+                    try here.lock(stop.file, once: stop.isLast ? "京都/_photocase.json" : nil) {
                         try run(&devices[device].folder.library)
                     }
-                } catch {
-                    let leaks = try Look(start.files).leaks(since: before, done: done, until: end)
-                    if !leaks.isEmpty { problems.append("cut off at \(file), \(device) shows \(leaks)") }
-                    try didRun(on: device, since: before, takingOff: off, isUpdate: isUpdate, isCut: true)
-                    guard lot.isDrawn(50) else { return }
-                    let before = try Look(devices[device].files)
-                    do { try run(&devices[device].folder.library) } catch is TagListError {}
-                    return try didRun(on: device, since: before, takingOff: off, isUpdate: isUpdate, isCut: false)
+                } else {
+                    try run(&devices[device].folder.library)
                 }
-                return try didRun(on: device, since: before, takingOff: off, isUpdate: isUpdate, isCut: false)
+            } catch is TagListError {
+            } catch {
+                guard let stop else { throw error }
+                isCut = true
+                let leaks = try Look(here.files).leaks(since: before, done: stop.done, until: stop.end)
+                if !leaks.isEmpty { problems.append("cut off at \(stop.file), \(device) shows \(leaks)") }
             }
+            try didRun(on: device, since: before, takingOff: off, isUpdate: isUpdate, isCut: isCut)
+            guard isCut, lot.isDrawn(50) else { return }
+            stop = nil
         }
-        do { try work(start.library)(&devices[device].folder.library) } catch is TagListError {}
-        try didRun(on: device, since: before, takingOff: off, isUpdate: isUpdate, isCut: false)
+    }
+
+    /// Does it in a copy, to know what it writes.
+    private mutating func drawStop(of work: Work, on device: Int, isUpdate: Bool) throws -> Stop? {
+        let start = devices[device].folder
+        var whole = try start.copy(to: folder.appendingPathComponent("whole"))
+        defer { try? FileManager.default.removeItem(at: whole.folder) }
+        do { try work(whole.library)(&whole.library) } catch is TagListError { return nil }
+        let done = try Look(whole.files)
+        guard let file = try whole.files(otherThanIn: start).sorted().randomElement(using: &lot) else { return nil }
+        try whole.library.bringUpToDate()
+        let end = try Look(whole.files)
+        let leaks = try done.leaks(since: Look(devices[device].files), done: done, until: end)
+        if !leaks.isEmpty { problems.append("before an update, \(device) shows \(leaks)") }
+        return Stop(
+            file: file, isLast: isUpdate && file == Library.settingsFile && lot.isDrawn(50), done: done, end: end)
     }
 
     /// Checks what became of the restricted tags, and passes on to the drive what the device wrote.
@@ -1360,21 +1401,16 @@ private struct TagsOnDevices {
         return names
     }
 
-    /// Whether the last change that names a tag, of those in the logs here and of those that somebody knew who wrote the
-    /// settings, is one in the logs here that took it off (LIBRARY-23.3, LIBRARY-38.1).
+    /// Whether the last change to the restricted tags that names a tag in the logs here took it off, and nobody who wrote
+    /// the settings knew of a later one that names it (LIBRARY-23.3, LIBRARY-38.1).
     private func isTakenOff(_ tag: TagPath, in lines: [LoggedChange], by known: Set<String>) -> Bool {
-        let here = Set(lines.map(\.id))
-        let all = lines + self.lines.filter { known.contains($0.id) && !here.contains($0.id) }
-        let last = all.compactMap { line -> (time: Date, isOff: Bool)? in
-            let isNamed = line.tagChanges.contains { $0.from == tag || $0.to == tag }
-            if let change = line.restrictedTags, (change.added + change.removed).contains(tag) {
-                let isLater = isNamed && line.time > change.changed
-                return isLater
-                    ? (line.time, false) : (change.changed, change.removed.contains(tag) && here.contains(line.id))
-            }
-            return isNamed ? (line.time, false) : nil
-        }.max { $0.time < $1.time }
-        return last?.isOff ?? false
+        let changes = lines.compactMap(\.restrictedTags).filter { ($0.added + $0.removed).contains(tag) }
+        guard let last = changes.max(by: { $0.changed < $1.changed }), last.removed.contains(tag) else { return false }
+        return !self.lines.contains { line in
+            known.contains(line.id)
+                && (line.time > last.changed && line.tagChanges.contains { $0.from == tag || $0.to == tag }
+                    || line.restrictedTags.map { $0.changed > last.changed && $0.added.contains(tag) } ?? false)
+        }
     }
 
     /// Once every device has every file.

@@ -90,6 +90,21 @@ import Testing
         #expect(Set(library.rules.restrictedTags) == ["分級|R18", "分級|限制級"])
     }
 
+    /// A person with an editor can leave one tag there twice, written in two ways.
+    @Test(arguments: [("08:00:00.000", "10:00:00.000"), ("10:00:00.000", "08:00:00.000")])
+    func theLaterOfTwoTimesCountsThatTheSettingsStateForOneTag(first: String, second: String) throws {
+        var library = try library(phone: [restrictions(removed: ["分級|限制級"], at: "09:00:00.000")])
+        let settings = """
+            {"restrictedTags": ["分級|限制級"], "restrictedTagsSince":
+            {"分級|限制級": "2026-12-20T\(first)Z", "分級|限制级": "2026-12-20T\(second)Z"}}
+            """
+        try Data(settings.utf8).write(to: folder.appendingPathComponent(Library.settingsFile))
+
+        try library.bringUpToDate()
+
+        #expect(library.rules.restrictedTags == ["分級|限制級"])
+    }
+
     @Test func aLineWhoseChangesOfNamesCannotBeReadIsReported() throws {
         let line = renamed("分級|限制級", to: "分級|R18", at: "09:00:00.000")
         var library = try library(
