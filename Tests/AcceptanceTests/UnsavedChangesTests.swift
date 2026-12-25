@@ -214,6 +214,30 @@ import Testing
         #expect(try recorded("旅行/b.png")?.rating == 2)
     }
 
+    @Test func EDITING_11_1_savesTheChangesOfALibraryThatWasLeft() async throws {
+        let other = try TestFolder(named: "別的")
+        try other.image("z.png")
+        try other.makeLibrary()
+        try await app.add(other)
+        try folder.image("旅行/a.png")
+        try folder.makeLibrary()
+        try await open("旅行/a.png")
+        try setWritable(false)
+        defer { try? setWritable(true) }
+
+        app.model.rate(4)
+        app.model.open(try app.entry("別的").id)
+        await app.model.finishWork()
+
+        #expect(app.photos == ["z.png"])
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
+        #expect(app.model.notice?.text.contains("旅遊") == true)
+        try setWritable(true)
+        app.model.tryAgain()
+        #expect(try await app.wait { app.model.notice == nil })
+        #expect(try recorded("旅行/a.png")?.rating == 4)
+    }
+
     @Test func EDITING_11_1_givesBackTheTextOfAPhotoThatWent() async throws {
         try folder.image("a.png")
         try folder.image("b.png")

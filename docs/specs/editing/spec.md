@@ -155,7 +155,7 @@ WHEN a person changes an open photo that is not downloaded and has no record, th
 
 ### Requirement: EDITING-11.1 A change that cannot be saved is not lost
 
-IF a change cannot be saved, THEN the app SHALL keep it and show it, also after the person went on to another photo or place, SHALL save it by itself after a second, twice at most, where another program held or changed the file, and otherwise say that the change is not saved (`還沒有存好`), with the name of the photo and the reason in the words of BROWSE-26.2, and in the place that it gives a save that failed, until it is saved, and offer to try again, which SHALL save every change that is kept; SHALL try again also with the next change and after each refresh that succeeds; and where the photo is not there any more, SHALL say so with the text that was typed, and keep it no longer.
+IF a change cannot be saved, THEN the app SHALL keep it and show it, also after the person went on to another photo, place, or library, SHALL save it by itself after a second, twice at most, where another program held or changed the file, and otherwise say that the change is not saved (`還沒有存好`), with the name of the photo and the reason in the words of BROWSE-26.2, and in the place that it gives a save that failed, until it is saved, and offer to try again, which SHALL save every change that is kept; SHALL try again also with the next change and after each refresh that succeeds; and where the photo is not there any more, SHALL say so with the text that was typed, and keep it no longer.
 
 #### Scenario: another program holds the tag file
 
@@ -172,6 +172,7 @@ IF a change cannot be saved, THEN the app SHALL keep it and show it, also after 
 
 - **WHEN** nothing can be written in `旅行`, the ratings of `旅行/a.png` and `旅行/b.png` are changed, and the folder can be written again
 - **THEN** the app says that they are not saved, and after one try both records have them
+- **AND** where the person opened another library before that, the app still says so there, and the same try saves them
 
 #### Scenario: a photo that went
 
@@ -209,7 +210,7 @@ WHILE a refresh or a save runs, the app SHALL take further changes, also of othe
 
 ### Requirement: EDITING-14.1 (manual) Editing with every kind of input
 
-The app SHALL let each change be made by touch, by pointer, by keyboard alone, and with VoiceOver, where the rating is one element that is raised and lowered, SHALL keep the field in which a person types on the screen above the keyboard of an iPhone or an iPad, SHALL let the text of every field grow with the size that the person has set, and on an iPhone and an iPad SHALL ask the system for the time to finish a save when the person leaves the app.
+The app SHALL let each change be made by touch, by pointer, by keyboard alone, and with VoiceOver, where the rating is one element that is raised and lowered, SHALL keep the field in which a person types on the screen above the keyboard of an iPhone or an iPad, SHALL let the text of every field grow with the size that the person has set, SHALL show each change at most 0.1 seconds after it is made, also in a library of 30,000 photos, and on an iPhone and an iPad SHALL ask the system for the time to finish a save when the person leaves the app.
 
 #### Scenario: on each kind of device
 
