@@ -34,37 +34,226 @@ public struct TagEntry: Equatable, Sendable {
     }
 }
 
+/// What a person does to the open photo, of which the app can have to ask first (EDITING-9.1).
+enum Editing {
+    case change(PhotoChange)
+    case typing(EditedText)
+}
+
+/// The field in which the person is. A refresh leaves it as it is (EDITING-2.1).
+struct Typing {
+    let field: EditedText
+    let photo: PhotoPath
+    /// What the field had when the person went into it, or when it was saved last.
+    var saved: String
+    var text: String
+    /// Saves the text once nothing was typed for two seconds.
+    var saving: Task<Void, Never>?
+}
+
 extension AppModel {
+    // MARK: Changes
+
+    private var openItem: PhotoItem? { viewing.flatMap { shown?.item($0.photo) } }
+
+    /// The record of a photo with the changes that are not saved yet.
+    func values(of item: PhotoItem) -> RecordValues {
+        open?.changes.values(of: item) ?? item.record.values
+    }
+
+    var rating: Int { openItem.map { values(of: $0).rating } ?? 0 }
+
     /// - Parameter stars: From 0, which is no rating, to 5.
-    public func rate(_ stars: Int) {}
+    public func rate(_ stars: Int) {
+        edit(.change(.rating(stars)))
+    }
 
     /// Adds a tag that is offered.
-    public func add(_ tag: TagPath) {}
+    public func add(_ tag: TagPath) {
+        edit(.change(.add(tag)))
+    }
 
-    public func takeOff(_ tag: TagPath) {}
+    public func takeOff(_ tag: TagPath) {
+        edit(.change(.takeOff(tag)))
+    }
 
     /// Adds the tag that was pressed among `allTags`, or takes it off. Nothing where it is a category.
     /// - Parameter photo: The one for which the tree was opened. Nothing where it is not open any more.
-    public func pick(_ tag: TagPath, for photo: PhotoPath) {}
+    public func pick(_ tag: TagPath, for photo: PhotoPath) {
+        guard photo == viewing?.photo, let item = openItem,
+            shown?.tags.contains(where: { $0.place == .tag(tag) }) == true
+        else { return }
+        if TagSet(values(of: item).tags).contains(tag) { takeOff(tag) } else { add(tag) }
+    }
+
+    /// Does what a person begins, unless the app has to ask first.
+    private func edit(_ editing: Editing) {
+        guard viewer?.canChange == true, let item = openItem, let open else { return }
+        guard item.record == .unreadable, !open.changes.agreed.contains(item.photo) else { return begin(editing) }
+        // The name of a tag can be typed before that, since nothing is changed by it.
+        if case .typing(.tag) = editing { return begin(editing) }
+        begin(Wish(.beginRecord(for: item.photo, with: editing)))
+        question = Question(
+            title: text("為「\(item.name)」建立新的記錄？"),
+            text: text("現在讀不到「\(item.name)」的標籤。更改會開始一份新的記錄，裡面沒有它原本的標籤和文字。"),
+            agree: text("建立新的記錄"))
+    }
+
+    func begin(_ editing: Editing) {
+        guard let item = openItem else { return }
+        switch editing {
+        case .typing(let field): begin(field, of: item)
+        case .change(let change): make(change, of: item)
+        }
+    }
+
+    private func make(_ change: PhotoChange, of item: PhotoItem) {
+        let before = values(of: item)
+        var after = before
+        change.apply(to: &after)
+        if change.line == .tags { viewing?.tagText = "" }
+        // The tag list can lack a tag that the photo has.
+        if after != before || change.isOfTagList {
+            open?.change(item.photo, change)
+            noteUnsaved()
+        }
+        // The photo can have become private by its tags (EDITING-7.1).
+        if change.line == .tags { showPhotos() } else { showViewer() }
+        showTexts()
+    }
+
+    // MARK: Texts
 
     /// The person is in a field.
-    public func beginTyping(_ text: EditedText) {}
+    public func beginTyping(_ text: EditedText) {
+        guard viewer?.details != nil, typing?.field != text else { return }
+        endTyping()
+        edit(.typing(text))
+    }
+
+    private func begin(_ field: EditedText, of item: PhotoItem) {
+        let text =
+            switch field {
+            case .title: values(of: item).title
+            case .description: values(of: item).description
+            case .source: values(of: item).source
+            case .tag: ""
+            }
+        typing = Typing(field: field, photo: item.photo, saved: text, text: text)
+        showViewer()
+    }
 
     /// The field that the person is in has this text now.
-    public func type(_ text: String) {}
+    public func type(_ text: String) {
+        guard let field = typing?.field, field != .tag else { return }
+        typing?.saving?.cancel()
+        typing?.text = text
+        typing?.saving = Task {
+            try? await surroundings.clock.sleep(for: .seconds(2))
+            if Task.isCancelled { return }
+            saveTyped()
+            showViewer()
+            showTexts()
+        }
+        showViewer()
+    }
 
     /// The person left the field, or pressed Return in it.
-    public func endTyping() {}
+    public func endTyping() {
+        guard typing != nil else { return }
+        saveTyped()
+        typing = nil
+        showViewer()
+        showTexts()
+    }
+
+    /// Saves the text of the field, in which the person can stay. A record that got lost meanwhile keeps the change
+    /// waiting (EDITING-9.1).
+    func saveTyped() {
+        guard var typing else { return }
+        typing.saving?.cancel()
+        if typing.text != typing.saved {
+            open?.change(typing.photo, .text(typing.field, typing.text))
+            typing.saved = typing.text
+            noteUnsaved()
+        }
+        self.typing = typing
+    }
+
+    // MARK: Tags by their names
 
     /// The field for a tag has this text now.
-    public func typeTag(_ text: String) {}
+    public func typeTag(_ text: String) {
+        guard viewer?.canChange == true else { return }
+        viewing?.tagText = text
+        showViewer()
+    }
 
     /// Return in the field for a tag, or a press on the line for a new one.
-    public func addTypedTag() {}
+    public func addTypedTag() {
+        guard let item = openItem, let name = typedName, !name.contains("|") else { return }
+        add(tag(named: name, for: item))
+    }
 
     /// Makes a tag of the name in the field in a category of the tag list, and adds it.
-    public func addTypedTag(in category: TagPath) {}
+    public func addTypedTag(in category: TagPath) {
+        guard let name = typedName, !name.contains("|") else { return }
+        let new = TagPath(names: category.names + [name])
+        let listed = shown?.tags.lazy.compactMap(\.place.tag).first { $0.key == new.key }
+        edit(.change(listed.map(PhotoChange.add) ?? .addNew(new)))
+    }
 
-    /// The person quits the app. Once it may, `quits` is true.
-    public func quit() {}
+    private var typedName: String? {
+        let name = viewing?.tagText.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.isEmpty ? nil : name
+    }
+
+    /// The tag that a person means by a whole name (EDITING-4.1, EDITING-6.1).
+    private func tag(named name: String, for item: PhotoItem) -> TagPath {
+        func isNamed(_ tag: TagPath) -> Bool { TagList.isSameName(tag.names.last ?? "", name) }
+        let own = values(of: item).tags
+        let offered = (shown?.tags ?? []).compactMap(\.place.tag).without(own)
+        if let tag = offered.first(where: isNamed) ?? own.first(where: isNamed) { return tag }
+        // Nothing on the screen tells that there is one which is hidden, but the photo gets it, and goes.
+        let restricted = TagSet(open?.restrictedTags ?? [])
+        let everything = (open?.photos?.whileShowing.tags ?? []).compactMap(\.place.tag).filter(restricted.covers)
+        return (everything + (open?.restrictedTags ?? [])).first(where: isNamed) ?? TagPath(names: [name])
+    }
+
+    /// What the field for a tag offers for a text (EDITING-4.1).
+    func tagEntry(for text: String) -> TagEntry {
+        var entry = TagEntry(text: text)
+        guard let shown, let item = openItem, let name = typedName else { return entry }
+        if name.contains("|") {
+            entry.problem = PhotocaseAppModel.text("標籤的名稱裡不能有「|」。")
+            return entry
+        }
+        let own = values(of: item).tags
+        let ownTags = TagSet(own)
+        let rows = shown.tags.filter { $0.place.tag.map(ownTags.contains) == false }
+        let typed = ComparedText(name)
+        var groups: [[PlaceRow]] = [[], [], []]
+        for row in rows {
+            let names = (row.place.tag?.names ?? []).map(ComparedText.init)
+            guard let last = names.last else { continue }
+            if typed.begins(last) {
+                groups[0].append(row)
+            } else if typed.isIn(last) {
+                groups[1].append(row)
+            } else if names.dropLast().contains(where: typed.isIn) {
+                groups[2].append(row)
+            }
+        }
+        entry.offered = Array(groups.joined().prefix(8))
+        func isNamed(_ tag: TagPath?) -> Bool { TagList.isSameName(tag?.names.last ?? "", name) }
+        if !own.contains(where: isNamed), !rows.contains(where: { isNamed($0.place.tag) }) {
+            entry.new = PhotocaseAppModel.text("新增「\(name)」")
+        }
+        let categories = shown.categories.compactMap(\.place.tag)
+        entry.categories = shown.categories.filter { row in
+            guard let category = row.place.tag else { return false }
+            return !TagSet(categories).contains(TagPath(names: category.names + [name]))
+        }
+        return entry
+    }
 }

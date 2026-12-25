@@ -5,13 +5,16 @@ import PhotocaseCore
 ///
 /// Whatever takes time runs away from the main actor, and what it found is taken here. Each opening has an object of its
 /// own, and the app shows only the one that it holds: what ends late in another one reaches nobody (BROWSE-25.2). Of
-/// one opening, a refresh that began before a save ended is dropped (`isOutOfDate`).
+/// one opening, a refresh that began before the settings or the tag list were saved is dropped (`isOutOfDate`), and the
+/// records that were changed since are read again after each (`take`).
 @MainActor final class OpenLibrary {
     enum Event {
         /// Something else is to be shown.
         case changed
-        /// Only `activity` and `isRefreshing` can have changed.
+        /// Only `activity`, `isRefreshing`, and what the app says of changes can have changed.
         case progressed
+        /// A photo is not there any more that had a change.
+        case lost(LostPhoto)
         /// A refresh has ended, and something else is to be shown.
         case refreshed
     }
@@ -20,6 +23,8 @@ import PhotocaseCore
     /// Nil until the library could be opened, and once its folder is gone.
     private(set) var library: Library?
     private(set) var photos: PhotosToShow?
+    /// What a person changed of the photos.
+    let changes: PhotoChanges
     private(set) var files = CellFileTable()
     private(set) var settings: SettingsEditing?
     /// What was wrong with the last opening or refresh.
@@ -35,6 +40,7 @@ import PhotocaseCore
     private(set) var progress: RefreshProgress?
 
     private let surroundings: Surroundings
+    private let downloads: Downloads
     private let work: Work
     private let tell: (OpenLibrary, Event) -> Void
 
@@ -57,11 +63,12 @@ import PhotocaseCore
     private var running = 0
 
     init(
-        _ kept: KeptLibrary, _ surroundings: Surroundings, _ work: Work,
-        tell: @escaping (OpenLibrary, Event) -> Void
+        _ kept: KeptLibrary, _ changes: PhotoChanges, _ surroundings: Surroundings, _ downloads: Downloads,
+        _ work: Work, tell: @escaping (OpenLibrary, Event) -> Void
     ) {
-        (id, access) = (kept.id, kept.access)
-        (self.surroundings, self.work, self.tell) = (surroundings, work, tell)
+        (id, access, self.changes) = (kept.id, kept.access, changes)
+        (self.surroundings, self.downloads, self.work, self.tell) = (surroundings, downloads, work, tell)
+        changes.library = self
     }
 
     /// Whether it cannot be opened, whatever the switch for restricted photos says. A share that lists nothing yet is
@@ -82,9 +89,10 @@ import PhotocaseCore
 
     // MARK: - What a person does
 
-    /// Another library is opened. A save goes on until its end.
+    /// Another library is opened. A save goes on until its end, and so do the changes of photos.
     func leave() {
         isLeft = true
+        changes.remove { $0.stage != .unsaved }
         refreshing?.cancel()
         waiting?.cancel()
         closeFolder()
@@ -201,18 +209,31 @@ import PhotocaseCore
         let change = version
         while shownVersion < change, let known, let tagList = library?.tagList {
             let version = version
-            let photos = await Self.photos(known, tagList, last: photos, surroundings.locale)
+            let (settled, photos) = await Self.photos(
+                known, changes.all.filter { $0.stage != .known }, tagList, last: photos, surroundings.locale)
             // Otherwise it has changed again meanwhile.
-            if version == self.version { (self.photos, files, shownVersion) = (photos, knownFiles, version) }
+            guard version == self.version else { continue }
+            (self.known, self.photos, files, shownVersion) = (settled, photos, knownFiles, version)
+            changes.remove { $0.stage == .known }
+            // Whoever agreed to a new record did so for as long as nobody knew the old one.
+            changes.agreed = changes.agreed.filter { photos.whileShowing.item($0)?.record == .unreadable }
+            noteHidden()
         }
+    }
+
+    /// The photos to show at one side of the switch, without those that a change makes private which is not saved yet.
+    func photos(hiding: Bool) -> ShownPhotos? {
+        if hiding { photos?.take(changes.all) }
+        return hiding ? photos?.whileHiding : photos?.whileShowing
     }
 
     /// The same as `last` where nothing has changed, so that nothing is drawn again.
     @concurrent private static func photos(
-        _ known: KnownPhotos, _ tagList: TagList, last: PhotosToShow?, _ locale: Locale
-    ) async -> PhotosToShow {
-        if let last, last.areMade(from: known, tagList: tagList) { return last }
-        return PhotosToShow(known, tagList: tagList, locale: locale)
+        _ known: KnownPhotos, _ changes: [UnsavedChange], _ tagList: TagList, last: PhotosToShow?, _ locale: Locale
+    ) async -> (KnownPhotos, PhotosToShow) {
+        let known = known.settled(locale)
+        if let last, last.areMade(from: known, changes, tagList: tagList) { return (known, last) }
+        return (known, PhotosToShow(known, changes, tagList: tagList, locale: locale))
     }
 
     /// Nothing of the library can be shown, since its folder is gone or its own files cannot be read.
@@ -220,6 +241,7 @@ import PhotocaseCore
         version += 1
         (library, known, photos, settingsProblem, unreadable) = (nil, nil, nil, nil, [])
         (files, knownFiles) = (CellFileTable(), CellFileTable())
+        noteHidden()
     }
 
     // MARK: - Refreshing
@@ -326,6 +348,7 @@ import PhotocaseCore
             await makePhotos()
             if isLeft { return }
             tell(self, .changed)
+            takeSaved()
         }
         // Where this fails, the refresh fails too, and tells why.
         guard let before = known, let found = try? await Self.bringUpToDate(&library, comparedWith: before), !isLeft
@@ -376,9 +399,20 @@ import PhotocaseCore
         switch result {
         case .success(let refreshed):
             let (list, files, found) = await Self.contents(of: refreshed, last: known?.all, surroundings)
+            var (library, records) = (refreshed.library, [PhotoItem]())
+            // It can have read a record before the app changed it, or before another device did after that.
+            var number = -1
+            while !isLeft, !changedPhotos.isEmpty, number != numberOfSaves {
+                number = numberOfSaves
+                (library, records) = await Self.recordsNow(of: changedPhotos, in: list, library)
+            }
             if isLeft { return }
             if !isOutOfDate {
-                (library, known) = (refreshed.library, KnownPhotos(refreshed: list, found))
+                (self.library, known) = (library, KnownPhotos(refreshed: list, found))
+                known?.saved(restricting: library.rules.restrictedTags)
+                known?.take(records)
+                saved = Saved()
+                changes.update(where: { $0.stage == .saved }, to: { $0.stage = .known })
                 (knownFiles, unreadable) = (files, refreshed.report.upToDate.unreadable)
                 (problem, settingsProblem, locks, restrictedBySave) = (nil, nil, 0, [])
             }
@@ -423,6 +457,7 @@ import PhotocaseCore
         if isAskedAgain { beginRefresh() }
         if let toSave { save(toSave) }
         tell(self, .refreshed)
+        if !isTriedAgain, problem == nil { saveChangesAgain() }
         end()
     }
 
@@ -496,15 +531,19 @@ import PhotocaseCore
         }
     }
 
-    private func saveEnded(_ result: Result<Library, Problem>, of editing: SettingsEditing) async {
-        // The refresh that runs read the files before this, also where the save failed: it can have changed some.
+    /// Lets nothing be taken that a refresh or a watching found before a save of the settings or of the tag list, also
+    /// where the save failed: it can have changed some files. A refresh has to follow.
+    private func dropRefresh() {
         if isRefreshing {
             (isOutOfDate, isAskedAgain) = (true, true)
         } else {
-            // Nor is anything taken that a watching found before this.
             refreshing?.cancel()
             number += 1
         }
+    }
+
+    private func saveEnded(_ result: Result<Library, Problem>, of editing: SettingsEditing) async {
+        dropRefresh()
         switch result {
         case .success(let library):
             self.library = library
@@ -533,6 +572,254 @@ import PhotocaseCore
         }
         if !isRefreshing { beginRefresh() }
         tell(self, .changed)
+    }
+
+    // MARK: - The changes of photos
+
+    /// What was saved and is not in `known` yet: the photos with their records after that, and what the library
+    /// restricted by then.
+    private struct Saved {
+        var items: [PhotoPath: PhotoItem] = [:]
+        var restrictedTags: [TagPath] = []
+    }
+
+    private var saved = Saved()
+    private var isTakingSaved = false
+    /// The photos that were changed since the library was opened.
+    private var changedPhotos: Set<PhotoPath> = []
+    private var numberOfSaves = 0
+
+    /// Whether the open photo's record can be changed: not where the tag file of its folder cannot be read.
+    func canChange(_ photo: PhotoPath) -> Bool {
+        library != nil && !unreadable.contains { Library.folder(ofTagFile: $0) == photo.folder }
+    }
+
+    /// A person changed a photo.
+    func change(_ photo: PhotoPath, _ change: PhotoChange) {
+        changes.add(change, to: photo)
+        noteHidden()
+        // How the download for the open photo ends, counts for the change too.
+        if needsDownload(of: photo), file(of: photo).map(downloads.isUnderWay) == true { download(photo) }
+        saveChanges()
+    }
+
+    /// Whether a change of a photo waits, or will wait, until the photo is downloaded (EDITING-10.1).
+    func needsDownload(of photo: PhotoPath) -> Bool {
+        changes.unsavedPhotos.contains(photo) && photos?.whileShowing.item(photo)?.isUnread != false
+    }
+
+    /// No text names one of these while restricted photos are hidden.
+    private func noteHidden() {
+        for photo in changes.unsavedPhotos {
+            // Of one that is not there any more, nothing new is known.
+            if let photos, photos.whileShowing.item(photo) == nil { continue }
+            if photos?.hides(photo, with: changes.all) == false {
+                changes.hidden.remove(photo)
+            } else {
+                changes.hidden.insert(photo)
+            }
+        }
+    }
+
+    /// Tries once more to save every change that is kept, also one that waits.
+    func saveChangesAgain() {
+        changes.update(where: { $0.stage == .unsaved }, to: { $0.waits = nil })
+        saveChanges()
+    }
+
+    /// Saves the changes, one after another. No refresh and no other library has to wait for it.
+    private func saveChanges() {
+        guard !changes.unsaved.isEmpty else { return }
+        changes.isAskedAgain = true
+        if changes.isSaving { return }
+        changes.isSaving = true
+        run { [changes] in
+            while changes.isAskedAgain {
+                changes.isAskedAgain = false
+                await Self.saveAll(changes)
+            }
+            changes.isSaving = false
+            if let library = changes.library { library.tell(library, .progressed) }
+        }
+    }
+
+    /// Tries each change once, those first that no failed one stands before.
+    private static func saveAll(_ changes: PhotoChanges) async {
+        let failed = Set(changes.unsaved.filter(\.hasFailed).map(\.photo))
+        let (others, new) = (
+            changes.unsaved.filter { failed.contains($0.photo) }, changes.unsaved.filter { !failed.contains($0.photo) }
+        )
+        // Those of one photo are saved in the order in which they were made.
+        var waiting = Set<PhotoPath>()
+        var list: PhotoList?
+        for id in (new + others).map(\.id) {
+            // The library can have been opened again meanwhile, or taken from the list.
+            guard let library = changes.library, let change = changes[id], !waiting.contains(change.photo) else {
+                continue
+            }
+            if change.waits != nil {
+                waiting.insert(change.photo)
+            } else if await !library.save(change, &list) {
+                waiting.insert(change.photo)
+            }
+        }
+    }
+
+    /// - Parameter list: What the one look at the library's files found in this round.
+    /// - Returns: Whether the change is saved.
+    private func save(_ change: UnsavedChange, _ list: inout PhotoList?) async -> Bool {
+        begin()
+        defer { end() }
+        let result: Result<PhotoItem, any Error>
+        var library: Library?
+        do {
+            var found = try await findLibrary()
+            let saving = ChangeSaving(
+                change: change, item: saved.items[change.photo], known: known,
+                mayBeginRecord: changes.agreed.contains(change.photo))
+            result = await Self.save(saving, in: &found, &list)
+            library = found
+        } catch {
+            result = .failure(error)
+        }
+        guard changes[change.id] != nil else { return false }
+        if changes.library !== self {
+            // It was opened again, maybe at another place, where the change has to be too.
+            changes.isAskedAgain = true
+            return false
+        }
+        switch result {
+        case .success(let item):
+            changes.update(where: { $0.id == change.id }, to: { $0.stage = .saved })
+            changes.arrived.remove(item.photo)
+            if let library { note(item, savedIn: library) }
+            if change.change.isOfTagList { refreshAfterTagList() }
+        case .failure(let error):
+            note(error, of: change)
+        }
+        tell(self, .progressed)
+        return changes[change.id]?.stage != .unsaved
+    }
+
+    /// The tag list was saved, or maybe a part of that (BROWSE-25.2).
+    private func refreshAfterTagList() {
+        if isLeft { return }
+        dropRefresh()
+        if !isRefreshing { beginRefresh() }
+    }
+
+    private func note(_ item: PhotoItem, savedIn library: Library) {
+        if isLeft { return changes.remove { $0.stage == .saved } }
+        numberOfSaves += 1
+        changedPhotos.insert(item.photo)
+        saved.items[item.photo] = item
+        saved.restrictedTags = library.rules.restrictedTags
+        if isOpen(at: library.folder) { self.library = library }
+        takeSaved()
+    }
+
+    /// Shows what was saved. What is saved meanwhile comes after that, all at once.
+    private func takeSaved() {
+        guard !isTakingSaved, known != nil, !saved.items.isEmpty else { return }
+        isTakingSaved = true
+        run { [self] in
+            while !isLeft, known != nil, !saved.items.isEmpty {
+                known?.saved(restricting: saved.restrictedTags)
+                known?.take(Array(saved.items.values))
+                saved = Saved()
+                changes.update(where: { $0.stage == .saved }, to: { $0.stage = .known })
+                await makePhotos()
+                if !isLeft { tell(self, .changed) }
+            }
+            isTakingSaved = false
+        }
+    }
+
+    private func note(_ error: any Error, of change: UnsavedChange) {
+        let (id, photo) = (change.id, change.photo)
+        switch error {
+        case RecordsError.notAPhoto: return lose(photo)
+        case ChangeSaving.Failure.isNotDownloaded: return download(photo)
+        default: break
+        }
+        // It can have changed a file that the refresh has read already (BROWSE-25.2). Once is enough, since each refresh
+        // tries it again.
+        if !change.hasFailed {
+            if isRefreshing { isAskedAgain = true }
+            if change.change.isOfTagList { refreshAfterTagList() }
+        }
+        let problem = problem(error)
+        let isTriedAgain = problem.isOfAnotherProgram && change.tries < 2
+        changes.update(
+            where: { $0.id == id },
+            to: {
+                $0.hasFailed = true
+                if isTriedAgain { ($0.tries, $0.waits) = ($0.tries + 1, .aSecond) } else { $0.problem = problem }
+            })
+        guard isTriedAgain else { return }
+        Task { [changes, surroundings] in
+            try? await surroundings.clock.sleep(for: .seconds(1))
+            changes.update(where: { $0.id == id && $0.waits == .aSecond }, to: { $0.waits = nil })
+            changes.library?.saveChanges()
+        }
+    }
+
+    /// The photo is not there any more, so no change of it is kept (EDITING-11.1).
+    private func lose(_ photo: PhotoPath) {
+        var texts: [(field: EditedText, text: String)] = []
+        for case .text(let field, let text) in changes.unsaved.filter({ $0.photo == photo }).map(\.change) {
+            texts.removeAll { $0.field == field }
+            if !text.isEmpty { texts.append((field, text)) }
+        }
+        changes.remove { $0.photo == photo && $0.stage == .unsaved }
+        if changes.downloading.contains(photo), let file = file(of: photo) { downloads.stop(file) }
+        tell(
+            self, .lost(LostPhoto(library: id, photo: photo, texts: texts, isHidden: changes.hidden.contains(photo))))
+    }
+
+    private func file(of photo: PhotoPath) -> URL? {
+        library?.folder.appendingPathComponent(photo.path, isDirectory: false)
+    }
+
+    /// Fetches a photo of which nobody has read what it carries, and saves its changes then (EDITING-10.1).
+    private func download(_ photo: PhotoPath) {
+        // One that arrived and is not there again counts as not fetched, or the app would ask for it for ever.
+        guard changes.arrived.remove(photo) == nil else { return noteNotFetched(photo) }
+        changes.update(
+            where: { $0.photo == photo && $0.stage == .unsaved }, to: { ($0.waits, $0.problem) = (.download, nil) })
+        guard let file = file(of: photo), changes.downloading.insert(photo).inserted else { return }
+        // The right to the folder stays until then, and `Work.finish` does not wait for the network.
+        running += 1
+        let download = downloads.fetch(file)
+        Task {
+            let hasArrived = await download.value
+            running -= 1
+            closeFolder()
+            changes.downloading.remove(photo)
+            if hasArrived {
+                changes.arrived.insert(photo)
+                changes.update(where: { $0.photo == photo && $0.waits == .download }, to: { $0.waits = nil })
+                changes.library?.saveChanges()
+            } else {
+                noteNotFetched(photo)
+            }
+            if let library = changes.library { library.tell(library, .progressed) }
+        }
+    }
+
+    private func noteNotFetched(_ photo: PhotoPath) {
+        changes.update(
+            where: { $0.photo == photo && $0.stage == .unsaved },
+            to: {
+                ($0.waits, $0.hasFailed) = (nil, true)
+                $0.problem = .failed(LibraryError.notDownloaded(file: photo.path))
+            })
+    }
+
+    /// The library is taken from the list, and a person agreed to lose what is not saved.
+    func forgetChanges() {
+        for photo in changes.downloading { file(of: photo).map(downloads.stop) }
+        changes.remove { _ in true }
     }
 }
 
@@ -607,11 +894,10 @@ extension OpenLibrary {
         of refreshed: WatchedRefresh, last: SortedPhotos?, _ surroundings: Surroundings
     ) async -> (list: SortedPhotos, files: CellFileTable, found: Restrictions) {
         let list = refreshed.report.list
-        let same = last.flatMap { $0.list == list ? $0 : nil }
+        let same = last.flatMap { $0.list == list && $0.list.hasFiles(of: list) ? $0 : nil }
         let photos = same ?? SortedPhotos(list, locale: surroundings.locale)
         return (
-            // Not of `photos`: a file of which only the time has changed has a thumbnail of another name.
-            photos, CellFileTable(for: list.items, in: refreshed.library, surroundings.cloudDrive),
+            photos, CellFileTable(for: photos.items, in: refreshed.library, surroundings.cloudDrive),
             Restrictions(in: refreshed.library, notMoved: refreshed.report.upToDate.notMoved)
         )
     }
@@ -620,6 +906,24 @@ extension OpenLibrary {
         var library = library
         try library.readAgain()
         return try SettingsEditing(of: library)
+    }
+
+    @concurrent private static func save(
+        _ saving: ChangeSaving, in library: inout Library, _ list: inout PhotoList?
+    ) async -> Result<PhotoItem, any Error> {
+        Result { try saving.run(in: &library, &list) }
+    }
+
+    /// Those of the photos that are in a list, with their records as the tag files have them now, and the library with
+    /// its tag list and its rules.
+    @concurrent private static func recordsNow(
+        of photos: Set<PhotoPath>, in list: SortedPhotos, _ library: Library
+    ) async -> (Library, [PhotoItem]) {
+        // What is restricted is never older than the records: a photo can get a tag just after that was restricted.
+        var library = library
+        let records = library.withRecordsNow(list.items.filter { photos.contains($0.photo) })
+        try? library.readAgain()
+        return (library, records)
     }
 
     /// Changes only what the person changed, in the library as it is now. A copy of the open library knows which files it

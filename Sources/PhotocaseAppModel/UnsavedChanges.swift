@@ -1,0 +1,144 @@
+import Foundation
+import PhotocaseCore
+
+// What the app says of changes that are not saved, and what it does before they would be lost (EDITING-11.1,
+// EDITING-12.1).
+
+extension AppModel {
+    /// The one that is open first, and then those that were left with changes that are not saved.
+    var openLibraries: [OpenLibrary] { [open].compactMap(\.self) + left }
+
+    /// The first change of which the app says that it is not saved.
+    var unsavedChange: (OpenLibrary, UnsavedChange)? {
+        openLibraries.lazy.compactMap { library in
+            library.changes.unsaved.first { $0.problem != nil }.map { (library, $0) }
+        }.first
+    }
+
+    // MARK: What the app says
+
+    private func name(of library: KeptLibrary.ID) -> String {
+        kept.libraries.first { $0.id == library }?.name ?? ""
+    }
+
+    private func isHidden(_ photo: PhotoPath, in library: OpenLibrary) -> Bool {
+        kept.hidesRestricted && library.changes.hidden.contains(photo)
+    }
+
+    func words(_ change: UnsavedChange, of library: OpenLibrary) -> String {
+        let (photo, isHidden, name) = (change.photo, isHidden(change.photo, in: library), name(of: library.id))
+        let what =
+            switch (library === open, isHidden) {
+            case (true, false): text("「\(photo.filename)」的更改還沒有存好。")
+            case (true, true): text("有一張照片的更改還沒有存好。")
+            case (false, false): text("「\(name)」裡「\(photo.filename)」的更改還沒有存好。")
+            case (false, true): text("「\(name)」裡有一張照片的更改還沒有存好。")
+            }
+        let why = change.problem?.words(library: name, in: library.library?.folder ?? library.folder) { file in
+            if file == photo.path { return !isHidden }
+            return !kept.hidesRestricted || library.photos(hiding: true).mayName(file)
+        }
+        return what + (why ?? "")
+    }
+
+    /// Gives back what was typed for a photo that is not there any more.
+    func words(_ lost: LostPhoto) -> String {
+        if kept.hidesRestricted, lost.isHidden { return text("有一張照片已經不在原來的地方，它的更改沒有存下來。") }
+        let texts = lost.texts.map { field, words in
+            switch field {
+            case .title: text("剛才輸入的標題：\(words)")
+            case .description: text("剛才輸入的描述：\(words)")
+            case .source: text("剛才輸入的來源：\(words)")
+            case .tag: ""
+            }
+        }
+        let name = lost.photo.filename
+        let what =
+            lost.library == open?.id
+            ? text("「\(name)」已經不在原來的地方，它的更改沒有存下來。")
+            : text("「\(self.name(of: lost.library))」裡的「\(name)」已經不在原來的地方，它的更改沒有存下來。")
+        return ([what] + texts).joined(separator: "\n")
+    }
+
+    /// A change that waits for the download of a photo, unless the open photo says so itself (EDITING-10.1).
+    var waitingForDownload: String? {
+        for library in openLibraries {
+            for change in library.changes.unsaved where change.waits == .download {
+                if library === open, change.photo == viewer?.photo { continue }
+                return isHidden(change.photo, in: library)
+                    ? text("有一張照片的更改，下載完才會存好，在那之前請不要關掉 App。")
+                    : text("「\(change.photo.filename)」的更改，下載完才會存好，在那之前請不要關掉 App。")
+            }
+        }
+        return nil
+    }
+
+    // MARK: Before changes would be lost
+
+    /// The person quits the app. Once it may, `quits` is true.
+    public func quit() {
+        endTyping()
+        saveFirst(Wish(.quit))
+    }
+
+    func libraries(of wish: Wish) -> [OpenLibrary] {
+        switch wish.kind {
+        case .remove(let library): openLibraries.filter { $0.id == library }
+        case .quit: openLibraries
+        case .add, .locate, .make, .beginRecord: []
+        }
+    }
+
+    /// Saves what is not saved before the app does what the person wishes, for five seconds at most.
+    func saveFirst(_ wish: Wish) {
+        begin(wish)
+        for library in libraries(of: wish) { library.saveChangesAgain() }
+        goOnWithWish()
+        guard self.wish === wish, question == nil else { return }
+        Task {
+            try? await surroundings.clock.sleep(for: .seconds(5))
+            if self.wish === wish, question == nil { ask(about: wish) }
+        }
+    }
+
+    /// Something was saved, or could not be.
+    func goOnWithWish() {
+        guard let wish, question == nil else { return }
+        switch wish.kind {
+        case .quit, .remove: if !libraries(of: wish).contains(where: \.changes.areUnderWay) { ask(about: wish) }
+        case .add, .locate, .make, .beginRecord: break
+        }
+    }
+
+    /// Asks, or quits where nothing would be lost.
+    private func ask(about wish: Wish) {
+        let count = libraries(of: wish).reduce(0) { $0 + $1.changes.unsavedPhotos.count }
+        switch wish.kind {
+        case .quit where count == 0:
+            begin(nil as Wish?)
+            endApp()
+        case .quit:
+            question = Question(
+                title: text("還是要結束嗎？"), text: text("有 \(count) 張照片的更改還沒有存好，結束就會失去這些更改。"), agree: text("結束"))
+        case .remove(let library):
+            let lost = count == 0 ? "" : text("有 \(count) 張照片的更改還沒有存好，移除就會失去這些更改。")
+            question = Question(
+                title: text("把「\(name(of: library))」從清單移除？"), text: lost + text("只會從清單移除，照片庫裡的檔案都不會更動。"),
+                agree: text("移除"))
+        case .add, .locate, .make, .beginRecord: break
+        }
+    }
+
+    /// Lets the view end the app, once the app's own file says how much is lost by it.
+    func endApp() {
+        noteUnsaved()
+        work.begin()
+        Task {
+            defer { work.end() }
+            await writing?.value
+            // A person can have changed one more photo just then.
+            let isSaved = openLibraries.allSatisfy(\.changes.unsaved.isEmpty)
+            if losesUnsaved || isSaved { quits = true } else { saveFirst(Wish(.quit)) }
+        }
+    }
+}

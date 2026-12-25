@@ -11,6 +11,9 @@ struct Kept: Codable, Equatable, Sendable {
     var withSubfolders = true
     var hidesRestricted = false
     var folded: Set<String> = []
+    /// How many photos had a change that was not saved (EDITING-12.1). Nil for none, and in a file from before there was
+    /// this.
+    var unsaved: Int?
 
     private static func file(in folder: URL) -> URL {
         folder.appendingPathComponent("app.json", isDirectory: false)
