@@ -202,32 +202,136 @@ extension AppModel {
     /// The search field has this text now.
     /// - Parameter isFinished: Whether no input method is still at work in it: the system's field knows
     ///   (`markedTextRange`, `hasMarkedText()`).
-    public func search(_ text: String, isFinished: Bool = true) {}
+    public func search(_ text: String, isFinished: Bool = true) {
+        if text != searchText { searchText = text }
+        narrowing.isUnfinished = !isFinished
+        guard isFinished, text != narrowing.sought else { return }
+        narrowing.look(for: text)
+        lookForText()
+        showResult()
+    }
 
     /// Return was pressed in the search field.
-    public func submitSearch() {}
+    public func submitSearch() {
+        guard hasSearchField, !narrowing.isUnfinished, !narrowing.expression.hasSigns, let shown else { return }
+        var taken: [SearchWord] = []
+        for word in narrowing.expression.words where word.isExcluded {
+            let named = shown.namedTags.filter { $0.isNamed(word.text) }
+            for tag in named { narrowing.set(tag.tag, .excluded) }
+            if !named.isEmpty { taken.append(word) }
+        }
+        if !taken.isEmpty { search(narrowing.rest(without: taken)) }
+    }
 
-    public func accept(_ suggestion: TagSuggestion) {}
+    public func accept(_ suggestion: TagSuggestion) {
+        guard suggestions.contains(suggestion) else { return }
+        narrowing.set(suggestion.tag, suggestion.isExcluded ? .excluded : .required)
+        search(narrowing.rest(without: narrowing.suggestingWords))
+    }
 
     /// A capsule was pressed.
-    public func openPanel(_ facet: FilterFacet) {}
+    public func openPanel(_ facet: FilterFacet) {
+        (narrowing.facet, narrowing.unfolded, narrowing.tagText) = (facet, [], "")
+        showFilters()
+    }
 
-    public func closePanel() {}
+    public func closePanel() {
+        narrowing.facet = nil
+        showFilters()
+    }
 
     /// Sets an option of the open panel, or takes it off.
-    public func toggle(_ option: FilterOption) {}
+    public func toggle(_ option: FilterOption) {
+        switch option {
+        case .kind(let kind): narrowing.conditions.kinds.formSymmetricDifference([kind])
+        case .format(let format): narrowing.conditions.formats.formSymmetricDifference([format])
+        case .minimumRating(let rating):
+            narrowing.conditions.minimumRating = rating == narrowing.conditions.minimumRating ? 0 : rating
+        case .tag(let tag): return pressBox(of: tag)
+        case .untagged: narrowing.conditions.untaggedOnly.toggle()
+        }
+        showResult()
+    }
 
     /// The box of a category or a tag was pressed.
-    public func pressBox(of tag: TagPath) {}
+    public func pressBox(of tag: TagPath) {
+        guard let line = filterPanel?.tags?.line(tag) else { return }
+        narrowing.set(tag, line.state.next)
+        showResult()
+    }
 
     /// Its name, or any other part of its line, was pressed.
-    public func pressName(of tag: TagPath) {}
+    public func pressName(of tag: TagPath) {
+        guard filterPanel?.tags?.line(tag)?.inside.isEmpty == false else { return pressBox(of: tag) }
+        narrowing.unfolded.formSymmetricDifference([tag.key])
+        showFilters()
+    }
 
-    public func require(_ requirement: PhotoFilter.TagRequirement) {}
+    public func require(_ requirement: PhotoFilter.TagRequirement) {
+        narrowing.conditions.requirement = requirement
+        showResult()
+    }
 
     /// The field of the panel for tags has this text now.
-    public func findTags(_ text: String) {}
+    public func findTags(_ text: String) {
+        narrowing.tagText = text
+        showFilters()
+    }
 
     /// Takes every condition off.
-    public func clearFilters() {}
+    public func clearFilters() {
+        narrowing.conditions = PhotoFilter()
+        showResult()
+    }
+}
+
+// MARK: - From there to what is on the screen
+
+extension AppModel {
+    /// Whether the grid is on the screen, with the search field above it (FILTERBAR-3.1).
+    var hasSearchField: Bool { hasGrid && viewer == nil }
+
+    private var hasGrid: Bool { shown != nil && places.last != .allTags }
+
+    /// Looks for the search text, and gives up any search before this one (FILTERBAR-14.1).
+    func lookForText() {
+        searching?.cancel()
+        let (text, expression) = (narrowing.sought, narrowing.expression)
+        // Nothing of it applies, so it finds every photo.
+        if expression.summary.isEmpty { return narrowing.take(FoundByText(text, expression, nil)) }
+        let last = narrowing.found
+        guard let shown, last.text != text || last.isOld || last.photos?.among !== shown else { return }
+        work.begin()
+        searching = Task {
+            defer { work.end() }
+            let found = await FoundByText.look(for: text, expression, among: shown)
+            guard let found, !Task.isCancelled else { return }
+            narrowing.take(found)
+            showResult()
+        }
+    }
+
+    /// Shows the row, the open panel, and what is offered under the search field.
+    func showFilters() {
+        var bar = hasGrid ? FilterBar(narrowing, count: photos.last?.count ?? 0) : nil
+        if kept.hidesFilterBar == true, bar?.expression == nil { bar = nil }
+        if bar != filterBar { filterBar = bar }
+
+        if bar == nil || viewing != nil { narrowing.facet = nil }
+        var panel: FilterPanel?
+        if let facet = narrowing.facet, let shown, let place = places.last {
+            let isThere = shown.isThere(
+                place, withSubfolders: kept.withSubfolders, found: narrowing.found.photos?.isFound)
+            panel = FilterPanel(facet, narrowing, in: shown, isThere: isThere)
+        }
+        if panel != filterPanel { filterPanel = panel }
+
+        let suggestions = hasGrid ? shown.map(narrowing.suggestions) ?? [] : []
+        if suggestions != self.suggestions { self.suggestions = suggestions }
+
+        if narrowing.conditions.isSet != isFiltered { isFiltered.toggle() }
+        // Another device could have restricted any tag that nobody knows of (FILTERBAR-9.1).
+        let text = narrowing.conditions.text(namesTags: shown != nil)
+        if text != filterText { filterText = text }
+    }
 }

@@ -11,6 +11,9 @@ struct Kept: Codable, Equatable, Sendable {
     var withSubfolders = true
     var hidesRestricted = false
     var folded: Set<String> = []
+    /// Nil in what a version of the app kept that had no row of capsules yet: a file that lacks one of the others cannot be
+    /// read.
+    var hidesFilterBar: Bool?
 
     private static func file(in folder: URL) -> URL {
         folder.appendingPathComponent("app.json", isDirectory: false)
