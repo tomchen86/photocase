@@ -305,6 +305,7 @@ IF a change that was begun cannot be saved, THEN the app SHALL try it by itself 
 
 - **WHEN** `旅行/_photocase.json` holds `not json`, `旅行/b.png` is there, `a.png` has `地點|京都`, and this is renamed to `Kyoto`
 - **THEN** `a.png` has `地點|Kyoto`, the file still holds `not json`, and the app names `旅行/_photocase.json` and says that the photos there were not changed (`沒有改到`)
+- **AND** it does not name the file where the library restricts a tag and restricted photos are hidden
 
 #### Scenario: another program has the file for a moment
 

@@ -15,9 +15,10 @@ import Testing
     }
 
     /// `a.png` and `旅行/b.png` have the tag `人物|家人`.
-    private func addFamily() async throws {
+    private func addFamily(restricted: [TagPath] = []) async throws {
         try folder.images("a.png", "旅行/b.png")
-        try folder.makeLibrary(tags: ["人物|家人"], photos: ["a.png": ["人物|家人"], "旅行/b.png": ["人物|家人"]])
+        try folder.makeLibrary(
+            tags: ["人物|家人"], restricted: restricted, photos: ["a.png": ["人物|家人"], "旅行/b.png": ["人物|家人"]])
         try await app.add(folder)
     }
 
@@ -45,7 +46,7 @@ import Testing
 
     @Test(arguments: [true, false])
     func TAGMANAGER_12_1_namesATagFileThatCannotBeRead(hides: Bool) async throws {
-        try await addFamily()
+        try await addFamily(restricted: ["分級|限制級"])
         if hides { await app.perform(.hideRestricted) }
         try folder.write("not json", to: tagFile)
 
