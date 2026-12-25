@@ -10,7 +10,7 @@ A device is one install of the app or of the tool.
 
 A photo has one identifier for good, whatever becomes of its name and its folder: the path, the size, and the modification time that its file had when the core first wrote about it, the time cut to whole seconds, with `/` between the three, as in `匯入/IMG_0001.jpg/1200/2026-08-14T15:30:05.000Z`, and with `/2`, `/3`, and so on after it where another photo has this identifier, with such a number or without one, or a logged move has brought another one with that size and time to that path. Whatever the core writes about a photo states it as `photo`: a record, an entry of a log, and a logged move. It also says there, as `"copies": 1`, how many other files of the library fit the photo (below) at that moment, where there are any. A record says this anew each time the library is brought up to date and the photo is there.
 
-Another program can write a record or a line of a log without an identifier, or with a text that is none. Such a record is about the file at its place, where that file fits it, and the core leaves it as it is until it has something else to write to it, which another size of its file is too. A line, and a record that the file at its place does not fit, is about the photo whose identifier has this path and size, and this time where it states one, or else about the photo that the last earlier move with this size and time has brought to this path, or else about one of its own, which gets the path, the size, and the time that a line states as its identifier. For a record, which has no place in the order of the changes, every move is an earlier one.
+Another program can write a record or a line of a log without an identifier, or with a text that is none. Such a record is about the file at its place, where that file fits it, and the core leaves it as it is until it has something else to write to it, which another size of its file is too, or until a run or an undo names the photo: as soon as its line of the log is on the disk, the record gets the identifier, the size, the time, and the `copies` that this line states. A line, and a record that the file at its place does not fit, is about the photo whose identifier has this path and size, and this time where it states one, or else about the photo that the last earlier move with this size and time has brought to this path, or else about one of its own, which gets the path, the size, and the time that a line states as its identifier. For a record, which has no place in the order of the changes, every move is an earlier one.
 
 Some volumes cut a time to two seconds. So two modification times are the same, here and in what follows, when they are at most two seconds apart, and identifiers that differ only by such times, or only in the composition of their characters, are one.
 
@@ -31,7 +31,7 @@ A photo that has no file then is missing. No file in a folder whose tag file can
 
 Bringing a library up to date is one step that the app and the tool ask for. In it the core joins the versions a cloud drive kept of a file, gives each photo the newest record that the library holds for it, where the photo is, and reads first records, in this order. It gives no record a time of its own, so two devices that bring the same files up to date get the same result. The rules for the library's own files in that step are in `docs/specs/library/spec.md`.
 
-A run of the tool, and the undo of one (`docs/specs/organize/spec.md`), moves photos from one place, a folder and a filename, to another, and logs each move before it makes it (RECORDS-38.1). The changes that the logs hold, and with them their moves, come one after another in the order of RECORDS-35.1, but an undo that this order puts before the change that it undoes comes right after that change. The moves of one line come in the order in which the line states them.
+A run of the tool, and the undo of one (`docs/specs/organize/spec.md`), moves photos from one place, a folder and a filename, to another, and logs each move before it makes it (RECORDS-38.1). The changes that the logs hold, and with them their moves, come one after another in the order of RECORDS-35.1, but an undo that would come before the change that it undoes comes right after that change, also where that change is an undo that comes later for this reason. The moves of one line come in the order in which the line states them.
 
 ## Requirements
 
@@ -1943,7 +1943,7 @@ WHEN a library is brought up to date and a file that is no other photo fits the 
 
 ### Requirement: RECORDS-42.1 What a run leaves is taken back in the log
 
-WHEN a run or an undo has left items that its line of the log states (ORGANIZE-9.1, ORGANIZE-13.1), also where RECORDS-37.1 would keep what the line gave them, the core SHALL log at its end one more line with the `id` of the first as `undoes`, which states for each of these items the moves back of its files that are at their old place, and for its record an entry with the values that the first line gives it as `before`, and as `after` those that the record has then, but those from before the run where the record has the time that the first line gives it, since that line has then been applied already.
+WHEN a run or an undo has left items that its line of the log states (ORGANIZE-9.1, ORGANIZE-13.1), also where RECORDS-37.1 would keep what the line gave them, the core SHALL log at its end one more line with the `id` of the first as `undoes`, which states for each of these items the moves back of all its files but those that stay at their new place, also where somebody has taken a file elsewhere, and for its record an entry with the values that the first line gives it as `before`, and as `after` those that the photo's record would have then without that first line (RECORDS-18.3), for which a record with the time that the line gives it does not count, since the line has then been applied already, and the one from before the run does.
 
 #### Scenario: an item that a run leaves
 
@@ -1953,6 +1953,18 @@ WHEN a run or an undo has left items that its line of the log states (ORGANIZE-9
 - **AND** when a run of 11:00 moves `IMG_0001.jpg` to `旅行` without a value, it has no rating there either
 - **AND** it is the same where the app has the library open and brings it up to date as soon as the run is logged
 - **AND** when the run is then undone, what it did is put back, and neither of these two is reported
+
+#### Scenario: a photo that is gone at its turn
+
+- **WHEN** a run of 09:00 has moved `京都/a.jpg`, which has the title `甲`, to `匯入`, and `旅行/a.jpg`, which has the same size and modification time and the title `乙`, to `存檔`, and is undone at 10:00, just when a run of 10:01 that moves `匯入/a.jpg` to `旅行` has checked its plan
+- **THEN** the core reports `匯入/a.jpg`, and the last line of the log has the `id` of the run of 10:01 as `undoes`, and one move from `旅行/a.jpg` to `匯入/a.jpg`
+- **AND** once the library is brought up to date, `京都/a.jpg` has the title `甲`, and `旅行/a.jpg` the title `乙`
+
+#### Scenario: what another device said meanwhile
+
+- **WHEN** a run moved `IMG_0001.jpg` to `旅行` at 09:00, an iPhone that has not heard of it gives the photo the title `夜景` at 09:55, and its log and its tag files arrive just after a run of 10:00 has logged that it moves the photo to `京都` with the rating 5, and that run leaves the photo, because it was locked in Finder
+- **THEN** the photo is in `旅行`, and its record has the title `夜景` and no rating, also once the library is brought up to date
+- **AND** it is the same where only the iPhone's log arrives, and where the iPhone sees the photo's modification time one second later
 
 ### Requirement: RECORDS-43.1 The same changes are not made to the tag files again and again
 

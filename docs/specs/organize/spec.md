@@ -4,7 +4,7 @@
 
 How an agent organizes the photos of a library through the command-line tool: what it is shown, the plan it hands in, what a run of that plan does to files and records, and how a run is undone. Beside a run, the tool adds tags, checks and converts videos, and chooses and creates libraries. The core has every rule; the tool reads its arguments and prints (ADR-0002). How a run is logged, how a photo is known again, and in which order a run works, is in `docs/specs/records/spec.md` and ADR-0012.
 
-An item, its main file, and the files that belong to it are those of the photo list (PHOTOLIST-7.1 to PHOTOLIST-9.1). An item's name is the filename of its main file up to the last `.`, which all its files share. A folder is written as its path from the library's folder, with `/` between the names, and the library's folder itself as an empty text. A photo is named by its path as `docs/specs/records/spec.md` has it, in the case in which its folder lists it. Whether something else has a name already is asked less strictly: there, two names of files or folders are the same when they differ only in case or in how their characters are composed, on every volume.
+An item, its main file, and the files that belong to it are those of the photo list (PHOTOLIST-7.1 to PHOTOLIST-9.1). An item's name is the filename of its main file up to the last `.`, which all its files share. A folder is written as its path from the library's folder, with `/` between the names, and the library's folder itself as an empty text. A photo is named by its path as `docs/specs/records/spec.md` has it, in the case in which its folder lists it. Whether something else has a name already is asked less strictly: there, two names of files or folders are the same when they differ only in case or in how their characters are composed, on every volume. At an item's turn (ORGANIZE-9.1) the volume says whether a file has a name, and a record counts only under exactly that name.
 
 A plan is a JSON object whose `items` are objects, each about one item. A run is what the core does with a plan, from the check to the last folder. An item's turn is the moment at which the run comes to it. A run that moves no file is a change like any other, in the log and when it is undone (RECORDS-15.2, RECORDS-20.1, RECORDS-21.1).
 
@@ -82,7 +82,7 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 |---|---|
 | the plan | it is not a JSON object with a list `items` of objects, or it has a field that a plan does not have; it moves or renames an item, and the library's volume cannot rename a file without replacing one, as with exFAT and FAT32, for which the mistake names the formats that can, APFS and Mac OS Extended |
 | an item | it has a field that ORGANIZE-1.1 does not name, or one with a value of another kind than it says, `null` included |
-| `path` | it is missing; no item has this main file, and where the file belongs to an item, the mistake names the main file; the plan names the item twice; the folder's tag file cannot be read; one of the item's files could be that of a record that waits for its file (RECORDS-25.4), whose place the mistake names; the plan gives the item a tag, a title, a description, a rating, or a source while its record is not known (Purpose), or while the main file has no record and the file that its first record would come from is not downloaded (RECORDS-32.1), unless the core knows that this file carries nothing (`docs/specs/photo-list/spec.md`, Purpose) |
+| `path` | it is missing; no item has this main file, and where the file belongs to an item, the mistake names the main file; the plan names the item twice; the folder's tag file cannot be read; one of the item's files could be that of a record that waits for its file (RECORDS-25.4), whose place the mistake names; the plan gives the item a tag, a title, a description, a rating, or a source while its record is not known (Purpose), or while the main file has no record and the file that its first record would come from is not downloaded (RECORDS-32.1) or cannot be read, unless the core knows that this file carries nothing (`docs/specs/photo-list/spec.md`, Purpose) |
 | `folder` | a name in it is empty, starts with `.`, is `_photocase` in any mix of capital and small letters, or is that of a symbolic link, of a file, or of a package, also one that is not there yet (RECORDS-44.1); its tag file cannot be read; it misses a file (Purpose), and it, or the nearest folder above it where it is not there itself, lists nothing at all, not even a hidden file |
 | `date` | it is not a day of the calendar written as `2026-08-14` |
 | `keywords` | the filename rule needs a date, the plan gives none, and the core does not know it, because the item is pending (PHOTOLIST-22.1) |
@@ -342,7 +342,7 @@ The core SHALL write in a name that it makes by the filename rule a space in the
 
 ### Requirement: ORGANIZE-9.1 What changed since the check is left
 
-IF, at an item's turn, its record has neither the values and the time that it had when the plan was checked nor those that the run gives it, its main file is gone or has another size or modification time, or, where the run moves the item, another file of it has come or gone since, or has another size or modification time, something has the name that one of its files would get, or a file, a record, or the folder cannot be moved, written, or made, THEN the core SHALL leave the whole item as it is then, with every file at its old place, or, where something has come to that place since the file was moved, with this file and its record at the new one, SHALL do the other items, SHALL take back in the log what the run's line states of it (RECORDS-42.1), and SHALL say at the end which items it left and why.
+IF, at an item's turn, the record of one of its files has neither the values and the time that it had when the plan was checked nor those that the run gives it, its main file is gone or has another size or modification time, or, where the run moves the item, another file of it has come or gone since, or has another size or modification time, something has the name that one of its files would get, or a file, a record, or the folder cannot be moved, written, or made, THEN the core SHALL leave the whole item as it is then, with every file at its old place, or, where something has come to that place since the file was moved, with this file and its record at the new one, SHALL do the other items, SHALL take back in the log what the run's line states of it (RECORDS-42.1), and SHALL say at the end which items it left and why.
 
 #### Scenario: a photo that is gone, or changed
 
@@ -532,7 +532,7 @@ WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichev
 
 ### Requirement: ORGANIZE-13.1 An undo leaves what changed since
 
-IF a file that a run moved is neither where the run put it nor back where the run found it, or has another size or modification time, the item has got another file, something has the name that one of its files would get back, a file, a record, or the folder cannot be moved, written, or made, or the record no longer has the values and the time that the run gave it, nor those that a cut-off undo of the run gave it, THEN the core SHALL leave the whole item as it is, SHALL replace no file, SHALL state nothing of the item in the log where it finds this before it logs the undo, SHALL report the item, unless the run never came to it or an undo of the run has put it back already, and SHALL undo the rest of the run.
+IF a file that a run moved is neither where the run put it nor back where the run found it, or has another size or modification time, the item has got another file, something has the name that one of its files would get back, a file, a record, or the folder cannot be moved, written, or made, or the record no longer has the values that the run gave it, with the time from the run or from a line that undoes an undo of it (RECORDS-42.1), nor those that a cut-off undo of the run gave it, THEN the core SHALL leave the whole item as it is, SHALL replace no file, SHALL state nothing of the item in the log where it finds this before it logs the undo, SHALL report the item, unless the run never came to it or an undo of the run has put it back already, and SHALL undo the rest of the run.
 
 | After a run moved `IMG_0001.HEIC`, with its `.MOV`, and `IMG_0002.jpg` to `旅行` and gave each the rating 5 | When it is undone |
 |---|---|
@@ -580,6 +580,11 @@ IF a file that a run moved is neither where the run put it nor back where the ru
 
 - **WHEN** a run that moved a photo and gave it the rating 5 is undone, and then undone a second time
 - **THEN** the second time changes no file, logs nothing, and reports nothing
+
+#### Scenario: undone again, once a file is no longer locked
+
+- **WHEN** a run moved `IMG_0001.jpg` and `IMG_0002.jpg` to `旅行` and gave each the rating 5, its undo leaves `IMG_0001.jpg`, because it is locked in Finder, and the run is undone again once it is not
+- **THEN** both photos are in the library's folder without a rating, and the second undo reports nothing
 
 ### Requirement: ORGANIZE-14.1 No photo is deleted, replaced, or changed
 
@@ -814,7 +819,7 @@ WHEN asked to check the videos of a library or of a folder, the core SHALL say o
 
 ### Requirement: ORGANIZE-24.1 A converted video is a new file with the original's record
 
-WHEN asked to convert a video that the app does not play, the core SHALL have it converted by the table of ORGANIZE-23.1 outside the library, SHALL put the new file beside the original under the same name, as an `.mp4`, or as a `.mov` where the original is an `.mp4`, only once it is whole and the system plays it, with the modification time of the original, SHALL give it the values of the original's record, where that has one, as a change like any other (RECORDS-7.2), and SHALL leave the original and its record as they are.
+WHEN asked to convert a video that the app does not play, the core SHALL have it converted by the table of ORGANIZE-23.1 outside the library, SHALL put the new file beside the original under the same name, as an `.mp4`, or as a `.mov` where the original is an `.mp4`, only once it is whole and the system plays it, with the modification time of the original, SHALL give it, as a change like any other (RECORDS-7.2), the values that the original's record has then, or, where this record is gone by then, those that it had when the conversion began, where there are any, and SHALL leave the original and its record as they are.
 
 #### Scenario: an MKV and an MP4
 
@@ -823,9 +828,15 @@ WHEN asked to convert a video that the app does not play, the core SHALL have it
 - **AND** the record of `a.mp4` has the tag `地點|京都` and the rating 4, `b.mov` has no record, and after a refresh the items are `旅行/a.mp4` and `旅行/b.mov`
 - **AND** when the change that gave `a.mp4` its values is undone, `a.mp4` is still there, without them
 
+#### Scenario: a video that becomes private while the converter works
+
+- **WHEN** `旅行/a.mkv` has the rating 3 and is converted, and somebody gives it the tag `分級|限制級` before the converter is done
+- **THEN** the record of `旅行/a.mp4` has this tag and the rating 3
+- **AND** where the folder's tag file is gone instead by the time that the converter is done, the record of `旅行/a.mp4` has the rating 3
+
 ### Requirement: ORGANIZE-25.1 A conversion that cannot be done leaves nothing behind
 
-IF the library has no video at the path, the app plays it, its file is damaged or not downloaded, its folder's tag file cannot be read, its picture would be made new and nobody asked for that, there is no converter on this Mac, a file has the name that the new one would get, before the conversion or by its end, or the converter fails or gives a file that the system does not play, THEN the core SHALL refuse, SHALL say which of these it is, and SHALL leave the library as it was.
+IF the library has no video at the path, the app plays it, its file is damaged or not downloaded, its folder's tag file cannot be read, its picture would be made new and nobody asked for that, there is no converter on this Mac, a file, or a record whose file is missing, has the name that the new one would get, before the conversion or by its end, the original is no longer there by its end, or has another size or modification time, or the converter fails or gives a file that the system does not play, THEN the core SHALL refuse, SHALL say which of these it is, and SHALL leave the library as it was.
 
 #### Scenario: each reason
 
@@ -841,6 +852,16 @@ IF the library has no video at the path, the app plays it, its file is damaged o
 
 - **WHEN** `a.mkv` is converted, and another program writes `a.mp4` before the converter is done
 - **THEN** the core refuses, and `a.mp4` is as the other program wrote it
+
+#### Scenario: a video that is moved while the converter works
+
+- **WHEN** `a.mkv` is converted, and somebody moves it to `旅行` before the converter is done, also where another video has come in its place
+- **THEN** the core refuses, and no other file is there
+
+#### Scenario: a record that waits for its file
+
+- **WHEN** `a.mkv` is converted, and the folder's tag file has a record with the tag `分級|限制級` for `a.mp4`, which is missing
+- **THEN** the core refuses, the record of `a.mp4` is as it was, and no other file is there
 
 #### Scenario: a picture that is made new
 
@@ -899,7 +920,7 @@ WHEN `photocase create` is given a folder and a template, by the name of a built
 
 ### Requirement: ORGANIZE-29.1 The tool's commands, what they print, and how they end
 
-The tool SHALL offer the commands of the table below, SHALL print what the table names as JSON to the standard output, with nothing else there, SHALL print everything else as short text in Traditional Chinese, what it refuses to the standard error, and SHALL end with the exit code 0 where it did what was asked, 1 where it left a part, and 2 where it refused.
+The tool SHALL offer the commands of the table below, SHALL print what the table names as JSON to the standard output, with nothing else there, SHALL print everything else as short text in Traditional Chinese, what it refuses to the standard error, SHALL print in text one space in the place of the line breaks, control characters, and characters that change the direction of writing that a name or a record holds, so that none of them passes for something that the tool says, and SHALL end with the exit code 0 where it did what was asked, 1 where it left a part, and 2 where it refused.
 
 | Command | What it does | What it prints |
 |---|---|---|
@@ -919,7 +940,7 @@ An item of `list` has `path`, `taken` as `2026-08-14T23:30:05`, `takenFrom`, whi
 
 `--restricted` asks for restricted photos (ORGANIZE-19.1). Without it, such an item of `list` has only `path`, `restricted`, and `downloaded`, `show` prints only the first two of it, and no text names anything else that the photo or its record holds. Without it, `undo` refuses where it would take a restricted tag off a photo, names the photo, and changes nothing. `videos` and `convert` treat a restricted video like any other. The tag list and the rules are printed all the same, with the names of restricted tags.
 
-A part is left where `apply` or `undo` left an item, where `convert` refused one video of several, and where `refresh` could not read a tag file or a log, which the text names. A listing leaves none, since each item says what it lacks.
+A part is left where `apply` or `undo` left an item, or broke off after it had begun, for which the text says how to undo the run or to finish the undo, where `convert` refused one video of several, and where `refresh` could not read a tag file or a log, which the text names. A listing leaves none, since each item says what it lacks.
 
 #### Scenario: from the list to the undo
 
@@ -962,6 +983,13 @@ A part is left where `apply` or `undo` left an item, where `convert` refused one
 - **WHEN** `apply` is run with a plan that moves `a.jpg` and `b.jpg`, and `b.jpg` is locked in Finder
 - **THEN** the tool ends with 1, its text names `b.jpg` and the identifier of the run, and `a.jpg` was moved
 - **AND** the same plan once more ends with 2 and names `a.jpg`, which is not there any more, and one with `b.jpg` alone, once it is unlocked, ends with 0
+
+#### Scenario: a run that breaks off
+
+- **WHEN** `apply` is run with a plan that moves `匯入/a.jpg` to `旅行` with the rating 5, and the library's folder goes away as soon as the photo is in `旅行`
+- **THEN** the tool ends with 1, and its text names the command that undoes the run
+- **AND** once the folder is back, this command ends with 0, and `匯入/a.jpg` is there without a rating
+- **AND** it is the same where the folder goes away during the undo of such a run, as soon as the photo is in `匯入`, and the command is then the same one again
 - **AND** when `a.jpg` has got the rating 5 from a run and the title `夜景` since, `undo` with the identifier of that run ends with 1 and names `旅行/a.jpg`
 
 #### Scenario: a plan with mistakes

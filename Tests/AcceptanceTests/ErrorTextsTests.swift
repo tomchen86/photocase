@@ -55,6 +55,7 @@ import Testing
         (ConversionError.needsNewPicture("a.mkv"), ["a.mkv"]),
         (ConversionError.noConverter, []),
         (ConversionError.nameTaken("a.mkv"), ["a.mkv"]),
+        (ConversionError.changed("a.mkv"), ["a.mkv"]),
         (ConversionError.failed("a.mkv"), ["a.mkv"]),
         (ConversionError.stillDoesNotPlay("a.mkv"), ["a.mkv"]),
     ]
