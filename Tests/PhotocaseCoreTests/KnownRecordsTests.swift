@@ -496,4 +496,19 @@ import Testing
         let on = list(both, [:], after: without)
         #expect(unknown(on) == ["丙/a.jpg", "乙/a.jpg"])
         #expect(unknown(list(both, ["丙/a.jpg": record([secret])], after: on)) == ["乙/a.jpg"])
+    }
+
+    /// The photo was renamed into another folder while its own listed nothing. A device that has not heard of that takes over
+    /// the list, and still has the photo where the record says that it was.
+    @Test func hidesAPhotoWhereItsRecordSaysThatItWas() {
+        let (before, now): (PhotoPath, PhotoPath) = ("甲/a.jpg", "乙/b.jpg")
+        let records = [now: record([secret], photo: before)] as [PhotoPath: StoredRecord]
+        let last = list([now: old], records, unlisted: "甲", after: list([before: old], [:]))
+        #expect(unknown(list([before: old], [:], after: last)) == [before.path])
+        // Where the other one is still there, it can be a copy, and has its record.
+        let both = [before: old, now: old]
+        #expect(unknown(list(both, records, after: last)).isEmpty)
+        #expect(unknown(list(both, [:], after: last)) == [now.path])
+        // This one was there all the time, and the other one is deleted.
+        #expect(unknown(list([before: old], [:], after: list(both, records))).isEmpty)
     }}

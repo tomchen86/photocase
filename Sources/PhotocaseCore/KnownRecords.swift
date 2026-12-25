@@ -96,6 +96,8 @@ struct KnownRecords {
     /// The places of the reported records that state no photo of the last list, by the size and the time that they state.
     private var unheardOf: [FileStamp: [PhotoPath]] = [:]
     private var lastFiles: [PhotoPath: StoredPhotoList.File] = [:]
+    /// Those of them whose folders listed nothing.
+    private var unlistedFiles: Set<PhotoPath> = []
     /// The photos and videos that the items of the last list had beside their main files, by these.
     private var lastOthers: [PhotoPath: [PhotoPath]] = [:]
     /// The identifiers that records of the last list stated, by the paths in them, where they are not those of the files
@@ -126,6 +128,9 @@ struct KnownRecords {
                     PhotoPath(folder: folder.path, filename: $0)
                 }.filter(\.isNamedAsPhoto)
             }
+        }
+        for folder in last.unlisted ?? [] {
+            unlistedFiles.formUnion(folder.files.map { PhotoPath(folder: folder.path, filename: $0.name) })
         }
         let groups = groups(of: last)
         guard !groups.isEmpty else { return }
@@ -413,7 +418,12 @@ struct KnownRecords {
         }
         let photos = group.state == .isAtItsFile ? [] : Set(group.photos)
         let gone = group.gone.union(looks.filter(\.isGone).map(\.stamp))
-        let direct = here.union(gone.union(looks.map(\.stamp)).flatMap { files(like: $0, in: appeared) })
+        let stamps = gone.union(looks.map(\.stamp))
+        // On a device that has not heard that a photo was moved out of a folder that listed nothing, it is back in there.
+        let back = group.records.map(\.photo).filter {
+            !gone.isEmpty && unlistedFiles.contains($0.place) && files[$0.place]?.stamp.isSame(as: $0.stamp) == true
+        }
+        let direct = here.union(back.map(\.place)).union(stamps.flatMap { files(like: $0, in: appeared) })
         let edited = gone.flatMap { files(like: $0, in: others) }.flatMap(photos(beside:))
         var result = Candidates(files: direct.union(edited), gone: gone)
         let own = Set(group.records.map(\.stamp))
