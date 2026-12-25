@@ -39,6 +39,12 @@ import Testing
 
         app.model.show(.allPhotos)
         #expect(Set(app.photos) == ["旅行/a.png", "d.png"])
+        for ascending in [true, false] {
+            app.model.sort(by: .filename)
+            app.model.sort(ascending: ascending)
+            await app.model.finishWork()
+            #expect(app.photos == (ascending ? ["旅行/a.png", "d.png"] : ["d.png", "旅行/a.png"]))
+        }
         app.model.enter(.folder("旅行"))
         #expect(app.photos == ["旅行/a.png"])
         // A swipe back shows the one below.
@@ -182,9 +188,14 @@ import Testing
         }
         #expect(app.model.searchText == "海邊")
         #expect(calls * 4 < whole, "\(calls) of \(whole)")
+        let result: Set = ["旅行/0.png", "旅行/2.png"]
+        // The first search is given up, and not finished before the second.
+        var isThere = false
+        let wait = try await clock.measure { isThere = try await app.wait { Set(app.photos) == result } }
+        #expect(isThere)
+        #expect(wait * 2 < whole, "\(wait) of \(whole)")
         await app.model.finishWork()
 
-        let result: Set = ["旅行/0.png", "旅行/2.png"]
         #expect(Set(app.photos) == result)
         #expect(log.screens.allSatisfy(isRight))
         let after = log.screens.drop { Set($0.photos) != result }

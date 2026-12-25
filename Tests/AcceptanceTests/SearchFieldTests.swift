@@ -81,6 +81,34 @@ import Testing
         #expect(suggested == ["類型 › 漫畫"])
     }
 
+    /// The system tells the field what an input method is still at work on.
+    @Test func FILTERBAR_14_1_waitsForAWordThatIsNotFinished() async throws {
+        try await addLibrary([[comic], [raiden]])
+        await app.search("-漫畫 ")
+        #expect(Set(app.photos) == ["0.png", "旅行/2.png"])
+        #expect(suggested == ["不含 類型 › 漫畫"])
+
+        // On a Mac, the word itself can stand there before it is finished.
+        for text in ["-漫畫 ㄌ", "-漫畫 ㄌㄟˊ", "-漫畫 雷"] {
+            app.model.search(text, isFinished: false)
+            #expect(app.model.searchText == text)
+            app.model.submitSearch()
+            await app.model.finishWork()
+            #expect(app.model.searchText == text)
+            #expect(Set(app.photos) == ["0.png", "旅行/2.png"])
+            #expect(suggested == ["不含 類型 › 漫畫"])
+            #expect(app.capsules == unsetCapsules)
+        }
+
+        await app.search("-漫畫 雷")
+        #expect(app.photos == ["旅行/2.png"])
+        #expect(suggested == ["角色 › 雷電 將軍"])
+        app.model.submitSearch()
+        await app.model.finishWork()
+        #expect(app.model.searchText == "雷")
+        #expect(app.capsules == ["種類", "星等", "*不含漫畫", "其他"])
+    }
+
     // MARK: - Return
 
     @Test func FILTERBAR_11_1_excludesTheTagsThatAreNamed() async throws {
@@ -115,18 +143,20 @@ import Testing
     @Test func FILTERBAR_12_1_explainsAnExpression() async throws {
         try await addLibrary([[ofWorks], [comic]])
 
-        for (text, isMistake) in [
-            ("(原神 OR 崩壞) -漫畫", false), ("#video", false), ("原神 OR", false), ("#", false),
-            ("原神 #rating>=9 @2025/13", true), ("(原神", true),
-        ] {
+        let rows: [(String, FilterBar.Expression.State)] = [
+            ("(原神 OR 崩壞) -漫畫", .marked), ("#video", .marked), ("原神 OR", .marked), ("#", .unfinished),
+            ("原神 #rating>=9 @2025/13", .mistake), ("(原神", .mistake),
+        ]
+        for (text, state) in rows {
             await app.search(text)
             app.model.submitSearch()
             await app.model.finishWork()
 
             let read = SearchExpression(text)
-            let said = text == "#" || isMistake ? read.problems.first?.explanation : read.summary
-            let capsule = try #require(app.model.filterBar).expression
-            #expect(capsule == FilterBar.Expression(text: said ?? "", isMistake: isMistake), "for \(text)")
+            let said = state == .marked ? read.summary : read.problems.first?.explanation
+            let capsule = try #require(app.model.filterBar?.expression)
+            #expect(capsule.text == said && capsule.state == state, "for \(text)")
+            #expect(["OR", "-", "括號"].filter { !capsule.help.contains($0) } == [], "\(capsule.help)")
             #expect(app.model.suggestions.isEmpty, "for \(text)")
             #expect(app.model.searchText == text)
             #expect(app.capsules == unsetCapsules, "for \(text)")
@@ -144,6 +174,8 @@ import Testing
 
         await app.search("#video")
         #expect(app.model.filterBar?.expression?.text == "#video")
+        // The button tells what a press on it changes, though the row is there.
+        #expect(app.model.state(of: .filter).isOn == false)
         #expect(app.photos.isEmpty)
         await app.search("")
         #expect(app.model.filterBar == nil)

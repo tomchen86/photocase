@@ -21,14 +21,14 @@ With `small`, at All Photos, on the Mac, the iPhone, and the iPad, once in the l
 
 | On | Do | See |
 |---|---|---|
-| all | nothing | the four capsules right under the toolbar, grey, with no line between them and the toolbar |
+| all | nothing | the four capsules right under the toolbar, grey, each with a symbol before its text and a sign after it that something opens, with no line between them and the toolbar; and in the search field `搜尋：空白＝而且、OR、-不要、(括號)`, or as much of it as fits |
 | all | scroll down by half a thumbnail | the photos fade out under the row as they do under the toolbar, without an edge, and every capsule can be read |
 | all | choose `動圖` and `3 星以上` | both capsules have the accent colour and white text, the others are grey, `0 張` and `清除` stand beside them, and the icon of `篩選` has the accent colour, also once it is pressed and the row is gone |
-| all | enter `#rating>=9` | the first capsule is red with white text, and its sign is another than that of `#video`, which is grey |
+| all | enter `#video`, then `#`, and then `#rating>=9` | the first capsule has the accent colour, then it is grey, and then red; the first and the last have white text, and each of the three another symbol |
 | Mac, iPad | press `標籤`, press the box of `京都`, and then that of `夜景` | the panel is under the capsule, its leading edge in line with that of the capsule, and stays there while the text of the capsule grows |
 | iPhone, and an iPad window as narrow as it can be | press `標籤` | a sheet comes from the bottom, and the list scrolls in it |
 | iPhone | choose `照片`, `動圖`, `3 星以上`, and three tags | the capsules scroll sideways, and the number and `清除` are on the screen all the time |
-| all | press the box of `京都` once more, and look at the list in greyscale (`sips -m "/System/Library/ColorSync/Profiles/Generic Gray Profile.icc" <file> --out <file>`) | off, required, and excluded can still be told apart |
+| all | press the box of `京都` once more, and look at the list in greyscale (`sips -m "/System/Library/ColorSync/Profiles/Generic Gray Profile.icc" <file> --out <file>`) | off, required, and excluded can still be told apart; in colour, a required box has the accent colour with a white ✓, and an excluded one is red with a white ✕ |
 | all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each box has its tag and `不管`, `要有`, or `不要有`, each option its name, its number, and whether it is chosen, and the button `篩選` what is set |
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the row and of the panels grows, and none is cut off without a way to read it |
 
@@ -39,11 +39,13 @@ With `small`, on an iPhone with the system's Zhuyin keyboard. A new simulator on
 A UI test types: `typeText` for what is finished, and taps on the keys of the keyboard for the rest. Record.
 
 1. Choose `照片` in the panel `種類`, so that the row says how many photos there are, and enter `-漫畫 `: `1,960 張`.
-2. Tap ㄏ, ㄞ, and ˇ, a second apart. The grid, its number of photos, and what is offered under the field do not change, while the unfinished word is underlined in the field.
+2. Tap ㄏ, ㄞ, and ˇ, a second apart. The grid, its number of photos, and what is offered beside the field do not change, while the unfinished word is underlined in the field.
 3. Choose `海` and tap Return until the word is finished. The row says `480 張`, and the field still has `-漫畫 海`.
 4. Tap Return once more. The field has only `海`, the capsule of the tags says `不含漫畫`, and the row still `480 張`.
 
-On the Mac, with `small`, the cursor in the search field, and `海邊` in it: ← and → move the cursor and not the selection in the grid, Space writes a space, and Esc does what it does in the system's own search fields. ⌘F puts the cursor back, and ⌥⌘F hides and shows the row, both also from the grid.
+On the Mac, with `small` and the Zhuyin input method that the system has (`注音`): do 1 to 4 with the keys c, 9, and 3. What is not finished yet stays underlined in the field, and nothing of it is lost or written twice. Only where the Mac has this input method already: adding one changes the settings of its owner, and then the PR names this step under "Not verified".
+
+Then, with the cursor in the search field, and `海邊` in it: ← and → move the cursor and not the selection in the grid, Space writes a space, and Esc does what it does in the system's own search fields. ⌘F puts the cursor back, and ⌥⌘F hides and shows the row, both also from the grid.
 
 ## FILTERBAR-17.1 A large library is narrowed down quickly
 

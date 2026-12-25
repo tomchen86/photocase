@@ -72,7 +72,7 @@ The app SHALL list its libraries at the top of the sidebar by the names of their
 
 ### Requirement: BROWSE-3.3 What the app keeps on the device
 
-The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each, the identifier of the device (RECORDS-17.1), and the preferences below, and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, and SHALL then open the library that was open last.
+The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each, the identifier of the device (RECORDS-17.1), and the preferences below, and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, also those that an earlier version of the app kept, with each preference that it did not have yet as at first, and SHALL then open the library that was open last.
 
 | Preference | Kept for | At first |
 |---|---|---|
@@ -89,6 +89,11 @@ The app SHALL keep outside the libraries, in its own folder on the device, only 
 - **WHEN** the app was started for the first time
 - **THEN** each preference is as the table says
 - **AND** once each of them is changed and the app is started again, each is as it was left, and the library that was open is open
+
+#### Scenario: an update of the app
+
+- **WHEN** a library is in the list, preferences are changed, the app's own file does not say whether the row of capsules is hidden, as one of an earlier version does not, and the app is started
+- **THEN** the library is open, each preference is as it was left, and the row is there
 
 #### Scenario: an order for each library
 
@@ -901,7 +906,7 @@ The app SHALL have one window, SHALL begin on an iPhone with the photos and not 
 | Place | Commands |
 |---|---|
 | above the sidebar, the menu `照片庫` | the libraries of the list, `加入照片庫…`, removing the open one from the list, and on an iPhone and an iPad `設定…` |
-| above the grid | `返回`, which on an iPhone and an iPad is the system's own button and is there only where there is a place to go back to, and the menu `排序` with what to sort by, the directions, `顯示子資料夾中的照片`, `以正方形顯示縮圖`, `隱藏私密照片`, `放大縮圖`, and `縮小縮圖`; `篩選`, and the search field |
+| above the grid | `返回`, which on an iPhone and an iPad is the system's own button and is there only where there is a place to go back to, and the menu `排序` with what to sort by, the directions, `顯示子資料夾中的照片`, `以正方形顯示縮圖`, `隱藏私密照片`, `放大縮圖`, and `縮小縮圖`; `篩選`, and the search field, which on an iPhone is where the system has it |
 | the menu bar of a Mac | every command of BROWSE-33.3, the libraries of the list, and removing the open one from the list |
 
 #### Scenario: on each kind of device

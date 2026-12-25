@@ -77,6 +77,37 @@ import Testing
         #expect(app.photos == ["旅行/a.png"])
     }
 
+    /// A preference that is new must not cost the list of libraries.
+    @Test func BROWSE_3_3_readsWhatAnEarlierVersionKept() async throws {
+        let app = try TestApp()
+        let folder = try TestFolder(named: "甲")
+        try folder.makeLibrary()
+        try folder.image("旅行/a.png")
+        try await app.add(folder)
+        app.model.perform(.larger)
+        app.model.perform(.square)
+        app.model.fold(.folders, true)
+        app.model.sort(by: .rating)
+        await app.model.finishWork()
+
+        let file = try #require(app.own.contents.first { app.own.json($0)?["libraries"] != nil })
+        // What the version before the row of capsules wrote.
+        let known: Set = ["libraries", "size", "isSquare", "withSubfolders", "hidesRestricted", "folded"]
+        let kept = try #require(app.own.json(file)).filter { known.contains($0.key) }
+        try #require(Set(kept.keys) == known)
+        try JSONSerialization.data(withJSONObject: kept).write(to: app.own.url.appendingPathComponent(file))
+        app.startAgain()
+        await app.model.finishWork()
+
+        #expect(app.libraries == ["*甲"])
+        #expect(
+            Shown(app)
+                == Shown(
+                    size: 3, isSquare: false, withSubfolders: true, hidesRestricted: false, hasRow: true,
+                    folded: [.folders], order: PhotoOrder(.rating, ascending: false)))
+        #expect(app.photos == ["旅行/a.png"])
+    }
+
     @Test func BROWSE_3_3_keepsAnOrderForEachLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")

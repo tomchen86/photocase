@@ -581,7 +581,7 @@ WHEN items are to be shown by date taken in groups of a year, a month, or a day,
 
 ### Requirement: SEARCH-20.1 The signs and the words of an expression
 
-The core SHALL say whether an expression has signs, which are brackets, operators, conditions, and dates, also where they are wrong or unfinished (SEARCH-11.1), and SHALL give its words in the order they were typed, each with its whole text without the quotes, whether a `-` stands right before it, and where it stands in the expression, with that `-`.
+The core SHALL say whether an expression has signs, which are brackets, `AND`, `OR`, `&`, `|`, conditions, and dates, also where they are wrong or unfinished (SEARCH-11.1), but not a `-`, and SHALL give its words in the order they were typed, each with its whole text without the quotes, whether a `-` stands right before it, and where it stands in the expression, with that `-`.
 
 #### Scenario: words
 

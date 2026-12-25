@@ -21,11 +21,22 @@ public struct FilterBar: Equatable, Sendable {
     /// How the search text was understood, or what is wrong with it.
     public struct Expression: Equatable, Sendable {
         public var text: String
-        public var isMistake: Bool
+        public var state: State
+        /// What the pointer on it, and assistive technology, tell: how white space, `OR`, `-`, and brackets are read.
+        public var help: String
 
-        public init(text: String, isMistake: Bool) {
+        public enum State: Sendable {
+            /// It applies, and is marked as a capsule is in which something is set.
+            case marked
+            /// Nothing of it applies yet.
+            case unfinished
+            case mistake
+        }
+
+        public init(text: String, state: State, help: String) {
             self.text = text
-            self.isMistake = isMistake
+            self.state = state
+            self.help = help
         }
     }
 
@@ -189,7 +200,9 @@ public struct TagSuggestion: Equatable, Sendable {
 
 extension AppModel {
     /// The search field has this text now.
-    public func search(_ text: String) {}
+    /// - Parameter isFinished: Whether no input method is still at work in it: the system's field knows
+    ///   (`markedTextRange`, `hasMarkedText()`).
+    public func search(_ text: String, isFinished: Bool = true) {}
 
     /// Return was pressed in the search field.
     public func submitSearch() {}

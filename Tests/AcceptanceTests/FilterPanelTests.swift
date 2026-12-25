@@ -56,6 +56,21 @@ import Testing
                 == [["照片 3", "動圖 1", "*影片 1"], ["PNG 2", "GIF 1", "JPG 1", "MOV 1"]])
     }
 
+    @Test func FILTERBAR_4_1_countsOnlyWhatThePlaceShows() async throws {
+        for photo in ["旅行/a.png", "旅行/京都/b.png"] { try folder.image(photo) }
+        try folder.makeLibrary()
+        try await app.add(folder)
+        app.model.show(.folder("旅行"))
+        #expect(try await app.open(.kind).options == [["照片 2"], ["PNG 2"]])
+
+        await app.perform(.includeSubfolders)
+
+        #expect(try app.panel(.kind).options == [["照片 1"], ["PNG 1"]])
+        await app.toggle(.kind(.photo))
+        #expect(app.photos == ["旅行/a.png"])
+        #expect(app.model.filterBar?.count == "1 張")
+    }
+
     @Test func FILTERBAR_4_1_setsAnOptionAndTakesItOff() async throws {
         try folder.image("a.png")
         try folder.image("b.png", .blue)
@@ -170,6 +185,16 @@ import Testing
                 #expect(["找不到", text].allSatisfy(tags.emptyText.map { $0.contains } ?? { _ in false }))
             }
         }
+
+        // Nothing is inside a line that was found.
+        app.model.findTags("原")
+        app.model.pressName(of: "角色|原神")
+        await app.model.finishWork()
+        #expect(try app.panel(.tags).line("角色|原神")?.state == .required)
+        app.model.closePanel()
+        let tags = try #require(try await app.open(.tags).tags)
+        #expect(tags.searchText.isEmpty)
+        #expect(tags.lines.count == 2)
     }
 
     // MARK: - Choosing tags

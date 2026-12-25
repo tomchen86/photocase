@@ -53,7 +53,7 @@ WHILE the grid of a place is on the screen and the row is not hidden (FILTERBAR-
 
 ### Requirement: FILTERBAR-3.1 The row can be hidden
 
-The app SHALL hide the row and show it again by `篩選` (BROWSE-33.3), which stands above the grid, SHALL keep and apply the conditions while the row is hidden, SHALL mark the icon of that button WHILE a condition is set, and then have its help text say what is set, and SHALL put the cursor into the search field by `搜尋`; and WHILE there is no grid on the screen, as in All Tags, SHALL have neither the row nor a panel, and let neither command be used.
+The app SHALL hide the row and show it again by `篩選` (BROWSE-33.3), which stands above the grid and is on while it does not hide the row, SHALL keep and apply the conditions while the row is hidden, SHALL mark the icon of that button WHILE a condition is set, and then have its help text say what is set, and SHALL put the cursor into the search field by `搜尋`; and WHILE there is no grid on the screen, as in All Tags, SHALL have neither the row, a panel, nor the search field, and let neither command be used.
 
 #### Scenario: a hidden row
 
@@ -83,6 +83,7 @@ WHEN a person presses a capsule, the app SHALL open its panel, with the options 
 - **THEN** the panels have `照片` 2, `動圖` 1, `影片` 1, and `PNG` 2, `GIF` 1, `MOV` 1; `1 星以上` 2, `2 星以上` 2, `3 星以上` 2, `4 星以上` 1, `5 星` 1; and `只看沒有標籤的` 3
 - **AND** with `海邊` entered there is neither `動圖` nor `GIF`, unless it was chosen before, and then it has 0
 - **AND** with `影片` chosen the numbers are the same as before
+- **AND** once `顯示子資料夾中的照片` is off, no photo of a folder inside `旅行` is counted
 
 #### Scenario: a panel stays
 
@@ -91,7 +92,7 @@ WHEN a person presses a capsule, the app SHALL open its panel, with the options 
 
 ### Requirement: FILTERBAR-5.1 The tags stand in a tree
 
-WHILE the panel `標籤` is open, the app SHALL list there the categories and tags of All Tags (BROWSE-8.1), in the same tree and order, that have a photo of the place which the search text finds, or that are chosen or have a chosen one inside, SHALL have every category folded when the panel opens, SHALL show beside a category how many tags inside it are chosen, and WHILE a text is entered in the panel's field `找分類或標籤`, SHALL list in the place of the tree, by their paths, those of them whose own name has the text (SEARCH-5.1), and say so where there is none.
+WHILE the panel `標籤` is open, the app SHALL list there the categories and tags of All Tags (BROWSE-8.1), in the same tree and order, that have a photo of the place which the search text finds, or that are chosen or have a chosen one inside, SHALL have every category folded and the panel's field `找分類或標籤` empty when the panel opens, SHALL show beside a category how many tags inside it are chosen, and WHILE a text is entered in that field, SHALL list in the place of the tree, by their paths, those of them whose own name has the text (SEARCH-5.1), and say so where there is none.
 
 #### Scenario: chosen tags stay where they are
 
@@ -106,13 +107,14 @@ WHILE the panel `標籤` is open, the app SHALL list there the categories and ta
 
 ### Requirement: FILTERBAR-6.1 A box goes from required to excluded to off
 
-WHEN a person presses the box of a category or a tag, the app SHALL require one that is not chosen, exclude one that is required, and take off one that is excluded, SHALL do the same where any part of a line is pressed that has none inside it, SHALL only unfold or fold a line that has some inside it where its name is pressed, SHALL tell assistive technology the state of a box as `不管`, `要有`, or `不要有`, and SHALL explain under the list, in these words, the three presses, the name and the box of a category, and the number beside it.
+WHEN a person presses the box of a category or a tag, the app SHALL require one that is not chosen, exclude one that is required, and take off one that is excluded, SHALL do the same where any part of a line is pressed that has none inside it, SHALL only unfold or fold a line that has some inside it where its name is pressed, SHALL tell assistive technology the state of a box as `不管`, `要有`, or `不要有`, and the pointer on it what the next press does, and SHALL explain under the list, in these words, the three presses, the name and the box of a category, and the number beside it.
 
 #### Scenario: three presses
 
 - **WHEN** the box of the category `地點` is pressed three times, and then its name twice, and then the name of `京都` in it three times
 - **THEN** `地點` is required, excluded, and off, with `要有`, `不要有`, and `不管`, and the grid has the photos with a tag in it, those without one, and all
 - **AND** then it is unfolded and folded, with the grid as it was, and `京都` is required, excluded, and off
+- **AND** where the panel's field found `地點`, its name requires it, since nothing is inside that line
 
 ### Requirement: FILTERBAR-7.1 All of them or any of them
 
@@ -126,7 +128,7 @@ WHILE the panel `標籤` is open, the app SHALL always show the choice between `
 
 ### Requirement: FILTERBAR-8.1 A condition on a tag that is gone
 
-IF a required or an excluded category or tag is not in All Tags any more (BROWSE-8.1), as where another device renames or deletes it, or where it is hidden (BROWSE-28.2), THEN the app SHALL take this condition off, also for the time after, and leave the others.
+IF a required or an excluded category or tag is not in All Tags any more (BROWSE-8.1), as where another device renames or deletes it, or where it is hidden (BROWSE-28.2), THEN the app SHALL take this condition off, also for the time after, and leave the others; but WHILE none of the library's photos may be shown (BROWSE-29.2), SHALL take none off.
 
 #### Scenario: renamed elsewhere
 
@@ -141,13 +143,14 @@ IF a required or an excluded category or tag is not in All Tags any more (BROWSE
 
 ### Requirement: FILTERBAR-9.1 The row, the panels, and the search tell nothing of what is hidden
 
-WHILE restricted photos are hidden, the app SHALL from the first moment on count no hidden photo and name no hidden category or tag (BROWSE-28.2) in the row, a panel, a suggestion, the help text of `篩選`, or the text of an empty result, and SHALL treat a search text with the name of a hidden one, also at Return, as one with a name that no tag has.
+WHILE restricted photos are hidden, the app SHALL from the first moment on count no hidden photo and name no hidden category or tag (BROWSE-28.2) in the row, any of the panels, a suggestion, the help text of `篩選`, or the text of an empty result, but for what a person typed, SHALL name no tag at all in that help text WHILE none of the library's photos may be shown (BROWSE-29.2), and SHALL treat a search text with the name of a hidden one, also at Return, as one with a name that no tag has.
 
 #### Scenario: the switch is turned on
 
 - **WHEN** `a.png` has the tag `地點|京都`, `b.png` that one and the restricted `分級|限制級`, the panel `標籤` is open, `京都` is required and `限制級` excluded or required, `限` is entered, and `隱藏私密照片` is turned on
 - **THEN** at no moment after that is `b.png` in the grid or in a number, or `限制級` in the row, the panel, a suggestion, or that help text
-- **AND** a tag that only `b.png` has is neither suggested nor in the panel
+- **AND** a tag that only `b.png` has is neither suggested nor in the panel, and where the tag list lacks it, a condition on it goes as that on `限制級` does
+- **AND** where another panel is open, it has at no moment a kind, a format, or a number of `b.png`
 
 #### Scenario: another device restricts a tag
 
@@ -156,8 +159,8 @@ WHILE restricted photos are hidden, the app SHALL from the first moment on count
 
 #### Scenario: nobody knows what is hidden
 
-- **WHEN** `限制級` is required, the library cannot be brought up to date, `隱藏私密照片` is turned on, and later the library is refreshed again
-- **THEN** there is neither a photo nor the row (BROWSE-29.2), the help text of `篩選` does not name `限制級`, and the condition is off once photos are shown again
+- **WHEN** `京都` and `限制級` are required, the library cannot be brought up to date, `隱藏私密照片` is turned on, and later the library is refreshed again
+- **THEN** there is neither a photo nor the row (BROWSE-29.2), the help text of `篩選` names neither tag, since another device could have restricted `京都`, and once photos are shown again, only `京都` is required
 
 #### Scenario: a name that is typed
 
@@ -214,21 +217,21 @@ WHEN Return is pressed in the search field while the search text is plain, the a
 
 ### Requirement: FILTERBAR-12.1 A search text with signs is explained
 
-WHILE the search text has signs (SEARCH-20.1), the app SHALL show before the other capsules one that says how the core understood it (SEARCH-14.1), or, where nothing of it applies yet, what the core says of its first unfinished part (SEARCH-12.1), SHALL show the row for it also where the row is hidden (FILTERBAR-3.1), and SHALL neither suggest tags nor change anything at Return; and IF a part of it is wrong (SEARCH-11.1), THEN that capsule SHALL be marked as a mistake and say what the core says of the first such part.
+WHILE the search text has signs (SEARCH-20.1), the app SHALL show before the other capsules a marked one that says how the core understood it (SEARCH-14.1), or, where nothing of it applies yet, one that is not marked and says what the core says of its first unfinished part (SEARCH-12.1), SHALL explain in its help text how white space, `OR`, `-`, and brackets are read, SHALL show the row for it also where the row is hidden (FILTERBAR-3.1), and SHALL neither suggest tags nor change anything at Return; and IF a part of it is wrong (SEARCH-11.1), THEN that capsule SHALL be marked as a mistake and say what the core says of the first such part.
 
 #### Scenario: what the capsule says
 
 - **WHEN** each text is entered, and Return is pressed
 - **THEN** the capsule says what its row says, no tag is suggested, and the search text and the conditions are as before
 
-| Text | The capsule says | A mistake |
+| Text | The capsule says | It is |
 |---|---|---|
-| `(原神 OR 崩壞) -漫畫` | `（原神 或 崩壞）且 不含 漫畫` | no |
-| `#video` | `#video` | no |
-| `原神 OR` | `原神` | no |
-| `#` | what is said of `#` | no |
-| `原神 #rating>=9 @2025/13` | what is said of `#rating>=9` | yes |
-| `(原神` | what is said of `(` | yes |
+| `(原神 OR 崩壞) -漫畫` | `（原神 或 崩壞）且 不含 漫畫` | marked |
+| `#video` | `#video` | marked |
+| `原神 OR` | `原神` | marked |
+| `#` | what is said of `#` | not marked |
+| `原神 #rating>=9 @2025/13` | what is said of `#rating>=9` | a mistake |
+| `(原神` | what is said of `(` | a mistake |
 
 - **AND** for `原神 -漫` there is no such capsule
 - **AND** where the row is hidden, it is there for `#video`, and gone again once the search text is empty
@@ -245,13 +248,18 @@ WHILE the place has photos and the result has none, the app SHALL say in the gri
 
 ### Requirement: FILTERBAR-14.1 The app never waits for a result
 
-WHILE a result is worked out, the app SHALL go on to do what a person asks, SHALL have in the search field what was typed and in the grid no photo that is not of the place that is shown, and SHALL NOT show the result of an earlier search text or condition once it has shown that of a later one; and WHEN a refresh ends, SHALL show the result of the same search text and conditions in the new list.
+WHILE a result is worked out, the app SHALL go on to do what a person asks, SHALL have in the search field what was typed and in the grid no photo that is not of the place that is shown, and SHALL give up the result of an earlier search text or condition for that of a later one, neither finishing it first nor showing it afterwards; WHILE an input method has not finished a word, SHALL have that word in the search field too, but neither look for it, suggest a tag for it, nor do anything at Return; and WHEN a refresh ends, SHALL show the result of the same search text and conditions in the new list.
 
 #### Scenario: a text that takes long
 
 - **WHEN** a long text is pasted into the search field that takes a while to look for, and at once `海邊` is entered in its place, and a folder is pressed
 - **THEN** the app takes each of the three before the first result is there, and shows in the end the photos of the folder with `海邊`
-- **AND** at no moment does it show a photo of another place there, a number of photos that the grid does not have, or the first result after the second
+- **AND** at no moment does it show a photo of another place there, a number of photos that the grid does not have, or the first result after the second, which is there long before the first one could have been
+
+#### Scenario: a word that is not finished
+
+- **WHEN** `-漫畫 ` is entered, an input method adds `ㄌㄟˊ` and then makes `雷` of it, Return is pressed each time, and only then the input method finishes the word
+- **THEN** the search field has each of these texts, and the grid, the suggestions, and the conditions are those of `-漫畫 ` until the word is finished
 
 #### Scenario: a refresh while a person types
 
@@ -269,11 +277,11 @@ The app SHALL have the row right under the toolbar without a line between them, 
 
 ### Requirement: FILTERBAR-16.1 (manual) Typing is the system's
 
-WHILE an input method has not finished a word, the app SHALL neither look for it nor suggest a tag for it, and SHALL take the Return that finishes it for nothing else, and WHILE the cursor is in the search field, SHALL leave the arrow keys, Space, and Esc to the field.
+The app SHALL learn from the system whether an input method has finished a word (FILTERBAR-14.1), SHALL leave an unfinished one as it stands, SHALL take the Return that finishes it for nothing else, and WHILE the cursor is in the search field, SHALL leave the arrow keys, Space, and Esc to the field.
 
 #### Scenario: a word in Zhuyin
 
-- **WHEN** `海` is typed with the system's Zhuyin keyboard after `-漫畫 `, and finished with Return, in the simulator (`Tests/Manual/filter-bar.md`)
+- **WHEN** `海` is typed with the system's Zhuyin keyboard after `-漫畫 `, and finished with Return, in the simulator and on a Mac (`Tests/Manual/filter-bar.md`)
 - **THEN** the grid stays as it was until the word is finished, `-漫畫` is still in the search field then, and a second Return excludes `漫畫`
 
 ### Requirement: FILTERBAR-17.1 (manual) A large library is narrowed down quickly

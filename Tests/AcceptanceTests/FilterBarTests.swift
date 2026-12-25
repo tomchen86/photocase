@@ -106,6 +106,7 @@ import Testing
         try folder.makeLibrary()
         try await app.add(folder)
         #expect(app.model.filterBar != nil)
+        #expect(app.model.state(of: .filter).isOn == true)
         #expect(!app.model.isFiltered)
         #expect(!app.model.state(of: .filter).help.contains("影片"))
 
@@ -114,6 +115,7 @@ import Testing
         await app.perform(.filter)
 
         #expect(app.model.filterBar == nil)
+        #expect(app.model.state(of: .filter).isOn == false)
         #expect(app.photos == ["b.mov"])
         #expect(app.model.isFiltered)
         #expect(app.model.state(of: .filter).help.contains("影片"))
