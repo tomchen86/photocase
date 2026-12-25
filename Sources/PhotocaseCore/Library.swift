@@ -225,7 +225,14 @@ public struct Library: Sendable {
             } else {
                 try addRestrictedTagsOfSettings()
             }
-            try write(applied, over: file)
+            do {
+                try write(applied, over: file)
+            } catch {
+                // Of the restricted tags in the settings, those that the template lacks are ones that this library did not
+                // know. It still does not, so that the template takes none of them off when it is applied once more.
+                if replacingRules { rules.restrictedTags = template.rules.restrictedTags }
+                throw error
+            }
         }
     }
 
