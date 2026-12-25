@@ -397,6 +397,59 @@ import Testing
         }
     }
 
+    /// A photo came with the tag file of the phone, and without its log. The drive could not fetch the list in the cache
+    /// then, so only the device's own list has the record, and later the tag file is as it was before.
+    @Test func knowsARecordOfAListThatItCouldNotWrite() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        try start.library.bringUpToDate()
+        let phone = try start.copy(to: root.appendingPathComponent("other"), as: DeviceFolder.phone)
+        let photo: PhotoPath = "旅行/5.jpg"
+        try Data(repeating: 1, count: 105).write(to: phone.folder.appendingPathComponent(photo.path))
+        try phone.library.change([photo], at: at(300)) { $1.tags = ["私人|日記"] }
+        var here = try remembering(start)
+        try await here.library.refresh()
+        let before = try here.contents(Self.tagFile)
+        func record(in report: RefreshReport) -> ItemRecord? { report.list.items.first { $0.photo == photo }?.record }
+
+        try FileManager.default.copyItem(
+            at: phone.folder.appendingPathComponent(photo.path), to: here.folder.appendingPathComponent(photo.path))
+        try here.replace(Self.tagFile, with: phone.contents(Self.tagFile))
+        let report = try await here.without([PhotoListCache.list]) { try await here.library.refresh() }
+        #expect(record(in: report) == .values(RecordValues(tags: ["私人|日記"])))
+
+        try here.replace(Self.tagFile, with: before)
+        #expect(try await record(in: here.library.refresh()) == .unreadable)
+    }
+
+    /// For a moment the drive lists neither the photos nor the list in the cache, and then the photos without their tag file.
+    /// What the device knew before that moment counts.
+    @Test func knowsTheRecordsFromBeforeARefreshThatFoundNothing() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        var start = try cutOff.libraryThatHasNotHeardOfThePhone(versions: false)
+        try start.library.bringUpToDate()
+        // Only the tag file has the record.
+        for device in [DeviceFolder.mac, DeviceFolder.phone] { try start.replace(device.log, with: Data()) }
+        var here = try remembering(start)
+        let photo: PhotoPath = "旅行/1.jpg"
+        let values = try #require(try here.library.record(of: photo)).values
+        func record(in report: RefreshReport) -> ItemRecord? { report.list.items.first { $0.photo == photo }?.record }
+        #expect(try await record(in: here.library.refresh()) == .values(values))
+
+        let away = root.appendingPathComponent("away")
+        try FileManager.default.createDirectory(at: away, withIntermediateDirectories: true)
+        let places = ["旅行", "京都"].map { (here.folder.appendingPathComponent($0), away.appendingPathComponent($0)) }
+        for (place, other) in places { try FileManager.default.moveItem(at: place, to: other) }
+        try FileManager.default.removeItem(at: here.folder.appendingPathComponent(PhotoListCache.list))
+        let report = try await here.library.refresh()
+        #expect(report.list.items.isEmpty)
+
+        for (place, other) in places { try FileManager.default.moveItem(at: other, to: place) }
+        try FileManager.default.removeItem(at: here.folder.appendingPathComponent(Self.tagFile))
+        let found = try await record(in: here.library.refresh())
+        #expect(found == .unreadable)
+    }
+
     // MARK: - The copies themselves
 
     /// An update goes on without one that is not here.
@@ -405,7 +458,6 @@ import Testing
         var here = try remembering(cutOff.libraryThatHasNotHeardOfThePhone(versions: false))
         let file = Library.templateFile("旅行")
         _ = try here.library.template(named: "旅行")
-        try here.library.bringUpToDate()
 
         try here.without([file]) {
             #expect(throws: LibraryError.self) { _ = try here.library.template(named: "旅行") }

@@ -68,7 +68,7 @@ extension Library {
 
             // What is restricted is in the settings before the tag list or a record has it, and what no longer is stays
             // there until every record has changed (LIBRARY-26.2).
-            if !settings.merged.isChanged { rules = settings.merged.rules }
+            rules = settings.merged.rules
             if settings.merged.isChanged || !settings.versions.isEmpty {
                 try replace(Self.settingsFile, isChanging: changesSettings) {
                     let settings = try mergeSettings(logs, report: &report)
