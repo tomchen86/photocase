@@ -121,7 +121,13 @@
         }
 
         /// The arrow keys of an iPad go to the photos.
-        func takeKeys() { takeKeysOfKeyboard() }
+        func takeKeys() {
+            if traitCollection.userInterfaceIdiom == .pad { becomeFirstResponder() }
+        }
+
+        /// Without a view of its own the system would show its keyboard with every menu that is opened over the grid.
+        override var inputView: UIView? { noInput }
+        private let noInput = UIView()
 
         override var keyCommands: [UIKeyCommand]? {
             guard traitCollection.userInterfaceIdiom == .pad else { return super.keyCommands }
