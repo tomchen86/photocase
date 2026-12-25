@@ -56,7 +56,7 @@ struct UnsavedChange: Identifiable, Sendable {
 
     let id: Int
     let photo: PhotoPath
-    let change: PhotoChange
+    private(set) var change: PhotoChange
     var stage = Stage.unsaved
     var waits: Wait?
     /// How often it was tried again by itself, since another program held the file.
@@ -65,13 +65,49 @@ struct UnsavedChange: Identifiable, Sendable {
     var hasFailed = false
     /// Why it is not saved, once the app says so.
     var problem: Problem?
+
+    func following(_ edits: [TagEdit]) -> UnsavedChange? {
+        var new = self
+        guard let change = change.following(edits) else { return nil }
+        new.change = change
+        return new
+    }
 }
 
-/// The changes of the photos of one library. They stay where the library is left, opened again, or found in another
-/// place, and are saved by the opening of it that is the last one (EDITING-11.1).
+/// A change of the categories and tags from when a person asked for it until it is saved (TAGMANAGER-10.1 to
+/// TAGMANAGER-12.1).
+struct UnsavedTagChange: Identifiable, Sendable {
+    let id: Int
+    let edit: TagEdit
+    /// The question to which the person agreed, or nil where there was none.
+    let agreed: Question?
+    /// Whether restricted photos were hidden then.
+    let hides: Bool
+    /// Whether the app may still ask about it, or say why it cannot be.
+    var mayAsk = true
+    /// The tag list with it, once it is certain. A save that did not end goes on with the same one.
+    var tagList: TagList?
+    /// Whether it is being saved, so that what a refresh finds meanwhile can have a part of it.
+    var isSaving = false
+    var waitsASecond = false
+    /// How often it was tried again by itself.
+    var tries = 0
+    /// Why it is not finished, once the app says so.
+    var problem: Problem?
+    /// Whether the refresh after that has ended.
+    var isRefreshed = false
+
+    var isUnderWay: Bool { problem == nil }
+}
+
+/// What a person changed in one library: the changes of its photos, and one of its categories and tags. They stay where
+/// the library is left, opened again, or found in another place, and are saved by the opening of it that is the last one
+/// (EDITING-11.1), one after another.
 @MainActor final class PhotoChanges {
-    /// In the order in which they were made.
+    /// Those of photos, in the order in which they were made.
     private(set) var all: [UnsavedChange] = []
+    /// That of the categories and tags. It goes before those of photos that are not begun by then.
+    var ofTags: UnsavedTagChange?
     private var lastID = 0
     weak var library: OpenLibrary?
     /// The photos with a record that is not known for which the person agreed to begin a new one (EDITING-9.1).
@@ -89,10 +125,13 @@ struct UnsavedChange: Identifiable, Sendable {
     var unsaved: [UnsavedChange] { all.filter { $0.stage == .unsaved } }
     var unsavedPhotos: Set<PhotoPath> { Set(unsaved.map(\.photo)) }
 
+    /// Whether nothing is left of them, not even what the app says.
+    var areDone: Bool { unsaved.isEmpty && ofTags == nil }
+
     /// Whether some are being saved, or will be in a moment, and not only after a download or another try.
     var areUnderWay: Bool {
         var seen = Set<PhotoPath>()
-        return isSaving
+        return isSaving || ofTags?.isUnderWay == true
             || unsaved.contains { seen.insert($0.photo).inserted && $0.problem == nil && $0.waits != .download }
     }
 
@@ -101,6 +140,23 @@ struct UnsavedChange: Identifiable, Sendable {
     /// The record of a photo as a person sees it.
     func values(of item: PhotoItem) -> RecordValues {
         all.filter { $0.photo == item.photo }.reduce(into: item.record.values) { $1.change.apply(to: &$0) }
+    }
+
+    /// Takes a change of the categories and tags in the place of the one before, which is not under way any more.
+    func begin(_ edit: TagEdit, agreed: Question?, hides: Bool) {
+        lastID += 1
+        ofTags = UnsavedTagChange(id: lastID, edit: edit, agreed: agreed, hides: hides)
+    }
+
+    func updateTags(_ change: (inout UnsavedTagChange) -> Void) {
+        guard var changed = ofTags else { return }
+        change(&changed)
+        ofTags = changed
+    }
+
+    /// Has the changes of photos as they are after these of the categories and tags.
+    func follow(_ edits: [TagEdit]) {
+        all = all.compactMap { $0.following(edits) }
     }
 
     func add(_ change: PhotoChange, to photo: PhotoPath) {

@@ -58,6 +58,32 @@ struct KnownPhotos: Equatable, Sendable {
         for item in items { changed[item.photo] = item }
     }
 
+    /// Those of which the library's files have another record than what is known, with the one that they have. It takes a
+    /// while.
+    func changed(in list: PhotoList) -> [PhotoItem] {
+        let found = list.byFile
+        return all.items.compactMap { item in
+            let old = changed[item.photo] ?? item
+            guard let new = found[item.photo], new.record != old.record || new.otherTags != old.otherTags else {
+                return nil
+            }
+            var item = old
+            (item.record, item.otherTags) = (new.record, new.otherTags)
+            return item
+        }
+    }
+
+    /// The same with exactly the photos that a look at the library's files found, for what is known only of their tags:
+    /// their order is that of now, with new ones at the end, and nothing is sorted.
+    mutating func take(allOf list: PhotoList) {
+        take(changed(in: list))
+        let found = list.byFile
+        let old = all.items.filter { found[$0.photo] != nil }.map { changed[$0.photo] ?? $0 }
+        let known = Set(old.flatMap(\.allFiles))
+        let items = old + list.items.filter { !known.contains($0.photo) }
+        (all, changed) = (SortedPhotos(unsorted: items), [:])
+    }
+
     /// The same, with what was taken where it belongs. It takes a while.
     func settled(_ locale: Locale) -> KnownPhotos {
         var settled = self
@@ -96,9 +122,11 @@ struct PhotosToShow: Sendable {
     let hidesNotKnown: Bool
     /// The photos that have a restricted tag only by a change that is not saved yet (EDITING-7.1).
     private(set) var madePrivate: Set<PhotoPath>
+    let tagList: TagList
     private let known: KnownPhotos
-    private let tagList: TagList
     private let locale: Locale
+
+    var restrictedTags: [TagPath] { known.restrictedTags }
 
     init(_ known: KnownPhotos, _ changes: [UnsavedChange], tagList: TagList, locale: Locale) {
         (self.known, self.tagList, self.locale) = (known, tagList, locale)
@@ -174,6 +202,11 @@ struct Restrictions: Sendable {
     /// read. Throws where that cannot be done.
     init(bringingUpToDate library: inout Library, comparedWith known: KnownPhotos) throws {
         let now = try library.bringUpToDateWithList()
+        self.init(in: library, broughtUpToDate: now, comparedWith: known)
+    }
+
+    /// - Parameter now: What the library was brought up to date with.
+    init(in library: Library, broughtUpToDate now: RefreshReport, comparedWith known: KnownPhotos) {
         self.init(in: library, notMoved: now.upToDate.notMoved, before: known.restrictedTags)
         let filter = PhotoFilter(hiddenTags: tags + known.restrictedTags)
         let shown = Set(now.list.items.filter(filter.matches).flatMap(\.allFiles))
@@ -184,6 +217,13 @@ struct Restrictions: Sendable {
 extension PhotoItem {
     fileprivate var allFiles: [PhotoPath] {
         [photo] + files.map { PhotoPath(folder: photo.folder, filename: $0) }
+    }
+}
+
+extension PhotoList {
+    /// Each photo by any of its files, since any of several can be the main one.
+    fileprivate var byFile: [PhotoPath: PhotoItem] {
+        Dictionary(items.flatMap { item in item.allFiles.map { ($0, item) } }, uniquingKeysWith: { first, _ in first })
     }
 }
 

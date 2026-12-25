@@ -143,7 +143,7 @@ extension AppModel {
     /// Shows the photo of `viewing` from its beginning.
     private func begin(_ viewing: Viewing) {
         leaveOpenPhoto()
-        (self.viewing, zoom, gone) = (viewing, nil, nil)
+        (self.viewing, zoom, gone, showsAddedItem) = (viewing, nil, nil, false)
         keepInGrid(viewing.photo)
         showViewer()
         playInGrid()

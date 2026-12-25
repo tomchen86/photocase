@@ -17,7 +17,7 @@ extension AppModel {
 
     // MARK: What the app says
 
-    private func name(of library: KeptLibrary.ID) -> String {
+    func name(of library: KeptLibrary.ID) -> String {
         kept.libraries.first { $0.id == library }?.name ?? ""
     }
 
@@ -85,7 +85,7 @@ extension AppModel {
         switch wish.kind {
         case .remove(let library): openLibraries.filter { $0.id == library }
         case .quit: openLibraries
-        case .add, .locate, .make, .beginRecord: []
+        case .add, .locate, .make, .beginRecord, .change: []
         }
     }
 
@@ -106,7 +106,7 @@ extension AppModel {
         guard let wish, question == nil else { return }
         switch wish.kind {
         case .quit, .remove: if !libraries(of: wish).contains(where: \.changes.areUnderWay) { ask(about: wish) }
-        case .add, .locate, .make, .beginRecord: break
+        case .add, .locate, .make, .beginRecord, .change: break
         }
     }
 
@@ -125,7 +125,7 @@ extension AppModel {
             question = Question(
                 title: text("把「\(name(of: library))」從清單移除？"), text: lost + text("只會從清單移除，照片庫裡的檔案都不會更動。"),
                 agree: text("移除"))
-        case .add, .locate, .make, .beginRecord: break
+        case .add, .locate, .make, .beginRecord, .change: break
         }
     }
 

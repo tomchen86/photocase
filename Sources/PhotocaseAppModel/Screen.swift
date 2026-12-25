@@ -48,10 +48,26 @@ public enum Place: Hashable, Sendable {
     case tag(TagPath)
     /// A folder, by its path in the library.
     case folder(String)
+
+    /// Whether a Mac shows it beside the list of all categories, where one takes the place of the other.
+    public var isBesideCategories: Bool {
+        switch self {
+        case .category, .sameNames: true
+        case .allPhotos, .unfiled, .untagged, .allTags, .tag, .folder: false
+        }
+    }
+
+    /// The category or the tag that a place is about, whether its photos are shown or what is in it.
+    public var item: TagPath? {
+        switch self {
+        case .tag(let item), .category(let item): item
+        case .allPhotos, .unfiled, .untagged, .allTags, .sameNames, .folder: nil
+        }
+    }
 }
 
 /// A line that leads to a place: in the sidebar, among all tags, and above the photos of a folder or a category.
-public struct PlaceRow: Equatable, Sendable {
+public struct PlaceRow: Equatable, Sendable, Identifiable {
     public var place: Place
     public var title: String
     /// What tells it from another of the same name.
@@ -67,6 +83,8 @@ public struct PlaceRow: Equatable, Sendable {
     /// The newest photo there, for a line above the photos.
     public var cover: PhotoItem?
     public var inside: [PlaceRow]
+
+    public var id: Place { place }
 
     public init(
         place: Place, title: String, detail: String? = nil, count: Int?, symbol: String, color: String? = nil,

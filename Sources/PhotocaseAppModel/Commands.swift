@@ -17,7 +17,8 @@ extension Command {
         case .includeSubfolders: text("顯示子資料夾中的照片")
         case .hideRestricted: text("隱藏私密照片")
         case .sortMenu: text("排序")
-        case .addTag, .addCategory: ""
+        case .addTag: text("新增標籤…")
+        case .addCategory: text("新增分類…")
         case .openPhoto: text("打開照片")
         case .previous: text("上一張")
         case .next: text("下一張")
@@ -52,7 +53,8 @@ extension Command {
         case .includeSubfolders: "⌥⌘S"
         case .hideRestricted: "⇧⌘H"
         case .libraryMenu, .square, .sortMenu: nil
-        case .addTag, .addCategory: nil
+        case .addTag: "⌘N"
+        case .addCategory: "⇧⌘N"
         case .openPhoto: "⌘↓"
         case .previous: "←"
         case .next: "→"
@@ -94,7 +96,8 @@ extension Command {
         case .includeSubfolders: text("看一個資料夾時，也顯示它裡面各個資料夾的照片")
         case .hideRestricted: text("不顯示有私密標籤的照片，也不算進張數。剛加進來的照片，在讀到它的標籤以前可能會短暫出現")
         case .sortMenu: text("選擇照片的排列順序，以及縮圖怎麼顯示")
-        case .addTag, .addCategory: ""
+        case .addTag: text("新增一個可以標在照片上的標籤")
+        case .addCategory: text("新增一個用來放標籤的分類")
         case .openPhoto: text("打開選取的照片")
         case .previous: text("看前面那一張")
         case .next: text("看後面那一張")
