@@ -613,6 +613,7 @@ import Testing
             app.model.answer(agree: true)
             #expect(app.model.quits)
         }
+        #expect(!app.own.allFiles.values.contains { String(decoding: $0, as: UTF8.self).contains("b.jpg") })
 
         await app.restart()
 
