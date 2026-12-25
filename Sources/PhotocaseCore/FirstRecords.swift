@@ -99,7 +99,7 @@ private final class XMPReader: NSObject, XMLParserDelegate {
 
     private var values: RecordValues {
         func path(_ text: String) -> TagPath? {
-            let names = text.split(separator: "|").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let names = TagPath(text).names.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
             return names.isEmpty ? nil : TagPath(names: names)
         }
