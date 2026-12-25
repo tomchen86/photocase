@@ -209,6 +209,11 @@ WHILE restricted photos are hidden, the app SHALL at no moment have a photo that
 - **WHEN** restricted photos are hidden, `a` and `b` are selected, another device restricts the tag of `b`, and the library is refreshed
 - **THEN** only `a` is selected, and with the selecting the app says `已選取 1 張`
 
+#### Scenario: nobody knows what is restricted
+
+- **WHEN** `a` and `c` are selected and being shared, `_photocase` is moved away, the library is refreshed, and the switch is turned on
+- **THEN** no photo is selected any more, also once the switch is off again, and the system's sharing is closed
+
 #### Scenario: another photo in the place of a selected one
 
 - **WHEN** restricted photos are hidden, `a` and `c` are selected and `b` has a restricted tag, another program deletes `a` and renames `b` to `a`, and before a refresh they are copied, or dragged and dropped

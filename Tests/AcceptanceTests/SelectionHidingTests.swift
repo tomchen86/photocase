@@ -106,6 +106,27 @@ import Testing
         #expect(!Screen(app.model).names("b.png"))
     }
 
+    /// The library has lost its own files, so that nobody knows what is restricted (BROWSE-29.2).
+    @Test func SELECTION_10_1_selectsNothingWhereNoPhotoMayBeShown() async throws {
+        let app = try await open(.mac)
+        try app.select("a c")
+        app.model.perform(.share)
+        #expect(await app.handedOver() == "a c")
+        try folder.move("_photocase", to: "weg")
+        await app.refresh()
+        #expect(app.marked == "a c")
+
+        app.model.perform(.hideRestricted)
+
+        #expect(app.model.selection.isEmpty)
+        #expect(app.model.selected == nil)
+        #expect(app.model.selectionText == nil)
+        #expect(app.model.handover == nil)
+        await app.perform(.hideRestricted)
+        #expect(app.photos.count == 3)
+        #expect(app.marked == "")
+    }
+
     // MARK: - What is taken along
 
     /// - Parameter waitsFor: The photo that is being downloaded when the switch is turned on.
