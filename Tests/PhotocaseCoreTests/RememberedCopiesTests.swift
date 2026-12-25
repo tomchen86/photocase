@@ -530,7 +530,7 @@ import Testing
         let phone = try start.copy(to: root.appendingPathComponent("other"), as: DeviceFolder.phone)
         try phone.library.change([photo], at: at(300)) { $1.rating = 5 }
         let other = try start.copy(to: root.appendingPathComponent("third"))
-        try other.library.change([photo], at: at(200)) { $1.title = "京都" }
+        try other.library.change([photo], at: at(200)) { $1.tags.append("地點|京都") }
         let written = try other.contents(Self.otherTagFile)
         var here = try remembering(start)
         try await here.library.refresh()
@@ -545,7 +545,7 @@ import Testing
 
         #expect(list.items.first { $0.photo == "旅行/1.jpg" }?.record == .unreadable)
         let values = try #require(try here.library.record(of: photo)).values
-        #expect(values.rating == 5 && values.title == (startsOver ? "京都" : ""))
+        #expect(values.rating == 5 && values.tags == ["分級|普通級"] + (startsOver ? ["地點|京都"] : []))
     }
 
     // MARK: - The copies themselves
