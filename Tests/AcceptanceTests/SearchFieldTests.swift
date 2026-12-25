@@ -1,0 +1,151 @@
+import Foundation
+import PhotocaseAppModel
+import PhotocaseCore
+import Testing
+
+/// What the app offers while a person types in the search field, what Return does, and what it says of an expression.
+@Suite @MainActor struct SearchFieldTests {
+    let app: TestApp
+    let folder: TestFolder
+    let ofWorks: TagPath = "作品|原神"
+    let hutao: TagPath = "角色|原神|胡桃"
+    let comic: TagPath = "類型|漫畫"
+    let raiden: TagPath = "角色|雷電 將軍"
+
+    init() throws {
+        app = try TestApp()
+        folder = try TestFolder(named: "旅遊")
+    }
+
+    /// Adds a library with a photo for each of these lists of tags, all of them in a folder, and one without.
+    private func addLibrary(tags: [TagPath] = [], _ photos: [[TagPath]] = []) async throws {
+        try folder.image("0.png")
+        var records: [PhotoPath: [TagPath]] = [:]
+        for (number, tags) in photos.enumerated() {
+            try folder.image("旅行/\(number + 1).png")
+            records[PhotoPath("旅行/\(number + 1).png")] = tags
+        }
+        try folder.makeLibrary(tags: tags, photos: records)
+        try await app.add(folder)
+    }
+
+    private var suggested: [String] { app.model.suggestions.map(\.title) }
+
+    // MARK: - Suggestions
+
+    @Test func FILTERBAR_10_1_suggestsTags() async throws {
+        try await addLibrary(
+            tags: ["類型|漫遊"], [[ofWorks, hutao], [ofWorks, hutao], [ofWorks, comic], [raiden]])
+
+        for (text, titles) in [
+            ("原神", ["作品 › 原神", "角色 › 原神", "角色 › 原神 › 胡桃"]), ("胡", ["角色 › 原神 › 胡桃"]),
+            ("雷電 將", ["角色 › 雷電 將軍"]), ("海邊 -漫", ["不含 類型 › 漫畫"]), ("-漫 胡", ["角色 › 原神 › 胡桃"]),
+            ("海邊", []), ("-", []), ("", []),
+        ] {
+            await app.search(text)
+            #expect(suggested == titles, "for \(text)")
+            #expect(app.model.suggestions.allSatisfy { $0.isExcluded == (text == "海邊 -漫") }, "for \(text)")
+        }
+    }
+
+    @Test func FILTERBAR_10_1_suggestsEightAtMostAndNoneThatIsChosen() async throws {
+        try await addLibrary((1...9).map { number in [TagPath("主題|夜\(number)")] } + [["主題|夜9"]])
+        await app.search("夜")
+        // The one with two photos, and then as in All Tags.
+        #expect(suggested == ["主題 › 夜9"] + (1...7).map { "主題 › 夜\($0)" })
+
+        await app.choose("主題|夜9")
+        await app.search("夜")
+        #expect(suggested == (1...8).map { "主題 › 夜\($0)" })
+    }
+
+    @Test func FILTERBAR_10_1_makesAConditionOfASuggestion() async throws {
+        try await addLibrary([[comic], [raiden], [comic, raiden]])
+
+        await app.search("海邊 -漫")
+        app.model.accept(try #require(app.model.suggestions.first))
+        await app.model.finishWork()
+        #expect(app.model.searchText == "海邊")
+        #expect(app.capsules == ["種類", "星等", "*不含漫畫", "其他"])
+
+        await app.search("-夜 雷電 將")
+        app.model.accept(try #require(app.model.suggestions.first))
+        await app.model.finishWork()
+        #expect(app.model.searchText == "-夜")
+        #expect(try await app.chosenTags() == ["✕類型|漫畫", "✓角色|雷電 將軍"])
+        #expect(app.photos == ["旅行/2.png"])
+
+        await app.search("-漫")
+        #expect(suggested == [])
+        await app.search("漫")
+        #expect(suggested == ["類型 › 漫畫"])
+    }
+
+    // MARK: - Return
+
+    @Test func FILTERBAR_11_1_excludesTheTagsThatAreNamed() async throws {
+        let ofCharacters: TagPath = "角色|原神"
+        try await addLibrary(tags: [comic, "主題|夜景", ofWorks, ofCharacters, raiden])
+
+        for (text, rest, excluded) in [
+            ("海邊 -漫畫", "海邊", ["類型|漫畫"]), ("-夜景 海邊 －漫画", "海邊", ["主題|夜景", "類型|漫畫"]),
+            ("海邊 -不存在 -漫畫 \"a b\"", "海邊 -不存在 \"a b\"", ["類型|漫畫"]),
+            ("-\"雷電 將軍\"", "", ["角色|雷電 將軍"]), ("-原神", "", ["作品|原神", "角色|原神"]),
+            ("-漫", "-漫", []), ("漫畫", "漫畫", []), ("海邊", "海邊", []),
+        ] {
+            await app.search(text)
+            app.model.submitSearch()
+            #expect(app.model.searchText == rest, "after \(text)")
+            await app.model.finishWork()
+            #expect(try await app.chosenTags() == Set(excluded.map { "✕" + $0 }), "after \(text)")
+            app.model.clearFilters()
+        }
+
+        // One that was required is excluded then.
+        await app.choose(comic)
+        await app.search("-漫畫")
+        app.model.submitSearch()
+        await app.model.finishWork()
+        #expect(try await app.chosenTags() == ["✕類型|漫畫"])
+        #expect(app.model.filterBar?.count == "1 張")
+    }
+
+    // MARK: - Expressions
+
+    @Test func FILTERBAR_12_1_explainsAnExpression() async throws {
+        try await addLibrary([[ofWorks], [comic]])
+
+        for (text, isMistake) in [
+            ("(原神 OR 崩壞) -漫畫", false), ("#video", false), ("原神 OR", false), ("#", false),
+            ("原神 #rating>=9 @2025/13", true), ("(原神", true),
+        ] {
+            await app.search(text)
+            app.model.submitSearch()
+            await app.model.finishWork()
+
+            let read = SearchExpression(text)
+            let said = text == "#" || isMistake ? read.problems.first?.explanation : read.summary
+            let capsule = try #require(app.model.filterBar).expression
+            #expect(capsule == FilterBar.Expression(text: said ?? "", isMistake: isMistake), "for \(text)")
+            #expect(app.model.suggestions.isEmpty, "for \(text)")
+            #expect(app.model.searchText == text)
+            #expect(app.capsules == unsetCapsules, "for \(text)")
+        }
+
+        await app.search("原神 -漫")
+        #expect(app.model.filterBar?.expression == nil)
+        #expect(suggested == ["不含 類型 › 漫畫"])
+    }
+
+    @Test func FILTERBAR_12_1_showsTheRowForAnExpression() async throws {
+        try await addLibrary()
+        await app.perform(.filter)
+        #expect(app.model.filterBar == nil)
+
+        await app.search("#video")
+        #expect(app.model.filterBar?.expression?.text == "#video")
+        #expect(app.photos.isEmpty)
+        await app.search("")
+        #expect(app.model.filterBar == nil)
+    }
+}

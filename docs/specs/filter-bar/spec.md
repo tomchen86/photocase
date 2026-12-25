@@ -32,10 +32,10 @@ WHILE the grid of a place is on the screen and the row is not hidden (FILTERBAR-
 | What is set | The capsule says |
 |---|---|
 | the kind video | `影片` |
-| the kinds animated image and photo, and the formats `png` and `jpg` | `照片或動圖或JPG或PNG` |
+| the kinds animated image and photo, and the formats `png` and `jpg`: the kinds as their panel has them, and then the formats by name | `照片或動圖或JPG或PNG` |
 | the rating 3, the rating 5 | `3 星以上`, `5 星` |
 | one required tag, `地點\|京都` | `京都` |
-| two required tags, all of them or any of them | `京都和夜景`, `京都或夜景` |
+| two required tags, in the order they were chosen, all of them or any of them | `京都和夜景`, `京都或夜景` |
 | one excluded tag, or two | `不含漫畫`, `不含漫畫、夜景` |
 | one required tag and one excluded | `京都，不含漫畫` |
 | three tags or more, required or excluded | `3 個標籤` |
@@ -106,7 +106,7 @@ WHILE the panel `標籤` is open, the app SHALL list there the categories and ta
 
 ### Requirement: FILTERBAR-6.1 A box goes from required to excluded to off
 
-WHEN a person presses the box of a category or a tag, the app SHALL require one that is not chosen, exclude one that is required, and take off one that is excluded, SHALL do the same where any part of a line is pressed that has none inside it, SHALL only unfold or fold a line that has some inside it where its name is pressed, SHALL tell assistive technology the state of a box as `不管`, `要有`, or `不要有`, and SHALL explain under the list the three presses, the name and the box of a category, and the number beside it.
+WHEN a person presses the box of a category or a tag, the app SHALL require one that is not chosen, exclude one that is required, and take off one that is excluded, SHALL do the same where any part of a line is pressed that has none inside it, SHALL only unfold or fold a line that has some inside it where its name is pressed, SHALL tell assistive technology the state of a box as `不管`, `要有`, or `不要有`, and SHALL explain under the list, in these words, the three presses, the name and the box of a category, and the number beside it.
 
 #### Scenario: three presses
 
