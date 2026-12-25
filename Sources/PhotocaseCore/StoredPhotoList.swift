@@ -62,6 +62,8 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
             var place: String
             /// The identifier of its photo.
             var photo: String
+            /// What its file was like then. Nil where the identifier says the same.
+            var stamp: FileStamp?
             var tags: [String]?
             /// Those of the tags that were restricted at a refresh since a refresh last found the record.
             var restricted: [String]?

@@ -467,4 +467,33 @@ import Testing
         let first = list(["甲/a.jpg": old, "甲/a.cr2": new], ["甲/a.jpg": record([secret])])
         let files: [PhotoPath: FileStamp] = ["甲/a.jpg": new, "甲/a.cr2": new, "乙/a.jpg": old]
         #expect(unknown(list(files, ["甲/a.jpg": record([], changed: 3_000)], after: first)) == ["乙/a.jpg"])
+    }
+
+    /// Without a restricted tag, one record that is found is enough.
+    @Test func showsAPublicPhotoWhereAnotherOneIsNow() {
+        let first = list(["甲/a.jpg": old], ["甲/a.jpg": record(["地點|京都"])])
+        #expect(unknown(list(["甲/a.jpg": new, "乙/a.jpg": old], ["甲/a.jpg": record([])], after: first)).isEmpty)
+    }
+
+    /// Both are private, and only the other one, which is at the old path now, has its record. The identifier of an edited
+    /// photo tells what it was like before that.
+    @Test(arguments: [nil, 3_000], [false, true])
+    func hidesAPhotoWhereAnotherPrivateOneIsNow(changed: TimeInterval?, isEdited: Bool) {
+        let was = record([secret], photo: isEdited ? "甲/a.jpg" : nil, FileStamp(size: 7, modified: 3_000))
+        let first = list(["甲/a.jpg": old], ["甲/a.jpg": was])
+        let files: [PhotoPath: FileStamp] = ["甲/a.jpg": new, "乙/a.jpg": old]
+        let its = record([secret], photo: changed == nil ? nil : "甲/a.jpg", new, changed: changed)
+        #expect(unknown(list(files, ["甲/a.jpg": its], after: first)) == ["乙/a.jpg"])
+        // A person makes it private later.
+        let without = list(files, [:], after: first)
+        #expect(unknown(without) == ["乙/a.jpg", "甲/a.jpg"])
+        let later = list(files, ["甲/a.jpg": its], after: without)
+        #expect(unknown(later) == ["乙/a.jpg"])
+        #expect(unknown(list(files, ["甲/a.jpg": its, "乙/a.jpg": record([secret])], after: later)).isEmpty)
+        #expect(unknown(list(files, ["乙/a.jpg": record([secret])], after: without)).isEmpty)
+        // It has moved on before that.
+        let both: [PhotoPath: FileStamp] = ["乙/a.jpg": old, "丙/a.jpg": new]
+        let on = list(both, [:], after: without)
+        #expect(unknown(on) == ["丙/a.jpg", "乙/a.jpg"])
+        #expect(unknown(list(both, ["丙/a.jpg": record([secret])], after: on)) == ["乙/a.jpg"])
     }}

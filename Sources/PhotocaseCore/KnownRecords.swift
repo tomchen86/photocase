@@ -32,6 +32,8 @@ struct KnownRecords {
         var place: PhotoPath
         /// The identifier of its photo.
         var photo: PhotoIdentifier
+        /// What its file was like then.
+        var stamp: FileStamp
         var tags: [String]
         /// Those of its tags that were restricted at a refresh since it was found.
         var restricted: [String]
@@ -58,9 +60,10 @@ struct KnownRecords {
         let record: StoredRecord
         /// The identifier that it states.
         let photo: PhotoIdentifier?
-        /// Whether it says nothing of the other files: it states the identifier of another photo that the last list had, or
-        /// only what an editing program left tells that its file can be the photo.
-        let isForItsFileAlone: Bool
+        /// Whether it states the identifier of another photo that the last list had.
+        let isAnothers: Bool
+        /// Whether its file is like the photo was.
+        let isLikeIt: Bool
     }
 
     /// The files that can be the photos of known records now.
@@ -176,8 +179,9 @@ struct KnownRecords {
                     let isSame = record.record.changed != nil || record.record.values.tags.map(\.text) == tags
                     if isSame || isWhole(record, restrictedTags(tags)) { return }
                 }
-                guard let photo = identifier(of: place) else { return }
-                let known = Known(place: place, photo: photo, tags: tags, restricted: restrictedTags(tags))
+                guard let photo = identifier(of: place), let stamp = lastFiles[place]?.stamp else { return }
+                let known = Known(
+                    place: place, photo: photo, stamp: stamp, tags: tags, restricted: restrictedTags(tags))
                 if let look = look(of: place), look.isGone, items.isEmpty {
                     if let index = gone[look] {
                         groups[index].records.append(known)
@@ -201,8 +205,8 @@ struct KnownRecords {
             let records = away.records.compactMap { record in
                 PhotoIdentifier(record.photo).map {
                     Known(
-                        place: PhotoPath(record.place), photo: $0, tags: record.tags ?? [],
-                        restricted: restrictedTags(record.tags ?? [], record.restricted ?? []))
+                        place: PhotoPath(record.place), photo: $0, stamp: record.stamp ?? $0.stamp,
+                        tags: record.tags ?? [], restricted: restrictedTags(record.tags ?? [], record.restricted ?? []))
                 }
             }
             let items = Dictionary((away.items ?? []).map { (PhotoPath($0.main), $0.changed) }, uniquingKeysWith: max)
@@ -278,8 +282,10 @@ struct KnownRecords {
             .sorted(by: { order($0.key) > order($1.key) })
         {
             let restricted = tags ?? []
+            // Another private photo at the old path does not show the one that was there.
             let found = candidates.withRecord.filter {
-                !areStated && !$0.isForItsFileAlone && !taken.contains($0.file) && isWhole($0.record, restricted)
+                !areStated && !$0.isAnothers && (restricted.isEmpty || $0.isLikeIt)
+                    && !taken.contains($0.file) && isWhole($0.record, restricted)
             }.prefix(known.count)
             taken.formUnion(found.map(\.file))
             // One that a person gave to a file since says nothing of the other files.
@@ -361,7 +367,7 @@ struct KnownRecords {
         guard let place, let report = reported[place], let record = now[place] else { return nil }
         let photo = record.stated.photo.flatMap(PhotoIdentifier.init) ?? known.photo
         let tags = record.record.values.tags.map(\.text)
-        return (report.couldTake, Known(place: place, photo: photo, tags: tags, restricted: []))
+        return (report.couldTake, Known(place: place, photo: photo, stamp: known.stamp, tags: tags, restricted: []))
     }
 
     /// The items that have or had one of these files. `group` has those that had one beside their main file at the last
@@ -410,6 +416,7 @@ struct KnownRecords {
         let direct = here.union(gone.union(looks.map(\.stamp)).flatMap { files(like: $0, in: appeared) })
         let edited = gone.flatMap { files(like: $0, in: others) }.flatMap(photos(beside:))
         var result = Candidates(files: direct.union(edited), gone: gone)
+        let own = Set(group.records.map(\.stamp))
         for file in result.files.subtracting(here).inOrder(of: \.path) + here.inOrder(of: \.path) {
             guard let record = now[file] else {
                 result.withoutRecord.append(file)
@@ -422,9 +429,8 @@ struct KnownRecords {
             if photo?.place == file { last.removeAll { $0.map { $0 != file && look(of: $0) == nil } == true } }
             // The identifier of a file that can be the photo is not another photo's.
             let isAnothers = last.contains(nil) || !last.isEmpty && photos.isDisjoint(with: last.compactMap(\.self))
-            // A photo that was edited where it was has such a file beside it too.
-            let isForItsFileAlone = isAnothers || !direct.contains(file)
-            let found = Found(file: file, record: record, photo: photo, isForItsFileAlone: isForItsFileAlone)
+            let isLikeIt = own.contains { files[file]?.stamp.isSame(as: $0) == true }
+            let found = Found(file: file, record: record, photo: photo, isAnothers: isAnothers, isLikeIt: isLikeIt)
             if let photo, isKnown { result.stating[photo.place, default: []].append(found) }
             if !isAnothers || last.contains(nil) || here.contains(file) {
                 result.withRecord.append(found)
@@ -490,7 +496,9 @@ struct KnownRecords {
         StoredPhotoList.Away(
             records: group.records.inOrder(of: \.place.path).map { record in
                 .init(
-                    place: record.place.path, photo: record.photo.text, tags: record.tags.isEmpty ? nil : record.tags,
+                    place: record.place.path, photo: record.photo.text,
+                    stamp: record.stamp.isSame(as: record.photo.stamp) ? nil : record.stamp,
+                    tags: record.tags.isEmpty ? nil : record.tags,
                     restricted: record.restricted.isEmpty ? nil : record.restricted)
             },
             photos: group.photos.map(\.path),
