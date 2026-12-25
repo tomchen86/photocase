@@ -39,6 +39,9 @@ final class Mover {
     /// Where the files were that are at their new places now.
     private(set) var moved: Set<PhotoPath> = []
     private(set) var madeFolders: Set<String> = []
+    /// Where the files were whose records `putBack` took out of the tag file of the new folder. The app can have taken the old
+    /// ones out before that, and then only the log has them.
+    private var withdrawn: Set<PhotoPath> = []
     /// The tag files as they were last read or written here, and what told that state of the file from another.
     private var tagFiles: [String: (tags: TagFile, state: FileState?)] = [:]
 
@@ -89,7 +92,10 @@ final class Mover {
         guard let folder = files.first?.to.folder else { return }
         // The tag file of the old folder can be the one that cannot be written. The log holds all of this record.
         try? changeTags(in: folder) { tags in
-            for file in files where tags[file.to.filename] == file.after { tags[file.to.filename] = nil }
+            for file in files where tags[file.to.filename] == file.after {
+                tags[file.to.filename] = nil
+                withdrawn.insert(file.from)
+            }
         }
         for file in files.reversed() {
             onStep(.move(file.to, to: file.from))
@@ -268,6 +274,7 @@ final class Mover {
             Set([file.from, file.to]).compactMap { now.folders[$0.folder]?.tags[$0.filename] }
                 .filter { [nil, photo].contains($0.stated.photo) }
                 .max { $1.record.changed.isLater(than: $0.record.changed) }
+                ?? (withdrawn.contains(file.from) ? file.before : nil)
         }
         var (back, entries): ([LoggedMove], [LoggedRecord]) = ([], [])
         for (item, _) in left {
