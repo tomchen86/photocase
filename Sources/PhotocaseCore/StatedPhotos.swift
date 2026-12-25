@@ -441,7 +441,8 @@ struct StatedPhotos {
     }
 
     /// Gives a photo its identifier when the core first writes about it, "with `/2`, `/3`, and so on after it where
-    /// another photo has this identifier, or a logged move has brought another one with that size and time to that path".
+    /// another photo has this identifier, with such a number or without one, or a logged move has brought another one with
+    /// that size and time to that path".
     /// Where a line of another program is about it already, this has the path, the size, and the time of that line.
     mutating func identify(_ photo: Int, as file: ListedFile) {
         guard !photos[photo].isIdentified else { return }

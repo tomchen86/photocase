@@ -61,8 +61,18 @@ extension LibraryPathError: LocalizedError {
 
 /// What is wrong, and then what it is about, each in a line of its own. No name in it can add another line.
 private func list(_ title: String, _ lines: [String]) -> String {
-    ([title] + lines.map { "- " + $0.split(whereSeparator: \.isNewline).joined(separator: " ") }).joined(
-        separator: "\n")
+    ([title] + lines.map { "- " + $0.inOneLine }).joined(separator: "\n")
+}
+
+extension String {
+    /// The text as a part of a line: without line breaks, and without the characters by which a name could erase that line in
+    /// a terminal or show it in another order.
+    public var inOneLine: String {
+        unicodeScalars.split {
+            $0.properties.isBidiControl
+                || [.control, .lineSeparator, .paragraphSeparator].contains($0.properties.generalCategory)
+        }.map { String($0) }.joined(separator: " ")
+    }
 }
 
 extension PlanError: LocalizedError {
@@ -73,7 +83,8 @@ extension PlanError: LocalizedError {
 
 extension PlanMistake {
     fileprivate var text: String {
-        let place = [item.map { "第 \($0 + 1) 項" }, path.map { "「\($0)」" }, field.map { "的 \($0)" }].compactMap(\.self)
+        let place = [item.map { "第 \($0 + 1) 項" }, path.map { "「\($0)」" }, field.map { item == nil ? $0 : "的 \($0)" }]
+            .compactMap(\.self)
         return (place.isEmpty ? "" : place.joined(separator: " ") + "：") + explanation
     }
 }

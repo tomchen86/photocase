@@ -311,9 +311,8 @@ struct WhichFile {
     }
 
     /// "In steps 4 and 5, a file that fits no record of the photo, but only what else the library states, does not count
-    /// where another one fits a record of it, or where one that is no photo's yet is at the place of a record of it that
-    /// is not out of date: it is like what the photo was before another program changed it." The one that fits a record is
-    /// no photo's yet either, as in all steps.
+    /// where another one that is no photo's yet fits a record of it, or is at the place of a record of it that is not out
+    /// of date: it is like what the photo was before another program changed it."
     private func counts(_ file: Int, for photo: Int, _ seconds: Int) -> Bool {
         let records = photos[photo].records
         return records.contains { fits(file, record: $0, seconds) }

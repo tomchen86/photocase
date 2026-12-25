@@ -215,7 +215,8 @@ extension Answer {
         let format = Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
             .dateTimeSeparator(.space).time(includingFractionalSeconds: false)
         let lines = changes.suffix(20).reversed().map { change in
-            "\(change.id)  \(change.time.formatted(format))  \(oneLine(change.device.name))："
+            // Another program can have written the identifier too.
+            oneLine("\(change.id)  \(change.time.formatted(format))  \(change.device.name)：")
                 + counts(of: change)
                 + (change.undoes == nil ? "" : "（復原）")
         }
@@ -313,9 +314,7 @@ extension Answer {
     private static func name(_ photo: PhotoPath) -> String { oneLine(photo.path) }
 
     /// A name or a text of a record cannot add a line of its own to an answer.
-    private static func oneLine(_ text: String) -> String {
-        text.split(whereSeparator: \.isNewline).joined(separator: " ")
-    }
+    private static func oneLine(_ text: String) -> String { text.inOneLine }
 
     private static func command(_ command: String, in library: Library) -> String {
         "photocase \(command) --library \(quoted(library.folder.path))"
