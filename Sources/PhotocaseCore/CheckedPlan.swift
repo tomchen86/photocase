@@ -233,20 +233,23 @@ private struct PlanCheck {
         return places.contains { place in
             filesOfPrivateRecords.contains(place)
                 || records[place]?.record.values.tags.contains(where: restrictedTags.covers) == true
-        } || !library.rules.restrictedTags.isEmpty && !isKnown(main)
+        } || !library.rules.restrictedTags.isEmpty && !isKnown(main, files)
     }
 
-    /// Whether a refresh at this moment would know the record of an item (PHOTOLIST-6.2).
-    private func isKnown(_ main: PhotoPath) -> Bool {
+    /// Whether a refresh at this moment would know the record of an item (PHOTOLIST-6.3).
+    private func isKnown(_ main: PhotoPath, _ files: [String]) -> Bool {
         guard !filesWithout.contains(main), !now.folders.unreadable.contains(TagFile.path(in: main.folder)) else {
             return false
         }
-        return records[main] != nil || !hasSidecarToRead(main)
+        return !files.contains { name in
+            let photo = PhotoPath(folder: main.folder, filename: name)
+            return records[photo] == nil && photo.isNamedAsPhoto && hasSidecarToRead(photo)
+        }
     }
 
-    private func hasSidecarToRead(_ main: PhotoPath) -> Bool {
-        (now.folders.folders[main.folder]?.sidecars(of: main.filename) ?? []).contains {
-            now.files[PhotoPath(folder: main.folder, filename: $0)]?.known.carriesNothing != true
+    private func hasSidecarToRead(_ photo: PhotoPath) -> Bool {
+        (now.folders.folders[photo.folder]?.sidecars(of: photo.filename) ?? []).contains {
+            now.files[PhotoPath(folder: photo.folder, filename: $0)]?.known.carriesNothing != true
         }
     }
 
@@ -263,7 +266,7 @@ private struct PlanCheck {
         }
         guard givenValues, !now.folders.unreadable.contains(TagFile.path(in: main.folder)) else { return }
         let isRead = self.records[main] != nil || now.files[main]?.known.carriesNothing == true
-        if !isKnown(main) {
+        if !isKnown(main, files) {
             add(Mistake("現在不知道「\(main.path)」原本記錄了什麼，所以不能給它新的內容；只搬動或改名就可以"), "path", of: item)
         } else if !isRead {
             add(Mistake("「\(main.path)」還沒下載，不知道裡面帶了什麼內容，所以要先下載才能給它新的內容；只搬動或改名就可以"), "path", of: item)
