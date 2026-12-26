@@ -36,7 +36,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_3_1_keepsThePreferencesAndTheOpenLibrary() async throws {
+    @Test func BROWSE_3_2_keepsThePreferencesAndTheOpenLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
@@ -73,7 +73,7 @@ import Testing
         #expect(app.photos == ["旅行/a.png"])
     }
 
-    @Test func BROWSE_3_1_keepsAnOrderForEachLibrary() async throws {
+    @Test func BROWSE_3_2_keepsAnOrderForEachLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
@@ -99,7 +99,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_3_1_keepsNothingOfWhatALibraryHolds() async throws {
+    @Test func BROWSE_3_2_keepsOfALibraryOnlyWhatTheCoreDoes() async throws {
         let app = try TestApp(.mac)
         let folder = try TestFolder(named: "照片")
         try folder.image("旅行/IMG_4711.png")
@@ -117,18 +117,17 @@ import Testing
         await app.saveSettings()
         try #require(app.model.settings == nil)
 
-        let kept = app.own.allFiles
-        #expect(!kept.isEmpty)
-        for (path, data) in kept {
-            let text = path + String(decoding: data, as: UTF8.self)
-            for name in ["IMG_4711", "清水寺", "京都", "旅行"] {
-                // JSON can write a character as its number.
-                let escaped = name.unicodeScalars.map { String(format: "\\u%04x", $0.value) }.joined()
-                #expect(!text.contains(name) && !text.lowercased().contains(escaped), "\(path) has \(name)")
-            }
+        let names = ["IMG_4711", "清水寺", "京都", "旅行"]
+        #expect(app.own.has("app.json"))
+        for name in names {
+            let files = app.own.files(holding: name)
+            #expect(!files.isEmpty && files.allSatisfy { $0.hasPrefix("library-files/") }, "\(name) is in \(files)")
         }
         // The save went to this device's log.
         let id = try #require(app.own.text("device-id")).trimmingCharacters(in: .whitespacesAndNewlines)
         #expect(folder.contents.contains("_photocase/logs/\(id)/"))
+
+        try await app.remove("照片")
+        for name in names { #expect(app.own.files(holding: name) == []) }
     }
 }

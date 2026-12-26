@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import PhotocaseCore
@@ -351,6 +352,354 @@ import Testing
         #expect(folders.folders["旅行"]?.tags.names.sorted() == ["a.jpg", "b.jpg", "c.jpg"])
     }
 
+    enum Moved: CaseIterable { case photo, photoWithValues, videoFirst, thereAndBack }
+
+    /// A run, or a person, moves a private photo while the folders are listed, and its record comes only after the refresh. So
+    /// it is listed at both places: the library's folder comes before those in it. Values in an `.xmp` file are no first record at
+    /// the new one, which would keep its own from it. Its video can be alone there, or all of it is back at the old place by the
+    /// end.
+    @Test(arguments: Moved.allCases)
+    func doesNotKnowTheRecordOfAPhotoThatMovesWhileTheFoldersAreListed(_ moved: Moved) async throws {
+        try library(restricting: [Self.old])
+        try put("phone.mov", at: "a.mov")
+        try FileManager.default.createDirectory(at: file("旅行"), withIntermediateDirectories: true)
+        var names = moved == .videoFirst ? ["a.mov"] : ["a.jpg", "a.mov"]
+        if moved == .photoWithValues {
+            names.append("a.xmp")
+            try writeXMP(Self.rating, to: "a.xmp")
+        }
+        let moves = names.map { (file($0), file("旅行/\($0)")) }
+
+        let list = try await refreshed(
+            whileListed: { for (old, new) in moves { try FileManager.default.moveItem(at: old, to: new) } },
+            atTheEnd: {
+                guard moved == .thereAndBack else { return }
+                for (old, new) in moves { try FileManager.default.moveItem(at: new, to: old) }
+            })
+
+        let items = Dictionary(uniqueKeysWithValues: list.items.map { ($0.photo.path, $0) })
+        #expect(items[moved == .videoFirst ? "旅行/a.mov" : "旅行/a.jpg"]?.record == .unreadable)
+        #expect(list.items.filter(PhotoFilter(hiddenTags: [Self.old]).matches) == [])
+        // The next refresh knows it again.
+        guard moved == .photo || moved == .photoWithValues else { return }
+        #expect(try await refresh()["旅行/a.jpg"]?.record == .values(RecordValues(tags: [Self.old])))
+    }
+
+    /// Where a person gives it another name in the same step, nothing says which photo it is. The next refresh knows it all the
+    /// same.
+    @Test func keepsTheRecordOfAPhotoThatIsRenamedWhileTheFoldersAreListed() async throws {
+        try library(restricting: [Self.old])
+        try writeXMP(Self.rating, to: "a.xmp")
+        try FileManager.default.createDirectory(at: file("旅行"), withIntermediateDirectories: true)
+        let moves = ["jpg", "xmp"].map { (file("a.\($0)"), file("旅行/b.\($0)")) }
+        _ = try await refreshed(whileListed: {
+            for (old, new) in moves { try FileManager.default.moveItem(at: old, to: new) }
+        })
+        #expect(try await refresh()["旅行/b.jpg"]?.record == .values(RecordValues(tags: [Self.old])))
+    }
+
+    /// One that has no record yet gets its first one where it is now, so a restricted tag in its `.xmp` file hides it at once.
+    @Test func takesTheFirstRecordOfAPhotoThatMovesWhileTheFoldersAreListed() async throws {
+        try library(restricting: [Self.old])
+        try put("plain.jpg", at: "b.jpg", later: 60)
+        let tag = #"xmlns:lr="http://ns.adobe.com/lightroom/1.0/" lr:hierarchicalSubject="分級|限制級""#
+        try writeXMP(tag, to: "b.xmp")
+        try FileManager.default.createDirectory(at: file("旅行"), withIntermediateDirectories: true)
+        let moves = ["b.jpg", "b.xmp"].map { (file($0), file("旅行/\($0)")) }
+
+        let list = try await refreshed(whileListed: {
+            for (old, new) in moves { try FileManager.default.moveItem(at: old, to: new) }
+        })
+
+        #expect(list.items.first { $0.photo == "旅行/b.jpg" }?.record == .values(RecordValues(tags: [Self.old])))
+        #expect(list.items.filter(PhotoFilter(hiddenTags: [Self.old]).matches) == [])
+    }
+
+    private static let rating = #"xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="4""#
+
+    private func writeXMP(_ attributes: String, to path: String) throws {
+        let xmp = """
+            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+            <rdf:Description \(attributes)/></rdf:RDF></x:xmpmeta>
+            """
+        try Data(xmp.utf8).write(to: file(path))
+    }
+
+    /// A run gives the photo another name too. Only its line in the log tells which photo that is, also where the app looks
+    /// without reading the photos.
+    @Test(arguments: [false, true])
+    func knowsTheRecordOfAPhotoThatARunRenamesWhileTheFoldersAreListed(isRefresh: Bool) async throws {
+        var app = try library(restricting: [Self.old])
+        var rules = app.rules
+        (rules.renaming, rules.filenameRule) = (true, "{keywords} {original}")
+        try app.save(rules)
+        try FileManager.default.createDirectory(at: file("旅行"), withIntermediateDirectories: true)
+        // The run is made in a copy of the library.
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: copy) }
+        try FileManager.default.copyItem(at: root, to: copy)
+        var run = try Library.open(copy, as: DeviceFolder.mac)
+        let plan = Data(#"{"items": [{"path": "a.jpg", "folder": "旅行", "keywords": "海邊"}]}"#.utf8)
+        let moves = try await run.organize(by: plan, at: at(0), restricted: .everything).run?.moves
+        #expect(moves?.map(\.to) == ["旅行/海邊 a.jpg"])
+        let line = try Data(contentsOf: copy.appendingPathComponent(DeviceFolder.mac.log))
+        let (log, old, new) = (file(DeviceFolder.mac.log), file("a.jpg"), file("旅行/海邊 a.jpg"))
+
+        let list = try await refreshed(
+            isRefresh: isRefresh,
+            whileListed: {
+                try FileManager.default.createDirectory(
+                    at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try line.write(to: log)
+                try FileManager.default.moveItem(at: old, to: new)
+            })
+
+        #expect(list.items.first { $0.photo == "旅行/海邊 a.jpg" }?.record == .values(RecordValues(tags: [Self.old])))
+        #expect(list.items.filter(PhotoFilter(hiddenTags: [Self.old]).matches) == [])
+    }
+
+    /// A copy that comes at that moment is another photo, and gets a first record of its own. One that is as long and as old by
+    /// chance has none, also where the private one goes.
+    @Test func takesNoOtherPhotoForTheOneThatMoves() async throws {
+        try library(restricting: [Self.old])
+        try put("plain.jpg", at: "旅行/b.jpg")
+        try writeXMP(Self.rating, to: "旅行/a.xmp")
+        let (photo, copy) = (file("a.jpg"), file("旅行/a.jpg"))
+
+        let list = try await refreshed(whileListed: { try FileManager.default.copyItem(at: photo, to: copy) })
+
+        #expect(list.items.first { $0.photo == "旅行/a.jpg" }?.record == .values(RecordValues(rating: 4)))
+        #expect(list.items.first { $0.photo == "旅行/b.jpg" }?.record == ItemRecord.none)
+        let next = try await refreshed(whileListed: { try FileManager.default.removeItem(at: photo) })
+        #expect(next.items.first { $0.photo == "旅行/b.jpg" }?.record == ItemRecord.none)
+    }
+
+    enum Listed: CaseIterable { case privatePhoto, publicPhoto, photoWithoutRecord }
+
+    /// Two runs give the name of a photo to another one once the photos were read. The list has the first one, and does not give it
+    /// the record of the other one, unless that is private: its photo is at this place now.
+    @Test(arguments: Listed.allCases)
+    func givesNoPhotoTheRecordOfTheOneThatTakesItsPlace(_ listed: Listed) async throws {
+        let app = try library(restricting: [Self.old])
+        try put("plain.jpg", at: "匯入/a.jpg", later: 120)
+        try put("tagged.jpg", at: "旅行/a.jpg", later: 60)
+        let (hidden, shown) = (RecordValues(tags: [Self.old]), RecordValues(rating: 3))
+        if listed != .photoWithoutRecord {
+            try app.change(["匯入/a.jpg"]) { $1 = listed == .privatePhoto ? hidden : shown }
+        }
+        try app.change(["旅行/a.jpg"]) { $1 = listed == .publicPhoto ? hidden : shown }
+        // The runs are made in a copy of the library.
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: copy) }
+        try FileManager.default.copyItem(at: root, to: copy)
+        var tool = try Library.open(copy, as: DeviceFolder.mac)
+        for (photo, folder) in [("匯入/a.jpg", "夜"), ("旅行/a.jpg", "匯入")] {
+            let plan = Data(#"{"items": [{"path": "\#(photo)", "folder": "\#(folder)"}]}"#.utf8)
+            #expect(try await tool.organize(by: plan, at: at(0), restricted: .everything).left.isEmpty)
+        }
+        let changes = ["匯入", "旅行", "夜", DeviceFolder.mac.log].map { (copy.appendingPathComponent($0), file($0)) }
+
+        let list = try await refreshed(
+            whileListed: {},
+            atTheEnd: {
+                for (new, old) in changes {
+                    try? FileManager.default.removeItem(at: old)
+                    try FileManager.default.createDirectory(
+                        at: old.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    if FileManager.default.fileExists(atPath: new.path) {
+                        try FileManager.default.copyItem(at: new, to: old)
+                    }
+                }
+            })
+
+        let record = list.items.first { $0.photo == "匯入/a.jpg" }?.record
+        #expect(record == (listed == .photoWithoutRecord ? ItemRecord.none : .values(hidden)))
+        let photos = list.items.filter(PhotoFilter(hiddenTags: [Self.old]).matches).map(\.photo.path).sorted()
+        #expect(
+            photos == (listed == .privatePhoto ? ["旅行/a.jpg"] : listed == .publicPhoto ? [] : ["匯入/a.jpg", "旅行/a.jpg"]))
+    }
+
+    enum Apart: CaseIterable {
+        case video, videoOfAPublicPhoto, copy
+        /// Another program has changed the video. Or this is another one, and the video is at its new place, or this one has a
+        /// record that says so.
+        case changedVideo, anotherVideo, anotherVideoWithARecord
+        /// Another program has changed the photo at its new place, or somebody has copied it back to the old one.
+        case videoOfAChangedPhoto, videoOfACopiedPhoto
+        /// Nobody can read the tag file of the new folder. The record is still in the old one, or has gone from there, and another
+        /// program has changed the photo too.
+        case videoOfAPhotoWithoutItsRecord, videoOfAPhotoThatNobodyKnows
+    }
+
+    /// A photo is at its new place, and its video at the old one, as where a run is cut off between the two. The video has no
+    /// record. It is not known only where its photo is private, or can be, and where it can be this video, and is not a copy of
+    /// it. A dry run says the same.
+    @Test(arguments: Apart.allCases)
+    func doesNotKnowTheRecordOfAVideoThatIsApartFromItsPrivatePhoto(_ apart: Apart) async throws {
+        try library(restricting: apart == .videoOfAPublicPhoto ? [] : [Self.old])
+        try put("phone.mov", at: "a.mov")
+        let before = try Data(contentsOf: file(TagFile.name))
+        var library = try Library.open(root, as: DeviceFolder.mac)
+        let plan = Data(#"{"items": [{"path": "a.jpg", "folder": "旅行"}]}"#.utf8)
+        let run = try await library.organize(by: plan, at: at(0), restricted: .everything)
+        #expect(run.run?.moves.map(\.to) == ["旅行/a.jpg", "旅行/a.mov"])
+        let (old, new) = (file("a.mov"), file("旅行/a.mov"))
+        try FileManager.default.copyItem(at: new, to: old)
+        if ![.copy, .anotherVideo].contains(apart) { try FileManager.default.removeItem(at: new) }
+        if [.changedVideo, .anotherVideo, .anotherVideoWithARecord].contains(apart) {
+            try (Data(contentsOf: old) + Data([0])).write(to: old)
+        }
+        let own = apart == .anotherVideoWithARecord ? RecordValues(rating: 1) : nil
+        if let own { try Library.open(root, as: DeviceFolder.mac).change(["a.mov"], at: at(1)) { $1 = own } }
+        let photo = file("旅行/a.jpg")
+        if [.videoOfAChangedPhoto, .videoOfAPhotoThatNobodyKnows].contains(apart) {
+            try (Data(contentsOf: photo) + Data([0])).write(to: photo)
+        }
+        if apart == .videoOfACopiedPhoto { try FileManager.default.copyItem(at: photo, to: file("a.jpg")) }
+        let isAlone = [.videoOfAPhotoWithoutItsRecord, .videoOfAPhotoThatNobodyKnows].contains(apart)
+        if isAlone { try Data("{".utf8).write(to: file("旅行/_photocase.json")) }
+        if apart == .videoOfAPhotoWithoutItsRecord { try before.write(to: file(TagFile.name)) }
+
+        let video: PhotoPath = apart == .videoOfACopiedPhoto ? "a.jpg" : "a.mov"
+        let move = Data(#"{"items": [{"path": "\#(video.path)", "folder": "夜"}]}"#.utf8)
+        let preview = try await Library.open(root, as: DeviceFolder.mac).dryRun(of: move)
+        let items = try await refresh()
+
+        let isKnown = [.videoOfAPublicPhoto, .copy, .anotherVideo, .anotherVideoWithARecord].contains(apart)
+        #expect(preview.items.map(\.isRestricted) == [!isKnown])
+        #expect(items[video.path]?.record == (isKnown ? own.map(ItemRecord.values) ?? .none : .unreadable))
+        #expect(items["旅行/a.jpg"]?.record == (isAlone ? .unreadable : .values(RecordValues(tags: [Self.old]))))
+    }
+
+    /// The old place of a photo has another one now, which is private, and beside it the video that a run has left there. The one
+    /// that was moved is known: it is not private.
+    @Test func knowsAPhotoWhoseOldPlaceAPrivateOneHas() async throws {
+        let app = try library(restricting: [Self.old])
+        let (hidden, shown) = (RecordValues(tags: [Self.old]), RecordValues(rating: 3))
+        try app.change(["a.jpg"]) { $1 = shown }
+        try put("phone.mov", at: "a.mov")
+        var library = try Library.open(root, as: DeviceFolder.mac)
+        let plan = Data(#"{"items": [{"path": "a.jpg", "folder": "旅行"}]}"#.utf8)
+        #expect(try await library.organize(by: plan, at: at(0)).run?.moves.count == 2)
+        try FileManager.default.moveItem(at: file("旅行/a.mov"), to: file("a.mov"))
+        try put("plain.jpg", at: "a.jpg", later: 60)
+        try app.change(["a.jpg"]) { $1 = hidden }
+
+        let items = try await refresh()
+
+        #expect(items["旅行/a.jpg"]?.record == .values(shown) && items["a.jpg"]?.record == .values(hidden))
+    }
+
+    /// A private photo is gone from its new place, and another one has its old name: the record says which file it is about.
+    @Test func knowsAPhotoThatHasTheOldNameOfAPrivateOne() async throws {
+        try library(restricting: [Self.old])
+        try put("phone.mov", at: "a.mov")
+        var library = try Library.open(root, as: DeviceFolder.mac)
+        let plan = Data(#"{"items": [{"path": "a.jpg", "folder": "旅行"}]}"#.utf8)
+        #expect(try await library.organize(by: plan, at: at(0), restricted: .everything).run?.moves.count == 2)
+        try FileManager.default.removeItem(at: file("旅行/a.jpg"))
+        try put("plain.jpg", at: "a.jpg", later: 60)
+
+        #expect(try await refresh()["a.jpg"]?.record == ItemRecord.none)
+    }
+
+    /// A run took the last photo of a folder, and the folder with it. While its undo goes on, the folders are listed before that
+    /// one is back, and just when the photo has gone there and its video has not. Its record follows before the refresh ends.
+    @Test func doesNotKnowTheRecordOfAVideoWhosePhotoMovesToANewFolder() async throws {
+        let app = try library(restricting: [Self.old])
+        try put("tagged.jpg", at: "匯入/b.jpg")
+        try put("phone.mov", at: "匯入/b.mov")
+        try app.change(["匯入/b.jpg"]) { $1.tags = [Self.old] }
+        var library = try Library.open(root, as: DeviceFolder.mac)
+        let plan = Data(#"{"items": [{"path": "匯入/b.jpg", "folder": "旅行"}]}"#.utf8)
+        let run = try await library.organize(by: plan, at: at(0), restricted: .everything)
+        #expect(run.run?.moves.count == 2 && !FileManager.default.fileExists(atPath: file("匯入").path))
+        let undone = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: undone) }
+        try FileManager.default.copyItem(at: root, to: undone)
+        var other = try Library.open(undone, as: DeviceFolder.mac)
+        #expect(try other.undo(try #require(run.run).id, at: at(1), onStep: nil).left == [])
+        let (log, tags) = (DeviceFolder.mac.log, "匯入/_photocase.json")
+        try Data(contentsOf: undone.appendingPathComponent(log)).write(to: file(log))
+        let photos = ["b.jpg", "b.mov"].map { (file("旅行/\($0)"), file("匯入/\($0)")) }
+        let (record, new, old) = (try Data(contentsOf: undone.appendingPathComponent(tags)), file(tags), file("旅行"))
+
+        let list = try await refreshed(
+            whileListed: {
+                try FileManager.default.createDirectory(
+                    at: new.deletingLastPathComponent(), withIntermediateDirectories: false)
+                try FileManager.default.moveItem(at: photos[0].0, to: photos[0].1)
+            },
+            atTheEnd: {
+                try FileManager.default.moveItem(at: photos[1].0, to: photos[1].1)
+                try record.write(to: new)
+                try FileManager.default.removeItem(at: old)
+            })
+
+        #expect(list.items.map(\.photo.path).sorted() == ["a.jpg", "旅行/b.mov"])
+        #expect(list.items.first { $0.photo == "旅行/b.mov" }?.record == .unreadable)
+    }
+
+    /// The same while an undo goes on: the photo's new folder is listed before it comes and its old one after it has gone, so
+    /// only its video is listed.
+    @Test(arguments: [true, false])
+    func doesNotKnowTheRecordOfAVideoWhosePhotoMovesWhileTheFoldersAreListed(isPrivate: Bool) async throws {
+        let app = try library(restricting: [Self.old])
+        if !isPrivate { try app.change(["a.jpg"]) { $1 = RecordValues(rating: 3) } }
+        try put("phone.mov", at: "a.mov")
+        // Of a folder that lists no photo, the core does not know the records.
+        try put("plain.jpg", at: "z.jpg", later: 60)
+        var library = try Library.open(root, as: DeviceFolder.mac)
+        let plan = Data(#"{"items": [{"path": "a.jpg", "folder": "旅行"}]}"#.utf8)
+        let run = try await library.organize(by: plan, at: at(0), restricted: .everything)
+        let tags = ["", "旅行"].map { file(TagFile.path(in: $0)) }
+        let before = tags.map { (try? Data(contentsOf: $0)) ?? Data(#"{"records": []}"#.utf8) }
+        _ = try library.undo(try #require(run.run).id, at: at(1), onStep: nil)
+        // The undo has written its line, and moved nothing yet.
+        try FileManager.default.createDirectory(at: file("旅行"), withIntermediateDirectories: true)
+        for name in ["a.jpg", "a.mov"] { try FileManager.default.moveItem(at: file(name), to: file("旅行/\(name)")) }
+        for (tags, before) in zip(tags, before) { try before.write(to: tags) }
+        let (old, new) = (file("旅行/a.jpg"), file("a.jpg"))
+
+        let list = try await refreshed(whileListed: { try FileManager.default.moveItem(at: old, to: new) })
+
+        #expect(list.items.map(\.photo.path).sorted() == ["z.jpg", "旅行/a.mov"])
+        #expect(list.items.first { $0.photo == "旅行/a.mov" }?.record == (isPrivate ? .unreadable : ItemRecord.none))
+    }
+
+    /// Refreshes the library, and changes it when the library's folder is listed and those in it are not, and once more when
+    /// the photos are read.
+    private func refreshed(
+        isRefresh: Bool = true, whileListed: @escaping @Sendable () throws -> Void,
+        atTheEnd: @escaping @Sendable () throws -> Void = {}
+    ) async throws -> PhotoList {
+        final class Asked: CloudDrive {
+            let whileListed: Mutex<(() throws -> Void)?>
+            init(_ whileListed: @escaping @Sendable () throws -> Void) { self.whileListed = Mutex(whileListed) }
+            func isDownloaded(_ file: URL) -> Bool {
+                if file.lastPathComponent == TagFile.name {
+                    let change = whileListed.withLock { change in
+                        defer { change = nil }
+                        return change
+                    }
+                    do { try change?() } catch { Issue.record(error) }
+                }
+                return true
+            }
+            func otherVersions(of file: URL) -> [FileVersion] { [] }
+            func remove(_ versions: [FileVersion], of file: URL) {}
+        }
+        // A device that remembers the tag files asks the drive before it reads one.
+        let install = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: install) }
+        var library = try Library.open(root, as: nil, cloudDrive: Asked(whileListed), keptIn: install)
+        guard isRefresh else { return try library.bringUpToDateWithList().list }
+        return try await library.refresh {
+            guard $0.done == $0.total else { return }
+            do { try atTheEnd() } catch { Issue.record(error) }
+        }.list
+    }
+
     @Test func hasTheTagThatWasRestrictedMeanwhile() async throws {
         let app = try library(restricting: [])
         let (tags, library) = try await refreshed {
@@ -647,7 +996,8 @@ import Testing
         let library = try Library.open(root)
         let last = try #require(try library.storedPhotoList())
         let files = KnownFiles(
-            try PhotoFolders(in: library).files, last: last, thumbnails: try Thumbnails(in: library))
+            try PhotoFolders(in: library).files, last: last, thumbnails: try Thumbnails(in: library)
+        ) { _ in false }
         #expect(files["甲/a.jpg"]?.origin?.isShared == true)
         let items = try await refresh()
         #expect(items.count == 2)

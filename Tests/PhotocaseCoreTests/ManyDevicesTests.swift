@@ -189,7 +189,7 @@ private struct LibraryOfDevices {
     let thumbnails: Thumbnails?
     var originals: [Int: Photo] = [:]
     /// The records as the last update left them.
-    var records = RecordsNow(tags: [:], reported: [], restricted: [Self.restricted])
+    var records = RecordsNow(tags: [:], reported: [], restricted: [Self.restricted], moves: [])
     /// Whether the last update had changes that it did not write (RECORDS-43.2).
     var hasWithheld = false
     /// The tags of photos that updates lost, or gave to another one (RECORDS-46.1, RECORDS-48.1).
@@ -485,8 +485,12 @@ private struct LibraryOfDevices {
             folders[name] = PhotoFolder(path: name, tags: tags ?? TagFile())
             folders[name]?.photos = files[name] ?? [:]
         }
-        let lines = zip(self.lines, here.lines).flatMap { lines, count in lines.prefix(count) }
-        return UpToDateRecords(PhotoFolders(folders: folders, files: files, unreadable: []), lines)
+        return UpToDateRecords(PhotoFolders(folders: folders, files: files, unreadable: []), lines(on: device))
+    }
+
+    /// What a device has of the logs.
+    private func lines(on device: Int) -> [LoggedChange] {
+        zip(lines, devices[device].lines).flatMap { lines, count in lines.prefix(count) }
     }
 
     /// A photo whose record is in a tag file that cannot be read can get another one, with an identifier of its own.
@@ -625,7 +629,7 @@ private struct LibraryOfDevices {
             devices[device].photos.map { ($0.value.place, truth[$0.key].carried) }, uniquingKeysWith: { one, _ in one })
         for place in records.placesWithoutRecord(after: changes) {
             guard let tag = carried[place].flatMap(\.self) else { continue }
-            records.firstRecord(RecordValues(tags: [tag]), at: place).map { changes.add([$0]) }
+            records.firstRecord(RecordValues(tags: [tag]), at: place, after: changes).map { changes.add([$0]) }
         }
         // RECORDS-43.2
         let isWithheld = writing && devices[device].changesMade.hasTwice(changes, in: records.folders)
@@ -638,6 +642,7 @@ private struct LibraryOfDevices {
         records.folders.withhold(changes)
         self.records.tags = records.folders.folders.mapValues(\.tags)
         self.records.reported = reported
+        self.records.moves = lines(on: device).inOrderOfChanges.flatMap { lines(on: device)[$0].moves }
         hasWithheld = isWithheld
         return isWithheld ? [] : changes.at.values.inOrder(of: \.place.path)
     }
@@ -937,7 +942,7 @@ private struct LibraryOfDevices {
     }
 
     /// Another program gives a photo the restricted tag in the tag file, and no log says so: in its record, or in a new
-    /// one that states no time. Without a size, this does not follow the photo (RECORDS-23.4).
+    /// one that states no time. Without a size, this does not follow the photo (RECORDS-23.5).
     private mutating func tagInFile(_ photo: Photo, on device: Int, withSize: Bool = false) throws {
         let new = Record(filename: photo.place.filename, size: nil, values: RecordValues(), changed: nil)
         var stored = StoredRecord(new)
@@ -1068,7 +1073,7 @@ private struct LibraryOfDevices {
         return problems
     }
 
-    /// What was beside a private main file, and shows although this one is gone with its record (PHOTOLIST-37.2).
+    /// What was beside a private main file, and shows although this one is gone with its record (PHOTOLIST-37.3).
     private func besidesThatShow(
         _ listed: [Int: Photo], since last: KeptList, now kept: inout KeptList, on device: Int
     ) -> [String] {
@@ -1114,8 +1119,8 @@ private struct LibraryOfDevices {
         guard !items.isEmpty, let thumbnails else { return nil }
         return StoredPhotoList(
             items: items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) },
-            files: KnownFiles(listing, last: last, thumbnails: thumbnails), records: records, after: last, and: own,
-            isUnlisted: here.unlisted.contains, mayGetRecord: { _ in false })
+            files: KnownFiles(listing, last: last, thumbnails: thumbnails, isUnlisted: here.unlisted.contains),
+            records: records, after: last, and: own, isUnlisted: here.unlisted.contains, mayGetRecord: { _ in false })
     }
 
     private func item(of photo: Photo, in list: StoredPhotoList) -> StoredPhotoList.Item? {
@@ -1191,7 +1196,7 @@ private struct LibraryOfDevices {
     }
 
     /// Whether a photo shows also where its record is lost: a record of its own that states a time is believed, one of the
-    /// main file beside it that states a later one than then (PHOTOLIST-37.2), and one that waits is reported
+    /// main file beside it that states a later one than then (PHOTOLIST-37.3), and one that waits is reported
     /// (RECORDS-25.4).
     private func isBelieved(
         _ photo: Photo, in item: StoredPhotoList.Item, since last: (main: Int, time: Date)?, on device: Int
@@ -1213,7 +1218,7 @@ private struct LibraryOfDevices {
         return main.map { ($0.key, records[place]?.record.changed) }
     }
 
-    /// Whether a photo was private in the last list, and has not got another record that states a time (PHOTOLIST-37.2),
+    /// Whether a photo was private in the last list, and has not got another record that states a time (PHOTOLIST-37.3),
     /// nor does another photo have its record now.
     private func isStillPrivate(
         _ number: Int, _ photo: Photo, since list: KeptList, now: StoredPhotoList, on device: Int
@@ -1539,7 +1544,7 @@ private struct TagsOnDevices {
     }
 
     /// The drive has taken the settings away, or did so before. The app opens the library without them, and makes none until
-    /// they come back or a person saves some (BROWSE-38.1). What only they restricted is not known here then.
+    /// they come back or a person saves some (BROWSE-38.2). What only they restricted is not known here then.
     private mutating func openWithoutSettings(on device: Int) throws {
         let (folder, file) = (devices[device].folder, Library.settingsFile)
         let settings = folder.folder.appendingPathComponent(file)
@@ -1895,7 +1900,7 @@ private struct TagsOnDevices {
         }
 
         if devices[device].files[Library.settingsFile] == nil {
-            // Only a person's save makes some again (BROWSE-38.1).
+            // Only a person's save makes some again (BROWSE-38.2).
             let hasSettings = files[Library.settingsFile] != nil
             if hasSettings, !savesRules { problems.append("\(device) has settings that nobody saved") }
             if !hasSettings, savesRules, !isCut { problems.append("\(device) lacks settings that a person saved") }

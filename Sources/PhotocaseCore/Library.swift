@@ -14,8 +14,10 @@ public struct Library: Sendable {
     var cloudDrive: any CloudDrive = SystemCloudDrive()
     /// What this device remembers of the library's own files, or nil where nobody said where to keep that.
     private(set) var remembered: RememberedFiles?
-    let changesMade = ChangesMade()
+    var changesMade = ChangesMade()
     let filesHad = FilesHad()
+    /// Has what this library value would write, where it writes nothing.
+    var draft: Draft?
     /// Whether settings that this library was opened without are made only where a person saves them, and not from the
     /// logs, as LIBRARY-23.3 has it: made from these alone, they would look like the library's own on every device. Until
     /// then, `rules` alone has what the logs restrict.

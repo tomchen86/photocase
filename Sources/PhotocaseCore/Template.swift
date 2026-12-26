@@ -1,3 +1,5 @@
+import Foundation
+
 /// A set of categories, tags, and organizing rules that a library can be created from or that can be applied to one.
 public struct Template: Sendable {
     /// The template's name. A saved template's file is named after it.
@@ -11,6 +13,14 @@ public struct Template: Sendable {
         self.name = name
         self.tagList = tagList
         self.rules = rules
+    }
+
+    /// Reads a template from a file, such as one that a library saved. It is called what the file is called.
+    public init(contentsOf file: URL) throws {
+        self = try Library.parse(file.path) {
+            try Template(
+                name: file.deletingPathExtension().lastPathComponent, json: JSONObject(data: Data(contentsOf: file)))
+        }
     }
 
     /// The templates that come with the core.

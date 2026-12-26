@@ -174,6 +174,10 @@ struct StoredRecord: Equatable, Sendable {
     var stated = StatedIdentifier() {
         didSet { edited = true }
     }
+    /// The name that the photo had before the first run that renamed it, or nil where it has that name (RECORDS-40.1).
+    var originalFilename: String? {
+        didSet { edited = true }
+    }
     private var original = JSONObject()
     private var edited = true
 
@@ -203,6 +207,7 @@ struct StoredRecord: Equatable, Sendable {
             changed: json["changed"]?.date())
         modified = try json["modified"]?.date().wholeSecond
         stated = try StatedIdentifier(json: json)
+        originalFilename = try json["originalFilename"]?.stringValue()
         original = json
         if case .array(let tags) = json["tags"], tags.count != record.values.tags.count {
             original["tags"] = .tags(record.values.tags)
@@ -213,16 +218,26 @@ struct StoredRecord: Equatable, Sendable {
     /// Whether the two hold the same, however it is written, also in the fields that the core does not recognize.
     static func == (one: StoredRecord, other: StoredRecord) -> Bool {
         one.record == other.record && one.modified == other.modified && one.stated.photo == other.stated.photo
-            && one.stated.copies == other.stated.copies
+            && one.stated.copies == other.stated.copies && one.originalFilename == other.originalFilename
             && (one.original == other.original || one.unrecognized == other.unrecognized)
     }
 
     private var unrecognized: JSONObject {
         original.removingKeys([
-            "filename", "size", "modified", "photo", "copies", "tags", "title", "description", "rating", "source",
-            "changed",
+            "filename", "size", "modified", "photo", "copies", "originalFilename", "tags", "title", "description",
+            "rating", "source", "changed",
         ])
     }
+
+    /// Whether it states nothing but the photo's first name. Such a photo has no record in all that asks for one but this
+    /// (RECORDS-40.1).
+    var isOnlyAName: Bool {
+        originalFilename != nil && record.values == RecordValues() && record.changed == nil
+            && unrecognized.entries.isEmpty
+    }
+
+    /// Whether it states which photo it is about. Another program can write "a text that is none".
+    var statesPhoto: Bool { stated.photo.flatMap(PhotoIdentifier.init) != nil }
 
     /// The size and the time that it states of the photo's file, where it states both.
     var stamp: FileStamp? {
@@ -239,6 +254,7 @@ struct StoredRecord: Equatable, Sendable {
         object["modified"] = modified.map { .string($0.timestamp) }
         object["photo"] = stated.photo.map(JSONValue.string)
         object["copies"] = stated.copies.map { .number(String($0)) }
+        object["originalFilename"] = originalFilename.map(JSONValue.string)
         for (key, value) in record.values.json.entries { object[key] = value }
         object["changed"] = record.changed.map { .string($0.timestamp) }
         return .object(object)
@@ -260,6 +276,13 @@ struct TagFile {
     private var baseline: JSONObject?
     private var dirty = false
 
+    /// Whether its records differ from those that were read, or last written.
+    var isChanged: Bool { dirty }
+    /// Whether it holds no field that the core does not recognize.
+    var hasNoField: Bool { extras.entries.isEmpty }
+    /// Whether it holds no record either.
+    var isEmpty: Bool { entries.isEmpty && hasNoField }
+
     init() {}
 
     init(json: JSONObject) throws {
@@ -274,9 +297,6 @@ struct TagFile {
             order.append(name)
         }
     }
-
-    /// Whether it has something that is not written yet.
-    var isChanged: Bool { dirty }
 
     /// Whether the file held the same when this was read, or written, as when the other one was.
     func isRead(like other: TagFile) -> Bool { baseline == other.baseline }
@@ -305,8 +325,17 @@ struct TagFile {
             dirty = true
         }
         for name in other.names {
-            guard let candidate = other[name] else { continue }
-            if let current = self[name], !candidate.record.changed.isLater(than: current.record.changed) { continue }
+            guard var candidate = other[name] else { continue }
+            if let current = self[name] {
+                guard !candidate.isOnlyAName,
+                    current.isOnlyAName || candidate.record.changed.isLater(than: current.record.changed)
+                else { continue }
+                if candidate.originalFilename == nil,
+                    [nil, current.stated.photo].contains(candidate.stated.photo)
+                {
+                    candidate.originalFilename = current.originalFilename
+                }
+            }
             self[name] = candidate
         }
     }
@@ -324,7 +353,9 @@ struct TagFile {
         return result
     }
 
-    mutating func writeIfChanged(in library: Library, folder: String) throws {
+    /// `later` are the names whose records another write is to change. What others change is taken over here, so that write
+    /// would no longer find that one of these has changed since it was read (RECORDS-37.1).
+    mutating func writeIfChanged(in library: Library, folder: String, before later: Set<String> = []) throws {
         guard dirty else { return }
         let path = Self.path(in: folder)
         try library.write(to: path) { target in
@@ -341,6 +372,9 @@ struct TagFile {
                 guard let latest else { throw LibraryError.concurrentChange(file: path) }
                 let old = try baseline.map(Self.init(json:)) ?? TagFile()
                 var merged = try Library.parse(path) { try TagFile(json: latest) }
+                guard later.allSatisfy({ old[$0]?.json == merged[$0]?.json }) else {
+                    throw LibraryError.concurrentChange(file: path)
+                }
                 for name in names + old.names.filter({ entries[$0] == nil }) {
                     guard old[name]?.json != self[name]?.json else { continue }
                     // Never resolve a concurrent edit to the same record by overwriting it.
@@ -354,10 +388,15 @@ struct TagFile {
                 }
                 self = merged
             }
-            let result = object
-            try Data(JSONValue.object(result).text.utf8).write(to: target, options: .atomic)
-            baseline = result
-            dirty = false
+            try write(to: target)
         }
+    }
+
+    /// Writes it over the file, whatever that holds.
+    mutating func write(to file: URL) throws {
+        let result = object
+        try Data(JSONValue.object(result).text.utf8).write(to: file, options: .atomic)
+        baseline = result
+        dirty = false
     }
 }

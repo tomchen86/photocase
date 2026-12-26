@@ -44,48 +44,44 @@ extension Library {
     /// restricted where the undone change, or a later one, had replaced it by a restricted one (LIBRARY-25.1).
     @discardableResult
     public mutating func undo(_ id: String, at time: Date = Date()) throws -> UndoReport {
-        // An undo is itself a new change: the line that it undoes stays as it is.
-        guard device != nil else { throw RecordsError.noDevice }
-        return try whereItIsThere { try undoLogged(id, at: time) }
+        try undo(id, at: time, onStep: nil)
     }
 
-    private mutating func undoLogged(_ id: String, at time: Date) throws -> UndoReport {
-        let (logs, original, records, work) = try workingOut {
+    mutating func undoLogged(
+        _ id: String, at time: Date, restricted: RestrictedPhotos, onStep: @escaping (OrganizingStep) -> Void
+    ) throws -> UndoReport {
+        typealias Work = (logs: DeviceLogs, original: LoggedChange, records: UpToDateRecords, undo: UndoneRecords)
+        let work: Work? = try workingOut {
             let logs = try DeviceLogs(in: self)
             guard let line = logs.lines.firstIndex(where: { $0.id == id }) else {
                 throw RecordsError.noLoggedChange(id: id)
             }
+            // The undo of a run finds out on its own what it changes.
+            guard logs.lines[line].moves.isEmpty else { return (nil, []) }
             var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
             let undo = try records.undo(line, of: logs, at: time)
             return ((logs, logs.lines[line], records, undo), undo.changes.files)
         }
-        let (changes, entries, tagChanges, left) = work
-        let tags = changes.tags
-        let undo: LoggedChange?
-        if logs.canRestrict(tags) {
-            undo = try logAndRestrict(
-                entries, tagChanges: tagChanges.distinct, undoing: id, at: time, before: tags, after: logs
-            ) { _, logs, restricted in
-                // The tags in whose place the undone change, or a later one, had put a restricted one (LIBRARY-25.1).
-                let names = TagNames(logs)
-                return entries.flatMap(\.after.tags).distinct.filter {
-                    names.replacements(of: $0, since: original.time).contains(where: restricted.covers)
-                }
-            }
-        } else {
-            undo = try log(line(entries, undoing: id, at: time))
+        guard let (logs, original, records, undo) = work else {
+            return try undoMoves(of: id, at: time, restricted: restricted, onStep: onStep)
         }
-        try records.write(changes, in: self)
-        return UndoReport(undo: undo, left: left)
+        let line = try logUndo(
+            of: original, logs, undo.entries, tagChanges: undo.tagChanges.distinct, before: undo.changes.tags, at: time,
+            restricted: restricted, onStep: onStep)
+        try records.write(undo.changes, in: self) { onStep(.writeTagFile(in: $0)) }
+        return UndoReport(undo: line, left: undo.left)
     }
 }
 
+/// What the undo of a change that moved nothing does to records, how the log states it, and the photos that it leaves as they
+/// are.
+private typealias UndoneRecords = (
+    changes: RecordChanges, entries: [LoggedRecord], tagChanges: [LoggedTagChange], left: [PhotoPath]
+)
+
 extension UpToDateRecords {
-    /// What undoing a line of the logs changes in the tag files, the undo as the log states it, and the photos that it
-    /// leaves as they are.
-    fileprivate mutating func undo(_ line: Int, of logs: DeviceLogs, at time: Date) throws -> (
-        changes: RecordChanges, entries: [LoggedRecord], tagChanges: [LoggedTagChange], left: [PhotoPath]
-    ) {
+    /// What undoing a line of the logs does.
+    fileprivate mutating func undo(_ line: Int, of logs: DeviceLogs, at time: Date) throws -> UndoneRecords {
         let original = logs.lines[line]
         try folders.checkTagFiles(of: original.records.map(\.photo))
         var left: [PhotoPath] = []

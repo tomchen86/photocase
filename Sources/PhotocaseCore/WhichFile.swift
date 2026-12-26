@@ -106,7 +106,7 @@ struct WhichFile {
     }
 
     /// 3. "Where a record of the photo that is not out of date states `copies`, the file at the place of this record, if
-    /// another program has changed it since (RECORDS-23.4), it fits no other photo, and no more files of the library fit
+    /// another program has changed it since (RECORDS-23.5), it fits no other photo, and no more files of the library fit
     /// the photo than the record says. Those that fit are then the copies. In this step, times that are the same count the
     /// first time too."
     private func step3(_ photo: Int, _ stating: inout [Look: [Int]]) -> Int? {
@@ -328,9 +328,8 @@ struct WhichFile {
     }
 
     /// "In steps 4 and 5, a file that fits no record of the photo, but only what else the library states, does not count
-    /// where another one fits a record of it, or where one that is no photo's yet is at the place of a record of it that
-    /// is not out of date: it is like what the photo was before another program changed it." The one that fits a record is
-    /// no photo's yet either, as in all steps.
+    /// where another one that is no photo's yet fits a record of it, or is at the place of a record of it that is not out
+    /// of date: it is like what the photo was before another program changed it."
     private func counts(_ file: Int, for photo: Int, _ seconds: Int) -> Bool {
         let (records, isNamedAsPhoto) = (photos[photo].records, photos[photo].isNamedAsPhoto)
         return records.contains { fits(file, record: $0, seconds) }
@@ -366,6 +365,11 @@ struct WhichFile {
     private func files(fitting stamps: [FileStamp], isNamedAsPhoto: Bool) -> [ArraySlice<Int>] {
         listed(stamps, FileStamp.sameTime).map { files(.stamp($0), isNamedAsPhoto: isNamedAsPhoto) }
             .filter { !$0.isEmpty }
+    }
+
+    /// Where the library has photos and videos with this size and time.
+    func places(ofPhotosFitting stamp: FileStamp) -> [PhotoPath] {
+        files(fitting: [stamp], isNamedAsPhoto: true).flatMap { $0.map { stated.files[$0].place } }
     }
 
     /// How many files of the library fit a photo of which this is stated.

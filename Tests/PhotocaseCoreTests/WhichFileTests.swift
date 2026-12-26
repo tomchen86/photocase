@@ -61,7 +61,8 @@ import Testing
         if there == .itself || there == .itselfByItsPlace {
             let modified = there == .itself ? time : nil
             line.moves = [
-                LoggedMove(from: start, to: end, size: stamp.size, modified: modified, stated: StatedIdentifier())
+                LoggedMove(
+                    from: start, to: end, size: stamp.size, modified: modified, stated: StatedIdentifier(), record: nil)
             ]
         }
         let which = WhichFile(StatedPhotos(lines: [line], records: [(start, record)], files: files))

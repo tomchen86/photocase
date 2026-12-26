@@ -158,8 +158,9 @@ import Testing
             guard !items.isEmpty else { return false }
             let list = StoredPhotoList(
                 items: items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) },
-                files: KnownFiles(listing, last: last, thumbnails: thumbnails),
-                records: RecordsNow(tags: tags, reported: [], restricted: [TinyWorldTests.secret]), after: last,
+                files: KnownFiles(listing, last: last, thumbnails: thumbnails) { _ in false },
+                records: RecordsNow(tags: tags, reported: [], restricted: [TinyWorldTests.secret], moves: []),
+                after: last,
                 and: nil,
                 isUnlisted: { _ in false }, mayGetRecord: { _ in false })
             // The items, by the photos.

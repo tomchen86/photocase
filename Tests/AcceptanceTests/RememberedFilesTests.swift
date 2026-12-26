@@ -229,7 +229,7 @@ import Testing
 
     /// Only the tag file says that this photo is private, and it is away. Another device, or a drive, has the list.
     @Test(arguments: ListGoes.allCases, [false, true])
-    func PHOTOLIST_37_2_knowsWhichRecordsItsOwnLastRefreshHad(what: ListGoes, isRefreshedBetween: Bool) async throws {
+    func PHOTOLIST_37_3_knowsWhichRecordsItsOwnLastRefreshHad(what: ListGoes, isRefreshedBetween: Bool) async throws {
         let photo = "大阪/IMG_0004.jpg", moved = "京都/IMG_0004.jpg", cache = "_photocase/cache"
         for path in [photo] + (what == .writtenWithACopy ? ["備份/IMG_0004.jpg"] : []) {
             try folder.photo(path, bytes: 600)
@@ -340,6 +340,29 @@ import Testing
         #expect(install.allFiles == first)
     }
 
+    /// Each file that is read is kept, and a person can remove the library before the last one.
+    @Test func LIBRARY_37_1_forgetsALibraryThatIsStillRead() async throws {
+        for number in 0..<600 {
+            let record = written("IMG_1.jpg", size: 5, changed: at("08:45"), ["tags": ["私人|日記"]])
+            try folder.writeTagFile(in: "\(number)", [record])
+        }
+        let reading = Task.detached { [folder = folder.url, install = install.url] in
+            var library = try Library.open(folder, as: macBook, keptIn: install)
+            try library.bringUpToDate()
+        }
+        var (turns, copies) = (0, 0)
+        while copies < 100, turns < 10_000 {
+            try await Task.sleep(for: .milliseconds(1))
+            (turns, copies) = (turns + 1, install.contents.count)
+        }
+        try #require(copies >= 100, "the library is not read")
+
+        try Library.forget(folder.url, keptIn: install.url)
+
+        try await reading.value
+        #expect(install.allFiles.isEmpty)
+    }
+
     // MARK: - A file that has to change
 
     @Test func PHOTOLIST_32_2_givesTheListThatItCannotWrite() async throws {
@@ -415,6 +438,41 @@ import Testing
         }
 
         #expect(folder.allFiles == files)
+    }
+
+    /// A run and its undo write too, so they go by no copy: what they are about to change is fetched before the first line
+    /// is logged.
+    @Test func LIBRARY_31_2_runsNothingWhereTheDriveCannotFetchWhatItChanges() async throws {
+        try folder.photo("京都/IMG_0003.jpg", bytes: 700)
+        try folder.library(as: iPhone).set("京都/IMG_0003.jpg", at: at("08:30")) { $0.rating = 2 }
+        let cache = try TestFolder()
+        var library = try open()
+        let first = try await library.organize(
+            by: plan([["path": Self.otherPhoto.path, "folder": "大阪"]]), at: at("09:00"))
+        let run = try #require(first.run)
+        let moved = "大阪/IMG_0002.jpg"
+        let back = plan([["path": moved, "folder": "京都"]])
+        let items = try await library.list(.path(moved), previews: false, cache: cache.url)
+        try #require(items.count == 1)
+        let preview = try await library.dryRun(of: back)
+        let changed = ["京都/_photocase.json", "大阪/_photocase.json", folder.logFile(macBook)]
+        let state = folder.state
+
+        try await without(Set(changed)) { () async throws in
+            #expect(try await library.list(.path(moved), previews: false, cache: cache.url) == items)
+            #expect(try await library.dryRun(of: back) == preview)
+        }
+        for file in changed {
+            try await without([file]) { () async throws in
+                #expect(
+                    try await reports(file) { try await library.organize(by: back, at: at("10:30")) },
+                    "a run without \(file)")
+                #expect(
+                    try await reports(file) { try library.undo(run.id, at: at("11:00"), onStep: nil) },
+                    "the undo without \(file)")
+            }
+        }
+        #expect(folder.state == state)
     }
 
     /// The tag file is not downloaded, and another program has written to it. The core does not see that by its size and
