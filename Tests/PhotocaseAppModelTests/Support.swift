@@ -13,16 +13,19 @@ private struct Paths: FolderAccess {
 
 /// Runs `body` with an app that has one library open.
 @MainActor func withLibrary(
-    _ device: Surroundings.Device = .iPhone, more files: [String] = [], _ body: (AppModel, URL) async throws -> Void
+    _ device: Surroundings.Device = .iPhone, more files: [String] = [], drive: any CloudDrive = SystemCloudDrive(),
+    _ body: (AppModel, URL) async throws -> Void
 ) async throws {
-    try await withLibraryAndRestart(device, more: files) { model, library, _ in try await body(model, library) }
+    try await withLibraryAndRestart(device, more: files, drive: drive) { model, library, _ in
+        try await body(model, library)
+    }
 }
 
 /// - Parameters:
 ///   - files: Files beside the two that every library here has. No system can open any of them.
 ///   - body: Also gets the library's folder, and what starts the same app once more.
 @MainActor func withLibraryAndRestart(
-    _ device: Surroundings.Device = .iPhone, more files: [String] = [],
+    _ device: Surroundings.Device = .iPhone, more files: [String] = [], drive: any CloudDrive = SystemCloudDrive(),
     _ body: (AppModel, URL, _ startAgain: @MainActor () -> AppModel) async throws -> Void
 ) async throws {
     let folder = FileManager.default.temporaryDirectory
@@ -42,7 +45,8 @@ private struct Paths: FolderAccess {
     try Data(#"{"records": [{"filename": "b.png", "tags": ["分級|限制級"]}]}"#.utf8)
         .write(to: library.appendingPathComponent("秘密/_photocase.json"))
     let surroundings = Surroundings(
-        device: device, deviceName: "iPhone", ownFolder: folder.appendingPathComponent("own"), folderAccess: Paths())
+        device: device, deviceName: "iPhone", ownFolder: folder.appendingPathComponent("own"), folderAccess: Paths(),
+        cloudDrive: drive)
     let model = AppModel(surroundings)
     model.fit(width: 1000, isCompact: false)
     model.choose(library)
