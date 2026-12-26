@@ -14,6 +14,8 @@ enum Problem: Error {
     case noLibraryFiles
     /// The folder is on a network share and lists nothing, which can be over in a moment (ADR-0006).
     case listsNothing
+    /// Nobody knows what a photo's record holds, so nothing is written over it (EDITING-9.1).
+    case recordNotKnown
     case failed(any Error)
 
     init(_ error: any Error) {
@@ -25,12 +27,17 @@ enum Problem: Error {
         if case .failed(let error) = self { (error as? CocoaError)?.code == .fileLocking } else { false }
     }
 
+    /// Whether another program held a file, or changed one just then.
+    var isOfAnotherProgram: Bool {
+        if case .failed(LibraryError.concurrentChange) = self { true } else { isLock }
+    }
+
     /// Whether the folder is there and does not list what it had, which on a network share can be over in a moment
     /// (ADR-0006).
     var isPartNotListed: Bool {
         switch self {
         case .noLibraryFiles, .listsNothing, .failed(LibraryError.missing), .failed(LibraryError.foundNoPhotos): true
-        case .folderNotFound, .failed: false
+        case .folderNotFound, .recordNotKnown, .failed: false
         }
     }
 
@@ -45,6 +52,8 @@ enum Problem: Error {
             return text("「\(name)」裡沒有照片庫自己的資料夾 _photocase。所在的磁碟或雲端硬碟可能還沒準備好，也可能是有人移走了它。")
         case .listsNothing:
             return text("還讀不到「\(name)」的內容，它在另一台電腦上。每 5 秒會再試一次。")
+        case .recordNotKnown:
+            return text("現在讀不到這張照片的標籤。等讀得到了，或是你同意建立新的記錄，才會存。")
         case .failed(let error):
             return Self.words(error, library: name) { path in
                 let root = folder.map { $0.path + "/" } ?? ""

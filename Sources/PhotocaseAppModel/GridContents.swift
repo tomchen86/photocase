@@ -16,15 +16,24 @@ struct Look: Equatable {
 }
 
 extension Grid {
-    /// - Parameter photos: Those of the place, in order.
-    init(_ place: Place, photos: [PhotoItem], in shown: ShownPhotos, _ look: Look) {
+    /// - Parameters:
+    ///   - photos: Those of the place, in order.
+    ///   - wanted: What the photos were narrowed down with, in words, or nil where they were not.
+    init(_ place: Place, photos: [PhotoItem], in shown: ShownPhotos, _ look: Look, wanted: String?) {
         let row = shown.row(of: place)
         // Only what is directly inside: that has a grid of its own.
-        let inside = (row?.inside ?? []).filter { ($0.count ?? 0) > 0 }.map { row in
+        var inside = (row?.inside ?? []).filter { ($0.count ?? 0) > 0 }.map { row in
             var row = row
             row.inside = []
             return row
         }
+        var emptyText: String?
+        if photos.isEmpty {
+            let hasPhotos = wanted != nil && shown.isThere(place, withSubfolders: look.withSubfolders).contains(true)
+            emptyText = hasPhotos ? nil : Self.emptyText(place, hasInside: !inside.isEmpty, look)
+            if hasPhotos, let wanted { emptyText = text("沒有符合條件的照片") + "\n" + wanted }
+        }
+        if wanted != nil { inside = [] }
         var (insideTitle, photosTitle) = (text("分類與標籤"), text("照片"))
         if case .folder = place {
             insideTitle = text("資料夾")
@@ -35,7 +44,7 @@ extension Grid {
             insideTitle: inside.isEmpty ? nil : insideTitle,
             photosTitle: inside.isEmpty || photos.isEmpty ? nil : photosTitle,
             sections: Self.sections(photos, look.period, shown.dates),
-            emptyText: photos.isEmpty ? Self.emptyText(place, hasInside: !inside.isEmpty, look) : nil)
+            emptyText: emptyText)
     }
 
     private static func sections(_ photos: [PhotoItem], _ period: DatePeriod?, _ dates: DateTitles) -> [GridSection] {
@@ -54,7 +63,7 @@ extension Grid {
     private static func emptyText(_ place: Place, hasInside: Bool, _ look: Look) -> String? {
         let reason: String
         switch place {
-        case .allTags: return nil
+        case .allTags, .category, .sameNames: return nil
         case .allPhotos: reason = text("這裡還沒有照片。把照片放進這個照片庫的資料夾，就會出現在這裡。")
         case .unfiled: reason = text("沒有未歸檔的照片，每一張都在資料夾裡。")
         case .untagged: reason = text("每一張都有標籤了。")
@@ -116,7 +125,7 @@ extension Cell {
 
 extension PhotoItem {
     /// The title, or the filename of a photo without one (BROWSE-18.2).
-    fileprivate var name: String {
+    var name: String {
         if case .values(let values) = record, !values.title.isEmpty { values.title } else { photo.filename }
     }
 }

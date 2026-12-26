@@ -9,28 +9,38 @@
     struct PhotoGrid: UIViewRepresentable {
         let model: AppModel
         let index: Int
+        /// What covers it.
+        let bars: EdgeInsets
+        let behind: GridBehind
+        var inset: CGFloat = 0
         @Environment(\.dynamicTypeSize) private var typeSize
 
-        func makeCoordinator() -> GridController { GridController(model: model) }
+        func makeCoordinator() -> GridController { GridController(model: model, behind: behind) }
         func makeUIView(context: Context) -> GridView { context.coordinator.view }
         func updateUIView(_ view: GridView, context: Context) {
-            context.coordinator.update(index, typeSize)
+            view.bars = bars
+            context.coordinator.update(index, typeSize, inset)
             view.showRefresh(model.isRefreshing)
         }
     }
 
     /// The system's collection view, with what the grid needs of it.
     final class GridView: UICollectionView {
-        private unowned let controller: GridController
+        /// Gone before the grid is, which the system still lays out while it leaves the screen.
+        private weak var controller: GridController?
         /// The system draws it above everything else for as long as its menu is open.
         fileprivate(set) var photoOfMenu: PhotoPath?
+        /// Of a refresh that a person pulls for.
+        private let sign = UIRefreshControl()
 
         init(_ controller: GridController) {
             self.controller = controller
             super.init(frame: .zero, collectionViewLayout: controller.placing)
             backgroundColor = .clear
             alwaysBounceVertical = true
-            contentInsetAdjustmentBehavior = .always
+            // It knows itself what covers it, and the photos reach under the camera at the side.
+            contentInsetAdjustmentBehavior = .never
+            topEdgeEffect.style = .soft
             register(PhotoCell.self, forCellWithReuseIdentifier: "photo")
             register(HostingCell.self, forCellWithReuseIdentifier: "place")
             register(
@@ -39,16 +49,27 @@
             let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinch))
             pinch.delegate = controller
             addGestureRecognizer(pinch)
-            refreshControl = UIRefreshControl(
-                frame: .zero, primaryAction: UIAction { [unowned self] _ in self.controller.model.perform(.refresh) })
+            sign.addAction(
+                UIAction { [unowned self] _ in self.controller?.model.perform(.refresh) }, for: .valueChanged)
+            refreshControl = sign
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            controller.viewHasSize()
-            controller.viewWasLaidOut()
+            controller?.viewHasSize()
+            controller?.viewWasLaidOut()
+            controller?.watch()
+            showSign()
+        }
+
+        /// The sign is seen while the refresh runs, and before that only while a person pulls and it stands above the
+        /// photos: on an iPhone it is where the row is, which makes room only once the refresh runs.
+        private func showSign() {
+            let isUnderRow = sign.superview !== self && controller?.model.filterBar != nil
+            let isPulled = top < -insets.top && !isUnderRow
+            if sign.isHidden == (sign.isRefreshing || isPulled) { sign.isHidden.toggle() }
         }
 
         // MARK: For the controller
@@ -66,13 +87,30 @@
             }
         }
 
+        /// What covers the grid. The system tells its scroll views only of its own bars, or of none. It adds the room of the
+        /// sign to the inset while a refresh runs that was pulled for, and takes as much away at the end.
+        var bars = EdgeInsets() {
+            didSet {
+                guard bars != oldValue else { return }
+                let top = contentOffset
+                var inset = contentInset
+                inset.top += bars.top - oldValue.top
+                inset.bottom += bars.bottom - oldValue.bottom
+                contentInset = inset
+                // Under a finger the system would put it at its top for a moment.
+                if isDragging { contentOffset = top }
+                setNeedsLayout()
+            }
+        }
+
         func layOutNow() {
             collectionViewLayout.invalidateLayout()
             layoutIfNeeded()
         }
 
         func scroll(to top: CGFloat) {
-            contentOffset.y = top
+            // The system lays the grid out within its own animation when a refresh ends that was pulled for.
+            UIView.performWithoutAnimation { contentOffset.y = top }
         }
 
         func stopScrolling() {
@@ -82,10 +120,8 @@
         /// The sign at the top stays for as long as the refresh runs that a person pulled for. To end it stops a grid
         /// that glides, so that waits until the grid is at rest.
         func showRefresh(_ isRunning: Bool) {
-            guard !isRunning, !isDragging, !isDecelerating, let refreshControl, refreshControl.isRefreshing else {
-                return
-            }
-            refreshControl.endRefreshing()
+            guard !isRunning, !isDragging, !isDecelerating, sign.isRefreshing else { return }
+            sign.endRefreshing()
         }
 
         func closeMenu() {
@@ -101,10 +137,10 @@
                 // The same two fingers would scroll it, too.
                 isScrollEnabled = false
                 let place = fingers.location(in: self)
-                controller.pinch(to: fingers.scale, at: CGPoint(x: place.x, y: place.y - top))
+                controller?.pinch(to: fingers.scale, at: CGPoint(x: place.x, y: place.y - top))
             case .ended, .cancelled, .failed:
                 isScrollEnabled = true
-                controller.endPinch()
+                controller?.endPinch()
             default: break
             }
         }
@@ -113,18 +149,29 @@
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            // The arrow keys go to the photos.
-            if window != nil, traitCollection.userInterfaceIdiom == .pad { becomeFirstResponder() }
+            if window != nil { takeKeys() }
         }
+
+        /// The arrow keys of an iPad go to the photos.
+        func takeKeys() {
+            if traitCollection.userInterfaceIdiom == .pad { becomeFirstResponder() }
+        }
+
+        /// Without a view of its own the system would show its keyboard with every menu that is opened over the grid.
+        override var inputView: UIView? { noInput }
+        private let noInput = UIView()
 
         override var keyCommands: [UIKeyCommand]? {
             guard traitCollection.userInterfaceIdiom == .pad else { return super.keyCommands }
-            return Self.arrows.keys.map { key in
+            let arrows = Self.arrows.keys.map { key in
                 let command = UIKeyCommand(input: key, modifierFlags: [], action: #selector(pressArrow))
                 command.wantsPriorityOverSystemBehavior = true
                 return command
             }
+            return arrows + [UIKeyCommand(input: " ", modifierFlags: [], action: #selector(pressSpace))]
         }
+
+        @objc private func pressSpace() { controller?.model.press(.space) }
 
         private static let arrows: [String: AppModel.Direction] = [
             UIKeyCommand.inputLeftArrow: .left, UIKeyCommand.inputRightArrow: .right,
@@ -132,7 +179,7 @@
         ]
 
         @objc private func pressArrow(_ command: UIKeyCommand) {
-            if let direction = command.input.flatMap({ Self.arrows[$0] }) { controller.model.moveSelection(direction) }
+            if let direction = command.input.flatMap({ Self.arrows[$0] }) { controller?.model.moveSelection(direction) }
         }
     }
 
@@ -214,25 +261,11 @@
                 UIMenu(
                     children: items.map { item in
                         UIAction(title: item.title, image: UIImage(systemName: item.action.symbol)) { _ in
-                            self?.perform(item, on: photo, at: place)
+                            guard let self else { return }
+                            self.model.perform(item, on: photo, from: self.view.cellForItem(at: place) ?? self.view)
                         }
                     })
             })
-        }
-
-        private func perform(_ item: FileMenuItem, on photo: PhotoPath, at place: IndexPath) {
-            switch item.action {
-            case .copy:
-                if let file = NSItemProvider(contentsOf: item.file) { UIPasteboard.general.itemProviders = [file] }
-            case .share:
-                let sheet = UIActivityViewController(activityItems: [item.file], applicationActivities: nil)
-                sheet.popoverPresentationController?.sourceView = view.cellForItem(at: place) ?? view
-                var top = view.window?.rootViewController
-                while let next = top?.presentedViewController { top = next }
-                top?.present(sheet, animated: true)
-            case .showInFolder: model.showInFolder(photo)
-            case .showInFinder, .open, .openElsewhere: break
-            }
         }
     }
 
@@ -266,7 +299,8 @@
     /// A text or a place of the grid.
     private final class HostingCell: UICollectionViewCell {
         func show(_ view: some View) {
-            contentConfiguration = UIHostingConfiguration { view }.margins(.all, 0)
+            // The grid has given it its margins. The system would add the room beside the camera once more.
+            contentConfiguration = UIHostingConfiguration { view.ignoresSafeArea() }.margins(.all, 0)
         }
     }
 #endif

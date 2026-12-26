@@ -21,6 +21,12 @@ public struct Viewer: Equatable, Sendable {
     /// Whether the video plays. The view follows it, and tells when the system's controls changed it.
     public var isPlaying = false
     public var isMuted = false
+    /// Whether the photo's record can be changed now.
+    public var canChange = false
+    /// The field in which the person is. The text of its line in the details is what the field holds, so of a source the
+    /// whole address. Nil too while a question has to be answered first (EDITING-9.1).
+    public var typing: EditedText?
+    public var tagEntry = TagEntry()
 
     public init(photo: PhotoPath, previous: PhotoPath? = nil, next: PhotoPath? = nil) {
         (self.photo, self.previous, self.next) = (photo, previous, next)
@@ -51,6 +57,8 @@ public struct DetailRow: Equatable, Sendable {
     public var name: String
     /// What it says, or what stands there without it, such as `沒有標題`.
     public var text: String
+    /// All that is recorded, where `text` says less: for a source of which it is the host.
+    public var whole: String?
     /// Whether `text` only stands there for something that is not recorded, or not known.
     public var isEmpty: Bool
     /// The tags, or the folder, to go to.
@@ -128,72 +136,24 @@ public protocol PhotoDownloads: Sendable {
     func download(_ photo: URL) async throws
 }
 
+/// The downloads of iCloud Drive and of the cloud drives of other apps, as the system makes them.
 public struct SystemPhotoDownloads: PhotoDownloads {
     public init() {}
 
     public func download(_ photo: URL) async throws {
-        throw CocoaError(.featureUnsupported)
+        // Its `cancel` may be called from any thread.
+        nonisolated(unsafe) let coordinator = NSFileCoordinator()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                // It waits until the drive has fetched the file.
+                DispatchQueue.global(qos: .userInitiated).async {
+                    var error: NSError?
+                    coordinator.coordinate(readingItemAt: photo, error: &error) { _ in }
+                    continuation.resume(with: error.map(Result.failure) ?? .success(()))
+                }
+            }
+        } onCancel: {
+            coordinator.cancel()
+        }
     }
-}
-
-extension AppModel {
-    /// A key that does what a command does too.
-    public enum Key: Sendable, CaseIterable {
-        case space, escape
-        /// ⌘↑
-        case up
-    }
-
-    /// Opens a photo of the grid.
-    public func view(_ photo: PhotoPath) {}
-
-    /// - Returns: Whether the app did something with it.
-    @discardableResult public func press(_ key: Key) -> Bool { false }
-
-    /// Shows a photo that was pressed in the row of small pictures, or the one at which a swipe ended: a refresh can have
-    /// ended during it, so that `next` is another one by then.
-    public func jump(to photo: PhotoPath) {}
-
-    /// The view asks for the open photo and for those beside it. Nil for a photo that is not shown.
-    public func drawing(of photo: PhotoPath) -> PhotoDrawing? { nil }
-
-    /// The view has drawn a photo or a video, or its window has another size.
-    /// - Parameters:
-    ///   - picture: In pixels, as the photo is shown.
-    ///   - window: In points.
-    ///   - screenScale: How many pixels the screen has for a point.
-    public func fit(_ photo: PhotoPath, picture: CGSize, window: CGSize, screenScale: Double) {}
-
-    /// Two fingers have given the open photo this scale.
-    public func zoom(to scale: Double) {}
-
-    /// The fingers were lifted.
-    public func endZoom() {}
-
-    /// A double tap on an iPhone or an iPad.
-    public func doubleTap() {}
-
-    /// A tap on the open photo on an iPhone or an iPad.
-    public func tap() {}
-
-    public func setFullScreen(_ isFullScreen: Bool) {}
-
-    public func setPlaying(_ isPlaying: Bool) {}
-
-    public func setMuted(_ isMuted: Bool) {}
-
-    /// The system failed at a photo or a video that the model thought it can show.
-    public func couldNotShow(_ photo: PhotoPath) {}
-
-    /// Downloads the open photo once more.
-    public func downloadAgain() {}
-
-    /// Closes the photo and shows a tag or the folder that was pressed in its details.
-    public func follow(_ place: Place) {}
-
-    /// These photos are on the screen in the grid, the one nearest the middle first.
-    public func see(_ photos: [PhotoPath]) {}
-
-    /// The app is not in front any more.
-    public func leaveFront() {}
 }

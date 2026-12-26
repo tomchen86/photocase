@@ -81,6 +81,11 @@ extension TagList {
         static let icon = "icon"
     }
 
+    /// Whether an object has what only a tag list has at its top.
+    static func isStated(by object: JSONObject) -> Bool {
+        object[Key.categories] != nil || object[Key.tags] != nil
+    }
+
     /// Reads a tag list object, refusing a value of another kind and a name the tag list would not keep.
     init(json object: JSONObject) throws {
         root = try Self.node(from: object, name: "", isTop: true)
@@ -166,6 +171,9 @@ extension TagList {
         return object
     }
 
+    /// Whether a file holds the same for the two.
+    func isWritten(as other: TagList) -> Bool { JSONValue.object(json).text == JSONValue.object(other.json).text }
+
     /// The categories and tags that a template holds, with the colour and the icon of each top-level category, and
     /// nothing else: no pins, no unrecognized fields, and none of the changes that this tag list carries.
     var forTemplate: TagList {
@@ -184,6 +192,19 @@ extension TagList {
 extension Template {
     static let tagListKey = "tagList"
     static let rulesKey = "rules"
+    /// How many arrays and objects of a template's file can be in each other.
+    static let nestingLimit = 200
+
+    /// Reads what somebody gave the person: a template object, or a tag list object, which states no rules.
+    init(name: String, fromElsewhere object: JSONObject) throws {
+        if object[Self.tagListKey] != nil || object[Self.rulesKey] != nil {
+            try self.init(name: name, json: object)
+        } else if TagList.isStated(by: object) {
+            self.init(name: name, tagList: try TagList(json: object).forTemplate, rules: .defaults)
+        } else {
+            throw UnexpectedContent()
+        }
+    }
 
     /// Reads a template object. A template holds no pins.
     init(name: String, json object: JSONObject) throws {

@@ -177,8 +177,8 @@ import Testing
         settingsFile, tagListFile, "旅行/_photocase.json", "_photocase/logs/\(iPhone.id)/2026-12-20.jsonl",
     ])
     func PHOTOLIST_30_2_refreshesOnceAFileHasComeThatCouldNotBeFetched(file: String) async throws {
-        var best = Duration.seconds(60)
-        for _ in 1...3 where best >= .seconds(5) {
+        var best = Int.max
+        for _ in 1...3 where best >= 100 {
             let folder = try TestFolder()
             try folder.image("旅行/a.png")
             try folder.write(#"{"folderRule": "{yyyy}"}"#, to: settingsFile)
@@ -200,15 +200,14 @@ import Testing
 
             try folder.setReadable(file, true)
             drive.setNotDownloaded([])
-            let start = ContinuousClock.now
-            try #require(try await log.wait(seconds: 20) { !$0.refreshes.isEmpty }, "the core did not refresh again")
-            best = min(best, ContinuousClock.now - start)
+            let turns = try await log.turns(seconds: 20) { !$0.refreshes.isEmpty }
+            best = min(best, try #require(turns, "the core did not refresh again"))
 
             #expect(log.refreshes.last?.library.rules.restrictedTags == ["私人"])
             #expect(log.refreshes.last?.report.list["旅行/a.png"]?.record == .values(RecordValues(rating: 4)))
         }
 
-        #expect(best < .seconds(5))
+        #expect(best < 100)
     }
 
     // MARK: - How soon, and how often
@@ -221,15 +220,14 @@ import Testing
         try outside.image("new.png", .blue)
         let log = try await watch()
 
-        var best = Duration.seconds(60)
-        for round in 1...5 where best >= .seconds(5) {
+        var best = Int.max
+        for round in 1...5 where best >= 100 {
             try otherProgram(in: folder.url, #"cp "$1/new.png" "$2.png""#, [outside.url.path, "\(round)"])
-            let start = ContinuousClock.now
-            try #require(try await log.wait { $0.refreshes.last?.report.list.items.count == 1 + round })
-            best = min(best, ContinuousClock.now - start)
+            let turns = try await log.turns { $0.refreshes.last?.report.list.items.count == 1 + round }
+            best = min(best, try #require(turns))
         }
 
-        #expect(best < .seconds(5))
+        #expect(best < 100)
     }
 
     /// The refresh at the start is held up at its beginning, for longer than the five seconds after a change. Up to

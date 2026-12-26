@@ -125,6 +125,12 @@ extension TestFolder {
         try FileManager.default.setAttributes(
             [.posixPermissions: readable ? 0o644 : 0], ofItemAtPath: url.appendingPathComponent(path).path)
     }
+
+    /// Lets nothing be written into a folder, such as its tag file, or lets it be again.
+    func setWritable(_ path: String, _ writable: Bool) throws {
+        try FileManager.default.setAttributes(
+            [.posixPermissions: writable ? 0o755 : 0o555], ofItemAtPath: url.appendingPathComponent(path).path)
+    }
 }
 
 // MARK: - Times
@@ -404,14 +410,21 @@ final class WatchLog: @unchecked Sendable {
     }
 
     /// Waits until the condition holds, and returns whether it does. The limit is far above what the core needs, and
-    /// counts turns, not the time, so that a machine that stands still does not fail a test; a watch that has ended is not
-    /// waited for.
-    func wait(seconds: Double = 60, until condition: (WatchLog) -> Bool) async throws -> Bool {
-        for _ in 0..<Int(seconds * 20) where !lock.withLock({ ended }) {
-            if condition(self) { return true }
+    /// counts turns, not the time, so that a machine that stands still does not fail a test: all tests start at once, and
+    /// a refresh gets its turn only after those that were there before it. A watch that has ended is not waited for.
+    func wait(seconds: Double = 300, until condition: (WatchLog) -> Bool) async throws -> Bool {
+        try await turns(seconds: seconds, until: condition) != nil
+    }
+
+    /// How many turns of 50 milliseconds went by until the condition held, or nil where it never did: 100 of them are
+    /// five seconds, and longer on a machine that has too much to do, where the core waits for its turn just as long.
+    func turns(seconds: Double = 300, until condition: (WatchLog) -> Bool) async throws -> Int? {
+        let limit = Int(seconds * 20)
+        for turn in 0..<limit where !lock.withLock({ ended }) {
+            if condition(self) { return turn }
             try await Task.sleep(for: .milliseconds(50))
         }
-        return condition(self)
+        return condition(self) ? limit : nil
     }
 
     private func add(_ result: Result<WatchedRefresh, any Error>) {

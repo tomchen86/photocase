@@ -19,7 +19,7 @@ public struct SearchExpression: Sendable {
         summary = whole?.words ?? ""
         problems = reader.problems.sorted { $0.key < $1.key }.map(\.value)
         steps = whole?.steps ?? []
-        (hasSigns, words) = (false, [])
+        (hasSigns, words) = (reader.hasSigns, reader.words)
     }
 
     /// Whether the expression finds an item. Where no part of it applies, it finds every item.
@@ -151,15 +151,17 @@ private struct ExpressionReader {
         }
     }
 
-    let tokens: [(kind: Kind, text: String)]
+    let tokens: [(kind: Kind, text: String, range: Range<String.Index>)]
     /// By the token that each starts with.
     var problems: [Int: SearchProblem] = [:]
+    var hasSigns = false
+    var words: [SearchWord] = []
     /// The groups that are open, each inside the one before it.
     private var groups = [Group()]
 
-    init(_ text: String) {
-        let text = Array(text)
-        var tokens: [(kind: Kind, text: String)] = []
+    init(_ typed: String) {
+        let (text, places) = (Array(typed), Array(typed.indices) + [typed.endIndex])
+        var tokens: [(kind: Kind, text: String, range: Range<String.Index>)] = []
         var position = 0
         while position < text.count {
             let start = position
@@ -183,7 +185,7 @@ private struct ExpressionReader {
             let token = String(text[start..<position])
             if token == "AND" { kind = .and }
             if token == "OR" { kind = .or }
-            tokens.append((kind, token))
+            tokens.append((kind, token, places[start]..<places[position]))
         }
         self.tokens = tokens
     }
@@ -193,6 +195,7 @@ private struct ExpressionReader {
         var minus: Int?
         for (index, token) in tokens.enumerated() {
             if let minus, token.kind != .term, token.kind != .open { reportMinus(minus) }
+            if [.open, .close, .and, .or].contains(token.kind) { hasSigns = true }
             switch token.kind {
             case .space: break
             case .minus:
@@ -207,6 +210,12 @@ private struct ExpressionReader {
             case .term:
                 let term = SearchTerm(token.text)
                 problems[index] = term.problem
+                if !term.isWord { hasSigns = true }
+                if case .word = term.meaning {
+                    let start = minus.map { tokens[$0].range.lowerBound } ?? token.range.lowerBound
+                    let range = start..<token.range.upperBound
+                    words.append(SearchWord(text: term.text, isExcluded: minus != nil, range: range))
+                }
                 let part = term.meaning.map { SearchPart(form: .term, words: term.words, steps: [.term($0)]) }
                 add(part, not: minus != nil)
             case .open: groups.append(Group(start: index, isExcluded: minus != nil))

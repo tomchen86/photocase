@@ -431,6 +431,8 @@ import Testing
         #expect(logged.added == ["分級"])
         #expect(logged.removed.map { Set($0) } == ["私人", "私人|甲"])
         #expect(logged.removed?.count == 2)
+        // Until then the settings keep the name that a record can still have (LIBRARY-39.1).
+        try library.bringUpToDate()
         #expect(writtenRestricted == ["分級"])
     }
 

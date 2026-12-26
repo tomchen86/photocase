@@ -723,8 +723,8 @@ import Testing
 
         try library.save(list, at: after(4))
 
-        #expect(try restrictedTagsInTheFile == ["人物", "朋友"])
-        #expect(library.rules.restrictedTags == ["人物", "朋友"])
+        #expect(try restrictedTagsInTheFile == ["人物", "朋友|甲", "朋友"])
+        #expect(library.rules.restrictedTags == ["人物", "朋友|甲", "朋友"])
     }
 
     @Test(arguments: [Library.tagListFile, "a/_photocase.json"])

@@ -18,12 +18,14 @@ let package = Package(
             name: "PhotocaseAppModel", dependencies: ["PhotocaseCore"], resources: [.process("Localizable.xcstrings")]),
         // The command-line tool an agent uses to organize a library.
         .executableTarget(name: "photocase", dependencies: ["PhotocaseCore"]),
-        .testTarget(name: "PhotocaseCoreTests", dependencies: ["PhotocaseCore"]),
+        // The tool too: one test checks what it prints.
+        .testTarget(name: "PhotocaseCoreTests", dependencies: ["PhotocaseCore", "photocase"]),
         .testTarget(name: "PhotocaseAppModelTests", dependencies: ["PhotocaseCore", "PhotocaseAppModel"]),
         // The tests that cite requirement IDs (AGENTS.md, "Acceptance tests").
         .testTarget(
             name: "AcceptanceTests",
-            dependencies: ["PhotocaseCore", "PhotocaseAppModel"],
+            // The tool too: some tests run it as a person would.
+            dependencies: ["PhotocaseCore", "PhotocaseAppModel", "photocase"],
             // Small photo files that carry tags (RECORDS-28.4). How they were made: Fixtures/make.sh.
             resources: [.copy("Fixtures")]
         ),

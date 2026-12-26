@@ -269,6 +269,21 @@ import Testing
         #expect(shown.map(\.record) == [.values(RecordValues(rating: 5))])
     }
 
+    /// The iPhone gave the other photo the restricted tag too. Its log comes while the library is brought up to date, and its
+    /// tag file comes later.
+    @Test func hidesAPhotoThatGetsTheTagMeanwhile() throws {
+        var (mac, phone) = try library {
+            _ = try $0.library.change(["旅行/2.jpg"], at: at(100)) { $1.tags = ["分級|限制級"] }
+        }
+        let log = mac.folder.appendingPathComponent(DeviceFolder.phone.log)
+        let lines = try phone.contents(DeviceFolder.phone.log)
+        try FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+        mac.drive.whenAsked(for: Self.tagFile) { if $0 == 1 { try lines.write(to: log) } }
+
+        #expect(try shown(in: &mac).isEmpty)
+        #expect(try mac.library.record(of: "旅行/2.jpg") == nil)
+    }
+
     /// The iPhone gave the restricted tag another name, and took the old one off. Its log and its settings come while the
     /// library is brought up to date, and its tag file comes later.
     @Test func hidesAPhotoWhoseTagGetsAnotherNameMeanwhile() throws {
@@ -289,6 +304,7 @@ import Testing
 
         #expect(try shown(in: &mac).map(\.photo) == ["旅行/2.jpg"])
         #expect(try mac.library.record(of: "旅行/1.jpg")?.values.tags == ["分級|限制級"])
+        #expect(mac.library.rules.restrictedTags.contains("分級|限制級"))
         #expect(try shown(in: &mac).map(\.photo) == ["旅行/2.jpg"])
         #expect(mac.library.rules.restrictedTags == ["分級|R18"])
         #expect(try mac.library.record(of: "旅行/1.jpg")?.values.tags == ["分級|R18"])

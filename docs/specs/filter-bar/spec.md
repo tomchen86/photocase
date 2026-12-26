@@ -28,7 +28,7 @@ WHILE a search text is entered or a condition is set, the app SHALL have in the 
 
 - **WHEN** a search text is entered, a tag is required, and another library is opened, or the app is started again
 - **THEN** the search field is empty, no condition is set, and the grid has every photo
-- **AND** no file in the app's own folder holds the search text or the name of the tag
+- **AND** of the files in the app's own folder only those in `library-files` (LIBRARY-36.1), where the core keeps what the libraries hold, have the search text or the name of the tag in them
 
 ### Requirement: FILTERBAR-2.1 The capsules say what is set
 
@@ -102,7 +102,7 @@ WHEN a person presses a capsule, the app SHALL open its panel, with the options 
 
 ### Requirement: FILTERBAR-5.1 The tags stand in a tree
 
-WHILE the panel `標籤` is open, the app SHALL list there the categories and tags of All Tags (BROWSE-8.1), in the same tree and order, that have a photo of the place which the search text finds, or that are chosen or have a chosen one inside, SHALL have every category folded and the panel's field `找分類或標籤` empty when the panel opens, SHALL show beside a category how many tags inside it are chosen, and WHILE a text is entered in that field, SHALL list in the place of the tree, by their paths, those of them whose own name has the text (SEARCH-5.1), and say so where there is none.
+WHILE the panel `標籤` is open, the app SHALL list there the categories and tags of All Tags (BROWSE-8.2), in the same tree and order, that have a photo of the place which the search text finds, or that are chosen or have a chosen one inside, SHALL have every category folded and the panel's field `找分類或標籤` empty when the panel opens, SHALL show beside a category how many tags inside it are chosen, and WHILE a text is entered in that field, SHALL list in the place of the tree, by their paths, those of them whose own name has the text (SEARCH-5.1), and say so where there is none.
 
 #### Scenario: chosen tags stay where they are
 
@@ -138,7 +138,7 @@ WHILE the panel `標籤` is open, the app SHALL always show the choice between `
 
 ### Requirement: FILTERBAR-8.1 A condition on a tag that is gone
 
-IF a required or an excluded category or tag is not in All Tags any more (BROWSE-8.1), as where another device renames or deletes it, or where it is hidden (BROWSE-28.2), THEN the app SHALL take this condition off, also for the time after, and leave the others; but WHILE none of the library's photos may be shown (BROWSE-29.2), SHALL take none off.
+IF a required or an excluded category or tag is not in All Tags any more (BROWSE-8.2), as where another device renames or deletes it, or where it is hidden (BROWSE-28.2), THEN the app SHALL take this condition off, also for the time after, and leave the others; but WHILE none of the library's photos may be shown (BROWSE-29.2), SHALL take none off.
 
 #### Scenario: renamed elsewhere
 

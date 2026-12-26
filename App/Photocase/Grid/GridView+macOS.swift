@@ -9,9 +9,13 @@
     struct PhotoGrid: NSViewRepresentable {
         let model: AppModel
         let index: Int
+        /// What covers it. The system tells its scroll view only of the bar of the window.
+        let bars: EdgeInsets
+        let behind: GridBehind
+        var inset: CGFloat = 0
         @Environment(\.dynamicTypeSize) private var typeSize
 
-        func makeCoordinator() -> GridController { GridController(model: model) }
+        func makeCoordinator() -> GridController { GridController(model: model, behind: behind) }
 
         func makeNSView(context: Context) -> NSScrollView {
             let scroller = GridScroller(context.coordinator)
@@ -21,11 +25,15 @@
             return scroller
         }
 
-        func updateNSView(_ scroller: NSScrollView, context: Context) { context.coordinator.update(index, typeSize) }
+        func updateNSView(_ scroller: NSScrollView, context: Context) {
+            (scroller as? GridScroller)?.bars = bars
+            context.coordinator.update(index, typeSize, inset)
+        }
     }
 
     final class GridScroller: NSScrollView {
-        private unowned let controller: GridController
+        /// Gone before the grid is, which the system still lays out while it leaves the window.
+        private weak var controller: GridController?
 
         init(_ controller: GridController) {
             self.controller = controller
@@ -34,15 +42,27 @@
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
+        var bars = EdgeInsets() {
+            didSet { if bars != oldValue { needsLayout = true } }
+        }
+
         override func layout() {
+            // The system's part is there only once the view is in the window.
+            let more = max(0, bars.top - (safeAreaInsets.top - additionalSafeAreaInsets.top))
+            if additionalSafeAreaInsets.top != more { additionalSafeAreaInsets.top = more }
             super.layout()
-            controller.viewHasSize()
+            controller?.viewHasSize()
+        }
+
+        override func reflectScrolledClipView(_ clip: NSClipView) {
+            super.reflectScrolledClipView(clip)
+            controller?.watch()
         }
     }
 
     /// The system's collection view, with what the grid needs of it.
     final class GridView: NSCollectionView {
-        private unowned let controller: GridController
+        private weak var controller: GridController?
 
         init(_ controller: GridController) {
             self.controller = controller
@@ -98,22 +118,28 @@
             switch fingers.state {
             case .began, .changed:
                 let place = fingers.location(in: self)
-                controller.pinch(to: 1 + fingers.magnification, at: CGPoint(x: place.x, y: place.y - top))
-            case .ended, .cancelled, .failed: controller.endPinch()
+                controller?.pinch(to: 1 + fingers.magnification, at: CGPoint(x: place.x, y: place.y - top))
+            case .ended, .cancelled, .failed: controller?.endPinch()
             default: break
             }
         }
 
         @objc private func scrolls(_ notification: Notification) {
-            if notification.object as? NSScrollView == enclosingScrollView { controller.endZoom() }
+            if notification.object as? NSScrollView == enclosingScrollView { controller?.endZoom() }
         }
 
         override var acceptsFirstResponder: Bool { true }
 
+        /// A photo that was open before it has been closed.
+        func takeKeys() { window?.makeFirstResponder(self) }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            // The arrow keys go to the photos until a person presses something else.
-            if let window, window.firstResponder === window { window.makeFirstResponder(self) }
+            // The arrow keys go to the photos until a person presses something else. The grid of the place before still has
+            // them when this one comes, and takes them along when it goes.
+            if let window, window.firstResponder === window || window.firstResponder is GridView {
+                window.makeFirstResponder(self)
+            }
         }
 
         override func keyDown(with event: NSEvent) {
@@ -121,48 +147,36 @@
                 .leftArrow: .left, .rightArrow: .right, .upArrow: .up, .downArrow: .down,
             ]
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-            guard modifiers.isEmpty, let direction = event.specialKey.flatMap({ arrows[$0] }) else {
-                return super.keyDown(with: event)
+            if modifiers.isEmpty, let direction = event.specialKey.flatMap({ arrows[$0] }) {
+                controller?.model.moveSelection(direction)
+            } else if !modifiers.isEmpty || event.characters != " " || controller?.model.press(.space) != true {
+                super.keyDown(with: event)
             }
-            controller.model.moveSelection(direction)
         }
 
         override func performKeyEquivalent(with event: NSEvent) -> Bool {
             // The plus sign is on the same key, above this one, and few people press ⇧ for it.
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
             guard modifiers == .command, event.charactersIgnoringModifiers == "=",
-                controller.model.state(of: .larger).isEnabled
+                let model = controller?.model, model.state(of: .larger).isEnabled
             else { return super.performKeyEquivalent(with: event) }
-            controller.model.perform(.larger)
+            model.perform(.larger)
             return true
         }
 
         override func menu(for event: NSEvent) -> NSMenu? {
-            guard let place = indexPathForItem(at: convert(event.locationInWindow, from: nil)),
+            guard let controller, let place = indexPathForItem(at: convert(event.locationInWindow, from: nil)),
                 let photo = controller.photo(at: place)
             else { return nil }
             let menu = NSMenu()
             for item in controller.model.menu(on: photo) {
                 menu.addItem(
                     ActingMenuItem(item.title, symbol: item.action.symbol) { [weak self] in
-                        self?.perform(item, on: photo, at: place)
+                        guard let self else { return }
+                        controller.model.perform(item, on: photo, from: self.item(at: place)?.view ?? self)
                     })
             }
             return menu.items.isEmpty ? nil : menu
-        }
-
-        private func perform(_ item: FileMenuItem, on photo: PhotoPath, at place: IndexPath) {
-            switch item.action {
-            case .copy:
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.writeObjects([item.file as NSURL])
-            case .share:
-                let view = self.item(at: place)?.view ?? self
-                NSSharingServicePicker(items: [item.file]).show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
-            case .showInFinder: NSWorkspace.shared.activateFileViewerSelecting([item.file])
-            case .showInFolder: controller.model.showInFolder(photo)
-            case .open, .openElsewhere: break
-            }
         }
     }
 
@@ -214,12 +228,12 @@
         override func loadView() { view = photoView }
 
         func show(_ place: IndexPath, _ controller: GridController) {
-            photoView.press = { [weak self, weak controller] in
+            photoView.press = { [weak self, weak controller] isTwice in
                 guard let self, let controller, let view = collectionView, let place = view.indexPath(for: self),
                     let photo = controller.photo(at: place)
                 else { return }
                 view.window?.makeFirstResponder(view)
-                controller.model.press(photo)
+                if isTwice { controller.model.view(photo) } else { controller.model.press(photo) }
             }
             controller.show(place, in: photoView.face)
         }
@@ -227,7 +241,7 @@
 
     private final class PhotoView: NSView {
         let face = PhotoFace()
-        var press: () -> Void = {}
+        var press: (_ isTwice: Bool) -> Void = { _ in }
 
         init() {
             super.init(frame: .zero)
@@ -248,13 +262,14 @@
 
         override func mouseDown(with event: NSEvent) {
             // The system asks for a menu by itself only with the right button.
-            if event.modifierFlags.contains(.control) { rightMouseDown(with: event) } else { press() }
+            if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
+            press(event.clickCount == 2)
         }
 
         override func accessibilityLabel() -> String? { face.cell?.name }
         override func isAccessibilitySelected() -> Bool { face.isSelected }
         override func accessibilityPerformPress() -> Bool {
-            press()
+            press(false)
             return true
         }
     }

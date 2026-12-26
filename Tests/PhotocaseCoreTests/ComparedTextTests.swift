@@ -28,6 +28,8 @@ import Testing
                     }
                 }
                 #expect(compared.isIn(ComparedText(text)) == isFound, "\(word) in \(text)")
+                let begins = characters.indices.contains { TagList.isSameName(String(characters[0...$0]), word) }
+                #expect(compared.begins(ComparedText(text)) == begins, "\(word) at the start of \(text)")
                 #expect(ComparedText.areSame(word, text) == TagList.isSameName(word, text), "\(word) and \(text)")
             }
         }

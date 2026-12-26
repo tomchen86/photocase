@@ -10,13 +10,15 @@ struct CommandButton: View {
     var symbol: String?
     /// Only the menu bar has the keys, so that each works once.
     var hasKey = false
+    /// Off where the look of a switch that is on would say something else.
+    var isSwitch = true
     /// What the view does itself, for a command that opens something of the system's.
     var action: (() -> Void)?
 
     var body: some View {
         let state = model.state(of: command)
         Group {
-            if let isOn = state.isOn {
+            if isSwitch, let isOn = state.isOn {
                 Toggle(
                     isOn: Binding {
                         isOn
@@ -49,14 +51,17 @@ struct CommandButton: View {
 extension KeyboardShortcut {
     /// - Parameter sign: As `CommandState.key` has it, such as `⇧⌘H`.
     fileprivate init?(sign: String?) {
-        guard let sign, let key = sign.last else { return nil }
         let signs: [Character: SwiftUI.EventModifiers] = [
             "⌘": .command, "⌥": .option, "⇧": .shift, "⌃": .control,
         ]
-        let modifiers = sign.dropLast().compactMap { signs[$0] }
         // A menu writes a minus sign, and the keyboard has a hyphen.
-        let character = key == "−" ? "-" : Character(key.lowercased())
-        self.init(KeyEquivalent(character), modifiers: SwiftUI.EventModifiers(modifiers))
+        let keys: [Substring: KeyEquivalent] = [
+            "−": "-", "←": .leftArrow, "→": .rightArrow, "↓": .downArrow, "Space": .space,
+        ]
+        guard let sign, let first = sign.firstIndex(where: { signs[$0] == nil }) else { return nil }
+        let modifiers = SwiftUI.EventModifiers(sign[..<first].compactMap { signs[$0] })
+        let key = sign[first...]
+        self.init(keys[key] ?? KeyEquivalent(Character(key.lowercased())), modifiers: modifiers)
     }
 }
 
@@ -176,12 +181,15 @@ private struct Libraries: View {
     }
 }
 
-/// The menu on a folder. It is empty, and so there is none, for any other place.
+/// The menu on a folder, a category, or a tag. It is empty, and so there is none, for any other place.
 struct PlaceMenu: View {
     let model: AppModel
     let place: Place
+    /// What renames the category or the tag where the menu is, instead of a sheet.
+    var rename: ((TagPath) -> Void)?
 
     var body: some View {
+        if let item = place.item { TagMenu(model: model, item: item, rename: rename) }
         #if os(macOS)
             ForEach(model.menu(on: place), id: \.action) { item in
                 Button(item.title, systemImage: item.action.symbol) {
@@ -225,9 +233,15 @@ struct MenuBar: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appSettings) { item(.settings) }
         CommandGroup(replacing: .newItem) {
+            item(.addTag)
+            item(.addCategory)
+            Divider()
             CommandButton(model: model, command: .addLibrary, hasKey: true) { picker.open(to: .add) }
             LibrariesInMenuBar(model: model)
+            Divider()
+            Menu("範本") { TemplateLines(model: model, picker: picker) }
         }
+        CommandGroup(after: .pasteboard) { item(.search) }
         SidebarCommands()
         CommandGroup(after: .sidebar) {
             Divider()
@@ -237,18 +251,41 @@ struct MenuBar: Commands {
             item(.includeSubfolders)
             item(.square)
             item(.hideRestricted)
+            item(.filter)
             Divider()
             item(.larger)
             item(.smaller)
+            item(.actualSize)
+            Divider()
+            item(.details)
+            #if os(macOS)
+                item(.row)
+            #endif
+            item(.playPause)
             Divider()
         }
         CommandMenu("前往") {
             item(.back)
             Divider()
+            item(.openPhoto)
+            item(.previous)
+            item(.next)
+            Divider()
             item(.showAllPhotos)
             item(.showUnfiled)
             item(.showAllTags)
             item(.showUntagged)
+        }
+        CommandMenu("照片") {
+            item(.rate1)
+            item(.rate2)
+            item(.rate3)
+            item(.rate4)
+            item(.rate5)
+            item(.rate0)
+            Divider()
+            item(.fewerStars)
+            item(.moreStars)
         }
     }
 

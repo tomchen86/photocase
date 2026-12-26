@@ -57,7 +57,7 @@ extension FileStamp {
     }
 
     /// Whether another program has changed a file, which has this size and time now, since it had those: that shows in a
-    /// later time, or in another size at a time that is not earlier (RECORDS-23.4).
+    /// later time, or in another size at a time that is not earlier (RECORDS-23.5).
     func isChanged(since size: Int?, _ modified: Int) -> Bool {
         self.modified > modified + Self.sameTime
             || self.size != size && self.modified >= modified - Self.sameTime

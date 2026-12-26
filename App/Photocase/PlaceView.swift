@@ -1,12 +1,19 @@
 import PhotocaseAppModel
+import PhotocaseCore
 import SwiftUI
 
 /// One of the places of `AppModel.places`, or what is there while nothing of the library can be shown.
 struct PlaceView: View {
     let model: AppModel
     let picker: FolderPicker
+    let behind: GridBehind
     let index: Int
+    @Binding var renamedLine: TagPath?
     @State private var width = 0.0
+    /// What the bars cover of the grid, with the row of capsules among them.
+    @State private var bars = EdgeInsets()
+    /// How far the camera and the corners of an iPhone that is held sideways reach into it, on each side.
+    @State private var camera = CameraRoom()
     /// What it showed last. It stays while the place that a person has just left slides away.
     @State private var last: (place: Place, title: String)?
     #if os(iOS)
@@ -21,10 +28,38 @@ struct PlaceView: View {
         index < model.places.count ? model.places[index] : nil
     }
 
+    /// Also on its way out.
+    private var shownPlace: Place? { place ?? last?.place }
+
+    /// The page of All Tags that is shown here. On a Mac that is the open category, beside all of them.
+    private var tagPlace: Place? {
+        guard let shownPlace, shownPlace.isOfAllTags else { return nil }
+        #if os(macOS)
+            let next = index + 1
+            if next < model.places.count, model.places[next].isBesideCategories { return model.places[next] }
+        #endif
+        return shownPlace
+    }
+
+    /// Whether no other place lies over it. The one below stays as it is, and must open no panel of its own.
+    private var isTop: Bool { index == model.places.count - 1 }
+
     private var title: String {
+        #if os(macOS)
+            // The open photo has the bar of the window.
+            if let photo = model.viewer?.photo, let name = model.drawing(of: photo)?.name { return name }
+        #endif
         if let grid { return grid.title }
         // A place that is hidden now is not named any more, not even on its way out.
         return last.flatMap { model.isThere($0.place) ? $0.title : nil } ?? ""
+    }
+
+    private var isPhone: Bool {
+        #if os(iOS)
+            UIDevice.current.userInterfaceIdiom == .phone
+        #else
+            false
+        #endif
     }
 
     private var isCompact: Bool {
@@ -38,10 +73,10 @@ struct PlaceView: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onGeometryChange(for: Double.self) {
-                $0.size.width
+            .onGeometryChange(for: CameraRoom.self) { [isPhone] in
+                CameraRoom($0, isPhone: isPhone)
             } action: {
-                width = $0
+                (camera, width) = ($0, $0.width)
             }
             .onChange(of: width) { model.fit(width: width, isCompact: isCompact) }
             .onChange(of: isCompact) { model.fit(width: width, isCompact: isCompact) }
@@ -50,7 +85,7 @@ struct PlaceView: View {
                 if let place, let grid { last = (place, grid.title) }
             }
             .navigationTitle(Text(verbatim: title))
-            .navigationSubtitle(Text(verbatim: grid?.path ?? ""))
+            .navigationSubtitle(Text(verbatim: isPhotoInBar ? "" : grid?.path ?? ""))
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #else
@@ -63,8 +98,28 @@ struct PlaceView: View {
                         CommandButton(model: model, command: .back, symbol: "chevron.backward")
                     }
                 #endif
-                ToolbarItem(placement: .primaryAction) { SortMenu(model: model) }
+                if isPhotoInBar, let photo = model.viewer?.photo {
+                    ToolbarItemGroup(placement: .primaryAction) { ViewerButtons(model: model, photo: photo) }
+                } else if let tagPlace {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        TagTools(model: model, picker: picker, place: tagPlace)
+                    }
+                } else {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        SortMenu(model: model)
+                        FilterButton(model: model)
+                    }
+                }
             }
+    }
+
+    /// Whether the bar above is about the open photo. An iPhone and an iPad have one of its own over it.
+    private var isPhotoInBar: Bool {
+        #if os(macOS)
+            model.viewer != nil
+        #else
+            false
+        #endif
     }
 
     @ViewBuilder private var content: some View {
@@ -87,23 +142,48 @@ struct PlaceView: View {
         case .unavailable(let text):
             unavailable(text)
         case .photos, .allTags:
-            if place == .allTags {
-                AllTags(model: model)
+            if let tagPlace {
+                #if os(macOS)
+                    TagColumns(model: model, open: tagPlace, renamedLine: $renamedLine)
+                #else
+                    TagLevel(model: model, place: tagPlace, index: index)
+                #endif
             } else {
-                PhotoGrid(model: model, index: index)
-                    .ignoresSafeArea(edges: .vertical)
-                    .overlay {
-                        if let grid, grid.inside.isEmpty, let text = grid.emptyText {
-                            ContentUnavailableView {
-                                Label("沒有照片", systemImage: "photo")
-                            } description: {
-                                Text(verbatim: text)
-                            }
-                            .allowsHitTesting(false)
-                        }
-                    }
+                PhotoGrid(
+                    model: model, index: index, bars: bars, behind: behind, inset: max(camera.leading, camera.trailing)
+                )
+                .ignoresSafeArea(edges: camera.edges)
+                .onGeometryChange(for: EdgeInsets.self) {
+                    $0.safeAreaInsets
+                } action: {
+                    bars = $0
+                }
+                .overlay {
+                    if let grid, grid.inside.isEmpty, let text = grid.emptyText { nothing(text) }
+                }
+                .safeAreaBar(edge: .top, spacing: 0) {
+                    if let bar = model.filterBar { FilterRow(model: model, bar: bar, isTop: isTop) }
+                }
+                // An open photo lies over the grid and over the row.
+                .accessibilityHidden(model.viewer != nil)
+                .searchField(model, isTop: isTop)
             }
         }
+    }
+
+    /// - Parameter text: `Grid.emptyText`, where the first of several lines says what is there.
+    private func nothing(_ text: String) -> some View {
+        let lines = text.split(separator: "\n", maxSplits: 1)
+        return ContentUnavailableView {
+            Label {
+                if lines.count > 1 { Text(verbatim: String(lines[0])) } else { Text("沒有照片") }
+            } icon: {
+                Image(systemName: lines.count > 1 ? "magnifyingglass" : "photo")
+            }
+        } description: {
+            Text(verbatim: String(lines.last ?? ""))
+        }
+        .allowsHitTesting(false)
     }
 
     private func unavailable(_ text: String) -> some View {
@@ -133,6 +213,32 @@ struct PlaceView: View {
                 RemoveLibrary(model: model)
             }
         }
+    }
+}
+
+/// What the photos cover beside the safe area, so that they reach both edges of an iPhone (BROWSE-39.1).
+private struct CameraRoom: Equatable {
+    /// Of the grid.
+    var width = 0.0
+    var leading = 0.0
+    var trailing = 0.0
+
+    init() {}
+
+    init(_ place: GeometryProxy, isPhone: Bool) {
+        if isPhone {
+            // The sidebar of a large phone takes more than that, and the photos stay beside it.
+            let camera = [place.safeAreaInsets.leading, place.safeAreaInsets.trailing].map { $0 < 100 ? $0 : 0 }
+            (leading, trailing) = (camera[0], camera[1])
+        }
+        width = place.size.width + leading + trailing
+    }
+
+    var edges: Edge.Set {
+        var edges = Edge.Set.vertical
+        if leading > 0 { edges.insert(.leading) }
+        if trailing > 0 { edges.insert(.trailing) }
+        return edges
     }
 }
 

@@ -129,15 +129,16 @@ import Testing
 
     // MARK: - A change to a record, an undo, and a saved tag list
 
-    /// Renames the tag of the photo to `R18`, restricts it, and undoes the rename while the settings cannot be replaced. The
-    /// log then has the undo, and nothing else does. Or restricts the tag, and renames it while they cannot be replaced.
+    /// Renames the tag of the photo to `R18`, restricts that name alone, and undoes the rename while the settings cannot be
+    /// replaced. The log then has the undo, and nothing else does. Or restricts the tag, and renames it while they cannot be.
     func cutOff(anUndo isUndo: Bool) throws -> (library: Library, renamed: LoggedChange?) {
         var library = try makeLibrary(
             tags: ["分級|限制級"], restricted: isUndo ? [] : ["分級|限制級"], photo: ["分級|限制級"])
         var renamed: LoggedChange?
         if isUndo {
             renamed = try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }.change
-            try library.restrict(["分級|R18"], at: at("09:30"))
+            // The first of the two restricts the older name as well (LIBRARY-39.1), and the second takes it off.
+            for time in ["09:30", "09:40"] { try library.restrict(["分級|R18"], at: at(time)) }
         }
         try folder.withAFileThatCannotBeReplaced(settingsFile) {
             #expect(throws: (any Error).self) {

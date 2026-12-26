@@ -15,6 +15,7 @@ On the iPhone and on the iPad, at the third size, three times each:
 1. Record. Tap `形狀/a-upright.jpg`, wait a second, press the back button, and wait a second. The same with `b-wide.jpg` and `c-square.jpg`.
 2. Open `10.png`, swipe to the next photo until its cell is below the edge of the screen (the row of small pictures is quicker), and press the back button.
 3. Turn on Reduce Motion in the simulator (Settings, Accessibility, Motion), and do 1 once more.
+4. Open a photo, press its folder in the details, and go back: its cell is in the grid.
 
 Look at the frames from the first one in which the photo differs from its cell. In 1 the edges of the photo move from those of the cell to those of the fitting size in 0.25 to 0.4 seconds, and back in 0.2 to 0.3, in no frame past the end, and in no frame is the screen empty or another photo on it. In 2 the grid has that photo's cell on the screen, and the photo ends in it. In 3 nothing changes its place or its size.
 
@@ -35,7 +36,9 @@ On the iPhone, and all but the row for the details on the iPad, with `形狀/b-w
 | Swipe from the left edge of the screen | the photo before, not the grid |
 | Drag down by 20 points, and lift; by 200, and lift | it goes back into its cell; while the finger moves, the photo follows it and is smaller, 80 to 90 % at 200 points, with the grid behind it |
 | Drag down by 200 points, up by 20, and lift | the photo is still open |
+| Pull down by 100 points, put a second finger down, pinch, and lift the first finger first | the photo is at a size between the fitting one and the largest, with its buttons |
 | On the iPhone, drag up by 100 points, and then down | the details are open, with the photo above them, and closed again |
+| On the iPhone held sideways, drag up by 100 points, and then down | the details are open beside the photo, and closed again; the photo is still open |
 | Drag the row of small pictures slowly by 200 points, and flick it | the large photo is always the one in the middle of the row, without a movement of its own |
 
 The video goes on in every frame of all of these but where it closes.

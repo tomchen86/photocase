@@ -181,10 +181,13 @@ import Testing
     /// Waits until something holds on the screen, and returns whether it does. Time goes on meanwhile, ten times as fast
     /// as on a clock. The limit is far above what the app needs, and counts turns, not the time: a machine that stands
     /// still for half a minute, as GitHub's did, must not use it up.
-    func wait(seconds: Double = 60, until condition: () -> Bool) async throws -> Bool {
+    /// - Parameter time: What passes for the app at each look. Zero where the app gives up after a time.
+    func wait(
+        seconds: Double = 60, passing time: Duration = .milliseconds(200), until condition: () -> Bool
+    ) async throws -> Bool {
         for _ in 0..<Int(seconds * 50) {
             if condition() { return true }
-            clock.advance(by: .milliseconds(200))
+            clock.advance(by: time)
             try await Task.sleep(for: .milliseconds(20))
         }
         return condition()
@@ -614,15 +617,20 @@ extension TestFolder {
 final class HeldFile: @unchecked Sendable {
     private let done = DispatchSemaphore(value: 0)
 
-    /// Returns once the file is held.
-    init(_ file: URL) async {
+    /// Returns once the file is held. With `othersCanRead`, only who wants to change it waits.
+    init(_ file: URL, othersCanRead: Bool = false) async {
         await withCheckedContinuation { (held: CheckedContinuation<Void, Never>) in
             DispatchQueue.global().async { [done] in
                 var isHeld = false
-                NSFileCoordinator().coordinate(writingItemAt: file, options: [], error: nil) { _ in
+                let hold = { (_: URL) in
                     isHeld = true
                     held.resume()
                     _ = done.wait(timeout: .now() + 25)
+                }
+                if othersCanRead {
+                    NSFileCoordinator().coordinate(readingItemAt: file, options: [], error: nil, byAccessor: hold)
+                } else {
+                    NSFileCoordinator().coordinate(writingItemAt: file, options: [], error: nil, byAccessor: hold)
                 }
                 if !isHeld {
                     Issue.record("the file is not held")

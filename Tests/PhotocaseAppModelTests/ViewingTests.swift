@@ -1,0 +1,171 @@
+import Foundation
+import PhotocaseAppModel
+import PhotocaseCore
+import Synchronization
+import Testing
+
+/// Has every file, and does not say so while it is held.
+private final class SlowDrive: CloudDrive {
+    private let state = Mutex((isHeld: false, isAsked: false))
+
+    var isAsked: Bool { state.withLock { $0.isAsked } }
+    var isHeld: Bool {
+        get { state.withLock { $0.isHeld } }
+        set { state.withLock { $0 = (newValue, false) } }
+    }
+
+    func isDownloaded(_ file: URL) -> Bool {
+        state.withLock { $0.isAsked = true }
+        while isHeld { Thread.sleep(forTimeInterval: 0.005) }
+        return true
+    }
+    func otherVersions(of file: URL) throws -> [FileVersion] { [] }
+    func remove(_ versions: [FileVersion], of file: URL) throws {}
+}
+
+/// What the views of the open photo and the moving images ask of the model beyond the spec.
+@MainActor @Suite(.timeLimit(.minutes(5))) struct ViewingTests {
+    /// Hides restricted photos, which every library here has.
+    private func hide(_ model: AppModel) async {
+        if model.state(of: .hideRestricted).isOn == false { model.perform(.hideRestricted) }
+        await model.finishWork()
+    }
+
+    private func problem(_ model: AppModel, _ photo: PhotoPath) -> PhotoDrawing.Problem? {
+        if case .problem(let problem) = model.drawing(of: photo)?.kind { problem } else { nil }
+    }
+
+    /// A refresh that finds nothing but another time gives an equal list.
+    @Test func drawsAFileOfWhichOnlyTheTimeHasChanged() async throws {
+        try await withLibrary { model, library in
+            await hide(model)
+            let file = library.appendingPathComponent("旅行/a.png")
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSince1970: 1_700_000_000)], ofItemAtPath: file.path)
+            model.perform(.refresh)
+            await model.finishWork()
+
+            model.view("旅行/a.png")
+            await model.finishWork()
+
+            // It is not a picture, and the app says so instead of waiting for a refresh.
+            #expect(problem(model, "旅行/a.png")?.text.contains("檔案壞了") == true)
+        }
+    }
+
+    @Test func readsAgainWhereThePersonAsks() async throws {
+        try await withLibrary { model, library in
+            await hide(model)
+            let file = library.appendingPathComponent("旅行/c.png")
+            try Data("c".utf8).write(to: file)
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+            model.perform(.refresh)
+            await model.finishWork()
+            model.view("旅行/c.png")
+            await model.finishWork()
+            let before = problem(model, "旅行/c.png")
+            #expect(before?.text.contains("現在讀不到") == true && before?.help == .refresh)
+
+            model.perform(.refresh)
+
+            guard case .downloading(let text) = model.drawing(of: "旅行/c.png")?.kind else {
+                Issue.record("the app does not say that it reads the file again")
+                return
+            }
+            #expect(text.contains("正在讀取"))
+            await model.finishWork()
+            #expect(problem(model, "旅行/c.png") == before)
+        }
+    }
+
+    /// The drive tells of the open photo only once the person is two photos further on. When they are back, that is old.
+    @Test func forgetsWhatALookFindsThatWasGivenUp() async throws {
+        let drive = SlowDrive()
+        try await withLibrary(more: ["旅行/c.png", "旅行/d.png"], drive: drive) { model, _ in
+            await hide(model)
+            model.sort(by: .filename)
+            drive.isHeld = true
+            model.view("旅行/a.png")
+            while !drive.isAsked { try await Task.sleep(for: .milliseconds(5)) }
+            model.perform(.next)
+            model.perform(.next)
+            #expect(model.viewer?.photo == "旅行/d.png")
+            drive.isHeld = false
+            await model.finishWork()
+
+            model.perform(.previous)
+            model.perform(.previous)
+
+            #expect(model.viewer?.photo == "旅行/a.png")
+            #expect(model.drawing(of: "旅行/a.png")?.kind == .waiting)
+            await model.finishWork()
+            #expect(problem(model, "旅行/a.png")?.text.contains("檔案壞了") == true)
+        }
+    }
+
+    @Test func playsTheNextOneWhereAnImageMayNotPlay() async throws {
+        let images = (1...8).map { "動圖/\($0).gif" }
+        try await withLibrary(more: images) { model, library in
+            await hide(model)
+            // It has another size now, and nobody has read it.
+            try Data("another image".utf8).write(to: library.appendingPathComponent(images[0]))
+
+            model.see(images.map { PhotoPath($0) })
+            await model.finishWork()
+
+            let moving = images.filter { model.cell(of: PhotoPath($0))?.moving != nil }
+            #expect(moving == Array(images[1...6]))
+        }
+    }
+
+    @Test func playsNothingBehindAnOpenPhoto() async throws {
+        try await withLibrary(more: ["1.gif"]) { model, _ in
+            model.see(["1.gif"])
+            await model.finishWork()
+            #expect(model.cell(of: "1.gif")?.moving != nil)
+            model.view("旅行/a.png")
+            #expect(model.cell(of: "1.gif")?.moving == nil)
+            model.perform(.back)
+            await model.finishWork()
+            #expect(model.cell(of: "1.gif")?.moving != nil)
+        }
+    }
+
+    /// It is so under the system's alerts, and while somebody only looks at the other apps.
+    @Test func refreshesNothingWhereTheAppWasNotAway() async throws {
+        try await withLibrary { model, _ in
+            model.leaveFront()
+            #expect(model.isCovered)
+            model.comeToFront(wasAway: false)
+            #expect(!model.isCovered)
+            #expect(!model.isRefreshing)
+            model.leaveFront()
+            model.comeToFront()
+            #expect(model.isRefreshing)
+            await model.finishWork()
+        }
+    }
+
+    @Test func saysThatAnotherAppIsInFrontAlsoWhereNothingIsHidden() async throws {
+        try await withLibrary(.mac) { model, _ in
+            model.leaveFront()
+            #expect(model.isAway)
+            #expect(!model.isCovered)
+            model.comeToFront()
+            #expect(!model.isAway)
+            await model.finishWork()
+        }
+    }
+
+    @Test func fetchesAFileThatIsHereAtOnce() async throws {
+        try await withLibrary { _, library in
+            try await SystemPhotoDownloads().download(library.appendingPathComponent("旅行/a.png"))
+            let download = Task {
+                try await SystemPhotoDownloads().download(library.appendingPathComponent("旅行/a.png"))
+            }
+            download.cancel()
+            // Either it was faster, or it was given up. It never hangs.
+            _ = await download.result
+        }
+    }
+}

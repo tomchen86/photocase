@@ -84,7 +84,7 @@ struct VideoCoding: Codable, Hashable, Sendable {
     }
 
     /// Whether this is H.264 with more than 8 bits, or with finer colours than 4:2:0.
-    private var isBeyondHigh: Bool {
+    var isBeyondHigh: Bool {
         // The second byte is the profile: 100 is High, and 44 is another one of 4:4:4.
         guard let profile = settings?["avcC"]?.first?.dropFirst().first else { return false }
         return profile > 100 || profile == 44
@@ -108,9 +108,56 @@ enum VideoFile {
             return .damaged
         }
         if withThumbnail, reading.facts?.coding?.hasDecoder != false {
-            reading.thumbnail = try await thumbnail(of: file)
+            reading.thumbnail = try await picture(of: file, length: thumbnailLength)
         }
         return reading
+    }
+
+    /// Whether the system plays a video, by all that it says and gives of it. Throws `CannotReadNow` as `read` does.
+    static func playback(of file: OpenableFile, as format: PhotoFormat) async throws -> Playback? {
+        guard format.isSupported else { return .unsupportedFormat }
+        let reading = try await read(file, withThumbnail: true)
+        var known = FileKnowledge(isDamaged: reading.facts == nil ? true : nil, facts: reading.facts)
+        if case .impossible = reading.thumbnail { known.hasNoThumbnail = true }
+        return Playback(known, format: format)
+    }
+
+    /// How a video that the system opens is coded, by the names that ffmpeg gives codecs.
+    static func codecs(of file: OpenableFile) async throws -> VideoCodecs {
+        try file.checkIsDownloaded()
+        var codecs = VideoCodecs(picture: "", pixelFormat: "", sound: nil)
+        do {
+            let asset = asset(file.url)
+            if let coding = try await facts(of: asset).facts?.coding {
+                switch coding.codec {
+                case "avc1", "avc3": codecs.picture = "h264"
+                case "hvc1", "hev1", "dvh1", "dvhe": codecs.picture = "hevc"
+                default: codecs.picture = coding.codec
+                }
+                codecs.pixelFormat = coding.isBeyondHigh ? "" : "yuv420p"
+            }
+            if let sound = try await asset.loadTracks(withMediaType: .audio).first {
+                let format = try await sound.load(.formatDescriptions).first?.mediaSubType.rawValue
+                codecs.sound = format.map(name(ofSound:)) ?? ""
+            }
+        } catch {
+            try Task.checkCancellation()
+            throw CannotReadNow()
+        }
+        return codecs
+    }
+
+    private static func name(ofSound format: AudioFormatID) -> String {
+        switch format {
+        case kAudioFormatMPEG4AAC, kAudioFormatMPEG4AAC_HE, kAudioFormatMPEG4AAC_HE_V2, kAudioFormatMPEG4AAC_LD,
+            kAudioFormatMPEG4AAC_ELD, kAudioFormatMPEG4AAC_ELD_SBR, kAudioFormatMPEG4AAC_ELD_V2:
+            "aac"
+        case kAudioFormatAC3: "ac3"
+        case kAudioFormatEnhancedAC3: "eac3"
+        case kAudioFormatAppleLossless: "alac"
+        case kAudioFormatMPEGLayer3: "mp3"
+        default: "another"
+        }
     }
 
     /// A movie file can name other files that hold its pictures. None of those is opened: it can be in the cloud.
@@ -168,7 +215,8 @@ enum VideoFile {
         return FileReading(facts: facts, taken: stated ?? moment.flatMap { LocalTime($0) })
     }
 
-    private static func thumbnail(of file: OpenableFile) async throws -> ThumbnailReading {
+    /// A JPEG of a video's first frame, as `PhotoFile.picture(of:length:)` makes one of a photo.
+    static func picture(of file: OpenableFile, length: Int) async throws -> ThumbnailReading {
         try await file.thumbnail {
             await decoders.take()
             let result: Result<CGImage, any Error>
@@ -177,7 +225,7 @@ enum VideoFile {
                 try file.checkIsDownloaded()
                 let generator = AVAssetImageGenerator(asset: asset(file.url))
                 generator.appliesPreferredTrackTransform = true
-                generator.maximumSize = CGSize(width: thumbnailLength, height: thumbnailLength)
+                generator.maximumSize = CGSize(width: length, height: length)
                 result = .success(try await generator.image(at: .zero).image)
             } catch {
                 result = .failure(error)

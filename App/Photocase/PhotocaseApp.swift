@@ -1,10 +1,23 @@
 import PhotocaseAppModel
 import SwiftUI
+import UniformTypeIdentifiers
 
 @main
 struct PhotocaseApp: App {
     @State private var model = AppModel(.ofThisDevice)
     @State private var picker = FolderPicker()
+    #if os(macOS)
+        @NSApplicationDelegateAdaptor private var quitting: Quitting
+    #endif
+
+    #if os(iOS)
+        init() {
+            // The system's own "Find" and "Find and Replace" have the keys of the search field and of the filter button.
+            let menus = UIMainMenuSystem.Configuration()
+            menus.findingPreference = .removed
+            UIMainMenuSystem.shared.setBuildConfiguration(menus)
+        }
+    #endif
 
     var body: some Scene {
         #if os(macOS)
@@ -20,20 +33,28 @@ struct PhotocaseApp: App {
 
     private var window: some View {
         MainView(model: model, picker: picker)
+            #if os(macOS)
+                .onAppear { quitting.model = model }
+            #endif
     }
 }
 
-/// The system's folder picker. The menu bar and the window both open it.
+/// The system's picker for folders and files. The menu bar and the window both open it.
 @MainActor @Observable
 final class FolderPicker {
     enum Purpose {
         case add
         case locate(LibraryEntry.ID)
+        case importTemplate
     }
 
     var isOpen = false
     /// It stays after the picker has closed, which can be before its answer comes.
     private(set) var purpose = Purpose.add
+
+    var types: [UTType] {
+        if case .importTemplate = purpose { [.json] } else { [.folder] }
+    }
 
     func open(to purpose: Purpose) {
         (self.purpose, isOpen) = (purpose, true)

@@ -145,6 +145,17 @@ struct FileState: Equatable, Sendable {
     static func == (_: FileState, _: FileState) -> Bool { true }
 }
 
+extension Library {
+    /// Whether the main file of an item of an older list is the same file still, now that `item` has a file at its path. Looks
+    /// at the file only where that is not the main one of `item`, as can be with several videos.
+    package func has(_ old: PhotoItem, stillIn item: PhotoItem) -> Bool {
+        let place = folder.appendingPathComponent(old.photo.path)
+        let now = item.photo == old.photo ? item.state.stamp : FileStamp(of: place)
+        guard let now, let before = old.state.stamp else { return false }
+        return now.isSame(as: before)
+    }
+}
+
 public enum PhotoKind: String, Sendable, CaseIterable {
     case photo, animated, video, raw
 }
@@ -232,11 +243,11 @@ public struct Coordinates: Equatable, Sendable {
     }
 }
 
-/// How far a refresh is.
+/// How far a refresh is, or a save that changes records.
 public struct RefreshProgress: Equatable, Sendable {
-    /// How many items are done.
+    /// How many items, or records, are done.
     public var done: Int
-    /// How many items there are.
+    /// How many there are.
     public var total: Int
 
     public init(done: Int, total: Int) {

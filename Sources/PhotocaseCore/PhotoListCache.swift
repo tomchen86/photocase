@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// Where the library keeps the photo list and the thumbnails (ADR-0010). Everything in the folder can be built again.
@@ -19,16 +18,30 @@ enum PhotoListCache {
 }
 
 extension Library {
-    /// The list in the cache, or nil when there is none, or a damaged one. Fetches a list that is not downloaded, and
-    /// throws `notDownloaded` when that fails: taken as missing, a poorer one would replace it on every device.
+    /// The last photo list, or nil when there is none, or a damaged one.
     func storedPhotoList() throws -> StoredPhotoList? {
+        try lastPhotoLists(photoListData()).last
+    }
+
+    /// The last photo list, which `data` holds, and what holds the one that the last refresh on this device gave, where that is
+    /// another one. The last list is that of the cache, `inCache`, or, as long as this is the one that the last refresh here
+    /// could not replace (PHOTOLIST-32.2), the one that this refresh gave.
+    func lastPhotoLists(_ inCache: Data?) -> (last: StoredPhotoList?, data: Data?, own: Data?) {
+        let own = listOfLastRefresh(besides: inCache)
+        if let own, own.isLater, let list = try? StoredPhotoList(data: own.list) { return (list, own.list, nil) }
+        return (inCache.flatMap { try? StoredPhotoList(data: $0) }, inCache, own?.list)
+    }
+
+    /// The list in the cache as the file holds it, or nil when there is none that may be read. Fetches a list that is not
+    /// downloaded, unless this device remembers it, and throws `notDownloaded` when that fails: taken as missing, a poorer
+    /// one would replace it on every device.
+    func photoListData() throws -> Data? {
         let file = PhotoListCache.list
         let url = try metadataURL(file)
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         let wasDownloaded = cloudDrive.isDownloaded(url)
-        let data: Data
         do {
-            data = try readMetadata(file, at: url)
+            return try readMetadata(file, at: url)
         } catch {
             guard FileManager.default.fileExists(atPath: url.path) else { return nil }
             guard wasDownloaded, cloudDrive.isDownloaded(url) else { throw LibraryError.notDownloaded(file: file) }
@@ -36,12 +49,27 @@ extension Library {
             if case LibraryError.unreadable = error { return nil }
             throw error
         }
-        return try? StoredPhotoList(data: data)
     }
 
-    func write(_ list: StoredPhotoList) throws {
-        let data = try list.data()
+    /// The list that the last refresh on this device gave, or nil where that is the one that the cache holds, or where the
+    /// cache is gone, and with it all that was known (PHOTOLIST-37.3).
+    private func listOfLastRefresh(besides inCache: Data?) -> (list: Data, isLater: Bool)? {
+        guard isThere(folder.appendingPathComponent(PhotoListCache.folder)) == true,
+            let own = remembered?.listOfLastRefresh(besides: inCache), own.list != inCache
+        else { return nil }
+        return own
+    }
+
+    /// Replaces the list in the cache, but not one that only this device remembers, and that the drive cannot fetch
+    /// (PHOTOLIST-32.2). Returns whether it did.
+    func write(photoList data: Data) throws -> Bool {
+        do {
+            try fetch([PhotoListCache.list])
+        } catch LibraryError.notDownloaded {
+            return false
+        }
         try write(to: PhotoListCache.list) { try data.write(to: $0, options: .atomic) }
+        return true
     }
 }
 
@@ -74,11 +102,8 @@ struct Thumbnails: Sendable {
             && manager.contentsOfDirectory(atPath: cache.path).contains(where: PhotoListCache.isListOfAnotherFormat)
     }
 
-    /// Paths that differ only in how a letter with an accent is written are the same path.
     static func name(of photo: PhotoPath, _ stamp: FileStamp) -> String {
-        let hash = SHA256.hash(data: Data(photo.path.precomposedStringWithCanonicalMapping.utf8))
-        let digits = hash.prefix(16).map { ($0 < 16 ? "0" : "") + String($0, radix: 16) }.joined()
-        return "\(digits)_\(stamp.size)_\(stamp.modified).jpg"
+        "\(photo.path.digest)_\(stamp.size)_\(stamp.modified).jpg"
     }
 
     private func file(_ name: String) -> URL {

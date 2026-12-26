@@ -17,7 +17,10 @@ struct GridLabel: View {
         .background {
             Rectangle().fill(.background.opacity(0.85)).mask {
                 LinearGradient(
-                    stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 1)],
+                    stops: [
+                        .init(color: .clear, location: 0), .init(color: .black, location: 0.25),
+                        .init(color: .black, location: 0.7), .init(color: .clear, location: 1),
+                    ],
                     startPoint: .top, endPoint: .bottom)
             }
         }
@@ -42,13 +45,15 @@ struct GridTitle: View {
 /// Why there is no photo under the folders.
 struct GridNote: View {
     let text: String
+    let margin: CGFloat
 
     var body: some View {
         Text(verbatim: text)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
-            .padding(24)
+            .padding(.vertical, 24)
+            .padding(.horizontal, margin + 8)
     }
 }
 

@@ -10,6 +10,142 @@ import Testing
         folder = try TestFolder()
     }
 
+    // MARK: - The line of a run
+
+    @Test func RECORDS_38_1_statesEveryMoveAndTheWholeRecord() async throws {
+        try folder.nameBy("{keywords}")
+        try folder.photo("匯入/IMG_0001.HEIC", bytes: 1200, modified: utc("2026-08-14T15:30:05.250Z"))
+        try folder.photo("匯入/IMG_0001.MOV", bytes: 900, modified: utc("2026-08-14T15:30:07.750Z"))
+        try folder.writeTagFile(
+            in: "匯入",
+            [
+                written(
+                    "IMG_0001.HEIC", size: 1200, changed: at("08:00"), ["tags": ["地點|京都"], "x-agent": ["run": 3]])
+            ])
+
+        let report = try await folder.organize([
+            ["path": "匯入/IMG_0001.HEIC", "folder": "旅行", "keywords": "海邊", "rating": 5]
+        ])
+
+        let lines = try folder.logLines(macBook)
+        #expect(lines.count == 1)
+        let line = try #require(lines.first)
+        #expect(line["id"] as? String == report.run?.id)
+        #expect(line["device"] as? String == "MacBook")
+        #expect(line["time"] as? String == "2026-12-20T10:00:00.000Z")
+        #expect(line["undoes"] == nil)
+
+        let moves = moves(line)
+        try #require(moves.count == 2)
+        for (move, name, new, size, modified) in [
+            (moves[0], "IMG_0001.HEIC", "海邊.HEIC", 1200, "2026-08-14T15:30:05.000Z"),
+            (moves[1], "IMG_0001.MOV", "海邊.MOV", 900, "2026-08-14T15:30:07.000Z"),
+        ] {
+            #expect(move["folder"] as? String == "匯入")
+            #expect(move["filename"] as? String == name)
+            #expect(number(move, "size") == size)
+            #expect(move["modified"] as? String == modified)
+            #expect(move["toFolder"] as? String == "旅行")
+            #expect(move["toFilename"] as? String == new)
+        }
+        let record = try #require(moves[0]["record"] as? [String: Any])
+        #expect(record["filename"] as? String == "IMG_0001.HEIC")
+        #expect(tagTexts(record) == ["地點|京都"])
+        #expect(number(record["x-agent"], "run") == 3)
+        #expect(record["changed"] as? String == "2026-12-20T08:00:00.000Z")
+        #expect(moves[1]["record"] == nil)
+
+        let entries = entries(line)
+        #expect(entries.count == 1)
+        let entry = try #require(entries.first)
+        #expect(entry["folder"] as? String == "旅行")
+        #expect(entry["filename"] as? String == "海邊.HEIC")
+        #expect(number(entry, "size") == 1200)
+        #expect(entry["modified"] as? String == "2026-08-14T15:30:05.000Z")
+        #expect(entry["changed"] as? String == "2026-12-20T10:00:00.000Z")
+        #expect(tagTexts(entry["before"]) == ["地點|京都"])
+        #expect(number(entry["before"], "rating") ?? 0 == 0)
+        #expect(tagTexts(entry["after"]) == ["地點|京都"])
+        #expect(number(entry["after"], "rating") == 5)
+
+        let run = try #require(report.run)
+        #expect(try folder.library(as: iPhone).loggedChanges() == [run])
+        #expect(
+            run.moves == [
+                LoggedMove(
+                    from: "匯入/IMG_0001.HEIC", to: "旅行/海邊.HEIC", size: 1200,
+                    modified: utc("2026-08-14T15:30:05.000Z"),
+                    record: Record(
+                        filename: "IMG_0001.HEIC", size: 1200, values: RecordValues(tags: ["地點|京都"]),
+                        changed: at("08:00"))),
+                LoggedMove(
+                    from: "匯入/IMG_0001.MOV", to: "旅行/海邊.MOV", size: 900, modified: utc("2026-08-14T15:30:07.000Z")),
+            ])
+    }
+
+    /// A run that only moves `IMG_0001.jpg`, and only gives `封面.png` a title.
+    func moveOneAndNameOne() async throws -> LoggedChange {
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+        try folder.photo("封面.png", bytes: 700)
+        try folder.writeTagFile([written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 4])])
+        let report = try await folder.organize([
+            ["path": "IMG_0001.jpg", "folder": "旅行"], ["path": "封面.png", "title": "封面"],
+        ])
+        return try #require(report.run)
+    }
+
+    @Test func RECORDS_38_1_statesAChangeOnlyWhereARecordChanges() async throws {
+        let run = try await moveOneAndNameOne()
+
+        let line = try #require(try folder.logLines(macBook).last)
+        #expect(moves(line).map { $0["filename"] as? String } == ["IMG_0001.jpg"])
+        #expect(entries(line).map { $0["filename"] as? String } == ["封面.png"])
+        #expect(run.moves.count == 1 && run.records.count == 1)
+    }
+
+    @Test func RECORDS_38_1_logsTheMovesOfAnUndo() async throws {
+        let run = try await moveOneAndNameOne()
+
+        try folder.undo(run.id)
+
+        let lines = try folder.logLines(macBook)
+        #expect(lines.count == 2)
+        let line = try #require(lines.last)
+        #expect(line["undoes"] as? String == run.id)
+        let moves = moves(line)
+        #expect(moves.count == 1)
+        #expect(moves.first?["folder"] as? String == "旅行")
+        #expect(moves.first?["filename"] as? String == "IMG_0001.jpg")
+        #expect(moves.first?["toFolder"] as? String == "")
+        #expect(moves.first?["toFilename"] as? String == "IMG_0001.jpg")
+    }
+
+    @Test func RECORDS_38_1_writesTheLineBeforeAnythingElse() async throws {
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200)
+        try folder.photo("封面.png", bytes: 700)
+        let before = folder.state
+        let runSteps = StepLog(folder)
+        let report = try await folder.organize(
+            [["path": "封面.png", "rating": 3], ["path": "匯入/IMG_0001.jpg", "folder": "旅行/京都", "rating": 5]],
+            onStep: { runSteps.add($0) })
+        let run = try #require(report.run)
+        let done = folder.state
+        let undoSteps = StepLog(folder)
+        try folder.undo(run.id, onStep: { undoSteps.add($0) })
+
+        for (steps, start, lines) in [(runSteps, before, 1), (undoSteps, done, 2)] {
+            try #require(steps.moments.count > 1)
+            #expect(steps.steps.first == .log)
+            #expect(steps.moments[0].state == start)
+            #expect(!steps.steps.dropFirst().contains(.log))
+            for moment in steps.moments.dropFirst() {
+                let logged = try moment.copy.logLines(macBook)
+                #expect(logged.count == lines)
+                #expect(moves(logged.last).count == 1 && entries(logged.last).count == 2)
+            }
+        }
+    }
+
     // MARK: - A record goes where its photo went
 
     let shot = utc("2026-08-14T15:30:05.000Z")
@@ -87,7 +223,7 @@ import Testing
     }
 
     @Test(arguments: [5, nil])
-    func RECORDS_23_4_repairsARunThatWasCutOffBeforeTheRecord(rating: Int?) throws {
+    func RECORDS_23_5_repairsARunThatWasCutOffBeforeTheRecord(rating: Int?) throws {
         try cutOff(rating: rating)
         let logs = folder.files(under: "_photocase/logs")
 
@@ -103,7 +239,7 @@ import Testing
     }
 
     @Test(arguments: [false, true])
-    func RECORDS_23_4_keepsTheRecordWithAPhotoThatTheDriveBringsLater(movedAgain: Bool) throws {
+    func RECORDS_23_5_keepsTheRecordWithAPhotoThatTheDriveBringsLater(movedAgain: Bool) throws {
         let photo: PhotoPath = movedAgain ? "京都/夕陽.jpg" : "旅行/海邊.jpg"
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
         try folder.writeTagFile(in: photo.folder, [newRecord(as: photo.filename)])
@@ -121,7 +257,7 @@ import Testing
         try expectRecord(of: photo, values, changed: at("10:00"))
     }
 
-    @Test func RECORDS_23_4_restoresARecordThatTheDriveDropped() throws {
+    @Test func RECORDS_23_5_restoresARecordThatTheDriveDropped() throws {
         try folder.photo("旅行/海邊.jpg", bytes: 1200, modified: shot)
         try folder.photo("旅行/b.jpg", bytes: 800)
         let other = written("b.jpg", size: 800, changed: at("09:00"), ["title": "夜景"])
@@ -137,7 +273,7 @@ import Testing
                 == Record(filename: "b.jpg", size: 800, values: RecordValues(title: "夜景"), changed: at("09:00")))
     }
 
-    @Test func RECORDS_23_4_takesAwayAnOldRecordThatTheDriveBringsBack() throws {
+    @Test func RECORDS_23_5_takesAwayAnOldRecordThatTheDriveBringsBack() throws {
         try folder.photo("旅行/海邊.jpg", bytes: 1200, modified: shot)
         try folder.photo("匯入/IMG_0002.jpg", bytes: 1200, modified: utc("2026-08-15T08:00:00.000Z"))
         try folder.writeTagFile(in: "旅行", [newRecord])
@@ -154,7 +290,7 @@ import Testing
     }
 
     @Test(arguments: [false, true])
-    func RECORDS_23_4_takesAChangeThatAnotherDeviceMadeUnderTheOldName(movedAgain: Bool) throws {
+    func RECORDS_23_5_takesAChangeThatAnotherDeviceMadeUnderTheOldName(movedAgain: Bool) throws {
         let photo: PhotoPath = movedAgain ? "京都/夕陽.jpg" : "旅行/海邊.jpg"
         try folder.photo(photo.path, bytes: 1200, modified: shot)
         try logRun()
@@ -183,7 +319,7 @@ import Testing
         #expect(folder.writtenRecords(in: "旅行").count == (movedAgain ? 0 : 1))
     }
 
-    @Test func RECORDS_23_4_takesAChangeUnderTheOldNameFromTheLogAlone() throws {
+    @Test func RECORDS_23_5_takesAChangeUnderTheOldNameFromTheLogAlone() throws {
         try folder.photo("旅行/海邊.jpg", bytes: 1200, modified: shot)
         try folder.writeTagFile(in: "旅行", [newRecord])
         try logRun()
@@ -205,7 +341,7 @@ import Testing
             of: "旅行/海邊.jpg", RecordValues(tags: ["地點|京都"], title: "清水寺"), changed: at("10:30"))
     }
 
-    @Test func RECORDS_23_4_restoresTheRecordOfAPhotoWhoseRunWasUndone() throws {
+    @Test func RECORDS_23_5_restoresTheRecordOfAPhotoWhoseRunWasUndone() throws {
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
         try logRun()
         try folder.writeLog(
@@ -227,10 +363,11 @@ import Testing
 
         try expectRecord(of: "匯入/IMG_0001.jpg", RecordValues(tags: ["地點|京都"]), changed: at("11:00"))
         #expect(folder.writtenRecords(in: "旅行").isEmpty)
+        #expect(folder.originalFilename("匯入/IMG_0001.jpg") == nil)
     }
 
     @Test(arguments: [5, nil])
-    func RECORDS_23_4_comesBeforeAChange(rating: Int?) throws {
+    func RECORDS_23_5_comesBeforeAChange(rating: Int?) throws {
         try cutOff(rating: rating)
 
         try folder.library(as: iPhone).set("旅行/海邊.jpg", at: at("11:00")) { $0.title = "清水寺" }
@@ -249,7 +386,7 @@ import Testing
     }
 
     @Test(arguments: [5, nil])
-    func RECORDS_23_4_comesBeforeATagIsRenamed(rating: Int?) throws {
+    func RECORDS_23_5_comesBeforeATagIsRenamed(rating: Int?) throws {
         try folder.setTags(["地點|京都"])
         try cutOff(rating: rating)
         var library = try folder.library(as: iPhone)

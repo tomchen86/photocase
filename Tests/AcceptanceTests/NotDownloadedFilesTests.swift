@@ -54,14 +54,14 @@ import Testing
     // MARK: - Reading
 
     @Test(arguments: [settingsFile, tagListFile])
-    func LIBRARY_31_1_reportsAFileThatOpeningAFolderNeeds(file: String) throws {
+    func LIBRARY_31_2_reportsAFileThatOpeningAFolderNeeds(file: String) throws {
         try withoutFetching(file) {
             expectNotDownloaded(file) { _ = try folder.library(in: drive) }
         }
         #expect(try folder.library(in: drive).rules.restrictedTags == ["私人"])
     }
 
-    @Test func LIBRARY_31_1_reportsATagFileAndALogThatAreRead() throws {
+    @Test func LIBRARY_31_2_reportsATagFileAndALogThatAreRead() throws {
         let library = try folder.library(in: drive)
         try withoutFetching(Self.tagFile) {
             expectNotDownloaded(Self.tagFile) { _ = try library.record(of: "旅行/IMG_0001.jpg") }
@@ -73,7 +73,7 @@ import Testing
         #expect(try library.loggedChanges().count == 3)
     }
 
-    @Test func LIBRARY_31_1_reportsAFileThatIsDownloadedAsOneThatCannotBeRead() throws {
+    @Test func LIBRARY_31_2_reportsAFileThatIsDownloadedAsOneThatCannotBeRead() throws {
         let library = try folder.library(in: drive)
         try folder.withPermissions(0o000, on: Self.tagFile) {
             #expect(throws: LibraryError.unreadable(file: Self.tagFile)) {
@@ -82,7 +82,7 @@ import Testing
         }
     }
 
-    @Test func LIBRARY_31_1_readsEveryFileThatTheDriveFetches() throws {
+    @Test func LIBRARY_31_2_readsEveryFileThatTheDriveFetches() throws {
         drive.setNotDownloaded([settingsFile, tagListFile, Self.template, Self.tagFile, Self.phoneLog])
 
         var library = try folder.library(in: drive)
@@ -97,7 +97,7 @@ import Testing
 
     // MARK: - Nothing is written
 
-    @Test func LIBRARY_31_1_neitherReadsNorReplacesATemplate() throws {
+    @Test func LIBRARY_31_2_neitherReadsNorReplacesATemplate() throws {
         let library = try folder.library(in: drive)
         let files = folder.allFiles
         try withoutFetching(Self.template) {
@@ -108,7 +108,7 @@ import Testing
     }
 
     @Test(arguments: [NotDownloadedFilesTests.tagFile, NotDownloadedFilesTests.phoneLog])
-    func LIBRARY_31_1_savesNoRenamedTag(file: String) throws {
+    func LIBRARY_31_2_savesNoRenamedTag(file: String) throws {
         var library = try folder.library(in: drive)
         let files = folder.allFiles
         try withoutFetching(file) {
@@ -120,7 +120,7 @@ import Testing
         #expect(library.tagList.tags == ["人物|家人"])
     }
 
-    @Test func LIBRARY_31_1_changesNoRecordWithoutOneOfTheLogs() throws {
+    @Test func LIBRARY_31_2_changesNoRecordWithoutOneOfTheLogs() throws {
         let library = try folder.library(as: macBook, in: drive)
         let files = folder.allFiles
         try withoutFetching(Self.phoneLog) {
@@ -132,7 +132,7 @@ import Testing
     }
 
     @Test(arguments: [NotDownloadedFilesTests.tagFile, NotDownloadedFilesTests.phoneLog])
-    func LIBRARY_31_1_bringsNothingUpToDate(file: String) throws {
+    func LIBRARY_31_2_bringsNothingUpToDate(file: String) throws {
         drive.keep(#"{"categories": [{"name": "人物", "tags": ["朋友"]}]}"#, asVersion: "v1", of: tagListFile)
         var library = try folder.library(in: drive)
         let files = folder.allFiles
@@ -146,7 +146,7 @@ import Testing
     /// The settings and the tag list, once the library is open: a log holds a rating that the tag file lacks, and the
     /// drive keeps another version of the tag list, so there is something to write before either is needed.
     @Test(arguments: [settingsFile, tagListFile])
-    func LIBRARY_31_1_bringsNothingUpToDateWithoutTheSettingsOrTheTagList(file: String) throws {
+    func LIBRARY_31_2_bringsNothingUpToDateWithoutTheSettingsOrTheTagList(file: String) throws {
         drive.keep(#"{"categories": [{"name": "人物", "tags": ["朋友"]}]}"#, asVersion: "v1", of: tagListFile)
         try folder.writeLog(
             iPhone,
@@ -168,9 +168,42 @@ import Testing
         #expect(drive.versions(of: tagListFile) == ["v1"])
     }
 
+    /// A listing, a dry run, a run, and the undo of one need every file of the library, whichever photo they are about.
+    @Test(arguments: [settingsFile, tagListFile, NotDownloadedFilesTests.tagFile, NotDownloadedFilesTests.phoneLog])
+    func LIBRARY_31_2_organizesNothing(file: String) async throws {
+        let cache = try TestFolder()
+        let first = try await folder.organize([["path": "京都/IMG_0002.jpg", "folder": "大阪"]], in: drive)
+        let run = try #require(first.run)
+        var library = try folder.library(in: drive)
+        let next = plan([["path": "大阪/IMG_0002.jpg", "folder": "奈良"]])
+        let state = folder.state
+
+        for action in ["list", "dry run", "run", "undo"] {
+            let error = await #expect(throws: LibraryError.self, "\(action)") {
+                drive.setNotDownloaded([file])
+                try folder.setRights(0o000, of: file)
+                defer {
+                    drive.setNotDownloaded([])
+                    try? folder.setRights(0o644, of: file)
+                }
+                switch action {
+                case "list": _ = try await library.list(.unfiled, previews: false, places: nil, cache: cache.url)
+                case "dry run": _ = try await library.dryRun(of: next)
+                case "run": _ = try await library.organize(by: next, at: at("10:30"))
+                default: _ = try library.undo(run.id, at: at("11:00"), onStep: nil)
+                }
+            }
+            guard case .notDownloaded(file, _?) = error else {
+                Issue.record("\(action) reported \(String(describing: error))")
+                continue
+            }
+        }
+        #expect(folder.state == state)
+    }
+
     // MARK: - A template holds nothing up
 
-    @Test func LIBRARY_31_1_bringsTheRestUpToDateWithoutATemplate() throws {
+    @Test func LIBRARY_31_2_bringsTheRestUpToDateWithoutATemplate() throws {
         drive.keep(#"{"tagList": {"tags": ["精選"]}, "rules": {}}"#, asVersion: "v1", of: Self.template)
         try folder.writeLog(
             macBook,

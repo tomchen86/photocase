@@ -18,11 +18,40 @@ import Testing
         try withFolder {
             var library = KeptLibrary(access: Data("a".utf8), name: "照片")
             library.order = PhotoOrder(.rating, ascending: true)
-            let kept = Kept(
+            var kept = Kept(
                 libraries: [library], size: 4, isSquare: false, withSubfolders: false, hidesRestricted: true,
-                folded: ["pins"])
+                folded: ["pins"], hidesFilterBar: true)
+            kept.unsaved = 2
             try kept.write(in: folder)
             #expect(Kept.read(in: folder) == kept)
+        }
+    }
+
+    /// A version without the row of capsules wrote no such preference. That is no damage.
+    @Test func readsWhatAnEarlierVersionWrote() throws {
+        try withFolder {
+            let kept = Kept(libraries: [KeptLibrary(access: Data("a".utf8), name: "照片")], size: 4)
+            try kept.write(in: folder)
+            let file = folder.appendingPathComponent("app.json")
+            #expect(try !String(contentsOf: file, encoding: .utf8).contains("hidesFilterBar"))
+            #expect(Kept.read(in: folder) == kept)
+            #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("app-unreadable.json").path))
+        }
+    }
+
+    /// An earlier version did not write where a folder was found last.
+    @Test func readsAListWithoutPaths() throws {
+        try withFolder {
+            let library =
+                #"{"id": "\#(UUID())", "access": "YQ==", "name": "照片", "above": "", "isMissing": false, "#
+                + #""sortedBy": "rating", "isAscending": true}"#
+            let list =
+                #"{"libraries": [\#(library)], "size": 4, "isSquare": false, "withSubfolders": true, "#
+                + #""hidesRestricted": false, "folded": []}"#
+            try Data(list.utf8).write(to: folder.appendingPathComponent("app.json"))
+            let kept = Kept.read(in: folder)
+            #expect(kept.libraries.map(\.name) == ["照片"] && kept.libraries.first?.access == Data("a".utf8))
+            #expect(kept.size == 4 && !kept.hidesRestricted && kept.paths.isEmpty)
         }
     }
 

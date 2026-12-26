@@ -147,7 +147,7 @@ import Testing
 
     // MARK: - Records
 
-    @Test func PHOTOLIST_6_2_givesAnItemWhatItsRecordHolds() async throws {
+    @Test func PHOTOLIST_6_4_givesAnItemWhatItsRecordHolds() async throws {
         let values = RecordValues(
             tags: ["地點|京都"], title: "清水寺", description: "清晨", rating: 4, source: "https://example.com/1")
         try folder.image("旅行/IMG_0001.jpg")
@@ -160,7 +160,7 @@ import Testing
         #expect(list["旅行/IMG_0002.jpg"]?.record == ItemRecord.none)
     }
 
-    @Test func PHOTOLIST_6_2_takesTheRecordOfTheMainFileAlone() async throws {
+    @Test func PHOTOLIST_6_4_takesTheRecordOfTheMainFileAlone() async throws {
         try folder.fixture("plain.jpg", to: "a.CR2")
         try folder.image("a.jpg")
         try folder.library().set("a.CR2", at: at("09:00")) {
@@ -173,7 +173,7 @@ import Testing
         #expect(list["a.jpg"]?.record == ItemRecord.none)
     }
 
-    @Test func PHOTOLIST_6_2_hasATagThatIsGivenDuringTheRefresh() async throws {
+    @Test func PHOTOLIST_6_4_hasATagThatIsGivenDuringTheRefresh() async throws {
         let photos: [PhotoPath] = ["a.png", "旅行/b.png"]
         try folder.image("a.png")
         try folder.image("旅行/b.png", .blue)
@@ -192,7 +192,7 @@ import Testing
         }
     }
 
-    @Test func PHOTOLIST_6_2_saysThatTheRecordIsNotKnown() async throws {
+    @Test func PHOTOLIST_6_4_saysThatTheRecordIsNotKnown() async throws {
         try folder.image("旅行/IMG_0001.jpg")
         try folder.image("封面.jpg")
         try folder.write(#"{"records": ["#, to: "旅行/_photocase.json")
