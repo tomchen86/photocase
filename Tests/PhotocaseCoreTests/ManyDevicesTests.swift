@@ -13,11 +13,15 @@ import Testing
         return (given?.first ?? 1)...(given?.last ?? 300)
     }()
 
-    /// With `takesPlaces`, a photo often leaves its place to another one, and at times a copy of it stays.
-    @Test(arguments: [false, true]) func devicesAgreeAndNoPhotoLosesWhatItWasGiven(takesPlaces: Bool) throws {
+    enum Walk { case plain, takesPlaces, comesLate, answers }
+
+    /// With `takesPlaces`, a photo often leaves its place to another one, and at times a copy of it stays. With `answers`,
+    /// people often copy photos, and say of those that look like others that they are not restricted.
+    @Test(arguments: [Walk.plain, .takesPlaces, .answers])
+    func devicesAgreeAndNoPhotoLosesWhatItWasGiven(walk: Walk) throws {
         for seed in Self.seeds {
-            var library = LibraryOfDevices(seed: seed)
-            let problems = try library.problems(takesPlaces: takesPlaces)
+            var library = LibraryOfDevices(seed: seed, walk)
+            let problems = try library.problems()
             #expect(problems.isEmpty, "seed \(seed): \(problems.joined(separator: "; "))")
         }
     }
@@ -26,11 +30,12 @@ import Testing
     /// that of another device, exiftool edits photos, and only a tag file says that a photo is private. With `comesLate`, a
     /// drive also takes photos away before it brings them to where another device moved them, and their records before or
     /// after them.
-    @Test(arguments: [false, true]) func noPrivatePhotoShowsOnceAListHadIt(comesLate: Bool) throws {
+    @Test(arguments: [Walk.plain, .comesLate, .answers])
+    func noPrivatePhotoShowsOnceAListHadItNorACopyOfOne(walk: Walk) throws {
         let thumbnails = try KnownFilesTests().noThumbnails()
         for seed in Self.seeds {
-            var library = LibraryOfDevices(seed: seed, thumbnails: thumbnails)
-            let problems = try library.problemsOfLists(comesLate: comesLate)
+            var library = LibraryOfDevices(seed: seed, walk, thumbnails: thumbnails)
+            let problems = try library.problemsOfLists()
             #expect(problems.isEmpty, "seed \(seed): \(problems.joined(separator: "; "))")
         }
     }
@@ -82,8 +87,8 @@ private struct Truth {
     var tags: Set<TagPath> = []
     var isPrivate = false
     /// The time of the last change that a device made to it, and the rating that this gave it, or nil where two devices
-    /// did so at one time.
-    var last: (changed: Date, rating: Int?)?
+    /// did so at one time, and whether it says that the photo is not restricted, as nobody has said again since.
+    var last: (changed: Date, rating: Int?, isNotRestricted: Bool)?
     /// How many lines of each device's log somebody has to have to know all that was written about it.
     var lines: [Int: Int] = [:]
     /// Every place where it has been, and every size and time that it has had.
@@ -110,6 +115,16 @@ private struct Truth {
     var wasAnother = false
     /// The photos with which a refresh found it in one item, itself or what exiftool left of one of the two.
     var beside: Set<Int> = []
+}
+
+/// What the logs and the records of a device state of a photo, and whether all of the newest of that say that it is private,
+/// or that a person has said that it is not restricted.
+private struct KnownPhoto {
+    var time: Date
+    var isPrivate = true
+    var isAnswered = true
+    var hasCopies = false
+    var stamps: [FileStamp] = []
 }
 
 /// The photo list of a device, and what has to stay hidden in the next one.
@@ -167,6 +182,7 @@ private struct LibraryOfDevices {
     static func mark(_ number: Int) -> TagPath { TagPath("\(marks)|\(number)") }
     static let marks = "記號"
 
+    let walk: ManyDevicesTests.Walk
     var lot: Lot
     let drive: Drive
     /// Not every library has all that makes photos hard to tell from each other.
@@ -180,6 +196,9 @@ private struct LibraryOfDevices {
     var lines: [[LoggedChange]]
     var devices: [Device]
     var truth: [Truth] = []
+    /// The photos of which a person has said that they are not restricted, at each place where they have been since, and
+    /// each file that the core took for one when it knew of no other photo like it of which nobody has said so.
+    var answered: [Photo] = []
     /// The folders of whose tag file there were two versions. One of them can have been the only one to have the record of
     /// a photo, or to say how another program changed it.
     var foldersWithTwoVersions: Set<String> = []
@@ -195,8 +214,8 @@ private struct LibraryOfDevices {
     /// The tags of photos that updates lost, or gave to another one (RECORDS-46.1, RECORDS-48.1).
     var losses: [String] = []
 
-    init(seed: Int, thumbnails: Thumbnails? = nil) {
-        self.thumbnails = thumbnails
+    init(seed: Int, _ walk: ManyDevicesTests.Walk, thumbnails: Thumbnails? = nil) {
+        (self.walk, self.thumbnails) = (walk, thumbnails)
         var lot = Lot(state: UInt64(seed))
         drive = Drive.allCases.randomElement(using: &lot)!
         (hasAlikePhotos, hasOtherPrograms, hasDeletedPhotos) = (lot.isDrawn(50), lot.isDrawn(50), lot.isDrawn(30))
@@ -212,11 +231,11 @@ private struct LibraryOfDevices {
     }
 
     /// What is wrong once something has happened many times and every device then has every file.
-    mutating func problems(takesPlaces: Bool = false) throws -> [String] {
+    mutating func problems() throws -> [String] {
         for _ in 0..<4 { add(on: 0) }
         for _ in 0..<Int.random(in: 5...40, using: &lot) {
             try step()
-            if takesPlaces, lot.isDrawn(25) { takePlace(on: devices.indices.randomElement(using: &lot)!) }
+            if walk == .takesPlaces, lot.isDrawn(25) { takePlace(on: devices.indices.randomElement(using: &lot)!) }
             guard hasDamagedFiles, lot.isDrawn(25) else { continue }
             let (device, folder) = (
                 devices.indices.randomElement(using: &lot)!, Self.folders.randomElement(using: &lot)!
@@ -246,7 +265,10 @@ private struct LibraryOfDevices {
             if truth.isPrivate, !tags.contains(Self.restricted) { problems.append("\(number) lost its restricted tag") }
             if let last = truth.last,
                 record?.record.changed != last.changed
-                    || last.rating.map({ $0 != record?.record.values.rating }) == true
+                    || last.rating.map({
+                        $0 != record?.record.values.rating
+                            || last.isNotRestricted != record?.record.values.isNotRestricted
+                    }) == true
             {
                 problems.append("\(number) does not have its last change")
             }
@@ -294,6 +316,10 @@ private struct LibraryOfDevices {
     private mutating func step() throws {
         now += 1
         let device = devices.indices.randomElement(using: &lot)!
+        if walk == .answers, lot.isDrawn(30) {
+            if lot.isDrawn(50) { try answer(on: device) } else { copy(on: device) }
+            return
+        }
         switch Int.random(in: 0..<100, using: &lot) {
         case 0..<15: try update(on: device)
         case 15..<30: try edit(on: device)
@@ -388,6 +414,9 @@ private struct LibraryOfDevices {
     }
 
     private mutating func moveFile(_ number: Int, to place: PhotoPath, on device: Int) {
+        if let photo = devices[device].photos[number], answered.contains(where: { $0.place == photo.place }) {
+            answered.append(Photo(place: place, stamp: photo.stamp))
+        }
         photos[number]?.place = place
         devices[device].photos[number]?.place = place
         truth[number].places.insert(place)
@@ -561,15 +590,11 @@ private struct LibraryOfDevices {
         }
     }
 
-    /// Whether a photo that has the record `own` can have lost its tag, by one of two limits of the core.
+    /// Whether a photo that has the record `own` can have lost its tag, by a limit of the core: two devices can give a photo
+    /// its first record under two names. Once another program changes the photo, nothing says that these are one (step 6),
+    /// nor that the photo has a tag which no line under the name of the record states.
     private func canLoseTag(_ number: Int, _ own: StoredRecord?) -> Bool {
-        // Where a volume cuts times, a record of another program that states none can get the file first (step 5).
-        if devices.contains(where: \.cutsTimes), own?.record.changed == nil { return true }
-        // Two devices can give a photo its first record under two names. Once another program changes the photo, nothing says
-        // that these are one (step 6), nor that the photo has a tag that was given only under the other name.
-        let given = lines.joined().flatMap(\.records).filter {
-            $0.after.tags.contains(Self.mark(number)) && !$0.before.tags.contains(Self.mark(number))
-        }
+        let given = lines.joined().flatMap(\.records).filter { $0.after.tags.contains(Self.mark(number)) }
         return truth[number].isChanged && !given.isEmpty
             && !given.contains { $0.stated.photo == own?.stated.photo }
     }
@@ -642,9 +667,60 @@ private struct LibraryOfDevices {
         records.folders.withhold(changes)
         self.records.tags = records.folders.folders.mapValues(\.tags)
         self.records.reported = reported
+        self.records.looks = records.looks
         self.records.moves = lines(on: device).inOrderOfChanges.flatMap { lines(on: device)[$0].moves }
         hasWithheld = isWithheld
+        if walk == .answers { noteAnswers(on: device) }
         return isWithheld ? [] : changes.at.values.inOrder(of: \.place.path)
+    }
+
+    /// The files that have the answer about a photo by an update, where the device knows of no other photo like them of which
+    /// nobody has given it.
+    private mutating func noteAnswers(on device: Int) {
+        let photos = knownPhotos(on: device)
+        for file in listed(on: device) {
+            guard let stored = records[file.place], stored.record.values.isNotRestricted,
+                !photos.contains(where: { name, photo in
+                    name != stored.stated.photo && !photo.isAnswered
+                        && photo.stamps.contains { $0.isSame(as: file.stamp) }
+                })
+            else { continue }
+            answered.append(file)
+        }
+    }
+
+    /// What the logs and the last update state of each photo, by their identifiers. What states no identifier is about the
+    /// photo at its place.
+    private func knownPhotos(on device: Int) -> [String: KnownPhoto] {
+        var photos: [String: KnownPhoto] = [:]
+        func add(_ said: Statement, _ values: RecordValues, _ changed: Date?) {
+            let (name, time) = (said.identifier.photo ?? said.place.path, changed ?? .distantPast)
+            var photo = photos[name] ?? KnownPhoto(time: time)
+            if time > photo.time { (photo.time, photo.isPrivate, photo.isAnswered) = (time, true, true) }
+            if time == photo.time {
+                if !values.tags.contains(Self.restricted) { photo.isPrivate = false }
+                if !values.isNotRestricted { photo.isAnswered = false }
+            }
+            if said.identifier.copies != nil { photo.hasCopies = true }
+            photo.stamps += said.stamps
+            photos[name] = photo
+        }
+        for entry in lines(on: device).flatMap(\.records) {
+            let modified = entry.modified?.wholeSecond
+            let said = Statement(place: entry.photo, size: entry.size, modified: modified, identifier: entry.stated)
+            add(said, entry.after, entry.changed)
+        }
+        let listed = listed(on: device)
+        for (folder, file) in records.tags {
+            for (name, stored) in file.records {
+                let place = PhotoPath(folder: folder, filename: name)
+                let stamp = listed.first { $0.place == place }?.stamp ?? stored.stamp
+                let said = Statement(
+                    place: place, size: stamp?.size, modified: stamp?.modified, identifier: stored.stated)
+                add(said, stored.record.values, stored.record.changed)
+            }
+        }
+        return photos
     }
 
     private func text(of changes: [RecordChange]) -> String {
@@ -653,7 +729,21 @@ private struct LibraryOfDevices {
 
     private mutating func edit(on device: Int) throws {
         guard let (number, photo) = photo(on: device) else { return }
-        let change = drawnChange(on: device)
+        try edit(number, photo, on: device, drawnChange(on: device))
+    }
+
+    /// A person says of a photo that looks like others, and was given no restricted tag, that it is not restricted.
+    private mutating func answer(on device: Int) throws {
+        guard let (number, photo) = photo(on: device), isAlikeAnother(number), !truth[number].isPrivate,
+            record(at: photo.place, on: device)?.record.values.tags.contains(Self.restricted) != true
+        else { return }
+        answered.append(photo)
+        try edit(number, photo, on: device, (time(on: device), { _, values in values.isNotRestricted = true }))
+    }
+
+    private mutating func edit(
+        _ number: Int, _ photo: Photo, on device: Int, _ change: (time: Date, edit: (Int, inout RecordValues) -> Void)
+    ) throws {
         noteAbsentPhotos(on: device)
         var records = records(on: device)
         let (changes, entries) = try records.edit([photo.place], at: change.time) { change.edit(number, &$1) }
@@ -665,9 +755,13 @@ private struct LibraryOfDevices {
         try write(changes, on: device)
     }
 
+    private func time(on device: Int) -> Date {
+        Date(timeIntervalSince1970: 1_800_000_000 + Double(now) * 60 + devices[device].clock)
+    }
+
     /// Tags and a rating for one photo.
     private mutating func drawnChange(on device: Int) -> (time: Date, edit: (Int, inout RecordValues) -> Void) {
-        let time = Date(timeIntervalSince1970: 1_800_000_000 + Double(now) * 60 + devices[device].clock)
+        let time = time(on: device)
         let (tag, rating) = (Self.tags[0...1].randomElement(using: &lot)!, now % 6)
         let kind = Int.random(in: 0..<4, using: &lot)
         return (
@@ -697,7 +791,7 @@ private struct LibraryOfDevices {
         if truth[number].last?.changed == entry.changed {
             truth[number].last?.rating = nil
         } else if truth[number].last.map({ entry.changed > $0.changed }) ?? true {
-            truth[number].last = (entry.changed, entry.after.rating)
+            truth[number].last = (entry.changed, entry.after.rating, entry.after.isNotRestricted)
         }
     }
 
@@ -835,13 +929,13 @@ private struct LibraryOfDevices {
 
     /// The private photos that a device shows, although its last photo list did not, and those of which it does not know the
     /// record for no reason.
-    mutating func problemsOfLists(comesLate: Bool = false) throws -> [String] {
+    mutating func problemsOfLists() throws -> [String] {
         var problems: [String] = []
         for _ in 0..<4 { add(on: 0) }
         for _ in 0..<Int.random(in: 10...50, using: &lot) {
             try step()
             problems += try stepOfLists()
-            if comesLate, lot.isDrawn(15) { problems += try moveElsewhere() }
+            if walk == .comesLate, lot.isDrawn(15) { problems += try moveElsewhere() }
         }
         return try problems + settle() + losses
     }
@@ -967,6 +1061,7 @@ private struct LibraryOfDevices {
         if own == nil, self.list(on: device, after: last?.list, and: last?.list) != list {
             problems.append("\(self.now): \(device) knows a record twice")
         }
+        problems += copiesThatShow(in: list, on: device)
         let here = devices[device]
         let listed = here.photos.filter { !here.unlisted.contains($0.value.place.folder) }
         for (number, photo) in listed {
@@ -1065,12 +1160,46 @@ private struct LibraryOfDevices {
         // Nothing has changed since, unless this update still has something to write, or reports another record: a file that
         // got a first record from another place counts from now on.
         let reported = records.reported
-        if try update(on: device).isEmpty, !hasWithheld, records.reported == reported,
-            self.list(on: device, after: list) != list
-        {
-            problems.append("\(self.now): another list on \(device)")
+        if try update(on: device).isEmpty, !hasWithheld, records.reported == reported {
+            let again = self.list(on: device, after: list)
+            // Once the update has given a file an identifier of its own, a record with another one can be about this file
+            // too. Until the next update the file looks like the photo of that record.
+            var same = list
+            same.looks = list.looks.map { looks in looks.filter { again?.looks?.contains($0) == true } }
+                .flatMap { $0.isEmpty ? nil : $0 }
+            if again != same { problems.append("\(self.now): another list on \(device)") }
         }
         return problems
+    }
+
+    /// The files that show although they look like another photo which is private by the newest that a tag file or a line of
+    /// the logs states, and although no person has said of the main file of their item that it is not restricted
+    /// (PHOTOLIST-39.1, RECORDS-49.1). What a person has said stays at the place, also where another file is there by now,
+    /// and with a file of this filename.
+    private func copiesThatShow(in list: StoredPhotoList, on device: Int) -> [String] {
+        let (listed, photos) = (listed(on: device).filter(\.place.isNamedAsPhoto), knownPhotos(on: device))
+        let shown = PhotoList(list).items.filter(PhotoFilter(hiddenTags: [Self.restricted]).matches)
+        return listed.compactMap { file in
+            guard
+                let item = shown.first(where: {
+                    $0.photo.folder == file.place.folder && $0.files.contains(file.place.filename)
+                })
+            else { return nil }
+            let own = records[file.place]?.stated.photo ?? file.place.path
+            // Without copies, an identifier that has no file is another name of the only photo that it fits (step 6).
+            let isOnlyOne = listed.filter { $0.stamp.isSame(as: file.stamp) }.count == 1
+            let other = photos.first { name, photo in
+                name != own && photo.isPrivate && (photo.hasCopies || !isOnlyOne)
+                    && photo.stamps.contains { $0.isSame(as: file.stamp) }
+            }
+            let isAnswered = answered.contains { photo in
+                photo.place == item.photo
+                    || photo.place.filename == item.photo.filename
+                        && listed.contains { $0.place == item.photo && $0.stamp.isSame(as: photo.stamp) }
+            }
+            guard let other, !(item.record.values.isNotRestricted && isAnswered) else { return nil }
+            return "\(now): \(file.place.path) shows on \(device), and is like \(other.key)"
+        }
     }
 
     /// What was beside a private main file, and shows although this one is gone with its record (PHOTOLIST-37.3).
