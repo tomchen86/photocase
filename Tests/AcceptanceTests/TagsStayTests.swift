@@ -164,6 +164,26 @@ import Testing
             RecordValues(tags: [restricted], rating: driveKeepsTheTag ? 1 : 4), at: photo, at("09:05:00.001"))
     }
 
+    /// The change that gave the tag is about the photo's other name, which nothing connects with it once the photo is another.
+    @Test func RECORDS_39_2_keepsATagThatThePhotoGotUnderAnotherName() throws {
+        let place: PhotoPath = "旅行/IMG_0001.jpg"
+        let phone = try folder.copyOfLibrary()
+        try folder.move(photo.path, to: place.path)
+        try folder.library().set(place, at: at("09:00")) { $0.rating = 4 }
+        try phone.library(as: iPhone).set(photo, at: at("09:05")) { $0.tags = [restricted] }
+
+        try phone.take(macBook, from: folder, tagFilesIn: [])
+        try phone.move(photo.path, to: place.path)
+        try phone.bringUpToDate(as: iPhone)
+        try phone.library(as: iPhone).set(place, at: at("09:10")) { $0.title = "清水寺" }
+        #expect(try phone.library().values(of: place)?.tags == [restricted])
+        try folder.photo(place.path, bytes: 1300, modified: utc("2026-08-14T16:30:05.000Z"))
+        try folder.library().set(place, at: at("09:30")) { $0.tags = ["地點|京都"] }
+        try folder.take(iPhone, from: phone, tagFilesIn: [])
+
+        try expect(RecordValues(tags: ["地點|京都", restricted], rating: 4), at: place, at("09:30"))
+    }
+
     @Test func RECORDS_39_2_takesANewerRecordThatWasWrittenByHandAsItIs() throws {
         try folder.library().set(photo, at: at("09:00")) { $0.tags = ["地點|京都"] }
         try folder.writeTagFile(

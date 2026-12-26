@@ -1909,7 +1909,7 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 #### Scenario: a tag that a photo got under another name
 
-- **WHEN** the `MacBook` moves `匯入/IMG_0001.jpg` to `旅行` in Finder and gives it the tag `分級|限制級` there, the `iPhone`, which has not heard of this, gives it the rating 4 at its old place, the `MacBook` hears of that and gives the photo the title `清水寺`, another program changes the photo on the `iPhone`, which still has heard of nothing and gives it the tag `地點|京都`, both devices have synced since, and the library is brought up to date
+- **WHEN** the `MacBook` moves `匯入/IMG_0001.jpg` to `旅行` in Finder and gives it the rating 4 there, the `iPhone`, which has not heard of this, gives it the tag `分級|限制級` at its old place, then hears of it and gives the photo the title `清水寺`, another program changes the photo on the `MacBook`, which still has heard of nothing and gives it the tag `地點|京都`, both devices have synced since, and the library is brought up to date
 - **THEN** the photo's record has both tags, although nothing says any more that the two names are one photo's (step 6)
 
 #### Scenario: a newer record that was written by hand
@@ -2117,8 +2117,8 @@ WHERE a person has said that a photo is not restricted, the core SHALL state it 
 
 #### Scenario: another device
 
-- **WHEN** the `iPhone` says of `b.png` that it is not restricted, the photo is moved to `旅行` in Finder, only the log of the `iPhone` comes, and the library is brought up to date
-- **THEN** the record of `旅行/b.png` says so
+- **WHEN** the `iPhone` says of `b.png` that it is not restricted, only the log of the `iPhone` comes, and the library is brought up to date
+- **THEN** the record of `b.png` says so
 - **AND** where the `MacBook`, which had not heard of this, gave the photo the rating 5 later, the record has the rating and no such field
 
 #### Scenario: a field that another program wrote

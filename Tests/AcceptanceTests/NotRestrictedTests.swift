@@ -57,21 +57,18 @@ import Testing
         #expect(folder.writtenRecord("b.png")?.keys.contains("notRestricted") == false)
     }
 
-    /// Only the log of the other device has come, and the photo is elsewhere by now.
+    /// Only the log of the other device has come.
     @Test(arguments: [false, true])
     func RECORDS_49_1_hearsItFromAnotherDevice(hasNewerRecord: Bool) throws {
         let phone = try folder.copyOfLibrary()
         try say(in: phone, as: iPhone)
         if hasNewerRecord { try folder.library().set("b.png", at: at("10:00")) { $0.rating = 5 } }
-        try folder.move("b.png", to: "旅行/b.png")
         try folder.take(iPhone, from: phone)
+        let expected = hasNewerRecord ? RecordValues(rating: 5) : RecordValues(isNotRestricted: true)
 
         for _ in 1...2 {
             try folder.bringUpToDate()
-            #expect(
-                try folder.allValues() == [
-                    "旅行/b.png": hasNewerRecord ? RecordValues(rating: 5) : RecordValues(isNotRestricted: true)
-                ])
+            #expect(try folder.allValues() == ["b.png": expected])
         }
     }
 

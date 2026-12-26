@@ -54,7 +54,7 @@ import Testing
         }
     }
 
-    @Test func VIEWER_23_1_savesThatAPhotoIsNotRestricted() async throws {
+    @Test func VIEWER_24_1_savesThatAPhotoIsNotRestricted() async throws {
         try await openLibrary()
         try app.view("b.png")
         _ = try app.details()
@@ -75,7 +75,7 @@ import Testing
         #expect(Set(app.photos) == ["b.png", "c.png"])
     }
 
-    @Test func VIEWER_23_1_saysThatItIsNotSaved() async throws {
+    @Test func VIEWER_24_1_savesItAfterTheNextRefresh() async throws {
         try await openLibrary(copy: "旅行/b.png")
         try app.view("旅行/b.png")
         _ = try app.details()
@@ -85,11 +85,18 @@ import Testing
         app.model.sayThatItIsNotRestricted()
         await app.model.finishWork()
         #expect(Screen(app.model).names("還沒有存好"))
+        await app.perform(.hideRestricted)
+        #expect(!Screen(app.model).names("還沒有存好"))
+        await app.perform(.hideRestricted)
+        #expect(Screen(app.model).names("還沒有存好"))
 
         try folder.setRights(0o755, of: "旅行")
         await app.refresh()
         #expect(!Screen(app.model).names("還沒有存好"))
         #expect(try folder.library(as: nil).values(of: "旅行/b.png") == RecordValues(isNotRestricted: true))
+        app.model.perform(.back)
+        try app.view("旅行/b.png")
+        _ = try app.details()
         #expect(app.model.viewer?.restrictedLook == nil)
     }
 }

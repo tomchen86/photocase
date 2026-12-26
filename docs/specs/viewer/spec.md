@@ -433,7 +433,7 @@ The app SHALL let the text of the details and of the messages of an open photo g
 
 ### Requirement: VIEWER-23.1 Why a photo counts as restricted that only looks like one
 
-WHILE restricted photos are not hidden, and the details are open of a photo that would be hidden only because it looks like a photo with a restricted tag (SEARCH-16.2), the app SHALL say so in the details, with the path of that photo and the tag, as in `這張照片的大小和時間跟「旅行/a.png」一樣，那張有私密標籤「分級 › 限制級」，所以這張也當成私密照片。`, SHALL offer `這張不是私密照片`, which SHALL save as a change of this photo alone that a person has said that it is not restricted (RECORDS-49.1), SHALL say that this is not saved (`還沒有存好`) where it cannot be, until it is, and SHALL say and offer nothing of this in another place, nor anywhere WHILE restricted photos are hidden.
+WHILE restricted photos are not hidden, and the details are open of a photo that would be hidden only because it looks like a photo with a restricted tag (SEARCH-16.2), the app SHALL say so in the details, with the path of that photo and the tag, as in `這張照片的大小和時間跟「旅行/a.png」一樣，那張有私密標籤「分級 › 限制級」，所以這張也當成私密照片。`, SHALL offer `這張不是私密照片` there, and SHALL do neither in another place, nor anywhere WHILE restricted photos are hidden.
 
 #### Scenario: a copy, the photo that it was made of, and another one
 
@@ -441,13 +441,18 @@ WHILE restricted photos are not hidden, and the details are open of a photo that
 - **THEN** only the details of `b.png` have such a text, with `旅行/a.png` and `分級 › 限制級`, and `這張不是私密照片`, and only while they are open
 - **AND** once restricted photos are hidden, the grid has only `c.png`, and nothing on the screen has the name of `b.png` or says that there is such a photo
 
-#### Scenario: a photo that is not restricted
+### Requirement: VIEWER-24.1 A person says that a photo is not restricted
 
-- **WHEN** the person presses `這張不是私密照片` in the details of `b.png`
-- **THEN** the photo is still open, its details have neither the text nor the button any more, and its record says it (RECORDS-49.1), and that of `旅行/a.png` does not
+WHEN a person presses `這張不是私密照片`, the app SHALL save as a change of this photo alone that a person has said that it is not restricted (RECORDS-49.1), and where it cannot, SHALL keep it, SHALL say that it is not saved yet (`還沒有存好`), but not WHILE restricted photos are hidden, and SHALL save it after the next refresh that succeeds.
+
+#### Scenario: a copy that is to show
+
+- **WHEN** the person presses it in the details of `b.png`, as in VIEWER-23.1
+- **THEN** the photo is still open, its details have neither the text nor the button any more, and its record says it, and that of `旅行/a.png` does not
 - **AND** once restricted photos are hidden, the grid has `b.png` and `c.png`, also after the app was started again
 
 #### Scenario: a folder in which nothing can be written
 
-- **WHEN** the copy is `旅行/b.png`, nothing can be written in `旅行`, the person presses `這張不是私密照片`, the folder can be written again, and the library is refreshed
-- **THEN** a text had `還沒有存好` until then, and the record of `旅行/b.png` says it
+- **WHEN** the copy is `旅行/b.png`, nothing can be written in `旅行`, and the person presses it
+- **THEN** a text has `還沒有存好`, and none has it once restricted photos are hidden
+- **AND** once the folder can be written again, and the library is refreshed, no text has it any more, and the record of `旅行/b.png` says that the photo is not restricted
