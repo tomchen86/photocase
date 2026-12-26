@@ -5,6 +5,9 @@ import SwiftUI
 struct PhotocaseApp: App {
     @State private var model = AppModel(.ofThisDevice)
     @State private var picker = FolderPicker()
+    #if os(macOS)
+        @NSApplicationDelegateAdaptor private var quitting: Quitting
+    #endif
 
     #if os(iOS)
         init() {
@@ -29,6 +32,9 @@ struct PhotocaseApp: App {
 
     private var window: some View {
         MainView(model: model, picker: picker)
+            #if os(macOS)
+                .onAppear { quitting.model = model }
+            #endif
     }
 }
 

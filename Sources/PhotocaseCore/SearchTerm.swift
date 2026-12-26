@@ -294,7 +294,7 @@ extension Character {
 
 extension ItemRecord {
     /// What is recorded. Nothing without a record, and with one that is not known.
-    var values: RecordValues {
+    package var values: RecordValues {
         if case .values(let values) = self { values } else { RecordValues() }
     }
 }

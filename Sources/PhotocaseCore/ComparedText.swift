@@ -13,19 +13,25 @@ package struct ComparedText: Sendable {
     /// Whether this is the same name as one or more characters of another text that follow each other.
     package func isIn(_ other: ComparedText) -> Bool {
         let others = other.scalars
-        let count = scalars.count
-        guard count > 0, count <= others.count else { return false }
-        let first = scalars[0]
+        guard let first = scalars.first, scalars.count <= others.count else { return false }
         // Where a character starts, both have `start` added.
-        for offset in 0...others.count - count where others[offset] == first {
-            let end = offset + count
-            if (1..<count).allSatisfy({ (others[offset + $0] ^ scalars[$0]) & ~CharacterKeys.start == 0 }),
-                end == others.count || others[end] & CharacterKeys.start != 0
-            {
-                return true
-            }
+        for offset in 0...others.count - scalars.count where others[offset] == first {
+            if isIn(other, at: offset) { return true }
         }
         return false
+    }
+
+    /// Whether another text begins with this one.
+    package func begins(_ other: ComparedText) -> Bool {
+        !scalars.isEmpty && scalars.count <= other.scalars.count && scalars[0] == other.scalars[0]
+            && isIn(other, at: 0)
+    }
+
+    /// Whether this is there from one place on, where the first of both is the same.
+    private func isIn(_ other: ComparedText, at offset: Int) -> Bool {
+        let (others, end) = (other.scalars, offset + scalars.count)
+        return (1..<scalars.count).allSatisfy { (others[offset + $0] ^ scalars[$0]) & ~CharacterKeys.start == 0 }
+            && (end == others.count || others[end] & CharacterKeys.start != 0)
     }
 
     /// Whether two names are the same name. Most are not, and differ from the start.

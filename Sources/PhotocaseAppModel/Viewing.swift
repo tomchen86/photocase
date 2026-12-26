@@ -15,6 +15,8 @@ struct Viewing {
     var isPaused = false
     var download = Download.notBegun
     var refresh = RefreshForIt.notBegun
+    /// What is in the field for a tag.
+    var tagText = ""
 
     /// What was found in the places of the open photo and of those beside it.
     var places: [PhotoPath: FileInPlace] = [:]
@@ -23,7 +25,7 @@ struct Viewing {
 
     enum Download { case notBegun, underWay, arrived, failed }
 
-    /// The one refresh that the app begins by itself for each open photo (VIEWER-5.1, VIEWER-13.1).
+    /// The one refresh that the app begins by itself for each open photo (VIEWER-5.1, VIEWER-13.2).
     enum RefreshForIt {
         case notBegun, underWay
         /// Nobody has looked at the file since.
@@ -37,7 +39,7 @@ struct Viewing {
 
     mutating func go(to photo: PhotoPath) {
         self.photo = photo
-        (isPaused, download, refresh) = (false, .notBegun, .notBegun)
+        (isPaused, download, refresh, tagText) = (false, .notBegun, .notBegun, "")
     }
 
     /// What was found of a photo that is not beside the open one any more is not kept.
@@ -79,9 +81,12 @@ struct Scales {
 /// Why the open photo is another one than a person opened (VIEWER-4.1).
 enum GonePhoto {
     case hidden, away
+    /// By a tag that the person gave it (EDITING-7.1).
+    case madePrivate
 
     var text: String {
         switch self {
+        case .madePrivate: PhotocaseAppModel.text("這張照片現在有私密標籤，所以不再顯示。關掉「隱藏私密照片」就看得到。")
         case .hidden: PhotocaseAppModel.text("「隱藏私密照片」是打開的，所以不再顯示剛才那張照片。")
         case .away: PhotocaseAppModel.text("剛才那張照片已經不在原來的地方，可能是搬走、改了名，或是刪除了。")
         }
@@ -96,6 +101,8 @@ extension AppModel {
         case space, escape
         /// ⌘↑
         case up
+        /// ⇥, which goes from the photo into the details, to the first text that can be changed.
+        case tab
     }
 
     /// Opens a photo of the grid.
@@ -108,7 +115,17 @@ extension AppModel {
     /// - Returns: Whether the app did something with it.
     @discardableResult public func press(_ key: Key) -> Bool {
         guard surroundings.device != .iPhone else { return false }
+        if typing != nil {
+            guard key == .escape else { return false }
+            endTyping()
+            return true
+        }
         if let viewer {
+            if key == .tab {
+                guard viewer.details != nil, viewer.canChange else { return false }
+                beginTyping(.title)
+                return true
+            }
             if key == .escape, viewer.isFullScreen { setFullScreen(false) } else { closePhoto() }
             return true
         }
@@ -132,7 +149,7 @@ extension AppModel {
 
     /// Shows the photo of `viewing` from its beginning.
     private func begin(_ viewing: Viewing) {
-        downloading?.cancel()
+        leaveOpenPhoto()
         (self.viewing, zoom, gone) = (viewing, nil, nil)
         if shown?.item(viewing.photo)?.kind == .video { doubtOpenFile() }
         keepInGrid(viewing.photo)
@@ -143,8 +160,28 @@ extension AppModel {
         showTexts()
     }
 
-    /// Goes back to the grid, with the photo on the screen.
+    /// Saves what was typed for the photo that was open until now, and ends what only that one needs.
+    private func leaveOpenPhoto() {
+        leaveField()
+        if case .beginRecord = wish?.kind { begin(nil as Wish?) }
+        looking?.cancel()
+        downloading?.cancel()
+        // A change can need the file too (EDITING-10.1).
+        guard let viewing, viewing.download == .underWay, open?.needsDownload(of: viewing.photo) != true else { return }
+        file(of: viewing.photo).map(downloads.stop)
+    }
+
+    private func file(of photo: PhotoPath) -> URL? {
+        open?.folder?.appendingPathComponent(photo.path, isDirectory: false)
+    }
+
+    /// The person goes back to the grid, with the photo on the screen.
     func closePhoto() {
+        lost = []
+        showGrid()
+    }
+
+    private func showGrid() {
         if let photo = viewing?.photo {
             inView = nil
             keepInGrid(photo)
@@ -155,8 +192,7 @@ extension AppModel {
     }
 
     func forgetPhoto() {
-        looking?.cancel()
-        downloading?.cancel()
+        leaveOpenPhoto()
         (viewing, viewer, viewedPhotos, zoom, gone) = (nil, nil, [], nil, nil)
     }
 
@@ -184,13 +220,20 @@ extension AppModel {
             showViewer()
             return look()
         }
-        if let next { jump(to: next) } else { closePhoto() }
-        gone = open?.photos?.whileShowing.item(photo) == nil ? .away : .hidden
+        let photos = open?.photos
+        if let next { jump(to: next) } else { showGrid() }
+        gone =
+            if photos?.whileShowing.item(photo) == nil { .away } else {
+                photos?.madePrivate.contains(photo) == true ? .madePrivate : .hidden
+            }
     }
 
-    private func showViewer() {
+    func showViewer() {
         guard let viewing, let place = viewedPhotos.firstIndex(of: viewing.photo) else { return }
         var new = Viewer(photo: viewing.photo)
+        new.canChange = shown?.item(viewing.photo) != nil && open?.canChange(viewing.photo) == true
+        new.typing = typing?.field
+        new.tagEntry = tagEntry(for: viewing.tagText)
         if place > 0 { new.previous = viewedPhotos[place - 1] }
         if place + 1 < viewedPhotos.count { new.next = viewedPhotos[place + 1] }
         if viewing.hasDetails, !isFullScreen, let item = shown?.item(viewing.photo) {
@@ -207,6 +250,7 @@ extension AppModel {
     // MARK: What a person does there
 
     func toggleDetails() {
+        leaveField()
         viewing?.hasDetails.toggle()
         showViewer()
     }
@@ -216,8 +260,9 @@ extension AppModel {
         showViewer()
     }
 
-    /// A tap on the open photo on an iPhone or an iPad.
+    /// A tap on the open photo on an iPhone or an iPad. It only leaves a field in which the person is.
     public func tap() {
+        if typing != nil { return endTyping() }
         guard let viewing, viewing.hidesButtons || zoom?.isZoomed != true else { return }
         self.viewing?.hidesButtons.toggle()
         showViewer()
@@ -225,6 +270,7 @@ extension AppModel {
 
     public func setFullScreen(_ isFullScreen: Bool) {
         self.isFullScreen = isFullScreen
+        if isFullScreen { leaveField() }
         showViewer()
     }
 
@@ -441,11 +487,12 @@ extension AppModel {
     }
 
     private func download(_ item: PhotoItem) {
-        guard let file = open?.folder?.appendingPathComponent(item.photo.path, isDirectory: false) else { return }
+        guard let file = file(of: item.photo) else { return }
         viewing?.download = .underWay
+        let download = downloads.fetch(file)
         // `finishWork` does not wait for the network.
         downloading = Task {
-            let hasArrived = (try? await surroundings.photoDownloads.download(file)) != nil
+            let hasArrived = await download.value
             if Task.isCancelled { return }
             viewing?.download = hasArrived ? .arrived : .failed
             if hasArrived { look() }

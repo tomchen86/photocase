@@ -39,7 +39,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_3_3_keepsThePreferencesAndTheOpenLibrary() async throws {
+    @Test func BROWSE_3_4_keepsThePreferencesAndTheOpenLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
@@ -78,7 +78,7 @@ import Testing
     }
 
     /// A preference that is new must not cost the list of libraries.
-    @Test func BROWSE_3_3_readsWhatAnEarlierVersionKept() async throws {
+    @Test func BROWSE_3_4_readsWhatAnEarlierVersionKept() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "甲")
         try folder.makeLibrary()
@@ -108,7 +108,7 @@ import Testing
         #expect(app.photos == ["旅行/a.png"])
     }
 
-    @Test func BROWSE_3_3_keepsAnOrderForEachLibrary() async throws {
+    @Test func BROWSE_3_4_keepsAnOrderForEachLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
@@ -134,7 +134,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_3_3_keepsOfALibraryOnlyWhatTheCoreDoes() async throws {
+    @Test func BROWSE_3_4_keepsOfALibraryOnlyWhatTheCoreDoes() async throws {
         let app = try TestApp(.mac)
         let folder = try TestFolder(named: "照片")
         try folder.image("旅行/IMG_4711.png")

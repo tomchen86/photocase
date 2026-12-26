@@ -33,7 +33,7 @@ public final class AppModel {
     public private(set) var sortMenu = SortMenu(order: PhotoOrder(.taken, ascending: false), keys: [], directions: [])
     /// The screen for the organizing rules, or nil while it is closed.
     public private(set) var settings: SettingsScreen?
-    public private(set) var question: Question?
+    public internal(set) var question: Question?
     public private(set) var activity: Activity?
     public private(set) var notice: Notice?
     /// Whether a refresh is under way, which `activity` tells only once it takes long. The sign that the grid was pulled
@@ -68,6 +68,11 @@ public final class AppModel {
     /// Whether the window shows nothing of the library, for the picture that the system keeps of it.
     public private(set) var isCovered = false
 
+    /// Whether nothing is left to save, or to ask, after `quit`. The view then ends the app.
+    public internal(set) var quits = false
+    /// Whether the app still saves, or asks, after `quit`. Once it does not, `quits` says whether the app may end.
+    public internal(set) var isQuitting = false
+
     /// Whether the system asks for less motion.
     public var reducesMotion = false { didSet { playInGrid() } }
     /// Whether the device is in Low Power Mode.
@@ -77,6 +82,8 @@ public final class AppModel {
 
     private(set) var kept: Kept
     private(set) var open: OpenLibrary?
+    /// Those that were open and have changes that are not saved. Each saves them itself.
+    @ObservationIgnored private(set) var left: [OpenLibrary] = []
     /// The photos that are shown, from which everything about photos comes. `PhotosToShow` decides which these are.
     private(set) var shown: ShownPhotos?
     private(set) var cellFiles = CellFileTable()
@@ -100,9 +107,17 @@ public final class AppModel {
     @ObservationIgnored private var sizes = GridSizes()
     /// The size that the grid had when two fingers came down, while they are there.
     @ObservationIgnored private var sizeBeforePinch: Int?
-    @ObservationIgnored private var wish: Wish?
+    @ObservationIgnored private(set) var wish: Wish?
     @ObservationIgnored private var wishProblem: String?
-    @ObservationIgnored private var writing: Task<Void, Never>?
+    @ObservationIgnored private(set) var writing: Task<Void, Never>?
+    /// How many photos have a change that is not saved, as the app keeps it. Not in `kept`, which the grid observes.
+    @ObservationIgnored private var unsaved = 0
+    /// Whether the person agreed to lose what is not saved, with which the app then ends.
+    @ObservationIgnored var losesUnsaved = false
+    /// How many photos had such a change when the app ended the last time, until the app has said so.
+    @ObservationIgnored private var unsavedLastTime = 0
+    /// The photos that went before their changes were saved, until the app has said so.
+    @ObservationIgnored var lost: [LostPhoto] = []
     /// The views are drawn once before `start`.
     @ObservationIgnored private var isStarted = false
 
@@ -113,6 +128,11 @@ public final class AppModel {
     @ObservationIgnored var gone: GonePhoto?
     @ObservationIgnored var looking: Task<Void, Never>?
     @ObservationIgnored var downloading: Task<Void, Never>?
+    @ObservationIgnored let downloads: Downloads
+    @ObservationIgnored var typing: Typing?
+    /// What the field in which the person is holds at this moment, also of a word that an input method has not finished.
+    /// The view sets it for as long as somebody is there.
+    @ObservationIgnored public var textInField: (() -> String)?
 
     /// The photos on the screen in the grid, the one nearest the middle first.
     @ObservationIgnored var seen: [PhotoPath] = []
@@ -143,14 +163,17 @@ public final class AppModel {
         }
     }
 
-    /// What a person wants to do with a folder or a library, until it is done.
-    private final class Wish {
+    /// What a person wants to do with a folder or a library, or what the app asks before it does it, until it is done.
+    final class Wish {
         enum Kind {
             case add(URL)
             case locate(KeptLibrary.ID, at: URL)
             /// The app has asked whether to do it.
             case make(name: String, access: Data)
             case remove(KeptLibrary.ID)
+            case quit
+            /// The app has asked whether to begin a new record for the open photo (EDITING-9.1).
+            case beginRecord(for: PhotoPath, with: Editing)
         }
         let kind: Kind
         /// The folder on a network share that lists nothing yet.
@@ -161,9 +184,11 @@ public final class AppModel {
 
     public init(_ surroundings: Surroundings) {
         self.surroundings = surroundings
+        downloads = Downloads(surroundings.photoDownloads)
         // A small file of the app's own, and the only one that is read here: before it is, nobody knows whether
         // restricted photos are hidden.
         kept = Kept.read(in: surroundings.ownFolder)
+        (unsavedLastTime, kept.unsaved) = (kept.unsaved ?? 0, nil)
         layout = sizes.layout(kept.size)
         showEverything()
     }
@@ -188,6 +213,8 @@ public final class AppModel {
     }
 
     private func isEnabled(_ command: Command) -> Bool {
+        // The others are keys of the text (EDITING-8.1).
+        if typing != nil, let key = command.key, !key.contains("⌘") { return false }
         switch command {
         // Another library would take the place of the one whose settings a person is changing.
         case .addLibrary, .libraryMenu: return settings == nil
@@ -211,6 +238,7 @@ public final class AppModel {
         case .row: return viewer?.isFullScreen == false && surroundings.device == .mac
         case .actualSize: return zoom != nil
         case .playPause: return isVideoOpen
+        case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5, .fewerStars, .moreStars: return viewer?.canChange == true
         }
     }
 
@@ -263,7 +291,13 @@ public final class AppModel {
     /// The app was started.
     public func start() {
         isStarted = true
+        let unsavedLastTime = unsavedLastTime
         if let last = kept.libraries.first { open(last.id) }
+        guard unsavedLastTime > 0 else { return }
+        self.unsavedLastTime = unsavedLastTime
+        showTexts()
+        // After one more start, the app says nothing of these.
+        write(forgetting: [])
     }
 
     /// The app came back to the front.
@@ -277,6 +311,7 @@ public final class AppModel {
 
     /// The app is not in front any more.
     public func leaveFront() {
+        saveTyped()
         isAway = true
         showCover()
     }
@@ -304,6 +339,14 @@ public final class AppModel {
         case .row: toggleRow()
         case .actualSize: showActualSize()
         case .playPause: setPlaying(viewer?.isPlaying == false)
+        case .rate0: rate(0)
+        case .rate1: rate(1)
+        case .rate2: rate(2)
+        case .rate3: rate(3)
+        case .rate4: rate(4)
+        case .rate5: rate(5)
+        case .fewerStars: rate(max(rating - 1, 0))
+        case .moreStars: rate(min(rating + 1, 5))
         case .settings: open?.openSettings()
         case .back where viewer != nil: closePhoto()
         case .back: go(to: path.dropLast())
@@ -342,19 +385,30 @@ public final class AppModel {
         var new = kept
         change(&new)
         guard new != kept else { return }
-        let left = kept.paths.subtracting(new.paths)
+        let placesLeft = kept.paths.subtracting(new.paths)
         kept = new
-        write(forgetting: left)
+        write(forgetting: placesLeft)
     }
 
     /// Writes what the app keeps on the device, one time after another.
     private func write(forgetting paths: Set<String>) {
+        var kept = kept
+        kept.unsaved = unsaved > 0 ? unsaved : nil
         work.begin()
-        writing = Task { [kept, writing, folder = surroundings.ownFolder] in
+        writing = Task { [writing, folder = surroundings.ownFolder] in
             await writing?.value
             await Self.write(kept, in: folder, forgetting: paths)
             work.end()
         }
+    }
+
+    /// Keeps how many photos have a change that is not saved, for the next start.
+    func noteUnsaved() {
+        let count =
+            losesUnsaved ? 0 : (left + [open].compactMap(\.self)).reduce(0) { $0 + $1.changes.unsavedPhotos.count }
+        guard count != unsaved else { return }
+        unsaved = count
+        write(forgetting: [])
     }
 
     @concurrent private static func write(_ kept: Kept, in folder: URL, forgetting paths: Set<String>) async {
@@ -393,16 +447,16 @@ public final class AppModel {
         guard let place = kept.libraries.firstIndex(where: { $0.id == library }) else { return }
         begin(nil)
         if open?.id != library {
+            leaveLibrary()
             change { $0.libraries.insert($0.libraries.remove(at: place), at: 0) }
-            open?.leave()
+            // What was changed there before goes on in the new opening.
+            let changes = left.first { $0.id == library }?.changes ?? PhotoChanges()
+            left.removeAll { $0.id == library }
             open = OpenLibrary(
-                kept.libraries[0], surroundings, work,
+                kept.libraries[0], changes, surroundings, downloads, work,
                 noteFolder: { [weak self] in await self?.note($0, of: library) },
                 tell: { [weak self] in self?.hear(of: $1, from: $0) })
             path = [.allPhotos]
-            leavePhoto()
-            searching?.cancel()
-            (narrowing, searchText) = (Narrowing(), "")
             sizeBeforePinch = nil
             layout = sizes.layout(layout.size)
         }
@@ -410,12 +464,21 @@ public final class AppModel {
         showEverything()
     }
 
+    /// Nothing is lost by it: what was typed is saved, and a change that is not saved goes on.
+    private func leaveLibrary() {
+        leavePhoto()
+        searching?.cancel()
+        (narrowing, searchText) = (Narrowing(), "")
+        guard let open else { return }
+        open.leave()
+        if !open.changes.unsaved.isEmpty { left.append(open) }
+        self.open = nil
+    }
+
     public func remove(_ library: LibraryEntry.ID) {
-        guard let name = kept.libraries.first(where: { $0.id == library })?.name else { return }
-        begin(Wish(.remove(library)))
-        question = Question(
-            title: text("把「\(name)」從清單移除？"), text: text("只會從清單移除，照片庫裡的檔案都不會更動。"),
-            agree: text("移除"))
+        guard kept.libraries.contains(where: { $0.id == library }) else { return }
+        if open?.id == library { endTyping() }
+        saveFirst(Wish(.remove(library)))
     }
 
     /// Answers `question`.
@@ -426,22 +489,33 @@ public final class AppModel {
         switch wish.kind {
         case .make(let name, let access): makeLibrary(name, access, for: wish)
         case .remove(let library):
+            for library in libraries(of: wish) { library.forgetChanges() }
+            let wasOpen = open?.id == library
+            if wasOpen { leaveLibrary() }
+            left.removeAll { $0.id == library }
             change { $0.libraries.removeAll { $0.id == library } }
-            if open?.id == library {
-                open?.leave()
-                open = nil
-                if let next = kept.libraries.first { return open(next.id) }
-                (narrowing, searchText) = (Narrowing(), "")
-            }
+            noteUnsaved()
+            if wasOpen, let next = kept.libraries.first { return open(next.id) }
             begin(nil)
             showEverything()
+        case .quit:
+            begin(nil)
+            losesUnsaved = true
+            endApp()
+        case .beginRecord(let photo, let editing):
+            begin(nil)
+            open?.changes.agreed.insert(photo)
+            begin(editing)
+            // Also what was kept for the photo until the person agreed.
+            open?.saveChangesAgain()
         case .add, .locate: break
         }
     }
 
     /// Takes a new wish in the place of the one before, of which nothing more comes.
-    private func begin(_ wish: Wish?) {
+    func begin(_ wish: Wish?) {
         (self.wish, question, wishProblem) = (wish, nil, nil)
+        if case .quit = wish?.kind { isQuitting = true } else { isQuitting = false }
         showTexts()
     }
 
@@ -491,10 +565,7 @@ public final class AppModel {
                 kept.libraries[place].access = access
             }
             // Another folder can be another library, so nothing is left of the one before.
-            if open?.id == library {
-                open?.leave()
-                open = nil
-            }
+            if open?.id == library { leaveLibrary() }
             open(library)
         case (.library(let access), _): add(name, access)
         case (.other, .locate(let library, _)):
@@ -540,22 +611,34 @@ public final class AppModel {
     /// Does once more what `notice` offers, or else tries again the library that is `unavailable`. One that is open stays
     /// open, with its settings.
     public func tryAgain() {
-        open?.tryAgain()
+        let isOfChanges = unsavedChange != nil
+        for library in openLibraries { library.saveChangesAgain() }
+        downloadAgain()
+        if !isOfChanges || open?.problem != nil || open?.settings?.problem != nil { open?.tryAgain() }
+        showTexts()
     }
 
     private func hear(of event: OpenLibrary.Event, from library: OpenLibrary) {
+        noteUnsaved()
+        left.removeAll { $0.changes.unsaved.isEmpty }
+        // The text about the last time does not stand before one that offers to try again (EDITING-12.1).
+        if unsavedChange != nil { unsavedLastTime = 0 }
+        if case .lost(let photo) = event { lost.append(photo) }
         switch event {
         // The opening of a library that was removed meanwhile can have begun to keep it anew.
         case .closed(let folder): if !kept.paths.contains(folder.path) { write(forgetting: [folder.path]) }
-        case _ where library !== open: break
-        case .progressed: showTexts()
-        case .refreshed:
+        case .changed where library === open: showEverything()
+        case .refreshed where library === open:
             wishProblem = nil
             showEverything()
             noteRefreshEnded()
             lookAtGridAgain()
-        case .changed: showEverything()
+        case .lost where library === open:
+            showViewer()
+            showTexts()
+        case .changed, .refreshed, .lost, .progressed: showTexts()
         }
+        goOnWithWish()
     }
 
     /// Opens the library that is `unavailable` without the file that it lacks, until that is there again or the library is
@@ -689,6 +772,7 @@ public final class AppModel {
     private func leavePhoto() {
         forgetPhoto()
         (selected, inView) = (nil, nil)
+        (lost, unsavedLastTime) = ([], 0)
     }
 
     // MARK: Settings
@@ -754,8 +838,8 @@ extension AppModel {
     private var libraryName: String { open == nil ? "" : kept.libraries[0].name }
 
     /// Shows the photos of `path`, where any may be shown, and what goes with them.
-    private func showPhotos() {
-        let photos = kept.hidesRestricted ? open?.photos?.whileHiding : open?.photos?.whileShowing
+    func showPhotos() {
+        let photos = open?.photos(hiding: kept.hidesRestricted)
         if photos !== shown {
             shown = photos
             if let photos { narrowing.follow(photos) }
@@ -899,17 +983,26 @@ extension AppModel {
 
     /// The first of several problems (BROWSE-26.2).
     private var currentNotice: Notice? {
+        if !lost.isEmpty {
+            return Notice(text: lost.map(words).joined(separator: "\n"), offersToTryAgain: false)
+        }
         if let gone { return Notice(text: gone.text, offersToTryAgain: false) }
+        if unsavedLastTime > 0 {
+            return Notice(text: text("上次有 \(unsavedLastTime) 張照片的更改沒有存好。"), offersToTryAgain: false)
+        }
         if let wishProblem { return Notice(text: wishProblem, offersToTryAgain: false) }
-        guard let open else { return nil }
-        if let name = wish?.waitsFor {
+        if open != nil, let name = wish?.waitsFor {
             return Notice(text: words(.listsNothing, library: name), offersToTryAgain: false)
         }
-        if let editing = open.settings, let problem = editing.problem {
+        if let editing = open?.settings, let problem = editing.problem, let open {
             return Notice(
                 text: text("「\(libraryName)」的設定還沒有存好，剛才輸入的內容都還在。") + words(problem, library: libraryName),
                 offersToTryAgain: editing.isRefreshed && !open.isSaving)
         }
+        if let (library, change) = unsavedChange {
+            return Notice(text: words(change, of: library), offersToTryAgain: true)
+        }
+        guard let open else { return nil }
         if let problem = open.settingsProblem {
             return Notice(
                 text: text("沒能打開「\(libraryName)」的設定。") + words(problem, library: libraryName),
@@ -931,6 +1024,12 @@ extension AppModel {
 
     /// What takes long (BROWSE-24.1).
     private var currentActivity: Activity? {
+        guard let text = waitingForDownload else { return activityInTheLibrary }
+        guard let activity = activityInTheLibrary else { return Activity(text: text) }
+        return Activity(text: activity.text + " " + text, progress: activity.progress)
+    }
+
+    private var activityInTheLibrary: Activity? {
         guard let open else { return nil }
         if open.isSaveSlow { return Activity(text: text("正在儲存…")) }
         guard open.isRefreshSlow else { return nil }

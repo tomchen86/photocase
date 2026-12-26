@@ -309,9 +309,9 @@ IF the system cannot show an open photo or play an open video, or fails at it, o
 - **THEN** the app says `找不到這個檔案` and `旅行/b.png`
 - **AND** once the library is refreshed, the next photo is open (VIEWER-4.1)
 
-### Requirement: VIEWER-13.1 A photo that is not downloaded is fetched
+### Requirement: VIEWER-13.2 A photo that is not downloaded is fetched
 
-WHEN the open photo is in a cloud drive and not downloaded, the app SHALL download it, unless its format is one that the app cannot show (VIEWER-12.1), and no other photo, SHALL show meanwhile that it does (`正在下載`), with the file's size, SHALL then show it, SHALL give the download up when the person goes on or closes the photo, and IF the drive cannot fetch it, THEN SHALL say so, with `連上網路`, and offer to try again; and WHEN the open photo is there and still pending (PHOTOLIST-24.1), SHALL refresh the library, once each time that it is opened or gone to.
+WHEN the open photo is in a cloud drive and not downloaded, the app SHALL download it, unless its format is one that the app cannot show (VIEWER-12.1), and no other photo, SHALL show meanwhile that it does (`正在下載`), with the file's size, SHALL then show it, SHALL give the download up when the person goes on or closes the photo, unless a change of the photo waits for it (EDITING-10.1), and IF the drive cannot fetch it, THEN SHALL say so, with `連上網路`, and offer to try again; and WHEN the open photo is there and still pending (PHOTOLIST-24.1), SHALL refresh the library, once each time that it is opened or gone to.
 
 #### Scenario: a video in the cloud
 

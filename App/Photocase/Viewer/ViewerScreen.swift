@@ -23,6 +23,8 @@ struct ViewerScreen: View {
         #if os(iOS)
             HStack(spacing: 0) {
                 photo
+                    // The keyboard of a field in the details is not for the photo.
+                    .ignoresSafeArea(.keyboard)
                     .onGeometryChange(for: Double.self) {
                         $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom
                     } action: {
@@ -96,9 +98,9 @@ struct ViewerScreen: View {
                 Spacer()
             #else
                 HStack {
-                    side(.previous, "chevron.left")
+                    side(.previous, "chevron.left", to: viewer.previous)
                     Spacer()
-                    side(.next, "chevron.right")
+                    side(.next, "chevron.right", to: viewer.next)
                 }
                 .frame(maxHeight: .infinity)
             #endif
@@ -123,10 +125,22 @@ struct ViewerScreen: View {
     }
 
     #if os(macOS)
-        private func side(_ command: Command, _ symbol: String) -> some View {
-            CommandButton(model: model, command: command, symbol: symbol)
-                .buttonStyle(SideButton())
-                .opacity(model.state(of: command).isEnabled ? 1 : 0)
+        /// It goes on as a swipe does, also while the key of the command belongs to a field (EDITING-8.1).
+        private func side(_ command: Command, _ symbol: String, to photo: PhotoPath?) -> some View {
+            let state = model.state(of: command)
+            return Button {
+                if let photo { model.jump(to: photo) }
+            } label: {
+                Label {
+                    Text(verbatim: state.title)
+                } icon: {
+                    Image(systemName: symbol)
+                }
+            }
+            .buttonStyle(SideButton())
+            .help(Text(verbatim: state.help))
+            .opacity(photo == nil ? 0 : 1)
+            .disabled(photo == nil)
         }
 
         private struct SideButton: ButtonStyle {

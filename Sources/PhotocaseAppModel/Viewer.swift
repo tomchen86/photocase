@@ -21,6 +21,12 @@ public struct Viewer: Equatable, Sendable {
     /// Whether the video plays. The view follows it, and tells when the system's controls changed it.
     public var isPlaying = false
     public var isMuted = false
+    /// Whether the photo's record can be changed now.
+    public var canChange = false
+    /// The field in which the person is. The text of its line in the details is what the field holds, so of a source the
+    /// whole address. Nil too while a question has to be answered first (EDITING-9.1).
+    public var typing: EditedText?
+    public var tagEntry = TagEntry()
 
     public init(photo: PhotoPath, previous: PhotoPath? = nil, next: PhotoPath? = nil) {
         (self.photo, self.previous, self.next) = (photo, previous, next)
@@ -51,6 +57,8 @@ public struct DetailRow: Equatable, Sendable {
     public var name: String
     /// What it says, or what stands there without it, such as `沒有標題`.
     public var text: String
+    /// All that is recorded, where `text` says less: for a source of which it is the host.
+    public var whole: String?
     /// Whether `text` only stands there for something that is not recorded, or not known.
     public var isEmpty: Bool
     /// The tags, or the folder, to go to.
