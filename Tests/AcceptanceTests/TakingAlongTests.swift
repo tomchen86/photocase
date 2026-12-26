@@ -38,9 +38,15 @@ import Testing
 
         press("z.png")
         #expect(menu("z.png").map(\.title) == ["拷貝", "分享…"] + (isMac ? ["用其他 App 打開"] : []))
-        // The menu of an open photo is about this one.
+        // The menu of an open photo is about this one, also where it is selected in the grid behind it.
         app.model.choose(.open, on: "旅行/c.png")
         #expect(menu("旅行/c.png").allSatisfy { names($0) == ["c.png"] })
+        app.model.perform(.previous)
+        #expect(app.viewed == "旅行/b.png")
+        #expect(menu("旅行/b.png").allSatisfy { names($0) == ["b.png"] })
+        #expect(menu("旅行/b.png").last?.title == "在資料夾中顯示")
+        app.model.choose(.copy, on: "旅行/b.png")
+        #expect(await app.handedOver() == "b")
     }
 
     // MARK: - Copying and sharing
@@ -92,11 +98,13 @@ import Testing
     }
 
     /// The app with `a`, `b`, and `c` selected, of which the last two are in the cloud, while ⌘C downloads them.
-    private func copyFromTheCloud() async throws -> TestApp {
+    /// - Parameter lacksA: Whether another program has deleted `a` since the last refresh.
+    private func copyFromTheCloud(lacksA: Bool = false) async throws -> TestApp {
         let app = try await TestApp.withPhotos("a b c", in: folder, on: .iPad)
         app.drive.setNotDownloaded(["/b.png", "/c.png"])
         await app.refresh()
         try app.select("a b c")
+        if lacksA { try folder.remove("a.png") }
         app.model.perform(.copy)
         try #require(try await app.wait { !app.downloads.underWay.isEmpty }, "nothing is downloaded")
         return app
@@ -116,26 +124,44 @@ import Testing
         #expect(!app.drive.wasAskedOnTheMainThread)
     }
 
-    @Test func SELECTION_8_1_leavesOutWhatCannotBeFetched() async throws {
+    /// What is selected later changes nothing.
+    @Test func SELECTION_8_1_takesWhatWasSelectedThen() async throws {
         let app = try await copyFromTheCloud()
+
+        app.model.press("c.png")
+        app.model.perform(.select)
+        #expect(app.marked == "")
+
+        #expect(try await app.handedOverWithDownloads() == "a b c")
+    }
+
+    /// Each reason is told with its number.
+    @Test(arguments: [true, false])
+    func SELECTION_8_1_leavesOutWhatCannotBeFetched(lacksA: Bool) async throws {
+        let app = try await copyFromTheCloud(lacksA: lacksA)
 
         try await app.failEveryDownload()
 
-        #expect(await app.handedOver() == "a")
+        #expect(await app.handedOver() == (lacksA ? nil : "a"))
         let text = try #require(app.model.notice?.text)
         #expect(text.contains("2") && text.contains("連上網路"))
+        #expect((text.contains("1") && text.contains("找不到")) == lacksA)
         #expect(app.model.activity == nil)
         app.model.press("c.png")
         #expect(app.model.notice == nil)
     }
 
-    enum Leaving: CaseIterable { case place, copying, library }
+    enum Leaving: CaseIterable { case stopping, place, copying, library }
 
     @Test(arguments: Leaving.allCases)
     func SELECTION_8_1_givesUpWhatIsUnderWay(leaving: Leaving) async throws {
         let app = try await copyFromTheCloud()
 
         switch leaving {
+        case .stopping:
+            #expect(app.model.activity?.offersToStop == true)
+            app.model.stopDownloading()
+            #expect(app.marked == "a b c")
         case .place: app.model.show(.unfiled)
         case .copying:
             try app.select("a")
@@ -170,11 +196,15 @@ import Testing
         #expect(await app.handedOver() == "b")
     }
 
-    @Test func SELECTION_8_1_leavesOutAPhotoThatIsGone() async throws {
+    /// - Parameter hasProblem: Whether the app has something else to tell all the time.
+    @Test(arguments: [true, false])
+    func SELECTION_8_1_leavesOutAPhotoThatIsGone(hasProblem: Bool) async throws {
+        if hasProblem { try folder.write(#"{"records": ["#, to: "旅行/_photocase.json") }
         let app = try await TestApp.withPhotos("a b", in: folder, on: .iPhone)
+        #expect((app.model.notice != nil) == hasProblem)
         try folder.remove("b.png")
 
-        for (selected, given) in [("a b", "a"), ("b", nil)] {
+        for (selected, given) in [("b", nil), ("a b", "a")] {
             try app.select(selected)
             app.model.perform(.share)
             #expect(await app.handedOver() == given)
@@ -182,33 +212,62 @@ import Testing
             #expect(text.contains("1") && text.contains("找不到"))
             app.model.endHandover()
         }
+
+        // A refresh takes the photo out of the grid, and not the text away.
+        await app.refresh()
+        #expect(app.marked == "a")
+        #expect(app.model.notice?.text.contains("找不到") == true)
+        app.model.press("a.png")
+        #expect(app.model.notice?.text.contains("找不到") != true)
     }
 
-    @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
-    func SELECTION_8_1_handsOverNoMoreThanTheSystemTakes(device: Surroundings.Device) async throws {
-        let names = (100...300).map(String.init)
-        let app = try await TestApp.withPhotos(names.joined(separator: " "), in: folder, on: device)
-        app.drive.setNotDownloaded(["/200.png"])
-        await app.refresh()
-        for command in [Command.copy, .share] {
-            app.model.perform(.selectAll)
-            app.model.perform(command)
-            if device == .mac {
-                try #require(try await app.handedOverWithDownloads() == names.joined(separator: " "))
-                #expect(app.model.notice == nil)
-            } else {
-                #expect(await app.handedOver() == nil)
-                try #require(app.model.notice?.text.contains("一次最多 200 張") == true)
-                #expect(app.model.activity == nil)
-                #expect(app.downloads.underWay == [])
-                #expect(app.model.selection.count == 201)
+    @Test(arguments: [0, 2])
+    func SELECTION_13_1_saysThatItIsCopying(lacking: Int) async throws {
+        let app = try await TestApp.withPhotos("a b c", in: folder, on: .iPad)
+        try app.select("a b c")
+        app.model.perform(.copy)
+        #expect(await app.handedOver() == "a b c")
+        #expect(app.model.activity == nil)
 
-                app.model.press("300.png", with: .command)
+        app.clock.advance(by: .milliseconds(600))
+        #expect(try await app.wait { app.model.activity?.text.contains("正在拷貝") == true })
+        app.model.endHandover(lacking: lacking)
+
+        #expect(app.model.activity == nil)
+        #expect(app.model.handover == nil)
+        let text = app.model.notice?.text
+        #expect(lacking == 0 ? text == nil : text?.contains("沒能拷貝") == true && text?.contains("2") == true)
+        app.model.press("a.png")
+        #expect(app.model.notice == nil)
+    }
+
+    @Test func SELECTION_13_1_handsOverNoMoreThanTheSystemTakes() async throws {
+        let names = (1000...2000).map(String.init)
+        for name in names { try folder.image(name + ".png", width: 4, height: 4) }
+        try folder.makeLibrary()
+        for device in [Surroundings.Device.iPhone, .iPad, .mac] {
+            let app = try TestApp(device)
+            app.drive.setNotDownloaded(["/1500.png"])
+            try await app.addSorted(folder)
+            app.model.perform(.selectAll)
+            if device != .mac {
+                for command in [Command.copy, .share] {
+                    app.model.perform(command)
+                    #expect(await app.handedOver() == nil)
+                    try #require(app.model.notice?.text.contains("一次最多 1000 張") == true)
+                    #expect(app.model.activity == nil)
+                    #expect(app.downloads.asked == [])
+                    #expect(app.model.selection.count == 1001)
+                }
+                app.model.press("2000.png", with: .command)
                 #expect(app.model.notice == nil)
-                app.model.perform(command)
-                #expect(try await app.handedOverWithDownloads() == names.dropLast().joined(separator: " "))
             }
-            app.model.endHandover()
+            app.model.perform(.share)
+            let expected = device == .mac ? names : names.dropLast()
+            #expect(try await app.handedOverWithDownloads() == expected.joined(separator: " "))
+            #expect(app.model.notice == nil)
+            // Once, and not also before.
+            #expect(app.downloads.asked == ["1500.png"])
         }
     }
 
@@ -240,14 +299,14 @@ import Testing
         try app.select("c a")
 
         let several = app.model.photosToDrag(from: "c.png")
-        #expect(several == ["a.png", "c.png"])
+        #expect(several.photos == ["a.png", "c.png"])
         #expect(await app.drop(several) == "a c")
         let one = app.model.photosToDrag(from: "b.png")
-        #expect(one == ["b.png"])
+        #expect(one.photos == ["b.png"])
         #expect(await app.drop(one) == "b")
 
         #expect(app.marked == "a c")
-        #expect(app.model.photosToDrag(from: "d.png") == [])
+        #expect(app.model.photosToDrag(from: "d.png").photos == [])
         #expect(app.model.notice == nil)
     }
 
@@ -257,7 +316,7 @@ import Testing
         app.drive.setNotDownloaded(["/a.png"])
         await app.refresh()
         let dragged = app.model.photosToDrag(from: "a.png")
-        #expect(dragged == ["a.png"])
+        #expect(dragged.photos == ["a.png"])
         await app.model.finishWork()
         #expect(app.downloads.asked == [])
 
@@ -274,5 +333,52 @@ import Testing
         let text = app.model.notice?.text
         #expect(arrives ? text == nil : text?.contains("1") == true && text?.contains("連上網路") == true)
         #expect(!app.drive.wasAskedOnTheMainThread)
+    }
+
+    @Test func SELECTION_9_1_countsAllThatADropLacks() async throws {
+        let app = try await TestApp.withPhotos("a b c", in: folder, on: .iPad)
+        app.drive.setNotDownloaded(["/a.png", "/b.png"])
+        await app.refresh()
+        try app.select("a b c")
+
+        async let dropped = app.drop(app.model.photosToDrag(from: "a.png"))
+        for name in ["a.png", "b.png"] {
+            let isUnderWay = try await app.wait { app.downloads.underWay == [name] }
+            #expect(isUnderWay, "\(name) is not downloaded")
+            app.downloads.fail()
+            if !isUnderWay { break }
+        }
+
+        let given = await dropped
+        #expect(given == "c")
+        let text = try #require(app.model.notice?.text)
+        #expect(text.contains("2") && text.contains("連上網路"))
+    }
+
+    /// Another library can have a photo of the same name.
+    /// - Parameter isDropped: Whether it is opened after the drop, while the file is still on its way.
+    @Test(arguments: [true, false])
+    func SELECTION_9_1_givesNoPhotoOfAnotherLibrary(isDropped: Bool) async throws {
+        let app = try await TestApp.withPhotos("a b", in: folder, on: .iPad)
+        if isDropped { app.drive.setNotDownloaded(["/a.png"]) }
+        await app.refresh()
+        let dragged = app.model.photosToDrag(from: "a.png")
+        let other = try TestFolder(named: "乙")
+        try other.image("a.png")
+        try other.makeLibrary()
+
+        async let dropped = isDropped ? app.drop(dragged) : ""
+        if isDropped { try #require(try await app.wait { app.downloads.underWay == ["a.png"] }) }
+        try await app.add(other)
+        try #require(app.photos == ["a.png"])
+        app.downloads.arrive()
+
+        let given = await dropped
+        #expect(given == "")
+        // Nothing is downloaded any more, so that a wrong app does not wait for it here.
+        app.drive.setNotDownloaded([])
+        await app.refresh()
+        if !isDropped { #expect(await app.drop(dragged) == "") }
+        #expect(await app.drop(app.model.photosToDrag(from: "a.png")) == "a")
     }
 }

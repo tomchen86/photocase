@@ -58,6 +58,7 @@ WHEN a person chooses `選取` on an iPhone or an iPad, or there does with a key
 - **WHEN** `選取` is chosen on an iPhone at the first size, and `a`, `c`, and then `a` again are tapped, and the grid is pinched to the third size, and `d` is tapped
 - **THEN** `c` and `d` are selected, no photo is open, and the grid has the third size
 - **AND** after `完成` none is, and a tap on `d` opens it
+- **AND** none is either, and the selecting is over, once another library is open, also where that has a photo `c`
 
 #### Scenario: a keyboard
 
@@ -146,7 +147,7 @@ The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the 
 
 ### Requirement: SELECTION-8.1 The files are handed over together
 
-WHEN a person copies or shares the selected photos or the open one, or chooses that or `用其他 App 打開` in a menu (BROWSE-20.3), the app SHALL hand the system the files of these photos, together and in the order of the grid, as soon as each of them is on the device, SHALL download those that are not, with the text `正在下載` and how many of how many are there, SHALL leave out those that it cannot give, and say how many these are and why, until the selection or the place changes or something else is handed over, SHALL hand over nothing where it can give none, SHALL, where there are more than 200 of them on an iPhone or an iPad, whose system fails with more, hand over and download none, and say `一次最多 200 張` for as long as it would say why one is left out, and SHALL give up what is under way when the person copies or shares anew, goes to another place or library, or goes on from or closes the open photo that it is for.
+WHEN a person copies or shares the selected photos or the open one, or chooses that or `用其他 App 打開` in a menu (BROWSE-20.3), the app SHALL hand the system the files of the photos that these were then, together and in the order of the grid, as soon as each of them is on the device, SHALL download those that are not, and until it hands them over say `正在下載` and how many of how many are there, with a button that stops it, SHALL leave out those that it cannot give, and say for each reason how many, before anything that BROWSE-26.2 tells, until the person selects something else, goes to another place, or hands over something else, or one of these photos is hidden, SHALL hand over nothing where it can give none, and SHALL give up what is under way when the person stops it, copies or shares anew, goes to another place or library, or goes on from or closes the open photo that it is for.
 
 | Why a photo is left out | The text has |
 |---|---|
@@ -163,25 +164,19 @@ WHEN a person copies or shares the selected photos or the open one, or chooses t
 #### Scenario: photos in the cloud
 
 - **WHEN** `b` and `c` of the selected `a`, `b`, and `c` are not downloaded, and ⌘C is pressed
-- **THEN** the app says `正在下載` with 0 and 2, and hands over nothing until both are there, and then all three
-- **AND** where the drive cannot fetch them, it hands over `a`, and says 2 and `連上網路`, until something else is selected
-- **AND** where another place is shown before they arrive, their downloads end, and nothing is handed over
+- **THEN** the app says `正在下載` with 0 and 2, and hands over nothing until both are there, and then all three, also where `c` was taken out of the selection meanwhile, or `完成` was chosen
+- **AND** where the drive cannot fetch them, it hands over `a`, and says 2 and `連上網路`, until something else is selected, and where another program has deleted `a` too, it hands over nothing, and says also 1 and `找不到`
+- **AND** where the person stops it, or shows another place, before they arrive, their downloads end, and nothing is handed over
 
 #### Scenario: a photo that is gone
 
 - **WHEN** another program has deleted `b` since the last refresh, `a` and `b` are selected, and they are shared
 - **THEN** the app hands over `a`, and says 1 and `找不到`, and where only `b` is selected, it hands over nothing
-
-#### Scenario: too many
-
-- **WHEN** 201 photos are selected, one of them is not downloaded, and they are copied or shared
-- **THEN** on an iPhone and an iPad the app says `一次最多 200 張`, downloads and hands over nothing, and keeps them selected
-- **AND** once one is taken out, it says that no more, and hands over the 200
-- **AND** on a Mac it hands over all 201
+- **AND** it says so also while a tag file cannot be read, which it tells of otherwise, and still after a refresh has taken `b` out of the grid
 
 ### Requirement: SELECTION-9.1 Photos are dragged out as copies
 
-WHEN a person drags a photo out of the grid, the app SHALL drag all that are selected where that photo is one of them, in the order of the grid, and else that photo alone, with the selection as it was, SHALL give the app on which they are dropped the file of each, looked for and downloaded only from the drop on, whatever the person does in the app meanwhile, SHALL say of one that it cannot give what SELECTION-8.1 says, and SHALL allow the other app nothing but to copy, whatever it asks for.
+WHEN a person drags a photo out of the grid, the app SHALL drag all that are selected where that photo is one of them, in the order of the grid, and else that photo alone, with the selection as it was, SHALL give the app on which they are dropped a copy of the file of each, and never the library's own file or its address, looked for and downloaded only from the drop on, whatever the person does in the app meanwhile, but none any more once another library is opened, SHALL say of those of one drop that it cannot give, together, what SELECTION-8.1 says, and SHALL allow the other app nothing but to copy, whatever it asks for.
 
 #### Scenario: one, and several
 
@@ -192,11 +187,12 @@ WHEN a person drags a photo out of the grid, the app SHALL drag all that are sel
 
 - **WHEN** `a`, which is not downloaded, is dragged, and then dropped
 - **THEN** nothing is downloaded before the drop, and the file is given once it is there
-- **AND** where the drive cannot fetch it, no file is given, and the app says 1 and `連上網路`
+- **AND** where the drive cannot fetch it, no file is given, and the app says 1 and `連上網路`, or 2 where it cannot fetch two of those that were dropped
+- **AND** where a library that has another `a` is opened before the file is there, or before the drop, no file is given
 
 ### Requirement: SELECTION-10.1 No restricted photo is selected or taken along
 
-WHILE restricted photos are hidden, the app SHALL at no moment have a photo that is hidden, or that could be restricted (BROWSE-29.2), in the selection, in a number or a text that this spec names, or among the files that it hands over or gives, whatever was pressed, touched, or begun before, SHALL, where the library restricts a tag, give a file only where VIEWER-5.1 would let it draw that file at the moment at which it gives it, after one refresh of the library where it would not at first, SHALL say nothing of one that it leaves out since it is hidden, and SHALL close the system's sharing as soon as one of the photos in it is hidden.
+WHILE restricted photos are hidden, the app SHALL at no moment have a photo that is hidden, or that could be restricted (BROWSE-29.2), in the selection, in a number or a text that this spec names, or among the files that it hands over or gives, whatever was pressed, touched, or begun before, SHALL, where the library restricts a tag, give a file only where VIEWER-5.1 would let it draw that file at the moment at which it gives it, after one refresh of the library where it would not at first, SHALL say nothing of one that it leaves out since it is hidden, and SHALL, as soon as one of the photos in it is hidden, close the system's sharing, and begin a copy that the system is still taking (SELECTION-13.1) anew without that photo.
 
 #### Scenario: the switch is turned on
 
@@ -206,10 +202,12 @@ WHILE restricted photos are hidden, the app SHALL at no moment have a photo that
 | What happens |
 |---|
 | all three are selected, and then the switch is turned on, and off again |
-| a frame, or a finger, has touched all three, and touches them still |
+| a frame, or a finger, has touched all three, or the others while `b` was selected before, and touches them still |
 | ⌘C is pressed, and `c` is being downloaded, or `b` is |
 | the three are shared, and the system's sharing is open; then it is closed |
+| the three are copied, and the system is still taking them; then only `a` and `c` are handed to it again |
 | the three are being dragged, and are dropped after it |
+| `b` was copied, alone or with the others, and the app says that it does not find its file |
 
 #### Scenario: another device restricts a tag
 
@@ -224,7 +222,7 @@ WHILE restricted photos are hidden, the app SHALL at no moment have a photo that
 #### Scenario: another photo in the place of a selected one
 
 - **WHEN** restricted photos are hidden, `a` and `c` are selected and `b` has a restricted tag, another program deletes `a` and renames `b` to `a`, and before a refresh they are copied, or dragged and dropped
-- **THEN** the app refreshes the library, and gives only the file of `c`
+- **THEN** the app refreshes the library, and gives only the file of `c`, and none where `a` alone was copied, from its menu or while it is open
 - **AND** it is the same where that happens only while `c` is being downloaded
 
 #### Scenario: a photo that nobody has read
@@ -232,6 +230,22 @@ WHILE restricted photos are hidden, the app SHALL at no moment have a photo that
 - **WHEN** restricted photos are hidden, `b`, which is not downloaded and has no record, carries the restricted tag in its file, and `a` and `b` are copied
 - **THEN** `b` is downloaded, the library is refreshed, and only the file of `a` is handed over, without a text about `b`
 - **AND** where `b` carries no tag, both are
+
+### Requirement: SELECTION-13.1 Many photos at once on an iPhone and an iPad
+
+WHERE the app runs on an iPhone or an iPad, whose system takes the files of a copy one after another and only while the app is awake, the app SHALL say `正在拷貝` once that has gone on for more than half a second, until the system has them all, SHALL stay awake for it, and for the download before it, while the person is in another app, for as long as the system lets it, SHALL say how many were not taken (`沒能拷貝`) where some were not, and SHALL, where more than 1000 photos are copied or shared at once, hand over and download none, and say `一次最多 1000 張`, both for as long as it would say why a photo is left out (SELECTION-8.1).
+
+#### Scenario: a long copy
+
+- **WHEN** `a`, `b`, and `c` are copied on an iPad, and the system takes them for longer than half a second
+- **THEN** the app says `正在拷貝` until then, and nothing after it where all were taken, and `沒能拷貝` with 2 where two were not
+
+#### Scenario: too many
+
+- **WHEN** 1,001 photos are selected, one of them is not downloaded, and they are copied or shared
+- **THEN** on an iPhone and an iPad the app says `一次最多 1000 張`, downloads and hands over nothing, and keeps them selected
+- **AND** once one is taken out, it says that no more, and hands over the 1,000
+- **AND** on a Mac it hands over all 1,001
 
 ### Requirement: SELECTION-11.1 (manual) What the pointer and the fingers do
 

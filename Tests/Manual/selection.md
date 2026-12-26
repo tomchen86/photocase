@@ -17,7 +17,7 @@ On the iPhone and on the iPad. Record, and choose `選取`:
 | Mark three photos, press one of them for 0.7 seconds, and lift the finger; press it again for 0.7 seconds, and move on by 100 points | the menu of BROWSE-20.3 for several photos; then the three hang on the finger |
 | On the iPad, press ⌘A, ⇧⌘A, and ⌘A on the keyboard | all marks, and the number of 30,000, are there at most 0.1 seconds after the key |
 
-While all 30,000 are marked, scroll for 10 seconds, and move a finger to the side over ten photos: no frame stays for longer than 0.1 seconds while something moves.
+While all 30,000 are marked, scroll for 10 seconds, and move a finger to the side over ten photos: no frame stays for longer than 0.1 seconds while something moves. Then press one of them for 0.7 seconds, which also begins a drag of all: the menu is there at most a second later, and the app goes on.
 
 ## SELECTION-12.1 Selecting for everybody
 
@@ -33,7 +33,8 @@ With `small`. A screenshot of each:
 | iPad, Mac | type `海邊` in the search field, press ⌘A, ⌘C, and then Delete | the word is marked, copied, and gone, and no photo is selected |
 | iPad | put the app beside Files, select three photos, one of them a video, and drag one of them into a folder of Files; then one into a new message of Mail | three files with their names and sizes, and the library has them still; one attachment |
 | iPhone, iPad | share three photos to Files (`儲存到檔案`), copy three, and paste them in Files | three files each time, the same bytes as in the library (`shasum`) |
-| iPhone, iPad | with `large`, copy 200 and paste them in Files, and share 200 there | 200 files each time, and the sharing is open after at most 5 seconds |
+| iPhone, iPad | with `large`, copy 300, go to Files at once, and paste them there; do it three times, then with 1,000, and once more after waiting until `正在拷貝` is gone | as many files as were copied, or, back in the app, `沒能拷貝` with the number that is missing |
+| iPhone, iPad | with `large`, share 1,000 to Files | 1,000 files, and the sharing is open after at most 5 seconds |
 | iPad | with `large`, mark all in a folder with more than 1,000 photos, and drag them into a folder of Files | a file for each photo |
 
 ## On a Mac, by a person
@@ -42,5 +43,5 @@ With `small`, whose folder is open in the Finder too, and an empty folder beside
 
 1. Press between two photos, and draw a frame over six of them and back over four: four are marked. Hold the pointer at the lower edge of the grid: it scrolls, and what passes is marked. Let go, and press one of them without a key: that one alone is marked.
 2. Mark three with ⌘, and drag one of them into the empty folder; then drag them there again with ⌘ held, which moves files between folders of the Finder. Three files arrive the first time. The second time the Finder copies too, or refuses. The library has all three each time.
-3. Drag the three into a new message in Mail, and one into the address bar of a browser: three attachments, and the photo.
+3. Drag the three into a new message in Mail, and one into the address bar of a browser: three attachments, and the photo, whose address there is not in the folder of the library. Drag one onto the icon of Preview in the Dock, draw a line on it there, and save: the file in the library is as it was.
 4. Turn VoiceOver on (⌘F5), go to a photo, and open its actions (⌃⌥⌘Space): it can be selected beside the others, and VoiceOver says of it that it is selected.

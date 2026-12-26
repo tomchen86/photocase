@@ -322,10 +322,13 @@ public struct Activity: Equatable, Sendable {
     public var text: String
     /// How far it is, where the app knows.
     public var progress: RefreshProgress?
+    /// Whether `AppModel.stopDownloading` ends it.
+    public var offersToStop: Bool
 
-    public init(text: String, progress: RefreshProgress? = nil) {
+    public init(text: String, progress: RefreshProgress? = nil, offersToStop: Bool = false) {
         self.text = text
         self.progress = progress
+        self.offersToStop = offersToStop
     }
 }
 

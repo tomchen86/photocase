@@ -500,7 +500,7 @@ WHEN a person clicks a photo on a Mac, the app SHALL select it and no other, and
 
 ### Requirement: BROWSE-20.3 The menu on a photo and on a folder
 
-WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out the last where that folder itself is shown, SHALL offer the same for all selected photos together where the photo is one of several that are selected (SELECTION-8.1), but not to open them here or to show them in their folder, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder.
+WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out the last where that folder itself is shown, SHALL offer the same for all selected photos together where the photo is one of several that are selected and none is open (SELECTION-8.1), but not to open them here or to show them in their folder, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder.
 
 #### Scenario: the menus
 
@@ -514,7 +514,7 @@ WHEN a person clicks a photo with the right button or presses it long, the app S
 - **WHEN** `旅行/a.png` and `旅行/b.png` are selected, and the menu is opened on `旅行/a.png`, and on `z.png`
 - **THEN** the first has `拷貝`, `分享…`, `用其他 App 打開`, and `在 Finder 中顯示`, each with both files, and on an iPhone and an iPad only the first two
 - **AND** once `z.png` is selected too, it has not `在 Finder 中顯示`
-- **AND** the menu on `z.png`, while it is not selected, is about this photo alone
+- **AND** the menu on `z.png`, while it is not selected, is about this photo alone, and so is the menu of an open photo, also of a selected one
 
 #### Scenario: a photo in its folder
 

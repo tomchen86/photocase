@@ -26,11 +26,24 @@ public struct Handover: Equatable, Sendable {
     public var use: Use
     /// In the order of the grid.
     public var files: [URL]
-    /// Another number each time, so that the view also does it again with the same files.
+    /// Another number each time, so that the view also does it again with the same files. A copy that is still being
+    /// taken gets another one where it begins anew, and the view gives no file for the old one any more.
     public var request: Int
 
     public init(use: Use, files: [URL], request: Int) {
         (self.use, self.files, self.request) = (use, files, request)
+    }
+}
+
+/// What a person drags out of the grid, until the other app has the files.
+public struct DraggedPhotos: Equatable, Sendable {
+    /// In the order of the grid.
+    public var photos: [PhotoPath]
+    /// Another number for each drag, which belongs to the library that was open then.
+    public var request: Int
+
+    public init(photos: [PhotoPath], request: Int) {
+        (self.photos, self.request) = (photos, request)
     }
 }
 
@@ -56,13 +69,21 @@ extension AppModel {
     /// `finishWork` waits until `handover` is there, but not for a download.
     public func choose(_ action: FileMenuItem.Action, on photo: PhotoPath) {}
 
-    /// The view has given the files of `handover` to the system, or the system's sharing was closed.
-    public func endHandover() {}
+    /// The button beside `activity` while it `offersToStop`: gives up the copy or the sharing that is being downloaded.
+    public func stopDownloading() {}
 
-    /// The photos that go along when a person drags this one out of the grid.
-    public func photosToDrag(from photo: PhotoPath) -> [PhotoPath] { [] }
+    /// The system has the files of `handover`, or its sharing was closed. An iPhone and an iPad take those of a copy one
+    /// after another, and only while the app is awake.
+    /// - Parameter count: How many of the files the system did not take.
+    public func endHandover(lacking count: Int = 0) {}
 
-    /// The file of a photo that was dropped on another app, which gets a copy of it. The view asks for each one only once
-    /// it was dropped. Throws where the file cannot be given, or may not be given any more.
-    public func fileToDrop(_ photo: PhotoPath) async throws -> URL { throw CocoaError(.featureUnsupported) }
+    /// The photos that go along when a person drags this one out of the grid. None for a photo that is not there.
+    public func photosToDrag(from photo: PhotoPath) -> DraggedPhotos { DraggedPhotos(photos: [], request: 0) }
+
+    /// The library's own file of a photo that was dropped on another app, of which the view gives a copy, never this
+    /// address. The view asks for each one only once it was dropped. Throws where the file cannot be given, or may not be
+    /// given any more.
+    public func fileToDrop(_ photo: PhotoPath, of dragged: DraggedPhotos) async throws -> URL {
+        throw CocoaError(.featureUnsupported)
+    }
 }

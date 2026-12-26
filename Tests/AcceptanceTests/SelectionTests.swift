@@ -163,6 +163,17 @@ import Testing
             #expect(!app.model.isSelecting)
             #expect(app.model.selection.isEmpty)
         }
+        // All Photos of another library, with a photo of the same name.
+        app.model.show(.allPhotos)
+        try app.select("a b")
+        let other = try TestFolder(named: "乙")
+        try other.image("a.png")
+        try other.makeLibrary()
+        try await app.add(other)
+        try #require(app.photos == ["a.png"])
+        #expect(!app.model.isSelecting)
+        #expect(app.model.selection.isEmpty)
+
         let mac = try await TestApp.withPhotos("a b", in: try TestFolder(named: "甲"))
         mac.model.perform(.selectAll)
         #expect(mac.marked == "a b")

@@ -92,10 +92,10 @@ extension TestApp {
     private func names(of files: [URL]) -> String { files.map { Self.name($0.path) }.joined(separator: " ") }
 
     /// Drops photos that are being dragged on another app, and gives those whose file it gets, such as `a c`.
-    func drop(_ photos: [PhotoPath]) async -> String {
+    func drop(_ dragged: DraggedPhotos) async -> String {
         var files: [URL] = []
-        for photo in photos {
-            if let file = try? await model.fileToDrop(photo) { files.append(file) }
+        for photo in dragged.photos {
+            if let file = try? await model.fileToDrop(photo, of: dragged) { files.append(file) }
         }
         return names(of: files)
     }
