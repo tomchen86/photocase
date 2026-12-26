@@ -2329,6 +2329,12 @@ WHERE the newest that the library holds for a photo (RECORDS-18.3) got its time 
 - **WHEN** `旅行/a.png` has no record, gets the rating 5 at 09:00, that change is undone at 10:00, `旅行/a.xmp`, which carries the rating 5, comes, a device brings the library up to date, and another one, on which neither of the two files is downloaded and to which the drive cannot bring them, does so after it
 - **THEN** the record has the rating 5 and the time 10:00, and the second device writes nothing
 
+#### Scenario: an answer about another file
+
+- **WHEN** `a.png` has the tag `分級|限制級`, the `iPhone` says at 09:30 of a copy of it with the title `清水寺`, `b.png` or `旅行/a.png`, that it is not restricted, the `MacBook` has not heard of this, the copy is deleted there, `a.png` is copied to `a (1).png` or `京都/a.png`, the library is brought up to date, the new copy gets the rating 5 at 10:00, that change is undone at 11:00, the log of the `iPhone` comes, and the library is brought up to date, once and again
+- **THEN** each time the new copy has the title, but nobody has said of it that it is not restricted (RECORDS-49.1)
+- **AND** where the first copy is still there and got the rating instead, its record says so
+
 ### Requirement: RECORDS-53.1 What is put back overwrites nothing that another program wrote
 
 WHEN the core puts tag files back because another one cannot be written (RECORDS-23.5), the core SHALL put back only the records that such a file still holds as the core wrote them, and SHALL keep everything else in it as it is then.

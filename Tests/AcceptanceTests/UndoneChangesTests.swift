@@ -503,6 +503,37 @@ import Testing
         }
     }
 
+    /// The iPhone said of a copy of a restricted photo that it is not restricted (RECORDS-49.1). Here that copy is gone, and a
+    /// new one has its record. On the other Mac the first copy is still there.
+    @Test(arguments: zip(["b.png", "旅行/a.png"], ["a (1).png", "京都/a.png"]))
+    func RECORDS_52_1_givesNoAnswerThatIsAboutAnotherFile(said: String, copy: String) throws {
+        try folder.photo("a.png", bytes: 1200)
+        try folder.copy("a.png", to: said)
+        try folder.library().set("a.png", at: at("09:00")) { $0.tags = [restricted] }
+        try folder.library().set(PhotoPath(said), at: at("09:10")) { $0.title = "清水寺" }
+        let phone = try folder.copyOfLibrary()
+        let other = try folder.copyOfLibrary()
+        try phone.library(as: iPhone).set(PhotoPath(said), at: at("09:30")) { $0.isNotRestricted = true }
+        try folder.remove(said)
+        try folder.copy("a.png", to: copy)
+        try folder.bringUpToDate()
+        for (mac, photo) in [(folder, copy), (other, said)] {
+            let change = try mac.library().set(PhotoPath(photo), at: at("10:00")) { $0.rating = 5 }
+            try mac.undo(try #require(change).id, at: at("11:00"))
+            #expect(try mac.library().values(of: PhotoPath(photo)) == RecordValues(title: "清水寺"))
+            try mac.take(iPhone, from: phone)
+        }
+
+        let answered = RecordValues(title: "清水寺", isNotRestricted: true)
+        for _ in 1...2 {
+            try folder.bringUpToDate()
+            #expect(try folder.library().values(of: PhotoPath(copy)) == RecordValues(title: "清水寺"))
+            #expect(try folder.library().values(of: "a.png") == RecordValues(tags: [restricted]))
+            try other.bringUpToDate()
+            #expect(try other.library().values(of: PhotoPath(said)) == answered)
+        }
+    }
+
     // MARK: - A tag that the photo also has from elsewhere
 
     /// What the iPhone did, of which the MacBook had not heard, or, in the last case, had.
