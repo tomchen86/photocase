@@ -411,4 +411,36 @@ import Testing
             #expect(folder.text("旅行/_photocase.json") == text)
         }
     }
+
+    // MARK: - A tag that another device gave too
+
+    /// What the iPhone did, of which the MacBook had not heard.
+    enum There: CaseIterable { case gaveTheTag, gaveItAndUndidThat, gaveItAndTookItOff, hadItFromTheMacBook }
+
+    /// The MacBook gives the photo a tag and undoes that. It can also give the photo a title before the log comes.
+    @Test(arguments: There.allCases, [false, true])
+    func RECORDS_55_1_keepsATagThatAnotherDeviceGaveToo(there: There, isTitled: Bool) throws {
+        try folder.photo(Self.photo.path, bytes: 1200)
+        let library = try folder.library()
+        let change = try #require(try library.set(Self.photo, at: at("10:00")) { $0.tags = [restricted] })
+        try folder.undo(change.id, at: at("11:00"))
+        if isTitled { try library.set(Self.photo, at: at("12:00")) { $0.title = "清水寺" } }
+
+        let (none, tagged): ([String: Any], [String: Any]) = (["noRecord": true], ["tags": [restricted.text]])
+        let gave = line("p1", "09:00", none, since: nil, tagged)
+        let lines =
+            switch there {
+            case .gaveTheTag: [gave]
+            case .gaveItAndUndidThat: [gave, line("p2", "09:30", undoes: "p1", tagged, since: "09:00", none)]
+            case .gaveItAndTookItOff: [gave, line("p2", "09:30", tagged, since: "09:00", [:])]
+            case .hadItFromTheMacBook:
+                [line("p1", "10:30", tagged, since: "10:00", tagged.merging(["rating": 2]) { $1 })]
+            }
+        try folder.writeLog(iPhone, lines)
+
+        // Of the other values the newest record decides, where it is not from an undo.
+        var values = RecordValues(tags: there == .gaveTheTag ? [restricted] : [], title: isTitled ? "清水寺" : "")
+        if there == .hadItFromTheMacBook, !isTitled { values.rating = 2 }
+        try expect(values, changed: isTitled ? "12:00" : "11:00")
+    }
 }

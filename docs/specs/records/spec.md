@@ -2299,3 +2299,18 @@ WHEN a change gives the filename that a photo had before, as the conversion of a
 
 - **WHEN** a change gives `旅行/海邊.jpg` the name `匯入/IMG_0001.jpg`, or an empty one, and another photo a title
 - **THEN** the core refuses it, and no record and no log changes
+
+### Requirement: RECORDS-55.1 An undo takes off no tag that another change gave too
+
+WHERE a line of the logs undoes another one that they have, as an undo or a line that takes back what a run left does (RECORDS-20.1, RECORDS-42.1), and so takes a tag off a photo, WHEN a library is brought up to date, the core SHALL also keep this tag with the newest that the library holds for the photo, after its other tags (RECORDS-39.2), where another logged change gave the photo the tag too, that change is not undone, of the lines that undo it or one another the last deciding, no later one that is not undone took the tag off, and the change that gave the newest its time does not state the tag in its `after`.
+
+#### Scenario: a tag that two devices gave
+
+- **WHEN** the `iPhone` gives `旅行/IMG_0001.jpg`, which has no record, the tag `分級|限制級` at 09:00, the `MacBook`, which has not heard of this, gives it the same tag at 10:00 and undoes that change at 11:00, the `iPhone`'s log then comes, and the library is brought up to date
+- **THEN** the record has the tag and the time 11:00
+- **AND** where the `MacBook` also gave the photo the title `清水寺` at 12:00, before the log came, the record has the tag, the title, and the time 12:00
+
+#### Scenario: a tag that only the undone change gave
+
+- **WHEN** it is the same, but the `iPhone` undid its change at 09:30, or took the tag off then, or had heard of the tag from the `MacBook` and only gave the photo the rating 2 at 10:30
+- **THEN** the record has no tag
