@@ -329,9 +329,15 @@ extension LoggedRecord {
         size = try json["size"]?.integer()
         modified = try json["modified"]?.wholeSecond()
         changed = try json.required("changed").date()
-        before = try RecordValues(json: json["before"]?.objectValue() ?? JSONObject())
-        after = try RecordValues(json: json["after"]?.objectValue() ?? JSONObject())
+        let (old, new) = (try json["before"]?.objectValue(), try json["after"]?.objectValue())
+        before = try RecordValues(json: old ?? JSONObject())
+        after = try RecordValues(json: new ?? JSONObject())
         stated = try StatedIdentifier(json: json)
+        state.since = try old?["changed"]?.date()
+        state.hadNone = try old?[StoredRecord.noRecord]?.boolean() == true && before == RecordValues()
+        state.hasNone = try new?[StoredRecord.noRecord]?.boolean() == true && after == RecordValues()
+        state.originalFilename = try new?["originalFilename"]?.stringValue()
+        if let new { state.unrecognized = new.removingKeys(StoredRecord.fields) }
     }
 
     fileprivate var json: JSONValue {
@@ -341,8 +347,13 @@ extension LoggedRecord {
         entry["photo"] = stated.photo.map(JSONValue.string)
         entry["copies"] = stated.copies.map { .number(String($0)) }
         entry["changed"] = .string(changed.timestamp)
-        entry["before"] = .object(before.json)
-        entry["after"] = .object(after.json)
+        var (before, after) = (before.json, after.json)
+        before["changed"] = state.since.map { .string($0.timestamp) }
+        if state.hadNone { before[StoredRecord.noRecord] = .bool(true) }
+        after["originalFilename"] = state.originalFilename.map(JSONValue.string)
+        if state.hasNone { after[StoredRecord.noRecord] = .bool(true) }
+        entry["before"] = .object(before)
+        entry["after"] = .object(after)
         return .object(entry)
     }
 }

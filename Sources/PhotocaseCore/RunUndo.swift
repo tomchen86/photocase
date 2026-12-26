@@ -61,7 +61,11 @@ extension Library {
         var now = try updated()
         guard let run = now.logs.lines.first(where: { $0.id == id }) else { throw RecordsError.noLoggedChange(id: id) }
         let check = CheckedUndo(of: run, now)
-        let items = try check.items.compactMap { try now.log($0.files, $0.values, as: $0.name, at: time) }
+        let items = try check.items.compactMap { item in
+            let undone = item.undone
+            return try now.log(
+                item.files, undone?.before, leavesNone: undone?.state.hadNone == true, as: item.name, at: time)
+        }
         return (run, now, try workedOut(items, now, undoing: id, at: time), check.left)
     }
 
@@ -120,8 +124,8 @@ struct CheckedUndo {
         let name: PhotoPath
         /// Where each file is, and where it goes, the main file first. It stays where the run never came to it.
         let files: [PlannedFile]
-        /// What the record of the main file is to hold again, or nil where it keeps its values.
-        let values: RecordValues?
+        /// What gave the record of the main file the values that it is to lose, or nil where it keeps them.
+        let undone: LoggedRecord?
     }
 
     private(set) var items: [Item] = []
@@ -178,7 +182,7 @@ struct CheckedUndo {
             hasValues(of: entry, photo, recordAt: entry.photo)
         {
             let file = PlannedFile(from: entry.photo, to: entry.photo)
-            items.append(Item(name: entry.photo, files: [file], values: entry.before))
+            items.append(Item(name: entry.photo, files: [file], undone: entry))
         } else if givenBack[photo] == nil {
             left.append(entry.photo)
         }
@@ -213,8 +217,7 @@ struct CheckedUndo {
             // The run never came to it, or an undo has put it back already.
             if let entry, hasGivenValues {
                 items.append(
-                    Item(
-                        name: main.to, files: [PlannedFile(from: place.path, to: place.path)], values: entry.before))
+                    Item(name: main.to, files: [PlannedFile(from: place.path, to: place.path)], undone: entry))
             }
             return
         }
@@ -229,7 +232,7 @@ struct CheckedUndo {
                 files: files.map { move, path, isMoved in
                     let old = PhotoPath(folder: folder, filename: move.from.filename)
                     return PlannedFile(from: path, to: isMoved ? old : path)
-                }, values: hasGivenValues ? entry?.before : nil))
+                }, undone: hasGivenValues ? entry : nil))
     }
 
     /// Where the file of a move is: where the run put it, or where the run found it. Nil where it is at neither, or has

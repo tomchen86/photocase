@@ -142,6 +142,8 @@ final class PhotoFolder {
     /// The other versions of the tag file that `tags` has taken in, and the tag file without what they hold.
     var versions: [FileVersion] = []
     var beforeVersions: TagFile
+    /// The records of these versions, and of the tag file, that gave way to one in `tags`, by the names of the photos.
+    var outdone: [String: [StoredRecord]] = [:]
     /// The records that `tags` has and the tag file does not get (RECORDS-43.2), by the names of the photos, each with
     /// the one that the tag file has.
     var withheld: [String: StoredRecord?] = [:]

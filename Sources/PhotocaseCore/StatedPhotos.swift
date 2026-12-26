@@ -129,10 +129,14 @@ extension LoggedMove {
 /// of the Purpose of `docs/specs/records/spec.md`.
 struct StatedPhotos {
     let lines: [LoggedChange]
+    /// What each line that undoes another one goes back to, by its number.
+    let undos: [Int: (change: Int, isUndone: Bool)]
     let files: [ListedFile]
     /// The file at each place, by its number.
     let fileAt: [PhotoPath: Int]
     private(set) var records: [ListedRecord]
+    /// The records that gave way to that of a place where the versions of a tag file were joined (RECORDS-13.1).
+    let versions: [PhotoPath: [StoredRecord]]
     /// The record of each place that has no file, by its number.
     let recordAt: [PhotoPath: Int]
     /// What the logs say, in the order of the changes. The moves of a line come before its entries, which name a photo
@@ -165,9 +169,12 @@ struct StatedPhotos {
 
     /// `lines` are those of all logs, in the order of the devices, the days, and the lines.
     init(
-        lines: [LoggedChange], records: [(place: PhotoPath, stored: StoredRecord)], files: [ListedFile]
+        lines: [LoggedChange], records: [(place: PhotoPath, stored: StoredRecord)],
+        versions: [PhotoPath: [StoredRecord]] = [:], files: [ListedFile]
     ) {
         self.lines = lines
+        undos = lines.undos
+        self.versions = versions
         self.files = files
         let fileAt = Dictionary(zip(files.lazy.map(\.place), files.indices), uniquingKeysWith: { first, _ in first })
         self.fileAt = fileAt
@@ -206,6 +213,12 @@ struct StatedPhotos {
     func entry(_ mention: Int) -> LoggedRecord? {
         let mention = mentions[mention]
         return mention.isMove ? nil : lines[mention.line].records[mention.index]
+    }
+
+    /// The filename that an entry gives as the one that its photo had before (RECORDS-54.1).
+    func givenName(_ mention: Int) -> String? {
+        let mention = mentions[mention]
+        return mention.isMove ? nil : lines[mention.line].records[mention.index].state.originalFilename
     }
 
     /// The places that an entry or a move names for its photo: of a move its end before its start.

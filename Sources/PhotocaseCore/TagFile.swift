@@ -144,7 +144,7 @@ extension RecordValues {
     }
 
     /// The field that says that a photo is not restricted. It is there only where a person has said so.
-    fileprivate static let notRestricted = "notRestricted"
+    static let notRestricted = "notRestricted"
 
     var json: JSONObject {
         var json = JSONObject([
@@ -189,17 +189,34 @@ struct StoredRecord: Equatable, Sendable {
     var originalFilename: String? {
         didSet { edited = true }
     }
+    /// Whether it says that the photo has none (RECORDS-51.1), which one with a value does not.
+    var saysNone: Bool {
+        get { statesNone && record.values == RecordValues() }
+        set { (statesNone, edited) = (newValue, true) }
+    }
+    private var statesNone = false
     private var original = JSONObject()
     private var edited = true
+
+    /// The field that says that the photo has no record.
+    static let noRecord = "noRecord"
+    /// The fields that the core recognizes.
+    static let fields: Set<String> = [
+        "filename", "size", "modified", "photo", "copies", "originalFilename", "tags", "title", "description",
+        "rating", "source", RecordValues.notRestricted, "changed", noRecord,
+    ]
 
     init(_ record: Record) {
         self.record = record
     }
 
-    /// A record as a logged change made it, over an older one of the photo, which keeps the fields that the core does not
-    /// recognize. A change that was logged while the file was missing says no more of the file than the older one did.
+    /// A record as a logged change made it, over an older one of the photo, without the fields of that one that the core does
+    /// not recognize. A change that was logged while the file was missing says no more of the file than the older one did.
     init(_ change: LoggedRecord, over older: StoredRecord?) {
         self = older ?? StoredRecord(Record(filename: "", size: nil, values: RecordValues(), changed: nil))
+        for key in unrecognized.keys { original[key] = nil }
+        add(change.state.unrecognized)
+        statesNone = change.state.hasNone
         if change.modified != nil || change.size != nil && change.size != record.size {
             modified = change.modified?.wholeSecond
             stated.copies = change.stated.copies
@@ -219,6 +236,7 @@ struct StoredRecord: Equatable, Sendable {
         modified = try json["modified"]?.date().wholeSecond
         stated = try StatedIdentifier(json: json)
         originalFilename = try json["originalFilename"]?.stringValue()
+        statesNone = try json[Self.noRecord]?.boolean() ?? false
         original = json
         if case .array(let tags) = json["tags"], tags.count != record.values.tags.count {
             original["tags"] = .tags(record.values.tags)
@@ -230,14 +248,19 @@ struct StoredRecord: Equatable, Sendable {
     static func == (one: StoredRecord, other: StoredRecord) -> Bool {
         one.record == other.record && one.modified == other.modified && one.stated.photo == other.stated.photo
             && one.stated.copies == other.stated.copies && one.originalFilename == other.originalFilename
+            && one.saysNone == other.saysNone
             && (one.original == other.original || one.unrecognized == other.unrecognized)
     }
 
-    private var unrecognized: JSONObject {
-        original.removingKeys([
-            "filename", "size", "modified", "photo", "copies", "originalFilename", "tags", "title", "description",
-            "rating", "source", RecordValues.notRestricted, "changed",
-        ])
+    /// The fields that the core does not recognize.
+    var unrecognized: JSONObject { original.removingKeys(Self.fields) }
+
+    /// Adds those of these fields that it does not state.
+    mutating func add(_ fields: JSONObject) {
+        for (key, value) in fields.entries where original[key] == nil {
+            original[key] = value
+            edited = true
+        }
     }
 
     /// Whether it states nothing but the photo's first name. Such a photo has no record in all that asks for one but this
@@ -245,6 +268,18 @@ struct StoredRecord: Equatable, Sendable {
     var isOnlyAName: Bool {
         originalFilename != nil && record.values == RecordValues() && record.changed == nil
             && unrecognized.entries.isEmpty
+    }
+
+    /// Whether the photo has none where first records are read (RECORDS-28.4), where the list says what is known of one
+    /// (PHOTOLIST-6.4), and where a plan is checked (ORGANIZE-2.1). Everywhere else, one that says so is a record with a time.
+    var isNone: Bool { saysNone || isOnlyAName }
+
+    /// Whether it goes before another record of the photo: it changed later, or at the same time, and only the other one says
+    /// that there is none (RECORDS-51.1).
+    func isNewer(than other: StoredRecord?) -> Bool {
+        guard let other else { return true }
+        return record.changed.isLater(than: other.record.changed)
+            || record.changed == other.record.changed && other.saysNone && !saysNone
     }
 
     /// Whether it states which photo it is about. Another program can write "a text that is none".
@@ -274,6 +309,7 @@ struct StoredRecord: Equatable, Sendable {
         for (key, value) in record.values.json.entries { object[key] = value }
         if !record.values.isNotRestricted { object[RecordValues.notRestricted] = nil }
         object["changed"] = record.changed.map { .string($0.timestamp) }
+        object[Self.noRecord] = saysNone ? .bool(true) : nil
         return .object(object)
     }
 }
@@ -336,17 +372,23 @@ struct TagFile {
         }
     }
 
-    mutating func merge(_ other: TagFile) {
+    /// Takes in another version of the file (RECORDS-13.1). Returns the record of each photo that gives way to another one,
+    /// or that does not take its place.
+    @discardableResult
+    mutating func merge(_ other: TagFile) -> [(name: String, stored: StoredRecord)] {
         for (key, value) in other.extras.entries where extras[key] == nil {
             extras[key] = value
             dirty = true
         }
+        var outdone: [(name: String, stored: StoredRecord)] = []
         for name in other.names {
             guard var candidate = other[name] else { continue }
             if let current = self[name] {
-                guard !candidate.isOnlyAName,
-                    current.isOnlyAName || candidate.record.changed.isLater(than: current.record.changed)
-                else { continue }
+                guard !candidate.isOnlyAName, current.isOnlyAName || candidate.isNewer(than: current) else {
+                    outdone.append((name, candidate))
+                    continue
+                }
+                outdone.append((name, current))
                 if candidate.originalFilename == nil,
                     [nil, current.stated.photo].contains(candidate.stated.photo)
                 {
@@ -355,6 +397,7 @@ struct TagFile {
             }
             self[name] = candidate
         }
+        return outdone
     }
 
     /// What this has and `file` does not: the records, by their names, and, by that of the tag file itself, the fields that
