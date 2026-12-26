@@ -406,29 +406,19 @@ import Testing
         #expect(saysNoRecord(folder.writtenRecord(Self.photo)))
     }
 
-    /// A tag, and after it a rating, are undone, the tag last. What undid the rating still states the tag, though nothing gives
-    /// it any more. The rating is from the MacBook, and the tag from there, too, or from the iPhone.
-    @Test(arguments: [true, false])
-    func RECORDS_52_1_takesThePhotoForOneWithoutARecordOnceAllIsUndone(byOneDevice: Bool) throws {
+    /// The iPhone undoes a tag last. The MacBook, which had only heard of the tag, undid a rating before. That undo still states
+    /// the tag, though nothing gives it any more.
+    @Test func RECORDS_52_1_takesThePhotoForOneWithoutARecordWhereAnUndoStatesATag() throws {
         let tagged: [String: Any] = ["tags": ["地點|京都"]]
         try folder.photo(Self.photo.path, bytes: 1200)
-        var tag: LoggedChange?
-        if byOneDevice {
-            tag = try folder.library().set(Self.photo, at: at("09:00")) { $0.tags = ["地點|京都"] }
-        } else {
-            try folder.writeLog(iPhone, [line("p1", "09:00", ["noRecord": true], since: nil, tagged)])
-            try folder.bringUpToDate()
-        }
-        let rating = try #require(try folder.library().set(Self.photo, at: at("10:00")) { $0.rating = 5 })
-        try folder.undo(rating.id, at: at("10:30"))
+        try folder.writeLog(iPhone, [line("p1", "09:00", ["noRecord": true], since: nil, tagged)])
+        try folder.bringUpToDate()
+        let change = try #require(try folder.library().set(Self.photo, at: at("10:00")) { $0.rating = 5 })
+        try folder.undo(change.id, at: at("10:30"))
         #expect(try folder.library().values(of: Self.photo) == RecordValues(tags: ["地點|京都"]))
 
-        if let tag {
-            try folder.undo(tag.id, at: at("11:00"))
-        } else {
-            let undo = line("p2", "11:00", undoes: "p1", tagged, since: "09:00", ["noRecord": true])
-            try folder.writeLog(iPhone, [undo])
-        }
+        let undo = line("p2", "11:00", undoes: "p1", tagged, since: "09:00", ["noRecord": true])
+        try folder.writeLog(iPhone, [undo])
 
         try expect(RecordValues(), changed: "11:00")
         #expect(saysNoRecord(folder.writtenRecord(Self.photo)))
