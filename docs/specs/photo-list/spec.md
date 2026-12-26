@@ -1158,7 +1158,7 @@ WHILE some of the photos and videos that a run or an undo was to move as one ite
 
 ### Requirement: PHOTOLIST-39.1 The tags of the photos that an item looks like
 
-The core SHALL give with each item, apart from its record and the tags of its other files, each tag that a photo has which the item looks like (Purpose), by the newest that the library holds for that photo (RECORDS-18.3), and that no file of the item has, each once, with the path at which that photo is or was last, and where several such photos have the tag, with the path of the first of them.
+The core SHALL give with each item, apart from its record and the tags of its other files, each tag that a photo has which the item looks like (Purpose), by the newest that the library holds for that photo (RECORDS-18.3), and that no file of the item has, each once, with the path at which that photo is or was last, and where several such photos have the tag, with the first of their paths in order.
 
 #### Scenario: a copy, and photos that have only the size or the time
 
