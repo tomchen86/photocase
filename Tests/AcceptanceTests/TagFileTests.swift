@@ -201,7 +201,7 @@ import Testing
 
     // MARK: - Fields the core does not recognize
 
-    @Test func RECORDS_4_1_keepsUnrecognizedFieldsAtTheTopAndInEachRecord() throws {
+    @Test func RECORDS_4_2_keepsUnrecognizedFieldsAtTheTopAndInEachRecord() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
         try folder.write(
@@ -224,7 +224,7 @@ import Testing
         #expect(folder.writtenRecord("旅行/IMG_0002.jpg")?["x-agent"] as? NSDictionary == ["run": 4])
     }
 
-    @Test func RECORDS_4_1_keepsARecordsUnrecognizedFieldsWhenItIsGivenToAnotherFile() throws {
+    @Test func RECORDS_4_2_keepsARecordsUnrecognizedFieldsWhenItIsGivenToAnotherFile() throws {
         try folder.photo("旅行/京都塔.jpg", bytes: 1200)
         try folder.writeTagFile(
             in: "旅行",
@@ -237,7 +237,7 @@ import Testing
         #expect(folder.writtenRecord("旅行/京都塔.jpg")?["x-agent"] as? NSDictionary == ["run": 3])
     }
 
-    @Test func RECORDS_4_1_keepsARecordsUnrecognizedFieldsWhenItMovesToAnotherFolder() throws {
+    @Test func RECORDS_4_2_keepsARecordsUnrecognizedFieldsWhenItMovesToAnotherFolder() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.writeTagFile(
             [written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["x-agent": ["run": 3], "rating": 4])],
@@ -253,7 +253,7 @@ import Testing
         #expect(number(folder.json("_photocase.json"), "x-folder") == 1)
     }
 
-    @Test func RECORDS_4_1_keepsTheUnrecognizedFieldsOfTheRecordThatWinsAMerge() throws {
+    @Test func RECORDS_4_2_keepsTheUnrecognizedFieldsOfTheRecordThatWinsAMerge() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.writeTagFile(
             in: "旅行",
@@ -279,6 +279,91 @@ import Testing
         #expect(folder.writtenRecord("旅行/IMG_0001.jpg")?["x-agent"] as? String == "new")
         #expect(folder.json("旅行/_photocase.json")?["x-folder"] as? String == "mine")
         #expect(number(folder.json("旅行/_photocase.json")?["x-theirs"], "n") == 1)
+    }
+
+    /// A record of a device that had not heard of the field, and an older one of a device that knows it.
+    @Test(arguments: [true, false])
+    func RECORDS_4_2_givesALaterRecordTheFieldOfTheOtherVersion(isLaterHere: Bool) throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        let later = written("IMG_0001.jpg", size: 1200, changed: at("10:00"), ["rating": 5])
+        let older = written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 3, "x-people": ["小明"]])
+        try folder.writeTagFile(in: "旅行", [isLaterHere ? later : older])
+        let drive = TestCloudDrive(folder)
+        drive.keep(
+            jsonText(["records": [isLaterHere ? older : later]]), asVersion: "v1", of: "旅行/_photocase.json")
+        var library = try folder.library(in: drive)
+
+        try library.bringUpToDate()
+
+        let record = folder.writtenRecord("旅行/IMG_0001.jpg")
+        #expect(number(record, "rating") == 5)
+        #expect(record?["changed"] as? String == stamp(at("10:00")))
+        #expect(record?["x-people"] as? [String] == ["小明"])
+        #expect(drive.versions(of: "旅行/_photocase.json").isEmpty)
+    }
+
+    /// The log of the device that knows the field has come, and its tag file has not, or never will.
+    @Test(arguments: [("09:00", 3, "10:00", 5), ("10:00", 5, "10:00", 5), ("11:00", 4, "11:00", 4)])
+    func RECORDS_4_2_givesTheRecordAFieldThatOnlyALogStates(
+        changed: String, rating: Int, changedThen: String, ratingThen: Int
+    ) throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        try folder.writeTagFile(
+            in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at(changed), ["rating": rating])])
+        let entry = logged(
+            "旅行/IMG_0001.jpg", size: 1200, changed: at("10:00"), after: ["rating": 5, "x-people": ["小明"]])
+        try folder.writeLog(iPhone, [logLine(id: "p1", time: at("10:00"), [entry])])
+        let logs = folder.files(under: "_photocase/logs")
+        var library = try folder.library(as: macBook)
+
+        try library.bringUpToDate()
+
+        let record = folder.writtenRecord("旅行/IMG_0001.jpg")
+        #expect(record?["x-people"] as? [String] == ["小明"])
+        #expect(number(record, "rating") == ratingThen)
+        #expect(record?["changed"] as? String == stamp(at(changedThen)))
+        #expect(folder.files(under: "_photocase/logs") == logs)
+    }
+
+    @Test(arguments: [true, false])
+    func RECORDS_4_2_givesTheRecordTheNewestValueOfEachField(statesIt: Bool) throws {
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
+        let own: [String: Any] = statesIt ? ["rating": 5, "x-people": ["外婆"]] : ["rating": 5]
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("11:00"), own)])
+        let first = logged(
+            "旅行/IMG_0001.jpg", size: 1200, changed: at("09:00"),
+            after: ["rating": 3, "x-people": ["小明"], "x-place": "京都"])
+        let second = logged(
+            "旅行/IMG_0001.jpg", size: 1200, changed: at("10:00"), before: ["rating": 3],
+            after: ["rating": 4, "x-people": ["小華"]])
+        try folder.writeLog(
+            iPhone, [logLine(id: "p1", time: at("09:00"), [first]), logLine(id: "p2", time: at("10:00"), [second])])
+        var library = try folder.library(as: macBook)
+
+        try library.bringUpToDate()
+
+        let record = folder.writtenRecord("旅行/IMG_0001.jpg")
+        #expect(record?["x-place"] as? String == "京都")
+        #expect(record?["x-people"] as? [String] == (statesIt ? ["外婆"] : ["小華"]))
+        #expect(number(record, "rating") == 5)
+        #expect(record?["changed"] as? String == stamp(at("11:00")))
+    }
+
+    @Test func RECORDS_4_2_givesTheRecordAFieldOfTheOneThatAMoveStates() throws {
+        let shot = utc("2026-08-14T15:30:05.000Z")
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: shot)
+        try folder.writeTagFile(
+            in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("11:00"), ["rating": 5])])
+        let record = written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 3, "x-people": ["小明"]])
+        let move = loggedMove(
+            "匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg", size: 1200, modified: shot, record: record)
+        try folder.writeLog(iPhone, [runLine(id: "run", time: at("09:00"), moves: [move])])
+        var library = try folder.library(as: macBook)
+
+        try library.bringUpToDate()
+
+        #expect(number(folder.writtenRecord("旅行/IMG_0001.jpg"), "rating") == 5)
+        #expect(folder.writtenRecord("旅行/IMG_0001.jpg")?["x-people"] as? [String] == ["小明"])
     }
 
     // MARK: - A tag file that cannot be read

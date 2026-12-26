@@ -25,7 +25,7 @@ extension Library {
 
     /// The last photo list, which `data` holds, and what holds the one that the last refresh on this device gave, where that is
     /// another one. The last list is that of the cache, `inCache`, or, as long as this is the one that the last refresh here
-    /// could not replace (PHOTOLIST-32.2), the one that this refresh gave.
+    /// could not replace (PHOTOLIST-32.3), the one that this refresh gave.
     func lastPhotoLists(_ inCache: Data?) -> (last: StoredPhotoList?, data: Data?, own: Data?) {
         let own = listOfLastRefresh(besides: inCache)
         if let own, own.isLater, let list = try? StoredPhotoList(data: own.list) { return (list, own.list, nil) }
@@ -61,7 +61,7 @@ extension Library {
     }
 
     /// Replaces the list in the cache, but not one that only this device remembers, and that the drive cannot fetch
-    /// (PHOTOLIST-32.2). Returns whether it did.
+    /// (PHOTOLIST-32.3). Returns whether it did.
     func write(photoList data: Data) throws -> Bool {
         do {
             try fetch([PhotoListCache.list])

@@ -353,6 +353,8 @@ public enum RecordsError: Error, Equatable, Sendable {
     case invalidRating(Int)
     /// A tag's path has a name that is empty or only white space.
     case invalidTag(TagPath)
+    /// No photo can have had this name: it is empty, or the path of a file in a folder, or the like.
+    case invalidFilename(String)
     /// No log holds a change with this `id`.
     case noLoggedChange(id: String)
 }

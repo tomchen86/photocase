@@ -86,7 +86,7 @@ extension Library {
             remembered?.keep(listOfLastRefresh: data, inPlaceOf: isInCache ? nil : inCache)
         }
         try checkIsThere()
-        // Another list there still has its thumbnails (PHOTOLIST-32.2).
+        // Another list there still has its thumbnails (PHOTOLIST-32.3).
         if isInCache {
             cloudDrive.removeOtherVersions(of: try metadataURL(PhotoListCache.list))
             let needed = list.thumbnails(ofMainFiles: true)

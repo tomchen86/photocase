@@ -25,6 +25,7 @@ extension RecordsError: LocalizedError {
         case .notAPhoto(let photo): "圖庫裡沒有「\(photo.path)」這個檔案，或它不是照片"
         case .invalidRating(let rating): "評分只能是 0 到 5，不能是 \(rating)"
         case .invalidTag(let tag): "標籤「\(tag.text)」裡有一個名稱是空的"
+        case .invalidFilename(let name): "「\(name)」不能當照片的檔名"
         case .noLoggedChange(let id): "沒有任何記錄檔記著「\(id)」這次修改"
         }
     }

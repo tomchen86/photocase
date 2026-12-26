@@ -181,7 +181,7 @@ import Testing
 
     // MARK: - The settings
 
-    @Test func LIBRARY_19_2_addsTheRestrictedTagsOfTheOtherVersionOfTheSettings() throws {
+    @Test func LIBRARY_19_3_addsTheRestrictedTagsOfTheOtherVersionOfTheSettings() throws {
         try folder.write(
             #"{"folderRule": "{yyyy}", "restrictedTags": ["分級|限制級"], "x-agent": 1}"#, to: settingsFile)
         drive.keep(
@@ -209,7 +209,7 @@ import Testing
         #expect(removal.fileThen?.contains("人物|家人") == true)
     }
 
-    @Test func LIBRARY_19_2_doesNotWriteTheSettingsWhenNoRestrictedTagIsAdded() throws {
+    @Test func LIBRARY_19_3_doesNotWriteTheSettingsWhenNoRestrictedTagIsAdded() throws {
         let text = #"{"restrictedTags": ["分級|限制級"],   "folderRule": "{yyyy}"}"#
         try folder.write(text, to: settingsFile)
         drive.keep(
@@ -226,7 +226,7 @@ import Testing
 
     /// The MacBook restricted `私人` again at 11:00. Its settings have come, as the other version, and its log has not.
     @Test(arguments: [["人物|家人"], ["人物|家人", "私人"], ["人物|家人", "工作"]])
-    func LIBRARY_19_2_keepsATagRestrictedThatTheOtherVersionRestrictedAgain(here: [String]) throws {
+    func LIBRARY_19_3_keepsATagRestrictedThatTheOtherVersionRestrictedAgain(here: [String]) throws {
         // The iPhone, which has not heard of that, can have restricted 工作 later.
         let restrictsWork = here.contains("工作")
         func settings(_ tags: [String], _ time: String, _ since: [String: String]) -> String {
@@ -273,7 +273,7 @@ import Testing
         #expect(folder.contents == before)
     }
 
-    @Test func LIBRARY_19_2_takesTheTimeOfATagThatTheOtherVersionWritesAnotherWay() throws {
+    @Test func LIBRARY_19_3_takesTheTimeOfATagThatTheOtherVersionWritesAnotherWay() throws {
         func settings(_ tag: String, _ time: String) -> String {
             let time = stamp(at(time))
             return jsonText([

@@ -198,9 +198,9 @@ WHERE a person opens a library without its settings or without its tag list (BRO
 - **THEN** the app shows only `a.png` after the refresh, and no photo after the save, says that this was not finished, and names the file, and the folder holds what it held
 - **AND** where the folder is renamed after that refresh instead, and the file is moved away there, the app shows no photo once it comes to the front, and names the file
 
-### Requirement: BROWSE-41.1 A library is shown without a network
+### Requirement: BROWSE-41.2 A library is shown without a network
 
-WHILE the settings, the tag list, the photo list, a tag file, or a log of a library is not downloaded, and the cloud drive cannot fetch it, the app SHALL open and refresh the library, and hide its restricted photos, as if the file were downloaded, where it is as the app last read or wrote it at the same place (LIBRARY-36.1), and otherwise SHALL say that it is not downloaded (BROWSE-4.2, BROWSE-26.2), and, while restricted photos are hidden, show no photo (BROWSE-29.2).
+WHILE the settings, the tag list, the photo list, a tag file, or a log of a library is not downloaded, and the cloud drive cannot fetch it, the app SHALL open and refresh the library, and hide its restricted photos, as if the file were downloaded, where it is as the app last read or wrote it at the same place (LIBRARY-36.1), or where it is the photo list and an earlier refresh of the app gave one, by which the app then goes (PHOTOLIST-32.3), and otherwise SHALL say that it is not downloaded (BROWSE-4.2, BROWSE-26.2), and, while restricted photos are hidden, show no photo (BROWSE-29.2).
 
 #### Scenario: a phone without a network
 
@@ -219,6 +219,13 @@ WHILE the settings, the tag list, the photo list, a tag file, or a log of a libr
 | `_photocase/settings.json` | `地點|京都` is restricted too |
 | `_photocase.json` | `c.png` has the tag `分級|限制級` |
 | the log that the app has read | `地點|京都` was restricted |
+
+#### Scenario: another device has listed a new photo since
+
+- **WHEN** that library also has `c.png` with the tag `地點|京都`, which the app has shown, another device adds `d.png` and refreshes the library, so that the photo list in the cache is another one, no file of the library is downloaded any more, the drive can fetch none, and the app is started
+- **THEN** the app shows `c.png` alone, shows at no moment `秘密/b.png`, its number, or its folder, and says that some photos do not show since their tags cannot be read yet (BROWSE-29.2)
+- **AND** once the switch is turned off, it shows the photos that it finds, also `a.png` and `秘密/b.png`, and says nothing
+- **AND** where the switch is on again, the drive can fetch the files, and the app refreshes the library, it shows `a.png`, `c.png`, and `d.png`, and says nothing
 
 ### Requirement: BROWSE-5.1 The app follows a library that is moved
 

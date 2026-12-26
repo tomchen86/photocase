@@ -8,10 +8,14 @@ extension Library {
     ///
     /// Where a photo gets a tag that only a log restricts, the settings restrict it first (LIBRARY-26.2). The rules of this
     /// library value have it once it is brought up to date.
+    ///
+    /// `originalFilenames` are the names that some of these photos had before, as an older library kept them (RECORDS-54.1).
+    /// A name that is none, `RecordsError.invalidFilename`, refuses the whole change.
     @discardableResult
     public func change(
         _ photos: [PhotoPath],
         at time: Date = Date(),
+        originalFilenames: [PhotoPath: String] = [:],
         _ edit: (PhotoPath, inout RecordValues) throws -> Void
     ) throws -> LoggedChange? {
         // Edits the latest values of each distinct photo in the order requested. Throws before writing anything

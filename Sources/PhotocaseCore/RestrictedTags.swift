@@ -110,7 +110,7 @@ struct Settings {
         restrict(staying + restricted.without(staying), after: logs)
     }
 
-    /// Takes in another version of the settings (LIBRARY-19.2).
+    /// Takes in another version of the settings (LIBRARY-19.3).
     mutating func merge(_ other: Settings) {
         state(
             restrictedTags + other.restrictedTags.distinct.without(restrictedTags),

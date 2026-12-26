@@ -1,0 +1,253 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// What an undo, or a run that left a photo, leaves of the photo's record: whether it has one, and what another device had
+/// given it meanwhile.
+@Suite struct UndoneChangesTests {
+    let restricted: TagPath = "分級|限制級"
+    let folder: TestFolder
+
+    init() throws {
+        folder = try TestFolder()
+    }
+
+    /// An `.xmp` file that carries the restricted tag.
+    func addXMP(_ path: String) throws {
+        try folder.write(lightroomXMP(Carried(hierarchical: [restricted.text])), to: path)
+    }
+
+    /// Whether a record, or one side of an entry of a log, says that the photo has no record.
+    func saysNoRecord(_ object: Any?) -> Bool {
+        (object as? [String: Any])?["noRecord"] as? Bool == true
+    }
+
+    // MARK: - A photo without a record
+
+    @Test func RECORDS_51_1_readsWhatAPhotoCarriesOnceItsFirstChangeIsUndone() throws {
+        try folder.photo("旅行/a.png", bytes: 1200)
+        let change = try #require(try folder.library().set("旅行/a.png", at: at("09:00")) { $0.rating = 5 })
+        #expect(!saysNoRecord(folder.writtenRecord("旅行/a.png")))
+
+        try folder.undo(change.id, at: at("10:00"))
+
+        let empty = Record(filename: "a.png", size: 1200, values: RecordValues(), changed: at("10:00"))
+        #expect(try folder.library().record(of: "旅行/a.png") == empty)
+        #expect(saysNoRecord(folder.writtenRecord("旅行/a.png")))
+        let entries = try folder.logLines(macBook).flatMap { entries($0) }
+        #expect(entries.map { saysNoRecord($0["before"]) } == [true, false])
+        #expect(entries.map { saysNoRecord($0["after"]) } == [false, true])
+
+        try addXMP("旅行/a.xmp")
+        for _ in 1...2 {
+            try folder.bringUpToDate()
+            let read = Record(
+                filename: "a.png", size: 1200, values: RecordValues(tags: [restricted]), changed: at("10:00"))
+            #expect(try folder.library().record(of: "旅行/a.png") == read)
+            #expect(!saysNoRecord(folder.writtenRecord("旅行/a.png")))
+        }
+    }
+
+    @Test func RECORDS_51_1_readsWhatAPhotoCarriesThatARunLeft() async throws {
+        try folder.photo("匯入/a.png", bytes: 1200)
+        let folder = folder
+        let other = Meanwhile(before: { $0.moves("匯入/a.png") }) {
+            try folder.setModified("匯入/a.png", utc("2026-09-01T08:00:00.000Z"))
+        }
+
+        let report = try await folder.organize(
+            [["path": "匯入/a.png", "folder": "旅行", "rating": 5]], onStep: { other.add($0) })
+
+        #expect(other.happened)
+        #expect(report.left.map(\.photo) == ["匯入/a.png"])
+        try addXMP("匯入/a.xmp")
+        try folder.bringUpToDate()
+        #expect(try folder.allValues() == ["匯入/a.png": RecordValues(tags: [restricted])])
+    }
+
+    /// Somebody cleared the record, at last or before the change that is undone. Nothing is read for such a photo.
+    @Test(arguments: [false, true])
+    func RECORDS_51_1_readsNothingOnceSomebodyClearedTheRecord(isUndone: Bool) throws {
+        try folder.photo("旅行/a.png", bytes: 1200)
+        let library = try folder.library()
+        try library.set("旅行/a.png", at: at("07:00")) { $0.rating = 5 }
+        try library.set("旅行/a.png", at: at(isUndone ? "08:00" : "10:00")) { $0.rating = 0 }
+        if isUndone {
+            let change = try #require(try library.set("旅行/a.png", at: at("09:00")) { $0.rating = 5 })
+            try folder.undo(change.id, at: at("10:00"))
+        }
+
+        try addXMP("旅行/a.xmp")
+        try folder.bringUpToDate()
+
+        let empty = Record(filename: "a.png", size: 1200, values: RecordValues(), changed: at("10:00"))
+        #expect(try folder.library().record(of: "旅行/a.png") == empty)
+        #expect(!saysNoRecord(folder.writtenRecord("旅行/a.png")))
+        // The first change says that there was none, and none of the later ones does.
+        let entries = try folder.logLines(macBook).flatMap { entries($0) }
+        #expect(entries.map { saysNoRecord($0["before"]) } == [true] + entries.dropFirst().map { _ in false })
+        #expect(!entries.contains { saysNoRecord($0["after"]) })
+    }
+
+    @Test func RECORDS_51_1_doesNotKnowTheRecordWhereTheDriveCannotFetchTheXMPFile() async throws {
+        try folder.setRules { $0.restrictedTags = [restricted] }
+        try folder.image("a.png")
+        let change = try #require(try folder.library().set("a.png", at: at("09:00")) { $0.rating = 5 })
+        try folder.undo(change.id, at: at("10:00"))
+        #expect(try await folder.refresh().list["a.png"]?.record == ItemRecord.none)
+
+        try addXMP("a.xmp")
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(["a.xmp"])
+        try folder.setReadable("a.xmp", false)
+        defer { try? folder.setReadable("a.xmp", true) }
+
+        let list = try await folder.refresh(in: drive).list
+        #expect(list["a.png"]?.record == .unreadable)
+        #expect(!list.items.contains(where: PhotoFilter(hiddenTags: [restricted]).matches))
+        let error = await #expect(throws: PlanError.self) {
+            try await folder.organize([["path": "a.png", "rating": 5]], in: drive, restricted: .everything)
+        }
+        #expect(error?.mistakes.map(\.field) == ["path"])
+    }
+
+    /// One device has read what the photo carries, and the other one, on which the photo is not downloaded, has not.
+    @Test(arguments: [false, true])
+    func RECORDS_51_1_takesTheFirstRecordOfTheOtherVersion(isHere: Bool) throws {
+        try folder.photo("旅行/a.png", bytes: 1200)
+        let none = written("a.png", size: 1200, changed: at("10:00"), ["noRecord": true])
+        let read = written("a.png", size: 1200, changed: at("10:00"), ["tags": [restricted.text]])
+        try folder.writeTagFile(in: "旅行", [isHere ? read : none])
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(["旅行/a.png"])
+        drive.keep(jsonText(["records": [isHere ? none : read]]), asVersion: "v1", of: "旅行/_photocase.json")
+
+        try folder.bringUpToDate(in: drive)
+
+        let record = Record(
+            filename: "a.png", size: 1200, values: RecordValues(tags: [restricted]), changed: at("10:00"))
+        #expect(try folder.library().record(of: "旅行/a.png") == record)
+        #expect(!saysNoRecord(folder.writtenRecord("旅行/a.png")))
+        #expect(drive.versions(of: "旅行/_photocase.json").isEmpty)
+    }
+
+    @Test func RECORDS_51_1_bringsBackNothingThatIsOlderThanTheUndo() throws {
+        try folder.photo("旅行/a.png", bytes: 1200)
+        let change = try #require(try folder.library().set("旅行/a.png", at: at("09:00")) { $0.title = "夜景" })
+        let before = try #require(folder.text("旅行/_photocase.json"))
+        try folder.undo(change.id, at: at("10:00"))
+
+        try folder.write(before, to: "旅行/_photocase.json")
+        try folder.bringUpToDate()
+
+        let empty = Record(filename: "a.png", size: 1200, values: RecordValues(), changed: at("10:00"))
+        #expect(try folder.library().record(of: "旅行/a.png") == empty)
+        #expect(saysNoRecord(folder.writtenRecord("旅行/a.png")))
+    }
+
+    // MARK: - What another device gave the photo meanwhile
+
+    static let photo: PhotoPath = "旅行/IMG_0001.jpg"
+
+    /// The MacBook gives the photo the rating 5 at 10:00 and undoes that at 11:00. The photo had `record`, if anything.
+    func rateAndUndo(_ record: [String: Any]?, changed: String = "08:00") throws -> UndoReport {
+        try folder.photo(Self.photo.path, bytes: 1200)
+        if let record {
+            try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at(changed), record)])
+        }
+        let change = try #require(try folder.library().set(Self.photo, at: at("10:00")) { $0.rating = 5 })
+        return try folder.undo(change.id, at: at("11:00"))
+    }
+
+    /// The log of the iPhone comes, which gave the photo the title 清水寺.
+    func takeTitle(of photo: PhotoPath = photo, at time: String, beside values: [String: Any] = [:]) throws {
+        let entry = logged(
+            photo, size: 1200, changed: at(time), before: values, after: values.merging(["title": "清水寺"]) { $1 })
+        try folder.writeLog(iPhone, [logLine(id: "p1", time: at(time), [entry])])
+    }
+
+    /// Expects this record, and that it stays, on either device.
+    func expect(
+        _ values: RecordValues, of photo: PhotoPath = photo, changed: String,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        for device in [macBook, iPhone, macBook] {
+            try folder.bringUpToDate(as: device)
+            let record = Record(filename: photo.filename, size: 1200, values: values, changed: at(changed))
+            #expect(try folder.library().record(of: photo) == record, sourceLocation: sourceLocation)
+        }
+    }
+
+    @Test(arguments: ["09:00", "10:30"], [true, false])
+    func RECORDS_52_1_givesTheTitleThatComesAfterTheUndo(time: String, hasRecord: Bool) throws {
+        let own: [String: Any]? = hasRecord ? ["rating": 2] : nil
+        _ = try rateAndUndo(own)
+
+        try takeTitle(at: time, beside: own ?? [:])
+
+        try expect(RecordValues(title: "清水寺", rating: hasRecord ? 2 : 0), changed: "11:00")
+    }
+
+    @Test func RECORDS_52_1_keepsWhatIsNewerThanTheTitleThatComes() throws {
+        _ = try rateAndUndo(["title": "音羽山"], changed: "09:30")
+        // Not only the values from before say so, but also their time.
+        let undone = entries(try folder.logLines(macBook).first).first
+        #expect((undone?["before"] as? [String: Any])?["changed"] as? String == stamp(at("09:30")))
+
+        try takeTitle(at: "09:00")
+
+        try expect(RecordValues(title: "音羽山"), changed: "11:00")
+    }
+
+    @Test func RECORDS_52_1_givesTheTitleToAPhotoThatARunLeft() async throws {
+        let shot = utc("2026-08-14T15:30:05.000Z")
+        let photo: PhotoPath = "匯入/IMG_0001.jpg"
+        try folder.photo(photo.path, bytes: 1200, modified: shot)
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 55)
+        let folder = folder
+        let other = Meanwhile(before: { $0.moves(photo) }) {
+            try folder.photo("旅行/IMG_0001 (2).jpg", bytes: 77)
+        }
+        let report = try await folder.organize(
+            [["path": photo.path, "folder": "旅行", "rating": 5]], onStep: { other.add($0) })
+        #expect(other.happened)
+        #expect(report.left.map(\.photo) == [photo])
+
+        try takeTitle(of: photo, at: "09:00")
+
+        try expect(RecordValues(title: "清水寺"), of: photo, changed: "10:00:00.001")
+    }
+
+    @Test func RECORDS_52_1_givesTheTitleToAPhotoOfAnUndoneRun() async throws {
+        let photo: PhotoPath = "匯入/IMG_0001.jpg"
+        try folder.photo(photo.path, bytes: 1200)
+        try folder.writeTagFile(in: "匯入", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
+        let run = try #require(
+            try await folder.organize([["path": photo.path, "folder": "旅行", "rating": 5]], at: at("10:00")).run)
+        try folder.undo(run.id, at: at("11:00"))
+
+        try takeTitle(of: photo, at: "09:00", beside: ["rating": 2])
+
+        try expect(RecordValues(title: "清水寺", rating: 2), of: photo, changed: "11:00")
+    }
+
+    /// The change that is given again is later than the title.
+    @Test func RECORDS_52_1_givesTheUndoneChangeAgain() throws {
+        let undo = try #require(try rateAndUndo(["rating": 2]).undo)
+        try folder.undo(undo.id, at: at("12:00"))
+
+        try takeTitle(at: "09:00", beside: ["rating": 2])
+
+        try expect(RecordValues(rating: 5), changed: "12:00")
+    }
+
+    @Test func RECORDS_52_1_keepsWhatSomebodyCorrectedByHand() throws {
+        _ = try rateAndUndo(["title": "音羽山", "rating": 2])
+        let text = try #require(folder.text("旅行/_photocase.json"))
+        try folder.write(text.replacing("音羽山", with: "音羽山清水寺"), to: "旅行/_photocase.json")
+
+        try takeTitle(at: "09:00", beside: ["title": "音羽山", "rating": 2])
+
+        try expect(RecordValues(title: "音羽山清水寺", rating: 2), changed: "11:00")
+    }
+}

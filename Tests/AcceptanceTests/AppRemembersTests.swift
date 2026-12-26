@@ -29,7 +29,7 @@ import Testing
         try #require(Set(app.photos) == ["a.png", "c.png"])
     }
 
-    @Test(arguments: [true, false]) func BROWSE_41_1_showsALibraryWithoutANetwork(isStarted: Bool) async throws {
+    @Test(arguments: [true, false]) func BROWSE_41_2_showsALibraryWithoutANetwork(isStarted: Bool) async throws {
         try await addHiddenPhoto()
         let files = folder.allFiles
         try app.throwOutAll(of: folder)
@@ -51,7 +51,7 @@ import Testing
 
     /// The app knows what the file held, and not what it says now.
     @Test(arguments: [settingsFile, "_photocase.json", "_photocase/logs/\(macBookID)/2026-12-20.jsonl"])
-    func BROWSE_41_1_showsNothingWhereAnotherDeviceHasChangedAFile(file: String) async throws {
+    func BROWSE_41_2_showsNothingWhereAnotherDeviceHasChangedAFile(file: String) async throws {
         try await addHiddenPhoto()
         try #require(folder.has(file))
         switch file {

@@ -365,7 +365,7 @@ import Testing
 
     // MARK: - A file that has to change
 
-    @Test func PHOTOLIST_32_2_givesTheListThatItCannotWrite() async throws {
+    @Test func PHOTOLIST_32_3_givesTheListThatItCannotWrite() async throws {
         try folder.image("a.png", .red)
         try folder.image("b.png", .red)
         var library = try open()
@@ -397,7 +397,7 @@ import Testing
 
     /// Only the tag file says that this photo is private, and it comes and goes while the drive cannot fetch the list.
     @Test(arguments: [false, true])
-    func PHOTOLIST_32_2_goesByTheListThatItCouldNotWrite(isOpenedAgain: Bool) async throws {
+    func PHOTOLIST_32_3_goesByTheListThatItCouldNotWrite(isOpenedAgain: Bool) async throws {
         let photo = "大阪/IMG_0004.jpg"
         try folder.photo(photo, bytes: 600)
         var library = try open()
