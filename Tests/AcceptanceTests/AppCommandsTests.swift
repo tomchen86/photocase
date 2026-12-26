@@ -15,14 +15,15 @@ import Testing
     ]
 
     @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
-    func BROWSE_33_1_namesEveryCommand(device: Surroundings.Device) async throws {
+    func BROWSE_33_2_namesEveryCommand(device: Surroundings.Device) async throws {
         let app = try TestApp(device)
         let folder = try TestFolder(named: "旅遊")
         try folder.makeLibrary()
         try await app.add(folder)
 
-        for command in Command.allCases {
-            let expected = try #require(Self.names[command])
+        let ofAnOpenPhoto = Set(AppViewerTests.commands.keys)
+        #expect(Set(Self.names.keys).union(ofAnOpenPhoto) == Set(Command.allCases))
+        for (command, expected) in Self.names {
             let state = app.model.state(of: command)
             #expect(state.title == expected.title)
             #expect(state.key == expected.key, "\(command)")
@@ -31,7 +32,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_33_1_namesTheTagThatAButtonTakesOff() async throws {
+    @Test func BROWSE_33_2_namesTheTagThatAButtonTakesOff() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "旅遊")
         try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
@@ -41,7 +42,7 @@ import Testing
         #expect(app.model.settings?.restrictedTags.first?.help.contains("限制級") == true)
     }
 
-    @Test func BROWSE_33_1_offersWhatCanBeDoneWithoutALibrary() async throws {
+    @Test func BROWSE_33_2_offersWhatCanBeDoneWithoutALibrary() async throws {
         let app = try TestApp()
         app.model.start()
         await app.model.finishWork()
@@ -50,7 +51,7 @@ import Testing
         #expect(Set(enabled) == [.addLibrary, .libraryMenu, .larger, .smaller, .square, .hideRestricted])
     }
 
-    @Test func BROWSE_33_1_goesToThePlacesOfTheSidebar() async throws {
+    @Test func BROWSE_33_2_goesToThePlacesOfTheSidebar() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "旅遊")
         try folder.makeLibrary()

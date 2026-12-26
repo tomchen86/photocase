@@ -65,10 +65,10 @@ With `small`. A screenshot of each:
 | Mac, iPad | press the button for the sidebar, and ⌃⌘S | the sidebar goes and comes back, and the grid takes its place |
 | iPhone | open a folder above the photos, and swipe from the left edge | the place before |
 | iPhone, iPad | scroll far down, and tap the status bar | the top of the grid |
-| Mac | open each menu | the system's own lines are there (Hide, Quit, Close, Minimize, Enter Full Screen, Help), but none for a second window, and the app's have the names and keys of BROWSE-33.1 |
+| Mac | open each menu | the system's own lines are there (Hide, Quit, Close, Minimize, Enter Full Screen, Help), but none for a second window, and the app's have the names and keys of BROWSE-33.2 |
 | iPad | hold ⌘ on the keyboard | the same names and keys |
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the sidebar, the settings, and the messages grows, and none is cut off without a way to read it |
-| Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.1 |
+| Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.2 |
 | all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each photo has its name, each line of the sidebar its name and number, and each button its text |
 | all | scroll slowly through a month at the third size | its label stays at the top until the next one pushes it away |
 | all | put `IMG_00300.gif` on the screen, and record two seconds | it moves in the grid. It stands still with Reduce Motion on (Settings, Accessibility, Motion) |
@@ -91,3 +91,11 @@ Each time the app shows the photos without asking for the folder, with the folde
 With `small` and one more library. Take a screenshot of each menu of the requirement's table, open, on the Mac, the iPhone, and the iPad, once at All Photos and once in a folder, and compare it with its row. At All Photos `顯示子資料夾中的照片` is grey, and so is `返回` on the Mac, while the iPhone and the iPad do not show it there.
 
 Start the app on the iPhone: the photos are on the screen, not the sidebar. Hold the app's icon on the iPad: it offers no new window.
+
+## BROWSE-39.1 The photos reach both edges
+
+On an iPhone with a camera in the screen, with `small`. Turn it to each side (`XCUIDevice.shared.orientation`), at All Photos, at the second and the third size, and in a library with a folder in a folder, and take a screenshot of each. In the rows of pixels between two labels, the first and the last pixel at the left and at the right edge belong to a photo. The labels, the title, and the lines above the photos begin and end inside the safe area.
+
+## What the system keeps of the screen (BROWSE-40.1)
+
+The tests check when the window is covered. That the system's picture has the cover is to be seen: with a library whose settings restrict a tag, open a photo on the iPhone, press the home button, open the app switcher, and take a screenshot of it. It shows the cover, and so do the pictures in `Library/SplashBoard/Snapshots` of the app's folder (`xcrun simctl get_app_container <udid> <bundle identifier> data`). Do the same from the grid, and with restricted photos hidden.

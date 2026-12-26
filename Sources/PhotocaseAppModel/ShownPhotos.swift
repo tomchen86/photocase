@@ -223,7 +223,7 @@ private struct TagRows {
     }
 }
 
-/// The lines of the folders (BROWSE-7.1).
+/// The lines of the folders (BROWSE-7.2).
 private struct FolderRows {
     private let locale: Locale
     /// The newest photo of each folder and those inside it.
@@ -268,7 +268,7 @@ extension PlaceRow {
             case .allTags: ("tag", .showAllTags)
             default: ("photo.on.rectangle", .showAllPhotos)
             }
-        self.init(place: place, title: place.title, count: count, symbol: symbol, help: command.help)
+        self.init(place: place, title: place.title, count: count, symbol: symbol, help: command.help(isViewing: false))
     }
 }
 

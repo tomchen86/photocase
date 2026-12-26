@@ -1,0 +1,55 @@
+import Foundation
+import PhotocaseAppModel
+import PhotocaseCore
+import Testing
+
+/// Folders by their paths.
+private struct Paths: FolderAccess {
+    func save(_ folder: URL) throws -> Data { Data(folder.path.utf8) }
+    func open(_ saved: Data) throws -> URL { URL(fileURLWithPath: String(decoding: saved, as: UTF8.self)) }
+    func close(_ folder: URL) {}
+    func isOnNetworkShare(_ folder: URL) -> Bool { false }
+}
+
+/// Runs `body` with an app that has one library open.
+@MainActor func withLibrary(
+    _ device: Surroundings.Device = .iPhone, more files: [String] = [], drive: any CloudDrive = SystemCloudDrive(),
+    _ body: (AppModel, URL) async throws -> Void
+) async throws {
+    try await withLibraryAndRestart(device, more: files, drive: drive) { model, library, _ in
+        try await body(model, library)
+    }
+}
+
+/// - Parameters:
+///   - files: Files beside the two that every library here has. No system can open any of them.
+///   - body: Also gets the library's folder, and what starts the same app once more.
+@MainActor func withLibraryAndRestart(
+    _ device: Surroundings.Device = .iPhone, more files: [String] = [], drive: any CloudDrive = SystemCloudDrive(),
+    _ body: (AppModel, URL, _ startAgain: @MainActor () -> AppModel) async throws -> Void
+) async throws {
+    let folder = FileManager.default.temporaryDirectory
+        .appendingPathComponent("photocase-views-\(UUID().uuidString)", isDirectory: true)
+    let library = folder.appendingPathComponent("旅遊", isDirectory: true)
+    try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    // This one restricts the tag of b.png.
+    let template = try #require(Template.builtIn.first { $0.name == "插畫與動漫收藏" })
+    _ = try Library.create(in: library, from: template)
+    for path in ["旅行/a.png", "秘密/b.png"] + files {
+        let file = library.appendingPathComponent(path)
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(path.utf8).write(to: file)
+    }
+    try Data(#"{"records": [{"filename": "b.png", "tags": ["分級|限制級"]}]}"#.utf8)
+        .write(to: library.appendingPathComponent("秘密/_photocase.json"))
+    let surroundings = Surroundings(
+        device: device, deviceName: "iPhone", ownFolder: folder.appendingPathComponent("own"), folderAccess: Paths(),
+        cloudDrive: drive)
+    let model = AppModel(surroundings)
+    model.fit(width: 1000, isCompact: false)
+    model.choose(library)
+    await model.finishWork()
+    try await body(model, library) { AppModel(surroundings) }
+}

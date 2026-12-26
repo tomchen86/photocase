@@ -305,6 +305,36 @@ extension Library {
         }
         return files
     }
+
+    /// What is in the place of an item's main file now. It asks the disk and the drive, and opens no file. Do not call it
+    /// where an interface waits.
+    package func look(at item: PhotoItem) -> FileInPlace {
+        let file = folder.appendingPathComponent(item.photo.path, isDirectory: false)
+        if isThere(file) == false { return .nothing }
+        return cloudDrive.isDownloaded(file) ? .file(FileStamp(of: file)) : .notDownloaded
+    }
+}
+
+/// What a look at the place of a photo finds.
+package enum FileInPlace: Hashable, Sendable {
+    case nothing
+    case notDownloaded
+    /// With nil where the system does not tell its size and its time.
+    case file(FileStamp?)
+}
+
+extension PhotoItem {
+    /// Whether what is in its place is still the file that the photo list tells of, by its size and its time.
+    package func isStill(_ place: FileInPlace) -> Bool {
+        state.stamp != nil && place == .file(state.stamp)
+    }
+}
+
+extension PhotoList {
+    /// Whether two equal lists tell of the same states of the files: `==` leaves out the times at which they changed.
+    package func hasFiles(of other: PhotoList) -> Bool {
+        zip(items, other.items).allSatisfy { $0.state.stamp == $1.state.stamp }
+    }
 }
 
 #if os(macOS)
