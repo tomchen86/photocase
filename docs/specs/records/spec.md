@@ -2210,7 +2210,7 @@ WHERE the newest that the library holds for a photo (RECORDS-18.3) got its time 
 - **WHEN** the record of `旅行/IMG_0001.jpg` has the rating 2 and the time 08:00, the `iPhone` gives the photo the title `清水寺` at 09:00, the `MacBook`, which has not heard of this, gives it the rating 5 at 10:00 and undoes that change at 11:00, the `iPhone`'s log then comes, and the library is brought up to date
 - **THEN** the record has the title `清水寺`, the rating 2, and the time 11:00
 - **AND** it is the same where the `iPhone` gave the title at 10:30, between the two, or at 11:00, as the undo, where its version of the tag file comes before its log, and where the photo had no record, but then without a rating
-- **AND** in the last case it is also the same where only a run of the `iPhone`, which moved the photo there, states the title, in the photo's record from 08:00
+- **AND** in the last case it is also the same where only a run of the `iPhone`, which moved the photo there, states the title, in the photo's record from 08:00, whether the `MacBook`'s change only gave the rating or is a run that moved the photo on to `京都`, too
 
 #### Scenario: a title that is older than what the photo had
 

@@ -259,8 +259,16 @@ import Testing
     }
 
     /// The title came from another program, and only the run in which the iPhone moved the photo states it.
-    @Test func RECORDS_52_1_givesTheTitleThatAMoveStates() throws {
-        _ = try rateAndUndo(nil)
+    @Test(arguments: [false, true])
+    func RECORDS_52_1_givesTheTitleThatAMoveStates(isUndoneRun: Bool) async throws {
+        if isUndoneRun {
+            try folder.photo(Self.photo.path, bytes: 1200, modified: at("07:00"))
+            let item: [String: Any] = ["path": Self.photo.path, "folder": "京都", "rating": 5]
+            let run = try #require(try await folder.organize([item], at: at("10:00")).run)
+            #expect(try folder.undo(run.id, at: at("11:00")).left == [])
+        } else {
+            _ = try rateAndUndo(nil)
+        }
         let record = written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["title": "清水寺"])
         let move = loggedMove("匯入/IMG_0001.jpg", to: Self.photo, size: 1200, modified: at("07:00"), record: record)
 
