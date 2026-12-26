@@ -22,6 +22,7 @@ struct DetailsList: View {
                             Text(verbatim: row.name)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .accessibilityHidden(hasOwnName(row))
                             content(of: row)
                                 // What the system still writes into a field that goes is not for the next photo.
                                 .id(photo)
@@ -57,6 +58,11 @@ struct DetailsList: View {
         case .title, .description, .rating, .tags, .source: false
         case .date, .folder, .filename, .size, .dimensions, .duration, .camera: row.places.isEmpty
         }
+    }
+
+    /// Whether the field or the stars tell assistive technology the name of the line.
+    private func hasOwnName(_ row: DetailRow) -> Bool {
+        [.title, .description, .rating, .source].contains(row.kind)
     }
 
     @ViewBuilder private func content(of row: DetailRow) -> some View {
