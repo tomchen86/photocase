@@ -87,12 +87,16 @@
             }
         }
 
-        /// What covers the grid. The system tells its scroll views only of its own bars, or of none.
+        /// What covers the grid. The system tells its scroll views only of its own bars, or of none. It adds the room of the
+        /// sign to the inset while a refresh runs that was pulled for, and takes as much away at the end.
         var bars = EdgeInsets() {
             didSet {
                 guard bars != oldValue else { return }
                 let top = contentOffset
-                contentInset = UIEdgeInsets(top: bars.top, left: 0, bottom: bars.bottom, right: 0)
+                var inset = contentInset
+                inset.top += bars.top - oldValue.top
+                inset.bottom += bars.bottom - oldValue.bottom
+                contentInset = inset
                 // Under a finger the system would put it at its top for a moment.
                 if isDragging { contentOffset = top }
                 setNeedsLayout()
