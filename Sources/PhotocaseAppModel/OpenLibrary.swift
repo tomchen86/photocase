@@ -24,6 +24,8 @@ import PhotocaseCore
         case ended(UnsavedTagChange, TagEnd)
         /// These categories and tags are there again that the person had changed.
         case cameBack([TagPath])
+        /// The library was left, and nothing is under way any more in this folder.
+        case closed(URL)
     }
 
     enum TagEnd {
@@ -67,6 +69,8 @@ import PhotocaseCore
     private let downloads: Downloads
     private let work: Work
     private let tell: (OpenLibrary, Event) -> Void
+    /// Is told where the folder is before the library is opened there.
+    private let noteFolder: @MainActor (URL) async -> Void
 
     /// What finds the folder again.
     private(set) var access: Data
@@ -88,10 +92,12 @@ import PhotocaseCore
 
     init(
         _ kept: KeptLibrary, _ changes: PhotoChanges, _ surroundings: Surroundings, _ downloads: Downloads,
-        _ work: Work, tell: @escaping (OpenLibrary, Event) -> Void
+        _ work: Work, noteFolder: @escaping @MainActor (URL) async -> Void,
+        tell: @escaping (OpenLibrary, Event) -> Void
     ) {
         (id, access, self.changes) = (kept.id, kept.access, changes)
-        (self.surroundings, self.downloads, self.work, self.tell) = (surroundings, downloads, work, tell)
+        (self.surroundings, self.downloads, self.work) = (surroundings, downloads, work)
+        (self.noteFolder, self.tell) = (noteFolder, tell)
         changes.library = self
     }
 
@@ -137,7 +143,7 @@ import PhotocaseCore
         if settings?.problem != nil { save() } else { refresh() }
     }
 
-    /// Opens the library without the file that it lacks (BROWSE-38.1).
+    /// Opens the library without the file that it lacks (BROWSE-38.2).
     func openWithoutFile() {
         guard lacksOneFile, let missingFile else { return }
         agreed = [missingFile]
@@ -171,6 +177,7 @@ import PhotocaseCore
         guard isLeft, running == 0, let folder else { return }
         surroundings.folderAccess.close(folder)
         found = nil
+        tell(self, .closed(folder))
     }
 
     /// Looks where the folder is now, and keeps the right to it instead of the one before. Throws where it is gone.
@@ -178,6 +185,8 @@ import PhotocaseCore
         let found = try await FoundFolder.find(access, surroundings.folderAccess)
         if let folder { surroundings.folderAccess.close(folder) }
         self.found = found
+        // What one that was left finds can be older than what the list says.
+        if !isLeft { await noteFolder(found.url) }
         return found.url
     }
 
@@ -186,7 +195,7 @@ import PhotocaseCore
     }
 
     /// The files that the library can lack when it is opened anew: those that a person agreed to, for as long as it did
-    /// not have them (BROWSE-38.1). What an open library lacks, it knows itself, and the core refuses to work in it.
+    /// not have them (BROWSE-38.2). What an open library lacks, it knows itself, and the core refuses to work in it.
     private var canLack: [String] { library?.filesNotHad ?? agreed }
 
     /// The library where its folder is now: the open one, unless the folder was moved.
@@ -436,14 +445,15 @@ import PhotocaseCore
             var number = -1
             while !isLeft, !changedPhotos.isEmpty, number != numberOfSaves {
                 number = numberOfSaves
-                (library, records) = await Self.recordsNow(of: changedPhotos, in: list, library)
+                (library, records) = await Self.recordsNow(
+                    of: changedPhotos, in: list, library, found.tags, takenOff: takenOff)
             }
             if isLeft { return }
             if !isOutOfDate {
                 (self.library, known) = (library, KnownPhotos(refreshed: list, found))
                 known?.saved(restricting: library.rules.restrictedTags)
                 known?.take(records)
-                saved = Saved()
+                (saved, takenOff) = (Saved(), [:])
                 changes.update(where: { $0.stage == .saved }, to: { $0.stage = .known })
                 (knownFiles, unreadable) = (files, refreshed.report.upToDate.unreadable)
                 (problem, settingsProblem, locks, restrictedBySave) = (nil, nil, 0, [])
@@ -630,6 +640,8 @@ import PhotocaseCore
     private var isTakingSaved = false
     /// The photos that were changed since the library was opened.
     private var changedPhotos: Set<PhotoPath> = []
+    /// The tags that the person took off since the last refresh.
+    private var takenOff: [PhotoPath: [TagPath]] = [:]
     private var numberOfSaves = 0
 
     /// Whether the open photo's record can be changed: not where the tag file of its folder cannot be read.
@@ -747,6 +759,7 @@ import PhotocaseCore
         case .success(let item):
             changes.update(where: { $0.id == change.id }, to: { $0.stage = .saved })
             changes.arrived.remove(item.photo)
+            takenOff[item.photo, default: []] += change.change.takenOff
             if let library { note(item, savedIn: library) }
             if change.change.isOfTagList { refreshAfterTagList() }
         case .failure(let error):
@@ -1135,7 +1148,8 @@ extension OpenLibrary {
         _ folder: URL, without files: [String], _ surroundings: Surroundings
     ) async throws -> (library: Library, access: Data?) {
         let device = try Device.ofInstall(keptIn: surroundings.ownFolder, name: surroundings.deviceName)
-        var library = try Library.open(folder, as: device, cloudDrive: surroundings.cloudDrive)
+        var library = try Library.open(
+            folder, as: device, cloudDrive: surroundings.cloudDrive, keptIn: surroundings.ownFolder)
         if let file = library.filesNotHad.first(where: { !files.contains($0) }) {
             throw LibraryError.missing(file: file)
         }
@@ -1279,13 +1293,19 @@ extension OpenLibrary {
     /// Those of the photos that are in a list, with their records as the tag files have them now, and the library with
     /// its tag list and its rules.
     @concurrent private static func recordsNow(
-        of photos: Set<PhotoPath>, in list: SortedPhotos, _ library: Library
+        of photos: Set<PhotoPath>, in list: SortedPhotos, _ library: Library, _ restricted: [TagPath],
+        takenOff: [PhotoPath: [TagPath]]
     ) async -> (Library, [PhotoItem]) {
         // What is restricted is never older than the records: a photo can get a tag just after that was restricted.
         var library = library
-        let records = library.withRecordsNow(list.items.filter { photos.contains($0.photo) })
+        let listed = list.items.filter { photos.contains($0.photo) }
+        let records = library.withRecordsNow(listed)
         try? library.readAgain()
-        return (library, records)
+        let restricted = restricted + library.rules.restrictedTags
+        let kept = zip(records, listed).map { now, old in
+            now.keepingRestricted(restricted, of: old, but: takenOff[old.photo] ?? [])
+        }
+        return (library, kept)
     }
 
     /// Changes only what the person changed, in the library as it is now. A copy of the open library knows which files it

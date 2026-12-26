@@ -2,16 +2,16 @@ import Foundation
 import Testing
 
 /// An empty folder of its own for one test, removed when the test ends. Paths are written from the folder, with `/`.
-final class TestFolder {
+final class TestFolder: Sendable {
     let url: URL
     /// What is removed at the end.
     private let whole: URL
     /// The folder that this one is after a move, which has to last as long.
     private let origin: TestFolder?
 
-    init() throws {
-        url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("photocase-test-\(UUID().uuidString)", isDirectory: true)
+    /// `parent` is the folder in which it is made: that of the system for temporary files, unless another is named.
+    init(in parent: URL = FileManager.default.temporaryDirectory) throws {
+        url = parent.appendingPathComponent("photocase-test-\(UUID().uuidString)", isDirectory: true)
         whole = url
         origin = nil
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -34,6 +34,14 @@ final class TestFolder {
         url = whole.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: whole, withIntermediateDirectories: true)
         try FileManager.default.moveItem(at: folder.url, to: url)
+    }
+
+    /// Gives a folder another name where it is, also one that differs only in capitals.
+    init(renaming folder: TestFolder, to name: String) throws {
+        origin = folder
+        whole = folder.whole
+        url = folder.url.deletingLastPathComponent().appendingPathComponent(name, isDirectory: true)
+        try #require(rename(folder.url.path, url.path) == 0)
     }
 
     deinit {

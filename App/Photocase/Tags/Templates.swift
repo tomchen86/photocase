@@ -100,8 +100,8 @@ extension AppModel {
     var templateSheet: TemplateSheet? {
         if let question {
             if newLibraryTemplate != nil { return .newLibrary(question) }
-            // Over the form for a tag, that form asks.
-            return question.text.count > 400 && tagForm == nil ? .long(question) : nil
+            // Over the form for a tag, or the details of a photo, these ask.
+            return question.text.count > 400 && tagForm == nil && viewer?.details == nil ? .long(question) : nil
         }
         if let templateQuestion { return .apply(templateQuestion) }
         if let templateForm { return .save(templateForm) }

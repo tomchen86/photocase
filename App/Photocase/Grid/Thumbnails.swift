@@ -57,30 +57,35 @@ final class Thumbnails: Sendable {
     }
 }
 
-/// An animated image that moves in the grid.
+/// An animated image that moves.
 enum MovingImage {
-    /// Shows one frame after another, as large as a thumbnail, until the task is cancelled.
-    @concurrent static func play(_ file: URL, _ show: @MainActor @Sendable (CGImage) -> Void) async {
-        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return }
+    /// Shows one frame after another until the task is cancelled.
+    /// - Returns: False where the system cannot read a frame.
+    @concurrent static func play(
+        _ file: URL, longerSide: Int, _ show: @MainActor @Sendable (CGImage) -> Void
+    ) async -> Bool {
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return false }
         let count = CGImageSourceGetCount(source)
-        guard count > 1 else { return }
+        guard count > 0 else { return false }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 400, kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: longerSide, kCGImageSourceShouldCacheImmediately: true,
         ]
         let delays = (0..<count).map { delay(of: $0, in: source) }
         var next = ContinuousClock.now
         while !Task.isCancelled {
             for frame in 0..<count {
                 guard let image = CGImageSourceCreateThumbnailAtIndex(source, frame, options as CFDictionary) else {
-                    return
+                    return false
                 }
                 await show(image)
+                if count == 1 { return true }
                 // Where a frame came late, the ones after it do not hurry.
                 next = max(next + delays[frame], .now)
-                guard (try? await Task.sleep(until: next)) != nil else { return }
+                guard (try? await Task.sleep(until: next)) != nil else { return true }
             }
         }
+        return true
     }
 
     private static func delay(of frame: Int, in source: CGImageSource) -> Duration {

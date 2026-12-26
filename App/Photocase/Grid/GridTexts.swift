@@ -42,13 +42,15 @@ struct GridTitle: View {
 /// Why there is no photo under the folders.
 struct GridNote: View {
     let text: String
+    let margin: CGFloat
 
     var body: some View {
         Text(verbatim: text)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
-            .padding(24)
+            .padding(.vertical, 24)
+            .padding(.horizontal, margin + 8)
     }
 }
 

@@ -27,6 +27,22 @@ import Testing
         }
     }
 
+    /// An earlier version did not write where a folder was found last.
+    @Test func readsAListWithoutPaths() throws {
+        try withFolder {
+            let library =
+                #"{"id": "\#(UUID())", "access": "YQ==", "name": "照片", "above": "", "isMissing": false, "#
+                + #""sortedBy": "rating", "isAscending": true}"#
+            let list =
+                #"{"libraries": [\#(library)], "size": 4, "isSquare": false, "withSubfolders": true, "#
+                + #""hidesRestricted": false, "folded": []}"#
+            try Data(list.utf8).write(to: folder.appendingPathComponent("app.json"))
+            let kept = Kept.read(in: folder)
+            #expect(kept.libraries.map(\.name) == ["照片"] && kept.libraries.first?.access == Data("a".utf8))
+            #expect(kept.size == 4 && !kept.hidesRestricted && kept.paths.isEmpty)
+        }
+    }
+
     @Test func showsRestrictedPhotosOnlyWhereNobodyEverHidThem() throws {
         try withFolder {
             #expect(!Kept.read(in: folder).hidesRestricted)

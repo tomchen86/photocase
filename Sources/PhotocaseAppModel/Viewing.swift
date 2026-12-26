@@ -42,7 +42,7 @@ struct Viewing {
         (isPaused, download, refresh, tagText) = (false, .notBegun, .notBegun, "")
     }
 
-    /// What was beside the photo before is not kept.
+    /// What was found of a photo that is not beside the open one any more is not kept.
     mutating func keepPlaces(of photos: [PhotoPath?]) {
         places = places.filter { photos.contains($0.key) }
     }
@@ -101,6 +101,8 @@ extension AppModel {
         case space, escape
         /// ⌘↑
         case up
+        /// ⇥, which goes from the photo into the details, to the first text that can be changed.
+        case tab
     }
 
     /// Opens a photo of the grid.
@@ -119,6 +121,11 @@ extension AppModel {
             return true
         }
         if let viewer {
+            if key == .tab {
+                guard viewer.details != nil, viewer.canChange else { return false }
+                beginTyping(.title)
+                return true
+            }
             if key == .escape, viewer.isFullScreen { setFullScreen(false) } else { closePhoto() }
             return true
         }
@@ -144,6 +151,7 @@ extension AppModel {
     private func begin(_ viewing: Viewing) {
         leaveOpenPhoto()
         (self.viewing, zoom, gone, showsAddedItem) = (viewing, nil, nil, false)
+        if shown?.item(viewing.photo)?.kind == .video { doubtOpenFile() }
         keepInGrid(viewing.photo)
         showViewer()
         playInGrid()
@@ -153,8 +161,7 @@ extension AppModel {
 
     /// Saves what was typed for the photo that was open until now, and ends what only that one needs.
     private func leaveOpenPhoto() {
-        saveTyped()
-        typing = nil
+        leaveField()
         if case .beginRecord = wish?.kind { begin(nil as Wish?) }
         looking?.cancel()
         downloading?.cancel()
@@ -242,8 +249,7 @@ extension AppModel {
     // MARK: What a person does there
 
     func toggleDetails() {
-        saveTyped()
-        typing = nil
+        leaveField()
         viewing?.hasDetails.toggle()
         showViewer()
     }
@@ -253,8 +259,9 @@ extension AppModel {
         showViewer()
     }
 
-    /// A tap on the open photo on an iPhone or an iPad.
+    /// A tap on the open photo on an iPhone or an iPad. It only leaves a field in which the person is.
     public func tap() {
+        if typing != nil { return endTyping() }
         guard let viewing, viewing.hidesButtons || zoom?.isZoomed != true else { return }
         self.viewing?.hidesButtons.toggle()
         showViewer()
@@ -262,10 +269,7 @@ extension AppModel {
 
     public func setFullScreen(_ isFullScreen: Bool) {
         self.isFullScreen = isFullScreen
-        if isFullScreen {
-            saveTyped()
-            typing = nil
-        }
+        if isFullScreen { leaveField() }
         showViewer()
     }
 
@@ -419,6 +423,8 @@ extension AppModel {
     /// answer keeps a thread waiting.
     private func look() {
         guard let viewer, let library = open?.library else { return }
+        // Before the look, since the next one can cancel it: a photo that was left can be another file once a person is back.
+        viewing?.keepPlaces(of: [viewer.photo, viewer.previous, viewer.next])
         looking?.cancel()
         work.begin()
         looking = Task { [last = looking] in
@@ -430,8 +436,20 @@ extension AppModel {
                 if Task.isCancelled { return }
                 take(found)
             }
-            viewing?.keepPlaces(of: [viewer.photo, viewer.previous, viewer.next])
         }
+    }
+
+    /// Has nothing drawn of the open file until somebody has looked at it once more. A picture is read as soon as the app
+    /// knows that it may be, also beside the open one, but a video only once it is open, which can be much later.
+    private func doubtOpenFile() {
+        if checksFiles, let photo = viewing?.photo { viewing?.places[photo] = nil }
+    }
+
+    /// The app comes back to the front. The view has let go of a WebM, and reads it anew.
+    func lookAgainAtWebVideo() {
+        guard case .webVideo = viewing.flatMap({ drawing(of: $0.photo) })?.kind else { return }
+        doubtOpenFile()
+        look()
     }
 
     private func take(_ found: [PhotoPath: FileInPlace]) {

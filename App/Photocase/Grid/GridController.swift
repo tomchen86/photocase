@@ -16,8 +16,10 @@ import SwiftUI
     private var layout = GridLayout(size: 0, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
     private var texts = GridPlan.Texts()
     private var typeSize = DynamicTypeSize.large
+    /// How far the camera and the corners of an iPhone that is held sideways reach into the grid.
+    private var inset: CGFloat = 0
     /// What `update` was asked for before the view had a size.
-    private var waiting: (index: Int, typeSize: DynamicTypeSize)?
+    private var waiting: (index: Int, typeSize: DynamicTypeSize, inset: CGFloat)?
     /// The number of the last photo that the model asked for (`PhotoInView`).
     private var request: Int?
 
@@ -30,8 +32,13 @@ import SwiftUI
     }
     private var ghost: Ghost?
 
-    init(model: AppModel) {
-        self.model = model
+    private let behind: GridBehind
+    /// The photo whose cell is empty, since it is open or on its way there.
+    private var emptied: PhotoPath?
+    private var watching: Task<Void, Never>?
+
+    init(model: AppModel, behind: GridBehind) {
+        (self.model, self.behind) = (model, behind)
         super.init()
         placing.visible = { [weak self] in
             guard let view = self?.view else { return (0, 0) }
@@ -42,7 +49,8 @@ import SwiftUI
     // MARK: What the model has
 
     /// Draws what is new since the last time. SwiftUI calls it whenever something changes that it read.
-    func update(_ index: Int, _ typeSize: DynamicTypeSize) {
+    /// - Parameter inset: How far the photos reach under the camera, on each side.
+    func update(_ index: Int, _ typeSize: DynamicTypeSize, _ inset: CGFloat) {
         // A place that a person just left stays as it was while it slides away, but for what is hidden now.
         guard index < model.grids.count, index < model.places.count else {
             if let left = self.place, !model.isThere(left) { clear() }
@@ -54,7 +62,7 @@ import SwiftUI
         _ = (model.selected, new.sections.first?.items.first.map { model.cell(of: $0.photo) })
         waiting = nil
         guard layout.width > 0, view.viewport.height > 0 else {
-            waiting = (index, typeSize)
+            waiting = (index, typeSize, inset)
             return
         }
 
@@ -63,7 +71,7 @@ import SwiftUI
         let isOtherSize = layout.size != self.layout.size
         let isTop = index == model.grids.count - 1
         let asked = isTop && inView?.request != request ? inView?.photo : nil
-        if isTop { request = inView?.request }
+        if isTop { (request, behind.grid) = (inView?.request, self) }
 
         // A photo that is asked for, as by an arrow key, does not wait for a glide.
         let isAsked = asked != nil && !isOtherSize && !isPinching
@@ -76,19 +84,20 @@ import SwiftUI
             (grid, self.place, self.library) = (new, place, library)
             parts = GridPart.parts(of: new)
         }
-        let texts =
-            hasOtherPhotos || typeSize != self.typeSize || !layout.hasPlaces(of: self.layout)
-            ? measure(typeSize, layout) : self.texts
-        if hasOtherPhotos || texts != self.texts || !layout.hasPlaces(of: self.layout) {
+        let isOtherPlan = hasOtherPhotos || inset != self.inset || !layout.hasPlaces(of: self.layout)
+        let isOtherMargin = inset != self.inset || layout.edge != self.layout.edge
+        self.inset = inset
+        let texts = isOtherPlan || typeSize != self.typeSize ? measure(typeSize, layout) : self.texts
+        if isOtherPlan || texts != self.texts {
             (self.typeSize, self.texts) = (typeSize, texts)
-            placing.plan = GridPlan(parts, layout, texts)
+            placing.plan = GridPlan(parts, layout, texts, margin: margin(layout))
             rest = nil
             isMoved = true
         }
         let before = self.layout
         self.layout = layout
         // The texts begin elsewhere where the photos do.
-        if hasOtherPhotos || layout.edge != before.edge {
+        if hasOtherPhotos || isOtherMargin {
             if !isOtherSize { removeGhost() }
             view.reloadData()
         }
@@ -108,12 +117,13 @@ import SwiftUI
     }
 
     func viewHasSize() {
-        if let waiting, view.viewport.height > 0 { update(waiting.index, waiting.typeSize) }
+        if let waiting, view.viewport.height > 0 { update(waiting.index, waiting.typeSize, waiting.inset) }
     }
 
     /// Shows what the model has for each photo on the screen: also a thumbnail that was made meanwhile.
     private func showCells() {
         for (place, face) in view.faces { show(place, in: face) }
+        watch()
         if let ghost, !ghost.photos.allSatisfy({ model.cell(of: $0) != nil }) { removeGhost() }
         #if os(iOS)
             if let photo = view.photoOfMenu, model.cell(of: photo) == nil { view.closeMenu() }
@@ -126,6 +136,7 @@ import SwiftUI
         face.show(
             photo, photo.flatMap(model.cell), isSelected: photo != nil && photo == model.selected,
             radius: layout.edge == 0 ? 0 : layout.spacing > 2 ? 6 : 2, scale: view.pixels)
+        face.layer.isHidden = photo != nil && photo == emptied
     }
 
     func photo(at place: IndexPath) -> PhotoPath? {
@@ -142,11 +153,11 @@ import SwiftUI
         Magnified(magnification: magnification) {
             if parts.indices.contains(index) {
                 switch parts[index] {
-                case .places(let title?, _), .title(let title): GridTitle(text: title, margin: layout.margin)
+                case .places(let title?, _), .title(let title): GridTitle(text: title, margin: margin(layout))
                 case .places: EmptyView()
-                case .note(let text): GridNote(text: text)
+                case .note(let text): GridNote(text: text, margin: margin(layout))
                 case .photos(let section):
-                    if let label = section.label { GridLabel(label: label, margin: layout.margin) }
+                    if let label = section.label { GridLabel(label: label, margin: margin(layout)) }
                 }
             }
         }
@@ -165,6 +176,10 @@ import SwiftUI
         if case .photos = parts[place.section] { true } else { false }
     }
 
+    /// Where every text and place of the grid begins: on one line with the photos. Where these fill the screen from side
+    /// to side, the texts keep the distance that the system gives them, and stay clear of the camera (BROWSE-39.1).
+    private func margin(_ layout: GridLayout) -> CGFloat { inset + (layout.edge > 0 ? CGFloat(layout.edge) : 16) }
+
     private func measure(_ typeSize: DynamicTypeSize, _ layout: GridLayout) -> GridPlan.Texts {
         let width = CGFloat(layout.columns) * CGFloat(layout.width + layout.spacing) + 2 * CGFloat(layout.edge)
         func height(_ text: some View, in width: CGFloat = width) -> CGFloat {
@@ -176,17 +191,52 @@ import SwiftUI
         for part in parts {
             switch part {
             case .places(let title, _):
-                texts.title = title.map { height(GridTitle(text: $0, margin: layout.margin)) } ?? 0
+                texts.title = title.map { height(GridTitle(text: $0, margin: margin(layout))) } ?? 0
                 texts.place = height(PlaceTile.Caption(title: "旅", count: 1), in: 150)
-            case .title(let title): texts.title = height(GridTitle(text: title, margin: layout.margin))
-            case .note(let text): texts.note = height(GridNote(text: text))
+            case .title(let title): texts.title = height(GridTitle(text: title, margin: margin(layout)))
+            case .note(let text): texts.note = height(GridNote(text: text, margin: margin(layout)))
             case .photos(let section):
                 guard let label = section.label else { continue }
                 if longest.map({ $0.length < label.length }) ?? true { longest = label }
             }
         }
-        if let longest { texts.label = height(GridLabel(label: longest, margin: layout.margin)) }
+        if let longest { texts.label = height(GridLabel(label: longest, margin: margin(layout))) }
         return texts
+    }
+
+    // MARK: Behind an open photo, and what is on the screen
+
+    /// Leaves the cell of a photo empty that is open, or on its way.
+    func empty(_ photo: PhotoPath?) {
+        guard photo != emptied else { return }
+        emptied = photo
+        showCells()
+    }
+
+    /// Where a photo is drawn on the stage that lies over the grid. Nil where it is not on the screen.
+    func place(of photo: PhotoPath, on stage: StageView) -> (frame: CGRect, radius: CGFloat)? {
+        #if os(iOS)
+            guard let face = view.faces.first(where: { $0.1.photo == photo })?.1 else { return nil }
+            return face.place(in: stage.layer)
+        #else
+            return nil
+        #endif
+    }
+
+    /// Tells the model a little later which photos are on the screen, the one nearest the middle first.
+    func watch() {
+        guard watching == nil else { return }
+        watching = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(200))
+            guard let self else { return }
+            watching = nil
+            guard behind.grid === self, view.isOnScreen else { return }
+            let middle = CGPoint(x: view.viewport.width / 2, y: view.top + view.viewport.height / 2)
+            let photos = view.faces.compactMap { place, face in
+                face.photo.map { (photo: $0, away: placing.frame(of: place).middle.distance(to: middle)) }
+            }
+            model.see(photos.sorted { $0.away < $1.away }.map(\.photo))
+        }
     }
 
     // MARK: Where the photos are
@@ -400,6 +450,10 @@ import SwiftUI
         }
         return view.faces.map(\.0).min { distance(placing.frame(of: $0)) < distance(placing.frame(of: $1)) }
     }
+}
+
+extension CGPoint {
+    fileprivate func distance(to other: CGPoint) -> CGFloat { hypot(x - other.x, y - other.y) }
 }
 
 extension GridLayout {

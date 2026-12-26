@@ -44,7 +44,7 @@
         private func categories(of page: TagPage) -> some View {
             List(selection: chosen) {
                 Section {
-                    PlaceTree(rows: page.categories.rows, isOpen: true) { row in
+                    PlaceTree(rows: page.categories.rows, isOpen: true) { row, _ in
                         NameInLine(model: model, row: row, renamedLine: renamedLine) { PlaceLabel(row: row) }
                             .contextMenu {
                                 PlaceMenu(model: model, place: row.place) { rename($0, in: .categories) }

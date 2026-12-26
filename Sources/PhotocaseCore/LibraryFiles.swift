@@ -171,6 +171,9 @@ extension TagList {
         return object
     }
 
+    /// Whether a file holds the same for the two.
+    func isWritten(as other: TagList) -> Bool { JSONValue.object(json).text == JSONValue.object(other.json).text }
+
     /// The categories and tags that a template holds, with the colour and the icon of each top-level category, and
     /// nothing else: no pins, no unrecognized fields, and none of the changes that this tag list carries.
     var forTemplate: TagList {

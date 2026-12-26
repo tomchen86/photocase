@@ -209,12 +209,30 @@ struct Restrictions: Sendable {
     init(in library: Library, broughtUpToDate now: RefreshReport, comparedWith known: KnownPhotos) {
         self.init(in: library, notMoved: now.upToDate.notMoved, before: known.restrictedTags)
         let filter = PhotoFilter(hiddenTags: tags + known.restrictedTags)
-        let shown = Set(now.list.items.filter(filter.matches).flatMap(\.allFiles))
-        files.formUnion(known.all.items.map(\.photo).filter { !shown.contains($0) })
+        var shown: [PhotoPath: PhotoItem] = [:]
+        for item in now.list.items where filter.matches(item) { for file in item.allFiles { shown[file] = item } }
+        // A run can have moved a photo away and hidden it, and have given its name to another one.
+        for old in known.all.items where !(shown[old.photo].map { library.has(old, stillIn: $0) } ?? false) {
+            files.insert(old.photo)
+        }
     }
 }
 
 extension PhotoItem {
+    /// With the restricted tags that the app knew the photo to have, where the tag files, which were read again, have none.
+    /// Only a log can have one yet (ADR-0018), until the next refresh writes it, and the photo would show until then.
+    /// - Parameter takenOff: What the person took off since the app knew `old`.
+    func keepingRestricted(_ restricted: [TagPath], of old: PhotoItem, but takenOff: [TagPath]) -> PhotoItem {
+        guard PhotoFilter(hiddenTags: restricted).matches(self) else { return self }
+        let covered = TagSet(restricted)
+        func kept(_ tags: [TagPath]) -> [TagPath] { tags.filter(covered.covers).without(takenOff) }
+        var (item, values) = (self, record.values)
+        values.tags += kept(old.record.values.tags)
+        if values != record.values { item.record = .values(values) }
+        item.otherTags += kept(old.otherTags)
+        return item
+    }
+
     fileprivate var allFiles: [PhotoPath] {
         [photo] + files.map { PhotoPath(folder: photo.folder, filename: $0) }
     }

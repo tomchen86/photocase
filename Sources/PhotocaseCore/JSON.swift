@@ -354,6 +354,12 @@ extension JSONValue {
 
     private static func writeString(_ string: String, to out: inout String) {
         out += "\""
+        defer { out += "\"" }
+        // Nearly every text is written as it is, and at once: a run writes the tag file of a large folder for each photo.
+        if string.utf8.allSatisfy({ $0 >= 0x20 && $0 != 0x22 && $0 != 0x5C }) {
+            out += string
+            return
+        }
         for scalar in string.unicodeScalars {
             switch scalar {
             case "\"": out += "\\\""
@@ -372,6 +378,5 @@ extension JSONValue {
                 }
             }
         }
-        out += "\""
     }
 }

@@ -33,7 +33,7 @@ public struct Template: Sendable {
         do {
             // The system already waits for a pipe before it is our turn.
             try check(file)
-            let data = try Coordination.access(file, isReading: true) { url in
+            let data = try Coordination.access(file, reading: []) { url in
                 try check(url)
                 return try Data(contentsOf: url)
             }
@@ -43,6 +43,14 @@ public struct Template: Sendable {
                 fromElsewhere: JSONObject(data: data, nestingLimit: nestingLimit))
         } catch {
             throw LibraryError.unreadable(file: filename)
+        }
+    }
+
+    /// Reads a template from a file, such as one that a library saved. It is called what the file is called.
+    public init(contentsOf file: URL) throws {
+        self = try Library.parse(file.path) {
+            try Template(
+                name: file.deletingPathExtension().lastPathComponent, json: JSONObject(data: Data(contentsOf: file)))
         }
     }
 

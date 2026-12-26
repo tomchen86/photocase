@@ -20,10 +20,19 @@ struct Sidebar: View {
                         ForEach(section.rows, id: \.place) { line($0) }
                             .onMove { from, to in movePin(of: section.rows, from, to) }
                     } else {
-                        PlaceTree(rows: section.rows, line: line)
+                        PlaceTree(rows: section.rows) { row, _ in line(row) }
                     }
                 } header: {
                     Text(verbatim: section.title)
+                }
+            }
+        }
+        .overlay {
+            if let text = model.sidebarText {
+                ContentUnavailableView {
+                    ProgressView()
+                } description: {
+                    Text(verbatim: text)
                 }
             }
         }
@@ -62,28 +71,31 @@ struct PlaceTree<Line: View>: View {
     let rows: [PlaceRow]
     /// Whether what is inside is seen at first.
     var isOpen = false
-    @ViewBuilder let line: (PlaceRow) -> Line
+    /// Also gets whether what is inside is seen now, where there is something.
+    @ViewBuilder let line: (PlaceRow, Binding<Bool>?) -> Line
 
     var body: some View {
         ForEach(rows, id: \.place) { row in
             if row.inside.isEmpty {
-                line(row)
+                line(row, nil)
             } else {
-                Branch(row: row, isOpen: isOpen, line: line)
+                Branch(row: row, areInnerOpen: isOpen, isOpen: isOpen, line: line)
             }
         }
     }
 
     private struct Branch: View {
         let row: PlaceRow
+        /// Whether those inside it are open at first, which they are not only since this one is now.
+        let areInnerOpen: Bool
         @State var isOpen: Bool
-        let line: (PlaceRow) -> Line
+        let line: (PlaceRow, Binding<Bool>?) -> Line
 
         var body: some View {
             DisclosureGroup(isExpanded: $isOpen) {
-                PlaceTree(rows: row.inside, isOpen: isOpen, line: line)
+                PlaceTree(rows: row.inside, isOpen: areInnerOpen, line: line)
             } label: {
-                line(row)
+                line(row, $isOpen)
             }
         }
     }

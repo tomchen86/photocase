@@ -77,6 +77,7 @@ extension AppModel {
 
     /// The person quits the app. Once it may, `quits` is true.
     public func quit() {
+        quits = false
         endTyping()
         saveFirst(Wish(.quit))
     }
@@ -132,13 +133,14 @@ extension AppModel {
     /// Lets the view end the app, once the app's own file says how much is lost by it.
     func endApp() {
         noteUnsaved()
+        isQuitting = true
         work.begin()
         Task {
             defer { work.end() }
             await writing?.value
             // A person can have changed one more photo just then.
             let isSaved = openLibraries.allSatisfy(\.changes.unsaved.isEmpty)
-            if losesUnsaved || isSaved { quits = true } else { saveFirst(Wish(.quit)) }
+            if losesUnsaved || isSaved { (quits, isQuitting) = (true, false) } else { saveFirst(Wish(.quit)) }
         }
     }
 }

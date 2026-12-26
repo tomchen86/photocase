@@ -351,6 +351,21 @@ import Testing
         #expect(try library.record(of: "收藏/IMG_0002.CR2")?.values.tags == ["分級|限制級", "夜景"])
     }
 
+    /// The library that brings itself up to date can have been opened before the other device restricted the tag.
+    @Test(arguments: [false, true])
+    func RECORDS_31_2_takesTheTagThatAnotherDeviceHasJustRestricted(isOpenedAfter: Bool) throws {
+        try folder.photo("收藏/IMG_0002.CR2", bytes: 2000)
+        try folder.write(exiftoolXMP(Carried(subjects: ["限制級"])), to: "收藏/IMG_0002.xmp")
+        var library = try folder.library(as: macBook)
+        var other = try folder.library(as: iPhone)
+        try other.restrict(["分級|限制級"], at: at("09:00"))
+        if isOpenedAfter { library = try folder.library(as: macBook) }
+
+        try library.bringUpToDate()
+
+        #expect(try library.record(of: "收藏/IMG_0002.CR2")?.values.tags == ["分級|限制級"])
+    }
+
     /// A renamed tag stays restricted by its old name too. Recorded without a category, the photo would show.
     @Test func RECORDS_31_2_findsTheNewerNameOfARestrictedTag() throws {
         var library = try library(tags: ["分級|限制級"])
@@ -382,7 +397,7 @@ import Testing
 
     // MARK: - Files that are not downloaded
 
-    @Test func RECORDS_32_1_doesNotReadAPhotoThatIsNotDownloaded() throws {
+    @Test func RECORDS_32_2_doesNotReadAPhotoThatIsNotDownloaded() throws {
         try folder.fixture("tagged.jpg", to: "旅行/IMG_0001.jpg")
         try folder.fixture("tagged.png", to: "旅行/IMG_0002.png")
         let drive = TestCloudDrive(folder)
@@ -406,7 +421,7 @@ import Testing
         #expect(try library.values(of: "旅行/IMG_0001.jpg") == carriedByTaggedFiles)
     }
 
-    @Test func RECORDS_32_1_readsAnXMPFileThatIsDownloadedBesideAPhotoThatIsNot() throws {
+    @Test func RECORDS_32_2_readsAnXMPFileThatIsDownloadedBesideAPhotoThatIsNot() throws {
         try folder.photo("旅行/IMG_0002.CR2", bytes: 2000)
         try folder.write(lightroomXMP(Carried(hierarchical: ["地點|京都"])), to: "旅行/IMG_0002.xmp")
         let drive = TestCloudDrive(folder)
@@ -425,25 +440,29 @@ import Testing
         #expect(try library.record(of: "旅行/IMG_0002.CR2") == expected)
     }
 
-    @Test func RECORDS_32_1_waitsForAnXMPFileThatIsNotDownloaded() throws {
-        try folder.fixture("tagged.jpg", to: "旅行/IMG_0001.jpg")
-        try folder.write(exiftoolXMP(Carried(rating: "2")), to: "旅行/IMG_0001.xmp")
-        try folder.fixture("tagged.png", to: "旅行/IMG_0002.png")
+    @Test func RECORDS_32_2_fetchesAnXMPFileThatIsNotDownloaded() throws {
+        for name in ["IMG_0001", "IMG_0002", "IMG_0003"] { try folder.fixture("tagged.jpg", to: "旅行/\(name).jpg") }
+        for (name, rating) in [("IMG_0001", "2"), ("IMG_0002", "3"), ("IMG_0003", "5")] {
+            try folder.write(exiftoolXMP(Carried(rating: rating)), to: "旅行/\(name).xmp")
+        }
         let drive = TestCloudDrive(folder)
-        drive.setNotDownloaded(["旅行/IMG_0001.xmp"])
         var library = try library(in: drive)
-        try folder.markNotRead("旅行/IMG_0001.xmp")
+        try library.set("旅行/IMG_0003.jpg", at: at("09:00")) { $0.rating = 1 }
+        drive.setNotDownloaded(["旅行/IMG_0001.xmp", "旅行/IMG_0002.xmp", "旅行/IMG_0003.xmp"])
+        for name in ["IMG_0001", "IMG_0002", "IMG_0003"] { try folder.markNotRead("旅行/\(name).xmp") }
 
-        try library.bringUpToDate()
-
-        #expect(try library.values(of: "旅行/IMG_0002.png") == carriedByTaggedFiles)
-        #expect(try library.record(of: "旅行/IMG_0001.jpg") == nil)
-        if TestFolder.showsReads() {
-            #expect(!folder.wasRead("旅行/IMG_0001.xmp"))
+        // The drive cannot fetch one of them.
+        try folder.withPermissions(0o000, on: "旅行/IMG_0002.xmp") {
+            let report = try library.bringUpToDate()
+            #expect(report == UpToDateReport())
         }
 
-        drive.setNotDownloaded([])
-        try library.bringUpToDate()
         #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 2))
+        #expect(try library.record(of: "旅行/IMG_0002.jpg") == nil)
+        #expect(try library.values(of: "旅行/IMG_0003.jpg") == RecordValues(rating: 1))
+        if TestFolder.showsReads() { #expect(!folder.wasRead("旅行/IMG_0003.xmp")) }
+
+        try library.bringUpToDate()
+        #expect(try library.values(of: "旅行/IMG_0002.jpg") == RecordValues(rating: 3))
     }
 }
