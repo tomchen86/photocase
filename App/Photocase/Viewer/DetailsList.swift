@@ -156,6 +156,7 @@ private struct Stars: View {
 
     private var rating: Int { row.isEmpty ? 0 : Int(row.text) ?? 0 }
 
+    /// As large as five of them have room beside each other.
     private var stars: some View {
         HStack(spacing: 0) {
             ForEach(1...5, id: \.self) { star in
@@ -175,6 +176,7 @@ private struct Stars: View {
                 .help(Text(verbatim: model.state(of: Self.commands[new]).help))
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     /// That there is none, or that nobody knows it.

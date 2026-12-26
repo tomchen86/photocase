@@ -119,7 +119,9 @@ struct TagsOfPhoto: View {
             }
             .menuStyle(.button)
             .buttonStyle(.borderless)
-            .fixedSize()
+            #if os(macOS)
+                .fixedSize()
+            #endif
             .frame(minHeight: Touch.size)
             .help("把這個名稱加進標籤清單的一個分類，也加到這張照片")
         }

@@ -156,11 +156,25 @@
         override var keyCommands: [UIKeyCommand]? {
             guard traitCollection.userInterfaceIdiom == .pad else { return super.keyCommands }
             // Without the details there is no field to go to with Tab, and it is the system's.
-            return Self.keys.filter { $0.key != .tab || stage.showsDetails }.map { key in
-                let command = UIKeyCommand(input: key.input, modifierFlags: key.flags, action: #selector(pressed))
-                command.wantsPriorityOverSystemBehavior = true
-                return command
+            let keys = Self.keys.filter { $0.key != .tab || stage.showsDetails }.map { key in
+                UIKeyCommand(input: key.input, modifierFlags: key.flags, action: #selector(pressed))
             }
+            let arrows = Self.arrows.keys.map {
+                UIKeyCommand(input: $0, modifierFlags: [], action: #selector(pressArrow))
+            }
+            for command in keys + arrows { command.wantsPriorityOverSystemBehavior = true }
+            return keys + arrows
+        }
+
+        /// The menu bar has these keys too. But with one that it has no use for, such as ← at the first photo, the system
+        /// would go into a field of the details.
+        private static let arrows: [String: Command?] = [
+            UIKeyCommand.inputLeftArrow: .previous, UIKeyCommand.inputRightArrow: .next,
+            UIKeyCommand.inputUpArrow: nil, UIKeyCommand.inputDownArrow: nil,
+        ]
+
+        @objc private func pressArrow(_ key: UIKeyCommand) {
+            if let command = key.input.flatMap({ Self.arrows[$0] ?? nil }) { stage.model.perform(command) }
         }
 
         private static let keys: [(input: String, flags: UIKeyModifierFlags, key: AppModel.Key)] = [
