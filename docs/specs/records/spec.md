@@ -2316,6 +2316,11 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 - **WHEN** it is the same, but the `iPhone` found the tag in the photo's record at 09:00 and gave the photo only the rating 2, which it undid at 09:30 or not, or changed nothing, and the cloud drive replaces the tag file by the `iPhone`'s, in which the photo has the tag since its first record (RECORDS-28.4)
 - **THEN** the record has the tag and the time 11:00, or 12:00 with the title
 
+#### Scenario: a tag that only the undone change gave
+
+- **WHEN** it is as in the first scenario, but the `iPhone` undid its change at 09:30, or took the tag off then, or had heard of the tag from the `MacBook` and only gave the photo the rating 2 at 10:30
+- **THEN** the record has no tag
+
 #### Scenario: a tag that somebody took out of the tag file
 
 - **WHEN** the record of `旅行/IMG_0001.jpg` has the tag `地點|京都` and the time 08:00, the `iPhone` also gives the photo the tag `分級|限制級` at 09:00, the `MacBook`, which has not heard of this, gives it the same tag at 10:00 and undoes that change at 11:00, another program then takes `地點|京都` out of the record and leaves the time, the `iPhone`'s log comes, and the library is brought up to date
@@ -2325,8 +2330,3 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 - **WHEN** the record of `匯入/IMG_0001.jpg` has the tag `地點|京都`, the `iPhone` also gives the photo the tag `分級|限制級` at 09:00, a run of the `MacBook`, which has not heard of this, is to give it the same tag at 10:00 and move it to `旅行`, and leaves it (RECORDS-42.1), in that moment another program takes `地點|京都` out of the record, and the `iPhone`'s log then comes
 - **THEN** the record has the tag `分級|限制級` and no other, since nobody undid what the other program did
-
-#### Scenario: a tag that only the undone change gave
-
-- **WHEN** it is the same, but the `iPhone` undid its change at 09:30, or took the tag off then, or had heard of the tag from the `MacBook` and only gave the photo the rating 2 at 10:30
-- **THEN** the record has no tag
