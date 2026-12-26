@@ -49,6 +49,7 @@ import Testing
             let note: Comment = "seed \(seed): a run that is cut off before change \(index), \(moment.step)"
             let hasRun = index > 0
             #expect(try moment.folder.contents().strayFiles(from: before, to: after) == [], note)
+            try await expectHidden(of: before, in: moment.folder, note)
             if lot.isDrawn(50) {
                 try moment.folder.bringUpToDate(as: Self.phone)
                 let now = try moment.folder.contents()
@@ -67,6 +68,7 @@ import Testing
         for (index, moment) in undoMoments.kept.enumerated() {
             let note: Comment = "seed \(seed): an undo that is cut off before change \(index), \(moment.step)"
             #expect(try moment.folder.contents().strayFiles(from: before, to: after) == [], note)
+            try await expectHidden(of: before, in: moment.folder, note)
             if lot.isDrawn(50) { try moment.folder.bringUpToDate(as: Self.phone) }
             try expectUndone(run.id, in: moment.folder, as: lot.isDrawn(50) ? Self.mac : Self.phone, before, note)
         }
@@ -79,6 +81,7 @@ import Testing
         for (index, moment) in lastMoments.kept.enumerated() {
             let note: Comment = "seed \(seed): the undo of the undo, cut off before change \(index), \(moment.step)"
             #expect(try moment.folder.contents().strayFiles(from: before, to: after) == [], note)
+            try await expectHidden(of: before, in: moment.folder, note)
             if lot.isDrawn(50) { try moment.folder.bringUpToDate(as: Self.phone) }
             try expectUndone(undoID, in: moment.folder, as: lot.isDrawn(50) ? Self.mac : Self.phone, after, note)
         }
@@ -108,6 +111,33 @@ import Testing
             #expect(try await work(&library) == [], note)
         }
         #expect(try copy.contents().differences(from: expected) == "", "seed \(seed): \(isRefused) without \(file)")
+    }
+
+    /// Expects that no file of a private item shows, in a listing or in a dry run, also where it is apart from the photo with
+    /// the record (PHOTOLIST-38.1), and that the record of every other one is known.
+    private func expectHidden(of before: Contents, in folder: LibraryFolder, _ note: Comment) async throws {
+        let copy = try LibraryFolder(copyOf: folder)
+        var library = try Library.open(copy.url, as: Self.phone)
+        let items = try await library.refresh().list.items
+        let now = try copy.contents()
+        func name(_ place: PhotoPath) -> String { Others.name(in: now.photos[place] ?? Data()) }
+        let tagged = Set(now.values.filter { $0.value.tags.contains(DrawnLibrary.restricted) }.map { name($0.key) })
+        // In a drawn library, all files with one name in one folder are one item.
+        let secret = Set(
+            Dictionary(grouping: before.photos) { [$0.key.folder, $0.key.stem] }.values
+                .map { $0.map { Others.name(in: $0.value) } }.filter { !tagged.isDisjoint(with: $0) }.joined())
+        func isSecret(_ item: PhotoItem) -> Bool {
+            item.files.contains { secret.contains(name(PhotoPath(folder: item.photo.folder, filename: $0))) }
+        }
+        let restricted = library.rules.restrictedTags
+        #expect(items.filter { isSecret($0) && !$0.isHidden(by: restricted) }.map(\.photo) == [], note)
+        #expect(items.filter { !isSecret($0) && $0.record == .unreadable }.map(\.photo) == [], note)
+
+        let plan = items.filter(isSecret).enumerated().map { ["path": $1.photo.path, "folder": "大阪/\($0)"] }
+        guard !plan.isEmpty else { return }
+        let data = try JSONSerialization.data(withJSONObject: ["items": plan])
+        let preview = try await Library.open(folder.url, as: Self.mac).dryRun(of: data)
+        #expect(preview.items.count == plan.count && preview.items.allSatisfy(\.isRestricted), note)
     }
 
     private func expectUndone(
