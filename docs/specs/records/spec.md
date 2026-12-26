@@ -162,6 +162,11 @@ WHEN the core rewrites a tag file, the core SHALL keep every field it does not r
 - **THEN** the record has the rating 5, the time 10:00, and `x-people` with the value `["小明"]`
 - **AND** it has no `x-people` where the older record states the identifier of another photo, which had this name before
 
+#### Scenario: a record that another folder still holds
+
+- **WHEN** `匯入/IMG_0001.jpg` gets the rating 3 at 09:00, somebody moves it to `旅行` in Finder, the library is brought up to date, the photo gets the rating 5 at 10:00, the cloud drive then brings another device's tag file of `匯入`, whose record of the photo, from 09:00, also has `"x-people": ["小明"]`, and the library is brought up to date
+- **THEN** the record in `旅行/_photocase.json` has the rating 5, the time 10:00, and `x-people` with the value `["小明"]`, and `匯入/_photocase.json` holds none
+
 #### Scenario: a field that only a log states
 
 - **WHEN** the `iPhone`'s log holds a change of `旅行/IMG_0001.jpg` at 10:00 whose `after` states the rating 5 and `"x-people": ["小明"]`, the photo's record has the rating 3, changed at 09:00, or the rating 5, changed at 10:00, or the rating 4, changed at 11:00, and no `x-people`, and the library is brought up to date
@@ -2172,6 +2177,11 @@ WHEN a change is logged for a photo that has no record, or one that says so, the
 - **WHEN** `旅行/a.png` has no record and carries nothing, gets the rating 5 at 09:00, and that change is undone at 10:00
 - **THEN** its record has no value, the time 10:00, and `"noRecord": true`, the entry of the change states that in `before` and not in `after`, and the entry of the undo in `after` and not in `before`
 - **AND** when `旅行/a.xmp`, which carries the tag `分級|限制級`, then comes beside it (RECORDS-29.1), and the library is brought up to date, the record has this tag, the time 10:00, what a later version of the core wrote into it since the undo (RECORDS-4.2), and no `noRecord`
+
+#### Scenario: a rating that is given once more
+
+- **WHEN** in the first scenario the photo gets the rating 5 again at 11:00, before `旅行/a.xmp` comes, and somebody undoes that at 12:00, or takes the rating away then
+- **THEN** the entry of the change from 11:00 states `"noRecord": true` in `before`, too, and once `旅行/a.xmp` has come, the record has its tag, or no value and no `noRecord`
 
 #### Scenario: a photo that a run leaves
 

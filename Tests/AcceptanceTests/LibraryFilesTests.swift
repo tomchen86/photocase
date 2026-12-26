@@ -217,12 +217,16 @@ import Testing
 
     @Test func LIBRARY_3_2_addsTheUnrecognizedFieldsOfAnotherVersionOfTheTagList() throws {
         try folder.write(
-            #"{"categories": [{"name": "人物", "x-sort": "manual", "tags": ["家人"]}]}"#, to: tagListFile)
+            """
+            {"categories": [
+              {"name": "人物", "x-sort": "manual", "categories": [{"name": "家人", "tags": ["外婆"]}]}]}
+            """, to: tagListFile)
         let drive = TestCloudDrive(folder)
         drive.keep(
             """
             {"x-note": "另一台", "categories": [
-              {"name": "人物", "x-sort": "name", "x-people": {"家人": 3}, "tags": ["家人"]}]}
+              {"name": "人物", "x-sort": "name", "x-people": {"外婆": 3}, "categories": [
+                {"name": "家人", "x-color": "red", "tags": ["外婆"]}]}]}
             """,
             asVersion: "v1", of: tagListFile)
         var library = try folder.library(in: drive)
@@ -234,8 +238,10 @@ import Testing
         let categories = written?["categories"] as? [[String: Any]] ?? []
         #expect(categories.count == 1)
         #expect(categories.first?["x-sort"] as? String == "manual")
-        #expect(categories.first?["x-people"] as? NSDictionary == ["家人": 3])
-        #expect(library.tagList.tags == ["人物|家人"])
+        #expect(categories.first?["x-people"] as? NSDictionary == ["外婆": 3])
+        let inner = categories.first?["categories"] as? [[String: Any]]
+        #expect(inner?.map { $0["x-color"] as? String } == ["red"])
+        #expect(library.tagList.tags == ["人物|家人|外婆"])
         #expect(drive.versions(of: tagListFile).isEmpty)
     }
 

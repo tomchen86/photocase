@@ -162,8 +162,8 @@ WHEN the core rewrites the settings, the tag list, or a template, the core SHALL
 
 #### Scenario: a field that only another version of the tag list has
 
-- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "人物", "x-sort": "manual", "tags": ["家人"]}]}`, the cloud drive keeps another version that holds `{"x-note": "另一台", "categories": [{"name": "人物", "x-sort": "name", "x-people": {"家人": 3}, "tags": ["家人"]}]}`, and the library is brought up to date
-- **THEN** the file's `x-note` is `另一台`, and the category `人物` has `x-sort` with the value `manual` and `x-people` with the value `{"家人": 3}`
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "人物", "x-sort": "manual", "categories": [{"name": "家人", "tags": ["外婆"]}]}]}`, the cloud drive keeps another version that holds `{"x-note": "另一台", "categories": [{"name": "人物", "x-sort": "name", "x-people": {"外婆": 3}, "categories": [{"name": "家人", "x-color": "red", "tags": ["外婆"]}]}]}`, and the library is brought up to date
+- **THEN** the file's `x-note` is `另一台`, the category `人物` has `x-sort` with the value `manual` and `x-people` with the value `{"外婆": 3}`, and the category `家人` in it has `x-color` with the value `red`
 - **AND** the cloud drive keeps no other version of the tag list
 
 ### Requirement: LIBRARY-4.1 A file that cannot be read is reported and left alone

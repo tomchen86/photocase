@@ -315,6 +315,26 @@ import Testing
         #expect(drive.versions(of: "旅行/_photocase.json").isEmpty)
     }
 
+    /// The device that knows the field had not heard that the photo was moved, and its tag file comes last.
+    @Test func RECORDS_4_2_givesTheRecordAFieldOfTheOneInAnotherFolder() throws {
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200)
+        try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 3 }
+        var record = try #require(folder.writtenRecord("匯入/IMG_0001.jpg"))
+        record["x-people"] = ["小明"]
+        try folder.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
+        try folder.bringUpToDate()
+        try folder.library().set("旅行/IMG_0001.jpg", at: at("10:00")) { $0.rating = 5 }
+        try folder.writeTagFile(in: "匯入", [record])
+
+        try folder.bringUpToDate()
+
+        let now = folder.writtenRecord("旅行/IMG_0001.jpg")
+        #expect(number(now, "rating") == 5)
+        #expect(now?["changed"] as? String == stamp(at("10:00")))
+        #expect(now?["x-people"] as? [String] == ["小明"])
+        #expect(folder.writtenRecord("匯入/IMG_0001.jpg") == nil)
+    }
+
     /// The log of the device that knows the field has come, and its tag file has not, or never will.
     @Test(arguments: [("09:00", 3, "10:00", 5), ("10:00", 5, "10:00", 5), ("11:00", 4, "11:00", 4)])
     func RECORDS_4_2_givesTheRecordAFieldThatOnlyALogStates(

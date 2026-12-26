@@ -76,6 +76,31 @@ import Testing
         }
     }
 
+    /// The record says that there is none when the next change comes. So the undo of that one says so again, and a person who
+    /// takes the rating away does not.
+    @Test(arguments: [true, false])
+    func RECORDS_51_1_statesItOfThePhotoThatIsChangedOnceMore(isUndone: Bool) throws {
+        try folder.photo("旅行/a.png", bytes: 1200)
+        let first = try #require(try folder.library().set("旅行/a.png", at: at("09:00")) { $0.rating = 5 })
+        try folder.undo(first.id, at: at("10:00"))
+        let second = try #require(try folder.library().set("旅行/a.png", at: at("11:00")) { $0.rating = 5 })
+        if isUndone {
+            try folder.undo(second.id, at: at("12:00"))
+        } else {
+            try folder.library().set("旅行/a.png", at: at("12:00")) { $0.rating = 0 }
+        }
+        #expect(try saysNoRecord("before") == [true, false, true, false])
+        #expect(try saysNoRecord("after") == [false, true, false, isUndone])
+
+        try addXMP("旅行/a.xmp")
+        try folder.bringUpToDate()
+
+        let values = isUndone ? RecordValues(tags: [restricted]) : RecordValues()
+        let record = Record(filename: "a.png", size: 1200, values: values, changed: at("12:00"))
+        #expect(try folder.library().record(of: "旅行/a.png") == record)
+        #expect(!saysNoRecord(folder.writtenRecord("旅行/a.png")))
+    }
+
     @Test func RECORDS_51_1_readsWhatAPhotoCarriesThatARunLeft() async throws {
         try await runThatLeaves("匯入/a.png")
         #expect(try saysNoRecord("before") == [true, false])
