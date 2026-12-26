@@ -19,13 +19,21 @@ import Testing
 
     @Test func changesOfPhotosFollowInOrder() {
         let edits = [TagEdit.rename("地點|京都", to: "Kyoto"), .move("地點|Kyoto", to: "日本")]
-        #expect(PhotoChange.add("地點|京都").following(edits) == .add("日本|Kyoto"))
-        #expect(PhotoChange.addNew("地點|京都").following(edits) == .addNew("日本|Kyoto"))
-        #expect(PhotoChange.takeOff("地點|京都").following(edits) == .takeOff("日本|Kyoto"))
-        #expect(PhotoChange.rating(3).following(edits) == .rating(3))
-        #expect(PhotoChange.add("地點|京都").following(edits + [.delete("日本")]) == nil)
+        #expect(PhotoChange.add("地點|京都").following(edits, of: []) == .add("日本|Kyoto"))
+        #expect(PhotoChange.addNew("地點|京都").following(edits, of: []) == .addNew("日本|Kyoto"))
+        #expect(PhotoChange.takeOff("地點|京都").following(edits, of: []) == .takeOff("日本|Kyoto"))
+        #expect(PhotoChange.rating(3).following(edits, of: []) == .rating(3))
+        #expect(PhotoChange.add("地點|京都").following(edits + [.delete("日本")], of: []) == nil)
         // Never what a person typed.
-        #expect(PhotoChange.text(.title, "京都").following(edits) == .text(.title, "京都"))
+        #expect(PhotoChange.text(.title, "京都").following(edits, of: []) == .text(.title, "京都"))
+    }
+
+    /// As if the one had been taken off before the two became one.
+    @Test func keepsATagIntoWhichAnotherWasMergedThatIsTakenOff() {
+        let (edits, off) = ([TagEdit.merge("人物|小明", into: "朋友|小明")], PhotoChange.takeOff("人物|小明"))
+        #expect(off.following(edits, of: ["人物|小明", "朋友|小明"]) == nil)
+        #expect(off.following(edits, of: ["人物|小明", "地點|京都"]) == .takeOff("朋友|小明"))
+        #expect(PhotoChange.takeOff("朋友|小明").following(edits, of: ["地點|京都"]) == .takeOff("朋友|小明"))
     }
 
     private func items(_ tags: TagPath...) -> [TagListItem] { tags.map { TagListItem(.tag, $0) } }

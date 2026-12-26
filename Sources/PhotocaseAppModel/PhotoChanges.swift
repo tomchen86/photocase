@@ -68,9 +68,11 @@ struct UnsavedChange: Identifiable, Sendable {
     /// Why it is not saved, once the app says so.
     var problem: Problem?
 
-    func following(_ edits: [TagEdit]) -> UnsavedChange? {
+    /// - Parameter photos: Those that were shown before the changes of the categories and tags.
+    func following(_ edits: [TagEdit], in photos: PhotosToShow?) -> UnsavedChange? {
         var new = self
-        guard let change = change.following(edits) else { return nil }
+        let tags = photos?.whileShowing.item(photo)?.record.values.tags ?? []
+        guard let change = change.following(edits, of: tags) else { return nil }
         new.change = change
         return new
     }
@@ -157,8 +159,8 @@ struct UnsavedTagChange: Identifiable, Sendable {
     }
 
     /// Has the changes of photos as they are after these of the categories and tags.
-    func follow(_ edits: [TagEdit]) {
-        all = all.compactMap { $0.following(edits) }
+    func follow(_ edits: [TagEdit], in photos: PhotosToShow?) {
+        all = all.compactMap { $0.following(edits, in: photos) }
     }
 
     func add(_ change: PhotoChange, to photo: PhotoPath) {

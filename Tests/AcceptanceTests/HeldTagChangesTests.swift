@@ -123,6 +123,48 @@ extension HeldLibraryTests {
         #expect(app.allTags == (renames ? ["地點 3", "  Kyoto 3"] : ["地點 0"]))
     }
 
+    /// As if the one had been taken off `a.png` before the two became one.
+    @Test func TAGMANAGER_11_1_keepsTheTagIntoWhichAnotherIsMergedThatIsTakenOff() async throws {
+        try folder.images("a.png", "b.png")
+        try folder.makeLibrary(
+            tags: ["人物|小明", "朋友|小明"],
+            photos: ["a.png": ["人物|小明", "朋友|小明"], "b.png": ["人物|小明"]])
+        try await app.add(folder)
+        try await app.choose("合併到「朋友 › 小明」", on: "人物|小明")
+        let held = await HeldFile(folder.url.appendingPathComponent(settingsFile))
+        defer { held.letGo() }
+        app.model.answer(agree: true)
+
+        app.model.show(.allPhotos)
+        try app.view("a.png")
+        app.model.takeOff("人物|小明")
+        app.model.jump(to: "b.png")
+        app.model.takeOff("人物|小明")
+        held.letGo()
+        await app.model.finishWork()
+
+        #expect(try folder.tags(of: "a.png") == ["朋友|小明"] && folder.tags(of: "b.png") == [])
+        #expect(app.allTags == ["人物 0", "朋友 1", "  小明 1"])
+    }
+
+    /// A new tag is shown in its category only where the person still waits for it.
+    @Test func TAGMANAGER_11_1_staysWhereThePersonWentWhileATagIsAdded() async throws {
+        try await addKyoto()
+        app.openAllTags("地點")
+        app.model.perform(.addTag)
+        app.model.enterTag(name: "大阪")
+        let held = await HeldFile(folder.url.appendingPathComponent(settingsFile))
+        defer { held.letGo() }
+
+        app.model.saveTagForm()
+        app.model.show(.allPhotos)
+        held.letGo()
+        await app.model.finishWork()
+
+        #expect(app.model.places == [.allPhotos])
+        #expect(app.allTags == ["地點 2", "  京都 2", "  大阪 0"])
+    }
+
     @Test(arguments: [false, true])
     func TAGMANAGER_11_1_showsHowFarAChangeIs(hides: Bool) async throws {
         try await addKyoto(restricted: ["分級|限制級"])
@@ -168,6 +210,30 @@ extension HeldLibraryTests {
 
         #expect(app.model.question == nil && app.model.notice?.text.contains("限制級") != true)
         #expect(folder.data(tagListFile) == tagList && app.photos == [])
+    }
+
+    /// The app would ask again about three photos, of which two are hidden by then.
+    @Test func TAGMANAGER_10_1_countsNoPhotosThatAreHiddenMeanwhile() async throws {
+        try folder.images("a.png", "b.png", "旅行/c.png")
+        let secret: [TagPath] = ["地點|京都", "分級|限制級"]
+        try folder.makeLibrary(
+            tags: secret, restricted: ["分級|限制級"], photos: ["a.png": ["地點|京都"], "b.png": secret])
+        try await app.add(folder)
+        try await app.choose("刪除…", on: "地點|京都")
+        try #require(try app.asked().contains("2 張"))
+        try folder.library(as: iPhone).set("旅行/c.png", at: at("10:00")) { $0.tags = secret }
+        let tagList = folder.data(tagListFile)
+        let held = await HeldFile(folder.url.appendingPathComponent(settingsFile))
+        defer { held.letGo() }
+
+        app.model.answer(agree: true)
+        try await Task.sleep(for: .milliseconds(200))
+        app.model.perform(.hideRestricted)
+        held.letGo()
+        await app.model.finishWork()
+
+        #expect(app.model.question == nil && app.model.notice == nil)
+        #expect(folder.data(tagListFile) == tagList && app.photos == ["a.png"])
     }
 
     /// The app would ask, since another device has added `私人|Kyoto` by then, which is hidden once the answer is there.

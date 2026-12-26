@@ -79,6 +79,21 @@ import Testing
         #expect(app.model.sidebar.map(\.kind).contains(.library) && !app.model.sidebar.map(\.kind).contains(.pins))
     }
 
+    /// Without pins of its own, a tag list has each category that stands by itself among them.
+    @Test func TAGMANAGER_15_1_pinsNoCategoryThatOnlyPhotosHaveWithATagInIt() async throws {
+        try folder.images("a.png")
+        try folder.makeLibrary(categories: ["地點"], photos: ["a.png": ["旅行|海邊"]])
+        var file = try #require(folder.json(tagListFile))
+        file["pinned"] = nil
+        try folder.write(jsonText(file), to: tagListFile)
+        try await app.add(folder)
+        #expect(app.lines(.pins) == ["地點 0"])
+
+        try await app.choose("釘選到側邊欄", on: "旅行|海邊")
+
+        #expect(app.lines(.pins) == ["地點 0", "海邊 1"])
+    }
+
     @Test func TAGMANAGER_15_1_putsPinsInAnotherOrder() async throws {
         let app = try TestApp(.mac)
         try folder.makeLibrary(

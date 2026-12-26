@@ -262,8 +262,9 @@ public final class AppModel {
         case .refresh: return open != nil
         case .back: return viewer != nil || places.count > 1
         case .showAllPhotos, .showUnfiled, .showUntagged, .showAllTags, .sortMenu: return shown != nil
+        // The form would take the place of what a person is typing or is asked.
         case .addTag, .addCategory, .saveAsTemplate, .importTemplate:
-            return shown != nil && open?.canChangeTags == true
+            return shown != nil && open?.canChangeTags == true && settings == nil && question == nil && editedTag == nil
         case .includeSubfolders:
             if case .folder = places.last { return shown != nil }
             return false
