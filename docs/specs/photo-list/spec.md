@@ -14,7 +14,7 @@ A photo or a video is such a file whose name ends in one of these, in any case:
 
 An item is one entry of the list: a main file, which is a photo or a video, and the files that belong to it. What the list says about an item is about its main file, except its files and their tags (PHOTOLIST-7.1, PHOTOLIST-34.1), and the photos that it looks like (PHOTOLIST-39.1).
 
-An item looks like a photo that is none of its files when a photo or a video of the item has the size and, within two seconds, the modification time that the library states for that photo in a record, a change, a move, or its identifier (`docs/specs/records/spec.md`, Purpose). A copy looks like what it was made of, and the frames that a camera takes within two seconds look like each other where it writes every file with one size, as many do with raw photos. That photo can be missing.
+An item looks like a photo that is none of its files when a photo or a video of the item has the size and, within two seconds, the modification time of that photo's file, or those that the library states for that photo in a record, a change, a move, or its identifier (`docs/specs/records/spec.md`, Purpose). A copy looks like what it was made of, and the frames that a camera takes within two seconds look like each other where it writes every file with one size, as many do with raw photos. That photo can be missing.
 
 The system supports a format when it opens files of that format. The answer is that of the device that asks. The core tells it by the file's name, without reading the file, so it is the same for a file that is not downloaded.
 
@@ -1177,6 +1177,11 @@ The core SHALL give with each item, apart from its record and the tags of its ot
 
 - **WHEN** `旅行/a.png` gets the tag `分級|限制級` in the app, is copied to `b.png` and `c.png`, and is deleted with the tag file of `旅行`, and the library is refreshed
 - **THEN** both copies look like `旅行/a.png` with the tag
+
+#### Scenario: a photo of which another program wrote
+
+- **WHEN** another program writes a record of `a.png` with the tag `分級|限制級`, with or without the size of the photo, and without a time, `b.png` is a copy of the photo, and the library is refreshed
+- **THEN** `b.png` looks like `a.png` with the tag
 
 #### Scenario: a photo that was edited after it was copied
 

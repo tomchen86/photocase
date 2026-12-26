@@ -15,10 +15,12 @@ Each case could get a rule of its own for who gets the record. But whichever fil
 
 ## Decision
 
-- **A photo that has the size and the time that the library states for a private photo is hidden like that one, whoever has the record.** Any statement counts, also one of a record that waits, and one that only a log has, since the photo can be missing. Nothing is written for this. It is worked out with the photo list, which says of each item which photos it looks like and what tags these have, so it ends by itself when the private tag is taken off. `docs/specs/search/spec.md` stays the only place that says what is hidden.
+- **A photo that has the size and the time of a private photo is hidden like that one, whoever has the record.** What the library states for the private one counts like its file, also in a record that waits, and where only a log has it, since that photo can be missing, or edited since. Nothing is written for this. It is worked out with the photo list, which says of each item which photos it looks like and what tags these have, so it ends by itself when the private tag is taken off. `docs/specs/search/spec.md` stays the only place that says what is hidden.
 - **Only a person ends it otherwise, by saying of a photo that it is not private.** That is a value of the photo like its title: in its record, in the log, on every device, and undone in the same way. It says yes or no about this photo, and nothing about which photo it looks like. A private tag of its own still hides it.
 - **Where a file could be either of two photos, one of which a person has said this, it is the other one.** The record of a copy that somebody deletes waits for as long as another file is like it. Without this rule the private photo would become the copy as soon as it is renamed, and show.
 - **The app says why.** Only the details of such a photo do, and only while private photos are not hidden: which photo it looks like, with which tag, and a button to say that this one is not private.
+
+This narrows ADR-0012, by which a private photo shows where the core takes the wrong one of two such files for it: the tag still goes to the wrong one, and both are hidden.
 
 Other ways:
 

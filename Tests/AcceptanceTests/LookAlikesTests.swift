@@ -79,6 +79,17 @@ import Testing
         #expect(try await looks() == ["b.png": [gone], "c.png": [gone]])
     }
 
+    /// Its record states no time, so only its file tells what it looks like.
+    @Test(arguments: [nil, 1200])
+    func PHOTOLIST_39_1_looksLikeAPhotoOfWhichAnotherProgramWrote(size: Int?) async throws {
+        try photo("a.png")
+        try folder.copy("a.png", to: "b.png")
+        try folder.writeTagFile([written("a.png", size: size, ["tags": [restricted.text]])])
+
+        #expect(try await looks() == ["b.png": [LookAlike(photo: "a.png", tags: [restricted])]])
+        #expect(try folder.allValues() == ["a.png": RecordValues(tags: [restricted])])
+    }
+
     /// The photo has another size since, but it is still the one that the copy was made of.
     @Test func PHOTOLIST_39_1_looksLikeAPhotoThatWasEditedSince() async throws {
         try photo("a.png")
