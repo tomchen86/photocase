@@ -8,6 +8,8 @@ struct PlaceView: View {
     let behind: GridBehind
     let index: Int
     @State private var width = 0.0
+    /// What the bars cover of the grid, with the row of capsules among them.
+    @State private var bars = EdgeInsets()
     /// How far the camera and the corners of an iPhone that is held sideways reach into it, on each side.
     @State private var camera = CameraRoom()
     /// What it showed last. It stays while the place that a person has just left slides away.
@@ -23,6 +25,9 @@ struct PlaceView: View {
     private var place: Place? {
         index < model.places.count ? model.places[index] : nil
     }
+
+    /// Whether no other place lies over it. The one below stays as it is, and must open no panel of its own.
+    private var isTop: Bool { index == model.places.count - 1 }
 
     private var title: String {
         #if os(macOS)
@@ -81,7 +86,10 @@ struct PlaceView: View {
                 if isPhotoInBar, let photo = model.viewer?.photo {
                     ToolbarItemGroup(placement: .primaryAction) { ViewerButtons(model: model, photo: photo) }
                 } else {
-                    ToolbarItem(placement: .primaryAction) { SortMenu(model: model) }
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        SortMenu(model: model)
+                        FilterButton(model: model)
+                    }
                 }
             }
     }
@@ -118,21 +126,41 @@ struct PlaceView: View {
             if place == .allTags {
                 AllTags(model: model)
             } else {
-                PhotoGrid(model: model, index: index, behind: behind, inset: max(camera.leading, camera.trailing))
-                    .ignoresSafeArea(edges: camera.edges)
-                    .accessibilityHidden(model.viewer != nil)
-                    .overlay {
-                        if let grid, grid.inside.isEmpty, let text = grid.emptyText {
-                            ContentUnavailableView {
-                                Label("沒有照片", systemImage: "photo")
-                            } description: {
-                                Text(verbatim: text)
-                            }
-                            .allowsHitTesting(false)
-                        }
-                    }
+                PhotoGrid(
+                    model: model, index: index, bars: bars, behind: behind, inset: max(camera.leading, camera.trailing)
+                )
+                .ignoresSafeArea(edges: camera.edges)
+                .onGeometryChange(for: EdgeInsets.self) {
+                    $0.safeAreaInsets
+                } action: {
+                    bars = $0
+                }
+                .overlay {
+                    if let grid, grid.inside.isEmpty, let text = grid.emptyText { nothing(text) }
+                }
+                .safeAreaBar(edge: .top, spacing: 0) {
+                    if let bar = model.filterBar { FilterRow(model: model, bar: bar, isTop: isTop) }
+                }
+                // An open photo lies over the grid and over the row.
+                .accessibilityHidden(model.viewer != nil)
+                .searchField(model, isTop: isTop)
             }
         }
+    }
+
+    /// - Parameter text: `Grid.emptyText`, where the first of several lines says what is there.
+    private func nothing(_ text: String) -> some View {
+        let lines = text.split(separator: "\n", maxSplits: 1)
+        return ContentUnavailableView {
+            Label {
+                if lines.count > 1 { Text(verbatim: String(lines[0])) } else { Text("沒有照片") }
+            } icon: {
+                Image(systemName: lines.count > 1 ? "magnifyingglass" : "photo")
+            }
+        } description: {
+            Text(verbatim: String(lines.last ?? ""))
+        }
+        .allowsHitTesting(false)
     }
 
     private func unavailable(_ text: String) -> some View {

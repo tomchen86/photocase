@@ -70,9 +70,9 @@ The app SHALL list its libraries at the top of the sidebar by the names of their
 - **THEN** the list is `甲`, which is open, and every file of `乙` is as it was
 - **AND** nothing is removed where the person does not agree, and once `甲` is removed too, the app shows that it has no library
 
-### Requirement: BROWSE-3.2 What the app keeps on the device
+### Requirement: BROWSE-3.3 What the app keeps on the device
 
-The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each and where its folder was last, the identifier of the device (RECORDS-17.1), the preferences below, what the core keeps there of the libraries in the list (LIBRARY-36.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, and SHALL then open the library that was open last.
+The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each and where its folder was last, the identifier of the device (RECORDS-17.1), the preferences below, what the core keeps there of the libraries in the list (LIBRARY-36.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, also those that an earlier version of the app kept, with each preference that it did not have yet as at first, and SHALL then open the library that was open last.
 
 | Preference | Kept for | At first |
 |---|---|---|
@@ -80,6 +80,7 @@ The app SHALL keep outside the libraries, in its own folder on the device, only 
 | square or uncropped thumbnails | the device | square |
 | whether a folder shows the photos of its subfolders | the device | yes |
 | whether restricted photos are hidden | the device | no |
+| whether the row of capsules is hidden (FILTERBAR-3.1) | the device | no |
 | which sections of the sidebar are folded | the device | none |
 | the order of the photos | each library | by date taken, the newest first |
 
@@ -88,6 +89,11 @@ The app SHALL keep outside the libraries, in its own folder on the device, only 
 - **WHEN** the app was started for the first time
 - **THEN** each preference is as the table says
 - **AND** once each of them is changed and the app is started again, each is as it was left, and the library that was open is open
+
+#### Scenario: an update of the app
+
+- **WHEN** a library is in the list, preferences are changed, the app's own file does not say whether the row of capsules is hidden, as one of an earlier version does not, and the app is started
+- **THEN** the library is open, each preference is as it was left, and the row is there
 
 #### Scenario: an order for each library
 
@@ -449,7 +455,7 @@ WHEN a person taps a photo on an iPhone while the thumbnails have one of the two
 
 ### Requirement: BROWSE-16.1 The photos are sorted as chosen
 
-The app SHALL sort the photos of every place in one of the orders below (SEARCH-18.1), offered in a menu under these names, and SHALL begin with the first direction of a row when a person chooses what to sort by.
+The app SHALL sort the photos of every place in one of the orders below (SEARCH-18.2), offered in a menu under these names, and SHALL begin with the first direction of a row when a person chooses what to sort by.
 
 | Sort by | Directions |
 |---|---|
@@ -724,7 +730,7 @@ WHILE the app opens, refreshes, updates, or saves a library, it SHALL go on to d
 
 ### Requirement: BROWSE-28.2 Restricted photos are hidden by a switch
 
-WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number, section, and cover the photos that SEARCH-16.1 hides, with the restricted tags of the open library, SHALL, where it leaves one out since its record is not known (PHOTOLIST-6.4), say that there are photos that it does not show for now, and that they show once the switch is off, and SHALL list nowhere but in the settings, and name in no text about a problem, a restricted category or tag, what is inside one, a folder that has no shown photo, or a tag that the tag list lacks and no shown photo has. Where the app explains the switch (BROWSE-33.2), it SHALL say that a photo that has just arrived `可能會短暫出現`.
+WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number, section, and cover the photos that SEARCH-16.1 hides, with the restricted tags of the open library, SHALL, where it leaves one out since its record is not known (PHOTOLIST-6.4), say that there are photos that it does not show for now, and that they show once the switch is off, and SHALL list nowhere but in the settings, and name in no text about a problem, a restricted category or tag, what is inside one, a folder that has no shown photo, or a tag that the tag list lacks and no shown photo has. Where the app explains the switch (BROWSE-33.3), it SHALL say that a photo that has just arrived `可能會短暫出現`.
 
 #### Scenario: a library with restricted photos
 
@@ -899,7 +905,7 @@ IF a save fails, THEN the app SHALL say that it was not finished and why, until 
 - **WHEN** a save fails, `旅行/_photocase.json` cannot be read, and the refresh after the save succeeds
 - **THEN** the app still says that the save was not finished, and once the settings are closed, names `旅行/_photocase.json`
 
-### Requirement: BROWSE-33.2 Every command says what it does
+### Requirement: BROWSE-33.3 Every command says what it does
 
 The app SHALL have the commands below with these names and keys on every device with a keyboard, also while a photo is open, but for `放大縮圖` and `縮小縮圖`, in whose place VIEWER-16.1 then has others, and SHALL tell for each of them, for the pointer that rests on its button and for assistive technology, what it does and its key.
 
@@ -916,6 +922,8 @@ The app SHALL have the commands below with these names and keys on every device 
 | `顯示子資料夾中的照片` | ⌥⌘S |
 | `隱藏私密照片` | ⇧⌘H |
 | `排序`, which is the menu for sorting | |
+| `篩選` | ⌥⌘F |
+| `搜尋` | ⌘F |
 
 #### Scenario: what each says
 
@@ -955,15 +963,15 @@ WHEN the app is started again, it SHALL open a library that was chosen in the sy
 - **WHEN** a library is chosen in the picker on a Mac, and one in On My iPhone in the simulator, the app is quit, the folder is moved, and the app is started
 - **THEN** the app shows the photos of the library at its new place, and saves its settings there
 
-### Requirement: BROWSE-37.1 (manual) Where the commands are
+### Requirement: BROWSE-37.2 (manual) Where the commands are
 
-The app SHALL have one window, SHALL begin on an iPhone with the photos and not with the sidebar, and SHALL have the commands of BROWSE-33.2 in the places below, and those of the sidebar and of the grid in the same places on a Mac, an iPhone, and an iPad.
+The app SHALL have one window, SHALL begin on an iPhone with the photos and not with the sidebar, and SHALL have the commands of BROWSE-33.3 in the places below, and those of the sidebar and of the grid in the same places on a Mac, an iPhone, and an iPad.
 
 | Place | Commands |
 |---|---|
 | above the sidebar, the menu `照片庫` | the libraries of the list, `加入照片庫…`, removing the open one from the list, and on an iPhone and an iPad `設定…` |
-| above the grid | `返回`, which on an iPhone and an iPad is the system's own button and is there only where there is a place to go back to, and the menu `排序` with what to sort by, the directions, `顯示子資料夾中的照片`, `以正方形顯示縮圖`, `隱藏私密照片`, `放大縮圖`, and `縮小縮圖` |
-| the menu bar of a Mac | every command of BROWSE-33.2, the libraries of the list, and removing the open one from the list |
+| above the grid | `返回`, which on an iPhone and an iPad is the system's own button and is there only where there is a place to go back to, and the menu `排序` with what to sort by, the directions, `顯示子資料夾中的照片`, `以正方形顯示縮圖`, `隱藏私密照片`, `放大縮圖`, and `縮小縮圖`; `篩選`, and the search field, which on an iPhone is where the system has it |
+| the menu bar of a Mac | every command of BROWSE-33.3, the libraries of the list, and removing the open one from the list |
 
 #### Scenario: on each kind of device
 

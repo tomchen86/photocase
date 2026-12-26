@@ -1,7 +1,7 @@
 import Foundation
 import PhotocaseCore
 
-/// What the app keeps on the device (BROWSE-3.2), beside the identifier and the copies of the libraries' small files that
+/// What the app keeps on the device (BROWSE-3.3), beside the identifier and the copies of the libraries' small files that
 /// the core keeps there. Nothing of what a library holds is in it.
 struct Kept: Codable, Equatable, Sendable {
     /// The one that was opened last comes first.
@@ -11,6 +11,9 @@ struct Kept: Codable, Equatable, Sendable {
     var withSubfolders = true
     var hidesRestricted = false
     var folded: Set<String> = []
+    /// Nil in what a version of the app kept that had no row of capsules yet: a file that lacks one of the others cannot be
+    /// read.
+    var hidesFilterBar: Bool?
 
     /// Where the libraries are, or were when their folders were found last.
     var paths: Set<String> { Set(libraries.compactMap(\.path)) }

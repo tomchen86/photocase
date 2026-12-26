@@ -71,6 +71,7 @@ import Testing
         ("畫", "計畫", true),
         ("乾", "乾坤", true),
         ("\u{E9}", "Poke\u{301}mon", true),
+        ("\u{304C}", "\u{306A}\u{304B}\u{3099}\u{308C}", true),
         ("Pokemon", "Pokémon", false),
         ("ハ", "バス", false),
         ("みく", "初音ミク", false),
