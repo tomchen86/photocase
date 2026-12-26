@@ -55,6 +55,8 @@ public final class AppModel {
 
     /// Whether nothing is left to save, or to ask, after `quit`. The view then ends the app.
     public internal(set) var quits = false
+    /// Whether the app still saves, or asks, after `quit`. Once it does not, `quits` says whether the app may end.
+    public internal(set) var isQuitting = false
 
     /// Whether the system asks for less motion.
     public var reducesMotion = false { didSet { playInGrid() } }
@@ -109,6 +111,9 @@ public final class AppModel {
     @ObservationIgnored var downloading: Task<Void, Never>?
     @ObservationIgnored let downloads: Downloads
     @ObservationIgnored var typing: Typing?
+    /// What the field in which the person is holds at this moment, also of a word that an input method has not finished.
+    /// The view sets it for as long as somebody is there.
+    @ObservationIgnored public var textInField: (() -> String)?
 
     /// The photos on the screen in the grid, the one nearest the middle first.
     @ObservationIgnored var seen: [PhotoPath] = []
@@ -476,6 +481,7 @@ public final class AppModel {
     /// Takes a new wish in the place of the one before, of which nothing more comes.
     func begin(_ wish: Wish?) {
         (self.wish, question, wishProblem) = (wish, nil, nil)
+        if case .quit = wish?.kind { isQuitting = true } else { isQuitting = false }
         showTexts()
     }
 

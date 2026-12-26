@@ -72,6 +72,54 @@ import Testing
         }
     }
 
+    /// What an input method has not finished is only in the field. The system finishes it once the person leaves that.
+    @Test func savesAnUnfinishedWordOnlyWithTheField() async throws {
+        let ways: [(String, isLeft: Bool, (AppModel) -> Void)] = [
+            ("the app is left", false, { $0.leaveFront() }),
+            ("two seconds, or another app on a Mac", false, { $0.saveTyped() }),
+            ("Return", true, { $0.endTyping() }),
+            ("another field", true, { $0.beginTyping(.source) }),
+            ("the details are closed", true, { $0.perform(.details) }),
+            ("the photo fills the screen", true, { $0.setFullScreen(true) }),
+            ("another photo", true, swipe),
+            ("the grid", true, { $0.perform(.back) }),
+            ("the app is quit", true, { $0.quit() }),
+        ]
+        for (way, isLeft, leave) in ways {
+            try await withOpenPhoto { model, library in
+                model.beginTyping(.title)
+                model.type("清")
+                model.textInField = { "清ㄕㄨㄟ" }
+                leave(model)
+                await model.finishWork()
+                let title = try recorded("旅行/a.png", in: library)?.title
+                #expect(title == (isLeft ? "清ㄕㄨㄟ" : "清"), "\(way)")
+                #expect((model.textInField == nil) == isLeft, "\(way)")
+            }
+        }
+    }
+
+    @Test func leavesTheFieldAtATapOnThePhoto() async throws {
+        try await withOpenPhoto { model, library in
+            model.beginTyping(.description)
+            model.type("雨後")
+            model.tap()
+            #expect(model.viewer?.typing == nil && model.viewer?.isAlone == false)
+            await model.finishWork()
+            let values = try recorded("旅行/a.png", in: library)
+            #expect(values?.description == "雨後")
+            model.tap()
+            #expect(model.viewer?.isAlone == true)
+        }
+    }
+
+    @Test func tellsATagFromACategory() async throws {
+        try await withLibrary { model, _ in
+            #expect(model.isTag(.tag("分級|限制級")))
+            #expect(!model.isTag(.tag("分級")) && !model.isTag(.allPhotos) && !model.isTag(.tag("限制級")))
+        }
+    }
+
     /// The field that a person goes into tells the view so by `typing`, and the view tells the model when it has the
     /// focus. Neither is a change.
     @Test func changesNothingWhereNothingIsTyped() async throws {
@@ -142,10 +190,36 @@ import Testing
     /// A view asks for it on a Mac, where nothing else ends the app.
     @Test func quitsWhereNothingWasChanged() async throws {
         try await withLibrary(.mac) { model, _ in
-            #expect(!model.quits)
+            #expect(!model.quits && !model.isQuitting)
+            model.quit()
+            #expect(model.isQuitting)
+            await model.finishWork()
+            #expect(model.quits && !model.isQuitting && model.question == nil)
+        }
+    }
+
+    /// The view waits for the answer, and tells the system then whether the app ends.
+    @Test(arguments: [true, false]) func tellsWhenItIsDecidedWhetherTheAppEnds(agrees: Bool) async throws {
+        try await withOpenPhoto(.mac) { model, library in
+            let (files, folder) = (FileManager.default, library.appending(path: "旅行").path)
+            try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+            defer { try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+            model.rate(3)
             model.quit()
             await model.finishWork()
-            #expect(model.quits && model.question == nil)
+            #expect(model.question != nil && model.isQuitting && !model.quits)
+            model.answer(agree: agrees)
+            await model.finishWork()
+            #expect(!model.isQuitting && model.quits == agrees)
+            // Where they did not agree, the next time is as the first one.
+            guard !agrees else { return }
+            model.quit()
+            await model.finishWork()
+            #expect(model.question != nil && model.isQuitting && !model.quits)
+            // Something else that they do is an answer too.
+            let library = try #require(model.libraries.first?.id)
+            model.open(library)
+            #expect(model.question == nil && !model.isQuitting && !model.quits)
         }
     }
 }

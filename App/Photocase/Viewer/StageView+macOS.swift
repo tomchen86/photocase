@@ -88,7 +88,7 @@
             window.toggleFullScreen(nil)
         }
 
-        func takeKeys() {}
+        func takeKeys() { window?.makeFirstResponder(self) }
         /// `PlaceView` does it.
         func hideGrid(_ isHidden: Bool) {}
 

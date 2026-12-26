@@ -63,24 +63,7 @@ struct MainView: View {
                 case .locate(let library): model.locate(library, at: folder)
                 }
             }
-            .alert(
-                Text(verbatim: model.question?.title ?? ""),
-                // Only its buttons answer: the system may close it before it does what the button says.
-                isPresented: Binding {
-                    model.question != nil
-                } set: { _ in
-                },
-                presenting: model.question
-            ) { question in
-                Button(role: .cancel) { model.answer(agree: false) }
-                Button {
-                    model.answer(agree: true)
-                } label: {
-                    Text(verbatim: question.agree)
-                }
-            } message: { question in
-                Text(verbatim: question.text)
-            }
+            .asks(model, isOnTop: model.viewer?.details == nil)
             .sheet(
                 isPresented: Binding {
                     model.settings != nil
@@ -102,6 +85,7 @@ struct MainView: View {
             #if os(macOS)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
                     wasAway = true
+                    model.saveTyped()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                     guard wasAway else { return }
@@ -139,6 +123,31 @@ struct MainView: View {
             model.places.enumerated().dropFirst().map { Step(index: $0.offset, place: $0.element) }
         } set: { steps in
             for _ in steps.count..<max(steps.count, model.places.count - 1) { model.perform(.back) }
+        }
+    }
+}
+
+extension View {
+    /// Asks what the model asks. The system shows it only from what lies on top of the window: the tree of tags, or else the
+    /// details, or else all of it.
+    func asks(_ model: AppModel, isOnTop: Bool = true) -> some View {
+        alert(
+            Text(verbatim: model.question?.title ?? ""),
+            // Only its buttons answer: the system may close it before it does what the button says.
+            isPresented: Binding {
+                isOnTop && model.question != nil
+            } set: { _ in
+            },
+            presenting: model.question
+        ) { question in
+            Button(role: .cancel) { model.answer(agree: false) }
+            Button {
+                model.answer(agree: true)
+            } label: {
+                Text(verbatim: question.agree)
+            }
+        } message: { question in
+            Text(verbatim: question.text)
         }
     }
 }

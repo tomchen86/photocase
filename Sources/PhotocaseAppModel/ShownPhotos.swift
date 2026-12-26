@@ -347,5 +347,5 @@ extension Place {
 
 extension TagPath {
     /// The path as a person reads it, such as `地點 › 關西`.
-    var title: String { names.joined(separator: " › ") }
+    public var title: String { names.joined(separator: " › ") }
 }

@@ -154,8 +154,7 @@ extension AppModel {
 
     /// Saves what was typed for the photo that was open until now, and ends what only that one needs.
     private func leaveOpenPhoto() {
-        saveTyped()
-        typing = nil
+        leaveField()
         if case .beginRecord = wish?.kind { begin(nil as Wish?) }
         looking?.cancel()
         downloading?.cancel()
@@ -243,8 +242,7 @@ extension AppModel {
     // MARK: What a person does there
 
     func toggleDetails() {
-        saveTyped()
-        typing = nil
+        leaveField()
         viewing?.hasDetails.toggle()
         showViewer()
     }
@@ -254,8 +252,9 @@ extension AppModel {
         showViewer()
     }
 
-    /// A tap on the open photo on an iPhone or an iPad.
+    /// A tap on the open photo on an iPhone or an iPad. It only leaves a field in which the person is.
     public func tap() {
+        if typing != nil { return endTyping() }
         guard let viewing, viewing.hidesButtons || zoom?.isZoomed != true else { return }
         self.viewing?.hidesButtons.toggle()
         showViewer()
@@ -263,10 +262,7 @@ extension AppModel {
 
     public func setFullScreen(_ isFullScreen: Bool) {
         self.isFullScreen = isFullScreen
-        if isFullScreen {
-            saveTyped()
-            typing = nil
-        }
+        if isFullScreen { leaveField() }
         showViewer()
     }
 

@@ -80,10 +80,13 @@ extension AppModel {
     /// Adds the tag that was pressed among `allTags`, or takes it off. Nothing where it is a category.
     /// - Parameter photo: The one for which the tree was opened. Nothing where it is not open any more.
     public func pick(_ tag: TagPath, for photo: PhotoPath) {
-        guard photo == viewing?.photo, let item = openItem,
-            shown?.tags.contains(where: { $0.place == .tag(tag) }) == true
-        else { return }
+        guard photo == viewing?.photo, let item = openItem, isTag(.tag(tag)) else { return }
         if TagSet(values(of: item).tags).contains(tag) { takeOff(tag) } else { add(tag) }
+    }
+
+    /// Whether a line of `allTags` can be picked, and is no category.
+    public func isTag(_ place: Place) -> Bool {
+        shown?.tags.contains { $0.place == place } == true
     }
 
     /// Does what a person begins, unless the app has to ask first.
@@ -143,7 +146,7 @@ extension AppModel {
         showViewer()
     }
 
-    /// The field that the person is in has this text now.
+    /// The field that the person is in has this text now, without a word that an input method has not finished.
     public func type(_ text: String) {
         guard let field = typing?.field, field != .tag else { return }
         typing?.saving?.cancel()
@@ -161,15 +164,21 @@ extension AppModel {
     /// The person left the field, or pressed Return in it.
     public func endTyping() {
         guard typing != nil else { return }
-        saveTyped()
-        typing = nil
+        leaveField()
         showViewer()
         showTexts()
     }
 
-    /// Saves the text of the field, in which the person can stay. A record that got lost meanwhile keeps the change
-    /// waiting (EDITING-9.1).
-    func saveTyped() {
+    /// Saves the whole text of the field and has nobody in it any more. The system finishes a word then as it stands.
+    func leaveField() {
+        if let text = textInField?(), typing?.field != .tag { typing?.text = text }
+        saveTyped()
+        (typing, textInField) = (nil, nil)
+    }
+
+    /// Saves the text of the field, in which the person can stay, as where they go to another app. A record that got lost
+    /// meanwhile keeps the change waiting (EDITING-9.1).
+    public func saveTyped() {
         guard var typing else { return }
         typing.saving?.cancel()
         if typing.text != typing.saved {

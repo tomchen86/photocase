@@ -51,6 +51,8 @@ import SwiftUI
     /// For what the model was asked last.
     private var fitted: (photo: PhotoPath, size: CGSize, window: CGSize)?
     private var isOpening = false
+    /// Whether a person was in a field of the details at the last `update`.
+    private var isTyping = false
     /// The photo comes by fading in, since no cell of it is on the screen, or the person wants less motion.
     private var isFading = false
     private var ticks = 0
@@ -96,6 +98,9 @@ import SwiftUI
             view.takeKeys()
             view.hideGrid(true)
         }
+        // The keys are the photo's again once nobody is in a field, which SwiftUI gives up after this.
+        if isTyping, viewer.typing == nil { DispatchQueue.main.async { [view] in view.takeKeys() } }
+        isTyping = viewer.typing != nil
         sides = [viewer.photo: 0]
         if let previous = viewer.previous { sides[previous] = -1 }
         if let next = viewer.next { sides[next] = 1 }

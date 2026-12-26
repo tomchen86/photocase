@@ -16,7 +16,7 @@ struct Sidebar: View {
                         model.fold(section.kind, !$0)
                     }
                 ) {
-                    PlaceTree(rows: section.rows) { row in
+                    PlaceTree(rows: section.rows) { row, _ in
                         PlaceLabel(row: row)
                             .contextMenu { PlaceMenu(model: model, place: row.place) }
                     }
@@ -61,7 +61,7 @@ struct AllTags: View {
 
     var body: some View {
         List {
-            PlaceTree(rows: model.allTags, isOpen: true) { row in
+            PlaceTree(rows: model.allTags, isOpen: true) { row, _ in
                 Button {
                     model.enter(row.place)
                 } label: {
@@ -77,16 +77,17 @@ struct AllTags: View {
 }
 
 /// Lines with those inside them, which a person opens and closes.
-private struct PlaceTree<Line: View>: View {
+struct PlaceTree<Line: View>: View {
     let rows: [PlaceRow]
     /// Whether what is inside is seen at first.
     var isOpen = false
-    @ViewBuilder let line: (PlaceRow) -> Line
+    /// Also gets whether what is inside is seen now, where there is something.
+    @ViewBuilder let line: (PlaceRow, Binding<Bool>?) -> Line
 
     var body: some View {
         ForEach(rows, id: \.place) { row in
             if row.inside.isEmpty {
-                line(row)
+                line(row, nil)
             } else {
                 Branch(row: row, isOpen: isOpen, line: line)
             }
@@ -96,19 +97,19 @@ private struct PlaceTree<Line: View>: View {
     private struct Branch: View {
         let row: PlaceRow
         @State var isOpen: Bool
-        let line: (PlaceRow) -> Line
+        let line: (PlaceRow, Binding<Bool>?) -> Line
 
         var body: some View {
             DisclosureGroup(isExpanded: $isOpen) {
                 PlaceTree(rows: row.inside, isOpen: isOpen, line: line)
             } label: {
-                line(row)
+                line(row, $isOpen)
             }
         }
     }
 }
 
-private struct PlaceLabel: View {
+struct PlaceLabel: View {
     let row: PlaceRow
 
     var body: some View {
