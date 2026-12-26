@@ -47,7 +47,7 @@ extension HeldLibraryTests {
             #expect(app.photos == ["a.png"])
         }
 
-        /// Many programs put one beside each photo, and the last refresh found that it carries nothing (PHOTOLIST-6.2).
+        /// Many programs put one beside each photo, and the last refresh found that it carries nothing (PHOTOLIST-6.4).
         @Test func BROWSE_29_2_showsAPhotoWhoseXMPFileCarriesNothing() async throws {
             try folder.image("b.png", .blue, bytes: 3000)
             try folder.write(exiftoolXMP(Carried()), to: "b.xmp")

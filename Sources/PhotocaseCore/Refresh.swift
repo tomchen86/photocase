@@ -3,14 +3,22 @@ import Foundation
 extension Library {
     /// Brings the library up to date, builds the photo list and the thumbnails, and keeps both in the cache.
     /// `progress` is called when the items are found, before the library is brought up to date, and after each item, one
-    /// call at a time. Afterwards the list has the records, and this library the rules and the tag list, that the files
-    /// hold at the end; any other change meanwhile needs another refresh. Where files that belong together did not all
-    /// change yet, a restricted tag stays restricted until the next refresh.
+    /// call at a time. Afterwards the list has the records as bringing the library up to date once more would leave them,
+    /// and this library has the rules and the tag list that the files hold at the end; any other change meanwhile needs
+    /// another refresh. Where files that belong together did not all change yet, a restricted tag stays restricted until
+    /// then.
     /// Where a record changes just as the refresh writes it, the refresh starts over once, and tells `progress` so.
     /// Throws `LibraryError.notDownloaded` when the photo list, or another of the library's own files, is in the cloud
     /// and cannot be fetched, also where that is so only at the end.
     @discardableResult
     public mutating func refresh(progress: (@Sendable (RefreshProgress) -> Void)? = nil) async throws -> RefreshReport {
+        try await refreshed(progress: progress).report
+    }
+
+    /// Does the same, and gives the records that the list was made of too.
+    mutating func refreshed(
+        progress: (@Sendable (RefreshProgress) -> Void)? = nil
+    ) async throws -> (report: RefreshReport, records: RecordsNow) {
         try checkIsThere()
         var records: StoredPhotoList?
         do {
@@ -31,14 +39,16 @@ extension Library {
     /// found where it does not either.
     private mutating func refreshOnce(
         records: inout StoredPhotoList?, progress: (@Sendable (RefreshProgress) -> Void)?
-    ) async throws -> RefreshReport {
+    ) async throws -> (report: RefreshReport, records: RecordsNow) {
         // The list comes first: without it, nothing may be written. The folders are listed once, and what is read
         // later is kept under the size and the time that a file has here, where it still has them after it was read.
-        let last = try storedPhotoList()
+        let inCache = try photoListData()
+        let (last, lastData, ownData) = lastPhotoLists(inCache)
+        let own = ownData.flatMap { try? StoredPhotoList(data: $0) }
         let thumbnails = try Thumbnails(in: self)
         try checkFiles()
         let logs = try DeviceLogs(in: self)
-        let folders = try PhotoFolders(in: self)
+        var folders = try PhotoFolders(in: self)
         var files = KnownFiles(folders.files, last: last, thumbnails: thumbnails, isUnlisted: folders.isUnlisted)
         let items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
         if items.isEmpty, last?.folders.contains(where: { !$0.items.isEmpty }) == true {
@@ -46,59 +56,131 @@ extension Library {
         }
         progress?(RefreshProgress(done: 0, total: items.count))
 
-        var upToDate = try bringUpToDate(logs: logs, folders: folders, files: &files, after: last, records: &records)
+        var upToDate = try bringUpToDate(
+            logs: logs, folders: folders, files: &files, after: last, and: own, records: &records)
         let mains = try await read(items, files: &files, thumbnails: thumbnails, progress: progress)
 
-        let tags = try tagFiles(of: files, asListed: folders)
+        // As if the library were brought up to date once more now (PHOTOLIST-6.4). The next refresh writes it.
+        let before = folders.folders.mapValues(\.tags)
+        let isOther = try folders.takeTagFilesNow(in: self)
+        let hasVersions = try mergeTagFiles(of: folders, report: &upToDate.report)
+        let atPlaces = folders.folders.mapValues(\.tags)
+        let logsNow = try readRulesAgain(after: folders, since: logs, upToDate.settings)
+        let isNew = isOther || hasVersions || !logsNow.since(logs).lines.isEmpty
+        if isNew {
+            // A record whose tag file cannot be read by now still waits.
+            let unread = upToDate.report.notMoved.filter { folders.folders[$0.record.folder] == nil }
+            upToDate.report.notMoved = workOutRecords(in: folders, logsNow, files: &files) + unread
+        }
+        // A record that stays in a folder that listed nothing does not say where its photo is.
+        let tags = folders.folders.filter { !folders.isUnlisted($0.key) }.mapValues(\.tags)
         upToDate.report.takeTags(from: tags)
-        try readRulesAgain(after: tags, since: logs, upToDate.settings)
-        let now = RecordsNow(tags: tags, reported: upToDate.report.notMoved, restricted: rules.restrictedTags)
-        let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last)
+        var now = RecordsNow(
+            tags: tags, reported: upToDate.report.notMoved, restricted: rules.restrictedTags, moves: logsNow.moves)
+        if isNew { now.takeRestrictedOnesOfOthers(atPlaces, before, in: files) }
+        let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last, and: own)
         // Where a drive lists no photo yet, the cache may be all that there is of them (PHOTOLIST-36.1).
-        if !items.isEmpty, list != last { try write(list) }
+        var isInCache = false
+        if !items.isEmpty, let data = try list == last ? lastData : list.data() {
+            isInCache = try data == inCache || write(photoList: data)
+            remembered?.keep(listOfLastRefresh: data, inPlaceOf: isInCache ? nil : inCache)
+        }
         try checkIsThere()
-        if !items.isEmpty {
+        // Another list there still has its thumbnails (PHOTOLIST-32.2).
+        if isInCache {
             cloudDrive.removeOtherVersions(of: try metadataURL(PhotoListCache.list))
             let needed = list.thumbnails(ofMainFiles: true)
             thumbnails.clean(keeping: needed) { list.thumbnails(ofMainFiles: false) }
         }
-        return RefreshReport(list: PhotoList(list), upToDate: upToDate.report)
+        return (RefreshReport(list: PhotoList(list), upToDate: upToDate.report), now)
     }
 
     /// Brings the library up to date for a list after `last`. Where a record changes meanwhile, `records` gets a list of the
     /// records that were found, for whoever starts over: the next look can find less.
     mutating func bringUpToDate(
         logs: DeviceLogs, folders: PhotoFolders, files: inout KnownFiles, after last: StoredPhotoList?,
-        records: inout StoredPhotoList?
-    ) throws -> (report: UpToDateReport, settings: Settings) {
+        and own: StoredPhotoList?, records: inout StoredPhotoList?
+    ) throws -> (report: UpToDateReport, settings: Settings, logs: DeviceLogs) {
         do {
             return try bringUpToDate(logs: logs, folders: folders, files: &files)
         } catch LibraryError.concurrentChange(let file) {
-            var update = UpToDateRecords(folders, logs.lines)
-            let reported = update.withoutFile
-            folders.withhold(update.changesOfAll())
-            records = listWithoutReading(files, reported: reported, in: folders, after: last)
+            let reported = workOutRecords(in: folders, logs, files: &files)
+            records = listWithoutReading(files, reported: reported, logs, in: folders, after: last, and: own)
             throw LibraryError.concurrentChange(file: file)
         }
     }
 
+    /// Has `folders` give each photo the record that it has once the library is up to date, and writes nothing. This library
+    /// has the rules and the tag list by then. Returns the records that wait for a person.
+    func workOutRecords(in folders: PhotoFolders, _ logs: DeviceLogs, files: inout KnownFiles) -> [RecordWithoutFile] {
+        var records = UpToDateRecords(folders, logs.lines)
+        let reported = records.withoutFile
+        var changes = records.changesOfAll()
+        records.readFirstRecords(in: self, ended: [], tagList: tagList, files: &files, into: &changes)
+        folders.withhold(changes)
+        return reported
+    }
+
     /// A list with the records as `folders` have them, once these are up to date.
     func listWithoutReading(
-        _ files: KnownFiles, reported: [RecordWithoutFile], in folders: PhotoFolders, after last: StoredPhotoList?
+        _ files: KnownFiles, reported: [RecordWithoutFile], _ logs: DeviceLogs, in folders: PhotoFolders,
+        after last: StoredPhotoList?, and own: StoredPhotoList?
     ) -> StoredPhotoList {
         let items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
         let mains = items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) }
         let now = RecordsNow(
-            tags: folders.folders.mapValues(\.tags), reported: reported, restricted: rules.restrictedTags)
-        return list(of: mains, files: files, records: now, in: folders, after: last)
+            tags: folders.folders.mapValues(\.tags), reported: reported, restricted: rules.restrictedTags,
+            moves: logs.moves)
+        return list(of: mains, files: files, records: now, in: folders, after: last, and: own)
     }
 
     private func list(
         of items: [MainFile], files: KnownFiles, records: RecordsNow, in folders: PhotoFolders,
-        after last: StoredPhotoList?
+        after last: StoredPhotoList?, and own: StoredPhotoList?
     ) -> StoredPhotoList {
-        StoredPhotoList(items: items, files: files, records: records, after: last, isUnlisted: folders.isUnlisted) {
-            hasSidecarToRead($0, files, in: folders)
+        let restricted = Self.restrictedFiles(of: items, records)
+        return StoredPhotoList(
+            items: items, files: files, records: records, after: last, and: own, isUnlisted: folders.isUnlisted,
+            apart: records.filesLeftApart(in: files, of: folder)
+        ) {
+            records[$0] == nil && hasSidecarToRead($0, files, in: folders) || wasMoved($0, files, restricted)
+        }
+    }
+
+    /// The photos and videos of the items with a restricted tag, by their names, and by the places where runs and undos have
+    /// moved them.
+    private static func restrictedFiles(of items: [MainFile], _ records: RecordsNow)
+        -> (named: [String: [PhotoPath]], movedTo: [PhotoPath: [PhotoPath]])
+    {
+        guard !records.restricted.isEmpty else { return ([:], [:]) }
+        let restricted = TagSet(records.restricted)
+        let files = items.flatMap { item in
+            let files = item.files.map { PhotoPath(folder: item.photo.folder, filename: $0) }.filter(\.isNamedAsPhoto)
+            return files.contains { records[$0]?.record.values.tags.contains(where: restricted.covers) == true }
+                ? files : []
+        }
+        let places = Set(files)
+        let moves = records.moves.filter { places.contains($0.from) }
+        return (
+            Dictionary(grouping: files, by: \.filename),
+            Dictionary(grouping: moves, by: \.to).mapValues { $0.map(\.from) }
+        )
+    }
+
+    /// Whether a photo without a record, or with only a first one, can be a restricted one that the folders list at another
+    /// place too. A person moved it while they were listed, and it kept its name, or a run or an undo did, and the log says so.
+    /// Its record comes after it. Where both are there, this one is a copy.
+    private func wasMoved(
+        _ photo: PhotoPath, _ files: KnownFiles,
+        _ restricted: (named: [String: [PhotoPath]], movedTo: [PhotoPath: [PhotoPath]])
+    ) -> Bool {
+        guard let stamp = files[photo]?.stamp else { return false }
+        let others = (restricted.named[photo.filename] ?? []) + (restricted.movedTo[photo] ?? [])
+        return others.contains { other in
+            other != photo && files[other]?.stamp.isSame(as: stamp) == true
+                && [photo, other].contains {
+                    FileStamp(of: folder.appendingPathComponent($0.path)) != files[$0]?.stamp
+                }
         }
     }
 
@@ -113,46 +195,16 @@ extension Library {
         } ?? false
     }
 
-    /// The tag files as they are now, which can be minutes after the folders were listed: nobody else tells the list what
-    /// the app changed meanwhile. A record that has gone since then stays as the update left it: without it, a photo would
-    /// lose its restricted tags. Without those files that cannot be read, or that could not be read then and have gone.
-    private func tagFiles(of files: KnownFiles, asListed listed: PhotoFolders) throws -> [String: TagFile] {
-        // A folder without a file can have records all the same, such as one that waits for a person. Not one that listed
-        // nothing: where its tag file is back by now, the photos that it tells of can be elsewhere.
-        let withRecords = listed.folders.filter { !$0.value.tags.names.isEmpty }.keys
-        var result: [String: TagFile] = [:]
-        for path in Set(files.folders.keys).union(withRecords) {
-            let files = files.folders[path] ?? [:]
-            let folder = folder.appendingPathComponent(path, isDirectory: true)
-            let before = listed.folders[path]
-            var tags = before.map { _ in TagFile() }
-            do {
-                let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-                if before != nil || names.contains(TagFile.name) { tags = try readTagFile(in: path, listing: names) }
-                tags?.takeWithheld(of: before)
-            } catch LibraryError.unreadable {
-                continue
-            } catch {
-                // The drive cannot fetch the file just now, and somebody can have hidden a photo in it meanwhile. Where it
-                // is not there, the folder was just moved, or the drive took the file away.
-                let file = folder.appendingPathComponent(TagFile.name).path
-                if FileManager.default.fileExists(atPath: file) { throw error }
-            }
-            for name in files.keys where tags?[name] == nil { tags?[name] = before?.tags[name] }
-            result[path] = tags
-        }
-        return result
-    }
-
-    /// Takes the rules and the tag list as the files hold them now, so that they are not older than `tags`, which were
-    /// just read. What is damaged stays as it was. A file that is gone, or that the drive cannot fetch, ends the refresh,
-    /// as at its start: it may be the only one that says that a tag in `tags` is restricted.
+    /// Takes the rules and the tag list as the files hold them now, so that they are not older than the tag files in
+    /// `folders`, which were just read. What is damaged stays as it was. A file that is gone, or that the drive cannot fetch,
+    /// ends the refresh, as at its start: it may be the only one that says that a tag in these is restricted. Returns the
+    /// logs as they are now.
     ///
     /// A tag that was restricted in `last`, the settings as the update left them, stays so unless a log says that it no
     /// longer is: the drive can have put older settings here.
     private mutating func readRulesAgain(
-        after tags: [String: TagFile], since before: DeviceLogs, _ last: Settings
-    ) throws {
+        after folders: PhotoFolders, since before: DeviceLogs, _ last: Settings
+    ) throws -> DeviceLogs {
         if let now = try valueNow(in: Self.tagListFile, TagList.init) { tagList = now }
         var now = try valueNow(in: Self.settingsFile, Settings.init) ?? last
         let logs = try before.current(in: self)
@@ -161,18 +213,19 @@ extension Library {
         now.merge(last)
         now.apply(logs)
         rules = now.rules
-        restrictOlderNames(in: tags, of: logs.since(before))
+        restrictOlderNames(in: folders, of: logs.since(before))
+        return logs
     }
 
-    /// Restricts each tag that a record in `tags` still has, and that `lines`, which came since the update read the logs,
-    /// gave another name, while that name is restricted: the tag file of another device can come after its log.
-    mutating func restrictOlderNames(in tags: [String: TagFile], of lines: DeviceLogs) {
+    /// Restricts each tag that a record in a tag file still has, and that `lines`, which came since the update read the
+    /// logs, gave another name, while that name is restricted: the tag file of another device can come after its log.
+    mutating func restrictOlderNames(in folders: PhotoFolders, of lines: DeviceLogs) {
         let (names, restricted) = (TagNames(lines), TagSet(rules.restrictedTags))
         let older = lines.lines.flatMap(\.tagChanges).map(\.from).distinct.filter { tag in
             !restricted.covers(tag) && names.replacements(of: tag).contains(where: restricted.covers)
         }
         guard !older.isEmpty else { return }
-        let left = TagSet(tags.values.flatMap { file in file.names.flatMap { file[$0]?.record.values.tags ?? [] } })
+        let left = TagSet(folders.folders.values.flatMap { $0.tags.records.flatMap(\.stored.record.values.tags) })
         rules.restrictedTags += older.filter(left.contains)
     }
 
@@ -190,12 +243,6 @@ extension Library {
         _ items: [ItemFiles], files: inout KnownFiles, thumbnails: Thumbnails,
         progress: (@Sendable (RefreshProgress) -> Void)?
     ) async throws -> [MainFile] {
-        #if os(macOS)
-            let width = max(2, ProcessInfo.processInfo.activeProcessorCount / 2)
-        #else
-            // A large photo takes hundreds of megabytes while it is decoded.
-            let width = 2
-        #endif
         var mains: [MainFile] = []
         try await withThrowingTaskGroup(of: ItemReader.self) { group in
             var waiting = items.makeIterator()
@@ -207,7 +254,7 @@ extension Library {
                     return reader
                 }
             }
-            for _ in 0..<width { waiting.next().map(start) }
+            for _ in 0..<filesReadAtOnce { waiting.next().map(start) }
             while let reader = try await group.next() {
                 for (name, file) in reader.files { files[reader.photo(name)] = file }
                 mains.append(MainFile(photo: reader.photo(reader.main), files: reader.item.files))
@@ -217,6 +264,16 @@ extension Library {
             }
         }
         return mains
+    }
+
+    /// Reads of one item only what a plan needs, and keeps it in `files` alone. Returns the main file.
+    func read(_ item: ItemFiles, withDate: Bool, files: inout KnownFiles, thumbnails: Thumbnails) async throws
+        -> String
+    {
+        var reader = ItemReader(item, files: files, library: self, thumbnails: thumbnails)
+        try await reader.readForPlan(withDate: withDate)
+        for (name, file) in reader.files { files[reader.photo(name)] = file }
+        return reader.main
     }
 
     /// The photo list of the last refresh, as the cache holds it, or nil when the cache has none that the core can
@@ -250,6 +307,13 @@ extension Library {
     }
 }
 
+#if os(macOS)
+    let filesReadAtOnce = max(2, ProcessInfo.processInfo.activeProcessorCount / 2)
+#else
+    /// A large photo takes hundreds of megabytes while it is decoded.
+    let filesReadAtOnce = 2
+#endif
+
 /// An item once its main file is known.
 struct MainFile {
     var photo: PhotoPath
@@ -257,26 +321,34 @@ struct MainFile {
 }
 
 extension StoredPhotoList {
-    /// `last` is the list before this one. `mayGetRecord` tells of a photo without a record whether it can turn out to have
-    /// one (PHOTOLIST-6.2).
+    /// `last` is the list before this one, and `own` the one that the last refresh on this device gave, where that is
+    /// another one. `mayGetRecord` tells of a photo without a record, or with one that states no time, as a first record does,
+    /// whether it can turn out to have another (PHOTOLIST-6.4).
     init(
         items: [MainFile], files: KnownFiles, records: RecordsNow, after last: StoredPhotoList?,
-        isUnlisted: @escaping (String) -> Bool, mayGetRecord: (PhotoPath) -> Bool
+        and own: StoredPhotoList?, isUnlisted: @escaping (String) -> Bool, apart: Set<PhotoPath> = [],
+        mayGetRecord: (PhotoPath) -> Bool
     ) {
-        let known = KnownRecords(after: last, items: items, files: files, records: records, isUnlisted: isUnlisted)
+        let known = KnownRecords(
+            after: last, and: own, items: items, files: files, records: records, isUnlisted: isUnlisted)
         let items = Dictionary(grouping: items, by: \.photo.folder)
         folders = files.folders.inOrder(of: \.key).map { path, files in
             let tags = records.tags[path]
             let items = (items[path] ?? []).inOrder(of: \.photo.filename).map { item in
                 let isUnknown =
                     tags == nil || known.filesWithout.contains(item.photo)
-                    || tags?[item.photo.filename] == nil && mayGetRecord(item.photo)
-                return Item(item, tags: tags, isUnknown: isUnknown)
+                    || item.files.contains { name in
+                        let photo = PhotoPath(folder: path, filename: name)
+                        return apart.contains(photo)
+                            || records[photo]?.record.changed == nil && photo.isNamedAsPhoto && mayGetRecord(photo)
+                    }
+                return Item(item, records: records, isUnknown: isUnknown)
             }
             let others = Set(items.flatMap { $0.others ?? [] })
             return Folder(
                 path: path,
                 files: files.inOrder(of: \.key).map { name, file in
+                    // Also one that only has the first name of its photo states which photo that is.
                     let stored = tags?[name]
                     let photo = stored?.stated.photo.flatMap(PhotoIdentifier.init)
                     let isOwn = photo?.place == PhotoPath(folder: path, filename: name) && photo?.stamp == file.stamp
@@ -284,7 +356,8 @@ extension StoredPhotoList {
                         name: name, size: file.stamp.size, modified: file.stamp.modified,
                         known: file.known == FileKnowledge() ? nil : file.known,
                         photo: isOwn && photo?.number == 1 ? nil : photo?.text,
-                        tags: others.contains(name) ? stored?.record.values.tags.map(\.text) : nil)
+                        tags: others.contains(name) && stored?.isOnlyAName == false
+                            ? stored?.record.values.tags.map(\.text) : nil)
                 },
                 items: items)
         }
@@ -322,15 +395,16 @@ extension StoredPhotoList {
 }
 
 extension StoredPhotoList.Item {
-    /// `tags` is nil when the folder's tag file cannot be read.
-    fileprivate init(_ item: MainFile, tags: TagFile?, isUnknown: Bool) {
+    fileprivate init(_ item: MainFile, records: RecordsNow, isUnknown: Bool) {
         main = item.photo.filename
         let others = item.files.filter { $0 != item.photo.filename }
         self.others = others.isEmpty ? nil : others
         recordIsUnreadable = isUnknown ? true : nil
-        let own = tags?[main]?.record
+        let own = records[item.photo]?.record
         record = (own?.values).map(StoredPhotoList.Values.init)
-        let tagsOfOthers = others.flatMap { tags?[$0]?.record.values.tags ?? [] }.distinct
+        let tagsOfOthers = others.flatMap { name in
+            records[PhotoPath(folder: item.photo.folder, filename: name)]?.record.values.tags ?? []
+        }.distinct
         let otherTags = tagsOfOthers.without(own?.values.tags ?? [])
         self.otherTags = otherTags.isEmpty ? nil : otherTags.map(\.text)
         changed = tagsOfOthers.isEmpty ? nil : own?.changedInMilliseconds
@@ -365,6 +439,12 @@ private struct ItemReader: Sendable {
     mutating func read() async throws {
         if item.candidates.count > 1 { main = try await chooseVideo() }
         try await complete()
+    }
+
+    /// Reads which file is the main one, and, where that is asked for, when it was taken. Makes no thumbnail for the cache.
+    mutating func readForPlan(withDate: Bool) async throws {
+        if item.candidates.count > 1 { main = try await chooseVideo() }
+        if withDate, files[main]?.known.isRead == false { try await open(main, withThumbnail: false) }
     }
 
     // MARK: - The main file

@@ -21,6 +21,14 @@ public struct Template: Sendable {
         Template(name: "", tagList: TagList(), rules: .defaults)
     }
 
+    /// Reads a template from a file, such as one that a library saved. It is called what the file is called.
+    public init(contentsOf file: URL) throws {
+        self = try Library.parse(file.path) {
+            try Template(
+                name: file.deletingPathExtension().lastPathComponent, json: JSONObject(data: Data(contentsOf: file)))
+        }
+    }
+
     /// The templates that come with the core.
     public static var builtIn: [Template] {
         [everydayPhotos, illustrationAndAnime]

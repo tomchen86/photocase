@@ -52,6 +52,19 @@ public final class AppModel {
     /// down stays until then.
     public private(set) var isRefreshing = false
 
+    /// What stands in the search field.
+    public private(set) var searchText = ""
+    /// What is offered under it.
+    public private(set) var suggestions: [TagSuggestion] = []
+    /// Another number each time that the view puts the cursor into the search field.
+    public private(set) var searchRequest = 0
+    /// The row above the grid, or nil while it is not there.
+    public private(set) var filterBar: FilterBar?
+    /// The panel that is open under one of its capsules.
+    public private(set) var filterPanel: FilterPanel?
+    /// Whether a condition is set, so that the icon of the button for the row is marked.
+    public private(set) var isFiltered = false
+
     /// The photo that is open, or nil while the grid is there.
     public private(set) var viewer: Viewer?
     /// The photos that a person can go to, the open one among them, in order. The row of small pictures shows them.
@@ -156,6 +169,7 @@ public final class AppModel {
         // Another library would take the place of the one whose settings a person is changing.
         case .addLibrary, .libraryMenu: return settings == nil
         case .square, .hideRestricted: return true
+        case .filter, .search: return false
         case .larger: return layout.size < GridSizes.largest
         case .smaller: return layout.size > 0
         case .settings: return canOpenSettings
@@ -238,6 +252,7 @@ public final class AppModel {
         // The view opens the menu, or the system's picker.
         case .addLibrary, .libraryMenu, .sortMenu: break
         case .addTag, .addCategory, .saveAsTemplate, .importTemplate: break
+        case .filter, .search: break
         case .openPhoto, .previous, .next, .details, .actualSize, .playPause, .row: break
         case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5, .fewerStars, .moreStars: break
         case .settings: open?.openSettings()
@@ -269,23 +284,42 @@ public final class AppModel {
         await work.finish()
     }
 
-    /// Changes what the app keeps on the device, and writes it, one time after another.
+    /// Changes what the app keeps on the device, and writes it. What the core keeps of a library goes where no library in
+    /// the list is any more (BROWSE-42.1).
     private func change(_ change: (inout Kept) -> Void) {
         var new = kept
         change(&new)
         guard new != kept else { return }
+        let left = kept.paths.subtracting(new.paths)
         kept = new
+        write(forgetting: left)
+    }
+
+    /// Writes what the app keeps on the device, one time after another.
+    private func write(forgetting paths: Set<String>) {
         work.begin()
         writing = Task { [kept, writing, folder = surroundings.ownFolder] in
             await writing?.value
-            await Self.write(kept, in: folder)
+            await Self.write(kept, in: folder, forgetting: paths)
             work.end()
         }
     }
 
-    @concurrent private static func write(_ kept: Kept, in folder: URL) async {
+    @concurrent private static func write(_ kept: Kept, in folder: URL, forgetting paths: Set<String>) async {
+        // First, so that an app that is ended meanwhile still has the paths in its list. Where it fails, the app goes on.
+        for path in paths { try? Library.forget(URL(fileURLWithPath: path, isDirectory: true), keptIn: folder) }
         // Where the device has no room, the app goes on, and the next change is another try.
         try? kept.write(in: folder)
+    }
+
+    /// The folder of a library was found, and the library is not opened there yet. Returns once the list says so, and what
+    /// was kept at the place before is gone: to most disks, `Trip` and `TRIP` are one place.
+    private func note(_ folder: URL, of library: KeptLibrary.ID) async {
+        guard let place = kept.libraries.firstIndex(where: { $0.id == library }),
+            kept.libraries[place].path != folder.path
+        else { return }
+        change { $0.libraries[place].path = folder.path }
+        await writing?.value
     }
 
     // MARK: Libraries
@@ -309,7 +343,10 @@ public final class AppModel {
         if open?.id != library {
             change { $0.libraries.insert($0.libraries.remove(at: place), at: 0) }
             open?.leave()
-            open = OpenLibrary(kept.libraries[0], surroundings, work) { [weak self] in self?.hear(of: $1, from: $0) }
+            open = OpenLibrary(
+                kept.libraries[0], surroundings, work,
+                noteFolder: { [weak self] in await self?.note($0, of: library) },
+                tell: { [weak self] in self?.hear(of: $1, from: $0) })
             path = [.allPhotos]
             leavePhoto()
             sizeBeforePinch = nil
@@ -452,8 +489,10 @@ public final class AppModel {
     }
 
     private func hear(of event: OpenLibrary.Event, from library: OpenLibrary) {
-        guard library === open else { return }
         switch event {
+        // The opening of a library that was removed meanwhile can have begun to keep it anew.
+        case .closed(let folder): if !kept.paths.contains(folder.path) { write(forgetting: [folder.path]) }
+        case _ where library !== open: break
         case .progressed: showTexts()
         case .refreshed:
             wishProblem = nil
@@ -463,7 +502,7 @@ public final class AppModel {
     }
 
     /// Opens the library that is `unavailable` without the file that it lacks, until that is there again or the library is
-    /// opened the next time (BROWSE-38.1).
+    /// opened the next time (BROWSE-38.2).
     public func openWithoutFile() {
         open?.openWithoutFile()
     }

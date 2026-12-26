@@ -1,0 +1,304 @@
+# Filter bar
+
+## Purpose
+
+How a person narrows down the photos of a place with the app: the row of capsules above the grid, the panel that each of them opens, and the search field. What a search text and a filter find, and the numbers beside the options, are in `docs/specs/search/spec.md`; this one says what the app makes of them. Places, the shown photos, the grid, All Tags, and hiding are in `docs/specs/browse/spec.md`, whose words hold here too, and texts on the screen stand in code marks.
+
+The conditions are what a person sets in the panels: kinds and formats, a lowest rating, tags that are required or excluded, and untagged only. A tag here can be a category, which stands for every tag inside it. The search text is an expression (SEARCH-1.1). It is plain where it has words only, with or without a `-`, and otherwise it has signs (SEARCH-20.1). The result is those photos of the place that both the search text and the conditions find.
+
+## Requirements
+
+### Requirement: FILTERBAR-1.1 The grid has the result
+
+WHILE a search text is entered or a condition is set, the app SHALL have in the grid of each place only the photos that the search text finds (SEARCH-1.1) and the conditions find (SEARCH-15.1), and nothing of what is inside the place (BROWSE-10.1), SHALL have no photo selected that is not there, SHALL leave the numbers of the sidebar and of All Tags as they are, SHALL keep the search text and the conditions when a person goes to another place, and SHALL write them nowhere, and have none after another library is opened or the app is started again.
+
+#### Scenario: in one place, and in another
+
+- **WHEN** `旅行/a.png` has the title `海邊` and the rating 5, `旅行/京都/b.png` the title `海邊` and the rating 1, `旅行/c.png` the title `山` and the rating 5, and `d.png` the title `海邊` and the rating 5, `旅行` is shown, `海邊` is entered, and then `3 星以上` is chosen
+- **THEN** the grid has `a.png` and `b.png`, without the folder `京都` above them, and then only `a.png`
+- **AND** All Photos has `旅行/a.png` and `d.png`, and `旅行` again only `a.png`, while the sidebar has the numbers of before
+- **AND** once the search text and the condition are gone, `旅行` has its three photos, with `京都` above them
+
+#### Scenario: a selected photo
+
+- **WHEN** `山.png` is selected on a Mac, `海邊` is entered, which does not find it, and Space is pressed in the grid
+- **THEN** no photo is selected, and none is opened
+
+#### Scenario: another library, and a restart
+
+- **WHEN** a search text is entered, a tag is required, and another library is opened, or the app is started again
+- **THEN** the search field is empty, no condition is set, and the grid has every photo
+- **AND** of the files in the app's own folder only those in `library-files` (LIBRARY-36.1), where the core keeps what the libraries hold, have the search text or the name of the tag in them
+
+### Requirement: FILTERBAR-2.1 The capsules say what is set
+
+WHILE the grid of a place is on the screen and the row is not hidden (FILTERBAR-3.1), the app SHALL have above it the capsules `種類`, `星等`, `標籤`, and `其他`, in this order, SHALL mark each in which something is set and have it say that in the place of its name, as below, and WHILE a condition is set, SHALL show beside them the number of photos in the grid and `清除`, which takes every condition off and leaves the search text.
+
+| What is set | The capsule says |
+|---|---|
+| the kind video | `影片` |
+| the kinds animated image and photo, and the formats `png` and `jpg`: the kinds as their panel has them, and then the formats by name | `照片或動圖或JPG或PNG` |
+| the rating 3, the rating 5 | `3 星以上`, `5 星` |
+| one required tag, `地點\|京都` | `京都` |
+| two required tags, in the order they were chosen, all of them or any of them | `京都和夜景`, `京都或夜景` |
+| one excluded tag, or two | `不含漫畫`, `不含漫畫、夜景` |
+| one required tag and one excluded | `京都，不含漫畫` |
+| three tags or more, required or excluded | `3 個標籤` |
+| untagged only | `沒有標籤的` |
+
+#### Scenario: each capsule
+
+- **WHEN** nothing is set, and then what a row says
+- **THEN** the four capsules have their names and none is marked, and then the one of that row says its text and is marked, and the others are as before
+
+#### Scenario: everything is cleared
+
+- **WHEN** a library has `a.png` with the title `海邊` and the tag `地點|京都`, and `b.png` with the title `海邊`, `海邊` is entered, `京都` is required, and `清除` is pressed
+- **THEN** the row had `1 張`, and then has neither a number nor `清除`, no capsule is marked, and the grid has both photos, with `海邊` still in the search field
+
+### Requirement: FILTERBAR-3.1 The row can be hidden
+
+The app SHALL hide the row and show it again by `篩選` (BROWSE-33.3), which stands above the grid and is on while it does not hide the row, SHALL keep and apply the conditions while the row is hidden, SHALL mark the icon of that button WHILE a condition is set, and then have its help text say what is set, and SHALL put the cursor into the search field by `搜尋`; and WHILE there is no grid on the screen, as in All Tags, SHALL have neither the row, a panel, nor the search field, and let neither command be used; and WHILE a photo is open (VIEWER-1.1), SHALL leave the row as it is with the grid behind the photo, and have neither a panel nor the search field, nor let either command be used.
+
+#### Scenario: a hidden row
+
+- **WHEN** the app is started for the first time, a library is added, the kind video is chosen, and `篩選` is pressed
+- **THEN** the row was there, is not there any more, the grid still has only videos, the icon is marked, and the help text of `篩選` has `影片`
+- **AND** the row is there again once `篩選` is pressed again
+
+#### Scenario: another place
+
+- **WHEN** a condition is set, All Tags is shown, and then All Photos
+- **THEN** in All Tags there is no row and neither command can be used, and in All Photos the row is there with the condition
+
+#### Scenario: an open photo
+
+- **WHEN** a search text is entered, a condition is set, a panel is open, a photo is opened, ⌥⌘F and ⌘F are pressed, and the photo is closed
+- **THEN** while it is open there is no panel and neither command can be used, and then the row, the search text, and the grid are as before
+
+### Requirement: FILTERBAR-4.1 A panel has the options of its capsule
+
+WHEN a person presses a capsule, the app SHALL open its panel, with the options below, each with the number of photos of the place that the search text finds and that a filter with this option alone finds (SEARCH-17.1), SHALL set the option that a person presses and take it off when it is pressed again, both at once in the grid, and SHALL leave the panel open until the person closes it or the row is no longer there, also WHEN the result becomes empty or a refresh ends.
+
+| Panel | Options |
+|---|---|
+| `種類` | under `種類` the kinds `照片`, `動圖`, `影片`, `RAW`, in this order, and under `格式` the formats, such as `JPG`, the most frequent first and equally frequent ones by name; of both only those that have a photo or are chosen; and a text that several of them are `或` |
+| `星等` | `1 星以上`, `2 星以上`, `3 星以上`, `4 星以上`, `5 星`, of which one takes the place of another |
+| `標籤` | the tags (FILTERBAR-5.1) |
+| `其他` | `只看沒有標籤的`, and the switch `隱藏私密照片`, which is that of BROWSE-28.2 |
+
+#### Scenario: the options and their numbers
+
+- **WHEN** `旅行` holds `a.png` with the rating 5, `b.png` with the rating 3 and a tag, the video `c.mov`, and the animated `d.gif`, each but `d.gif` with the title `海邊`, `e.jpg` is in no folder, and `旅行` is shown
+- **THEN** the panels have `照片` 2, `動圖` 1, `影片` 1, and `PNG` 2, `GIF` 1, `MOV` 1; `1 星以上` 2, `2 星以上` 2, `3 星以上` 2, `4 星以上` 1, `5 星` 1; and `只看沒有標籤的` 3
+- **AND** with `海邊` entered there is neither `動圖` nor `GIF`, unless it was chosen before, and then it has 0
+- **AND** with `影片` chosen the numbers are the same as before
+- **AND** once `顯示子資料夾中的照片` is off, no photo of a folder inside `旅行` is counted
+
+#### Scenario: a panel stays
+
+- **WHEN** the panel `星等` is open, `5 星` is pressed where no photo has that rating, a photo with the rating 5 is added, and the library is refreshed
+- **THEN** the grid is empty and the panel is still open, with `5 星` 0, and then with 1
+
+### Requirement: FILTERBAR-5.1 The tags stand in a tree
+
+WHILE the panel `標籤` is open, the app SHALL list there the categories and tags of All Tags (BROWSE-8.2), in the same tree and order, that have a photo of the place which the search text finds, or that are chosen or have a chosen one inside, SHALL have every category folded and the panel's field `找分類或標籤` empty when the panel opens, SHALL show beside a category how many tags inside it are chosen, and WHILE a text is entered in that field, SHALL list in the place of the tree, by their paths, those of them whose own name has the text (SEARCH-5.1), and say so where there is none.
+
+#### Scenario: chosen tags stay where they are
+
+- **WHEN** the tag list has `角色|原神|胡桃`, `角色|原神|鍾離`, `地點|大阪`, and `漫畫`, two photos in `旅行` have `胡桃`, one of them also `漫畫`, only a photo at the top has `大阪`, none has `鍾離`, `旅行` is shown, `胡桃` is required, and the panel is opened
+- **THEN** it has `角色` 2, folded, with a 1 for what is chosen inside, in it `原神` 2 with a 1 as well, in that `胡桃` 2, and then `漫畫` 1, but neither `鍾離`, `地點`, nor `大阪`
+- **AND** where `大阪` was excluded in All Photos before, `地點` is there with 0 and a 1 for what is chosen, and `大阪` 0 in it
+
+#### Scenario: a tag is looked for
+
+- **WHEN** `胡` is entered in the panel's field, and then `沒有`
+- **THEN** the panel has only `角色 › 原神 › 胡桃` 2, and then a text with `找不到` and `沒有`
+
+### Requirement: FILTERBAR-6.1 A box goes from required to excluded to off
+
+WHEN a person presses the box of a category or a tag, the app SHALL require one that is not chosen, exclude one that is required, and take off one that is excluded, SHALL do the same where any part of a line is pressed that has none inside it, SHALL only unfold or fold a line that has some inside it where its name is pressed, SHALL tell assistive technology the state of a box as `不管`, `要有`, or `不要有`, and the pointer on it what the next press does, and SHALL explain under the list, in these words, the three presses, the name and the box of a category, and the number beside it.
+
+#### Scenario: three presses
+
+- **WHEN** the box of the category `地點` is pressed three times, and then its name twice, and then the name of `京都` in it three times
+- **THEN** `地點` is required, excluded, and off, with `要有`, `不要有`, and `不管`, and the grid has the photos with a tag in it, those without one, and all
+- **AND** then it is unfolded and folded, with the grid as it was, and `京都` is required, excluded, and off
+- **AND** where the panel's field found `地點`, its name requires it, since nothing is inside that line
+
+### Requirement: FILTERBAR-7.1 All of them or any of them
+
+WHILE the panel `標籤` is open, the app SHALL always show the choice between `全部都有`, which is chosen at first, and `有其中一個`, for the required tags (SEARCH-15.1), and SHALL let a person choose only where two or more tags are required.
+
+#### Scenario: two tags
+
+- **WHEN** `a.png` has the tags `京都` and `夜景`, `b.png` only `京都`, and `c.png` only `夜景`, and none, one, and then both tags are required
+- **THEN** the choice is there each time, and can be used only the last time
+- **AND** the grid then has `a.png`, and all three once `有其中一個` is chosen
+
+### Requirement: FILTERBAR-8.1 A condition on a tag that is gone
+
+IF a required or an excluded category or tag is not in All Tags any more (BROWSE-8.2), as where another device renames or deletes it, or where it is hidden (BROWSE-28.2), THEN the app SHALL take this condition off, also for the time after, and leave the others; but WHILE none of the library's photos may be shown (BROWSE-29.2), SHALL take none off.
+
+#### Scenario: renamed elsewhere
+
+- **WHEN** `地點|京都` and `主題|夜景` are required, another device renames `京都` to `京阪`, and the library is refreshed
+- **THEN** only `夜景` is required, and the grid has every photo with it
+- **AND** `地點|大阪`, which stays in the tag list, is still required after the last photo with it has lost it
+
+#### Scenario: a tag that is hidden
+
+- **WHEN** the restricted tag `分級|限制級` is required beside the kind photo, and `隱藏私密照片` is turned on, and off again
+- **THEN** from the first moment on only the kind photo is set, also in the end
+
+### Requirement: FILTERBAR-9.1 The row, the panels, and the search tell nothing of what is hidden
+
+WHILE restricted photos are hidden, the app SHALL from the first moment on count no hidden photo and name no hidden category or tag (BROWSE-28.2) in the row, any of the panels, a suggestion, the help text of `篩選`, or the text of an empty result, but for what a person typed, SHALL name no tag at all in that help text WHILE none of the library's photos may be shown (BROWSE-29.2), and SHALL treat a search text with the name of a hidden one, also at Return, as one with a name that no tag has.
+
+#### Scenario: the switch is turned on
+
+- **WHEN** `a.png` has the tag `地點|京都`, `b.png` that one and the restricted `分級|限制級`, the panel `標籤` is open, `京都` is required and `限制級` excluded or required, `限` is entered, and `隱藏私密照片` is turned on
+- **THEN** at no moment after that is `b.png` in the grid or in a number, or `限制級` in the row, the panel, a suggestion, or that help text
+- **AND** a tag that only `b.png` has is neither suggested nor in the panel, and where the tag list lacks it, a condition on it goes as that on `限制級` does
+- **AND** where another panel is open, it has at no moment a kind, a format, or a number of `b.png`
+
+#### Scenario: another device restricts a tag
+
+- **WHEN** restricted photos are hidden, the tag `地點|京都` of `a.png` is required, the panel `標籤` is open, another device restricts it, and the library is refreshed
+- **THEN** the condition is off, and neither the row nor the panel has `京都`
+
+#### Scenario: nobody knows what is hidden
+
+- **WHEN** `京都` and `限制級` are required, the library cannot be brought up to date, `隱藏私密照片` is turned on, and later the library is refreshed again
+- **THEN** there is neither a photo nor the row (BROWSE-29.2), the help text of `篩選` names neither tag, since another device could have restricted `京都`, and once photos are shown again, only `京都` is required
+
+#### Scenario: a name that is typed
+
+- **WHEN** restricted photos are hidden, `分級|限制級` is restricted, no tag has the name `不存在`, and a text of the table is entered with the first name and with the second, and Return is pressed
+- **THEN** the app shows the same both times, but for the name that was typed
+
+| Text |
+|---|
+| `限制級`, `不存在` |
+| `-限制級`, `-不存在` |
+| `#tag:限制級`, `#tag:不存在` |
+
+### Requirement: FILTERBAR-10.1 Tags are suggested while a person types
+
+WHILE the search text is plain, the app SHALL suggest up to eight tags that shown photos of the library have: where the last word has a `-`, tags to exclude, for that word, and otherwise tags to require, for all words without a `-` together; each whose name, or that of a category it is in, has the text (SEARCH-5.1), but none that is chosen so already; those first whose own name is the whole text, then those with more photos, and then in the order of All Tags; each by its path, and one to exclude with `不含 ` before it; and WHEN a person chooses a suggestion, SHALL require or exclude the tag, and take the words that it was suggested for out of the search text.
+
+#### Scenario: what is suggested
+
+- **WHEN** three photos have the tag `作品|原神`, two `角色|原神|胡桃`, one `類型|漫畫`, and one `角色|雷電 將軍`, and each text is entered
+- **THEN** the suggestions are those of its row, in this order
+
+| Text | Suggestions |
+|---|---|
+| `原神` | `作品 › 原神`, `角色 › 原神`, `角色 › 原神 › 胡桃` |
+| `胡` | `角色 › 原神 › 胡桃` |
+| `雷電 將` | `角色 › 雷電 將軍` |
+| `海邊 -漫` | `不含 類型 › 漫畫` |
+| `-漫 胡` | `角色 › 原神 › 胡桃` |
+| `海邊`, `-`, and an empty text | none |
+
+#### Scenario: a suggestion is chosen
+
+- **WHEN** the one for `海邊 -漫` is chosen, and then the first one for `-夜 雷電 將`
+- **THEN** `漫畫` is excluded with `海邊` left in the search field, and then `雷電 將軍` is required with `-夜` left
+- **AND** `漫畫` is not suggested for `-漫` any more, but for `漫`
+
+### Requirement: FILTERBAR-11.1 Return makes conditions of excluded words
+
+WHEN Return is pressed in the search field while the search text is plain, the app SHALL, for each word with a `-` that is the name of categories or tags of All Tags (TAGS-5.1), exclude all of that name and take the word out of the search text, and SHALL leave the rest of the text as it was typed.
+
+#### Scenario: words that name tags, and others
+
+- **WHEN** All Tags has `類型|漫畫`, `主題|夜景`, `作品|原神`, `角色|原神`, and `角色|雷電 將軍`, and Return is pressed after each text
+- **THEN** the search field and the excluded tags are those of its row
+
+| Text | Search field | Excluded |
+|---|---|---|
+| `海邊 -漫畫` | `海邊` | `漫畫` |
+| `-夜景 海邊 －漫画` | `海邊` | `夜景`, `漫畫` |
+| `海邊 -不存在 -漫畫 "a b"` | `海邊 -不存在 "a b"` | `漫畫` |
+| `-"雷電 將軍"` | empty | `雷電 將軍` |
+| `-原神` | empty | both `原神` |
+| `-漫`, `漫畫`, and `海邊` | as it was | none |
+
+### Requirement: FILTERBAR-12.1 A search text with signs is explained
+
+WHILE the search text has signs (SEARCH-20.1), the app SHALL show before the other capsules a marked one that says how the core understood it (SEARCH-14.1), or, where nothing of it applies yet, one that is not marked and says what the core says of its first unfinished part (SEARCH-12.1), SHALL explain in its help text how white space, `OR`, `-`, and brackets are read, SHALL show the row for it also where the row is hidden (FILTERBAR-3.1), and SHALL neither suggest tags nor change anything at Return; and IF a part of it is wrong (SEARCH-11.1), THEN that capsule SHALL be marked as a mistake and say what the core says of the first such part.
+
+#### Scenario: what the capsule says
+
+- **WHEN** each text is entered, and Return is pressed
+- **THEN** the capsule says what its row says, no tag is suggested, and the search text and the conditions are as before
+
+| Text | The capsule says | It is |
+|---|---|---|
+| `(原神 OR 崩壞) -漫畫` | `（原神 或 崩壞）且 不含 漫畫` | marked |
+| `#video` | `#video` | marked |
+| `原神 OR` | `原神` | marked |
+| `#` | what is said of `#` | not marked |
+| `原神 #rating>=9 @2025/13` | what is said of `#rating>=9` | a mistake |
+| `(原神` | what is said of `(` | a mistake |
+
+- **AND** for `原神 -漫` there is no such capsule
+- **AND** where the row is hidden, it is there for `#video`, and gone again once the search text is empty
+
+### Requirement: FILTERBAR-13.1 An empty result says what was looked for
+
+WHILE the place has photos and the result has none, the app SHALL say in the grid, in the place of BROWSE-21.1, `沒有符合條件的照片`, with the search text and what the marked capsules say.
+
+#### Scenario: nothing is found
+
+- **WHEN** All Photos has a photo, `海邊` is entered, which finds nothing, and `5 星` is chosen
+- **THEN** the text has `沒有符合條件的照片`, `海邊`, and `5 星`
+- **AND** Unfiled without any photo still says what BROWSE-21.1 says
+
+### Requirement: FILTERBAR-14.1 The app never waits for a result
+
+WHILE a result is worked out, the app SHALL go on to do what a person asks, SHALL have in the search field what was typed and in the grid no photo that is not of the place that is shown, and SHALL give up the result of an earlier search text or condition for that of a later one, neither finishing it first nor showing it afterwards; WHILE an input method has not finished a word, SHALL have that word in the search field too, but neither look for it, suggest a tag for it, nor do anything at Return; and WHEN a refresh ends, SHALL show the result of the same search text and conditions in the new list.
+
+#### Scenario: a text that takes long
+
+- **WHEN** a long text is pasted into the search field that takes a while to look for, and at once `海邊` is entered in its place, and a folder is pressed
+- **THEN** the app takes each of the three before the first result is there, and shows in the end the photos of the folder with `海邊`
+- **AND** at no moment does it show a photo of another place there, a number of photos that the grid does not have, or the first result after the second, which is there long before the first one could have been
+
+#### Scenario: a word that is not finished
+
+- **WHEN** `-漫畫 ` is entered, an input method adds `ㄌㄟˊ` and then makes `雷` of it, Return is pressed each time, and only then the input method finishes the word
+- **THEN** the search field has each of these texts, and the grid, the suggestions, and the conditions are those of `-漫畫 ` until the word is finished
+
+#### Scenario: a refresh while a person types
+
+- **WHEN** `海邊` is entered, the panel `星等` is open, `b.png` with the title `海邊` and `c.png` without one are added, and the library is refreshed
+- **THEN** `海邊` is still in the search field, the panel is open, and the grid has `b.png` and not `c.png`
+
+### Requirement: FILTERBAR-15.1 (manual) How the row and the panels look
+
+The app SHALL have the row right under the toolbar without a line between them, with the photos that scroll under it fading out as under the system's bars, SHALL fill a marked capsule with the accent colour, and one with a mistake with red, both with white text, and leave the others grey, SHALL give the icon of `篩選` the accent colour while it is marked (FILTERBAR-3.1), SHALL open a panel under the leading edge of its capsule on a Mac and an iPad, where it stays when the text of the capsule changes, and as a sheet from the bottom on an iPhone and in a window as narrow, SHALL let the capsules scroll sideways where they do not fit, with the number and `清除` still on the screen, and SHALL show each state by a sign too, and not by its colour alone.
+
+#### Scenario: on each kind of device
+
+- **WHEN** the steps of `Tests/Manual/filter-bar.md` are done on a Mac, an iPhone, and an iPad
+- **THEN** each picture is as its step says
+
+### Requirement: FILTERBAR-16.1 (manual) Typing is the system's
+
+The app SHALL learn from the system whether an input method has finished a word (FILTERBAR-14.1), SHALL leave an unfinished one as it stands, SHALL take the Return that finishes it for nothing else, and WHILE the cursor is in the search field, SHALL leave the arrow keys, Space, and Esc to the field.
+
+#### Scenario: a word in Zhuyin
+
+- **WHEN** `海` is typed with the system's Zhuyin keyboard after `-漫畫 `, and finished with Return, in the simulator and on a Mac (`Tests/Manual/filter-bar.md`)
+- **THEN** the grid stays as it was until the word is finished, `-漫畫` is still in the search field then, and a second Return excludes `漫畫`
+
+### Requirement: FILTERBAR-17.1 (manual) A large library is narrowed down quickly
+
+WHILE a library of 30,000 photos is shown, the app SHALL show each typed character at most 0.1 seconds after its key, and the result and the numbers of an open panel at most 0.5 seconds after the last key or press, and SHALL scroll the result as BROWSE-34.1 says.
+
+#### Scenario: 30,000 photos
+
+- **WHEN** a word is typed, an option is pressed in each panel, and the grid is scrolled, in the library of 30,000 photos of `Tests/Manual/filter-bar.md`, on a Mac and in the simulator of an iPhone, and the screen is recorded
+- **THEN** the frames keep these times

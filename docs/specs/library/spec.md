@@ -66,6 +66,18 @@ IF the folder of a library is not there, or settings or a tag list that an open 
 - **WHEN** `a.png` is given the rating 5, and `_photocase` is moved away once the core has read the record and before it writes
 - **THEN** the core refuses and names what is missing, there is no `_photocase` in the folder, and the record is as it was
 
+#### Scenario: photos are organized by a plan
+
+- **WHEN** a library is open, a run has moved a photo of `京都`, `_photocase`, one of the two files, or the library's folder is then moved away, and the library is asked for a listing, for a dry run or a run of another plan for that photo, or for the undo of the run (`docs/specs/organize/spec.md`)
+- **THEN** each time the core refuses and names what is missing, no file or folder has changed, and there is none in the place of what is gone
+
+#### Scenario: moved away in the middle of a run, or of an undo
+
+- **WHEN** a run moves three photos, each to a folder of its own that is new, and gives each the rating 5, and `_photocase`, or the library's folder, is moved away just before the second of the three is moved, or just before the second is moved back when the run is undone
+- **THEN** the run, or the undo, fails and names what is missing, the third photo is still where it was, and there is no `_photocase` in the folder, or no folder at the old place
+- **AND** once it is back, and the library is brought up to date, each photo has its record where it is, and once the run is undone, or the undo is asked for again, every photo and every record is as before the run (ORGANIZE-11.1)
+- **AND** where the library's folder is moved away just before the only photo of a run is moved, or moved back, the run, or the undo, fails just the same, and reports no photo as left (ORGANIZE-9.1, ORGANIZE-13.1)
+
 #### Scenario: moved away while the library is watched
 
 - **WHEN** a library is watched that has a restricted tag, another program moves `_photocase` away, and later back
@@ -742,7 +754,7 @@ IF an other version of the settings, the tag list, a template, or a tag file is 
 
 ### Requirement: LIBRARY-22.3 A device's change to the restricted tags goes to its log first
 
-WHEN a device changes the restricted tags, by saving the rules, by saving a tag list (LIBRARY-17.3, LIBRARY-24.1), or by an undo (LIBRARY-25.1), the core SHALL give them the time of the change, or, where that is not later than each of the times that the settings file states at that moment (LIBRARY-38.1), the times (`changed`) of the changes to the restricted tags that the logs hold, and the `time` of each of their lines with `tagChanges` (RECORDS-36.1), the time one millisecond after the latest of these, SHALL append to the device's log, in the line of that change (RECORDS-15.2) and before it writes the settings, a `restrictedTags` with that time as `changed`, the tags that the change restricts as `added`, also one that the settings hold already, and the tags that it stops restricting as `removed`, which for a save of the rules are those in which they differ from the rules that library had, SHALL also state as `removed`, where a save of the rules stops restricting a category, each tag inside it that is then no longer restricted and of which another name (Purpose) still is, SHALL also state as `added`, where a save of the rules stops restricting a tag, each tag that is, or holds, another name of that tag and that the saved rules, the settings, or the logs still restrict, SHALL add that one to the settings where they lack it, and SHALL write that time to the settings as `restrictedTagsChanged`.
+WHEN a device changes the restricted tags, by saving the rules, by saving a tag list (LIBRARY-17.3, LIBRARY-24.1), or by an undo (LIBRARY-25.1), the core SHALL give them the time of the change, or, where that is not later than each of the times that the settings file states at that moment (LIBRARY-38.1), the times (`changed`) of the changes to the restricted tags that the logs hold, and the `time` of each of their lines with `tagChanges` (RECORDS-36.1), the time one millisecond after the latest of these, SHALL append to the device's log, in the line of that change (RECORDS-15.2) and before it writes the settings, a `restrictedTags` with that time as `changed`, the tags that the change restricts as `added`, also one that the settings hold already, and the tags that it stops restricting as `removed`, which for a save of the rules are those in which they differ from the rules that library had, SHALL also state as `removed`, where a save of the rules stops restricting a category, each tag inside it that is then no longer restricted and of which another name (Purpose) still is, though the settings hold that tag until an update (LIBRARY-39.1), SHALL also state as `added`, where a save of the rules stops restricting a tag, each tag that is, or holds, another name of that tag and that the saved rules, the settings, or the logs still restrict, SHALL add that one to the settings where they lack it, and SHALL write that time to the settings as `restrictedTagsChanged`.
 
 #### Scenario: one tag is restricted, and another no longer is
 
@@ -1036,9 +1048,9 @@ WHEN a record that an undo changed then has a tag in whose place the undone chan
 
 #### Scenario: a tag that was removed before the rename
 
-- **WHEN** two records have the tag `分級|限制級`, a person removes it from the first at 08:40, a save of the tag list renames it to `R18` at 09:00, the restricted tag is set to `分級|R18` at 09:30, and the change of 08:40 is undone at 10:00
+- **WHEN** two records have the tag `分級|限制級`, a person removes it from the first at 08:40, a save of the tag list renames it to `R18` at 09:00, `分級|R18` is restricted at 09:20, the restricted tags, which then have its older names too (LIBRARY-39.1), are set to `分級|R18` alone at 09:30, and the change of 08:40 is undone at 10:00
 - **THEN** the first record has the tag `分級|限制級` again, and the restricted tags are `分級|R18` and `分級|限制級`
-- **AND** the same holds where the tag was renamed to `成人` at 09:00 and that to `R18` at 09:10, and where the `iPhone` renamed it and restricted `分級|R18`
+- **AND** the same holds where the tag was renamed to `成人` at 09:00 and that to `R18` at 09:10, and where the `iPhone` renamed it and changed the restricted tags
 
 #### Scenario: a tag that a person replaced
 
@@ -1052,13 +1064,13 @@ WHEN a record that an undo changed then has a tag in whose place the undone chan
 
 #### Scenario: no record is given a tag back
 
-- **WHEN** no tag is restricted, a save of the tag list renames `分級|限制級`, which a record has, to `R18`, `分級|R18` is then restricted, the record changes again, and the rename is undone
+- **WHEN** no tag is restricted, a save of the tag list renames `分級|限制級`, which a record has, to `R18`, `分級|R18` is then restricted, its older name, which that restricts too (LIBRARY-39.1), is taken off again, the record changes again, and the rename is undone
 - **THEN** the core leaves the record and reports it (RECORDS-21.1), and the restricted tag is `分級|R18` alone
-- **AND** where the same save also renamed `人物|家人`, which another record has, to `親人`, which is then restricted too, that record has the tag `人物|家人` again, and the restricted tags are `分級|R18`, `人物|親人`, and `人物|家人`, in any order
+- **AND** where the same save also renamed `人物|家人`, which another record has, to `親人`, which is then restricted too, and both older names are taken off again, that record has the tag `人物|家人` again, and the restricted tags are `分級|R18`, `人物|親人`, and `人物|家人`, in any order
 
 ### Requirement: LIBRARY-26.2 A tag is restricted before a record or the tag list has it
 
-WHEN bringing a library up to date, a change to records, an undo, or a saved tag list in which a category or a tag was renamed, moved, merged into another, or deleted replaces the tag list or a tag file, the core SHALL first write to the settings each tag that it restricts itself (LIBRARY-17.3, LIBRARY-19.2, LIBRARY-23.3, LIBRARY-24.1, LIBRARY-25.1, LIBRARY-32.1), and each restricted tag that the logs hold (LIBRARY-23.3, LIBRARY-32.1) and the settings lack, where it is, or holds, a tag of a record that the core writes or a path that a category or a tag gets, with the times that LIBRARY-23.3 gives them, and SHALL take out of the settings a tag that a log says is no longer restricted (LIBRARY-23.3) only when it brings the library up to date, after it replaced every tag file that it changes, and not where it leaves one as it is (RECORDS-43.1).
+WHEN bringing a library up to date, a change to records, an undo, or a saved tag list in which a category or a tag was renamed, moved, merged into another, or deleted replaces the tag list or a tag file, the core SHALL first write to the settings each tag that it restricts itself (LIBRARY-17.3, LIBRARY-19.2, LIBRARY-23.3, LIBRARY-24.1, LIBRARY-25.1, LIBRARY-32.1), and each restricted tag that the logs hold (LIBRARY-23.3, LIBRARY-32.1) and the settings lack, where it is, or holds, a tag of a record that the core writes or a path that a category or a tag gets, with the times that LIBRARY-23.3 gives them, and SHALL take out of the settings a tag that a log says is no longer restricted (LIBRARY-23.3) only when it brings the library up to date, after it replaced every tag file that it changes, and not where it leaves one as it is (RECORDS-43.2).
 
 #### Scenario: an update that is cut off at any of its files
 
@@ -1073,7 +1085,7 @@ WHEN bringing a library up to date, a change to records, an undo, or a saved tag
 
 #### Scenario: a rating after a change that was cut off
 
-- **WHEN** a save of the tag list at 09:00 renamed `分級|限制級`, which a record has and which is not restricted, to `R18`, `分級|R18` is restricted at 09:30, the rename is undone at 10:00 while `_photocase/settings.json` cannot be replaced, which the core reports, and the photo gets the rating 4 at 10:10
+- **WHEN** a save of the tag list at 09:00 renamed `分級|限制級`, which a record has and which is not restricted, to `R18`, `分級|R18` is restricted at 09:30, its older name, which that restricts too (LIBRARY-39.1), is taken off again at 09:40, the rename is undone at 10:00 while `_photocase/settings.json` cannot be replaced, which the core reports, and the photo gets the rating 4 at 10:10
 - **THEN** where the settings still cannot be replaced, the core reports that this failed, and the record and the logs are as they were
 - **AND** where they can be, the record has the tag `分級|限制級` and the rating, the restricted tags are `分級|R18` and `分級|限制級`, and the settings state the `changed` of the undo's line for `分級|限制級` (LIBRARY-38.1), so that a device to which they come before that line leaves the tag restricted (LIBRARY-23.3)
 - **AND** the same holds the other way round, where the restricted tag `分級|限制級` is renamed to `R18` while the settings cannot be replaced: with the rating, the record gets the tag `分級|R18`, which is restricted then
@@ -1132,7 +1144,7 @@ WHEN bringing a library up to date, a change to records, an undo, or a saved tag
 
 #### Scenario: a tag that was taken off, and records that the core does not write
 
-- **WHEN** the app of the `MacBook` has the library open, the `iPhone`'s log holds a change of 10:00 that put the restricted tag `私人` in the place of the restricted tag `朋友|阿明` in a record, the cloud drive brings the tag file as it was before each time that the library was brought up to date, until the core leaves the tag file as it is (RECORDS-43.1), and the `iPhone`'s log then says that `朋友|阿明` was taken off at 10:05 and `私人` stays
+- **WHEN** the app of the `MacBook` has the library open, the `iPhone`'s log holds a change of 10:00 that put the restricted tag `私人` in the place of the restricted tag `朋友|阿明` in a record, the cloud drive brings the tag file as it was before each time that the library was brought up to date, until the core leaves the tag file as it is (RECORDS-43.2), and the `iPhone`'s log then says that `朋友|阿明` was taken off at 10:05 and `私人` stays
 - **THEN** once the library is brought up to date again, the tag file still has the tag `朋友|阿明`, and the settings still hold the restricted tags `朋友|阿明` and `私人`
 - **AND** once the library is opened again and brought up to date, the record has the tag `私人`, and the restricted tag is `私人`
 
@@ -1144,7 +1156,7 @@ WHEN bringing a library up to date, a change to records, an undo, or a saved tag
 
 ### Requirement: LIBRARY-27.2 A save changes the file as it is at that moment
 
-WHEN the rules, the tag list, or a template is saved, a template is applied, or a change is undone, the core SHALL read each file that it writes as it is at that moment, SHALL make in it only the change that is saved or undone, which for the rules is what differs from those the library had and for a tag list what was done to it since it was read or last saved, beside what it has to restrict as well (LIBRARY-22.3, LIBRARY-26.2), SHALL put a restricted tag that it adds after those the settings hold, SHALL replace the file in one step, so that a reader never sees part of a file, and SHALL then have, in the library that saved, what that file holds.
+WHEN the rules, the tag list, or a template is saved, a template is applied, or a change is undone, the core SHALL read each file that it writes as it is at that moment, SHALL make in it only the change that is saved or undone, which for the rules is what differs from those the library had and for a tag list what was done to it since it was read or last saved, beside what it has to restrict as well (LIBRARY-22.3, LIBRARY-26.2, LIBRARY-39.1), SHALL put a restricted tag that it adds after those the settings hold, SHALL replace the file in one step, so that a reader never sees part of a file, and SHALL then have, in the library that saved, what that file holds.
 
 #### Scenario: rules saved through two libraries
 
@@ -1275,9 +1287,9 @@ IF a library's folder `_photocase/templates` is there and cannot be read, THEN t
 - **WHEN** a library has no folder `_photocase/templates`
 - **THEN** the library has no templates, and nothing is reported
 
-### Requirement: LIBRARY-31.1 A library file that the drive cannot fetch is reported as not downloaded
+### Requirement: LIBRARY-31.2 A library file that the drive cannot fetch is reported as not downloaded
 
-IF the settings, the tag list, a template, a tag file, or a log is not downloaded and reading it fails, THEN the core SHALL report that file as not downloaded, with the error that the system gave, and not as a file that cannot be read, and SHALL refuse what it was asked to do and write nothing, except that bringing a library up to date SHALL go on without such a template, SHALL report it among the files that cannot be read, and SHALL keep its other versions.
+IF the settings, the tag list, a template, a tag file, or a log is not downloaded, the core has to read it (LIBRARY-36.1), and reading it fails, THEN the core SHALL report that file as not downloaded, with the error that the system gave, and not as a file that cannot be read, and SHALL refuse what it was asked to do and write nothing, except that bringing a library up to date SHALL go on without such a template, SHALL report it among the files that cannot be read, and SHALL keep its other versions, and SHALL do as RECORDS-43.2 says without a tag file that it would only have changed.
 
 #### Scenario: a folder is opened
 
@@ -1309,6 +1321,22 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 - **WHEN** the `iPhone`'s log is not downloaded, reading it fails, and `旅行/IMG_0001.jpg` gets the rating 4
 - **THEN** the core reports that file as not downloaded, with the system's error, and no file has changed
 
+#### Scenario: photos are organized by a plan
+
+- **WHEN** a library is open, a run has moved a photo of `京都`, one of `_photocase/settings.json`, `_photocase/tag-list.json`, `旅行/_photocase.json`, and the `iPhone`'s log is then not downloaded, reading it fails, and the library is asked for a listing, for a dry run or a run of another plan for that photo, or for the undo of the run (`docs/specs/organize/spec.md`)
+- **THEN** each time the core reports that file as not downloaded, with the system's error, and no file or folder has changed
+
+#### Scenario: a run where the core knows what the files hold
+
+- **WHEN** the core knows what the library's own files hold (LIBRARY-36.1), a run has moved a photo from `京都` to `大阪`, and `京都/_photocase.json`, `大阪/_photocase.json`, and the log of this device are then not downloaded and cannot be fetched
+- **THEN** a listing of the photo, and a dry run of a plan that moves it back to `京都`, give what they gave before
+- **AND** the core refuses to run this plan, and to undo the run, where any one of the three cannot be fetched, reports that file as not downloaded, with the system's error, and no file or folder has changed
+
+#### Scenario: a change where the core knows what the tag file holds
+
+- **WHEN** the core knows what `旅行/_photocase.json` holds (LIBRARY-36.1), the file is not downloaded, reading it fails, and `旅行/IMG_0001.jpg` gets the rating 4, the change that gave this photo a tag is undone, or that tag is renamed and the tag list is saved
+- **THEN** the core reports that file as not downloaded, with the system's error, and no file has changed
+
 #### Scenario: the settings or the tag list are not downloaded once the library is open
 
 - **WHEN** a library is open, `_photocase/settings.json`, or `_photocase/tag-list.json`, is then not downloaded, reading it fails, the cloud drive keeps another version of the tag list with a tag that the tag list lacks, a log holds a change that gave a photo a rating that its tag file lacks, and the library is brought up to date
@@ -1329,6 +1357,80 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 
 - **WHEN** no file of the library is downloaded, and the cloud drive fetches each one that is read
 - **THEN** the folder opens, its template, records, and logged changes are read, and it is brought up to date, and nothing is reported
+
+### Requirement: LIBRARY-36.1 A device knows what a file holds that has not changed since
+
+WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in the folder `library-files` there, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and the photo list that its last refresh gave that found an item (PHOTOLIST-32.2, PHOTOLIST-37.3), SHALL go on without what it cannot keep there, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
+
+#### Scenario: a phone without a network
+
+- **WHEN** an app has refreshed a library with the restricted tag `私人`, in which `旅行/IMG_0001.jpg` has the tag `私人|日記` and the rating 4, and has then given `京都/IMG_0002.jpg` the tag `私人|日記`, neither the settings, the tag list, the photo list, a tag file, nor a log is downloaded any more, the drive can fetch none of them and gives them the same modification times or ones that are two seconds later, and the app opens the library again and brings it up to date or refreshes it
+- **THEN** the library has its restricted tag, its tag list, its photo list, its records, and its logged changes, nothing is reported, and no file has changed
+
+#### Scenario: a file that the core does not know
+
+- **WHEN** the settings, a tag file, or a log of the `iPhone` is not downloaded, the drive cannot fetch it, and the library is opened and brought up to date in one of these cases
+- **THEN** the core reports that file as not downloaded (LIBRARY-31.2), and no file has changed
+- **AND** once the drive has fetched it, the library is brought up to date, and is so again when the drive can no longer fetch it
+
+| Case |
+|---|
+| the app has never opened the library |
+| the file has become longer since |
+| its modification time is a minute later |
+| the library was copied to another folder |
+| only another install has opened the library |
+| what the core kept is gone |
+| what the core kept is cut in half |
+
+#### Scenario: a file that is downloaded
+
+- **WHEN** an app has brought a library up to date, another program writes `私人|週記` in the place of `私人|日記` into a tag file, which has the same size and modification time after that and is downloaded, and the app opens the library again
+- **THEN** the record has the tag `私人|週記`
+
+#### Scenario: a device that is full
+
+- **WHEN** nothing can be written in the install's folder, and an app opens a library and refreshes it
+- **THEN** it has the list and the records of that library, and nothing is reported
+
+#### Scenario: a file that has to change
+
+- **WHEN** another program writes `地點|大阪` in the place of `地點|京都` into the record of `旅行/IMG_0003.jpg` in the same way, the tag file is not downloaded, the drive can fetch it, and `旅行/IMG_0001.jpg` gets the rating 4
+- **THEN** `旅行/IMG_0001.jpg` has the rating 4, and `旅行/IMG_0003.jpg` the tag `地點|大阪`
+
+#### Scenario: a file that does not have to change
+
+- **WHEN** a library is opened and brought up to date, and there is nothing to change
+- **THEN** the core asks for neither the settings, the tag list, nor a tag file in order to write it, since a drive then fetches it first
+- **AND** once another tag is restricted, it has asked for the settings, and for neither of the others
+
+#### Scenario: where it is kept
+
+- **WHEN** an app opens a library and brings it up to date, and there is nothing to change
+- **THEN** the library's folder holds what it held, and the core put one thing into the install's folder, `library-files`, which is marked as excluded from backups
+
+### Requirement: LIBRARY-37.1 A device forgets what is gone
+
+WHEN a library is brought up to date, the core SHALL delete what the install's folder holds (LIBRARY-36.1) of a file that is no longer in the library, and the list of its last refresh once the folder `_photocase/cache` is gone, and WHEN it is asked to forget the library of a folder there, it SHALL delete all that it keeps of that library, also where the folder is gone, and SHALL leave the library itself and what it keeps of others as they are.
+
+#### Scenario: a folder that a person deletes
+
+- **WHEN** an app has brought a library up to date in which another program gave `京都/IMG_0002.jpg` the title `清水寺`, the folder `京都` is deleted, and the app brings the library up to date
+- **THEN** no file in the install's folder holds `清水寺`
+- **AND** the app can still open the library and bring it up to date where the drive can fetch none of its files
+
+#### Scenario: a cache that a person deletes
+
+- **WHEN** an app has refreshed a library in which `大阪/IMG_0004.jpg` has no record, the folder `_photocase/cache` is deleted, and the app brings the library up to date
+- **THEN** no file in the install's folder names `IMG_0004.jpg`
+
+#### Scenario: a library that an app forgets
+
+- **WHEN** an app has opened two libraries and refreshed both, and is asked to forget the first, whose folder is where it was, or was moved away since
+- **THEN** the first library's folder holds what it held, and once it is at its place, none of its files is known any more: where the drive cannot fetch its settings, the core reports them as not downloaded (LIBRARY-31.2)
+- **AND** the app can still open the second where the drive can fetch none of its files
+- **AND** once it is asked to forget both, the install's folder holds no file but those that it held at first
+- **AND** it is the same where it is asked to forget a library while it still brings that library up to date for the first time, also once that has ended
 
 ### Requirement: LIBRARY-32.1 Every name of a restricted tag is restricted
 
@@ -1503,6 +1605,45 @@ WHEN the core writes the restricted tags to the settings (LIBRARY-19.2, LIBRARY-
 - **WHEN** a record has the restricted tag `分級|限制級`, the `iPhone` restricted `分級|R18` at 09:30 and stopped restricting it at 10:00, the `MacBook`, which has heard of that, renames `分級|限制級` to `R18` at 11:00, its settings and its tag file come to the `iPhone` without its log, and the library is brought up to date twice
 - **THEN** the restricted tags of the `iPhone`'s library are `分級|限制級` and `分級|R18`
 - **AND** they are the same where the `MacBook` made that rename at 09:00, the `iPhone` took `分級|限制級` off instead and left `分級|R18` restricted, and the `MacBook` undoes the rename at 11:00
+
+### Requirement: LIBRARY-39.1 A save of the rules restricts at once what an update would
+
+WHEN a device changes the restricted tags by saving the rules (LIBRARY-22.3), or by applying a template with its rules (LIBRARY-13.2), the core SHALL first add to those of the settings each tag that bringing the library up to date at that moment would add (LIBRARY-19.2, LIBRARY-23.3, LIBRARY-32.1), with its time (LIBRARY-38.1), SHALL then make the change as if the settings had held these tags, SHALL then add in the same way each tag that an update right after the change would add, SHALL write all of this in one step, and SHALL leave restricted, until an update takes it off (LIBRARY-26.2), each tag of the settings that a log says is no longer restricted, unless this change takes it off too, and each tag that this change states as `removed` only because it is inside a category that is taken off (LIBRARY-22.3).
+
+#### Scenario: photos that have an older name of the tag
+
+- **WHEN** a record has the tag `分級|限制級`, no tag is restricted, the `MacBook` renames the tag to `R18` at 09:00 and saves the tag list, undoes that at 09:10, and restricts `分級|R18` at 09:30
+- **THEN** the record has the tag `分級|限制級`, and the restricted tags are `分級|R18` and `分級|限制級`, in the library that saved them and in the folder when it is opened again
+- **AND** the line of the change of 09:30 in the device's log states `分級|R18` alone as `added`, and bringing the library up to date then changes no file
+- **AND** it is the same where a template that restricts `分級|R18` is applied instead, replacing the rules
+
+#### Scenario: a restriction that only a log holds
+
+- **WHEN** the `iPhone`'s log, which has come since the `MacBook` last brought the library up to date, holds a change of 09:00 that restricted `私人`, the settings have no restricted tag, and the `MacBook` restricts `工作` at 10:00
+- **THEN** the restricted tags are `私人` and `工作`, in the library that saved them and in the folder when it is opened again
+- **AND** the line of the change of 10:00 states `工作` alone as `added`
+
+#### Scenario: a category is taken off, and a tag in it is private by itself
+
+- **WHEN** the restricted tag of the settings is `分級`, the `iPhone`'s log, which has come since the `MacBook` last brought the library up to date, holds a change of 09:00 that restricted `分級|限制級`, or, instead of that log, the cloud drive keeps another version of the settings that restricts this tag, and the `MacBook` takes `分級` off the restricted tags at 10:00
+- **THEN** the restricted tag is `分級|限制級`, in the library that saved them and in the folder when it is opened again, also once the library is brought up to date
+
+#### Scenario: a category is taken off, and a log moved a tag out of it
+
+- **WHEN** a record has the tag `分級|限制級`, the restricted tag of the settings is `分級`, the `iPhone`'s log, which has come since the `MacBook` last brought the library up to date, holds a save of the tag list of 09:00 that moved `分級|限制級` into `朋友`, in that record too, and restricted `朋友|限制級`, and the `MacBook` takes `分級` off the restricted tags at 10:00
+- **THEN** the record has the tag `分級|限制級`, and the restricted tags are `朋友|限制級` and `分級|限制級`, in the library that saved them and in the folder when it is opened again
+- **AND** once the library is brought up to date, the record has the tag `朋友|限制級`, which is the only restricted tag
+
+#### Scenario: a name is taken off, and its next name is known from a log alone
+
+- **WHEN** the restricted tags of the settings are `分級|限制級` and `分級|大人`, which no log says, the `iPhone`'s log, which has come since the `MacBook` last brought the library up to date, holds a save of the tag list of 09:00 that renamed `分級|限制級`, which a record had, to `成人`, and one of 09:10 that renamed that to `大人`, neither of which changed a restricted tag, and the `MacBook` sets the restricted tags to `分級|大人` alone at 10:00
+- **THEN** the restricted tags are `分級|大人` and `分級|成人`, and not `分級|限制級`, in the library that saved them and in the folder when it is opened again, also once the library is brought up to date
+
+#### Scenario: a tag that a log took off, and that a record still has
+
+- **WHEN** a record has the restricted tag `朋友|阿明`, the `iPhone`'s log, which has come since the `MacBook` last brought the library up to date, holds a change of 09:00 that restricted `私人` and gave the record this tag in the place of the other, and one of 09:10 that took `朋友|阿明` off the restricted tags, and the `MacBook` restricts `工作` at 10:00
+- **THEN** the restricted tags are `朋友|阿明`, `私人`, and `工作`, in the library that saved them and in the folder when it is opened again
+- **AND** once the library is brought up to date, the record has the tag `私人`, and the restricted tags are `私人` and `工作`
 
 ### Requirement: LIBRARY-40.1 A file from elsewhere is read as a template
 
