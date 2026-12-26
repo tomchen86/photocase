@@ -148,7 +148,7 @@ extension AppModel {
     func showTemplates() {
         // Without that, nobody knows what is private in the open library.
         let isKnown = !kept.hidesRestricted || open == nil || shown != nil
-        let hidden = kept.hidesRestricted ? open?.restrictedTags ?? [] : nil
+        let hidden = kept.hidesRestricted ? TagSet(open?.restrictedTags ?? []) : nil
         func row(_ id: TemplateRow.ID, _ offered: OfferedTemplate, in library: KeptLibrary? = nil) -> TemplateRow {
             TemplateRow(
                 id: id, title: offered.template.name, detail: library?.id == open?.id ? nil : library?.name,

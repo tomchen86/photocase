@@ -101,23 +101,24 @@ import PhotocaseCore
 /// A template that a person can choose, with what is told of it.
 struct OfferedTemplate: Sendable {
     let template: Template
-    /// What the library that it is saved in restricts. Nil where nobody knows.
-    let restrictedTags: [TagPath]?
     /// As many of its top-level categories as there is room for.
     private let categories: [TagPath]
+    /// Those of them that neither its own rules nor its library restrict.
+    private let notRestricted: [TagPath]
 
+    /// - Parameter restrictedTags: What the library that it is saved in restricts. Nil where nobody knows.
     init(_ template: Template, restrictedTags: [TagPath]? = []) {
-        (self.template, self.restrictedTags) = (template, restrictedTags)
-        categories = Array(template.tagList.categories.lazy.filter { $0.above == nil }.prefix(100))
+        let categories = Array(template.tagList.categories.lazy.filter { $0.above == nil }.prefix(100))
+        (self.template, self.categories) = (template, categories)
+        // Here and not for each look at it: a file can restrict tens of thousands of tags.
+        let restricted = restrictedTags.map { TagSet(template.rules.restrictedTags + $0) }
+        notRestricted = restricted.map { restricted in categories.filter { !restricted.covers($0) } } ?? []
     }
 
     /// The names of its top-level categories.
     /// - Parameter hidden: What the open library restricts while such photos are hidden, or nil where all is shown.
-    func text(hiding hidden: [TagPath]?) -> String {
-        guard let hidden else { return Self.text(categories) }
-        guard let restrictedTags else { return "" }
-        let restricted = TagSet(template.rules.restrictedTags + restrictedTags + hidden)
-        return Self.text(categories.filter { !restricted.covers($0) })
+    func text(hiding hidden: TagSet?) -> String {
+        Self.text(hidden.map { hidden in notRestricted.filter { !hidden.covers($0) } } ?? categories)
     }
 
     private static func text(_ categories: [TagPath]) -> String {
