@@ -16,6 +16,7 @@ struct EntryField: View {
 
     var body: some View {
         field
+            .accessibilityLabel(Text(verbatim: name))
             .textFieldStyle(.plain)
             .onSubmit(submit)
             .onChange(of: text) { old, new in if isOneLine, isFocused { keepOneLine(old, new) } }
@@ -63,7 +64,6 @@ struct EntryField: View {
                     .background(alignment: .topLeading) {
                         if text.isEmpty { Text(verbatim: prompt).foregroundStyle(.tertiary) }
                     }
-                    .accessibilityLabel(Text(verbatim: name))
             }
         #else
             line
