@@ -67,7 +67,7 @@ struct TagsMissing: View {
             // It scrolls where there are more templates than have room.
             ViewThatFits(in: .vertical) {
                 explanation(text)
-                ScrollView { explanation(text) }
+                ScrollView { explanation(text).padding(.vertical) }
             }
         }
     }
@@ -87,6 +87,7 @@ struct TagsMissing: View {
                 // Only All Tags has no line for its own photos.
                 if page.photos == nil { TemplatesToStartFrom(model: model) }
             }
+            .multilineTextAlignment(.center)
             .frame(maxWidth: 420)
         }
     }

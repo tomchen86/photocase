@@ -68,7 +68,7 @@ struct TemplatesToStartFrom: View {
             Button {
                 model.applyTemplate(template.id)
             } label: {
-                VStack { TemplateName(template: template) }.multilineTextAlignment(.center).padding(.vertical, 4)
+                VStack { TemplateName(template: template) }.padding(.vertical, 4)
             }
             .buttonStyle(.bordered)
             .help("把這個範本的分類和標籤加進照片庫，會先問過")
