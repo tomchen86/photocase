@@ -611,15 +611,20 @@ extension TestFolder {
 final class HeldFile: @unchecked Sendable {
     private let done = DispatchSemaphore(value: 0)
 
-    /// Returns once the file is held.
-    init(_ file: URL) async {
+    /// Returns once the file is held. With `othersCanRead`, only who wants to change it waits.
+    init(_ file: URL, othersCanRead: Bool = false) async {
         await withCheckedContinuation { (held: CheckedContinuation<Void, Never>) in
             DispatchQueue.global().async { [done] in
                 var isHeld = false
-                NSFileCoordinator().coordinate(writingItemAt: file, options: [], error: nil) { _ in
+                let hold = { (_: URL) in
                     isHeld = true
                     held.resume()
                     _ = done.wait(timeout: .now() + 25)
+                }
+                if othersCanRead {
+                    NSFileCoordinator().coordinate(readingItemAt: file, options: [], error: nil, byAccessor: hold)
+                } else {
+                    NSFileCoordinator().coordinate(writingItemAt: file, options: [], error: nil, byAccessor: hold)
                 }
                 if !isHeld {
                     Issue.record("the file is not held")

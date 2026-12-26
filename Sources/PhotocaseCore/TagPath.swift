@@ -65,7 +65,7 @@ package struct TagSet: Sendable {
     }
 
     /// Whether a path is inside one of them.
-    func holds(_ tag: TagPath) -> Bool {
+    package func holds(_ tag: TagPath) -> Bool {
         let key = tag.key
         return key.indices.dropFirst().contains { keys.contains(Array(key[..<$0])) }
     }

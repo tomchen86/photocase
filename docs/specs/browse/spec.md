@@ -311,15 +311,15 @@ WHILE nothing of the open library can be shown yet, the app SHALL say in the sid
 - **WHEN** the category `地點` with the colour `red` and the icon `mappin.and.ellipse`, and the tag `地點|京都` in it, are pinned
 - **THEN** the line of the category has that icon and that colour, and the line of the tag has that colour
 
-### Requirement: BROWSE-8.1 All Tags lists every category and tag
+### Requirement: BROWSE-8.2 All Tags lists every category and tag
 
-WHILE All Tags is shown, the app SHALL list the categories and tags of the tag list as a tree in the tag list's order, in each category its categories before its tags, and after them the tags that shown photos have and the tag list lacks, by name in the order that the Finder has, each at its path, with the number of photos that have it or a tag inside it, SHALL show the photos of the one that a person presses, and SHALL change nothing.
+The app SHALL list in All Tags, level by level (TAGMANAGER-1.1), the categories and tags of the tag list in the tag list's order, in each category its categories before its tags, and after them the tags that shown photos have and the tag list lacks, by name in the order that the Finder has, each at its path, with the number of photos that have it or a tag inside it, SHALL show the photos of a tag that a person presses, and, where they ask for them, those of a category, and SHALL change nothing by that.
 
 #### Scenario: a tree with numbers
 
 - **WHEN** the tag list has the category `地點` with the tag `大阪` and the category `關西` with the tag `京都`, and the tag `待整理`, one photo has `地點|關西|京都`, `地點|奈良`, and `10 月`, and another only `9 月` and `海邊`
 - **THEN** the list is `地點` 1, in it `關西` 1 with `京都` 1, `大阪` 0, and `奈良` 1, then `待整理` 0, `9 月` 1, `10 月` 1, and `海邊` 1
-- **AND** pressing `關西` shows the first photo, and the person can go back to the list
+- **AND** asking for the photos of `關西` shows the first photo, and the person can go back to the list
 - **AND** the tag list has not changed
 
 ### Requirement: BROWSE-9.1 A folder is shown with or without the photos of its subfolders
@@ -350,7 +350,7 @@ The app SHALL show the name of the place as the title of the grid, with the path
 
 ### Requirement: BROWSE-11.1 A place that is gone
 
-IF the folder that is shown has no photos any more, or the category or the tag that is shown is not in All Tags any more (BROWSE-8.1), THEN the app SHALL show the next one above it that is there, or else All Photos, and SHALL NOT go back to a place that is gone.
+IF the folder that is shown has no photos any more, or the category or the tag that is shown is not in All Tags any more (BROWSE-8.2), THEN the app SHALL show the next one above it that is there, or else All Photos, and SHALL NOT go back to a place that is gone.
 
 #### Scenario: a folder that is renamed, and one that is emptied
 
