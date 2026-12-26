@@ -49,6 +49,10 @@ struct FilterPanelView: View {
                         if group == panel.groups.last, let footer = panel.footer { Text(verbatim: footer) }
                     }
                 }
+                // Nothing is found, so there is no option, and nothing is chosen.
+                if panel.tags == nil, panel.groups.isEmpty, let footer = panel.footer {
+                    Text(verbatim: footer).foregroundStyle(.secondary)
+                }
             }
         }
         .formStyle(.grouped)

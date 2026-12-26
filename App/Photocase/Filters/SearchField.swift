@@ -3,20 +3,21 @@ import SwiftUI
 
 extension View {
     /// The system's search field for the photos of a place, and what is offered under it.
-    @ViewBuilder func searchField(_ model: AppModel) -> some View {
+    @ViewBuilder func searchField(_ model: AppModel, isTop: Bool) -> some View {
         #if os(macOS)
             // Behind the grid, which stays as it is when the field goes: an open photo has the bar of the window.
             background {
-                if model.viewer == nil { Color.clear.modifier(SearchField(model: model)) }
+                if model.viewer == nil { Color.clear.modifier(SearchField(model: model, isTop: isTop)) }
             }
         #else
-            modifier(SearchField(model: model))
+            modifier(SearchField(model: model, isTop: isTop))
         #endif
     }
 }
 
 private struct SearchField: ViewModifier {
     let model: AppModel
+    let isTop: Bool
     @State private var isOpen = false
     @State private var typing = Typing()
     @FocusState private var hasCursor: Bool
@@ -51,7 +52,7 @@ private struct SearchField: ViewModifier {
                 typing.enter(model.searchText, in: model)
                 model.submitSearch()
             }
-            .onChange(of: model.searchRequest) { (isOpen, hasCursor) = (true, true) }
+            .onChange(of: model.searchRequest) { if isTop { (isOpen, hasCursor) = (true, true) } }
             // An open photo lies over the field, and the keyboard would lie over the photo.
             .onChange(of: model.viewer == nil) { hasCursor = false }
     }

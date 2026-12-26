@@ -135,8 +135,11 @@
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            // The arrow keys go to the photos until a person presses something else.
-            if let window, window.firstResponder === window { window.makeFirstResponder(self) }
+            // The arrow keys go to the photos until a person presses something else. The grid of the place before still has
+            // them when this one comes, and takes them along when it goes.
+            if let window, window.firstResponder === window || window.firstResponder is GridView {
+                window.makeFirstResponder(self)
+            }
         }
 
         override func keyDown(with event: NSEvent) {

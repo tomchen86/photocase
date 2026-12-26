@@ -408,6 +408,7 @@ public final class AppModel {
                 open?.leave()
                 open = nil
                 if let next = kept.libraries.first { return open(next.id) }
+                (narrowing, searchText) = (Narrowing(), "")
             }
             begin(nil)
             showEverything()

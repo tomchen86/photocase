@@ -5,6 +5,8 @@ import SwiftUI
 struct FilterRow: View {
     let model: AppModel
     let bar: FilterBar
+    /// Of the place that a person sees, and not of one below it.
+    let isTop: Bool
     @State private var place = ScrollPosition()
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -34,7 +36,7 @@ struct FilterRow: View {
                     CapsuleLabel(symbol: expression.state.symbol, text: expression.text, color: expression.state.color)
                         .help(Text(verbatim: expression.help))
                 }
-                ForEach(bar.capsules, id: \.facet) { FilterCapsule(model: model, capsule: $0) }
+                ForEach(bar.capsules, id: \.facet) { FilterCapsule(model: model, capsule: $0, isTop: isTop) }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -66,6 +68,7 @@ struct FilterRow: View {
 private struct FilterCapsule: View {
     let model: AppModel
     let capsule: FilterBar.Capsule
+    let isTop: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -90,10 +93,10 @@ private struct FilterCapsule: View {
 
     private var isOpen: Binding<Bool> {
         Binding {
-            model.filterPanel?.facet == capsule.facet
+            isTop && model.filterPanel?.facet == capsule.facet
         } set: {
             // Another one can be open by then.
-            if !$0, model.filterPanel?.facet == capsule.facet { model.closePanel() }
+            if !$0, isTop, model.filterPanel?.facet == capsule.facet { model.closePanel() }
         }
     }
 }

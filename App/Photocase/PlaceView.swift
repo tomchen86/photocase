@@ -26,6 +26,9 @@ struct PlaceView: View {
         index < model.places.count ? model.places[index] : nil
     }
 
+    /// Whether no other place lies over it. The one below stays as it is, and must open no panel of its own.
+    private var isTop: Bool { index == model.places.count - 1 }
+
     private var title: String {
         #if os(macOS)
             // The open photo has the bar of the window.
@@ -136,11 +139,11 @@ struct PlaceView: View {
                     if let grid, grid.inside.isEmpty, let text = grid.emptyText { nothing(text) }
                 }
                 .safeAreaBar(edge: .top, spacing: 0) {
-                    if let bar = model.filterBar { FilterRow(model: model, bar: bar) }
+                    if let bar = model.filterBar { FilterRow(model: model, bar: bar, isTop: isTop) }
                 }
                 // An open photo lies over the grid and over the row.
                 .accessibilityHidden(model.viewer != nil)
-                .searchField(model)
+                .searchField(model, isTop: isTop)
             }
         }
     }

@@ -126,6 +126,18 @@ import Testing
         }
     }
 
+    @Test func forgetsWhatWasEnteredWithTheLastLibrary() async throws {
+        try await withLibrary { model, _ in
+            model.toggle(.kind(.photo))
+            model.search("海邊")
+            model.remove(try #require(model.libraries.first).id)
+            model.answer(agree: true)
+            await model.finishWork()
+            #expect(model.libraries.isEmpty && model.searchText.isEmpty && !model.isFiltered)
+            #expect(model.state(of: .filter).help.hasSuffix("（⌥⌘F）"))
+        }
+    }
+
     @Test func offersNothingInAllTags() async throws {
         try await withLibrary { model, _ in
             if model.state(of: .hideRestricted).isOn == true { model.perform(.hideRestricted) }
