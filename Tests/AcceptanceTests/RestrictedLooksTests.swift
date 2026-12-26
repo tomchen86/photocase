@@ -13,17 +13,19 @@ import Testing
         folder = try TestFolder(named: "旅遊")
     }
 
-    /// Opens a library with a private photo, a copy of it, and `c.png`, which is like neither.
+    /// Opens a library with a private photo, a public one, `旅行/c.png`, and a copy of each.
     private func openLibrary(copy: String = "b.png") async throws {
         try folder.image("旅行/a.png")
         try folder.copy("旅行/a.png", to: copy)
-        try folder.image("c.png")
+        try folder.image("旅行/c.png")
+        try folder.copy("旅行/c.png", to: "d.png")
         try folder.makeLibrary(
-            tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["旅行/a.png": ["分級|限制級"]])
+            tags: ["分級|限制級", "地點|京都"], restricted: ["分級|限制級"],
+            photos: ["旅行/a.png": ["分級|限制級"], "旅行/c.png": ["地點|京都"]])
         try await app.add(folder)
         app.model.sort(by: .filename)
         await app.model.finishWork()
-        #expect(Set(app.photos) == ["旅行/a.png", copy, "c.png"])
+        #expect(Set(app.photos) == ["旅行/a.png", copy, "旅行/c.png", "d.png"])
     }
 
     @Test func VIEWER_23_1_saysWhyAPhotoCountsAsRestricted() async throws {
@@ -35,7 +37,7 @@ import Testing
         let look = try #require(app.model.viewer?.restrictedLook)
         #expect(look.text.contains("「旅行/a.png」") && look.text.contains("「分級 › 限制級」"))
         #expect(look.button == "這張不是私密照片")
-        for other: PhotoPath in ["旅行/a.png", "c.png"] {
+        for other: PhotoPath in ["旅行/a.png", "旅行/c.png", "d.png"] {
             app.model.jump(to: other)
             #expect(app.viewed == other.path && app.model.viewer?.details != nil)
             #expect(app.model.viewer?.restrictedLook == nil, "\(other)")
@@ -45,11 +47,11 @@ import Testing
 
         await app.perform(.hideRestricted)
 
-        #expect(app.viewed == "c.png" && app.model.viewer?.restrictedLook == nil)
+        #expect(app.viewed == "旅行/c.png" && app.model.viewer?.restrictedLook == nil)
         for isOpen in [true, false] {
             if !isOpen { app.model.perform(.back) }
             let screen = Screen(app.model)
-            #expect(screen.photos == ["c.png"])
+            #expect(screen.photos == ["旅行/c.png", "d.png"])
             #expect(!screen.names("b.png") && !screen.names("這張不是私密照片"))
         }
     }
@@ -70,9 +72,9 @@ import Testing
         await app.perform(.hideRestricted)
         #expect(app.viewed == "b.png")
         app.model.perform(.back)
-        #expect(Set(app.photos) == ["b.png", "c.png"])
+        #expect(Set(app.photos) == ["b.png", "旅行/c.png", "d.png"])
         await app.restart()
-        #expect(Set(app.photos) == ["b.png", "c.png"])
+        #expect(Set(app.photos) == ["b.png", "旅行/c.png", "d.png"])
     }
 
     @Test func VIEWER_24_1_savesItAfterTheNextRefresh() async throws {
