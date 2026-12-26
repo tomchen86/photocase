@@ -28,7 +28,7 @@ WHILE a search text is entered or a condition is set, the app SHALL have in the 
 
 - **WHEN** a search text is entered, a tag is required, and another library is opened, or the app is started again
 - **THEN** the search field is empty, no condition is set, and the grid has every photo
-- **AND** no file in the app's own folder holds the search text or the name of the tag
+- **AND** of the files in the app's own folder only those in `library-files` (LIBRARY-36.1), where the core keeps what the libraries hold, have the search text or the name of the tag in them
 
 ### Requirement: FILTERBAR-2.1 The capsules say what is set
 
