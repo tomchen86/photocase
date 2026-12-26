@@ -483,16 +483,25 @@ import Testing
         try expect(values, changed: isTitled ? "12:00" : "11:00")
     }
 
-    /// The undo states the tag, so the record does not lack it for want of a line that comes late.
+    /// Both devices give the photo a second tag. The undo states the first one, so the record does not lack it for want of
+    /// a line that comes late.
     @Test func RECORDS_55_1_leavesATagOutThatSomebodyTookOutOfTheTagFile() throws {
-        _ = try rateAndUndo(["tags": ["地點|京都"]])
+        let (own, both): ([String: Any], [String: Any]) = (
+            ["tags": ["地點|京都"]], ["tags": ["地點|京都", restricted.text]]
+        )
+        try folder.photo(Self.photo.path, bytes: 1200)
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), own)])
+        let change = try #require(
+            try folder.library().set(Self.photo, at: at("10:00")) { $0.tags = ["地點|京都", restricted] })
+        try folder.undo(change.id, at: at("11:00"))
         var record = try #require(folder.writtenRecord(Self.photo))
         #expect(record["tags"] as? [String] == ["地點|京都"])
         record["tags"] = [String]()
-
         try folder.writeTagFile(in: "旅行", [record])
 
-        try expect(RecordValues(), changed: "11:00")
+        try folder.writeLog(iPhone, [line("p1", "09:00", own, since: "08:00", both)])
+
+        try expect(RecordValues(tags: [restricted]), changed: "11:00")
     }
 
     /// The run was to give the photo the same tag. Another program takes another one off just then, which nobody undid.

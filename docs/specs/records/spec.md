@@ -2318,8 +2318,8 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 #### Scenario: a tag that somebody took out of the tag file
 
-- **WHEN** the record of `旅行/IMG_0001.jpg` has the tag `地點|京都` and the time 08:00, the `MacBook` gives the photo the rating 5 at 10:00 and undoes that change at 11:00, another program then takes the tag out of the record and leaves the time, and the library is brought up to date
-- **THEN** the record has no tag
+- **WHEN** the record of `旅行/IMG_0001.jpg` has the tag `地點|京都` and the time 08:00, the `iPhone` also gives the photo the tag `分級|限制級` at 09:00, the `MacBook`, which has not heard of this, gives it the same tag at 10:00 and undoes that change at 11:00, another program then takes `地點|京都` out of the record and leaves the time, the `iPhone`'s log comes, and the library is brought up to date
+- **THEN** the record has the tag `分級|限制級`, no other, and the time 11:00
 
 #### Scenario: a tag that a run was to give too
 
