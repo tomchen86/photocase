@@ -369,6 +369,8 @@ final class TestCloudDrive: CloudDrive, @unchecked Sendable {
     private let root: String
     private let lock = NSLock()
     private var missing: Set<String> = []
+    private var arriving: Set<String> = []
+    private var wanted: [String] = []
     private var kept: [String: [FileVersion]] = [:]
     private var removed: [Removal] = []
     private var questions: Set<String> = []
@@ -381,9 +383,18 @@ final class TestCloudDrive: CloudDrive, @unchecked Sendable {
         root = Self.plain(folder.url.path)
     }
 
-    /// Marks files as in the cloud drive and not downloaded. Everything else is downloaded.
-    func setNotDownloaded(_ paths: Set<String>) {
-        lock.withLock { missing = paths }
+    /// Marks files as in the cloud drive and not downloaded. Everything else is downloaded. Of these files, `arriving`
+    /// are downloaded once the drive is asked for them.
+    func setNotDownloaded(_ paths: Set<String>, arriving: Set<String> = []) {
+        lock.withLock {
+            missing = paths
+            self.arriving = arriving
+        }
+    }
+
+    /// The files that the drive was asked to download, in order.
+    var downloads: [String] {
+        lock.withLock { wanted }
     }
 
     /// Keeps a text as an other version of a file, after the versions already kept of it.
@@ -410,6 +421,14 @@ final class TestCloudDrive: CloudDrive, @unchecked Sendable {
         let path = relative(file)
         whenAskedFor?(path)
         return lock.withLock { !missing.contains(path) }
+    }
+
+    func download(_ file: URL) throws {
+        let path = relative(file)
+        lock.withLock {
+            wanted.append(path)
+            if arriving.contains(path) { missing.remove(path) }
+        }
     }
 
     func otherVersions(of file: URL) throws -> [FileVersion] {

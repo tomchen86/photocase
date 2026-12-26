@@ -42,16 +42,18 @@ extension Library {
                     throw LibraryError.foundNoPhotos
                 }
                 // What the last refresh knows to carry nothing is not opened again.
-                var files = KnownFiles(folders.files, last: last, thumbnails: try Thumbnails(in: self))
+                var files = KnownFiles(
+                    folders.files, last: last, thumbnails: try Thumbnails(in: self), isUnlisted: folders.isUnlisted)
                 var report = try bringUpToDate(
                     logs: logs, folders: folders, files: &files, after: last, and: own, records: &records
                 ).report
                 let tags = folders.folders.mapValues(\.tags)
                 report.takeTags(from: tags)
-                // The settings of another device can come meanwhile, and before its tag files.
-                restrictOlderNames(in: tags, of: try logs.current(in: self).since(logs))
+                // The settings of another device can come meanwhile, and before its tag files. A run can have begun too.
+                let logsNow = try logs.current(in: self)
+                restrictOlderNames(in: tags, of: logsNow.since(logs))
                 let list = listWithoutReading(
-                    files, reported: report.notMoved, in: folders, after: records ?? last, and: own)
+                    files, reported: report.notMoved, logsNow, in: folders, after: records ?? last, and: own)
                 return RefreshReport(list: PhotoList(list), upToDate: report)
             }
         }
@@ -59,7 +61,7 @@ extension Library {
 
     /// Runs `body`, and once more where another program changes a record meanwhile (RECORDS-45.1). Nobody did anything wrong,
     /// and the next look finds both changes.
-    private func startingOver<Value>(_ body: () throws -> Value) throws -> Value {
+    func startingOver<Value>(_ body: () throws -> Value) throws -> Value {
         do {
             return try body()
         } catch LibraryError.concurrentChange {

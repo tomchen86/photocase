@@ -2,8 +2,9 @@ import Synchronization
 
 extension UpToDateRecords {
     /// Makes changes in the tag files, those of one folder at once where that can be. The record that goes from a place is
-    /// at its photo's own place first, so a write that fails never takes the only one.
-    func write(_ changes: RecordChanges, in library: Library) throws {
+    /// at its photo's own place first, so a write that fails never takes the only one. `willWrite` is called before each
+    /// write with the folder.
+    func write(_ changes: RecordChanges, in library: Library, willWrite: (String) -> Void = { _ in }) throws {
         struct Write: Hashable {
             var round: Int
             var folder: String
@@ -13,6 +14,8 @@ extension UpToDateRecords {
             Write(round: rounds[$0.place] ?? 0, folder: $0.place.folder)
         }
         var done: [(folder: PhotoFolder, old: [(name: String, record: StoredRecord?)])] = []
+        // The names of each folder whose turn has not come.
+        var later = Dictionary(grouping: changes.at.keys, by: \.folder).mapValues { Set($0.map(\.filename)) }
         var made: [TagFileChange] = []
         defer { library.changesMade.add(made) }
         do {
@@ -23,7 +26,10 @@ extension UpToDateRecords {
                 let old = changes.map { (name: $0.place.filename, record: folder.tags[$0.place.filename]) }
                 done.append((folder, old))
                 for change in changes { folder.tags[change.place.filename] = change.record }
-                try folder.tags.writeIfChanged(in: library, folder: folder.path)
+                later[folder.path]?.subtract(changes.map(\.place.filename))
+                willWrite(folder.path)
+                try folder.tags.writeIfChanged(
+                    in: library, folder: folder.path, before: later[folder.path] ?? [])
                 made += zip(changes, old).map { ($0.place, $1.record?.json, $0.record?.json) }
             }
         } catch {
@@ -103,11 +109,13 @@ extension TagFile {
 }
 
 /// How often the core has made each change to a tag file since it opened the library. All copies of the library value share
-/// this.
+/// this, but for one that writes nothing, which goes on counting for itself.
 final class ChangesMade: Sendable {
     /// By what tells a change: its place, and the record from before and after. Kept as they are, the records would take as
     /// much memory as the tag files.
-    private let times = Mutex<[Int: Int]>([:])
+    private let times: Mutex<[Int: Int]>
+
+    init(_ other: ChangesMade? = nil) { times = Mutex(other?.times.withLock { $0 } ?? [:]) }
 
     private static func number(_ change: TagFileChange) -> Int {
         var hasher = Hasher()

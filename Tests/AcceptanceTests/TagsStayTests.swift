@@ -29,6 +29,22 @@ import Testing
         }
     }
 
+    @Test(arguments: [false, true])
+    func RECORDS_39_1_keepsATagThatTheOtherDeviceHadNotHeardOf(isRun: Bool) async throws {
+        let phone = try folder.copyOfLibrary()
+        try phone.library(as: iPhone).set(photo, at: at("09:55")) { $0.tags = [restricted] }
+        if isRun {
+            try await folder.organize([["path": photo.path, "folder": "旅行", "rating": 5]], at: at("10:00"))
+        } else {
+            try folder.library().set(photo, at: at("10:00")) { $0.rating = 5 }
+        }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+
+        try expect(
+            RecordValues(tags: [restricted], rating: 5), at: isRun ? "旅行/IMG_0001.jpg" : photo, at("10:00"))
+    }
+
     /// No change gave the photo the tag. The first one about it states it in its `before`.
     @Test func RECORDS_39_1_keepsATagFromBeforeTheFirstChange() throws {
         let phone = try folder.copyOfLibrary()
@@ -40,6 +56,18 @@ import Testing
         try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
 
         try expect(RecordValues(tags: [restricted], title: "清水寺"), at: photo, at("10:05"))
+    }
+
+    @Test func RECORDS_39_1_keepsATagWhereAChangeCameBeforeTheLog() async throws {
+        let phone = try folder.copyOfLibrary()
+        try await folder.organize(
+            [["path": photo.path, "folder": "旅行", "tags": ["分級|限制級"], "title": "清水寺"]], at: at("10:00"))
+        try phone.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
+        try phone.library(as: iPhone).set("旅行/IMG_0001.jpg", at: at("10:05")) { $0.rating = 4 }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入", "旅行"])
+
+        try expect(RecordValues(tags: [restricted], rating: 4), at: "旅行/IMG_0001.jpg", at("10:05"))
     }
 
     @Test func RECORDS_39_1_takesATagOffOnceAPersonDoes() throws {
@@ -119,6 +147,21 @@ import Testing
         try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
 
         try expect(RecordValues(tags: ["地點|大阪", "地點|奈良", "場景|夜景"]), at: photo, at("10:05"))
+    }
+
+    /// Both clocks are behind that of the device that wrote the record. So each change gives it the time right after its own.
+    @Test(arguments: [false, true])
+    func RECORDS_39_1_keepsATagOfTwoChangesThatGaveTheRecordOneTime(driveKeepsTheTag: Bool) throws {
+        let iPad = device("iPad", id: "33333333-3333-4333-8333-333333333333")
+        try folder.library(as: iPad).set(photo, at: at("09:05")) { $0.rating = 1 }
+        let phone = try folder.copyOfLibrary()
+        try phone.library(as: iPhone).set(photo, at: at("09:00")) { $0.tags = [restricted] }
+        try folder.library().set(photo, at: at("09:01")) { $0.rating = 4 }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: driveKeepsTheTag ? ["匯入"] : [])
+
+        try expect(
+            RecordValues(tags: [restricted], rating: driveKeepsTheTag ? 1 : 4), at: photo, at("09:05:00.001"))
     }
 
     @Test func RECORDS_39_1_takesANewerRecordThatWasWrittenByHandAsItIs() throws {

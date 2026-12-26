@@ -71,15 +71,17 @@ import Testing
             try folder.allValues() == [place.path: RecordValues(rating: 3), "龍/b.png": RecordValues(tags: [hidden])])
     }
 
-    /// Another device has not heard of the tag, and gives a rating to the photo and to one that looks like it.
-    @Test func RECORDS_48_1_keepsTheRecordOfAPhotoWhoseFilesHaveRecordsOfTheirOwn() throws {
+    /// Another device has not heard of the tag, and gives a rating to the photo and to one that looks like it, after the tag was
+    /// given or before.
+    @Test(arguments: [false, true])
+    func RECORDS_48_1_keepsTheRecordOfAPhotoWhoseFilesHaveRecordsOfTheirOwn(isTagLast: Bool) throws {
         var library = try library(movingItTo: "龍/b.png")
         let (twin, moved): (PhotoPath, PhotoPath) = ("秘密/c.png", "龍/b.png")
         try photo(twin)
         let phone = try TestFolder()
         for photo in [twin, moved] { try phone.photo(photo.path, bytes: 1200, modified: at("07:00")) }
         let other = try phone.library(as: iPhone)
-        for photo in [twin, moved] { try other.set(photo, at: at("08:50")) { $0.rating = 4 } }
+        for photo in [twin, moved] { try other.set(photo, at: at(isTagLast ? "08:20" : "08:50")) { $0.rating = 4 } }
         for file in phone.allFiles.keys where file.hasSuffix("_photocase.json") || file.hasPrefix("_photocase/logs/") {
             try folder.write(phone.text(file)!, to: file)
         }
@@ -93,7 +95,7 @@ import Testing
         try folder.remove(twin.path)
         try library.bringUpToDate()
         #expect(try library.values(of: kept) == nil)
-        #expect(try library.values(of: moved) == RecordValues(tags: [hidden], rating: 4))
+        #expect(try library.values(of: moved) == RecordValues(tags: [hidden], rating: isTagLast ? 0 : 4))
     }
 
     @Test func RECORDS_48_1_keepsNoRecordOfAPhotoThatIsGone() throws {

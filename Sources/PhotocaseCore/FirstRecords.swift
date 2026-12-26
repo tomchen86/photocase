@@ -16,7 +16,8 @@ extension UpToDateRecords {
         let areHidden = TagSet(staying)
         for photo in placesWithoutRecord(after: changes) {
             let sidecars = folders.folders[photo.folder]?.sidecars(of: photo.filename) ?? []
-            guard let xmp = library.carried(by: photo.filename, sidecars: sidecars, in: photo.folder, files: &files)
+            guard let xmp = library.carried(by: photo.filename, sidecars: sidecars, in: photo.folder, files: &files),
+                !hasLeftItsRecord(photo, after: changes, in: library, files)
             else { continue }
             var values = xmp
             values.tags =
@@ -25,7 +26,19 @@ extension UpToDateRecords {
                     guard let tags = listed[path.key.last] else { return restricted[path.key.last] ?? path }
                     return tags.count == 1 || tags.allSatisfy(areHidden.covers) ? tags[0] : path
                 }.distinct
-            if let change = firstRecord(values, at: photo) { changes.add([change]) }
+            if let change = firstRecord(values, at: photo, after: changes) { changes.add([change]) }
+        }
+    }
+
+    /// Whether the folders list a photo at another place too, where it has its record, and it is no longer there: somebody
+    /// moved it meanwhile. The next update finds it only here, and a first record would keep its own from it then.
+    private func hasLeftItsRecord(
+        _ photo: PhotoPath, after changes: RecordChanges, in library: Library, _ files: KnownFiles
+    ) -> Bool {
+        guard let stamp = files[photo]?.stamp else { return false }
+        return which.places(ofPhotosFitting: stamp).contains { other in
+            other != photo && record(at: other, after: changes)?.isOnlyAName == false
+                && FileStamp(of: library.folder.appendingPathComponent(other.path)) != files[other]?.stamp
         }
     }
 }

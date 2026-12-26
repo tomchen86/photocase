@@ -66,6 +66,18 @@ IF the folder of a library is not there, or settings or a tag list that an open 
 - **WHEN** `a.png` is given the rating 5, and `_photocase` is moved away once the core has read the record and before it writes
 - **THEN** the core refuses and names what is missing, there is no `_photocase` in the folder, and the record is as it was
 
+#### Scenario: photos are organized by a plan
+
+- **WHEN** a library is open, a run has moved a photo of `京都`, `_photocase`, one of the two files, or the library's folder is then moved away, and the library is asked for a listing, for a dry run or a run of another plan for that photo, or for the undo of the run (`docs/specs/organize/spec.md`)
+- **THEN** each time the core refuses and names what is missing, no file or folder has changed, and there is none in the place of what is gone
+
+#### Scenario: moved away in the middle of a run, or of an undo
+
+- **WHEN** a run moves three photos, each to a folder of its own that is new, and gives each the rating 5, and `_photocase`, or the library's folder, is moved away just before the second of the three is moved, or just before the second is moved back when the run is undone
+- **THEN** the run, or the undo, fails and names what is missing, the third photo is still where it was, and there is no `_photocase` in the folder, or no folder at the old place
+- **AND** once it is back, and the library is brought up to date, each photo has its record where it is, and once the run is undone, or the undo is asked for again, every photo and every record is as before the run (ORGANIZE-11.1)
+- **AND** where the library's folder is moved away just before the only photo of a run is moved, or moved back, the run, or the undo, fails just the same, and reports no photo as left (ORGANIZE-9.1, ORGANIZE-13.1)
+
 #### Scenario: moved away while the library is watched
 
 - **WHEN** a library is watched that has a restricted tag, another program moves `_photocase` away, and later back
@@ -1309,6 +1321,17 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 - **WHEN** the `iPhone`'s log is not downloaded, reading it fails, and `旅行/IMG_0001.jpg` gets the rating 4
 - **THEN** the core reports that file as not downloaded, with the system's error, and no file has changed
 
+#### Scenario: photos are organized by a plan
+
+- **WHEN** a library is open, a run has moved a photo of `京都`, one of `_photocase/settings.json`, `_photocase/tag-list.json`, `旅行/_photocase.json`, and the `iPhone`'s log is then not downloaded, reading it fails, and the library is asked for a listing, for a dry run or a run of another plan for that photo, or for the undo of the run (`docs/specs/organize/spec.md`)
+- **THEN** each time the core reports that file as not downloaded, with the system's error, and no file or folder has changed
+
+#### Scenario: a run where the core knows what the files hold
+
+- **WHEN** the core knows what the library's own files hold (LIBRARY-36.1), a run has moved a photo from `京都` to `大阪`, and `京都/_photocase.json`, `大阪/_photocase.json`, and the log of this device are then not downloaded and cannot be fetched
+- **THEN** a listing of the photo, and a dry run of a plan that moves it back to `京都`, give what they gave before
+- **AND** the core refuses to run this plan, and to undo the run, where any one of the three cannot be fetched, reports that file as not downloaded, with the system's error, and no file or folder has changed
+
 #### Scenario: a change where the core knows what the tag file holds
 
 - **WHEN** the core knows what `旅行/_photocase.json` holds (LIBRARY-36.1), the file is not downloaded, reading it fails, and `旅行/IMG_0001.jpg` gets the rating 4, the change that gave this photo a tag is undone, or that tag is renamed and the tag list is saved
@@ -1337,7 +1360,7 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 
 ### Requirement: LIBRARY-36.1 A device knows what a file holds that has not changed since
 
-WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in the folder `library-files` there, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and the photo list that its last refresh gave that found an item (PHOTOLIST-32.2, PHOTOLIST-37.2), SHALL go on without what it cannot keep there, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
+WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in the folder `library-files` there, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and the photo list that its last refresh gave that found an item (PHOTOLIST-32.2, PHOTOLIST-37.3), SHALL go on without what it cannot keep there, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
 
 #### Scenario: a phone without a network
 
@@ -1407,6 +1430,7 @@ WHEN a library is brought up to date, the core SHALL delete what the install's f
 - **THEN** the first library's folder holds what it held, and once it is at its place, none of its files is known any more: where the drive cannot fetch its settings, the core reports them as not downloaded (LIBRARY-31.2)
 - **AND** the app can still open the second where the drive can fetch none of its files
 - **AND** once it is asked to forget both, the install's folder holds no file but those that it held at first
+- **AND** it is the same where it is asked to forget a library while it still brings that library up to date for the first time, also once that has ended
 
 ### Requirement: LIBRARY-32.1 Every name of a restricted tag is restricted
 

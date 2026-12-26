@@ -52,7 +52,7 @@ extension Library {
     }
 
     /// The list that the last refresh on this device gave, or nil where that is the one that the cache holds, or where the
-    /// cache is gone, and with it all that was known (PHOTOLIST-37.2).
+    /// cache is gone, and with it all that was known (PHOTOLIST-37.3).
     private func listOfLastRefresh(besides inCache: Data?) -> (list: Data, isLater: Bool)? {
         guard isThere(folder.appendingPathComponent(PhotoListCache.folder)) == true,
             let own = remembered?.listOfLastRefresh(besides: inCache), own.list != inCache
