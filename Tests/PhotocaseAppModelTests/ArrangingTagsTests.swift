@@ -85,24 +85,28 @@ import Testing
     /// A button that nobody tells stays as it was, and does nothing or cannot be pressed.
     @Test func tellsTheButtonsWhenTagsCanBeChanged() async throws {
         try await withTags { model, _ in
-            let button = Drawn { model.state(of: .addTag).isEnabled }
-            let menu = Drawn { model.tagMenu(on: .category("地點")).contains { $0.action == .rename } }
-            #expect(button.last && menu.last)
+            @MainActor func canAdd() -> Bool { model.state(of: .addTag).isEnabled }
+            @MainActor func canRename() -> Bool {
+                model.tagMenu(on: .category("地點")).contains { $0.action == .rename }
+            }
+            #expect(canAdd() && canRename())
 
-            model.perform(.rename, on: "地點|京都")
-            await Task.yield()
-            #expect(!button.last)
-            model.closeTagForm()
-            await Task.yield()
-            #expect(button.last)
-
-            model.perform(.pin, on: "地點")
-            await Task.yield()
-            #expect(!button.last && !menu.last)
+            #expect(isTold(canAdd) { model.perform(.rename, on: "地點|京都") } && !canAdd())
+            #expect(isTold(canAdd) { model.closeTagForm() } && canAdd())
+            #expect(isTold(canRename) { model.perform(.pin, on: "地點") } && !canAdd() && !canRename())
             await model.finishWork()
-            await Task.yield()
-            #expect(button.last && menu.last)
+            #expect(isTold(canAdd) { model.perform(.unpin, on: "地點") } && !canAdd())
+            await model.finishWork()
+            #expect(canAdd() && canRename())
         }
+    }
+
+    /// Whether a view that asked this before is told by what is done that it has to ask again.
+    private func isTold(_ ask: @MainActor () -> Bool, by change: () -> Void) -> Bool {
+        nonisolated(unsafe) var isTold = false
+        _ = withObservationTracking(ask) { isTold = true }
+        change()
+        return isTold
     }
 
     @Test func movesOnlyWhereThePersonHasChosen() async throws {
@@ -251,24 +255,6 @@ import Testing
             model.saveTagForm()
             await model.finishWork()
             #expect(!model.isFiltered && count() == 3)
-        }
-    }
-}
-
-/// What a view that asked the model has drawn last.
-@MainActor private final class Drawn {
-    private(set) var last = false
-    private let ask: @MainActor () -> Bool
-
-    init(_ ask: @escaping @MainActor () -> Bool) {
-        self.ask = ask
-        look()
-    }
-
-    private func look() {
-        last = withObservationTracking(ask) { [weak self] in
-            // It is called before the value changes.
-            Task { @MainActor in self?.look() }
         }
     }
 }
