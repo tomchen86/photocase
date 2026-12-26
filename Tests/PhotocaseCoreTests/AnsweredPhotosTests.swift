@@ -139,6 +139,45 @@ import Testing
         #expect(try library.record(of: "旅行/c.png")?.values == RecordValues(title: "清水寺"))
     }
 
+    /// The Mac has not heard of the answer, changes the photo later, and undoes that. So the answer counts again (RECORDS-52.1),
+    /// but not for a new copy whose record comes before it.
+    @Test func giveAnAnswerThatAnUndoBringsBackToNoRecordOfACopy() throws {
+        let (restricted, answered, copy): (PhotoPath, PhotoPath, PhotoPath) = ("旅行/a.png", "旅行/b.png", "京都/c.png")
+        var mac = try DeviceFolder(root.appendingPathComponent("mac"), DeviceFolder.mac, photos: [restricted, copy])
+        func file(_ photo: PhotoPath, of device: DeviceFolder) -> URL {
+            device.folder.appendingPathComponent(photo.path)
+        }
+        func putCopy(_ photo: PhotoPath, in device: DeviceFolder) throws {
+            try FileManager.default.copyItem(at: file(restricted, of: device), to: file(photo, of: device))
+        }
+        try FileManager.default.removeItem(at: file(copy, of: mac))
+        try mac.save(at: 0) { [secret] in try $0.add(secret) }
+        try mac.restrict([secret], at: 1)
+        try putCopy(answered, in: mac)
+        try mac.library.change([restricted], at: at(2)) { [secret] in $1.tags = [secret] }
+        try mac.library.change([answered], at: at(3)) { $1.title = "清水寺" }
+        var phone = try mac.copy(to: root.appendingPathComponent("phone"), as: DeviceFolder.phone)
+        try phone.library.change([answered], at: at(5)) { $1.isNotRestricted = true }
+        let line = try mac.library.change([answered], at: at(10)) { $1.rating = 4 }
+        try mac.library.undo(try #require(line).id, at: at(11))
+        for device in [mac, phone] { try FileManager.default.removeItem(at: file(answered, of: device)) }
+        try putCopy(copy, in: mac)
+        try mac.library.bringUpToDate()
+
+        for file in [DeviceFolder.mac.log, "京都/" + TagFile.name] {
+            try phone.replace(file, with: mac.contents(file))
+        }
+        try phone.library.bringUpToDate()
+        let old = try #require(try phone.library.record(of: answered))
+        #expect(old.values == RecordValues(title: "清水寺", isNotRestricted: true) && old.changed == at(11))
+        #expect(try phone.library.record(of: copy)?.values == RecordValues(title: "清水寺"))
+
+        try putCopy(copy, in: phone)
+        let items = try phone.library.bringUpToDateWithList().list.items
+        #expect(Set(items.map(\.photo)) == [restricted, copy])
+        #expect(items.filter(PhotoFilter(hiddenTags: [secret]).matches).isEmpty)
+    }
+
     /// The record that another device made of a photo in another folder is there before the photo. Under the filename of the
     /// answered photo it says so, too, unless a private one had that filename last.
     @Test(arguments: ["旅行/a.png", "旅行/b.png"]) func giveTheirAnswerToARecordUnderTheirFilename(restricted: String)

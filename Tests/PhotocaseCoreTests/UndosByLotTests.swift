@@ -427,11 +427,15 @@ struct Story {
             let first = number == 0 ? carried : RecordValues()
 
             /// Whether each who changed the photo later had heard of all that was logged about it before. Without a line, whether
-            /// each who changed it had heard of one that states what the photo carries: whoever wrote that had read it.
-            func isClear(_ line: LoggedChange?) -> Bool {
+            /// each who changed it, or gave it the tag, had heard of one that states what the photo carries: whoever wrote that
+            /// had read it. A tag that somebody gives without knowing that the photo has it goes once that is undone.
+            func isClear(_ line: LoggedChange?, _ tag: TagPath?) -> Bool {
                 guard let line else {
                     let read = entries.filter { $0.entry.before.title == first.title }.map(\.line.id)
-                    return left.allSatisfy { knew[$0.line.id]?.isDisjoint(with: read) == false }
+                    let givers = entries.filter {
+                        [$0.entry.before, $0.entry.after].count { tag.map($0.tags.contains) == true } == 1
+                    }
+                    return (left + givers).allSatisfy { knew[$0.line.id]?.isDisjoint(with: read) == false }
                 }
                 let time = entries.last { $0.line.id == line.id }?.entry.changed ?? line.time
                 return left.allSatisfy { later in
@@ -440,8 +444,8 @@ struct Story {
                             of: entries.filter { $0.entry.changed < later.entry.changed }.map(\.line.id)) == true
                 }
             }
-            func lose(_ what: String, _ line: LoggedChange?) {
-                end.losses[what] = end.losses[what] == true || isClear(line)
+            func lose(_ what: String, _ line: LoggedChange?, _ tag: TagPath? = nil) {
+                end.losses[what] = end.losses[what] == true || isClear(line, tag)
             }
             func compare<Value: Equatable>(_ name: String, _ value: (RecordValues) -> Value) {
                 let given = left.last { value($0.entry.before) != value($0.entry.after) }
@@ -465,8 +469,9 @@ struct Story {
                 let isIt = (tagged?.entry.after ?? first).tags.contains(tag)
                 guard record.tags.contains(tag) != isIt else { continue }
                 if isIt {
-                    lose(tagged == nil ? "a tag that the photo carries is not read" : "a tag is lost", tagged?.line)
-                    if tag == Self.secret { lose("a private photo shows", tagged?.line) }
+                    lose(
+                        tagged == nil ? "a tag that the photo carries is not read" : "a tag is lost", tagged?.line, tag)
+                    if tag == Self.secret { lose("a private photo shows", tagged?.line, tag) }
                 } else {
                     let giver = entries.last {
                         $0.line.undoes == nil && $0.entry.after.tags.contains(tag)
