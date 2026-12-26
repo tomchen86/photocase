@@ -237,7 +237,7 @@ extension AppModel {
         if place > 0 { new.previous = viewedPhotos[place - 1] }
         if place + 1 < viewedPhotos.count { new.next = viewedPhotos[place + 1] }
         if viewing.hasDetails, !isFullScreen, let item = shown?.item(viewing.photo) {
-            new.details = details(of: item)
+            (new.details, new.restrictedLook) = (details(of: item), restrictedLook(of: item))
         }
         new.isAlone = isFullScreen || viewing.hidesButtons
         new.isFullScreen = isFullScreen

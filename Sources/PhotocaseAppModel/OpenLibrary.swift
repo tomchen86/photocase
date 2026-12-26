@@ -763,11 +763,23 @@ import PhotocaseCore
             takenOff[item.photo, default: []] += change.change.takenOff
             if let library { note(item, savedIn: library) }
             if change.change.isOfTagList { refreshAfterTagList() }
+            if !isLeft, changesOthers(change) { refresh() }
         case .failure(let error):
             note(error, of: change)
         }
         tell(self, .progressed)
         return changes[change.id]?.stage != .unsaved
+    }
+
+    /// Whether a saved change of a photo can change what others look like or have, which only a refresh tells: a record that
+    /// waits can have found its file once a person said that this one is not restricted, and what looked like a photo with a
+    /// restricted tag may look like none.
+    private func changesOthers(_ change: UnsavedChange) -> Bool {
+        if change.change == .notRestricted { return true }
+        let takenOff = TagSet(change.change.takenOff.filter(TagSet(restrictedTags).covers))
+        return known?.all.items.contains { item in
+            item.lookAlikes.contains { $0.photo == change.photo && $0.tags.contains(where: takenOff.contains) }
+        } ?? false
     }
 
     /// The tag list was saved, or maybe a part of that (BROWSE-25.2).

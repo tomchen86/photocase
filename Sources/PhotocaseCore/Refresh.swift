@@ -70,13 +70,15 @@ extension Library {
         if isNew {
             // A record whose tag file cannot be read by now still waits.
             let unread = upToDate.report.notMoved.filter { folders.folders[$0.record.folder] == nil }
-            upToDate.report.notMoved = workOutRecords(in: folders, logsNow, files: &files) + unread
+            (upToDate.report.notMoved, upToDate.records) = workOutRecords(in: folders, logsNow, files: &files)
+            upToDate.report.notMoved += unread
         }
         // A record that stays in a folder that listed nothing does not say where its photo is.
         let tags = folders.folders.filter { !folders.isUnlisted($0.key) }.mapValues(\.tags)
         upToDate.report.takeTags(from: tags)
         var now = RecordsNow(
-            tags: tags, reported: upToDate.report.notMoved, restricted: rules.restrictedTags, moves: logsNow.moves)
+            tags: tags, reported: upToDate.report.notMoved, restricted: rules.restrictedTags, moves: logsNow.moves,
+            looks: upToDate.records.looks)
         if isNew { now.takeRestrictedOnesOfOthers(atPlaces, before, in: files) }
         let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last, and: own)
         // Where a drive lists no photo yet, the cache may be all that there is of them (PHOTOLIST-36.1).
@@ -100,41 +102,43 @@ extension Library {
     mutating func bringUpToDate(
         logs: DeviceLogs, folders: PhotoFolders, files: inout KnownFiles, after last: StoredPhotoList?,
         and own: StoredPhotoList?, records: inout StoredPhotoList?
-    ) throws -> (report: UpToDateReport, settings: Settings, logs: DeviceLogs) {
+    ) throws -> (report: UpToDateReport, settings: Settings, logs: DeviceLogs, records: UpToDateRecords) {
         do {
             return try bringUpToDate(logs: logs, folders: folders, files: &files)
         } catch LibraryError.concurrentChange(let file) {
-            let reported = workOutRecords(in: folders, logs, files: &files)
-            records = listWithoutReading(files, reported: reported, logs, in: folders, after: last, and: own)
+            let found = workOutRecords(in: folders, logs, files: &files)
+            records = listWithoutReading(files, found, logs, in: folders, after: last, and: own)
             throw LibraryError.concurrentChange(file: file)
         }
     }
 
     /// Has `folders` give each photo the record that it has once the library is up to date, and writes nothing. This library
-    /// has the rules and the tag list by then. Returns the records that wait for a person.
-    func workOutRecords(in folders: PhotoFolders, _ logs: DeviceLogs, files: inout KnownFiles) -> [RecordWithoutFile] {
+    /// has the rules and the tag list by then. Returns the records that wait for a person, and all of them.
+    func workOutRecords(in folders: PhotoFolders, _ logs: DeviceLogs, files: inout KnownFiles)
+        -> (reported: [RecordWithoutFile], records: UpToDateRecords)
+    {
         var records = UpToDateRecords(folders, logs.lines)
         let reported = records.withoutFile
         var changes = records.changesOfAll()
         records.readFirstRecords(in: self, ended: [], tagList: tagList, files: &files, into: &changes)
         folders.withhold(changes)
-        return reported
+        return (reported, records)
     }
 
     /// A list with the records as `folders` have them, once these are up to date.
     func listWithoutReading(
-        _ files: KnownFiles, reported: [RecordWithoutFile], _ logs: DeviceLogs, in folders: PhotoFolders,
-        after last: StoredPhotoList?, and own: StoredPhotoList?
+        _ files: KnownFiles, _ found: (reported: [RecordWithoutFile], records: UpToDateRecords), _ logs: DeviceLogs,
+        in folders: PhotoFolders, after last: StoredPhotoList?, and own: StoredPhotoList?
     ) -> StoredPhotoList {
         let items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
         let mains = items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) }
         let now = RecordsNow(
-            tags: folders.folders.mapValues(\.tags), reported: reported, restricted: rules.restrictedTags,
-            moves: logs.moves)
+            tags: folders.folders.mapValues(\.tags), reported: found.reported, restricted: rules.restrictedTags,
+            moves: logs.moves, looks: found.records.looks)
         return list(of: mains, files: files, records: now, in: folders, after: last, and: own)
     }
 
-    private func list(
+    func list(
         of items: [MainFile], files: KnownFiles, records: RecordsNow, in folders: PhotoFolders,
         after last: StoredPhotoList?, and own: StoredPhotoList?
     ) -> StoredPhotoList {
@@ -374,7 +378,7 @@ extension StoredPhotoList {
                     }
                 return Item(item, records: records, isUnknown: isUnknown)
             }
-            let others = Set(items.flatMap { $0.others ?? [] })
+            let mains = Set(items.map(\.main))
             return Folder(
                 path: path,
                 files: files.inOrder(of: \.key).map { name, file in
@@ -386,7 +390,7 @@ extension StoredPhotoList {
                         name: name, size: file.stamp.size, modified: file.stamp.modified,
                         known: file.known == FileKnowledge() ? nil : file.known,
                         photo: isOwn && photo?.number == 1 ? nil : photo?.text,
-                        tags: others.contains(name) && stored?.isOnlyAName == false
+                        tags: !mains.contains(name) && stored?.isOnlyAName == false
                             ? stored?.record.values.tags.map(\.text) : nil)
                 },
                 items: items)
@@ -394,6 +398,7 @@ extension StoredPhotoList {
         unlisted = last?.kept(where: isUnlisted, without: files.origins.subtracting(known.keptWithFiles))
         away = known.away.isEmpty ? nil : known.away
         restricted = records.restricted.isEmpty ? nil : records.restricted.map(\.text).inOrder
+        looks = records.looks.isEmpty ? nil : records.looks
     }
 
     /// What this list has of the folders that list nothing now, but for the files that are elsewhere (PHOTOLIST-36.1).

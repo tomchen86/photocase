@@ -67,6 +67,11 @@ extension JSONValue {
         return value
     }
 
+    func boolean() throws -> Bool {
+        guard case .bool(let value) = self else { throw UnexpectedContent() }
+        return value
+    }
+
     func date() throws -> Date {
         let text = try stringValue()
         if let time = Int(timestamp: text) { return Date(timeIntervalSince1970: TimeInterval(time) / 1000) }
@@ -124,7 +129,8 @@ extension RecordValues {
             title: json["title"]?.stringValue() ?? "",
             description: json["description"]?.stringValue() ?? "",
             rating: json["rating"]?.integer() ?? 0,
-            source: json["source"]?.stringValue() ?? ""
+            source: json["source"]?.stringValue() ?? "",
+            isNotRestricted: json[Self.notRestricted]?.boolean() ?? false
         )
         try validate()
         tags = tags.distinct
@@ -137,11 +143,16 @@ extension RecordValues {
         }
     }
 
+    /// The field that says that a photo is not restricted. It is there only where a person has said so.
+    fileprivate static let notRestricted = "notRestricted"
+
     var json: JSONObject {
-        JSONObject([
+        var json = JSONObject([
             ("tags", .tags(tags)), ("title", .string(title)), ("description", .string(description)),
             ("rating", .number(String(rating))), ("source", .string(source)),
         ])
+        if isNotRestricted { json[Self.notRestricted] = .bool(true) }
+        return json
     }
 }
 
@@ -225,7 +236,7 @@ struct StoredRecord: Equatable, Sendable {
     private var unrecognized: JSONObject {
         original.removingKeys([
             "filename", "size", "modified", "photo", "copies", "originalFilename", "tags", "title", "description",
-            "rating", "source", "changed",
+            "rating", "source", RecordValues.notRestricted, "changed",
         ])
     }
 
@@ -245,6 +256,11 @@ struct StoredRecord: Equatable, Sendable {
         return FileStamp(size: size, modified: modified)
     }
 
+    /// That, and those in the identifier that it states.
+    var stamps: [FileStamp] {
+        [stamp, stated.photo.flatMap(PhotoIdentifier.init)?.stamp].compactMap(\.self)
+    }
+
     var json: JSONValue {
         // Keep omitted fields, offset timestamps and field order of untouched, hand-written records.
         if !edited { return .object(original) }
@@ -256,6 +272,7 @@ struct StoredRecord: Equatable, Sendable {
         object["copies"] = stated.copies.map { .number(String($0)) }
         object["originalFilename"] = originalFilename.map(JSONValue.string)
         for (key, value) in record.values.json.entries { object[key] = value }
+        if !record.values.isNotRestricted { object[RecordValues.notRestricted] = nil }
         object["changed"] = record.changed.map { .string($0.timestamp) }
         return .object(object)
     }

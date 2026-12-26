@@ -14,6 +14,10 @@ struct WhichFile {
     private var free: [Look: (files: Int, photos: Int)] = [:]
     /// The photos that a file in a folder whose tag file cannot be read fits (RECORDS-46.1).
     private var canBeUnknown: Set<Int> = []
+    /// The photos of which a person has said that they are not restricted, "by the newest that the library holds for" each.
+    private var answered: Set<Int> = []
+    /// Those of which nobody has said it from now on: their files could be other photos, or copies of them (RECORDS-49.1).
+    private(set) var answersLost: Set<Int> = []
 
     /// What many files can have in common.
     private enum Look: Hashable {
@@ -58,6 +62,7 @@ struct WhichFile {
         }
         self.alike = alike
         let hasUnknown = stated.files.contains(where: \.isUnknown)
+        var (places, stating): ([Int: [PhotoPath]], [Look: [Int]])
 
         repeat {
             file = Array(repeating: nil, count: stated.photos.count)
@@ -65,19 +70,27 @@ struct WhichFile {
             free = alike.mapValues { ($0.files.count, $0.photos) }
             // Once for each photo, and not in each step: thousands of raw files can have one size.
             if hasUnknown { canBeUnknown = Set(photos.indices.filter { isFit($0, onlyByUnknown: true) }) }
+            (places, stating, answersLost) = (self.stated.placesOfAnswers, [:], [])
+            answered = Set(places.keys.filter(self.stated.isNotRestricted))
             // "Steps 1 to 5 are taken once with times that are equal, and then once with times that are the same."
             for seconds in [0, FileStamp.sameTime] {
                 take(find { step1($0, seconds) })
                 take(find { step2($0, seconds) })
-                var stating: [Look: [Int]] = [:]
                 take(find { step3($0, &stating) })
                 take(find { step4($0, seconds) })
                 var groups = Groups()
-                take(find { step5($0, seconds, &groups) })
+                take(byStep5: find { step5($0, seconds, &groups) }, &stating)
             }
         } while step6()
         take(find(step7))
         take(find(step8))
+        // "SHALL state it only if a tag file or a log states it at the place of this file, or under its filename and no such
+        // other one had this filename last."
+        for (photo, places) in places {
+            guard let file = file[photo], case let place = files[file].place, !places.contains(place) else { continue }
+            let isNamed = places.contains { $0.filename == place.filename }
+            if doubt(about: file, as: photo, isNamed: isNamed, &stating) != nil { answersLost.insert(photo) }
+        }
     }
 
     // MARK: - The steps
@@ -115,7 +128,7 @@ struct WhichFile {
             guard let copies = stored.stated.copies, let modified = stored.modified, let file = freeFile(of: record),
                 files[file].stamp.isChanged(since: stored.record.size, modified),
                 count(fitting: photos[photo].stamps, isNamedAsPhoto: photos[photo].isNamedAsPhoto) <= copies,
-                !fitsAnother(file, than: photo, &stating)
+                !photos(fittedBy: file, &stating).contains(where: { $0 != photo })
             else { continue }
             return file
         }
@@ -165,9 +178,10 @@ struct WhichFile {
     }
 
     /// 6. "An identifier that still has no file can be another name of another photo […]. It is one by a move […]. Else it
-    /// names the photo whose file fits it too, where no other file of the library does. A record or a log that states the
-    /// identifier with `copies` rules out this second case […]. After this all steps begin again, as long as they find such
-    /// a name." Returns whether it found one.
+    /// names the photo whose file fits it too, where no other file of the library does, unless a person has said of only one
+    /// of the two that it is not restricted (RECORDS-49.1). A record or a log that states the identifier with `copies` rules
+    /// out this second case […]. After this all steps begin again, as long as they find such a name." Returns whether it
+    /// found one.
     private mutating func step6() -> Bool {
         var names: [(name: Int, photo: Int?, record: Int?)] = []
         // A record that states no identifier is about a photo of its own here. A line that states none can come from a
@@ -182,8 +196,10 @@ struct WhichFile {
                 let found = files(fitting: photos[name].stamps, isNamedAsPhoto: photos[name].isNamedAsPhoto)
                 guard found.count == 1, found[0].count == 1, let file = found[0].first else { continue }
                 if let photo = photo[file] {
-                    names.append((name, photo, nil))
-                } else if let record = recordAt[file], stated.records[record].photo == nil {
+                    if answered.contains(name) == answered.contains(photo) { names.append((name, photo, nil)) }
+                } else if let record = recordAt[file], stated.records[record].photo == nil,
+                    answered.contains(name) == stated.records[record].stored.record.values.isNotRestricted
+                {
                     names.append((name, nil, record))
                 }
             }
@@ -232,9 +248,11 @@ struct WhichFile {
 
     /// "A file that a step finds for two photos is that of the one that a later line of the logs is about, or else of the
     /// one whose identifier comes first in the order of its code points, but neither's where nothing states a time for
-    /// either."
+    /// either. A photo of which a person has said that it is not restricted […] gives way there to one of which nobody has."
     private mutating func take(_ found: [Int: [Int]]) {
-        for (file, found) in found {
+        for (file, all) in found where photo[file] == nil {
+            let others = all.filter { !answered.contains($0) }
+            let found = others.isEmpty ? all : others
             var photo = found[0]
             if found.count > 1 {
                 let turns = found.map { photos[$0].mentions.last.map { stated.mentions[$0].turn } ?? -1 }
@@ -245,6 +263,25 @@ struct WhichFile {
             }
             give(file, to: photo)
         }
+    }
+
+    /// "In step 5, where a file also fits such another one […], only its filename can say that it is the first one's: where it
+    /// is the one that the first one had last, and not the one that the other one had last, the first one gets the file, also
+    /// where the step finds it for both. Otherwise, while the other one has no file, the file can be that one, and the first
+    /// one does not get it. Where the other one has its file, the file can be a new copy of that one: the first one gets it,
+    /// but from then on nobody has said of the first one that it is not restricted."
+    private mutating func take(byStep5 found: [Int: [Int]], _ stating: inout [Look: [Int]]) {
+        guard !answered.isEmpty else { return take(found) }
+        func doubt(_ file: Int, _ photo: Int) -> Doubt? {
+            let isNamed = files[file].place.filename == lastFilename(of: photo)
+            return self.doubt(about: file, as: photo, isNamed: isNamed, &stating)
+        }
+        take(found.filter { answered.contains($1) && doubt($0, $1) == nil })
+        take(found.filter { !answered.contains($1) })
+        // Which of the others have no file is known only now.
+        let copies = found.filter { answered.contains($1) && doubt($0, $1) == .copyOfAnother }
+        take(copies)
+        answersLost.formUnion(copies.flatMap { file, photos in photos.filter { self.file[$0] == file } })
     }
 
     private mutating func give(_ file: Int, to photo: Int) {
@@ -286,21 +323,54 @@ struct WhichFile {
             || photo.mentions.contains { stated.places($0).contains(place) }
     }
 
-    /// Whether a file fits another photo than this one. `stating` has the photos by what is stated for them, once this was
-    /// asked for the first time.
-    private func fitsAnother(_ file: Int, than photo: Int, _ stating: inout [Look: [Int]]) -> Bool {
+    /// The photos that a file fits by times that are the same. `stating` has the photos by what is stated for them, once
+    /// this was asked for the first time.
+    private func photos(fittedBy file: Int, _ stating: inout [Look: [Int]]) -> some Sequence<Int> {
         if stating.isEmpty {
             for (index, other) in photos.enumerated() {
                 let looks = other.stamps.isEmpty ? other.sizes.map(Look.size) : other.stamps.map(Look.stamp)
                 for look in looks { stating[look, default: []].append(index) }
             }
         }
-        let stamp = files[file].stamp
+        let (stating, stamp) = (stating, files[file].stamp)
         let near = (stamp.modified - FileStamp.sameTime...stamp.modified + FileStamp.sameTime)
             .map { Look.stamp(FileStamp(size: stamp.size, modified: $0)) }
-        return (near + [.size(stamp.size)]).contains { look in
-            (stating[look] ?? []).contains { $0 != photo && fits(file, $0, FileStamp.sameTime) }
+        return (near + [.size(stamp.size)]).lazy.flatMap { stating[$0] ?? [] }
+            .filter { fits(file, $0, FileStamp.sameTime) }
+    }
+
+    /// What a file could be, by its size and its time, instead of the photo that has it or would get it, where a person has
+    /// said of this photo that it is not restricted, and nobody has said it of that other one (RECORDS-49.1).
+    private enum Doubt { case another, copyOfAnother }
+
+    /// - Parameter isNamed: Whether the filename says that the file is this photo's. It does not say so where another one had
+    ///   it last.
+    private func doubt(about file: Int, as photo: Int, isNamed: Bool, _ stating: inout [Look: [Int]]) -> Doubt? {
+        let (name, stamp) = (files[file].place.filename, files[file].stamp)
+        var doubt: Doubt?
+        for other in photos(fittedBy: file, &stating)
+        where other != photo && !answered.contains(other) && !(isNamed && !hadLast(name, other)) {
+            if self.file[other] == nil { return .another }
+            doubt = .copyOfAnother
         }
+        if doubt != nil { return doubt }
+        // The file of such a photo can have another look than the library states for it, or a record of another program that
+        // states none.
+        let isAlike = files(fitting: [stamp], isNamedAsPhoto: false).joined().contains { other in
+            guard other != file, !(isNamed && files[other].place.filename != name) else { return false }
+            if let other = self.photo[other] { return other != photo && !answered.contains(other) }
+            return recordAt[other].map { !stated.records[$0].stored.record.values.isNotRestricted } ?? false
+        }
+        return isAlike ? .copyOfAnother : nil
+    }
+
+    /// Whether a photo had this filename last, or can have had it: a move, a record, and a later line can say different
+    /// things.
+    private func hadLast(_ filename: String, _ photo: Int) -> Bool {
+        let (photo, file) = (photos[photo], file[photo])
+        let logged = [photo.mentions.last, photo.moves.last].compactMap { $0.flatMap { stated.places($0).first } }
+        return (logged + photo.records.map { stated.records[$0].place } + (file.map { [files[$0].place] } ?? []))
+            .contains { $0.filename == filename }
     }
 
     /// "A file fits a record that states no time by its size alone."
@@ -309,10 +379,12 @@ struct WhichFile {
     }
 
     /// Whether a file fits the record at its own place. Where nothing states a time for the other photo, as `isUntimed`
-    /// says, one that states no size counts as such a record: the size alone says less than the place does.
+    /// says, one that states no size counts as such a record, and so does one that the file fits by times that are the same
+    /// (RECORDS-50.1): the size alone says less than the place does.
     func fitsItsRecord(_ file: Int, _ seconds: Int = FileStamp.sameTime, isUntimed: Bool = false) -> Bool {
         recordAt[file].map {
-            fits(file, record: $0, seconds) || isUntimed && stated.records[$0].statement.size == nil
+            fits(file, record: $0, isUntimed ? FileStamp.sameTime : seconds)
+                || isUntimed && stated.records[$0].statement.size == nil
         } ?? false
     }
 
@@ -489,5 +561,15 @@ struct WhichFile {
         }
         stated.identify(photo, as: files[file])
         return photo
+    }
+}
+
+extension [Int: [Int]] {
+    /// Those of the photos that are found for each file of which this is so.
+    fileprivate func filter(_ isIncluded: (_ file: Int, _ photo: Int) -> Bool) -> Self {
+        reduce(into: [:]) { included, found in
+            let photos = found.value.filter { isIncluded(found.key, $0) }
+            if !photos.isEmpty { included[found.key] = photos }
+        }
     }
 }

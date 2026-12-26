@@ -155,10 +155,14 @@ public struct LookAlike: Equatable, Sendable {
     }
 }
 
-/// Tells an item's thumbnail, and says nothing about the item.
+/// Tells an item's thumbnail, and which items look like each other, and says nothing about the item.
 struct FileState: Equatable, Sendable {
     /// Nil in an item that is not the core's.
     var stamp: FileStamp?
+    /// Those of the item's other photos and videos.
+    var others: [FileStamp] = []
+    /// What the library states for the photo of the main file besides, and another file has.
+    var stated: [FileStamp] = []
 
     static func == (_: FileState, _: FileState) -> Bool { true }
 }

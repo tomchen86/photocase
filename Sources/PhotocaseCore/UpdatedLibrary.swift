@@ -131,15 +131,14 @@ struct UpdatedLibrary {
         }
     }
 
-    /// What is known of all records, as a refresh at this moment would say it.
-    func knownRecords() -> (now: RecordsNow, filesWithout: Set<PhotoPath>) {
+    /// The photo list that a refresh at this moment would give, and the records that it goes by.
+    func list(in library: Library) -> (records: RecordsNow, list: PhotoList) {
         let now = RecordsNow(
-            tags: folders.folders.mapValues(\.tags), reported: waiting, restricted: restricted, moves: logs.moves)
-        let known = KnownRecords(
-            after: lastRecords, and: ownList,
-            items: items.indices.map { MainFile(photo: items[$0].photo(main(of: $0)), files: items[$0].files) },
-            files: files, records: now, isUnlisted: folders.isUnlisted)
-        return (now, known.filesWithout)
+            tags: folders.folders.mapValues(\.tags), reported: waiting, restricted: restricted, moves: logs.moves,
+            looks: records.looks)
+        let mains = items.indices.map { MainFile(photo: items[$0].photo(main(of: $0)), files: items[$0].files) }
+        let list = library.list(of: mains, files: files, records: now, in: folders, after: lastRecords, and: ownList)
+        return (now, PhotoList(list))
     }
 }
 
