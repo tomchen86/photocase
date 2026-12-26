@@ -104,6 +104,9 @@ import Testing
         #expect(app.model.notice == nil)
 
         await app.perform(.hideRestricted)
+        #expect(app.photos == ["c.png"])
+        #expect(app.model.notice?.text == text)
+
         try app.bringBackAll(of: folder)
         #expect(folder.text(try folder.photoListFile()) == list)
         await app.refresh()

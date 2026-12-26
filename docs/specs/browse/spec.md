@@ -223,9 +223,9 @@ WHILE the settings, the tag list, the photo list, a tag file, or a log of a libr
 #### Scenario: another device has listed a new photo since
 
 - **WHEN** that library also has `c.png` with the tag `地點|京都`, which the app has shown, another device adds `d.png` and refreshes the library, so that the photo list in the cache is another one, no file of the library is downloaded any more, the drive can fetch none, and the app is started
-- **THEN** the app shows `c.png` alone, shows at no moment `秘密/b.png`, its number, or its folder, and says that some photos do not show since their tags cannot be read yet (BROWSE-29.2)
+- **THEN** the app shows `c.png` alone, shows no other photo at any moment, nor the number or the folder of one, and says that some photos do not show since their tags cannot be read yet (BROWSE-29.2)
 - **AND** once the switch is turned off, it shows the photos that it finds, also `a.png` and `秘密/b.png`, and says nothing
-- **AND** where the switch is on again, the drive can fetch the files, and the app refreshes the library, it shows `a.png`, `c.png`, and `d.png`, and says nothing
+- **AND** once the switch is on again, it shows `c.png` alone and says so again, and once the drive can fetch the files, and the app refreshes the library, it shows `a.png`, `c.png`, and `d.png`, and says nothing
 
 ### Requirement: BROWSE-5.1 The app follows a library that is moved
 

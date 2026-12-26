@@ -278,6 +278,10 @@ import Testing
         #expect(Set(entries.compactMap { $0["filename"] as? String }) == ["海邊.jpg", "夕陽.jpg"])
         let stated = entries.compactMap { ($0["after"] as? [String: Any])?["originalFilename"] as? String }
         #expect(stated.sorted() == ["IMG_0001.jpg", "IMG_0002.jpg"])
+        for entry in entries {
+            let after = entry["after"] as? [String: Any]
+            #expect((after?["noRecord"] as? Bool ?? false) == (entry["filename"] as? String == "夕陽.jpg"))
+        }
 
         for _ in 1...2 {
             try folder.bringUpToDate()
