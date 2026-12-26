@@ -33,9 +33,10 @@ struct DetailsList: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
             }
-            // The tags that are offered have the room above the keyboard.
+            // The tags that are offered have the room above the keyboard. The field is not quite at the edge, where the
+            // sheet of an iPhone has its handle.
             .onChange(of: model.viewer?.tagEntry.text) {
-                if focus == .tag { list.scrollTo(TagsOfPhoto.fieldID, anchor: .top) }
+                if focus == .tag { list.scrollTo(TagsOfPhoto.fieldID, anchor: UnitPoint(x: 0.5, y: 0.08)) }
             }
         }
         .onChange(of: focus) { follow(focus) }
