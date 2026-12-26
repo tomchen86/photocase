@@ -436,6 +436,27 @@ import Testing
         #expect(try recorded("a.png") == RecordValues(tags: ["海邊"], rating: 4))
     }
 
+    /// The other copy still has the tag, so this one looks like a private photo (PHOTOLIST-39.1).
+    @Test func BROWSE_29_2_hidesACopyThatThePersonTookTheTagOff() async throws {
+        try folder.image("a.png")
+        try folder.copy("a.png", to: "b.png")
+        try folder.image("c.png")
+        try folder.makeLibrary(
+            tags: [restricted], restricted: [restricted], photos: ["a.png": [restricted], "b.png": [restricted]])
+        try await open("b.png")
+        #expect(app.model.viewer?.restrictedLook == nil)
+
+        app.model.takeOff(restricted)
+        await app.model.finishWork()
+
+        #expect(try recorded("b.png")?.tags != [restricted])
+        #expect(app.model.viewer?.restrictedLook?.text.contains("「a.png」") == true)
+        await app.perform(.hideRestricted)
+        #expect(app.viewed == "c.png")
+        app.model.perform(.back)
+        #expect(app.photos == ["c.png"])
+    }
+
     // MARK: - Keys
 
     static let commands: [Command: (title: String, key: String)] = [

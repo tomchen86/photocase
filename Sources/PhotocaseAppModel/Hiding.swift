@@ -94,7 +94,7 @@ struct PhotosToShow: Sendable {
     private(set) var whileHiding: ShownPhotos?
     /// Whether that one lacks a photo of which the last list says that its record is not known.
     let hidesNotKnown: Bool
-    /// The photos that have a restricted tag only by a change that is not saved yet (EDITING-7.1).
+    /// The photos that have a restricted tag only by a change that is not saved yet (EDITING-7.2).
     private(set) var madePrivate: Set<PhotoPath>
     private let known: KnownPhotos
     private let tagList: TagList
