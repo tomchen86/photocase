@@ -38,6 +38,7 @@ Other ways:
 ## Consequences
 
 - A phone that is updated a year after the Mac loses nothing that the Mac's version has added. It shows nothing of it either.
+- Two things that the logs and the records do not say yet can be added in this way: what a person changed in the tag list, as a field of a log line whose `records` is empty, and the other identifiers of a photo that turned out to be one (ADR-0012), as a field of the record. This version leaves both as they are, and a later one takes a line or a record without them for one that says nothing of it.
 - Which value of an unknown field is in a record can be an old one. The logs have the right one.
 - A field that somebody takes out of a record by hand comes back where a log or another record states it.
 - After an undo a photo can get a title or a rating that nobody saw on that device before. It is the one that it would have had.
