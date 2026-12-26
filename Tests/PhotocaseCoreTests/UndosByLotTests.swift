@@ -402,63 +402,67 @@ struct Story {
         for device in devices.indices.dropFirst() where devices[device].files != devices[0].files {
             end.problems.append("\(device) has other files than 0")
         }
-        var groups: [String: [(line: LoggedChange, steps: Int)]] = [:]
-        for line in lines {
-            var (root, steps) = (line, 0)
-            while let next = root.undoes.flatMap({ id in lines.first { $0.id == id } }) {
-                (root, steps) = (next, steps + 1)
-            }
-            groups[root.id, default: []].append((line, steps))
-        }
-        // The lines are in the order of their times. Whether a change is undone, the last of those that go back to it says.
-        let undone = groups.compactMapValues { $0.last!.steps.isMultiple(of: 2) ? nil : $0.last!.line }
+        /// Of each line the change to which it goes back, and in how many steps.
+        let roots = Dictionary(
+            uniqueKeysWithValues: lines.map { line in
+                var (root, steps) = (line, 0)
+                while let next = root.undoes.flatMap({ id in lines.first { $0.id == id } }) {
+                    (root, steps) = (next, steps + 1)
+                }
+                return (line.id, (change: root.id, steps: steps))
+            })
         for number in Self.photos.indices {
+            // In the order of the times that they gave the record.
             let entries = lines.flatMap { line in
                 line.records.filter { self.number(of: $0) == number }.map { (line: line, entry: $0) }
             }.sorted { $0.entry.changed < $1.entry.changed }
+            /// The line that undoes a change: the last of those that go back to it says whether it is undone.
+            var undone: [String: LoggedChange] = [:]
+            for (line, _) in entries {
+                let root = roots[line.id]!
+                undone[root.change] = root.steps.isMultiple(of: 2) ? nil : line
+            }
             let left = entries.filter { $0.line.undoes == nil && undone[$0.line.id] == nil }
             let record = try library.record(of: devices[0].photos[number].place)?.values ?? RecordValues()
             let first = number == 0 ? carried : RecordValues()
 
-            /// Whether each who changed the photo later knew of a line, or, without one, of any that states what the photo
-            /// carries: whoever wrote that one had read it.
+            /// Whether each who changed the photo later had heard of all that was logged about it before. Without a line, whether
+            /// each who changed it had heard of one that states what the photo carries: whoever wrote that had read it.
             func isClear(_ line: LoggedChange?) -> Bool {
                 guard let line else {
                     let read = entries.filter { $0.entry.before.title == first.title }.map(\.line.id)
                     return left.allSatisfy { knew[$0.line.id]?.isDisjoint(with: read) == false }
                 }
                 let time = entries.last { $0.line.id == line.id }?.entry.changed ?? line.time
-                return left.allSatisfy { $0.entry.changed <= time || knew[$0.line.id]?.contains(line.id) == true }
+                return left.allSatisfy { later in
+                    later.entry.changed <= time
+                        || knew[later.line.id]?.isSuperset(
+                            of: entries.filter { $0.entry.changed < later.entry.changed }.map(\.line.id)) == true
+                }
             }
             func lose(_ what: String, _ line: LoggedChange?) {
                 end.losses[what] = end.losses[what] == true || isClear(line)
             }
-            func last(_ isIt: (RecordValues) -> some Equatable) -> (line: LoggedChange, entry: LoggedRecord)? {
-                left.last { isIt($0.entry.before) != isIt($0.entry.after) }
-            }
-
-            let titled = last(\.title)
-            let title = titled?.entry.after.title ?? first.title
-            if record.title != title {
+            func compare<Value: Equatable>(_ name: String, _ value: (RecordValues) -> Value) {
+                let given = left.last { value($0.entry.before) != value($0.entry.after) }
+                let (own, wanted) = (value(record), value(given?.entry.after ?? first))
+                guard own != wanted else { return }
                 let givers = entries.filter {
-                    $0.line.undoes == nil && $0.entry.after.title == record.title
-                        && $0.entry.before.title != record.title
+                    $0.line.undoes == nil && value($0.entry.after) == own && value($0.entry.before) != own
                 }
-                if record.title != "", !givers.isEmpty, givers.allSatisfy({ undone[$0.line.id] != nil }) {
-                    lose("an undone title is there again", undone[givers.last!.line.id])
-                } else if titled == nil {
-                    lose("a title that the photo carries is not read", nil)
+                if own != value(RecordValues()), let undo = givers.last.flatMap({ undone[$0.line.id] }) {
+                    lose("an undone \(name) is there again", undo)
                 } else {
-                    lose("a title is lost", titled?.line)
+                    lose(
+                        given == nil ? "a \(name) that the photo carries is not read" : "a \(name) is lost", given?.line
+                    )
                 }
             }
-            let rated = last(\.rating)
-            if record.rating != rated?.entry.after.rating ?? 0 {
-                lose("a rating is not the last one", rated?.line)
-            }
+            compare("title") { $0.title }
+            compare("rating") { $0.rating }
             for tag in Self.tags {
-                let tagged = last { $0.tags.contains(tag) }
-                let isIt = tagged.map { $0.entry.after.tags.contains(tag) } ?? first.tags.contains(tag)
+                let tagged = left.last { $0.entry.before.tags.contains(tag) != $0.entry.after.tags.contains(tag) }
+                let isIt = (tagged?.entry.after ?? first).tags.contains(tag)
                 guard record.tags.contains(tag) != isIt else { continue }
                 if isIt {
                     lose(tagged == nil ? "a tag that the photo carries is not read" : "a tag is lost", tagged?.line)

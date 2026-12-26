@@ -195,6 +195,8 @@ struct StoredRecord: Equatable, Sendable {
         set { (statesNone, edited) = (newValue, true) }
     }
     private var statesNone = false
+    /// The fields that the core does not recognize.
+    private(set) var unrecognized = JSONObject()
     private var original = JSONObject()
     private var edited = true
 
@@ -215,6 +217,7 @@ struct StoredRecord: Equatable, Sendable {
     init(_ change: LoggedRecord, over older: StoredRecord?) {
         self = older ?? StoredRecord(Record(filename: "", size: nil, values: RecordValues(), changed: nil))
         for key in unrecognized.keys { original[key] = nil }
+        unrecognized = JSONObject()
         add(change.state.unrecognized)
         statesNone = change.state.hasNone
         if change.modified != nil || change.size != nil && change.size != record.size {
@@ -237,6 +240,7 @@ struct StoredRecord: Equatable, Sendable {
         stated = try StatedIdentifier(json: json)
         originalFilename = try json["originalFilename"]?.stringValue()
         statesNone = try json[Self.noRecord]?.boolean() ?? false
+        unrecognized = json.removingKeys(Self.fields)
         original = json
         if case .array(let tags) = json["tags"], tags.count != record.values.tags.count {
             original["tags"] = .tags(record.values.tags)
@@ -248,16 +252,14 @@ struct StoredRecord: Equatable, Sendable {
     static func == (one: StoredRecord, other: StoredRecord) -> Bool {
         one.record == other.record && one.modified == other.modified && one.stated.photo == other.stated.photo
             && one.stated.copies == other.stated.copies && one.originalFilename == other.originalFilename
-            && one.saysNone == other.saysNone
-            && (one.original == other.original || one.unrecognized == other.unrecognized)
+            && one.saysNone == other.saysNone && one.unrecognized == other.unrecognized
     }
 
-    /// The fields that the core does not recognize.
-    var unrecognized: JSONObject { original.removingKeys(Self.fields) }
-
-    /// Adds those of these fields that it does not state.
+    /// Adds those of these fields that it does not state. The core recognizes none of them.
     mutating func add(_ fields: JSONObject) {
-        if original.addMissing(from: fields) { edited = true }
+        guard unrecognized.addMissing(from: fields) else { return }
+        original.addMissing(from: fields)
+        edited = true
     }
 
     /// Whether it states nothing but the photo's first name. Such a photo has no record in all that asks for one but this
