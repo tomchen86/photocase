@@ -87,6 +87,13 @@ enum TemplateSheet: Equatable {
     case long(Question)
     case save(TemplateForm)
     case share(URL)
+
+    var isShort: Bool {
+        switch self {
+        case .newLibrary, .apply, .long: false
+        case .save, .share: true
+        }
+    }
 }
 
 extension AppModel {
@@ -117,7 +124,7 @@ struct TemplateSheets: ViewModifier {
     @State private var last: TemplateSheet?
 
     func body(content: Content) -> some View {
-        // Read here and not in the binding, by which alone this view would not be made again.
+        // Read in the body, so that this view follows it.
         let sheet = model.templateSheet
         content.sheet(
             isPresented: Binding {
@@ -148,7 +155,7 @@ struct TemplateSheets: ViewModifier {
             // A name in it can be a private one.
             .onChange(of: model.state(of: .hideRestricted).isOn) { last = model.templateSheet }
             #if os(macOS)
-                .frame(width: 480, height: 560)
+                .frame(width: 480, height: (model.templateSheet ?? last)?.isShort == true ? 300 : 560)
             #endif
         }
     }
@@ -238,7 +245,7 @@ private struct NewLibraryView: View {
                         .help("關閉，不更動")
                 }
                 #if os(macOS)
-                    ToolbarItem { importing }
+                    ToolbarItem { importing.labelStyle(.titleAndIcon) }
                 #endif
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
