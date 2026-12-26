@@ -55,7 +55,7 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var files: [String] { ((others ?? []) + [main]).inOrder }
     }
 
-    /// Records that are lost, or wait for a person at a place without a file, and whose they are (PHOTOLIST-37.2).
+    /// Records that are lost, or wait for a person at a place without a file, and whose they are (PHOTOLIST-37.3).
     struct Away: Codable, Equatable, Sendable {
         struct Record: Codable, Equatable, Sendable {
             /// Where the record was at last.
@@ -319,7 +319,7 @@ extension LocalTime {
     }
 
     /// The time as `2026-08-14T23:30:05`.
-    var text: String {
+    public var text: String {
         func digits(_ value: Int, _ count: Int = 2) -> String {
             String(repeating: "0", count: max(0, count - String(value).count)) + String(value)
         }

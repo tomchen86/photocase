@@ -756,7 +756,7 @@ extension DeviceFolder {
     }
 
     /// Gives a file another text, and leaves it its time.
-    fileprivate func replace(_ file: String, _ change: (String) throws -> String) throws {
+    func replace(_ file: String, _ change: (String) throws -> String) throws {
         let path = folder.appendingPathComponent(file).path
         let time = try #require(try FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date)
         let (old, new) = (try contents(file), try change(String(decoding: contents(file), as: UTF8.self)))

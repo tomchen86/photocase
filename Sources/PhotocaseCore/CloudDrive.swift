@@ -23,6 +23,16 @@ public struct SystemCloudDrive: CloudDrive {
         }
     }
 
+    public func download(_ file: URL) throws {
+        // To read a file in turn with others is what makes any drive fetch it, not only iCloud Drive. Nobody waits here.
+        NSFileCoordinator().coordinate(with: [.readingIntent(with: file, options: .withoutChanges)], queue: Self.queue)
+        {
+            _ in
+        }
+    }
+
+    private static let queue = OperationQueue()
+
     public func otherVersions(of file: URL) throws -> [FileVersion] {
         let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: file) ?? []
         return try conflicts.map { version in
@@ -130,6 +140,10 @@ func isThere(_ url: URL) -> Bool? {
 // MARK: - A library whose own files are gone (LIBRARY-35.1)
 
 extension Library {
+    /// The settings and the tag list, as far as the folder had none when it was opened. A drive can bring a library's own
+    /// files after its photos, and what these files restrict is not known until then.
+    public var missingFiles: [String] { FilesHad.all.filter { !filesHad.has($0) } }
+
     /// Throws where the library's folder is gone, or settings or a tag list that this library had: read as empty ones, they
     /// would be made anew, beside the library that somebody only moved away.
     func checkIsThere() throws {
@@ -166,6 +180,7 @@ extension Library {
     /// The one way in which the core writes a file of a library: `write` is given its place, and `_photocase` has the
     /// folders that it needs. Coordinated, unless the file is one that a refresh writes by the thousand.
     func write(to file: String, isCoordinated: Bool = true, _ write: (URL) throws -> Void) throws {
+        if let draft { return draft.noteChange() }
         let url = try metadataURL(file)
         func run(_ url: URL) throws {
             try whereItIsThere {
@@ -222,6 +237,11 @@ extension Library {
         return url
     }
 
+    /// The place of a folder of the library. Throws where a link is on the way, which leads out of it.
+    func url(ofFolder path: String) throws -> URL {
+        path.isEmpty ? folder.resolvingSymlinksInPath() : try metadataURL(path)
+    }
+
     /// What a file of the library holds. One that is not downloaded holds what this device remembers of it, unless it has
     /// changed since (LIBRARY-36.1).
     func readMetadata(_ file: String, at url: URL) throws -> Data {
@@ -235,8 +255,10 @@ extension Library {
 
     /// Has the drive fetch those of these files that are not downloaded, since the core is about to change them. Returns
     /// whether one of them holds something else than this device remembers: what was worked out from it is wrong then.
+    /// A value that writes nothing goes by what this device remembers.
     @discardableResult
     func fetch(_ files: [String]) throws -> Bool {
+        guard draft == nil else { return false }
         var (isOther, failure): (Bool, (any Error)?) = (false, nil)
         for file in files {
             let url = try metadataURL(file)
@@ -297,6 +319,8 @@ extension Library {
     /// third one can do. A drive fetches a file for whoever holds it, so nobody holds one that he does not change: with
     /// `isChanging` false, others can still look at it, and the drive is not asked for it.
     func holding<Value>(_ file: String, isChanging: Bool = true, _ body: () throws -> Value) throws -> Value {
+        // Whoever writes nothing keeps nobody waiting.
+        if draft != nil { return try whereItIsThere(body) }
         let url = try metadataURL(file)
         var result: Result<Value, any Error>?
         do {
@@ -334,14 +358,15 @@ extension Library {
     }
 
     /// Nil where there is no such file. Settings and a tag list are looked for by reading them, and are missing where this
-    /// library had them.
-    func readObject(_ file: String) throws -> JSONObject? {
+    /// library had them. With `isFetched`, what this device remembers of the file does not do.
+    func readObject(_ file: String, isFetched: Bool = false) throws -> JSONObject? {
+        if let object = draft?[file] { return object }
         let url = try metadataURL(file)
         let canBeMissing = FilesHad.all.contains(file)
         guard canBeMissing || isThere(url) != false else { return nil }
         let data: Data
         do {
-            data = try readMetadata(file, at: url)
+            data = try isFetched ? fetchMetadata(file, at: url) : readMetadata(file, at: url)
         } catch {
             guard canBeMissing else { throw error }
             try checkIsThere()
@@ -353,6 +378,10 @@ extension Library {
     }
 
     func write(_ value: JSONValue, to file: String) throws {
+        if let draft {
+            draft[file] = try value.objectValue()
+            return
+        }
         try write(to: file) { try Data(value.text.utf8).write(to: $0, options: .atomic) }
         filesHad.add(file)
     }

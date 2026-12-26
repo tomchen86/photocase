@@ -41,8 +41,9 @@ import Testing
         func next(_ last: StoredPhotoList?, _ own: StoredPhotoList? = nil) -> StoredPhotoList {
             StoredPhotoList(
                 items: items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) },
-                files: KnownFiles(listing, last: last, thumbnails: thumbnails),
-                records: RecordsNow(tags: tags, reported: reported, restricted: isRestricted ? [secret] : []),
+                files: KnownFiles(listing, last: last, thumbnails: thumbnails) { $0 == unlisted },
+                records: RecordsNow(
+                    tags: tags, reported: reported, restricted: isRestricted ? [secret] : [], moves: []),
                 after: last, and: own, isUnlisted: { $0 == unlisted }, mayGetRecord: { _ in false })
         }
         let list = next(last, own)
