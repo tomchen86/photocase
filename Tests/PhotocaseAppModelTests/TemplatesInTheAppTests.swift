@@ -240,6 +240,10 @@ import Testing
 
             model.shareTemplate(own.id)
             await model.finishWork()
+            #expect(model.question != nil)
+            await expectNothingElse("the question before sharing")
+            model.answer(agree: true)
+            await model.finishWork()
             #expect(model.sharedTemplate != nil)
             await expectNothingElse("sharing")
             model.endSharing()
