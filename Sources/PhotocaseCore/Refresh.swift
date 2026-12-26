@@ -61,11 +61,13 @@ extension Library {
         let mains = try await read(items, files: &files, thumbnails: thumbnails, progress: progress)
 
         // As if the library were brought up to date once more now (PHOTOLIST-6.4). The next refresh writes it.
+        let before = folders.folders.mapValues(\.tags)
         let isOther = try folders.takeTagFilesNow(in: self)
         let hasVersions = try mergeTagFiles(of: folders, report: &upToDate.report)
         let atPlaces = folders.folders.mapValues(\.tags)
         let logsNow = try readRulesAgain(after: folders, since: logs, upToDate.settings)
-        if isOther || hasVersions || !logsNow.since(logs).lines.isEmpty {
+        let isNew = isOther || hasVersions || !logsNow.since(logs).lines.isEmpty
+        if isNew {
             // A record whose tag file cannot be read by now still waits.
             let unread = upToDate.report.notMoved.filter { folders.folders[$0.record.folder] == nil }
             upToDate.report.notMoved = workOutRecords(in: folders, logsNow, files: &files) + unread
@@ -75,7 +77,7 @@ extension Library {
         upToDate.report.takeTags(from: tags)
         var now = RecordsNow(
             tags: tags, reported: upToDate.report.notMoved, restricted: rules.restrictedTags, moves: logsNow.moves)
-        now.takeRestrictedOnesOfOthers(atPlaces, in: files)
+        if isNew { now.takeRestrictedOnesOfOthers(atPlaces, before, in: files) }
         let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last, and: own)
         // Where a drive lists no photo yet, the cache may be all that there is of them (PHOTOLIST-36.1).
         var isInCache = false

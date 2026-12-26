@@ -519,6 +519,42 @@ import Testing
             photos == (listed == .privatePhoto ? ["旅行/a.jpg"] : listed == .publicPhoto ? [] : ["匯入/a.jpg", "旅行/a.jpg"]))
     }
 
+    /// The photos were read, and a private one has moved since. Another photo is at its place now, one that was listed elsewhere
+    /// or a new one, and has a record of its own there. The private one's has yet to come to its new folder, and no log has its
+    /// tag. The list still has that photo at its old place, with its thumbnail, and its record as it was.
+    @Test(arguments: [false, true])
+    func keepsTheRecordOfAPrivatePhotoWhosePlaceAnotherOneHas(isNew: Bool) async throws {
+        let app = try library(restricting: [Self.old])
+        let shown = RecordValues(rating: 3)
+        try put("tagged.jpg", at: "旅行/a.jpg", later: 60)
+        try app.change(["旅行/a.jpg"]) { $1 = shown }
+        var other = file("旅行/a.jpg")
+        if isNew {
+            try FileManager.default.moveItem(at: other, to: file("_photocase/aside.jpg"))
+            try FileManager.default.removeItem(at: file("旅行"))
+            other = file("_photocase/aside.jpg")
+        }
+        try FileManager.default.removeItem(at: file("_photocase/logs"))
+        let (root, moves) = (root, [(file("a.jpg"), file("夜/a.jpg")), (other, file("a.jpg"))])
+
+        let list = try await refreshed(
+            whileListed: {},
+            atTheEnd: {
+                try FileManager.default.createDirectory(
+                    at: root.appendingPathComponent("夜"), withIntermediateDirectories: true)
+                for (from, to) in moves { try FileManager.default.moveItem(at: from, to: to) }
+                var phone = try Library.open(root, as: DeviceFolder.phone)
+                try phone.bringUpToDate()
+                try phone.change(["a.jpg"]) { $1 = shown }
+                try FileManager.default.removeItem(at: root.appendingPathComponent("夜/\(TagFile.name)"))
+                // The one that was moved has these values already, so nothing is logged for it.
+                try? FileManager.default.removeItem(at: root.appendingPathComponent("_photocase/logs"))
+            })
+
+        #expect(try Library.open(root).record(of: "a.jpg")?.values == shown)
+        #expect(list.items.first { $0.photo == "a.jpg" }?.record == .values(RecordValues(tags: [Self.old])))
+    }
+
     enum Apart: CaseIterable {
         case video, videoOfAPublicPhoto, copy
         /// Another program has changed the video. Or this is another one, and the video is at its new place, or this one has a
