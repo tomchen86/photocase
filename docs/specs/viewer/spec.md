@@ -4,7 +4,7 @@
 
 What a person sees and does when one photo is open: opening it from the grid and going back, going on to the next one, zooming, playing, and reading what is known of it. The grid and the places are in `docs/specs/browse/spec.md`, whose words hold here too: a photo is an item of the photo list, so a video is one, the shown photos are those that are not hidden, and texts on the screen stand in code marks.
 
-The photos that a person can go to are, while a photo is open, those that the place had when it was opened, in their order then, without those that are gone or hidden since. A photo is restricted, or could be, as BROWSE-28.2 and BROWSE-29.2 say.
+The photos that a person can go to are, while a photo is open, those that the grid had when it was opened, so only the result where a search text or a condition is set (FILTERBAR-1.1), in their order then, without those that are gone or hidden since. When the photo is closed, too, the place has only the photos of its grid. A photo is restricted, or could be, as BROWSE-28.2 and BROWSE-29.2 say.
 
 The scale of a photo is how many points wide one pixel of it is on the screen. It is zoomed while its scale is above the one that fits (VIEWER-6.1).
 
@@ -39,6 +39,11 @@ WHEN a person presses the back button, or on a Mac or an iPad ⌘[, ⌘↑, Spac
 - **THEN** the app shows `旅行` with `b.png` on the screen, on a Mac selected, and on an iPhone not
 - **AND** ⌘[ once more goes back to the place before `旅行`
 
+#### Scenario: a photo that is no longer found
+
+- **WHEN** `a.png`, `b.png`, and `c.png` have the title `海邊`, `海邊` is entered in the search field, `b.png` is opened, another device takes its title away, and the library is refreshed
+- **THEN** `b.png` is still open, and once it is closed, the grid has `a.png` and `c.png`, with `c.png` on the screen
+
 #### Scenario: Esc in full screen
 
 - **WHEN** a photo is open in full screen, and Esc is pressed twice
@@ -52,6 +57,11 @@ WHEN a person presses ← or →, or swipes, while a photo is open, the app SHAL
 
 - **WHEN** `旅行/a.png`, `旅行/b.png`, `旅行/c.png`, and `z.png` are sorted by filename, `旅行/b.png` is opened in `旅行`, and → is pressed three times at once, and then ← five times
 - **THEN** `旅行/c.png` is open, and then `旅行/a.png`, and at no moment `z.png`
+
+#### Scenario: in a result
+
+- **WHEN** `a.png`, `海邊1.png`, `山.png`, and `海邊2.png` are sorted by filename, `海邊` is entered in the search field, `海邊1.png` is opened, and → is pressed twice, and then ← twice
+- **THEN** `海邊2.png` is open, and then `海邊1.png`
 
 #### Scenario: a photo that arrives
 
@@ -174,7 +184,7 @@ WHEN a person taps the open photo on an iPhone or an iPad, the app SHALL hide it
 
 ### Requirement: VIEWER-8.1 What the details say
 
-WHILE the details are open, the app SHALL list what is known of the open photo under these names and in this order, SHALL leave out a line of the second kind of which nothing is known, and SHALL say, in the place of the title, the description, the rating, the tags, and the source, that they cannot be read now (`現在讀不到`) where the photo's record is not known (PHOTOLIST-37.1).
+WHILE the details are open, the app SHALL list what is known of the open photo under these names and in this order, SHALL leave out a line of the second kind of which nothing is known, and SHALL say, in the place of the title, the description, the rating, the tags, and the source, that they cannot be read now (`現在讀不到`) where the photo's record is not known (PHOTOLIST-37.3).
 
 | Line | What it says | Without it |
 |---|---|---|
@@ -336,7 +346,7 @@ WHILE a photo is open, the app SHALL have below it a row with the thumbnails of 
 
 ### Requirement: VIEWER-16.1 The commands of an open photo
 
-The app SHALL have, beside those of BROWSE-33.2 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL offer for the open photo what the menu on it in the grid has (BROWSE-20.2), without `打開`, and always with `在資料夾中顯示`.
+The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL offer for the open photo what the menu on it in the grid has (BROWSE-20.2), without `打開`, and always with `在資料夾中顯示`.
 
 | Command | Key | Of use while |
 |---|---|---|

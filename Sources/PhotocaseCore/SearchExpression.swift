@@ -7,6 +7,10 @@ public struct SearchExpression: Sendable {
     public var summary: String
     /// The parts that could not be understood or are unfinished, in the order they were typed.
     public var problems: [SearchProblem]
+    /// Whether it has a bracket, an operator, a condition, or a date, also one that is wrong or unfinished.
+    public var hasSigns: Bool
+    /// The words, in the order they were typed.
+    public var words: [SearchWord]
     private let steps: [SearchPart.Step]
 
     public init(_ text: String) {
@@ -15,6 +19,7 @@ public struct SearchExpression: Sendable {
         summary = whole?.words ?? ""
         problems = reader.problems.sorted { $0.key < $1.key }.map(\.value)
         steps = whole?.steps ?? []
+        (hasSigns, words) = (false, [])
     }
 
     /// Whether the expression finds an item. Where no part of it applies, it finds every item.
@@ -38,6 +43,22 @@ public struct SearchExpression: Sendable {
             }
         }
         return results.last ?? true
+    }
+}
+
+/// A word of a search expression.
+public struct SearchWord: Equatable, Sendable {
+    /// The whole text, without quotes.
+    public var text: String
+    /// Whether a `-` stands right before it.
+    public var isExcluded: Bool
+    /// Where it stands in the expression, with that `-`.
+    public var range: Range<String.Index>
+
+    public init(text: String, isExcluded: Bool, range: Range<String.Index>) {
+        self.text = text
+        self.isExcluded = isExcluded
+        self.range = range
     }
 }
 

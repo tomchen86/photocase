@@ -13,6 +13,7 @@ Steps for the requirement of `docs/specs/editing/spec.md` that is marked `(manua
 | Mac | type `é` and `標籤` with the input methods of these languages, with ⌥ and with Return to accept what they offer | the text is as typed; the Return that accepts neither leaves the field nor adds a tag |
 | iPhone, iPad | with the input method for Zhuyin, type a tag and accept it with Return | the same |
 | all | with the input method for Zhuyin, type a title, stop for four seconds in the middle of a word, before a character is chosen, and go on | what was typed of the word is still there and goes on, and the record never had its signs (ㄑㄧㄥ) |
+| Mac | type a title, and press the button beside the photo that goes to the next one | the next photo is open, and the record has the title |
 | all | open `從標籤清單選擇`, press `地點`, `京都`, `京都` | the category only opens; the tag is there, and gone again |
 | iPhone | open `從標籤清單選擇` for `10.png`, delete that file with the shell, go to the home screen, and come back | the tree is closed, `11.png` is open, and it has no tag |
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large`, and open the details | every field and every text can be read to its end, if need be by scrolling, and changed |

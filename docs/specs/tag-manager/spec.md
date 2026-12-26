@@ -360,7 +360,7 @@ WHEN a library is refreshed after a change that was cut off, the app SHALL give 
 
 #### Scenario: a library that has no settings, or lost its tag list
 
-- **WHEN** a library is opened without `_photocase/settings.json` or `_photocase/tag-list.json` (BROWSE-38.1), a log of it restricts the tag of `b.png`, restricted photos are hidden, and the category `地點` is added, or `人物|家人` renamed or deleted
+- **WHEN** a library is opened without `_photocase/settings.json` or `_photocase/tag-list.json` (BROWSE-38.2), a log of it restricts the tag of `b.png`, restricted photos are hidden, and the category `地點` is added, or `人物|家人` renamed or deleted
 - **THEN** `b.png` is shown at no moment, the tag list has the change, and the library opens the next time without a question about the tag list
 
 ### Requirement: TAGMANAGER-14.1 Names that are used more than once are listed
