@@ -151,7 +151,8 @@ import Testing
         let run = try #require(try await folder.organize([away]).run)
         var library = try folder.library()
         try library.editTagList(at: at("10:10")) { try $0.rename("分級|R18", to: "限制級") }
-        try library.restrict(["分級|限制級"], at: at("10:20"))
+        // The first of the two restricts the older name as well (LIBRARY-39.1), and the second takes it off.
+        for time in ["10:20", "10:25"] { try library.restrict(["分級|限制級"], at: at(time)) }
         try #require(try folder.library().rules.restrictedTags == ["分級|限制級"])
         let log = StepLog(folder)
 

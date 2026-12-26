@@ -26,7 +26,7 @@ import Testing
         #"printf '{"records": [{"filename": "c.png", "rating": 2}]}' > 旅行/_photocase.json"#,
         "mv 旅行 京都",
     ])
-    func PHOTOLIST_6_3_keepsTheRecordsThatGoAwayDuringTheRefresh(change: String) async throws {
+    func PHOTOLIST_6_4_keepsTheRecordsThatGoAwayDuringTheRefresh(change: String) async throws {
         try folder.image("封面.png")
         let size = try folder.image("旅行/a.png", .blue)
         try folder.image("旅行/b.jpg")
@@ -50,7 +50,7 @@ import Testing
     }
 
     /// The record of `b.png` is cleared at the same moment: that is a record, not one that has gone.
-    @Test func PHOTOLIST_6_3_keepsARecordThatMovesAndNotOneThatIsCleared() async throws {
+    @Test func PHOTOLIST_6_4_keepsARecordThatMovesAndNotOneThatIsCleared() async throws {
         try folder.image("a.png")
         try folder.image("b.png", .blue)
         var library = try folder.library()
@@ -78,8 +78,40 @@ import Testing
         #expect(next["b.png"]?.record == .values(RecordValues()))
     }
 
+    /// The path of the first photo is that of the restricted one by then.
+    @Test func PHOTOLIST_6_4_hasTheRestrictedTagOfThePhotoThatComesToThePlace() async throws {
+        try folder.image("匯入/a.png")
+        try folder.image("旅行/a.png", .blue)
+        var library = try folder.library()
+        try library.set("匯入/a.png", at: at("09:00")) { $0.rating = 3 }
+        try library.set("旅行/a.png", at: at("09:10")) { $0.tags = [Self.restricted] }
+
+        nonisolated(unsafe) let folder = folder
+        let list = try await library.refresh { step in
+            guard step.done == step.total else { return }
+            do {
+                let (other, own) = (folder.writtenRecords(in: "匯入"), folder.writtenRecords(in: "旅行"))
+                try folder.move("匯入/a.png", to: "夜/a.png")
+                try folder.move("旅行/a.png", to: "匯入/a.png")
+                try folder.writeTagFile(in: "夜", other)
+                try folder.writeTagFile(in: "匯入", own)
+                try folder.remove("旅行/_photocase.json")
+            } catch { Issue.record(error) }
+        }.list
+
+        for place in ["匯入/a.png", "旅行/a.png"] {
+            #expect(list[place]?.record == .values(RecordValues(tags: [Self.restricted])), "\(place)")
+        }
+        #expect(shown(list) == [])
+
+        let next = try await folder.refresh().list
+        #expect(next.paths == ["匯入/a.png", "夜/a.png"])
+        #expect(next["匯入/a.png"]?.record == .values(RecordValues(tags: [Self.restricted])))
+        #expect(next["夜/a.png"]?.record == .values(RecordValues(rating: 3)))
+    }
+
     /// The update found nothing in the file. Before the list is made, another program saves tags in it.
-    @Test func PHOTOLIST_6_3_doesNotKnowTheRecordWhereAnXMPFileIsSavedAfterTheUpdate() async throws {
+    @Test func PHOTOLIST_6_4_doesNotKnowTheRecordWhereAnXMPFileIsSavedAfterTheUpdate() async throws {
         let outside = try TestFolder()
         try outside.write(lightroomXMP(Carried(hierarchical: ["分級|限制級"])), to: "a.xmp")
         try folder.image("a.png")
@@ -537,7 +569,7 @@ import Testing
 
     // MARK: - `.xmp` files
 
-    @Test func PHOTOLIST_6_3_doesNotKnowTheRecordOfAPhotoWhoseXMPFileTheDriveCannotFetch() async throws {
+    @Test func PHOTOLIST_6_4_doesNotKnowTheRecordOfAPhotoWhoseXMPFileTheDriveCannotFetch() async throws {
         let xmp = lightroomXMP(Carried(hierarchical: ["分級|限制級"]))
         for path in ["a.png", "b.png", "c.png", "d.jpg"] { try folder.image(path) }
         try folder.library().set("b.png", at: at("09:00")) { $0.rating = 4 }
@@ -563,7 +595,7 @@ import Testing
         #expect(after["a.png"]?.record == .values(RecordValues(tags: [Self.restricted])))
     }
 
-    @Test func PHOTOLIST_6_3_doesNotKnowTheRecordOfAnItemWhoseRawWaitsForAnXMPFile() async throws {
+    @Test func PHOTOLIST_6_4_doesNotKnowTheRecordOfAnItemWhoseRawWaitsForAnXMPFile() async throws {
         try folder.image("a.jpg")
         var library = try folder.library()
         try library.restrict([Self.restricted], at: at("08:00"))
@@ -586,7 +618,7 @@ import Testing
         #expect(shown(after).isEmpty)
     }
 
-    @Test func PHOTOLIST_6_3_doesNotKnowTheRecordOfAPhotoWhoseXMPFileCannotBeRead() async throws {
+    @Test func PHOTOLIST_6_4_doesNotKnowTheRecordOfAPhotoWhoseXMPFileCannotBeRead() async throws {
         try folder.image("a.png")
         try folder.write(exiftoolXMP(Carried(rating: "3")), to: "a.xmp")
         try folder.image("c.png", .blue)
@@ -608,7 +640,7 @@ import Testing
     }
 
     @Test(arguments: ["a.xmp", "a.png"])
-    func PHOTOLIST_6_3_doesNotKnowTheRecordWhereAFileIsSavedDuringTheRefresh(file: String) async throws {
+    func PHOTOLIST_6_4_doesNotKnowTheRecordWhereAFileIsSavedDuringTheRefresh(file: String) async throws {
         let outside = try TestFolder()
         try outside.image("a.png", .blue, width: 60, height: 80)
         try outside.write(lightroomXMP(Carried(hierarchical: ["分級|限制級"], rating: "3")), to: "a.xmp")

@@ -580,7 +580,7 @@ import Testing
         #expect(try await mac.library.dryRun(of: back).items.first?.isRestricted == true)
     }
 
-    /// The `.xmp` file that has come can make the raw private, and the app leaves the whole item out (PHOTOLIST-6.3).
+    /// The `.xmp` file that has come can make the raw private, and the app leaves the whole item out (PHOTOLIST-6.4).
     @Test func hidesAnItemOfWhichOnePhotoWaitsForItsFile() async throws {
         let mac = try library(restricting: ["私人|日記"])
         try mac.replace("旅行/1.CR2", with: Data("a raw".utf8))

@@ -118,11 +118,8 @@ struct DeviceLogs {
     /// Only the lines that came to them since `before` was read.
     func since(_ before: DeviceLogs) -> DeviceLogs {
         var result = self
-        result.lines = []
-        if lines.count > before.lines.count {
-            let known = Set(before.lines.map(\.id))
-            result.lines = lines.filter { !known.contains($0.id) }
-        }
+        let known = Set(before.lines.map(\.id))
+        result.lines = lines.filter { !known.contains($0.id) }
         return result
     }
 

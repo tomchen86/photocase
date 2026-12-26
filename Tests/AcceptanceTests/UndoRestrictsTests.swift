@@ -33,6 +33,11 @@ import Testing
         return try #require(report.change).id
     }
 
+    /// Restricts these tags at 09:20, and at 09:30 takes the older names off that this restricts too (LIBRARY-39.1).
+    func restrictWithoutOlderNames(_ tags: [TagPath], in library: inout Library) throws {
+        for time in ["09:20", "09:30"] { try library.restrict(tags, at: at(time)) }
+    }
+
     func tags(_ library: Library) throws -> [TagPath]? {
         try library.values(of: "旅行/IMG_0001.jpg")?.tags
     }
@@ -262,7 +267,7 @@ import Testing
             } else {
                 try library.editTagList(at: at("09:00")) { try $0.rename("分級|限制級", to: "R18") }
             }
-            try library.restrict(["分級|R18"], at: at("09:30"))
+            try restrictWithoutOlderNames(["分級|R18"], in: &library)
         }
         var phone = try folder.library(as: iPhone)
         if onThePhone { try renameAndRestrict(in: &phone) } else { try renameAndRestrict(in: &library) }
@@ -302,8 +307,8 @@ import Testing
     @Test func LIBRARY_25_1_restrictsNothingWhenNoRecordGetsATagBack() throws {
         var library = try makeLibrary(tags: ["分級|限制級"], restricted: [], photo: ["分級|限制級"])
         let id = try change(&library) { try $0.rename("分級|限制級", to: "R18") }
-        try library.restrict(["分級|R18"], at: at("09:20"))
-        try library.set("旅行/IMG_0001.jpg", at: at("09:30")) { $0.rating = 5 }
+        try restrictWithoutOlderNames(["分級|R18"], in: &library)
+        try library.set("旅行/IMG_0001.jpg", at: at("09:40")) { $0.rating = 5 }
 
         let report = try library.undo(id, at: at("10:00"))
 
@@ -321,8 +326,8 @@ import Testing
             try tags.rename("分級|限制級", to: "R18")
             try tags.rename("人物|家人", to: "親人")
         }
-        try library.restrict(["分級|R18", "人物|親人"], at: at("09:20"))
-        try library.set("旅行/IMG_0001.jpg", at: at("09:30")) { $0.rating = 5 }
+        try restrictWithoutOlderNames(["分級|R18", "人物|親人"], in: &library)
+        try library.set("旅行/IMG_0001.jpg", at: at("09:40")) { $0.rating = 5 }
 
         let report = try library.undo(id, at: at("10:00"))
 

@@ -12,6 +12,8 @@ struct WhichFile {
     /// How many files that have a size and a time in common, or a size, are no photo's yet, and how many of them are photos
     /// or videos by their names.
     private var free: [Look: (files: Int, photos: Int)] = [:]
+    /// The photos that a file in a folder whose tag file cannot be read fits (RECORDS-46.1).
+    private var canBeUnknown: Set<Int> = []
 
     /// What many files can have in common.
     private enum Look: Hashable {
@@ -25,10 +27,15 @@ struct WhichFile {
     private struct Alike {
         private(set) var files: [Int] = []
         private(set) var photos = 0
+        /// How many of them are in folders whose tag files cannot be read, and how many of these are photos by their names.
+        private(set) var unknown = (files: 0, photos: 0)
 
-        mutating func add(_ file: Int, isPhoto: Bool) {
-            files.append(file)
-            if isPhoto { photos += 1 }
+        mutating func add(_ index: Int, _ file: ListedFile) {
+            files.append(index)
+            if file.isNamedAsPhoto { photos += 1 }
+            guard file.isUnknown else { return }
+            unknown.files += 1
+            if file.isNamedAsPhoto { unknown.photos += 1 }
         }
     }
 
@@ -42,19 +49,22 @@ struct WhichFile {
         for isPhoto in [true, false] {
             for (index, file) in stated.files.enumerated() where file.isNamedAsPhoto == isPhoto {
                 let size = file.stamp.size
-                alike[.stamp(file.stamp), default: Alike()].add(index, isPhoto: isPhoto)
-                alike[.size(size), default: Alike()].add(index, isPhoto: isPhoto)
+                alike[.stamp(file.stamp), default: Alike()].add(index, file)
+                alike[.size(size), default: Alike()].add(index, file)
                 guard needsNames else { continue }
-                alike[.folder(file.place.folder, size: size), default: Alike()].add(index, isPhoto: isPhoto)
-                alike[.filename(file.place.filename, size: size), default: Alike()].add(index, isPhoto: isPhoto)
+                alike[.folder(file.place.folder, size: size), default: Alike()].add(index, file)
+                alike[.filename(file.place.filename, size: size), default: Alike()].add(index, file)
             }
         }
         self.alike = alike
+        let hasUnknown = stated.files.contains(where: \.isUnknown)
 
         repeat {
             file = Array(repeating: nil, count: stated.photos.count)
             photo = Array(repeating: nil, count: stated.files.count)
             free = alike.mapValues { ($0.files.count, $0.photos) }
+            // Once for each photo, and not in each step: thousands of raw files can have one size.
+            if hasUnknown { canBeUnknown = Set(photos.indices.filter { isFit($0, onlyByUnknown: true) }) }
             // "Steps 1 to 5 are taken once with times that are equal, and then once with times that are the same."
             for seconds in [0, FileStamp.sameTime] {
                 take(find { step1($0, seconds) })
@@ -113,21 +123,23 @@ struct WhichFile {
     }
 
     /// 4. "A file that fits at another place that the logs name for the photo, the last first, and of a move its end
-    /// before its start, or else at the path of the identifier."
+    /// before its start, or else at the path of the identifier." For a photo that can be in a folder whose tag file cannot
+    /// be read, only at the last place that the logs name.
     private func step4(_ photo: Int, _ seconds: Int) -> Int? {
         // Another one than in step 1.
         let end = photos[photo].moves.last.flatMap(stated.move)?.to
         func isIt(_ file: Int?) -> Bool {
             file.map { fits($0, photo, seconds) && counts($0, for: photo, seconds) } ?? false
         }
+        let isUnknown = canBeUnknown.contains(photo)
         var last: PhotoPath?
-        for mention in photos[photo].mentions.reversed() {
-            for place in stated.places(mention) where place != end && place != last {
-                last = place
-                if let file = free(at: place), isIt(file) { return file }
-            }
+        for place in photos[photo].mentions.reversed().lazy.flatMap(stated.places).prefix(isUnknown ? 1 : .max)
+        where place != end && place != last {
+            last = place
+            if let file = free(at: place), isIt(file) { return file }
         }
-        guard let place = photos[photo].identifier?.place, place != end, let file = free(at: place), isIt(file)
+        guard !isUnknown, let place = photos[photo].identifier?.place, place != end, let file = free(at: place),
+            isIt(file)
         else { return nil }
         return file
     }
@@ -135,8 +147,9 @@ struct WhichFile {
     /// 5. "The only other file of the library that fits the photo, but none for an identifier that is another name by a
     /// move (step 6). A file that fits a record at its own place is not given to another photo here. […] Of several files
     /// whose time fits too, it is the only one with the filename that the photo had last, by its last move or else by a
-    /// record."
+    /// record." None for a photo that can be in a folder whose tag file cannot be read.
     private func step5(_ photo: Int, _ seconds: Int, _ groups: inout Groups) -> Int? {
+        guard !canBeUnknown.contains(photo) else { return nil }
         let counting = filesThatCount(for: photo, seconds, &groups)
         // Two of each group say as much as all of them.
         var found = Set(counting.flatMap { $0.files.prefix(2) })
@@ -245,7 +258,7 @@ struct WhichFile {
     }
 
     private func free(at place: PhotoPath) -> Int? {
-        stated.fileAt[place].flatMap { photo[$0] == nil ? $0 : nil }
+        stated.fileAt[place].flatMap { photo[$0] == nil && !files[$0].isUnknown ? $0 : nil }
     }
 
     private func freeFile(of record: Int) -> Int? {
@@ -364,6 +377,31 @@ struct WhichFile {
         files(fitting: stamps, isNamedAsPhoto: isNamedAsPhoto).reduce(0) { $0 + $1.count }
     }
 
+    /// What the files that fit a photo have in common, and beside these the ones that fit it by their places.
+    private func looks(of photo: Int, _ seconds: Int) -> (looks: [Look], placed: [Int]) {
+        let stated = photos[photo]
+        guard stated.stamps.isEmpty else { return (listed(stated.stamps, seconds).map { .stamp($0) }, []) }
+        let missing = stated.records.map { self.stated.records[$0] }.filter { $0.file == nil }
+        let looks = stated.sizes.flatMap { size in
+            missing.flatMap { record -> [Look] in
+                [.folder(record.place.folder, size: size), .filename(record.place.filename, size: size)]
+            }
+        }
+        let places = stated.records.map { self.stated.records[$0].place } + stated.mentions.flatMap(self.stated.places)
+        return (looks, places.compactMap { self.stated.fileAt[$0] }.filter { fits($0, photo, seconds) })
+    }
+
+    /// Whether a file of the library fits a photo, and where `onlyByUnknown`, whether one does that is in a folder whose tag
+    /// file cannot be read.
+    func isFit(_ photo: Int, onlyByUnknown: Bool = false) -> Bool {
+        let (looks, placed) = looks(of: photo, FileStamp.sameTime)
+        return placed.contains { !onlyByUnknown || files[$0].isUnknown }
+            || looks.compactMap { alike[$0] }.contains { alike in
+                let count = onlyByUnknown ? alike.unknown : (alike.files.count, alike.photos)
+                return (photos[photo].isNamedAsPhoto ? count.photos : count.files) > 0
+            }
+    }
+
     // MARK: - The files that count in step 5
 
     /// Files with something in common that count, and those of each filename among them.
@@ -386,22 +424,8 @@ struct WhichFile {
     private func filesThatCount(for photo: Int, _ seconds: Int, _ groups: inout Groups) -> [Group] {
         let stated = photos[photo]
         guard self.stated.photo(namedByMove: photo) == nil else { return [] }
-        var looks: [Look]
-        var others: [Int] = []
-        if stated.stamps.isEmpty {
-            let missing = stated.records.map { self.stated.records[$0] }.filter { $0.file == nil }
-            looks = stated.sizes.flatMap { size in
-                missing.flatMap { record -> [Look] in
-                    [.folder(record.place.folder, size: size), .filename(record.place.filename, size: size)]
-                }
-            }
-            let places =
-                stated.records.map { self.stated.records[$0].place } + stated.mentions.flatMap(self.stated.places)
-            others = places.compactMap { self.stated.fileAt[$0] }
-                .filter { fits($0, photo, seconds) && isCounting($0, seconds, isUntimed: true) }
-        } else {
-            looks = listed(stated.stamps, seconds).map { .stamp($0) }
-        }
+        let (looks, placed) = looks(of: photo, seconds)
+        let others = placed.filter { isCounting($0, seconds, isUntimed: true) }
         return looks.compactMap { look in
             let key = GroupKey(look: look, isNamedAsPhoto: stated.isNamedAsPhoto)
             let found = files(look, isNamedAsPhoto: key.isNamedAsPhoto)
@@ -417,8 +441,10 @@ struct WhichFile {
 
     /// Of the files that fit a record at their own place, such a one "counts where this record states no time of its last
     /// change, as a first record does, no log is about its photo, and the file is no photo's yet or that photo's already;
-    /// else it does not count". Of the others, those that are no photo's yet.
+    /// else it does not count". Of the others, those that are no photo's yet, but none in a folder whose tag file cannot be
+    /// read.
     private func isCounting(_ file: Int, _ seconds: Int, isUntimed: Bool) -> Bool {
+        guard !files[file].isUnknown else { return false }
         guard let record = recordAt[file], fitsItsRecord(file, seconds, isUntimed: isUntimed) else {
             return photo[file] == nil
         }

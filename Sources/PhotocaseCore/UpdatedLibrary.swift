@@ -96,8 +96,7 @@ struct UpdatedLibrary {
         ).report.notMoved
         lastRecords = found ?? last
         // The settings of another device can come meanwhile, and before its tag files.
-        library.restrictOlderNames(
-            in: folders.folders.mapValues(\.tags), of: try logs.current(in: library).since(logs))
+        library.restrictOlderNames(in: folders, of: try logs.current(in: library).since(logs))
         restricted = library.rules.restrictedTags
         records = UpToDateRecords(folders, logs.lines)
         missing = MissingFiles(last, folders)
