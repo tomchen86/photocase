@@ -61,7 +61,11 @@ extension AppModel {
         static func openElsewhere(_ file: URL, from view: UIView) {
             let menu = UIDocumentInteractionController(url: file)
             self.menu = menu
-            if !menu.presentOpenInMenu(from: view.bounds, in: view, animated: true) { share(file, from: view) }
+            // Only what is on top can open something: the details of an iPhone may be.
+            let isCovered = view.window?.rootViewController?.presentedViewController != nil
+            if isCovered || !menu.presentOpenInMenu(from: view.bounds, in: view, animated: true) {
+                share(file, from: view)
+            }
         }
     #endif
 }

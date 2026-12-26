@@ -71,14 +71,22 @@ struct ViewerScreen: View {
                 if let drawing = model.drawing(of: viewer.photo) {
                     FileMessage(model: model, kind: drawing.kind).zIndex(1)
                 }
-                if !viewer.isAlone { surroundings(viewer).zIndex(1).transition(.opacity) }
+                if !viewer.isAlone { surroundings(viewer).zIndex(1).transition(Self.fading) }
             }
         }
-        .animation(.easeOut(duration: 0.2), value: model.viewer?.isAlone)
+        // The first one decides, where closing the viewer changes the others too.
+        .animation(isLastHidden || !isGoing ? nil : .easeOut(duration: 0.2), value: isGoing)
+        .animation(isAlone ? .easeOut(duration: 0.2) : nil, value: isAlone)
         .animation(.easeOut(duration: 0.2), value: state.playback == nil)
-        .animation(isLastHidden ? nil : .easeOut(duration: 0.2), value: model.viewer == nil || state.isLeaving)
         .onChange(of: model.viewer?.photo) { last = $1 ?? last }
     }
+
+    private var isAlone: Bool { model.viewer?.isAlone == true }
+    private var isGoing: Bool { model.viewer == nil || state.isLeaving }
+
+    /// Coming, only the fading is animated: on an iPad the way of the buttons from no size to theirs would be too.
+    private static let fading = AnyTransition.asymmetric(
+        insertion: .opacity.animation(.easeOut(duration: 0.2)), removal: .opacity)
 
     /// Then its name and the small pictures beside it go at once, and do not fade.
     private var isLastHidden: Bool { last.map { model.drawing(of: $0) == nil } ?? false }
@@ -214,13 +222,23 @@ struct ViewerButtons: View {
     let model: AppModel
     let photo: PhotoPath
     @State private var anchor = Anchor()
+    @State private var share = Anchor()
 
     var body: some View {
         let items = model.menu(on: photo)
         if let item = items.first(where: { $0.action == .share }) {
-            ShareLink(item: item.file) { Label(item.title, systemImage: item.action.symbol) }
+            #if os(iOS)
+                // The system's own button for it cannot come up from under the details of an iPhone.
+                Button(item.title, systemImage: item.action.symbol) {
+                    if let view = share.view { model.perform(item, on: photo, from: view) }
+                }
                 .help(Text(verbatim: item.title))
                 .onGlass()
+                .background { AnchorView(anchor: share) }
+            #else
+                ShareLink(item: item.file) { Label(item.title, systemImage: item.action.symbol) }
+                    .help(Text(verbatim: item.title))
+            #endif
         }
         CommandButton(model: model, command: .details, symbol: "info.circle")
             .toggleStyle(.button)

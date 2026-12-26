@@ -1,10 +1,30 @@
 import Foundation
 import PhotocaseAppModel
 import PhotocaseCore
+import Synchronization
 import Testing
 
+/// Has every file, and does not say so while it is held.
+private final class SlowDrive: CloudDrive {
+    private let state = Mutex((isHeld: false, isAsked: false))
+
+    var isAsked: Bool { state.withLock { $0.isAsked } }
+    var isHeld: Bool {
+        get { state.withLock { $0.isHeld } }
+        set { state.withLock { $0 = (newValue, false) } }
+    }
+
+    func isDownloaded(_ file: URL) -> Bool {
+        state.withLock { $0.isAsked = true }
+        while isHeld { Thread.sleep(forTimeInterval: 0.005) }
+        return true
+    }
+    func otherVersions(of file: URL) throws -> [FileVersion] { [] }
+    func remove(_ versions: [FileVersion], of file: URL) throws {}
+}
+
 /// What the views of the open photo and the moving images ask of the model beyond the spec.
-@MainActor @Suite struct ViewingTests {
+@MainActor @Suite(.timeLimit(.minutes(5))) struct ViewingTests {
     /// Hides restricted photos, which every library here has.
     private func hide(_ model: AppModel) async {
         if model.state(of: .hideRestricted).isOn == false { model.perform(.hideRestricted) }
@@ -55,6 +75,31 @@ import Testing
             #expect(text.contains("正在讀取"))
             await model.finishWork()
             #expect(problem(model, "旅行/c.png") == before)
+        }
+    }
+
+    /// The drive tells of the open photo only once the person is two photos further on. When they are back, that is old.
+    @Test func forgetsWhatALookFindsThatWasGivenUp() async throws {
+        let drive = SlowDrive()
+        try await withLibrary(more: ["旅行/c.png", "旅行/d.png"], drive: drive) { model, _ in
+            await hide(model)
+            model.sort(by: .filename)
+            drive.isHeld = true
+            model.view("旅行/a.png")
+            while !drive.isAsked { try await Task.sleep(for: .milliseconds(5)) }
+            model.perform(.next)
+            model.perform(.next)
+            #expect(model.viewer?.photo == "旅行/d.png")
+            drive.isHeld = false
+            await model.finishWork()
+
+            model.perform(.previous)
+            model.perform(.previous)
+
+            #expect(model.viewer?.photo == "旅行/a.png")
+            #expect(model.drawing(of: "旅行/a.png")?.kind == .waiting)
+            await model.finishWork()
+            #expect(problem(model, "旅行/a.png")?.text.contains("檔案壞了") == true)
         }
     }
 
