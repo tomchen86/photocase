@@ -2199,7 +2199,7 @@ WHEN a change is logged for a photo that has no record, or one that says so, the
 
 ### Requirement: RECORDS-52.1 An undo gives back what the photo would have without the change
 
-WHERE the newest that the library holds for a photo (RECORDS-18.3) got its time from an undo, or from a line that takes back what a run left (RECORDS-42.1), and this newest has, its tags aside, the values that some logged change about the photo states, WHEN the library is brought up to date, the core SHALL give the photo, with that time, the title, the description, the rating, the source, and what a person said of it (RECORDS-49.1) that it would have without that line and without the one that this line undoes, or take it for one without a record (RECORDS-51.1) where it would have none, for which a record with a time that one of these two lines gave does not count, and the values from before the undone line count as a record with the time that this line states for them (RECORDS-15.3).
+WHERE the newest that the library holds for a photo (RECORDS-18.3) got its time from an undo, or from a line that takes back what a run left (RECORDS-42.1), and has, its tags aside, the values that this line states, or those that a logged change about the photo states which is not the undone one and is later than the time that the undone one states in `before` (RECORDS-15.3), WHEN the library is brought up to date, the core SHALL give the photo, with the time that it has, the title, the description, the rating, the source, and what a person said of it (RECORDS-49.1) that it would have without these two lines, or take it for one without a record (RECORDS-51.1) where it would have none, for which a record with a time that one of the two lines gave does not count, and the `before` of the undone one counts as a record with the time that it states.
 
 #### Scenario: a title that comes after the undo
 
@@ -2231,6 +2231,11 @@ WHERE the newest that the library holds for a photo (RECORDS-18.3) got its time 
 
 - **WHEN** in the first scenario another program gives the record in the tag file the title `音羽山清水寺` after the undo and leaves its time, before the `iPhone`'s log comes
 - **THEN** the record still has the title `音羽山清水寺` and the rating 2
+
+#### Scenario: a photo that carries what the undone change gave it
+
+- **WHEN** `旅行/a.png` has no record, gets the rating 5 at 09:00, that change is undone at 10:00, `旅行/a.xmp`, which carries the rating 5, comes, a device brings the library up to date, and another one, on which neither of the two files is downloaded and to which the drive cannot bring them, does so after it
+- **THEN** the record has the rating 5 and the time 10:00, and the second device writes nothing
 
 ### Requirement: RECORDS-53.1 What is put back overwrites nothing that another program wrote
 

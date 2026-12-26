@@ -327,9 +327,9 @@ import Testing
         try expect(changed: "09:00")
 
         try folder.undo(try #require(change).id, at: at("10:00"))
-        try expect(changed: "10:00")
+        try expect(changed: "09:00")
         try folder.bringUpToDate()
-        try expect(changed: "10:00")
+        try expect(changed: "09:00")
     }
 
     @Test(arguments: ["匯入/IMG_0001.jpg", ""])

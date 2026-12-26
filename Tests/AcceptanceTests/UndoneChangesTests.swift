@@ -250,4 +250,25 @@ import Testing
 
         try expect(RecordValues(title: "音羽山清水寺", rating: 2), changed: "11:00")
     }
+
+    /// The rating that the photo carries is that of the undone change. A device that cannot read it leaves it there.
+    @Test func RECORDS_52_1_keepsWhatThePhotoCarries() throws {
+        try folder.photo("旅行/a.png", bytes: 1200)
+        let change = try #require(try folder.library().set("旅行/a.png", at: at("09:00")) { $0.rating = 5 })
+        try folder.undo(change.id, at: at("10:00"))
+        try folder.write(lightroomXMP(Carried(rating: "5")), to: "旅行/a.xmp")
+        try folder.bringUpToDate()
+        let read = Record(filename: "a.png", size: 1200, values: RecordValues(rating: 5), changed: at("10:00"))
+        try #require(try folder.library().record(of: "旅行/a.png") == read)
+        let text = folder.text("旅行/_photocase.json")
+
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(["旅行/a.png", "旅行/a.xmp"])
+        for file in ["旅行/a.png", "旅行/a.xmp"] { try folder.setReadable(file, false) }
+        defer { for file in ["旅行/a.png", "旅行/a.xmp"] { try? folder.setReadable(file, true) } }
+        for _ in 1...2 {
+            try folder.bringUpToDate(as: iPhone, in: drive)
+            #expect(folder.text("旅行/_photocase.json") == text)
+        }
+    }
 }
