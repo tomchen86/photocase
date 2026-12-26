@@ -79,9 +79,11 @@ import Testing
         #expect(app.model.searchText.isEmpty)
         #expect(app.capsules == unsetCapsules)
         #expect(Set(app.photos) == ["a.png", "b.png"])
-        let own = app.own.allFiles.values.map { String(decoding: $0, as: UTF8.self) }
-        #expect(own.contains { $0.contains("乙") })
-        #expect(!own.contains { $0.contains("海") || $0.contains("京都") })
+        #expect(app.own.files(holding: "乙").contains("app.json"))
+        for text in ["海", "京都"] {
+            let files = app.own.files(holding: text)
+            #expect(files.allSatisfy { $0.hasPrefix("library-files/") }, "\(text) is in \(files)")
+        }
         #expect(folder.filesOutsideCache == files)
     }
 
