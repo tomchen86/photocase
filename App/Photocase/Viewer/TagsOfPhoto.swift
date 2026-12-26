@@ -50,7 +50,7 @@ struct TagsOfPhoto: View {
 
     private var field: some View {
         EntryField(
-            name: String(localized: "新增標籤"), prompt: String(localized: "輸入標籤名稱"), text: $text, isOneLine: true,
+            name: String(localized: "新增標籤"), prompt: String(localized: "新增標籤"), text: $text, isOneLine: true,
             isFocused: focus.wrappedValue == .tag, enter: model.typeTag, submit: submit
         )
         .focused(focus, equals: .tag)
