@@ -2313,8 +2313,13 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 #### Scenario: a tag that the photo had already
 
-- **WHEN** it is the same, but the `iPhone` found the tag in the photo's record at 09:00 and gave the photo only the rating 2, or changed nothing, and the cloud drive replaces the tag file by the `iPhone`'s, in which the photo has the tag since its first record (RECORDS-28.4)
+- **WHEN** it is the same, but the `iPhone` found the tag in the photo's record at 09:00 and gave the photo only the rating 2, which it undid at 09:30 or not, or changed nothing, and the cloud drive replaces the tag file by the `iPhone`'s, in which the photo has the tag since its first record (RECORDS-28.4)
 - **THEN** the record has the tag and the time 11:00, or 12:00 with the title
+
+#### Scenario: a tag that somebody took out of the tag file
+
+- **WHEN** the record of `旅行/IMG_0001.jpg` has the tag `地點|京都` and the time 08:00, the `MacBook` gives the photo the rating 5 at 10:00 and undoes that change at 11:00, another program then takes the tag out of the record and leaves the time, and the library is brought up to date
+- **THEN** the record has no tag
 
 #### Scenario: a tag that a run was to give too
 

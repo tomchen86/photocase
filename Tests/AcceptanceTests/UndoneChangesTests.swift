@@ -431,10 +431,10 @@ import Testing
 
     /// What the iPhone did, of which the MacBook had not heard, or, in the last case, had.
     enum There: CaseIterable {
-        case gaveTheTag, gaveItAgain, foundTheTag, readIt
+        case gaveTheTag, gaveItAgain, foundTheTag, foundItAndUndidTheRating, readIt
         case undidThat, tookItOff, hadItFromTheMacBook
 
-        var isLeft: Bool { [.gaveTheTag, .gaveItAgain, .foundTheTag, .readIt].contains(self) }
+        var isLeft: Bool { ![.undidThat, .tookItOff, .hadItFromTheMacBook].contains(self) }
         /// Whether the iPhone gave the photo a rating.
         var isRated: Bool { [.foundTheTag, .hadItFromTheMacBook].contains(self) }
     }
@@ -461,6 +461,11 @@ import Testing
                     line("p3", "09:40", undoes: "p2", none, since: "09:20", tagged),
                 ]
             case .foundTheTag: [line("p1", "09:00", tagged, since: nil, rated)]
+            case .foundItAndUndidTheRating:
+                [
+                    line("p1", "09:00", tagged, since: nil, rated),
+                    line("p2", "09:30", undoes: "p1", rated, since: "09:00", tagged),
+                ]
             case .readIt: []
             case .undidThat: [gave, line("p2", "09:30", undoes: "p1", tagged, since: "09:00", none)]
             case .tookItOff: [gave, line("p2", "09:30", tagged, since: "09:00", [:])]
@@ -476,6 +481,18 @@ import Testing
         var values = RecordValues(tags: there.isLeft ? [restricted] : [], title: isTitled ? "清水寺" : "")
         if there.isRated, !isTitled { values.rating = 2 }
         try expect(values, changed: isTitled ? "12:00" : "11:00")
+    }
+
+    /// The undo states the tag, so the record does not lack it for want of a line that comes late.
+    @Test func RECORDS_55_1_leavesATagOutThatSomebodyTookOutOfTheTagFile() throws {
+        _ = try rateAndUndo(["tags": ["地點|京都"]])
+        var record = try #require(folder.writtenRecord(Self.photo))
+        #expect(record["tags"] as? [String] == ["地點|京都"])
+        record["tags"] = [String]()
+
+        try folder.writeTagFile(in: "旅行", [record])
+
+        try expect(RecordValues(), changed: "11:00")
     }
 
     /// The run was to give the photo the same tag. Another program takes another one off just then, which nobody undid.
