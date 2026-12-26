@@ -437,7 +437,7 @@ WHILE restricted photos are not hidden, and the details are open of a photo that
 
 #### Scenario: copies of a restricted photo and of another one
 
-- **WHEN** a library restricts `分級|限制級`, `旅行/a.png` has this tag, `b.png` is a copy of it, `旅行/c.png` has the tag `地點|京都`, `d.png` is a copy of that one, restricted photos are not hidden, and each of the four is opened
+- **WHEN** a library restricts `分級|限制級`, `旅行/a.png` has this tag, `b.png` is a copy of it, `龍/e.png` one that has the tag itself, `旅行/c.png` has the tag `地點|京都`, `d.png` is a copy of that one, restricted photos are not hidden, and each of the five is opened
 - **THEN** only the details of `b.png` have such a text, with `旅行/a.png` and `分級 › 限制級`, and `這張不是私密照片`, and only while they are open
 - **AND** once restricted photos are hidden, the grid has only `旅行/c.png` and `d.png`, and nothing on the screen has the name of `b.png` or says that there is such a photo
 

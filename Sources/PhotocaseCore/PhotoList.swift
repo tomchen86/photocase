@@ -89,7 +89,8 @@ public struct PhotoItem: Equatable, Sendable {
     public var record: ItemRecord
     /// The tags that the records of the item's other files have and the main file's record does not, each once.
     public var otherTags: [TagPath]
-    /// The photos that the item looks like, with those of their tags that it lacks: each tag with the first of them.
+    /// The photos that the item looks like, with their tags, each tag with the first of them. Also those that the item has
+    /// itself, so that this stays right when only its own record changes.
     public var lookAlikes: [LookAlike]
     /// Which state of the main file all this is about.
     var state = FileState()

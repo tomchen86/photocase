@@ -1158,14 +1158,14 @@ WHILE some of the photos and videos that a run or an undo was to move as one ite
 
 ### Requirement: PHOTOLIST-39.1 The tags of the photos that an item looks like
 
-The core SHALL give with each item, apart from its record and the tags of its other files, each tag that a photo has which the item looks like (Purpose), by the newest that the library holds for that photo (RECORDS-18.3), and that no file of the item has, each once, with the path at which that photo is or was last, and where several such photos have the tag, with the first of their paths in order.
+The core SHALL give with each item, apart from its record and the tags of its other files, each tag that a photo has which the item looks like (Purpose), by the newest that the library holds for that photo (RECORDS-18.3), also where the item has the tag itself, each once, with the path at which that photo is or was last, and where several such photos have the tag, with the first of their paths in order.
 
 #### Scenario: a copy, and photos that have only the size or the time
 
 - **WHEN** `a.png` has the tags `分級|限制級` and `地點|京都`, `旅行/b.png` is a copy of it, `旅行/c.png` has its size and a modification time two seconds earlier, and the tag `地點|京都`, `旅行/d.png` has its size and a modification time three seconds later, `旅行/e.png` has its modification time and another size, and the library is refreshed
-- **THEN** `旅行/b.png` has no record and looks like `a.png` with both tags, `旅行/c.png` looks like `a.png` with `分級|限制級`, and none of the other three looks like a photo with a tag that it lacks
+- **THEN** `旅行/b.png` has no record and looks like `a.png` with both tags, and so does `旅行/c.png`, `a.png` looks like `旅行/c.png` with `地點|京都`, and neither of the other two looks like a photo
 - **AND** it is the same in the list that whoever opens the library is given
-- **AND** once `分級|限制級` is taken off `a.png`, a refresh says that `旅行/b.png` looks like it with `地點|京都` alone, and `旅行/c.png` like none
+- **AND** once `分級|限制級` is taken off `a.png`, a refresh says that `旅行/b.png` and `旅行/c.png` look like it with `地點|京都` alone
 
 #### Scenario: a photo that can be two files
 
@@ -1192,7 +1192,7 @@ The core SHALL give with each item, apart from its record and the tags of its ot
 
 - **WHEN** the raws `a.CR2` and `b.CR2` have one size and one modification time, `a.CR2` has the tag `分級|限制級`, `b.jpg` is beside `b.CR2`, and the library is refreshed
 - **THEN** the item `b.jpg` looks like `a.CR2` with the tag, and has no tag of other files
-- **AND** once `b.CR2` has the tag itself, a refresh gives the item this one as a tag of other files (PHOTOLIST-34.1), and it looks like none
+- **AND** once `b.CR2` has the tag itself, a refresh gives the item this one as a tag of other files, too (PHOTOLIST-34.1), and `a.CR2` looks like `b.CR2` with it
 
 #### Scenario: two devices that move one photo before either has heard of the other
 

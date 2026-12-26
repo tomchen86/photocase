@@ -13,19 +13,20 @@ import Testing
         folder = try TestFolder(named: "旅遊")
     }
 
-    /// Opens a library with a private photo, a public one, `旅行/c.png`, and a copy of each.
+    /// Opens a library with a private photo, a public one, `旅行/c.png`, a copy of each, and a copy that is private itself.
     private func openLibrary(copy: String = "b.png") async throws {
         try folder.image("旅行/a.png")
         try folder.copy("旅行/a.png", to: copy)
         try folder.image("旅行/c.png")
         try folder.copy("旅行/c.png", to: "d.png")
+        try folder.copy("旅行/a.png", to: "龍/e.png")
         try folder.makeLibrary(
             tags: ["分級|限制級", "地點|京都"], restricted: ["分級|限制級"],
-            photos: ["旅行/a.png": ["分級|限制級"], "旅行/c.png": ["地點|京都"]])
+            photos: ["旅行/a.png": ["分級|限制級"], "旅行/c.png": ["地點|京都"], "龍/e.png": ["分級|限制級"]])
         try await app.add(folder)
         app.model.sort(by: .filename)
         await app.model.finishWork()
-        #expect(Set(app.photos) == ["旅行/a.png", copy, "旅行/c.png", "d.png"])
+        #expect(Set(app.photos) == ["旅行/a.png", copy, "旅行/c.png", "d.png", "龍/e.png"])
     }
 
     @Test func VIEWER_23_1_saysWhyAPhotoCountsAsRestricted() async throws {
@@ -37,7 +38,7 @@ import Testing
         let look = try #require(app.model.viewer?.restrictedLook)
         #expect(look.text.contains("「旅行/a.png」") && look.text.contains("「分級 › 限制級」"))
         #expect(look.button == "這張不是私密照片")
-        for other: PhotoPath in ["旅行/a.png", "旅行/c.png", "d.png"] {
+        for other: PhotoPath in ["旅行/a.png", "旅行/c.png", "d.png", "龍/e.png"] {
             app.model.jump(to: other)
             #expect(app.viewed == other.path && app.model.viewer?.details != nil)
             #expect(app.model.viewer?.restrictedLook == nil, "\(other)")

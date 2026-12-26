@@ -40,15 +40,14 @@ import Testing
         try folder.library().set("a.png", at: at("09:00")) { $0.tags = [restricted, "地點|京都"] }
         try folder.library().set("旅行/c.png", at: at("09:01")) { $0.tags = ["地點|京都"] }
 
-        #expect(
-            try await looks() == [
-                "旅行/b.png": [LookAlike(photo: "a.png", tags: [restricted, "地點|京都"])],
-                "旅行/c.png": [LookAlike(photo: "a.png", tags: [restricted])],
-            ])
+        let both = [LookAlike(photo: "a.png", tags: [restricted, "地點|京都"])]
+        let one = [LookAlike(photo: "旅行/c.png", tags: ["地點|京都"])]
+        #expect(try await looks() == ["a.png": one, "旅行/b.png": both, "旅行/c.png": both])
         #expect(try folder.allValues().keys.sorted() == ["a.png", "旅行/c.png"])
 
         try folder.library().set("a.png", at: at("09:10")) { $0.tags = ["地點|京都"] }
-        #expect(try await looks() == ["旅行/b.png": [LookAlike(photo: "a.png", tags: ["地點|京都"])]])
+        let left = [LookAlike(photo: "a.png", tags: ["地點|京都"])]
+        #expect(try await looks() == ["a.png": one, "旅行/b.png": left, "旅行/c.png": left])
     }
 
     /// Its record waits where it was, or beside it where another photo has come there.
@@ -110,11 +109,12 @@ import Testing
         try photo("b.jpg", bytes: 700)
         try folder.library().set("a.CR2", at: at("09:00")) { $0.tags = [restricted] }
 
-        #expect(try await looks() == ["b.jpg": [LookAlike(photo: "a.CR2", tags: [restricted])]])
+        let first = [LookAlike(photo: "a.CR2", tags: [restricted])]
+        #expect(try await looks() == ["b.jpg": first])
         #expect(try folder.library().photoList()?["b.jpg"]?.otherTags == [])
 
         try folder.library().set("b.CR2", at: at("09:10")) { $0.tags = [restricted] }
-        #expect(try await looks() == [:])
+        #expect(try await looks() == ["a.CR2": [LookAlike(photo: "b.CR2", tags: [restricted])], "b.jpg": first])
         #expect(try folder.library().photoList()?["b.jpg"]?.otherTags == [restricted])
     }
 
