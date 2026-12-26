@@ -428,11 +428,14 @@ import Testing
         var library = try open()
         try await library.refresh()
         try folder.image("d.png", .blue, bytes: 6000)
+        try folder.image("f.png", .blue, bytes: 8000)
         var phone = try folder.library(as: iPhone)
         try await phone.refresh()
         let file = try folder.photoListFile()
         let text = folder.text(file)
         let thumbnails = folder.contents.filter { $0.contains("/thumbnails/") }
+        // Of this one the drive has only brought the thumbnail.
+        try folder.remove("f.png")
         try folder.image("e.png", .blue, bytes: 7000)
 
         func expectList(_ given: PhotoList?, isKnown: Bool, sourceLocation: SourceLocation = #_sourceLocation) throws {
@@ -464,8 +467,10 @@ import Testing
         try expectList(try folder.library().photoList(), isKnown: true)
     }
 
-    /// Only the tag file said that this photo is private, and only the newer list tells of that.
-    @Test func PHOTOLIST_32_3_showsNoPhotoWhoseRecordOnlyTheNewerListKnows() async throws {
+    /// Only the tag file said that this photo is private, and only the newer list tells of that. It can come while the refresh
+    /// that goes by the older one is under way.
+    @Test(arguments: [false, true])
+    func PHOTOLIST_32_3_showsNoPhotoWhoseRecordOnlyTheNewerListKnows(comesMeanwhile: Bool) async throws {
         let photo = "大阪/IMG_0004.jpg"
         try folder.photo(photo, bytes: 600)
         var library = try open()
@@ -475,11 +480,17 @@ import Testing
         try #require(try await phone.refresh().list[photo]?.record == .values(RecordValues(tags: ["私人"])))
         try folder.remove("大阪/_photocase.json")
 
-        try await without([try folder.photoListFile()]) {
+        let file = try folder.photoListFile()
+        let (folder, drive) = (folder, drive)
+        try await without([file]) {
             library = try open()
             for _ in 1...2 {
-                let list = try? await library.refresh().list
-                #expect(list?[photo]?.record == .unreadable)
+                let report = try? await library.refresh { _ in
+                    guard comesMeanwhile else { return }
+                    try? folder.setReadable(file, true)
+                    drive.setNotDownloaded([])
+                }
+                #expect(report?.list[photo]?.record == .unreadable)
             }
         }
         #expect(try await library.refresh().list[photo]?.record == .unreadable)

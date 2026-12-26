@@ -191,7 +191,7 @@ import Testing
 
     /// The MacBook gives the photo the rating 5 at 10:00 and undoes that at 11:00. The photo had `record`, if anything.
     func rateAndUndo(_ record: [String: Any]?, changed: String = "08:00") throws -> UndoReport {
-        try folder.photo(Self.photo.path, bytes: 1200)
+        try folder.photo(Self.photo.path, bytes: 1200, modified: at("07:00"))
         if let record {
             try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at(changed), record)])
         }
@@ -218,12 +218,13 @@ import Testing
         }
     }
 
-    /// A line of the iPhone's log, which gave the photo `after`. Its record had `before` since `since`.
+    /// A line of the iPhone's log, which gave the photo `after`. Its record had `before` since `since`, if it had one.
     func line(
-        _ id: String, _ time: String, undoes: String? = nil, _ before: [String: Any], since: String,
+        _ id: String, _ time: String, undoes: String? = nil, _ before: [String: Any], since: String?,
         _ after: [String: Any]
     ) -> String {
-        let before = before.merging(["changed": stamp(at(since))]) { $1 }
+        var before = before
+        before["changed"] = since.map { stamp(at($0)) }
         let entry = logged(Self.photo, size: 1200, changed: at(time), before: before, after: after)
         return logLine(id: id, time: at(time), undoes: undoes, [entry])
     }
@@ -236,6 +237,7 @@ import Testing
         try takeTitle(at: time, beside: own ?? [:])
 
         try expect(RecordValues(title: "清水寺", rating: hasRecord ? 2 : 0), changed: "11:00")
+        #expect(!saysNoRecord(folder.writtenRecord(Self.photo)))
     }
 
     @Test func RECORDS_52_1_givesTheTitleOfATagFileThatComesBeforeItsLog() throws {
@@ -247,6 +249,17 @@ import Testing
 
         try takeTitle(at: "09:00", beside: ["rating": 2])
         try expect(RecordValues(title: "清水寺", rating: 2), changed: "11:00")
+    }
+
+    /// The title came from another program, and only the run in which the iPhone moved the photo states it.
+    @Test func RECORDS_52_1_givesTheTitleThatAMoveStates() throws {
+        _ = try rateAndUndo(nil)
+        let record = written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["title": "清水寺"])
+        let move = loggedMove("匯入/IMG_0001.jpg", to: Self.photo, size: 1200, modified: at("07:00"), record: record)
+
+        try folder.writeLog(iPhone, [runLine(id: "p1", time: at("09:00"), moves: [move])])
+
+        try expect(RecordValues(title: "清水寺"), changed: "11:00")
     }
 
     @Test func RECORDS_52_1_keepsWhatIsNewerThanTheTitleThatComes() throws {
@@ -308,6 +321,23 @@ import Testing
         try folder.writeLog(iPhone, [title] + others)
 
         try expect(RecordValues(title: "清水寺", rating: 2), changed: "11:00")
+    }
+
+    /// The MacBook had heard of the title, and not that the iPhone undid it since. So nothing is left that anybody gave.
+    @Test func RECORDS_52_1_takesThePhotoForOneWithoutARecord() throws {
+        try folder.photo(Self.photo.path, bytes: 1200)
+        let title = line("p1", "09:00", ["noRecord": true], since: nil, ["title": "清水寺"])
+        try folder.writeLog(iPhone, [title])
+        try folder.bringUpToDate()
+        let change = try #require(try folder.library().set(Self.photo, at: at("10:00")) { $0.rating = 5 })
+        try folder.undo(change.id, at: at("11:00"))
+        #expect(try folder.library().values(of: Self.photo) == RecordValues(title: "清水寺"))
+
+        let undo = line("p2", "10:30", undoes: "p1", ["title": "清水寺"], since: "09:00", ["noRecord": true])
+        try folder.writeLog(iPhone, [title, undo])
+
+        try expect(RecordValues(), changed: "11:00")
+        #expect(saysNoRecord(folder.writtenRecord(Self.photo)))
     }
 
     /// What comes later is a description, or that the title was undone. The iPhone has still not heard of the MacBook.

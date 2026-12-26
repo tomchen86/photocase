@@ -2210,6 +2210,7 @@ WHERE the newest that the library holds for a photo (RECORDS-18.3) got its time 
 - **WHEN** the record of `旅行/IMG_0001.jpg` has the rating 2 and the time 08:00, the `iPhone` gives the photo the title `清水寺` at 09:00, the `MacBook`, which has not heard of this, gives it the rating 5 at 10:00 and undoes that change at 11:00, the `iPhone`'s log then comes, and the library is brought up to date
 - **THEN** the record has the title `清水寺`, the rating 2, and the time 11:00
 - **AND** it is the same where the `iPhone` gave the title at 10:30, between the two, or at 11:00, as the undo, where its version of the tag file comes before its log, and where the photo had no record, but then without a rating
+- **AND** in the last case it is also the same where only a run of the `iPhone`, which moved the photo there, states the title, in the photo's record from 08:00
 
 #### Scenario: a title that is older than what the photo had
 
@@ -2231,6 +2232,11 @@ WHERE the newest that the library holds for a photo (RECORDS-18.3) got its time 
 
 - **WHEN** in the first scenario the `iPhone`, which gave the photo the title, has heard of the rating by then, and also undoes that change at 10:30, or gives the photo the description `夜景` at 10:20 and undoes this at 10:40, neither of which the `MacBook` has heard of at 11:00
 - **THEN** the record has the title `清水寺`, the rating 2, no description, and the time 11:00
+
+#### Scenario: a photo for which nothing is left
+
+- **WHEN** the `iPhone` gives `旅行/IMG_0001.jpg`, which has no record, the title `清水寺` at 09:00, the `MacBook`, which has heard of this, gives it the rating 5 at 10:00 and undoes that change at 11:00, the `iPhone` had undone the title at 10:30, and its log then comes
+- **THEN** the record has no value, the time 11:00, and `"noRecord": true`
 
 #### Scenario: what another device did after the title
 
@@ -2274,6 +2280,7 @@ WHEN a change gives the filename that a photo had before, as the conversion of a
 - **WHEN** a change at 09:00 gives `旅行/海邊.jpg` the title `海邊` and the name `IMG_0001.jpg`, `旅行/夕陽.jpg`, which has no record and carries the title `稻妻的雷`, only the name `IMG_0002.jpg`, and `旅行/IMG_0003.jpg` only the name `IMG_0003.HEIC`
 - **THEN** the record of the first has the title `海邊` and the `originalFilename` `IMG_0001.jpg`, that of the second has the `originalFilename` `IMG_0002.jpg`, no value, and `"noRecord": true`, each with the time 09:00, and the third has none
 - **AND** once the library is brought up to date, the second has the title `稻妻的雷`, and still that `originalFilename`
+- **AND** when the change is undone at 10:00, the first has no title, and both still have their `originalFilename`, also where the tag file is lost then
 
 #### Scenario: a device to which only the log comes
 

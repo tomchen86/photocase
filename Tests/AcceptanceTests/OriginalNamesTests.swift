@@ -284,6 +284,14 @@ import Testing
             try expectNames()
             #expect(try folder.library().values(of: "旅行/夕陽.jpg") == carriedByTaggedFiles)
         }
+
+        // Whoever undoes the change takes back the title, and not where the photos came from.
+        try folder.undo(try #require(try folder.logLines(macBook).last?["id"] as? String), at: at("10:00"))
+        for _ in 1...2 {
+            try expectNames(changed: "10:00", RecordValues())
+            try folder.remove("旅行/_photocase.json")
+            try folder.bringUpToDate()
+        }
     }
 
     /// What the tag file has of the photo when only the log has come.

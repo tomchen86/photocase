@@ -897,7 +897,7 @@ IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHA
 
 #### Scenario: a newer list that cannot be fetched
 
-- **WHEN** an app has refreshed a library in which `a.png` has no record, `b.png` the rating 3 since 09:00, and `c.png` a record with the rating 4 that states no time, the `iPhone` adds `d.png` and refreshes the library, the photo list and `d.png` are not downloaded, the drive can fetch neither, `e.png` is added, and the app opens the library and refreshes it
+- **WHEN** an app has refreshed a library in which `a.png` has no record, `b.png` the rating 3 since 09:00, and `c.png` a record with the rating 4 that states no time, the `iPhone` adds `d.png` and `f.png` and refreshes the library, the photo list and `d.png` are not downloaded, the drive can fetch neither, and of `f.png` it has only brought the thumbnail, `e.png` is added, and the app opens the library and refreshes it
 - **THEN** the refresh gives all five, `b.png` with its rating and its thumbnail, and says that the records of the other four are not known, also that of `c.png`, and so does whoever opens the library on this device after it
 - **AND** the photo list in the cache is as it was, and no thumbnail is gone
 - **AND** once the drive can fetch the list and the photo, a refresh says that `a.png`, `d.png`, and `e.png` have no record, and gives `c.png` its rating, and the list in the cache names all five
@@ -906,6 +906,7 @@ IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHA
 
 - **WHEN** a library restricts `分級|限制級`, an app has refreshed it when `旅行/a.png` had no record, another program then gives the photo this tag, the `iPhone` refreshes the library, `旅行/_photocase.json` is removed, the photo list is not downloaded, the drive cannot fetch it, and the app opens the library and refreshes it twice
 - **THEN** each time the record of `旅行/a.png` is not known, and it is not once the drive can fetch the list either (PHOTOLIST-37.3)
+- **AND** it is the same where the list comes while the first of these refreshes is under way
 
 #### Scenario: a newer list that comes while the library is watched
 
