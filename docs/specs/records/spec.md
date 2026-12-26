@@ -2175,7 +2175,7 @@ WHEN a change is logged for a photo that has no record, or one that says so, the
 
 #### Scenario: a photo that a run leaves
 
-- **WHEN** a run is to move `匯入/a.png`, which has no record, to `旅行` with the rating 5, and leaves it, since another program touches the file just before, `匯入/a.xmp`, which carries the tag `分級|限制級`, then comes, and the library is brought up to date
+- **WHEN** a run is to move `匯入/a.png`, which has no record, to `旅行` with the rating 5, and leaves it, since another file takes its new name just before, `匯入/a.xmp`, which carries the tag `分級|限制級`, then comes, and the library is brought up to date
 - **THEN** the photo has this tag and no rating
 
 #### Scenario: a record that somebody cleared
@@ -2200,7 +2200,7 @@ WHEN a change is logged for a photo that has no record, or one that says so, the
 
 ### Requirement: RECORDS-52.1 An undo gives back what the photo would have without the change
 
-WHERE the newest that the library holds for a photo (RECORDS-18.3) got its time from an undo, or from a line that takes back what a run left (RECORDS-42.1) and counts here as an undo of the run, the logs have the line that this undoes, and the newest has, its tags aside, the values that the undo states, or those that a logged change about the photo states which is not the undone one and is later than the time that the undone one states in its `before` (RECORDS-15.3), WHEN the library is brought up to date, the core SHALL give the photo, with the time that it has, the title, the description, the rating, the source, and what a person said of it (RECORDS-49.1) that it would have without these two lines, or take it for one without a record (RECORDS-51.1) where it would have none, for which a record with a time that one of the two lines gave does not count, and the `before` of the undone one counts as a record with the time that it states.
+WHERE the newest that the library holds for a photo (RECORDS-18.3) got its time from an undo, as which a line that takes back what a run left (RECORDS-42.1) counts here too, and the logs have the line that this undoes, WHEN the library is brought up to date, the core SHALL leave out both lines, each other line that undoes one left out, and every record and `before` with a time that one of these lines gave, but count the `before` of the undone line as a record with the time that it states (RECORDS-15.3), and SHALL give the photo, with the time that it has, the title, the description, the rating, the source, and what a person said of it (RECORDS-49.1) that it would have then, or take it for one without a record (RECORDS-51.1) where it would have none, but SHALL leave it as it is where the newest has, its tags aside, neither the values that the undo states nor those that a logged change states which is not left out and is later than the `before` of the undone line.
 
 #### Scenario: a title that comes after the undo
 
@@ -2222,6 +2222,12 @@ WHERE the newest that the library holds for a photo (RECORDS-18.3) got its time 
 
 - **WHEN** the `iPhone` gives `匯入/IMG_0001.jpg`, whose record has the rating 2, the title `清水寺` at 09:00, a run of the `MacBook`, which has not heard of this, moves the photo to `旅行` with the rating 5 at 10:00, the run is undone at 11:00, the `iPhone`'s log then comes, and the library is brought up to date
 - **THEN** the record of `匯入/IMG_0001.jpg` has the title `清水寺`, the rating 2, and the time 11:00
+- **AND** where that undo leaves the photo, which is locked in Finder, and the run is undone once more at 12:00, it has them, too, with the time 12:00
+
+#### Scenario: what another device undid meanwhile
+
+- **WHEN** in the first scenario the `iPhone`, which gave the photo the title, has heard of the rating by then, and also undoes that change at 10:30, or gives the photo the description `夜景` at 10:20 and undoes this at 10:40, neither of which the `MacBook` has heard of at 11:00
+- **THEN** the record has the title `清水寺`, the rating 2, no description, and the time 11:00
 
 #### Scenario: an undo that is undone
 

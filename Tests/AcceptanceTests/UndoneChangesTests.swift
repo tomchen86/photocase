@@ -22,6 +22,19 @@ import Testing
         (object as? [String: Any])?["noRecord"] as? Bool == true
     }
 
+    /// A run is to move a photo to 旅行 with the rating 5, and leaves it, since something takes its new name just before.
+    func runThatLeaves(_ photo: PhotoPath) async throws {
+        try folder.photo(photo.path, bytes: 1200)
+        try folder.photo("旅行/\(photo.filename)", bytes: 55)
+        let folder = folder
+        let name = photo.filename.replacing(".", with: " (2).")
+        let other = Meanwhile(before: { $0.moves(photo) }) { try folder.photo("旅行/\(name)", bytes: 77) }
+        let report = try await folder.organize(
+            [["path": photo.path, "folder": "旅行", "rating": 5]], onStep: { other.add($0) })
+        #expect(other.happened)
+        #expect(report.left.map(\.photo) == [photo])
+    }
+
     // MARK: - A photo without a record
 
     @Test func RECORDS_51_1_readsWhatAPhotoCarriesOnceItsFirstChangeIsUndone() throws {
@@ -49,17 +62,8 @@ import Testing
     }
 
     @Test func RECORDS_51_1_readsWhatAPhotoCarriesThatARunLeft() async throws {
-        try folder.photo("匯入/a.png", bytes: 1200)
-        let folder = folder
-        let other = Meanwhile(before: { $0.moves("匯入/a.png") }) {
-            try folder.setModified("匯入/a.png", utc("2026-09-01T08:00:00.000Z"))
-        }
+        try await runThatLeaves("匯入/a.png")
 
-        let report = try await folder.organize(
-            [["path": "匯入/a.png", "folder": "旅行", "rating": 5]], onStep: { other.add($0) })
-
-        #expect(other.happened)
-        #expect(report.left.map(\.photo) == ["匯入/a.png"])
         try addXMP("匯入/a.xmp")
         try folder.bringUpToDate()
         #expect(try folder.allValues() == ["匯入/a.png": RecordValues(tags: [restricted])])
@@ -200,35 +204,63 @@ import Testing
     }
 
     @Test func RECORDS_52_1_givesTheTitleToAPhotoThatARunLeft() async throws {
-        let shot = utc("2026-08-14T15:30:05.000Z")
         let photo: PhotoPath = "匯入/IMG_0001.jpg"
-        try folder.photo(photo.path, bytes: 1200, modified: shot)
-        try folder.photo("旅行/IMG_0001.jpg", bytes: 55)
-        let folder = folder
-        let other = Meanwhile(before: { $0.moves(photo) }) {
-            try folder.photo("旅行/IMG_0001 (2).jpg", bytes: 77)
-        }
-        let report = try await folder.organize(
-            [["path": photo.path, "folder": "旅行", "rating": 5]], onStep: { other.add($0) })
-        #expect(other.happened)
-        #expect(report.left.map(\.photo) == [photo])
+        try await runThatLeaves(photo)
 
         try takeTitle(of: photo, at: "09:00")
 
         try expect(RecordValues(title: "清水寺"), of: photo, changed: "10:00:00.001")
     }
 
-    @Test func RECORDS_52_1_givesTheTitleToAPhotoOfAnUndoneRun() async throws {
-        let photo: PhotoPath = "匯入/IMG_0001.jpg"
+    /// Where the photo is locked, the first undo leaves it, and a second one puts it back.
+    @Test(arguments: [false, true])
+    func RECORDS_52_1_givesTheTitleToAPhotoOfAnUndoneRun(isLocked: Bool) async throws {
+        let (photo, moved): (PhotoPath, PhotoPath) = ("匯入/IMG_0001.jpg", "旅行/IMG_0001.jpg")
         try folder.photo(photo.path, bytes: 1200)
         try folder.writeTagFile(in: "匯入", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
         let run = try #require(
             try await folder.organize([["path": photo.path, "folder": "旅行", "rating": 5]], at: at("10:00")).run)
-        try folder.undo(run.id, at: at("11:00"))
+        if isLocked { try folder.setLocked(moved.path, true) }
+        let left = try folder.undo(run.id, at: at("11:00")).left
+        if isLocked {
+            try folder.setLocked(moved.path, false)
+            #expect(left == [moved])
+            #expect(try folder.undo(run.id, at: at("12:00")).left == [])
+        }
 
         try takeTitle(of: photo, at: "09:00", beside: ["rating": 2])
 
-        try expect(RecordValues(title: "清水寺", rating: 2), of: photo, changed: "11:00")
+        try expect(
+            RecordValues(title: "清水寺", rating: 2), of: photo, changed: isLocked ? "12:00" : "11:00")
+    }
+
+    /// The iPhone had heard of the rating. It undid it too, or gave a description beside it and undid that.
+    @Test(arguments: [true, false])
+    func RECORDS_52_1_givesTheTitleWhereAnotherDeviceUndidSomethingToo(isTheRating: Bool) throws {
+        let undone = try #require(try rateAndUndo(["rating": 2]).undo?.undoes)
+        func entry(_ time: String, _ before: [String: Any], since: String, _ after: [String: Any]) -> [String: Any] {
+            logged(
+                Self.photo, size: 1200, changed: at(time), before: before.merging(["changed": stamp(at(since))]) { $1 },
+                after: after)
+        }
+        let title = entry("09:00", ["rating": 2], since: "08:00", ["title": "清水寺", "rating": 2])
+        var lines = [logLine(id: "p1", time: at("09:00"), [title])]
+        if isTheRating {
+            let undo = entry("10:30", ["rating": 5], since: "10:00", ["rating": 2])
+            lines.append(logLine(id: "p2", time: at("10:30"), undoes: undone, [undo]))
+        } else {
+            let both: [String: Any] = ["description": "夜景", "rating": 5]
+            let change = entry("10:20", ["rating": 5], since: "10:00", both)
+            let undo = entry("10:40", both, since: "10:20", ["rating": 5])
+            lines += [
+                logLine(id: "p2", time: at("10:20"), [change]),
+                logLine(id: "p3", time: at("10:40"), undoes: "p2", [undo]),
+            ]
+        }
+
+        try folder.writeLog(iPhone, lines)
+
+        try expect(RecordValues(title: "清水寺", rating: 2), changed: "11:00")
     }
 
     /// The change that is given again is later than the title. Once that is undone, too, it is as after the first undo.
