@@ -45,6 +45,7 @@ struct RecordsNow {
     /// back (PHOTOLIST-38.1). Without those that have a restricted tag themselves. The video of a Live Photo has no record, so
     /// nothing else would hide it while it is apart from its photo.
     func filesLeftApart(in files: KnownFiles, of library: URL) -> Set<PhotoPath> {
+        guard !self.restricted.isEmpty else { return [] }
         let restricted = TagSet(restricted)
         func isPrivate(_ place: PhotoPath) -> Bool {
             self[place]?.record.values.tags.contains(where: restricted.covers) == true
@@ -57,22 +58,31 @@ struct RecordsNow {
             guard photo != there else { return true }
             return PhotoIdentifier(there).flatMap { there in PhotoIdentifier(photo).map(there.isSame) }
         }
+        /// Whether nothing says that a file is not that of a move, changed by another program: that one had no record, or
+        /// nobody can read the records here.
+        func canBeChanged(_ place: PhotoPath, _ move: LoggedMove) -> Bool {
+            guard let tags = tags[place.folder] else { return true }
+            return move.stored == nil && tags[place.filename] == nil
+        }
         /// Where the file of a move is: at the place of its record, since another program can have changed the file, or somebody
-        /// can have copied it, or else where one is like it. Nil where that is at both places, or at none.
+        /// can have copied it, or else where one is like it, or where the only one is. Nil where nothing says which of two it
+        /// is, or that it is this one.
         func place(of move: LoggedMove) -> PhotoPath? {
             let places = [move.from, move.to].filter { files[$0] != nil }
             if let own = places.first(where: { isOwn($0, move) == true }) { return own }
             let alike = places.filter { files[$0].map { move.isFit(by: $0.stamp) } == true }
-            return alike.count == 1 ? alike[0] : nil
+            let found = alike.isEmpty ? places.filter { canBeChanged($0, move) } : alike
+            return found.count == 1 ? found[0] : nil
         }
         // The folders are listed one after the other, so one that moves meanwhile can be at neither place.
         func isMissed(_ move: LoggedMove) -> Bool {
             files[move.from] == nil && files[move.to] == nil
                 && [move.from, move.to].contains { FileStamp(of: library.appendingPathComponent($0.path)) != nil }
         }
-        // It can still be at the old place, where the update could not take it along.
-        func hasPrivateRecord(_ move: LoggedMove) -> Bool {
-            [move.from, move.to].contains { isPrivate($0) && isOwn($0, move) != false }
+        // It can still be at the old place, where the update could not take it along, or in a folder of which nobody knows the
+        // records: they cannot be read, or the photo is the first one there, and came after the folders were listed.
+        func canHavePrivateRecord(_ move: LoggedMove) -> Bool {
+            [move.from, move.to].contains { tags[$0.folder] == nil || isPrivate($0) && isOwn($0, move) != false }
         }
         var (result, next): (Set<PhotoPath>, Int) = ([], 0)
         while next < moves.count {
@@ -83,7 +93,7 @@ struct RecordsNow {
             guard !places.isEmpty,
                 !places.isDisjoint(with: photos.map(\.from)) && !places.isDisjoint(with: photos.map(\.to))
                     || photos.contains(where: isMissed),
-                photos.contains(where: hasPrivateRecord)
+                photos.contains(where: canHavePrivateRecord)
             else { continue }
             result.formUnion(places.filter { !isPrivate($0) })
         }
