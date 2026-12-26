@@ -63,6 +63,34 @@ struct UpToDateRecords {
         kept = placesToKeep()
     }
 
+    /// What files look like photos by, where a list cannot tell it by the files of these (PHOTOLIST-39.1): the sizes and the
+    /// times that the library states for a photo that is missing, or that has another file now, and that another file has.
+    /// They are of the tag files as they are once these have the changes.
+    var looks: [StoredPhotoList.Look] {
+        photos.indices.compactMap { index in
+            let (photo, file) = (photos[index], which.file[index].map { stated.files[$0] })
+            guard photo.stamps.contains(where: { $0 != file?.stamp }) else { return nil }
+            let places =
+                [file?.place, kept[index]].compactMap(\.self)
+                + photo.records.map { stated.records[$0] }.filter { !isTaken($0) }.map(\.place)
+            let records = places.compactMap { place in folders.folders[place.folder]?.tags[place.filename] }
+            let logged = photo.mentions.map { stated.statement(stated.mentions[$0]) }
+            let stamps = Set(records.flatMap(\.stamps) + logged.flatMap(\.stamps)).filter { stamp in
+                let own = file.map { $0.isNamedAsPhoto && $0.stamp.isSame(as: stamp) } == true ? 1 : 0
+                return stamp != file?.stamp && which.count(fitting: [stamp], isNamedAsPhoto: true) > own
+            }
+            guard !stamps.isEmpty,
+                let place = places.first ?? photo.mentions.last.flatMap({ stated.places($0).first })
+            else { return nil }
+            let tags = file == nil ? newest(of: index)?.record.values.tags ?? [] : nil
+            return tags?.isEmpty == true
+                ? nil
+                : StoredPhotoList.Look(
+                    photo: place.path, tags: tags?.map(\.text),
+                    stamps: stamps.sorted { ($0.size, $0.modified) < ($1.size, $1.modified) })
+        }.inOrder { "\($0.photo)\n\($0.stamps)" }
+    }
+
     /// The place for the record of each photo that is missing while the files of other photos are at the places of all its
     /// records, and that a file of the library fits: "in the tag file that has the first of these records, under the
     /// filename of that one with ` (2)` after it, or with the first number from 2 on for which the folder has neither a file

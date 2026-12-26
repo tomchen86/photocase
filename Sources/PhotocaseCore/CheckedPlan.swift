@@ -114,10 +114,8 @@ private struct PlanCheck {
     private let takesNewTags: Bool
     private let restrictedTags: TagSet
     private let records: RecordsNow
-    /// The main files whose records are lost.
-    private let filesWithout: Set<PhotoPath>
-    /// What a run or an undo has left apart from a private photo (PHOTOLIST-38.1).
-    private let filesLeftApart: Set<PhotoPath>
+    /// The items by their main files, as a refresh at this moment would give them.
+    private let items: [PhotoPath: PhotoItem]
     private let filesOfPrivateRecords: Set<PhotoPath>
     /// The places of the records that wait for each file.
     private var waiting: [PhotoPath: [PhotoPath]] = [:]
@@ -139,8 +137,9 @@ private struct PlanCheck {
         self.takesNewTags = takesNewTags
         self.mistakes = mistakes
         restrictedTags = TagSet(library.rules.restrictedTags)
-        (records, filesWithout) = now.knownRecords()
-        filesLeftApart = records.filesLeftApart(in: now.files, of: library.folder)
+        let (records, list) = now.list(in: library)
+        self.records = records
+        items = Dictionary(uniqueKeysWithValues: list.items.map { ($0.photo, $0) })
         filesOfPrivateRecords = records.filesOfPrivateRecords
         for record in now.waiting {
             for file in record.couldTake { waiting[file, default: []].append(record.record) }
@@ -232,29 +231,8 @@ private struct PlanCheck {
     /// Whether "the app does not find it while restricted items are hidden (SEARCH-16.2)", or "one of its files could be
     /// that of a record that waits for its file and has a restricted tag (RECORDS-25.4)".
     private func isRestricted(_ main: PhotoPath, _ files: [String]) -> Bool {
-        let places = files.map { PhotoPath(folder: main.folder, filename: $0) }
-        return places.contains { place in
-            filesOfPrivateRecords.contains(place)
-                || records[place]?.record.values.tags.contains(where: restrictedTags.covers) == true
-        } || !library.rules.restrictedTags.isEmpty && !isKnown(main, files)
-    }
-
-    /// Whether a refresh at this moment would know the record of an item (PHOTOLIST-6.4).
-    private func isKnown(_ main: PhotoPath, _ files: [String]) -> Bool {
-        guard !filesWithout.contains(main), !now.folders.unreadable.contains(TagFile.path(in: main.folder)) else {
-            return false
-        }
-        return !files.contains { name in
-            let photo = PhotoPath(folder: main.folder, filename: name)
-            return filesLeftApart.contains(photo)
-                || records[photo] == nil && photo.isNamedAsPhoto && hasSidecarToRead(photo)
-        }
-    }
-
-    private func hasSidecarToRead(_ photo: PhotoPath) -> Bool {
-        (now.folders.folders[photo.folder]?.sidecars(of: photo.filename) ?? []).contains {
-            now.files[PhotoPath(folder: photo.folder, filename: $0)]?.known.carriesNothing != true
-        }
+        items[main]?.isHidden(by: library.rules.restrictedTags) != false
+            || files.contains { filesOfPrivateRecords.contains(PhotoPath(folder: main.folder, filename: $0)) }
     }
 
     /// Finds what is wrong with giving an item values, or with doing anything with it, before its record is found.
@@ -270,7 +248,7 @@ private struct PlanCheck {
         }
         guard givenValues, !now.folders.unreadable.contains(TagFile.path(in: main.folder)) else { return }
         let isRead = self.records[main] != nil || now.files[main]?.known.carriesNothing == true
-        if !isKnown(main, files) {
+        if items[main]?.record == .unreadable {
             add(Mistake("現在不知道「\(main.path)」原本記錄了什麼，所以不能給它新的內容；只搬動或改名就可以"), "path", of: item)
         } else if !isRead {
             add(Mistake("「\(main.path)」還沒下載，不知道裡面帶了什麼內容，所以要先下載才能給它新的內容；只搬動或改名就可以"), "path", of: item)

@@ -256,6 +256,11 @@ struct StoredRecord: Equatable, Sendable {
         return FileStamp(size: size, modified: modified)
     }
 
+    /// That, and those in the identifier that it states.
+    var stamps: [FileStamp] {
+        [stamp, stated.photo.flatMap(PhotoIdentifier.init)?.stamp].compactMap(\.self)
+    }
+
     var json: JSONValue {
         // Keep omitted fields, offset timestamps and field order of untouched, hand-written records.
         if !edited { return .object(original) }

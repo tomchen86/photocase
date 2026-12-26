@@ -15,6 +15,8 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
     var away: [Away]?
     /// The restricted tags of the refresh that made the list, in order. Nil when there are none.
     var restricted: [String]?
+    /// What files look like photos by beside the files of these (PHOTOLIST-39.1). Nil when there is nothing.
+    var looks: [Look]?
 
     var allFolders: [Folder] { folders + (unlisted ?? []) }
 
@@ -34,7 +36,7 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var known: FileKnowledge?
         /// The identifier that the file's record states, where that is not made of the path, the size, and the time here.
         var photo: String?
-        /// The tags of the file's record, where the file is in an item and not its main file. Nil when it has no record.
+        /// The tags of the file's record, where the file is not the main one of an item. Nil when it has no record.
         var tags: [String]?
 
         var stamp: FileStamp { FileStamp(size: size, modified: modified) }
@@ -84,6 +86,21 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var items: [Item]?
         /// True when the records wait for a person, or nil when they are lost.
         var waits: Bool?
+    }
+
+    /// What the library states for a photo, and what of that another file has.
+    struct Look: Codable, Equatable, Sendable {
+        /// Where the photo is, or was last.
+        var photo: String
+        /// Nil where the list has the photo's file, and says what tags it has.
+        var tags: [String]?
+        /// Each size with a time, but for those of the photo's file.
+        var stamps: [FileStamp]
+    }
+
+    /// What the library states for photos that the list has, by their paths.
+    var statedLooks: [String: [FileStamp]] {
+        Dictionary((looks ?? []).filter { $0.tags == nil }.map { ($0.photo, $0.stamps) }, uniquingKeysWith: +)
     }
 
     /// What a record holds. Nil is an empty value.
@@ -190,10 +207,19 @@ extension StoredPhotoList {
 
 extension PhotoList {
     init(_ stored: StoredPhotoList) {
+        var looks = Looks(of: stored)
+        let stated = stored.statedLooks
         items = stored.folders.flatMap { folder in
             let files = Dictionary(uniqueKeysWithValues: folder.files.map { ($0.name, $0) })
-            return folder.items.compactMap { item in
-                files[item.main].flatMap { PhotoItem(item, main: $0, in: folder.path) }
+            return folder.items.compactMap { stored -> PhotoItem? in
+                guard let main = files[stored.main], var item = PhotoItem(stored, main: main, in: folder.path) else {
+                    return nil
+                }
+                item.state.others = (stored.others ?? []).filter { PhotoFormat(filename: $0) != nil }
+                    .compactMap { files[$0]?.stamp }
+                if !stated.isEmpty { item.state.stated = stated[item.photo.path] ?? [] }
+                item.lookAlikes = looks.lookAlikes(of: item)
+                return item
             }
         }
     }
