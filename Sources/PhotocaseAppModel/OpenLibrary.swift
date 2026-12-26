@@ -1094,8 +1094,8 @@ extension OpenLibrary {
             let (isSaved, found) = try await Self.save(
                 library, asTemplate: name, replacing: replaced,
                 comparedWith: known ?? KnownPhotos(last: SortedPhotos(unsorted: []), restrictedTags: []))
-            // What another device restricted meanwhile is hidden at once.
-            if !isLeft, known?.isUpToDate == true, !found.tags.without(restrictedTags).isEmpty {
+            // What another device restricted meanwhile, a tag or a photo, is hidden at once.
+            if !isLeft, known?.isUpToDate == true {
                 known?.hideToo(found)
                 await makePhotos()
                 if !isLeft { tell(self, .changed) }

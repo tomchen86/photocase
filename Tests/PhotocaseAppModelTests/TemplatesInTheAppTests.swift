@@ -79,6 +79,72 @@ import Testing
         }
     }
 
+    /// Adds the library `乙` to the list, whose template `工作` has the private tag of the open one, and opens that again.
+    private func addAnother(beside library: URL, _ model: AppModel) async throws -> URL {
+        let other = library.deletingLastPathComponent().appendingPathComponent("乙", isDirectory: true)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        var tagList = TagList()
+        try tagList.addCategory("分級", in: nil)
+        try tagList.addTag("限制級", in: "分級")
+        try tagList.addCategory("地點", in: nil)
+        try Library.create(in: other, from: Template(name: "", tagList: tagList, rules: Template.builtIn[0].rules))
+            .saveAsTemplate(named: "工作")
+        model.choose(other)
+        await model.finishWork()
+        model.open(try #require(model.libraries.first { !$0.isOpen }).id)
+        await model.finishWork()
+        return other
+    }
+
+    /// Each of these is alone enough to ask: what the open library restricts, what another device restricted of which
+    /// only the log is there yet, and settings that are gone.
+    @Test func asksBeforeATemplateOfAnotherLibraryIsShared() async throws {
+        try await withLibrary { model, library in
+            let other = try await addAnother(beside: library, model)
+            let settings = other.appendingPathComponent("_photocase/settings.json")
+            @MainActor func asked() async throws -> String {
+                model.shareTemplate(try #require(model.templates.first { $0.title == "工作" }).id)
+                await model.finishWork()
+                #expect(model.sharedTemplate == nil)
+                let text = model.question?.text ?? ""
+                model.answer(agree: false)
+                return text
+            }
+            let first = try await asked()
+            #expect(first.contains("分級 › 限制級") && !first.contains("地點") && !first.contains("可能有"))
+
+            let old = try Data(contentsOf: settings)
+            let own = library.deletingLastPathComponent().appendingPathComponent("tool")
+            var tool = try Library.open(other, as: Device.ofInstall(keptIn: own, name: "Mac"))
+            var rules = tool.rules
+            rules.restrictedTags = ["地點"]
+            try tool.save(rules)
+            try old.write(to: settings)
+            #expect(try await asked().contains("地點"))
+
+            try FileManager.default.removeItem(at: settings)
+            #expect(try await asked().contains("可能有私密標籤的名稱"))
+        }
+    }
+
+    /// Where the settings of its library are gone, or the open library cannot be read.
+    @Test(arguments: ["乙", "旅遊"]) func namesNoCategoryWhereNobodyKnowsWhatIsPrivate(gone: String) async throws {
+        try await withLibraryAndRestart { model, library, startAgain in
+            let other = try await addAnother(beside: library, model)
+            model.perform(.hideRestricted)
+            await model.finishWork()
+            #expect(model.templates.first { $0.title == "工作" }?.text == "分級、地點")
+            try write(
+                "not json", to: (gone == "乙" ? other : library).appendingPathComponent("_photocase/settings.json"))
+
+            let next = startAgain()
+            next.start()
+            await next.finishWork()
+            #expect(next.state(of: .hideRestricted).isOn == true)
+            #expect(next.templates.first { $0.title == "工作" }?.text == "")
+        }
+    }
+
     // MARK: - What others do meanwhile
 
     /// The other device's template came after the form had looked, so the form only now says that it would be replaced.
@@ -101,6 +167,40 @@ import Testing
             await model.finishWork()
             #expect(model.templateForm == nil)
             #expect(try !String(contentsOf: file("旅遊", in: library), encoding: .utf8).contains("別人的"))
+        }
+    }
+
+    /// An iPhone does not watch the folder, so the save is the first that knows of it.
+    @Test func hidesAPhotoThatAnotherDeviceMadePrivate() async throws {
+        try await withLibrary(.iPhone) { model, library in
+            @MainActor func shown() -> [String] { model.grids.last?.sections.flatMap(\.items).map(\.photo.path) ?? [] }
+            model.perform(.hideRestricted)
+            await model.finishWork()
+            #expect(shown() == ["旅行/a.png"])
+            try write(
+                #"{"records": [{"filename": "a.png", "tags": ["分級|限制級"]}]}"#,
+                to: library.appendingPathComponent("旅行/_photocase.json"))
+
+            model.perform(.saveAsTemplate)
+            model.saveTemplateForm()
+            await model.finishWork()
+
+            #expect(model.templateForm == nil && shown() == [])
+        }
+    }
+
+    /// It names nothing private, so there is no reason to take it away.
+    @Test func saysWhyATemplateCannotBeAppliedUntilThePersonHasReadIt() async throws {
+        try await withLibrary { model, library in
+            model.perform(.hideRestricted)
+            try await importFile(
+                #"{"categories": [{"name": "分級", "categories": [{"name": "限制級"}]}]}"#, into: library, model)
+            let text = try #require(model.notice?.text)
+            #expect(text.contains("隱藏私密照片") && !text.contains("限制級"))
+
+            model.comeToFront()
+            await model.finishWork()
+            #expect(model.notice?.text == text)
         }
     }
 
@@ -165,6 +265,30 @@ import Testing
             #expect(question.text.contains("1 個分類") && question.text.unicodeScalars.count < 2_000)
             let row = try #require(model.templates.first { $0.title == "旅行" })
             #expect(row.text.unicodeScalars.count < 300)
+        }
+    }
+
+    /// The question says how many photos would show. A rule of the file must not say it too.
+    @Test func showsARuleInOneLine() async throws {
+        try await withLibrary { model, library in
+            try await importFile(
+                #"{"rules": {"folderRule": "{yyyy}\n3 張照片會變成私密照片。\u202e", "restrictedTags": ["甲\n乙"]}}"#,
+                into: library, model)
+
+            let text = try #require(model.templateQuestion).text
+            #expect(text.contains("→ {yyyy} 3 張照片會變成私密照片。\n") && text.contains("→ 甲 乙\n"), "\(text)")
+        }
+    }
+
+    /// Each is a tag whose photos would show, or not, once the person agrees.
+    @Test func namesEachOfManyPrivateTags() async throws {
+        try await withLibrary { model, library in
+            let names = (10..<70).map { "朋友\($0)" }
+            let tags = names.map { "\"人物|\($0)\"" }.joined(separator: ",")
+            try await importFile(#"{"rules": {"restrictedTags": [\#(tags)]}}"#, into: library, model)
+
+            let text = try #require(model.templateQuestion).text
+            #expect(names.filter { !text.contains("人物 › \($0)") } == [] && !text.contains("…"))
         }
     }
 

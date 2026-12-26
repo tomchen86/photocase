@@ -11,7 +11,7 @@ extension TagScene {
         do {
             new = try self.applied(.apply(applied, use))
         } catch TagListError.nameTaken(let here) {
-            return .refused(words(ofTaken: here), naming: [here.path])
+            return .refused(words(ofTaken: here), naming: isHidden(here.path) ? [] : [here.path])
         } catch {
             return .refused(text("「\(template.name)」範本不能加進這個照片庫。"), naming: [])
         }
@@ -57,11 +57,12 @@ extension TagScene {
         var texts = [text("選「都套用」的話，下面的整理規則也會換成範本的：")]
         texts += differences.map { rule in
             switch rule {
-            case .folder: Self.line(text("資料夾規則"), now.folderRule, new.folderRule)
+            case .folder: Self.line(text("資料夾規則"), now.folderRule.short, new.folderRule.short)
             case .screenshotsFolder:
-                Self.line(text("截圖與文件放在"), now.screenshotsFolderRule, new.screenshotsFolderRule)
+                Self.line(
+                    text("截圖與文件放在"), now.screenshotsFolderRule.short, new.screenshotsFolderRule.short)
             case .renaming: Self.line(text("整理時改檔名"), Self.words(now.renaming), Self.words(new.renaming))
-            case .filename: Self.line(text("檔名"), now.filenameRule, new.filenameRule)
+            case .filename: Self.line(text("檔名"), now.filenameRule.short, new.filenameRule.short)
             case .restrictedTags:
                 Self.line(text("私密標籤"), now.restrictedTags.listed(), new.restrictedTags.listed())
             case .agentInstructions:
@@ -78,7 +79,7 @@ extension TagScene {
     }
 
     private static func line(_ rule: String, _ now: String, _ new: String) -> String {
-        text("・\(rule)：\(orNone(now.short)) → \(orNone(new.short))")
+        text("・\(rule)：\(orNone(now)) → \(orNone(new))")
     }
 
     private static func words(_ isOn: Bool) -> String { isOn ? text("要") : text("不要") }
@@ -104,13 +105,13 @@ extension [TagPath] {
 }
 
 extension String {
-    /// Not more than fits a few lines: a file from elsewhere can have a name as long as a book, or one letter with as many
-    /// accents.
+    /// In one line, and not more than fits a few of the screen: a file from elsewhere can have a name as long as a book, or
+    /// one letter with as many accents, or one that looks like the next line of what the app says.
     var short: String {
         let scalars = unicodeScalars
         guard let end = scalars.index(startIndex, offsetBy: 200, limitedBy: endIndex), end < endIndex else {
-            return self
+            return inOneLine
         }
-        return String(scalars[..<end]) + "…"
+        return String(scalars[..<end]).inOneLine + "…"
     }
 }
