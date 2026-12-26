@@ -68,19 +68,26 @@ extension AppModel {
         edit(.change(.rating(stars)))
     }
 
-    /// Adds a tag that is offered.
+    /// Adds a tag that is offered. The line can be a moment behind a change of the tags (TAGMANAGER-11.1).
     public func add(_ tag: TagPath) {
+        now(tag).map(give)
+    }
+
+    private func give(_ tag: TagPath) {
         edit(.change(.add(tag)))
     }
 
     public func takeOff(_ tag: TagPath) {
-        edit(.change(.takeOff(tag)))
+        now(tag).map { edit(.change(.takeOff($0))) }
     }
+
+    /// Where a category or a tag of a line is now that the person changed, or nil where it is gone.
+    public func now(_ tag: TagPath) -> TagPath? { open.flatMap { $0.now(tag) } }
 
     /// Adds the tag that was pressed among `allTags`, or takes it off. Nothing where it is a category.
     /// - Parameter photo: The one for which the tree was opened. Nothing where it is not open any more.
     public func pick(_ tag: TagPath, for photo: PhotoPath) {
-        guard photo == viewing?.photo, let item = openItem, isTag(.tag(tag)) else { return }
+        guard photo == viewing?.photo, let item = openItem, let tag = now(tag), isTag(.tag(tag)) else { return }
         if TagSet(values(of: item).tags).contains(tag) { takeOff(tag) } else { add(tag) }
     }
 
@@ -201,15 +208,28 @@ extension AppModel {
     /// Return in the field for a tag, or a press on the line for a new one.
     public func addTypedTag() {
         guard let item = openItem, let name = typedName, !name.contains("|") else { return }
-        add(tag(named: name, for: item))
+        give(tag(named: name, for: item))
     }
 
     /// Makes a tag of the name in the field in a category of the tag list, and adds it.
     public func addTypedTag(in category: TagPath) {
-        guard let name = typedName, !name.contains("|") else { return }
+        guard let name = typedName, !name.contains("|"), let category = now(category) else { return }
         let new = TagPath(names: category.names + [name])
         let listed = shown?.tags.lazy.compactMap(\.place.tag).first { $0.key == new.key }
         edit(.change(listed.map(PhotoChange.add) ?? .addNew(new)))
+    }
+
+    /// The field for a tag has the new name of the one that it named, or nothing where that is gone (TAGMANAGER-11.1).
+    /// - Parameter now: Where a tag is after the change. `shown` is from before.
+    func followTypedTag(_ now: (TagPath) -> TagPath?) {
+        guard let name = typedName else { return }
+        func isNamed(_ tag: TagPath) -> Bool { TagList.isSameName(tag.name, name) }
+        func tags(_ photos: ShownPhotos?) -> [TagPath] { (photos?.tags ?? []).compactMap(\.place.tag) }
+        guard let old = tags(shown).first(where: isNamed),
+            !tags(open?.photos(hiding: kept.hidesRestricted)).contains(where: isNamed)
+        else { return }
+        let new = now(old)
+        if new?.key != old.key { viewing?.tagText = new?.name ?? "" }
     }
 
     private var typedName: String? {

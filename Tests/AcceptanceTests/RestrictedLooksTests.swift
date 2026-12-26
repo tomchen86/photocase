@@ -82,8 +82,10 @@ import Testing
         try await openLibrary(copy: "旅行/b.png")
         try app.view("旅行/b.png")
         _ = try app.details()
-        try folder.setRights(0o555, of: "旅行")
-        defer { try? folder.setRights(0o755, of: "旅行") }
+        // Not in the log either, which would bring the answer back by itself.
+        let closed = ["旅行", "_photocase/logs", "_photocase"]
+        for folder in closed { try self.folder.setRights(0o555, of: folder) }
+        defer { for folder in closed.reversed() { try? self.folder.setRights(0o755, of: folder) } }
 
         app.model.sayThatItIsNotRestricted()
         await app.model.finishWork()
@@ -93,7 +95,7 @@ import Testing
         await app.perform(.hideRestricted)
         #expect(Screen(app.model).names("還沒有存好"))
 
-        try folder.setRights(0o755, of: "旅行")
+        for folder in closed.reversed() { try self.folder.setRights(0o755, of: folder) }
         await app.refresh()
         #expect(!Screen(app.model).names("還沒有存好"))
         #expect(try folder.library(as: nil).values(of: "旅行/b.png") == RecordValues(isNotRestricted: true))
@@ -101,5 +103,55 @@ import Testing
         try app.view("旅行/b.png")
         _ = try app.details()
         #expect(app.model.viewer?.restrictedLook == nil)
+    }
+
+    /// The private photo was renamed in Finder. Either file could be it until the person says of one that it is not.
+    @Test func VIEWER_24_1_showsAPhotoThatCouldHaveBeenTheRestrictedOne() async throws {
+        try folder.image("旅行/a.png")
+        try folder.image("旅行/c.png")
+        try folder.makeLibrary(
+            tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["旅行/a.png": ["分級|限制級"]])
+        try folder.move("旅行/a.png", to: "龍/b.png")
+        try folder.copy("龍/b.png", to: "秘密/d.png")
+        try await app.add(folder)
+        await app.model.finishWork()
+        try app.view("秘密/d.png")
+        _ = try app.details()
+        #expect(app.model.viewer?.restrictedLook?.text.contains("「旅行/a.png」") == true)
+
+        app.model.sayThatItIsNotRestricted()
+        await app.model.finishWork()
+        await app.perform(.hideRestricted)
+
+        #expect(app.viewed == "秘密/d.png")
+        app.model.perform(.back)
+        #expect(Set(app.photos) == ["秘密/d.png", "旅行/c.png"])
+    }
+
+    /// The copy carries a private tag, too. A record that began without it would never get it (EDITING-10.1).
+    @Test func VIEWER_24_1_savesItOnceItIsKnownWhatThePhotoCarries() async throws {
+        try folder.fixture("tagged.jpg", to: "a.jpg")
+        try folder.copy("a.jpg", to: "b.jpg")
+        try folder.makeLibrary(tags: ["海邊"], restricted: ["海邊"])
+        app.drive.setNotDownloaded(["b.jpg"])
+        try await app.add(folder)
+        await app.model.finishWork()
+        try app.view("b.jpg")
+        _ = try app.details()
+        #expect(app.model.viewer?.restrictedLook?.text.contains("「a.jpg」") == true)
+        #expect(try await app.wait { app.downloads.underWay == ["b.jpg"] })
+
+        app.model.sayThatItIsNotRestricted()
+        app.clock.advance(by: .seconds(5))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(folder.writtenRecord("b.jpg") == nil)
+        app.downloads.arrive()
+
+        #expect(try await app.wait { folder.writtenRecord("b.jpg")?["notRestricted"] as? Bool == true })
+        #expect(try folder.library(as: nil).values(of: "b.jpg")?.tags == carriedByTaggedFiles.tags)
+        await app.model.finishWork()
+        await app.perform(.hideRestricted)
+        app.model.perform(.back)
+        #expect(app.photos.isEmpty)
     }
 }

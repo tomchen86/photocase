@@ -65,6 +65,17 @@ public struct TagList: Sendable {
         json == other.json
     }
 
+    /// Whether a save that did not end has written something of what was done to this tag list. The next save of it, or an
+    /// update of the library, then goes on from there.
+    package var hasBegunToBeSaved: Bool {
+        changes.contains { !$0.logged.isEmpty || $0.isInTagList }
+    }
+
+    /// Whether the library's tag list has all that was done to this one, so that an update writes what the records lack.
+    package var isInLibrary: Bool {
+        changes.allSatisfy(\.isInTagList)
+    }
+
     /// Every group of categories and tags that share a name.
     public var sameNameGroups: [[TagListItem]] {
         var order: [String] = []

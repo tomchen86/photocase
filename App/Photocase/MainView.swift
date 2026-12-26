@@ -1,4 +1,5 @@
 import PhotocaseAppModel
+import PhotocaseCore
 import SwiftUI
 
 /// The one window: the sidebar, and beside it the place that is shown, above those that a person can go back to.
@@ -16,20 +17,18 @@ struct MainView: View {
         @State private var columnsBefore: NavigationSplitViewVisibility?
     #endif
 
-    /// A place that was opened from another one.
-    private struct Step: Hashable {
-        var index: Int
-        var place: Place
-    }
+    /// The line of a Mac in which the name of a category or a tag is a field now. Without one, a sheet asks for it.
+    @State private var renamedLine: TagPath?
 
     private var places: some View {
         NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $column) {
             Sidebar(model: model, picker: picker, column: $column)
         } detail: {
             NavigationStack(path: steps) {
-                PlaceView(model: model, picker: picker, behind: behind, index: 0)
+                PlaceView(model: model, picker: picker, behind: behind, index: 0, renamedLine: $renamedLine)
                     .navigationDestination(for: Step.self) { step in
-                        PlaceView(model: model, picker: picker, behind: behind, index: step.index)
+                        PlaceView(
+                            model: model, picker: picker, behind: behind, index: step.index, renamedLine: $renamedLine)
                     }
             }
             #if os(macOS)
@@ -63,7 +62,7 @@ struct MainView: View {
                 case .locate(let library): model.locate(library, at: folder)
                 }
             }
-            .asks(model, isOnTop: model.viewer?.details == nil)
+            .asks(model, isOnTop: !hasTagSheet && model.viewer?.details == nil)
             .sheet(
                 isPresented: Binding {
                     model.settings != nil
@@ -73,6 +72,16 @@ struct MainView: View {
             ) {
                 SettingsSheet(model: model)
             }
+            .sheet(
+                isPresented: Binding {
+                    hasTagSheet
+                } set: {
+                    if !$0 { model.closeTagForm() }
+                }
+            ) {
+                TagSheet(model: model)
+            }
+            .onChange(of: model.tagForm == nil) { if model.tagForm == nil { renamedLine = nil } }
             .task { model.start() }
             .onChange(of: reducesMotion, initial: true) { model.reducesMotion = reducesMotion }
             .task {
@@ -118,18 +127,41 @@ struct MainView: View {
         #endif
     }
 
+    private var hasTagSheet: Bool {
+        guard let form = model.tagForm else { return false }
+        return renamedLine.map { form.kind != .rename($0) } ?? true
+    }
+
     private var steps: Binding<[Step]> {
         Binding {
-            model.places.enumerated().dropFirst().map { Step(index: $0.offset, place: $0.element) }
+            shownSteps
         } set: { steps in
-            for _ in steps.count..<max(steps.count, model.places.count - 1) { model.perform(.back) }
+            // A line that leads to another place, as `NavigationLink` has it.
+            if steps.count > shownSteps.count, let place = steps.last?.place { return model.enter(place) }
+            for _ in steps.count..<max(steps.count, shownSteps.count) { model.perform(.back) }
         }
+    }
+
+    private var shownSteps: [Step] {
+        let steps = model.places.enumerated().dropFirst().map { Step(index: $0.offset, place: $0.element) }
+        #if os(macOS)
+            // Beside the categories, not over them.
+            return steps.filter { !$0.place.isBesideCategories }
+        #else
+            return steps
+        #endif
     }
 }
 
+/// A place that was opened from another one.
+struct Step: Hashable {
+    var index: Int
+    var place: Place
+}
+
 extension View {
-    /// Asks what the model asks. The system shows it only from what lies on top of the window: the tree of tags, or else the
-    /// details, or else all of it.
+    /// Asks what the model asks. The system shows it only from what lies on top of the window: a form for a tag, or else the
+    /// tree of tags, or else the details, or else all of it.
     func asks(_ model: AppModel, isOnTop: Bool = true) -> some View {
         alert(
             Text(verbatim: model.question?.title ?? ""),

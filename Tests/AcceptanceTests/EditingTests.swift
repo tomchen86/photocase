@@ -457,6 +457,29 @@ import Testing
         #expect(app.photos == ["c.png"])
     }
 
+    /// The library was not refreshed since the photo got the tag.
+    @Test func BROWSE_29_2_hidesACopyOfAPhotoThatThePersonHadMadePrivate() async throws {
+        try folder.image("a.png")
+        try folder.copy("a.png", to: "b.png")
+        try folder.image("c.png")
+        try folder.makeLibrary(tags: [restricted], restricted: [restricted])
+        try await open("b.png")
+        #expect(app.model.viewer?.restrictedLook == nil)
+        app.model.jump(to: "a.png")
+
+        app.model.typeTag("限制級")
+        app.model.addTypedTag()
+        await app.model.finishWork()
+
+        #expect(try recorded("a.png")?.tags == [restricted])
+        app.model.jump(to: "b.png")
+        #expect(app.model.viewer?.restrictedLook?.text.contains("「a.png」") == true)
+        await app.perform(.hideRestricted)
+        #expect(app.viewed == "c.png")
+        app.model.perform(.back)
+        #expect(app.photos == ["c.png"])
+    }
+
     // MARK: - Keys
 
     static let commands: [Command: (title: String, key: String)] = [
