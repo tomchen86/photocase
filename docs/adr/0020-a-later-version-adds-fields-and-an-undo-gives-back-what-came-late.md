@@ -24,6 +24,7 @@ The log has the values from before each change, but not how old they were. So no
   - Each log line has `records`, if need be an empty list. This version takes a line without it for a damaged one, and leaves it out.
   - Whoever knows the field reads a log entry without it as "not said", not as "empty", and takes a value away by an empty one, not by leaving it out: what is left out comes back from the logs.
   - Whoever knows the field goes by the last change in the logs that states it, and not by the record alone. An older version carries the value that it found on into newer records.
+  - Whoever gives a photo without a record nothing but the new field states `noRecord` as well. Otherwise an older version takes the photo for one that a person has emptied, and never reads what it carries.
 
 This narrows ADR-0009 in four sentences: that an undone first change leaves an empty record like any other; that an undo is a change like any other; that at the same time the record in the tag file stays; and that the earlier of two changes is dropped, which is no longer so where the later one is an undo.
 
