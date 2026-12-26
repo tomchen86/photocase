@@ -1,6 +1,8 @@
 import Foundation
+import ImageIO
 import PhotocaseCore
 import Testing
+import UniformTypeIdentifiers
 
 @testable import PhotocaseAppModel
 
@@ -103,8 +105,8 @@ import Testing
             for key in PhotoOrder.Key.allCases {
                 for ascending in [true, false] {
                     let order = PhotoOrder(key, ascending: ascending)
-                    let all = Array(items.indices)
-                    #expect(photos.items(at: all, in: order) == made.items(at: all, in: order), "\(order)")
+                    let all = [Bool](repeating: true, count: items.count)
+                    #expect(photos.items(where: all, in: order) == made.items(where: all, in: order), "\(order)")
                 }
             }
         }
@@ -122,6 +124,57 @@ import Testing
         mutating func next() -> UInt64 {
             state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
             return state ^ (state >> 29)
+        }
+    }
+
+    // MARK: Saving
+
+    /// Has only the photos that arrived.
+    private final class CloudFolder: CloudDrive, @unchecked Sendable {
+        private let lock = NSLock()
+        private var missing: Set<String> = ["a.jpg", "b.jpg"]
+
+        func bring(_ name: String) { lock.withLock { _ = missing.remove(name) } }
+        func isDownloaded(_ file: URL) -> Bool { lock.withLock { !missing.contains(file.lastPathComponent) } }
+        func otherVersions(of file: URL) throws -> [FileVersion] { [] }
+        func remove(_ versions: [FileVersion], of file: URL) throws {}
+        func download(_ file: URL) throws {}
+    }
+
+    /// Writes a photo that carries a tag.
+    private func writePhoto(_ file: URL, tag: String) throws {
+        let context = CGContext(
+            data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        let to = try #require(
+            CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
+        let carried = [kCGImagePropertyIPTCDictionary: [kCGImagePropertyIPTCKeywords: [tag]]]
+        CGImageDestinationAddImage(to, try #require(context?.makeImage()), carried as CFDictionary)
+        try #require(CGImageDestinationFinalize(to))
+    }
+
+    /// One look at the library's files is enough for several changes, but not for a photo that arrived after it.
+    @Test func keepsWhatAPhotoCarriesThatArrivesWhileAnotherIsSaved() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("photocase-changes-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (photos, own) = (folder.appendingPathComponent("旅遊"), folder.appendingPathComponent("own"))
+        _ = try Library.create(in: photos, from: Template.builtIn[0])
+        for name in ["a.jpg", "b.jpg"] { try writePhoto(photos.appendingPathComponent(name), tag: "燈塔") }
+        let drive = CloudFolder()
+        let device = try Device.ofInstall(keptIn: own, name: "test")
+        var library = try Library.open(photos, as: device, cloudDrive: drive, keptIn: own)
+        let list = SortedPhotos(try await library.refresh().list, locale: locale)
+        let known = KnownPhotos(refreshed: list, Restrictions(in: library, notMoved: []))
+        try #require(known.item("a.jpg")?.isUnread == true && known.item("b.jpg")?.isUnread == true)
+
+        var look: PhotoList?
+        for name in ["a.jpg", "b.jpg"] {
+            drive.bring(name)
+            let saving = ChangeSaving(
+                change: change(PhotoPath(name), .rating(2)), known: known, mayBeginRecord: false)
+            let saved = try saving.run(in: &library, &look)
+            #expect(saved.record == .values(RecordValues(tags: ["燈塔"], rating: 2)), "\(name)")
         }
     }
 

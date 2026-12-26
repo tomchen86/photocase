@@ -57,6 +57,8 @@ public struct DetailRow: Equatable, Sendable {
     public var name: String
     /// What it says, or what stands there without it, such as `沒有標題`.
     public var text: String
+    /// All that is recorded, where `text` says less: for a source of which it is the host.
+    public var whole: String?
     /// Whether `text` only stands there for something that is not recorded, or not known.
     public var isEmpty: Bool
     /// The tags, or the folder, to go to.

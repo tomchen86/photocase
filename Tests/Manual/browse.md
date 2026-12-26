@@ -65,10 +65,10 @@ With `small`. A screenshot of each:
 | Mac, iPad | press the button for the sidebar, and ⌃⌘S | the sidebar goes and comes back, and the grid takes its place |
 | iPhone | open a folder above the photos, and swipe from the left edge | the place before |
 | iPhone, iPad | scroll far down, and tap the status bar | the top of the grid |
-| Mac | open each menu | the system's own lines are there (Hide, Quit, Close, Minimize, Enter Full Screen, Help), but none for a second window, and the app's have the names and keys of BROWSE-33.2 |
+| Mac | open each menu | the system's own lines are there (Hide, Quit, Close, Minimize, Enter Full Screen, Help), but none for a second window, and the app's have the names and keys of BROWSE-33.3 |
 | iPad | hold ⌘ on the keyboard | the same names and keys |
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the sidebar, the settings, and the messages grows, and none is cut off without a way to read it |
-| Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.2 |
+| Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.3 |
 | all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each photo has its name, each line of the sidebar its name and number, and each button its text |
 | all | scroll slowly through a month at the third size | its label stays at the top until the next one pushes it away |
 | all | put `IMG_00300.gif` on the screen, and record two seconds | it moves in the grid. It stands still with Reduce Motion on (Settings, Accessibility, Motion) |
@@ -86,9 +86,9 @@ This is about the system's rights, so build both apps again without `CODE_SIGNIN
 
 Each time the app shows the photos without asking for the folder, with the folder's name of now, and after a rule is changed in the settings, `_photocase/settings.json` at the new place has it, and nothing was made at the old one.
 
-## BROWSE-37.1 Where the commands are
+## BROWSE-37.2 Where the commands are
 
-With `small` and one more library. Take a screenshot of each menu of the requirement's table, open, on the Mac, the iPhone, and the iPad, once at All Photos and once in a folder, and compare it with its row. At All Photos `顯示子資料夾中的照片` is grey, and so is `返回` on the Mac, while the iPhone and the iPad do not show it there.
+With `small` and one more library. Take a screenshot of each menu of the requirement's table, open, on the Mac, the iPhone, and the iPad, once at All Photos and once in a folder, and compare it with its row. At All Photos `顯示子資料夾中的照片` is grey, and so is `返回` on the Mac, while the iPhone and the iPad do not show it there. The search field is in the toolbar on the Mac and the iPad, and where the system has it on the iPhone, at the bottom with iOS 26.
 
 Start the app on the iPhone: the photos are on the screen, not the sidebar. Hold the app's icon on the iPad: it offers no new window.
 

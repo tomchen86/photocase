@@ -4,6 +4,15 @@ import PhotocaseAppModel
 import PhotocaseCore
 import Testing
 
+/// For a task that a test holds up. The threads that all tasks share are as few as the processor's cores: on a machine
+/// with three, three held runs leave none to the app that they wait for.
+private final class OwnThreads: TaskExecutor {
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        DispatchQueue.global().async { job.runSynchronously(on: self.asUnownedTaskExecutor()) }
+    }
+}
+
 /// A photo is open while the command-line tool, on the same Mac or another one, organizes the library. Each file here
 /// holds the path at which it was at first, so that a test knows what the app reads in a place, and the private one has
 /// another size than the one whose name it gets.
@@ -33,7 +42,7 @@ import Testing
     private func run(_ item: [String: Any], in folder: URL, pause: () async -> Void = {}) async throws {
         let plan = try JSONSerialization.data(withJSONObject: ["items": [item]])
         let (steps, continuation) = AsyncStream.makeStream(of: DispatchSemaphore.self)
-        let run = Task.detached {
+        let run = Task.detached(executorPreference: OwnThreads()) {
             defer { continuation.finish() }
             var library = try tool(in: folder)
             return try await library.organize(by: plan, restricted: .everything) { _ in

@@ -238,9 +238,15 @@ struct ChangeSaving: Sendable {
         // The core writes a change to the log first, and does not write it again where only the log has it. To bring the
         // library up to date gives the tag file what it lacks, and a photo a record of what it carries.
         if change.hasFailed || last?.isUnread != false || last?.record == .unreadable && !mayBeginRecord {
-            let found = try list ?? library.bringUpToDateWithList().list
-            list = found
-            now = found.items.first { $0.photo.folder == photo.folder && $0.files.contains(photo.filename) }
+            let isIt = { (item: PhotoItem) in
+                item.photo.folder == photo.folder && item.files.contains(photo.filename)
+            }
+            now = list?.items.first(where: isIt)
+            // The photo can have arrived after the look for an earlier change.
+            if now?.isUnread != false {
+                list = try library.bringUpToDateWithList().list
+                now = list?.items.first(where: isIt)
+            }
         }
         guard let now else { throw RecordsError.notAPhoto(photo) }
         if now.isUnread { try checkCanBeRead(now, in: library) }

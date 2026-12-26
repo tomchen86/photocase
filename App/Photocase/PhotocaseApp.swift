@@ -9,6 +9,15 @@ struct PhotocaseApp: App {
         @NSApplicationDelegateAdaptor private var quitting: Quitting
     #endif
 
+    #if os(iOS)
+        init() {
+            // The system's own "Find" and "Find and Replace" have the keys of the search field and of the filter button.
+            let menus = UIMainMenuSystem.Configuration()
+            menus.findingPreference = .removed
+            UIMainMenuSystem.shared.setBuildConfiguration(menus)
+        }
+    #endif
+
     var body: some Scene {
         #if os(macOS)
             Window("Photocase", id: "main") { window }

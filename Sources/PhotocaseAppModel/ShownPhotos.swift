@@ -62,11 +62,9 @@ final class SortedPhotos: Sendable {
             places: places.mapValues { $0.mapValues { $0.compactMap { newPlaces[$0] } } }, dates: dates)
     }
 
-    /// The photos at some places of `items`, in an order.
-    func items(at included: [Int], in order: PhotoOrder) -> [PhotoItem] {
-        var isIncluded = [Bool](repeating: false, count: items.count)
-        for place in included { isIncluded[place] = true }
-        return (places[order.key]?[order.ascending] ?? []).compactMap { isIncluded[$0] ? items[$0] : nil }
+    /// Those of `items` that are included, in an order.
+    func items(where isIncluded: [Bool], in order: PhotoOrder) -> [PhotoItem] {
+        (places[order.key]?[order.ascending] ?? []).compactMap { isIncluded[$0] ? items[$0] : nil }
     }
 }
 
@@ -75,7 +73,8 @@ final class SortedPhotos: Sendable {
 final class ShownPhotos: Sendable {
     private let photos: SortedPhotos
     private let placeOfPhoto: [PhotoPath: Int]
-    private let counts: FilterCounts
+    /// Which of `items` each option of a filter finds.
+    let counts: FilterCounts
     /// The places of the photos directly in each folder.
     private let placesInFolder: [String: [Int]]
     /// The lines of the sidebar for the whole library.
@@ -92,6 +91,8 @@ final class ShownPhotos: Sendable {
     private let itemsByKey: [[String]: TagListItem]
     private let itemsByName: [String: [TagListItem]]
     private let tagPages: [[String]: TagPage]
+    /// Those of `allTags`, one after another.
+    let namedTags: [NamedTag]
     private let rows: [RowKey: PlaceRow]
 
     /// Two places that name one category or tag are one place.
@@ -113,6 +114,7 @@ final class ShownPhotos: Sendable {
         let tags = TagRows(
             tagList: tagList, hidden: TagSet(hidden), items: photos.items, counts: counts, locale: locale)
         allTags = tags.rows
+        namedTags = tags.rows.flatMap(NamedTag.all)
         pins = tags.pins
         (self.tags, categories) = (tags.tags, tags.categories)
         (tagItems, tagPages, sameNames) = (tags.items, tags.pages, tags.sameNames)
@@ -146,6 +148,12 @@ final class ShownPhotos: Sendable {
 
     // MARK: - One photo
 
+    /// By date taken, the newest first.
+    var items: [PhotoItem] { photos.items }
+
+    /// Where a photo is in `items`.
+    func index(of photo: PhotoPath) -> Int? { placeOfPhoto[photo] }
+
     func item(_ photo: PhotoPath) -> PhotoItem? {
         placeOfPhoto[photo].map { photos.items[$0] }
     }
@@ -176,29 +184,31 @@ final class ShownPhotos: Sendable {
         return path
     }
 
-    /// The photos of a place, in an order.
-    func photos(at place: Place, in order: PhotoOrder, withSubfolders: Bool) -> [PhotoItem] {
+    /// Whether each of `items` is one of a place, and one of those that are `found`. Nil finds every photo.
+    func isThere(_ place: Place, withSubfolders: Bool, found isFound: [Bool]? = nil) -> [Bool] {
         let places: [Int]
         switch place {
-        case .allPhotos: places = Array(photos.items.indices)
+        case .allPhotos: return isFound ?? [Bool](repeating: true, count: items.count)
         case .allTags, .category, .sameNames: places = []
         case .unfiled: places = placesInFolder[""] ?? []
-        case .untagged:
-            let filter = PhotoFilter(untaggedOnly: true)
-            places = photos.items.indices.filter { filter.matches(photos.items[$0]) }
-        case .tag(let tag): places = counts.indices(of: tag)
+        case .untagged: places = counts.indices(of: .untagged)
+        case .tag(let tag): places = counts.indices(of: .tag(tag))
         case .folder(let folder):
             let inside = folder + "/"
             places = placesInFolder.filter { $0.key == folder || withSubfolders && $0.key.hasPrefix(inside) }
                 .flatMap(\.value)
         }
-        return photos.items(at: places, in: order)
+        var isThere = [Bool](repeating: false, count: items.count)
+        for place in places { isThere[place] = isFound?[place] ?? true }
+        return isThere
+    }
+
+    /// The photos of a place that are `found`, in an order.
+    func photos(at place: Place, in order: PhotoOrder, withSubfolders: Bool, found: [Bool]? = nil) -> [PhotoItem] {
+        photos.items(where: isThere(place, withSubfolders: withSubfolders, found: found), in: order)
     }
 
     // MARK: - Categories and tags
-
-    /// The photos themselves, the newest first.
-    var items: [PhotoItem] { photos.items }
 
     /// A category or a tag as All Tags has it, or nil where it is not listed.
     func listed(_ tag: TagPath) -> TagListItem? { itemsByKey[tag.key] }
