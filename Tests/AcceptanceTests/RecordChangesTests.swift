@@ -528,8 +528,7 @@ import Testing
                 try folder.writeTagFile(in: "旅行", records)
             } else {
                 let text = try #require(folder.text("旅行/_photocase.json"))
-                try folder.write(
-                    text.replacingOccurrences(of: "原本是匯入/c.png", with: "改過"), to: "旅行/_photocase.json")
+                try folder.write(text.replacing("原本是匯入/c.png", with: "改過"), to: "旅行/_photocase.json")
             }
         }
 
