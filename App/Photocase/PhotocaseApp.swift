@@ -1,5 +1,6 @@
 import PhotocaseAppModel
 import SwiftUI
+import UniformTypeIdentifiers
 
 @main
 struct PhotocaseApp: App {
@@ -38,17 +39,22 @@ struct PhotocaseApp: App {
     }
 }
 
-/// The system's folder picker. The menu bar and the window both open it.
+/// The system's picker for folders and files. The menu bar and the window both open it.
 @MainActor @Observable
 final class FolderPicker {
     enum Purpose {
         case add
         case locate(LibraryEntry.ID)
+        case importTemplate
     }
 
     var isOpen = false
     /// It stays after the picker has closed, which can be before its answer comes.
     private(set) var purpose = Purpose.add
+
+    var types: [UTType] {
+        if case .importTemplate = purpose { [.json] } else { [.folder] }
+    }
 
     func open(to purpose: Purpose) {
         (self.purpose, isOpen) = (purpose, true)

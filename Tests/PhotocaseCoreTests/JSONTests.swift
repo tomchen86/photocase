@@ -86,4 +86,15 @@ import Testing
         #expect(object.keys == ["a", "b"])
         #expect(object["a"] == .number("3"))
     }
+
+    /// Objects with many keys are read in another way.
+    @Test func keepsTheLastOfAKeyWrittenTwiceAmongMany() throws {
+        let keys = (0..<100).map { "\"\($0)\": \($0)" }.joined(separator: ", ")
+        guard case .object(let object) = try JSONValue.parse(#"{"a": 1, \#(keys), "a": 3, "7": 0}"#) else {
+            Issue.record("not an object")
+            return
+        }
+        #expect(object.keys == ["a"] + (0..<100).map(String.init))
+        #expect(object["a"] == .number("3") && object["7"] == .number("0") && object["8"] == .number("8"))
+    }
 }

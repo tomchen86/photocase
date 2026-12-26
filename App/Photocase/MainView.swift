@@ -55,14 +55,16 @@ struct MainView: View {
 
     var body: some View {
         content
-            .fileImporter(isPresented: $picker.isOpen, allowedContentTypes: [.folder]) { result in
-                guard case .success(let folder) = result else { return }
+            .fileImporter(isPresented: $picker.isOpen, allowedContentTypes: picker.types) { result in
+                guard case .success(let file) = result else { return }
                 switch picker.purpose {
-                case .add: model.choose(folder)
-                case .locate(let library): model.locate(library, at: folder)
+                case .add: model.choose(file)
+                case .locate(let library): model.locate(library, at: file)
+                case .importTemplate: model.importTemplate(file)
                 }
             }
             .asks(model, isOnTop: !hasTagSheet && model.viewer?.details == nil)
+            .modifier(TemplateSheets(model: model))
             .sheet(
                 isPresented: Binding {
                     model.settings != nil
@@ -160,14 +162,14 @@ struct Step: Hashable {
 }
 
 extension View {
-    /// Asks what the model asks. The system shows it only from what lies on top of the window: a form for a tag, or else the
-    /// tree of tags, or else the details, or else all of it.
+    /// Asks what the model asks, but for what `TemplateSheets` asks. The system shows it only from what lies on top of the
+    /// window: a form for a tag, or else the tree of tags, or else the details, or else all of it.
     func asks(_ model: AppModel, isOnTop: Bool = true) -> some View {
         alert(
             Text(verbatim: model.question?.title ?? ""),
             // Only its buttons answer: the system may close it before it does what the button says.
             isPresented: Binding {
-                isOnTop && model.question != nil
+                isOnTop && model.question != nil && model.templateSheet == nil
             } set: { _ in
             },
             presenting: model.question

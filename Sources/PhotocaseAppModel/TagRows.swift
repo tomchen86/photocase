@@ -39,13 +39,14 @@ struct TagRows {
         func isCategory(_ tag: TagPath) -> Bool {
             listed.contains(tag) || inside[tag.key] != nil && !listedTags.contains(tag)
         }
+        let styles = tagList.styles
         func row(_ tag: TagPath, detail: String? = nil, withInside: Bool = true) -> PlaceRow {
-            let top = tagList.style(of: TagPath(names: Array(tag.names.prefix(1))))
-            let icon = tag.names.count == 1 ? top.icon : nil
+            let top = tag.key.first.flatMap { styles[$0] }
+            let icon = tag.names.count == 1 ? top?.icon : nil
             let count = counts.count(.tag(tag))
             return PlaceRow(
                 place: .tag(tag), title: tag.name, detail: detail, count: count,
-                symbol: icon ?? (isCategory(tag) ? "square.stack" : "tag"), color: top.color ?? "gray",
+                symbol: icon ?? (isCategory(tag) ? "square.stack" : "tag"), color: top?.color ?? "gray",
                 help: text("顯示有「\(tag.title)」的照片"), cover: counts.indices(of: .tag(tag)).first.map { items[$0] },
                 inside: withInside ? (inside[tag.key] ?? []).map { row($0) } : [])
         }
@@ -63,8 +64,9 @@ struct TagRows {
             if listed.contains(tag) { categories.append(row) } else if isTag.contains(tag) { tags.append(row) }
         }
         let pinned = tagList.pins.filter { !hidden.covers($0) }
+        let pinsByName = Dictionary(grouping: pinned) { $0.key.last }
         pins = pinned.map { pin in
-            let hasNamesake = pinned.count { TagList.isSameName($0.name, pin.name) } > 1
+            let hasNamesake = (pinsByName[pin.key.last]?.count ?? 0) > 1
             return row(pin, detail: hasNamesake ? pin.above?.title : nil, withInside: false)
         }
         sameNames = Self.sameNames(of: flatRows, itemsByKey)

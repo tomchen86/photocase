@@ -14,11 +14,13 @@ enum TagEdit: Equatable, Sendable {
     case movePin(TagPath, before: TagPath?)
     /// Gives a category what is not nil.
     case style(TagPath, color: String?, icon: String?)
+    /// Adds what the tag list lacks of a template, with or without its rules. Nil until the person has chosen that.
+    case apply(TemplateToApply, TemplateUse?)
 
     /// The category or the tag that it is about, which has to be there.
     var item: TagPath? {
         switch self {
-        case .add: nil
+        case .add, .apply: nil
         case .rename(let item, _), .move(let item, _), .merge(let item, _), .delete(let item), .pin(let item),
             .unpin(let item), .movePin(let item, _), .style(let item, _, _):
             item
@@ -30,7 +32,7 @@ enum TagEdit: Equatable, Sendable {
         switch self {
         case .add(_, _, let category), .move(_, let category): category
         case .merge(_, let into): into
-        case .rename, .delete, .pin, .unpin, .movePin, .style: nil
+        case .rename, .delete, .pin, .unpin, .movePin, .style, .apply: nil
         }
     }
 
@@ -41,7 +43,7 @@ enum TagEdit: Equatable, Sendable {
         case .rename(let item, let name): item.above.holding(name)
         case .move(let item, let category): category.holding(item.name)
         case .merge(_, let into): into
-        case .delete, .pin, .unpin, .movePin, .style: nil
+        case .delete, .pin, .unpin, .movePin, .style, .apply: nil
         }
     }
 
@@ -49,7 +51,7 @@ enum TagEdit: Equatable, Sendable {
     var isOfPhotos: Bool {
         switch self {
         case .rename, .move, .merge, .delete: true
-        case .add, .pin, .unpin, .movePin, .style: false
+        case .add, .pin, .unpin, .movePin, .style, .apply: false
         }
     }
 
@@ -57,6 +59,45 @@ enum TagEdit: Equatable, Sendable {
     func follow(_ tag: TagPath) -> TagPath? {
         guard isOfPhotos, let item, tag.isOrIsIn(item) else { return tag }
         return target.map { TagPath(names: $0.names + tag.names.dropFirst(item.names.count)) }
+    }
+}
+
+/// A template as it was when the person chose it, so that nothing is applied that they were not told.
+struct TemplateToApply: Equatable, Sendable {
+    let template: Template
+
+    static func == (one: TemplateToApply, other: TemplateToApply) -> Bool {
+        one.template.name == other.template.name && one.template.rules == other.template.rules
+            && one.template.tagList.isSame(as: other.template.tagList)
+    }
+
+    /// Whether a library has all that applying it gives.
+    func isIn(_ library: Library, _ use: TemplateUse?) -> Bool {
+        var tagList = library.tagList
+        guard (try? tagList.addMissing(from: template.tagList)) != nil, tagList.isSame(as: library.tagList) else {
+            return false
+        }
+        return use != .everything || library.rules.differences(from: template.rules).isEmpty
+    }
+}
+
+extension OrganizingRules {
+    enum Rule: CaseIterable {
+        case folder, screenshotsFolder, renaming, filename, agentInstructions, restrictedTags
+    }
+
+    /// The rules that others have different, however the names of tags are written.
+    func differences(from other: OrganizingRules) -> [Rule] {
+        Rule.allCases.filter { rule in
+            switch rule {
+            case .folder: folderRule != other.folderRule
+            case .screenshotsFolder: screenshotsFolderRule != other.screenshotsFolderRule
+            case .renaming: renaming != other.renaming
+            case .filename: filenameRule != other.filenameRule
+            case .agentInstructions: agentInstructions != other.agentInstructions
+            case .restrictedTags: Set(restrictedTags.map(\.key)) != Set(other.restrictedTags.map(\.key))
+            }
+        }
     }
 }
 
@@ -106,6 +147,9 @@ struct TagFates {
             now.map { noteAdded($0) }
         }
         edit.target.map { noteAdded($0) }
+        if case .apply(let applied, _) = edit, !fates.isEmpty {
+            for item in applied.template.tagList.categories + applied.template.tagList.tags { noteAdded(item) }
+        }
     }
 
     /// The person made one of this path.

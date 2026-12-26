@@ -36,6 +36,16 @@ public final class AppModel {
     public internal(set) var question: Question?
     /// What a person enters for a category or a tag, or nil while they do not.
     public internal(set) var tagForm: TagForm?
+    /// The templates to choose from, for the open library and for one that is to be made.
+    public internal(set) var templates: [TemplateRow] = []
+    /// The template that a library is made from, while `question` asks whether to make one.
+    public internal(set) var newLibraryTemplate: TemplateRow.ID?
+    /// What a person enters to save the library as a template, or nil while they do not.
+    public internal(set) var templateForm: TemplateForm?
+    /// Whether and how to apply a template, while the app asks that.
+    public internal(set) var templateQuestion: TemplateQuestion?
+    /// The file for the system's sharing, until `endSharing`.
+    public internal(set) var sharedTemplate: URL?
     public private(set) var activity: Activity?
     public private(set) var notice: Notice?
     /// Whether a refresh is under way, which `activity` tells only once it takes long. The sign that the grid was pulled
@@ -139,6 +149,11 @@ public final class AppModel {
     @ObservationIgnored var tagTexts = TagTexts()
     /// Whether the category or the tag that is being added is shown then: not where the person went on meanwhile.
     @ObservationIgnored var showsAddedItem = false
+    @ObservationIgnored let savedTemplates: SavedTemplates
+    /// What is chosen for the library that is to be made, while `question` asks whether to make it.
+    @ObservationIgnored var newLibrary: NewLibrary?
+    /// What `templateForm` is made from.
+    @ObservationIgnored var typedTemplate: TypedTemplate?
     /// What the field in which the person is holds at this moment, also of a word that an input method has not finished.
     /// The view sets it for as long as somebody is there.
     @ObservationIgnored public var textInField: (() -> String)?
@@ -183,8 +198,13 @@ public final class AppModel {
             case quit
             /// The app has asked whether to begin a new record for the open photo (EDITING-9.1).
             case beginRecord(for: PhotoPath, with: Editing)
-            /// The app has asked about a change of the categories and tags, and named these (TAGMANAGER-7.1).
+            /// The app has asked about a change of the categories and tags, and named these (TAGMANAGER-7.1), or finds out
+            /// what to ask before a template is applied.
             case change(TagEdit, naming: [TagPath])
+            /// The app reads the file of a template, to import it or to share it.
+            case readTemplate
+            /// The app has asked whether to share this file of a template (TEMPLATES-7.1).
+            case share(Data, named: String)
         }
         let kind: Kind
         /// The folder on a network share that lists nothing yet.
@@ -196,12 +216,17 @@ public final class AppModel {
     public init(_ surroundings: Surroundings) {
         self.surroundings = surroundings
         downloads = Downloads(surroundings.photoDownloads)
+        savedTemplates = SavedTemplates(surroundings, work)
         // A small file of the app's own, and the only one that is read here: before it is, nobody knows whether
         // restricted photos are hidden.
         kept = Kept.read(in: surroundings.ownFolder)
         (unsavedLastTime, kept.unsaved) = (kept.unsaved ?? 0, nil)
         layout = sizes.layout(kept.size)
         showEverything()
+        savedTemplates.tell = { [weak self] in
+            self?.showTemplates()
+            self?.showTemplateForm()
+        }
     }
 
     public func state(of command: Command) -> CommandState {
@@ -223,9 +248,15 @@ public final class AppModel {
             isEnabled: isEnabled(command), isOn: isOn)
     }
 
+    /// Whether a person is typing in a form, or is asked something, over the rest of the app.
+    private var isAsking: Bool {
+        settings != nil || question != nil || tagForm != nil || templateForm != nil || templateQuestion != nil
+            || sharedTemplate != nil
+    }
+
     private func isEnabled(_ command: Command) -> Bool {
         // The others are keys of the text (EDITING-8.1).
-        if typing != nil, let key = command.key, !key.contains("⌘") { return false }
+        if typing != nil || isAsking, let key = command.key, !key.contains("⌘") { return false }
         switch command {
         // Another library would take the place of the one whose settings a person is changing.
         case .addLibrary, .libraryMenu: return settings == nil
@@ -240,8 +271,8 @@ public final class AppModel {
         case .back: return viewer != nil || places.count > 1
         case .showAllPhotos, .showUnfiled, .showUntagged, .showAllTags, .sortMenu: return shown != nil
         // The form would take the place of what a person is typing or is asked.
-        case .addTag, .addCategory:
-            return shown != nil && canChangeTags && settings == nil && question == nil && tagForm == nil
+        case .addTag, .addCategory, .saveAsTemplate, .importTemplate:
+            return shown != nil && canChangeTags && !isAsking
         case .includeSubfolders:
             if case .folder = places.last { return shown != nil }
             return false
@@ -305,6 +336,7 @@ public final class AppModel {
     /// The app was started.
     public func start() {
         isStarted = true
+        forgetSharedTemplates()
         let unsavedLastTime = unsavedLastTime
         if let last = kept.libraries.first { open(last.id) }
         guard unsavedLastTime > 0 else { return }
@@ -320,7 +352,10 @@ public final class AppModel {
         isAway = false
         showCover()
         lookAgainAtWebVideo()
-        if wasAway { open?.comeToFront() }
+        if wasAway {
+            open?.comeToFront()
+            readTemplates()
+        }
     }
 
     /// The app is not in front any more.
@@ -341,7 +376,8 @@ public final class AppModel {
         guard isEnabled(command) else { return }
         switch command {
         // The view opens the menu, or the system's picker.
-        case .addLibrary, .libraryMenu, .sortMenu: break
+        case .addLibrary, .libraryMenu, .sortMenu, .importTemplate: break
+        case .saveAsTemplate: askForTemplateName()
         case .addTag: addItem(.addTag)
         case .addCategory: addItem(.addCategory)
         case .filter:
@@ -477,6 +513,7 @@ public final class AppModel {
             path = [.allPhotos]
             sizeBeforePinch = nil
             layout = sizes.layout(layout.size)
+            readTemplates()
         }
         open?.refresh()
         showEverything()
@@ -504,10 +541,13 @@ public final class AppModel {
     /// Answers `question`.
     public func answer(agree: Bool) {
         guard let asked = question, let wish else { return }
+        let template = newLibrary?.template.template
         begin(agree ? wish : nil)
         guard agree else { return }
         switch wish.kind {
-        case .make(let name, let access): makeLibrary(name, access, for: wish)
+        case .make(let name, let access):
+            if let template { makeLibrary(name, access, from: template, for: wish) }
+        case .share(let contents, let name): handOut(contents, named: name, for: wish)
         case .remove(let library):
             for library in libraries(of: wish) { library.forgetChanges() }
             let wasOpen = open?.id == library
@@ -531,13 +571,14 @@ public final class AppModel {
             begin(editing)
             // Also what was kept for the photo until the person agreed.
             open?.saveChangesAgain()
-        case .add, .locate: break
+        case .add, .locate, .readTemplate: break
         }
     }
 
     /// Takes a new wish in the place of the one before, of which nothing more comes.
     func begin(_ wish: Wish?) {
         (self.wish, question, wishProblem) = (wish, nil, nil)
+        (templateQuestion, newLibrary, newLibraryTemplate) = (nil, nil, nil)
         if case .quit = wish?.kind { isQuitting = true } else { isQuitting = false }
         showTexts()
     }
@@ -602,15 +643,18 @@ public final class AppModel {
                 text: text("會在「\(name)」裡建立資料夾 _photocase，標籤會寫在照片旁邊的檔案 _photocase.json 裡。照片本身不會更動，也不會搬動。")
                     + (isPartOfALibrary ? warning : ""),
                 agree: text("變成照片庫"))
+            newLibrary = question.map { NewLibrary(text: $0.text) }
+            showNewLibrary()
+            readTemplates()
         }
     }
 
-    private func makeLibrary(_ name: String, _ access: Data, for wish: Wish) {
+    private func makeLibrary(_ name: String, _ access: Data, from template: Template, for wish: Wish) {
         work.begin()
         Task {
             defer { work.end() }
             do {
-                try await ChosenFolder.makeLibrary(access, surroundings.folderAccess)
+                try await ChosenFolder.makeLibrary(access, from: template, surroundings.folderAccess)
                 // A library that was opened meanwhile stays open, and this one is in the list.
                 if self.wish === wish { add(name, access) } else { list(name, access) }
             } catch {
@@ -657,6 +701,7 @@ public final class AppModel {
             showEverything()
             noteRefreshEnded()
             lookAtGridAgain()
+            savedTemplates.read(kept.libraries[0])
         case .lost where library === open:
             showViewer()
             showTexts()
@@ -849,6 +894,7 @@ extension AppModel {
         noteTheFolder()
         showLibraries()
         showPhotos()
+        showTemplates()
         dropWhatIsHidden()
         showSettings()
         showTexts()
@@ -1020,6 +1066,7 @@ extension AppModel {
     func showTexts() {
         showMain()
         showTagForm()
+        showTemplateForm()
         notice = currentNotice
         activity = currentActivity
         isRefreshing = open?.isRefreshing ?? false
