@@ -2302,7 +2302,7 @@ WHEN a change gives the filename that a photo had before, as the conversion of a
 
 ### Requirement: RECORDS-55.1 An undo takes off no tag that the photo also has from elsewhere
 
-WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.3), and the logs have lines about the photo that undo other ones that they have, as an undo or a line that takes back what a run left does (RECORDS-20.1, RECORDS-42.1), the core SHALL also keep with the newest, after its other tags, each tag that the logged changes would leave with the photo (RECORDS-39.2) if neither a line that is undone nor the one that undoes it had given it a tag or taken one off, where of all lines that go back to one change the last decides, unless the change that gave the newest its time states the tag in its `after`.
+WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.3), and the logs have lines about the photo that undo other ones that they have, as an undo or a line that takes back what a run left does (RECORDS-20.1, RECORDS-42.1), the core SHALL also keep with the newest, after its other tags, each tag that the logged changes would leave with the photo (RECORDS-39.2) if no line that is undone had given it a tag or taken one off, and no line that undoes one had taken that back, where of all lines that go back to one change the last decides, unless the change that gave the newest its time states the tag in its `after`.
 
 #### Scenario: a tag that two devices gave
 
@@ -2315,6 +2315,11 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 - **WHEN** it is the same, but the `iPhone` found the tag in the photo's record at 09:00 and gave the photo only the rating 2, or changed nothing, and the cloud drive replaces the tag file by the `iPhone`'s, in which the photo has the tag since its first record (RECORDS-28.4)
 - **THEN** the record has the tag and the time 11:00, or 12:00 with the title
+
+#### Scenario: a tag that a run was to give too
+
+- **WHEN** the record of `匯入/IMG_0001.jpg` has the tag `地點|京都`, the `iPhone` also gives the photo the tag `分級|限制級` at 09:00, a run of the `MacBook`, which has not heard of this, is to give it the same tag at 10:00 and move it to `旅行`, and leaves it (RECORDS-42.1), in that moment another program takes `地點|京都` out of the record, and the `iPhone`'s log then comes
+- **THEN** the record has the tag `分級|限制級` and no other, since nobody undid what the other program did
 
 #### Scenario: a tag that only the undone change gave
 

@@ -28,14 +28,20 @@ import Testing
     }
 
     /// A run is to move a photo to 旅行 with the rating 5, and leaves it, since something takes its new name just before.
-    func runThatLeaves(_ photo: PhotoPath) async throws {
+    func runThatLeaves(
+        _ photo: PhotoPath, giving values: [String: Any] = ["rating": 5],
+        while change: @escaping @Sendable () throws -> Void = {}
+    ) async throws {
         try folder.photo(photo.path, bytes: 1200)
         try folder.photo("旅行/\(photo.filename)", bytes: 55)
         let folder = folder
         let name = photo.filename.replacing(".", with: " (2).")
-        let other = Meanwhile(before: { $0.moves(photo) }) { try folder.photo("旅行/\(name)", bytes: 77) }
-        let report = try await folder.organize(
-            [["path": photo.path, "folder": "旅行", "rating": 5]], onStep: { other.add($0) })
+        let other = Meanwhile(before: { $0.moves(photo) }) {
+            try folder.photo("旅行/\(name)", bytes: 77)
+            try change()
+        }
+        let item: [String: Any] = ["path": photo.path, "folder": "旅行"]
+        let report = try await folder.organize([item.merging(values) { $1 }], onStep: { other.add($0) })
         #expect(other.happened)
         #expect(report.left.map(\.photo) == [photo])
     }
@@ -462,5 +468,26 @@ import Testing
         var values = RecordValues(tags: there.isLeft ? [restricted] : [], title: isTitled ? "清水寺" : "")
         if there.isRated, !isTitled { values.rating = 2 }
         try expect(values, changed: isTitled ? "12:00" : "11:00")
+    }
+
+    /// The run was to give the photo the same tag. Another program takes another one off just then, which nobody undid.
+    @Test func RECORDS_55_1_keepsATagThatARunWasToGiveToo() async throws {
+        let photo: PhotoPath = "匯入/IMG_0001.jpg"
+        let both = ["地點|京都", restricted.text]
+        try folder.setTags(["地點|京都", restricted])
+        @Sendable func write(_ tags: [String], in folder: TestFolder) throws {
+            try folder.writeTagFile(
+                in: "匯入", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["tags": tags])])
+        }
+        try write(["地點|京都"], in: folder)
+        let folder = folder
+        try await runThatLeaves(photo, giving: ["tags": both]) { try write([], in: folder) }
+
+        let entry = logged(
+            photo, size: 1200, changed: at("09:00"),
+            before: ["tags": ["地點|京都"], "changed": stamp(at("08:00"))], after: ["tags": both])
+        try folder.writeLog(iPhone, [logLine(id: "p1", time: at("09:00"), [entry])])
+
+        try expect(RecordValues(tags: [restricted]), of: photo, changed: "10:00:00.001")
     }
 }
