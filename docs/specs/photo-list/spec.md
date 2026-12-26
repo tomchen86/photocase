@@ -154,9 +154,9 @@ WHERE an item's file states coordinates, the core SHALL record the latitude and 
 - **WHEN** a photo states 33.9 S and 151.2 E, another 40.7 N and 74.0 W, a video 35.6586 N and 139.7454 E, and a third photo states none
 - **THEN** the coordinates are -33.9 and 151.2, 40.7 and -74.0, 35.6586 and 139.7454, and none
 
-### Requirement: PHOTOLIST-6.3 An item has what its record holds
+### Requirement: PHOTOLIST-6.4 An item has what its record holds
 
-The core SHALL give each item the tags, title, description, rating, and source of its main file's record, as the tag file holds it when the core makes the list, or, where the tag file or the record in it has gone since the refresh listed the photo, as the refresh had it once the library was up to date, SHALL do the same with the tags of the item's other files (PHOTOLIST-34.1), SHALL say so where the main file has no record, and SHALL say that the record is not known where the folder's tag file cannot be read, where a record is lost (PHOTOLIST-37.3), and where a photo or a video of the item has no record and an `.xmp` file that its first record would come from (RECORDS-29.1) cannot be read, also where the drive cannot fetch it (RECORDS-32.2), or one of these two files has changed since the refresh listed them, unless the core knows that the `.xmp` file carries nothing (Purpose).
+The core SHALL give each item the tags, title, description, rating, and source of its main file's record, as bringing the library up to date left it (PHOTOLIST-26.2), or, where a tag file or a log has come or changed since the core read them for that, as bringing the library up to date once more, when the core makes the list, would leave it for the files that the refresh listed, where a record that has gone meanwhile counts as it was, SHALL give it what another photo's record holds instead, where a tag file has that one for the main file's place by then and it has a restricted tag, SHALL do the same with the tags of the item's other files (PHOTOLIST-34.1), SHALL have the library that was refreshed restrict each tag that the settings and the logs restrict by then (LIBRARY-23.3, LIBRARY-32.1), SHALL say so where the main file has no record, and SHALL say that the record is not known where the folder's tag file cannot be read, where a record is lost (PHOTOLIST-37.3), and where a photo or a video of the item has no record and an `.xmp` file that its first record would come from (RECORDS-29.1) cannot be read, also where the drive cannot fetch it (RECORDS-32.2), or one of these two files has changed since the refresh listed them, unless the core knows that the `.xmp` file carries nothing (Purpose).
 
 #### Scenario: a record, and none
 
@@ -173,6 +173,22 @@ The core SHALL give each item the tags, title, description, rating, and source o
 - **WHEN** a library that holds `a.png` and `旅行/b.png` is refreshed, and both get the tag `地點|京都` once the first of the two items is done
 - **THEN** both items have the tag in the list of that refresh
 
+#### Scenario: a log that comes during a refresh
+
+- **WHEN** the record of `旅行/a.png` has the restricted tag `朋友|阿明`, the library is refreshed, and once the first item is done, the `iPhone`'s log comes, with its settings or before them, with a change of 10:00 that restricted `私人` and gave the photo this tag in the place of the other, and one of 10:05 that took `朋友|阿明` off the restricted tags
+- **THEN** the photo has the tag `私人` in the list of that refresh, and the library that was refreshed restricts it, so that the photo is left out while restricted items are hidden (SEARCH-16.1)
+
+#### Scenario: a first tag from a log that comes during a refresh
+
+- **WHEN** neither `旅行/a.png` nor the raw `旅行/a.CR2` beside it has a record, the library is refreshed, and once the item is done, the `iPhone`'s log comes, with a change that restricted `私人` and gave one of the two files this tag
+- **THEN** in the list of that refresh the item has the tag, that of the raw among the tags of its other files (PHOTOLIST-34.1), and the library that was refreshed restricts it, so that the photo is left out while restricted items are hidden
+
+#### Scenario: an older tag file that comes during a refresh
+
+- **WHEN** a library restricts `分級|限制級`, `旅行/a.png` has the rating 3 and then gets this tag in the app, the library is refreshed, and once the first item is done, the drive puts the tag file from before the tag back
+- **THEN** the photo has the rating and the tag in the list of that refresh, so that it is left out while restricted items are hidden
+- **AND** it is the same where the `iPhone` gave the tag, its log is not there, and the drive keeps the tag file that has the tag as another version (RECORDS-13.1)
+
 #### Scenario: a tag file that cannot be read
 
 - **WHEN** `旅行/_photocase.json` holds `{"records": [`, `旅行` holds `IMG_0001.jpg`, and the library is refreshed
@@ -187,6 +203,12 @@ The core SHALL give each item the tags, title, description, rating, and source o
 
 - **WHEN** the record of `a.png` has the tag `分級|限制級`, and once the items of a refresh are done, `a.png` is moved to `旅行`, and its record from the tag file of the library's folder to that of `旅行`
 - **THEN** in the list of that refresh the item `a.png` has the tag, and in that of the next one the item `旅行/a.png`
+
+#### Scenario: a restricted photo comes to the place of another one during a refresh
+
+- **WHEN** a library restricts `分級|限制級`, `匯入/a.png` has the rating 3, `旅行/a.png` has this tag, and once the items of a refresh are done, `匯入/a.png` is moved to `夜` and `旅行/a.png` to `匯入`, each with its record
+- **THEN** in the list of that refresh both items have the tag, so that both are left out while restricted items are hidden (SEARCH-16.1)
+- **AND** in that of the next one `匯入/a.png` has the tag, and `夜/a.png` the rating 3
 
 #### Scenario: a record that is cleared during a refresh
 
