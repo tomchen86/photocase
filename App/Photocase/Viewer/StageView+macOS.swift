@@ -88,7 +88,10 @@
             window.toggleFullScreen(nil)
         }
 
-        func takeKeys() { window?.makeFirstResponder(self) }
+        /// Not from a button to which the person came with Tab.
+        func takeKeys() {
+            if let window, window.firstResponder === window { window.makeFirstResponder(self) }
+        }
         /// `PlaceView` does it.
         func hideGrid(_ isHidden: Bool) {}
 
