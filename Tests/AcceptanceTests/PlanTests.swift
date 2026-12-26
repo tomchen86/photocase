@@ -457,7 +457,9 @@ import Testing
         #expect(waiting.map { Set($0.couldTake) } == [["旅行/a.png", "旅行/b.png"]])
 
         try folder.move("旅行/b.png", to: "旅行/IMG_0001.png")
-        try await folder.organize([["path": "旅行/a.png", "folder": "京都", "rating": 5]])
+        let both: [String: Any] = ["path": "旅行/a.png", "folder": "京都", "rating": 5]
+        if isPrivate { #expect(try await Set(refused(both).keys) == ["rating"]) }
+        try await folder.organize([both], restricted: isPrivate ? .everything : .placesOnly)
         #expect(
             try folder.allValues() == [
                 "旅行/IMG_0001.png": RecordValues(tags: [tag]), "京都/a.png": RecordValues(rating: 5),

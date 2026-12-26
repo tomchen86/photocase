@@ -127,7 +127,7 @@ private final class OwnThreads: TaskExecutor {
 
             try await run(["path": "旅行/c.webm", "folder": "整理好"], in: folder)
             try await run(["path": "不公開/c.webm", "folder": "旅行"], in: folder)
-            #expect(try String(contentsOf: folder.appendingPathComponent("旅行/c.webm"), encoding: .utf8) == "不公開/c.webm")
+            #expect(held(by: folder.appendingPathComponent("旅行/c.webm")) == "不公開/c.webm")
             switch way {
             case .goesOnAndBack:
                 model.perform(.next)
@@ -173,6 +173,11 @@ private final class OwnThreads: TaskExecutor {
     }
 }
 
+/// The path that a file of `withLibrary` had at first, or nothing where it is gone.
+private func held(by file: URL) -> String {
+    ((try? String(contentsOf: file, encoding: .utf8)) ?? "").trimmingCharacters(in: .newlines)
+}
+
 /// Reads the open video when the views do: as soon as the model says that it may be drawn, and once more after the app was
 /// away. What a video beside the open one holds, nobody reads.
 @MainActor private final class Player {
@@ -190,7 +195,7 @@ private final class OwnThreads: TaskExecutor {
         withObservationTracking {
             let drawing = (model.isAway ? nil : model.viewer).flatMap { model.drawing(of: $0.photo) }
             if drawing != last, case .webVideo(let file) = drawing?.kind {
-                read.append((try? String(contentsOf: file, encoding: .utf8)) ?? "")
+                read.append(held(by: file))
             }
             last = drawing
         } onChange: { [weak self] in

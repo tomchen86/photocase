@@ -138,7 +138,7 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 
 - **WHEN** the record of `旅行/IMG_0001.png` waits for its file, which could be `旅行/a.png` or `旅行/b.png` (RECORDS-25.4), and a run or a dry run is given a plan that moves `旅行/a.png` to `京都`, or gives it the rating 5
 - **THEN** the core refuses the plan and names the `path` of that item and `旅行/IMG_0001.png`, whether that record has a restricted tag or not, and also when restricted photos are asked for, and the record still waits for the two files
-- **AND** once a person has given `旅行/b.png` the name `IMG_0001.png`, a plan with both is done, that photo has the record, and `京都/a.png` only the rating
+- **AND** once a person has given `旅行/b.png` the name `IMG_0001.png`, a plan with both is done, where the record has a restricted tag only when restricted photos are asked for, since `旅行/a.png` looks like that photo (SEARCH-16.2), and that photo has the record, and `京都/a.png` only the rating
 
 #### Scenario: a folder that a drive lists as empty
 
