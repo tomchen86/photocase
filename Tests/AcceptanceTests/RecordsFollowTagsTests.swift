@@ -431,4 +431,89 @@ import Testing
         #expect(tagTexts((line["records"] as? [[String: Any]])?.first?["after"]) == ["地點|奈良"])
         #expect(line["tagChanges"] == nil)
     }
+
+    // MARK: - How far a save is
+
+    /// How many of three photos are written, with what the library's files hold at that moment.
+    final class SaveLog: @unchecked Sendable {
+        struct Step: Equatable {
+            var progress: RefreshProgress
+            /// Whether the log and the tag list have the new name.
+            var isLogged: Bool
+            /// How many tag files have it.
+            var files: Int
+        }
+        private let lock = NSLock()
+        private var all: [Step] = []
+        var steps: [Step] { lock.withLock { all } }
+        func add(_ step: Step) { lock.withLock { all.append(step) } }
+    }
+
+    /// Saves a tag list, and logs each report of how far that is.
+    func rename(_ tags: TagList, in library: inout Library, into log: SaveLog) throws {
+        let own = [folder.logFile(macBook), tagListFile].map(folder.url.appendingPathComponent)
+        let tagFiles = ["旅行", "京都"].map { folder.url.appendingPathComponent(folder.tagFile(in: $0)) }
+        try library.save(tags, at: at("10:00")) { progress in
+            func count(_ files: [URL]) -> Int {
+                files.count { (try? String(contentsOf: $0, encoding: .utf8))?.contains("親人") == true }
+            }
+            log.add(SaveLog.Step(progress: progress, isLogged: count(own) == 2, files: count(tagFiles)))
+        }
+    }
+
+    func libraryToRename() throws -> (library: Library, tags: TagList) {
+        try folder.photo("旅行/IMG_0004.jpg", bytes: 700)
+        var library = try library(tags: ["人物|家人", "地點|京都"])
+        for photo in ["旅行/IMG_0001.jpg", "旅行/IMG_0003.jpg", "京都/IMG_0002.jpg"] {
+            try library.set(PhotoPath(photo), at: at("09:00")) { $0.tags = ["人物|家人"] }
+        }
+        try library.set("旅行/IMG_0004.jpg", at: at("09:00")) { $0.tags = ["地點|京都"] }
+        var tags = library.tagList
+        try tags.rename("人物|家人", to: "親人")
+        return (library, tags)
+    }
+
+    @Test func RECORDS_47_1_countsTheRecordsThatASavedTagListHasWritten() throws {
+        var (library, tags) = try libraryToRename()
+        let log = SaveLog()
+
+        try rename(tags, in: &library, into: log)
+
+        #expect(log.steps.map(\.files) == [0, 1, 2])
+        #expect(log.steps.map(\.isLogged) == [true, true, true])
+        #expect(log.steps.map(\.progress.total) == [3, 3, 3])
+        let done = log.steps.map(\.progress.done)
+        #expect(done == [0, 1, 3] || done == [0, 2, 3])
+    }
+
+    @Test func RECORDS_47_1_countsWhatIsLeftWhenASaveIsMadeAgain() throws {
+        var (library, tags) = try libraryToRename()
+        let log = SaveLog()
+        try folder.withAFileThatCannotBeReplaced(folder.tagFile(in: "京都")) {
+            #expect(throws: (any Error).self) { try library.save(tags, at: at("09:30")) }
+        }
+        let isWritten = folder.text(folder.tagFile(in: "旅行"))?.contains("親人") == true
+
+        try rename(tags, in: &library, into: log)
+
+        let left = isWritten ? 1 : 3
+        #expect(log.steps.first?.progress == RefreshProgress(done: 0, total: left))
+        #expect(log.steps.last?.progress == RefreshProgress(done: left, total: left))
+        #expect(try library.values(of: "京都/IMG_0002.jpg")?.tags == ["人物|親人"])
+    }
+
+    @Test func RECORDS_47_1_saysNothingWhereNoRecordChanges() throws {
+        var (library, tags) = try libraryToRename()
+        let (some, none) = (SaveLog(), SaveLog())
+        try rename(tags, in: &library, into: some)
+        #expect(!some.steps.isEmpty)
+
+        var others = library.tagList
+        try others.addTag("同事", in: "人物")
+        try others.rename("人物|同事", to: "同仁")
+        try rename(others, in: &library, into: none)
+
+        #expect(none.steps.isEmpty)
+        #expect(library.tagList.tags.contains("人物|同仁"))
+    }
 }

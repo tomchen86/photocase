@@ -160,9 +160,12 @@ public struct Library: Sendable {
     /// `TagListError`, where one does not fit the file any more (LIBRARY-28.1).
     ///
     /// The new path of a restricted category or tag is restricted beside the old one (LIBRARY-17.3, LIBRARY-24.1), and
-    /// the records follow the tags (RECORDS-26.1, RECORDS-27.1), with `time` as the time of the change.
+    /// the records follow the tags (RECORDS-26.1, RECORDS-27.1), with `time` as the time of the change. `progress` is told
+    /// how many of the records are written, while the files are held: it hands that on and returns at once.
     @discardableResult
-    public mutating func save(_ tagList: TagList, at time: Date = Date()) throws -> TagListSaveReport {
+    public mutating func save(
+        _ tagList: TagList, at time: Date = Date(), progress: (@Sendable (RefreshProgress) -> Void)? = nil
+    ) throws -> TagListSaveReport {
         try changing(Self.tagListFile) {
             let changes = tagList.changes.filter { !$0.isApplied }
             let file = try readTagList()
@@ -220,7 +223,7 @@ public struct Library: Sendable {
             }
             try write(saved, over: file)
             for change in changes { change.didWriteTagList() }
-            try records?.write(recordChanges, in: self)
+            try records?.write(recordChanges, in: self, progress: progress)
             for change in changes { change.didWriteRecords() }
             return TagListSaveReport(
                 change: followed.isEmpty ? unfinished.last { !$0.records.isEmpty } : line,

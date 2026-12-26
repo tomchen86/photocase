@@ -33,21 +33,44 @@ public enum MainArea: Equatable, Sendable {
     case unavailable(String)
     /// `AppModel.grid`.
     case photos
-    /// `AppModel.allTags`.
+    /// All Tags or one of its pages: `AppModel.tagPage`, or `AppModel.sameNames`.
     case allTags
 }
 
 /// Where a person looks.
 public enum Place: Hashable, Sendable {
     case allPhotos, unfiled, untagged, allTags
-    /// A category, or a tag.
+    /// What is in a category, to arrange it: a page of All Tags.
+    case category(TagPath)
+    /// The names that are used more than once: a page of All Tags.
+    case sameNames
+    /// The photos of a category, or of a tag.
     case tag(TagPath)
     /// A folder, by its path in the library.
     case folder(String)
+
+    /// Whether it is All Tags or a page of that, which has lines and no photos.
+    public var isOfAllTags: Bool { self == .allTags || isBesideCategories }
+
+    /// Whether a Mac shows it beside the list of all categories, where one takes the place of the other.
+    public var isBesideCategories: Bool {
+        switch self {
+        case .category, .sameNames: true
+        case .allPhotos, .unfiled, .untagged, .allTags, .tag, .folder: false
+        }
+    }
+
+    /// The category or the tag that a place is about, whether its photos are shown or what is in it.
+    public var item: TagPath? {
+        switch self {
+        case .tag(let item), .category(let item): item
+        case .allPhotos, .unfiled, .untagged, .allTags, .sameNames, .folder: nil
+        }
+    }
 }
 
 /// A line that leads to a place: in the sidebar, among all tags, and above the photos of a folder or a category.
-public struct PlaceRow: Equatable, Sendable {
+public struct PlaceRow: Equatable, Sendable, Identifiable {
     public var place: Place
     public var title: String
     /// What tells it from another of the same name.
@@ -63,6 +86,8 @@ public struct PlaceRow: Equatable, Sendable {
     /// The newest photo there, for a line above the photos.
     public var cover: PhotoItem?
     public var inside: [PlaceRow]
+
+    public var id: Place { place }
 
     public init(
         place: Place, title: String, detail: String? = nil, count: Int?, symbol: String, color: String? = nil,
@@ -244,6 +269,7 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case addLibrary, libraryMenu, settings
     case back, showAllPhotos, showUnfiled, showUntagged, showAllTags
     case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu
+    case addTag, addCategory
     case openPhoto, previous, next, details, actualSize, playPause, row
     case rate0, rate1, rate2, rate3, rate4, rate5, fewerStars, moreStars
     /// Shows and hides the row of capsules, and puts the cursor into the search field.

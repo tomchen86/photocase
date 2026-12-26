@@ -49,7 +49,7 @@ struct DetailsList: View {
         // Not while it belongs to the input method.
         .onKeyPress(.escape) { !InputMethod.isInAWord && model.press(.escape) ? .handled : .ignored }
         .onKeyPress(keys: [.tab, "\u{19}"], phases: .down) { tab(isBack: $0.modifiers.contains(.shift)) }
-        .asks(model, isOnTop: picking == nil)
+        .asks(model, isOnTop: picking == nil && model.tagForm == nil)
     }
 
     /// Nobody is in a field for which the app has to ask first (EDITING-9.1).

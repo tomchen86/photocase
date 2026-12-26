@@ -1,0 +1,132 @@
+import Foundation
+import PhotocaseCore
+
+/// A change of the categories and tags, as a person asks for it (`docs/specs/tag-manager/spec.md`).
+enum TagEdit: Equatable, Sendable {
+    case add(TagListItem.Kind, String, in: TagPath?)
+    case rename(TagPath, to: String)
+    case move(TagPath, to: TagPath?)
+    case merge(TagPath, into: TagPath)
+    case delete(TagPath)
+    case pin(TagPath)
+    case unpin(TagPath)
+    /// Before another pin, or to the end.
+    case movePin(TagPath, before: TagPath?)
+    /// Gives a category what is not nil.
+    case style(TagPath, color: String?, icon: String?)
+
+    /// The category or the tag that it is about, which has to be there.
+    var item: TagPath? {
+        switch self {
+        case .add: nil
+        case .rename(let item, _), .move(let item, _), .merge(let item, _), .delete(let item), .pin(let item),
+            .unpin(let item), .movePin(let item, _), .style(let item, _, _):
+            item
+        }
+    }
+
+    /// The category or the tag that something goes into, which has to be there too.
+    var destination: TagPath? {
+        switch self {
+        case .add(_, _, let category), .move(_, let category): category
+        case .merge(_, let into): into
+        case .rename, .delete, .pin, .unpin, .movePin, .style: nil
+        }
+    }
+
+    /// The path that the item has afterwards. Nil where that is gone, or stays where it is.
+    var target: TagPath? {
+        switch self {
+        case .add(_, let name, let category): category.holding(name)
+        case .rename(let item, let name): item.above.holding(name)
+        case .move(let item, let category): category.holding(item.name)
+        case .merge(_, let into): into
+        case .delete, .pin, .unpin, .movePin, .style: nil
+        }
+    }
+
+    /// Whether photos change with it.
+    var isOfPhotos: Bool {
+        switch self {
+        case .rename, .move, .merge, .delete: true
+        case .add, .pin, .unpin, .movePin, .style: false
+        }
+    }
+
+    /// Where it takes a category or a tag. Nil where it is gone afterwards.
+    func follow(_ tag: TagPath) -> TagPath? {
+        guard isOfPhotos, let item, tag.isOrIsIn(item) else { return tag }
+        return target.map { TagPath(names: $0.names + tag.names.dropFirst(item.names.count)) }
+    }
+}
+
+extension TagPath? {
+    /// What has a name in this category, or in none.
+    fileprivate func holding(_ name: String) -> TagPath { TagPath(names: (self?.names ?? []) + [name]) }
+}
+
+extension PhotoChange {
+    /// The same after a change of the categories and tags (TAGMANAGER-11.1). Nil where nothing is left of it.
+    /// - Parameter tags: Those that the photo had before that.
+    func following(_ edits: [TagEdit], of tags: [TagPath]) -> PhotoChange? {
+        func follow(_ tag: TagPath) -> TagPath? {
+            edits.reduce(Optional(tag)) { tag, edit in tag.flatMap(edit.follow) }
+        }
+        return switch self {
+        case .rating, .text: self
+        case .add(let tag): follow(tag).map(PhotoChange.add)
+        case .addNew(let tag): follow(tag).map(PhotoChange.addNew)
+        case .takeOff(let tag):
+            // The photo keeps a tag into which the one was merged that was taken off.
+            follow(tag).flatMap { new in
+                tags.contains { $0.key != tag.key && follow($0)?.key == new.key } ? nil : .takeOff(new)
+            }
+        }
+    }
+}
+
+/// What became of the categories and tags that a person renamed, moved, merged, or deleted since the library was opened.
+struct TagFates {
+    private struct Fate {
+        var old: TagPath
+        var now: TagPath?
+        /// Whether a refresh brought the old one back.
+        var isBack = false
+    }
+
+    private var fates: [[String]: Fate] = [:]
+
+    /// - Parameter items: Those that were there before the change.
+    mutating func note(_ edit: TagEdit, of items: [TagListItem]) {
+        for (key, fate) in fates { fates[key]?.now = fate.now.flatMap(edit.follow) }
+        for item in items.map(\.path) {
+            let now = edit.follow(item)
+            guard now?.key != item.key else { continue }
+            fates[item.key] = Fate(old: item, now: now)
+            now.map { noteAdded($0) }
+        }
+        edit.target.map { noteAdded($0) }
+    }
+
+    /// The person made one of this path.
+    mutating func noteAdded(_ tag: TagPath) {
+        fates[tag.key] = nil
+    }
+
+    /// Where a category or a tag is now that a line has which is a moment behind. Nil where it is gone.
+    func now(_ tag: TagPath) -> TagPath? {
+        fates[tag.key].map(\.now) ?? tag
+    }
+
+    /// Those of the old ones that are there again (TAGMANAGER-13.1), each once until it is gone again.
+    /// - Parameter items: What is there now.
+    mutating func comeBack(among items: [TagListItem]) -> [TagPath] {
+        let there = TagSet(items.map(\.path))
+        for (key, fate) in fates where fate.isBack && !there.contains(fate.old) { fates[key]?.isBack = false }
+        return items.map(\.path).filter { tag in
+            guard fates[tag.key]?.isBack == false else { return false }
+            fates[tag.key]?.isBack = true
+            return true
+        }
+    }
+}

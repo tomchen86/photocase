@@ -89,7 +89,7 @@ import Testing
 
     // MARK: - All Tags
 
-    @Test func BROWSE_8_1_listsTheTagsAsATree() async throws {
+    @Test func BROWSE_8_2_listsTheTagsAsATree() async throws {
         try folder.image("a.png")
         try folder.image("b.png")
         try folder.makeLibrary(

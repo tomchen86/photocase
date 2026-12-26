@@ -2093,3 +2093,22 @@ WHEN a photo that has a record is missing, the files of other photos are at the 
 
 - **WHEN** `旅行/a.png`, which has the tag `分級|限制級`, is deleted, `京都/a.png`, a larger photo with the rating 3, is moved to `旅行`, and the library is brought up to date
 - **THEN** `旅行/a.png` has the rating 3 and no tag, and no tag file holds another record
+
+### Requirement: RECORDS-47.1 A saved tag list says how far it is
+
+WHILE the core saves a tag list that changes records (RECORDS-26.1, RECORDS-27.1), it SHALL report how many records it writes and how many of them are written, once the change is in the device's log and the tag list, before it writes the first tag file, and after each tag file.
+
+#### Scenario: a tag that three photos have
+
+- **WHEN** two photos in `旅行` and one in `京都` have the tag `人物|家人`, `地點|京都` is the only tag of another one, `人物|家人` is renamed to `親人`, and the tag list is saved
+- **THEN** the core reports 0 of 3 while the log and the tag list have the new name and no tag file has it, then 1 or 2 of 3 once one of the two tag files has it, and then 3 of 3
+
+#### Scenario: a save that is made again
+
+- **WHEN** the same save fails, since the tag file of `京都` cannot be written, and the same tag list is saved again once it can be
+- **THEN** the second save reports 0 of the records that lack the new name, and at the end all of them
+
+#### Scenario: no record changes
+
+- **WHEN** a tag that no photo has is renamed, or one is added, and the tag list is saved
+- **THEN** the core reports nothing

@@ -243,11 +243,11 @@ public struct Coordinates: Equatable, Sendable {
     }
 }
 
-/// How far a refresh is.
+/// How far a refresh is, or a save that changes records.
 public struct RefreshProgress: Equatable, Sendable {
-    /// How many items are done.
+    /// How many items, or records, are done.
     public var done: Int
-    /// How many items there are.
+    /// How many there are.
     public var total: Int
 
     public init(done: Int, total: Int) {

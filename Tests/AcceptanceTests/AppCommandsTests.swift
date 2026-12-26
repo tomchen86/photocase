@@ -21,8 +21,8 @@ import Testing
         try folder.makeLibrary()
         try await app.add(folder)
 
-        let ofAnOpenPhoto = Set(AppViewerTests.commands.keys).union(EditingTests.commands.keys)
-        #expect(Set(Self.names.keys).union(ofAnOpenPhoto) == Set(Command.allCases))
+        let elsewhere = [AppViewerTests.commands.keys, EditingTests.commands.keys, AppTagsTests.commands.keys]
+        #expect(elsewhere.reduce(into: Set(Self.names.keys)) { $0.formUnion($1) } == Set(Command.allCases))
         for (command, expected) in Self.names {
             let state = app.model.state(of: command)
             #expect(state.title == expected.title)

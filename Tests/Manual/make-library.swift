@@ -1,14 +1,17 @@
 // Makes a folder of photos for the manual checks in this folder: swift Tests/Manual/make-library.swift <folder> <count>
 // The folder must not exist yet. It gets up to 100 folders of JPEG files that state when they were taken, over some
 // years, with a number to recognize each fortieth of them by, and an animated GIF for each 300 photos.
+// With `tags` as a third argument it is a library already: each photo has one of 20 tags in four categories, every
+// tenth also `分級|限制級`, which is restricted.
 
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
 
 let arguments = CommandLine.arguments
-guard arguments.count == 3, let count = Int(arguments[2]), count > 0 else {
-    fatalError("usage: swift make-library.swift <folder that does not exist> <number of photos>")
+guard arguments.count == 3 || arguments.count == 4 && arguments[3] == "tags", let count = Int(arguments[2]), count > 0
+else {
+    fatalError("usage: swift make-library.swift <folder that does not exist> <number of photos> [tags]")
 }
 let root = URL(fileURLWithPath: arguments[1], isDirectory: true)
 guard !FileManager.default.fileExists(atPath: root.path) else { fatalError("\(root.path) is there already") }
@@ -76,6 +79,38 @@ DispatchQueue.concurrentPerform(iterations: count) { index in
         try photo.write(to: folder.appendingPathComponent(String(format: "IMG_%05d.jpg", index + 1)))
     } catch {
         fatalError("cannot write in \(folder.path): \(error)")
+    }
+}
+
+if arguments.count == 4 {
+    func write(_ object: [String: Any], to path: String) throws {
+        let file = root.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]).write(to: file)
+    }
+    let names = [
+        "地點": ["京都", "大阪", "東京", "台北", "台南"], "人物": ["家人", "同事", "小明", "小華", "阿美"],
+        "作品": ["原神", "崩壞", "鳴潮", "明日方舟", "碧藍航線"], "類型": ["風景", "食物", "動物", "建築", "夜景"],
+    ]
+    let categories = names.keys.sorted()
+    let tags = categories.flatMap { category in (names[category] ?? []).map { "\(category)|\($0)" } }
+    let restricted = "分級|限制級"
+    try write(["restrictedTags": [restricted]], to: "_photocase/settings.json")
+    try write(
+        [
+            "categories": categories.map { ["name": $0, "tags": names[$0] ?? []] }
+                + [["name": "分級", "tags": ["普遍級", "限制級"]]], "pinned": ["地點", "人物"],
+        ],
+        to: "_photocase/tag-list.json")
+    for folder in 0..<folders {
+        let records = stride(from: folder, to: count, by: folders).map { index in
+            [
+                "changed": "2026-01-01T00:00:00.000Z",
+                "filename": String(format: index % 300 == 299 ? "IMG_%05d.gif" : "IMG_%05d.jpg", index + 1),
+                "tags": [tags[index % tags.count]] + (index % 10 == 0 ? [restricted] : []),
+            ] as [String: Any]
+        }
+        try write(["records": records], to: String(format: "相簿 %03d/_photocase.json", folder + 1))
     }
 }
 print("\(count) photos in \(folders) folders: \(root.path)")

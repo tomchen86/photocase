@@ -34,6 +34,8 @@ public final class AppModel {
     /// The screen for the organizing rules, or nil while it is closed.
     public private(set) var settings: SettingsScreen?
     public internal(set) var question: Question?
+    /// What a person enters for a category or a tag, or nil while they do not.
+    public internal(set) var tagForm: TagForm?
     public private(set) var activity: Activity?
     public private(set) var notice: Notice?
     /// Whether a refresh is under way, which `activity` tells only once it takes long. The sign that the grid was pulled
@@ -88,6 +90,8 @@ public final class AppModel {
     private(set) var shown: ShownPhotos?
     private(set) var cellFiles = CellFileTable()
     private var canOpenSettings = false
+    /// What `open` says of it, so that a view that asked is told when it changes.
+    var canChangeTags = false
     /// The open photo, or nil while the grid is there.
     var viewing: Viewing?
     /// The animated images that play in the grid.
@@ -100,7 +104,7 @@ public final class AppModel {
     @ObservationIgnored let surroundings: Surroundings
     @ObservationIgnored let work = Work()
     /// `places`, also while nothing of the library can be shown.
-    @ObservationIgnored private var path = [Place.allPhotos]
+    @ObservationIgnored var path = [Place.allPhotos]
     /// The photos of each of `places`, in order.
     @ObservationIgnored private(set) var photos: [[PhotoItem]] = [[]]
     @ObservationIgnored private var drawn: Drawn?
@@ -130,6 +134,11 @@ public final class AppModel {
     @ObservationIgnored var downloading: Task<Void, Never>?
     @ObservationIgnored let downloads: Downloads
     @ObservationIgnored var typing: Typing?
+    /// What `tagForm` is made from.
+    @ObservationIgnored var editedTag: EditedTag?
+    @ObservationIgnored var tagTexts = TagTexts()
+    /// Whether the category or the tag that is being added is shown then: not where the person went on meanwhile.
+    @ObservationIgnored var showsAddedItem = false
     /// What the field in which the person is holds at this moment, also of a word that an input method has not finished.
     /// The view sets it for as long as somebody is there.
     @ObservationIgnored public var textInField: (() -> String)?
@@ -174,6 +183,8 @@ public final class AppModel {
             case quit
             /// The app has asked whether to begin a new record for the open photo (EDITING-9.1).
             case beginRecord(for: PhotoPath, with: Editing)
+            /// The app has asked about a change of the categories and tags, and named these (TAGMANAGER-7.1).
+            case change(TagEdit, naming: [TagPath])
         }
         let kind: Kind
         /// The folder on a network share that lists nothing yet.
@@ -228,6 +239,9 @@ public final class AppModel {
         case .refresh: return open != nil
         case .back: return viewer != nil || places.count > 1
         case .showAllPhotos, .showUnfiled, .showUntagged, .showAllTags, .sortMenu: return shown != nil
+        // The form would take the place of what a person is typing or is asked.
+        case .addTag, .addCategory:
+            return shown != nil && canChangeTags && settings == nil && question == nil && tagForm == nil
         case .includeSubfolders:
             if case .folder = places.last { return shown != nil }
             return false
@@ -328,6 +342,8 @@ public final class AppModel {
         switch command {
         // The view opens the menu, or the system's picker.
         case .addLibrary, .libraryMenu, .sortMenu: break
+        case .addTag: addItem(.addTag)
+        case .addCategory: addItem(.addCategory)
         case .filter:
             change { $0.hidesFilterBar = $0.hidesFilterBar != true }
             showFilters()
@@ -368,6 +384,8 @@ public final class AppModel {
         case .hideRestricted:
             change { $0.hidesRestricted.toggle() }
             if !kept.hidesRestricted { gone = nil }
+            tagTexts = TagTexts()
+            if kept.hidesRestricted { dropTagWork() }
             showEverything()
             if kept.hidesRestricted { open?.hidingWasTurnedOn() }
         }
@@ -467,11 +485,13 @@ public final class AppModel {
     /// Nothing is lost by it: what was typed is saved, and a change that is not saved goes on.
     private func leaveLibrary() {
         leavePhoto()
+        tagTexts = TagTexts()
+        dropTagWork()
         searching?.cancel()
         (narrowing, searchText) = (Narrowing(), "")
         guard let open else { return }
         open.leave()
-        if !open.changes.unsaved.isEmpty { left.append(open) }
+        if !open.changes.areDone { left.append(open) }
         self.open = nil
     }
 
@@ -483,7 +503,7 @@ public final class AppModel {
 
     /// Answers `question`.
     public func answer(agree: Bool) {
-        guard question != nil, let wish else { return }
+        guard let asked = question, let wish else { return }
         begin(agree ? wish : nil)
         guard agree else { return }
         switch wish.kind {
@@ -502,6 +522,9 @@ public final class AppModel {
             begin(nil)
             losesUnsaved = true
             endApp()
+        case .change(let edit, _):
+            begin(nil)
+            change(edit, agreed: asked)
         case .beginRecord(let photo, let editing):
             begin(nil)
             open?.changes.agreed.insert(photo)
@@ -611,7 +634,8 @@ public final class AppModel {
     /// Does once more what `notice` offers, or else tries again the library that is `unavailable`. One that is open stays
     /// open, with its settings.
     public func tryAgain() {
-        let isOfChanges = unsavedChange != nil
+        let isOfChanges = unsavedChange != nil || unfinishedTagChange != nil
+        open?.tryTagsAgain()
         for library in openLibraries { library.saveChangesAgain() }
         downloadAgain()
         if !isOfChanges || open?.problem != nil || open?.settings?.problem != nil { open?.tryAgain() }
@@ -620,7 +644,7 @@ public final class AppModel {
 
     private func hear(of event: OpenLibrary.Event, from library: OpenLibrary) {
         noteUnsaved()
-        left.removeAll { $0.changes.unsaved.isEmpty }
+        left.removeAll { $0.changes.areDone }
         // The text about the last time does not stand before one that offers to try again (EDITING-12.1).
         if unsavedChange != nil { unsavedLastTime = 0 }
         if case .lost(let photo) = event { lost.append(photo) }
@@ -636,7 +660,14 @@ public final class AppModel {
         case .lost where library === open:
             showViewer()
             showTexts()
-        case .changed, .refreshed, .lost, .progressed: showTexts()
+        case .followed(let edits) where library === open:
+            follow(edits)
+            showEverything()
+        case .ended(let change, let end) where library === open: take(end, of: change)
+        case .cameBack(let tags) where library === open:
+            tagTexts.back = tags
+            showTexts()
+        case .changed, .refreshed, .lost, .progressed, .followed, .ended, .cameBack: showTexts()
         }
         goOnWithWish()
     }
@@ -656,12 +687,18 @@ public final class AppModel {
 
     /// A person opened a place from another one, to which they can go back.
     public func enter(_ place: Place) {
+        // Beside the open category, a Mac has the list of all of them (TAGMANAGER-1.1).
+        if surroundings.device == .mac, place.isBesideCategories, path.last?.isBesideCategories == true {
+            return go(to: path.dropLast() + [place])
+        }
         go(to: path + [place])
     }
 
-    private func go(to path: [Place]) {
+    func go(to path: [Place]) {
         guard shown != nil else { return }
         self.path = path
+        // A Mac asks for another name in the line of the item, which is not there any more.
+        (tagTexts, showsAddedItem, editedTag) = (TagTexts(), false, nil)
         leavePhoto()
         showPhotos()
         showTexts()
@@ -808,10 +845,11 @@ public final class AppModel {
 // MARK: - From what is known to what is on the screen
 
 extension AppModel {
-    private func showEverything() {
+    func showEverything() {
         noteTheFolder()
         showLibraries()
         showPhotos()
+        dropWhatIsHidden()
         showSettings()
         showTexts()
     }
@@ -835,7 +873,7 @@ extension AppModel {
         }
     }
 
-    private var libraryName: String { open == nil ? "" : kept.libraries[0].name }
+    var libraryName: String { open == nil ? "" : kept.libraries[0].name }
 
     /// Shows the photos of `path`, where any may be shown, and what goes with them.
     func showPhotos() {
@@ -944,7 +982,12 @@ extension AppModel {
             if !isStarted, let next = kept.libraries.first { return .reading(text("正在讀取「\(next.name)」…")) }
             return wish?.waitsFor.map { .reading(words(.listsNothing, library: $0)) } ?? .noLibrary
         }
-        if shown != nil { return places.last == .allTags ? .allTags : .photos }
+        if shown != nil {
+            switch places.last {
+            case .allTags, .category, .sameNames: return .allTags
+            case .allPhotos, .unfiled, .untagged, .tag, .folder, nil: return .photos
+            }
+        }
         guard let problem = open.problem else { return .reading(text("正在讀取「\(libraryName)」…")) }
         var words = words(problem, library: libraryName)
         if open.lacksOneFile { words += text("可以不等它就打開，但是私密照片可能會出現。") }
@@ -957,11 +1000,11 @@ extension AppModel {
     }
 
     /// What is wrong, without a name that is hidden (BROWSE-28.2).
-    private func words(_ problem: Problem, library name: String) -> String {
+    func words(_ problem: Problem, library name: String) -> String {
         problem.words(library: name, in: open?.folder, mayName: mayName)
     }
 
-    private func mayName(_ file: String) -> Bool {
+    func mayName(_ file: String) -> Bool {
         !kept.hidesRestricted || shown.mayName(file)
     }
 
@@ -976,6 +1019,7 @@ extension AppModel {
 
     func showTexts() {
         showMain()
+        showTagForm()
         notice = currentNotice
         activity = currentActivity
         isRefreshing = open?.isRefreshing ?? false
@@ -991,6 +1035,7 @@ extension AppModel {
             return Notice(text: text("上次有 \(unsavedLastTime) 張照片的更改沒有存好。"), offersToTryAgain: false)
         }
         if let wishProblem { return Notice(text: wishProblem, offersToTryAgain: false) }
+        if let refusal = tagTexts.refusal { return Notice(text: refusal.text, offersToTryAgain: false) }
         if open != nil, let name = wish?.waitsFor {
             return Notice(text: words(.listsNothing, library: name), offersToTryAgain: false)
         }
@@ -1002,6 +1047,7 @@ extension AppModel {
         if let (library, change) = unsavedChange {
             return Notice(text: words(change, of: library), offersToTryAgain: true)
         }
+        if let notice = noticeOfTags { return notice }
         guard let open else { return nil }
         if let problem = open.settingsProblem {
             return Notice(
@@ -1032,6 +1078,7 @@ extension AppModel {
     private var activityInTheLibrary: Activity? {
         guard let open else { return nil }
         if open.isSaveSlow { return Activity(text: text("正在儲存…")) }
+        if open.isTagChangeSlow { return changingTags(open.tagProgress) }
         guard open.isRefreshSlow else { return nil }
         // The numbers count the hidden photos too.
         guard !kept.hidesRestricted, let progress = open.progress, progress.total > 0 else {

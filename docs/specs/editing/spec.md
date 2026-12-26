@@ -61,7 +61,7 @@ WHEN a change is saved, the app SHALL give the record only what the person chang
 
 ### Requirement: EDITING-4.1 Tags are offered while a name is typed
 
-WHEN a person types in the field for a tag, the app SHALL offer at most eight tags of the tag list and of the shown photos that the photo does not have: first those whose name begins with the text (SEARCH-5.1), then those whose name has it, then those that have it in the name of a category they are in, each group in the order of All Tags (BROWSE-8.1), each with the category it is in; WHEN they press Return, SHALL add the tag that has exactly this name (TAGS-5.1), the first of them where there are several, and otherwise a tag of this name in no category; SHALL offer `新增「…」` with the name only where neither the photo nor a tag that it could offer has it; and SHALL empty the field, and add nothing of it to another photo, once the photo is not open any more.
+WHEN a person types in the field for a tag, the app SHALL offer at most eight tags of the tag list and of the shown photos that the photo does not have: first those whose name begins with the text (SEARCH-5.1), then those whose name has it, then those that have it in the name of a category they are in, each group in the order of All Tags (BROWSE-8.2), each with the category it is in; WHEN they press Return, SHALL add the tag that has exactly this name (TAGS-5.1), the first of them where there are several, and otherwise a tag of this name in no category; SHALL offer `新增「…」` with the name only where neither the photo nor a tag that it could offer has it; and SHALL empty the field, and add nothing of it to another photo, once the photo is not open any more.
 
 #### Scenario: suggestions
 

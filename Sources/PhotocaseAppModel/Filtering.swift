@@ -291,7 +291,7 @@ extension AppModel {
     /// Whether the grid is on the screen, with the search field above it (FILTERBAR-3.1).
     var hasSearchField: Bool { hasGrid && viewer == nil }
 
-    private var hasGrid: Bool { shown != nil && places.last != .allTags }
+    private var hasGrid: Bool { shown != nil && places.last?.isOfAllTags != true }
 
     /// Looks for the search text, and gives up any search before this one (FILTERBAR-14.1).
     func lookForText() {

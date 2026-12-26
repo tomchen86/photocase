@@ -44,7 +44,8 @@ struct TagsOfPhoto: View {
         }
         .onChange(of: photo) { picking = nil }
         // It is empty once the tag was added.
-        .onChange(of: entry.text) { if entry.text.isEmpty { text = "" } }
+        // Emptied, or with the new name of a tag that was renamed meanwhile (TAGMANAGER-11.1).
+        .onChange(of: entry.text) { if entry.text.isEmpty || !InputMethod.isInAWord { text = entry.text } }
         .onChange(of: entry) { chosen = nil }
     }
 
