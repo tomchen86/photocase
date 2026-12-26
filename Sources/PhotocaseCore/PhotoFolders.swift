@@ -156,6 +156,15 @@ final class PhotoFolder {
         PhotoPath(folder: path, filename: filename)
     }
 
+    /// Adds a file that the folder lists.
+    func add(_ name: String, _ stamp: FileStamp) {
+        if PhotoPath.isSidecar(name) {
+            sidecars[String(name.dropLast(4)), default: []].append(name)
+        } else {
+            photos[name] = stamp
+        }
+    }
+
     /// The `.xmp` files that a photo's first record would come from, the first of them first (RECORDS-29.1).
     func sidecars(of filename: String) -> [String] {
         (sidecars[(filename as NSString).deletingPathExtension] ?? [])
@@ -262,15 +271,60 @@ extension PhotoFolders {
                     pending.append(PhotoPath(folder: path, filename: name).path)
                 } else if info.isRegularFile == true, let stamp = FileStamp(info) {
                     self.files[path, default: [:]][name] = stamp
-                    if name.lowercased().hasSuffix(".xmp") {
-                        folders[path]?.sidecars[String(name.dropLast(4)), default: []].append(name)
-                    } else {
-                        folders[path]?.photos[name] = stamp
-                    }
+                    folders[path]?.add(name, stamp)
                 }
             }
         }
         unreadable.sort()
+    }
+
+    /// Takes the tag files as they are now, which can be minutes after the folders were listed: nobody else tells the photo
+    /// list what the app changed meanwhile, or what the drive brought. The files stay those that were listed then, and "a
+    /// record that has gone meanwhile counts as it was" (PHOTOLIST-6.4): without it, a photo would lose its restricted tags.
+    /// Returns whether a tag file has come or changed since the update left it.
+    mutating func takeTagFilesNow(in library: Library) throws -> Bool {
+        var hasChanged = false
+        var pending = Array(folders.keys) + unreadable.map { PhotoPath($0).folder }
+        var known = Set(pending)
+        while let path = pending.popLast() {
+            let folder = library.folder.appendingPathComponent(path, isDirectory: true)
+            let (before, listed) = (folders[path], files[path] ?? [:])
+            // Where the tag file of a folder could not be read and has gone since, nobody knows its records.
+            var tags = before.map { _ in TagFile() }
+            do {
+                let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                // A folder that came meanwhile can have the record of a photo that was listed elsewhere.
+                for var name in names where listed[name] == nil && !name.hasPrefix(".") && !Library.isOwnFolder(name) {
+                    name.makeContiguousUTF8()
+                    let (new, url) = (PhotoPath(folder: path, filename: name).path, folder.appendingPathComponent(name))
+                    guard !known.contains(new),
+                        (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true,
+                        !Package.isPackage(url)
+                    else { continue }
+                    known.insert(new)
+                    pending.append(new)
+                }
+                if before != nil || names.contains(TagFile.name) {
+                    tags = try library.readTagFile(in: path, listing: names)
+                }
+            } catch LibraryError.unreadable {
+                tags = nil
+            } catch {
+                // The drive cannot fetch the file just now, and somebody can have hidden a photo in it meanwhile. Where it
+                // is not there, the folder was just moved, or the drive took the file away.
+                let file = folder.appendingPathComponent(TagFile.name).path
+                if FileManager.default.fileExists(atPath: file) { throw error }
+            }
+            // The folder still has what the update left, also what it could not write.
+            if let before, let tags, tags.isRead(like: before.tags) { continue }
+            if before == nil, tags == nil { continue }
+            hasChanged = true
+            tags?.takeWithheld(of: before)
+            for name in before?.tags.names ?? [] where tags?[name] == nil { tags?[name] = before?.tags[name] }
+            folders[path] = tags.map { PhotoFolder(path: path, tags: $0) }
+            for (name, stamp) in listed { folders[path]?.add(name, stamp) }
+        }
+        return hasChanged
     }
 
     /// Throws for the first of these photos that is in a folder whose tag file cannot be read (RECORDS-5.1).

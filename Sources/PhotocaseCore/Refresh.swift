@@ -3,9 +3,10 @@ import Foundation
 extension Library {
     /// Brings the library up to date, builds the photo list and the thumbnails, and keeps both in the cache.
     /// `progress` is called when the items are found, before the library is brought up to date, and after each item, one
-    /// call at a time. Afterwards the list has the records, and this library the rules and the tag list, that the files
-    /// hold at the end; any other change meanwhile needs another refresh. Where files that belong together did not all
-    /// change yet, a restricted tag stays restricted until the next refresh.
+    /// call at a time. Afterwards the list has the records as bringing the library up to date once more would leave them,
+    /// and this library has the rules and the tag list that the files hold at the end; any other change meanwhile needs
+    /// another refresh. Where files that belong together did not all change yet, a restricted tag stays restricted until
+    /// then.
     /// Where a record changes just as the refresh writes it, the refresh starts over once, and tells `progress` so.
     /// Throws `LibraryError.notDownloaded` when the photo list, or another of the library's own files, is in the cloud
     /// and cannot be fetched, also where that is so only at the end.
@@ -47,7 +48,7 @@ extension Library {
         let thumbnails = try Thumbnails(in: self)
         try checkFiles()
         let logs = try DeviceLogs(in: self)
-        let folders = try PhotoFolders(in: self)
+        var folders = try PhotoFolders(in: self)
         var files = KnownFiles(folders.files, last: last, thumbnails: thumbnails, isUnlisted: folders.isUnlisted)
         let items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
         if items.isEmpty, last?.folders.contains(where: { !$0.items.isEmpty }) == true {
@@ -59,13 +60,24 @@ extension Library {
             logs: logs, folders: folders, files: &files, after: last, and: own, records: &records)
         let mains = try await read(items, files: &files, thumbnails: thumbnails, progress: progress)
 
-        let tags = try tagFiles(of: files, asListed: folders)
+        // As if the library were brought up to date once more now (PHOTOLIST-6.4). The next refresh writes it.
+        let before = folders.folders.mapValues(\.tags)
+        let isOther = try folders.takeTagFilesNow(in: self)
+        let hasVersions = try mergeTagFiles(of: folders, report: &upToDate.report)
+        let atPlaces = folders.folders.mapValues(\.tags)
+        let logsNow = try readRulesAgain(after: folders, since: logs, upToDate.settings)
+        let isNew = isOther || hasVersions || !logsNow.since(logs).lines.isEmpty
+        if isNew {
+            // A record whose tag file cannot be read by now still waits.
+            let unread = upToDate.report.notMoved.filter { folders.folders[$0.record.folder] == nil }
+            upToDate.report.notMoved = workOutRecords(in: folders, logsNow, files: &files) + unread
+        }
+        // A record that stays in a folder that listed nothing does not say where its photo is.
+        let tags = folders.folders.filter { !folders.isUnlisted($0.key) }.mapValues(\.tags)
         upToDate.report.takeTags(from: tags)
-        try readRulesAgain(after: tags, since: logs, upToDate.settings)
         var now = RecordsNow(
-            tags: tags, reported: upToDate.report.notMoved, restricted: rules.restrictedTags,
-            moves: try logs.current(in: self).moves)
-        now.takeOutThoseOfOthers(than: files, in: folders)
+            tags: tags, reported: upToDate.report.notMoved, restricted: rules.restrictedTags, moves: logsNow.moves)
+        if isNew { now.takeRestrictedOnesOfOthers(atPlaces, before, in: files) }
         let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last, and: own)
         // Where a drive lists no photo yet, the cache may be all that there is of them (PHOTOLIST-36.1).
         var isInCache = false
@@ -88,16 +100,25 @@ extension Library {
     mutating func bringUpToDate(
         logs: DeviceLogs, folders: PhotoFolders, files: inout KnownFiles, after last: StoredPhotoList?,
         and own: StoredPhotoList?, records: inout StoredPhotoList?
-    ) throws -> (report: UpToDateReport, settings: Settings) {
+    ) throws -> (report: UpToDateReport, settings: Settings, logs: DeviceLogs) {
         do {
             return try bringUpToDate(logs: logs, folders: folders, files: &files)
         } catch LibraryError.concurrentChange(let file) {
-            var update = UpToDateRecords(folders, logs.lines)
-            let reported = update.withoutFile
-            folders.withhold(update.changesOfAll())
+            let reported = workOutRecords(in: folders, logs, files: &files)
             records = listWithoutReading(files, reported: reported, logs, in: folders, after: last, and: own)
             throw LibraryError.concurrentChange(file: file)
         }
+    }
+
+    /// Has `folders` give each photo the record that it has once the library is up to date, and writes nothing. This library
+    /// has the rules and the tag list by then. Returns the records that wait for a person.
+    func workOutRecords(in folders: PhotoFolders, _ logs: DeviceLogs, files: inout KnownFiles) -> [RecordWithoutFile] {
+        var records = UpToDateRecords(folders, logs.lines)
+        let reported = records.withoutFile
+        var changes = records.changesOfAll()
+        records.readFirstRecords(in: self, ended: [], tagList: tagList, files: &files, into: &changes)
+        folders.withhold(changes)
+        return reported
     }
 
     /// A list with the records as `folders` have them, once these are up to date.
@@ -174,46 +195,16 @@ extension Library {
         } ?? false
     }
 
-    /// The tag files as they are now, which can be minutes after the folders were listed: nobody else tells the list what
-    /// the app changed meanwhile. A record that has gone since then stays as the update left it: without it, a photo would
-    /// lose its restricted tags. Without those files that cannot be read, or that could not be read then and have gone.
-    private func tagFiles(of files: KnownFiles, asListed listed: PhotoFolders) throws -> [String: TagFile] {
-        // A folder without a file can have records all the same, such as one that waits for a person. Not one that listed
-        // nothing: where its tag file is back by now, the photos that it tells of can be elsewhere.
-        let withRecords = listed.folders.filter { !$0.value.tags.names.isEmpty }.keys
-        var result: [String: TagFile] = [:]
-        for path in Set(files.folders.keys).union(withRecords) {
-            let files = files.folders[path] ?? [:]
-            let folder = folder.appendingPathComponent(path, isDirectory: true)
-            let before = listed.folders[path]
-            var tags = before.map { _ in TagFile() }
-            do {
-                let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-                if before != nil || names.contains(TagFile.name) { tags = try readTagFile(in: path, listing: names) }
-                tags?.takeWithheld(of: before)
-            } catch LibraryError.unreadable {
-                continue
-            } catch {
-                // The drive cannot fetch the file just now, and somebody can have hidden a photo in it meanwhile. Where it
-                // is not there, the folder was just moved, or the drive took the file away.
-                let file = folder.appendingPathComponent(TagFile.name).path
-                if FileManager.default.fileExists(atPath: file) { throw error }
-            }
-            for name in files.keys where tags?[name] == nil { tags?[name] = before?.tags[name] }
-            result[path] = tags
-        }
-        return result
-    }
-
-    /// Takes the rules and the tag list as the files hold them now, so that they are not older than `tags`, which were
-    /// just read. What is damaged stays as it was. A file that is gone, or that the drive cannot fetch, ends the refresh,
-    /// as at its start: it may be the only one that says that a tag in `tags` is restricted.
+    /// Takes the rules and the tag list as the files hold them now, so that they are not older than the tag files in
+    /// `folders`, which were just read. What is damaged stays as it was. A file that is gone, or that the drive cannot fetch,
+    /// ends the refresh, as at its start: it may be the only one that says that a tag in these is restricted. Returns the
+    /// logs as they are now.
     ///
     /// A tag that was restricted in `last`, the settings as the update left them, stays so unless a log says that it no
     /// longer is: the drive can have put older settings here.
     private mutating func readRulesAgain(
-        after tags: [String: TagFile], since before: DeviceLogs, _ last: Settings
-    ) throws {
+        after folders: PhotoFolders, since before: DeviceLogs, _ last: Settings
+    ) throws -> DeviceLogs {
         if let now = try valueNow(in: Self.tagListFile, TagList.init) { tagList = now }
         var now = try valueNow(in: Self.settingsFile, Settings.init) ?? last
         let logs = try before.current(in: self)
@@ -222,18 +213,19 @@ extension Library {
         now.merge(last)
         now.apply(logs)
         rules = now.rules
-        restrictOlderNames(in: tags, of: logs.since(before))
+        restrictOlderNames(in: folders, of: logs.since(before))
+        return logs
     }
 
-    /// Restricts each tag that a record in `tags` still has, and that `lines`, which came since the update read the logs,
-    /// gave another name, while that name is restricted: the tag file of another device can come after its log.
-    mutating func restrictOlderNames(in tags: [String: TagFile], of lines: DeviceLogs) {
+    /// Restricts each tag that a record in a tag file still has, and that `lines`, which came since the update read the
+    /// logs, gave another name, while that name is restricted: the tag file of another device can come after its log.
+    mutating func restrictOlderNames(in folders: PhotoFolders, of lines: DeviceLogs) {
         let (names, restricted) = (TagNames(lines), TagSet(rules.restrictedTags))
         let older = lines.lines.flatMap(\.tagChanges).map(\.from).distinct.filter { tag in
             !restricted.covers(tag) && names.replacements(of: tag).contains(where: restricted.covers)
         }
         guard !older.isEmpty else { return }
-        let left = TagSet(tags.values.flatMap { file in file.names.flatMap { file[$0]?.record.values.tags ?? [] } })
+        let left = TagSet(folders.folders.values.flatMap { $0.tags.records.flatMap(\.stored.record.values.tags) })
         rules.restrictedTags += older.filter(left.contains)
     }
 
@@ -361,7 +353,7 @@ struct MainFile {
 extension StoredPhotoList {
     /// `last` is the list before this one, and `own` the one that the last refresh on this device gave, where that is
     /// another one. `mayGetRecord` tells of a photo without a record, or with one that states no time, as a first record does,
-    /// whether it can turn out to have another (PHOTOLIST-6.3).
+    /// whether it can turn out to have another (PHOTOLIST-6.4).
     init(
         items: [MainFile], files: KnownFiles, records: RecordsNow, after last: StoredPhotoList?,
         and own: StoredPhotoList?, isUnlisted: @escaping (String) -> Bool, apart: Set<PhotoPath> = [],
