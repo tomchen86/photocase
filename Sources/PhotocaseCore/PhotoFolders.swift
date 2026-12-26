@@ -1,9 +1,13 @@
 import Foundation
+import UniformTypeIdentifiers
 
 extension PhotoPath {
-    static func isFilename(_ name: String) -> Bool {
-        !name.isEmpty && !name.hasPrefix(".") && !name.contains("/") && !name.contains("\0")
-            && name != TagFile.name && !isSidecar(name)
+    /// Whether a file of this name can have a record.
+    static func isFilename(_ name: String) -> Bool { canBeMoved(name) && !isSidecar(name) }
+
+    /// Whether a run can move a file of this name: one that can have a record, or an `.xmp` file.
+    static func canBeMoved(_ name: String) -> Bool {
+        !name.isEmpty && !name.hasPrefix(".") && !name.contains("/") && !name.contains("\0") && name != TagFile.name
     }
 
     /// Whether a file of this name is an `.xmp` file, which is no photo.
@@ -31,6 +35,14 @@ enum Package {
     static func isPackage(_ folder: URL) -> Bool {
         endings.contains(folder.pathExtension.lowercased())
             || (try? folder.resourceValues(forKeys: [.isPackageKey]).isPackage) == true
+    }
+
+    /// Whether a folder of this name, which is not there yet, would be a package.
+    static func isPackage(named name: String) -> Bool {
+        let ending = (name as NSString).pathExtension
+        guard !ending.isEmpty else { return false }
+        return endings.contains(ending.lowercased())
+            || UTType(filenameExtension: ending, conformingTo: .directory)?.conforms(to: .package) == true
     }
 
     /// Whether a path from a folder is that of a package, or of something in one.
@@ -65,7 +77,7 @@ extension Library {
     }
 
     // A case-insensitive volume may otherwise find the tag file of a differently named folder.
-    private func hasFolder(_ path: String) throws -> Bool {
+    func hasFolder(_ path: String) throws -> Bool {
         if path.isEmpty { return true }
         guard !Package.holds(path, in: folder) else { return false }
         _ = try metadataURL(path)
@@ -104,13 +116,17 @@ final class PhotoFolder {
     var photos: [String: FileStamp] = [:]
     /// The names of the `.xmp` files, by their names without the extension.
     var sidecars: [String: [String]] = [:]
-    /// The records that `tags` has and the tag file does not get (RECORDS-43.1), by the names of the photos, each with
+    /// The other versions of the tag file that `tags` has taken in, and the tag file without what they hold.
+    var versions: [FileVersion] = []
+    var beforeVersions: TagFile
+    /// The records that `tags` has and the tag file does not get (RECORDS-43.2), by the names of the photos, each with
     /// the one that the tag file has.
     var withheld: [String: StoredRecord?] = [:]
 
     init(path: String, tags: TagFile) {
         self.path = path
         self.tags = tags
+        beforeVersions = tags
     }
 
     func photo(_ filename: String) -> PhotoPath {
@@ -157,19 +173,31 @@ struct FileStamp: Codable, Hashable, Sendable {
 }
 
 struct PhotoFolders {
+    /// What a name in a folder is.
+    enum Entry {
+        /// A folder in which photos can be, and one in which they cannot: the library's own, or a package.
+        case folder, closedFolder
+        case link
+        /// Everything else, a hidden folder among it.
+        case file
+    }
+
     private(set) var folders: [String: PhotoFolder] = [:]
+    /// All that each folder lists, by the names.
+    private(set) var entries: [String: [String: Entry]] = [:]
     /// Every file that was looked at, by folder and name: those that can have a record and the `.xmp` files, also in
     /// a folder whose tag file cannot be read. As the folders listed them, before any of them was opened.
     private(set) var files: [String: [String: FileStamp]] = [:]
     private(set) var unreadable: [String] = []
-    /// The folders that list nothing at all, not even a hidden file.
-    private(set) var empty: Set<String> = []
 
     var ordered: [PhotoFolder] { folders.values.sorted { $0.path < $1.path } }
 
+    /// Whether a folder lists nothing at all, not even a hidden file.
+    func isEmpty(_ folder: String) -> Bool { entries[folder]?.isEmpty == true }
+
     /// Whether a folder lists nothing at all, or is one that such a folder does not list.
     func isUnlisted(_ folder: String) -> Bool {
-        empty.contains(folder) || !folder.isEmpty && isUnlisted(PhotoPath(folder).folder)
+        isEmpty(folder) || !folder.isEmpty && isUnlisted(PhotoPath(folder).folder)
     }
 }
 
@@ -182,7 +210,7 @@ extension PhotoFolders {
             let keys = FileStamp.keys.union([.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
             let files = try FileManager.default.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: Array(keys))
-            if files.isEmpty { empty.insert(path) }
+            entries[path] = [:]
             do {
                 let tags = try library.readTagFile(in: path, listing: files.lazy.map(\.lastPathComponent))
                 folders[path] = PhotoFolder(path: path, tags: tags)
@@ -194,12 +222,20 @@ extension PhotoFolders {
                 var name = file.lastPathComponent
                 // Swift orders names wrongly where the system's own strings are among them.
                 name.makeContiguousUTF8()
+                entries[path, default: [:]][name] = .file
                 guard !name.hasPrefix("."), name != TagFile.name else { continue }
                 let info = try file.resourceValues(forKeys: keys)
-                guard info.isSymbolicLink != true else { continue }
+                guard info.isSymbolicLink != true else {
+                    entries[path]?[name] = .link
+                    continue
+                }
                 if info.isDirectory == true {
                     // The library's own folder, or that of a library inside it.
-                    guard !Library.isOwnFolder(name), !Package.isPackage(file) else { continue }
+                    guard !Library.isOwnFolder(name), !Package.isPackage(file) else {
+                        entries[path]?[name] = .closedFolder
+                        continue
+                    }
+                    entries[path]?[name] = .folder
                     pending.append(PhotoPath(folder: path, filename: name).path)
                 } else if info.isRegularFile == true, let stamp = FileStamp(info) {
                     self.files[path, default: [:]][name] = stamp

@@ -172,7 +172,8 @@ struct StatedPhotos {
         recordAt = Dictionary(
             uniqueKeysWithValues: listed.indices.filter { listed[$0].file == nil }.map { (listed[$0].place, $0) })
         for (turn, line) in lines.inOrderOfChanges.enumerated() {
-            for index in lines[line].moves.indices {
+            // An `.xmp` file that a run moves with its photo is no photo.
+            for (index, move) in lines[line].moves.enumerated() where move.from.isValid && move.to.isValid {
                 mentions.append(Mention(turn: turn, line: line, index: index, isMove: true))
             }
             for index in lines[line].records.indices {
@@ -208,10 +209,33 @@ struct StatedPhotos {
         move(mention).map { [$0.to, $0.from] } ?? entry(mention).map { [$0.photo] } ?? []
     }
 
+    /// Whether a move is that of the main file of its item, which its line states first.
+    func isOfMainFile(_ move: Int) -> Bool {
+        let (index, moves) = (mentions[move].index, lines[mentions[move].line].moves)
+        return index == 0 || !moves[index].isOfTheItem(of: moves[index - 1])
+    }
+
+    /// The first name that a file beside the main file has in its record, where a line moves the main file with it. That one
+    /// can have come later.
+    func firstName(besideMainFile move: Int) -> String? {
+        let moves = lines[mentions[move].line].moves[mentions[move].index...]
+        let others = zip(moves.dropFirst(), moves).prefix { $0.isOfTheItem(of: $1) }
+        return others.lazy.compactMap { $0.0.stored?.originalFilename }.first
+    }
+
     /// The photo that each entry of a line is about, in the order of the entries.
     func photos(ofEntriesIn line: Int) -> [Int] {
         mentions.indices.filter { mentions[$0].line == line && !mentions[$0].isMove }
             .map { photo(named: photoOfMention[$0]) }
+    }
+
+    /// The photo that each move of a line is about, by its number in the line. An `.xmp` file is none.
+    func photos(ofMovesIn line: Int) -> [Int: Int] {
+        var photos: [Int: Int] = [:]
+        for (number, mention) in mentions.enumerated() where mention.line == line && mention.isMove {
+            photos[mention.index] = photo(named: photoOfMention[number])
+        }
+        return photos
     }
 
     // MARK: - Whose each statement is
@@ -417,7 +441,8 @@ struct StatedPhotos {
     }
 
     /// Gives a photo its identifier when the core first writes about it, "with `/2`, `/3`, and so on after it where
-    /// another photo has this identifier, or a logged move has brought another one with that size and time to that path".
+    /// another photo has this identifier, with such a number or without one, or a logged move has brought another one with
+    /// that size and time to that path".
     /// Where a line of another program is about it already, this has the path, the size, and the time of that line.
     mutating func identify(_ photo: Int, as file: ListedFile) {
         guard !photos[photo].isIdentified else { return }
