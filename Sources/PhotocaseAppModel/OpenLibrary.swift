@@ -413,14 +413,15 @@ import PhotocaseCore
             var number = -1
             while !isLeft, !changedPhotos.isEmpty, number != numberOfSaves {
                 number = numberOfSaves
-                (library, records) = await Self.recordsNow(of: changedPhotos, in: list, library)
+                (library, records) = await Self.recordsNow(
+                    of: changedPhotos, in: list, library, found.tags, takenOff: takenOff)
             }
             if isLeft { return }
             if !isOutOfDate {
                 (self.library, known) = (library, KnownPhotos(refreshed: list, found))
                 known?.saved(restricting: library.rules.restrictedTags)
                 known?.take(records)
-                saved = Saved()
+                (saved, takenOff) = (Saved(), [:])
                 changes.update(where: { $0.stage == .saved }, to: { $0.stage = .known })
                 (knownFiles, unreadable) = (files, refreshed.report.upToDate.unreadable)
                 (problem, settingsProblem, locks, restrictedBySave) = (nil, nil, 0, [])
@@ -596,6 +597,8 @@ import PhotocaseCore
     private var isTakingSaved = false
     /// The photos that were changed since the library was opened.
     private var changedPhotos: Set<PhotoPath> = []
+    /// The tags that the person took off since the last refresh.
+    private var takenOff: [PhotoPath: [TagPath]] = [:]
     private var numberOfSaves = 0
 
     /// Whether the open photo's record can be changed: not where the tag file of its folder cannot be read.
@@ -701,6 +704,7 @@ import PhotocaseCore
         case .success(let item):
             changes.update(where: { $0.id == change.id }, to: { $0.stage = .saved })
             changes.arrived.remove(item.photo)
+            takenOff[item.photo, default: []] += change.change.takenOff
             if let library { note(item, savedIn: library) }
             if change.change.isOfTagList { refreshAfterTagList() }
         case .failure(let error):
@@ -927,13 +931,19 @@ extension OpenLibrary {
     /// Those of the photos that are in a list, with their records as the tag files have them now, and the library with
     /// its tag list and its rules.
     @concurrent private static func recordsNow(
-        of photos: Set<PhotoPath>, in list: SortedPhotos, _ library: Library
+        of photos: Set<PhotoPath>, in list: SortedPhotos, _ library: Library, _ restricted: [TagPath],
+        takenOff: [PhotoPath: [TagPath]]
     ) async -> (Library, [PhotoItem]) {
         // What is restricted is never older than the records: a photo can get a tag just after that was restricted.
         var library = library
-        let records = library.withRecordsNow(list.items.filter { photos.contains($0.photo) })
+        let listed = list.items.filter { photos.contains($0.photo) }
+        let records = library.withRecordsNow(listed)
         try? library.readAgain()
-        return (library, records)
+        let restricted = restricted + library.rules.restrictedTags
+        let kept = zip(records, listed).map { now, old in
+            now.keepingRestricted(restricted, of: old, but: takenOff[old.photo] ?? [])
+        }
+        return (library, kept)
     }
 
     /// Changes only what the person changed, in the library as it is now. A copy of the open library knows which files it

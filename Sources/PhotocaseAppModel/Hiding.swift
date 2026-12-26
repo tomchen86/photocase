@@ -186,6 +186,20 @@ struct Restrictions: Sendable {
 }
 
 extension PhotoItem {
+    /// With the restricted tags that the app knew the photo to have, where the tag files, which were read again, have none.
+    /// Only a log can have one yet (ADR-0018), until the next refresh writes it, and the photo would show until then.
+    /// - Parameter takenOff: What the person took off since the app knew `old`.
+    func keepingRestricted(_ restricted: [TagPath], of old: PhotoItem, but takenOff: [TagPath]) -> PhotoItem {
+        guard PhotoFilter(hiddenTags: restricted).matches(self) else { return self }
+        let covered = TagSet(restricted)
+        func kept(_ tags: [TagPath]) -> [TagPath] { tags.filter(covered.covers).without(takenOff) }
+        var (item, values) = (self, record.values)
+        values.tags += kept(old.record.values.tags)
+        if values != record.values { item.record = .values(values) }
+        item.otherTags += kept(old.otherTags)
+        return item
+    }
+
     fileprivate var allFiles: [PhotoPath] {
         [photo] + files.map { PhotoPath(folder: photo.folder, filename: $0) }
     }
