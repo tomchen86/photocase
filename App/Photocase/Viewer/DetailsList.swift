@@ -20,6 +20,7 @@ struct DetailsList: View {
         ScrollViewReader { list in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if let look = model.viewer?.restrictedLook { LookOfPhoto(model: model, look: look) }
                     ForEach(rows, id: \.kind) { row in
                         VStack(alignment: .leading, spacing: 3) {
                             Text(verbatim: row.name)
@@ -112,6 +113,29 @@ struct DetailsList: View {
                 .buttonStyle(.bordered)
             }
         }
+    }
+}
+
+/// Why the photo counts as restricted without a restricted tag of its own, and what ends that (VIEWER-23.1).
+private struct LookOfPhoto: View {
+    let model: AppModel
+    let look: RestrictedLook
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: look.text).textSelection(.enabled)
+            Button {
+                model.sayThatItIsNotRestricted()
+            } label: {
+                Text(verbatim: look.button).multilineTextAlignment(.leading)
+            }
+            .buttonStyle(.bordered)
+            .frame(minHeight: Touch.size)
+            .help("以後隱藏私密照片時，這張還是會顯示")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 9))
     }
 }
 

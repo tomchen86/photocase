@@ -11,7 +11,8 @@ import Testing
     /// A library of which photo 0 has the first tags, photo 1 the second ones, and so on.
     private func scene(
         tags: [TagPath] = [], categories: [TagPath] = [], photos: [[TagPath]] = [], others: [Int: [TagPath]] = [:],
-        notKnown: Set<Int> = [], restricted: [TagPath] = [], hides: Bool = false
+        looks: [Int: [TagPath]] = [:], notRestricted: Set<Int> = [], notKnown: Set<Int> = [],
+        restricted: [TagPath] = [], hides: Bool = false
     ) throws -> TagScene {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("photocase-scene-\(UUID().uuidString)", isDirectory: true)
@@ -19,10 +20,12 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let library = try Library.open(folder, as: Device.ofInstall(keptIn: folder, name: "test"))
         let items = photos.enumerated().map { number, tags in
-            PhotoItem(
+            let values = RecordValues(tags: tags, isNotRestricted: notRestricted.contains(number))
+            return PhotoItem(
                 photo: PhotoPath("\(number).png"), files: ["\(number).png"], kind: .photo, format: "png", size: 1,
-                contents: .read, record: notKnown.contains(number) ? .unreadable : .values(RecordValues(tags: tags)),
-                otherTags: others[number] ?? [])
+                contents: .read, record: notKnown.contains(number) ? .unreadable : .values(values),
+                otherTags: others[number] ?? [],
+                lookAlikes: looks[number].map { [LookAlike(photo: "旅行/a.png", tags: $0)] } ?? [])
         }
         var known = KnownPhotos(
             refreshed: SortedPhotos(PhotoList(items: items), locale: locale), Restrictions(in: library, notMoved: []))
@@ -75,6 +78,17 @@ import Testing
         let scene = try scene(
             tags: ["分級|限制級", "人物|家人"], photos: [["分級|限制級"], [], ["人物|家人"], [], []],
             others: [1: ["分級|限制級"], 3: ["人物|家人"]], notKnown: [4], restricted: ["分級|限制級", "私人"])
+
+        #expect(try asked(scene.answer(.delete("分級|限制級"))).contains("2 張照片不再是私密照片"))
+        #expect(try asked(scene.answer(.rename("人物", to: "私人"))).contains("2 張照片會變成私密照片"))
+    }
+
+    /// What looks like a private photo is hidden too, unless a person has said that it is not one.
+    @Test func countsAPhotoByWhatItLooksLike() throws {
+        let scene = try scene(
+            tags: ["分級|限制級", "人物|家人"], photos: [["分級|限制級"], [], [], ["人物|家人"], [], []],
+            looks: [1: ["分級|限制級"], 2: ["分級|限制級"], 4: ["人物|家人"], 5: ["人物|家人"]], notRestricted: [2, 5],
+            restricted: ["分級|限制級", "私人"])
 
         #expect(try asked(scene.answer(.delete("分級|限制級"))).contains("2 張照片不再是私密照片"))
         #expect(try asked(scene.answer(.rename("人物", to: "私人"))).contains("2 張照片會變成私密照片"))

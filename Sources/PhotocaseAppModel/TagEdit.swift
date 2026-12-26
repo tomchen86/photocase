@@ -73,7 +73,7 @@ extension PhotoChange {
             edits.reduce(Optional(tag)) { tag, edit in tag.flatMap(edit.follow) }
         }
         return switch self {
-        case .rating, .text: self
+        case .rating, .text, .notRestricted: self
         case .add(let tag): follow(tag).map(PhotoChange.add)
         case .addNew(let tag): follow(tag).map(PhotoChange.addNew)
         case .takeOff(let tag):

@@ -4,6 +4,11 @@ import Testing
 
 @testable import PhotocaseAppModel
 
+extension Restrictions {
+    /// All that it hides.
+    fileprivate var hidden: Set<PhotoPath> { files.union(candidates.filter(\.value).keys) }
+}
+
 /// What the app finds in a library's files about a record that waits for its photo, once a refresh has ended.
 @Suite final class HidingTests {
     private let folder = FileManager.default.temporaryDirectory
@@ -55,20 +60,20 @@ import Testing
 
     @Test func hidesWhatARestrictedRecordCouldBelongTo() async throws {
         let (library, notMoved) = try await refreshed(with: "分級|限制級")
-        #expect(Restrictions(in: library, notMoved: notMoved).files == ["c.png", "d.png"])
+        #expect(Restrictions(in: library, notMoved: notMoved).hidden == ["c.png", "d.png"])
     }
 
     @Test func hidesWhatARecordCouldBelongToThatIsNotKnown() async throws {
         let (library, _) = try await refreshed(with: "地點|京都")
         let notKnown = RecordWithoutFile(record: "b.png", couldTake: ["c.png", "d.png"])
-        #expect(Restrictions(in: library, notMoved: [notKnown]).files == ["c.png", "d.png"])
+        #expect(Restrictions(in: library, notMoved: [notKnown]).hidden == ["c.png", "d.png"])
     }
 
     @Test func showsWhatAnotherRecordCouldBelongTo() async throws {
         var (library, notMoved) = try await refreshed(with: "地點|京都")
-        #expect(Restrictions(in: library, notMoved: notMoved).files.isEmpty)
+        #expect(Restrictions(in: library, notMoved: notMoved).hidden.isEmpty)
         let known = try known(in: library)
-        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files.isEmpty)
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).hidden.isEmpty)
     }
 
     /// What the app hides already stays so until a refresh has succeeded. Nothing in the library says that this tag is
@@ -77,11 +82,11 @@ import Testing
         var (library, _) = try await refreshed(with: "地點|京都")
         var known = try known(in: library)
         known.saved(restricting: ["地點|京都"])
-        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files == ["c.png", "d.png"])
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).hidden == ["c.png", "d.png"])
 
         // One of the two gets a record of its own, so the other one takes that which waited.
         try library.change(["d.png"]) { $1.tags = ["地點|京都"] }
-        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files == ["c.png", "d.png"])
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).hidden == ["c.png", "d.png"])
         #expect(try library.record(of: "c.png")?.values.tags == ["地點|京都"])
     }
 
@@ -93,10 +98,10 @@ import Testing
         for _ in 1...3 {
             try before.write(to: photos.appendingPathComponent("_photocase.json"))
             let notMoved = try await library.refresh().upToDate.notMoved
-            #expect(Restrictions(in: library, notMoved: notMoved).files == ["c.png", "d.png"])
+            #expect(Restrictions(in: library, notMoved: notMoved).hidden == ["c.png", "d.png"])
         }
         #expect(try library.record(of: "b.png")?.values.tags == [])
-        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files == ["c.png", "d.png"])
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).hidden == ["c.png", "d.png"])
     }
 
     /// A run moves a photo away and makes it private, and another one gives its name to a public photo. The last list still
@@ -119,7 +124,7 @@ import Testing
         try library.save(rules)
         try await library.refresh()
         var known = try known(in: library)
-        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files.isEmpty)
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).hidden.isEmpty)
 
         func run(_ item: [String: Any]) async throws -> String {
             let plan = try JSONSerialization.data(withJSONObject: ["items": [item]])
@@ -127,13 +132,13 @@ import Testing
         }
         let hiding = try await run(["path": "b.png", "folder": "夜", "tags": ["分級|限制級"]])
         let naming = try await run(["path": "新/b.png", "folder": ""])
-        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files == ["b.png", "新/b.png"])
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).hidden == ["b.png", "新/b.png"])
 
         try await library.refresh()
         known = try self.known(in: library)
         _ = try library.undo(naming)
         _ = try library.undo(hiding)
-        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files == ["b.png", "夜/b.png"])
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).hidden == ["b.png", "夜/b.png"])
     }
 
     /// What shows is as the refresh left it, whatever the drive brings by then.
@@ -145,7 +150,7 @@ import Testing
         try phone.save(tagList)
         #expect(try library.record(of: "b.png")?.values.tags == ["分級|R18"])
 
-        #expect(Restrictions(in: library, notMoved: notMoved).files == ["c.png", "d.png"])
+        #expect(Restrictions(in: library, notMoved: notMoved).hidden == ["c.png", "d.png"])
     }
 
     /// The other device renamed the tag and brought its own files up to date, so its settings have the new name alone. The
@@ -157,6 +162,6 @@ import Testing
         #expect(try open(on: "iPhone").rules.restrictedTags == ["分級|R18"])
         #expect(try library.record(of: "b.png")?.values.tags == ["分級|限制級"])
 
-        #expect(Restrictions(in: library, notMoved: notMoved).files == ["c.png", "d.png"])
+        #expect(Restrictions(in: library, notMoved: notMoved).hidden == ["c.png", "d.png"])
     }
 }
