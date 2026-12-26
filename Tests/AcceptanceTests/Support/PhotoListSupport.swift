@@ -125,6 +125,12 @@ extension TestFolder {
         try FileManager.default.setAttributes(
             [.posixPermissions: readable ? 0o644 : 0], ofItemAtPath: url.appendingPathComponent(path).path)
     }
+
+    /// Lets nothing be written into a folder, such as its tag file, or lets it be again.
+    func setWritable(_ path: String, _ writable: Bool) throws {
+        try FileManager.default.setAttributes(
+            [.posixPermissions: writable ? 0o755 : 0o555], ofItemAtPath: url.appendingPathComponent(path).path)
+    }
 }
 
 // MARK: - Times

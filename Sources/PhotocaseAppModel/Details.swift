@@ -27,14 +27,25 @@ extension AppModel {
         var row = recorded(.tags, text("標籤"), of: item, without: text("還沒有標籤")) {
             $0.tags.map(\.title).joined(separator: "、")
         }
-        if case .values(let values) = item.record { row.places = values.tags.compactMap { link(to: .tag($0)) } }
+        let (tags, recorded) = (values(of: item).tags, TagSet(item.record.values.tags))
+        // Of a tag that a refresh gave the photo and that is hidden, there is no line. One that the person just made has
+        // none yet.
+        row.places = tags.compactMap { link(to: .tag($0)) ?? (recorded.contains($0) ? nil : newRow($0)) }
         return row
+    }
+
+    private func newRow(_ tag: TagPath) -> PlaceRow {
+        PlaceRow(
+            place: .tag(tag), title: tag.names.last ?? "", detail: Place.tag(tag).pathAbove, count: nil, symbol: "tag",
+            color: shown?.row(of: .tag(TagPath(names: Array(tag.names.prefix(1)))))?.color,
+            help: text("顯示有「\(tag.title)」的照片"))
     }
 
     private func source(of item: PhotoItem) -> DetailRow {
         var row = recorded(.source, text("來源"), of: item, without: text("沒有來源")) { $0.source }
-        if !row.isEmpty, let address = Self.webAddress(row.text) {
-            (row.text, row.address) = (address.host(percentEncoded: false) ?? row.text, address)
+        // The field has all of it (EDITING-1.1).
+        if !row.isEmpty, typing?.field != .source, let address = Self.webAddress(row.text) {
+            (row.text, row.whole, row.address) = (address.host(percentEncoded: false) ?? row.text, row.text, address)
         }
         return row
     }
@@ -43,14 +54,16 @@ extension AppModel {
     private func recorded(
         _ kind: DetailRow.Kind, _ name: String, of item: PhotoItem, without: String, _ value: (RecordValues) -> String
     ) -> DetailRow {
-        let text =
-            switch item.record {
-            case .none: ""
-            case .values(let values): value(values)
-            case .unreadable: ""
-            }
-        let missing = item.record == .unreadable ? PhotocaseAppModel.text("現在讀不到") : without
+        let isTyped = typing.map { $0.field != .tag && $0.field.line == kind } ?? false
+        // Of a record that is not known, there is only what the person changed since (EDITING-9.1).
+        let isUnknown = item.record == .unreadable && !isTyped && !isChanged(kind, of: item.photo)
+        let text = if isTyped { typing?.text ?? "" } else { isUnknown ? "" : value(values(of: item)) }
+        let missing = isUnknown ? PhotocaseAppModel.text("現在讀不到") : without
         return DetailRow(kind: kind, name: name, text: text.isEmpty ? missing : text, isEmpty: text.isEmpty)
+    }
+
+    private func isChanged(_ line: DetailRow.Kind, of photo: PhotoPath) -> Bool {
+        open?.changes.all.contains { $0.photo == photo && $0.change.line == line } ?? false
     }
 
     /// Nil for a text that only looks like an address, or that would open something else than a web page.
@@ -63,9 +76,7 @@ extension AppModel {
 
     /// The line that leads to a place, without what is inside it.
     private func link(to place: Place) -> PlaceRow? {
-        guard var row = shown?.row(of: place) else { return nil }
-        (row.detail, row.cover, row.inside) = (place.pathAbove, nil, [])
-        return row
+        shown?.row(of: place)?.alone
     }
 
     // MARK: What the file says

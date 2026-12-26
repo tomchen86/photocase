@@ -70,9 +70,9 @@ The app SHALL list its libraries at the top of the sidebar by the names of their
 - **THEN** the list is `甲`, which is open, and every file of `乙` is as it was
 - **AND** nothing is removed where the person does not agree, and once `甲` is removed too, the app shows that it has no library
 
-### Requirement: BROWSE-3.3 What the app keeps on the device
+### Requirement: BROWSE-3.4 What the app keeps on the device
 
-The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each and where its folder was last, the identifier of the device (RECORDS-17.1), the preferences below, what the core keeps there of the libraries in the list (LIBRARY-36.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, also those that an earlier version of the app kept, with each preference that it did not have yet as at first, and SHALL then open the library that was open last.
+The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each and where its folder was last, the identifier of the device (RECORDS-17.1), the preferences below, how many photos have a change that is not saved (EDITING-12.1), what the core keeps there of the libraries in the list (LIBRARY-36.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, also those that an earlier version of the app kept, with each preference that it did not have yet as at first, and SHALL then open the library that was open last.
 
 | Preference | Kept for | At first |
 |---|---|---|
@@ -649,9 +649,9 @@ WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在更�
 - **WHEN** the settings are saved while another program holds their file for longer than half a second
 - **THEN** the app shows `正在儲存`, and nothing again once the save has ended
 
-### Requirement: BROWSE-25.1 A result that is out of date is not shown
+### Requirement: BROWSE-25.2 A result that is out of date is not shown
 
-WHEN a refresh ends, the app SHALL take over its photos and its rules only where the library was neither left nor saved since the refresh began, and SHALL refresh the library once more where it was saved; a save that failed counts too, since it can have changed files.
+WHEN a refresh ends, the app SHALL take over its photos and its rules only where the library was neither left nor its settings or its tag list saved since the refresh began, and SHALL refresh the library once more where one of them was; a save that failed counts too, since it can have changed files; and where only records of photos were changed meanwhile (EDITING-1.1), SHALL take over the photos, with those records as the tag files have them by then and the changes that are not saved yet, SHALL hide what the refresh or such a record restricts, and SHALL refresh once more only where a change failed.
 
 #### Scenario: the library is switched during a refresh
 
@@ -668,6 +668,13 @@ WHEN a refresh ends, the app SHALL take over its photos and its rules only where
 - **WHEN** restricted photos are hidden, a refresh runs that has read the rules already, the tag `地點|京都` of `a.png` is restricted in the settings and saved, and the refresh ends
 - **THEN** the app does not show `a.png` at any moment after the save, and shows a photo that was added since that refresh began
 - **AND** it does not show `a.png` either where that save fails once the device's log has the tag
+
+#### Scenario: photos are rated during a refresh
+
+- **WHEN** a refresh runs that has read the records already, `c.png` was added before it, `a.png` is rated while it runs, and it ends
+- **THEN** the app shows `c.png`, and the new rating of `a.png`, and no other refresh begins
+- **AND** where restricted photos are hidden, and `b.png` got a restricted tag instead, `b.png` is at no moment shown again
+- **AND** nor is it where the app rated it, and another device gave it the tag after that and before the refresh read its record
 
 ### Requirement: BROWSE-26.2 A problem leaves the photos and is told in words
 

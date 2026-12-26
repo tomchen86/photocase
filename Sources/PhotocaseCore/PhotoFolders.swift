@@ -76,6 +76,29 @@ extension Library {
         return file.names.compactMap { file[$0]?.record }
     }
 
+    /// Items with what the tag files hold now. The record of an item is not known where its tag file cannot be read, or
+    /// has none any more.
+    package func withRecordsNow(_ items: [PhotoItem]) -> [PhotoItem] {
+        let folders = Set(items.map(\.photo.folder))
+        let files = Dictionary(uniqueKeysWithValues: folders.map { ($0, try? readTagFile(in: $0)) })
+        return items.map { item in
+            var item = item
+            guard let file = files[item.photo.folder] ?? nil else {
+                item.record = .unreadable
+                return item
+            }
+            if let own = file[item.photo.filename]?.record {
+                item.record = .values(own.values)
+            } else if item.record != .none {
+                item.record = .unreadable
+            }
+            let others = item.files.filter { $0 != item.photo.filename }
+            item.otherTags = others.flatMap { file[$0]?.record.values.tags ?? [] }.distinct
+                .without(item.record.values.tags)
+            return item
+        }
+    }
+
     // A case-insensitive volume may otherwise find the tag file of a differently named folder.
     func hasFolder(_ path: String) throws -> Bool {
         if path.isEmpty { return true }

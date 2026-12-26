@@ -180,7 +180,7 @@ import Testing
 
     // MARK: - Files in the cloud
 
-    @Test func VIEWER_13_1_downloadsTheOpenPhoto() async throws {
+    @Test func VIEWER_13_2_downloadsTheOpenPhoto() async throws {
         try folder.fixture("phone.mov", to: "b.mov")
         let app = try await open(inTheCloud: ["b.mov"])
         try app.view("b.mov")
@@ -208,7 +208,7 @@ import Testing
     }
 
     /// Another program downloaded it, so nothing arrives after which the app would refresh.
-    @Test func VIEWER_13_1_readsAPhotoThatIsThere() async throws {
+    @Test func VIEWER_13_2_readsAPhotoThatIsThere() async throws {
         try folder.fixture("phone.mov", to: "b.mov")
         let app = try await open(inTheCloud: ["b.mov"])
         app.drive.bring("b.mov")
@@ -221,7 +221,7 @@ import Testing
     }
 
     /// Each refresh leaves it as it is.
-    @Test func VIEWER_13_1_refreshesOnceForAPhotoThatCannotBeRead() async throws {
+    @Test func VIEWER_13_2_refreshesOnceForAPhotoThatCannotBeRead() async throws {
         try folder.image("a.png")
         let file = folder.url.appendingPathComponent("a.png").path
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file)
@@ -243,7 +243,7 @@ import Testing
     }
 
     /// The list says of both that the system does not support them, also before anybody has read them.
-    @Test func VIEWER_13_1_downloadsAWebMAndNoMKV() async throws {
+    @Test func VIEWER_13_2_downloadsAWebMAndNoMKV() async throws {
         try folder.fixture("clip.webm", to: "a.webm")
         try folder.fixture("clip.mkv", to: "b.mkv")
         let app = try await open(inTheCloud: ["a.webm", "b.mkv"])
@@ -262,7 +262,7 @@ import Testing
         #expect(app.downloads.asked == ["a.webm"])
     }
 
-    @Test func VIEWER_13_1_downloadsNoPhotoThatThePersonLeft() async throws {
+    @Test func VIEWER_13_2_downloadsNoPhotoThatThePersonLeft() async throws {
         for name in ["a.png", "b.png", "c.png", "d.png"] { try folder.image(name) }
         let app = try await open(inTheCloud: ["a.png", "b.png", "c.png", "d.png"])
         try app.view("a.png")
@@ -278,7 +278,7 @@ import Testing
         #expect(try await app.wait { app.downloads.underWay == [] })
     }
 
-    @Test func VIEWER_13_1_triesAgainOnceTheNetworkIsBack() async throws {
+    @Test func VIEWER_13_2_triesAgainOnceTheNetworkIsBack() async throws {
         try folder.image("a.png")
         let app = try await open()
         app.drive.setNotDownloaded(["a.png"])

@@ -268,6 +268,17 @@ struct MenuBar: Commands {
             item(.showAllTags)
             item(.showUntagged)
         }
+        CommandMenu("照片") {
+            item(.rate1)
+            item(.rate2)
+            item(.rate3)
+            item(.rate4)
+            item(.rate5)
+            item(.rate0)
+            Divider()
+            item(.fewerStars)
+            item(.moreStars)
+        }
     }
 
     private func item(_ command: Command) -> some View {

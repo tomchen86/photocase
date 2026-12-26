@@ -26,6 +26,14 @@ extension Command {
         case .actualSize: text("符合視窗／原始大小")
         case .playPause: text("播放／暫停")
         case .row: text("顯示縮圖列")
+        case .rate0: text("清除星等")
+        case .rate1: text("評 1 顆星")
+        case .rate2: text("評 2 顆星")
+        case .rate3: text("評 3 顆星")
+        case .rate4: text("評 4 顆星")
+        case .rate5: text("評 5 顆星")
+        case .fewerStars: text("少一顆星")
+        case .moreStars: text("多一顆星")
         }
     }
 
@@ -54,6 +62,14 @@ extension Command {
         case .actualSize: "Z"
         case .playPause: "⌥Space"
         case .row: "⌥S"
+        case .rate0: "⌥0"
+        case .rate1: "⌥1"
+        case .rate2: "⌥2"
+        case .rate3: "⌥3"
+        case .rate4: "⌥4"
+        case .rate5: "⌥5"
+        case .fewerStars: "⌥["
+        case .moreStars: "⌥]"
         }
     }
 
@@ -89,6 +105,10 @@ extension Command {
         case .actualSize: text("在整張都看得到和原始大小之間切換")
         case .playPause: text("播放影片，或是暫停")
         case .row: text("在照片下面顯示或隱藏一排縮圖")
+        case .rate0: text("拿掉這張照片的星等")
+        case .rate1, .rate2, .rate3, .rate4, .rate5: text("給這張照片這麼多顆星")
+        case .fewerStars: text("把這張照片的星等減一顆")
+        case .moreStars: text("把這張照片的星等加一顆")
         }
     }
 }

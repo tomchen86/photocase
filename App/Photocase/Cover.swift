@@ -16,6 +16,7 @@
         private var cover: UIWindow?
         /// Another app was in front, and not only an alert of the system.
         private var wasAway = false
+        private var timeToSave = UIBackgroundTaskIdentifier.invalid
 
         init(_ model: AppModel) {
             self.model = model
@@ -34,6 +35,24 @@
         @objc private func leaves() {
             model.leaveFront()
             show(model.isCovered)
+            askForTimeToSave()
+        }
+
+        /// The system stops the app soon after it left the front, unless it asks for the time to finish (EDITING-14.1).
+        private func askForTimeToSave() {
+            guard timeToSave == .invalid else { return }
+            timeToSave = UIApplication.shared.beginBackgroundTask(withName: "save") { [weak self] in
+                self?.endTimeToSave()
+            }
+            Task {
+                await model.finishWork()
+                endTimeToSave()
+            }
+        }
+
+        private func endTimeToSave() {
+            UIApplication.shared.endBackgroundTask(timeToSave)
+            timeToSave = .invalid
         }
 
         @objc private func isGone() { wasAway = true }

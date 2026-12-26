@@ -181,10 +181,13 @@ import Testing
     /// Waits until something holds on the screen, and returns whether it does. Time goes on meanwhile, ten times as fast
     /// as on a clock. The limit is far above what the app needs, and counts turns, not the time: a machine that stands
     /// still for half a minute, as GitHub's did, must not use it up.
-    func wait(seconds: Double = 60, until condition: () -> Bool) async throws -> Bool {
+    /// - Parameter time: What passes for the app at each look. Zero where the app gives up after a time.
+    func wait(
+        seconds: Double = 60, passing time: Duration = .milliseconds(200), until condition: () -> Bool
+    ) async throws -> Bool {
         for _ in 0..<Int(seconds * 50) {
             if condition() { return true }
-            clock.advance(by: .milliseconds(200))
+            clock.advance(by: time)
             try await Task.sleep(for: .milliseconds(20))
         }
         return condition()

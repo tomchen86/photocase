@@ -18,9 +18,10 @@ import Testing
         try withFolder {
             var library = KeptLibrary(access: Data("a".utf8), name: "照片")
             library.order = PhotoOrder(.rating, ascending: true)
-            let kept = Kept(
+            var kept = Kept(
                 libraries: [library], size: 4, isSquare: false, withSubfolders: false, hidesRestricted: true,
                 folded: ["pins"], hidesFilterBar: true)
+            kept.unsaved = 2
             try kept.write(in: folder)
             #expect(Kept.read(in: folder) == kept)
         }
