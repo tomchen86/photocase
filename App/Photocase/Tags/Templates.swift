@@ -197,9 +197,15 @@ private struct LongText: View {
     let text: String
 
     var body: some View {
+        let pieces = Self.pieces(of: text)
         Group {
             Text(verbatim: title).font(.headline).accessibilityAddTraits(.isHeader)
-            ForEach(Array(Self.pieces(of: text).enumerated()), id: \.offset) { Text(verbatim: $0.element) }
+            ForEach(pieces.indices, id: \.self) { index in
+                // No room between two of them, which would look like an empty line of the text.
+                Text(verbatim: pieces[index])
+                    .listRowInsets(.top, index == 0 ? nil : 0)
+                    .listRowInsets(.bottom, index == pieces.count - 1 ? nil : 0)
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .listRowSeparator(.hidden)
