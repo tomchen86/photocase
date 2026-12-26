@@ -70,6 +70,16 @@ import Testing
         #expect(try shown(photos) == ["a.png", "b.png", "c.png"])
     }
 
+    /// The copy is from before another program changed the photo.
+    @Test func hidesACopyOfWhatAPhotoWasThatAChangeMakesPrivate() async throws {
+        let known = try await refreshed { library in
+            try library.change(["a.png"]) { $1.rating = 3 }
+            try write("the photo, edited", to: "a.png")
+        }.known
+        #expect(try shown(toShow(known)) == ["a.png", "b.png", "c.png"])
+        #expect(try shown(toShow(known, [change("a.png", .add(secret))])) == ["c.png"])
+    }
+
     /// Only the next refresh knows whether the copy looks like another private photo, too.
     @Test func hidesThemUntilARefreshWhereTheTagIsTakenOff() async throws {
         var known = try await refreshed().known
@@ -83,6 +93,18 @@ import Testing
         item.record = .values(RecordValues(rating: 4))
         known.take([item])
         #expect(try shown(toShow(known)) == ["a.png", "c.png"])
+    }
+
+    /// Another copy that gets a tag does not take the private photo's place.
+    @Test func hidesThemWhereAnotherCopyGetsATag() async throws {
+        var known = try await refreshed { library in
+            try write("a photo", to: "d.png")
+            try library.change(["a.png"]) { [secret] in $1.tags = [secret] }
+        }.known
+        var copy = try #require(known.item("d.png"))
+        copy.record = .values(RecordValues(tags: ["地點|京都"]))
+        known.take([copy])
+        #expect(try shown(toShow(known)) == ["c.png"])
     }
 
     /// The library's files can have changed since the last list.
@@ -125,6 +147,22 @@ import Testing
         known.saved(restricting: ["地點|京都"])
         #expect(try shown(toShow(known)) == ["b.png", "c.png"])
         _ = try library.photoList()
+    }
+
+    /// Two records wait for their files, and either could be that of one photo. What was made to show before is made anew.
+    @Test func hidesWhatOneOfSeveralRecordsCouldBelongTo() async throws {
+        let (library, before) = try await refreshed()
+        let waiting = [["地點|京都"], [secret]].map { tags in
+            var record = RecordWithoutFile(record: "旅行/a.png", couldTake: ["c.png"])
+            record.tags = tags
+            return record
+        }
+        for notMoved in [waiting, waiting.reversed()] {
+            var known = before
+            known.hideToo(Restrictions(in: library, notMoved: notMoved))
+            #expect(try shown(toShow(known)) == ["a.png", "b.png"])
+            #expect(!toShow(before).areMade(from: known, [], tagList: TagList()))
+        }
     }
 
     /// Only a log can have a restricted tag that the app knows of, and the photo looks like a private one besides.
@@ -170,6 +208,19 @@ import Testing
             #expect(model.viewer?.restrictedLook == nil)
             model.perform(.hideRestricted)
             #expect(model.viewer?.photo == "旅行/c.png")
+        }
+    }
+
+    /// Also where the app knows of no copy: it may have saved the tag only just now, and be about to hide one.
+    @Test @MainActor func refreshesOnceAPhotoIsNoLongerPrivateThatNothingIsKnownToLookLike() async throws {
+        try await withLibrary { model, library in
+            model.view("秘密/b.png")
+            await model.finishWork()
+            // Only a refresh finds this one.
+            try Data("a new photo".utf8).write(to: library.appendingPathComponent("旅行/c.png"))
+            model.takeOff(secret)
+            await model.finishWork()
+            #expect(model.open?.photos?.whileShowing.item("旅行/c.png") != nil)
         }
     }
 

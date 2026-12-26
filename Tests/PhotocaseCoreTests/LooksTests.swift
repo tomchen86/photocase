@@ -60,6 +60,12 @@ import Testing
                 records: [.init(place: "旅行/a.jpg", photo: photo, tags: [secret.text])], photos: ["旅行/a.jpg"])
         ]
         #expect(looks(lost) == ["旅行/b.jpg": [its]])
+
+        // Another program had changed the photo before its record was lost.
+        lost.away?[0].records[0].photo = PhotoIdentifier(place: its.photo, stamp: FileStamp(size: 5, modified: 50)).text
+        #expect(looks(lost).isEmpty)
+        lost.away?[0].records[0].stamp = stamp
+        #expect(looks(lost) == ["旅行/b.jpg": [its]])
     }
 
     /// A drive lists nothing of the folder with the private photo for now, and the raw beside a photo has the tag. What
@@ -81,6 +87,10 @@ import Testing
 
         let its = [LookAlike(photo: "旅行/b.cr2", tags: [secret])]
         #expect(looks(StoredPhotoList(folders: [here], unlisted: [away])) == ["a.jpg": its])
+        // The only file here with this size.
+        let alone = StoredPhotoList.Folder(
+            path: "", files: [file("a.jpg", modified: 2)], items: [.init(main: "a.jpg")])
+        #expect(looks(StoredPhotoList(folders: [alone], unlisted: [away])) == ["a.jpg": its])
         #expect(looks(StoredPhotoList(folders: [here, away])) == ["a.jpg": its])
     }
 

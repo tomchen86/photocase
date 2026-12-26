@@ -16,6 +16,8 @@ struct WhichFile {
     private var canBeUnknown: Set<Int> = []
     /// The photos of which a person has said that they are not restricted, "by the newest that the library holds for" each.
     private var answered: Set<Int> = []
+    /// Where a tag file or a log states it.
+    private var places: [Int: [PhotoPath]] = [:]
     /// Those of which nobody has said it from now on: their files could be other photos, or copies of them (RECORDS-49.1).
     private(set) var answersLost: Set<Int> = []
 
@@ -62,7 +64,7 @@ struct WhichFile {
         }
         self.alike = alike
         let hasUnknown = stated.files.contains(where: \.isUnknown)
-        var (places, stating): ([Int: [PhotoPath]], [Look: [Int]])
+        var stating: [Look: [Int]]
 
         repeat {
             file = Array(repeating: nil, count: stated.photos.count)
@@ -362,6 +364,18 @@ struct WhichFile {
             return recordAt[other].map { !stated.records[$0].stored.record.values.isNotRestricted } ?? false
         }
         return isAlike ? .copyOfAnother : nil
+    }
+
+    /// Whether a person has said it of a photo that is missing for the place of one of its records, too: by the rule for a
+    /// file there, which has yet to come.
+    func isAnswered(_ photo: Int, at place: PhotoPath) -> Bool {
+        let (places, stamps) = (places[photo] ?? [], photos[photo].stamps)
+        if places.contains(place) { return true }
+        return places.contains { $0.filename == place.filename }
+            && !photos.indices.contains { other in
+                photos[other].stamps.contains { stamp in stamps.contains { $0.isSame(as: stamp) } }
+                    && other != photo && !answered.contains(other) && hadLast(place.filename, other)
+            }
     }
 
     /// Whether a photo had this filename last, or can have had it: a move, a record, and a later line can say different

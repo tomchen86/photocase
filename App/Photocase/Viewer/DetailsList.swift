@@ -131,6 +131,7 @@ private struct LookOfPhoto: View {
             }
             .buttonStyle(.bordered)
             .frame(minHeight: Touch.size)
+            .disabled(model.viewer?.canChange != true)
             .help("以後隱藏私密照片時，這張還是會顯示")
         }
         .frame(maxWidth: .infinity, alignment: .leading)

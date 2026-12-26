@@ -773,13 +773,9 @@ import PhotocaseCore
 
     /// Whether a saved change of a photo can change what others look like or have, which only a refresh tells: a record that
     /// waits can have found its file once a person said that this one is not restricted, and what looked like a photo with a
-    /// restricted tag may look like none.
+    /// restricted tag may look like none, also where the app is only about to show that it looks like that one.
     private func changesOthers(_ change: UnsavedChange) -> Bool {
-        if change.change == .notRestricted { return true }
-        let takenOff = TagSet(change.change.takenOff.filter(TagSet(restrictedTags).covers))
-        return known?.all.items.contains { item in
-            item.lookAlikes.contains { $0.photo == change.photo && $0.tags.contains(where: takenOff.contains) }
-        } ?? false
+        change.change == .notRestricted || change.change.takenOff.contains(where: TagSet(restrictedTags).covers)
     }
 
     /// The tag list was saved, or maybe a part of that (BROWSE-25.2).
