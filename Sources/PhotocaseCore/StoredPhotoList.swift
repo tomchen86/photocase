@@ -93,6 +93,8 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var description: String?
         var rating: Int?
         var source: String?
+        /// True or nil.
+        var notRestricted: Bool?
 
         init(_ values: RecordValues) {
             tags = values.tags.isEmpty ? nil : values.tags.map(\.text)
@@ -100,12 +102,13 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
             description = values.description.isEmpty ? nil : values.description
             rating = values.rating == 0 ? nil : values.rating
             source = values.source.isEmpty ? nil : values.source
+            notRestricted = values.isNotRestricted ? true : nil
         }
 
         var values: RecordValues {
             RecordValues(
                 tags: (tags ?? []).map { TagPath($0) }, title: title ?? "", description: description ?? "",
-                rating: rating ?? 0, source: source ?? "")
+                rating: rating ?? 0, source: source ?? "", isNotRestricted: notRestricted == true)
         }
     }
 }

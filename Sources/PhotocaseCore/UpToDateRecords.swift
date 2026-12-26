@@ -267,30 +267,20 @@ struct UpToDateRecords {
         which.file[photo].map { stated.files[$0].place } ?? kept[photo]
     }
 
-    // MARK: - The newest record (RECORDS-18.3, 39.2)
+    // MARK: - The newest record
 
     /// "the newest, by its time, of all that the library holds for this photo", or nil where it holds nothing.
     private func newest(of index: Int) -> StoredRecord? {
-        let photo = photos[index]
-        let all = records(of: index) + [photo.moves.last.flatMap(stated.move)?.stored].compactMap(\.self)
+        let all = stated.held(for: index, own: which.file[index].flatMap(ownRecord))
         // One that only has the photo's first name is none here.
-        var newest = self.newest(among: all.filter { !$0.isOnlyAName }, changedBy: photo)
+        var newest = stated.newest(among: all.filter { !$0.isOnlyAName }, changedBy: photos[index])
         let name = firstName(of: index, all)
         if newest == nil, name != nil {
             newest = all.first ?? StoredRecord(Record(filename: "", size: nil, values: RecordValues(), changed: nil))
         }
         if newest?.originalFilename != name { newest?.originalFilename = name }
+        if which.answersLost.contains(index) { newest?.record.values.isNotRestricted = false }
         return newest
-    }
-
-    /// The records that the tag files hold for a photo, the one at its place first.
-    private func records(of photo: Int) -> [StoredRecord] {
-        var held = photos[photo].records
-        if let own = which.file[photo].flatMap(ownRecord), held.first != own {
-            held.removeAll { $0 == own }
-            held.insert(own, at: 0)
-        }
-        return held.map { stated.records[$0].stored }
     }
 
     /// The filename that the item of a photo had before the first run that renamed it, where the photo has another one now.
@@ -334,26 +324,51 @@ struct UpToDateRecords {
         others.moves.removeAll(where: isOfLine)
         func isOfOthers(_ record: StoredRecord) -> Bool { !given.contains { $0 == record.record.changed } }
         // The one from before was at the photo's place, so of one time it comes before that of a move (RECORDS-18.3).
-        let held = records(of: photo).filter(isOfOthers) + [before].compactMap(\.self)
+        let own = which.file[photo].flatMap(ownRecord)
+        let held = stated.records(of: photo, own: own).filter(isOfOthers) + [before].compactMap(\.self)
         let moved = others.moves.last.flatMap(stated.move)?.stored
-        return newest(among: held + [moved].compactMap(\.self).filter(isOfOthers), changedBy: others)
+        return stated.newest(among: held + [moved].compactMap(\.self).filter(isOfOthers), changedBy: others)
+    }
+}
+
+// MARK: - The newest record (RECORDS-18.3, 39.2)
+
+extension StatedPhotos {
+    /// The records that the tag files hold for a photo, the one at its place, `own`, first, and what it had at its last move.
+    fileprivate func held(for photo: Int, own: Int?) -> [StoredRecord] {
+        records(of: photo, own: own) + [photos[photo].moves.last.flatMap(move)?.stored].compactMap(\.self)
+    }
+
+    fileprivate func records(of photo: Int, own: Int?) -> [StoredRecord] {
+        var held = photos[photo].records
+        if let own, held.first != own {
+            held.removeAll { $0 == own }
+            held.insert(own, at: 0)
+        }
+        return held.map { records[$0].stored }
+    }
+
+    /// Whether a person has said of a photo that it is not restricted, "by the newest that the library holds for it".
+    func isNotRestricted(_ photo: Int) -> Bool {
+        newest(among: held(for: photo, own: nil).filter { !$0.isOnlyAName }, changedBy: photos[photo])?
+            .record.values.isNotRestricted == true
     }
 
     /// The newest of the records of a photo, with what the logs say about it.
-    private func newest(among records: [StoredRecord], changedBy photo: StatedPhoto) -> StoredRecord? {
+    fileprivate func newest(among records: [StoredRecord], changedBy photo: StatedPhoto) -> StoredRecord? {
         var newest = records.first
         for record in records.dropFirst() where record.record.changed.isLater(than: newest?.record.changed) {
             newest = record
         }
 
         // The logs state the changes in the order of the devices and the lines, and so does this order those of one time.
-        let changes = (photo.moves.isEmpty ? photo.mentions : photo.mentions.filter { !stated.mentions[$0].isMove })
-            .map { stated.mentions[$0] }
-            .map { (time: stated.lines[$0.line].records[$0.index].changed, line: $0.line, index: $0.index) }
+        let changes = (photo.moves.isEmpty ? photo.mentions : photo.mentions.filter { !mentions[$0].isMove })
+            .map { mentions[$0] }
+            .map { (time: lines[$0.line].records[$0.index].changed, line: $0.line, index: $0.index) }
             .sorted { ($0.time, $0.line, $0.index) < ($1.time, $1.line, $1.index) }
         guard let time = changes.last?.time, !(newest?.record.changed.isLater(than: time) ?? false)
         else { return newest }
-        let entries = changes.map { stated.lines[$0.line].records[$0.index] }
+        let entries = changes.map { lines[$0.line].records[$0.index] }
         // Two devices whose clocks are behind can give a record the same time. Then each of the two changes "gave the
         // newest its time", and the record at the photo's place can be from either.
         let last = entries.filter { $0.changed == time }
@@ -367,7 +382,7 @@ struct UpToDateRecords {
     /// The tags "that the logged changes about the photo leave with it, taken in the order of the times that they gave its
     /// record, and those of one time in the order of RECORDS-18.3: before the first of them it has the tags of that
     /// change's `before` and of every older record, and each of them gives it the tags that only its `after` states, and
-    /// takes off those that only its `before` states".
+    /// those that it states in both and no change before it states, and takes off those that only its `before` states".
     private func tags(leftBy changes: [LoggedRecord], _ records: [StoredRecord]) -> [TagPath] {
         guard let first = changes.first, let last = changes.last else { return [] }
         let older = records.filter { Optional(first.changed).isLater(than: $0.record.changed) }
@@ -375,15 +390,19 @@ struct UpToDateRecords {
         let isOneAfterTheOther = zip(changes, changes.dropFirst()).allSatisfy { $0.after.tags == $1.before.tags }
         if isOneAfterTheOther, older.allSatisfy(first.before.tags.contains) { return last.after.tags }
         var tags = (first.before.tags + older).distinct
+        var stated = TagSet([])
         for change in changes {
             let (before, after) = (change.before.tags, change.after.tags)
-            tags = tags.without(before.without(after)) + after.without(before + tags)
+            tags = tags.without(before.without(after)) + after.without(before.filter(stated.contains) + tags)
+            for tag in before + after { stated.insert(tag) }
         }
         return tags
     }
+}
 
-    // MARK: - Edits
+// MARK: - Edits
 
+extension UpToDateRecords {
     func hasFile(at place: PhotoPath) -> Bool { stated.fileAt[place] != nil }
 
     /// The photo at a place, or the one that the record there is about, or is once it is kept there, where there is no file.
