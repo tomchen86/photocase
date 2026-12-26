@@ -2252,6 +2252,7 @@ WHERE the newest that the library holds for a photo (RECORDS-18.3) got its time 
 
 - **WHEN** the `iPhone` gives `旅行/IMG_0001.jpg`, which has no record, the title `清水寺` at 09:00, the `MacBook`, which has heard of this, gives it the rating 5 at 10:00 and undoes that change at 11:00, the `iPhone` had undone the title at 10:30, and its log then comes
 - **THEN** the record has no value, the time 11:00, and `"noRecord": true`
+- **AND** it is the same where one device gives the photo the tag `地點|京都` at 09:00 and the rating 5 at 10:00, and undoes the rating at 10:30 and the tag at 11:00, or where another device, which has only heard of the tag, gives the rating and undoes it
 
 #### Scenario: what another device did after the title
 
