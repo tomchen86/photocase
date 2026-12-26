@@ -215,7 +215,7 @@ WHILE restricted photos are hidden, the app SHALL at no moment have a photo that
 
 - **WHEN** restricted photos are hidden, `a` and `b` are selected, another device restricts the tag of `b`, and the library is refreshed
 - **THEN** only `a` is selected, and with the selecting the app says `已選取 1 張`
-- **AND** where the person opens `b` and gives it that tag instead (EDITING-7.1), while the system still takes the two that were copied, that is so at once, and only `a` is handed to it again
+- **AND** where the person opens `b` and gives it that tag instead (EDITING-7.2), while the system still takes the two that were copied, that is so at once, and only `a` is handed to it again
 
 #### Scenario: nobody knows what is restricted
 
