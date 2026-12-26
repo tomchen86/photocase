@@ -733,6 +733,12 @@ WHERE a library restricts tags, the core SHALL say of a restricted item (Purpose
 - **AND** it is the same for `旅行/a.jpg` and `旅行/b.jpg` where the record is that of a raw, and each has one beside it that could be this raw
 - **AND** where the record that waits has the tag `地點|京都` instead, neither is restricted
 
+#### Scenario: a copy of a restricted photo
+
+- **WHEN** a library restricts `分級|限制級`, `a.png` has this tag, `b.png`, a copy of it, the title `清水寺`, the library is listed, and a dry run is given a plan that moves `b.png` to `旅行`, and one that gives it the rating 5
+- **THEN** the listing says of both that they are restricted and downloaded, and nothing else, the first dry run that `b.png` is restricted and where it would go, and nothing of its record, and the second plan is refused
+- **AND** once a person has said of `b.png` that it is not restricted (RECORDS-49.1), the listing says of it what it says of any other item, and the second plan is done
+
 ### Requirement: ORGANIZE-20.1 The name of a place
 
 WHERE a listed item has coordinates, names of places are not turned off, and the item is not restricted or restricted photos are asked for (ORGANIZE-19.1), the core SHALL give the name of the place that the maps service gives for them, SHALL give the service nothing but the coordinates, rounded to a thousandth of a degree, SHALL keep each name in this Mac's cache folder and not ask for those coordinates again, and SHALL ask no more in a listing once the service has failed, and list the items without a name.

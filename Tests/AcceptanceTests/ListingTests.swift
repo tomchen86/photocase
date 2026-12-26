@@ -275,6 +275,33 @@ import Testing
         #expect(asked.first?.details?.item.record == .unreadable)
     }
 
+    @Test func ORGANIZE_19_1_saysOnlyWhereACopyOfARestrictedPhotoIs() async throws {
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try folder.image("a.png")
+        try folder.copy("a.png", to: "b.png")
+        try folder.library().set("a.png", at: at("09:00")) { $0.tags = ["分級|限制級"] }
+        try folder.library().set("b.png", at: at("09:01")) { $0.title = "清水寺" }
+        let rating: [[String: Any]] = [["path": "b.png", "rating": 5]]
+
+        let items = try await list(.path(""))
+        #expect(items == ["a.png", "b.png"].map { ListedItem(photo: $0, isRestricted: true, isDownloaded: true) })
+        let preview = try await folder.dryRun([["path": "b.png", "folder": "旅行"]])
+        #expect(preview.items.map(\.isRestricted) == [true])
+        #expect(preview.items.map(\.before) == [nil] && preview.items.map(\.after) == [nil])
+        #expect(preview.items.flatMap(\.files).map(\.to) == ["旅行/b.png"])
+        let error = await #expect(throws: PlanError.self) { try await folder.dryRun(rating) }
+        #expect(error?.mistakes.map(\.field) == ["rating"])
+
+        try folder.library().set("b.png", at: at("09:02")) { $0.isNotRestricted = true }
+
+        let after = try await list(.path(""))
+        #expect(after.map(\.isRestricted) == [true, false])
+        #expect(after.last?.details?.preview.file != nil)
+        try await folder.organize(rating)
+        #expect(
+            try folder.allValues()["b.png"] == RecordValues(title: "清水寺", rating: 5, isNotRestricted: true))
+    }
+
     /// What could be the file of a record whose photo is missing: two photos, or the raws beside two photos.
     enum Waiting: Sendable, CaseIterable { case photos, raws, photosOfARecordThatIsNotRestricted }
 

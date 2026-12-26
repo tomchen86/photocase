@@ -430,3 +430,24 @@ The app SHALL let the text of the details and of the messages of an open photo g
 
 - **WHEN** the steps of `Tests/Manual/viewer.md` are done on a Mac, an iPhone, and an iPad
 - **THEN** each is as the requirement says, and at the largest size of text no line of the details is cut off
+
+### Requirement: VIEWER-23.1 Why a photo counts as restricted that only looks like one
+
+WHILE restricted photos are not hidden, and the details are open of a photo that would be hidden only because it looks like a photo with a restricted tag (SEARCH-16.2), the app SHALL say so in the details, with the path of that photo and the tag, as in `這張照片的大小和時間跟「旅行/a.png」一樣，那張有私密標籤「分級 › 限制級」，所以這張也當成私密照片。`, SHALL offer `這張不是私密照片`, which SHALL save as a change of this photo alone that a person has said that it is not restricted (RECORDS-49.1), SHALL say that this is not saved (`還沒有存好`) where it cannot be, until it is, and SHALL say and offer nothing of this in another place, nor anywhere WHILE restricted photos are hidden.
+
+#### Scenario: a copy, the photo that it was made of, and another one
+
+- **WHEN** a library restricts `分級|限制級`, `旅行/a.png` has this tag, `b.png` is a copy of it, `c.png` is like neither, restricted photos are not hidden, and each of the three is opened
+- **THEN** only the details of `b.png` have such a text, with `旅行/a.png` and `分級 › 限制級`, and `這張不是私密照片`, and only while they are open
+- **AND** once restricted photos are hidden, the grid has only `c.png`, and nothing on the screen has the name of `b.png` or says that there is such a photo
+
+#### Scenario: a photo that is not restricted
+
+- **WHEN** the person presses `這張不是私密照片` in the details of `b.png`
+- **THEN** the photo is still open, its details have neither the text nor the button any more, and its record says it (RECORDS-49.1), and that of `旅行/a.png` does not
+- **AND** once restricted photos are hidden, the grid has `b.png` and `c.png`, also after the app was started again
+
+#### Scenario: a folder in which nothing can be written
+
+- **WHEN** the copy is `旅行/b.png`, nothing can be written in `旅行`, the person presses `這張不是私密照片`, the folder can be written again, and the library is refreshed
+- **THEN** a text had `還沒有存好` until then, and the record of `旅行/b.png` says it

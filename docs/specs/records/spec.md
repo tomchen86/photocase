@@ -2138,5 +2138,5 @@ WHEN a library is brought up to date, and a file fits the record at its place by
 
 #### Scenario: a missing photo of the same size, of which another program wrote
 
-- **WHEN** another program wrote a record of `旅行/a.png`, which is missing, with the `size` 1200, the title `清水寺`, and no time, `旅行/b.png`, a file of 1,200 bytes, gets the tag `分級|限制級`, a volume then cuts its modification time by one second, and the library is brought up to date, once and again
-- **THEN** each time `旅行/b.png` has the tag and no title, and the record of `旅行/a.png` still has the title
+- **WHEN** `匯入/IMG_0001.jpg`, a file of 1,200 bytes, has the tag `分級|限制級`, another program writes a record of `匯入/a.jpg`, which is missing, with the `size` 1200, the title `清水寺`, and no time, a volume cuts the modification time of the photo by one second, and the library is brought up to date, once and again
+- **THEN** each time the photo has the tag and no title, and the record of `匯入/a.jpg` still has the title

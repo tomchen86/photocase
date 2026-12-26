@@ -89,6 +89,8 @@ public struct PhotoItem: Equatable, Sendable {
     public var record: ItemRecord
     /// The tags that the records of the item's other files have and the main file's record does not, each once.
     public var otherTags: [TagPath]
+    /// The photos that the item looks like, with those of their tags that it lacks: each tag with the first of them.
+    public var lookAlikes: [LookAlike]
     /// Which state of the main file all this is about.
     var state = FileState()
 
@@ -108,7 +110,8 @@ public struct PhotoItem: Equatable, Sendable {
         place: Coordinates? = nil,
         playback: Playback? = nil,
         record: ItemRecord = .none,
-        otherTags: [TagPath] = []
+        otherTags: [TagPath] = [],
+        lookAlikes: [LookAlike] = []
     ) {
         self.photo = photo
         self.files = files
@@ -125,6 +128,7 @@ public struct PhotoItem: Equatable, Sendable {
         self.playback = playback
         self.record = record
         self.otherTags = otherTags
+        self.lookAlikes = lookAlikes
     }
 
     /// Whether the main file's record has no tags. Not where the record is not known.
@@ -134,6 +138,19 @@ public struct PhotoItem: Equatable, Sendable {
         case .values(let values): values.tags.isEmpty
         case .unreadable: false
         }
+    }
+}
+
+/// A photo that an item looks like: one of its files has the size and the time that the library states for this photo, which is
+/// none of them (PHOTOLIST-39.1).
+public struct LookAlike: Equatable, Sendable {
+    /// Where the photo is, or was last.
+    public var photo: PhotoPath
+    public var tags: [TagPath]
+
+    public init(photo: PhotoPath, tags: [TagPath]) {
+        self.photo = photo
+        self.tags = tags
     }
 }
 

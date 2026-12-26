@@ -8,13 +8,13 @@ func item(
     _ path: String, files: [String]? = nil, kind: PhotoKind = .photo, format: String = "jpg", size: Int = 1200,
     contents: ItemContents = .read, taken: String? = nil, dateFrom source: DateTaken.Source = .photo,
     width: Int? = nil, height: Int? = nil, duration: Double? = nil, camera: String? = nil, place: Coordinates? = nil,
-    record: ItemRecord = .none, otherTags: [TagPath] = []
+    record: ItemRecord = .none, otherTags: [TagPath] = [], like: [LookAlike] = []
 ) -> PhotoItem {
     let photo = PhotoPath(path)
     return PhotoItem(
         photo: photo, files: files ?? [photo.filename], kind: kind, format: format, size: size, contents: contents,
         taken: taken.map { DateTaken(time: clock($0), source: source) }, width: width, height: height,
-        duration: duration, camera: camera, place: place, record: record, otherTags: otherTags)
+        duration: duration, camera: camera, place: place, record: record, otherTags: otherTags, lookAlikes: like)
 }
 
 extension ItemRecord {

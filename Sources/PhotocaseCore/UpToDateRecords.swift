@@ -267,7 +267,7 @@ struct UpToDateRecords {
         which.file[photo].map { stated.files[$0].place } ?? kept[photo]
     }
 
-    // MARK: - The newest record (RECORDS-18.3, 39.1)
+    // MARK: - The newest record (RECORDS-18.3, 39.2)
 
     /// "the newest, by its time, of all that the library holds for this photo", or nil where it holds nothing.
     private func newest(of index: Int) -> StoredRecord? {

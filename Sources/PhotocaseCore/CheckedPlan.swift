@@ -229,7 +229,7 @@ private struct PlanCheck {
         return found
     }
 
-    /// Whether "the app does not find it while restricted items are hidden (SEARCH-16.1)", or "one of its files could be
+    /// Whether "the app does not find it while restricted items are hidden (SEARCH-16.2)", or "one of its files could be
     /// that of a record that waits for its file and has a restricted tag (RECORDS-25.4)".
     private func isRestricted(_ main: PhotoPath, _ files: [String]) -> Bool {
         let places = files.map { PhotoPath(folder: main.folder, filename: $0) }

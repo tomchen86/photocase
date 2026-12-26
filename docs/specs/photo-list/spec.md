@@ -1171,7 +1171,7 @@ The core SHALL give with each item, apart from its record and the tags of its ot
 
 - **WHEN** `旅行/a.png`, which has the tag `分級|限制級`, is moved to `龍/b.png` in Finder, a copy of it is at `秘密/c.png`, and the library is refreshed
 - **THEN** neither of the two has a record (RECORDS-25.4), and both look like `旅行/a.png` with the tag
-- **AND** it is the same, but with `旅行/a.png (2)`, where another photo is moved to `旅行/a.png` before the refresh (RECORDS-48.1)
+- **AND** it is the same, but with `旅行/a.png (2)`, where `京都/a.png`, a larger photo with the rating 3, is moved to `旅行` before the refresh (RECORDS-48.1)
 
 #### Scenario: a photo of which only a log tells
 
