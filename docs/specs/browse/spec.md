@@ -730,7 +730,7 @@ WHILE the app opens, refreshes, updates, or saves a library, it SHALL go on to d
 
 ### Requirement: BROWSE-28.2 Restricted photos are hidden by a switch
 
-WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number, section, and cover the photos that SEARCH-16.1 hides, with the restricted tags of the open library, SHALL, where it leaves one out since its record is not known (PHOTOLIST-6.4), say that there are photos that it does not show for now, and that they show once the switch is off, and SHALL list nowhere but in the settings, and name in no text about a problem, a restricted category or tag, what is inside one, a folder that has no shown photo, or a tag that the tag list lacks and no shown photo has. Where the app explains the switch (BROWSE-33.3), it SHALL say that a photo that has just arrived `可能會短暫出現`.
+WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number, section, and cover the photos that SEARCH-16.2 hides, with the restricted tags of the open library, SHALL, where it leaves one out since its record is not known (PHOTOLIST-6.4), say that there are photos that it does not show for now, and that they show once the switch is off, and SHALL list nowhere but in the settings, and name in no text about a problem, a restricted category or tag, what is inside one, a folder that has no shown photo, or a tag that the tag list lacks and no shown photo has. Where the app explains the switch (BROWSE-33.3), it SHALL say that a photo that has just arrived `可能會短暫出現`.
 
 #### Scenario: a library with restricted photos
 

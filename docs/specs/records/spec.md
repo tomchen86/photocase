@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What is recorded for each photo, its tags, title, description, rating, and source, in the tag file of its folder: how a record is changed, how the changes of two devices meet, what each device's log is for, and how a record follows its file and the tag list.
+What is recorded for each photo, its tags, title, description, rating, and source, and whether a person has said that it is not restricted, in the tag file of its folder: how a record is changed, how the changes of two devices meet, what each device's log is for, and how a record follows its file and the tag list.
 
 A photo here is any file under the library's folder, at any depth, other than the library's own files and those of a library inside it (every folder whose name is `_photocase` in any mix of capital and small letters, at any depth, with what it holds, and every tag file), a package with everything inside it (RECORDS-44.1), a file whose name ends in `.xmp`, in any case, and a file or a folder whose name starts with `.`, with everything inside such a folder. A symbolic link is not a photo, and nothing is looked for behind one. A photo is named by its path from the library's folder, with `/` between the names: `旅行/京都/IMG_0001.jpg`. A name is a file's when it is written as the folder lists the file, canonical equivalence aside: a name that differs in case is another name, also on a volume that ignores case.
 
@@ -14,9 +14,9 @@ Another program can write a record or a line of a log without an identifier, or 
 
 Some volumes cut a time to two seconds. So two modification times are the same, here and in what follows, when they are at most two seconds apart, and identifiers that differ only by such times, or only in the composition of their characters, are one.
 
-A file fits a photo when it has the size and the modification time that a record, a change, a move, or the identifier states for this photo. Where nothing states a time for the photo, the size is enough, but only for a file at a place that is stated for the photo, or, where a record of it has no file at its place, for one in the folder of this record or with its filename. A file that is no photo or video by its name (`docs/specs/photo-list/spec.md`, Purpose), such as the `IMG_0001.jpg_original` that exiftool leaves of a photo it edits, fits no photo that has the name of one at any place that is stated for it, nor a record of such a photo. A file fits a record that states no time by its size alone. A record without an identifier that states no size is about the file at its place, or, where there is none, about a photo of its own. In step 5, the file at the place of a record that states no size is not given to a photo for which nothing states a time.
+A file fits a photo when it has the size and the modification time that a record, a change, a move, or the identifier states for this photo. Where nothing states a time for the photo, the size is enough, but only for a file at a place that is stated for the photo, or, where a record of it has no file at its place, for one in the folder of this record or with its filename. A file that is no photo or video by its name (`docs/specs/photo-list/spec.md`, Purpose), such as the `IMG_0001.jpg_original` that exiftool leaves of a photo it edits, fits no photo that has the name of one at any place that is stated for it, nor a record of such a photo. A file fits a record that states no time by its size alone. A record without an identifier that states no size is about the file at its place, or, where there is none, about a photo of its own. In step 5, the file at the place of a record that states no size, or that it fits by times that are the same, is not given to a photo for which nothing states a time (RECORDS-50.1).
 
-The core finds out for all photos together which file each of them is, in the steps below. Each step looks only for photos that have no file yet, and only among files that are no photo's yet. A file that a step finds for two photos is that of the one that a later line of the logs is about, or else of the one whose identifier comes first in the order of its code points, but neither's where nothing states a time for either. Where a step looks at the places of a photo's records, it takes them in the order of their paths. A record of a photo is out of date where the last logged move about the photo that names the record's place took the photo away from there, and the photo has a record at another place too. Where it has no other, it can have been moved back in Finder. In steps 4 and 5, a file that fits no record of the photo, but only what else the library states, does not count where another one that is no photo's yet fits a record of it, or is at the place of a record of it that is not out of date: it is like what the photo was before another program changed it. Steps 1 to 5 are taken once with times that are equal, and then once with times that are the same.
+The core finds out for all photos together which file each of them is, in the steps below. Each step looks only for photos that have no file yet, and only among files that are no photo's yet. A file that a step finds for two photos is that of the one that a later line of the logs is about, or else of the one whose identifier comes first in the order of its code points, but neither's where nothing states a time for either. A photo of which a person has said that it is not restricted, by the newest that the library holds for it, gives way there to one of which nobody has (RECORDS-49.1). Where a step looks at the places of a photo's records, it takes them in the order of their paths. A record of a photo is out of date where the last logged move about the photo that names the record's place took the photo away from there, and the photo has a record at another place too. Where it has no other, it can have been moved back in Finder. In steps 4 and 5, a file that fits no record of the photo, but only what else the library states, does not count where another one that is no photo's yet fits a record of it, or is at the place of a record of it that is not out of date: it is like what the photo was before another program changed it. Steps 1 to 5 are taken once with times that are equal, and then once with times that are the same.
 
 1. The file where the last move about the photo ends, if it fits, unless a move of a later line has brought another photo there that it fits too. An identifier that is another name by a move (step 6) is no other photo here.
 2. A file that fits at a place where a record states the photo.
@@ -784,7 +784,7 @@ IF a record no longer has the time and the values that the logged change gave it
 #### Scenario: a tag that another device gave the photo meanwhile
 
 - **WHEN** the `iPhone` gave `旅行/IMG_0001.jpg` the tag `分級|限制級` at 09:55, the `MacBook`, which had not heard of this, gave it the rating 5 at 10:00, both devices have synced since, and the change of 10:00 is undone
-- **THEN** the record still has the tag (RECORDS-39.1) and the rating 5, and the core reports `旅行/IMG_0001.jpg`
+- **THEN** the record still has the tag (RECORDS-39.2) and the rating 5, and the core reports `旅行/IMG_0001.jpg`
 
 #### Scenario: a newer record waits under another name
 
@@ -1574,7 +1574,7 @@ WHEN a library is brought up to date and a photo has no record, and its file is 
 #### Scenario: any later change is newer
 
 - **WHEN** a photo took its first record from its file, and a log holds a change that gave the photo the rating 1 at 2020-01-01 00:00:00.000 UTC
-- **THEN** bringing the library up to date gives the record the rating 1 and that time, and of what the file carries it keeps the tags (RECORDS-39.1)
+- **THEN** bringing the library up to date gives the record the rating 1 and that time, and of what the file carries it keeps the tags (RECORDS-39.2)
 
 ### Requirement: RECORDS-29.1 An `.xmp` file beside a photo comes before the photo's own file
 
@@ -1857,9 +1857,9 @@ IF another program changes a record, or takes its tag file away, after the core 
 - **THEN** the core reports `旅行/_photocase.json` as changed meanwhile, and the record has the second tag and the rating 2
 - **AND** once the library is brought up to date and nobody changes the record meanwhile, it has the second tag and the rating 5
 
-### Requirement: RECORDS-39.1 A tag stays until a change takes it off
+### Requirement: RECORDS-39.2 A tag stays until a change takes it off
 
-WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.3), the core SHALL keep with it, after its own tags and in the order in which the photo got them, each tag that this change, or one of several that gave it this time, states neither in its `before` nor in its `after`, and that the logged changes about the photo leave with it, taken in the order of the times that they gave its record, and those of one time in the order of RECORDS-18.3: before the first of them it has the tags of that change's `before` and of every older record, and each of them gives it the tags that only its `after` states, and takes off those that only its `before` states.
+WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.3), the core SHALL keep with it, after its own tags and in the order in which the photo got them, each tag that this change, or one of several that gave it this time, states neither in its `before` nor in its `after`, and that the logged changes about the photo leave with it, taken in the order of the times that they gave its record, and those of one time in the order of RECORDS-18.3: before the first of them it has the tags of that change's `before` and of every older record, and each of them gives it the tags that only its `after` states, and those that it states in both and no change before it states, and takes off those that only its `before` states.
 
 #### Scenario: a device that has not heard of a tag
 
@@ -1907,6 +1907,11 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 - **WHEN** the record of a photo has the rating 1 and the time 09:05, from a device whose clock is ahead, the `iPhone` gives the photo the tag `分級|限制級` at 09:00, the `MacBook`, which has not heard of this, gives it the rating 4 at 09:01, so that the record gets the time 09:05:00.001 from each of them, the cloud drive keeps the tag file of one of the two, both logs have come, and the library is brought up to date
 - **THEN** the record has the tag, whichever tag file was kept, and the rating 4 where that is the `MacBook`'s
 
+#### Scenario: a tag that a photo got under another name
+
+- **WHEN** the `MacBook` moves `匯入/IMG_0001.jpg` to `旅行` in Finder and gives it the tag `分級|限制級` there, the `iPhone`, which has not heard of this, gives it the rating 4 at its old place, the `MacBook` hears of that and gives the photo the title `清水寺`, another program changes the photo on the `iPhone`, which still has heard of nothing and gives it the tag `地點|京都`, both devices have synced since, and the library is brought up to date
+- **THEN** the photo's record has both tags, although nothing says any more that the two names are one photo's (step 6)
+
 #### Scenario: a newer record that was written by hand
 
 - **WHEN** a log holds a change that gave a photo the tag `地點|京都` at 09:00, and another program writes a record of it with the time 10:00 and without a tag into the tag file
@@ -1935,7 +1940,7 @@ WHILE an item has, through runs, another name than before the first of them, the
 #### Scenario: a photo whose `.xmp` file the drive cannot fetch
 
 - **WHEN** a library restricts `分級|限制級`, `a.png` has no record, `a.xmp` beside it carries this tag and is not downloaded, the drive cannot fetch it, and a run renames the item to `海邊`
-- **THEN** after a refresh the record of `海邊.png` is not known (PHOTOLIST-6.4), so that the photo is left out while restricted items are hidden (SEARCH-16.1), and a plan that gives it a rating is refused, also with restricted photos asked for (ORGANIZE-2.1)
+- **THEN** after a refresh the record of `海邊.png` is not known (PHOTOLIST-6.4), so that the photo is left out while restricted items are hidden (SEARCH-16.2), and a plan that gives it a rating is refused, also with restricted photos asked for (ORGANIZE-2.1)
 - **AND** once the drive can fetch `海邊.xmp` and the library is refreshed, the photo has the tag, and its record the `originalFilename` `a.png`
 
 #### Scenario: a run that is undone
@@ -1947,7 +1952,7 @@ WHILE an item has, through runs, another name than before the first of them, the
 #### Scenario: photos that only got a name
 
 - **WHEN** a library restricts `分級|限制級`, a run renames two photos that have no record and carry nothing, the library is refreshed, the run is undone, and the library is refreshed twice
-- **THEN** each time the two are known to have no record (PHOTOLIST-6.4), so that they are shown while restricted items are hidden (SEARCH-16.1)
+- **THEN** each time the two are known to have no record (PHOTOLIST-6.4), so that they are shown while restricted items are hidden (SEARCH-16.2)
 - **AND** it is the same where the folder's `_photocase.json` is removed instead of the undo
 
 #### Scenario: a copy of a photo that only got a name
@@ -2093,3 +2098,45 @@ WHEN a photo that has a record is missing, the files of other photos are at the 
 
 - **WHEN** `旅行/a.png`, which has the tag `分級|限制級`, is deleted, `京都/a.png`, a larger photo with the rating 3, is moved to `旅行`, and the library is brought up to date
 - **THEN** `旅行/a.png` has the rating 3 and no tag, and no tag file holds another record
+
+### Requirement: RECORDS-49.1 A person can say that a photo is not restricted
+
+WHERE a person has said that a photo is not restricted, the core SHALL state it with the photo's values, as `"notRestricted": true` in its record and in each `before` and `after` of a log that has it, SHALL state no such field where nobody has said it, SHALL otherwise treat it as it does the title, and SHALL take a file that one of its steps finds for this photo and for another one of which nobody has said it for the other one's (Purpose).
+
+#### Scenario: in the record and in the log
+
+- **WHEN** one change gives `a.png` and `b.png` the rating 4, and another says of `b.png` that it is not restricted
+- **THEN** the record of `b.png` has the rating and `"notRestricted": true`, and so has the `after` of that change, whose `before` has only the rating
+- **AND** neither the record of `a.png` nor the line of the first change has such a field
+- **AND** the core reports it of `b.png` alone, also after the folder is opened again
+
+#### Scenario: a person who takes it back
+
+- **WHEN** the change that said it of `b.png` is undone, or another one says of `b.png` that it can be restricted
+- **THEN** the record of `b.png` has no such field
+
+#### Scenario: another device
+
+- **WHEN** the `iPhone` says of `b.png` that it is not restricted, the photo is moved to `旅行` in Finder, only the log of the `iPhone` comes, and the library is brought up to date
+- **THEN** the record of `旅行/b.png` says so
+- **AND** where the `MacBook`, which had not heard of this, gave the photo the rating 5 later, the record has the rating and no such field
+
+#### Scenario: a field that another program wrote
+
+- **WHEN** a tag file holds a record with `"notRestricted": false`, or one with `"notRestricted": "yes"`
+- **THEN** nobody has said it of the first photo, and the second tag file cannot be read (RECORDS-5.1)
+
+#### Scenario: a copy that is deleted, and the restricted photo renamed
+
+- **WHEN** `a.png` has the tag `分級|限制級`, a person has said of `b.png`, a copy of it, that it is not restricted, `b.png` is deleted, `a.png` is renamed to `c.png` or moved to `旅行` in Finder, and the library is brought up to date
+- **THEN** the photo has the tag there, and nobody has said of it that it is not restricted
+- **AND** it is the same where `_photocase.json` is gone, so that only the log tells of the two
+
+### Requirement: RECORDS-50.1 A photo whose time a volume cut keeps its record
+
+WHEN a library is brought up to date, and a file fits the record at its place by times that are the same (Purpose), the core SHALL not take it in step 5 for a photo for which nothing states a time.
+
+#### Scenario: a missing photo of the same size, of which another program wrote
+
+- **WHEN** another program wrote a record of `旅行/a.png`, which is missing, with the `size` 1200, the title `清水寺`, and no time, `旅行/b.png`, a file of 1,200 bytes, gets the tag `分級|限制級`, a volume then cuts its modification time by one second, and the library is brought up to date, once and again
+- **THEN** each time `旅行/b.png` has the tag and no title, and the record of `旅行/a.png` still has the title
