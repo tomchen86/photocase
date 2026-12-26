@@ -89,19 +89,21 @@ struct PlaceTree<Line: View>: View {
             if row.inside.isEmpty {
                 line(row, nil)
             } else {
-                Branch(row: row, isOpen: isOpen, line: line)
+                Branch(row: row, areInnerOpen: isOpen, isOpen: isOpen, line: line)
             }
         }
     }
 
     private struct Branch: View {
         let row: PlaceRow
+        /// Whether those inside it are open at first, which they are not only since this one is now.
+        let areInnerOpen: Bool
         @State var isOpen: Bool
         let line: (PlaceRow, Binding<Bool>?) -> Line
 
         var body: some View {
             DisclosureGroup(isExpanded: $isOpen) {
-                PlaceTree(rows: row.inside, isOpen: isOpen, line: line)
+                PlaceTree(rows: row.inside, isOpen: areInnerOpen, line: line)
             } label: {
                 line(row, $isOpen)
             }
