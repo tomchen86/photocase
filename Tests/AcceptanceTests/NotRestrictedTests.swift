@@ -154,6 +154,30 @@ import Testing
         }
     }
 
+    /// The MacBook took the answer from the record of the new copy, or had not heard of it. The iPhone still has the record of
+    /// the first one.
+    @Test(arguments: [false, true])
+    func RECORDS_49_1_isNotSaidOfACopyWhoseRecordComesFirst(hasHeard: Bool) throws {
+        try folder.library().set("a.png", at: at("09:00")) { $0.tags = [restricted] }
+        try folder.library().set("b.png", at: at("09:10")) { $0.title = "清水寺" }
+        if hasHeard { try say() }
+        let phone = try folder.copyOfLibrary()
+        if !hasHeard { try say(in: phone, as: iPhone) }
+        try folder.remove("b.png")
+        try folder.copy("a.png", to: "旅行/c.png")
+        try folder.bringUpToDate()
+
+        try phone.remove("b.png")
+        let tagFile = folder.tagFile(in: "旅行")
+        try phone.write(try #require(folder.text(tagFile)), to: tagFile)
+        try phone.bringUpToDate()
+        try phone.copy("a.png", to: "旅行/c.png")
+        for _ in 1...2 {
+            try phone.bringUpToDate()
+            #expect(try phone.library().values(of: "旅行/c.png") == RecordValues(title: "清水寺"))
+        }
+    }
+
     /// Only its filename says that it is the same photo, and not a new copy of the restricted one.
     @Test(arguments: ["旅行/b.png", "旅行/a.png", "夜景.png"])
     func RECORDS_49_1_staysWithAPhotoThatKeepsItsFilename(place: String) throws {

@@ -2120,7 +2120,7 @@ WHILE the core saves a tag list that changes records (RECORDS-26.1, RECORDS-27.1
 
 ### Requirement: RECORDS-49.1 A person can say that a photo is not restricted
 
-WHERE a person has said that a photo is not restricted, the core SHALL state it with the photo's values, as `"notRestricted": true` in its record and in each `before` and `after` of a log that has it, SHALL state no such field where nobody has said it, SHALL otherwise treat it as it does the title, SHALL give this photo no file by its size and its time that could be another one of which nobody has said it, nor take the two for one photo by these, SHALL no longer state it, and log nothing, once the photo gets a file that could be a new copy of such another one (Purpose), and, where the photo has a file that could be such another one by its size and its time, SHALL state it only if a tag file or a log states it at the place of this file, or under its filename and no such other one had this filename last.
+WHERE a person has said that a photo is not restricted, the core SHALL state it with the photo's values, as `"notRestricted": true` in its record and in each `before` and `after` of a log that has it, SHALL state no such field where nobody has said it, SHALL otherwise treat it as it does the title, SHALL give this photo no file by its size and its time that could be another one of which nobody has said it, nor take the two for one photo by these, SHALL no longer state it, and log nothing, once the photo gets a file that could be a new copy of such another one (Purpose), and, where the photo has a file that could be such another one by its size and its time, SHALL state it only if a tag file or a log states it at the place of this file, or under its filename and no such other one had this filename last, and, while the photo is missing, SHALL state it in a record of it (RECORDS-23.5) only on this same condition for the place of that record, since the file that comes there could be such a copy.
 
 #### Scenario: in the record and in the log
 
@@ -2162,6 +2162,12 @@ WHERE a person has said that a photo is not restricted, the core SHALL state it 
 - **WHEN** `a.png` has the tag `分級|限制級`, the `iPhone` says of a copy of it with the title `清水寺`, `b.png` or `旅行/a.png`, that it is not restricted, the `MacBook` has not heard of this, the copy is deleted there, `a.png` is copied to `a (1).png` or `京都/a.png`, the library is brought up to date, the log of the `iPhone` comes, and the library is brought up to date, once and again
 - **THEN** each time the new copy has the title, but nobody has said of it that it is not restricted
 - **AND** on a device on which the first copy is still there, its record says so once the log has come
+
+#### Scenario: a drive that brings the record of a new copy before the copy
+
+- **WHEN** `a.png` has the tag `分級|限制級`, a person has said of `b.png`, a copy of it with the title `清水寺`, that it is not restricted, the `MacBook` deletes `b.png`, copies `a.png` to `旅行/c.png`, and brings the library up to date, the `iPhone`, where `b.png` is gone but not yet its record, gets `旅行/_photocase.json` and is brought up to date, `旅行/c.png` comes, and the library is brought up to date there, once and again
+- **THEN** each time the new copy has the title, but nobody has said of it that it is not restricted
+- **AND** it is the same where the person said it on the `iPhone`, and the `MacBook` had not heard of this
 
 #### Scenario: a copy that is moved or renamed
 
