@@ -13,9 +13,12 @@ struct EntryField: View {
     let enter: (String) -> Void
     var submit: () -> Void = {}
     @State private var isInAWord = false
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         field
+            // An empty one keeps its height when the person sets another size, and cuts its prompt.
+            .id(size)
             .accessibilityLabel(Text(verbatim: name))
             .textFieldStyle(.plain)
             .onSubmit(submit)
