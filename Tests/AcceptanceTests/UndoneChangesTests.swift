@@ -231,24 +231,31 @@ import Testing
         try expect(RecordValues(title: "清水寺", rating: 2), of: photo, changed: "11:00")
     }
 
-    /// The change that is given again is later than the title.
-    @Test func RECORDS_52_1_givesTheUndoneChangeAgain() throws {
-        let undo = try #require(try rateAndUndo(["rating": 2]).undo)
-        try folder.undo(undo.id, at: at("12:00"))
+    /// The change that is given again is later than the title. Once that is undone, too, it is as after the first undo.
+    @Test(arguments: [("12:00", "", 5), ("13:00", "清水寺", 2)])
+    func RECORDS_52_1_givesTheUndoneChangeAgain(last: String, title: String, rating: Int) throws {
+        var undo = try #require(try rateAndUndo(["rating": 2]).undo)
+        for time in ["12:00", "13:00"] where time <= last {
+            undo = try #require(try folder.undo(undo.id, at: at(time)).undo)
+        }
 
         try takeTitle(at: "09:00", beside: ["rating": 2])
 
-        try expect(RecordValues(rating: 5), changed: "12:00")
+        try expect(RecordValues(title: title, rating: rating), changed: last)
     }
 
-    @Test func RECORDS_52_1_keepsWhatSomebodyCorrectedByHand() throws {
+    /// The title that the undo gave back makes room for a later one, and the one that somebody wrote after it does not.
+    @Test(arguments: [false, true])
+    func RECORDS_52_1_keepsWhatSomebodyCorrectedByHand(isCorrected: Bool) throws {
         _ = try rateAndUndo(["title": "音羽山", "rating": 2])
-        let text = try #require(folder.text("旅行/_photocase.json"))
-        try folder.write(text.replacing("音羽山", with: "音羽山清水寺"), to: "旅行/_photocase.json")
+        if isCorrected {
+            let text = try #require(folder.text("旅行/_photocase.json"))
+            try folder.write(text.replacing("音羽山", with: "音羽山清水寺"), to: "旅行/_photocase.json")
+        }
 
         try takeTitle(at: "09:00", beside: ["title": "音羽山", "rating": 2])
 
-        try expect(RecordValues(title: "音羽山清水寺", rating: 2), changed: "11:00")
+        try expect(RecordValues(title: isCorrected ? "音羽山清水寺" : "清水寺", rating: 2), changed: "11:00")
     }
 
     /// The rating that the photo carries is that of the undone change. A device that cannot read it leaves it there.

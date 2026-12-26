@@ -2227,11 +2227,13 @@ WHERE the newest that the library holds for a photo (RECORDS-18.3) got its time 
 
 - **WHEN** in the first scenario the `MacBook` also undoes the undo at 12:00, before the `iPhone`'s log comes
 - **THEN** the record has the rating 5, no title, and the time 12:00, as the `MacBook`'s change is the later of the two
+- **AND** where it undoes that as well at 13:00, before the log comes, the record has the title `清水寺`, the rating 2, and the time 13:00
 
 #### Scenario: a record that somebody corrected by hand
 
-- **WHEN** in the first scenario another program gives the record in the tag file the title `音羽山清水寺` after the undo and leaves its time, before the `iPhone`'s log comes
+- **WHEN** in the first scenario the photo also had the title `音羽山` from the start, and another program makes `音羽山清水寺` of it in the tag file after the undo and leaves the time, before the `iPhone`'s log comes
 - **THEN** the record still has the title `音羽山清水寺` and the rating 2
+- **AND** where nobody changes the title after the undo, the record has the title `清水寺`
 
 #### Scenario: a photo that carries what the undone change gave it
 
