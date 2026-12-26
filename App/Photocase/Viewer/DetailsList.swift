@@ -36,6 +36,8 @@ struct DetailsList: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
             }
+            // The way out of a text of several lines on an iPhone, where Return begins a new line.
+            .scrollDismissesKeyboard(.immediately)
             // The tags that are offered have the room above the keyboard. The field is not quite at the edge, where the
             // sheet of an iPhone has its handle.
             .onChange(of: model.viewer?.tagEntry.text) {
