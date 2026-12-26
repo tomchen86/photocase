@@ -152,12 +152,13 @@
         /// From the top left corner of the view, not of its content.
         private func point(_ place: CGPoint) -> CGPoint { CGPoint(x: place.x, y: place.y - top) }
 
-        /// Whether the finger came down among the photos and has moved more to the side than up or down.
+        /// Whether the finger came down among the photos, but not at the left edge of the window, from where it goes back, and
+        /// has moved more to the side than up or down.
         fileprivate var slides: Bool {
             let (start, now) = (startOfSlide, slide.location(in: self))
             // Between two photos is near enough.
             let near = CGRect(origin: start, size: .zero).insetBy(dx: -8, dy: -8)
-            return abs(now.x - start.x) > abs(now.y - start.y)
+            return convert(start, to: nil).x > 20 && abs(now.x - start.x) > abs(now.y - start.y)
                 && indexPathsForVisibleItems.contains {
                     controller?.isPhoto($0) == true && controller?.placing.frame(of: $0).intersects(near) == true
                 }
@@ -175,10 +176,16 @@
         }
 
         @objc private func pressedWithKeys(_ finger: UITapGestureRecognizer) {
-            guard let controller, let place = indexPathForItem(at: finger.location(in: self)),
-                let photo = controller.photo(at: place)
+            guard let place = indexPathForItem(at: finger.location(in: self)),
+                let photo = controller?.photo(at: place)
             else { return }
-            controller.model.press(photo, with: SelectionKeys(finger.modifierFlags))
+            press(photo, with: SelectionKeys(finger.modifierFlags))
+        }
+
+        fileprivate func press(_ photo: PhotoPath, with keys: SelectionKeys = []) {
+            // A person can press photos while the cursor is in the search field.
+            if !InputMethod.isInAField { takeKeys() }
+            controller?.model.press(photo, with: keys)
         }
 
         @objc private func pinch(_ fingers: UIPinchGestureRecognizer) {
@@ -236,12 +243,21 @@
     }
 
     extension GridController: UIGestureRecognizerDelegate {
+        /// The system's swipe over the photos that goes back. Its class is not known.
+        private func goesBack(_ finger: UIGestureRecognizer) -> Bool {
+            sequence(first: view as UIResponder, next: \.next).contains {
+                ($0 as? UINavigationController)?.interactiveContentPopGestureRecognizer === finger
+            }
+        }
+
         /// While the grid still glides, a scroll begins with the first finger, and alone it would keep both. And the system
         /// begins to lift a photo soon after a finger is on it, which must not keep that finger from selecting.
         func gestureRecognizer(
             _ fingers: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
         ) -> Bool {
-            if fingers === view.slide { return !(other is UIPanGestureRecognizer || other is UIPinchGestureRecognizer) }
+            if fingers === view.slide {
+                return !(other is UIPanGestureRecognizer || other is UIPinchGestureRecognizer || goesBack(other))
+            }
             return fingers is UIPinchGestureRecognizer && other === view.panGestureRecognizer
         }
 
@@ -250,18 +266,11 @@
             finger !== view.slide || !view.hasActiveDrag && !view.isMenuOpen && view.slides
         }
 
-        /// A finger that moves up or down first scrolls the grid, one from the left edge of the screen goes back, and any
-        /// other that moves to the side selects, where the system would go back too.
+        /// The grid scrolls, and the system goes back, only with a finger that does not select.
         func gestureRecognizer(
             _ finger: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
         ) -> Bool {
-            finger === view.slide && other is UIPanGestureRecognizer && !(other is UIScreenEdgePanGestureRecognizer)
-        }
-
-        func gestureRecognizer(
-            _ finger: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer
-        ) -> Bool {
-            finger === view.slide && other is UIScreenEdgePanGestureRecognizer
+            finger === view.slide && (other is UIPanGestureRecognizer || goesBack(other))
         }
 
         func gestureRecognizer(_ finger: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
@@ -361,7 +370,7 @@
 
         func collectionView(_ collectionView: UICollectionView, didSelectItemAt place: IndexPath) {
             collectionView.deselectItem(at: place, animated: false)
-            if let photo = photo(at: place) { model.press(photo) }
+            if let photo = photo(at: place) { view.press(photo) }
         }
 
         func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {

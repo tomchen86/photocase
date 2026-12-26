@@ -40,11 +40,14 @@ import SwiftUI
         override func selectAll(_ sender: Any?) { model?.perform(.selectAll) }
 
         override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+            let command: Command
             switch action {
-            case #selector(copy(_:)): model?.state(of: .copy).isEnabled == true
-            case #selector(selectAll(_:)): model?.state(of: .selectAll).isEnabled == true
-            default: super.canPerformAction(action, withSender: sender)
+            case #selector(copy(_:)): command = .copy
+            case #selector(selectAll(_:)): command = .selectAll
+            default: return super.canPerformAction(action, withSender: sender)
             }
+            // A field in which nothing is marked passes `拷貝` on.
+            return !InputMethod.isInAField && model?.state(of: command).isEnabled == true
         }
     }
 #endif
