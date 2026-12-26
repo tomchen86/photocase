@@ -56,6 +56,32 @@ import Testing
         }
     }
 
+    /// The keys of the menu bar work also while a sheet or a question is on the screen.
+    @Test func asksForNoOtherTagWhileAPersonIsAskedOrTypes() async throws {
+        try await withTags { model, _ in
+            @MainActor func canAdd() -> Bool {
+                model.state(of: .addTag).isEnabled || model.state(of: .addCategory).isEnabled
+            }
+            model.perform(.rename, on: "地點|京都")
+            model.enterTag(name: "Kyoto")
+            #expect(!canAdd())
+            model.perform(.addTag)
+            #expect(model.tagForm?.name == "Kyoto")
+            model.closeTagForm()
+
+            model.perform(.delete, on: "地點|京都")
+            #expect(model.question != nil && !canAdd())
+            model.answer(agree: false)
+
+            model.perform(.settings)
+            await model.finishWork()
+            #expect(model.settings != nil && !canAdd())
+            model.closeSettings()
+            await model.finishWork()
+            #expect(canAdd())
+        }
+    }
+
     @Test func movesOnlyWhereThePersonHasChosen() async throws {
         try await withTags { model, _ in
             model.perform(.move, on: "地點|京都")

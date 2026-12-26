@@ -274,7 +274,8 @@ struct TagScene: Sendable {
         case .move(let item, let category): try list.move(item, to: category)
         case .merge(let item, let into): try list.merge(item, into: into)
         case .delete(let item): try list.delete(item)
-        case .pin(let item): try list.setPins(list.pins.without([item]) + [item])
+        // Without pins of its own, the list would pin a category that was only on photos too.
+        case .pin(let item): try list.setPins(tagList.pins.without([item]) + [item])
         case .unpin(let item): try list.setPins(list.pins.without([item]))
         case .movePin(let item, let next): try list.setPins(pins(of: list, moving: item, before: next))
         case .style(let category, let color, let icon):

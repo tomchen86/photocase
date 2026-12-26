@@ -243,14 +243,15 @@ import PhotocaseCore
         let change = version
         while shownVersion < change, let known, let tagList = library?.tagList {
             let version = version
-            let waiting = changes.all.filter { $0.stage != .known }.compactMap { $0.following(toFollow) }
-            let (settled, photos) = await Self.photos(known, waiting, tagList, last: photos, surroundings.locale)
+            let last = self.photos
+            let waiting = changes.all.filter { $0.stage != .known }.compactMap { $0.following(toFollow, in: last) }
+            let (settled, photos) = await Self.photos(known, waiting, tagList, last: last, surroundings.locale)
             // Otherwise it has changed again meanwhile.
             guard version == self.version else { continue }
             (self.known, self.photos, files, shownVersion) = (settled, photos, knownFiles, version)
             changes.remove { $0.stage == .known }
             // At the same moment, so that no list and no change of a photo has one name while another has the other.
-            changes.follow(toFollow)
+            changes.follow(toFollow, in: last)
             toFollow = []
             // Whoever agreed to a new record did so for as long as nobody knew the old one.
             changes.agreed = changes.agreed.filter { photos.whileShowing.item($0)?.record == .unreadable }
@@ -1021,7 +1022,7 @@ import PhotocaseCore
     /// Has what waits for the photos follow a change that is saved, or that is in the log and will be.
     private func follow(_ edit: TagEdit) {
         // Without photos on the screen, there is no moment to wait for.
-        if isLeft || photos == nil { changes.follow([edit]) } else { toFollow.append(edit) }
+        if isLeft || photos == nil { changes.follow([edit], in: photos) } else { toFollow.append(edit) }
     }
 
     private func noteMade(_ edit: TagEdit) {
