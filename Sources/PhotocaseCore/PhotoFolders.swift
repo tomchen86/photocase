@@ -87,8 +87,8 @@ extension Library {
                 item.record = .unreadable
                 return item
             }
-            if let own = file[item.photo.filename]?.record {
-                item.record = .values(own.values)
+            if let own = file[item.photo.filename], !own.isNone {
+                item.record = .values(own.record.values)
             } else if item.record != .none {
                 item.record = .unreadable
             }

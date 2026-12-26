@@ -1,3 +1,4 @@
+import Foundation
 import Synchronization
 
 extension UpToDateRecords {
@@ -46,12 +47,32 @@ extension UpToDateRecords {
                 first(before: change, in: changes).map { (rounds[$0] ?? 0) > (rounds[change.place] ?? 0) } ?? false
             }
             // What is taken back does not count as made: the next look makes it once more.
-            if isExchange { made = [] }
-            for (folder, old) in isExchange ? done.dropLast().reversed() : [] {
-                for (name, record) in old { folder.tags[name] = record }
-                try? folder.tags.writeIfChanged(in: library, folder: folder.path)
+            if isExchange {
+                made = []
+                putBack(done.dropLast().map { ($0.folder.path, $0.old) }, of: changes, in: library)
             }
             throw error
+        }
+    }
+
+    /// Puts back what tag files held before some changes were written, but for the records that another program has changed
+    /// since (RECORDS-53.1). A folder can have been written more than once, and is read and put back at once: what others wrote
+    /// there would be taken for the core's own after the first time.
+    private func putBack(
+        _ writes: [(folder: String, old: [(name: String, record: StoredRecord?)])], of changes: RecordChanges,
+        in library: Library
+    ) {
+        let old = Dictionary(grouping: writes, by: \.folder).mapValues { $0.flatMap(\.old) }
+        var isBack: Set<String> = []
+        for (folder, _) in writes.reversed() where isBack.insert(folder).inserted {
+            try? library.write(to: TagFile.path(in: folder)) { target in
+                var file = try TagFile(json: JSONObject(data: Data(contentsOf: target)))
+                for (name, record) in old[folder] ?? [] {
+                    let written = changes.at[PhotoPath(folder: folder, filename: name)]?.record
+                    if file[name] == written { file[name] = record }
+                }
+                if file.isChanged { try file.write(to: target) }
+            }
         }
     }
 

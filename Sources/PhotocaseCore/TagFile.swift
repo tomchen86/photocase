@@ -257,10 +257,7 @@ struct StoredRecord: Equatable, Sendable {
 
     /// Adds those of these fields that it does not state.
     mutating func add(_ fields: JSONObject) {
-        for (key, value) in fields.entries where original[key] == nil {
-            original[key] = value
-            edited = true
-        }
+        if original.addMissing(from: fields) { edited = true }
     }
 
     /// Whether it states nothing but the photo's first name. Such a photo has no record in all that asks for one but this
@@ -376,10 +373,7 @@ struct TagFile {
     /// or that does not take its place.
     @discardableResult
     mutating func merge(_ other: TagFile) -> [(name: String, stored: StoredRecord)] {
-        for (key, value) in other.extras.entries where extras[key] == nil {
-            extras[key] = value
-            dirty = true
-        }
+        if extras.addMissing(from: other.extras) { dirty = true }
         var outdone: [(name: String, stored: StoredRecord)] = []
         for name in other.names {
             guard var candidate = other[name] else { continue }

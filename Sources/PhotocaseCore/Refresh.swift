@@ -390,7 +390,7 @@ extension StoredPhotoList {
                         name: name, size: file.stamp.size, modified: file.stamp.modified,
                         known: file.known == FileKnowledge() ? nil : file.known,
                         photo: isOwn && photo?.number == 1 ? nil : photo?.text,
-                        tags: !mains.contains(name) && stored?.isOnlyAName == false
+                        tags: !mains.contains(name) && stored?.isNone == false
                             ? stored?.record.values.tags.map(\.text) : nil)
                 },
                 items: items)
@@ -442,7 +442,9 @@ extension StoredPhotoList.Item {
         }.distinct
         let otherTags = tagsOfOthers.without(own?.values.tags ?? [])
         self.otherTags = otherTags.isEmpty ? nil : otherTags.map(\.text)
-        changed = tagsOfOthers.isEmpty ? nil : own?.changedInMilliseconds
+        // Also that of a record which says that there is none: a later one tells that somebody saw to it since.
+        let stored = records.tags[item.photo.folder]?[item.photo.filename]
+        changed = tagsOfOthers.isEmpty ? nil : stored?.record.changedInMilliseconds
     }
 }
 

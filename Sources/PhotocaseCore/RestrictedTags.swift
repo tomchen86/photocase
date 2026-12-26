@@ -110,11 +110,14 @@ struct Settings {
         restrict(staying + restricted.without(staying), after: logs)
     }
 
-    /// Takes in another version of the settings (LIBRARY-19.3).
+    /// Takes in another version of the settings (LIBRARY-19.3), of its fields those that the core does not recognize
+    /// (LIBRARY-3.2).
     mutating func merge(_ other: Settings) {
         state(
             restrictedTags + other.restrictedTags.distinct.without(restrictedTags),
             since: since.merging(other.since, uniquingKeysWith: max), changed: other.changed)
+        let known = OrganizingRules.defaults.json.keys + [Self.timeKey, Self.sinceKey]
+        object.addMissing(from: other.object.removingKeys(Set(known)))
     }
 
     /// States the restricted tags, of `times` those of these tags, and the time of the last change where it is later.
