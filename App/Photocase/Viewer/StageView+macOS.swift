@@ -185,6 +185,7 @@
                 case (.upArrow, _) where modifiers == .command: .up
                 case (_, " ") where modifiers.isEmpty: .space
                 case (_, "\u{1b}") where modifiers.isEmpty: .escape
+                case (_, "\t") where modifiers.isEmpty: .tab
                 default: nil
                 }
             if key.map(stage.press) != true { super.keyDown(with: event) }

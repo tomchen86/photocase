@@ -101,6 +101,8 @@ extension AppModel {
         case space, escape
         /// ⌘↑
         case up
+        /// ⇥, which goes from the photo into the details, to the first text that can be changed.
+        case tab
     }
 
     /// Opens a photo of the grid.
@@ -119,6 +121,11 @@ extension AppModel {
             return true
         }
         if let viewer {
+            if key == .tab {
+                guard viewer.details != nil, viewer.canChange else { return false }
+                beginTyping(.title)
+                return true
+            }
             if key == .escape, viewer.isFullScreen { setFullScreen(false) } else { closePhoto() }
             return true
         }

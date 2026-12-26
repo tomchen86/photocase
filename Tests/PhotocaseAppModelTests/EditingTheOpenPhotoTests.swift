@@ -51,6 +51,21 @@ import Testing
         }
     }
 
+    @Test func goesFromThePhotoIntoTheFirstField() async throws {
+        try await withOpenPhoto { model, _ in
+            #expect(model.press(.tab))
+            #expect(model.viewer?.typing == .title)
+            // From there it is the text's.
+            #expect(!model.press(.tab))
+            model.endTyping()
+            model.perform(.details)
+            #expect(!model.press(.tab))
+            #expect(model.viewer != nil && model.viewer?.typing == nil)
+            model.perform(.back)
+            #expect(!model.press(.tab))
+        }
+    }
+
     @Test func savesTheTextOfAFieldThatGoesAway() async throws {
         let ways: [(String, (AppModel) -> Void)] = [
             ("the details are closed", { $0.perform(.details) }),

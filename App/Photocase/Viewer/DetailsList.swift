@@ -11,6 +11,9 @@ struct DetailsList: View {
     /// The photo for which the tree of tags is open.
     @State private var picking: PhotoPath?
 
+    /// From top to bottom.
+    private static let fields: [EditedText] = [.title, .description, .tag, .source]
+
     private var photo: PhotoPath? { model.viewer?.photo }
 
     var body: some View {
@@ -43,6 +46,7 @@ struct DetailsList: View {
         .onChange(of: model.viewer?.typing) { _, typing in if focus != typing { focus = typing } }
         // Not while it belongs to the input method.
         .onKeyPress(.escape) { !InputMethod.isInAWord && model.press(.escape) ? .handled : .ignored }
+        .onKeyPress(keys: [.tab, "\u{19}"], phases: .down) { tab(isBack: $0.modifiers.contains(.shift)) }
         .asks(model, isOnTop: picking == nil)
     }
 
@@ -51,6 +55,19 @@ struct DetailsList: View {
         guard field != model.viewer?.typing else { return }
         if let field { model.beginTyping(field) } else { model.endTyping() }
         if focus != model.viewer?.typing { focus = model.viewer?.typing }
+    }
+
+    /// From one field to the next one, and from the last one back to the photo.
+    private func tab(isBack: Bool) -> KeyPress.Result {
+        guard let focus, !InputMethod.isInAWord, let place = Self.fields.firstIndex(of: focus) else { return .ignored }
+        #if os(macOS)
+            // The system does it, and comes to buttons too where the person wants that. But it writes a tab into a text of
+            // several lines.
+            guard focus == .description else { return .ignored }
+        #endif
+        let next = place + (isBack ? -1 : 1)
+        self.focus = Self.fields.indices.contains(next) ? Self.fields[next] : nil
+        return .handled
     }
 
     /// Whether it is only read.
@@ -120,12 +137,6 @@ private struct TextOfPhoto: View {
             .textInputAutocapitalization(field == .source ? .never : nil)
         #endif
         .autocorrectionDisabled(field == .source)
-        .onKeyPress(.tab, phases: .down) { press in
-            // It would be written into a text of several lines.
-            guard field == .description, !InputMethod.isInAWord else { return .ignored }
-            focus.wrappedValue = press.modifiers.contains(.shift) ? .title : .tag
-            return .handled
-        }
         .onChange(of: isTyping, initial: true) {
             text = recorded
             if isTyping { model.textInField = { text } }

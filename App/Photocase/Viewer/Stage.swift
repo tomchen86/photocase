@@ -561,6 +561,8 @@ import SwiftUI
 
     /// - Returns: Whether it did something.
     func press(_ key: AppModel.Key) -> Bool { model.press(key) }
+
+    var showsDetails: Bool { model.viewer?.details != nil }
 }
 
 extension Spring {

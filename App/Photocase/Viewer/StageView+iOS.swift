@@ -155,7 +155,8 @@
 
         override var keyCommands: [UIKeyCommand]? {
             guard traitCollection.userInterfaceIdiom == .pad else { return super.keyCommands }
-            return Self.keys.map { key in
+            // Without the details there is no field to go to with Tab, and it is the system's.
+            return Self.keys.filter { $0.key != .tab || stage.showsDetails }.map { key in
                 let command = UIKeyCommand(input: key.input, modifierFlags: key.flags, action: #selector(pressed))
                 command.wantsPriorityOverSystemBehavior = true
                 return command
@@ -164,6 +165,7 @@
 
         private static let keys: [(input: String, flags: UIKeyModifierFlags, key: AppModel.Key)] = [
             (" ", [], .space), (UIKeyCommand.inputEscape, [], .escape), (UIKeyCommand.inputUpArrow, .command, .up),
+            ("\t", [], .tab),
         ]
 
         @objc private func pressed(_ command: UIKeyCommand) {
