@@ -1,7 +1,7 @@
 import Foundation
 import PhotocaseCore
 
-/// What the app keeps on the device (BROWSE-3.3), beside the identifier and the copies of the libraries' small files that
+/// What the app keeps on the device (BROWSE-3.4), beside the identifier and the copies of the libraries' small files that
 /// the core keeps there. Nothing of what a library holds is in it.
 struct Kept: Codable, Equatable, Sendable {
     /// The one that was opened last comes first.

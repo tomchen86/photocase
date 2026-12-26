@@ -1,12 +1,16 @@
-/// A file that can be a photo, in a folder whose tag file can be read.
+/// A file that can be a photo.
 struct ListedFile {
     let place: PhotoPath
     let stamp: FileStamp
     let isNamedAsPhoto: Bool
+    /// Whether it is in a folder whose tag file cannot be read. It then "becomes no photo's", and "can be each photo that it
+    /// fits" (RECORDS-46.1).
+    let isUnknown: Bool
 
-    init(place: PhotoPath, stamp: FileStamp) {
+    init(place: PhotoPath, stamp: FileStamp, isUnknown: Bool = false) {
         self.place = place
         self.stamp = stamp
+        self.isUnknown = isUnknown
         isNamedAsPhoto = place.isNamedAsPhoto
     }
 }

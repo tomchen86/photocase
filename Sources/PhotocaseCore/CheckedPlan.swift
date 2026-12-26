@@ -239,7 +239,7 @@ private struct PlanCheck {
         } || !library.rules.restrictedTags.isEmpty && !isKnown(main, files)
     }
 
-    /// Whether a refresh at this moment would know the record of an item (PHOTOLIST-6.3).
+    /// Whether a refresh at this moment would know the record of an item (PHOTOLIST-6.4).
     private func isKnown(_ main: PhotoPath, _ files: [String]) -> Bool {
         guard !filesWithout.contains(main), !now.folders.unreadable.contains(TagFile.path(in: main.folder)) else {
             return false

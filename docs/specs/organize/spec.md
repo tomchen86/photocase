@@ -16,7 +16,7 @@ A name is taken in a folder when one of these has it there:
 - a record whose file is missing;
 - an item that stands earlier in the plan and gets it.
 
-The restricted tags are those that the library has once it is brought up to date, every other name of such a tag among them (LIBRARY-23.3, LIBRARY-32.1). An item is restricted when the app does not find it while restricted items are hidden (SEARCH-16.1), or when one of its files could be that of a record that waits for its file and has a restricted tag (RECORDS-25.4). The record of an item is not known when a refresh at that moment would say so (PHOTOLIST-6.3), as where the record that the last photo list had is lost (PHOTOLIST-37.3). A dry run, a run, and an undo do not refresh the library, and go by the last photo list all the same.
+The restricted tags are those that the library has once it is brought up to date, every other name of such a tag among them (LIBRARY-23.3, LIBRARY-32.1). An item is restricted when the app does not find it while restricted items are hidden (SEARCH-16.1), or when one of its files could be that of a record that waits for its file and has a restricted tag (RECORDS-25.4). The record of an item is not known when a refresh at that moment would say so (PHOTOLIST-6.4), as where the record that the last photo list had is lost (PHOTOLIST-37.3). A dry run, a run, and an undo do not refresh the library, and go by the last photo list all the same.
 
 A folder misses a file that the last photo list has in it, or in a folder inside it, also one that the list only keeps because the folder listed nothing (PHOTOLIST-36.1), when the file is not there now, the run or the undo has not moved it, and it had not been put elsewhere before the run or the undo began. It had been when it was gone by then, and, of the files with its size and, within two seconds, its modification time, at least as many had appeared at paths that the list does not have as were gone from those that it has: one photo that is elsewhere now does not stand for two. In an undo, a folder also misses a file that the run was to move there, or to a folder inside it, when that is at neither of its two places. A drive can list a folder without what it holds.
 
@@ -528,7 +528,7 @@ WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichev
 
 #### Scenario: a tag that got another name since, which was restricted
 
-- **WHEN** `a.jpg` and `b.jpg` have the tag `分級|R18`, a run moves the first to `旅行` and gives it the tag `地點|京都` instead, the tag `分級|R18` is then renamed to `分級|限制級`, this one is restricted, and the run is undone
+- **WHEN** `a.jpg` and `b.jpg` have the tag `分級|R18`, a run moves the first to `旅行` and gives it the tag `地點|京都` instead, the tag `分級|R18` is then renamed to `分級|限制級`, this one is restricted, its older name, which that restricts too (LIBRARY-39.1), is taken off again, and the run is undone
 - **THEN** `a.jpg` has the tag `分級|R18` again, and the library restricts both names (LIBRARY-25.1), the first before a tag file has it (LIBRARY-26.2)
 - **AND** where the undo is cut off before any one of its changes and the library is brought up to date, both names are restricted wherever the photo has the tag
 
@@ -618,7 +618,7 @@ WHEN asked what needs organizing, the core SHALL refresh the library (PHOTOLIST-
 
 ### Requirement: ORGANIZE-16.1 What is said about a listed item
 
-The core SHALL say for each listed item its path, whether it is restricted, and whether its main file is downloaded, and, unless ORGANIZE-19.1 says otherwise, when it was taken and whether the photo or the file says so (PHOTOLIST-4.1), its coordinates and the name of the place (ORGANIZE-20.1), its camera (PHOTOLIST-3.1), what its record holds, that it has none, or that it is not known (PHOTOLIST-6.3), and its preview, or why it has none.
+The core SHALL say for each listed item its path, whether it is restricted, and whether its main file is downloaded, and, unless ORGANIZE-19.1 says otherwise, when it was taken and whether the photo or the file says so (PHOTOLIST-4.1), its coordinates and the name of the place (ORGANIZE-20.1), its camera (PHOTOLIST-3.1), what its record holds, that it has none, or that it is not known (PHOTOLIST-6.4), and its preview, or why it has none.
 
 #### Scenario: a video of a phone, and a picture from a chat
 
@@ -943,7 +943,7 @@ The tool SHALL offer the commands of the table below, SHALL print what the table
 | `videos [<path>]` | ORGANIZE-23.1 | text |
 | `convert <path>… [--reencode]` | ORGANIZE-24.1; `--reencode` asks for a new picture where one is needed | text |
 
-An item of `list` has `path`, `taken` as `2026-08-14T23:30:05`, `takenFrom`, which is `photo` or `file`, `place`, `coordinates` with `latitude` and `longitude`, `camera`, `record`, `restricted`, `downloaded`, and `preview`, the path of the file, or `noPreview`, the reason as text. A `record` has `tags`, `title`, `description`, `rating`, and `source`, and is `null` where the photo has none. What is not known, as a record can be (PHOTOLIST-6.3), or not there, is left out.
+An item of `list` has `path`, `taken` as `2026-08-14T23:30:05`, `takenFrom`, which is `photo` or `file`, `place`, `coordinates` with `latitude` and `longitude`, `camera`, `record`, `restricted`, `downloaded`, and `preview`, the path of the file, or `noPreview`, the reason as text. A `record` has `tags`, `title`, `description`, `rating`, and `source`, and is `null` where the photo has none. What is not known, as a record can be (PHOTOLIST-6.4), or not there, is left out.
 
 `--restricted` asks for restricted photos (ORGANIZE-19.1). Without it, such an item of `list` has only `path`, `restricted`, and `downloaded`, `show` prints only the first two of it, and no text names anything else that the photo or its record holds. Without it, `undo` refuses where it would take a restricted tag off a photo, names the photo, and changes nothing. `videos` and `convert` treat a restricted video like any other. The tag list and the rules are printed all the same, with the names of restricted tags.
 

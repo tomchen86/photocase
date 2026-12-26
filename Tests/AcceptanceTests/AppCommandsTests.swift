@@ -11,11 +11,11 @@ import Testing
         .showAllTags: ("所有標籤", "⌘3"), .showUntagged: ("未標籤", "⌘4"), .refresh: ("重新整理", "⌘R"),
         .larger: ("放大縮圖", "⌘+"), .smaller: ("縮小縮圖", "⌘−"), .square: ("以正方形顯示縮圖", nil),
         .includeSubfolders: ("顯示子資料夾中的照片", "⌥⌘S"), .hideRestricted: ("隱藏私密照片", "⇧⌘H"),
-        .sortMenu: ("排序", nil),
+        .sortMenu: ("排序", nil), .filter: ("篩選", "⌥⌘F"), .search: ("搜尋", "⌘F"),
     ]
 
     @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
-    func BROWSE_33_2_namesEveryCommand(device: Surroundings.Device) async throws {
+    func BROWSE_33_3_namesEveryCommand(device: Surroundings.Device) async throws {
         let app = try TestApp(device)
         let folder = try TestFolder(named: "旅遊")
         try folder.makeLibrary()
@@ -32,7 +32,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_33_2_namesTheTagThatAButtonTakesOff() async throws {
+    @Test func BROWSE_33_3_namesTheTagThatAButtonTakesOff() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "旅遊")
         try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
@@ -42,7 +42,7 @@ import Testing
         #expect(app.model.settings?.restrictedTags.first?.help.contains("限制級") == true)
     }
 
-    @Test func BROWSE_33_2_offersWhatCanBeDoneWithoutALibrary() async throws {
+    @Test func BROWSE_33_3_offersWhatCanBeDoneWithoutALibrary() async throws {
         let app = try TestApp()
         app.model.start()
         await app.model.finishWork()
@@ -51,7 +51,7 @@ import Testing
         #expect(Set(enabled) == [.addLibrary, .libraryMenu, .larger, .smaller, .square, .hideRestricted])
     }
 
-    @Test func BROWSE_33_2_goesToThePlacesOfTheSidebar() async throws {
+    @Test func BROWSE_33_3_goesToThePlacesOfTheSidebar() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "旅遊")
         try folder.makeLibrary()
