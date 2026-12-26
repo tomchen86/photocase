@@ -12,7 +12,8 @@ import SwiftUI
 
 /// The grid behind an open photo: it grows out of its cell there, which stays empty until it is back.
 @MainActor final class GridBehind {
-    weak var grid: GridController?
+    /// The grid before it stays under this one, and the person may come back to it.
+    weak var grid: GridController? { didSet { if grid !== oldValue { oldValue?.empty(nil) } } }
 }
 
 /// Draws the open photo and those beside it where the fingers and the model have them. The scale is the model's
@@ -103,7 +104,7 @@ import SwiftUI
             page.close()
             pages[photo] = nil
         }
-        for photo in sides.keys { show(photo) }
+        showPages()
         if isAway { pages[viewer.photo]?.leaveScreen() }
         play()
         up.target = viewer.details == nil ? 0 : room
@@ -117,6 +118,11 @@ import SwiftUI
     private func play() {
         guard let open, let viewer = model.viewer else { return }
         pages[open]?.playback?.play(viewer.isPlaying && !model.isAway, isMuted: viewer.isMuted)
+    }
+
+    /// None before the window has a size, for which a picture is read.
+    private func showPages() {
+        if window.width > 0 { for photo in sides.keys { show(photo) } }
     }
 
     private func show(_ photo: PhotoPath) {
@@ -135,6 +141,7 @@ import SwiftUI
 
     /// The view has its size, and SwiftUI is done, so that the model may be told something.
     func arrange() {
+        if pages.isEmpty { showPages() }
         guard let open, let page = pages[open], window.width > 0 else { return }
         if state.playback !== page.playback { state.playback = page.playback }
         if let size = page.size,
@@ -387,7 +394,7 @@ import SwiftUI
     /// Takes the open photo where it is drawn now.
     private func catchPhoto() {
         guard let open, let page = pages[open], let size = page.size else { return }
-        if flight != nil {
+        if flight != nil || isPulling {
             let frame = page.view.frame
             scale = frame.width / size.width
             middle = CGPoint(x: frame.midX - center.x, y: frame.midY - center.y)
@@ -405,7 +412,10 @@ import SwiftUI
         guard let zoom = model.zoom, abs(side.value) < Self.gap else { return }
         side.value = 0
         catchPhoto()
+        // The photo may have been on its way out under the first finger.
+        state.isLeaving = false
         hand = .pinch(from: zoom.scale, last: point)
+        move()
     }
 
     /// - Parameter growth: How much further apart the fingers are than at the beginning.
@@ -445,7 +455,7 @@ import SwiftUI
             hand = .page(from: side.value, by: 0)
         } else if isZoomed {
             hand = .move(middle)
-        } else if model.viewer?.details != nil, room > 0 {
+        } else if model.viewer?.details != nil, room > 0 || view.opensDetails {
             hand = .details
             if way.y > 0 { model.perform(.details) }
         } else if way.y > 0 {
@@ -484,8 +494,17 @@ import SwiftUI
         draw()
     }
 
+    /// The system took the finger for itself: nobody let the photo go, so that it stays.
+    func cancelDrag() {
+        if case .page = hand { hand = nil }
+        if case .pull = hand { hand = .pull(.zero, lowest: 6) }
+        endDrag(.zero)
+    }
+
     /// - Parameter velocity: In points a second.
     func endDrag(_ velocity: CGPoint) {
+        // The pinch that came after it ends by itself.
+        if case .pinch = hand { return }
         let hand = hand
         guard let open, let page = pages[open] else {
             self.hand = nil
@@ -515,7 +534,9 @@ import SwiftUI
                 model.perform(.back)
                 update()
             }
-        case .pinch, .details, nil: break
+        // Another photo came under the finger that pulled.
+        case nil: state.isLeaving = false
+        case .pinch, .details: break
         }
         move()
     }

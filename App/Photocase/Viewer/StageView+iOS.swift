@@ -133,7 +133,8 @@
                 stage.drag(by: finger.translation(in: self))
                 finger.setTranslation(.zero, in: self)
                 moved = CACurrentMediaTime()
-            case .ended, .cancelled, .failed:
+            case .cancelled, .failed: stage.cancelDrag()
+            case .ended:
                 // The system still says how fast a finger was that has rested since.
                 let rests = CACurrentMediaTime() - moved > 0.08
                 stage.endDrag(rests ? .zero : finger.velocity(in: self))

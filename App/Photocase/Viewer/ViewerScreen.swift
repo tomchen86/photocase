@@ -72,9 +72,10 @@ struct ViewerScreen: View {
                 if !viewer.isAlone { surroundings(viewer).zIndex(1).transition(.opacity) }
             }
         }
+        // The first one decides, where closing the viewer changes the others too.
+        .animation(isLastHidden ? nil : .easeOut(duration: 0.2), value: model.viewer == nil || state.isLeaving)
         .animation(.easeOut(duration: 0.2), value: model.viewer?.isAlone)
         .animation(.easeOut(duration: 0.2), value: state.playback == nil)
-        .animation(isLastHidden ? nil : .easeOut(duration: 0.2), value: model.viewer == nil || state.isLeaving)
         .onChange(of: model.viewer?.photo) { last = $1 ?? last }
     }
 
