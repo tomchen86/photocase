@@ -90,6 +90,8 @@ public final class AppModel {
     private(set) var shown: ShownPhotos?
     private(set) var cellFiles = CellFileTable()
     private var canOpenSettings = false
+    /// What `open` says of it, so that a view that asked is told when it changes.
+    var canChangeTags = false
     /// The open photo, or nil while the grid is there.
     var viewing: Viewing?
     /// The animated images that play in the grid.
@@ -239,7 +241,7 @@ public final class AppModel {
         case .showAllPhotos, .showUnfiled, .showUntagged, .showAllTags, .sortMenu: return shown != nil
         // The form would take the place of what a person is typing or is asked.
         case .addTag, .addCategory:
-            return shown != nil && open?.canChangeTags == true && settings == nil && question == nil && editedTag == nil
+            return shown != nil && canChangeTags && settings == nil && question == nil && tagForm == nil
         case .includeSubfolders:
             if case .folder = places.last { return shown != nil }
             return false

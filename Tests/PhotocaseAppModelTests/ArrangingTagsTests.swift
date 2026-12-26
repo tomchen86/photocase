@@ -82,6 +82,29 @@ import Testing
         }
     }
 
+    /// A button that nobody tells stays as it was, and does nothing or cannot be pressed.
+    @Test func tellsTheButtonsWhenTagsCanBeChanged() async throws {
+        try await withTags { model, _ in
+            let button = Drawn { model.state(of: .addTag).isEnabled }
+            let menu = Drawn { model.tagMenu(on: .category("地點")).contains { $0.action == .rename } }
+            #expect(button.last && menu.last)
+
+            model.perform(.rename, on: "地點|京都")
+            await Task.yield()
+            #expect(!button.last)
+            model.closeTagForm()
+            await Task.yield()
+            #expect(button.last)
+
+            model.perform(.pin, on: "地點")
+            await Task.yield()
+            #expect(!button.last && !menu.last)
+            await model.finishWork()
+            await Task.yield()
+            #expect(button.last && menu.last)
+        }
+    }
+
     @Test func movesOnlyWhereThePersonHasChosen() async throws {
         try await withTags { model, _ in
             model.perform(.move, on: "地點|京都")
@@ -228,6 +251,24 @@ import Testing
             model.saveTagForm()
             await model.finishWork()
             #expect(!model.isFiltered && count() == 3)
+        }
+    }
+}
+
+/// What a view that asked the model has drawn last.
+@MainActor private final class Drawn {
+    private(set) var last = false
+    private let ask: @MainActor () -> Bool
+
+    init(_ ask: @escaping @MainActor () -> Bool) {
+        self.ask = ask
+        look()
+    }
+
+    private func look() {
+        last = withObservationTracking(ask) { [weak self] in
+            // It is called before the value changes.
+            Task { @MainActor in self?.look() }
         }
     }
 }

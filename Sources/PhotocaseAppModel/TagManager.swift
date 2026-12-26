@@ -222,6 +222,8 @@ extension AppModel {
     }
 
     func showTagForm() {
+        let canChange = open?.canChangeTags == true
+        if canChange != canChangeTags { canChangeTags = canChange }
         // The person goes on while a change takes long, of which nothing is left to ask.
         if open?.isTagChangeSlow == true, open?.isWritingTags == true { editedTag = nil }
         let form = editedTag.flatMap { edited in tagScene.map { self.form(for: edited, $0) } }
@@ -253,7 +255,7 @@ extension AppModel {
             if form.categories.isEmpty { form.text = text("沒有別的分類可以放。先新增一個分類，再移過去。") }
         }
         (form.name, form.category) = (edited.name, edited.category)
-        form.canEnter = open?.canChangeTags == true
+        form.canEnter = canChangeTags
         form.problem = edited.refusal.map(words) ?? edited.edit.flatMap(scene.refusal)?.text
         // The library can be brought up to date the next time.
         let canTryAgain = if case .notUpToDate = edited.refusal { true } else { form.problem == nil }
@@ -274,7 +276,7 @@ extension AppModel {
         guard let shown, let item = place.item.flatMap(shown.listed) else { return [] }
         let tag = item.path
         var items = [TagMenuItem(action: .showPhotos, title: text("看照片"))]
-        guard open?.canChangeTags == true else { return items }
+        guard canChangeTags else { return items }
         if item.kind == .category {
             items += [
                 TagMenuItem(action: .addTag, title: text("新增標籤…")),
