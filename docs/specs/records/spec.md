@@ -2240,8 +2240,8 @@ WHERE the newest that the library holds for a photo (RECORDS-18.3) got its time 
 
 #### Scenario: what another device did after the title
 
-- **WHEN** in the first scenario the `iPhone`, which has still not heard of the `MacBook`, also gives the photo the description `夜景` at 09:30, or undoes the title at 12:00, and that line comes only once the record has the title
-- **THEN** the record has the title `清水寺`, the description `夜景`, the rating 2, and the time 11:00, or no title, the rating 2, and the time 12:00
+- **WHEN** in the first scenario the `iPhone`, which has still not heard of the `MacBook`, also gives the photo the description `夜景`, the rating 4, and the source `https://example.com/1` and says of it that it is not restricted (RECORDS-49.1) at 09:30, or undoes the title at 12:00, and that line comes only once the record has the title
+- **THEN** the record has all of this, the title `清水寺`, and the time 11:00, or no title, the rating 2, and the time 12:00
 
 #### Scenario: an undo that is undone
 

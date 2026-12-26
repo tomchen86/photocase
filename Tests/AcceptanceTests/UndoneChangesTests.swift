@@ -355,7 +355,7 @@ import Testing
         #expect(saysNoRecord(folder.writtenRecord(Self.photo)))
     }
 
-    /// What comes later is a description, or that the title was undone. The iPhone has still not heard of the MacBook.
+    /// What comes later are all other values, or that the title was undone. The iPhone has still not heard of the MacBook.
     @Test(arguments: [false, true])
     func RECORDS_52_1_givesWhatTheOtherDeviceDidAfterTheTitle(isUndo: Bool) throws {
         _ = try rateAndUndo(["rating": 2])
@@ -364,13 +364,20 @@ import Testing
         try folder.writeLog(iPhone, [title])
         try expect(RecordValues(title: "清水寺", rating: 2), changed: "11:00")
 
+        let source = "https://example.com/1"
+        let all: [String: Any] = [
+            "title": "清水寺", "description": "夜景", "rating": 4, "source": source, "notRestricted": true,
+        ]
         let later =
             isUndo
             ? line("p2", "12:00", undoes: "p1", titled, since: "09:00", ["rating": 2])
-            : line("p2", "09:30", titled, since: "09:00", titled.merging(["description": "夜景"]) { $1 })
+            : line("p2", "09:30", titled, since: "09:00", all)
         try folder.writeLog(iPhone, [later])
 
-        let values = isUndo ? RecordValues(rating: 2) : RecordValues(title: "清水寺", description: "夜景", rating: 2)
+        let values =
+            isUndo
+            ? RecordValues(rating: 2)
+            : RecordValues(title: "清水寺", description: "夜景", rating: 4, source: source, isNotRestricted: true)
         try expect(values, changed: isUndo ? "12:00" : "11:00")
     }
 
