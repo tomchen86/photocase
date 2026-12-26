@@ -210,6 +210,39 @@ import Testing
         #expect(best < 100)
     }
 
+    /// A Mac that has only heard of a newer photo list goes by its own meanwhile. The system does not tell the core that the
+    /// other one comes. Up to three libraries are watched, as above.
+    @Test func PHOTOLIST_32_3_refreshesOnceTheNewerListHasCome() async throws {
+        var best = Int.max
+        for _ in 1...3 where best >= 100 {
+            let (folder, install) = (try TestFolder(), try TestFolder())
+            try folder.image("a.png")
+            let drive = TestCloudDrive(folder)
+            var library = try Library.open(folder.url, as: macBook, cloudDrive: drive, keptIn: install.url)
+            try await library.refresh()
+            try folder.image("b.png", .blue)
+            var phone = try folder.library(as: iPhone)
+            try await phone.refresh()
+            let list = try folder.photoListFile()
+            drive.setNotDownloaded([list])
+            try folder.setReadable(list, false)
+            library = try Library.open(folder.url, as: macBook, cloudDrive: drive, keptIn: install.url)
+            let log = WatchLog(library)
+            try #require(try await log.wait { !$0.results.isEmpty })
+            let first = try #require(log.refreshes.first, "the refresh at the start failed").report.list
+            #expect(first.items.map(\.record) == [.unreadable, .unreadable])
+
+            try folder.setReadable(list, true)
+            drive.setNotDownloaded([])
+            let turns = try await log.turns(seconds: 20) { $0.refreshes.count > 1 }
+            best = min(best, try #require(turns, "the core did not refresh again"))
+
+            #expect(log.refreshes.last?.report.list.items.map(\.record) == [ItemRecord.none, .none])
+        }
+
+        #expect(best < 100)
+    }
+
     // MARK: - How soon, and how often
 
     /// The best of five tries counts, so that a machine that is slow for a moment does not fail it. A core needs one

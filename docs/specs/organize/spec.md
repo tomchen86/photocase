@@ -6,7 +6,7 @@ How an agent organizes the photos of a library through the command-line tool: wh
 
 An item, its main file, and the files that belong to it are those of the photo list (PHOTOLIST-7.1 to PHOTOLIST-9.1). An item's name is the filename of its main file up to the last `.`, which all its files share. A folder is written as its path from the library's folder, with `/` between the names, and the library's folder itself as an empty text. A photo is named by its path as `docs/specs/records/spec.md` has it, in the case in which its folder lists it. Whether something else has a name already is asked less strictly: there, two names of files or folders are the same when they differ only in case or in how their characters are composed, on every volume. At an item's turn (ORGANIZE-9.1) the volume says whether a file has a name, and a record counts only under exactly that name.
 
-A plan is a JSON object whose `items` are objects, each about one item. A run is what the core does with a plan, from the check to the last folder. An item's turn is the moment at which the run comes to it. A run that moves no file is a change like any other, in the log and when it is undone (RECORDS-15.2, RECORDS-20.1, RECORDS-21.1).
+A plan is a JSON object whose `items` are objects, each about one item. A run is what the core does with a plan, from the check to the last folder. An item's turn is the moment at which the run comes to it. A run that moves no file is a change like any other, in the log and when it is undone (RECORDS-15.3, RECORDS-20.1, RECORDS-21.1).
 
 A name is taken in a folder when one of these has it there:
 

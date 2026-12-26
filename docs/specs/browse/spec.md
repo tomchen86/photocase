@@ -127,7 +127,7 @@ WHEN a person removes a library from the list, also one that could not be opened
 
 - **WHEN** only `京都/_photocase.json` of a library has the title `清水寺`, the library's folder is moved, the folder `京都` is deleted there, and the app comes to the front, is started, or is shown the new place by the person (BROWSE-4.2)
 - **THEN** no file in the app's own folder holds `清水寺`
-- **AND** where a new library was made at the old place and added to the list, and then the moved one is opened or removed from the list, the app still shows the new one without a network (BROWSE-41.1)
+- **AND** where a new library was made at the old place and added to the list, and then the moved one is opened or removed from the list, the app still shows the new one without a network (BROWSE-41.2)
 - **AND** where the folder `Trip` of a library is renamed to `TRIP` instead, and the app comes to the front, the app shows it without a network
 
 ### Requirement: BROWSE-4.2 A library that cannot be opened stays in the list
