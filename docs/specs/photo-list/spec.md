@@ -1158,7 +1158,7 @@ WHILE some of the photos and videos that a run or an undo was to move as one ite
 
 ### Requirement: PHOTOLIST-39.1 The tags of the photos that an item looks like
 
-The core SHALL give with each item, apart from its record and the tags of its other files, each tag that a photo has which the item looks like (Purpose), by the newest that the library holds for that photo (RECORDS-18.3), also where the item has the tag itself, each once, with the path at which that photo is or was last, and where several such photos have the tag, with the first of their paths in order.
+The core SHALL give with each item, apart from its record and the tags of its other files, each tag that a photo has which the item looks like (Purpose), by the newest that the library holds for that photo when the core makes the list (RECORDS-18.3, RECORDS-39.2, PHOTOLIST-6.4), also where the item has the tag itself, each once, with the path at which that photo is or was last, and where several such photos have the tag, with the first of their paths in order. It SHALL give them in the order of these paths.
 
 #### Scenario: a copy, and photos that have only the size or the time
 
@@ -1187,6 +1187,11 @@ The core SHALL give with each item, apart from its record and the tags of its ot
 
 - **WHEN** `a.png`, which has the tag `分級|限制級`, is copied to `b.png`, the library is refreshed, another program then edits `a.png`, which gives it another size, and the library is refreshed twice
 - **THEN** each time `a.png` has the tag, and `b.png` looks like it with the tag
+
+#### Scenario: a tag that comes during a refresh
+
+- **WHEN** `旅行/b.png` is a copy of `a.png`, neither has a record, the library is refreshed, and once the first of the two items is done, the `iPhone`'s log comes, with a change that gave `a.png` the tag `分級|限制級`
+- **THEN** in the list of that refresh `旅行/b.png` looks like `a.png` with the tag
 
 #### Scenario: a raw that looks like another one
 

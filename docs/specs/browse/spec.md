@@ -790,6 +790,11 @@ WHILE restricted photos are hidden, the app SHALL show a photo only once it is s
 - **WHEN** `a.png` and its copy `b.png` have the tag `分級|限制級`, the person takes it off `b.png` in the details, and hides restricted photos before the library is refreshed again
 - **THEN** the details of `b.png` say at once that it looks like `a.png` (VIEWER-23.1), and neither of the two is shown once they are hidden
 
+#### Scenario: a photo that the person makes private before they hide such photos
+
+- **WHEN** `b.png` is a copy of `a.png`, restricted photos are not hidden, the person gives `a.png` the tag `分級|限制級`, and hides them before the library is refreshed again
+- **THEN** the details of `b.png` say at once that it looks like `a.png` (VIEWER-23.1), and neither of the two is shown once they are hidden
+
 #### Scenario: while the library is being brought up to date
 
 - **WHEN** restricted photos are hidden, or the switch is turned on just then, and bringing the library up to date after it was opened takes long

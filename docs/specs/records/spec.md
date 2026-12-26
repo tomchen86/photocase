@@ -16,14 +16,14 @@ Some volumes cut a time to two seconds. So two modification times are the same, 
 
 A file fits a photo when it has the size and the modification time that a record, a change, a move, or the identifier states for this photo. Where nothing states a time for the photo, the size is enough, but only for a file at a place that is stated for the photo, or, where a record of it has no file at its place, for one in the folder of this record or with its filename. A file that is no photo or video by its name (`docs/specs/photo-list/spec.md`, Purpose), such as the `IMG_0001.jpg_original` that exiftool leaves of a photo it edits, fits no photo that has the name of one at any place that is stated for it, nor a record of such a photo. A file fits a record that states no time by its size alone. A record without an identifier that states no size is about the file at its place, or, where there is none, about a photo of its own. In step 5, the file at the place of a record that states no size, or that it fits by times that are the same, is not given to a photo for which nothing states a time (RECORDS-50.1).
 
-The core finds out for all photos together which file each of them is, in the steps below. Each step looks only for photos that have no file yet, and only among files that are no photo's yet. A file that a step finds for two photos is that of the one that a later line of the logs is about, or else of the one whose identifier comes first in the order of its code points, but neither's where nothing states a time for either. A photo of which a person has said that it is not restricted, by the newest that the library holds for it, gives way there to one of which nobody has (RECORDS-49.1). Where a step looks at the places of a photo's records, it takes them in the order of their paths. A record of a photo is out of date where the last logged move about the photo that names the record's place took the photo away from there, and the photo has a record at another place too. Where it has no other, it can have been moved back in Finder. In steps 4 and 5, a file that fits no record of the photo, but only what else the library states, does not count where another one that is no photo's yet fits a record of it, or is at the place of a record of it that is not out of date: it is like what the photo was before another program changed it. Steps 1 to 5 are taken once with times that are equal, and then once with times that are the same.
+The core finds out for all photos together which file each of them is, in the steps below. Each step looks only for photos that have no file yet, and only among files that are no photo's yet. A file that a step finds for two photos is that of the one that a later line of the logs is about, or else of the one whose identifier comes first in the order of its code points, but neither's where nothing states a time for either. A photo of which a person has said that it is not restricted, by the newest that the library holds for it, gives way there to one of which nobody has (RECORDS-49.1). In step 5, where a file also fits such another one, by times that are the same, only its filename can say that it is the first one's: where it is the one that the first one had last, and not the one that the other one had last, the first one gets the file, also where the step finds it for both. Otherwise, while the other one has no file, the file can be that one, and the first one does not get it. Where the other one has its file, the file can be a new copy of that one: the first one gets it, but from then on nobody has said of the first one that it is not restricted. Where a step looks at the places of a photo's records, it takes them in the order of their paths. A record of a photo is out of date where the last logged move about the photo that names the record's place took the photo away from there, and the photo has a record at another place too. Where it has no other, it can have been moved back in Finder. In steps 4 and 5, a file that fits no record of the photo, but only what else the library states, does not count where another one that is no photo's yet fits a record of it, or is at the place of a record of it that is not out of date: it is like what the photo was before another program changed it. Steps 1 to 5 are taken once with times that are equal, and then once with times that are the same.
 
 1. The file where the last move about the photo ends, if it fits, unless a move of a later line has brought another photo there that it fits too. An identifier that is another name by a move (step 6) is no other photo here.
 2. A file that fits at a place where a record states the photo.
 3. Where a record of the photo that is not out of date states `copies`, the file at the place of this record, if another program has changed it since (RECORDS-23.5), it fits no other photo, and no more files of the library fit the photo than the record says. Those that fit are then the copies. In this step, times that are the same count the first time too.
 4. A file that fits at another place that the logs name for the photo, the last first, and of a move its end before its start, or else at the path of the identifier.
 5. The only other file of the library that fits the photo, but none for an identifier that is another name by a move (step 6). A file that fits a record at its own place is not given to another photo here. It counts where this record states no time of its last change, as a first record does, no log is about its photo, and the file is no photo's yet or that photo's already; else it does not count. Of several files whose time fits too, it is the only one with the filename that the photo had last, by its last move or else by a record.
-6. An identifier that still has no file can be another name of another photo, since a device can write about a photo that another one has moved before it hears of the move. It is one by a move, if it has no number after it and a move that comes before the first line about it had brought another photo with its size and its time to its path: a new identifier avoids such a path (above), so its writer had not heard of the move. It then names the photo of the last such move. Else it names the photo whose file fits it too, where no other file of the library does. A record or a log that states the identifier with `copies` rules out this second case, since its own file may be one that was deleted or changed. After this all steps begin again, as long as they find such a name.
+6. An identifier that still has no file can be another name of another photo, since a device can write about a photo that another one has moved before it hears of the move. It is one by a move, if it has no number after it and a move that comes before the first line about it had brought another photo with its size and its time to its path: a new identifier avoids such a path (above), so its writer had not heard of the move. It then names the photo of the last such move. Else it names the photo whose file fits it too, where no other file of the library does, unless a person has said of only one of the two that it is not restricted (RECORDS-49.1). A record or a log that states the identifier with `copies` rules out this second case, since its own file may be one that was deleted or changed. After this all steps begin again, as long as they find such a name.
 7. The file at the place of a record of the photo that is not out of date, whatever its size and time are now: another program can change a photo.
 8. In the same way, the file where the last move about the photo ends, or else one at the place of any other record of the photo.
 
@@ -2101,7 +2101,7 @@ WHEN a photo that has a record is missing, the files of other photos are at the 
 
 ### Requirement: RECORDS-49.1 A person can say that a photo is not restricted
 
-WHERE a person has said that a photo is not restricted, the core SHALL state it with the photo's values, as `"notRestricted": true` in its record and in each `before` and `after` of a log that has it, SHALL state no such field where nobody has said it, SHALL otherwise treat it as it does the title, and SHALL take a file that one of its steps finds for this photo and for another one of which nobody has said it for the other one's (Purpose).
+WHERE a person has said that a photo is not restricted, the core SHALL state it with the photo's values, as `"notRestricted": true` in its record and in each `before` and `after` of a log that has it, SHALL state no such field where nobody has said it, SHALL otherwise treat it as it does the title, SHALL give this photo no file by its size and its time that could be another one of which nobody has said it, nor take the two for one photo by these, SHALL no longer state it, and log nothing, once the photo gets a file that could be a new copy of such another one (Purpose), and, where the photo has a file that could be such another one by its size and its time, SHALL state it only if a tag file or a log states it at the place of this file, or under its filename and no such other one had this filename last.
 
 #### Scenario: in the record and in the log
 
@@ -2131,6 +2131,39 @@ WHERE a person has said that a photo is not restricted, the core SHALL state it 
 - **WHEN** `c.png` has the tag `分級|限制級`, a person has said of `b.png`, a copy of it, that it is not restricted, `b.png` is deleted, `c.png` is renamed to `d.png` or moved to `旅行` in Finder, and the library is brought up to date
 - **THEN** the photo has the tag there, and nobody has said of it that it is not restricted
 - **AND** it is the same where `_photocase.json` is gone, so that only the log tells of the two, and where the logs are gone, so that only `_photocase.json` does
+
+#### Scenario: a copy that is deleted, and the restricted photo copied again
+
+- **WHEN** `a.png` has the tag `分級|限制級`, a person has said of `b.png`, a copy of it with the title `清水寺`, that it is not restricted, `b.png` is deleted, the library is brought up to date, `a.png` is copied to `a (1).png`, `旅行/a.png`, or `旅行/夜景.png` in Finder, and the library is brought up to date, once and again
+- **THEN** each time `a.png` has the tag alone, and the new copy has the title, but nobody has said of it that it is not restricted
+- **AND** the logs state no change for this
+
+#### Scenario: an answer that comes when another file has the record
+
+- **WHEN** `a.png` has the tag `分級|限制級`, the `iPhone` says of a copy of it with the title `清水寺`, `b.png` or `旅行/a.png`, that it is not restricted, the `MacBook` has not heard of this, the copy is deleted there, `a.png` is copied to `a (1).png` or `京都/a.png`, the library is brought up to date, the log of the `iPhone` comes, and the library is brought up to date, once and again
+- **THEN** each time the new copy has the title, but nobody has said of it that it is not restricted
+- **AND** on a device on which the first copy is still there, its record says so once the log has come
+
+#### Scenario: a copy that is moved or renamed
+
+- **WHEN** `a.png` has the tag `分級|限制級`, a person has said of `b.png`, a copy of it with the title `清水寺`, that it is not restricted, the library is brought up to date, `b.png` becomes `旅行/b.png`, `旅行/a.png`, or `夜景.png` in Finder, and the library is brought up to date, once and again
+- **THEN** each time `a.png` has the tag alone, and the other photo has the title
+- **AND** its record says that it is not restricted only at `旅行/b.png`
+
+#### Scenario: a frame that is deleted, and a volume that cuts times
+
+- **WHEN** `a.png` has the tag `分級|限制級`, a person has said of `b.png`, which has its size and a modification time one second earlier, that it is not restricted, `b.png` is deleted, a volume cuts the modification time of `a.png` by this second, and the library is brought up to date, once and again
+- **THEN** each time `a.png` has the tag, and nobody has said of it that it is not restricted
+
+#### Scenario: a device that has only the other photo for a while
+
+- **WHEN** `a.png` has the tag `分級|限制級`, a person has said of `b.png`, a copy of it, that it is not restricted, another device gets `b.png` and `_photocase.json` first and is brought up to date, `b.png` is deleted there, `a.png` comes, and the library is brought up to date there, once and again
+- **THEN** each time `a.png` has the tag, and nobody has said of it that it is not restricted, also once the log has come
+
+#### Scenario: a restricted photo that comes last
+
+- **WHEN** `a.png` has the tag `分級|限制級`, a person has said of `b.png`, a copy of it, that it is not restricted, `b.png` is moved to `旅行` on another device, alone or with `a.png`, the drive brings `旅行/b.png` while `a.png` is not there, the library is brought up to date, and so it is once the other photo has come, too
+- **THEN** each time the record of `旅行/b.png` says that it is not restricted, and once the other photo is there, it has the tag, and nobody has said it of that one
 
 ### Requirement: RECORDS-50.1 A photo whose time a volume cut keeps its record
 

@@ -118,6 +118,24 @@ import Testing
         #expect(try folder.library().photoList()?["b.jpg"]?.otherTags == [restricted])
     }
 
+    /// The log of the iPhone comes once the refresh has brought the library up to date.
+    @Test func PHOTOLIST_39_1_looksLikeAPhotoThatGetsItsTagDuringTheRefresh() async throws {
+        try photo("a.png")
+        try folder.copy("a.png", to: "旅行/b.png")
+        let line = logLine(
+            id: "p1", time: at("10:00"),
+            [logged("a.png", size: 1200, changed: at("10:00"), after: ["tags": [restricted.text]])])
+        var library = try folder.library()
+
+        let list = try await library.refresh { [folder] step in
+            guard step.done == 1 else { return }
+            try? folder.writeLog(iPhone, [line])
+        }.list
+
+        #expect(list["a.png"]?.record == .values(RecordValues(tags: [restricted])))
+        #expect(list["旅行/b.png"]?.lookAlikes == [LookAlike(photo: "a.png", tags: [restricted])])
+    }
+
     // MARK: - Two devices
 
     /// What the drive keeps of the two tag files that both devices wrote.
