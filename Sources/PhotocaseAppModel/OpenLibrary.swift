@@ -14,6 +14,8 @@ import PhotocaseCore
         case progressed
         /// A refresh has ended, and something else is to be shown.
         case refreshed
+        /// The library was left, and nothing is under way any more in this folder.
+        case closed(URL)
     }
 
     let id: KeptLibrary.ID
@@ -37,6 +39,8 @@ import PhotocaseCore
     private let surroundings: Surroundings
     private let work: Work
     private let tell: (OpenLibrary, Event) -> Void
+    /// Is told where the folder is before the library is opened there.
+    private let noteFolder: @MainActor (URL) async -> Void
 
     /// What finds the folder again.
     private(set) var access: Data
@@ -58,10 +62,10 @@ import PhotocaseCore
 
     init(
         _ kept: KeptLibrary, _ surroundings: Surroundings, _ work: Work,
-        tell: @escaping (OpenLibrary, Event) -> Void
+        noteFolder: @escaping @MainActor (URL) async -> Void, tell: @escaping (OpenLibrary, Event) -> Void
     ) {
         (id, access) = (kept.id, kept.access)
-        (self.surroundings, self.work, self.tell) = (surroundings, work, tell)
+        (self.surroundings, self.work, self.noteFolder, self.tell) = (surroundings, work, noteFolder, tell)
     }
 
     /// Whether it cannot be opened, whatever the switch for restricted photos says. A share that lists nothing yet is
@@ -104,7 +108,7 @@ import PhotocaseCore
         if settings?.problem != nil { save() } else { refresh() }
     }
 
-    /// Opens the library without the file that it lacks (BROWSE-38.1).
+    /// Opens the library without the file that it lacks (BROWSE-38.2).
     func openWithoutFile() {
         guard lacksOneFile, let missingFile else { return }
         agreed = [missingFile]
@@ -138,6 +142,7 @@ import PhotocaseCore
         guard isLeft, running == 0, let folder else { return }
         surroundings.folderAccess.close(folder)
         found = nil
+        tell(self, .closed(folder))
     }
 
     /// Looks where the folder is now, and keeps the right to it instead of the one before. Throws where it is gone.
@@ -145,6 +150,8 @@ import PhotocaseCore
         let found = try await FoundFolder.find(access, surroundings.folderAccess)
         if let folder { surroundings.folderAccess.close(folder) }
         self.found = found
+        // What one that was left finds can be older than what the list says.
+        if !isLeft { await noteFolder(found.url) }
         return found.url
     }
 
@@ -153,7 +160,7 @@ import PhotocaseCore
     }
 
     /// The files that the library can lack when it is opened anew: those that a person agreed to, for as long as it did
-    /// not have them (BROWSE-38.1). What an open library lacks, it knows itself, and the core refuses to work in it.
+    /// not have them (BROWSE-38.2). What an open library lacks, it knows itself, and the core refuses to work in it.
     private var canLack: [String] { library?.filesNotHad ?? agreed }
 
     /// The library where its folder is now: the open one, unless the folder was moved.
@@ -328,7 +335,7 @@ import PhotocaseCore
             tell(self, .changed)
         }
         // Where this fails, the refresh fails too, and tells why.
-        guard let list = known?.all, let found = try? await Self.bringUpToDate(&library, comparedWith: list), !isLeft
+        guard let before = known, let found = try? await Self.bringUpToDate(&library, comparedWith: before), !isLeft
         else { return }
         if isOutOfDate { return }
         self.library = library
@@ -397,9 +404,9 @@ import PhotocaseCore
     /// of them where that cannot be told. It is the same while restricted photos are shown, since the switch can be
     /// turned on at any moment.
     private func hideWhatTheFilesRestrict(isTriedAgain: Bool) async {
-        guard var library, let list = known?.all else { return }
+        guard var library, let before = known else { return }
         do {
-            let found = try await Self.bringUpToDate(&library, comparedWith: list)
+            let found = try await Self.bringUpToDate(&library, comparedWith: before)
             if isOutOfDate { return }
             self.library = library
             known?.hideToo(found)
@@ -551,7 +558,8 @@ extension OpenLibrary {
         _ folder: URL, without files: [String], _ surroundings: Surroundings
     ) async throws -> (library: Library, access: Data?) {
         let device = try Device.ofInstall(keptIn: surroundings.ownFolder, name: surroundings.deviceName)
-        var library = try Library.open(folder, as: device, cloudDrive: surroundings.cloudDrive)
+        var library = try Library.open(
+            folder, as: device, cloudDrive: surroundings.cloudDrive, keptIn: surroundings.ownFolder)
         if let file = library.filesNotHad.first(where: { !files.contains($0) }) {
             throw LibraryError.missing(file: file)
         }
@@ -568,10 +576,10 @@ extension OpenLibrary {
         return (photos, CellFileTable(for: photos.items, in: library, surroundings.cloudDrive))
     }
 
-    @concurrent private static func bringUpToDate(_ library: inout Library, comparedWith list: SortedPhotos)
+    @concurrent private static func bringUpToDate(_ library: inout Library, comparedWith known: KnownPhotos)
         async throws -> Restrictions
     {
-        try Restrictions(bringingUpToDate: &library, comparedWith: list)
+        try Restrictions(bringingUpToDate: &library, comparedWith: known)
     }
 
     /// Refreshes a library once, or, on a Mac, watches it, and tells how far each refresh is and how it ended.

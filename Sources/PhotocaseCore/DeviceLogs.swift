@@ -45,21 +45,47 @@ struct DeviceLogs {
         lines.compactMap(\.restrictedTags).sorted { $0.changed < $1.changed }
     }
 
-    /// The tags that the last of the changes that name them restricted, in the order of those changes, and those that
-    /// it stopped restricting.
-    var restrictedTags: (restricted: [TagPath], ended: [TagPath]) {
+    /// The tags that the last of the changes that name them restricted, in the order of those changes, and, by the keys of
+    /// those that it stopped restricting, the time that it gave.
+    var restrictedTags: (restricted: [TagPath], ended: [[String]: Date]) {
         var seen = Set<[String]>()
         var restricted: [TagPath] = []
-        var ended: [TagPath] = []
+        var ended: [[String]: Date] = [:]
         for change in restrictions.reversed() {
             for tag in change.added.reversed() where seen.insert(tag.key).inserted { restricted.append(tag) }
-            for tag in change.removed where seen.insert(tag.key).inserted { ended.append(tag) }
+            for tag in change.removed where seen.insert(tag.key).inserted { ended[tag.key] = change.changed }
         }
         return (restricted.reversed(), ended)
     }
 
+    /// The time of the last change that names each tag, by the tag's key: one to the restricted tags, or one that put it in
+    /// the place of another tag, or another in its place.
+    var lastChanges: [[String]: Date] {
+        var times: [[String]: Date] = [:]
+        func add(_ tags: [TagPath], _ time: Date) {
+            for tag in tags { times[tag.key] = max(times[tag.key] ?? time, time) }
+        }
+        for line in lines {
+            if let change = line.restrictedTags { add(change.added + change.removed, change.changed) }
+            for change in line.tagChanges { add([change.from, change.to], line.time) }
+        }
+        return times
+    }
+
+    /// The log in which a device puts what it changes at a time. The day belongs to the clock, not to the time that a record
+    /// gets.
+    static func file(of device: Device, at time: Date) -> String {
+        "\(directory)/\(device.id)/\(time.timestamp.prefix(10)).jsonl"
+    }
+
+    /// The logs that were read.
+    var files: [String] { Array(sizes.keys) }
+
+    /// With a line that this device has just written.
+    mutating func append(_ line: LoggedChange) { lines.append(line) }
+
     init(in library: Library) throws {
-        for (id, path, file) in try Self.files(in: library) {
+        for (id, path, file) in try Self.all(in: library) {
             let data = try library.readMetadata(path, at: file)
             sizes[path] = data.count
             // Split bytes first so even a torn UTF-8 character cannot hide the rest of the log.
@@ -80,11 +106,14 @@ struct DeviceLogs {
     /// The logs as they are now: these ones where nothing came to them since they were read.
     func current(in library: Library) throws -> DeviceLogs {
         var now: [String: Int] = [:]
-        for (_, path, file) in try Self.files(in: library) {
+        for (_, path, file) in try Self.all(in: library) {
             now[path] = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize
         }
         return try now == sizes ? self : DeviceLogs(in: library)
     }
+
+    /// What runs and their undos moved, in the order of the changes. It may not have come to every move.
+    var moves: [LoggedMove] { lines.inOrderOfChanges.flatMap { lines[$0].moves } }
 
     /// Only the lines that came to them since `before` was read.
     func since(_ before: DeviceLogs) -> DeviceLogs {
@@ -98,7 +127,7 @@ struct DeviceLogs {
     }
 
     /// Every log, in the order of the devices' identifiers and then of the days.
-    private static func files(in library: Library) throws -> [(device: String, path: String, url: URL)] {
+    private static func all(in library: Library) throws -> [(device: String, path: String, url: URL)] {
         let root = try library.metadataURL(directory)
         let manager = FileManager.default
         guard manager.fileExists(atPath: root.path) else { return [] }
@@ -119,7 +148,7 @@ struct DeviceLogs {
 extension [LoggedChange] {
     /// The lines of all logs, by their numbers in the order of the devices, the days, and the lines, as their changes come
     /// one after another: in the order of RECORDS-35.1, but an undo that this puts before the change that it undoes comes
-    /// right after that change.
+    /// right after that change, as does an undo of that undo which would then come before it.
     var inOrderOfChanges: [Int] {
         let byTime = indices.sorted { self[$0].time < self[$1].time }
         var places: [String: Int] = [:]
@@ -127,9 +156,14 @@ extension [LoggedChange] {
         /// The undos that come right after a change, by their places in `byTime`.
         var following: [Int: [Int]] = [:]
         var isMoved = [Bool](repeating: false, count: count)
-        for (place, line) in byTime.enumerated() {
-            guard let undone = self[line].undoes.flatMap({ places[$0] }), undone > place else { continue }
-            following[undone, default: []].append(place)
+        func undone(by place: Int) -> Int? { self[byTime[place]].undoes.flatMap { places[$0] } }
+        for place in byTime.indices {
+            guard let first = undone(by: place) else { continue }
+            var (next, chain): (Int?, Set<Int>) = (first, [])
+            // Another program can have written lines that undo each other.
+            while let undo = next, undo <= place, chain.insert(undo).inserted { next = undone(by: undo) }
+            guard let next, next > place else { continue }
+            following[first, default: []].append(place)
             isMoved[place] = true
         }
         guard !following.isEmpty else { return byTime }
@@ -153,44 +187,60 @@ extension Library {
         try DeviceLogs(in: self).lines.sorted { $0.time < $1.time }
     }
 
-    /// The single point at which a user operation is committed. If a subsequent write fails, the next
-    /// replay can finish the operation. The log day belongs to the clock, not a record's adjusted time.
-    @discardableResult
-    func log(
-        _ records: [LoggedRecord], tagChanges: [LoggedTagChange] = [], restrictions: LoggedRestrictedTags? = nil,
-        undoing: String? = nil, at time: Date
+    /// The line with which this device logs a change, or nil where that changes nothing.
+    func line(
+        _ records: [LoggedRecord], moves: [LoggedMove] = [], tagChanges: [LoggedTagChange] = [],
+        restrictions: LoggedRestrictedTags? = nil, undoing: String? = nil, at time: Date
     ) throws -> LoggedChange? {
-        guard !records.isEmpty || restrictions != nil else { return nil }
+        guard !records.isEmpty || !moves.isEmpty || restrictions != nil else { return nil }
         guard let device else { throw RecordsError.noDevice }
         var change = LoggedChange(
             id: UUID().uuidString.lowercased(), device: device, time: time.atMillisecond, undoes: undoing,
             records: records, restrictedTags: restrictions)
+        change.moves = moves
         change.tagChanges = tagChanges
-        let day = change.time.timestamp.prefix(10)
-        let path = "\(DeviceLogs.directory)/\(device.id)/\(day).jsonl"
+        return change
+    }
+
+    /// The single point at which a user operation is committed. If a subsequent write fails, the next
+    /// replay can finish the operation.
+    @discardableResult
+    func log(_ change: LoggedChange?) throws -> LoggedChange? {
+        guard let change else { return nil }
+        let path = DeviceLogs.file(of: change.device, at: change.time)
+        try fetch([path])
         try write(to: path) { url in
             let line = Data(change.json.line.utf8)
-            guard FileManager.default.fileExists(atPath: url.path) else {
-                try line.write(to: url, options: .withoutOverwriting)
-                return
-            }
-            // Do not open a log that is also a hard link to another file, possibly a photo.
-            var info = stat()
-            guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else {
-                throw LibraryError.unreadable(file: path)
+            if !FileManager.default.fileExists(atPath: url.path) {
+                try Data().write(to: url, options: .withoutOverwriting)
             }
             let handle = try FileHandle(forUpdating: url)
             defer { try? handle.close() }
+            // Do not write to a log that is also a link to another file, possibly a photo. What was opened is asked: the
+            // path can have become such a link just before.
+            var (opened, listed) = (stat(), stat())
+            guard fstat(handle.fileDescriptor, &opened) == 0, lstat(url.path, &listed) == 0,
+                opened.st_mode & S_IFMT == S_IFREG, opened.st_nlink == 1,
+                opened.st_dev == listed.st_dev, opened.st_ino == listed.st_ino
+            else { throw LibraryError.unreadable(file: path) }
             let end = try handle.seekToEnd()
-            if end > 0 {
-                try handle.seek(toOffset: end - 1)
-                if try handle.read(upToCount: 1)?.first != 0x0A {
-                    // Preserve the previous line, even if an interruption cut it off.
-                    try handle.write(contentsOf: [0x0A])
+            do {
+                if end > 0 {
+                    try handle.seek(toOffset: end - 1)
+                    if try handle.read(upToCount: 1)?.first != 0x0A {
+                        // Preserve the previous line, even if an interruption cut it off.
+                        try handle.write(contentsOf: [0x0A])
+                    }
                 }
+                try handle.write(contentsOf: line)
+                try handle.synchronize()
+            } catch {
+                // The change is refused then, so nothing of its line may count later.
+                try? handle.truncate(atOffset: end)
+                throw error
             }
-            try handle.write(contentsOf: line)
-            try handle.synchronize()
+            // Where the power goes while a run moves photos, the line has to be there and not only in the disk's memory.
+            if !change.moves.isEmpty { _ = fcntl(handle.fileDescriptor, F_FULLFSYNC) }
         }
         return change
     }
@@ -208,7 +258,7 @@ extension LoggedChange {
         records = try entries.map { try LoggedRecord(json: $0.objectValue()) }
         restrictedTags = try json["restrictedTags"].map { try LoggedRestrictedTags(json: $0.objectValue()) }
         tagChanges = try json.objects("tagChanges").map(LoggedTagChange.init)
-        moves = try json.objects("moves").compactMap(LoggedMove.init)
+        moves = try json.objects("moves").map(LoggedMove.init)
     }
 
     fileprivate var json: JSONValue {
@@ -217,6 +267,7 @@ extension LoggedChange {
             ("records", .array(records.map(\.json))),
         ])
         line["undoes"] = undoes.map(JSONValue.string)
+        if !moves.isEmpty { line["moves"] = .array(moves.map(\.json)) }
         line["restrictedTags"] = restrictedTags?.json
         if !tagChanges.isEmpty { line["tagChanges"] = .array(tagChanges.map(\.json)) }
         return .object(line)
@@ -235,16 +286,26 @@ extension LoggedTagChange {
 }
 
 extension LoggedMove {
-    /// Nil for an `.xmp` file, which a run moves with its photo and which is no photo itself.
-    fileprivate init?(json: JSONObject) throws {
-        let names = try ["filename", "toFilename"].map { try json.required($0).stringValue() }
-        guard !names.contains(where: PhotoPath.isSidecar) else { return nil }
-        from = try json.place("folder", "filename")
-        to = try json.place("toFolder", "toFilename")
+    fileprivate init(json: JSONObject) throws {
+        // A run moves an `.xmp` file with its photo too, though it is no photo itself.
+        from = try json.place("folder", "filename", PhotoPath.canBeMoved)
+        to = try json.place("toFolder", "toFilename", PhotoPath.canBeMoved)
         size = try json["size"]?.integer()
         modified = try json["modified"]?.wholeSecond()
         stated = try StatedIdentifier(json: json)
-        record = try json["record"].map { try StoredRecord(json: $0.objectValue()) }
+        stored = try json["record"].map { try StoredRecord(json: $0.objectValue()) }
+    }
+
+    fileprivate var json: JSONValue {
+        var move = JSONObject([("folder", .string(from.folder)), ("filename", .string(from.filename))])
+        move["size"] = size.map { .number(String($0)) }
+        move["modified"] = modified.map { .string($0.timestamp) }
+        move["photo"] = stated.photo.map(JSONValue.string)
+        move["copies"] = stated.copies.map { .number(String($0)) }
+        move["toFolder"] = .string(to.folder)
+        move["toFilename"] = .string(to.filename)
+        move["record"] = stored?.json
+        return .object(move)
     }
 }
 
@@ -256,9 +317,11 @@ extension JSONObject {
         return try values.map { try $0.objectValue() }
     }
 
-    fileprivate func place(_ folder: String, _ filename: String) throws -> PhotoPath {
+    fileprivate func place(
+        _ folder: String, _ filename: String, _ isFilename: (String) -> Bool = PhotoPath.isFilename
+    ) throws -> PhotoPath {
         let photo = try PhotoPath(folder: required(folder).stringValue(), filename: required(filename).stringValue())
-        guard photo.isValid else { throw UnexpectedContent() }
+        guard PhotoPath.isFolder(photo.folder), isFilename(photo.filename) else { throw UnexpectedContent() }
         return photo
     }
 }

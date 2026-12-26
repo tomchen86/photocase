@@ -2,17 +2,20 @@ import Foundation
 
 extension Library {
     /// Brings the library up to date: joins the versions a cloud drive kept of a file, applies the logs to the
-    /// restricted tags and to the records, lets records follow files that moved, and reads first records, in this
-    /// order. Afterwards this library has the rules and the tag list that its files hold.
+    /// restricted tags and to the records, lets records follow files that moved, and reads first records. Afterwards this
+    /// library has the rules and the tag list that its files hold. Where another program changes a record meanwhile, it
+    /// starts over once.
     @discardableResult
     public mutating func bringUpToDate() throws -> UpToDateReport {
         try whereItIsThere {
-            try checkFiles()
-            // The logs first: a change that is written meanwhile is then in neither, or in the tag files alone.
-            let logs = try DeviceLogs(in: self)
-            let snapshot = try PhotoFolders(in: self)
-            var files = KnownFiles(snapshot.files)
-            return try bringUpToDate(logs: logs, folders: snapshot, files: &files)
+            try startingOver {
+                try checkFiles()
+                // The logs first: a change that is written meanwhile is then in neither, or in the tag files alone.
+                let logs = try DeviceLogs(in: self)
+                let snapshot = try PhotoFolders(in: self)
+                var files = KnownFiles(snapshot.files)
+                return try bringUpToDate(logs: logs, folders: snapshot, files: &files).report
+            }
         }
     }
 
@@ -23,118 +26,201 @@ extension Library {
     /// Throws `LibraryError.foundNoPhotos`, and writes nothing, where no photo of the last list is at its place.
     package mutating func bringUpToDateWithList() throws -> RefreshReport {
         try whereItIsThere {
-            let last = try storedPhotoList()
-            try checkFiles()
-            let logs = try DeviceLogs(in: self)
-            let folders = try PhotoFolders(in: self)
-            if let photos = last?.folders.filter({ !$0.items.isEmpty }), !photos.isEmpty,
-                !photos.contains(where: { folder in
-                    folder.items.contains { folders.files[folder.path]?[$0.main] != nil }
-                })
-            {
-                throw LibraryError.foundNoPhotos
+            // Those that the first look found, where it starts over.
+            var records: StoredPhotoList?
+            return try startingOver {
+                let (last, _, ownData) = lastPhotoLists(try photoListData())
+                let own = ownData.flatMap { try? StoredPhotoList(data: $0) }
+                try checkFiles()
+                let logs = try DeviceLogs(in: self)
+                let folders = try PhotoFolders(in: self)
+                if let photos = last?.folders.filter({ !$0.items.isEmpty }), !photos.isEmpty,
+                    !photos.contains(where: { folder in
+                        folder.items.contains { folders.files[folder.path]?[$0.main] != nil }
+                    })
+                {
+                    throw LibraryError.foundNoPhotos
+                }
+                // What the last refresh knows to carry nothing is not opened again.
+                var files = KnownFiles(
+                    folders.files, last: last, thumbnails: try Thumbnails(in: self), isUnlisted: folders.isUnlisted)
+                var report = try bringUpToDate(
+                    logs: logs, folders: folders, files: &files, after: last, and: own, records: &records
+                ).report
+                let tags = folders.folders.mapValues(\.tags)
+                report.takeTags(from: tags)
+                // The settings of another device can come meanwhile, and before its tag files. A run can have begun too.
+                let logsNow = try logs.current(in: self)
+                restrictOlderNames(in: tags, of: logsNow.since(logs))
+                let list = listWithoutReading(
+                    files, reported: report.notMoved, logsNow, in: folders, after: records ?? last, and: own)
+                return RefreshReport(list: PhotoList(list), upToDate: report)
             }
-            // What the last refresh knows to carry nothing is not opened again.
-            var files = KnownFiles(folders.files, last: last, thumbnails: try Thumbnails(in: self))
-            let report = try bringUpToDate(logs: logs, folders: folders, files: &files)
-            let list = listWithoutReading(files, reported: report.notMoved, in: folders, after: last)
-            return RefreshReport(list: PhotoList(list), upToDate: report)
+        }
+    }
+
+    /// Runs `body`, and once more where another program changes a record meanwhile (RECORDS-45.1). Nobody did anything wrong,
+    /// and the next look finds both changes.
+    func startingOver<Value>(_ body: () throws -> Value) throws -> Value {
+        do {
+            return try body()
+        } catch LibraryError.concurrentChange {
+            return try body()
         }
     }
 
     /// Reads the tag list and the settings before an update writes anything: one that the drive cannot fetch stops all
-    /// of it (LIBRARY-31.1). While somebody saves a tag list, this waits, and the update then reads the records that
+    /// of it (LIBRARY-31.2). While somebody saves a tag list, this waits, and the update then reads the records that
     /// this save wrote.
     func checkFiles() throws {
         _ = try readTagList()
         _ = try Settings(in: self)
     }
 
-    /// Does the same, after `checkFiles`, with folders that were listed already. Opens no file that is known to carry
-    /// nothing, and keeps in `files` which ones carry nothing.
+    /// Does the same, after `checkFiles`, with folders that were listed already, and once. Opens no file that is known to
+    /// carry nothing, and keeps in `files` which ones carry nothing. Gives the settings as it leaves them too.
+    ///
+    /// All is worked out first, and the drive fetches what is to change: what this device only remembers of a file is good
+    /// enough to go by, and not to write to it. Without the settings or the tag list, nothing is written, and without a tag
+    /// file, none of them.
     mutating func bringUpToDate(logs: DeviceLogs, folders snapshot: PhotoFolders, files: inout KnownFiles) throws
-        -> UpToDateReport
+        -> (report: UpToDateReport, settings: Settings)
     {
         // None of these steps appends to a log or assigns a new time.
         var report = UpToDateReport(unreadable: logs.unreadable + snapshot.unreadable)
-        try mergeTagList(report: &report)
-        try mergeSettings(report: &report)
-        try mergeTemplates(report: &report)
-
-        // What is restricted is in the settings before a record changes, and what no longer is stays there until
-        // every record has changed (LIBRARY-26.1).
-        try applyRestrictions(of: logs, takingOff: false)
+        let settings = try mergeSettings(logs, report: &report)
+        // What a log restricts is hidden from here on, also in the first records, and where the update stops.
+        rules = settings.merged.rules
+        let tagLists = try mergeTagList(report: &report)
         for folder in snapshot.ordered {
-            let path = TagFile.path(in: folder.path)
-            try mergeVersions(of: path, report: &report) { object in
+            folder.versions = try takeVersions(of: TagFile.path(in: folder.path), report: &report) { object in
                 folder.tags.merge(try TagFile(json: object))
-            } save: {
-                try folder.tags.writeIfChanged(in: self, folder: folder.path)
             }
         }
         var records = UpToDateRecords(snapshot, logs.lines)
         report.notMoved = records.withoutFile
         var changes = records.changesOfAll()
-        records.readFirstRecords(in: self, ended: logs.restrictedTags.ended, files: &files, into: &changes)
-        if changesMade.hasTwice(changes, in: snapshot) {
-            snapshot.withhold(changes)
-        } else {
-            do {
+        records.readFirstRecords(
+            in: self, ended: settings.merged.ended(by: logs), tagList: tagLists.merged, files: &files, into: &changes)
+        let isLeft: Bool
+        do {
+            isLeft = try changesMade.hasTwice(changes, in: snapshot) || !fetchTagFiles(for: changes, in: snapshot)
+            var last = settings.merged
+            last.apply(logs, afterRecordsOf: isLeft ? nil : logs)
+            let changesSettings = settings.merged.isChanged || last.isChanged
+            let changesTagList = !tagLists.merged.isWritten(as: tagLists.file)
+            let own = (changesSettings ? [Self.settingsFile] : []) + (changesTagList ? [Self.tagListFile] : [])
+            if try fetch(own) { throw LibraryError.concurrentChange(file: own[0]) }
+
+            // What is restricted is in the settings before the tag list or a record has it, and what no longer is stays
+            // there until every record has changed (LIBRARY-26.2).
+            if settings.merged.isChanged || !settings.versions.isEmpty {
+                try replace(Self.settingsFile, isChanging: changesSettings) {
+                    let settings = try mergeSettings(logs, report: &report)
+                    try write(settings.merged)
+                    return settings.versions
+                }
+            }
+            if changesTagList || !tagLists.versions.isEmpty {
+                try replace(Self.tagListFile, isChanging: changesTagList) {
+                    let tagLists = try mergeTagList(report: &report)
+                    try write(tagLists.merged, over: tagLists.file)
+                    return tagLists.versions
+                }
+            }
+            try mergeTemplates(report: &report)
+            if !isLeft {
+                try writeVersions(in: snapshot)
                 try records.write(changes, in: self)
-            } catch {
-                // What the photos would have now is all that a refresh, which starts over, can know of them.
-                snapshot.withhold(changes)
-                throw error
             }
+        } catch {
+            // What the photos would have now is all that a refresh, which starts over, can know of them.
+            snapshot.withhold(changes)
+            throw error
         }
+        if isLeft { snapshot.withhold(changes) }
+
         tagList = try readTagList()
-        try applyRestrictions(of: logs, takingOff: true)
-        return report
-    }
-
-    /// Applies the logs, with what came to them since the update read them, to the restricted tags of the settings as
-    /// they are now. Those that are no longer restricted stay in them, unless `takingOff` is true. One that only a later
-    /// line ended stays even then: records can still have it that another line gives its new name.
-    private mutating func applyRestrictions(of logs: DeviceLogs, takingOff: Bool) throws {
-        try holding(Self.settingsFile) {
-            var settings = try Settings(in: self)
-            let file = settings.object
-            settings.apply(try logs.current(in: self), takingOff: takingOff ? logs.restrictedTags.ended : [])
-            if settings.object != file { try write(settings) }
-            rules = settings.rules
+        var now = logs
+        // One that only a later line ended stays: records can still have it that another line gives its new name.
+        let left = try changeSettings { settings in
+            now = try logs.current(in: self)
+            settings.apply(now, afterRecordsOf: isLeft ? nil : logs)
         }
+        rules = left.rules
+        let own = [Self.settingsFile, Self.tagListFile, PhotoListCache.folder, PhotoListCache.list] + now.files
+        let tagFiles = snapshot.folders.keys.map(TagFile.path(in:)) + snapshot.unreadable
+        remembered?.forget(allBut: (own + tagFiles).filter { isThere(folder.appendingPathComponent($0)) != false })
+        return (report, left)
     }
 
-    private mutating func mergeTagList(report: inout UpToDateReport) throws {
-        try holding(Self.tagListFile) {
-            let current = try readTagList()
-            var merged = current
-            try mergeVersions(of: Self.tagListFile, report: &report) { object in
-                try merged.addMissing(from: TagList(json: object))
-            } save: {
-                try write(merged, over: current)
-            }
-            // First records take the names of their tags from it.
-            tagList = merged
+    /// The settings with what their other versions hold, and with what the logs restrict, also those lines that came to
+    /// them since the update read them.
+    private func mergeSettings(_ logs: DeviceLogs, report: inout UpToDateReport) throws
+        -> (merged: Settings, versions: [FileVersion])
+    {
+        var settings = try Settings(in: self)
+        let versions = try takeVersions(of: Self.settingsFile, report: &report) { object in
+            settings.merge(try Settings(json: object))
         }
+        settings.apply(try logs.current(in: self))
+        return (settings, versions)
     }
 
-    private mutating func mergeSettings(report: inout UpToDateReport) throws {
-        try holding(Self.settingsFile) {
-            let current = try Settings(in: self)
-            var merged = current
-            try mergeVersions(of: Self.settingsFile, report: &report) { object in
-                let other = try Settings(json: object)
-                let added = other.restrictedTags.distinct.without(merged.restrictedTags)
-                merged.restrict(merged.restrictedTags + added, changed: nil)
-            } save: {
-                if merged.object != current.object { try write(merged) }
+    private func mergeTagList(report: inout UpToDateReport) throws
+        -> (merged: TagList, file: TagList, versions: [FileVersion])
+    {
+        let file = try readTagList()
+        var merged = file
+        let versions = try takeVersions(of: Self.tagListFile, report: &report) { object in
+            try merged.addMissing(from: TagList(json: object))
+        }
+        return (merged, file, versions)
+    }
+
+    /// Has `write` replace a file, and then removes the versions that it took in. Where these change nothing in a file that
+    /// the drive cannot fetch, they stay, and hold nothing up.
+    private func replace(_ file: String, isChanging: Bool, _ write: () throws -> [FileVersion]) throws {
+        do {
+            try holding(file) { try removeVersions(try write(), of: file) }
+        } catch LibraryError.notDownloaded(file, _) where !isChanging {}
+    }
+
+    /// Has the drive fetch every tag file that is to change, or to lose a version. Returns false where it cannot fetch one
+    /// that is to change (RECORDS-43.2).
+    private func fetchTagFiles(for changes: RecordChanges, in snapshot: PhotoFolders) throws -> Bool {
+        let changing = Set(changes.at.keys.map(\.folder))
+        var (canChange, other): (Bool, String?) = (true, nil)
+        for folder in snapshot.ordered where changing.contains(folder.path) || !folder.versions.isEmpty {
+            let file = TagFile.path(in: folder.path)
+            do {
+                if try fetch([file]) { other = other ?? file }
+            } catch LibraryError.notDownloaded {
+                if changing.contains(folder.path) || folder.tags.isChanged {
+                    canChange = false
+                } else {
+                    folder.versions = []
+                }
             }
+        }
+        // The update starts over, as where somebody changed the file just now (RECORDS-45.1).
+        if let other { throw LibraryError.concurrentChange(file: other) }
+        return canChange
+    }
+
+    /// Writes what the versions of the tag files hold, and only then removes them.
+    private func writeVersions(in snapshot: PhotoFolders) throws {
+        for folder in snapshot.ordered where !folder.versions.isEmpty {
+            let changes = folder.changesOfVersions
+            try folder.tags.writeIfChanged(in: self, folder: folder.path)
+            changesMade.add(changes)
+            folder.beforeVersions = folder.tags
+            try removeVersions(folder.versions, of: TagFile.path(in: folder.path))
         }
     }
 
     /// A template holds nothing up: the core reports one that it cannot read, with the folder of them all, and goes on
-    /// (LIBRARY-30.1, LIBRARY-31.1).
+    /// (LIBRARY-30.1, LIBRARY-31.2).
     private func mergeTemplates(report: inout UpToDateReport) throws {
         let names: [String]
         do {
@@ -147,10 +233,10 @@ extension Library {
             let path = Self.templateFile(name)
             do {
                 _ = try template(named: name)
-                try mergeVersions(of: path, report: &report) { object in
+                let versions = try takeVersions(of: path, report: &report) { object in
                     _ = try Template(name: name, json: object)
-                } save: {
                 }
+                try removeVersions(versions, of: path)
             } catch LibraryError.noTemplate {
                 // Somebody deleted it just now.
             } catch {
@@ -159,25 +245,26 @@ extension Library {
         }
     }
 
-    /// Only remove versions accepted in full, after the merged contents have reached the file.
-    private func mergeVersions(
-        of path: String, report: inout UpToDateReport, take: (JSONObject) throws -> Void, save: () throws -> Void
-    ) throws {
+    /// Returns the versions that `take` accepted in full. Only these are removed, after what they hold has reached the file.
+    private func takeVersions(
+        of path: String, report: inout UpToDateReport, _ take: (JSONObject) throws -> Void
+    ) throws -> [FileVersion] {
         let file = try metadataURL(path)
-        guard FileManager.default.fileExists(atPath: file.path) else { return }
-        var accepted: [FileVersion] = []
-        for version in try cloudDrive.otherVersions(of: file) {
+        guard FileManager.default.fileExists(atPath: file.path) else { return [] }
+        return try cloudDrive.otherVersions(of: file).filter { version in
             do {
                 try take(JSONObject(data: version.contents))
-                accepted.append(version)
+                return true
             } catch TagListError.nameTaken(let item) {
                 if !report.tagListCollisions.contains(item) { report.tagListCollisions.append(item) }
             } catch {
                 if !report.unreadable.contains(path) { report.unreadable.append(path) }
             }
+            return false
         }
-        guard !accepted.isEmpty else { return }
-        try save()
-        try cloudDrive.remove(accepted, of: file)
+    }
+
+    private func removeVersions(_ versions: [FileVersion], of path: String) throws {
+        if !versions.isEmpty { try cloudDrive.remove(versions, of: metadataURL(path)) }
     }
 }

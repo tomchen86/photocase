@@ -101,12 +101,14 @@ WHILE restricted photos are hidden, the app SHALL have nothing of a photo that i
 - **THEN** the app says that it is being downloaded, and then `正在讀取` until the refresh after that has ended, and at no moment shows the photo itself
 - **AND** then the next one is open, with the text of VIEWER-4.1
 - **AND** where another program downloaded it after the last refresh, it is not shown beside `a.png` either, and when it is gone to, the app says `正在讀取`, and then the next one is open, without being asked
+- **AND** where it was opened before the switch was turned on, and was drawn already while that refresh runs, the app draws it no longer from the moment on in which the switch is turned on
 
 #### Scenario: another photo in the place of an open one
 
 - **WHEN** restricted photos are hidden, `a.png` is shown and `b.png` is not, another program deletes `a.png` and renames `b.png` to `a.png`, and `a.png` is opened before a refresh
 - **THEN** at no moment does the app draw that file, and it says `正在讀取` until the refresh that it begins has ended
 - **AND** where `c.png` is opened instead, the app does not draw that file beside it either
+- **AND** it is the same where `a.png` was drawn before, the person went on, `b.png` took its place only then, and they go back to it
 
 #### Scenario: a photo that cannot be read
 
@@ -172,7 +174,7 @@ WHEN a person taps the open photo on an iPhone or an iPad, the app SHALL hide it
 
 ### Requirement: VIEWER-8.1 What the details say
 
-WHILE the details are open, the app SHALL list what is known of the open photo under these names and in this order, SHALL leave out a line of the second kind of which nothing is known, and SHALL say, in the place of the title, the description, the rating, the tags, and the source, that they cannot be read now (`現在讀不到`) where the photo's record is not known (PHOTOLIST-37.1).
+WHILE the details are open, the app SHALL list what is known of the open photo under these names and in this order, SHALL leave out a line of the second kind of which nothing is known, and SHALL say, in the place of the title, the description, the rating, the tags, and the source, that they cannot be read now (`現在讀不到`) where the photo's record is not known (PHOTOLIST-37.3).
 
 | Line | What it says | Without it |
 |---|---|---|

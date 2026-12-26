@@ -33,7 +33,7 @@ struct KnownFiles {
 
     init(
         _ listing: [String: [String: FileStamp]], last: StoredPhotoList?, thumbnails: Thumbnails,
-        isUnlisted: (String) -> Bool = { _ in false }
+        isUnlisted: (String) -> Bool
     ) {
         self.init(listing)
         guard let last else { return }

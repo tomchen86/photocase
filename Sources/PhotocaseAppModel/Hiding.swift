@@ -101,31 +101,31 @@ struct Restrictions: Sendable {
     private(set) var candidates: Set<PhotoPath> = []
 
     /// What is known right after a refresh, whose list has the records as they are: a record that waits for its file can
-    /// be that of a photo which has none.
-    init(in library: Library, notMoved: [RecordWithoutFile]) {
+    /// be that of a photo which has none. Reads no file again, since the restricted tags could then be older than a record.
+    /// The tags of `before` count as restricted too.
+    init(in library: Library, notMoved: [RecordWithoutFile], before: [TagPath] = []) {
         tags = library.rules.restrictedTags
-        let restricted = TagSet(tags)
+        let restricted = TagSet(tags + before)
         for waiting in notMoved {
             candidates.formUnion(waiting.couldTake)
-            let record = try? library.record(of: waiting.record)
-            if record?.isRestricted(by: restricted) ?? true { files.formUnion(waiting.couldTake) }
+            if waiting.tags?.contains(where: restricted.covers) ?? true { files.formUnion(waiting.couldTake) }
         }
     }
 
     /// Brings the library up to date, and compares its files with an older list: a photo of that one stays if one that is
-    /// there now has the same file and is not hidden. Throws where that cannot be done.
-    init(bringingUpToDate library: inout Library, comparedWith list: SortedPhotos) throws {
+    /// there now has the same file and is not hidden. A tag that is known to be restricted counts also where the library no
+    /// longer says so: where another device gives it a new name just then, its settings can come after the records were
+    /// read. Throws where that cannot be done.
+    init(bringingUpToDate library: inout Library, comparedWith known: KnownPhotos) throws {
         let now = try library.bringUpToDateWithList()
-        self.init(in: library, notMoved: now.upToDate.notMoved)
-        let filter = PhotoFilter(hiddenTags: tags)
-        let shown = Set(now.list.items.filter(filter.matches).flatMap(\.allFiles))
-        files.formUnion(list.items.map(\.photo).filter { !shown.contains($0) })
-    }
-}
-
-extension Record {
-    fileprivate func isRestricted(by tags: TagSet) -> Bool {
-        values.tags.contains(where: tags.covers)
+        self.init(in: library, notMoved: now.upToDate.notMoved, before: known.restrictedTags)
+        let filter = PhotoFilter(hiddenTags: tags + known.restrictedTags)
+        var shown: [PhotoPath: PhotoItem] = [:]
+        for item in now.list.items where filter.matches(item) { for file in item.allFiles { shown[file] = item } }
+        // A run can have moved a photo away and hidden it, and have given its name to another one.
+        for old in known.all.items where !(shown[old.photo].map { library.has(old, stillIn: $0) } ?? false) {
+            files.insert(old.photo)
+        }
     }
 }
 
