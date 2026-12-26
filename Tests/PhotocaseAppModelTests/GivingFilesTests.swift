@@ -168,4 +168,25 @@ private final class CountingPaths: FolderAccess {
             #expect(model.handover == nil)
         }
     }
+
+    /// The system asks for the files on threads of its own, which cannot wait for the main one.
+    @Test func tellsEveryThreadAtOnceWhetherAFileMayBeGiven() async throws {
+        try await withLibrary { model, _ in
+            await show(true, in: model)
+            model.perform(.select)
+            for photo in [known, secret] { model.press(photo) }
+            model.perform(.copy)
+            await model.finishWork()
+            let (stillGiven, first) = (model.stillGiven, try #require(model.handover).request)
+            #expect(await Task.detached { stillGiven.has(first) }.value)
+
+            model.perform(.hideRestricted)
+
+            #expect(!stillGiven.has(first))
+            #expect(model.handover?.files.map(\.lastPathComponent) == ["a.png"])
+            #expect(model.handover.map { stillGiven.has($0.request) } == true)
+            model.endHandover()
+            #expect(!stillGiven.has(first + 1))
+        }
+    }
 }

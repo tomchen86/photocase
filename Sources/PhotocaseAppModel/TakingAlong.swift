@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import PhotocaseCore
+import Synchronization
 
 // Copying, sharing, and dragging photos (`docs/specs/selection/spec.md`). Which files are given is decided in `find` alone,
 // at the moment at which they are, and nothing waits between the last look at them and that.
@@ -24,6 +25,20 @@ public struct Handover: Equatable, Sendable {
     public init(use: Use, files: [URL], request: Int) {
         (self.use, self.files, self.request) = (use, files, request)
     }
+}
+
+/// Which files may be given at this moment. The system asks for those of a copy or a sharing on threads of its own, while
+/// the main one can be waiting for it.
+public final class StillGiven: Sendable {
+    private let current = Mutex<Int?>(nil)
+
+    var request: Int? {
+        get { current.withLock { $0 } }
+        set { current.withLock { $0 = newValue } }
+    }
+
+    /// Whether `AppModel.handover` still has this request.
+    public func has(_ request: Int) -> Bool { self.request == request }
 }
 
 /// What a person drags out of the grid, until the other app has the files.

@@ -33,7 +33,10 @@ public final class AppModel {
     /// How many are selected, such as `已選取 3 張`.
     public internal(set) var selectionText: String?
     /// What the view hands to the system now, or what the system's sharing has while it is open.
-    public internal(set) var handover: Handover?
+    public internal(set) var handover: Handover? {
+        didSet { stillGiven.request = handover?.request }
+    }
+    @ObservationIgnored public let stillGiven = StillGiven()
     /// Whether something is on its way to another app, from the command until the system has it. An iPhone and an iPad stay
     /// awake for that (SELECTION-13.1).
     public private(set) var isTakingAlong = false

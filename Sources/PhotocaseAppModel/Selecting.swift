@@ -179,7 +179,9 @@ extension AppModel {
 
     /// Begins the selecting on an iPhone or an iPad. A Mac has none.
     func beginSelecting() {
-        if surroundings.device != .mac, !isSelecting { isSelecting = true }
+        guard surroundings.device != .mac, !isSelecting else { return }
+        isSelecting = true
+        showSelection()
     }
 
     /// Ends the selecting, with nothing selected: with `完成`, or since another place or library is shown.
