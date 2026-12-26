@@ -1162,7 +1162,7 @@ The core SHALL give with each item, apart from its record and the tags of its ot
 
 #### Scenario: a copy, and photos that have only the size or the time
 
-- **WHEN** `a.png` has the tags `分級|限制級` and `地點|京都`, `旅行/b.png` is a copy of it, `旅行/c.png` has its size and a modification time one second earlier, and the tag `地點|京都`, `旅行/d.png` has its size and a modification time three seconds later, `旅行/e.png` has its modification time and another size, and the library is refreshed
+- **WHEN** `a.png` has the tags `分級|限制級` and `地點|京都`, `旅行/b.png` is a copy of it, `旅行/c.png` has its size and a modification time two seconds earlier, and the tag `地點|京都`, `旅行/d.png` has its size and a modification time three seconds later, `旅行/e.png` has its modification time and another size, and the library is refreshed
 - **THEN** `旅行/b.png` has no record and looks like `a.png` with both tags, `旅行/c.png` looks like `a.png` with `分級|限制級`, and none of the other three looks like a photo with a tag that it lacks
 - **AND** it is the same in the list that whoever opens the library is given
 - **AND** once `分級|限制級` is taken off `a.png`, a refresh says that `旅行/b.png` looks like it with `地點|京都` alone, and `旅行/c.png` like none

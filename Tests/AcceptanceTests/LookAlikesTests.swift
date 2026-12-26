@@ -34,7 +34,7 @@ import Testing
     @Test func PHOTOLIST_39_1_givesTheTagsOfThePhotosThatAnItemLooksLike() async throws {
         try photo("a.png")
         try folder.copy("a.png", to: "旅行/b.png")
-        try photo("旅行/c.png", seconds: -1)
+        try photo("旅行/c.png", seconds: -2)
         try photo("旅行/d.png", seconds: 3)
         try photo("旅行/e.png", bytes: 1201)
         try folder.library().set("a.png", at: at("09:00")) { $0.tags = [restricted, "地點|京都"] }
