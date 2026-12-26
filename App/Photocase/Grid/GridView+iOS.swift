@@ -295,7 +295,8 @@
     /// A text or a place of the grid.
     private final class HostingCell: UICollectionViewCell {
         func show(_ view: some View) {
-            contentConfiguration = UIHostingConfiguration { view }.margins(.all, 0)
+            // The grid has given it its margins. The system would add the room beside the camera once more.
+            contentConfiguration = UIHostingConfiguration { view.ignoresSafeArea() }.margins(.all, 0)
         }
     }
 #endif
