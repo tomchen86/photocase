@@ -208,13 +208,23 @@ struct ViewerButtons: View {
     let model: AppModel
     let photo: PhotoPath
     @State private var anchor = Anchor()
+    @State private var share = Anchor()
 
     var body: some View {
         let items = model.menu(on: photo)
         if let item = items.first(where: { $0.action == .share }) {
-            ShareLink(item: item.file) { Label(item.title, systemImage: item.action.symbol) }
+            #if os(iOS)
+                // The system's own button for it cannot come up from under the details of an iPhone.
+                Button(item.title, systemImage: item.action.symbol) {
+                    if let view = share.view { model.perform(item, on: photo, from: view) }
+                }
                 .help(Text(verbatim: item.title))
                 .onGlass()
+                .background { AnchorView(anchor: share) }
+            #else
+                ShareLink(item: item.file) { Label(item.title, systemImage: item.action.symbol) }
+                    .help(Text(verbatim: item.title))
+            #endif
         }
         CommandButton(model: model, command: .details, symbol: "info.circle")
             .toggleStyle(.button)
