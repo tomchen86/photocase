@@ -41,25 +41,25 @@
             var library = self
             while !Task.isCancelled {
                 changes.forget()
-                var lookout: Task<Void, Never>?
+                var missing: String?
                 do {
-                    let report = try await library.refresh(progress: progress)
-                    results.yield(.success(WatchedRefresh(library: library, report: report)))
+                    let refreshed = try await library.refreshed(progress: progress)
+                    results.yield(.success(WatchedRefresh(library: library, report: refreshed.report)))
+                    if refreshed.lacksListOfCache { missing = PhotoListCache.list }
                 } catch {
                     if Task.isCancelled { return }
                     results.yield(.failure(error))
-                    if case .notDownloaded(let file, _)? = error as? LibraryError {
-                        lookout = library.lookOut(for: file, telling: changes)
-                    }
+                    if case .notDownloaded(let file, _)? = error as? LibraryError { missing = file }
                 }
+                let lookout = missing.map { library.lookOut(for: $0, telling: changes) }
                 defer { lookout?.cancel() }
                 guard await changes.haveSettled() else { return }
             }
         }
 
-        /// Looks for a file after a refresh that failed for want of it: at once, since it can have come while the refresh
-        /// still ran, and then every second. A drive that brings a file need not change the folder in a way that the
-        /// system reports, and the attempt to fetch the file can itself be reported as a change of it.
+        /// Looks for a file after a refresh that failed for want of it, or went without it: at once, since it can have come
+        /// while the refresh still ran, and then every second. A drive that brings a file need not change the folder in a way
+        /// that the system reports, and the attempt to fetch the file can itself be reported as a change of it.
         private func lookOut(for file: String, telling changes: FolderChanges) -> Task<Void, Never> {
             Task { [cloudDrive, file = folder.appendingPathComponent(file)] in
                 while !Task.isCancelled {

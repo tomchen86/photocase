@@ -1030,7 +1030,7 @@ import Testing
         try put("plain.jpg", at: "乙/a.jpg")
         try FileManager.default.removeItem(at: file("a.jpg"))
         let library = try Library.open(root)
-        let last = try #require(try library.storedPhotoList())
+        let last = try #require(try library.lastPhotoLists().last)
         let files = KnownFiles(
             try PhotoFolders(in: library).files, last: last, thumbnails: try Thumbnails(in: library)
         ) { _ in false }
@@ -1058,7 +1058,7 @@ import Testing
         try Data("no video".utf8).write(to: file("a.mp4"))
         try await refresh()
         let library = try Library.open(root)
-        var list = try #require(try library.storedPhotoList())
+        var list = try #require(try library.lastPhotoLists().last)
         list.folders[0].items = [.init(main: "a.mp4", others: ["a.m4v"])]
         let index = try #require(list.folders[0].files.firstIndex { $0.name == "a.mp4" })
         list.folders[0].files[index].known = nil

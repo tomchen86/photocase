@@ -17,25 +17,48 @@ enum PhotoListCache {
     }
 }
 
-extension Library {
-    /// The last photo list, or nil when there is none, or a damaged one.
-    func storedPhotoList() throws -> StoredPhotoList? {
-        try lastPhotoLists(photoListData()).last
-    }
+/// What the last refreshes gave (Purpose of `docs/specs/photo-list/spec.md`).
+struct LastPhotoLists {
+    /// What the list in the cache holds. Nil where there is none that may be read, and where that is not known.
+    fileprivate(set) var inCache: Data?
+    /// Whether the cache has a list that this device does not know, and that the drive cannot fetch, so that the core goes by
+    /// its own (PHOTOLIST-32.3).
+    fileprivate(set) var lacksListOfCache = false
+    /// The list that the core goes by, and what holds it. Nil when there is none, or a damaged one.
+    fileprivate(set) var last: StoredPhotoList?
+    fileprivate(set) var data: Data?
+    fileprivate var ownData: Data?
+    /// The one that the last refresh on this device gave, where that is another one.
+    var own: StoredPhotoList? { ownData.flatMap { try? StoredPhotoList(data: $0) } }
+}
 
-    /// The last photo list, which `data` holds, and what holds the one that the last refresh on this device gave, where that is
-    /// another one. The last list is that of the cache, `inCache`, or, as long as this is the one that the last refresh here
-    /// could not replace (PHOTOLIST-32.3), the one that this refresh gave.
-    func lastPhotoLists(_ inCache: Data?) -> (last: StoredPhotoList?, data: Data?, own: Data?) {
+extension Library {
+    /// The last photo list is that of the cache, or, as long as this is the one that the last refresh on this device could not
+    /// replace (PHOTOLIST-32.3), the one that this refresh gave. That one also stands in for a list that cannot be fetched and
+    /// is not known, but not with `needsListOfCache`, which throws `notDownloaded` then, as this does where there is no such one.
+    func lastPhotoLists(needsListOfCache: Bool = false) throws -> LastPhotoLists {
+        let inCache: Data?
+        do {
+            inCache = try photoListData()
+        } catch LibraryError.notDownloaded(let file, let error) {
+            guard !needsListOfCache, let own = listOfLastRefresh(besides: nil)?.list,
+                let list = try? StoredPhotoList(data: own)
+            else { throw LibraryError.notDownloaded(file: file, error: error) }
+            return LastPhotoLists(lacksListOfCache: true, last: list, data: own)
+        }
         let own = listOfLastRefresh(besides: inCache)
-        if let own, own.isLater, let list = try? StoredPhotoList(data: own.list) { return (list, own.list, nil) }
-        return (inCache.flatMap { try? StoredPhotoList(data: $0) }, inCache, own?.list)
+        if let own, own.isLater, let list = try? StoredPhotoList(data: own.list) {
+            return LastPhotoLists(inCache: inCache, last: list, data: own.list)
+        }
+        return LastPhotoLists(
+            inCache: inCache, last: inCache.flatMap { try? StoredPhotoList(data: $0) }, data: inCache,
+            ownData: own?.list)
     }
 
     /// The list in the cache as the file holds it, or nil when there is none that may be read. Fetches a list that is not
     /// downloaded, unless this device remembers it, and throws `notDownloaded` when that fails: taken as missing, a poorer
     /// one would replace it on every device.
-    func photoListData() throws -> Data? {
+    private func photoListData() throws -> Data? {
         let file = PhotoListCache.list
         let url = try metadataURL(file)
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }

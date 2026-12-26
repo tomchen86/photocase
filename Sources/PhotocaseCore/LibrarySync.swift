@@ -26,11 +26,11 @@ extension Library {
     /// Throws `LibraryError.foundNoPhotos`, and writes nothing, where no photo of the last list is at its place.
     package mutating func bringUpToDateWithList() throws -> RefreshReport {
         try whereItIsThere {
+            let lists = try lastPhotoLists()
+            let (last, own) = (lists.last, lists.own)
             // Those that the first look found, where it starts over.
             var records: StoredPhotoList?
             return try startingOver {
-                let (last, _, ownData) = lastPhotoLists(try photoListData())
-                let own = ownData.flatMap { try? StoredPhotoList(data: $0) }
                 try checkFiles()
                 let logs = try DeviceLogs(in: self)
                 let folders = try PhotoFolders(in: self)
@@ -55,7 +55,7 @@ extension Library {
                 report.takeTags(from: folders.folders.mapValues(\.tags))
                 let list = listWithoutReading(
                     files, (report.notMoved, found), now, in: folders, after: records ?? last, and: own)
-                return RefreshReport(list: PhotoList(list), upToDate: report)
+                return RefreshReport(list: PhotoList(list, lacksListOfCache: lists.lacksListOfCache), upToDate: report)
             }
         }
     }

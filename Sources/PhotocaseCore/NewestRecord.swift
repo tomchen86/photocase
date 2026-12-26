@@ -111,7 +111,7 @@ private struct RecordValue: Sendable {
     let isSame: @Sendable (RecordValues, RecordValues) -> Bool
     let copy: @Sendable (_ from: RecordValues, _ to: inout RecordValues) -> Void
 
-    private init<Value: Equatable>(_ value: WritableKeyPath<RecordValues, Value> & Sendable) {
+    private init<Value: Equatable & Sendable>(_ value: WritableKeyPath<RecordValues, Value> & Sendable) {
         isSame = { $0[keyPath: value] == $1[keyPath: value] }
         copy = { $1[keyPath: value] = $0[keyPath: value] }
     }

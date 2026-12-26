@@ -83,8 +83,10 @@ struct UpdatedLibrary {
     /// Brings a library up to date. Like a refresh, this opens no file that is known to carry nothing. Where a record
     /// changes meanwhile, `found` gets those that were found, for whoever starts over: the next look can find less.
     init(_ library: inout Library, records found: inout StoredPhotoList?) throws {
-        let (last, _, own) = library.lastPhotoLists(try library.photoListData())
-        ownList = own.flatMap { try? StoredPhotoList(data: $0) }
+        // Only the list in the cache could tell whether what a plan names is restricted.
+        let lists = try library.lastPhotoLists(needsListOfCache: true)
+        let last = lists.last
+        ownList = lists.own
         thumbnails = try Thumbnails(in: library)
         try library.checkFiles()
         logs = try DeviceLogs(in: library)

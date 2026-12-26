@@ -184,6 +184,23 @@ struct KnownRecords {
         let isLikeIt: Bool
     }
 
+    /// What a list says of a lost record that it keeps (PHOTOLIST-40.1).
+    private struct Said {
+        /// What its photo is like, and was at each place that it left: another program can have changed it since the other list
+        /// was made.
+        var looks: Set<FileStamp> = []
+        /// The files that could be it.
+        var photos: Set<PhotoPath> = []
+        /// Those of the record's tags that were restricted.
+        var restricted: Set<String> = []
+
+        func subtracting(_ other: Said) -> Said {
+            Said(
+                looks: looks.subtracting(other.looks), photos: photos.subtracting(other.photos),
+                restricted: restricted.subtracting(other.restricted))
+        }
+    }
+
     /// The files that can be the photos of known records now.
     private struct Candidates {
         var files: Set<PhotoPath>
@@ -254,7 +271,7 @@ struct KnownRecords {
             files: files, records: now, after: own, restricted: restricted, isUnlisted: isUnlisted)
         let kept = Set((last?.away ?? []).flatMap(\.records).map { [$0.place, $0.photo] })
         others.first = (lastFiles.mapValues(\.stamp), kept)
-        find(items, alsoLike: others.looks(of: kept).merging(looks(of: kept)) { $0.subtracting($1) })
+        find(items, beside: others.said(of: kept).merging(said(of: kept)) { $0.subtracting($1) })
         others.taken = taken
         others.find(items)
         away += others.away
@@ -275,9 +292,9 @@ struct KnownRecords {
         }
     }
 
-    /// `alsoLike` is what the photos of records that the last list keeps are like by the device's own list, by the place and
-    /// the photo of each record: another program can have changed one since the last list was made.
-    private mutating func find(_ items: [MainFile], alsoLike: [[String]: Set<FileStamp>] = [:]) {
+    /// `beside` is what the device's own list says of the records that the last list keeps, and that one does not, by the
+    /// place and the photo of each.
+    private mutating func find(_ items: [MainFile], beside: [[String]: Said] = [:]) {
         guard let last else { return }
         for folder in last.allFolders {
             for item in folder.items {
@@ -286,7 +303,7 @@ struct KnownRecords {
                 }.filter(\.isNamedAsPhoto)
             }
         }
-        let groups = groups(of: last, alsoLike)
+        let groups = groups(of: last, beside)
         guard !groups.isEmpty else { return }
 
         for record in now.reported { reported[record.record] = record }
@@ -346,7 +363,7 @@ struct KnownRecords {
     }
 
     /// The records that the last list knows, without those that are still at their files.
-    private func groups(of list: StoredPhotoList, _ alsoLike: [[String]: Set<FileStamp>]) -> [Group] {
+    private func groups(of list: StoredPhotoList, _ beside: [[String]: Said]) -> [Group] {
         var groups: [Group] = []
         // Many files can be the same, such as a cover in each folder.
         var gone: [Look: Int] = [:]
@@ -384,20 +401,22 @@ struct KnownRecords {
             }
         }
         for away in list.away ?? [] {
-            let photos = away.photos.map { PhotoPath($0) }
+            let own = away.records.compactMap { beside[[$0.place, $0.photo]] }
+            let photos =
+                away.photos.map { PhotoPath($0) } + Set(own.flatMap(\.photos)).inOrder(of: \.path)
             let others = photos.filter { !isNamedByFirst($0) }
             let records = away.records.compactMap { record in
                 PhotoIdentifier(record.photo).map {
-                    Known(
-                        place: PhotoPath(record.place), photo: $0, stamp: record.stamp ?? $0.stamp,
-                        tags: record.tags ?? [], restricted: restrictedTags(record.tags ?? [], record.restricted ?? []))
+                    let own = beside[[record.place, record.photo]]?.restricted.sorted() ?? []
+                    let tags = (record.tags ?? []) + own.filter { !(record.tags ?? []).contains($0) }
+                    return Known(
+                        place: PhotoPath(record.place), photo: $0, stamp: record.stamp ?? $0.stamp, tags: tags,
+                        restricted: restrictedTags(tags, (record.restricted ?? []) + own))
                 }
             }.filter { !isKeptByFirst($0.place, $0.photo) }
             if records.isEmpty || others.isEmpty && !photos.isEmpty { continue }
             let items = Dictionary((away.items ?? []).map { (PhotoPath($0.main), $0.changed) }, uniquingKeysWith: max)
-            let gone = records.reduce(into: Set(away.gone ?? [])) {
-                $0.formUnion(alsoLike[[$1.place.path, $1.photo.text]] ?? [])
-            }
+            let gone = own.reduce(into: Set(away.gone ?? [])) { $0.formUnion($1.looks) }
             groups.append(
                 Group(
                     state: away.waits == true ? .waits : .isLost, records: records, photos: others, gone: gone,
@@ -416,19 +435,25 @@ struct KnownRecords {
         first?.away.contains([place.path, photo.text]) ?? false
     }
 
-    /// What the photo of each of these records is like in the last list, and was at each place that it left.
-    private func looks(of records: Set<[String]>) -> [[String]: Set<FileStamp>] {
-        var looks = Dictionary(uniqueKeysWithValues: records.map { ($0, Set<FileStamp>()) })
+    /// What the last list says of each of these records, by its place and its photo.
+    private func said(of records: Set<[String]>) -> [[String]: Said] {
+        var said = Dictionary(uniqueKeysWithValues: records.map { ($0, Said()) })
         for away in last?.away ?? [] {
-            let stamps = away.photos.compactMap { lastFiles[PhotoPath($0)]?.stamp } + (away.gone ?? [])
-            for record in away.records { looks[[record.place, record.photo]]?.formUnion(stamps) }
+            let photos = away.photos.map { PhotoPath($0) }
+            let looks = photos.compactMap { lastFiles[$0]?.stamp } + (away.gone ?? [])
+            for record in away.records {
+                let key = [record.place, record.photo]
+                said[key]?.looks.formUnion(looks)
+                said[key]?.photos.formUnion(photos)
+                said[key]?.restricted.formUnion(restrictedTags(record.tags ?? [], record.restricted ?? []))
+            }
         }
         for record in records {
             let place = PhotoPath(record[0])
             guard let file = lastFiles[place], identifier(of: place)?.text == record[1] else { continue }
-            looks[record]?.insert(file.stamp)
+            said[record]?.looks.insert(file.stamp)
         }
-        return looks
+        return said
     }
 
     // MARK: - Whether a record is lost
@@ -576,7 +601,8 @@ struct KnownRecords {
         var place = places.first(where: isReported)
         if place == nil {
             place = others.first { place in
-                !taken.contains(place) && isReported(place) && record(at: place).map { isWhole($0, known.restricted) } == true
+                !taken.contains(place) && isReported(place)
+                    && record(at: place).map { isWhole($0, known.restricted) } == true
             }
             if let place { taken.insert(place) }
         }
