@@ -18,7 +18,7 @@ The log has the values from before each change, but not how old they were. So no
 - **Of a field that the core does not recognize, the newest value that anything states stays.** Bringing a library up to date adds each such field that the photo's record lacks, from the other records of the photo and from the logs. It changes none that the record states, since only a version that knows the field can tell which value is right. Of the settings and the tag list, it adds those that only another version of the file has.
 - **A log line says how old the values from before were:** `changed` in `before`. Where the photo had no time, it is absent.
 - **A photo without a record says so:** `"noRecord": true`, in the `before` of its first change, and after an undo in the `after` and in the record. The record stays, with its time, so nothing old comes back. But the photo counts as one without a record where that matters: its own values are read, and until they are, nobody takes it for a public one. A record that a person has emptied does not say it.
-- **An undo gives what it would have given, had the device known all that came later.** That is worked out each time the library is brought up to date, from the logs, and writes no line of its own. Tags have no need of it: they are merged change by change already.
+- **An undo gives what it would have given, had the device known all that came later.** That is worked out each time the library is brought up to date, from the logs, and writes no line of its own. Tags are merged change by change already. Of them, an undo takes off none that another change gave too: two devices make a photo private, one of them undoes that, and the photo stays private.
 - **A field is added like this, from now on:**
   - It is a new field: of the record and of the `after` of a log line for a value of a photo, of the line for anything else, of a category or of the file in the tag list and the settings. A field that exists never gets another kind of value, and a tag stays a plain text.
   - Each log line has `records`, if need be an empty list. This version takes a line without it for a damaged one, and leaves it out.
@@ -41,7 +41,7 @@ Other ways:
 - Two things that the logs and the records do not say yet can be added in this way: what a person changed in the tag list, as a field of a log line whose `records` is empty, and the other identifiers of a photo that turned out to be one (ADR-0012), as a field of the record. This version leaves both as they are, and a later one takes a line or a record without them for one that says nothing of it.
 - Which value of an unknown field is in a record can be an old one. The logs have the right one.
 - A field that somebody takes out of a record by hand comes back where a log or another record states it.
-- After an undo a photo can get a title or a rating that nobody saw on that device before. It is the one that it would have had.
+- After an undo a photo can get a title or a rating that nobody saw on that device before, or keep a tag that the undo was to take off. It is what it would have had.
 - An undo of an undo finds a photo that got such a value changed since, and leaves it (RECORDS-20).
 - A title on the phone and a rating on the Mac, both before a sync, still lose the earlier one of the two. It stays in the log.
 - A line written before this decision says nothing about the old time. Such lines are only in trial libraries. They read as if the photo had had no time, so that anything that has one counts as later.

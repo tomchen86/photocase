@@ -106,7 +106,8 @@ import Testing
         #expect(try saysNoRecord("after").contains(true) == false)
     }
 
-    /// What may carry something is the .xmp file that has come, or the photo itself, which no device has looked into.
+    /// What may carry something is the .xmp file that has come, or the photo itself, which no device has looked into. Of a
+    /// photo that is not downloaded the list says that it has no record (PHOTOLIST-6.4).
     @Test(arguments: ["a.xmp", "a.png"])
     func RECORDS_51_1_doesNotKnowTheRecordWhereTheDriveCannotFetchTheFile(file: String) async throws {
         try folder.setRules { $0.restrictedTags = [restricted] }
@@ -124,8 +125,8 @@ import Testing
         defer { try? folder.setReadable(file, true) }
 
         let list = try await folder.refresh(in: drive).list
-        #expect(list["a.png"]?.record == .unreadable)
-        #expect(!list.items.contains(where: PhotoFilter(hiddenTags: [restricted]).matches))
+        #expect(list["a.png"]?.record == (file == "a.xmp" ? .unreadable : ItemRecord.none))
+        #expect(list.items.contains(where: PhotoFilter(hiddenTags: [restricted]).matches) == (file == "a.png"))
         let error = await #expect(throws: PlanError.self) {
             try await folder.organize([["path": "a.png", "rating": 5]], in: drive, restricted: .everything)
         }
@@ -334,7 +335,7 @@ import Testing
         #expect(try folder.library().values(of: Self.photo) == RecordValues(title: "清水寺"))
 
         let undo = line("p2", "10:30", undoes: "p1", ["title": "清水寺"], since: "09:00", ["noRecord": true])
-        try folder.writeLog(iPhone, [title, undo])
+        try folder.writeLog(iPhone, [undo])
 
         try expect(RecordValues(), changed: "11:00")
         #expect(saysNoRecord(folder.writtenRecord(Self.photo)))
@@ -353,7 +354,7 @@ import Testing
             isUndo
             ? line("p2", "12:00", undoes: "p1", titled, since: "09:00", ["rating": 2])
             : line("p2", "09:30", titled, since: "09:00", titled.merging(["description": "夜景"]) { $1 })
-        try folder.writeLog(iPhone, [title, later])
+        try folder.writeLog(iPhone, [later])
 
         let values = isUndo ? RecordValues(rating: 2) : RecordValues(title: "清水寺", description: "夜景", rating: 2)
         try expect(values, changed: isUndo ? "12:00" : "11:00")
@@ -412,14 +413,22 @@ import Testing
         }
     }
 
-    // MARK: - A tag that another device gave too
+    // MARK: - A tag that the photo also has from elsewhere
 
-    /// What the iPhone did, of which the MacBook had not heard.
-    enum There: CaseIterable { case gaveTheTag, gaveItAndUndidThat, gaveItAndTookItOff, hadItFromTheMacBook }
+    /// What the iPhone did, of which the MacBook had not heard, or, in the last case, had.
+    enum There: CaseIterable {
+        case gaveTheTag, gaveItAgain, foundTheTag, readIt
+        case undidThat, tookItOff, hadItFromTheMacBook
 
-    /// The MacBook gives the photo a tag and undoes that. It can also give the photo a title before the log comes.
+        var isLeft: Bool { [.gaveTheTag, .gaveItAgain, .foundTheTag, .readIt].contains(self) }
+        /// Whether the iPhone gave the photo a rating.
+        var isRated: Bool { [.foundTheTag, .hadItFromTheMacBook].contains(self) }
+    }
+
+    /// The MacBook gives the photo a tag and undoes that. It can also give the photo a title before the iPhone's log comes, or
+    /// the tag file of the iPhone, which read the tag in the photo.
     @Test(arguments: There.allCases, [false, true])
-    func RECORDS_55_1_keepsATagThatAnotherDeviceGaveToo(there: There, isTitled: Bool) throws {
+    func RECORDS_55_1_keepsATagThatThePhotoHasFromElsewhere(there: There, isTitled: Bool) throws {
         try folder.photo(Self.photo.path, bytes: 1200)
         let library = try folder.library()
         let change = try #require(try library.set(Self.photo, at: at("10:00")) { $0.tags = [restricted] })
@@ -427,20 +436,31 @@ import Testing
         if isTitled { try library.set(Self.photo, at: at("12:00")) { $0.title = "清水寺" } }
 
         let (none, tagged): ([String: Any], [String: Any]) = (["noRecord": true], ["tags": [restricted.text]])
+        let rated = tagged.merging(["rating": 2]) { $1 }
         let gave = line("p1", "09:00", none, since: nil, tagged)
-        let lines =
+        let lines: [String] =
             switch there {
             case .gaveTheTag: [gave]
-            case .gaveItAndUndidThat: [gave, line("p2", "09:30", undoes: "p1", tagged, since: "09:00", none)]
-            case .gaveItAndTookItOff: [gave, line("p2", "09:30", tagged, since: "09:00", [:])]
-            case .hadItFromTheMacBook:
-                [line("p1", "10:30", tagged, since: "10:00", tagged.merging(["rating": 2]) { $1 })]
+            case .gaveItAgain:
+                [
+                    gave, line("p2", "09:20", undoes: "p1", tagged, since: "09:00", none),
+                    line("p3", "09:40", undoes: "p2", none, since: "09:20", tagged),
+                ]
+            case .foundTheTag: [line("p1", "09:00", tagged, since: nil, rated)]
+            case .readIt: []
+            case .undidThat: [gave, line("p2", "09:30", undoes: "p1", tagged, since: "09:00", none)]
+            case .tookItOff: [gave, line("p2", "09:30", tagged, since: "09:00", [:])]
+            case .hadItFromTheMacBook: [line("p1", "10:30", tagged, since: "10:00", rated)]
             }
-        try folder.writeLog(iPhone, lines)
+        if there == .readIt {
+            try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, tagged)])
+        } else {
+            try folder.writeLog(iPhone, lines)
+        }
 
         // Of the other values the newest record decides, where it is not from an undo.
-        var values = RecordValues(tags: there == .gaveTheTag ? [restricted] : [], title: isTitled ? "清水寺" : "")
-        if there == .hadItFromTheMacBook, !isTitled { values.rating = 2 }
+        var values = RecordValues(tags: there.isLeft ? [restricted] : [], title: isTitled ? "清水寺" : "")
+        if there.isRated, !isTitled { values.rating = 2 }
         try expect(values, changed: isTitled ? "12:00" : "11:00")
     }
 }

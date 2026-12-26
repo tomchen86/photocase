@@ -2188,7 +2188,7 @@ WHEN a change is logged for a photo that has no record, or one that says so, the
 
 - **WHEN** a library restricts `分級|限制級`, `a.png` has no record, gets the rating 5, that change is undone, an `a.xmp` that is not downloaded and that the drive cannot fetch comes beside it, and the library is refreshed
 - **THEN** the record of `a.png` is not known (PHOTOLIST-6.4), so that the photo is left out while restricted items are hidden (SEARCH-16.2), and a plan that gives it a rating is refused, also with restricted photos asked for (ORGANIZE-2.1)
-- **AND** it is the same where no `a.xmp` comes and `a.png` itself is no longer downloaded, before the library was refreshed for the first time
+- **AND** where no `a.xmp` comes and `a.png` itself is no longer downloaded, before the library was refreshed for the first time, the photo has no record, and such a plan is refused as well
 
 #### Scenario: another version of the tag file with the first record
 
@@ -2300,15 +2300,21 @@ WHEN a change gives the filename that a photo had before, as the conversion of a
 - **WHEN** a change gives `旅行/海邊.jpg` the name `匯入/IMG_0001.jpg`, or an empty one, and another photo a title
 - **THEN** the core refuses it, and no record and no log changes
 
-### Requirement: RECORDS-55.1 An undo takes off no tag that another change gave too
+### Requirement: RECORDS-55.1 An undo takes off no tag that the photo also has from elsewhere
 
-WHERE a line of the logs undoes another one that they have, as an undo or a line that takes back what a run left does (RECORDS-20.1, RECORDS-42.1), and so takes a tag off a photo, WHEN a library is brought up to date, the core SHALL also keep this tag with the newest that the library holds for the photo, after its other tags (RECORDS-39.2), where another logged change gave the photo the tag too, that change is not undone, of the lines that undo it or one another the last deciding, no later one that is not undone took the tag off, and the change that gave the newest its time does not state the tag in its `after`.
+WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.3), and the logs have lines about the photo that undo other ones that they have, as an undo or a line that takes back what a run left does (RECORDS-20.1, RECORDS-42.1), the core SHALL also keep with the newest, after its other tags, each tag that the logged changes would leave with the photo (RECORDS-39.2) if neither a line that is undone nor the one that undoes it had given it a tag or taken one off, where of all lines that go back to one change the last decides, unless the change that gave the newest its time states the tag in its `after`.
 
 #### Scenario: a tag that two devices gave
 
 - **WHEN** the `iPhone` gives `旅行/IMG_0001.jpg`, which has no record, the tag `分級|限制級` at 09:00, the `MacBook`, which has not heard of this, gives it the same tag at 10:00 and undoes that change at 11:00, the `iPhone`'s log then comes, and the library is brought up to date
 - **THEN** the record has the tag and the time 11:00
+- **AND** it is the same where the `iPhone` had undone its change at 09:20, and undone that at 09:40
 - **AND** where the `MacBook` also gave the photo the title `清水寺` at 12:00, before the log came, the record has the tag, the title, and the time 12:00
+
+#### Scenario: a tag that the photo had already
+
+- **WHEN** it is the same, but the `iPhone` found the tag in the photo's record at 09:00 and gave the photo only the rating 2, or changed nothing, and the cloud drive replaces the tag file by the `iPhone`'s, in which the photo has the tag since its first record (RECORDS-28.4)
+- **THEN** the record has the tag and the time 11:00, or 12:00 with the title
 
 #### Scenario: a tag that only the undone change gave
 
