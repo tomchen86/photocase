@@ -31,10 +31,14 @@
         private weak var controller: GridController?
         /// The system draws it above everything else for as long as its menu is open.
         fileprivate(set) var photoOfMenu: PhotoPath?
+        /// The system asks for a menu while it still lifts the photo, and may never open it.
+        fileprivate var isMenuOpen = false
         /// Of a refresh that a person pulls for.
         private let sign = UIRefreshControl()
         /// The finger that selects (SELECTION-4.1).
         fileprivate private(set) lazy var slide = UIPanGestureRecognizer(target: self, action: #selector(slid))
+        /// Where that finger came down. The way that the system tells begins only once it has moved a little.
+        fileprivate var startOfSlide = CGPoint.zero
         /// A press while ⌘ or ⇧ is held on a keyboard.
         fileprivate private(set) lazy var pressWithKeys = UITapGestureRecognizer(
             target: self, action: #selector(pressedWithKeys))
@@ -146,32 +150,25 @@
         }
 
         /// From the top left corner of the view, not of its content.
-        private func point(of finger: UIGestureRecognizer) -> CGPoint {
-            let place = finger.location(in: self)
-            return CGPoint(x: place.x, y: place.y - top)
-        }
+        private func point(_ place: CGPoint) -> CGPoint { CGPoint(x: place.x, y: place.y - top) }
 
-        /// Where the finger came down that has moved since.
-        private func start(of finger: UIPanGestureRecognizer) -> CGPoint {
-            let (point, way) = (point(of: finger), finger.translation(in: self))
-            return CGPoint(x: point.x - way.x, y: point.y - way.y)
-        }
-
-        /// Whether it came down among the photos and has moved more to the side than up or down.
-        fileprivate func slides(_ finger: UIPanGestureRecognizer) -> Bool {
-            let (start, way) = (start(of: finger), finger.translation(in: self))
+        /// Whether the finger came down among the photos and has moved more to the side than up or down.
+        fileprivate var slides: Bool {
+            let (start, now) = (startOfSlide, slide.location(in: self))
             // Between two photos is near enough.
-            let near = CGRect(x: start.x, y: start.y + top, width: 0, height: 0).insetBy(dx: -8, dy: -8)
-            return abs(way.x) > abs(way.y)
+            let near = CGRect(origin: start, size: .zero).insetBy(dx: -8, dy: -8)
+            return abs(now.x - start.x) > abs(now.y - start.y)
                 && indexPathsForVisibleItems.contains {
                     controller?.isPhoto($0) == true && controller?.placing.frame(of: $0).intersects(near) == true
                 }
         }
 
         @objc private func slid(_ finger: UIPanGestureRecognizer) {
+            // The photo that the system began to lift is not dragged any more.
+            dragInteractionEnabled = ![.began, .changed].contains(finger.state)
             switch finger.state {
-            case .began: controller?.beginSlide(from: start(of: finger), to: point(of: finger))
-            case .changed: controller?.stroke?.move(to: point(of: finger))
+            case .began: controller?.beginSlide(from: point(startOfSlide), to: point(finger.location(in: self)))
+            case .changed: controller?.stroke?.move(to: point(finger.location(in: self)))
             case .ended, .cancelled, .failed: controller?.endSlide()
             default: break
             }
@@ -189,7 +186,7 @@
             case .began, .changed:
                 // The same two fingers would scroll it, too.
                 isScrollEnabled = false
-                controller?.pinch(to: fingers.scale, at: point(of: fingers))
+                controller?.pinch(to: fingers.scale, at: point(fingers.location(in: self)))
             case .ended, .cancelled, .failed:
                 isScrollEnabled = true
                 controller?.endPinch()
@@ -239,15 +236,18 @@
     }
 
     extension GridController: UIGestureRecognizerDelegate {
-        /// While the grid still glides, a scroll begins with the first finger, and alone it would keep both.
+        /// While the grid still glides, a scroll begins with the first finger, and alone it would keep both. And the system
+        /// begins to lift a photo soon after a finger is on it, which must not keep that finger from selecting.
         func gestureRecognizer(
             _ fingers: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
         ) -> Bool {
-            fingers is UIPinchGestureRecognizer && other === view.panGestureRecognizer
+            if fingers === view.slide { return !(other is UIPanGestureRecognizer || other is UIPinchGestureRecognizer) }
+            return fingers is UIPinchGestureRecognizer && other === view.panGestureRecognizer
         }
 
+        /// Once the photo is lifted, with its menu open, the finger drags it.
         func gestureRecognizerShouldBegin(_ finger: UIGestureRecognizer) -> Bool {
-            finger !== view.slide || view.slides(view.slide)
+            finger !== view.slide || !view.hasActiveDrag && !view.isMenuOpen && view.slides
         }
 
         /// A finger that moves up or down first scrolls the grid, one from the left edge of the screen goes back, and any
@@ -262,6 +262,11 @@
             _ finger: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer
         ) -> Bool {
             finger === view.slide && other is UIScreenEdgePanGestureRecognizer
+        }
+
+        func gestureRecognizer(_ finger: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            if finger === view.slide, finger.numberOfTouches == 0 { view.startOfSlide = touch.location(in: view) }
+            return true
         }
 
         func gestureRecognizer(_ finger: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
@@ -288,8 +293,12 @@
             return dragged.photos.map { photo in
                 let format = URL(fileURLWithPath: photo.path).pathExtension
                 return UIDragItem(
-                    itemProvider: NSItemProvider(fileOfType: format) { [model] in
-                        try await model.fileToDrop(photo, of: dragged)
+                    itemProvider: NSItemProvider(fileOfType: format) { [model] give in
+                        Task {
+                            do { give(.success(try await model.fileToDrop(photo, of: dragged))) } catch {
+                                give(.failure(error))
+                            }
+                        }
                     })
             }
         }
@@ -383,6 +392,20 @@
                         }
                     })
             })
+        }
+
+        func collectionView(
+            _ collectionView: UICollectionView, willDisplayContextMenu configuration: UIContextMenuConfiguration,
+            animator: (any UIContextMenuInteractionAnimating)?
+        ) {
+            view.isMenuOpen = true
+        }
+
+        func collectionView(
+            _ collectionView: UICollectionView, willEndContextMenuInteraction configuration: UIContextMenuConfiguration,
+            animator: (any UIContextMenuInteractionAnimating)?
+        ) {
+            view.isMenuOpen = false
         }
     }
 

@@ -132,17 +132,16 @@ extension AppModel {
         /// The rest of a copy was not taken.
         private static var giveUpCopy: () -> Void = {}
 
-        /// Gives a file when the system asks for it, and only where the model still hands it over. The system makes a copy
-        /// of its own.
+        /// Gives a file when the system asks for it, and only where the model still hands it over. It answers at once: the
+        /// main thread can be waiting for the clipboard, which waits for the file.
         private static func provider(
             of file: URL, for handover: Handover, _ model: AppModel,
             _ done: @escaping @MainActor (_ isGiven: Bool) -> Void = { _ in }
         ) -> NSItemProvider {
-            let provider = NSItemProvider(fileOfType: file.pathExtension) {
-                guard model.handover?.request == handover.request else { throw CocoaError(.userCancelled) }
-                return file
-            } done: {
-                done($0)
+            let provider = NSItemProvider(fileOfType: file.pathExtension) { [stillGiven = model.stillGiven] give in
+                let isGiven = stillGiven.has(handover.request)
+                give(isGiven ? .success(file) : .failure(CocoaError(.userCancelled)))
+                Task { await done(isGiven) }
             }
             provider.suggestedName = file.lastPathComponent
             return provider
@@ -234,25 +233,20 @@ extension AppModel {
 #if os(iOS)
     extension NSItemProvider {
         /// A photo of which another app gets a copy, and never the file in its place.
-        /// - Parameters:
-        ///   - file: Is asked for the file when the other app wants it.
-        ///   - done: Hears whether that app got it.
+        /// - Parameter answer: Is called on a thread of the system when the other app wants the file, and gives it, or why
+        ///   there is none. The system has made its copy once `give` returns.
         convenience init(
-            fileOfType format: String, _ file: @escaping @MainActor () async throws -> URL,
-            done: @escaping @MainActor (_ isGiven: Bool) -> Void = { _ in }
+            fileOfType format: String,
+            _ answer: @escaping @Sendable (_ give: @escaping @Sendable (Result<URL, any Error>) -> Void) -> Void
         ) {
             self.init()
             registerFileRepresentation(for: UTType(filenameExtension: format) ?? .data, openInPlace: false) { give in
                 // It may be called from any thread.
                 nonisolated(unsafe) let give = give
-                Task {
-                    do {
-                        // The system copies the file here, which a large video would let the screen wait for.
-                        give(try await file(), false, nil)
-                        await done(true)
-                    } catch {
-                        give(nil, false, error)
-                        await done(false)
+                answer { result in
+                    switch result {
+                    case .success(let file): give(file, false, nil)
+                    case .failure(let error): give(nil, false, error)
                     }
                 }
                 return nil
