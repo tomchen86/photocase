@@ -170,6 +170,19 @@ import Testing
     }
 
     /// What is typed for a tag is no change until the tag is added.
+    /// The field holds the whole address, also while the details only show its host.
+    @Test func hasTheWholeSourceBesideItsHost() async throws {
+        try await withOpenPhoto { model, _ in
+            let source = { model.viewer?.details?.first { $0.kind == .source } }
+            #expect(source()?.whole == nil)
+            model.beginTyping(.source)
+            model.type("https://example.com/works/1")
+            #expect(source()?.text == "https://example.com/works/1" && source()?.whole == nil)
+            model.endTyping()
+            #expect(source()?.text == "example.com" && source()?.whole == "https://example.com/works/1")
+        }
+    }
+
     @Test func forgetsTheNameOfATagWithThePhoto() async throws {
         try await withOpenPhoto { model, library in
             model.typeTag("京")

@@ -6,6 +6,9 @@ struct EntryField: View {
     let name: String
     let prompt: String
     @Binding var text: String
+    /// What stands there while nobody is in the field, where that is less than its text. The field still holds all of it:
+    /// a text that changed just as the person comes could be written back by the system, and saved.
+    var short: String?
     /// Whether Return ends the entry.
     let isOneLine: Bool
     let isFocused: Bool
@@ -21,6 +24,13 @@ struct EntryField: View {
             .id(size)
             .accessibilityLabel(Text(verbatim: name))
             .textFieldStyle(.plain)
+            .foregroundStyle(short == nil ? AnyShapeStyle(.foreground) : AnyShapeStyle(.clear))
+            .lineLimit(short == nil ? nil : 1)
+            .overlay(alignment: .topLeading) {
+                if let short {
+                    Text(verbatim: short).lineLimit(1).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             .onSubmit(submit)
             .onChange(of: text) { old, new in if isOneLine, isFocused { keepOneLine(old, new) } }
             // The word can become the text as it stands, of which no change tells.
