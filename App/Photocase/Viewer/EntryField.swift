@@ -97,6 +97,20 @@ struct EntryField: View {
             (UIResponder.first as? any UITextInput)?.markedTextRange != nil
         #endif
     }
+
+    /// What the field holds once its word is finished, for a person who leaves the field without a touch on another one: a
+    /// tap on the photo, or a swipe. The input method finishes its word as the keyboard goes, which would be too late.
+    /// On a Mac the word stands in the text as it will stay.
+    static func finished(_ text: String) -> String {
+        #if os(iOS)
+            guard isInAWord, let field = UIResponder.first, let input = field as? any UITextInput else { return text }
+            field.resignFirstResponder()
+            let all = input.textRange(from: input.beginningOfDocument, to: input.endOfDocument)
+            return all.flatMap(input.text) ?? text
+        #else
+            return text
+        #endif
+    }
 }
 
 #if os(iOS)

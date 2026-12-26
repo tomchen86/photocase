@@ -141,7 +141,7 @@ private struct TextOfPhoto: View {
         .autocorrectionDisabled(field == .source)
         .onChange(of: isTyping, initial: true) {
             text = recorded
-            if isTyping { model.textInField = { text } }
+            if isTyping { model.textInField = { InputMethod.finished(text) } }
         }
         .onChange(of: recorded) { if !isTyping { text = recorded } }
     }
