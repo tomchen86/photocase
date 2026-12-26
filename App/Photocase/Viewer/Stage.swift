@@ -104,7 +104,7 @@ import SwiftUI
             page.close()
             pages[photo] = nil
         }
-        showPages()
+        for photo in sides.keys { show(photo) }
         if isAway { pages[viewer.photo]?.leaveScreen() }
         play()
         up.target = viewer.details == nil ? 0 : room
@@ -120,16 +120,13 @@ import SwiftUI
         pages[open]?.playback?.play(viewer.isPlaying && !model.isAway, isMuted: viewer.isMuted)
     }
 
-    /// None before the window has a size, for which a picture is read.
-    private func showPages() {
-        if window.width > 0 { for photo in sides.keys { show(photo) } }
-    }
-
     private func show(_ photo: PhotoPath) {
         guard let drawing = model.drawing(of: photo) else {
             pages.removeValue(forKey: photo)?.close()
             return
         }
+        // A picture is read for the size of the window, which has none yet when a Mac opens a photo.
+        guard window.width > 0 else { return }
         let page = pages[photo] ?? Page(photo, model)
         if pages[photo] == nil {
             pages[photo] = page
@@ -141,7 +138,7 @@ import SwiftUI
 
     /// The view has its size, and SwiftUI is done, so that the model may be told something.
     func arrange() {
-        if pages.isEmpty { showPages() }
+        if pages.isEmpty { for photo in sides.keys { show(photo) } }
         guard let open, let page = pages[open], window.width > 0 else { return }
         if state.playback !== page.playback { state.playback = page.playback }
         if let size = page.size,
