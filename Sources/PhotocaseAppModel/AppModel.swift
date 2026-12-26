@@ -265,23 +265,42 @@ public final class AppModel {
         await work.finish()
     }
 
-    /// Changes what the app keeps on the device, and writes it, one time after another.
+    /// Changes what the app keeps on the device, and writes it. What the core keeps of a library goes where no library in
+    /// the list is any more (BROWSE-42.1).
     private func change(_ change: (inout Kept) -> Void) {
         var new = kept
         change(&new)
         guard new != kept else { return }
+        let left = kept.paths.subtracting(new.paths)
         kept = new
+        write(forgetting: left)
+    }
+
+    /// Writes what the app keeps on the device, one time after another.
+    private func write(forgetting paths: Set<String>) {
         work.begin()
         writing = Task { [kept, writing, folder = surroundings.ownFolder] in
             await writing?.value
-            await Self.write(kept, in: folder)
+            await Self.write(kept, in: folder, forgetting: paths)
             work.end()
         }
     }
 
-    @concurrent private static func write(_ kept: Kept, in folder: URL) async {
+    @concurrent private static func write(_ kept: Kept, in folder: URL, forgetting paths: Set<String>) async {
+        // First, so that an app that is ended meanwhile still has the paths in its list. Where it fails, the app goes on.
+        for path in paths { try? Library.forget(URL(fileURLWithPath: path, isDirectory: true), keptIn: folder) }
         // Where the device has no room, the app goes on, and the next change is another try.
         try? kept.write(in: folder)
+    }
+
+    /// The folder of a library was found, and the library is not opened there yet. Returns once the list says so, and what
+    /// was kept at the place before is gone: to most disks, `Trip` and `TRIP` are one place.
+    private func note(_ folder: URL, of library: KeptLibrary.ID) async {
+        guard let place = kept.libraries.firstIndex(where: { $0.id == library }),
+            kept.libraries[place].path != folder.path
+        else { return }
+        change { $0.libraries[place].path = folder.path }
+        await writing?.value
     }
 
     // MARK: Libraries
@@ -305,7 +324,10 @@ public final class AppModel {
         if open?.id != library {
             change { $0.libraries.insert($0.libraries.remove(at: place), at: 0) }
             open?.leave()
-            open = OpenLibrary(kept.libraries[0], surroundings, work) { [weak self] in self?.hear(of: $1, from: $0) }
+            open = OpenLibrary(
+                kept.libraries[0], surroundings, work,
+                noteFolder: { [weak self] in await self?.note($0, of: library) },
+                tell: { [weak self] in self?.hear(of: $1, from: $0) })
             path = [.allPhotos]
             leavePhoto()
             sizeBeforePinch = nil
@@ -448,8 +470,10 @@ public final class AppModel {
     }
 
     private func hear(of event: OpenLibrary.Event, from library: OpenLibrary) {
-        guard library === open else { return }
         switch event {
+        // The opening of a library that was removed meanwhile can have begun to keep it anew.
+        case .closed(let folder): if !kept.paths.contains(folder.path) { write(forgetting: [folder.path]) }
+        case _ where library !== open: break
         case .progressed: showTexts()
         case .refreshed:
             wishProblem = nil
@@ -459,7 +483,7 @@ public final class AppModel {
     }
 
     /// Opens the library that is `unavailable` without the file that it lacks, until that is there again or the library is
-    /// opened the next time (BROWSE-38.1).
+    /// opened the next time (BROWSE-38.2).
     public func openWithoutFile() {
         open?.openWithoutFile()
     }

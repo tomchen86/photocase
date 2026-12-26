@@ -86,7 +86,7 @@ import Testing
     }
 
     /// Each time, a drive brings the tag file from before the photo got its tag. The core writes the record twice, and then
-    /// leaves the file as it is (RECORDS-43.1). The log still tells what the record has.
+    /// leaves the file as it is (RECORDS-43.2). The log still tells what the record has.
     @Test func hidesItWhereTheRefreshLeavesAnOlderTagFile() async throws {
         var (library, _) = try await refreshed(with: "分級|限制級")
         let known = try known(in: library)
@@ -97,6 +97,42 @@ import Testing
         }
         #expect(try library.record(of: "b.png")?.values.tags == [])
         #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files == ["c.png", "d.png"])
+    }
+
+    /// A run moves a photo away and makes it private, and another one gives its name to a public photo. The last list still
+    /// has the private photo there, with its thumbnail. An undo does the same the other way round.
+    @Test func hidesAPhotoWhoseNameARunGaveToAnother() async throws {
+        for name in ["a.png", "b.png", "新/b.png"] {
+            let file = photos.appendingPathComponent(name)
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("the photo \(name)".utf8).write(to: file)
+        }
+        var library = try open(on: "Mac")
+        var tagList = library.tagList
+        try tagList.addCategory("分級", in: nil)
+        try tagList.addTag("限制級", in: "分級")
+        try library.save(tagList)
+        var rules = library.rules
+        rules.restrictedTags = ["分級|限制級"]
+        try library.save(rules)
+        try await library.refresh()
+        var known = try known(in: library)
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files.isEmpty)
+
+        func run(_ item: [String: Any]) async throws -> String {
+            let plan = try JSONSerialization.data(withJSONObject: ["items": [item]])
+            return try #require(try await library.organize(by: plan, restricted: .everything).run).id
+        }
+        let hiding = try await run(["path": "b.png", "folder": "夜", "tags": ["分級|限制級"]])
+        let naming = try await run(["path": "新/b.png", "folder": ""])
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files == ["b.png", "新/b.png"])
+
+        try await library.refresh()
+        known = try self.known(in: library)
+        _ = try library.undo(naming)
+        _ = try library.undo(hiding)
+        #expect(try Restrictions(bringingUpToDate: &library, comparedWith: known).files == ["b.png", "夜/b.png"])
     }
 
     /// What shows is as the refresh left it, whatever the drive brings by then.
