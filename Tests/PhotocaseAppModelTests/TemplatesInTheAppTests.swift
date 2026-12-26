@@ -142,6 +142,8 @@ import Testing
             await next.finishWork()
             #expect(next.state(of: .hideRestricted).isOn == true)
             #expect(next.templates.first { $0.title == "工作" }?.text == "")
+            // Nobody could say either what is private in a file that goes out.
+            #expect(next.state(of: .importTemplate).isEnabled == (gone == "乙"))
         }
     }
 
@@ -201,6 +203,88 @@ import Testing
             model.comeToFront()
             await model.finishWork()
             #expect(model.notice?.text == text)
+        }
+    }
+
+    /// The menu bar works also while a sheet or a question is on the screen, and its keys while a name is typed.
+    @Test func leavesWhatAPersonIsAskedOrTypesInItsPlace() async throws {
+        try await withLibrary(.mac) { model, library in
+            let own = try await add(#"{"tagList": {"tags": ["海邊"]}}"#, as: "旅行", to: library, model)
+            let builtIn = try #require(model.templates.first)
+            model.view("旅行/a.png")
+            await model.finishWork()
+            #expect(model.state(of: .rate3).isEnabled)
+            @MainActor func expectNothingElse(_ step: String) async {
+                for command in [
+                    Command.addTag, .addCategory, .saveAsTemplate, .importTemplate, .rate3, .row, .fewerStars,
+                ] { #expect(!model.state(of: command).isEnabled, "\(command) \(step)") }
+                let before = (model.templateForm, model.templateQuestion, model.question, model.sharedTemplate)
+                model.applyTemplate(builtIn.id)
+                model.shareTemplate(own.id)
+                model.perform(.addTag)
+                await model.finishWork()
+                let after = (model.templateForm, model.templateQuestion, model.question, model.sharedTemplate)
+                #expect(before == after && model.tagForm == nil, "\(step)")
+            }
+
+            model.perform(.saveAsTemplate)
+            model.enterTemplate(name: "爵士 jazz")
+            await expectNothingElse("the form")
+            model.closeTemplateForm()
+
+            model.applyTemplate(builtIn.id)
+            await model.finishWork()
+            #expect(model.templateQuestion != nil)
+            await expectNothingElse("the question before applying")
+            model.answerTemplate(nil)
+
+            model.shareTemplate(own.id)
+            await model.finishWork()
+            #expect(model.sharedTemplate != nil)
+            await expectNothingElse("sharing")
+            model.endSharing()
+            #expect(model.state(of: .saveAsTemplate).isEnabled && model.state(of: .rate3).isEnabled)
+        }
+    }
+
+    /// The tag list here has no pins of its own, so its top-level categories are pinned.
+    @Test func pinsNoCategoryThatOnlyPhotosHave() async throws {
+        try await withLibrary { model, library in
+            try write(
+                #"{"records": [{"filename": "a.png", "tags": ["旅行|日本"]}]}"#,
+                to: library.appendingPathComponent("旅行/_photocase.json"))
+            model.perform(.refresh)
+            await model.finishWork()
+            let list = library.appendingPathComponent("_photocase/tag-list.json")
+            let before = try Library.open(library).tagList.pins
+
+            try await importFile(#"{"categories": [{"name": "天氣", "tags": ["雨"]}]}"#, into: library, model)
+            model.answerTemplate(.everything)
+            await model.finishWork()
+
+            #expect(try Library.open(library).tagList.pins == before + ["天氣"])
+            #expect(try !String(contentsOf: list, encoding: .utf8).contains("pinned"))
+            #expect(model.tagPage(at: .category("旅行"))?.tags.rows.map(\.title) == ["日本"])
+        }
+    }
+
+    /// It is there again since the person wanted it, and not since another device has it.
+    @Test func saysNothingOfATagThatATemplateBringsBack() async throws {
+        try await withLibrary { model, library in
+            model.perform(.delete, on: "作者")
+            model.answer(agree: true)
+            await model.finishWork()
+            #expect(model.tagPage(at: .category("作者")) == nil)
+
+            model.applyTemplate(.builtIn("插畫與動漫收藏"))
+            await model.finishWork()
+            model.answerTemplate(.categoriesAndTags)
+            await model.finishWork()
+            model.perform(.refresh)
+            await model.finishWork()
+
+            #expect(model.tagPage(at: .category("作者")) != nil)
+            #expect(model.notice == nil, "\(model.notice?.text ?? "")")
         }
     }
 

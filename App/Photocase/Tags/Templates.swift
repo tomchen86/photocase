@@ -9,6 +9,8 @@ struct TemplateLines: View {
     let picker: FolderPicker
 
     var body: some View {
+        // The same as for importing one, by which nothing takes the place of what a person is typing or is asked.
+        let isOff = !model.state(of: .importTemplate).isEnabled
         Section("套用範本") {
             ForEach(model.templates) { template in
                 Button {
@@ -18,7 +20,7 @@ struct TemplateLines: View {
                 }
             }
         }
-        .disabled(!model.state(of: .importTemplate).isEnabled)
+        .disabled(isOff)
         Section {
             CommandButton(model: model, command: .saveAsTemplate, symbol: "square.and.arrow.down")
             CommandButton(model: model, command: .importTemplate, symbol: "tray.and.arrow.down") {
@@ -38,6 +40,7 @@ struct TemplateLines: View {
                 } label: {
                     Label("分享範本檔", systemImage: "square.and.arrow.up")
                 }
+                .disabled(isOff)
                 .help("把一個範本的檔案傳給別人")
             }
         }

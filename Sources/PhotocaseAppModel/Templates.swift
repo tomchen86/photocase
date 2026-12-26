@@ -259,7 +259,7 @@ extension AppModel {
 
     /// A person chose a template for the open library.
     public func applyTemplate(_ template: TemplateRow.ID) {
-        guard let template = offered(template)?.template else { return }
+        guard state(of: .importTemplate).isEnabled, let template = offered(template)?.template else { return }
         tagTexts = TagTexts()
         ask(toApply: template)
     }
@@ -380,7 +380,8 @@ extension AppModel {
 
     /// A person wants to give a saved template to somebody.
     public func shareTemplate(_ template: TemplateRow.ID) {
-        guard case .saved(let name, let id) = template, let library = kept.libraries.first(where: { $0.id == id })
+        guard state(of: .importTemplate).isEnabled, case .saved(let name, let id) = template,
+            let library = kept.libraries.first(where: { $0.id == id })
         else { return }
         let wish = Wish(.readTemplate)
         tagTexts = TagTexts()

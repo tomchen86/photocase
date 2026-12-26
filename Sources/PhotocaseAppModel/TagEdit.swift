@@ -147,6 +147,9 @@ struct TagFates {
             now.map { noteAdded($0) }
         }
         edit.target.map { noteAdded($0) }
+        if case .apply(let applied, _) = edit, !fates.isEmpty {
+            for item in applied.template.tagList.categories + applied.template.tagList.tags { noteAdded(item) }
+        }
     }
 
     /// The person made one of this path.

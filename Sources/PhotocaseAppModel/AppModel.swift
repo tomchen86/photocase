@@ -246,9 +246,15 @@ public final class AppModel {
             isEnabled: isEnabled(command), isOn: isOn)
     }
 
+    /// Whether a person is typing in a form, or is asked something, over the rest of the app.
+    private var isAsking: Bool {
+        settings != nil || question != nil || tagForm != nil || templateForm != nil || templateQuestion != nil
+            || sharedTemplate != nil
+    }
+
     private func isEnabled(_ command: Command) -> Bool {
         // The others are keys of the text (EDITING-8.1).
-        if typing != nil, let key = command.key, !key.contains("⌘") { return false }
+        if typing != nil || isAsking, let key = command.key, !key.contains("⌘") { return false }
         switch command {
         // Another library would take the place of the one whose settings a person is changing.
         case .addLibrary, .libraryMenu: return settings == nil
@@ -264,7 +270,7 @@ public final class AppModel {
         case .showAllPhotos, .showUnfiled, .showUntagged, .showAllTags, .sortMenu: return shown != nil
         // The form would take the place of what a person is typing or is asked.
         case .addTag, .addCategory, .saveAsTemplate, .importTemplate:
-            return shown != nil && open?.canChangeTags == true && settings == nil && question == nil && editedTag == nil
+            return shown != nil && open?.canChangeTags == true && !isAsking
         case .includeSubfolders:
             if case .folder = places.last { return shown != nil }
             return false
