@@ -2064,25 +2064,6 @@ WHEN a library is brought up to date, and a file in a folder whose tag file cann
 - **THEN** `旅行/a.png` has the tag
 - **AND** once `秘密/_photocase.json` holds again what it did, and the library is brought up to date, `旅行/a.png` still has the tag, and `秘密/b.png` has no record
 
-### Requirement: RECORDS-47.1 A saved tag list says how far it is
-
-WHILE the core saves a tag list that changes records (RECORDS-26.1, RECORDS-27.1), it SHALL report how many records it writes and how many of them are written, once the change is in the device's log and the tag list, before it writes the first tag file, and after each tag file.
-
-#### Scenario: a tag that three photos have
-
-- **WHEN** two photos in `旅行` and one in `京都` have the tag `人物|家人`, `地點|京都` is the only tag of another one, `人物|家人` is renamed to `親人`, and the tag list is saved
-- **THEN** the core reports 0 of 3 while the log and the tag list have the new name and no tag file has it, then 1 or 2 of 3 once one of the two tag files has it, and then 3 of 3
-
-#### Scenario: a save that is made again
-
-- **WHEN** the same save fails, since the tag file of `京都` cannot be written, and the same tag list is saved again once it can be
-- **THEN** the second save reports 0 of the records that lack the new name, and at the end all of them
-
-#### Scenario: no record changes
-
-- **WHEN** a tag that no photo has is renamed, or one is added, and the tag list is saved
-- **THEN** the core reports nothing
-
 ### Requirement: RECORDS-48.1 The record of a missing photo is kept where another photo takes its place
 
 WHEN a photo that has a record is missing, the files of other photos are at the places of all its records, a file of the library fits it (Purpose), and the library is brought up to date, or one of these other photos is changed, the core SHALL keep the newest record that the library holds for this photo in the tag file that has the first of these records in the order of their paths, under the filename of that one with ` (2)` after it, or with the first number from 2 on for which the folder has neither a file nor a record of that name, SHALL report it there where files count for it (RECORDS-25.4), and SHALL take it out of that tag file once the photo has a file, also where it is not older than the newest (RECORDS-23.5), since no photo has yet to come to such a place.
@@ -2112,3 +2093,22 @@ WHEN a photo that has a record is missing, the files of other photos are at the 
 
 - **WHEN** `旅行/a.png`, which has the tag `分級|限制級`, is deleted, `京都/a.png`, a larger photo with the rating 3, is moved to `旅行`, and the library is brought up to date
 - **THEN** `旅行/a.png` has the rating 3 and no tag, and no tag file holds another record
+
+### Requirement: RECORDS-47.1 A saved tag list says how far it is
+
+WHILE the core saves a tag list that changes records (RECORDS-26.1, RECORDS-27.1), it SHALL report how many records it writes and how many of them are written, once the change is in the device's log and the tag list, before it writes the first tag file, and after each tag file.
+
+#### Scenario: a tag that three photos have
+
+- **WHEN** two photos in `旅行` and one in `京都` have the tag `人物|家人`, `地點|京都` is the only tag of another one, `人物|家人` is renamed to `親人`, and the tag list is saved
+- **THEN** the core reports 0 of 3 while the log and the tag list have the new name and no tag file has it, then 1 or 2 of 3 once one of the two tag files has it, and then 3 of 3
+
+#### Scenario: a save that is made again
+
+- **WHEN** the same save fails, since the tag file of `京都` cannot be written, and the same tag list is saved again once it can be
+- **THEN** the second save reports 0 of the records that lack the new name, and at the end all of them
+
+#### Scenario: no record changes
+
+- **WHEN** a tag that no photo has is renamed, or one is added, and the tag list is saved
+- **THEN** the core reports nothing
