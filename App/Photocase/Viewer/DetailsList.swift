@@ -131,7 +131,9 @@ private struct TextOfPhoto: View {
         EntryField(
             name: row.name, prompt: row.isEmpty ? row.text : "", text: $text, short: row.whole == nil ? nil : row.text,
             isOneLine: field != .description,
-            isFocused: focus.wrappedValue == field, enter: model.type, submit: { focus.wrappedValue = nil }
+            isFocused: focus.wrappedValue == field,
+            // The system can finish a word once the person is in another field already.
+            enter: { if isTyping { model.type($0) } }, submit: { focus.wrappedValue = nil }
         )
         .focused(focus, equals: field)
         .disabled(model.viewer?.canChange != true)
