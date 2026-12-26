@@ -284,21 +284,32 @@ import Testing
     /// A record of a device that had not heard of the field, and an older one of a device that knows it.
     @Test(arguments: [true, false])
     func RECORDS_4_2_givesALaterRecordTheFieldOfTheOtherVersion(isLaterHere: Bool) throws {
-        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
-        let later = written("IMG_0001.jpg", size: 1200, changed: at("10:00"), ["rating": 5])
-        let older = written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["rating": 3, "x-people": ["小明"]])
-        try folder.writeTagFile(in: "旅行", [isLaterHere ? later : older])
+        let modified = utc("2026-08-14T15:30:05.000Z")
+        for name in ["IMG_0001.jpg", "IMG_0002.jpg"] {
+            try folder.photo("旅行/\(name)", bytes: 1200, modified: modified)
+        }
+        // The photo that had the second name before was another one.
+        func record(_ name: String, of size: Int, _ time: String, _ values: [String: Any]) -> [String: Any] {
+            let photo = "旅行/\(name)/\(size)/\(stamp(modified))"
+            return written(name, size: size, changed: at(time), values.merging(["photo": photo]) { $1 })
+        }
+        let later = ["IMG_0001.jpg", "IMG_0002.jpg"].map { record($0, of: 1200, "10:00", ["rating": 5]) }
+        let older = [("IMG_0001.jpg", 1200), ("IMG_0002.jpg", 800)].map {
+            record($0, of: $1, "09:00", ["rating": 3, "x-people": ["小明"]])
+        }
+        try folder.writeTagFile(in: "旅行", isLaterHere ? later : older)
         let drive = TestCloudDrive(folder)
-        drive.keep(
-            jsonText(["records": [isLaterHere ? older : later]]), asVersion: "v1", of: "旅行/_photocase.json")
+        drive.keep(jsonText(["records": isLaterHere ? older : later]), asVersion: "v1", of: "旅行/_photocase.json")
         var library = try folder.library(in: drive)
 
         try library.bringUpToDate()
 
-        let record = folder.writtenRecord("旅行/IMG_0001.jpg")
-        #expect(number(record, "rating") == 5)
-        #expect(record?["changed"] as? String == stamp(at("10:00")))
-        #expect(record?["x-people"] as? [String] == ["小明"])
+        for (name, people) in [("IMG_0001.jpg", ["小明"]), ("IMG_0002.jpg", nil)] {
+            let record = folder.writtenRecord(PhotoPath(folder: "旅行", filename: name))
+            #expect(number(record, "rating") == 5)
+            #expect(record?["changed"] as? String == stamp(at("10:00")))
+            #expect(record?["x-people"] as? [String] == people)
+        }
         #expect(drive.versions(of: "旅行/_photocase.json").isEmpty)
     }
 

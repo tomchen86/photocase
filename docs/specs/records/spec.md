@@ -131,7 +131,7 @@ WHEN a record changes, the core SHALL read the tag file as it is at that moment,
 
 ### Requirement: RECORDS-4.2 Fields the core does not recognize are kept
 
-WHEN the core rewrites a tag file, the core SHALL keep every field it does not recognize at the top of that file and in each record, also when the record's values change, when the record is given to another file, and when it is moved to another folder's tag file, and WHEN a library is brought up to date, the core SHALL also give the record of each photo each such field that this record does not state and that another version of its tag file, another record of the photo, the record that the last move about it states, or the `after` of a logged change about it states, of several the value of the newest of these in the order of RECORDS-18.3.
+WHEN the core rewrites a tag file, the core SHALL keep every field it does not recognize at the top of that file and in each record, also when the record's values change, when the record is given to another file, and when it is moved to another folder's tag file, and WHEN a library is brought up to date, the core SHALL also give the record of each photo each such field that this record does not state and that another record of the photo states, in a tag file or in another version of one, or the record that the last move about it states, or the `after` of a logged change about it, of several the value of the newest of these in the order of RECORDS-18.3.
 
 #### Scenario: at the top and in a record
 
@@ -160,6 +160,7 @@ WHEN the core rewrites a tag file, the core SHALL keep every field it does not r
 
 - **WHEN** `旅行/_photocase.json` holds a record for `IMG_0001.jpg` with the rating 5, changed at 10:00, the cloud drive keeps another version with a record for the same photo that has the rating 3 and `"x-people": ["小明"]`, changed at 09:00, or the two are the other way round, and the library is brought up to date
 - **THEN** the record has the rating 5, the time 10:00, and `x-people` with the value `["小明"]`
+- **AND** it has no `x-people` where the older record states the identifier of another photo, which had this name before
 
 #### Scenario: a field that only a log states
 
