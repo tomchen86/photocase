@@ -29,7 +29,7 @@ import Testing
         known.saved(restricting: restricted)
         let tagList = try list(tags: tags, categories: categories)
         return try #require(
-            TagScene(PhotosToShow(known, [], tagList: tagList, locale: locale), hides: hides))
+            TagScene(PhotosToShow(known, [], tagList: tagList, locale: locale), rules: library.rules, hides: hides))
     }
 
     private func list(tags: [TagPath], categories: [TagPath]) throws -> TagList {
@@ -186,7 +186,7 @@ import Testing
         try list.setStyle(CategoryStyle(color: "red", icon: "leaf.fill"), of: "地點")
         let photos = PhotosToShow(
             KnownPhotos(last: SortedPhotos(unsorted: []), restrictedTags: []), [], tagList: list, locale: locale)
-        let scene = try #require(TagScene(photos, hides: false))
+        let scene = try #require(TagScene(photos, rules: Template.builtIn[0].rules, hides: false))
 
         let new = try saved(scene.answer(.style("地點", color: "blue", icon: nil)))
 
