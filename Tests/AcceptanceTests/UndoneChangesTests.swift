@@ -22,6 +22,11 @@ import Testing
         (object as? [String: Any])?["noRecord"] as? Bool == true
     }
 
+    /// Which entries of the MacBook's log say so in `before`, or in `after`.
+    func saysNoRecord(_ side: String) throws -> [Bool] {
+        try folder.logLines(macBook).flatMap { entries($0) }.map { saysNoRecord($0[side]) }
+    }
+
     /// A run is to move a photo to 旅行 with the rating 5, and leaves it, since something takes its new name just before.
     func runThatLeaves(_ photo: PhotoPath) async throws {
         try folder.photo(photo.path, bytes: 1200)
@@ -47,10 +52,13 @@ import Testing
         let empty = Record(filename: "a.png", size: 1200, values: RecordValues(), changed: at("10:00"))
         #expect(try folder.library().record(of: "旅行/a.png") == empty)
         #expect(saysNoRecord(folder.writtenRecord("旅行/a.png")))
-        let entries = try folder.logLines(macBook).flatMap { entries($0) }
-        #expect(entries.map { saysNoRecord($0["before"]) } == [true, false])
-        #expect(entries.map { saysNoRecord($0["after"]) } == [false, true])
+        #expect(try saysNoRecord("before") == [true, false])
+        #expect(try saysNoRecord("after") == [false, true])
 
+        // A later version has written something beside it.
+        var record = try #require(folder.writtenRecord("旅行/a.png"))
+        record["x-people"] = ["小明"]
+        try folder.writeTagFile(in: "旅行", [record])
         try addXMP("旅行/a.xmp")
         for _ in 1...2 {
             try folder.bringUpToDate()
@@ -58,11 +66,17 @@ import Testing
                 filename: "a.png", size: 1200, values: RecordValues(tags: [restricted]), changed: at("10:00"))
             #expect(try folder.library().record(of: "旅行/a.png") == read)
             #expect(!saysNoRecord(folder.writtenRecord("旅行/a.png")))
+            #expect(folder.writtenRecord("旅行/a.png")?["x-people"] as? [String] == ["小明"])
         }
     }
 
     @Test func RECORDS_51_1_readsWhatAPhotoCarriesThatARunLeft() async throws {
         try await runThatLeaves("匯入/a.png")
+        #expect(try saysNoRecord("before") == [true, false])
+        #expect(try saysNoRecord("after") == [false, true])
+        let entries = try folder.logLines(macBook).flatMap { entries($0) }
+        let until = (entries.last?["before"] as? [String: Any])?["changed"] as? String
+        #expect(try #require(until) == entries.first?["changed"] as? String)
 
         try addXMP("匯入/a.xmp")
         try folder.bringUpToDate()
@@ -88,23 +102,26 @@ import Testing
         #expect(try folder.library().record(of: "旅行/a.png") == empty)
         #expect(!saysNoRecord(folder.writtenRecord("旅行/a.png")))
         // The first change says that there was none, and none of the later ones does.
-        let entries = try folder.logLines(macBook).flatMap { entries($0) }
-        #expect(entries.map { saysNoRecord($0["before"]) } == [true] + entries.dropFirst().map { _ in false })
-        #expect(!entries.contains { saysNoRecord($0["after"]) })
+        #expect(try saysNoRecord("before") == (isUndone ? [true, false, false, false] : [true, false]))
+        #expect(try saysNoRecord("after").contains(true) == false)
     }
 
-    @Test func RECORDS_51_1_doesNotKnowTheRecordWhereTheDriveCannotFetchTheXMPFile() async throws {
+    /// What may carry something is the .xmp file that has come, or the photo itself, which no device has looked into.
+    @Test(arguments: ["a.xmp", "a.png"])
+    func RECORDS_51_1_doesNotKnowTheRecordWhereTheDriveCannotFetchTheFile(file: String) async throws {
         try folder.setRules { $0.restrictedTags = [restricted] }
         try folder.image("a.png")
         let change = try #require(try folder.library().set("a.png", at: at("09:00")) { $0.rating = 5 })
         try folder.undo(change.id, at: at("10:00"))
-        #expect(try await folder.refresh().list["a.png"]?.record == ItemRecord.none)
+        if file == "a.xmp" {
+            #expect(try await folder.refresh().list["a.png"]?.record == ItemRecord.none)
+            try addXMP(file)
+        }
 
-        try addXMP("a.xmp")
         let drive = TestCloudDrive(folder)
-        drive.setNotDownloaded(["a.xmp"])
-        try folder.setReadable("a.xmp", false)
-        defer { try? folder.setReadable("a.xmp", true) }
+        drive.setNotDownloaded([file])
+        try folder.setReadable(file, false)
+        defer { try? folder.setReadable(file, true) }
 
         let list = try await folder.refresh(in: drive).list
         #expect(list["a.png"]?.record == .unreadable)
@@ -133,6 +150,25 @@ import Testing
         #expect(try folder.library().record(of: "旅行/a.png") == record)
         #expect(!saysNoRecord(folder.writtenRecord("旅行/a.png")))
         #expect(drive.versions(of: "旅行/_photocase.json").isEmpty)
+    }
+
+    /// Somebody moved the photo in Finder. One device had read it before, and the other one took over the empty record.
+    @Test func RECORDS_51_1_takesTheFirstRecordFromTheFolderWhereThePhotoWas() throws {
+        try folder.photo("旅行/a.png", bytes: 1200, modified: at("07:00"))
+        let photo = "匯入/a.png/1200/\(stamp(at("07:00")))"
+        func write(in place: String, _ values: [String: Any]) throws {
+            let values = values.merging(["photo": photo]) { $1 }
+            try folder.writeTagFile(in: place, [written("a.png", size: 1200, changed: at("10:00"), values)])
+        }
+        try write(in: "旅行", ["noRecord": true])
+        try write(in: "匯入", ["tags": [restricted.text]])
+
+        try folder.bringUpToDate()
+
+        let record = Record(
+            filename: "a.png", size: 1200, values: RecordValues(tags: [restricted]), changed: at("10:00"))
+        #expect(try folder.library().record(of: "旅行/a.png") == record)
+        #expect(!saysNoRecord(folder.writtenRecord("旅行/a.png")))
     }
 
     @Test func RECORDS_51_1_bringsBackNothingThatIsOlderThanTheUndo() throws {
@@ -182,7 +218,17 @@ import Testing
         }
     }
 
-    @Test(arguments: ["09:00", "10:30"], [true, false])
+    /// A line of the iPhone's log, which gave the photo `after`. Its record had `before` since `since`.
+    func line(
+        _ id: String, _ time: String, undoes: String? = nil, _ before: [String: Any], since: String,
+        _ after: [String: Any]
+    ) -> String {
+        let before = before.merging(["changed": stamp(at(since))]) { $1 }
+        let entry = logged(Self.photo, size: 1200, changed: at(time), before: before, after: after)
+        return logLine(id: id, time: at(time), undoes: undoes, [entry])
+    }
+
+    @Test(arguments: ["09:00", "10:30", "11:00"], [true, false])
     func RECORDS_52_1_givesTheTitleThatComesAfterTheUndo(time: String, hasRecord: Bool) throws {
         let own: [String: Any]? = hasRecord ? ["rating": 2] : nil
         _ = try rateAndUndo(own)
@@ -190,6 +236,17 @@ import Testing
         try takeTitle(at: time, beside: own ?? [:])
 
         try expect(RecordValues(title: "清水寺", rating: hasRecord ? 2 : 0), changed: "11:00")
+    }
+
+    @Test func RECORDS_52_1_givesTheTitleOfATagFileThatComesBeforeItsLog() throws {
+        _ = try rateAndUndo(["rating": 2])
+        let record = written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["title": "清水寺", "rating": 2])
+
+        try folder.writeTagFile(in: "旅行", [record])
+        try expect(RecordValues(title: "清水寺", rating: 2), changed: "11:00")
+
+        try takeTitle(at: "09:00", beside: ["rating": 2])
+        try expect(RecordValues(title: "清水寺", rating: 2), changed: "11:00")
     }
 
     @Test func RECORDS_52_1_keepsWhatIsNewerThanTheTitleThatComes() throws {
@@ -238,42 +295,56 @@ import Testing
     @Test(arguments: [true, false])
     func RECORDS_52_1_givesTheTitleWhereAnotherDeviceUndidSomethingToo(isTheRating: Bool) throws {
         let undone = try #require(try rateAndUndo(["rating": 2]).undo?.undoes)
-        func entry(_ time: String, _ before: [String: Any], since: String, _ after: [String: Any]) -> [String: Any] {
-            logged(
-                Self.photo, size: 1200, changed: at(time), before: before.merging(["changed": stamp(at(since))]) { $1 },
-                after: after)
-        }
-        let title = entry("09:00", ["rating": 2], since: "08:00", ["title": "清水寺", "rating": 2])
-        var lines = [logLine(id: "p1", time: at("09:00"), [title])]
-        if isTheRating {
-            let undo = entry("10:30", ["rating": 5], since: "10:00", ["rating": 2])
-            lines.append(logLine(id: "p2", time: at("10:30"), undoes: undone, [undo]))
-        } else {
-            let both: [String: Any] = ["description": "夜景", "rating": 5]
-            let change = entry("10:20", ["rating": 5], since: "10:00", both)
-            let undo = entry("10:40", both, since: "10:20", ["rating": 5])
-            lines += [
-                logLine(id: "p2", time: at("10:20"), [change]),
-                logLine(id: "p3", time: at("10:40"), undoes: "p2", [undo]),
+        let title = line("p1", "09:00", ["rating": 2], since: "08:00", ["title": "清水寺", "rating": 2])
+        let both: [String: Any] = ["description": "夜景", "rating": 5]
+        let others =
+            isTheRating
+            ? [line("p2", "10:30", undoes: undone, ["rating": 5], since: "10:00", ["rating": 2])]
+            : [
+                line("p2", "10:20", ["rating": 5], since: "10:00", both),
+                line("p3", "10:40", undoes: "p2", both, since: "10:20", ["rating": 5]),
             ]
-        }
 
-        try folder.writeLog(iPhone, lines)
+        try folder.writeLog(iPhone, [title] + others)
 
         try expect(RecordValues(title: "清水寺", rating: 2), changed: "11:00")
     }
 
-    /// The change that is given again is later than the title. Once that is undone, too, it is as after the first undo.
-    @Test(arguments: [("12:00", "", 5), ("13:00", "清水寺", 2)])
-    func RECORDS_52_1_givesTheUndoneChangeAgain(last: String, title: String, rating: Int) throws {
-        var undo = try #require(try rateAndUndo(["rating": 2]).undo)
+    /// What comes later is a description, or that the title was undone. The iPhone has still not heard of the MacBook.
+    @Test(arguments: [false, true])
+    func RECORDS_52_1_givesWhatTheOtherDeviceDidAfterTheTitle(isUndo: Bool) throws {
+        _ = try rateAndUndo(["rating": 2])
+        let titled: [String: Any] = ["title": "清水寺", "rating": 2]
+        let title = line("p1", "09:00", ["rating": 2], since: "08:00", titled)
+        try folder.writeLog(iPhone, [title])
+        try expect(RecordValues(title: "清水寺", rating: 2), changed: "11:00")
+
+        let later =
+            isUndo
+            ? line("p2", "12:00", undoes: "p1", titled, since: "09:00", ["rating": 2])
+            : line("p2", "09:30", titled, since: "09:00", titled.merging(["description": "夜景"]) { $1 })
+        try folder.writeLog(iPhone, [title, later])
+
+        let values = isUndo ? RecordValues(rating: 2) : RecordValues(title: "清水寺", description: "夜景", rating: 2)
+        try expect(values, changed: isUndo ? "12:00" : "11:00")
+    }
+
+    /// The change that is given again is later than the title. Once that is undone, too, it is as after the first undo. It
+    /// makes no difference that the iPhone had undone the rating as well.
+    @Test(arguments: ["12:00", "13:00"], [false, true])
+    func RECORDS_52_1_givesTheUndoneChangeAgain(last: String, isUndoneThere: Bool) throws {
+        let first = try #require(try rateAndUndo(["rating": 2]).undo)
+        var undo = first
         for time in ["12:00", "13:00"] where time <= last {
             undo = try #require(try folder.undo(undo.id, at: at(time)).undo)
         }
 
-        try takeTitle(at: "09:00", beside: ["rating": 2])
+        let title = line("p1", "09:00", ["rating": 2], since: "08:00", ["title": "清水寺", "rating": 2])
+        let there = line("p2", "10:30", undoes: first.undoes, ["rating": 5], since: "10:00", ["rating": 2])
+        try folder.writeLog(iPhone, isUndoneThere ? [title, there] : [title])
 
-        try expect(RecordValues(title: title, rating: rating), changed: last)
+        let values = last == "12:00" ? RecordValues(rating: 5) : RecordValues(title: "清水寺", rating: 2)
+        try expect(values, changed: last)
     }
 
     /// The title that the undo gave back makes room for a later one, and the one that somebody wrote after it does not.

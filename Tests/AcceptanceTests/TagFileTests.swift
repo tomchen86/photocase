@@ -281,7 +281,7 @@ import Testing
         #expect(number(folder.json("旅行/_photocase.json")?["x-theirs"], "n") == 1)
     }
 
-    /// A record of a device that had not heard of the field, and an older one of a device that knows it.
+    /// A record of a device that had not heard of the field, and two older ones of devices that know it.
     @Test(arguments: [true, false])
     func RECORDS_4_2_givesALaterRecordTheFieldOfTheOtherVersion(isLaterHere: Bool) throws {
         let modified = utc("2026-08-14T15:30:05.000Z")
@@ -298,7 +298,9 @@ import Testing
             record($0, of: $1, "09:00", ["rating": 3, "x-people": ["小明"]])
         }
         try folder.writeTagFile(in: "旅行", isLaterHere ? later : older)
+        let oldest = record("IMG_0001.jpg", of: 1200, "08:00", ["rating": 1, "x-people": ["外婆"]])
         let drive = TestCloudDrive(folder)
+        drive.keep(jsonText(["records": [oldest]]), asVersion: "v0", of: "旅行/_photocase.json")
         drive.keep(jsonText(["records": isLaterHere ? older : later]), asVersion: "v1", of: "旅行/_photocase.json")
         var library = try folder.library(in: drive)
 
