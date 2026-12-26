@@ -416,6 +416,129 @@ import Testing
         #expect(try await phone.refresh().list[photo]?.record == .unreadable)
     }
 
+    /// A device without a network, which has only heard that another one wrote the photo list since.
+    @Test func PHOTOLIST_32_3_goesByItsOwnListWhereItDoesNotKnowANewerOne() async throws {
+        try folder.image("a.png", .red)
+        let size = try folder.image("b.png", .red, bytes: 4000)
+        try folder.image("c.png", .red, bytes: 5000)
+        try folder.writeTagFile([
+            written("b.png", size: size, changed: at("08:50"), ["rating": 3]),
+            written("c.png", size: 5000, ["rating": 4]),
+        ])
+        var library = try open()
+        try await library.refresh()
+        try folder.image("d.png", .blue, bytes: 6000)
+        var phone = try folder.library(as: iPhone)
+        try await phone.refresh()
+        let file = try folder.photoListFile()
+        let text = folder.text(file)
+        let thumbnails = folder.contents.filter { $0.contains("/thumbnails/") }
+        try folder.image("e.png", .blue, bytes: 7000)
+
+        func expectList(_ given: PhotoList?, isKnown: Bool, sourceLocation: SourceLocation = #_sourceLocation) throws {
+            let given = try #require(given, sourceLocation: sourceLocation)
+            #expect(
+                given.paths == (["a.png", "b.png", "c.png", "d.png", "e.png"] + Self.sizes.keys.map(\.path)).sorted(),
+                sourceLocation: sourceLocation)
+            #expect(given["b.png"]?.record == .values(RecordValues(rating: 3)), sourceLocation: sourceLocation)
+            #expect(Thumbnail(library.thumbnail(of: try #require(given["b.png"])))?.color == .red)
+            #expect(
+                given["c.png"]?.record == (isKnown ? .values(RecordValues(rating: 4)) : .unreadable),
+                sourceLocation: sourceLocation)
+            for photo in ["a.png", "d.png", "e.png"] {
+                #expect(
+                    given[photo]?.record == (isKnown ? ItemRecord.none : .unreadable), "\(photo)",
+                    sourceLocation: sourceLocation)
+            }
+        }
+        try await without([file, "d.png"]) {
+            library = try open()
+            try expectList(try? await library.refresh().list, isKnown: false)
+            library = try open()
+            try expectList(try? library.photoList(), isKnown: false)
+        }
+        #expect(folder.text(file) == text)
+        #expect(folder.contents.isSuperset(of: thumbnails))
+
+        try expectList(try await library.refresh().list, isKnown: true)
+        try expectList(try folder.library().photoList(), isKnown: true)
+    }
+
+    /// Only the tag file said that this photo is private, and only the newer list tells of that.
+    @Test func PHOTOLIST_32_3_showsNoPhotoWhoseRecordOnlyTheNewerListKnows() async throws {
+        let photo = "大阪/IMG_0004.jpg"
+        try folder.photo(photo, bytes: 600)
+        var library = try open()
+        try #require(try await library.refresh().list[photo]?.record == ItemRecord.none)
+        try folder.writeTagFile(in: "大阪", [written("IMG_0004.jpg", size: 600, ["tags": ["私人"]])])
+        var phone = try folder.library(as: iPhone)
+        try #require(try await phone.refresh().list[photo]?.record == .values(RecordValues(tags: ["私人"])))
+        try folder.remove("大阪/_photocase.json")
+
+        try await without([try folder.photoListFile()]) {
+            library = try open()
+            for _ in 1...2 {
+                let list = try? await library.refresh().list
+                #expect(list?[photo]?.record == .unreadable)
+            }
+        }
+        #expect(try await library.refresh().list[photo]?.record == .unreadable)
+    }
+
+    // MARK: - What only this device knows of a lost record
+
+    /// Another program wrote the private tag, and this device saw it, and the iPhone, whose list the cache then holds, did
+    /// not. The record comes back as it was before.
+    @Test func PHOTOLIST_40_1_knowsThePrivateTagThatOnlyItsOwnListTells() async throws {
+        let photo = "大阪/IMG_0004.jpg"
+        try folder.photo(photo, bytes: 600, modified: at("06:00"))
+        try folder.writeTagFile(in: "大阪", [written("IMG_0004.jpg", size: 600, ["tags": ["地點|京都"]])])
+        let first = try #require(folder.text("大阪/_photocase.json"))
+        var phone = try folder.library(as: iPhone)
+        try await phone.refresh()
+        let other = try folder.copyOfLibrary()
+        try folder.writeTagFile(in: "大阪", [written("IMG_0004.jpg", size: 600, ["tags": ["地點|京都", "私人"]])])
+        var library = try open()
+        try #require(
+            try await library.refresh().list[photo]?.record == .values(RecordValues(tags: ["地點|京都", "私人"])))
+
+        for folder in [folder, other] { try folder.remove("大阪/_photocase.json") }
+        try #require(try await library.refresh().list[photo]?.record == .unreadable)
+        phone = try other.library(as: iPhone)
+        try #require(try await phone.refresh().list[photo]?.record == .unreadable)
+        let list = try folder.photoListFile()
+        try folder.write(try #require(other.text(list)), to: list)
+        try folder.write(first, to: "大阪/_photocase.json")
+
+        library = try open()
+        for _ in 1...2 {
+            #expect(try await library.refresh().list[photo]?.record == .unreadable)
+        }
+    }
+
+    /// This device saw where the photo went, and the iPhone, whose list the cache then holds, did not.
+    @Test func PHOTOLIST_40_1_knowsThePlaceThatOnlyItsOwnListTells() async throws {
+        let photo = "大阪/IMG_0004.jpg", moved = "神戶/IMG_0004.jpg"
+        try folder.photo(photo, bytes: 600, modified: at("06:00"))
+        try folder.writeTagFile(in: "大阪", [written("IMG_0004.jpg", size: 600, ["tags": ["私人"]])])
+        var library = try open()
+        try #require(try await library.refresh().list[photo]?.record == .values(RecordValues(tags: ["私人"])))
+        try folder.remove("大阪/_photocase.json")
+        try #require(try await library.refresh().list[photo]?.record == .unreadable)
+        let list = try folder.photoListFile()
+        let before = try #require(folder.text(list))
+        try folder.move(photo, to: moved)
+        try #require(try await library.refresh().list[moved]?.record == .unreadable)
+
+        try folder.write(before, to: list)
+        try folder.photo(moved, bytes: 700)
+
+        library = try open()
+        for _ in 1...2 {
+            #expect(try await library.refresh().list[moved]?.record == .unreadable)
+        }
+    }
+
     /// What a person does to the private photo.
     enum Change: CaseIterable { case rating, undo, rename }
 

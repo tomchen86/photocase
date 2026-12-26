@@ -81,6 +81,36 @@ import Testing
         #expect(app.photos == ["a.png"])
     }
 
+    /// The Mac at home has listed a new photo, and the phone has only heard that there is another list.
+    @Test func BROWSE_41_2_goesByItsOwnListWhereAnotherDeviceWroteTheOneOfTheLibrary() async throws {
+        try await addHiddenPhoto()
+        try folder.image("d.png", .red, bytes: 5000)
+        var mac = try folder.library(as: macBook)
+        try await mac.refresh()
+        let list = folder.text(try folder.photoListFile())
+        try app.throwOutAll(of: folder)
+
+        app.startAgain()
+        let log = ScreenLog(app.model)
+        await app.model.finishWork()
+
+        #expect(app.photos == ["c.png"])
+        let text = app.model.notice?.text ?? ""
+        #expect(text.contains("先不顯示") && text.contains("隱藏私密照片"))
+        #expect(!log.screens.contains { $0.names("秘密") || $0.names("b.png") || ($0.count ?? 0) > 1 })
+
+        await app.perform(.hideRestricted)
+        #expect(Set(app.photos) == ["a.png", "c.png", "d.png", "秘密/b.png"])
+        #expect(app.model.notice == nil)
+
+        await app.perform(.hideRestricted)
+        try app.bringBackAll(of: folder)
+        #expect(folder.text(try folder.photoListFile()) == list)
+        await app.refresh()
+        #expect(Set(app.photos) == ["a.png", "c.png", "d.png"])
+        #expect(app.model.notice == nil)
+    }
+
     // MARK: - A library that is removed
 
     enum Removed: CaseIterable {
