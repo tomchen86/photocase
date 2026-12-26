@@ -332,4 +332,56 @@ import Testing
             #expect(text.contains("還沒有存好") && !text.contains("b.png") && !text.contains("秘密"), "\(text)")
         }
     }
+
+    // MARK: With what narrows the photos down
+
+    private func inGrid(_ model: AppModel) -> Set<String> {
+        Set(model.grids.last?.sections.flatMap(\.items).map(\.photo.path) ?? [])
+    }
+
+    private func enterTitle(_ title: String, _ model: AppModel) async {
+        if model.viewer?.details == nil { model.perform(.details) }
+        model.beginTyping(.title)
+        model.type(title)
+        model.endTyping()
+        await model.finishWork()
+    }
+
+    @Test func keepsAPhotoOpenThatTheSearchDoesNotFindAnyMore() async throws {
+        try await withOpenPhoto { model, _ in
+            await enterTitle("海邊", model)
+            model.perform(.back)
+            model.view("旅行/c.png")
+            await enterTitle("海邊", model)
+            model.perform(.back)
+            model.search("海邊")
+            await model.finishWork()
+            #expect(inGrid(model) == ["旅行/a.png", "旅行/c.png"])
+
+            model.view("旅行/a.png")
+            await enterTitle("", model)
+            #expect(model.viewer?.photo == "旅行/a.png" && model.viewer?.details != nil)
+            model.perform(.back)
+            #expect(inGrid(model) == ["旅行/c.png"] && model.searchText == "海邊")
+        }
+    }
+
+    /// The tag list lacks the tag, so nothing is left of it.
+    @Test func takesAConditionOffWithTheLastTagOfItsName() async throws {
+        try await withOpenPhoto { model, _ in
+            model.add("燈塔")
+            await model.finishWork()
+            model.perform(.back)
+            model.openPanel(.tags)
+            model.pressBox(of: "燈塔")
+            #expect(inGrid(model) == ["旅行/a.png"] && model.isFiltered)
+
+            model.view("旅行/a.png")
+            model.takeOff("燈塔")
+            await model.finishWork()
+            #expect(model.viewer?.photo == "旅行/a.png" && !model.isFiltered)
+            model.perform(.back)
+            #expect(inGrid(model) == ["旅行/a.png", "旅行/c.png", "秘密/b.png"])
+        }
+    }
 }
