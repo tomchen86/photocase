@@ -264,10 +264,6 @@ public struct FileMenuItem: Equatable, Sendable {
         self.title = title
         self.files = files
     }
-
-    public init(action: Action, title: String, file: URL) {
-        self.init(action: action, title: title, files: [file])
-    }
 }
 
 /// Everything that has a button, a line in a menu, or a key.
