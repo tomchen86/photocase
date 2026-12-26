@@ -789,6 +789,16 @@ import Testing
         try expect(["旅行/IMG_0001.jpg": RecordValues(tags: [restricted])])
     }
 
+    /// Another program wrote of a photo that is missing, and stated only its size.
+    @Test func RECORDS_50_1_keepsTheRecordOfAPhotoWhoseTimeAVolumeCut() throws {
+        try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        let own = try #require(folder.writtenRecord("匯入/IMG_0001.jpg"))
+        try folder.writeTagFile(in: "匯入", [written("a.jpg", size: 1200, ["title": "清水寺"]), own])
+        try folder.setModified("匯入/IMG_0001.jpg", shot.addingTimeInterval(-1))
+
+        try expect(["匯入/IMG_0001.jpg": RecordValues(tags: [restricted]), "匯入/a.jpg": RecordValues(title: "清水寺")])
+    }
+
     @Test func RECORDS_23_5_keepsTheIdentifierOfAPhotoThatAnotherProgramChanges() async throws {
         try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行", "tags": ["分級|限制級"]]])
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1300, modified: another)

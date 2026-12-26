@@ -120,15 +120,20 @@ WHILE restricted photos are hidden, the app SHALL offer no restricted tag or cat
 - **AND** after Return, the record has `分級|限制級`
 - **AND** where the tag list has `分級|秘密`, which is restricted, before `作品|秘密`, Return after `秘密` adds `作品|秘密`
 
-### Requirement: EDITING-7.1 A photo that the person makes private goes, and the app says why
+### Requirement: EDITING-7.2 A photo that the person makes private goes, and the app says why
 
-WHEN a change gives the open photo a restricted tag while restricted photos are hidden, the app SHALL show the photo no longer, from that moment on and also before the change is saved, SHALL go on as VIEWER-4.1 says, and SHALL say `這張照片現在有私密標籤，所以不再顯示。關掉「隱藏私密照片」就看得到。` in the place of the text there.
+WHEN a change gives the open photo a restricted tag while restricted photos are hidden, the app SHALL show the photo no longer, nor one that is hidden for looking like it (SEARCH-16.2), from that moment on and also before the change is saved, SHALL go on as VIEWER-4.1 says, and SHALL say `這張照片現在有私密標籤，所以不再顯示。關掉「隱藏私密照片」就看得到。` in the place of the text there.
 
 #### Scenario: by the person
 
 - **WHEN** restricted photos are hidden, `a.png` and `b.png` are shown, and the person gives `a.png` the tag `分級|限制級`, while the save is held
 - **THEN** `b.png` is open at once, with that text, and at no moment after that does the app show `a.png`, its name, or a number that counts it
 - **AND** the record has the tag, and `a.png` is there once the switch is off
+
+#### Scenario: a photo that has a copy
+
+- **WHEN** `b.png` is a copy of `a.png`, `c.png` is another photo, restricted photos are hidden, and the person gives `a.png` the tag `分級|限制級`, while the save is held
+- **THEN** `c.png` is open at once, and at no moment after that does the app show `a.png` or `b.png`, the name of one of them, or a number that counts it
 
 ### Requirement: EDITING-8.1 Rating with the keys
 

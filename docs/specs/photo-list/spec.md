@@ -12,7 +12,9 @@ A photo or a video is such a file whose name ends in one of these, in any case:
 - a raw photo: `dng`, `cr2`, `cr3`, `nef`, `arw`, `raf`, `orf`, `rw2`;
 - a video: `mov`, `mp4`, `m4v`, `3gp`, `3g2`, `avi`, `mkv`, `webm`, `mpg`, `mpeg`, `wmv`, `flv`, `mts`, `m2ts`.
 
-An item is one entry of the list: a main file, which is a photo or a video, and the files that belong to it. What the list says about an item is about its main file, except its files and their tags (PHOTOLIST-7.1, PHOTOLIST-34.1).
+An item is one entry of the list: a main file, which is a photo or a video, and the files that belong to it. What the list says about an item is about its main file, except its files and their tags (PHOTOLIST-7.1, PHOTOLIST-34.1), and the photos that it looks like (PHOTOLIST-39.1).
+
+An item looks like a photo that is none of its files when a photo or a video of the item has the size and, within two seconds, the modification time of that photo's file, or those that the library states for that photo in a record, a change, a move, or its identifier (`docs/specs/records/spec.md`, Purpose). A copy looks like what it was made of, and the frames that a camera takes within two seconds look like each other where it writes every file with one size, as many do with raw photos. That photo can be missing.
 
 The system supports a format when it opens files of that format. The answer is that of the device that asks. The core tells it by the file's name, without reading the file, so it is the same for a file that is not downloaded.
 
@@ -176,7 +178,7 @@ The core SHALL give each item the tags, title, description, rating, and source o
 #### Scenario: a log that comes during a refresh
 
 - **WHEN** the record of `旅行/a.png` has the restricted tag `朋友|阿明`, the library is refreshed, and once the first item is done, the `iPhone`'s log comes, with its settings or before them, with a change of 10:00 that restricted `私人` and gave the photo this tag in the place of the other, and one of 10:05 that took `朋友|阿明` off the restricted tags
-- **THEN** the photo has the tag `私人` in the list of that refresh, and the library that was refreshed restricts it, so that the photo is left out while restricted items are hidden (SEARCH-16.1)
+- **THEN** the photo has the tag `私人` in the list of that refresh, and the library that was refreshed restricts it, so that the photo is left out while restricted items are hidden (SEARCH-16.2)
 
 #### Scenario: a first tag from a log that comes during a refresh
 
@@ -197,7 +199,7 @@ The core SHALL give each item the tags, title, description, rating, and source o
 #### Scenario: records that go away during a refresh
 
 - **WHEN** a library restricts `分級|限制級`, the record of the raw `旅行/b.CR2`, which is beside `旅行/b.jpg`, has this tag, a refresh gives it to `旅行/a.png` too, from the `iPhone`'s log, and once the items of that refresh are done, `旅行/_photocase.json` is removed, or is replaced by one that holds only a record of `c.png`, or `旅行` is moved to another folder with all that it holds
-- **THEN** in the list of this refresh `旅行/a.png` has the tag, and `旅行/b.jpg` has it among the tags of its other files, so that both are left out while restricted items are hidden (SEARCH-16.1)
+- **THEN** in the list of this refresh `旅行/a.png` has the tag, and `旅行/b.jpg` has it among the tags of its other files, so that both are left out while restricted items are hidden (SEARCH-16.2)
 
 #### Scenario: another device moves a photo with its record during a refresh
 
@@ -207,7 +209,7 @@ The core SHALL give each item the tags, title, description, rating, and source o
 #### Scenario: a restricted photo comes to the place of another one during a refresh
 
 - **WHEN** a library restricts `分級|限制級`, `匯入/a.png` has the rating 3, `旅行/a.png` has this tag, and once the items of a refresh are done, `匯入/a.png` is moved to `夜` and `旅行/a.png` to `匯入`, each with its record
-- **THEN** in the list of that refresh both items have the tag, so that both are left out while restricted items are hidden (SEARCH-16.1)
+- **THEN** in the list of that refresh both items have the tag, so that both are left out while restricted items are hidden (SEARCH-16.2)
 - **AND** in that of the next one `匯入/a.png` has the tag, and `夜/a.png` the rating 3
 
 #### Scenario: a record that is cleared during a refresh
@@ -219,13 +221,13 @@ The core SHALL give each item the tags, title, description, rating, and source o
 
 - **WHEN** a library that restricts `分級|限制級` holds `a.png`, `b.png`, `c.png`, and `d.jpg`, of which only `b.png` has a record, with the rating 4, `a.xmp` and `b.xmp`, which carry that tag, and `d.jpg` are not downloaded, the drive cannot fetch `a.xmp`, and the library is refreshed
 - **THEN** the record of `a.png` is not known, `b.png` has the rating 4, and `c.png` and `d.jpg` have no record
-- **AND** only `a.png` is left out while restricted items are hidden (SEARCH-16.1), and it is not untagged (PHOTOLIST-27.1)
+- **AND** only `a.png` is left out while restricted items are hidden (SEARCH-16.2), and it is not untagged (PHOTOLIST-27.1)
 - **AND** once the drive can fetch `a.xmp`, a refresh gives `a.png` the tag
 
 #### Scenario: an `.xmp` file that only the raw of an item waits for
 
 - **WHEN** a library restricts `分級|限制級`, the record of `a.jpg` has the rating 4, another program puts `a.CR2` and `a.xmp`, which carries that tag, beside it, `a.xmp` is not downloaded, the drive cannot fetch it, and the library is refreshed
-- **THEN** the record of the item `a.jpg` is not known, so that it is left out while restricted items are hidden (SEARCH-16.1)
+- **THEN** the record of the item `a.jpg` is not known, so that it is left out while restricted items are hidden (SEARCH-16.2)
 - **AND** once the drive can fetch `a.xmp`, a refresh gives the item its rating again, and the tag among those of its other files (PHOTOLIST-34.1)
 
 #### Scenario: an `.xmp` file that cannot be read, and one that carries nothing
@@ -1018,7 +1020,7 @@ IF the record of an item's main file, or one with tags of another file that the 
 #### Scenario: a tag file that is gone
 
 - **WHEN** a library restricts `分級|限制級`, `旅行/a.png` and the raw `旅行/b.CR2`, which is beside `旅行/b.jpg`, have this tag, which only the tag file says, the library is refreshed, `旅行/_photocase.json` is removed, and the library is refreshed twice
-- **THEN** each time the records of `旅行/a.png` and `旅行/b.jpg` are not known, so that both are left out while restricted items are hidden (SEARCH-16.1), also in the list that whoever opens the library is given, and there is no new tag file
+- **THEN** each time the records of `旅行/a.png` and `旅行/b.jpg` are not known, so that both are left out while restricted items are hidden (SEARCH-16.2), also in the list that whoever opens the library is given, and there is no new tag file
 - **AND** once the tag file is back, a refresh gives both items the tag
 - **AND** where the folder `_photocase/cache` is deleted instead, a refresh says that they have no record
 - **AND** it is the same where the tag file held `{"records": [` at one more refresh before it was removed
@@ -1098,13 +1100,13 @@ IF the record of an item's main file, or one with tags of another file that the 
 #### Scenario: a raw that a drive brings before its JPEG
 
 - **WHEN** a library is refreshed in which `旅行/b.jpg` has the tag `分級|限制級`, which the log has too, and the raw `旅行/b.CR2` beside it has no record, another device moves both to `京都`, and the library is refreshed when the drive has taken all of it from `旅行` and has brought `京都/b.CR2`, but neither `京都/b.jpg` nor `京都/_photocase.json`
-- **THEN** neither of the two shows while restricted items are hidden (SEARCH-16.1)
+- **THEN** neither of the two shows while restricted items are hidden (SEARCH-16.2)
 - **AND** once the JPEG and the tag file are there, a refresh gives `京都/b.jpg` the tag, and no record is unknown
 
 #### Scenario: a photo that is moved while the folders are listed
 
 - **WHEN** a library restricts `分級|限制級`, `a.png` has this tag, and the photo is moved to `旅行` when a refresh has listed the library's folder and not yet `旅行`
-- **THEN** the record of `旅行/a.png` is not known, and the photo does not show while restricted items are hidden (SEARCH-16.1)
+- **THEN** the record of `旅行/a.png` is not known, and the photo does not show while restricted items are hidden (SEARCH-16.2)
 - **AND** the next refresh gives it the tag
 
 #### Scenario: another private photo at the old path
@@ -1151,5 +1153,53 @@ WHILE some of the photos and videos that a run or an undo was to move as one ite
 #### Scenario: a run that is cut off between two files of one item
 
 - **WHEN** a library restricts `分級|限制級`, a tag that `匯入/IMG_0001.HEIC` and the raw `匯入/IMG_0002.CR2` have, and not `IMG_0001.MOV` and `IMG_0002.jpg` beside them, a run that moves all of them to `旅行` is cut off before any one of its changes, and the library is refreshed
-- **THEN** none of the four files shows while restricted items are hidden (SEARCH-16.1)
+- **THEN** none of the four files shows while restricted items are hidden (SEARCH-16.2)
 - **AND** once the run is undone, a refresh gives both items their tags, and no record is unknown
+
+### Requirement: PHOTOLIST-39.1 The tags of the photos that an item looks like
+
+The core SHALL give with each item, apart from its record and the tags of its other files, each tag that a photo has which the item looks like (Purpose), by the newest that the library holds for that photo when the core makes the list (RECORDS-18.3, RECORDS-39.2, PHOTOLIST-6.4), also where the item has the tag itself, each once, with the path at which that photo is or was last, and where several such photos have the tag, with the first of their paths in order. It SHALL give them in the order of these paths.
+
+#### Scenario: a copy, and photos that have only the size or the time
+
+- **WHEN** `a.png` has the tags `分級|限制級` and `地點|京都`, `旅行/b.png` is a copy of it, `旅行/c.png` has its size and a modification time two seconds earlier, and the tag `地點|京都`, `旅行/d.png` has its size and a modification time three seconds later, `旅行/e.png` has its modification time and another size, and the library is refreshed
+- **THEN** `旅行/b.png` has no record and looks like `a.png` with both tags, and so does `旅行/c.png`, `a.png` looks like `旅行/c.png` with `地點|京都`, and neither of the other two looks like a photo
+- **AND** it is the same in the list that whoever opens the library is given
+- **AND** once `分級|限制級` is taken off `a.png`, a refresh says that `旅行/b.png` and `旅行/c.png` look like it with `地點|京都` alone
+
+#### Scenario: a photo that can be two files
+
+- **WHEN** `旅行/a.png`, which has the tag `分級|限制級`, is moved to `龍/b.png` in Finder, a copy of it is at `秘密/c.png`, and the library is refreshed
+- **THEN** neither of the two has a record (RECORDS-25.4), and both look like `旅行/a.png` with the tag
+- **AND** it is the same, but with `旅行/a.png (2)`, where `京都/a.png`, a larger photo with the rating 3, is moved to `旅行` before the refresh (RECORDS-48.1)
+
+#### Scenario: a photo of which only a log tells
+
+- **WHEN** `旅行/a.png` gets the tag `分級|限制級` in the app, is copied to `b.png` and `c.png`, and is deleted with the tag file of `旅行`, and the library is refreshed
+- **THEN** both copies look like `旅行/a.png` with the tag
+
+#### Scenario: a photo of which another program wrote
+
+- **WHEN** another program writes a record of `a.png` with the tag `分級|限制級`, with or without the size of the photo, and without a time, `b.png` is a copy of the photo, and the library is refreshed
+- **THEN** `b.png` looks like `a.png` with the tag
+
+#### Scenario: a photo that was edited after it was copied
+
+- **WHEN** `a.png`, which has the tag `分級|限制級`, is copied to `b.png`, the library is refreshed, another program then edits `a.png`, which gives it another size, and the library is refreshed twice
+- **THEN** each time `a.png` has the tag, and `b.png` looks like it with the tag
+
+#### Scenario: a tag that comes during a refresh
+
+- **WHEN** `旅行/b.png` is a copy of `a.png`, neither has a record, the library is refreshed, and once the first of the two items is done, the `iPhone`'s log comes, with a change that gave `a.png` the tag `分級|限制級`
+- **THEN** in the list of that refresh `旅行/b.png` looks like `a.png` with the tag
+
+#### Scenario: a raw that looks like another one
+
+- **WHEN** the raws `a.CR2` and `b.CR2` have one size and one modification time, `a.CR2` has the tag `分級|限制級`, `b.jpg` is beside `b.CR2`, and the library is refreshed
+- **THEN** the item `b.jpg` looks like `a.CR2` with the tag, and has no tag of other files
+- **AND** once `b.CR2` has the tag itself, a refresh gives the item this one as a tag of other files, too (PHOTOLIST-34.1), and `a.CR2` looks like `b.CR2` with it
+
+#### Scenario: two devices that move one photo before either has heard of the other
+
+- **WHEN** a library restricts `分級|限制級`, `匯入/a.png` has this tag, the `MacBook` moves the photo to `旅行` in Finder and refreshes the library, the `iPhone`, which has not heard of this, renames it to `匯入/b.png` and refreshes it, the drive then has both files, both logs, and of each tag file the one that the `MacBook` wrote, or the one that the `iPhone` wrote, and each device refreshes the library
+- **THEN** neither of the two files shows while restricted items are hidden (SEARCH-16.2), on either device

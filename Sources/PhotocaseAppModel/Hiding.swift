@@ -13,29 +13,29 @@ struct KnownPhotos: Equatable, Sendable {
     /// What the last list, the library's files since then, or a save since then restrict. Only a refresh that succeeded
     /// takes one off, or the person.
     private(set) var restrictedTags: [TagPath]
-    /// Files that were found to be restricted, or of which nobody can tell.
-    private(set) var doubtful: Set<PhotoPath>
-    /// Those that could be the photo of a record that waits for its file, whatever its tags are.
-    private var candidates: Set<PhotoPath> = []
+    /// Photos of an older list that are not there so any more, or are restricted by now.
+    private var doubtful: Set<PhotoPath> = []
+    /// Those of `Restrictions`.
+    private var candidates: [PhotoPath: Bool] = [:]
     /// Whether the library is up to date, so that the two above are all there is.
     private(set) var isUpToDate: Bool
 
     /// The list of the last refresh, in a library that was only just opened.
     init(last list: SortedPhotos, restrictedTags: [TagPath]) {
-        (all, self.restrictedTags, doubtful, isUpToDate) = (list, restrictedTags, [], false)
+        (all, self.restrictedTags, isUpToDate) = (list, restrictedTags, false)
     }
 
     /// The list of a refresh that has just succeeded.
     init(refreshed list: SortedPhotos, _ found: Restrictions) {
-        (all, restrictedTags, doubtful, isUpToDate) = (list, found.tags, found.files, true)
-        candidates = found.candidates
+        (all, restrictedTags, isUpToDate) = (list, found.tags, true)
+        (doubtful, candidates) = (found.files, found.candidates)
     }
 
     /// The library was brought up to date without a new list. What was hidden before stays so.
     mutating func hideToo(_ found: Restrictions) {
         restrictedTags += found.tags.without(restrictedTags)
         doubtful.formUnion(found.files)
-        candidates.formUnion(found.candidates)
+        candidates.merge(found.candidates) { $0 || $1 }
         isUpToDate = true
     }
 
@@ -50,7 +50,7 @@ struct KnownPhotos: Equatable, Sendable {
         let new = added.without(restrictedTags)
         restrictedTags += new
         // Until the refresh after the save, nobody knows whether a record that waits has one of these.
-        if !new.isEmpty { doubtful.formUnion(candidates) }
+        if !new.isEmpty { candidates = candidates.mapValues { _ in true } }
     }
 
     /// Photos with their records as the tag files have them now, after a change to them.
@@ -64,12 +64,10 @@ struct KnownPhotos: Equatable, Sendable {
         let found = list.byFile
         return all.items.compactMap { item in
             let old = changed[item.photo] ?? item
-            guard let new = found[item.photo], new.record != old.record || new.otherTags != old.otherTags else {
-                return nil
-            }
+            guard let new = found[item.photo] else { return nil }
             var item = old
-            (item.record, item.otherTags) = (new.record, new.otherTags)
-            return item
+            (item.record, item.otherTags, item.lookAlikes) = (new.record, new.otherTags, new.lookAlikes)
+            return item == old ? nil : item
         }
     }
 
@@ -84,10 +82,16 @@ struct KnownPhotos: Equatable, Sendable {
         (all, changed) = (SortedPhotos(unsorted: items), [:])
     }
 
-    /// The same, with what was taken where it belongs. It takes a while.
+    /// The same, with what was taken where it belongs. What looks like a photo that was taken has its tags too from now on,
+    /// and keeps those that it had until a refresh. It takes a while.
     func settled(_ locale: Locale) -> KnownPhotos {
-        var settled = self
-        (settled.all, settled.changed) = (all.replacing(changed, locale: locale), [:])
+        if changed.isEmpty { return self }
+        var (settled, new, looks) = (self, changed, Looks(of: Array(changed.values)))
+        for item in all.items {
+            let found = looks.lookAlikes(of: item)
+            if !found.isEmpty { new[item.photo, default: item].add(found) }
+        }
+        (settled.all, settled.changed) = (all.replacing(new, locale: locale), [:])
         return settled
     }
 
@@ -98,18 +102,55 @@ struct KnownPhotos: Equatable, Sendable {
 
     static func == (one: KnownPhotos, other: KnownPhotos) -> Bool {
         one.all === other.all && one.changed == other.changed && one.restrictedTags == other.restrictedTags
-            && one.doubtful == other.doubtful
+            && one.doubtful == other.doubtful && one.candidates == other.candidates
             && one.isUpToDate == other.isUpToDate
     }
 
-    /// The photos that can be shown while restricted ones are hidden, without `others`. Nil while nobody knows which.
-    fileprivate func notHidden(without others: Set<PhotoPath>) -> SortedPhotos? {
+    /// The photos that can be shown while restricted ones are hidden. Nil while nobody knows which.
+    fileprivate func notHidden(without madePrivate: MadePrivate) -> SortedPhotos? {
         guard isUpToDate else { return nil }
-        let filter = PhotoFilter(hiddenTags: restrictedTags)
-        return all.filter { item in
-            filter.matches(item) && !others.contains(item.photo)
-                && (doubtful.isEmpty || !item.allFiles.contains(where: doubtful.contains))
+        var madePrivate = madePrivate
+        return all.filter { !madePrivate.hides($0) && !isInDoubt($0) }
+    }
+
+    /// Whether one of an item's files is, but not for a record that it could belong to where a person has said that the
+    /// photo is not restricted (VIEWER-24.1).
+    private func isInDoubt(_ item: PhotoItem) -> Bool {
+        if doubtful.isEmpty, candidates.isEmpty { return false }
+        let isAnswered = item.record.values.isNotRestricted
+        return item.allFiles.contains { doubtful.contains($0) || !isAnswered && candidates[$0] == true }
+    }
+}
+
+/// What changes hide before they are saved: the photos that have a restricted tag by them, and what looks like one of these
+/// (EDITING-7.2). A change only hides: a photo is shown for what its record says, never for what waits (EDITING-9.1).
+struct MadePrivate {
+    let photos: Set<PhotoPath>
+    private var looks: Looks
+    private let filter: PhotoFilter
+
+    init(by changes: [UnsavedChange], of photos: ShownPhotos, _ known: KnownPhotos) {
+        let restricted = TagSet(known.restrictedTags)
+        let items = Dictionary(grouping: changes, by: \.photo).compactMap { photo, changes -> PhotoItem? in
+            guard var item = photos.item(photo) else { return nil }
+            let values = changes.reduce(into: item.record.values) { $1.change.apply(to: &$0) }
+            item.record = .values(values)
+            return values.tags.contains(where: restricted.covers) ? item : nil
         }
+        (self.photos, looks) = (Set(items.map(\.photo)), Looks(of: items))
+        filter = PhotoFilter(hiddenTags: known.restrictedTags)
+    }
+
+    /// An item with what it looks like by the changes.
+    mutating func item(_ item: PhotoItem) -> PhotoItem {
+        var item = item
+        item.add(looks.lookAlikes(of: item))
+        return item
+    }
+
+    /// Also for what is known of the item without them.
+    mutating func hides(_ item: PhotoItem) -> Bool {
+        photos.contains(item.photo) || !filter.matches(self.item(item))
     }
 }
 
@@ -120,8 +161,8 @@ struct PhotosToShow: Sendable {
     private(set) var whileHiding: ShownPhotos?
     /// Whether that one lacks a photo of which the last list says that its record is not known.
     let hidesNotKnown: Bool
-    /// The photos that have a restricted tag only by a change that is not saved yet (EDITING-7.1).
-    private(set) var madePrivate: Set<PhotoPath>
+    /// The photos that have a restricted tag only by a change that is not saved yet (EDITING-7.2).
+    private(set) var madePrivate: Set<PhotoPath> = []
     let tagList: TagList
     private let known: KnownPhotos
     private let locale: Locale
@@ -131,58 +172,55 @@ struct PhotosToShow: Sendable {
     init(_ known: KnownPhotos, _ changes: [UnsavedChange], tagList: TagList, locale: Locale) {
         (self.known, self.tagList, self.locale) = (known, tagList, locale)
         whileShowing = ShownPhotos(known.all, tagList: tagList, leavingOut: [], locale: locale)
-        madePrivate = Self.madePrivate(by: changes, of: whileShowing, known)
         hidesNotKnown =
             known.isUpToDate && !known.restrictedTags.isEmpty
             && known.all.items.contains { $0.record == .unreadable }
-        hide()
+        hide(madePrivate(by: changes))
     }
 
-    private mutating func hide() {
-        whileHiding = known.notHidden(without: madePrivate).map {
+    private func madePrivate(by changes: [UnsavedChange]) -> MadePrivate {
+        MadePrivate(by: changes, of: whileShowing, known)
+    }
+
+    private mutating func hide(_ new: MadePrivate) {
+        madePrivate = new.photos
+        whileHiding = known.notHidden(without: new).map {
             ShownPhotos($0, tagList: tagList, leavingOut: known.restrictedTags, locale: locale)
         }
     }
 
     /// Hides at once what these changes make private.
     mutating func take(_ changes: [UnsavedChange]) {
-        let new = Self.madePrivate(by: changes, of: whileShowing, known)
-        guard new != madePrivate else { return }
-        madePrivate = new
-        hide()
+        let new = madePrivate(by: changes)
+        if new.photos != madePrivate { hide(new) }
     }
 
     /// Whether a photo of the list is hidden while restricted ones are.
     func hides(_ photo: PhotoPath, with changes: [UnsavedChange]) -> Bool {
-        whileHiding?.item(photo) == nil || Self.madePrivate(by: changes, of: whileShowing, known).contains(photo)
+        var new = madePrivate(by: changes)
+        return whileHiding?.item(photo).map { new.hides($0) } ?? true
     }
 
-    /// A change only hides: a photo is shown for what its record says, never for what waits (EDITING-9.1).
-    private static func madePrivate(
-        by changes: [UnsavedChange], of photos: ShownPhotos, _ known: KnownPhotos
-    ) -> Set<PhotoPath> {
-        let restricted = TagSet(known.restrictedTags)
-        let hidden = Dictionary(grouping: changes, by: \.photo).filter { photo, changes in
-            guard let item = photos.item(photo) else { return false }
-            let values = changes.reduce(into: item.record.values) { $1.change.apply(to: &$0) }
-            return values.tags.contains(where: restricted.covers)
-        }
-        return Set(hidden.keys)
+    /// An item with what it looks like once these changes are saved.
+    func item(_ item: PhotoItem, with changes: [UnsavedChange]) -> PhotoItem {
+        var new = madePrivate(by: changes)
+        return new.item(item)
     }
 
     /// Whether they would be the same again.
     func areMade(from known: KnownPhotos, _ changes: [UnsavedChange], tagList: TagList) -> Bool {
         self.known == known && self.tagList.isSame(as: tagList)
-            && madePrivate == Self.madePrivate(by: changes, of: whileShowing, known)
+            && madePrivate == madePrivate(by: changes).photos
     }
 }
 
 /// What the library's files restrict, whatever the last list says.
 struct Restrictions: Sendable {
     var tags: [TagPath]
-    var files: Set<PhotoPath> = []
-    /// The files that could take a record that waits for its own.
-    private(set) var candidates: Set<PhotoPath> = []
+    /// The photos of an older list that are not there so any more, or are restricted by now.
+    private(set) var files: Set<PhotoPath> = []
+    /// The files that could take a record that waits for its own, and whether one of these is restricted, or may be.
+    private(set) var candidates: [PhotoPath: Bool] = [:]
 
     /// What is known right after a refresh, whose list has the records as they are: a record that waits for its file can
     /// be that of a photo which has none. Reads no file again, since the restricted tags could then be older than a record.
@@ -191,8 +229,8 @@ struct Restrictions: Sendable {
         tags = library.rules.restrictedTags
         let restricted = TagSet(tags + before)
         for waiting in notMoved {
-            candidates.formUnion(waiting.couldTake)
-            if waiting.tags?.contains(where: restricted.covers) ?? true { files.formUnion(waiting.couldTake) }
+            let isRestricted = waiting.tags?.contains(where: restricted.covers) ?? true
+            candidates.merge(waiting.couldTake.map { ($0, isRestricted) }) { $0 || $1 }
         }
     }
 
@@ -223,13 +261,20 @@ extension PhotoItem {
     /// Only a log can have one yet (ADR-0018), until the next refresh writes it, and the photo would show until then.
     /// - Parameter takenOff: What the person took off since the app knew `old`.
     func keepingRestricted(_ restricted: [TagPath], of old: PhotoItem, but takenOff: [TagPath]) -> PhotoItem {
-        guard PhotoFilter(hiddenTags: restricted).matches(self) else { return self }
+        guard PhotoFilter(hiddenTags: restricted).matches(withoutLooks) else { return self }
         let covered = TagSet(restricted)
         func kept(_ tags: [TagPath]) -> [TagPath] { tags.filter(covered.covers).without(takenOff) }
         var (item, values) = (self, record.values)
         values.tags += kept(old.record.values.tags)
         if values != record.values { item.record = .values(values) }
         item.otherTags += kept(old.otherTags)
+        return item
+    }
+
+    /// The item as it would be if it looked like no other photo.
+    var withoutLooks: PhotoItem {
+        var item = self
+        item.lookAlikes = []
         return item
     }
 
