@@ -202,8 +202,10 @@ struct UpToDateRecords {
         }
         let changes = records.compactMap { old -> RecordChange? in
             if isTaken(old) { return RecordChange(place: old.place, record: nil, last: photo) }
-            guard let record = record(at: old.place, from: old), hasMore(record, than: old), record != old.stored
-            else { return nil }
+            guard var record = record(at: old.place, from: old) else { return nil }
+            // What comes there can be a new copy of a restricted photo (RECORDS-49.1).
+            if !which.isAnswered(photo, at: old.place) { record.record.values.isNotRestricted = false }
+            guard hasMore(record, than: old), record != old.stored else { return nil }
             return RecordChange(place: old.place, record: record, last: photo)
         }
         guard let kept else { return changes }

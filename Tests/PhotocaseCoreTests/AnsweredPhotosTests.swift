@@ -112,6 +112,85 @@ import Testing
         #expect(try shown == ["c.png"])
     }
 
+    /// On another device, the record of a new copy can be there before the copy. That device knows the answer, and the one
+    /// with the copy had taken it from the record, or had not heard of it.
+    @Test(arguments: [false, true]) func giveTheirAnswerToNoRecordOfACopy(isHeard: Bool) throws {
+        let tagFiles = ["", "旅行/"].map { root.appendingPathComponent($0 + TagFile.name) }
+        try makePrivate("a.png")
+        try put("b.png")
+        try library.change(["b.png"]) { $1.title = "清水寺" }
+        if isHeard { try answer("b.png") }
+        let old = try Data(contentsOf: tagFiles[0])
+        try finder(.delete("b.png"), .copy("a.png", "旅行/c.png"))
+        #expect(try shown.isEmpty)
+        let copied = try Data(contentsOf: tagFiles[1])
+
+        // The other device.
+        try finder(.delete("旅行/c.png"), .delete("旅行/" + TagFile.name))
+        try old.write(to: tagFiles[0])
+        if !isHeard {
+            try answer("b.png")
+            try finder(.delete("b.png"))
+        }
+        try copied.write(to: tagFiles[1])
+        try library.bringUpToDate()
+        try finder(.copy("a.png", "旅行/c.png"))
+        #expect(try shown.isEmpty)
+        #expect(try library.record(of: "旅行/c.png")?.values == RecordValues(title: "清水寺"))
+    }
+
+    /// The record that another device made of a photo in another folder is there before the photo. Under the filename of the
+    /// answered photo it says so, too, unless a private one had that filename last.
+    @Test(arguments: ["旅行/a.png", "旅行/b.png"]) func giveTheirAnswerToARecordUnderTheirFilename(restricted: String)
+        throws
+    {
+        let tagFiles = ["", "京都/"].map { root.appendingPathComponent($0 + TagFile.name) }
+        try makePrivate(PhotoPath(restricted))
+        try put("b.png")
+        try library.change(["b.png"]) { $1.title = "清水寺" }
+        let old = try Data(contentsOf: tagFiles[0])
+        try finder(.move("b.png", "京都/b.png"))
+        try library.bringUpToDate()
+        let moved = try Data(contentsOf: tagFiles[1])
+
+        // The device on which the person says it.
+        try finder(.delete("京都/b.png"), .delete("京都/" + TagFile.name))
+        try old.write(to: tagFiles[0])
+        try answer("b.png")
+        try finder(.delete("b.png"))
+        try moved.write(to: tagFiles[1])
+        try library.bringUpToDate()
+        try put("京都/b.png")
+        #expect(try shown == (restricted == "旅行/a.png" ? ["京都/b.png"] : []))
+    }
+
+    /// Only a log has the last changes of a photo, and neither its tag file nor the photo has come yet. Its record gets them
+    /// all the same: a tag list that is saved then goes by the record.
+    @Test func haveWhatALogSaysWhileTheyAreMissing() throws {
+        let tagFile = root.appendingPathComponent(TagFile.name)
+        var list = library.tagList
+        try list.addCategory("地點", in: nil)
+        try list.addTag("京都", in: "地點")
+        try library.save(list)
+        try makePrivate("旅行/b.png")
+        try put("b.png")
+        try library.change(["b.png"]) { $1.tags = ["地點|京都"] }
+        let old = try Data(contentsOf: tagFile)
+        try answer("b.png")
+        try library.change(["b.png"]) { $1.title = "清水寺" }
+        try finder(.delete("b.png"))
+        try old.write(to: tagFile)
+
+        list = library.tagList
+        try list.rename("地點|京都", to: "嵐山")
+        try library.save(list)
+        try put("b.png")
+        try library.bringUpToDate()
+        #expect(
+            try library.record(of: "b.png")?.values
+                == RecordValues(tags: ["地點|嵐山"], title: "清水寺", isNotRestricted: true))
+    }
+
     /// Where a person has said it of all that it could be, it is so of any of them.
     @Test func stayAnsweredAmongOthersOfWhichItWasSaid() throws {
         for photo in ["a.png", "b.png"] as [PhotoPath] { try answer(photo) }
