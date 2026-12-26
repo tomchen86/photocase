@@ -7,11 +7,12 @@
     /// What the pointer drags out of the grid. Another app can only copy it, and never gets the address of a file of the
     /// library (SELECTION-9.1).
     @MainActor final class PhotoDrag: NSObject, NSDraggingSource, NSFilePromiseProviderDelegate {
-        fileprivate let model: AppModel
+        private let model: AppModel
         let dragged: DraggedPhotos
+        fileprivate let lent: [PhotoPath: URL]
 
         init(_ model: AppModel, _ dragged: DraggedPhotos) {
-            (self.model, self.dragged) = (model, dragged)
+            (self.model, self.dragged, lent) = (model, dragged, model.lend(dragged))
         }
 
         func draggingSession(
@@ -62,39 +63,24 @@
     /// a copy.
     final class PhotoPromise: NSFilePromiseProvider {
         fileprivate private(set) var photo: PhotoPath?
+        private var address: URL?
         /// The system does not keep its delegate.
         private var drag: PhotoDrag?
 
-        convenience init(_ photo: PhotoPath, of drag: PhotoDrag) {
+        @MainActor convenience init(_ photo: PhotoPath, of drag: PhotoDrag) {
             let type = UTType(filenameExtension: URL(fileURLWithPath: photo.path).pathExtension)
             let known = type?.isDynamic == false ? type : nil
             self.init(fileType: (known ?? .data).identifier, delegate: drag)
-            (self.photo, self.drag) = (photo, drag)
+            (self.photo, address, self.drag) = (photo, drag.lent[photo], drag)
         }
 
         override func writableTypes(for pasteboard: NSPasteboard) -> [NSPasteboard.PasteboardType] {
-            let types = super.writableTypes(for: pasteboard)
-            return ask { $0.canLend($1, of: $2) } == true ? types + [.fileURL] : types
-        }
-
-        override func writingOptions(
-            forType type: NSPasteboard.PasteboardType, pasteboard: NSPasteboard
-        ) -> NSPasteboard.WritingOptions {
-            type == .fileURL ? .promised : super.writingOptions(forType: type, pasteboard: pasteboard)
+            super.writableTypes(for: pasteboard) + (address == nil ? [] : [.fileURL])
         }
 
         override func pasteboardPropertyList(forType type: NSPasteboard.PasteboardType) -> Any? {
             guard type == .fileURL else { return super.pasteboardPropertyList(forType: type) }
-            let address = ask { $0.lend($1, of: $2) } ?? nil
             return (address as NSURL?)?.pasteboardPropertyList(forType: type)
-        }
-
-        /// The system does not say so, but asks on the main thread.
-        private func ask<Answer: Sendable>(
-            _ question: @MainActor (AppModel, PhotoPath, DraggedPhotos) -> Answer
-        ) -> Answer? {
-            guard Thread.isMainThread, let photo, let drag else { return nil }
-            return MainActor.assumeIsolated { question(drag.model, photo, drag.dragged) }
         }
     }
 #endif

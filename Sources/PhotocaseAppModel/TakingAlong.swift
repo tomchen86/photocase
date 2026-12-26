@@ -168,13 +168,11 @@ struct Drag {
     fileprivate let photos: Set<PhotoPath>
     /// Has what was known of them when it began. A copy of that for each drag would take room.
     fileprivate let list: ShownPhotos
-    /// Whether the app can make copies whose addresses it gives away: only on the disk that its own folder is on.
-    fileprivate let canLend: Bool
     /// Whether the person still drags them.
     fileprivate var isUnderWay = true
     fileprivate var isDropped = false
     fileprivate var lacks: [PhotoPath: Lack] = [:]
-    /// The copies whose addresses the app under the pointer may have.
+    /// The copies whose addresses the other app may have.
     fileprivate var lent: [PhotoPath: URL] = [:]
 
     fileprivate func item(_ photo: PhotoPath) -> PhotoItem? { photos.contains(photo) ? list.item(photo) : nil }
@@ -185,6 +183,8 @@ struct Drag {
 extension AppModel {
     /// How many photos an iPhone and an iPad copy or share at once (SELECTION-13.1).
     private static let most = 1000
+    /// Of how many photos `lend` makes copies while the drag waits for them.
+    private static let mostLent = 100
 
     /// Does what a line of the menu on a photo says, but for `showInFinder`, which the view does with its files.
     /// `finishWork` waits until `handover` is there, but not for a download.
@@ -257,9 +257,7 @@ extension AppModel {
         guard gridOrder.places[photo] != nil, let shown else { return DraggedPhotos(photos: [], request: 0) }
         let photos = together(with: photo)
         lastRequest += 1
-        drags[lastRequest] = Drag(
-            photos: photos.count > 1 ? selection : [photo], list: shown,
-            canLend: surroundings.device == .mac && open?.folder.map(isOnOwnDisk) == true)
+        drags[lastRequest] = Drag(photos: photos.count > 1 ? selection : [photo], list: shown)
         return DraggedPhotos(photos: photos, request: lastRequest)
     }
 
@@ -306,20 +304,30 @@ extension AppModel {
         return file
     }
 
-    /// Whether `lend` gives an address, as far as the app knows before it looks.
-    public func canLend(_ photo: PhotoPath, of dragged: DraggedPhotos) -> Bool {
-        drags[dragged.request]?.canLend == true && shown?.item(photo).map { $0.contents != .pending } == true
+    /// The addresses of copies of the files, for an app on a Mac that takes nothing else. The system wants them when the drag
+    /// begins, and nothing can be waited for there. Such an app would not say which photos it lacks, so there are none where
+    /// one of the files is not on this device, is on another disk, or could be another one than the list tells of.
+    public func lend(_ dragged: DraggedPhotos) -> [PhotoPath: URL] {
+        guard surroundings.device == .mac, dragged.photos.count <= Self.mostLent, let open, let library = open.library,
+            open.folder.map(isOnOwnDisk) == true, let drag = drags[dragged.request], drag.lent.isEmpty
+        else { return [:] }
+        let isHidden = hidden(in: open)
+        var lent: [PhotoPath: URL] = [:]
+        for photo in dragged.photos {
+            guard let item = drag.item(photo), !isHidden(item), let file = file(of: photo),
+                case let place = library.look(at: item), case .file = place, mayGive(item, place),
+                let copy = copyToLend(of: file)
+            else {
+                takeBack(Array(lent.values))
+                return [:]
+            }
+            lent[photo] = copy
+        }
+        drags[dragged.request]?.lent = lent
+        return lent
     }
 
-    /// The address of a copy of a dragged photo's file, for an app on a Mac that takes nothing else. The system asks for it
-    /// while everything waits, and some apps before the drop. So there is none where the file is not on this device, where
-    /// it is on another disk, or where the library would have to be refreshed first.
-    public func lend(_ photo: PhotoPath, of dragged: DraggedPhotos) -> URL? {
-        guard let open, let library = open.library, let drag = drags[dragged.request], drag.canLend else { return nil }
-        if let lent = drag.lent[photo] { return lent }
-        guard let item = drag.item(photo), !hidden(in: open)(item), let file = file(of: photo) else { return nil }
-        let place = library.look(at: item)
-        guard case .file = place, mayGive(item, place) else { return nil }
+    private func copyToLend(of file: URL) -> URL? {
         // Two photos can have one name.
         let folder = lentFolder.appendingPathComponent(folderOfLent, isDirectory: true)
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -328,7 +336,6 @@ extension AppModel {
         guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil,
             clonefile(file.path, copy.path, 0) == 0
         else { return nil }
-        drags[dragged.request]?.lent[photo] = copy
         return copy
     }
 

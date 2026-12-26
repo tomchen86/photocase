@@ -9,6 +9,17 @@ import SwiftUI
         @objc func copy(_ sender: Any?) { model?.perform(.copy) }
         @objc func selectAll(_ sender: Any?) { model?.perform(.selectAll) }
 
+        func applicationDidFinishLaunching(_ notification: Notification) {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(menuBarOpens), name: NSMenu.didBeginTrackingNotification, object: nil)
+        }
+
+        /// The list at the side takes `全選`, and can do nothing with it, where a person was there last.
+        @objc private func menuBarOpens() {
+            let lines = NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items) ?? []
+            lines.first { $0.action == #selector(selectAll(_:)) }?.target = InputMethod.isInAField ? nil : self
+        }
+
         func validateMenuItem(_ item: NSMenuItem) -> Bool {
             let command: Command? =
                 switch item.action {

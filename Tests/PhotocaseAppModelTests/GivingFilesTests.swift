@@ -40,9 +40,7 @@ private final class CountingPaths: FolderAccess {
         try await withLibrary(.mac) { model, library in
             let file = library.appendingPathComponent(known.path)
             let dragged = model.photosToDrag(from: known)
-            #expect(model.canLend(known, of: dragged))
-            let copy = try #require(model.lend(known, of: dragged))
-            #expect(model.lend(known, of: dragged) == copy)
+            let copy = try #require(model.lend(dragged)[known])
             #expect(copy.lastPathComponent == "a.png")
             #expect(!copy.path.contains(library.lastPathComponent))
 
@@ -54,18 +52,42 @@ private final class CountingPaths: FolderAccess {
             model.endDrag(dragged, wasDropped: true)
             #expect(isThere(copy))
             let second = model.photosToDrag(from: known)
-            let unused = try #require(model.lend(known, of: second))
+            let unused = try #require(model.lend(second)[known])
             #expect(unused != copy)
             model.endDrag(second, wasDropped: false)
             #expect(!isThere(unused))
-            #expect(model.lend(known, of: second) == nil)
+            #expect(model.lend(second).isEmpty)
+        }
+    }
+
+    /// An app that takes only addresses would not say that it lacks a photo.
+    @Test func lendsAllPhotosOfADragOrNone() async throws {
+        try await withLibrary(.mac) { model, library in
+            await show(true, in: model)
+            for photo in [known, secret] { model.press(photo, with: .command) }
+            let both = model.photosToDrag(from: known)
+            let copies = model.lend(both)
+            #expect(Set(copies.keys) == [known, secret])
+            model.endDrag(both, wasDropped: false)
+            #expect(copies.values.allSatisfy { !isThere($0) })
+
+            // The copy of the first one is made by the time the last one turns out to be gone.
+            let again = model.photosToDrag(from: known)
+            try FileManager.default.removeItem(
+                at: library.appendingPathComponent(try #require(again.photos.last).path))
+
+            #expect(again.photos.count == 2)
+            #expect(model.lend(again).isEmpty)
+            let lent = library.deletingLastPathComponent().appendingPathComponent("own/dragged")
+            let left = try FileManager.default.subpathsOfDirectory(atPath: lent.path)
+            #expect(left.filter { $0.hasSuffix(".png") }.isEmpty)
         }
     }
 
     @Test func forgetsWhatItLentWhenItStartsAgain() async throws {
         try await withLibraryAndRestart(.mac) { model, _, startAgain in
             let dragged = model.photosToDrag(from: known)
-            let copy = try #require(model.lend(known, of: dragged))
+            let copy = try #require(model.lend(dragged)[known])
             model.endDrag(dragged, wasDropped: true)
             await model.finishWork()
 
@@ -81,18 +103,17 @@ private final class CountingPaths: FolderAccess {
         try await withLibrary(.mac) { model, _ in
             await show(true, in: model)
             let (early, late) = (model.photosToDrag(from: secret), model.photosToDrag(from: secret))
-            let copy = try #require(model.lend(secret, of: early))
+            let copy = try #require(model.lend(early)[secret])
             let dropped = model.photosToDrag(from: secret)
-            let given = try #require(model.lend(secret, of: dropped))
+            let given = try #require(model.lend(dropped)[secret])
             model.endDrag(dropped, wasDropped: true)
 
             await show(false, in: model)
 
             // Nobody has dropped it yet, so the address leads nowhere any more.
             #expect(!isThere(copy))
-            #expect(model.lend(secret, of: early) == nil)
-            #expect(model.lend(secret, of: late) == nil)
-            #expect(!model.canLend(secret, of: late))
+            #expect(model.lend(early).isEmpty)
+            #expect(model.lend(late).isEmpty)
             // What was given before stays with the other app.
             #expect(isThere(given))
         }
@@ -106,15 +127,14 @@ private final class CountingPaths: FolderAccess {
             // A private photo can have been moved there since the last refresh.
             try Data("another photo".utf8).write(to: library.appendingPathComponent(known.path))
 
-            #expect(model.lend(known, of: dragged) == nil)
+            #expect(model.lend(dragged).isEmpty)
         }
     }
 
     @Test func lendsNothingOnAnIPad() async throws {
         try await withLibrary(.iPad) { model, _ in
             let dragged = model.photosToDrag(from: known)
-            #expect(!model.canLend(known, of: dragged))
-            #expect(model.lend(known, of: dragged) == nil)
+            #expect(model.lend(dragged).isEmpty)
         }
     }
 
