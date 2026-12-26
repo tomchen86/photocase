@@ -140,6 +140,24 @@ import Testing
         #expect(app.model.inView?.photo == nearest)
     }
 
+    @Test func VIEWER_2_1_goesToTheNearestOneOfTheResult() async throws {
+        for name in ["a.png", "b.png", "c.png"] { try folder.image(name) }
+        let title = RecordValues(title: "海邊")
+        try folder.makeLibrary(records: ["a.png": title, "b.png": title, "c.png": title])
+        let app = try await open()
+        await app.search("海邊")
+        try app.view("b.png")
+        try folder.library(as: iPhone).set("b.png", at: at("09:00")) { $0.title = "" }
+        await app.refresh()
+        #expect(app.viewed == "b.png")
+
+        app.model.perform(.back)
+
+        #expect(app.photos == ["a.png", "c.png"])
+        #expect(app.model.inView?.photo == "c.png")
+        #expect(app.model.searchText == "海邊")
+    }
+
     @Test func VIEWER_2_1_leavesFullScreenFirst() async throws {
         try makePhotos("a.png")
         let app = try await open(.mac)
@@ -171,6 +189,19 @@ import Testing
         #expect(back == ["旅行/b.png", "旅行/a.png", "旅行/a.png", "旅行/a.png", "旅行/a.png"])
         #expect(try app.viewer().previous == nil)
         #expect(try app.viewer().next == "旅行/b.png")
+    }
+
+    /// The result, and not the whole place (FILTERBAR-1.1).
+    @Test func VIEWER_3_1_goesThroughTheResult() async throws {
+        try makePhotos("a.png", "海邊1.png", "山.png", "海邊2.png")
+        let app = try await open()
+        await app.search("海邊")
+        _ = try app.view("海邊1.png")
+        #expect(app.model.viewedPhotos == ["海邊1.png", "海邊2.png"])
+        #expect(go(.next, in: app) == "海邊2.png")
+        #expect(go(.next, in: app) == "海邊2.png")
+        #expect(go(.previous, in: app) == "海邊1.png")
+        #expect(go(.previous, in: app) == "海邊1.png")
     }
 
     private func go(_ command: Command, in app: TestApp) -> String? {

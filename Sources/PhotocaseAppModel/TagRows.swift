@@ -47,7 +47,7 @@ struct TagRows {
             return PlaceRow(
                 place: .tag(tag), title: tag.name, detail: detail, count: count,
                 symbol: icon ?? (isCategory(tag) ? "square.stack" : "tag"), color: top?.color ?? "gray",
-                help: text("顯示有「\(tag.title)」的照片"), cover: counts.indices(of: tag).first.map { items[$0] },
+                help: text("顯示有「\(tag.title)」的照片"), cover: counts.indices(of: .tag(tag)).first.map { items[$0] },
                 inside: withInside ? (inside[tag.key] ?? []).map { row($0) } : [])
         }
         rows = (inside[[]] ?? []).map { row($0) }

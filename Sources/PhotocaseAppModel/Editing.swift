@@ -245,8 +245,11 @@ extension AppModel {
         if let tag = offered.first(where: isNamed) ?? own.first(where: isNamed) { return tag }
         // Nothing on the screen tells that there is one which is hidden, but the photo gets it, and goes.
         let restricted = TagSet(open?.restrictedTags ?? [])
-        let everything = (open?.photos?.whileShowing.tags ?? []).compactMap(\.place.tag).filter(restricted.covers)
-        return (everything + (open?.restrictedTags ?? [])).first(where: isNamed) ?? TagPath(names: [name])
+        let everything = open?.photos?.whileShowing
+        let tags = (everything?.tags ?? []).compactMap(\.place.tag).filter(restricted.covers)
+        // A category can be restricted too, and is no tag.
+        let others = (open?.restrictedTags ?? []).without((everything?.categories ?? []).compactMap(\.place.tag))
+        return (tags + others).first(where: isNamed) ?? TagPath(names: [name])
     }
 
     /// What the field for a tag offers for a text (EDITING-4.1).

@@ -45,7 +45,7 @@ extension AppModel {
         var row = recorded(.source, text("來源"), of: item, without: text("沒有來源")) { $0.source }
         // The field has all of it (EDITING-1.1).
         if !row.isEmpty, typing?.field != .source, let address = Self.webAddress(row.text) {
-            (row.text, row.address) = (address.host(percentEncoded: false) ?? row.text, address)
+            (row.text, row.whole, row.address) = (address.host(percentEncoded: false) ?? row.text, row.text, address)
         }
         return row
     }

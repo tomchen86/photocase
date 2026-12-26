@@ -445,9 +445,14 @@ import Testing
         try folder.makeLibrary(categories: ["地點"], photos: ["旅行/b.png": ["海邊"]])
         try await app.add(folder)
         let tagList = folder.data(tagListFile)
-        if isALog { try folder.writeLog(iPhone, [logLine(id: "1", time: at("09:00"), [])]) }
-        // As a drive has it that cannot be reached.
         let file = isALog ? folder.logFile(iPhone) : "旅行/_photocase.json"
+        if isALog {
+            try folder.writeLog(iPhone, [logLine(id: "1", time: at("09:00"), [])])
+        } else {
+            // The app knows what the one before held (LIBRARY-36.1), but not what this one does.
+            try folder.write(try #require(folder.text(file)) + "\n", to: file)
+        }
+        // As a drive has it that cannot be reached.
         try folder.setReadable(file, false)
         app.drive.setNotDownloaded([file])
 

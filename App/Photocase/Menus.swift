@@ -10,13 +10,15 @@ struct CommandButton: View {
     var symbol: String?
     /// Only the menu bar has the keys, so that each works once.
     var hasKey = false
+    /// Off where the look of a switch that is on would say something else.
+    var isSwitch = true
     /// What the view does itself, for a command that opens something of the system's.
     var action: (() -> Void)?
 
     var body: some View {
         let state = model.state(of: command)
         Group {
-            if let isOn = state.isOn {
+            if isSwitch, let isOn = state.isOn {
                 Toggle(
                     isOn: Binding {
                         isOn
@@ -239,6 +241,7 @@ struct MenuBar: Commands {
             Divider()
             Menu("範本") { TemplateLines(model: model, picker: picker) }
         }
+        CommandGroup(after: .pasteboard) { item(.search) }
         SidebarCommands()
         CommandGroup(after: .sidebar) {
             Divider()
@@ -248,6 +251,7 @@ struct MenuBar: Commands {
             item(.includeSubfolders)
             item(.square)
             item(.hideRestricted)
+            item(.filter)
             Divider()
             item(.larger)
             item(.smaller)

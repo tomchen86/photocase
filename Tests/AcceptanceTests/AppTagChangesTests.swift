@@ -342,7 +342,7 @@ import Testing
         #expect(tags.tags.contains("人物|親人") == (change == "rename"))
         #expect(try folder.tags(of: "a.png") == ["add": ["人物|家人"], "rename": ["人物|親人"]][change] ?? [])
         await app.restart()
-        // Only the person makes settings again (BROWSE-38.1).
+        // Only the person makes settings again (BROWSE-38.2).
         #expect(app.model.canOpenWithoutFile == (file == settingsFile))
         #expect(app.photos == (file == settingsFile ? [] : ["a.png"]))
     }

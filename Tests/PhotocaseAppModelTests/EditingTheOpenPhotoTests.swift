@@ -169,6 +169,19 @@ import Testing
         }
     }
 
+    /// The field holds the whole address, also while the details only show its host.
+    @Test func hasTheWholeSourceBesideItsHost() async throws {
+        try await withOpenPhoto { model, _ in
+            let source = { model.viewer?.details?.first { $0.kind == .source } }
+            #expect(source()?.whole == nil)
+            model.beginTyping(.source)
+            model.type("https://example.com/works/1")
+            #expect(source()?.text == "https://example.com/works/1" && source()?.whole == nil)
+            model.endTyping()
+            #expect(source()?.text == "example.com" && source()?.whole == "https://example.com/works/1")
+        }
+    }
+
     /// What is typed for a tag is no change until the tag is added.
     @Test func forgetsTheNameOfATagWithThePhoto() async throws {
         try await withOpenPhoto { model, library in
@@ -235,6 +248,140 @@ import Testing
             let library = try #require(model.libraries.first?.id)
             model.open(library)
             #expect(model.question == nil && !model.isQuitting && !model.quits)
+        }
+    }
+
+    /// The changes of a library that is not open any more are lost too when the app quits, or when it is taken from the
+    /// list.
+    @Test func asksForTheChangesOfALibraryThatWasLeft() async throws {
+        try await withLibraryAndRestart(.mac) { model, library, startAgain in
+            let (files, folder) = (FileManager.default, library.appending(path: "旅行").path)
+            try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+            defer { try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+            let left = try #require(model.libraries.first?.id)
+            model.view("旅行/a.png")
+            await model.finishWork()
+            model.perform(.rate3)
+            await model.finishWork()
+            let other = library.deletingLastPathComponent().appendingPathComponent("別的")
+            _ = try Library.create(in: other, from: Template.builtIn[0])
+            model.choose(other)
+            await model.finishWork()
+            try #require(model.libraries.contains { $0.isOpen && $0.id != left })
+
+            model.quit()
+            await model.finishWork()
+            #expect(model.question?.text.contains("1 張") == true && !model.quits)
+            model.answer(agree: false)
+            model.remove(left)
+            await model.finishWork()
+            #expect(model.question?.text.contains("1 張") == true)
+            model.answer(agree: false)
+            await model.finishWork()
+
+            // The system ends the app.
+            let next = startAgain()
+            next.start()
+            await next.finishWork()
+            #expect(next.notice?.text.contains("上次有 1 張") == true)
+        }
+    }
+
+    /// Nobody can see that there is such a category, and it is no tag.
+    @Test func addsNoCategoryThatIsHidden() async throws {
+        try await withOpenPhoto { model, library in
+            let own = library.deletingLastPathComponent().appendingPathComponent("tool")
+            var tool = try Library.open(library, as: Device.ofInstall(keptIn: own, name: "Mac"))
+            var tagList = tool.tagList
+            try tagList.addCategory("甲", in: nil)
+            try tagList.addCategory("秘密", in: "甲")
+            try tagList.addTag("乙", in: "甲|秘密")
+            try tool.save(tagList)
+            var rules = tool.rules
+            rules.restrictedTags.append("甲|秘密")
+            try tool.save(rules)
+            model.perform(.refresh)
+            await model.finishWork()
+            model.perform(.hideRestricted)
+            await model.finishWork()
+
+            model.typeTag("秘密")
+            #expect(model.viewer?.tagEntry.new == "新增「秘密」")
+            model.addTypedTag()
+            await model.finishWork()
+            #expect(try recorded("旅行/a.png", in: library)?.tags == ["秘密"])
+        }
+    }
+
+    /// The tag file in the folder of a hidden photo tells where there is one.
+    @Test func namesNoFolderOfAHiddenPhotoThatCannotBeSaved() async throws {
+        try await withLibrary(.iPad) { model, library in
+            let (files, folder) = (FileManager.default, library.appending(path: "秘密").path)
+            try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+            defer { try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+            model.view("秘密/b.png")
+            await model.finishWork()
+            model.rate(3)
+            await model.finishWork()
+            #expect(model.notice?.text.contains("b.png") == true && model.notice?.text.contains("秘密") == true)
+
+            model.perform(.hideRestricted)
+            await model.finishWork()
+
+            let text = try #require(model.notice?.text)
+            #expect(text.contains("還沒有存好") && !text.contains("b.png") && !text.contains("秘密"), "\(text)")
+        }
+    }
+
+    // MARK: With what narrows the photos down
+
+    private func inGrid(_ model: AppModel) -> Set<String> {
+        Set(model.grids.last?.sections.flatMap(\.items).map(\.photo.path) ?? [])
+    }
+
+    private func enterTitle(_ title: String, _ model: AppModel) async {
+        if model.viewer?.details == nil { model.perform(.details) }
+        model.beginTyping(.title)
+        model.type(title)
+        model.endTyping()
+        await model.finishWork()
+    }
+
+    @Test func keepsAPhotoOpenThatTheSearchDoesNotFindAnyMore() async throws {
+        try await withOpenPhoto { model, _ in
+            await enterTitle("海邊", model)
+            model.perform(.back)
+            model.view("旅行/c.png")
+            await enterTitle("海邊", model)
+            model.perform(.back)
+            model.search("海邊")
+            await model.finishWork()
+            #expect(inGrid(model) == ["旅行/a.png", "旅行/c.png"])
+
+            model.view("旅行/a.png")
+            await enterTitle("", model)
+            #expect(model.viewer?.photo == "旅行/a.png" && model.viewer?.details != nil)
+            model.perform(.back)
+            #expect(inGrid(model) == ["旅行/c.png"] && model.searchText == "海邊")
+        }
+    }
+
+    /// The tag list lacks the tag, so nothing is left of it.
+    @Test func takesAConditionOffWithTheLastTagOfItsName() async throws {
+        try await withOpenPhoto { model, _ in
+            model.add("燈塔")
+            await model.finishWork()
+            model.perform(.back)
+            model.openPanel(.tags)
+            model.pressBox(of: "燈塔")
+            #expect(inGrid(model) == ["旅行/a.png"] && model.isFiltered)
+
+            model.view("旅行/a.png")
+            model.takeOff("燈塔")
+            await model.finishWork()
+            #expect(model.viewer?.photo == "旅行/a.png" && !model.isFiltered)
+            model.perform(.back)
+            #expect(inGrid(model) == ["旅行/a.png", "旅行/c.png", "秘密/b.png"])
         }
     }
 }

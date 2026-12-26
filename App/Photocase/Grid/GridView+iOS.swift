@@ -9,6 +9,8 @@
     struct PhotoGrid: UIViewRepresentable {
         let model: AppModel
         let index: Int
+        /// What covers it.
+        let bars: EdgeInsets
         let behind: GridBehind
         var inset: CGFloat = 0
         @Environment(\.dynamicTypeSize) private var typeSize
@@ -16,6 +18,7 @@
         func makeCoordinator() -> GridController { GridController(model: model, behind: behind) }
         func makeUIView(context: Context) -> GridView { context.coordinator.view }
         func updateUIView(_ view: GridView, context: Context) {
+            view.bars = bars
             context.coordinator.update(index, typeSize, inset)
             view.showRefresh(model.isRefreshing)
         }
@@ -27,14 +30,17 @@
         private weak var controller: GridController?
         /// The system draws it above everything else for as long as its menu is open.
         fileprivate(set) var photoOfMenu: PhotoPath?
+        /// Of a refresh that a person pulls for.
+        private let sign = UIRefreshControl()
 
         init(_ controller: GridController) {
             self.controller = controller
             super.init(frame: .zero, collectionViewLayout: controller.placing)
             backgroundColor = .clear
             alwaysBounceVertical = true
-            // The photos reach under the camera at the side.
-            contentInsetAdjustmentBehavior = .scrollableAxes
+            // It knows itself what covers it, and the photos reach under the camera at the side.
+            contentInsetAdjustmentBehavior = .never
+            topEdgeEffect.style = .soft
             register(PhotoCell.self, forCellWithReuseIdentifier: "photo")
             register(HostingCell.self, forCellWithReuseIdentifier: "place")
             register(
@@ -43,8 +49,9 @@
             let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinch))
             pinch.delegate = controller
             addGestureRecognizer(pinch)
-            refreshControl = UIRefreshControl(
-                frame: .zero, primaryAction: UIAction { [unowned self] _ in self.controller?.model.perform(.refresh) })
+            sign.addAction(
+                UIAction { [unowned self] _ in self.controller?.model.perform(.refresh) }, for: .valueChanged)
+            refreshControl = sign
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -54,6 +61,15 @@
             controller?.viewHasSize()
             controller?.viewWasLaidOut()
             controller?.watch()
+            showSign()
+        }
+
+        /// The sign is seen while the refresh runs, and before that only while a person pulls and it stands above the
+        /// photos: on an iPhone it is where the row is, which makes room only once the refresh runs.
+        private func showSign() {
+            let isUnderRow = sign.superview !== self && controller?.model.filterBar != nil
+            let isPulled = top < -insets.top && !isUnderRow
+            if sign.isHidden == (sign.isRefreshing || isPulled) { sign.isHidden.toggle() }
         }
 
         // MARK: For the controller
@@ -71,13 +87,30 @@
             }
         }
 
+        /// What covers the grid. The system tells its scroll views only of its own bars, or of none. It adds the room of the
+        /// sign to the inset while a refresh runs that was pulled for, and takes as much away at the end.
+        var bars = EdgeInsets() {
+            didSet {
+                guard bars != oldValue else { return }
+                let top = contentOffset
+                var inset = contentInset
+                inset.top += bars.top - oldValue.top
+                inset.bottom += bars.bottom - oldValue.bottom
+                contentInset = inset
+                // Under a finger the system would put it at its top for a moment.
+                if isDragging { contentOffset = top }
+                setNeedsLayout()
+            }
+        }
+
         func layOutNow() {
             collectionViewLayout.invalidateLayout()
             layoutIfNeeded()
         }
 
         func scroll(to top: CGFloat) {
-            contentOffset.y = top
+            // The system lays the grid out within its own animation when a refresh ends that was pulled for.
+            UIView.performWithoutAnimation { contentOffset.y = top }
         }
 
         func stopScrolling() {
@@ -87,10 +120,8 @@
         /// The sign at the top stays for as long as the refresh runs that a person pulled for. To end it stops a grid
         /// that glides, so that waits until the grid is at rest.
         func showRefresh(_ isRunning: Bool) {
-            guard !isRunning, !isDragging, !isDecelerating, let refreshControl, refreshControl.isRefreshing else {
-                return
-            }
-            refreshControl.endRefreshing()
+            guard !isRunning, !isDragging, !isDecelerating, sign.isRefreshing else { return }
+            sign.endRefreshing()
         }
 
         func closeMenu() {

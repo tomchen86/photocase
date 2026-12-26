@@ -21,6 +21,8 @@ extension Command {
         case .importTemplate: text("匯入範本檔…")
         case .addTag: text("新增標籤…")
         case .addCategory: text("新增分類…")
+        case .filter: text("篩選")
+        case .search: text("搜尋")
         case .openPhoto: text("打開照片")
         case .previous: text("上一張")
         case .next: text("下一張")
@@ -57,6 +59,8 @@ extension Command {
         case .libraryMenu, .square, .sortMenu, .saveAsTemplate, .importTemplate: nil
         case .addTag: "⌘N"
         case .addCategory: "⇧⌘N"
+        case .filter: "⌥⌘F"
+        case .search: "⌘F"
         case .openPhoto: "⌘↓"
         case .previous: "←"
         case .next: "→"
@@ -75,7 +79,7 @@ extension Command {
         }
     }
 
-    /// What it does, and its key (BROWSE-33.2).
+    /// What it does, and its key (BROWSE-33.3).
     func help(isViewing: Bool) -> String {
         let explanation = explanation(isViewing: isViewing)
         return key.map { text("\(explanation)（\($0)）") } ?? explanation
@@ -102,6 +106,8 @@ extension Command {
         case .importTemplate: text("選一個範本檔，加進這個照片庫的範本")
         case .addTag: text("新增一個可以標在照片上的標籤")
         case .addCategory: text("新增一個用來放標籤的分類")
+        case .filter: text("顯示或隱藏照片上面那一排篩選條件。隱藏時條件還是有效")
+        case .search: text("在現在看的地方找照片：檔名、標題、描述、來源和標籤")
         case .openPhoto: text("打開選取的照片")
         case .previous: text("看前面那一張")
         case .next: text("看後面那一張")

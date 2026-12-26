@@ -6,6 +6,9 @@ struct EntryField: View {
     let name: String
     let prompt: String
     @Binding var text: String
+    /// What stands there while nobody is in the field, where that is less than its text. The field still holds all of it:
+    /// a text that changed just as the person comes could be written back by the system, and saved.
+    var short: String?
     /// Whether Return ends the entry.
     let isOneLine: Bool
     let isFocused: Bool
@@ -21,6 +24,13 @@ struct EntryField: View {
             .id(size)
             .accessibilityLabel(Text(verbatim: name))
             .textFieldStyle(.plain)
+            .foregroundStyle(short == nil ? AnyShapeStyle(.foreground) : AnyShapeStyle(.clear))
+            .lineLimit(short == nil ? nil : 1)
+            .overlay(alignment: .topLeading) {
+                if let short {
+                    Text(verbatim: short).lineLimit(1).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             .onSubmit(submit)
             .onChange(of: text) { old, new in if isOneLine, isFocused { keepOneLine(old, new) } }
             // The word can become the text as it stands, of which no change tells.
@@ -95,7 +105,7 @@ struct EntryField: View {
     /// Whether it still marks a word, which is not finished then.
     static var isInAWord: Bool {
         #if os(macOS)
-            NSApp.windows.contains { ($0.firstResponder as? NSTextView)?.hasMarkedText() == true }
+            field != nil
         #else
             (UIResponder.first as? any UITextInput)?.markedTextRange != nil
         #endif
@@ -103,7 +113,7 @@ struct EntryField: View {
 
     /// What the field holds once its word is finished, for a person who leaves the field without a touch on another one: a
     /// tap on the photo, or a swipe. The input method finishes its word as the keyboard goes, which would be too late.
-    /// On a Mac the word stands in the text as it will stay.
+    /// On a Mac the word stands in the field as it will stay, but the field tells of it only once it is finished.
     static func finished(_ text: String) -> String {
         #if os(iOS)
             guard isInAWord, let field = UIResponder.first, let input = field as? any UITextInput else { return text }
@@ -111,9 +121,17 @@ struct EntryField: View {
             let all = input.textRange(from: input.beginningOfDocument, to: input.endOfDocument)
             return all.flatMap(input.text) ?? text
         #else
-            return text
+            return field?.string ?? text
         #endif
     }
+
+    #if os(macOS)
+        /// The field with the word. Not one of a sheet: the settings can lie over a field in which the person still is.
+        private static var field: NSTextView? {
+            NSApp.windows.lazy.filter { !$0.isSheet }.compactMap { $0.firstResponder as? NSTextView }
+                .first { $0.hasMarkedText() }
+        }
+    #endif
 }
 
 #if os(iOS)

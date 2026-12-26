@@ -85,18 +85,22 @@ public enum FilterOption: Hashable, Sendable {
     case untagged
 }
 
-/// How many of the given items each option of a filter finds, whatever else is chosen.
+/// How many of the given items each option of a filter finds, whatever else is chosen, and which.
 public struct FilterCounts: Sendable {
-    private var kinds: [PhotoKind: Int] = [:]
-    private var formats: [String: Int] = [:]
-    private var ratings: [Int: Int] = [:]
-    /// The places of the items that each tag and each category finds, by its key.
+    /// Whether each of the given items is counted, which a hidden one is not.
+    private var isCounted: [Bool]
+    // The places of the items that each option finds.
+    private var kinds: [PhotoKind: [Int]] = [:]
+    private var formats: [String: [Int]] = [:]
+    private var ratings: [Int: [Int]] = [:]
+    /// By the keys of the tags and categories.
     private var tags: [[String]: [Int]] = [:]
-    private var untagged = 0
+    private var untagged: [Int] = []
 
     /// - Parameter hiddenTags: The library's restricted tags while restricted items are hidden, which are then not
     ///   counted. Empty while they are shown.
     public init(of items: [PhotoItem], hiddenTags: [TagPath] = []) {
+        isCounted = [Bool](repeating: false, count: items.count)
         // Most tags come many times. For each, the places in `lists` of its categories and its own.
         var places: [TagPath: [Int]] = [:]
         var placeOfKey: [[String]: Int] = [:]
@@ -116,10 +120,11 @@ public struct FilterCounts: Sendable {
         }
         for (index, item) in items.enumerated() where !item.isHidden(by: hiddenTags) {
             let values = item.record.values
-            kinds[item.kind, default: 0] += 1
-            formats[item.format, default: 0] += 1
-            ratings[values.rating, default: 0] += 1
-            if item.isUntagged { untagged += 1 }
+            isCounted[index] = true
+            kinds[item.kind, default: []].append(index)
+            formats[item.format, default: []].append(index)
+            ratings[values.rating, default: []].append(index)
+            if item.isUntagged { untagged.append(index) }
             for tag in values.tags {
                 // An item counts once, however many of its tags are in a category.
                 for place in places[tag] ?? findPlaces(of: tag) where lists[place].last != index {
@@ -130,18 +135,53 @@ public struct FilterCounts: Sendable {
         tags = placeOfKey.mapValues { lists[$0] }
     }
 
-    /// The places, among the given items, of those that a tag or a category finds.
-    package func indices(of tag: TagPath) -> [Int] {
-        tags[tag.key] ?? []
+    public func count(_ option: FilterOption) -> Int {
+        lists(of: option).reduce(0) { $0 + $1.count }
     }
 
-    public func count(_ option: FilterOption) -> Int {
+    /// How many an option finds among some of the given items.
+    package func count(_ option: FilterOption, among included: [Bool]) -> Int {
+        lists(of: option).reduce(0) { $0 + $1.count { included[$0] } }
+    }
+
+    /// The places, among the given items, of those that an option finds.
+    package func indices(of option: FilterOption) -> [Int] {
+        lists(of: option).flatMap(\.self)
+    }
+
+    /// The formats of the counted items.
+    package var knownFormats: [String] { Array(formats.keys) }
+
+    /// No item is in two of them.
+    private func lists(of option: FilterOption) -> [[Int]] {
         switch option {
-        case .kind(let kind): kinds[kind] ?? 0
-        case .format(let format): formats[format] ?? 0
-        case .minimumRating(let rating): ratings.reduce(0) { $1.key >= rating ? $0 + $1.value : $0 }
-        case .tag(let tag): tags[tag.key]?.count ?? 0
-        case .untagged: untagged
+        case .kind(let kind): [kinds[kind] ?? []]
+        case .format(let format): [formats[format] ?? []]
+        case .minimumRating(let rating): ratings.filter { $0.key >= rating }.map(\.value)
+        case .tag(let tag): [tags[tag.key] ?? []]
+        case .untagged: [untagged]
         }
+    }
+
+    /// Whether a filter finds each of the given items as `PhotoFilter.matches` does, but for its `hiddenTags`, which are
+    /// those of `init`. It asks no item, so it takes no time that a person notices, also with tens of thousands of them.
+    package func isFound(by filter: PhotoFilter) -> [Bool] {
+        var isFound = isCounted
+        func keep(_ options: [FilterOption]) {
+            var isKept = [Bool](repeating: false, count: isFound.count)
+            for index in options.flatMap(lists).joined() { isKept[index] = isFound[index] }
+            isFound = isKept
+        }
+        let kinds = filter.kinds.map(FilterOption.kind) + filter.formats.map(FilterOption.format)
+        if !kinds.isEmpty { keep(kinds) }
+        if filter.minimumRating > 0 { keep([.minimumRating(filter.minimumRating)]) }
+        let required = filter.requiredTags.map(FilterOption.tag)
+        switch filter.requirement {
+        case .all: for tag in required { keep([tag]) }
+        case .any: if !required.isEmpty { keep(required) }
+        }
+        for index in filter.excludedTags.flatMap({ indices(of: .tag($0)) }) { isFound[index] = false }
+        if filter.untaggedOnly { keep([.untagged]) }
+        return isFound
     }
 }

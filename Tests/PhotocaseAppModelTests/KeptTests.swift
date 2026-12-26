@@ -20,10 +20,22 @@ import Testing
             library.order = PhotoOrder(.rating, ascending: true)
             var kept = Kept(
                 libraries: [library], size: 4, isSquare: false, withSubfolders: false, hidesRestricted: true,
-                folded: ["pins"])
+                folded: ["pins"], hidesFilterBar: true)
             kept.unsaved = 2
             try kept.write(in: folder)
             #expect(Kept.read(in: folder) == kept)
+        }
+    }
+
+    /// A version without the row of capsules wrote no such preference. That is no damage.
+    @Test func readsWhatAnEarlierVersionWrote() throws {
+        try withFolder {
+            let kept = Kept(libraries: [KeptLibrary(access: Data("a".utf8), name: "照片")], size: 4)
+            try kept.write(in: folder)
+            let file = folder.appendingPathComponent("app.json")
+            #expect(try !String(contentsOf: file, encoding: .utf8).contains("hidesFilterBar"))
+            #expect(Kept.read(in: folder) == kept)
+            #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("app-unreadable.json").path))
         }
     }
 

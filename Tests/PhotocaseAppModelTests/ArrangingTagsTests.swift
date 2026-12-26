@@ -160,4 +160,48 @@ import Testing
             #expect(model.state(of: .addTag).isEnabled)
         }
     }
+
+    // MARK: With what narrows the photos down
+
+    private func require(_ tag: TagPath, _ model: AppModel) {
+        model.openPanel(.tags)
+        model.pressBox(of: tag)
+        model.closePanel()
+    }
+
+    /// All its pages have lines and no photos (FILTERBAR-3.1), and their numbers are those of all photos.
+    @Test(arguments: [Surroundings.Device.mac, .iPad])
+    func hasNoFilterBarOnThePagesOfAllTags(device: Surroundings.Device) async throws {
+        try await withTags(device) { model, _ in
+            model.show(.allPhotos)
+            require("地點|京都", model)
+            #expect(model.filterBar != nil && model.isFiltered)
+
+            for place in [.category("地點"), .sameNames] as [Place] {
+                model.show(.allTags)
+                model.enter(place)
+                #expect(model.places.last == place && model.filterBar == nil)
+                #expect(!model.state(of: .filter).isEnabled && !model.state(of: .search).isEnabled)
+                #expect(tags(model, in: "地點") == ["京都 2"])
+            }
+            model.show(.allPhotos)
+            #expect(model.filterBar != nil && model.isFiltered)
+        }
+    }
+
+    /// FILTERBAR-8.1 has it so for a tag that is not in All Tags any more, whoever gave it another name.
+    @Test func takesAConditionOffWithTheOldNameOfATag() async throws {
+        try await withTags { model, _ in
+            model.show(.allPhotos)
+            require("地點|京都", model)
+            let count = { model.grids.last?.sections.flatMap(\.items).count }
+            #expect(count() == 2)
+
+            model.perform(.rename, on: "地點|京都")
+            model.enterTag(name: "Kyoto")
+            model.saveTagForm()
+            await model.finishWork()
+            #expect(!model.isFiltered && count() == 3)
+        }
+    }
 }
