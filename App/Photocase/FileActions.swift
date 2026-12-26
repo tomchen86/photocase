@@ -138,13 +138,11 @@ extension AppModel {
             of file: URL, for handover: Handover, _ model: AppModel,
             _ done: @escaping @MainActor (_ isGiven: Bool) -> Void = { _ in }
         ) -> NSItemProvider {
-            let provider = NSItemProvider(fileOfType: file.pathExtension) { [stillGiven = model.stillGiven] give in
+            NSItemProvider(copyOf: file.lastPathComponent) { [stillGiven = model.stillGiven] give in
                 let isGiven = stillGiven.has(handover.request)
                 give(isGiven ? .success(file) : .failure(CocoaError(.userCancelled)))
                 Task { await done(isGiven) }
             }
-            provider.suggestedName = file.lastPathComponent
-            return provider
         }
 
         // MARK: Staying awake
@@ -236,11 +234,14 @@ extension AppModel {
         /// - Parameter answer: Is called on a thread of the system when the other app wants the file, and gives it, or why
         ///   there is none. The system has made its copy once `give` returns.
         convenience init(
-            fileOfType format: String,
+            copyOf name: String,
             _ answer: @escaping @Sendable (_ give: @escaping @Sendable (Result<URL, any Error>) -> Void) -> Void
         ) {
             self.init()
-            registerFileRepresentation(for: UTType(filenameExtension: format) ?? .data, openInPlace: false) { give in
+            // Without it Files calls every photo the same.
+            suggestedName = name
+            let format = UTType(filenameExtension: URL(fileURLWithPath: name).pathExtension) ?? .data
+            registerFileRepresentation(for: format, openInPlace: false) { give in
                 // It may be called from any thread.
                 nonisolated(unsafe) let give = give
                 answer { result in

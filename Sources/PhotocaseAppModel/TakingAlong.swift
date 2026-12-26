@@ -432,8 +432,7 @@ extension AppModel {
         of items: [PhotoItem], in library: Library?
     ) async -> [PhotoPath: FoundFile] {
         guard let library else { return [:] }
-        let found = items.map { item -> (PhotoPath, FoundFile) in
-            let place = library.look(at: item)
+        let found = zip(items, library.look(at: items)).map { item, place -> (PhotoPath, FoundFile) in
             let path = library.folder.appendingPathComponent(item.photo.path, isDirectory: false).path
             return switch place {
             case .nothing: (item.photo, .nothing)

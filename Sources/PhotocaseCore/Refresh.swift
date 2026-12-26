@@ -309,9 +309,19 @@ extension Library {
     /// What is in the place of an item's main file now. It asks the disk and the drive, and opens no file. Do not call it
     /// where an interface waits.
     package func look(at item: PhotoItem) -> FileInPlace {
-        let file = folder.appendingPathComponent(item.photo.path, isDirectory: false)
+        let file = url(of: item.photo)
+        return look(at: file, isDownloaded: cloudDrive.isDownloaded(file))
+    }
+
+    /// The same of many items, in their order.
+    package func look(at items: [PhotoItem]) -> [FileInPlace] {
+        let files = items.map { url(of: $0.photo) }
+        return zip(files, cloudDrive.areDownloaded(files)).map { look(at: $0, isDownloaded: $1) }
+    }
+
+    private func look(at file: URL, isDownloaded: @autoclosure () -> Bool) -> FileInPlace {
         if isThere(file) == false { return .nothing }
-        return cloudDrive.isDownloaded(file) ? .file(FileStamp(of: file)) : .notDownloaded
+        return isDownloaded() ? .file(FileStamp(of: file)) : .notDownloaded
     }
 }
 

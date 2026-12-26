@@ -358,6 +358,8 @@ public enum RecordsError: Error, Equatable, Sendable {
 public protocol CloudDrive: Sendable {
     /// Whether the file's contents are on this device. A file outside a cloud drive is.
     func isDownloaded(_ file: URL) -> Bool
+    /// The same of many files at once.
+    func areDownloaded(_ files: [URL]) -> [Bool]
     /// The other versions the drive keeps of a file, such as iCloud Drive's unresolved conflict versions, in the
     /// drive's order.
     func otherVersions(of file: URL) throws -> [FileVersion]
@@ -365,6 +367,10 @@ public protocol CloudDrive: Sendable {
     func remove(_ versions: [FileVersion], of file: URL) throws
     /// Asks the drive to download a file, and does not wait for it.
     func download(_ file: URL) throws
+}
+
+extension CloudDrive {
+    public func areDownloaded(_ files: [URL]) -> [Bool] { files.map(isDownloaded) }
 }
 
 /// One of the other versions a cloud drive keeps of a file.

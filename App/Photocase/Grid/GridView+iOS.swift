@@ -292,17 +292,16 @@
     }
 
     extension GridController: UICollectionViewDragDelegate {
-        /// One item for each photo. What they hold is looked for only once they are dropped, and until then nothing tells
-        /// their names (SELECTION-9.1, SELECTION-10.1).
+        /// One item for each photo. The files are looked for only once they are dropped (SELECTION-9.1).
         func collectionView(
             _ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at place: IndexPath
         ) -> [UIDragItem] {
             guard let photo = photo(at: place) else { return [] }
             let dragged = model.photosToDrag(from: photo)
             return dragged.photos.map { photo in
-                let format = URL(fileURLWithPath: photo.path).pathExtension
+                let name = URL(fileURLWithPath: photo.path).lastPathComponent
                 return UIDragItem(
-                    itemProvider: NSItemProvider(fileOfType: format) { [model] give in
+                    itemProvider: NSItemProvider(copyOf: name) { [model] give in
                         Task {
                             do { give(.success(try await model.fileToDrop(photo, of: dragged))) } catch {
                                 give(.failure(error))

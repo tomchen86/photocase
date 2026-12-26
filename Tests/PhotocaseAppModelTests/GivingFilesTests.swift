@@ -34,6 +34,19 @@ private final class CountingPaths: FolderAccess {
 
     private func isThere(_ file: URL) -> Bool { FileManager.default.fileExists(atPath: file.path) }
 
+    /// Many are asked about by their folders, and the answers are those that each of them gets alone.
+    @Test func tellsOfManyFilesWhatItTellsOfEach() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(
+            at: folder.appendingPathComponent("b"), withIntermediateDirectories: true)
+        let files = ["a.png", "gone.png", "b/c.png", "none/d.png"].map { folder.appendingPathComponent($0) }
+        for file in [files[0], files[2]] { try Data([1]).write(to: file) }
+        let drive = SystemCloudDrive()
+        #expect(drive.areDownloaded(files) == [true, false, true, false])
+        #expect(files.map(drive.isDownloaded) == [true, false, true, false])
+    }
+
     // MARK: Lending
 
     @Test func lendsACopyAndNeverTheFileOfTheLibrary() async throws {
