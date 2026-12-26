@@ -9,6 +9,8 @@
     struct PhotoGrid: NSViewRepresentable {
         let model: AppModel
         let index: Int
+        /// What covers it. The system tells its scroll view only of the bar of the window.
+        let bars: EdgeInsets
         let behind: GridBehind
         var inset: CGFloat = 0
         @Environment(\.dynamicTypeSize) private var typeSize
@@ -24,12 +26,14 @@
         }
 
         func updateNSView(_ scroller: NSScrollView, context: Context) {
+            (scroller as? GridScroller)?.bars = bars
             context.coordinator.update(index, typeSize, inset)
         }
     }
 
     final class GridScroller: NSScrollView {
-        private unowned let controller: GridController
+        /// Gone before the grid is, which the system still lays out while it leaves the window.
+        private weak var controller: GridController?
 
         init(_ controller: GridController) {
             self.controller = controller
@@ -38,20 +42,27 @@
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
+        var bars = EdgeInsets() {
+            didSet { if bars != oldValue { needsLayout = true } }
+        }
+
         override func layout() {
+            // The system's part is there only once the view is in the window.
+            let more = max(0, bars.top - (safeAreaInsets.top - additionalSafeAreaInsets.top))
+            if additionalSafeAreaInsets.top != more { additionalSafeAreaInsets.top = more }
             super.layout()
-            controller.viewHasSize()
+            controller?.viewHasSize()
         }
 
         override func reflectScrolledClipView(_ clip: NSClipView) {
             super.reflectScrolledClipView(clip)
-            controller.watch()
+            controller?.watch()
         }
     }
 
     /// The system's collection view, with what the grid needs of it.
     final class GridView: NSCollectionView {
-        private unowned let controller: GridController
+        private weak var controller: GridController?
 
         init(_ controller: GridController) {
             self.controller = controller
@@ -107,14 +118,14 @@
             switch fingers.state {
             case .began, .changed:
                 let place = fingers.location(in: self)
-                controller.pinch(to: 1 + fingers.magnification, at: CGPoint(x: place.x, y: place.y - top))
-            case .ended, .cancelled, .failed: controller.endPinch()
+                controller?.pinch(to: 1 + fingers.magnification, at: CGPoint(x: place.x, y: place.y - top))
+            case .ended, .cancelled, .failed: controller?.endPinch()
             default: break
             }
         }
 
         @objc private func scrolls(_ notification: Notification) {
-            if notification.object as? NSScrollView == enclosingScrollView { controller.endZoom() }
+            if notification.object as? NSScrollView == enclosingScrollView { controller?.endZoom() }
         }
 
         override var acceptsFirstResponder: Bool { true }
@@ -124,8 +135,11 @@
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            // The arrow keys go to the photos until a person presses something else.
-            if let window, window.firstResponder === window { window.makeFirstResponder(self) }
+            // The arrow keys go to the photos until a person presses something else. The grid of the place before still has
+            // them when this one comes, and takes them along when it goes.
+            if let window, window.firstResponder === window || window.firstResponder is GridView {
+                window.makeFirstResponder(self)
+            }
         }
 
         override func keyDown(with event: NSEvent) {
@@ -134,8 +148,8 @@
             ]
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
             if modifiers.isEmpty, let direction = event.specialKey.flatMap({ arrows[$0] }) {
-                controller.model.moveSelection(direction)
-            } else if !modifiers.isEmpty || event.characters != " " || !controller.model.press(.space) {
+                controller?.model.moveSelection(direction)
+            } else if !modifiers.isEmpty || event.characters != " " || controller?.model.press(.space) != true {
                 super.keyDown(with: event)
             }
         }
@@ -144,14 +158,14 @@
             // The plus sign is on the same key, above this one, and few people press ⇧ for it.
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
             guard modifiers == .command, event.charactersIgnoringModifiers == "=",
-                controller.model.state(of: .larger).isEnabled
+                let model = controller?.model, model.state(of: .larger).isEnabled
             else { return super.performKeyEquivalent(with: event) }
-            controller.model.perform(.larger)
+            model.perform(.larger)
             return true
         }
 
         override func menu(for event: NSEvent) -> NSMenu? {
-            guard let place = indexPathForItem(at: convert(event.locationInWindow, from: nil)),
+            guard let controller, let place = indexPathForItem(at: convert(event.locationInWindow, from: nil)),
                 let photo = controller.photo(at: place)
             else { return nil }
             let menu = NSMenu()

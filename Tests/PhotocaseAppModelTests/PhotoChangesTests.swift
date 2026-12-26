@@ -105,8 +105,8 @@ import UniformTypeIdentifiers
             for key in PhotoOrder.Key.allCases {
                 for ascending in [true, false] {
                     let order = PhotoOrder(key, ascending: ascending)
-                    let all = Array(items.indices)
-                    #expect(photos.items(at: all, in: order) == made.items(at: all, in: order), "\(order)")
+                    let all = [Bool](repeating: true, count: items.count)
+                    #expect(photos.items(where: all, in: order) == made.items(where: all, in: order), "\(order)")
                 }
             }
         }

@@ -154,6 +154,7 @@ extension AppModel {
         if shown?.item(viewing.photo)?.kind == .video { doubtOpenFile() }
         keepInGrid(viewing.photo)
         showViewer()
+        closePanel()
         playInGrid()
         look()
         showTexts()
@@ -196,7 +197,7 @@ extension AppModel {
     }
 
     /// Has a photo on the screen of the grid, or the nearest one that the place has (VIEWER-2.1).
-    private func keepInGrid(_ photo: PhotoPath) {
+    func keepInGrid(_ photo: PhotoPath) {
         var nearest: PhotoPath? = photo
         if place(of: photo) == nil {
             let there = Set(photos.last?.map(\.photo) ?? [])

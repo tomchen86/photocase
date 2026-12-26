@@ -40,6 +40,21 @@ public final class AppModel {
     /// down stays until then.
     public private(set) var isRefreshing = false
 
+    /// What stands in the search field.
+    public internal(set) var searchText = ""
+    /// What is offered under it.
+    public internal(set) var suggestions: [TagSuggestion] = []
+    /// Another number each time that the view puts the cursor into the search field.
+    public private(set) var searchRequest = 0
+    /// The row above the grid, or nil while it is not there.
+    public internal(set) var filterBar: FilterBar?
+    /// The panel that is open under one of its capsules.
+    public internal(set) var filterPanel: FilterPanel?
+    /// Whether a condition is set, so that the icon of the button for the row is marked.
+    public internal(set) var isFiltered = false
+    /// What the conditions are, in words, which that button tells too.
+    public internal(set) var filterText: String?
+
     /// The photo that is open, or nil while the grid is there.
     public internal(set) var viewer: Viewer?
     /// The photos that a person can go to, the open one among them, in order. The row of small pictures shows them.
@@ -77,6 +92,10 @@ public final class AppModel {
     var viewing: Viewing?
     /// The animated images that play in the grid.
     var moving: Set<PhotoPath> = []
+
+    /// What a person narrows the photos down with. What the screen has of it is made in `showResult` and `showFilters`.
+    @ObservationIgnored var narrowing = Narrowing()
+    @ObservationIgnored var searching: Task<Void, Never>?
 
     @ObservationIgnored let surroundings: Surroundings
     @ObservationIgnored let work = Work()
@@ -126,16 +145,21 @@ public final class AppModel {
         var shown: ShownPhotos
         var path: [Place]
         var look: Look
+        /// Whether each of `shown` is found, or nil where all are.
+        var isFound: [Bool]?
+        /// What a grid without photos says was looked for. Empty where each grid has some, and nil where nothing was.
+        var wanted: String?
         /// Whether `photos` are older, since two fingers were on the grid.
         var isWaiting = false
 
         func hasPhotos(of other: Drawn) -> Bool {
             shown === other.shown && path == other.path && look.order == other.look.order
-                && look.withSubfolders == other.look.withSubfolders
+                && look.withSubfolders == other.look.withSubfolders && isFound == other.isFound
         }
 
         func hasGrids(of other: Drawn) -> Bool {
             hasPhotos(of: other) && look.period == other.look.period && isWaiting == other.isWaiting
+                && wanted == other.wanted
         }
     }
 
@@ -177,11 +201,14 @@ public final class AppModel {
             case .hideRestricted: kept.hidesRestricted
             case .details: viewer?.details != nil
             case .row: viewer?.showsRow == true
+            case .filter: kept.hidesFilterBar != true
             default: nil
             }
         let isViewing = viewer != nil
+        var help = command.help(isViewing: isViewing)
+        if command == .filter, let filterText { help += text("。現在的條件：\(filterText)") }
         return CommandState(
-            title: command.title(isViewing: isViewing), help: command.help(isViewing: isViewing), key: command.key,
+            title: command.title(isViewing: isViewing), help: help, key: command.key,
             isEnabled: isEnabled(command), isOn: isOn)
     }
 
@@ -192,6 +219,7 @@ public final class AppModel {
         // Another library would take the place of the one whose settings a person is changing.
         case .addLibrary, .libraryMenu: return settings == nil
         case .square, .hideRestricted: return true
+        case .filter, .search: return hasSearchField
         case .larger where viewer != nil: return zoom.map { $0.scale < Self.largestScale } ?? false
         case .smaller where viewer != nil: return zoom?.isZoomed ?? false
         case .larger: return layout.size < GridSizes.largest
@@ -300,6 +328,10 @@ public final class AppModel {
         switch command {
         // The view opens the menu, or the system's picker.
         case .addLibrary, .libraryMenu, .sortMenu: break
+        case .filter:
+            change { $0.hidesFilterBar = $0.hidesFilterBar != true }
+            showFilters()
+        case .search: searchRequest += 1
         case .openPhoto: selected.map(view)
         case .previous: viewer?.previous.map(jump)
         case .next: viewer?.next.map(jump)
@@ -435,6 +467,8 @@ public final class AppModel {
     /// Nothing is lost by it: what was typed is saved, and a change that is not saved goes on.
     private func leaveLibrary() {
         leavePhoto()
+        searching?.cancel()
+        (narrowing, searchText) = (Narrowing(), "")
         guard let open else { return }
         open.leave()
         if !open.changes.unsaved.isEmpty { left.append(open) }
@@ -637,6 +671,8 @@ public final class AppModel {
     public func showInFolder(_ photo: PhotoPath) {
         guard shown?.item(photo) != nil else { return }
         enter(Place(folderOf: photo))
+        // The search text or a condition may not find it any more.
+        guard place(of: photo) != nil else { return }
         if surroundings.device == .mac { selected = photo }
         bringInView(photo)
     }
@@ -804,31 +840,50 @@ extension AppModel {
     /// Shows the photos of `path`, where any may be shown, and what goes with them.
     func showPhotos() {
         let photos = open?.photos(hiding: kept.hidesRestricted)
-        if photos !== shown { shown = photos }
+        if photos !== shown {
+            shown = photos
+            if let photos { narrowing.follow(photos) }
+            lookForText()
+        }
         if let files = open?.files, files !== cellFiles { cellFiles = files }
-        let order = open == nil ? PhotoOrder(.taken, ascending: false) : kept.libraries[0].order
+        let order = order
         sortMenu = SortMenu(
             order: order, keys: PhotoOrder.Key.allCases.map { SortMenu.Choice($0, title: $0.title) },
             directions: order.key.directions)
         if let shown {
             path = shown.path(from: path)
-            draw(
-                shown,
-                Look(
-                    order: order, size: layout.size, withSubfolders: kept.withSubfolders,
-                    hidesRestricted: kept.hidesRestricted))
+            draw(shown)
             allTags = shown.allTags
         } else {
             // Not even where the person was is told, but `path` still has it.
             (places, grids, self.photos, drawn, allTags) = ([.allPhotos], [Grid()], [[]], nil, [])
         }
         showOpenPhoto()
-        if let selected, place(of: selected) == nil { self.selected = nil }
-        if let photo = inView?.photo, place(of: photo) == nil { inView = nil }
+        leaveWhatIsGone()
+        showFilters()
         showSidebar()
         showMain()
         showCover()
         playInGrid()
+    }
+
+    private var order: PhotoOrder {
+        open == nil ? PhotoOrder(.taken, ascending: false) : kept.libraries[0].order
+    }
+
+    /// Shows what the search text and the conditions find now. All that does not depend on them stays as it is.
+    func showResult() {
+        if let shown { draw(shown) }
+        if let photo = viewing?.photo { keepInGrid(photo) }
+        leaveWhatIsGone()
+        showFilters()
+        playInGrid()
+    }
+
+    /// Selects no photo that the grid does not have, and brings none on the screen.
+    private func leaveWhatIsGone() {
+        if let selected, place(of: selected) == nil { self.selected = nil }
+        if let photo = inView?.photo, place(of: photo) == nil { inView = nil }
     }
 
     private func showCover() {
@@ -838,8 +893,11 @@ extension AppModel {
     }
 
     /// Makes the grids, or as much of them as has changed.
-    private func draw(_ shown: ShownPhotos, _ look: Look) {
-        var new = Drawn(shown: shown, path: path, look: look)
+    private func draw(_ shown: ShownPhotos) {
+        let look = Look(
+            order: order, size: layout.size, withSubfolders: kept.withSubfolders, hidesRestricted: kept.hidesRestricted)
+        let result = narrowing.result(in: shown)
+        var new = Drawn(shown: shown, path: path, look: look, isFound: result.isFound)
         let isPinching = sizeBeforePinch != nil
         if let drawn, new.hasPhotos(of: drawn), isPinching || !drawn.isWaiting {
             new.isWaiting = drawn.isWaiting
@@ -848,14 +906,17 @@ extension AppModel {
             if look.hidesRestricted { photos = photos.map { $0.compactMap { shown.item($0.photo) } } }
             new.isWaiting = true
         } else {
-            photos = path.map { shown.photos(at: $0, in: look.order, withSubfolders: look.withSubfolders) }
+            photos = path.map {
+                shown.photos(at: $0, in: look.order, withSubfolders: look.withSubfolders, found: result.isFound)
+            }
         }
+        new.wanted = result.wanted.map { photos.contains(where: \.isEmpty) ? $0 : "" }
         if let drawn, new.hasGrids(of: drawn) {
             self.drawn = new
             return
         }
         (drawn, places) = (new, path)
-        grids = zip(path, photos).map { Grid($0, photos: $1, in: shown, look) }
+        grids = zip(path, photos).map { Grid($0, photos: $1, in: shown, look, wanted: result.wanted) }
     }
 
     private func showSidebar() {

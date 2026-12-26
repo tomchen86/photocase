@@ -234,6 +234,7 @@ func outline(_ rows: [PlaceRow]) -> [String] {
     var grids: [Grid]
     var marked: [PhotoPath?]
     var allTags: [PlaceRow]
+    var filters: Filters
     var settings: SettingsScreen?
     var activity: Activity?
     var notice: Notice?
@@ -252,6 +253,7 @@ func outline(_ rows: [PlaceRow]) -> [String] {
         grids = model.grids
         marked = [model.selected, model.inView?.photo]
         allTags = model.allTags
+        filters = Filters(model)
         settings = model.settings
         activity = model.activity
         notice = model.notice
@@ -273,8 +275,8 @@ func outline(_ rows: [PlaceRow]) -> [String] {
 
     /// Whether anything but the settings, which name every tag, has a text in it.
     func names(_ text: String) -> Bool {
-        "\((main, sidebar, places, grids, marked, allTags, activity, notice, question, viewer, viewedPhotos, drawings))"
-            .contains(text)
+        let shown = (main, sidebar, places, grids, marked, allTags, filters, activity, notice, question)
+        return "\((shown, viewer, viewedPhotos, drawings))".contains(text)
     }
 }
 

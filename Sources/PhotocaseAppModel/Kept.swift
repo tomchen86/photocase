@@ -11,8 +11,10 @@ struct Kept: Codable, Equatable, Sendable {
     var withSubfolders = true
     var hidesRestricted = false
     var folded: Set<String> = []
-    /// How many photos had a change that was not saved (EDITING-12.1). Nil for none, and in a file from before there was
-    /// this.
+    /// Nil in what a version of the app kept that had no row of capsules yet: a file that lacks one of the others cannot be
+    /// read.
+    var hidesFilterBar: Bool?
+    /// How many photos had a change that was not saved (EDITING-12.1). Nil for none, and in such a file too.
     var unsaved: Int?
 
     /// Where the libraries are, or were when their folders were found last.
