@@ -40,7 +40,10 @@ import SwiftUI
     init(model: AppModel, behind: GridBehind) {
         (self.model, self.behind) = (model, behind)
         super.init()
-        placing.visible = { [unowned self] in (view.top, view.top + view.insets.top) }
+        placing.visible = { [weak self] in
+            guard let view = self?.view else { return (0, 0) }
+            return (view.top, view.top + view.insets.top)
+        }
     }
 
     // MARK: What the model has
