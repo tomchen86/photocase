@@ -21,7 +21,8 @@
 
     /// The system's collection view, with what the grid needs of it.
     final class GridView: UICollectionView {
-        private unowned let controller: GridController
+        /// Gone before the grid is, which the system still lays out while it leaves the screen.
+        private weak var controller: GridController?
         /// The system draws it above everything else for as long as its menu is open.
         fileprivate(set) var photoOfMenu: PhotoPath?
 
@@ -40,15 +41,15 @@
             pinch.delegate = controller
             addGestureRecognizer(pinch)
             refreshControl = UIRefreshControl(
-                frame: .zero, primaryAction: UIAction { [unowned self] _ in self.controller.model.perform(.refresh) })
+                frame: .zero, primaryAction: UIAction { [unowned self] _ in self.controller?.model.perform(.refresh) })
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            controller.viewHasSize()
-            controller.viewWasLaidOut()
+            controller?.viewHasSize()
+            controller?.viewWasLaidOut()
         }
 
         // MARK: For the controller
@@ -101,10 +102,10 @@
                 // The same two fingers would scroll it, too.
                 isScrollEnabled = false
                 let place = fingers.location(in: self)
-                controller.pinch(to: fingers.scale, at: CGPoint(x: place.x, y: place.y - top))
+                controller?.pinch(to: fingers.scale, at: CGPoint(x: place.x, y: place.y - top))
             case .ended, .cancelled, .failed:
                 isScrollEnabled = true
-                controller.endPinch()
+                controller?.endPinch()
             default: break
             }
         }
@@ -132,7 +133,7 @@
         ]
 
         @objc private func pressArrow(_ command: UIKeyCommand) {
-            if let direction = command.input.flatMap({ Self.arrows[$0] }) { controller.model.moveSelection(direction) }
+            if let direction = command.input.flatMap({ Self.arrows[$0] }) { controller?.model.moveSelection(direction) }
         }
     }
 
