@@ -243,6 +243,7 @@ public final class AppModel {
     public func comeToFront(wasAway: Bool = true) {
         isAway = false
         showCover()
+        lookAgainAtWebVideo()
         if wasAway { open?.comeToFront() }
     }
 

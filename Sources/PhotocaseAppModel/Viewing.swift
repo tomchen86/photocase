@@ -40,7 +40,7 @@ struct Viewing {
         (isPaused, download, refresh) = (false, .notBegun, .notBegun)
     }
 
-    /// What was beside the photo before is not kept.
+    /// What was found of a photo that is not beside the open one any more is not kept.
     mutating func keepPlaces(of photos: [PhotoPath?]) {
         places = places.filter { photos.contains($0.key) }
     }
@@ -134,6 +134,7 @@ extension AppModel {
     private func begin(_ viewing: Viewing) {
         downloading?.cancel()
         (self.viewing, zoom, gone) = (viewing, nil, nil)
+        if shown?.item(viewing.photo)?.kind == .video { doubtOpenFile() }
         keepInGrid(viewing.photo)
         showViewer()
         playInGrid()
@@ -376,6 +377,8 @@ extension AppModel {
     /// answer keeps a thread waiting.
     private func look() {
         guard let viewer, let library = open?.library else { return }
+        // Before the look, since the next one can cancel it: a photo that was left can be another file once a person is back.
+        viewing?.keepPlaces(of: [viewer.photo, viewer.previous, viewer.next])
         looking?.cancel()
         work.begin()
         looking = Task { [last = looking] in
@@ -387,8 +390,20 @@ extension AppModel {
                 if Task.isCancelled { return }
                 take(found)
             }
-            viewing?.keepPlaces(of: [viewer.photo, viewer.previous, viewer.next])
         }
+    }
+
+    /// Has nothing drawn of the open file until somebody has looked at it once more. A picture is read as soon as the app
+    /// knows that it may be, also beside the open one, but a video only once it is open, which can be much later.
+    private func doubtOpenFile() {
+        if checksFiles, let photo = viewing?.photo { viewing?.places[photo] = nil }
+    }
+
+    /// The app comes back to the front. The view has let go of a WebM, and reads it anew.
+    func lookAgainAtWebVideo() {
+        guard case .webVideo = viewing.flatMap({ drawing(of: $0.photo) })?.kind else { return }
+        doubtOpenFile()
+        look()
     }
 
     private func take(_ found: [PhotoPath: FileInPlace]) {
