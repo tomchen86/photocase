@@ -93,9 +93,9 @@ import Testing
 
             #expect(isTold(canAdd) { model.perform(.rename, on: "地點|京都") } && !canAdd())
             #expect(isTold(canAdd) { model.closeTagForm() } && canAdd())
-            #expect(isTold(canRename) { model.perform(.pin, on: "地點") } && !canAdd() && !canRename())
+            #expect(isTold(canRename) { model.perform(.unpin, on: "地點") } && !canAdd() && !canRename())
             await model.finishWork()
-            #expect(isTold(canAdd) { model.perform(.unpin, on: "地點") } && !canAdd())
+            #expect(isTold(canAdd) { model.perform(.pin, on: "地點") } && !canAdd())
             await model.finishWork()
             #expect(canAdd() && canRename())
         }
