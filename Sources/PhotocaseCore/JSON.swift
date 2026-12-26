@@ -15,9 +15,26 @@ struct JSONObject: Equatable, Sendable {
 
     init() {}
 
+    /// Where a key comes twice, the last value counts, in the first one's place.
     init(_ entries: [(key: String, value: JSONValue)]) {
-        for (key, value) in entries {
-            self[key] = value
+        // An update reads millions of objects with a few keys, which are faster compared than hashed. A file from
+        // elsewhere can have a hundred thousand.
+        let isEachOnce =
+            entries.count > 16
+            ? Set(entries.lazy.map(\.key)).count == entries.count
+            : entries.indices.allSatisfy { index in !entries[..<index].contains { $0.key == entries[index].key } }
+        guard !isEachOnce else {
+            self.entries = entries
+            return
+        }
+        var places: [String: Int] = [:]
+        for entry in entries {
+            if let place = places[entry.key] {
+                self.entries[place].value = entry.value
+            } else {
+                places[entry.key] = self.entries.count
+                self.entries.append(entry)
+            }
         }
     }
 
@@ -55,9 +72,13 @@ struct JSONObject: Equatable, Sendable {
 struct JSONSyntaxError: Error {}
 
 extension JSONValue {
-    /// Parses one JSON text (RFC 8259). Throws `JSONSyntaxError` for anything else.
-    static func parse(_ text: String) throws -> JSONValue {
-        var parser = JSONParser(Array(text.utf8))
+    /// How many arrays and objects can be in each other. Each takes room on the stack.
+    static let nestingLimit = 512
+
+    /// Parses one JSON text (RFC 8259). Throws `JSONSyntaxError` for anything else, and where more than `nestingLimit`
+    /// arrays and objects are in each other.
+    static func parse(_ text: String, nestingLimit: Int = nestingLimit) throws -> JSONValue {
+        var parser = JSONParser(Array(text.utf8), nestingLimit: nestingLimit)
         parser.skipWhitespace()
         let value = try parser.parseValue(depth: 0)
         parser.skipWhitespace()
@@ -68,10 +89,12 @@ extension JSONValue {
 
 private struct JSONParser {
     let bytes: [UInt8]
+    let nestingLimit: Int
     var index = 0
 
-    init(_ bytes: [UInt8]) {
+    init(_ bytes: [UInt8], nestingLimit: Int) {
         self.bytes = bytes
+        self.nestingLimit = nestingLimit
     }
 
     var isAtEnd: Bool { index >= bytes.count }
@@ -97,7 +120,7 @@ private struct JSONParser {
     }
 
     mutating func parseValue(depth: Int) throws -> JSONValue {
-        guard depth < 512, index < bytes.count else { throw JSONSyntaxError() }
+        guard index < bytes.count else { throw JSONSyntaxError() }
         switch bytes[index] {
         case UInt8(ascii: "{"): return .object(try parseObject(depth: depth))
         case UInt8(ascii: "["): return .array(try parseArray(depth: depth))
@@ -116,12 +139,13 @@ private struct JSONParser {
     }
 
     mutating func parseObject(depth: Int) throws -> JSONObject {
+        guard depth < nestingLimit else { throw JSONSyntaxError() }
         try expect(UInt8(ascii: "{"))
-        var object = JSONObject()
+        var entries: [(key: String, value: JSONValue)] = []
         skipWhitespace()
         if index < bytes.count, bytes[index] == UInt8(ascii: "}") {
             index += 1
-            return object
+            return JSONObject()
         }
         while true {
             skipWhitespace()
@@ -129,19 +153,20 @@ private struct JSONParser {
             skipWhitespace()
             try expect(UInt8(ascii: ":"))
             skipWhitespace()
-            object[key] = try parseValue(depth: depth + 1)
+            entries.append((key, try parseValue(depth: depth + 1)))
             skipWhitespace()
             guard index < bytes.count else { throw JSONSyntaxError() }
             if bytes[index] == UInt8(ascii: ",") {
                 index += 1
             } else {
                 try expect(UInt8(ascii: "}"))
-                return object
+                return JSONObject(entries)
             }
         }
     }
 
     mutating func parseArray(depth: Int) throws -> [JSONValue] {
+        guard depth < nestingLimit else { throw JSONSyntaxError() }
         try expect(UInt8(ascii: "["))
         var array: [JSONValue] = []
         skipWhitespace()

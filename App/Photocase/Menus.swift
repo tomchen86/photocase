@@ -238,6 +238,8 @@ struct MenuBar: Commands {
             Divider()
             CommandButton(model: model, command: .addLibrary, hasKey: true) { picker.open(to: .add) }
             LibrariesInMenuBar(model: model)
+            Divider()
+            Menu("範本") { TemplateLines(model: model, picker: picker) }
         }
         CommandGroup(after: .pasteboard) { item(.search) }
         SidebarCommands()

@@ -60,6 +60,14 @@ public struct TagList: Sendable {
         return CategoryStyle(color: node.color, icon: node.icon)
     }
 
+    /// Those of all top-level categories, by the only part of a category's key. To look for each by itself takes as long as
+    /// the square of how many there are.
+    package var styles: [String: CategoryStyle] {
+        Dictionary(
+            root.categories.map { (Names.key($0.name), CategoryStyle(color: $0.color, icon: $0.icon)) },
+            uniquingKeysWith: { first, _ in first })
+    }
+
     /// Whether a file with the other one would say the same.
     package func isSame(as other: TagList) -> Bool {
         json == other.json
@@ -735,7 +743,7 @@ extension TagList {
 
     /// Adds each category and tag of `other` that this tag list lacks, after what its parent holds, in `other`'s
     /// order. Refuses, changing nothing, where one would share a name with one of the other kind.
-    mutating func addMissing(from other: TagList) throws {
+    package mutating func addMissing(from other: TagList) throws {
         var changed = root
         try Self.addMissing(from: other.root, into: &changed, at: [])
         root = changed
@@ -744,21 +752,27 @@ extension TagList {
     private static func addMissing(from source: CategoryNode, into target: inout CategoryNode, at names: [String])
         throws
     {
+        // Neither of the two has a name twice.
+        let categories = Dictionary(
+            target.categories.enumerated().map { (Names.key($1.name), $0) }, uniquingKeysWith: { first, _ in first })
+        var tags = Dictionary(target.tags.map { (Names.key($0), $0) }, uniquingKeysWith: { first, _ in first })
         for tag in source.tags {
             let key = Names.key(tag)
-            if let category = target.categories.first(where: { Names.key($0.name) == key }) {
-                throw TagListError.nameTaken(by: TagListItem(.category, TagPath(names: names + [category.name])))
+            if let index = categories[key] {
+                let category = target.categories[index].name
+                throw TagListError.nameTaken(by: TagListItem(.category, TagPath(names: names + [category])))
             }
-            if !target.tags.contains(where: { Names.key($0) == key }) {
+            if tags[key] == nil {
+                tags[key] = tag
                 target.tags.append(tag)
             }
         }
         for category in source.categories {
             let key = Names.key(category.name)
-            if let tag = target.tags.first(where: { Names.key($0) == key }) {
+            if let tag = tags[key] {
                 throw TagListError.nameTaken(by: TagListItem(.tag, TagPath(names: names + [tag])))
             }
-            if let index = target.categories.firstIndex(where: { Names.key($0.name) == key }) {
+            if let index = categories[key] {
                 try addMissing(
                     from: category,
                     into: &target.categories[index],

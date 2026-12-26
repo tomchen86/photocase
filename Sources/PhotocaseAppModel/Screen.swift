@@ -269,7 +269,7 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case addLibrary, libraryMenu, settings
     case back, showAllPhotos, showUnfiled, showUntagged, showAllTags
     case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu
-    case addTag, addCategory
+    case addTag, addCategory, saveAsTemplate, importTemplate
     case openPhoto, previous, next, details, actualSize, playPause, row
     case rate0, rate1, rate2, rate3, rate4, rate5, fewerStars, moreStars
     /// Shows and hides the row of capsules, and puts the cursor into the search field.

@@ -101,7 +101,9 @@ struct PlaceView: View {
                 if isPhotoInBar, let photo = model.viewer?.photo {
                     ToolbarItemGroup(placement: .primaryAction) { ViewerButtons(model: model, photo: photo) }
                 } else if let tagPlace {
-                    ToolbarItemGroup(placement: .primaryAction) { TagTools(model: model, place: tagPlace) }
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        TagTools(model: model, picker: picker, place: tagPlace)
+                    }
                 } else {
                     ToolbarItemGroup(placement: .primaryAction) {
                         SortMenu(model: model)

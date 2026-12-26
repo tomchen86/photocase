@@ -22,7 +22,8 @@ import Testing
         try await app.add(folder)
 
         let elsewhere = [AppViewerTests.commands.keys, EditingTests.commands.keys, AppTagsTests.commands.keys]
-        #expect(elsewhere.reduce(into: Set(Self.names.keys)) { $0.formUnion($1) } == Set(Command.allCases))
+        let named = elsewhere.reduce(into: Set(Self.names.keys)) { $0.formUnion($1) }
+        #expect(named.union(AppTemplatesTests.commands.keys) == Set(Command.allCases))
         for (command, expected) in Self.names {
             let state = app.model.state(of: command)
             #expect(state.title == expected.title)

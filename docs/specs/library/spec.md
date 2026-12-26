@@ -1644,3 +1644,38 @@ WHEN a device changes the restricted tags by saving the rules (LIBRARY-22.3), or
 - **WHEN** a record has the restricted tag `朋友|阿明`, the `iPhone`'s log, which has come since the `MacBook` last brought the library up to date, holds a change of 09:00 that restricted `私人` and gave the record this tag in the place of the other, and one of 09:10 that took `朋友|阿明` off the restricted tags, and the `MacBook` restricts `工作` at 10:00
 - **THEN** the restricted tags are `朋友|阿明`, `私人`, and `工作`, in the library that saved them and in the folder when it is opened again
 - **AND** once the library is brought up to date, the record has the tag `私人`, and the restricted tags are `私人` and `工作`
+
+### Requirement: LIBRARY-40.1 A file from elsewhere is read as a template
+
+WHEN a file that is in no library is read as a template, the core SHALL give a template with the name of the file without its `.json`, and with the categories, the tags, and the organizing rules that the file states, SHALL take a file with `categories` or `tags` at its top, as a tag list has them, for a template with the default rules, and SHALL change nothing; and IF the file is neither, the core could not read it as a template of a library (LIBRARY-4.1), or more than 200 of its arrays and objects are in each other, THEN SHALL refuse it and name it.
+
+#### Scenario: a template of another library
+
+- **WHEN** `我的收藏.json` was saved as a template with the category `人物` (colour `orange`), the tag `人物|家人`, the folder rule `{yyyy}`, and the restricted tag `人物|家人`, is copied to another folder, and is read there
+- **THEN** the template is called `我的收藏` and has all of it
+
+#### Scenario: a tag list
+
+- **WHEN** `標籤.json` holds `{"categories": [{"name": "地點", "tags": ["京都"]}], "pinned": ["地點|京都"]}`
+- **THEN** the template is called `標籤`, and has the tag `地點|京都` and the default rules
+
+#### Scenario: files that are refused
+
+- **WHEN** the file holds `not json`, `[]`, `{}`, `{"photos": []}`, `{"tagList": []}`, `{"tagList": {"tags": ["地點|京都"]}}`, `{"tagList": {"tags": ["京都"], "categories": [{"name": "京都"}]}}`, or `{"rules": {"renaming": "yes"}}`, or 240 categories in each other, or is a folder, or is not there
+- **THEN** the core refuses it and names `旅行.json`
+
+### Requirement: LIBRARY-41.1 A template is added to a library's templates
+
+WHEN a template is added to those of a library, the core SHALL write what LIBRARY-11.1 says of it, and nothing else, to a file of its own there, SHALL call it by its name, or, where the library has a template of this name, also in another case, by the name with the lowest number from 2 on that is free, SHALL say by which, and SHALL change no other file; and IF the name cannot be that of a template (LIBRARY-12.1), THEN SHALL refuse and write nothing.
+
+#### Scenario: a name that is free, and one that is not
+
+- **WHEN** a library without templates gets the template `旅行` with the category `地點` added, and then two more of that name with the tags `海邊` and `山`
+- **THEN** the core says `旅行`, `旅行 2`, and `旅行 3`, and these are the library's templates, each with what it had
+- **AND** neither the tag list nor the settings have changed
+- **AND** where the library has the template `Travel`, one that is called `travel` becomes `travel 2`, and `Travel` is as it was
+
+#### Scenario: a name that cannot be
+
+- **WHEN** a template that is called `.旅行` or `旅行/2026` is added
+- **THEN** the core refuses, and the folder holds what it held

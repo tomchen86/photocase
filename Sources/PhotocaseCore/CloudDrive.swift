@@ -359,7 +359,9 @@ extension Library {
 
     /// Nil where there is no such file. Settings and a tag list are looked for by reading them, and are missing where this
     /// library had them. With `isFetched`, what this device remembers of the file does not do.
-    func readObject(_ file: String, isFetched: Bool = false) throws -> JSONObject? {
+    func readObject(
+        _ file: String, isFetched: Bool = false, nestingLimit: Int = JSONValue.nestingLimit
+    ) throws -> JSONObject? {
         if let object = draft?[file] { return object }
         let url = try metadataURL(file)
         let canBeMissing = FilesHad.all.contains(file)
@@ -374,7 +376,7 @@ extension Library {
             throw error
         }
         filesHad.add(file)
-        return try Self.parse(file) { try JSONObject(data: data) }
+        return try Self.parse(file) { try JSONObject(data: data, nestingLimit: nestingLimit) }
     }
 
     func write(_ value: JSONValue, to file: String) throws {

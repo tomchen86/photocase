@@ -133,9 +133,27 @@ private struct Swatch: View {
 /// What the toolbar has on a page of All Tags.
 struct TagTools: View {
     let model: AppModel
+    let picker: FolderPicker
     let place: Place
 
+    /// An iPhone has no room for it beside what an open category has.
+    private var hasTemplates: Bool {
+        #if os(macOS)
+            true
+        #else
+            place == .allTags
+        #endif
+    }
+
     var body: some View {
+        if hasTemplates {
+            Menu {
+                TemplateLines(model: model, picker: picker)
+            } label: {
+                Label("範本", systemImage: "square.grid.2x2")
+            }
+            .help("範本：套用到這個照片庫、把這個照片庫存成範本、匯入或分享範本檔")
+        }
         if case .category(let category) = place {
             // The one of the two that can be done now.
             let pin = model.tagMenu(on: place).first { $0.action == .pin || $0.action == .unpin }
