@@ -351,8 +351,8 @@ import Testing
     }
 
     enum Before: CaseIterable {
-        case nothing, restrictedElsewhere, taggedElsewhere, renamedElsewhere, oneOfTwoFiles, taggedAndRenamed
-        case sidecarNotDownloaded, recordGone
+        case nothing, restrictedElsewhere, taggedElsewhere, copiedAndTagged, renamedElsewhere, oneOfTwoFiles
+        case taggedAndRenamed, sidecarNotDownloaded, recordGone
     }
 
     @Test(arguments: Before.allCases)
@@ -364,7 +364,7 @@ import Testing
             switch before {
             case .nothing, .renamedElsewhere, .oneOfTwoFiles: [restricted]
             case .restrictedElsewhere: ["地點|京都"]
-            case .taggedElsewhere, .taggedAndRenamed, .sidecarNotDownloaded, .recordGone: []
+            case .taggedElsewhere, .copiedAndTagged, .taggedAndRenamed, .sidecarNotDownloaded, .recordGone: []
             }
         try folder.makeLibrary(
             tags: [restricted, "地點|京都"], restricted: [restricted], photos: ["秘密/b.png": tags])
@@ -372,6 +372,7 @@ import Testing
             try folder.writeTagFile(
                 in: "秘密", [written("b.png", size: size, changed: at("09:00"), ["tags": ["地點|京都"]])])
         }
+        if before == .copiedAndTagged { try folder.copy("秘密/b.png", to: "秘密/c.png") }
         try await app.add(folder)
         await app.perform(.hideRestricted)
         #expect(app.photos.contains("a.png"))
@@ -387,7 +388,7 @@ import Testing
                         id: "1", time: at("09:00"), [],
                         restrictedTags: loggedRestricted(changed: at("09:00"), added: ["地點|京都"]))
                 ])
-        case .taggedElsewhere:
+        case .taggedElsewhere, .copiedAndTagged:
             try folder.writeTagFile(
                 in: "秘密", [written("b.png", size: size, changed: at("09:00"), ["tags": [restricted.text]])])
         case .renamedElsewhere:

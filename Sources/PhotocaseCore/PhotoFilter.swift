@@ -57,13 +57,14 @@ public struct PhotoFilter: Equatable, Sendable {
 }
 
 extension PhotoItem {
-    /// Whether the item is hidden while these restricted tags are: also for a tag of another of its files, and where
-    /// nobody knows its tags.
+    /// Whether the item is hidden while these restricted tags are: also for a tag of another of its files, or of a photo
+    /// that it looks like, unless a person has said that it is not restricted, and where nobody knows its tags.
     func isHidden(by restrictedTags: [TagPath]) -> Bool {
         if restrictedTags.isEmpty { return false }
         if case .unreadable = record { return true }
         func isRestricted(_ tag: TagPath) -> Bool { restrictedTags.contains { tag.isWithin($0) } }
         return record.values.tags.contains(where: isRestricted) || otherTags.contains(where: isRestricted)
+            || !record.values.isNotRestricted && lookAlikes.contains { $0.tags.contains(where: isRestricted) }
     }
 }
 

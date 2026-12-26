@@ -256,7 +256,8 @@ extension TestFolder {
     ///   - redCorner: Whether the top left quarter, as the file stores it, is red.
     ///   - frames: How many frames or pages the file has, each of the same colour.
     ///   - ownThumbnail: Whether the file carries a small thumbnail of itself, as a camera's does.
-    ///   - bytes: The size to fill the file up to, with bytes after the end of the photo that no reader looks at.
+    ///   - bytes: The size to fill the file up to, with bytes after the end of the photo that no reader looks at. Without it,
+    ///     each path has a size of its own.
     @discardableResult
     func image(
         _ path: String, _ color: TestColor = .red, width: Int = 80, height: Int = 60, redCorner: Bool = false,
@@ -298,6 +299,9 @@ extension TestFolder {
         if let bytes {
             try #require(data.length <= bytes, "the photo is larger than the size to fill up to")
             data.increaseLength(by: bytes - data.length)
+        } else {
+            // Two photos of one size that are written within two seconds look like each other to the core (PHOTOLIST-39.1).
+            data.increaseLength(by: path.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 997 })
         }
 
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -10,8 +10,8 @@ extension AppModel {
 
     /// The first change of which the app says that it is not saved.
     var unsavedChange: (OpenLibrary, UnsavedChange)? {
-        openLibraries.lazy.compactMap { library in
-            library.changes.unsaved.first { $0.problem != nil }.map { (library, $0) }
+        openLibraries.lazy.compactMap { [hides = kept.hidesRestricted] library in
+            library.changes.unsaved(hiding: hides).first { $0.problem != nil }.map { (library, $0) }
         }.first
     }
 
@@ -63,7 +63,7 @@ extension AppModel {
     /// A change that waits for the download of a photo, unless the open photo says so itself (EDITING-10.1).
     var waitingForDownload: String? {
         for library in openLibraries {
-            for change in library.changes.unsaved where change.waits == .download {
+            for change in library.changes.unsaved(hiding: kept.hidesRestricted) where change.waits == .download {
                 if library === open, change.photo == viewer?.photo { continue }
                 return isHidden(change.photo, in: library)
                     ? text("有一張照片的更改，下載完才會存好，在那之前請不要關掉 App。")

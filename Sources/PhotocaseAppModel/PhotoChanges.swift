@@ -9,13 +9,16 @@ enum PhotoChange: Equatable, Sendable {
     /// Adds a tag that the tag list gets too.
     case addNew(TagPath)
     case takeOff(TagPath)
+    /// The person said that the photo is not restricted (VIEWER-24.1).
+    case notRestricted
 
-    /// The line of the details that shows it.
-    var line: DetailRow.Kind {
+    /// The line of the details that shows it, or nil where there is none.
+    var line: DetailRow.Kind? {
         switch self {
         case .rating: .rating
         case .text(let text, _): text.line
         case .add, .addNew, .takeOff: .tags
+        case .notRestricted: nil
         }
     }
 
@@ -34,6 +37,7 @@ enum PhotoChange: Equatable, Sendable {
         case .text(.tag, _): break
         case .add(let tag), .addNew(let tag): values.tags += [tag].without(values.tags)
         case .takeOff(let tag): values.tags = values.tags.without([tag])
+        case .notRestricted: values.isNotRestricted = true
         }
     }
 }
@@ -128,6 +132,13 @@ struct UnsavedTagChange: Identifiable, Sendable {
     /// Those that the library's files do not have.
     var unsaved: [UnsavedChange] { all.filter { $0.stage == .unsaved } }
     var unsavedPhotos: Set<PhotoPath> { Set(unsaved.map(\.photo)) }
+
+    /// Those of which the app may tell: while restricted photos are hidden, not where all that waits of a photo is that it
+    /// is not restricted (VIEWER-24.1).
+    func unsaved(hiding: Bool) -> [UnsavedChange] {
+        let told = Set(unsaved.filter { !hiding || $0.change != .notRestricted }.map(\.photo))
+        return unsaved.filter { told.contains($0.photo) }
+    }
 
     /// Whether nothing is left of them, not even what the app says.
     var areDone: Bool { unsaved.isEmpty && ofTags == nil }

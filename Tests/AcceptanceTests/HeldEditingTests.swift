@@ -30,7 +30,7 @@ extension HeldLibraryTests {
             try folder.library(as: nil).values(of: photo)
         }
 
-        @Test func EDITING_7_1_saysWhyAPhotoGoesThatThePersonMadePrivate() async throws {
+        @Test func EDITING_7_2_saysWhyAPhotoGoesThatThePersonMadePrivate() async throws {
             try folder.image("a.png")
             try folder.image("b.png")
             try folder.makeLibrary(tags: [restricted], restricted: [restricted])
@@ -54,6 +54,31 @@ extension HeldLibraryTests {
             #expect(try recorded("a.png")?.tags == [restricted])
             await app.perform(.hideRestricted)
             #expect(app.photos == ["a.png", "b.png"])
+        }
+
+        /// The copy looks like a private photo from then on (PHOTOLIST-39.1).
+        @Test func EDITING_7_2_hidesACopyOfAPhotoThatThePersonMadePrivate() async throws {
+            try folder.image("a.png")
+            try folder.copy("a.png", to: "b.png")
+            try folder.image("c.png")
+            try folder.makeLibrary(tags: [restricted], restricted: [restricted])
+            try await open("a.png", hiding: true)
+            #expect(Screen(app.model).count == 3)
+            let held = await HeldFile(folder.url.appendingPathComponent("_photocase.json"))
+
+            app.model.typeTag("限制級")
+            app.model.addTypedTag()
+
+            #expect(app.viewed == "c.png")
+            #expect(app.model.viewedPhotos == ["c.png"])
+            let log = ScreenLog(app.model)
+            #expect(try await app.wait { app.photos == ["c.png"] })
+            held.letGo()
+            await app.model.finishWork()
+            #expect(app.photos == ["c.png"])
+            await app.refresh()
+            #expect(!log.screens.contains { $0.names("a.png") || $0.names("b.png") || ($0.count ?? 0) > 1 })
+            #expect(Screen(app.model).count == 1)
         }
 
         @Test func EDITING_13_1_showsAChangeEverywhereWithoutARefresh() async throws {

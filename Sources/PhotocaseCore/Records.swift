@@ -51,19 +51,23 @@ public struct RecordValues: Equatable, Sendable {
     /// From 0 to 5, where 0 is no rating.
     public var rating: Int
     public var source: String
+    /// Whether a person has said that the photo is not restricted, though it looks like one that is (RECORDS-49.1).
+    public var isNotRestricted: Bool
 
     public init(
         tags: [TagPath] = [],
         title: String = "",
         description: String = "",
         rating: Int = 0,
-        source: String = ""
+        source: String = "",
+        isNotRestricted: Bool = false
     ) {
         self.tags = tags
         self.title = title
         self.description = description
         self.rating = rating
         self.source = source
+        self.isNotRestricted = isNotRestricted
     }
 }
 

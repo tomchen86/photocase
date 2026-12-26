@@ -430,3 +430,40 @@ The app SHALL let the text of the details and of the messages of an open photo g
 
 - **WHEN** the steps of `Tests/Manual/viewer.md` are done on a Mac, an iPhone, and an iPad
 - **THEN** each is as the requirement says, and at the largest size of text no line of the details is cut off
+
+### Requirement: VIEWER-23.1 Why a photo counts as restricted that only looks like one
+
+WHILE restricted photos are not hidden, and the details are open of a photo that would be hidden only because it looks like a photo with a restricted tag (SEARCH-16.2), also where it could be that photo itself (RECORDS-25.4), the app SHALL say so in the details, with the path and the restricted tag that come first there (PHOTOLIST-39.1), as in `這張照片的大小和時間跟「旅行/a.png」一樣，那張有私密標籤「分級 › 限制級」，所以這張也當成私密照片。`, SHALL offer `這張不是私密照片` there, and SHALL do neither in another place, nor anywhere WHILE restricted photos are hidden.
+
+#### Scenario: copies of a restricted photo and of another one
+
+- **WHEN** a library restricts `分級|限制級`, `旅行/a.png` has this tag, `b.png` is a copy of it, `龍/e.png` one that has the tag itself, `旅行/c.png` has the tag `地點|京都`, `d.png` is a copy of that one, restricted photos are not hidden, and each of the five is opened
+- **THEN** only the details of `b.png` have such a text, with `旅行/a.png` and `分級 › 限制級`, and `這張不是私密照片`, and only while they are open
+- **AND** once restricted photos are hidden, the grid has only `旅行/c.png` and `d.png`, and nothing on the screen has the name of `b.png` or says that there is such a photo
+
+### Requirement: VIEWER-24.1 A person says that a photo is not restricted
+
+WHEN a person presses `這張不是私密照片`, the app SHALL save as a change of this photo alone, which EDITING-10.1 lets wait as any other, that a person has said that it is not restricted (RECORDS-49.1), SHALL hide the photo, for as long as this is said of it, neither for what it looks like nor for what it could be (RECORDS-25.4), and where it cannot save this, SHALL keep it, SHALL say that it is not saved yet (`還沒有存好`), but not WHILE restricted photos are hidden, and SHALL save it after the next refresh that succeeds.
+
+#### Scenario: a copy that is to show
+
+- **WHEN** the person presses it in the details of `b.png`, as in VIEWER-23.1
+- **THEN** the photo is still open, its details have neither the text nor the button any more, and its record says it, and that of `旅行/a.png` does not
+- **AND** once restricted photos are hidden, the grid has every photo but `旅行/a.png` and `龍/e.png`, also after the app was started again
+
+#### Scenario: a photo that could be the restricted one
+
+- **WHEN** `旅行/a.png`, which has the tag `分級|限制級`, is moved to `龍/b.png` in Finder, a copy of it is at `秘密/d.png`, the library is refreshed, the person presses it in the details of `秘密/d.png`, which name `旅行/a.png`, and hides restricted photos
+- **THEN** `秘密/d.png` is shown, and `龍/b.png` is not
+
+#### Scenario: a photo that nobody has read
+
+- **WHEN** `b.jpg`, a copy of `a.jpg`, carries the restricted tag `海邊` as that one does, has no record, and is not downloaded, the person presses it, and the photo arrives
+- **THEN** nothing was written before it arrived, and then its record has the tag and says that the photo is not restricted
+- **AND** once restricted photos are hidden, neither of the two is shown
+
+#### Scenario: a folder in which nothing can be written
+
+- **WHEN** the copy is `旅行/b.png`, nothing can be written in `旅行` and in `_photocase`, and the person presses it
+- **THEN** a text has `還沒有存好`, and none has it once restricted photos are hidden
+- **AND** once the folder can be written again, and the library is refreshed, no text has it any more, and the record of `旅行/b.png` says that the photo is not restricted
