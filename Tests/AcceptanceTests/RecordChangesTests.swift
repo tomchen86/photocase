@@ -507,8 +507,10 @@ import Testing
     // MARK: - Another program changes a record that an update puts back
 
     /// Two photos exchanged their folders, and a third one came into `旅行`. The core has written the tag file of `旅行` when
-    /// it finds that it cannot write that of `京都`, and puts back what it wrote.
-    @Test func RECORDS_53_1_keepsWhatAnotherProgramWroteMeanwhile() throws {
+    /// it finds that it cannot write that of `京都`, and puts back what it wrote. The other program changes nothing but the
+    /// title, or writes the whole file in its own way.
+    @Test(arguments: [false, true])
+    func RECORDS_53_1_keepsWhatAnotherProgramWroteMeanwhile(writesAll: Bool) throws {
         let photos: [PhotoPath] = ["京都/x.png", "旅行/x.png", "匯入/c.png"]
         for (index, photo) in photos.enumerated() { try folder.photo(photo.path, bytes: 1000 + index) }
         var library = try folder.library()
@@ -520,9 +522,15 @@ import Testing
         let folder = folder
         let other = WriterBefore(folder.url.appendingPathComponent("京都/_photocase.json")) {
             var records = folder.writtenRecords(in: "旅行")
-            let third = try #require(records.firstIndex { $0["filename"] as? String == "c.png" })
-            records[third]["title"] = "改過"
-            try folder.writeTagFile(in: "旅行", records)
+            let third = try #require(records.firstIndex { $0["title"] as? String == "原本是匯入/c.png" })
+            if writesAll {
+                records[third]["title"] = "改過"
+                try folder.writeTagFile(in: "旅行", records)
+            } else {
+                let text = try #require(folder.text("旅行/_photocase.json"))
+                try folder.write(
+                    text.replacingOccurrences(of: "原本是匯入/c.png", with: "改過"), to: "旅行/_photocase.json")
+            }
         }
 
         try folder.withAFileThatCannotBeReplaced("京都/_photocase.json") {

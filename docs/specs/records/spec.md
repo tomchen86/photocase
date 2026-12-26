@@ -2252,7 +2252,7 @@ WHEN the core puts tag files back because another one cannot be written (RECORDS
 
 #### Scenario: a title that another program writes in that moment
 
-- **WHEN** `京都/x.png` and `旅行/x.png` exchanged their folders in Finder and `匯入/c.png` was moved to `旅行`, each with a title in its record, `京都/_photocase.json` cannot be written, the library is brought up to date, and another program gives the record of `旅行/c.png` the title `改過` after the core has written `旅行/_photocase.json` and before it finds out about `京都`
+- **WHEN** `京都/x.png` and `旅行/x.png` exchanged their folders in Finder and `匯入/c.png` was moved to `旅行`, each with a title in its record, `京都/_photocase.json` cannot be written, the library is brought up to date, and another program gives the record of `旅行/c.png` the title `改過`, and writes the fields of each record in another order or leaves them as they are, after the core has written `旅行/_photocase.json` and before it finds out about `京都`
 - **THEN** the record of `旅行/c.png` still has the title `改過`, and that of `旅行/x.png` the title that it had before the update
 - **AND** once `京都/_photocase.json` can be written and the library is brought up to date, both photos named `x.png` have their own titles, and `旅行/c.png` the title `改過`
 
