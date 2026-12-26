@@ -2302,7 +2302,7 @@ WHEN a change gives the filename that a photo had before, as the conversion of a
 
 ### Requirement: RECORDS-55.1 An undo takes off no tag that the photo also has from elsewhere
 
-WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.3), and the logs have lines about the photo that undo other ones that they have, as an undo or a line that takes back what a run left does (RECORDS-20.1, RECORDS-42.1), the core SHALL also keep with the newest, after its other tags, each tag that the logged changes would leave with the photo (RECORDS-39.2) if no line that is undone had given it a tag or taken one off, and no line that undoes one had taken that back, where of all lines that go back to one change the last decides, unless the change that gave the newest its time states the tag in its `after`.
+WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.3), and the logs have lines about the photo that undo other ones that they have, as an undo or a line that takes back what a run left does (RECORDS-20.1, RECORDS-42.1), the core SHALL also keep with the newest, after its other tags, each tag that the logged changes would leave with the photo (RECORDS-39.2) if no line that is undone had given it a tag or taken one off, and no line that undoes one had taken that back, where of all lines that go back to one change the last decides, unless the change that gave the newest its time, or each of several that gave it this time, states the tag in its `after`.
 
 #### Scenario: a tag that two devices gave
 
