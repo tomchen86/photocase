@@ -24,7 +24,7 @@ What the core knows of a file is what refreshes have recorded of it, on whicheve
 
 The core also knows the record that a refresh, this one included, last found for a file, whether the file has changed since or not, for as long as the photo list names the file, or keeps what the core knows of it (PHOTOLIST-36.1). Where the list does not name that file at its path with its size and its modification time, as when another device wrote it while the file was not there, or where there is no list, as while a drive replaces it, the one that the last refresh on this device gave (LIBRARY-36.1) counts for this, and for nothing else, as long as the folder of the cache is there. That record is lost when the core does not find it any more once the library is up to date:
 
-- A file that is gone from its path, or changed there, is the same photo as a photo or a video that appeared at another path since the list that has this record, also at a later refresh while the record is lost, whatever the name is there, with its size and the same modification time, within two seconds (`docs/specs/records/spec.md`, Purpose), unless that one's record states the identifier of another photo that the list had and that was not itself missing. Unless the core finds the record for such a one, the file that is at its path now is the same photo too, changed. Where the file is gone, the same photo is also one that appeared at another path beside a file that has this size and time, is no photo or video by its name, and begins with the name of that photo, such as the `b.png_original` that exiftool leaves of `b.png`, or, where it begins with the name of none, is in its item. The identifier that the record had makes no other file the same photo, since a copy can have it too (RECORDS-41.1). In doubt, two more files with this size and time are the same photo: one whose record states an identifier with the file's own path, while the photo that had this identifier is still as it was at another path, and one that is there again as it was in a folder that listed nothing (PHOTOLIST-36.1), where it has no record, or where the identifier of the lost one names its path.
+- A file that is gone from its path, or changed there, is the same photo as a photo or a video that appeared at another path since the list that has this record, also at a later refresh while the record is lost, whatever the name is there, with its size and the same modification time, within two seconds (`docs/specs/records/spec.md`, Purpose), unless that one's record states the identifier of another photo that the list had and that was not itself missing. Unless the core finds the record for such a one, the file that is at its path now is the same photo too, changed. Where the file is gone, the same photo is also one that appeared at another path beside a file that has this size and time, is no photo or video by its name, and begins with the name of that photo, such as the `b.png_original` that exiftool leaves of `b.png`, or, where it begins with the name of none, is in its item. Changed or not, it is also the one that runs and undos have moved from its path since, as the logs say (RECORDS-38.1). The identifier that the record had makes no other file the same photo, since a copy can have it too (RECORDS-41.1). In doubt, two more files with this size and time are the same photo: one whose record states an identifier with the file's own path, while the photo that had this identifier is still as it was at another path, and one that is there again as it was in a folder that listed nothing (PHOTOLIST-36.1), where it has no record, or where the identifier of the lost one names its path.
 - The core finds the record where a tag file that it can read has one for the photo, or would have one but for RECORDS-43.2: under the name that the file has, or, while the core reports that record with the file (RECORDS-25.4), under one that the file had. The record may have changed.
 - Where the known record had a restricted tag and several files can be the photo, a record counts for all of them only where it states the identifier that the known one had, or has that tag and is the record of a file with the size and the time that the photo had. Any other counts for its own file alone: it can be that of another photo at the old path. One record that is found counts for one known record, as in a burst.
 - A record that states no time of its last change (RECORDS-2.2), and lacks a tag which the known one had and which was restricted at a refresh since, is not that record, and does not take its place. A first record (RECORDS-28.4) can be such a one.
@@ -156,7 +156,7 @@ WHERE an item's file states coordinates, the core SHALL record the latitude and 
 
 ### Requirement: PHOTOLIST-6.3 An item has what its record holds
 
-The core SHALL give each item the tags, title, description, rating, and source of its main file's record, as the tag file holds it when the core makes the list, or, where the tag file or the record in it has gone since the refresh listed the photo, as the refresh had it once the library was up to date, SHALL do the same with the tags of the item's other files (PHOTOLIST-34.1), SHALL say so where the main file has no record, and SHALL say that the record is not known where the folder's tag file cannot be read, where a record is lost (PHOTOLIST-37.2), and where a photo or a video of the item has no record and an `.xmp` file that its first record would come from (RECORDS-29.1) cannot be read, also where the drive cannot fetch it (RECORDS-32.2), or one of these two files has changed since the refresh listed them, unless the core knows that the `.xmp` file carries nothing (Purpose).
+The core SHALL give each item the tags, title, description, rating, and source of its main file's record, as the tag file holds it when the core makes the list, or, where the tag file or the record in it has gone since the refresh listed the photo, as the refresh had it once the library was up to date, SHALL do the same with the tags of the item's other files (PHOTOLIST-34.1), SHALL say so where the main file has no record, and SHALL say that the record is not known where the folder's tag file cannot be read, where a record is lost (PHOTOLIST-37.3), and where a photo or a video of the item has no record and an `.xmp` file that its first record would come from (RECORDS-29.1) cannot be read, also where the drive cannot fetch it (RECORDS-32.2), or one of these two files has changed since the refresh listed them, unless the core knows that the `.xmp` file carries nothing (Purpose).
 
 #### Scenario: a record, and none
 
@@ -874,7 +874,7 @@ IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHA
 #### Scenario: a private photo that only the list knows which could not be written
 
 - **WHEN** the core knows that the photo list holds `大阪/IMG_0004.jpg` without a record, the drive cannot fetch the list, a tag file comes that gives the photo the restricted tag `私人`, the library is refreshed, the tag file is gone again, and the library is refreshed, or opened and refreshed
-- **THEN** the photo's record is not known (PHOTOLIST-37.2), and is not once the drive can fetch the list either, on whichever device
+- **THEN** the photo's record is not known (PHOTOLIST-37.3), and is not once the drive can fetch the list either, on whichever device
 
 #### Scenario: a missing thumbnail of a photo in the cloud
 
@@ -944,7 +944,7 @@ WHEN a refresh finds no item in the library, or finds a folder that lists nothin
 |---|---|---|
 | no item, and the last photo list has one | fails, says that it found no photo, and writes nothing in the library | stays as it is |
 | no item, and there is no last photo list, or one without an item | gives a list without items | stays as it is |
-| an item, and a folder that lists nothing | gives the items that it found | keeps what the core knows of the files that the folder had and that are at no other path now, with their thumbnails and their records (PHOTOLIST-37.2), until the folder lists something or is gone |
+| an item, and a folder that lists nothing | gives the items that it found | keeps what the core knows of the files that the folder had and that are at no other path now, with their thumbnails and their records (PHOTOLIST-37.3), until the folder lists something or is gone |
 
 #### Scenario: a drive that does not list the photos
 
@@ -989,7 +989,7 @@ WHEN a refresh finds no item in the library, or finds a folder that lists nothin
 - **AND** once `旅行` is removed, a refresh leaves the thumbnails of the two items alone
 - **AND** where `b.png` is moved back to `旅行` instead, a refresh gives the item `旅行/b.png` its thumbnail without reading it, and the thumbnail of `旅行/c.png` goes
 
-### Requirement: PHOTOLIST-37.2 A lost record is not known
+### Requirement: PHOTOLIST-37.3 A lost record is not known
 
 IF the record of an item's main file, or one with tags of another file that the item has or had (PHOTOLIST-34.1), is lost (Purpose), THEN the core SHALL say that the item's record is not known, in the list of this refresh and of each later one, until it finds that record again, the main file's record states a later change than at the refresh that first missed the record and at any later one at which that other file came beside the main file, or the core does not know the lost one any more (Purpose), as once the folder of the cache is deleted (PHOTOLIST-15.1).
 
@@ -1041,12 +1041,14 @@ IF the record of an item's main file, or one with tags of another file that the 
 | `a.png` is renamed to `b.png`, and `旅行/_photocase.json` is removed | `旅行/b.png` |
 | another program edits `a.png`, which gives it another size, and `旅行/_photocase.json` is removed | `旅行/a.png` |
 | `a.png` is copied to `b.png`, another program then edits `a.png`, which gives it another size, and `旅行/_photocase.json` is removed | `旅行/a.png` |
-| another program writes the record anew, with nothing but the tag, and `a.png` is renamed to `b.png`, which a record without a size does not follow (RECORDS-23.4) | `旅行/b.png` |
+| another program writes the record anew, with nothing but the tag, and `a.png` is renamed to `b.png`, which a record without a size does not follow (RECORDS-23.5) | `旅行/b.png` |
 | `旅行` is copied to `備份` with its tag file, and `旅行/_photocase.json` is removed | `旅行/a.png` |
 | the same, and another program edits both photos, which gives them other sizes | `旅行/a.png` |
 | another program edits `a.png`, which gives it another size, leaves what it was beside it as `a.png_original`, and gives the record that name | `旅行/a.png` |
 | `a.png` is renamed to `b.png`, and exiftool then edits it, which leaves `b.png_original` | `旅行/b.png` |
 | exiftool edits `a.png`, and it is then moved to `京都` together with `a.png_original` | `京都/a.png` |
+| another program edits `a.png`, which gives it another size, `旅行/_photocase.json` is removed, and a run moves the photo to `京都` | `京都/a.png` |
+| the same, and the run is undone | `旅行/a.png` |
 
 #### Scenario: a program that keeps a copy of what it edits
 
@@ -1076,6 +1078,12 @@ IF the record of an item's main file, or one with tags of another file that the 
 - **WHEN** a library is refreshed in which `旅行/b.jpg` has the tag `分級|限制級`, which the log has too, and the raw `旅行/b.CR2` beside it has no record, another device moves both to `京都`, and the library is refreshed when the drive has taken all of it from `旅行` and has brought `京都/b.CR2`, but neither `京都/b.jpg` nor `京都/_photocase.json`
 - **THEN** neither of the two shows while restricted items are hidden (SEARCH-16.1)
 - **AND** once the JPEG and the tag file are there, a refresh gives `京都/b.jpg` the tag, and no record is unknown
+
+#### Scenario: a photo that is moved while the folders are listed
+
+- **WHEN** a library restricts `分級|限制級`, `a.png` has this tag, and the photo is moved to `旅行` when a refresh has listed the library's folder and not yet `旅行`
+- **THEN** the record of `旅行/a.png` is not known, and the photo does not show while restricted items are hidden (SEARCH-16.1)
+- **AND** the next refresh gives it the tag
 
 #### Scenario: another private photo at the old path
 
@@ -1113,3 +1121,13 @@ IF the record of an item's main file, or one with tags of another file that the 
 
 - **WHEN** a library that was never refreshed holds `旅行/a.png`, whose record has the tag `分級|限制級`, which only the tag file says, and `旅行/b.png`, to which the `iPhone`'s log gives the rating 4, and `旅行/_photocase.json` is removed once a refresh has found the items
 - **THEN** in the list of that refresh the record of `旅行/a.png` is not known, and `旅行/b.png` has the rating 4
+
+### Requirement: PHOTOLIST-38.1 What a run has left apart is not known
+
+WHILE some of the photos and videos that a run or an undo was to move as one item are at their old places and others at their new ones, as where it was cut off (ORGANIZE-11.1) or could not put one back (ORGANIZE-9.1), and the record of one of them has a restricted tag, the core SHALL say of each other one that the record of its item is not known.
+
+#### Scenario: a run that is cut off between two files of one item
+
+- **WHEN** a library restricts `分級|限制級`, a tag that `匯入/IMG_0001.HEIC` and the raw `匯入/IMG_0002.CR2` have, and not `IMG_0001.MOV` and `IMG_0002.jpg` beside them, a run that moves all of them to `旅行` is cut off before any one of its changes, and the library is refreshed
+- **THEN** none of the four files shows while restricted items are hidden (SEARCH-16.1)
+- **AND** once the run is undone, a refresh gives both items their tags, and no record is unknown

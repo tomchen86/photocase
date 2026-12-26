@@ -174,7 +174,7 @@ WHEN a person taps the open photo on an iPhone or an iPad, the app SHALL hide it
 
 ### Requirement: VIEWER-8.1 What the details say
 
-WHILE the details are open, the app SHALL list what is known of the open photo under these names and in this order, SHALL leave out a line of the second kind of which nothing is known, and SHALL say, in the place of the title, the description, the rating, the tags, and the source, that they cannot be read now (`現在讀不到`) where the photo's record is not known (PHOTOLIST-37.2).
+WHILE the details are open, the app SHALL list what is known of the open photo under these names and in this order, SHALL leave out a line of the second kind of which nothing is known, and SHALL say, in the place of the title, the description, the rating, the tags, and the source, that they cannot be read now (`現在讀不到`) where the photo's record is not known (PHOTOLIST-37.3).
 
 | Line | What it says | Without it |
 |---|---|---|
