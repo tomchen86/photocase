@@ -11,7 +11,7 @@ LIBRARY-26.1 wrote the restricted tags before the records. Two devices that made
 
 - An update took in another version of the tag list, with the new name of a private tag, before the settings restricted it.
 - A change to a record, an undo, and a saved tag list also write what the logs hold for those records (ADR-0009). So a photo could get a tag that only a log restricts, and show until the next update: after an undo or a rename that was cut off, or when another device's log had just come.
-- An update that leaves the tag files as they are (RECORDS-43.1) still took the old name of a tag off the restricted ones.
+- An update that leaves the tag files as they are (RECORDS-43.2) still took the old name of a tag off the restricted ones.
 
 Two devices also disagree about what is private, and there the logs had two gaps. A device that takes a category off the restricted tags does not know which tags another device put into it meanwhile. And settings can arrive before the log that explains them: an older log then took a tag off that somebody had restricted again.
 

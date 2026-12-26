@@ -74,7 +74,8 @@ import Testing
 
     @Test func BROWSE_4_2_namesTheTagListThatIsNotDownloaded() async throws {
         try await app.add(folder)
-        // As a drive has it that cannot be reached: the file is there, and reading it fails.
+        // Another device has changed it, and the drive cannot be reached: the file is there, and reading it fails.
+        try folder.write(#"{"tags": ["待整理"]}"#, to: tagListFile)
         try folder.setReadable(tagListFile, false)
         app.drive.setNotDownloaded([tagListFile])
 
@@ -155,7 +156,7 @@ import Testing
     /// Settings made from the log alone would look like the library's own: no device would name a missing file any more,
     /// and `b.png` would show on each of them.
     @Test(arguments: [Surroundings.Device.iPad, .mac])
-    func BROWSE_38_1_makesNoSettingsFromTheLog(device: Surroundings.Device) async throws {
+    func BROWSE_38_2_makesNoSettingsFromTheLog(device: Surroundings.Device) async throws {
         let app = try TestApp(device)
         let library = try await addPrivatePhotos(to: app)
         let away = try TestFolder()
@@ -179,7 +180,7 @@ import Testing
 
     /// The way out where the settings are gone for good.
     @Test(arguments: [true, false])
-    func BROWSE_38_1_makesSettingsOnceAPersonSavesThem(changesARule: Bool) async throws {
+    func BROWSE_38_2_makesSettingsOnceAPersonSavesThem(changesARule: Bool) async throws {
         let library = try await addPrivatePhotos(to: app)
         try library.remove(settingsFile)
         await app.restart()
@@ -200,7 +201,54 @@ import Testing
         #expect(!app.model.canOpenWithoutFile)
     }
 
-    @Test func BROWSE_38_1_goesOnWithoutTheOneFileOnly() async throws {
+    /// More is hidden then than the settings showed, and not less.
+    @Test func BROWSE_38_2_makesSettingsWithWhatALogRestrictsMeanwhile() async throws {
+        let library = try await addPrivatePhotos(to: app)
+        try library.remove(settingsFile)
+        await app.restart()
+        app.model.openWithoutFile()
+        await app.model.finishWork()
+        try await app.openSettings()
+        #expect(app.model.settings?.restrictedTags.map(\.tag) == ["私人"])
+        try library.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "1", time: at("09:00"), [],
+                    restrictedTags: loggedRestricted(changed: at("09:00"), added: ["分級|限制級"]))
+            ])
+        await app.refresh()
+
+        await app.saveSettings()
+
+        #expect(try Set(library.library(as: nil).rules.restrictedTags) == ["私人", "分級|限制級"])
+        #expect(app.photos == ["a.png"])
+    }
+
+    /// An update that gives a record a restricted tag writes the settings first, but for these (LIBRARY-26.2).
+    @Test func BROWSE_38_2_makesNoSettingsWhereARecordGetsARestrictedTag() async throws {
+        let library = try await addPrivatePhotos(to: app)
+        let size = try #require(library.data("a.png")).count
+        try library.remove(settingsFile)
+        await app.restart()
+        app.model.openWithoutFile()
+        await app.model.finishWork()
+        try library.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "1", time: at("09:00"),
+                    [logged("a.png", size: size, changed: at("09:00"), before: nil, after: ["tags": ["私人"]])])
+            ])
+
+        await app.refresh()
+
+        #expect(library.writtenRecord("a.png")?["tags"] as? [String] == ["私人"])
+        #expect(app.photos == ["b.png"])
+        #expect(!library.has(settingsFile))
+    }
+
+    @Test func BROWSE_38_2_goesOnWithoutTheOneFileOnly() async throws {
         let library = try await addPrivatePhotos(to: app)
         try library.remove(settingsFile)
         await app.restart()
@@ -214,7 +262,7 @@ import Testing
     }
 
     /// What the person agreed to is for one opening, also where that failed.
-    @Test func BROWSE_38_1_asksAgainAfterAnOpeningThatFailed() async throws {
+    @Test func BROWSE_38_2_asksAgainAfterAnOpeningThatFailed() async throws {
         let library = try await addPrivatePhotos(to: app)
         try library.remove(settingsFile)
         await app.restart()
@@ -231,7 +279,7 @@ import Testing
     }
 
     /// What the person agreed to is over once the file is there again.
-    @Test func BROWSE_38_1_missesAFileThatWasThereAgain() async throws {
+    @Test func BROWSE_38_2_missesAFileThatWasThereAgain() async throws {
         let library = try await addPrivatePhotos(to: app)
         let away = try TestFolder()
         try library.move(settingsFile, away: away)
@@ -310,7 +358,7 @@ import Testing
     }
 
     /// The app opens a library anew where its folder is now.
-    @Test func BROWSE_38_1_missesAFileThatWasThereAgainAtANewPlace() async throws {
+    @Test func BROWSE_38_2_missesAFileThatWasThereAgainAtANewPlace() async throws {
         let library = try await addPrivatePhotos(to: app)
         let away = try TestFolder()
         try library.move(settingsFile, away: away)
