@@ -16,7 +16,7 @@ A name is taken in a folder when one of these has it there:
 - a record whose file is missing;
 - an item that stands earlier in the plan and gets it.
 
-The restricted tags are those that the library has once it is brought up to date, every other name of such a tag among them (LIBRARY-23.3, LIBRARY-32.1). An item is restricted when the app does not find it while restricted items are hidden (SEARCH-16.1), or when one of its files could be that of a record that waits for its file and has a restricted tag (RECORDS-25.4). The record of an item is not known when a refresh at that moment would say so (PHOTOLIST-6.4), as where the record that the last photo list had is lost (PHOTOLIST-37.3). A dry run, a run, and an undo do not refresh the library, and go by the last photo list all the same.
+The restricted tags are those that the library has once it is brought up to date, every other name of such a tag among them (LIBRARY-23.3, LIBRARY-32.1). An item is restricted when the app does not find it while restricted items are hidden (SEARCH-16.2), or when one of its files could be that of a record that waits for its file and has a restricted tag (RECORDS-25.4). The record of an item is not known when a refresh at that moment would say so (PHOTOLIST-6.4), as where the record that the last photo list had is lost (PHOTOLIST-37.3). A dry run, a run, and an undo do not refresh the library, and go by the last photo list all the same.
 
 A folder misses a file that the last photo list has in it, or in a folder inside it, also one that the list only keeps because the folder listed nothing (PHOTOLIST-36.1), when the file is not there now, the run or the undo has not moved it, and it had not been put elsewhere before the run or the undo began. It had been when it was gone by then, and, of the files with its size and, within two seconds, its modification time, at least as many had appeared at paths that the list does not have as were gone from those that it has: one photo that is elsewhere now does not stand for two. In an undo, a folder also misses a file that the run was to move there, or to a folder inside it, when that is at neither of its two places. A drive can list a folder without what it holds.
 
@@ -138,7 +138,7 @@ IF a plan holds a mistake of the table below, THEN the core SHALL refuse the who
 
 - **WHEN** the record of `旅行/IMG_0001.png` waits for its file, which could be `旅行/a.png` or `旅行/b.png` (RECORDS-25.4), and a run or a dry run is given a plan that moves `旅行/a.png` to `京都`, or gives it the rating 5
 - **THEN** the core refuses the plan and names the `path` of that item and `旅行/IMG_0001.png`, whether that record has a restricted tag or not, and also when restricted photos are asked for, and the record still waits for the two files
-- **AND** once a person has given `旅行/b.png` the name `IMG_0001.png`, a plan with both is done, that photo has the record, and `京都/a.png` only the rating
+- **AND** once a person has given `旅行/b.png` the name `IMG_0001.png`, a plan with both is done, where the record has a restricted tag only when restricted photos are asked for, since `旅行/a.png` looks like that photo (SEARCH-16.2), and that photo has the record, and `京都/a.png` only the rating
 
 #### Scenario: a folder that a drive lists as empty
 
@@ -732,6 +732,12 @@ WHERE a library restricts tags, the core SHALL say of a restricted item (Purpose
 - **AND** when restricted photos are asked for, the first has a preview, and it is said of both that they have no record
 - **AND** it is the same for `旅行/a.jpg` and `旅行/b.jpg` where the record is that of a raw, and each has one beside it that could be this raw
 - **AND** where the record that waits has the tag `地點|京都` instead, neither is restricted
+
+#### Scenario: a copy of a restricted photo
+
+- **WHEN** a library restricts `分級|限制級`, `a.png` has this tag, `b.png`, a copy of it, the title `清水寺`, the library is listed, and a dry run is given a plan that moves `b.png` to `旅行`, and one that gives it the rating 5
+- **THEN** the listing says of both that they are restricted and downloaded, and nothing else, the first dry run that `b.png` is restricted and where it would go, and nothing of its record, and the second plan is refused
+- **AND** once a person has said of `b.png` that it is not restricted (RECORDS-49.1), the listing says of it what it says of any other item, and the second plan is done
 
 ### Requirement: ORGANIZE-20.1 The name of a place
 

@@ -3,8 +3,8 @@ import Testing
 
 @testable import PhotocaseCore
 
-/// Two devices whose clocks are behind the one that wrote a record change the photo before they hear of each other. Both
-/// changes give the record the same time, a millisecond after the one that it had.
+/// Devices change a photo before they hear of each other. Where the clocks of two are behind the one that wrote the record,
+/// both changes give it the same time, a millisecond after the one that it had.
 @Suite struct ChangesOfOneTimeTests {
     private let photo: PhotoPath = "IMG_0001.jpg"
     private let restricted: TagPath = "分級|限制級"
@@ -47,5 +47,22 @@ import Testing
         #expect(Set(both.map { $0.tags[photo.filename]?.record.changed }).count == 1)
         #expect(record?.record.values.tags == [restricted])
         #expect(record?.record.values.rating == (winning == restricting ? 1 : 4))
+    }
+
+    /// Another program gave the tag, so the first change that states it takes it off. The second one has not heard of that,
+    /// and the last one has not heard of the second.
+    @Test func aTagThatAChangeTookOffDoesNotComeBack() throws {
+        var given = TagFile()
+        given[photo.filename] = StoredRecord(
+            Record(filename: photo.filename, size: nil, values: RecordValues(tags: [restricted]), changed: nil))
+        let first = try change(given, [], by: "b", at: 1_800_000_000) { $0.tags = [] }
+        let second = try change(given, [], by: "c", at: 1_800_000_300) { $0.rating = 4 }
+        let last = try change(first.tags, [first.line], by: "d", at: 1_800_000_600) { $0.rating = 5 }
+
+        var update = records(last.tags, [first.line, second.line, last.line])
+        let record = update.changesOfAll().at[photo]?.record ?? last.tags[photo.filename]
+
+        #expect(second.tags[photo.filename]?.record.values.tags == [restricted])
+        #expect(record?.record.values == RecordValues(rating: 5))
     }
 }

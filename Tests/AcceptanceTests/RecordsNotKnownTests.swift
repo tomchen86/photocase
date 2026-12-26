@@ -83,6 +83,7 @@ import Testing
         try folder.image("匯入/a.png")
         try folder.image("旅行/a.png", .blue)
         var library = try folder.library()
+        try library.restrict([Self.restricted], at: at("08:00"))
         try library.set("匯入/a.png", at: at("09:00")) { $0.rating = 3 }
         try library.set("旅行/a.png", at: at("09:10")) { $0.tags = [Self.restricted] }
 

@@ -242,6 +242,24 @@ struct StatedPhotos {
         return photos
     }
 
+    /// Where a tag file or a log states of a photo that a person has said that it is not restricted: at the place of a record,
+    /// at that of an entry which leaves it so, and at both ends of a move whose photo had such a record.
+    var placesOfAnswers: [Int: [PhotoPath]] {
+        var places: [Int: [PhotoPath]] = [:]
+        for record in records where record.stored.record.values.isNotRestricted {
+            if let photo = record.photo { places[photo, default: []].append(record.place) }
+        }
+        for (index, mention) in mentions.enumerated() {
+            let line = lines[mention.line]
+            let isSaid =
+                mention.isMove
+                ? line.moves[mention.index].stored?.record.values.isNotRestricted == true
+                : line.records[mention.index].after.isNotRestricted
+            if isSaid { places[photo(named: photoOfMention[index]), default: []] += self.places(index) }
+        }
+        return places
+    }
+
     // MARK: - Whose each statement is
 
     /// Makes a photo of each identifier. Those that differ only by times that are the same, or only in the composition of

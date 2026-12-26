@@ -41,7 +41,7 @@ import Testing
         item("B", record: .holding(["角色|原神|胡桃", "角色|原神|鍾離"])),
         item("C", record: .holding(["角色|崩壞|符華", "類型|Cosplay"])),
         item("D", files: ["D", "D.CR2"], record: .holding(["角色扮演|服裝"]), otherTags: ["類型|插畫"]),
-        item("E", record: .holding()),
+        item("E", record: .holding(), like: [LookAlike(photo: "A", tags: ["類型|插畫"])]),
         item("F", record: .unreadable),
     ]
 
@@ -79,6 +79,9 @@ import Testing
 
     // MARK: - Hiding restricted items
 
+    /// A photo that nobody lists here, and that has this tag.
+    static func like(_ tag: TagPath) -> [LookAlike] { [LookAlike(photo: "旅行/a.jpg", tags: ["地點|京都", tag])] }
+
     static let restrictedOrNot: [PhotoItem] = [
         item("限制級", record: .holding(["類型|插畫", "分級|限制級"])),
         item("限制级", record: .holding(["分级|限制级"])),
@@ -90,23 +93,40 @@ import Testing
         item("插畫, other", record: .holding(["類型|插畫"], rating: 5), otherTags: ["地點|京都", "分級|限制級"]),
         item("not known", record: .unreadable),
         item("no record"),
+        item("no record, like 限制級", like: like("分級|限制級")),
+        item("插畫, like 限制級", record: .holding(["類型|插畫"], rating: 5), like: like("分級|限制級")),
+        item("no record, like 全年齡", like: like("分級|全年齡")),
+        item("not restricted, like 限制級", record: said(), like: like("分級|限制級")),
+        item("not restricted, but 限制級", record: said(["分級|限制級"]), like: like("分級|限制級")),
+        item("not restricted, other", record: said(), otherTags: ["分級|限制級"], like: like("分級|限制級")),
     ]
+
+    /// A record in which a person has said that the photo is not restricted.
+    static func said(_ tags: [TagPath] = []) -> ItemRecord {
+        .values(RecordValues(tags: tags, isNotRestricted: true))
+    }
 
     /// What is shown with each of the restricted tags.
     static let shown: [(restricted: [TagPath], paths: [String])] = [
-        (["分級|限制級"], ["全年齡", "分級說明", "skin tone", "no record"]),
-        (["人物|家人", "分級|限制級"], ["全年齡", "分級說明", "skin tone", "no record"]),
-        (["分級"], ["分級說明", "no record"]),
+        (
+            ["分級|限制級"],
+            ["全年齡", "分級說明", "skin tone", "no record", "no record, like 全年齡", "not restricted, like 限制級"]
+        ),
+        (
+            ["人物|家人", "分級|限制級"],
+            ["全年齡", "分級說明", "skin tone", "no record", "no record, like 全年齡", "not restricted, like 限制級"]
+        ),
+        (["分級"], ["分級說明", "no record", "not restricted, like 限制級"]),
         ([], restrictedOrNot.map(\.photo.path)),
     ]
 
     @Test(arguments: shown)
-    func SEARCH_16_1_hidesWhatIsOrMayBeRestricted(restricted: [TagPath], paths: [String]) {
+    func SEARCH_16_2_hidesWhatIsOrMayBeRestricted(restricted: [TagPath], paths: [String]) {
         #expect(found(PhotoFilter(hiddenTags: restricted), in: Self.restrictedOrNot) == paths)
     }
 
     @Test(arguments: shown)
-    func SEARCH_16_1_hidesWithEachOption(restricted: [TagPath], paths: [String]) {
+    func SEARCH_16_2_hidesWithEachOption(restricted: [TagPath], paths: [String]) {
         let options = [
             PhotoFilter(kinds: [.photo]), PhotoFilter(formats: ["jpg"]), PhotoFilter(minimumRating: 1),
             PhotoFilter(requiredTags: ["類型"]), PhotoFilter(requiredTags: ["分級"], requirement: .any),
@@ -122,7 +142,7 @@ import Testing
         }
     }
 
-    @Test func SEARCH_16_1_hidesWhateverElseIsChosen() {
+    @Test func SEARCH_16_2_hidesWhateverElseIsChosen() {
         let items = [
             item("1", record: .holding(["分級|限制級", "類型|插畫"])), item("2", record: .holding(["類型|插畫"])),
         ]

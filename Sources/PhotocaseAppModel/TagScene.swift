@@ -231,7 +231,8 @@ struct TagScene: Sendable {
         return texts
     }
 
-    /// How many shown photos have no restricted tag any more after a change, and how many have one then.
+    /// How many shown photos have no restricted tag any more after a change, nor look like a photo with one, and how many do
+    /// then.
     func countPhotos(that edit: TagEdit, _ after: TagSet) -> (opened: Int, closed: Int) {
         // Most tags come many times.
         var known: [TagPath: (was: Bool, isNow: Bool)] = [:]
@@ -244,7 +245,8 @@ struct TagScene: Sendable {
         var (opened, closed) = (0, 0)
         for item in shown.items where item.record != .unreadable {
             var (was, isNow) = (false, false)
-            for tag in item.record.values.tags + item.otherTags {
+            let looks = item.record.values.isNotRestricted ? [] : item.lookAlikes.flatMap(\.tags)
+            for tag in item.record.values.tags + item.otherTags + looks {
                 let found = look(at: tag)
                 (was, isNow) = (was || found.was, isNow || found.isNow)
             }

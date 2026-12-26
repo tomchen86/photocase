@@ -737,7 +737,7 @@ WHILE the app opens, refreshes, updates, or saves a library, it SHALL go on to d
 
 ### Requirement: BROWSE-28.2 Restricted photos are hidden by a switch
 
-WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number, section, and cover the photos that SEARCH-16.1 hides, with the restricted tags of the open library, SHALL, where it leaves one out since its record is not known (PHOTOLIST-6.4), say that there are photos that it does not show for now, and that they show once the switch is off, and SHALL list nowhere but in the settings, and name in no text about a problem, a restricted category or tag, what is inside one, a folder that has no shown photo, or a tag that the tag list lacks and no shown photo has. Where the app explains the switch (BROWSE-33.3), it SHALL say that a photo that has just arrived `可能會短暫出現`.
+WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number, section, and cover the photos that SEARCH-16.2 hides, with the restricted tags of the open library, SHALL, where it leaves one out since its record is not known (PHOTOLIST-6.4), say that there are photos that it does not show for now, and that they show once the switch is off, and SHALL list nowhere but in the settings, and name in no text about a problem, a restricted category or tag, what is inside one, a folder that has no shown photo, or a tag that the tag list lacks and no shown photo has. Where the app explains the switch (BROWSE-33.3), it SHALL say that a photo that has just arrived `可能會短暫出現`.
 
 #### Scenario: a library with restricted photos
 
@@ -766,7 +766,7 @@ WHILE `隱藏私密照片` is on, the app SHALL leave out of every place, number
 
 ### Requirement: BROWSE-29.2 A photo that could be restricted is not shown at any moment
 
-WHILE restricted photos are hidden, the app SHALL show a photo only once it is sure that the photo is not restricted: not before the library was brought up to date since it was opened, not where the last list, or the photo's record as the tag files hold it by then, says that it is, not where that record is not known by then (PHOTOLIST-6.4, PHOTOLIST-37.3), not where the file that the last list tells of is no longer there, and not where the photo could be the one of a record that waits for its file and has a restricted tag (RECORDS-25.4); and IF the library cannot be brought up to date, when it is opened or by a later refresh, or has lost one of its own files or every photo (LIBRARY-35.1, PHOTOLIST-36.1), THEN the app SHALL show none of its photos, and say what is wrong and what helps: to connect to the network (`連上網路`) where a file is not downloaded, or to turn `隱藏私密照片` off, except that BROWSE-26.2 holds alone where another program holds a file, before the third time, and BROWSE-38.2 where a person opened the library without the file that it lacks.
+WHILE restricted photos are hidden, the app SHALL show a photo only once it is sure that the photo is not restricted: not before the library was brought up to date since it was opened, not where the last list, or the library's files as they are by then, say that it is (SEARCH-16.2), not where its record is not known by then (PHOTOLIST-6.4, PHOTOLIST-37.3), not where the file that the last list tells of is no longer there, and not where the photo could be the one of a record that waits for its file and has a restricted tag (RECORDS-25.4); and IF the library cannot be brought up to date, when it is opened or by a later refresh, or has lost one of its own files or every photo (LIBRARY-35.1, PHOTOLIST-36.1), THEN the app SHALL show none of its photos, and say what is wrong and what helps: to connect to the network (`連上網路`) where a file is not downloaded, or to turn `隱藏私密照片` off, except that BROWSE-26.2 holds alone where another program holds a file, before the third time, and BROWSE-38.2 where a person opened the library without the file that it lacks.
 
 #### Scenario: moments
 
@@ -778,11 +778,22 @@ WHILE restricted photos are hidden, the app SHALL show a photo only once it is s
 | `b.png` had the tag `分級|限制級` at the last refresh already |
 | the log of another device arrives, which restricts `地點|京都`, the tag of `b.png` |
 | another program gives `b.png` the tag `分級|限制級` in the tag file |
+| the same, and `c.png`, which was there at the last refresh too, is a copy of `b.png`; then neither of the two is shown |
 | the tag of `b.png` is renamed from `分級|限制級` to `分級|R18`, and the old name is taken off the restricted tags |
 | another program gave `b.png` the tag in the tag file, and then renamed it to `c.png`, which takes the record with it |
 | `b.png`, which had the tag, was renamed by another program to `c.png` beside a new `d.png` of the same size and modification time, so that neither is known to be the one; then neither `c.png` nor `d.png` is shown |
 | `b.xmp`, which is not downloaded and which the drive cannot fetch, comes beside `b.png`, which has no record |
 | the tag file is removed that alone has the record of `b.png`, with the tag `地點|京都` |
+
+#### Scenario: a restricted tag that the person takes off one of two copies
+
+- **WHEN** `a.png` and its copy `b.png` have the tag `分級|限制級`, the person takes it off `b.png` in the details, and hides restricted photos before the library is refreshed again
+- **THEN** the details of `b.png` say at once that it looks like `a.png` (VIEWER-23.1), and neither of the two is shown once they are hidden
+
+#### Scenario: a photo that the person makes private before they hide such photos
+
+- **WHEN** `b.png` is a copy of `a.png`, restricted photos are not hidden, the person gives `a.png` the tag `分級|限制級`, and hides them before the library is refreshed again
+- **THEN** the details of `b.png` say at once that it looks like `a.png` (VIEWER-23.1), and neither of the two is shown once they are hidden
 
 #### Scenario: while the library is being brought up to date
 

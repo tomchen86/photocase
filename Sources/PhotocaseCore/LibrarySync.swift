@@ -44,15 +44,17 @@ extension Library {
                 // What the last refresh knows to carry nothing is not opened again.
                 var files = KnownFiles(
                     folders.files, last: last, thumbnails: try Thumbnails(in: self), isUnlisted: folders.isUnlisted)
-                var (report, _, now) = try bringUpToDate(
+                var (report, _, now, found) = try bringUpToDate(
                     logs: logs, folders: folders, files: &files, after: last, and: own, records: &records)
                 // The settings of another device can come meanwhile, and before its tag files. A run can have begun too.
                 let new = now.since(logs)
                 restrictOlderNames(in: folders, of: new)
-                if !new.lines.isEmpty { report.notMoved = workOutRecords(in: folders, now, files: &files) }
+                if !new.lines.isEmpty {
+                    (report.notMoved, found) = workOutRecords(in: folders, now, files: &files)
+                }
                 report.takeTags(from: folders.folders.mapValues(\.tags))
                 let list = listWithoutReading(
-                    files, reported: report.notMoved, now, in: folders, after: records ?? last, and: own)
+                    files, (report.notMoved, found), now, in: folders, after: records ?? last, and: own)
                 return RefreshReport(list: PhotoList(list), upToDate: report)
             }
         }
@@ -77,14 +79,14 @@ extension Library {
     }
 
     /// Does the same, after `checkFiles`, with folders that were listed already, and once. Opens no file that is known to
-    /// carry nothing, and keeps in `files` which ones carry nothing. Gives the settings as it leaves them too, and the logs
-    /// that are applied to them.
+    /// carry nothing, and keeps in `files` which ones carry nothing. Gives the settings as it leaves them too, the logs that
+    /// are applied to them, and the records.
     ///
     /// All is worked out first, and the drive fetches what is to change: what this device only remembers of a file is good
     /// enough to go by, and not to write to it. Without the settings or the tag list, nothing is written, and without a tag
     /// file, none of them.
     mutating func bringUpToDate(logs: DeviceLogs, folders snapshot: PhotoFolders, files: inout KnownFiles) throws
-        -> (report: UpToDateReport, settings: Settings, logs: DeviceLogs)
+        -> (report: UpToDateReport, settings: Settings, logs: DeviceLogs, records: UpToDateRecords)
     {
         // None of these steps appends to a log or assigns a new time.
         var report = UpToDateReport(unreadable: logs.unreadable + snapshot.unreadable)
@@ -147,7 +149,7 @@ extension Library {
         let own = [Self.settingsFile, Self.tagListFile, PhotoListCache.folder, PhotoListCache.list] + now.files
         let tagFiles = snapshot.folders.keys.map(TagFile.path(in:)) + snapshot.unreadable
         remembered?.forget(allBut: (own + tagFiles).filter { isThere(folder.appendingPathComponent($0)) != false })
-        return (report, left, now)
+        return (report, left, now, records)
     }
 
     /// The settings with what their other versions hold, and with what the logs restrict, also those lines that came to

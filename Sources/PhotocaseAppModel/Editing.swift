@@ -97,7 +97,7 @@ extension AppModel {
     }
 
     /// Does what a person begins, unless the app has to ask first.
-    private func edit(_ editing: Editing) {
+    func edit(_ editing: Editing) {
         guard viewer?.canChange == true, let item = openItem, let open else { return }
         guard item.record == .unreadable, !open.changes.agreed.contains(item.photo) else { return begin(editing) }
         // The name of a tag can be typed before that, since nothing is changed by it.
@@ -127,7 +127,7 @@ extension AppModel {
             open?.change(item.photo, change)
             noteUnsaved()
         }
-        // The photo can have become private by its tags (EDITING-7.1).
+        // The photo can have become private by its tags (EDITING-7.2).
         if change.line == .tags { showPhotos() } else { showViewer() }
         showTexts()
     }

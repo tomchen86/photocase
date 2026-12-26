@@ -4,7 +4,7 @@
 
 Which items of a photo list a person finds, and in what order: search expressions, filters with the number of items beside each option, sorting, and groups by date. All of it works on the items that the caller gives, such as those of one folder, and reads no file.
 
-What an item is, and its kind, format, date, and other data, is in `docs/specs/photo-list/spec.md`. Everything here goes by what the list says of an item, which is about its main file. Only hiding restricted items looks at the tags of its other files too (SEARCH-16.1). An item without a record, and one whose record is not known, has no tags, title, description, or source.
+What an item is, and its kind, format, date, and other data, is in `docs/specs/photo-list/spec.md`. Everything here goes by what the list says of an item, which is about its main file. Only hiding restricted items looks at the tags of its other files too, and at those of the photos that it looks like (SEARCH-16.2). An item without a record, and one whose record is not known, has no tags, title, description, or source.
 
 An expression is what a person types to search. Its terms stand between white space, brackets, `|`, and `&`, and a text in quotes is part of the term it stands in (SEARCH-3.1). A term that starts with `#` is a condition, one that starts with `@` is a date, and any other is a word. A group is what stands in brackets.
 
@@ -443,7 +443,7 @@ The core SHALL find by a filter the items that meet each condition that is set i
 | B | `角色\|原神\|胡桃`, `角色\|原神\|鍾離` |
 | C | `角色\|崩壞\|符華`, `類型\|Cosplay` |
 | D | `角色扮演\|服裝`, and `類型\|插畫` only of another file |
-| E | none |
+| E | none, and it looks like a photo with `類型\|插畫` |
 | F | a record that is not known |
 
 | Filter | Finds |
@@ -466,9 +466,9 @@ The core SHALL find by a filter the items that meet each condition that is set i
 - **WHEN** the items are a photo with the tag `類型|插畫` and the rating 4, one with the tag and the rating 2, a video with both the tag and the rating 4, and a photo with only the rating 4
 - **THEN** the kind photo, the rating 3, and the required tag `類型|插畫` together find only the first
 
-### Requirement: SEARCH-16.1 Hiding restricted items
+### Requirement: SEARCH-16.2 Hiding restricted items
 
-WHILE restricted items are hidden, the core SHALL leave out of what a filter finds each item where its record or that of another of its files has a restricted tag, and, where the library restricts any tag, each item whose record is not known.
+WHILE restricted items are hidden, the core SHALL leave out of what a filter finds each item where its record or that of another of its files has a restricted tag, each item that looks like a photo with a restricted tag (PHOTOLIST-39.1), unless its record states that a person has said that it is not restricted (RECORDS-49.1), and, where the library restricts any tag, each item whose record is not known.
 
 #### Scenario: which items are hidden
 
@@ -487,6 +487,12 @@ WHILE restricted items are hidden, the core SHALL leave out of what a filter fin
 | the tag `類型\|插畫` and the rating 5, and `分級\|限制級` on another file | hidden | hidden | |
 | a record that is not known | hidden | hidden | |
 | no record | | | |
+| no record, and it looks like a photo with `分級\|限制級` | hidden | hidden | |
+| the tag `類型\|插畫` and the rating 5, and it looks like a photo with `分級\|限制級` | hidden | hidden | |
+| no record, and it looks like a photo with `分級\|全年齡` | | hidden | |
+| a person has said that it is not restricted, and it looks like a photo with `分級\|限制級` | | | |
+| the same, and the tag `分級\|限制級` | hidden | hidden | |
+| the same, and `分級\|限制級` on another file | hidden | hidden | |
 
 #### Scenario: hidden, whatever else is chosen
 
@@ -500,7 +506,7 @@ WHILE restricted items are hidden, the core SHALL leave out of what a filter fin
 
 ### Requirement: SEARCH-17.1 The number beside each option
 
-The core SHALL report for each kind, each format, each rating from 1 to 5 as the lowest, each tag, each category, and untagged how many of the items that the caller gives a filter with only that option finds, without the items that are hidden (SEARCH-16.1), and whatever else is chosen.
+The core SHALL report for each kind, each format, each rating from 1 to 5 as the lowest, each tag, each category, and untagged how many of the items that the caller gives a filter with only that option finds, without the items that are hidden (SEARCH-16.2), and whatever else is chosen.
 
 #### Scenario: numbers
 

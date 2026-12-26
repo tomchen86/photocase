@@ -22,7 +22,8 @@ private struct Paths: FolderAccess {
 }
 
 /// - Parameters:
-///   - files: Files beside the two that every library here has. No system can open any of them.
+///   - files: Files beside the two that every library here has. No system can open any of them. Each holds its path, and has a
+///     size of its own, since a photo that looks like the private `秘密/b.png` is hidden too.
 ///   - body: Also gets the library's folder, and what starts the same app once more.
 @MainActor func withLibraryAndRestart(
     _ device: Surroundings.Device = .iPhone, more files: [String] = [], drive: any CloudDrive = SystemCloudDrive(),
@@ -36,11 +37,11 @@ private struct Paths: FolderAccess {
     // This one restricts the tag of b.png.
     let template = try #require(Template.builtIn.first { $0.name == "插畫與動漫收藏" })
     _ = try Library.create(in: library, from: template)
-    for path in ["旅行/a.png", "秘密/b.png"] + files {
+    for (number, path) in (["旅行/a.png", "秘密/b.png"] + files).enumerated() {
         let file = library.appendingPathComponent(path)
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(path.utf8).write(to: file)
+        try Data((path + String(repeating: "\n", count: 100 * number)).utf8).write(to: file)
     }
     try Data(#"{"records": [{"filename": "b.png", "tags": ["分級|限制級"]}]}"#.utf8)
         .write(to: library.appendingPathComponent("秘密/_photocase.json"))

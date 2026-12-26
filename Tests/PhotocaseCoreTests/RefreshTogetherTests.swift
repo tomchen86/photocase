@@ -163,6 +163,24 @@ import Testing
         #expect(report.upToDate.notMoved.map(\.tags) == [["分級|R18"]])
     }
 
+    /// Only the log of another device tells of a private photo that is gone, and it comes just now. The photo could be either
+    /// of two copies.
+    @Test(arguments: [false, true])
+    func looksLikeAPhotoOfWhichALogTellsThatComesMeanwhile(isRefresh: Bool) async throws {
+        let app = try library(restricting: [Self.old])
+        for path in ["旅行/b.jpg", "c.jpg", "d.jpg"] { try put("plain.jpg", at: path, later: 60) }
+        try app.change(["旅行/b.jpg"]) { $1.tags = [Self.old] }
+        try FileManager.default.removeItem(at: file("旅行"))
+        let (logs, aside) = (file("_photocase/logs"), file("_photocase/aside"))
+        try FileManager.default.moveItem(at: logs, to: aside)
+        let bring: @Sendable () throws -> Void = { try FileManager.default.moveItem(at: aside, to: logs) }
+
+        let list = try await refreshed(
+            isRefresh: isRefresh, whileListed: { if !isRefresh { try bring() } }, atTheEnd: bring)
+        let looks = list.items.first { $0.photo == "c.jpg" }?.lookAlikes
+        #expect(looks == [LookAlike(photo: "旅行/b.jpg", tags: [Self.old])])
+    }
+
     /// A photo has left a folder that lists nothing for now, and no log tells of it, so its record is not known. Where the
     /// folder's tag file is back before the refresh ends, it still tells of the photo at its old place: the photo then has
     /// its record, unless two files can be it.

@@ -81,7 +81,7 @@ struct Scales {
 /// Why the open photo is another one than a person opened (VIEWER-4.1).
 enum GonePhoto {
     case hidden, away
-    /// By a tag that the person gave it (EDITING-7.1).
+    /// By a tag that the person gave it (EDITING-7.2).
     case madePrivate
 
     var text: String {
@@ -237,7 +237,7 @@ extension AppModel {
         if place > 0 { new.previous = viewedPhotos[place - 1] }
         if place + 1 < viewedPhotos.count { new.next = viewedPhotos[place + 1] }
         if viewing.hasDetails, !isFullScreen, let item = shown?.item(viewing.photo) {
-            new.details = details(of: item)
+            (new.details, new.restrictedLook) = (details(of: item), restrictedLook(of: item))
         }
         new.isAlone = isFullScreen || viewing.hidesButtons
         new.isFullScreen = isFullScreen

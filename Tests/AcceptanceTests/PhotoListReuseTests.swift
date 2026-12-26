@@ -231,7 +231,7 @@ import Testing
     @Test func PHOTOLIST_19_1_keepsTheThumbnailOfACopyWhenTheFirstFileGoes() async throws {
         try folder.image("a.png", .red, modified: modified)
         try await folder.refresh()
-        try folder.image("旅行/a.png", .red, modified: modified)
+        try folder.copy("a.png", to: "旅行/a.png")
         try folder.markNotRead("旅行/a.png")
 
         let copied = try await folder.refresh()
