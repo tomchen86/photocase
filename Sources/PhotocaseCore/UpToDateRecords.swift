@@ -182,7 +182,8 @@ struct UpToDateRecords {
     /// since the file can have yet to come from another device".
     private func isYetToCome(_ index: Int, of photo: Int, _ stamp: FileStamp, _ newest: StoredRecord) -> Bool {
         let record = stated.records[index]
-        guard record.file == nil else { return false }
+        // None comes to a place where the core keeps the record of a photo that was missing (RECORDS-48.1).
+        guard record.file == nil, record.place.isNamedAsPhoto || !photos[photo].isNamedAsPhoto else { return false }
         if let modified = record.stored.modified, modified > stamp.modified + FileStamp.sameTime { return true }
         return !newest.record.changed.isLater(than: record.stored.record.changed)
             && !photos[photo].mentions.contains { isAbout(record, $0) }

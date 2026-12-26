@@ -70,27 +70,31 @@ import Testing
         #expect(which.photo == (isFound ? [0] : [nil]) + (there == .none ? [] : [nil]))
     }
 
-    /// Another program changed the photo at `乙`, whose record says that two files are like it. "Those that fit are then the
-    /// copies" (step 3), also where one of them is in a folder whose tag file cannot be read, and the other at the last place
-    /// that the logs name (step 4).
-    @Test(arguments: [false, true]) func isTheChangedPhotoAlsoWhereACopyIsInSuchAFolder(isUnknown: Bool) {
+    /// The photo is at `乙`, where its record is. One like it is at `甲`, the last place that the logs name (step 4). As long as
+    /// nobody changes the photo, its own place comes first (step 1). Another program then changes it. If no more files are like
+    /// it than the record says, "those that fit are then the copies" (step 3), else it can be one of them. All of this is so
+    /// also where one more is in a folder whose tag file cannot be read.
+    @Test(arguments: [false, true]) func isAtTheSamePlaceAlsoWhereACopyIsInSuchAFolder(isUnknown: Bool) {
         let (old, new) = (FileStamp(size: 5, modified: 1_000), FileStamp(size: 6, modified: 2_000))
         let (place, start): (PhotoPath, PhotoPath) = ("乙/a.png", "甲/a.png")
         let time = Date(timeIntervalSince1970: 1_500)
-        var record = StoredRecord(
-            Record(filename: "a.png", size: old.size, values: RecordValues(rating: 3), changed: time))
-        record.modified = old.modified
-        record.stated = StatedIdentifier(photo: PhotoIdentifier(place: start, stamp: old).text, copies: 2)
-        var entry = LoggedRecord(
-            photo: start, size: old.size, modified: Date(timeIntervalSince1970: 1_000), changed: time,
-            before: RecordValues(), after: RecordValues(rating: 3))
-        entry.stated.photo = record.stated.photo
-        let line = LoggedChange(
-            id: "1", device: Device(id: "mac", name: "Mac"), time: time, undoes: nil, records: [entry])
-        let files = [
-            ListedFile(place: place, stamp: new), ListedFile(place: start, stamp: old),
-            ListedFile(place: "密/b.png", stamp: old, isUnknown: isUnknown),
-        ]
-        #expect(WhichFile(StatedPhotos(lines: [line], records: [(place, record)], files: files)).file[0] == 0)
+        for (stamp, copies, expected) in [(old, 1, place), (new, 2, place), (new, 1, start)] {
+            var record = StoredRecord(
+                Record(filename: "a.png", size: old.size, values: RecordValues(rating: 3), changed: time))
+            record.modified = old.modified
+            record.stated = StatedIdentifier(photo: PhotoIdentifier(place: start, stamp: old).text, copies: copies)
+            var entry = LoggedRecord(
+                photo: start, size: old.size, modified: Date(timeIntervalSince1970: 1_000), changed: time,
+                before: RecordValues(), after: RecordValues(rating: 3))
+            entry.stated.photo = record.stated.photo
+            let line = LoggedChange(
+                id: "1", device: Device(id: "mac", name: "Mac"), time: time, undoes: nil, records: [entry])
+            let files = [
+                ListedFile(place: place, stamp: stamp), ListedFile(place: start, stamp: old),
+                ListedFile(place: "密/b.png", stamp: old, isUnknown: isUnknown),
+            ]
+            let which = WhichFile(StatedPhotos(lines: [line], records: [(place, record)], files: files))
+            #expect(which.file[0].map { files[$0].place } == expected, "\(stamp.size) bytes, \(copies) copies")
+        }
     }
 }

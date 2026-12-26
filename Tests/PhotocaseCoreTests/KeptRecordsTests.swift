@@ -55,10 +55,11 @@ import Testing
         }
     }
 
-    /// The app hides both files by what the report says of the record, in the refresh that keeps it and in the next one.
+    /// The app hides both files by what the report says of the record, in the refresh that keeps it, in the next one, and where
+    /// it looks without a refresh.
     @Test func isReportedWithItsTagsAndBothFiles() async throws {
-        for _ in 1...2 {
-            let report = try await library.refresh()
+        for isRefresh in [true, true, false] {
+            let report = isRefresh ? try await library.refresh() : try library.bringUpToDateWithList()
             #expect(report.upToDate.notMoved.map(\.record) == [kept])
             #expect(report.upToDate.notMoved.map(\.couldTake) == [candidates])
             #expect(report.upToDate.notMoved.map(\.tags) == [[hidden]])
@@ -94,6 +95,18 @@ import Testing
         #expect(try library.record(of: candidates[1])?.values.tags == [hidden])
     }
 
+    /// No photo can come to such a place, so nobody waits there for the file of a record. Here both files have older records of
+    /// their own, as from a device that has not heard of the tag.
+    @Test func goesOnceItsPhotoIsFound() throws {
+        try library.change(candidates, at: Date(timeIntervalSince1970: 1_770_010_000)) { $1.rating = 4 }
+        try library.bringUpToDate()
+        #expect(try tags == [place.filename: [], kept.filename: [hidden]])
+        try FileManager.default.removeItem(at: file(candidates[0]))
+        try library.bringUpToDate()
+        #expect(try tags == [place.filename: []])
+        #expect(try library.record(of: candidates[1])?.values.tags == [hidden])
+    }
+
     // MARK: - In memory
 
     /// A record that states no identifier, as one of another program that knows the size and the time.
@@ -105,10 +118,11 @@ import Testing
         return record
     }
 
-    /// What an update makes of these records, by their places. The files are those that the library here has.
-    func upToDate(_ records: [PhotoPath: StoredRecord]) -> [PhotoPath: StoredRecord] {
+    /// What an update makes of these records, by their places. The files are those that the library here has, and `others`, with
+    /// their sizes.
+    func upToDate(_ records: [PhotoPath: StoredRecord], others: [PhotoPath: Int] = [:]) -> [PhotoPath: StoredRecord] {
         var files: [String: [String: FileStamp]] = [:]
-        for (photo, size) in [(place, 1300)] + candidates.map({ ($0, 1200) }) {
+        for (photo, size) in [(place, 1300)] + candidates.map({ ($0, 1200) }) + others.map({ ($0.key, $0.value) }) {
             files[photo.folder, default: [:]][photo.filename] = FileStamp(size: size, modified: 1_770_000_000 + size)
         }
         var folders: [String: PhotoFolder] = [:]
@@ -157,5 +171,27 @@ import Testing
         (other.stated.photo, newest.stated.photo) = (photo, photo)
         let after = upToDate([place: newest, "京都/a.png": record("其他", size: 1300, changed: 1), "龍/x.png": other])
         #expect(after.mapValues(\.record.values.tags) == [place: ["其他"], "龍/x.png": [hidden]])
+    }
+
+    /// Other photos are at the places of both its records. It is kept once, beside the first of them, with the newest values
+    /// and the number of copies that this one states: without it, the photo could be taken for the only copy that is left.
+    @Test func isKeptBesideTheFirstOfItsRecords() {
+        var other = record("早先", size: 1200, changed: 1)
+        var newest = record(hidden, size: 1200, changed: 2)
+        let photo = PhotoIdentifier(
+            place: place, stamp: FileStamp(size: 1200, modified: 1_770_001_200)
+        ).text
+        other.stated = StatedIdentifier(photo: photo, copies: 2)
+        newest.stated.photo = photo
+        let after = upToDate(
+            [
+                place: newest, "京都/x.png": other, "大阪/a.png": record("其他", size: 1300, changed: 1),
+                "大阪/x.png": record("早先", size: 1400, changed: 1),
+            ], others: ["京都/x.png": 1400])
+        let expected: [PhotoPath: [TagPath]] = [
+            place: ["其他"], "京都/x.png": ["早先"], "京都/x.png (2)": [hidden],
+        ]
+        #expect(after.mapValues(\.record.values.tags) == expected)
+        #expect(after["京都/x.png (2)"]?.stated.copies == 2)
     }
 }

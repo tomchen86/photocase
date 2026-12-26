@@ -58,7 +58,9 @@ extension Library {
         let hasVersions = try mergeTagFiles(of: folders, report: &upToDate.report)
         let logsNow = try readRulesAgain(after: folders, since: logs, upToDate.settings)
         if isOther || hasVersions || !logsNow.since(logs).lines.isEmpty {
-            upToDate.report.notMoved = workOutRecords(in: folders, logsNow, files: &files)
+            // A record whose tag file cannot be read by now still waits.
+            let unread = upToDate.report.notMoved.filter { folders.folders[$0.record.folder] == nil }
+            upToDate.report.notMoved = workOutRecords(in: folders, logsNow, files: &files) + unread
         }
         // A record that stays in a folder that listed nothing does not say where its photo is.
         let tags = folders.folders.filter { !folders.isUnlisted($0.key) }.mapValues(\.tags)

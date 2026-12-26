@@ -121,7 +121,11 @@ public struct Library: Sendable {
             if let logs {
                 // The next update reports what it cannot read, and removes the versions that it takes in.
                 var report = UpToDateReport()
+                let own = settings.restrictedTags
                 settings = try mergeSettings(logs, report: &report).merged
+                // An update would take off again what only another version has and the logs ended.
+                let ended = settings.ended(by: logs).without(own)
+                settings.restrict(settings.restrictedTags.without(ended), after: logs)
             }
             if settings.areInMemoryOnly {
                 let restricted = (settings.restrictedTags + old.restrictedTags).distinct

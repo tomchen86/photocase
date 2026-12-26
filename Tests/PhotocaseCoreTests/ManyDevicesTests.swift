@@ -532,7 +532,8 @@ private struct LibraryOfDevices {
             // The log that gives the tag, or takes it along, can come after a tag file. In the end it is there.
             let isComing = truth[number].lines.contains { here.lines[$0.key] < $0.value }
             guard let places = after[number]?.keys else {
-                let canLose = canLoseTag(number, record(at: photo.place, on: device))
+                // One without a record has met neither of the limits.
+                let canLose = record(at: photo.place, on: device).map { canLoseTag(number, $0) } ?? false
                 return isComing || canLose || !isSeen(number, on: device)
                     ? nil : "\(now): on \(device), no record has the tag of \(number)"
             }

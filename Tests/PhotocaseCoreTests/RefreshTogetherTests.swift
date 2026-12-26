@@ -254,6 +254,51 @@ import Testing
         #expect(report.upToDate.notMoved.map(\.tags) == [[Self.old]])
     }
 
+    /// A private record waits for its photo, which two files can be, and nobody can read its tag file any more at the end. The
+    /// app goes on hiding both by what the update said of this record.
+    @Test func reportsARecordThatWaitsAlsoOnceItsTagFileCannotBeRead() async throws {
+        var library = try library(restricting: [Self.old])
+        try FileManager.default.removeItem(at: file("a.jpg"))
+        for photo in ["京都/b.jpg", "京都/c.jpg"] { try put("plain.jpg", at: photo) }
+        let tagFile = file(TagFile.name)
+
+        let report = try await library.refresh {
+            guard $0.done == 2 else { return }
+            do { try Data("{".utf8).write(to: tagFile) } catch { Issue.record(error) }
+        }
+        #expect(report.upToDate.notMoved.map(\.record) == ["a.jpg"])
+        #expect(report.upToDate.notMoved.map(\.couldTake) == [["京都/b.jpg", "京都/c.jpg"]])
+    }
+
+    /// The tag file of a folder changes at the end. An `.xmp` file in it that nobody can read still counts: it can carry a
+    /// restricted tag.
+    @Test func doesNotKnowTheRecordBesideAnXMPFileWhereTheTagFileChangesMeanwhile() async throws {
+        let app = try library(restricting: [Self.old])
+        for photo in ["旅行/b.jpg", "旅行/c.jpg"] { try put("plain.jpg", at: photo) }
+        try Data("<x:xmpmeta/>".utf8).write(to: file("旅行/c.xmp"))
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file("旅行/c.xmp").path)
+        var library = try Library.open(root)
+
+        let list = try await library.refresh {
+            guard $0.done == $0.total else { return }
+            do { try app.change(["旅行/b.jpg"]) { $1.rating = 3 } } catch { Issue.record(error) }
+        }.list
+        #expect(list.items.first { $0.photo == "旅行/b.jpg" }?.record == .values(RecordValues(rating: 3)))
+        #expect(list.items.first { $0.photo == "旅行/c.jpg" }?.record == .unreadable)
+    }
+
+    /// The log of another device comes while the drive has an older log of this one, with fewer lines in all.
+    @Test func seesALineThatComesWhileOthersGo() throws {
+        let app = try library(restricting: [Self.old])
+        let before = try DeviceLogs(in: app)
+        try FileManager.default.removeItem(at: file("_photocase/logs"))
+        let phone = Device(id: "11111111-1111-4111-8111-111111111111", name: "iPhone")
+        let change = try Library.open(root, as: phone).change(["a.jpg"]) { $1.rating = 5 }
+        let now = try before.current(in: app)
+        #expect(now.lines.count < before.lines.count)
+        #expect(now.since(before).lines.map(\.id) == [try #require(change).id])
+    }
+
     /// The drive puts an older tag file back, which lacks the photo, and no log tells of its tag: only the refresh knows it.
     @Test func hasARecordThatIsGoneMeanwhile() async throws {
         try library(restricting: [Self.old])
