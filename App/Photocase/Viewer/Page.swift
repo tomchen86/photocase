@@ -69,6 +69,7 @@ import SwiftUI
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled, let self else { return }
             start(make())
+            begin = 0
             hasStarted()
         }
     }
@@ -128,7 +129,7 @@ import SwiftUI
     private func clear() {
         playing?.cancel()
         playback?.stop()
-        (playing, playback, begin) = (nil, nil, 0)
+        (playing, playback) = (nil, nil)
         picture.clear()
         picture.show(thumbnail)
         hasPicture = false
