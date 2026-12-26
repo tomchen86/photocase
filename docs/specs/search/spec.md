@@ -443,7 +443,7 @@ The core SHALL find by a filter the items that meet each condition that is set i
 | B | `角色\|原神\|胡桃`, `角色\|原神\|鍾離` |
 | C | `角色\|崩壞\|符華`, `類型\|Cosplay` |
 | D | `角色扮演\|服裝`, and `類型\|插畫` only of another file |
-| E | none |
+| E | none, and it looks like a photo with `類型\|插畫` |
 | F | a record that is not known |
 
 | Filter | Finds |

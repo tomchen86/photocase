@@ -41,7 +41,7 @@ import Testing
         item("B", record: .holding(["角色|原神|胡桃", "角色|原神|鍾離"])),
         item("C", record: .holding(["角色|崩壞|符華", "類型|Cosplay"])),
         item("D", files: ["D", "D.CR2"], record: .holding(["角色扮演|服裝"]), otherTags: ["類型|插畫"]),
-        item("E", record: .holding()),
+        item("E", record: .holding(), like: [LookAlike(photo: "A", tags: ["類型|插畫"])]),
         item("F", record: .unreadable),
     ]
 

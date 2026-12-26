@@ -111,8 +111,11 @@ import Testing
         try folder.library().set("a.CR2", at: at("09:00")) { $0.tags = [restricted] }
 
         #expect(try await looks() == ["b.jpg": [LookAlike(photo: "a.CR2", tags: [restricted])]])
-        let list = try folder.library().photoList()
-        #expect(list?["b.jpg"]?.otherTags == [])
+        #expect(try folder.library().photoList()?["b.jpg"]?.otherTags == [])
+
+        try folder.library().set("b.CR2", at: at("09:10")) { $0.tags = [restricted] }
+        #expect(try await looks() == [:])
+        #expect(try folder.library().photoList()?["b.jpg"]?.otherTags == [restricted])
     }
 
     // MARK: - Two devices

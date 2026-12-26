@@ -89,14 +89,16 @@ import Testing
         }
     }
 
-    /// The record of the copy waits for as long as the other photo fits it, and its last change is the later one.
-    @Test(arguments: ["c.png", "旅行/a.png"], [false, true])
-    func RECORDS_49_1_leavesTheFileToTheRestrictedPhoto(place: String, hasTagFile: Bool) throws {
-        try folder.library().set("a.png", at: at("09:00")) { $0.tags = [restricted] }
+    /// The record of the copy waits for as long as the other photo fits it, its last change is the later one, and its
+    /// identifier comes first.
+    @Test(arguments: ["d.png", "旅行/c.png"], [nil, "_photocase.json", "_photocase/logs"])
+    func RECORDS_49_1_leavesTheFileToTheRestrictedPhoto(place: String, missing: String?) throws {
+        try folder.move("a.png", to: "c.png")
+        try folder.library().set("c.png", at: at("09:00")) { $0.tags = [restricted] }
         try say()
         try folder.remove("b.png")
-        try folder.move("a.png", to: place)
-        if !hasTagFile { try folder.remove("_photocase.json") }
+        try folder.move("c.png", to: place)
+        if let missing { try folder.remove(missing) }
 
         for _ in 1...2 {
             try folder.bringUpToDate()

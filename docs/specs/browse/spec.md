@@ -771,7 +771,7 @@ WHILE restricted photos are hidden, the app SHALL show a photo only once it is s
 | `b.png` had the tag `分級|限制級` at the last refresh already |
 | the log of another device arrives, which restricts `地點|京都`, the tag of `b.png` |
 | another program gives `b.png` the tag `分級|限制級` in the tag file |
-| the same, and `c.png` is a copy of `b.png`; then neither of the two is shown |
+| the same, and `c.png`, which was there at the last refresh too, is a copy of `b.png`; then neither of the two is shown |
 | the tag of `b.png` is renamed from `分級|限制級` to `分級|R18`, and the old name is taken off the restricted tags |
 | another program gave `b.png` the tag in the tag file, and then renamed it to `c.png`, which takes the record with it |
 | `b.png`, which had the tag, was renamed by another program to `c.png` beside a new `d.png` of the same size and modification time, so that neither is known to be the one; then neither `c.png` nor `d.png` is shown |

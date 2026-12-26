@@ -2128,9 +2128,9 @@ WHERE a person has said that a photo is not restricted, the core SHALL state it 
 
 #### Scenario: a copy that is deleted, and the restricted photo renamed
 
-- **WHEN** `a.png` has the tag `分級|限制級`, a person has said of `b.png`, a copy of it, that it is not restricted, `b.png` is deleted, `a.png` is renamed to `c.png` or moved to `旅行` in Finder, and the library is brought up to date
+- **WHEN** `c.png` has the tag `分級|限制級`, a person has said of `b.png`, a copy of it, that it is not restricted, `b.png` is deleted, `c.png` is renamed to `d.png` or moved to `旅行` in Finder, and the library is brought up to date
 - **THEN** the photo has the tag there, and nobody has said of it that it is not restricted
-- **AND** it is the same where `_photocase.json` is gone, so that only the log tells of the two
+- **AND** it is the same where `_photocase.json` is gone, so that only the log tells of the two, and where the logs are gone, so that only `_photocase.json` does
 
 ### Requirement: RECORDS-50.1 A photo whose time a volume cut keeps its record
 

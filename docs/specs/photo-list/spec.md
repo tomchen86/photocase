@@ -1192,6 +1192,7 @@ The core SHALL give with each item, apart from its record and the tags of its ot
 
 - **WHEN** the raws `a.CR2` and `b.CR2` have one size and one modification time, `a.CR2` has the tag `分級|限制級`, `b.jpg` is beside `b.CR2`, and the library is refreshed
 - **THEN** the item `b.jpg` looks like `a.CR2` with the tag, and has no tag of other files
+- **AND** once `b.CR2` has the tag itself, a refresh gives the item this one as a tag of other files (PHOTOLIST-34.1), and it looks like none
 
 #### Scenario: two devices that move one photo before either has heard of the other
 
