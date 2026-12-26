@@ -102,11 +102,12 @@ import Testing
     /// A run moves a photo away and makes it private, and another one gives its name to a public photo. The last list still
     /// has the private photo there, with its thumbnail. An undo does the same the other way round.
     @Test func hidesAPhotoWhoseNameARunGaveToAnother() async throws {
-        for name in ["a.png", "b.png", "新/b.png"] {
+        // Two of one size would look like each other (PHOTOLIST-39.1).
+        for (size, name) in [(10, "a.png"), (11, "b.png"), (12, "新/b.png")] {
             let file = photos.appendingPathComponent(name)
             try FileManager.default.createDirectory(
                 at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data("the photo \(name)".utf8).write(to: file)
+            try Data(repeating: 0, count: size).write(to: file)
         }
         var library = try open(on: "Mac")
         var tagList = library.tagList
