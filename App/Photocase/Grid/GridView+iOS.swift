@@ -9,19 +9,22 @@
     struct PhotoGrid: UIViewRepresentable {
         let model: AppModel
         let index: Int
+        let behind: GridBehind
+        var inset: CGFloat = 0
         @Environment(\.dynamicTypeSize) private var typeSize
 
-        func makeCoordinator() -> GridController { GridController(model: model) }
+        func makeCoordinator() -> GridController { GridController(model: model, behind: behind) }
         func makeUIView(context: Context) -> GridView { context.coordinator.view }
         func updateUIView(_ view: GridView, context: Context) {
-            context.coordinator.update(index, typeSize)
+            context.coordinator.update(index, typeSize, inset)
             view.showRefresh(model.isRefreshing)
         }
     }
 
     /// The system's collection view, with what the grid needs of it.
     final class GridView: UICollectionView {
-        private unowned let controller: GridController
+        /// Gone before the grid is, which the system still lays out while it leaves the screen.
+        private weak var controller: GridController?
         /// The system draws it above everything else for as long as its menu is open.
         fileprivate(set) var photoOfMenu: PhotoPath?
 
@@ -30,7 +33,8 @@
             super.init(frame: .zero, collectionViewLayout: controller.placing)
             backgroundColor = .clear
             alwaysBounceVertical = true
-            contentInsetAdjustmentBehavior = .always
+            // The photos reach under the camera at the side.
+            contentInsetAdjustmentBehavior = .scrollableAxes
             register(PhotoCell.self, forCellWithReuseIdentifier: "photo")
             register(HostingCell.self, forCellWithReuseIdentifier: "place")
             register(
@@ -40,15 +44,16 @@
             pinch.delegate = controller
             addGestureRecognizer(pinch)
             refreshControl = UIRefreshControl(
-                frame: .zero, primaryAction: UIAction { [unowned self] _ in self.controller.model.perform(.refresh) })
+                frame: .zero, primaryAction: UIAction { [unowned self] _ in self.controller?.model.perform(.refresh) })
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            controller.viewHasSize()
-            controller.viewWasLaidOut()
+            controller?.viewHasSize()
+            controller?.viewWasLaidOut()
+            controller?.watch()
         }
 
         // MARK: For the controller
@@ -101,10 +106,10 @@
                 // The same two fingers would scroll it, too.
                 isScrollEnabled = false
                 let place = fingers.location(in: self)
-                controller.pinch(to: fingers.scale, at: CGPoint(x: place.x, y: place.y - top))
+                controller?.pinch(to: fingers.scale, at: CGPoint(x: place.x, y: place.y - top))
             case .ended, .cancelled, .failed:
                 isScrollEnabled = true
-                controller.endPinch()
+                controller?.endPinch()
             default: break
             }
         }
@@ -113,18 +118,29 @@
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            // The arrow keys go to the photos.
-            if window != nil, traitCollection.userInterfaceIdiom == .pad { becomeFirstResponder() }
+            if window != nil { takeKeys() }
         }
+
+        /// The arrow keys of an iPad go to the photos.
+        func takeKeys() {
+            if traitCollection.userInterfaceIdiom == .pad { becomeFirstResponder() }
+        }
+
+        /// Without a view of its own the system would show its keyboard with every menu that is opened over the grid.
+        override var inputView: UIView? { noInput }
+        private let noInput = UIView()
 
         override var keyCommands: [UIKeyCommand]? {
             guard traitCollection.userInterfaceIdiom == .pad else { return super.keyCommands }
-            return Self.arrows.keys.map { key in
+            let arrows = Self.arrows.keys.map { key in
                 let command = UIKeyCommand(input: key, modifierFlags: [], action: #selector(pressArrow))
                 command.wantsPriorityOverSystemBehavior = true
                 return command
             }
+            return arrows + [UIKeyCommand(input: " ", modifierFlags: [], action: #selector(pressSpace))]
         }
+
+        @objc private func pressSpace() { controller?.model.press(.space) }
 
         private static let arrows: [String: AppModel.Direction] = [
             UIKeyCommand.inputLeftArrow: .left, UIKeyCommand.inputRightArrow: .right,
@@ -132,7 +148,7 @@
         ]
 
         @objc private func pressArrow(_ command: UIKeyCommand) {
-            if let direction = command.input.flatMap({ Self.arrows[$0] }) { controller.model.moveSelection(direction) }
+            if let direction = command.input.flatMap({ Self.arrows[$0] }) { controller?.model.moveSelection(direction) }
         }
     }
 
@@ -214,25 +230,11 @@
                 UIMenu(
                     children: items.map { item in
                         UIAction(title: item.title, image: UIImage(systemName: item.action.symbol)) { _ in
-                            self?.perform(item, on: photo, at: place)
+                            guard let self else { return }
+                            self.model.perform(item, on: photo, from: self.view.cellForItem(at: place) ?? self.view)
                         }
                     })
             })
-        }
-
-        private func perform(_ item: FileMenuItem, on photo: PhotoPath, at place: IndexPath) {
-            switch item.action {
-            case .copy:
-                if let file = NSItemProvider(contentsOf: item.file) { UIPasteboard.general.itemProviders = [file] }
-            case .share:
-                let sheet = UIActivityViewController(activityItems: [item.file], applicationActivities: nil)
-                sheet.popoverPresentationController?.sourceView = view.cellForItem(at: place) ?? view
-                var top = view.window?.rootViewController
-                while let next = top?.presentedViewController { top = next }
-                top?.present(sheet, animated: true)
-            case .showInFolder: model.showInFolder(photo)
-            case .showInFinder, .open, .openElsewhere: break
-            }
         }
     }
 
@@ -266,7 +268,8 @@
     /// A text or a place of the grid.
     private final class HostingCell: UICollectionViewCell {
         func show(_ view: some View) {
-            contentConfiguration = UIHostingConfiguration { view }.margins(.all, 0)
+            // The grid has given it its margins. The system would add the room beside the camera once more.
+            contentConfiguration = UIHostingConfiguration { view.ignoresSafeArea() }.margins(.all, 0)
         }
     }
 #endif

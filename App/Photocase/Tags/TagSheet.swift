@@ -15,7 +15,7 @@ struct TagSheet: View {
         .onChange(of: model.tagForm, initial: true) { last = model.tagForm ?? last }
         // A name in it can be a private one.
         .onChange(of: model.state(of: .hideRestricted).isOn) { last = model.tagForm }
-        .modifier(Asking(model: model))
+        .asks(model)
         #if os(macOS)
             .frame(width: 440, height: 380)
         #endif

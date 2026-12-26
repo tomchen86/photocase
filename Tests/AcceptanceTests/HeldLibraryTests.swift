@@ -20,6 +20,24 @@ import Testing
         try #require(app.model.main == .photos, "the app does not show the library", sourceLocation: sourceLocation)
     }
 
+    // MARK: - A library that is removed
+
+    /// Nobody knows when the drive answers, and the app can be ended before.
+    @Test func BROWSE_42_1_keepsNothingOfALibraryThatIsRemovedWhileItIsOpened() async throws {
+        try folder.image("a.png")
+        try folder.makeLibrary(tags: ["私人|日記"])
+        try await app.hold(settingsFile) { app.model.choose(folder.url) }
+        try #require(!app.own.files(holding: "日記").isEmpty)
+
+        app.model.remove(try app.entry("甲").id)
+        app.model.answer(agree: true)
+
+        #expect(try await app.wait { app.own.files(holding: "日記").isEmpty })
+        #expect(app.drive.isHolding)
+        await app.letGo()
+        #expect(app.own.files(holding: "日記") == [])
+    }
+
     // MARK: - The app goes on
 
     @Test func BROWSE_27_1_goesOnWhileALibraryIsOpened() async throws {
@@ -589,7 +607,7 @@ import Testing
         try setWritable(false)
         defer { try? setWritable(true) }
 
-        try await app.hold(settingsFile) { app.model.saveSettings() }
+        try await app.hold(tagListFile) { app.model.saveSettings() }
         #expect(app.model.notice != nil)
         #expect(app.photos == ["b.png"])
         try setWritable(true)
@@ -663,7 +681,7 @@ import Testing
         app.model.takeOffRestriction(of: "地點|京都")
         try setWritable(false)
         defer { try? setWritable(true) }
-        try await app.hold(settingsFile) { app.model.saveSettings() }
+        try await app.hold(tagListFile) { app.model.saveSettings() }
         try setWritable(true)
         await app.letGo()
         #expect(app.model.notice != nil)

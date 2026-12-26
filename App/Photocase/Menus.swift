@@ -49,14 +49,17 @@ struct CommandButton: View {
 extension KeyboardShortcut {
     /// - Parameter sign: As `CommandState.key` has it, such as `⇧⌘H`.
     fileprivate init?(sign: String?) {
-        guard let sign, let key = sign.last else { return nil }
         let signs: [Character: SwiftUI.EventModifiers] = [
             "⌘": .command, "⌥": .option, "⇧": .shift, "⌃": .control,
         ]
-        let modifiers = sign.dropLast().compactMap { signs[$0] }
         // A menu writes a minus sign, and the keyboard has a hyphen.
-        let character = key == "−" ? "-" : Character(key.lowercased())
-        self.init(KeyEquivalent(character), modifiers: SwiftUI.EventModifiers(modifiers))
+        let keys: [Substring: KeyEquivalent] = [
+            "−": "-", "←": .leftArrow, "→": .rightArrow, "↓": .downArrow, "Space": .space,
+        ]
+        guard let sign, let first = sign.firstIndex(where: { signs[$0] == nil }) else { return nil }
+        let modifiers = SwiftUI.EventModifiers(sign[..<first].compactMap { signs[$0] })
+        let key = sign[first...]
+        self.init(keys[key] ?? KeyEquivalent(Character(key.lowercased())), modifiers: modifiers)
     }
 }
 
@@ -246,15 +249,37 @@ struct MenuBar: Commands {
             Divider()
             item(.larger)
             item(.smaller)
+            item(.actualSize)
+            Divider()
+            item(.details)
+            #if os(macOS)
+                item(.row)
+            #endif
+            item(.playPause)
             Divider()
         }
         CommandMenu("前往") {
             item(.back)
             Divider()
+            item(.openPhoto)
+            item(.previous)
+            item(.next)
+            Divider()
             item(.showAllPhotos)
             item(.showUnfiled)
             item(.showAllTags)
             item(.showUntagged)
+        }
+        CommandMenu("照片") {
+            item(.rate1)
+            item(.rate2)
+            item(.rate3)
+            item(.rate4)
+            item(.rate5)
+            item(.rate0)
+            Divider()
+            item(.fewerStars)
+            item(.moreStars)
         }
     }
 

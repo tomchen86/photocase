@@ -19,6 +19,8 @@ enum PhotoChange: Equatable, Sendable {
         }
     }
 
+    var takenOff: [TagPath] { if case .takeOff(let tag) = self { [tag] } else { [] } }
+
     /// Whether the tag list changes too.
     var isOfTagList: Bool { if case .addNew = self { true } else { false } }
 
@@ -255,7 +257,8 @@ struct ChangeSaving: Sendable {
         let saved = library.withRecordsNow([last ?? now])[0]
         // After the record, so that what is restricted is never older. Where this fails, the next refresh tells why.
         try? library.readAgain()
-        return saved
+        let restricted = library.rules.restrictedTags + (known?.restrictedTags ?? [])
+        return saved.keepingRestricted(restricted, of: last ?? now, but: change.change.takenOff)
     }
 
     /// Throws where nobody can find out what the photo carries, which a record that is begun now would hide for good

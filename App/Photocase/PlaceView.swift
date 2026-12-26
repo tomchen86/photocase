@@ -6,9 +6,12 @@ import SwiftUI
 struct PlaceView: View {
     let model: AppModel
     let picker: FolderPicker
+    let behind: GridBehind
     let index: Int
     @Binding var renamedLine: TagPath?
     @State private var width = 0.0
+    /// How far the camera and the corners of an iPhone that is held sideways reach into it, on each side.
+    @State private var camera = CameraRoom()
     /// What it showed last. It stays while the place that a person has just left slides away.
     @State private var last: (place: Place, title: String)?
     #if os(iOS)
@@ -37,9 +40,21 @@ struct PlaceView: View {
     }
 
     private var title: String {
+        #if os(macOS)
+            // The open photo has the bar of the window.
+            if let photo = model.viewer?.photo, let name = model.drawing(of: photo)?.name { return name }
+        #endif
         if let grid { return grid.title }
         // A place that is hidden now is not named any more, not even on its way out.
         return last.flatMap { model.isThere($0.place) ? $0.title : nil } ?? ""
+    }
+
+    private var isPhone: Bool {
+        #if os(iOS)
+            UIDevice.current.userInterfaceIdiom == .phone
+        #else
+            false
+        #endif
     }
 
     private var isCompact: Bool {
@@ -53,10 +68,10 @@ struct PlaceView: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onGeometryChange(for: Double.self) {
-                $0.size.width
+            .onGeometryChange(for: CameraRoom.self) { [isPhone] in
+                CameraRoom($0, isPhone: isPhone)
             } action: {
-                width = $0
+                (camera, width) = ($0, $0.width)
             }
             .onChange(of: width) { model.fit(width: width, isCompact: isCompact) }
             .onChange(of: isCompact) { model.fit(width: width, isCompact: isCompact) }
@@ -65,7 +80,7 @@ struct PlaceView: View {
                 if let place, let grid { last = (place, grid.title) }
             }
             .navigationTitle(Text(verbatim: title))
-            .navigationSubtitle(Text(verbatim: grid?.path ?? ""))
+            .navigationSubtitle(Text(verbatim: isPhotoInBar ? "" : grid?.path ?? ""))
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #else
@@ -78,12 +93,23 @@ struct PlaceView: View {
                         CommandButton(model: model, command: .back, symbol: "chevron.backward")
                     }
                 #endif
-                if let tagPlace {
+                if isPhotoInBar, let photo = model.viewer?.photo {
+                    ToolbarItemGroup(placement: .primaryAction) { ViewerButtons(model: model, photo: photo) }
+                } else if let tagPlace {
                     ToolbarItemGroup(placement: .primaryAction) { TagTools(model: model, place: tagPlace) }
                 } else {
                     ToolbarItem(placement: .primaryAction) { SortMenu(model: model) }
                 }
             }
+    }
+
+    /// Whether the bar above is about the open photo. An iPhone and an iPad have one of its own over it.
+    private var isPhotoInBar: Bool {
+        #if os(macOS)
+            model.viewer != nil
+        #else
+            false
+        #endif
     }
 
     @ViewBuilder private var content: some View {
@@ -113,8 +139,9 @@ struct PlaceView: View {
                     TagLevel(model: model, place: tagPlace, index: index)
                 #endif
             } else {
-                PhotoGrid(model: model, index: index)
-                    .ignoresSafeArea(edges: .vertical)
+                PhotoGrid(model: model, index: index, behind: behind, inset: max(camera.leading, camera.trailing))
+                    .ignoresSafeArea(edges: camera.edges)
+                    .accessibilityHidden(model.viewer != nil)
                     .overlay {
                         if let grid, grid.inside.isEmpty, let text = grid.emptyText {
                             ContentUnavailableView {
@@ -156,6 +183,32 @@ struct PlaceView: View {
                 RemoveLibrary(model: model)
             }
         }
+    }
+}
+
+/// What the photos cover beside the safe area, so that they reach both edges of an iPhone (BROWSE-39.1).
+private struct CameraRoom: Equatable {
+    /// Of the grid.
+    var width = 0.0
+    var leading = 0.0
+    var trailing = 0.0
+
+    init() {}
+
+    init(_ place: GeometryProxy, isPhone: Bool) {
+        if isPhone {
+            // The sidebar of a large phone takes more than that, and the photos stay beside it.
+            let camera = [place.safeAreaInsets.leading, place.safeAreaInsets.trailing].map { $0 < 100 ? $0 : 0 }
+            (leading, trailing) = (camera[0], camera[1])
+        }
+        width = place.size.width + leading + trailing
+    }
+
+    var edges: Edge.Set {
+        var edges = Edge.Set.vertical
+        if leading > 0 { edges.insert(.leading) }
+        if trailing > 0 { edges.insert(.trailing) }
+        return edges
     }
 }
 

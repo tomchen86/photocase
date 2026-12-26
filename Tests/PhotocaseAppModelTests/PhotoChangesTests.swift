@@ -61,6 +61,25 @@ import Testing
         #expect(try shown(items, late: changes) == ["c.png"])
     }
 
+    /// Only a log can have a restricted tag that the app knows of, until the next refresh writes it.
+    @Test func keepsAPhotoPrivateOfWhichTheTagFilesDoNotTellYet() throws {
+        let old = item("a.png", .values(RecordValues(tags: ["地點|京都", secret])))
+        let now = item("a.png", .values(RecordValues(rating: 4)))
+        let kept = now.keepingRestricted(["分級"], of: old, but: [])
+        #expect(kept.record == .values(RecordValues(tags: [secret], rating: 4)))
+        #expect(try shown([kept, item("b.png", .none)]) == ["b.png"])
+        // The person took it off, or it is there under another name.
+        #expect(now.keepingRestricted(["分級"], of: old, but: [secret]) == now)
+        let renamed = item("a.png", .values(RecordValues(tags: ["分級|成人"])))
+        #expect(renamed.keepingRestricted(["分級"], of: old, but: []) == renamed)
+
+        var (pair, alone) = (item("a.png", .none), item("a.png", .none))
+        pair.otherTags = [secret]
+        #expect(alone.keepingRestricted(["分級"], of: pair, but: []) == pair)
+        alone.otherTags = ["地點|京都"]
+        #expect(alone.keepingRestricted([], of: pair, but: []) == alone)
+    }
+
     /// Some records of a list that is sorted already are other ones.
     @Test func sortsChangedPhotosAsANewListDoes() {
         var random = RandomNumbers()

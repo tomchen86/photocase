@@ -50,11 +50,15 @@ public final class AppModel {
     public internal(set) var zoom: Zoom?
     /// What stands in the sidebar while it has no section.
     public private(set) var sidebarText: String?
+    /// Whether something else is in front of the app on an iPhone or an iPad. No video plays meanwhile (VIEWER-21.1).
+    public private(set) var isAway = false
     /// Whether the window shows nothing of the library, for the picture that the system keeps of it.
     public private(set) var isCovered = false
 
     /// Whether nothing is left to save, or to ask, after `quit`. The view then ends the app.
     public internal(set) var quits = false
+    /// Whether the app still saves, or asks, after `quit`. Once it does not, `quits` says whether the app may end.
+    public internal(set) var isQuitting = false
 
     /// Whether the system asks for less motion.
     public var reducesMotion = false { didSet { playInGrid() } }
@@ -99,7 +103,6 @@ public final class AppModel {
     @ObservationIgnored var lost: [LostPhoto] = []
     /// The views are drawn once before `start`.
     @ObservationIgnored private var isStarted = false
-    @ObservationIgnored private var isAway = false
 
     // Those of the open photo that `viewing` does not have: they are there also without one, or change with the window.
     @ObservationIgnored var isFullScreen = false
@@ -115,6 +118,9 @@ public final class AppModel {
     @ObservationIgnored var tagTexts = TagTexts()
     /// Whether the category or the tag that is being added is shown then: not where the person went on meanwhile.
     @ObservationIgnored var showsAddedItem = false
+    /// What the field in which the person is holds at this moment, also of a word that an input method has not finished.
+    /// The view sets it for as long as somebody is there.
+    @ObservationIgnored public var textInField: (() -> String)?
 
     /// The photos on the screen in the grid, the one nearest the middle first.
     @ObservationIgnored var seen: [PhotoPath] = []
@@ -273,7 +279,7 @@ public final class AppModel {
         self.unsavedLastTime = unsavedLastTime
         showTexts()
         // After one more start, the app says nothing of these.
-        write()
+        write(forgetting: [])
     }
 
     /// The app came back to the front.
@@ -281,6 +287,7 @@ public final class AppModel {
     public func comeToFront(wasAway: Bool = true) {
         isAway = false
         showCover()
+        lookAgainAtWebVideo()
         if wasAway { open?.comeToFront() }
     }
 
@@ -354,22 +361,25 @@ public final class AppModel {
         await work.finish()
     }
 
-    /// Changes what the app keeps on the device, and writes it, one time after another.
+    /// Changes what the app keeps on the device, and writes it. What the core keeps of a library goes where no library in
+    /// the list is any more (BROWSE-42.1).
     private func change(_ change: (inout Kept) -> Void) {
         var new = kept
         change(&new)
         guard new != kept else { return }
+        let placesLeft = kept.paths.subtracting(new.paths)
         kept = new
-        write()
+        write(forgetting: placesLeft)
     }
 
-    private func write() {
+    /// Writes what the app keeps on the device, one time after another.
+    private func write(forgetting paths: Set<String>) {
         var kept = kept
         kept.unsaved = unsaved > 0 ? unsaved : nil
         work.begin()
         writing = Task { [writing, folder = surroundings.ownFolder] in
             await writing?.value
-            await Self.write(kept, in: folder)
+            await Self.write(kept, in: folder, forgetting: paths)
             work.end()
         }
     }
@@ -380,12 +390,24 @@ public final class AppModel {
             losesUnsaved ? 0 : (left + [open].compactMap(\.self)).reduce(0) { $0 + $1.changes.unsavedPhotos.count }
         guard count != unsaved else { return }
         unsaved = count
-        write()
+        write(forgetting: [])
     }
 
-    @concurrent private static func write(_ kept: Kept, in folder: URL) async {
+    @concurrent private static func write(_ kept: Kept, in folder: URL, forgetting paths: Set<String>) async {
+        // First, so that an app that is ended meanwhile still has the paths in its list. Where it fails, the app goes on.
+        for path in paths { try? Library.forget(URL(fileURLWithPath: path, isDirectory: true), keptIn: folder) }
         // Where the device has no room, the app goes on, and the next change is another try.
         try? kept.write(in: folder)
+    }
+
+    /// The folder of a library was found, and the library is not opened there yet. Returns once the list says so, and what
+    /// was kept at the place before is gone: to most disks, `Trip` and `TRIP` are one place.
+    private func note(_ folder: URL, of library: KeptLibrary.ID) async {
+        guard let place = kept.libraries.firstIndex(where: { $0.id == library }),
+            kept.libraries[place].path != folder.path
+        else { return }
+        change { $0.libraries[place].path = folder.path }
+        await writing?.value
     }
 
     // MARK: Libraries
@@ -412,9 +434,10 @@ public final class AppModel {
             // What was changed there before goes on in the new opening.
             let changes = left.first { $0.id == library }?.changes ?? PhotoChanges()
             left.removeAll { $0.id == library }
-            open = OpenLibrary(kept.libraries[0], changes, surroundings, downloads, work) { [weak self] in
-                self?.hear(of: $1, from: $0)
-            }
+            open = OpenLibrary(
+                kept.libraries[0], changes, surroundings, downloads, work,
+                noteFolder: { [weak self] in await self?.note($0, of: library) },
+                tell: { [weak self] in self?.hear(of: $1, from: $0) })
             path = [.allPhotos]
             sizeBeforePinch = nil
             layout = sizes.layout(layout.size)
@@ -477,6 +500,7 @@ public final class AppModel {
     /// Takes a new wish in the place of the one before, of which nothing more comes.
     func begin(_ wish: Wish?) {
         (self.wish, question, wishProblem) = (wish, nil, nil)
+        if case .quit = wish?.kind { isQuitting = true } else { isQuitting = false }
         showTexts()
     }
 
@@ -587,6 +611,8 @@ public final class AppModel {
         if unsavedChange != nil { unsavedLastTime = 0 }
         if case .lost(let photo) = event { lost.append(photo) }
         switch event {
+        // The opening of a library that was removed meanwhile can have begun to keep it anew.
+        case .closed(let folder): if !kept.paths.contains(folder.path) { write(forgetting: [folder.path]) }
         case .changed where library === open: showEverything()
         case .refreshed where library === open:
             wishProblem = nil
@@ -609,7 +635,7 @@ public final class AppModel {
     }
 
     /// Opens the library that is `unavailable` without the file that it lacks, until that is there again or the library is
-    /// opened the next time (BROWSE-38.1).
+    /// opened the next time (BROWSE-38.2).
     public func openWithoutFile() {
         open?.openWithoutFile()
     }
