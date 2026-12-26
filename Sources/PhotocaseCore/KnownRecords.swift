@@ -10,18 +10,27 @@ struct RecordsNow {
     /// What runs and their undos moved, in the order of the changes.
     var moves: [LoggedMove]
 
-    /// Gives each file that a refresh listed its own record again, as `folders` have it, where that of another photo has come to
-    /// its place since: a run can give the name of one photo to another. One with a restricted tag stays, since its photo is at
-    /// this place now.
-    mutating func takeOutThoseOfOthers(than files: KnownFiles, in folders: PhotoFolders) {
+    /// Has each file that a refresh listed hidden where another photo has come to its place since, as after a run that gives
+    /// the name of one photo to another, and one of the two has a restricted tag. The photo that is there now has its record
+    /// in `atPlaces`, the tag files as they are now. The listed one had its own in `before`, as the update left them. That can
+    /// be in no tag file any more, but "a record that has gone meanwhile counts as it was" (PHOTOLIST-6.4).
+    mutating func takeRestrictedOnesOfOthers(
+        _ atPlaces: [String: TagFile], _ before: [String: TagFile], in files: KnownFiles
+    ) {
         let restricted = TagSet(restricted)
+        func isPrivate(_ record: StoredRecord?) -> Bool {
+            record?.record.values.tags.contains(where: restricted.covers) == true
+        }
         for (path, files) in files.folders {
-            guard let listed = folders.folders[path] else { continue }
             for (name, file) in files {
-                guard let now = tags[path]?[name], now.isOfAnotherPhoto(than: listed.tags[name], file.stamp),
-                    !now.record.values.tags.contains(where: restricted.covers)
-                else { continue }
-                tags[path]?[name] = listed.tags[name]
+                guard let now = atPlaces[path]?[name] else { continue }
+                if isPrivate(now) {
+                    if now.isOfAnotherPhoto(than: tags[path]?[name], file.stamp) { tags[path]?[name] = now }
+                } else if let old = before[path]?[name], isPrivate(old), !isPrivate(tags[path]?[name]),
+                    now.isOfAnotherPhoto(than: old, file.stamp)
+                {
+                    tags[path]?[name] = old
+                }
             }
         }
     }
