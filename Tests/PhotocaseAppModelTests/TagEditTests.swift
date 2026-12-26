@@ -36,6 +36,17 @@ import Testing
         #expect(PhotoChange.takeOff("朋友|小明").following(edits, of: ["地點|京都"]) == .takeOff("朋友|小明"))
     }
 
+    @Test(arguments: TemplateUse.allCases) func leavesEachTagWhereItIsUnderATemplate(use: TemplateUse) throws {
+        var tagList = TagList()
+        try tagList.addCategory("人物", in: nil)
+        try tagList.addTag("小明", in: "人物")
+        let template = Template(name: "旅行", tagList: tagList, rules: Template.builtIn[0].rules)
+        let edits = [TagEdit.apply(TemplateToApply(template: template), use)]
+        for change in [PhotoChange.add("人物|小明"), .addNew("人物|小明"), .takeOff("人物|小明"), .takeOff("地點|京都")] {
+            #expect(change.following(edits, of: ["人物|小明", "朋友|小明", "地點|京都"]) == change)
+        }
+    }
+
     private func items(_ tags: TagPath...) -> [TagListItem] { tags.map { TagListItem(.tag, $0) } }
 
     @Test func knowsWhereALineIsNow() {
