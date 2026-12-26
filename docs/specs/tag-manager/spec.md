@@ -258,7 +258,7 @@ WHEN a person saves or agrees to a change, the app SHALL first bring the library
 
 #### Scenario: a file that is not downloaded
 
-- **WHEN** a log arrives that is not downloaded and cannot be fetched, or the tag file of `旅行` is so, and a tag is added
+- **WHEN** a log, or another version of the tag file of `旅行`, arrives that is not downloaded and cannot be fetched, and a tag is added
 - **THEN** the app says that this file is not downloaded, with `連上網路`, the name is still in the field, and the tag list has not changed
 - **AND** once it can be fetched, the tag can be saved
 
