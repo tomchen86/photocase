@@ -2183,6 +2183,11 @@ WHEN a change is logged for a photo that has no record, or one that says so, the
 - **WHEN** in the first scenario the photo gets the rating 5 again at 11:00, before `旅行/a.xmp` comes, and somebody undoes that at 12:00, or takes the rating away then
 - **THEN** the entry of the change from 11:00 states `"noRecord": true` in `before`, too, and once `旅行/a.xmp` has come, the record has its tag, or no value and no `noRecord`
 
+#### Scenario: a run that is undone
+
+- **WHEN** a run gives `匯入/a.png`, which has no record, the rating 5, and moves it to `旅行`, or moves only `匯入/b.png`, or breaks off before it comes to either file, the run is undone, `匯入/a.xmp`, which carries the tag `分級|限制級`, then comes, and the library is brought up to date
+- **THEN** the entry of the undo states `"noRecord": true` in `after`, and the record of `匯入/a.png` has this tag and no rating
+
 #### Scenario: a photo that a run leaves
 
 - **WHEN** a run is to move `匯入/a.png`, which has no record, to `旅行` with the rating 5, and leaves it, since another file takes its new name just before, `匯入/a.xmp`, which carries the tag `分級|限制級`, then comes, and the library is brought up to date

@@ -897,7 +897,7 @@ IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHA
 
 #### Scenario: a newer list that cannot be fetched
 
-- **WHEN** an app has refreshed a library in which `a.png` has no record, `b.png` the rating 3 since 09:00, and `c.png` a record with the rating 4 that states no time, the `iPhone` adds `d.png` and `f.png` and refreshes the library, the photo list and `d.png` are not downloaded, the drive can fetch neither, and of `f.png` it has only brought the thumbnail, `e.png` is added, and the app opens the library and refreshes it
+- **WHEN** an app has refreshed a library in which `a.png` has no record, since its only change was undone (RECORDS-51.1), `b.png` the rating 3 since 08:50, and `c.png` a record with the rating 4 that states no time, the `iPhone` adds `d.png` and `f.png` and refreshes the library, the photo list and `d.png` are not downloaded, the drive can fetch neither, and of `f.png` it has only brought the thumbnail, `e.png` is added, and the app opens the library and refreshes it
 - **THEN** the refresh gives all five, `b.png` with its rating and its thumbnail, and says that the records of the other four are not known, also that of `c.png`, and so does whoever opens the library on this device after it
 - **AND** the photo list in the cache is as it was, and no thumbnail is gone
 - **AND** once the drive can fetch the list and the photo, a refresh says that `a.png`, `d.png`, and `e.png` have no record, and gives `c.png` its rating, and the list in the cache names all five

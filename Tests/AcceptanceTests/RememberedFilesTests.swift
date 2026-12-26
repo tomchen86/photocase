@@ -425,6 +425,8 @@ import Testing
             written("b.png", size: size, changed: at("08:50"), ["rating": 3]),
             written("c.png", size: 5000, ["rating": 4]),
         ])
+        let change = try #require(try folder.library().set("a.png", at: at("08:00")) { $0.rating = 1 })
+        try folder.undo(change.id, at: at("08:10"))
         var library = try open()
         try await library.refresh()
         try folder.image("d.png", .blue, bytes: 6000)

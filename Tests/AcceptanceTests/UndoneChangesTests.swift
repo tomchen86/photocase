@@ -101,6 +101,32 @@ import Testing
         #expect(!saysNoRecord(folder.writtenRecord("旅行/a.png")))
     }
 
+    /// What a run did beside the rating that it gave: it also moved the photo, moved only another one, or broke off as soon
+    /// as its line was in the log.
+    enum Run: CaseIterable { case movedIt, movedAnotherOne, brokeOff }
+
+    @Test(arguments: Run.allCases)
+    func RECORDS_51_1_readsWhatAPhotoCarriesOnceARunIsUndone(run: Run) async throws {
+        try folder.photo("匯入/a.png", bytes: 1200)
+        try folder.photo("匯入/b.png", bytes: 800)
+        var item: [String: Any] = ["path": "匯入/a.png", "rating": 5]
+        if run != .movedAnotherOne { item["folder"] = "旅行" }
+        let log = StepLog(folder)
+        let report = try await folder.organize(
+            [item, ["path": "匯入/b.png", "folder": "旅行"]], onStep: { log.add($0) })
+        let id = try #require(report.run?.id)
+        let library = run == .brokeOff ? try #require(log.moments.first { $0.step != .log }).copy : folder
+        #expect(library.contents.contains("匯入/a.png") == (run != .movedIt))
+
+        try library.undo(id, at: at("11:00"))
+
+        let undo = try #require(try library.logLines(macBook).last)
+        #expect(entries(undo).map { saysNoRecord($0["after"]) } == [true])
+        try library.write(lightroomXMP(Carried(hierarchical: [restricted.text])), to: "匯入/a.xmp")
+        try library.bringUpToDate()
+        #expect(try library.allValues() == ["匯入/a.png": RecordValues(tags: [restricted])])
+    }
+
     @Test func RECORDS_51_1_readsWhatAPhotoCarriesThatARunLeft() async throws {
         try await runThatLeaves("匯入/a.png")
         #expect(try saysNoRecord("before") == [true, false])
