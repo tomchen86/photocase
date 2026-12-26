@@ -54,6 +54,15 @@ struct PlaceView: View {
         return last.flatMap { model.isThere($0.place) ? $0.title : nil } ?? ""
     }
 
+    /// Where the place is, or on a Mac how many photos are selected. An iPhone and an iPad say that below the grid.
+    private var subtitle: String {
+        if isPhotoInBar { return "" }
+        #if os(macOS)
+            if isTop, let selected = model.selectionText { return selected }
+        #endif
+        return grid?.path ?? ""
+    }
+
     private var isPhone: Bool {
         #if os(iOS)
             UIDevice.current.userInterfaceIdiom == .phone
@@ -81,11 +90,16 @@ struct PlaceView: View {
             .onChange(of: width) { model.fit(width: width, isCompact: isCompact) }
             .onChange(of: isCompact) { model.fit(width: width, isCompact: isCompact) }
             .safeAreaInset(edge: .bottom, spacing: 0) { Messages(model: model) }
+            #if os(iOS)
+                .safeAreaBar(edge: .bottom, spacing: 0) {
+                    if isTop, model.isSelecting { SelectingBar(model: model) }
+                }
+            #endif
             .onChange(of: grid?.title, initial: true) {
                 if let place, let grid { last = (place, grid.title) }
             }
             .navigationTitle(Text(verbatim: title))
-            .navigationSubtitle(Text(verbatim: isPhotoInBar ? "" : grid?.path ?? ""))
+            .navigationSubtitle(Text(verbatim: subtitle))
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #else
@@ -109,6 +123,10 @@ struct PlaceView: View {
                         SortMenu(model: model)
                         FilterButton(model: model)
                     }
+                    #if os(iOS)
+                        ToolbarSpacer(placement: .primaryAction)
+                        ToolbarItem(placement: .primaryAction) { CommandButton(model: model, command: .select) }
+                    #endif
                 }
             }
     }
@@ -242,6 +260,31 @@ private struct CameraRoom: Equatable {
     }
 }
 
+#if os(iOS)
+    /// What is below the grid while the selecting goes on.
+    private struct SelectingBar: View {
+        let model: AppModel
+
+        var body: some View {
+            HStack(spacing: 12) {
+                ShareButton(model: model).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                Text(verbatim: model.selectionText ?? "")
+                    .font(.headline)
+                    .monospacedDigit()
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .glassEffect(in: .rect(cornerRadius: 22))
+                    .frame(maxWidth: .infinity)
+                CommandButton(model: model, command: .copy, symbol: FileMenuItem.Action.copy.symbol).onGlass()
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+    }
+#endif
+
 /// What takes long, and what went wrong.
 struct Messages: View {
     let model: AppModel
@@ -250,13 +293,19 @@ struct Messages: View {
         VStack(spacing: 8) {
             if let activity = model.activity {
                 HStack(spacing: 10) {
-                    ProgressView().controlSize(.small)
-                    Text(verbatim: activity.text).monospacedDigit()
+                    HStack(spacing: 10) {
+                        ProgressView().controlSize(.small)
+                        Text(verbatim: activity.text).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
+                    if activity.offersToStop {
+                        Button("停止") { model.stopDownloading() }
+                            .help("不再下載，這些照片也不會拷貝或分享")
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .glassEffect()
-                .accessibilityElement(children: .combine)
             }
             if let notice = model.notice {
                 // Side by side where there is room.

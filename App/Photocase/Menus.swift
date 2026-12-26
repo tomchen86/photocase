@@ -193,7 +193,7 @@ struct PlaceMenu: View {
         #if os(macOS)
             ForEach(model.menu(on: place), id: \.action) { item in
                 Button(item.title, systemImage: item.action.symbol) {
-                    NSWorkspace.shared.activateFileViewerSelecting([item.file])
+                    NSWorkspace.shared.activateFileViewerSelecting(item.files)
                 }
             }
         #endif
@@ -241,7 +241,17 @@ struct MenuBar: Commands {
             Divider()
             Menu("範本") { TemplateLines(model: model, picker: picker) }
         }
-        CommandGroup(after: .pasteboard) { item(.search) }
+        CommandGroup(after: .pasteboard) {
+            // `拷貝` and `全選` stand above, with the system's own lines (`EditActions`).
+            CommandButton(model: model, command: .selectNone, hasKey: true) {
+                if !InputMethod.isInAField { model.perform(.selectNone) }
+            }
+            #if os(iOS)
+                item(.select)
+            #endif
+            Divider()
+            item(.search)
+        }
         SidebarCommands()
         CommandGroup(after: .sidebar) {
             Divider()
@@ -277,6 +287,8 @@ struct MenuBar: Commands {
             item(.showUntagged)
         }
         CommandMenu("照片") {
+            CommandButton(model: model, command: .share) { model.share(from: nil) }
+            Divider()
             item(.rate1)
             item(.rate2)
             item(.rate3)

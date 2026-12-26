@@ -8,6 +8,8 @@ struct PhotocaseApp: App {
     @State private var picker = FolderPicker()
     #if os(macOS)
         @NSApplicationDelegateAdaptor private var quitting: Quitting
+    #else
+        @UIApplicationDelegateAdaptor private var edit: EditActions
     #endif
 
     #if os(iOS)
@@ -35,6 +37,8 @@ struct PhotocaseApp: App {
         MainView(model: model, picker: picker)
             #if os(macOS)
                 .onAppear { quitting.model = model }
+            #else
+                .onAppear { edit.model = model }
             #endif
     }
 }

@@ -2,27 +2,28 @@ import PhotocaseAppModel
 import PhotocaseCore
 import SwiftUI
 
-/// What a photo of the grid looks like: its thumbnail or a symbol, its mark, and a ring where it is selected. Layers
+/// What a photo of the grid looks like: its thumbnail or a symbol, its mark, and a ring and a tick where it is selected. Layers
 /// alone, since a screen has hundreds of them, and the same for each system.
 @MainActor final class PhotoFace {
     let layer = StillLayer()
     private let picture = StillLayer()
     private let symbol = StillLayer()
     private let badge = StillLayer()
+    private let tick = StillLayer()
 
     private(set) var photo: PhotoPath?
     private(set) var cell: Cell?
     private(set) var isSelected = false
+    private(set) var thumbnail: CGImage?
     private var radius: CGFloat = 0
     private var size = CGSize.zero
-    private var thumbnail: CGImage?
     private var isResting = true
     private var loading: Task<Void, Never>?
     private var playing: Task<Void, Never>?
 
     init() {
         picture.masksToBounds = true
-        [picture, symbol, badge].forEach(layer.addSublayer)
+        [picture, symbol, badge, tick].forEach(layer.addSublayer)
     }
 
     /// - Parameter cell: Nil for a photo that is gone or hidden, of which nothing stays.
@@ -39,6 +40,7 @@ import SwiftUI
         if cell?.badge != old?.badge { badge.show(cell?.badge.flatMap { Self.badge($0, scale) }, scale) }
         picture.borderWidth = isSelected ? 3 : 0
         picture.borderColor = Self.accent
+        tick.contents = isSelected ? Self.tick(scale) : nil
         layOut(in: size)
     }
 
@@ -71,11 +73,18 @@ import SwiftUI
         picture.backgroundColor = CGColor(gray: 0.5, alpha: 0.2)
         symbol.isHidden = cell?.thumbnail != nil
         symbol.position = CGPoint(x: whole.midX, y: whole.midY)
+        let (side, gap) = (min(26, size.width / 2), min(4, size.width / 12))
+        tick.frame = CGRect(
+            x: picture.frame.maxX - gap - side, y: picture.frame.maxY - gap - side, width: side, height: side)
         // Where it would cover the picture, the picture is too small for it.
-        badge.isHidden = badge.bounds.width > size.width - 8
+        let room = isSelected ? side : 0
+        badge.isHidden = badge.bounds.width > size.width - 8 - room
         badge.position = CGPoint(
-            x: picture.frame.maxX - 5 - badge.bounds.midX, y: picture.frame.maxY - 5 - badge.bounds.midY)
+            x: picture.frame.maxX - 5 - room - badge.bounds.midX, y: picture.frame.maxY - 5 - badge.bounds.midY)
     }
+
+    /// Where the picture is in a frame that all of this has, without the room around it.
+    func pictureFrame(in frame: CGRect) -> CGRect { picture.frame.offsetBy(dx: frame.minX, dy: frame.minY) }
 
     /// Where the picture is, without the room around it.
     func place(in stage: CALayer) -> (frame: CGRect, radius: CGFloat) {
@@ -137,6 +146,19 @@ import SwiftUI
 
     private static func symbol(_ name: String, _ scale: CGFloat) -> CGImage? {
         draw("symbol \(name)", scale) { Image(systemName: name).font(.system(size: 20)).foregroundStyle(.gray) }
+    }
+
+    /// Seen on a white, a black, and a many-coloured photo, also without its colour.
+    private static func tick(_ scale: CGFloat) -> CGImage? {
+        draw("tick \(accent.components ?? [])", scale) {
+            Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .background(Color(cgColor: accent), in: .circle)
+                .padding(1.5)
+                .background(.white, in: .circle)
+                .shadow(color: .black.opacity(0.5), radius: 1)
+                .padding(1.5)
+        }
     }
 
     private static func badge(_ badge: Cell.Badge, _ scale: CGFloat) -> CGImage? {

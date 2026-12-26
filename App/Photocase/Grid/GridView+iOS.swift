@@ -19,6 +19,7 @@
         func makeUIView(context: Context) -> GridView { context.coordinator.view }
         func updateUIView(_ view: GridView, context: Context) {
             view.bars = bars
+            view.isSelecting = model.isSelecting
             context.coordinator.update(index, typeSize, inset)
             view.showRefresh(model.isRefreshing)
         }
@@ -32,6 +33,11 @@
         fileprivate(set) var photoOfMenu: PhotoPath?
         /// Of a refresh that a person pulls for.
         private let sign = UIRefreshControl()
+        /// The finger that selects (SELECTION-4.1).
+        fileprivate private(set) lazy var slide = UIPanGestureRecognizer(target: self, action: #selector(slid))
+        /// A press while ⌘ or ⇧ is held on a keyboard.
+        fileprivate private(set) lazy var pressWithKeys = UITapGestureRecognizer(
+            target: self, action: #selector(pressedWithKeys))
 
         init(_ controller: GridController) {
             self.controller = controller
@@ -45,10 +51,14 @@
             register(HostingCell.self, forCellWithReuseIdentifier: "place")
             register(
                 HostingCell.self, forSupplementaryViewOfKind: GridPlacing.head, withReuseIdentifier: GridPlacing.head)
-            (dataSource, delegate) = (controller, controller)
-            let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinch))
-            pinch.delegate = controller
-            addGestureRecognizer(pinch)
+            (dataSource, delegate, dragDelegate) = (controller, controller, controller)
+            // An iPhone has it off.
+            dragInteractionEnabled = true
+            slide.maximumNumberOfTouches = 1
+            for fingers in [UIPinchGestureRecognizer(target: self, action: #selector(pinch)), slide, pressWithKeys] {
+                fingers.delegate = controller
+                addGestureRecognizer(fingers)
+            }
             sign.addAction(
                 UIAction { [unowned self] _ in self.controller?.model.perform(.refresh) }, for: .valueChanged)
             refreshControl = sign
@@ -131,13 +141,55 @@
 
         // MARK: Fingers and keys
 
+        var isSelecting = false {
+            didSet { if isSelecting != slide.isEnabled { slide.isEnabled = isSelecting } }
+        }
+
+        /// From the top left corner of the view, not of its content.
+        private func point(of finger: UIGestureRecognizer) -> CGPoint {
+            let place = finger.location(in: self)
+            return CGPoint(x: place.x, y: place.y - top)
+        }
+
+        /// Where the finger came down that has moved since.
+        private func start(of finger: UIPanGestureRecognizer) -> CGPoint {
+            let (point, way) = (point(of: finger), finger.translation(in: self))
+            return CGPoint(x: point.x - way.x, y: point.y - way.y)
+        }
+
+        /// Whether it came down among the photos and has moved more to the side than up or down.
+        fileprivate func slides(_ finger: UIPanGestureRecognizer) -> Bool {
+            let (start, way) = (start(of: finger), finger.translation(in: self))
+            // Between two photos is near enough.
+            let near = CGRect(x: start.x, y: start.y + top, width: 0, height: 0).insetBy(dx: -8, dy: -8)
+            return abs(way.x) > abs(way.y)
+                && indexPathsForVisibleItems.contains {
+                    controller?.isPhoto($0) == true && controller?.placing.frame(of: $0).intersects(near) == true
+                }
+        }
+
+        @objc private func slid(_ finger: UIPanGestureRecognizer) {
+            switch finger.state {
+            case .began: controller?.beginSlide(from: start(of: finger), to: point(of: finger))
+            case .changed: controller?.stroke?.move(to: point(of: finger))
+            case .ended, .cancelled, .failed: controller?.endSlide()
+            default: break
+            }
+        }
+
+        @objc private func pressedWithKeys(_ finger: UITapGestureRecognizer) {
+            guard let controller, let place = indexPathForItem(at: finger.location(in: self)),
+                let photo = controller.photo(at: place)
+            else { return }
+            controller.model.press(photo, with: SelectionKeys(finger.modifierFlags))
+        }
+
         @objc private func pinch(_ fingers: UIPinchGestureRecognizer) {
             switch fingers.state {
             case .began, .changed:
                 // The same two fingers would scroll it, too.
                 isScrollEnabled = false
-                let place = fingers.location(in: self)
-                controller?.pinch(to: fingers.scale, at: CGPoint(x: place.x, y: place.y - top))
+                controller?.pinch(to: fingers.scale, at: point(of: fingers))
             case .ended, .cancelled, .failed:
                 isScrollEnabled = true
                 controller?.endPinch()
@@ -163,10 +215,12 @@
 
         override var keyCommands: [UIKeyCommand]? {
             guard traitCollection.userInterfaceIdiom == .pad else { return super.keyCommands }
-            let arrows = Self.arrows.keys.map { key in
-                let command = UIKeyCommand(input: key, modifierFlags: [], action: #selector(pressArrow))
-                command.wantsPriorityOverSystemBehavior = true
-                return command
+            let arrows = Self.arrows.keys.flatMap { key in
+                [UIKeyModifierFlags(), .shift].map { modifiers in
+                    let command = UIKeyCommand(input: key, modifierFlags: modifiers, action: #selector(pressArrow))
+                    command.wantsPriorityOverSystemBehavior = true
+                    return command
+                }
             }
             return arrows + [UIKeyCommand(input: " ", modifierFlags: [], action: #selector(pressSpace))]
         }
@@ -179,18 +233,81 @@
         ]
 
         @objc private func pressArrow(_ command: UIKeyCommand) {
-            if let direction = command.input.flatMap({ Self.arrows[$0] }) { controller?.model.moveSelection(direction) }
+            guard let direction = command.input.flatMap({ Self.arrows[$0] }) else { return }
+            controller?.model.moveSelection(direction, extends: command.modifierFlags.contains(.shift))
         }
     }
 
     extension GridController: UIGestureRecognizerDelegate {
         /// While the grid still glides, a scroll begins with the first finger, and alone it would keep both.
         func gestureRecognizer(
-            _ pinch: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-        )
-            -> Bool
-        {
-            other === view.panGestureRecognizer
+            _ fingers: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        ) -> Bool {
+            fingers is UIPinchGestureRecognizer && other === view.panGestureRecognizer
+        }
+
+        func gestureRecognizerShouldBegin(_ finger: UIGestureRecognizer) -> Bool {
+            finger !== view.slide || view.slides(view.slide)
+        }
+
+        /// A finger that moves up or down first scrolls the grid, one from the left edge of the screen goes back, and any
+        /// other that moves to the side selects, where the system would go back too.
+        func gestureRecognizer(
+            _ finger: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
+        ) -> Bool {
+            finger === view.slide && other is UIPanGestureRecognizer && !(other is UIScreenEdgePanGestureRecognizer)
+        }
+
+        func gestureRecognizer(
+            _ finger: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer
+        ) -> Bool {
+            finger === view.slide && other is UIScreenEdgePanGestureRecognizer
+        }
+
+        func gestureRecognizer(_ finger: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
+            finger !== view.pressWithKeys || !SelectionKeys(event.modifierFlags).isEmpty
+        }
+    }
+
+    extension SelectionKeys {
+        fileprivate init(_ flags: UIKeyModifierFlags) {
+            self = []
+            if flags.contains(.command) { insert(.command) }
+            if flags.contains(.shift) { insert(.shift) }
+        }
+    }
+
+    extension GridController: UICollectionViewDragDelegate {
+        /// One item for each photo. What they hold is looked for only once they are dropped, and until then nothing tells
+        /// their names (SELECTION-9.1, SELECTION-10.1).
+        func collectionView(
+            _ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at place: IndexPath
+        ) -> [UIDragItem] {
+            guard let photo = photo(at: place) else { return [] }
+            let dragged = model.photosToDrag(from: photo)
+            return dragged.photos.map { photo in
+                let format = URL(fileURLWithPath: photo.path).pathExtension
+                return UIDragItem(
+                    itemProvider: NSItemProvider(fileOfType: format) { [model] in
+                        try await model.fileToDrop(photo, of: dragged)
+                    })
+            }
+        }
+
+        func collectionView(
+            _ collectionView: UICollectionView, dragSessionAllowsMoveOperation session: any UIDragSession
+        ) -> Bool {
+            false
+        }
+
+        func collectionView(
+            _ collectionView: UICollectionView, dragPreviewParametersForItemAt place: IndexPath
+        ) -> UIDragPreviewParameters? {
+            guard let face = (collectionView.cellForItem(at: place) as? PhotoCell)?.face else { return nil }
+            let parameters = UIDragPreviewParameters()
+            let picture = face.place(in: face.layer)
+            parameters.visiblePath = UIBezierPath(roundedRect: picture.frame, cornerRadius: picture.radius)
+            return parameters
         }
     }
 

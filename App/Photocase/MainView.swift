@@ -85,6 +85,7 @@ struct MainView: View {
             }
             .onChange(of: model.tagForm == nil) { if model.tagForm == nil { renamedLine = nil } }
             .task { model.start() }
+            .task { await FileActions.follow(model) }
             .onChange(of: reducesMotion, initial: true) { model.reducesMotion = reducesMotion }
             .task {
                 let changes = NotificationCenter.default.notifications(named: .NSProcessInfoPowerStateDidChange)
