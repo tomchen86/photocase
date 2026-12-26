@@ -69,15 +69,22 @@ struct ViewerScreen: View {
                 if let drawing = model.drawing(of: viewer.photo) {
                     FileMessage(model: model, kind: drawing.kind).zIndex(1)
                 }
-                if !viewer.isAlone { surroundings(viewer).zIndex(1).transition(.opacity) }
+                if !viewer.isAlone { surroundings(viewer).zIndex(1).transition(Self.fading) }
             }
         }
         // The first one decides, where closing the viewer changes the others too.
-        .animation(isLastHidden ? nil : .easeOut(duration: 0.2), value: model.viewer == nil || state.isLeaving)
-        .animation(.easeOut(duration: 0.2), value: model.viewer?.isAlone)
+        .animation(isLastHidden || !isGoing ? nil : .easeOut(duration: 0.2), value: isGoing)
+        .animation(isAlone ? .easeOut(duration: 0.2) : nil, value: isAlone)
         .animation(.easeOut(duration: 0.2), value: state.playback == nil)
         .onChange(of: model.viewer?.photo) { last = $1 ?? last }
     }
+
+    private var isAlone: Bool { model.viewer?.isAlone == true }
+    private var isGoing: Bool { model.viewer == nil || state.isLeaving }
+
+    /// Coming, only the fading is animated: on an iPad the way of the buttons from no size to theirs would be too.
+    private static let fading = AnyTransition.asymmetric(
+        insertion: .opacity.animation(.easeOut(duration: 0.2)), removal: .opacity)
 
     /// Then its name and the small pictures beside it go at once, and do not fade.
     private var isLastHidden: Bool { last.map { model.drawing(of: $0) == nil } ?? false }
