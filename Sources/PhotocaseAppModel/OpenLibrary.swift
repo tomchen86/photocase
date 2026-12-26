@@ -17,6 +17,8 @@ import PhotocaseCore
         case lost(LostPhoto)
         /// A refresh has ended, and something else is to be shown.
         case refreshed
+        /// The library was left, and nothing is under way any more in this folder.
+        case closed(URL)
     }
 
     let id: KeptLibrary.ID
@@ -43,6 +45,8 @@ import PhotocaseCore
     private let downloads: Downloads
     private let work: Work
     private let tell: (OpenLibrary, Event) -> Void
+    /// Is told where the folder is before the library is opened there.
+    private let noteFolder: @MainActor (URL) async -> Void
 
     /// What finds the folder again.
     private(set) var access: Data
@@ -64,10 +68,12 @@ import PhotocaseCore
 
     init(
         _ kept: KeptLibrary, _ changes: PhotoChanges, _ surroundings: Surroundings, _ downloads: Downloads,
-        _ work: Work, tell: @escaping (OpenLibrary, Event) -> Void
+        _ work: Work, noteFolder: @escaping @MainActor (URL) async -> Void,
+        tell: @escaping (OpenLibrary, Event) -> Void
     ) {
         (id, access, self.changes) = (kept.id, kept.access, changes)
-        (self.surroundings, self.downloads, self.work, self.tell) = (surroundings, downloads, work, tell)
+        (self.surroundings, self.downloads, self.work) = (surroundings, downloads, work)
+        (self.noteFolder, self.tell) = (noteFolder, tell)
         changes.library = self
     }
 
@@ -112,7 +118,7 @@ import PhotocaseCore
         if settings?.problem != nil { save() } else { refresh() }
     }
 
-    /// Opens the library without the file that it lacks (BROWSE-38.1).
+    /// Opens the library without the file that it lacks (BROWSE-38.2).
     func openWithoutFile() {
         guard lacksOneFile, let missingFile else { return }
         agreed = [missingFile]
@@ -146,6 +152,7 @@ import PhotocaseCore
         guard isLeft, running == 0, let folder else { return }
         surroundings.folderAccess.close(folder)
         found = nil
+        tell(self, .closed(folder))
     }
 
     /// Looks where the folder is now, and keeps the right to it instead of the one before. Throws where it is gone.
@@ -153,6 +160,8 @@ import PhotocaseCore
         let found = try await FoundFolder.find(access, surroundings.folderAccess)
         if let folder { surroundings.folderAccess.close(folder) }
         self.found = found
+        // What one that was left finds can be older than what the list says.
+        if !isLeft { await noteFolder(found.url) }
         return found.url
     }
 
@@ -161,7 +170,7 @@ import PhotocaseCore
     }
 
     /// The files that the library can lack when it is opened anew: those that a person agreed to, for as long as it did
-    /// not have them (BROWSE-38.1). What an open library lacks, it knows itself, and the core refuses to work in it.
+    /// not have them (BROWSE-38.2). What an open library lacks, it knows itself, and the core refuses to work in it.
     private var canLack: [String] { library?.filesNotHad ?? agreed }
 
     /// The library where its folder is now: the open one, unless the folder was moved.
@@ -838,7 +847,8 @@ extension OpenLibrary {
         _ folder: URL, without files: [String], _ surroundings: Surroundings
     ) async throws -> (library: Library, access: Data?) {
         let device = try Device.ofInstall(keptIn: surroundings.ownFolder, name: surroundings.deviceName)
-        var library = try Library.open(folder, as: device, cloudDrive: surroundings.cloudDrive)
+        var library = try Library.open(
+            folder, as: device, cloudDrive: surroundings.cloudDrive, keptIn: surroundings.ownFolder)
         if let file = library.filesNotHad.first(where: { !files.contains($0) }) {
             throw LibraryError.missing(file: file)
         }

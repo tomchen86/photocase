@@ -176,8 +176,12 @@ struct Restrictions: Sendable {
         let now = try library.bringUpToDateWithList()
         self.init(in: library, notMoved: now.upToDate.notMoved, before: known.restrictedTags)
         let filter = PhotoFilter(hiddenTags: tags + known.restrictedTags)
-        let shown = Set(now.list.items.filter(filter.matches).flatMap(\.allFiles))
-        files.formUnion(known.all.items.map(\.photo).filter { !shown.contains($0) })
+        var shown: [PhotoPath: PhotoItem] = [:]
+        for item in now.list.items where filter.matches(item) { for file in item.allFiles { shown[file] = item } }
+        // A run can have moved a photo away and hidden it, and have given its name to another one.
+        for old in known.all.items where !(shown[old.photo].map { library.has(old, stillIn: $0) } ?? false) {
+            files.insert(old.photo)
+        }
     }
 }
 

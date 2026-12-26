@@ -89,8 +89,14 @@ enum PhotoFile {
             try file.checkCanBeRead()
             return .damaged
         }
-        if withThumbnail { reading.thumbnail = try await file.thumbnail { thumbnail(of: file.url) } }
+        if withThumbnail { reading.thumbnail = try await picture(of: file, length: thumbnailLength) }
         return reading
+    }
+
+    /// A JPEG of a photo, upright and whole, with so many pixels on the longer side, or in its own size where that is
+    /// smaller.
+    static func picture(of file: OpenableFile, length: Int) async throws -> ThumbnailReading {
+        try await file.thumbnail { picture(of: file.url, length: length) }
     }
 
     private static func source(_ file: URL) -> CGImageSource? {
@@ -130,14 +136,14 @@ enum PhotoFile {
         }
     }
 
-    private static func thumbnail(of file: URL) -> Data? {
+    private static func picture(of file: URL, length: Int) -> Data? {
         autoreleasepool {
             guard let source = source(file) else { return nil }
             let options: [CFString: Any] = [
                 // Never the one that the photo carries, which can be smaller, or older than the photo.
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: thumbnailLength,
+                kCGImageSourceThumbnailMaxPixelSize: length,
             ]
             return CGImageSourceCreateThumbnailAtIndex(
                 source, CGImageSourceGetPrimaryImageIndex(source), options as CFDictionary

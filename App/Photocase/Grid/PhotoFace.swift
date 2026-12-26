@@ -77,6 +77,11 @@ import SwiftUI
             x: picture.frame.maxX - 5 - badge.bounds.midX, y: picture.frame.maxY - 5 - badge.bounds.midY)
     }
 
+    /// Where the picture is, without the room around it.
+    func place(in stage: CALayer) -> (frame: CGRect, radius: CGFloat) {
+        (stage.convert(picture.frame, from: layer), radius)
+    }
+
     /// A copy of the picture as it is drawn now.
     func copy() -> CALayer {
         let copy = StillLayer()
@@ -112,7 +117,7 @@ import SwiftUI
         picture.contents = thumbnail
         guard let file else { return }
         playing = Task { [weak self] in
-            await MovingImage.play(file) { image in
+            _ = await MovingImage.play(file, longerSide: 400) { image in
                 if !Task.isCancelled { self?.picture.contents = image }
             }
         }

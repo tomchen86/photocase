@@ -132,7 +132,7 @@ WHEN a change gives the open photo a restricted tag while restricted photos are 
 
 ### Requirement: EDITING-8.1 Rating with the keys
 
-The app SHALL have, beside the commands of VIEWER-16.1, `評 1 顆星` to `評 5 顆星` with the keys ⌥1 to ⌥5, `清除星等` with ⌥0, and `少一顆星` and `多一顆星` with ⌥[ and ⌥], WHILE a photo is open whose record can be changed, whether or not its details are open; and WHILE a person is in the field of a text or of a tag, SHALL leave Space, ⌘↑, and the key of each command that has no ⌘ to the field, and SHALL only leave the field at Esc.
+The app SHALL have, beside the commands of VIEWER-16.1, `評 1 顆星` to `評 5 顆星` with the keys ⌥1 to ⌥5, `清除星等` with ⌥0, and `少一顆星` and `多一顆星` with ⌥[ and ⌥], WHILE a photo is open whose record can be changed, whether or not its details are open; and WHILE a person is in the field of a text or of a tag, SHALL leave Space, ⌘↑, and the key of each command that has no ⌘ to the field, SHALL only leave the field at Esc, and SHALL let the buttons beside the photo (VIEWER-22.1) go on, as a swipe does.
 
 #### Scenario: keys
 
@@ -144,6 +144,7 @@ The app SHALL have, beside the commands of VIEWER-16.1, `評 1 顆星` to `評 5
 - **WHEN** a person types a title, and presses Space, ⌘↑, ←, →, Z, ⌥3, and Esc
 - **THEN** the photo stays open, its rating and its scale stay, the last leaves the field and saves the title, and Esc once more closes the photo
 - **AND** it is the same in the field for a tag, but that nothing is saved
+- **AND** where the person presses the button `下一張` beside the photo in place of Esc, the title is saved, and the next photo is open
 
 ### Requirement: EDITING-9.1 A photo whose record is not known
 

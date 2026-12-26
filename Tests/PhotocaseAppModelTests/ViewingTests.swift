@@ -101,6 +101,17 @@ import Testing
         }
     }
 
+    @Test func saysThatAnotherAppIsInFrontAlsoWhereNothingIsHidden() async throws {
+        try await withLibrary(.mac) { model, _ in
+            model.leaveFront()
+            #expect(model.isAway)
+            #expect(!model.isCovered)
+            model.comeToFront()
+            #expect(!model.isAway)
+            await model.finishWork()
+        }
+    }
+
     @Test func fetchesAFileThatIsHereAtOnce() async throws {
         try await withLibrary { _, library in
             try await SystemPhotoDownloads().download(library.appendingPathComponent("旅行/a.png"))
