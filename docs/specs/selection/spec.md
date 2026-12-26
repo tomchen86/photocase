@@ -113,6 +113,8 @@ The app SHALL have selected only photos that the grid has, SHALL let a photo go 
 | All Photos is shown, and then `旅行` again | none |
 | `打開` is chosen in the menu on `d`, and that photo is closed | `a`, `b`, `c` |
 
+- **AND** where the photos of a tag are shown on a Mac and selected, they stay so when the tag is renamed (TAGMANAGER-6.1), and none is when it is deleted
+
 ### Requirement: SELECTION-6.1 The app says how many are selected
 
 WHILE the selecting goes on, or several photos are selected, the app SHALL say how many are, such as `已選取 3 張`.
@@ -147,7 +149,7 @@ The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the 
 
 ### Requirement: SELECTION-8.1 The files are handed over together
 
-WHEN a person copies or shares the selected photos or the open one, or chooses that or `用其他 App 打開` in a menu (BROWSE-20.3), the app SHALL hand the system the files of the photos that these were then, together and in the order of the grid, as soon as each of them is on the device, SHALL download those that are not, and until it hands them over say `正在下載` and how many of how many are there, with a button that stops it, SHALL leave out those that it cannot give, and say for each reason how many, before anything that BROWSE-26.2 tells, until the person selects something else, goes to another place, or hands over something else, or one of these photos is hidden, SHALL hand over nothing where it can give none, and SHALL give up what is under way when the person stops it, copies or shares anew, goes to another place or library, or goes on from or closes the open photo that it is for.
+WHEN a person copies or shares the selected photos or the open one, or chooses that or `用其他 App 打開` in a menu (BROWSE-20.3), the app SHALL hand the system the files of the photos that these were then, together and in the order of the grid, as soon as each of them is on the device, SHALL download those that are not, and until it hands them over say `正在下載` and how many of how many are there, with a button that stops it, SHALL leave out those that it cannot give, and say for each reason how many, before every other message, until the person selects something else, goes to another place, or hands over something else, or one of these photos is hidden, SHALL hand over nothing where it can give none, and SHALL give up what is under way when the person stops it, copies or shares anew, goes to another place or library, or goes on from or closes the open photo that it is for.
 
 | Why a photo is left out | The text has |
 |---|---|
@@ -213,6 +215,7 @@ WHILE restricted photos are hidden, the app SHALL at no moment have a photo that
 
 - **WHEN** restricted photos are hidden, `a` and `b` are selected, another device restricts the tag of `b`, and the library is refreshed
 - **THEN** only `a` is selected, and with the selecting the app says `已選取 1 張`
+- **AND** where the person opens `b` and gives it that tag instead (EDITING-7.1), while the system still takes the two that were copied, that is so at once, and only `a` is handed to it again
 
 #### Scenario: nobody knows what is restricted
 

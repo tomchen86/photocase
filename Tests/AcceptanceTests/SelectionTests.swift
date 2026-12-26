@@ -265,6 +265,25 @@ import Testing
         }
     }
 
+    @Test func SELECTION_5_1_keepsThePhotosOfATagThatIsRenamed() async throws {
+        try folder.images("a.png", "b.png", "c.png")
+        let tags: [TagPath] = ["地點|京都"]
+        try folder.makeLibrary(tags: tags, photos: ["a.png": tags, "b.png": tags, "c.png": tags])
+        let app = try TestApp(.mac)
+        try await app.addSorted(folder)
+        app.model.show(.tag("地點|京都"))
+        try app.select("a b")
+
+        try await app.rename("地點|京都", to: "Kyoto")
+        #expect(app.model.places == [.tag("地點|Kyoto")])
+        #expect(app.marked == "a b")
+
+        try await app.choose("刪除…", on: "地點|Kyoto")
+        try await app.answer(agree: true)
+        #expect(app.model.places != [.tag("地點|Kyoto")])
+        #expect(app.model.selection.isEmpty)
+    }
+
     @Test func SELECTION_5_1_leavesOnePhotoOfTheSelectingAsItIs() async throws {
         let app = try await TestApp.withPhotos("a b c", in: folder, on: .iPad)
         try app.select("a")

@@ -27,10 +27,10 @@ With `small`. A screenshot of each:
 |---|---|---|
 | iPhone, iPad, Mac | select two photos, and take the colour out of the screenshot (`sips -M` with a grey profile, or any other way) | a tick on each of the two, which a white, a black, and a many-coloured photo do not hide |
 | iPhone, iPad, Mac | read the elements of the screen | the two are selected (`isSelected` in the UI test), the others are not, and each selected and unselected photo has an action that takes it out or selects it, or is pressed for that |
-| iPhone, iPad | choose `選取` | above the grid `完成` in the place of `選取`, below it `分享…`, the number, and `拷貝`, the two buttons grey while nothing is selected, and no button of a place under them |
+| iPhone, iPad | choose `選取` | above the grid `完成` in the place of `選取`, below it `分享…`, the number, and `拷貝`, the two buttons grey while nothing is selected, no button of a place under them, and the search field and the row of capsules at hand as before |
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | the number and the texts grow, and none is cut off |
 | iPad | hold ⌘ on the keyboard | the names and keys of SELECTION-7.1 |
-| iPad, Mac | type `海邊` in the search field, press ⌘A, ⌘C, and then Delete | the word is marked, copied, and gone, and no photo is selected |
+| iPad, Mac | select two photos, type `海邊` in the search field, press ⌘A, ⌘C, and then Delete; do the same in the title of an open photo, and in the form for a new tag | the word is marked, copied, and gone, and no other photo is selected or copied |
 | iPad | put the app beside Files, select three photos, one of them a video, and drag one of them into a folder of Files; then one into a new message of Mail | three files with their names and sizes, and the library has them still; one attachment |
 | iPhone, iPad | share three photos to Files (`儲存到檔案`), copy three, and paste them in Files | three files each time, the same bytes as in the library (`shasum`) |
 | iPhone, iPad | with `large`, copy 300, go to Files at once, and paste them there; do it three times, then with 1,000, and once more after waiting until `正在拷貝` is gone | as many files as were copied, or, back in the app, `沒能拷貝` with the number that is missing |

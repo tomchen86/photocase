@@ -112,6 +112,28 @@ import Testing
         #expect(!Screen(app.model).names("b.png"))
     }
 
+    /// The person gives the open photo the tag, while the system still takes the photos that were copied.
+    @Test func SELECTION_10_1_takesAPhotoOutThatThePersonMakesPrivate() async throws {
+        let app = try await TestApp.withPhotos("a b c", in: folder, on: .iPad, restricted: [restricted])
+        await app.perform(.hideRestricted)
+        try app.select("a b")
+        app.model.perform(.copy)
+        #expect(await app.handedOver() == "a b")
+        app.model.choose(.open, on: "b.png")
+        #expect(app.viewed == "b.png")
+
+        app.model.typeTag("限制級")
+        app.model.addTypedTag()
+
+        #expect(app.marked == "a")
+        #expect(app.model.selectionText == "已選取 1 張")
+        #expect(app.model.handover?.files.map(\.lastPathComponent) == ["a.png"])
+        let log = ScreenLog(app.model)
+        await app.model.finishWork()
+        #expect(app.marked == "a")
+        #expect(!tellsOfB(log))
+    }
+
     /// The library has lost its own files, so that nobody knows what is restricted (BROWSE-29.2).
     @Test func SELECTION_10_1_selectsNothingWhereNoPhotoMayBeShown() async throws {
         let app = try await open(.mac)
