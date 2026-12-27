@@ -467,3 +467,33 @@ WHEN a person presses `這張不是私密照片`, the app SHALL save as a change
 - **WHEN** the copy is `旅行/b.png`, nothing can be written in `旅行` and in `_photocase`, and the person presses it
 - **THEN** a text has `還沒有存好`, and none has it once restricted photos are hidden
 - **AND** once the folder can be written again, and the library is refreshed, no text has it any more, and the record of `旅行/b.png` says that the photo is not restricted
+
+### Requirement: VIEWER-25.1 The music of another app goes on after a video with sound
+
+WHEN a video begins to play with its sound on, on an iPhone or an iPad, the app SHALL take the sound of the device, for which the system stops the music of another app, SHALL keep it while the video is paused or at its end and until the file of the next video was looked at, SHALL give it back, so that this music goes on by itself, WHEN the person turns the sound off, closes the photo, leaves the app, or goes on to a photo or to a video that is not there yet or cannot be played, also where the video is hidden or gone, and SHALL take it at no other time, nor ever on a Mac, where the system plays both.
+
+#### Scenario: from one video to the next
+
+- **WHEN** `a.mov`, `b.mov`, `c.png`, and `d.mov` are in the library, `a.mov` is opened on an iPhone or an iPad, its sound is turned on, it is paused and played on, and → is pressed three times
+- **THEN** the app has the sound of the device from the moment at which the sound was turned on, also during the pause, and without a gap until `c.png` is open, which gives it back, and has it again once `d.mov` plays
+- **AND** it has it no more once the sound is turned off or the photo is closed, and not where `a.mov` is opened again, which plays without sound
+
+#### Scenario: another app is in front
+
+- **WHEN** a MOV or a WebM plays with its sound on, the person goes to another app, and comes back
+- **THEN** the app does not have the sound of the device while it is away, and has it again once it is back
+- **AND** where the video was paused before, it has it only once the video plays on
+
+#### Scenario: nothing to hear
+
+- **WHEN** the sound is on, and the open video cannot be played, the next one is still in the cloud, or the only one gets hidden
+- **THEN** the app does not have the sound of the device, and in the second case has it once the video has arrived and plays
+
+### Requirement: VIEWER-26.1 (manual) The window's own buttons cover none of the app's
+
+WHILE the app is in a window of an iPad that does not fill the screen, however narrow, the app SHALL keep the buttons and the name above an open photo clear of the window's own buttons, as the bars of the system do.
+
+#### Scenario: a window as narrow as an iPhone
+
+- **WHEN** a photo is opened in a window of an iPad that is as narrow as an iPhone, and in one that is half as wide as the screen (`Tests/Manual/viewer.md`)
+- **THEN** no part of a button or of the name lies under the window's own buttons, and a finger on the middle of the button that goes back closes the photo

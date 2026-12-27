@@ -92,6 +92,9 @@ public final class AppModel {
     public private(set) var sidebarText: String?
     /// Whether something else is in front of the app on an iPhone or an iPad. No video plays meanwhile (VIEWER-21.1).
     public private(set) var isAway = false
+    /// Whether the app has the sound of the device, for which the system stops the music of another app (VIEWER-25.1). The
+    /// view takes it, and gives it back so that this music goes on.
+    public internal(set) var hasSound = false
     /// Whether the window shows nothing of the library, for the picture that the system keeps of it.
     public private(set) var isCovered = false
 

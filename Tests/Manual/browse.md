@@ -96,6 +96,15 @@ Start the app on the iPhone: the photos are on the screen, not the sidebar. Hold
 
 On an iPhone with a camera in the screen, with `small`. Turn it to each side (`XCUIDevice.shared.orientation`), at All Photos, at the second and the third size, and in a library with a folder in a folder, and take a screenshot of each. In the rows of pixels between two labels, the first and the last pixel at the left and at the right edge belong to a photo. The labels, the title, and the lines above the photos begin and end inside the safe area.
 
+## BROWSE-43.1 Turning an iPhone keeps the place
+
+On an iPhone with `small`, and with a folder in which 40 empty folders are, named `01` to `40`. Read the places of the lines and the photos from the elements of the screen with a UI test, before and after each turn (`XCUIDevice.shared.orientation`).
+
+1. In the folder with the 40, scroll to five places, from near the top to near the end. At each, note the first folder that is all below the title, turn the phone to its side, and turn it back.
+2. The same at All Photos, at the second and the third size, with the first photo and the label that is over it.
+
+After each turn the folder, or the photo, is in the first row that is all below the title, and so is it once the phone is upright again, where the grid is not at its end. The label says the same month.
+
 ## What the system keeps of the screen (BROWSE-40.1)
 
 The tests check when the window is covered. That the system's picture has the cover is to be seen: with a library whose settings restrict a tag, open a photo on the iPhone, press the home button, open the app switcher, and take a screenshot of it. It shows the cover, and so do the pictures in `Library/SplashBoard/Snapshots` of the app's folder (`xcrun simctl get_app_container <udid> <bundle identifier> data`). Do the same from the grid, and with restricted photos hidden.

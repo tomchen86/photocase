@@ -77,6 +77,20 @@ A screenshot of each:
 | iPhone, iPad | with a tag restricted, leave the app from an open photo, from its details, and from the sharing of it, and open the app switcher | each time the picture of the app has no photo and no name (BROWSE-40.1) |
 | Mac | ⌃⌘F, →, Esc | only the photo, on black; the next photo; the window as before, with the photo open |
 
+## VIEWER-25.1 The music of another app
+
+The tests check when the app has the sound of the device. That other music goes on can only be heard on a phone: a simulator has no other app that plays, and it does not stop one for another. See "What a person does". What an agent can check on the iPhone and the iPad, with `影片/a.mov` and `影片/b.webm`: turn the sound on, off, and on again while the video plays, and record. The counter in the picture goes on each time after at most half a second, and the button is as it was pressed.
+
+## VIEWER-26.1 The window's own buttons cover none of the app's
+
+On the iPad, with windows that can be resized (Settings, Multitasking & Gestures, Windowed Apps). Make the window as narrow as it gets, and then half as wide as the screen, at the left edge of the screen and away from it. In each:
+
+1. Take a screenshot of an open photo with a long filename, of the grid of a folder, of `所有標籤`, of the settings, of the details of a photo, and with several photos selected. No part of a button or of a text lies under the window's own buttons (the three dots).
+2. Tap the middle of the button above the photo that goes back. The photo closes, and the window does not change.
+3. Make the window as large as the screen. The buttons above the photo are where they were before the window was made smaller.
+
 ## What a person does
 
 On a Mac with a trackpad: pinch, double tap with two fingers, swipe to the next photo with two fingers, and drag a zoomed photo, with a photo and with a video. No script can play these. On a phone, once: whether the sound is off with the switch at its side on and off.
+
+On a phone, for VIEWER-25.1, with a MOV and with a WebM each: play music in another app, and open the video. The music plays on. Turn the sound of the video on: the music stops. Then, each time with the music and the sound on again: close the photo, swipe to a photo, turn the sound off, and go to the home screen. The music goes on by itself within two seconds. Swipe from one video to the next with the sound on: no music is heard between them.
