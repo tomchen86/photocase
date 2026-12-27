@@ -695,10 +695,16 @@ import Testing
 private final class WriteWatcher: NSObject, NSFilePresenter, @unchecked Sendable {
     let presentedItemURL: URL?
     let presentedItemOperationQueue = OperationQueue()
+    /// The shared queues get no thread while a test waits on each of Swift's.
+    private let queue = DispatchQueue(label: "photocase.write-watcher")
     private let lock = NSLock()
     private var wasAsked = false
 
-    init(_ file: URL) { presentedItemURL = file }
+    init(_ file: URL) {
+        presentedItemURL = file
+        super.init()
+        presentedItemOperationQueue.underlyingQueue = queue
+    }
 
     var isAsked: Bool { lock.withLock { wasAsked } }
 
