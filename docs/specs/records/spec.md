@@ -38,7 +38,7 @@ An undo, as which a line that takes back what a run left (RECORDS-42.1) counts h
 The title, the description, the rating, and the source of a photo, and what a person has said of it (RECORDS-49.1), are each a value of its own here. A logged change changes each value that its `before` and its `after` state differently, also where it empties it, and this counts where the change is neither undone nor undoes another one. A record has each value from somewhere, and so has a `before`, as a record with the time that it states:
 
 - Where a logged change gave the record its time: from this change, if it changes the value and counts; from where its `before` has the value, if it only found it; and from where the `before` of the undone change has it, or, once that one counts again, from that one, if this change is undone or undoes another one.
-- But where the record has another value than the `after` of that change, and than the one to which this leads, a device can have put the two together (RECORDS-61.1): from the last change until then that counts and gave the photo this value. Where each such change is undone since, the record counts as one with the value of that `after`.
+- But where the record has another value than the `after` of that change, and than the one to which this leads, a device can have put the two together (RECORDS-61.1), if a change until then gave the photo this value after the one from which the `after` has its own: from the last of these that counts. Where each of them is undone since, the record counts as one with the value of that `after`.
 - Where there is none, or where no logged change gave the record its time: from another program, which wrote it at that time, or from the photo, which carries it. It is the photo, and there is no time, where the `after` of the change that gave the record its time states `noRecord` (RECORDS-51.1).
 
 ## Requirements
@@ -2336,6 +2336,12 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 - **WHEN** the record of the photo has the title `音羽山`, the `iPhone` gives it the title `清水寺` and the description `夜景` at 09:55, the `MacBook`, which has not heard of this, gives it the rating 5 at 10:00, another program then makes `音羽山清水寺` of the title in the tag file, or empties it, and leaves the time, the log of the `iPhone` comes, and the library is brought up to date
 - **THEN** the record has the corrected title, or none, the description, the rating 5, and the time 10:00
 - **AND** it keeps them when the photo gets the source `https://example.com/1` at 11:00
+
+#### Scenario: a title that somebody puts back by hand
+
+- **WHEN** the photo has the title `音羽山` from another program, or from the `MacBook` at 09:00, the `MacBook` gives it the title `清水寺` at 10:00, another program puts `音羽山` back in the tag file and leaves the time, and the library is brought up to date
+- **THEN** the record has the title `音羽山` and the time 10:00
+- **AND** it keeps this title when the photo gets the rating 5 at 11:00
 
 #### Scenario: three devices, in whatever order
 

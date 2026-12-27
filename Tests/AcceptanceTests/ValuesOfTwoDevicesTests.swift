@@ -170,6 +170,26 @@ import Testing
         try expect(RecordValues(title: title, description: "夜景", rating: 5, source: source), changed: "11:00")
     }
 
+    /// Another program puts back the title from before the last change, and leaves the time as it is. It counts from then on, not
+    /// from when the photo first had it.
+    @Test(arguments: [true, false])
+    func RECORDS_61_1_keepsATitleThatSomebodyPutBackByHand(isLogged: Bool) throws {
+        if isLogged {
+            try change(macBook, at: "09:00") { $0.title = "音羽山" }
+        } else {
+            try start(with: ["title": "音羽山"])
+        }
+        try change(macBook, at: "10:00") { $0.title = "清水寺" }
+        var record = try #require(folder.writtenRecord(photo))
+        record["title"] = "音羽山"
+        try folder.writeTagFile(in: "旅行", [record])
+
+        try expect(RecordValues(title: "音羽山"), changed: "10:00")
+
+        try change(macBook, at: "11:00") { $0.rating = 5 }
+        try expect(RecordValues(title: "音羽山", rating: 5), changed: "11:00")
+    }
+
     // MARK: - What comes later
 
     /// The iPhone gives a title and a rating, and undoes that, the iPad, which has heard of the first, takes the title away and
