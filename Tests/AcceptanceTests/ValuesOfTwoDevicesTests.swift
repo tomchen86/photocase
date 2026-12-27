@@ -119,19 +119,33 @@ import Testing
     // MARK: - What no log has
 
     /// The MacBook has a record of the photo that the iPhone does not have yet: one that another program wrote, or what the
-    /// MacBook has read from the photo. That this one has no description takes away none that the iPhone gave before.
+    /// MacBook has read from the photo.
     @Test(arguments: ["08:00", nil])
     func RECORDS_61_1_keepsWhatOnlyOneDeviceHadFound(changed: String?) throws {
         let phone = try folder.copyOfLibrary()
-        try change(iPhone, at: "07:50", in: phone) { $0.description = "夜景" }
         try start(with: ["title": "音羽山", "source": source], changed: changed)
         try change(macBook, at: "10:00") { $0.rating = 5 }
-        try change(iPhone, at: "10:05", in: phone) { $0.tags = ["地點|京都"] }
+        try change(iPhone, at: "10:05", in: phone) { $0.description = "夜景" }
 
         try folder.take(iPhone, from: phone, tagFilesIn: ["旅行"])
 
         try expect(
-            RecordValues(tags: ["地點|京都"], title: "音羽山", description: "夜景", rating: 5, source: source), changed: "10:05")
+            RecordValues(title: "音羽山", description: "夜景", rating: 5, source: source), changed: "10:05")
+    }
+
+    /// Another program wrote a record on each of the two. That the later one has no description takes none away.
+    @Test func RECORDS_61_1_keepsWhatEachDeviceHadFound() throws {
+        let phone = try folder.copyOfLibrary()
+        try phone.writeTagFile(
+            in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("07:50"), ["description": "夜景"])])
+        try start(with: ["title": "音羽山"])
+        try change(macBook, at: "10:00") { $0.rating = 5 }
+        try change(iPhone, at: "10:05", in: phone) { $0.source = source }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["旅行"])
+
+        try expect(
+            RecordValues(title: "音羽山", description: "夜景", rating: 5, source: source), changed: "10:05")
     }
 
     /// A record that another program wrote is newer than all lines. What it does not have does not come back, neither at once nor

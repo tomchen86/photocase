@@ -2321,8 +2321,9 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 #### Scenario: a record that only one device had found
 
-- **WHEN** the tag file of the `MacBook` has a record of the photo with the title `音羽山`, the source `https://example.com/1`, and the time 08:00, or no time, as a first record (RECORDS-28.4), which the `iPhone` does not have yet, the `iPhone` gives the photo the description `夜景` at 07:50, the `MacBook` the rating 5 at 10:00, the `iPhone` the tag `地點|京都` at 10:05, both devices have synced since with the tag file of the `iPhone`, and the library is brought up to date
-- **THEN** the record has all five, and the time 10:05
+- **WHEN** the tag file of the `MacBook` has a record of the photo with the title `音羽山`, the source `https://example.com/1`, and the time 08:00, or no time, as a first record (RECORDS-28.4), which the `iPhone` does not have yet, the `MacBook` gives the photo the rating 5 at 10:00, the `iPhone` gives it the description `夜景` at 10:05, both devices have synced since with the tag file of the `iPhone`, and the library is brought up to date
+- **THEN** the record has all four, and the time 10:05
+- **AND** it also has all four where each of the two has a record from another program that the other one does not have, that of the `MacBook` with the title and the time 08:00, that of the `iPhone` with the description and the time 07:50, and the `iPhone` gives the photo the source at 10:05
 
 #### Scenario: a newer record that was written by hand
 
