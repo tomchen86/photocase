@@ -32,7 +32,7 @@ Other ways:
 
 - Each raw and each video of a private photo has one more record. Those of public photos have none.
 - Once it is parted, a raw is a private photo like any other. When somebody then takes the tag off the photo that it was beside, the raw keeps it until somebody takes it off the raw itself.
-- A missing raw is looked for by itself, like every file. Where the library has a copy of both files, the raw of the copy can so get the record of the first one, once somebody moves or deletes that, and hide a copy that is not private. So can the raw of the next photo of a burst, where the camera writes every raw with one size.
+- A missing raw is looked for by itself, like every file. Where the library has a copy of both files, the raw of the copy can so get the record of the first one, once somebody moves or deletes that. It then hides a copy that is not private, and goes on hiding both photos when the tag is taken off the first, until it is taken off that raw. The same can happen to the raw of the next photo of a burst, where the camera writes every raw with one size.
 - Where one device changes the raw itself and another one its photo, before either has heard of the other, the later record of the raw wins. No log says what else it had, so a tag that only the other device gave the raw is lost.
 - Where another program gave the raw a tag that the photo has as well, taking it off the photo can take it off the raw: nothing tells the two apart then.
 - A raw that was parted before any app with this rule had seen the two together shows, as it does today.
