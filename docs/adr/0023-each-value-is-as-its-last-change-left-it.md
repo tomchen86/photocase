@@ -35,7 +35,7 @@ Other ways:
 - What was dropped before this decision comes back, as far as the logs have it: at the first update a photo can show a title that nobody has seen for weeks. Nobody took it away, so this is right. A title that somebody has given or taken away since stays as it is.
 - A person who clears a photo on one device clears what that device knew. A description that another one had given before, and that comes later, stays.
 - An undo leaves fewer photos than before, and a photo can keep a title that the undone change had only found.
-- A version of the app from before this decision shows only the newest change, and writes no more than before: it leaves a record of the same time as it is. What the newer version has put together there, it shows too.
+- A version of the app from before this decision shows only the newest change, until a newer one has written the tag file: it leaves a record of the same time as it is, and shows what the newer one has put together there. Only where an undo gave the record its time does it work out the values itself, and it can come to others. Then the two write that record in turn, each at most twice while it has the library open, and again when somebody opens it anew, until the photo changes again or the older version is gone. Nothing is lost by it.
 - What another program or a person writes into a tag file by hand, with the time left as it was, counts as written at that time.
 - Lines from before ADR-0020 say nothing about the old time. What they only found, and no line before them states, counts as something the photo had from the start. Such lines are only in trial libraries.
 - The next change of these rules has one place to look at, and a value that a later version adds (ADR-0020) can follow the same rule.
