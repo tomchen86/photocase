@@ -742,7 +742,8 @@ extension TagList {
     }
 
     /// Adds each category and tag of `other` that this tag list lacks, after what its parent holds, in `other`'s
-    /// order. Refuses, changing nothing, where one would share a name with one of the other kind.
+    /// order, and each field that the core does not recognize and its place here lacks (LIBRARY-3.2): a template has none.
+    /// Refuses, changing nothing, where one would share a name with one of the other kind.
     package mutating func addMissing(from other: TagList) throws {
         var changed = root
         try Self.addMissing(from: other.root, into: &changed, at: [])
@@ -752,6 +753,7 @@ extension TagList {
     private static func addMissing(from source: CategoryNode, into target: inout CategoryNode, at names: [String])
         throws
     {
+        target.extras.addMissing(from: source.extras)
         // Neither of the two has a name twice.
         let categories = Dictionary(
             target.categories.enumerated().map { (Names.key($1.name), $0) }, uniquingKeysWith: { first, _ in first })

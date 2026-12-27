@@ -89,7 +89,7 @@ import Testing
         #expect(folder.writtenRecord("舊照/婚禮.jpg")?["modified"] as? String == "1969-12-31T23:59:58.000Z")
     }
 
-    @Test func RECORDS_15_2_statesWhichPhotoAnEntryIsAbout() throws {
+    @Test func RECORDS_15_3_statesWhichPhotoAnEntryIsAbout() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.rating = 4 }
         try folder.photo("備份/IMG_0001.jpg", bytes: 1200, modified: shot)
         try folder.library().set("匯入/IMG_0001.jpg", at: at("10:00")) { $0.rating = 5 }
@@ -103,7 +103,7 @@ import Testing
     }
 
     /// A tag is renamed also in the records of files that are missing. Another program wrote one of them.
-    @Test func RECORDS_15_2_statesOfAMissingFileOnlyWhatItsRecordStates() throws {
+    @Test func RECORDS_15_3_statesOfAMissingFileOnlyWhatItsRecordStates() throws {
         try folder.library().set("匯入/IMG_0001.jpg", at: at("09:00")) { $0.tags = ["地點|京都"] }
         try folder.remove("匯入/IMG_0001.jpg")
         try folder.writeTagFile(

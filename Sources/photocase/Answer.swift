@@ -57,7 +57,7 @@ extension Answer {
     }
 }
 
-/// An item of `list` and `show` (ORGANIZE-29.1). What is not known, or not there, is left out.
+/// An item of `list` and `show` (ORGANIZE-29.2). What is not known, or not there, is left out.
 private struct ItemFields: Encodable {
     let item: ListedItem
     var isOnlyRecord = false

@@ -178,7 +178,7 @@ import Testing
 
     // MARK: - From the list to the undo
 
-    @Test func ORGANIZE_29_1_listsOrganizesAndUndoes() throws {
+    @Test func ORGANIZE_29_2_listsOrganizesAndUndoes() throws {
         try folder.fixture("phone.mov", to: "phone.mov")
         try folder.image("聊天.png")
         try folder.setTags(["地點|東京", "活動|旅行"])
@@ -244,10 +244,10 @@ import Testing
         #expect(Set(folder.photoFiles.keys) == ["phone.mov", "聊天.png"])
         let after = try tool.run(["show", "phone.mov"], in: folder)
         #expect(after.status == 0)
-        #expect((after.json?["record"] as? [String: Any])?["title"] as? String == "")
+        #expect(after.json?["record"] is NSNull)
     }
 
-    @Test func ORGANIZE_29_1_listsWhatTheOptionsAskFor() throws {
+    @Test func ORGANIZE_29_2_listsWhatTheOptionsAskFor() throws {
         try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
         for path in ["a.png", "旅行/b.png", "旅行/c.png"] {
             try folder.image(path)
@@ -268,7 +268,7 @@ import Testing
         #expect(restricted["旅行/b.png"]?["preview"] is String)
     }
 
-    @Test func ORGANIZE_29_1_saysNothingOfWhatARestrictedPhotoHolds() throws {
+    @Test func ORGANIZE_29_2_saysNothingOfWhatARestrictedPhotoHolds() throws {
         try folder.setTags(["分級|限制級"])
         try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
         try folder.image("a.png")
@@ -317,7 +317,7 @@ import Testing
     }
 
     /// Only the tag file said that the photo is private. The last photo list knew it.
-    @Test func ORGANIZE_29_1_saysOfAPhotoWhoseRecordIsLostThatItIsRestricted() throws {
+    @Test func ORGANIZE_29_2_saysOfAPhotoWhoseRecordIsLostThatItIsRestricted() throws {
         try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
         let size = try folder.image("a.png")
         let secret: [String: Any] = ["tags": ["分級|限制級"], "title": "秘密"]
@@ -338,7 +338,7 @@ import Testing
     }
 
     /// `show` finds the photo again as `list` does, and so knows what its record says.
-    @Test func ORGANIZE_29_1_showsAPhotoThatWasMovedInFinder() throws {
+    @Test func ORGANIZE_29_2_showsAPhotoThatWasMovedInFinder() throws {
         try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
         let size = try folder.image("旅行/a.png")
         let secret: [String: Any] = ["tags": ["分級|限制級"], "title": "秘密"]
@@ -352,7 +352,7 @@ import Testing
         #expect(show.json as NSDictionary? == ["path": "京都/a.png", "restricted": true])
     }
 
-    @Test func ORGANIZE_29_1_listsAPartOfManyPhotos() throws {
+    @Test func ORGANIZE_29_2_listsAPartOfManyPhotos() throws {
         for name in ["a.png", "c.png"] { try folder.image(name) }
         try folder.photo("b.png", bytes: 1200)
 
@@ -372,7 +372,7 @@ import Testing
     // MARK: - What is left, and what is refused
 
     @Test(arguments: ["list", "refresh"])
-    func ORGANIZE_29_1_saysThatADriveListsNoPhotoAnyMore(command: String) throws {
+    func ORGANIZE_29_2_saysThatADriveListsNoPhotoAnyMore(command: String) throws {
         try folder.image("a.png")
         #expect(try tool.run(["refresh"], in: folder).status == 0)
         try folder.remove("a.png")
@@ -384,7 +384,7 @@ import Testing
         #expect(isChinese(result.errors) && result.errors.contains("照片"))
     }
 
-    @Test func ORGANIZE_29_1_namesATagFileThatARefreshCannotRead() throws {
+    @Test func ORGANIZE_29_2_namesATagFileThatARefreshCannotRead() throws {
         try folder.image("壞/a.png")
         try folder.write("not json", to: "壞/_photocase.json")
 
@@ -394,7 +394,7 @@ import Testing
         #expect(result.text.contains("壞/_photocase.json"))
     }
 
-    @Test func ORGANIZE_29_1_endsWithOneWhereItLeftAPhoto() throws {
+    @Test func ORGANIZE_29_2_endsWithOneWhereItLeftAPhoto() throws {
         try folder.photo("a.jpg", bytes: 1200)
         try folder.photo("b.jpg", bytes: 800)
         try folder.setLocked("b.jpg", true)
@@ -418,7 +418,7 @@ import Testing
         #expect(Set(folder.photoFiles.keys) == ["旅行/a.jpg", "旅行/b.jpg"])
     }
 
-    @Test func ORGANIZE_29_1_endsWithOneWhereAnUndoLeftAPhoto() throws {
+    @Test func ORGANIZE_29_2_endsWithOneWhereAnUndoLeftAPhoto() throws {
         try folder.photo("a.jpg", bytes: 1200)
         try folder.photo("b.jpg", bytes: 800)
         let plan = try tool.plan([
@@ -436,7 +436,7 @@ import Testing
 
     /// The library goes away once the photo is in its new folder. The tool cannot write the tag file there before that, since
     /// the test holds it.
-    @Test(arguments: [false, true]) func ORGANIZE_29_1_saysHowToGoOnWhereItBrokeOff(isUndo: Bool) async throws {
+    @Test(arguments: [false, true]) func ORGANIZE_29_2_saysHowToGoOnWhereItBrokeOff(isUndo: Bool) async throws {
         try folder.photo("匯入/a.jpg", bytes: 1200)
         let plan = try tool.plan([["path": "匯入/a.jpg", "folder": "旅行", "rating": 5]])
         let run = isUndo ? try tool.run(["apply", plan], in: folder).identifier : nil
@@ -469,7 +469,7 @@ import Testing
         #expect(try folder.library().values(of: "匯入/a.jpg")?.rating ?? 0 == 0)
     }
 
-    @Test func ORGANIZE_29_1_endsWithTwoWhereItRefusesAPlan() throws {
+    @Test func ORGANIZE_29_2_endsWithTwoWhereItRefusesAPlan() throws {
         try folder.setTags(["地點|京都"])
         try folder.photo("a.jpg", bytes: 1200)
         try folder.photo("b.jpg", bytes: 800)
@@ -502,7 +502,7 @@ import Testing
         #expect(folder.state == before)
     }
 
-    @Test func ORGANIZE_29_1_undoesAChangeOfTheApp() throws {
+    @Test func ORGANIZE_29_2_undoesAChangeOfTheApp() throws {
         try folder.photo("a.jpg", bytes: 1200)
         let change = try #require(try folder.library(as: iPhone).set("a.jpg", at: at("09:00")) { $0.rating = 5 })
 
@@ -519,7 +519,7 @@ import Testing
     }
 
     /// `history` does not say which change made a photo private.
-    @Test func ORGANIZE_29_1_opensNoPhotoByAnUndoUnlessAsked() throws {
+    @Test func ORGANIZE_29_2_opensNoPhotoByAnUndoUnlessAsked() throws {
         try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
         try folder.photo("a.png", bytes: 1200)
         let change = try #require(
@@ -537,7 +537,7 @@ import Testing
         #expect(try folder.library().values(of: "a.png") == RecordValues())
     }
 
-    @Test func ORGANIZE_29_1_listsTheLastTwentyChanges() throws {
+    @Test func ORGANIZE_29_2_listsTheLastTwentyChanges() throws {
         try folder.photo("a.jpg", bytes: 1200)
         var ids: [String] = []
         for minute in 10...31 {
@@ -560,7 +560,7 @@ import Testing
         (["list", "--limit", "0"], "--limit"), (["list", "--limit", "-1"], "--limit"),
         (["list", "--limit", "many"], "--limit"), (["list", "--limit"], "--limit"),
     ])
-    func ORGANIZE_29_1_namesWhatItDoesNotKnow(arguments: [String], name: String) throws {
+    func ORGANIZE_29_2_namesWhatItDoesNotKnow(arguments: [String], name: String) throws {
         let result = try tool.run(arguments, in: folder)
 
         #expect(result.status == 2)
@@ -569,7 +569,7 @@ import Testing
         #expect(isChinese(result.errors))
     }
 
-    @Test func ORGANIZE_29_1_helpNamesEveryCommandAndOption() throws {
+    @Test func ORGANIZE_29_2_helpNamesEveryCommandAndOption() throws {
         let help = try tool.run(["--help"])
 
         #expect(help.status == 0)
@@ -583,7 +583,7 @@ import Testing
         #expect(isChinese(help.output))
     }
 
-    @Test func ORGANIZE_29_1_addsTagsAndChecksVideos() throws {
+    @Test func ORGANIZE_29_2_addsTagsAndChecksVideos() throws {
         try folder.setTags(["類型|Cosplay"])
         try folder.fixture("clip.mkv", to: "clip.mkv")
 

@@ -126,9 +126,9 @@ The core SHALL keep a library's settings in `_photocase/settings.json`, its tag 
 - **WHEN** `_photocase/templates` holds `旅行.json` and `   .json` (three spaces before the dot), a name that LIBRARY-12.1 refuses
 - **THEN** the library's templates are `旅行`
 
-### Requirement: LIBRARY-3.1 Fields the core does not recognize are kept
+### Requirement: LIBRARY-3.2 Fields the core does not recognize are kept
 
-WHEN the core rewrites the settings, the tag list, or a template, the core SHALL keep every field it does not recognize at the top of that file and in each category of the tag list, also when the category is renamed or moved.
+WHEN the core rewrites the settings, the tag list, or a template, the core SHALL keep every field it does not recognize at the top of that file and in each category of the tag list, also when the category is renamed or moved, and WHEN a library is brought up to date and the cloud drive keeps other versions of the settings or the tag list, the core SHALL add to that file, and to each category that the tag list has already, each such field that it lacks and that one of these versions has, of several versions the first in the order in which the drive lists them.
 
 #### Scenario: the settings
 
@@ -153,6 +153,18 @@ WHEN the core rewrites the settings, the tag list, or a template, the core SHALL
 - **THEN** the file's `x-author` is still `小明`
 - **AND** the template `旅行` has the library's tags
 - **AND** the file's `tagList` and `rules` are the library's, without `x-old`
+
+#### Scenario: a field that only other versions of the settings have
+
+- **WHEN** `_photocase/settings.json` holds `{"folderRule": "{yyyy}", "x-agent": 1}`, the cloud drive keeps another version that holds `{"folderRule": "{yyyy}/{mm}", "x-agent": 2, "x-faces": "on"}` and a second one that holds `{"x-faces": "off", "x-map": true}`, and the library is brought up to date
+- **THEN** the file's `x-agent` is 1, its `x-faces` is `on`, its `x-map` is `true`, and the folder rule is `{yyyy}`
+- **AND** the cloud drive keeps no other version of the settings
+
+#### Scenario: a field that only another version of the tag list has
+
+- **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "人物", "x-sort": "manual", "categories": [{"name": "家人", "tags": ["外婆"]}]}]}`, the cloud drive keeps another version that holds `{"x-note": "另一台", "categories": [{"name": "人物", "x-sort": "name", "x-people": {"外婆": 3}, "categories": [{"name": "家人", "x-color": "red", "tags": ["外婆"]}]}]}`, and the library is brought up to date
+- **THEN** the file's `x-note` is `另一台`, the category `人物` has `x-sort` with the value `manual` and `x-people` with the value `{"外婆": 3}`, and the category `家人` in it has `x-color` with the value `red`
+- **AND** the cloud drive keeps no other version of the tag list
 
 ### Requirement: LIBRARY-4.1 A file that cannot be read is reported and left alone
 
@@ -692,9 +704,9 @@ WHEN a library is brought up to date and the cloud drive keeps other versions of
 - **WHEN** `_photocase/tag-list.json` holds `{"categories": [{"name": "人物", "tags": ["家人", "朋友"]}],   "pinned": []}`, and the other version holds `{"categories": [{"name": "人物", "tags": ["朋友"]}]}`
 - **THEN** `_photocase/tag-list.json` is unchanged, and the cloud drive keeps no other version of it
 
-### Requirement: LIBRARY-19.2 Two versions of the settings become one
+### Requirement: LIBRARY-19.3 Two versions of the settings become one
 
-WHEN a library is brought up to date and the cloud drive keeps other versions of the settings, the core SHALL keep every rule as the settings have it, SHALL add, after the restricted tags of the settings and in each version's order, each restricted tag of an other version whose path has the same names (TAGS-5.1) as none of them, SHALL state the latest `restrictedTagsChanged` and, for each restricted tag, the latest time (LIBRARY-38.1) that the settings and these versions state, SHALL write the settings only where a restricted tag was added or one of these times is later than the one they stated, and SHALL then remove the other versions.
+WHEN a library is brought up to date and the cloud drive keeps other versions of the settings, the core SHALL keep every rule as the settings have it, SHALL add, after the restricted tags of the settings and in each version's order, each restricted tag of an other version whose path has the same names (TAGS-5.1) as none of them, SHALL state the latest `restrictedTagsChanged` and, for each restricted tag, the latest time (LIBRARY-38.1) that the settings and these versions state, SHALL write the settings only where a restricted tag was added, one of these times is later than the one they stated, or a field was added that the core does not recognize (LIBRARY-3.2), and SHALL then remove the other versions.
 
 #### Scenario: each device changed the settings
 
@@ -754,7 +766,7 @@ IF an other version of the settings, the tag list, a template, or a tag file is 
 
 ### Requirement: LIBRARY-22.3 A device's change to the restricted tags goes to its log first
 
-WHEN a device changes the restricted tags, by saving the rules, by saving a tag list (LIBRARY-17.3, LIBRARY-24.1), or by an undo (LIBRARY-25.1), the core SHALL give them the time of the change, or, where that is not later than each of the times that the settings file states at that moment (LIBRARY-38.1), the times (`changed`) of the changes to the restricted tags that the logs hold, and the `time` of each of their lines with `tagChanges` (RECORDS-36.1), the time one millisecond after the latest of these, SHALL append to the device's log, in the line of that change (RECORDS-15.2) and before it writes the settings, a `restrictedTags` with that time as `changed`, the tags that the change restricts as `added`, also one that the settings hold already, and the tags that it stops restricting as `removed`, which for a save of the rules are those in which they differ from the rules that library had, SHALL also state as `removed`, where a save of the rules stops restricting a category, each tag inside it that is then no longer restricted and of which another name (Purpose) still is, though the settings hold that tag until an update (LIBRARY-39.1), SHALL also state as `added`, where a save of the rules stops restricting a tag, each tag that is, or holds, another name of that tag and that the saved rules, the settings, or the logs still restrict, SHALL add that one to the settings where they lack it, and SHALL write that time to the settings as `restrictedTagsChanged`.
+WHEN a device changes the restricted tags, by saving the rules, by saving a tag list (LIBRARY-17.3, LIBRARY-24.1), or by an undo (LIBRARY-25.1), the core SHALL give them the time of the change, or, where that is not later than each of the times that the settings file states at that moment (LIBRARY-38.1), the times (`changed`) of the changes to the restricted tags that the logs hold, and the `time` of each of their lines with `tagChanges` (RECORDS-36.1), the time one millisecond after the latest of these, SHALL append to the device's log, in the line of that change (RECORDS-15.3) and before it writes the settings, a `restrictedTags` with that time as `changed`, the tags that the change restricts as `added`, also one that the settings hold already, and the tags that it stops restricting as `removed`, which for a save of the rules are those in which they differ from the rules that library had, SHALL also state as `removed`, where a save of the rules stops restricting a category, each tag inside it that is then no longer restricted and of which another name (Purpose) still is, though the settings hold that tag until an update (LIBRARY-39.1), SHALL also state as `added`, where a save of the rules stops restricting a tag, each tag that is, or holds, another name of that tag and that the saved rules, the settings, or the logs still restrict, SHALL add that one to the settings where they lack it, and SHALL write that time to the settings as `restrictedTagsChanged`.
 
 #### Scenario: one tag is restricted, and another no longer is
 
@@ -1070,7 +1082,7 @@ WHEN a record that an undo changed then has a tag in whose place the undone chan
 
 ### Requirement: LIBRARY-26.2 A tag is restricted before a record or the tag list has it
 
-WHEN bringing a library up to date, a change to records, an undo, or a saved tag list in which a category or a tag was renamed, moved, merged into another, or deleted replaces the tag list or a tag file, the core SHALL first write to the settings each tag that it restricts itself (LIBRARY-17.3, LIBRARY-19.2, LIBRARY-23.3, LIBRARY-24.1, LIBRARY-25.1, LIBRARY-32.1), and each restricted tag that the logs hold (LIBRARY-23.3, LIBRARY-32.1) and the settings lack, where it is, or holds, a tag of a record that the core writes or a path that a category or a tag gets, with the times that LIBRARY-23.3 gives them, and SHALL take out of the settings a tag that a log says is no longer restricted (LIBRARY-23.3) only when it brings the library up to date, after it replaced every tag file that it changes, and not where it leaves one as it is (RECORDS-43.2).
+WHEN bringing a library up to date, a change to records, an undo, or a saved tag list in which a category or a tag was renamed, moved, merged into another, or deleted replaces the tag list or a tag file, the core SHALL first write to the settings each tag that it restricts itself (LIBRARY-17.3, LIBRARY-19.3, LIBRARY-23.3, LIBRARY-24.1, LIBRARY-25.1, LIBRARY-32.1), and each restricted tag that the logs hold (LIBRARY-23.3, LIBRARY-32.1) and the settings lack, where it is, or holds, a tag of a record that the core writes or a path that a category or a tag gets, with the times that LIBRARY-23.3 gives them, and SHALL take out of the settings a tag that a log says is no longer restricted (LIBRARY-23.3) only when it brings the library up to date, after it replaced every tag file that it changes, and not where it leaves one as it is (RECORDS-43.2).
 
 #### Scenario: an update that is cut off at any of its files
 
@@ -1360,7 +1372,7 @@ IF the settings, the tag list, a template, a tag file, or a log is not downloade
 
 ### Requirement: LIBRARY-36.1 A device knows what a file holds that has not changed since
 
-WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in the folder `library-files` there, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and the photo list that its last refresh gave that found an item (PHOTOLIST-32.2, PHOTOLIST-37.3), SHALL go on without what it cannot keep there, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
+WHERE the core opens a library with the folder of an install (RECORDS-17.1), the core SHALL keep in the folder `library-files` there, excluded from backups, what the settings, the tag list, the photo list, each tag file, and each log held when it last read or wrote them, and the photo list that its last refresh gave that found an item (PHOTOLIST-32.3, PHOTOLIST-37.3), SHALL go on without what it cannot keep there, and SHALL take such a file to hold the same, without having the drive fetch it, while the file is not downloaded and has the size and the modification time (`docs/specs/records/spec.md`, Purpose) that it had then, except that it SHALL read any of these but the photo list itself before it changes it.
 
 #### Scenario: a phone without a network
 
@@ -1579,7 +1591,7 @@ WHEN it is asked for a library's restricted tags as the tags that they name, the
 
 ### Requirement: LIBRARY-38.1 The settings state the last known change of each restricted tag
 
-WHEN the core writes the restricted tags to the settings (LIBRARY-19.2, LIBRARY-22.3, LIBRARY-23.3, LIBRARY-26.2), it SHALL also state there, as `restrictedTagsSince`, for each of them that is restricted once the logs are applied (LIBRARY-23.3, LIBRARY-32.1), the time of the last change in the logs that names it, in its `restrictedTags` (`changed`) or in its `tagChanges` (`time`, RECORDS-36.1), or the one that the settings stated for it already where that is later, SHALL leave the time of one that stays in the settings only until the records have changed (LIBRARY-26.2) as it is, and SHALL state none for any other tag, taking two paths with the same names (TAGS-5.1) as one tag, so that a device to which the settings come before a log takes nothing off for a change that they took into account (LIBRARY-23.3).
+WHEN the core writes the restricted tags to the settings (LIBRARY-19.3, LIBRARY-22.3, LIBRARY-23.3, LIBRARY-26.2), it SHALL also state there, as `restrictedTagsSince`, for each of them that is restricted once the logs are applied (LIBRARY-23.3, LIBRARY-32.1), the time of the last change in the logs that names it, in its `restrictedTags` (`changed`) or in its `tagChanges` (`time`, RECORDS-36.1), or the one that the settings stated for it already where that is later, SHALL leave the time of one that stays in the settings only until the records have changed (LIBRARY-26.2) as it is, and SHALL state none for any other tag, taking two paths with the same names (TAGS-5.1) as one tag, so that a device to which the settings come before a log takes nothing off for a change that they took into account (LIBRARY-23.3).
 
 #### Scenario: settings that come before the log
 
@@ -1608,7 +1620,7 @@ WHEN the core writes the restricted tags to the settings (LIBRARY-19.2, LIBRARY-
 
 ### Requirement: LIBRARY-39.1 A save of the rules restricts at once what an update would
 
-WHEN a device changes the restricted tags by saving the rules (LIBRARY-22.3), or by applying a template with its rules (LIBRARY-13.2), the core SHALL first add to those of the settings each tag that bringing the library up to date at that moment would add (LIBRARY-19.2, LIBRARY-23.3, LIBRARY-32.1), with its time (LIBRARY-38.1), SHALL then make the change as if the settings had held these tags, SHALL then add in the same way each tag that an update right after the change would add, SHALL write all of this in one step, and SHALL leave restricted, until an update takes it off (LIBRARY-26.2), each tag of the settings that a log says is no longer restricted, unless this change takes it off too, and each tag that this change states as `removed` only because it is inside a category that is taken off (LIBRARY-22.3).
+WHEN a device changes the restricted tags by saving the rules (LIBRARY-22.3), or by applying a template with its rules (LIBRARY-13.2), the core SHALL first add to those of the settings each tag that bringing the library up to date at that moment would add (LIBRARY-19.3, LIBRARY-23.3, LIBRARY-32.1), with its time (LIBRARY-38.1), SHALL then make the change as if the settings had held these tags, SHALL then add in the same way each tag that an update right after the change would add, SHALL write all of this in one step, and SHALL leave restricted, until an update takes it off (LIBRARY-26.2), each tag of the settings that a log says is no longer restricted, unless this change takes it off too, and each tag that this change states as `removed` only because it is inside a category that is taken off (LIBRARY-22.3).
 
 #### Scenario: photos that have an older name of the tag
 

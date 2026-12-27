@@ -37,7 +37,7 @@ extension UpToDateRecords {
     ) -> Bool {
         guard let stamp = files[photo]?.stamp else { return false }
         return which.places(ofPhotosFitting: stamp).contains { other in
-            other != photo && record(at: other, after: changes)?.isOnlyAName == false
+            other != photo && record(at: other, after: changes)?.isNone == false
                 && FileStamp(of: library.folder.appendingPathComponent(other.path)) != files[other]?.stamp
         }
     }

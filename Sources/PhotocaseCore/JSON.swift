@@ -38,9 +38,18 @@ struct JSONObject: Equatable, Sendable {
         }
     }
 
+    /// Whether the two hold the same, in whatever order: another program can write the fields in its own. Each value is
+    /// compared once, however many objects are in each other.
     static func == (lhs: JSONObject, rhs: JSONObject) -> Bool {
-        lhs.entries.count == rhs.entries.count
-            && zip(lhs.entries, rhs.entries).allSatisfy { $0.key == $1.key && $0.value == $1.value }
+        guard lhs.entries.count == rhs.entries.count else { return false }
+        for (index, (one, other)) in zip(lhs.entries, rhs.entries).enumerated() {
+            guard one.key == other.key else {
+                let rest = Dictionary(uniqueKeysWithValues: rhs.entries[index...].map { ($0.key, $0.value) })
+                return lhs.entries[index...].allSatisfy { rest[$0.key] == $0.value }
+            }
+            if one.value != other.value { return false }
+        }
+        return true
     }
 
     var keys: [String] { entries.map(\.key) }
@@ -59,6 +68,14 @@ struct JSONObject: Equatable, Sendable {
                 entries.append((key, newValue))
             }
         }
+    }
+
+    /// Adds what another object has under keys that this one lacks. Returns whether that is anything.
+    @discardableResult
+    mutating func addMissing(from other: JSONObject) -> Bool {
+        let missing = other.entries.filter { self[$0.key] == nil }
+        entries += missing
+        return !missing.isEmpty
     }
 
     /// The entries whose keys are not among `known`, in order.

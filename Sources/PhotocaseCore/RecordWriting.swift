@@ -1,3 +1,4 @@
+import Foundation
 import Synchronization
 
 extension UpToDateRecords {
@@ -46,12 +47,29 @@ extension UpToDateRecords {
                 first(before: change, in: changes).map { (rounds[$0] ?? 0) > (rounds[change.place] ?? 0) } ?? false
             }
             // What is taken back does not count as made: the next look makes it once more.
-            if isExchange { made = [] }
-            for (folder, old) in isExchange ? done.dropLast().reversed() : [] {
-                for (name, record) in old { folder.tags[name] = record }
-                try? folder.tags.writeIfChanged(in: library, folder: folder.path)
+            if isExchange {
+                made = []
+                putBack(done.dropLast().map { ($0.folder.path, $0.old) }, of: changes, in: library)
             }
             throw error
+        }
+    }
+
+    /// Puts back what tag files held before some changes were written, the last of these first, but for the records that
+    /// another program has changed since (RECORDS-53.1).
+    private func putBack(
+        _ writes: [(folder: String, old: [(name: String, record: StoredRecord?)])], of changes: RecordChanges,
+        in library: Library
+    ) {
+        for (folder, old) in writes.reversed() {
+            try? library.write(to: TagFile.path(in: folder)) { target in
+                var file = try TagFile(json: JSONObject(data: Data(contentsOf: target)))
+                for (name, record) in old {
+                    let written = changes.at[PhotoPath(folder: folder, filename: name)]?.record
+                    if file[name] == written { file[name] = record }
+                }
+                if file.isChanged { try file.write(to: target) }
+            }
         }
     }
 

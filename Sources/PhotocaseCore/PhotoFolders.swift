@@ -77,7 +77,8 @@ extension Library {
     }
 
     /// Items with what the tag files hold now. The record of an item is not known where its tag file cannot be read, or
-    /// has none any more.
+    /// has none any more. One that the list did not know stays so unless it states a time: a first record can be there in the
+    /// place of a lost one.
     package func withRecordsNow(_ items: [PhotoItem]) -> [PhotoItem] {
         let folders = Set(items.map(\.photo.folder))
         let files = Dictionary(uniqueKeysWithValues: folders.map { ($0, try? readTagFile(in: $0)) })
@@ -87,8 +88,10 @@ extension Library {
                 item.record = .unreadable
                 return item
             }
-            if let own = file[item.photo.filename]?.record {
-                item.record = .values(own.values)
+            if let own = file[item.photo.filename], !own.isNone,
+                item.record != .unreadable || own.record.changed != nil
+            {
+                item.record = .values(own.record.values)
             } else if item.record != .none {
                 item.record = .unreadable
             }
@@ -142,6 +145,8 @@ final class PhotoFolder {
     /// The other versions of the tag file that `tags` has taken in, and the tag file without what they hold.
     var versions: [FileVersion] = []
     var beforeVersions: TagFile
+    /// The records of these versions, and of the tag file, that gave way to one in `tags`, by the names of the photos.
+    var outdone: [String: [StoredRecord]] = [:]
     /// The records that `tags` has and the tag file does not get (RECORDS-43.2), by the names of the photos, each with
     /// the one that the tag file has.
     var withheld: [String: StoredRecord?] = [:]

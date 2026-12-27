@@ -50,6 +50,8 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var record: Values?
         /// True when nobody knows what is recorded, whatever the tag file has (PHOTOLIST-6.4), or else nil.
         var recordIsUnreadable: Bool?
+        /// True when the record states no time of its last change, or else nil.
+        var recordIsUndated: Bool?
         var otherTags: [String]?
         /// The last change that the main file's record states, in milliseconds since 1970, where another file has tags.
         var changed: Int?
@@ -206,7 +208,10 @@ extension StoredPhotoList {
 // MARK: - As this device gives it
 
 extension PhotoList {
-    init(_ stored: StoredPhotoList) {
+    /// With `lacksListOfCache`, there is a newer list than `stored`, and only that one could tell that a restricted record is
+    /// lost. So none is known that can be in the place of a lost one: a photo has it once its record is gone, or a first record,
+    /// which states no time (PHOTOLIST-32.3).
+    init(_ stored: StoredPhotoList, lacksListOfCache: Bool = false) {
         var looks = Looks(of: stored)
         let stated = stored.statedLooks
         items = stored.folders.flatMap { folder in
@@ -214,6 +219,9 @@ extension PhotoList {
             return folder.items.compactMap { stored -> PhotoItem? in
                 guard let main = files[stored.main], var item = PhotoItem(stored, main: main, in: folder.path) else {
                     return nil
+                }
+                if lacksListOfCache, stored.record == nil || stored.recordIsUndated == true {
+                    item.record = .unreadable
                 }
                 item.state.others = (stored.others ?? []).filter { PhotoFormat(filename: $0) != nil }
                     .compactMap { files[$0]?.stamp }

@@ -33,6 +33,23 @@ import Testing
         }
     }
 
+    /// Another program can write the fields in its own order, at any depth. The order of a list counts, and so does a field
+    /// that only one of the two has.
+    @Test(arguments: [
+        (#"{"a": 1, "b": {"c": [{"d": 1, "e": null}], "f": ""}}"#, true),
+        (#"{"b": {"f": "", "c": [{"e": null, "d": 1}]}, "a": 1}"#, true),
+        (#"{"b": {"f": "", "c": [{"e": null, "d": 2}]}, "a": 1}"#, false),
+        (#"{"b": {"f": "", "c": [{"d": 1}]}, "a": 1}"#, false),
+        (#"{"b": {"f": "", "c": [{"d": 1, "g": null}]}, "a": 1}"#, false),
+        (#"{"b": {"f": "", "c": [{"e": null, "d": 1}]}, "g": 1}"#, false),
+        (#"{"b": {"f": "", "c": [{"e": null, "d": 1}, 1]}, "a": 1}"#, false),
+    ])
+    func comparesObjectsInAnyOrder(text: String, isSame: Bool) throws {
+        let value = try JSONValue.parse(#"{"a": 1, "b": {"c": [{"d": 1, "e": null}], "f": ""}}"#)
+        #expect(try (JSONValue.parse(text) == value) == isSame)
+        #expect(try (value == JSONValue.parse(text)) == isSame)
+    }
+
     @Test(arguments: [(#""\u0041\u7d1a""#, "A級"), (#""\ud83d\uDE00""#, "😀")])
     func readsEscapedCharacters(text: String, expected: String) throws {
         #expect(try JSONValue.parse(text) == .string(expected))

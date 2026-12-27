@@ -239,6 +239,21 @@ struct StatedIdentifier: Equatable, Sendable {
     static func == (_: StatedIdentifier, _: StatedIdentifier) -> Bool { true }
 }
 
+/// What an entry of a log says of the record beside its values. It tells no two changes apart: what they recorded does.
+struct LoggedState: Equatable, Sendable {
+    /// The time that the record had until the change, or nil where it had none, or the line does not say.
+    var since: Date?
+    /// Whether the photo had no record until the change, and whether it has none after it (RECORDS-51.1).
+    var hadNone = false
+    var hasNone = false
+    /// The filename that the photo had before, where the change gives it (RECORDS-54.1).
+    var originalFilename: String?
+    /// The fields of `after` that the core does not recognize.
+    var unrecognized = JSONObject()
+
+    static func == (_: LoggedState, _: LoggedState) -> Bool { true }
+}
+
 /// What a logged change did to one record.
 public struct LoggedRecord: Equatable, Sendable {
     public var photo: PhotoPath
@@ -253,6 +268,7 @@ public struct LoggedRecord: Equatable, Sendable {
     public var before: RecordValues
     public var after: RecordValues
     var stated = StatedIdentifier()
+    var state = LoggedState()
 
     public init(
         photo: PhotoPath, size: Int?, modified: Date? = nil, changed: Date, before: RecordValues, after: RecordValues
@@ -353,6 +369,8 @@ public enum RecordsError: Error, Equatable, Sendable {
     case invalidRating(Int)
     /// A tag's path has a name that is empty or only white space.
     case invalidTag(TagPath)
+    /// No photo can have had this name: it is empty, or the path of a file in a folder, or the like.
+    case invalidFilename(String)
     /// No log holds a change with this `id`.
     case noLoggedChange(id: String)
 }

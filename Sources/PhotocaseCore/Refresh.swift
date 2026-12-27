@@ -8,26 +8,31 @@ extension Library {
     /// another refresh. Where files that belong together did not all change yet, a restricted tag stays restricted until
     /// then.
     /// Where a record changes just as the refresh writes it, the refresh starts over once, and tells `progress` so.
-    /// Throws `LibraryError.notDownloaded` when the photo list, or another of the library's own files, is in the cloud
-    /// and cannot be fetched, also where that is so only at the end.
+    /// Throws `LibraryError.notDownloaded` when one of the library's own files is in the cloud and cannot be fetched, also
+    /// where that is so only at the end. Where that is the photo list, it goes by the one that the last refresh on this device
+    /// gave, if there is one, and then the record of a photo that has none, or an undated one, is not known.
     @discardableResult
     public mutating func refresh(progress: (@Sendable (RefreshProgress) -> Void)? = nil) async throws -> RefreshReport {
         try await refreshed(progress: progress).report
     }
 
-    /// Does the same, and gives the records that the list was made of too.
+    /// Does the same, and gives the records that the list was made of too, and whether it went by the list of the last refresh
+    /// here for want of the one in the cache.
     mutating func refreshed(
         progress: (@Sendable (RefreshProgress) -> Void)? = nil
-    ) async throws -> (report: RefreshReport, records: RecordsNow) {
+    ) async throws -> (report: RefreshReport, records: RecordsNow, lacksListOfCache: Bool) {
         try checkIsThere()
-        var records: StoredPhotoList?
         do {
+            // The lists come first: without one, nothing may be written. They are read once: one that comes while the refresh
+            // starts over can know of a lost record that `records` does not have.
+            let lists = try lastPhotoLists()
+            var records: StoredPhotoList?
             do {
-                return try await refreshOnce(records: &records, progress: progress)
+                return try await refreshOnce(after: lists, records: &records, progress: progress)
             } catch LibraryError.concurrentChange {
                 // As when the app gives a photo a tag before its first record is written. Nobody did anything wrong, and
                 // the watching does not hear of what this program writes. The next look finds the record.
-                return try await refreshOnce(records: &records, progress: progress)
+                return try await refreshOnce(after: lists, records: &records, progress: progress)
             }
         } catch {
             try checkIsThere()
@@ -38,13 +43,12 @@ extension Library {
     /// `records` is a list of the records that a refresh found which did not come to its end, and gets those that this one
     /// found where it does not either.
     private mutating func refreshOnce(
-        records: inout StoredPhotoList?, progress: (@Sendable (RefreshProgress) -> Void)?
-    ) async throws -> (report: RefreshReport, records: RecordsNow) {
-        // The list comes first: without it, nothing may be written. The folders are listed once, and what is read
-        // later is kept under the size and the time that a file has here, where it still has them after it was read.
-        let inCache = try photoListData()
-        let (last, lastData, ownData) = lastPhotoLists(inCache)
-        let own = ownData.flatMap { try? StoredPhotoList(data: $0) }
+        after lists: LastPhotoLists, records: inout StoredPhotoList?,
+        progress: (@Sendable (RefreshProgress) -> Void)?
+    ) async throws -> (report: RefreshReport, records: RecordsNow, lacksListOfCache: Bool) {
+        // The folders are listed once, and what is read later is kept under the size and the time that a file has here,
+        // where it still has them after it was read.
+        let (last, own) = (lists.last, lists.own)
         let thumbnails = try Thumbnails(in: self)
         try checkFiles()
         let logs = try DeviceLogs(in: self)
@@ -83,18 +87,20 @@ extension Library {
         let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last, and: own)
         // Where a drive lists no photo yet, the cache may be all that there is of them (PHOTOLIST-36.1).
         var isInCache = false
-        if !items.isEmpty, let data = try list == last ? lastData : list.data() {
-            isInCache = try data == inCache || write(photoList: data)
-            remembered?.keep(listOfLastRefresh: data, inPlaceOf: isInCache ? nil : inCache)
+        if !items.isEmpty, let data = try list == last ? lists.data : list.data() {
+            // One that this refresh does not know stays, also where the drive has brought it by now.
+            isInCache = try data == lists.inCache || !lists.lacksListOfCache && write(photoList: data)
+            remembered?.keep(listOfLastRefresh: data, inPlaceOf: isInCache ? nil : lists.inCache)
         }
         try checkIsThere()
-        // Another list there still has its thumbnails (PHOTOLIST-32.2).
+        // Another list there still has its thumbnails (PHOTOLIST-32.3).
         if isInCache {
             cloudDrive.removeOtherVersions(of: try metadataURL(PhotoListCache.list))
             let needed = list.thumbnails(ofMainFiles: true)
             thumbnails.clean(keeping: needed) { list.thumbnails(ofMainFiles: false) }
         }
-        return (RefreshReport(list: PhotoList(list), upToDate: upToDate.report), now)
+        let given = PhotoList(list, lacksListOfCache: lists.lacksListOfCache)
+        return (RefreshReport(list: given, upToDate: upToDate.report), now, lists.lacksListOfCache)
     }
 
     /// Brings the library up to date for a list after `last`. Where a record changes meanwhile, `records` gets a list of the
@@ -283,9 +289,11 @@ extension Library {
     /// The photo list of the last refresh, as the cache holds it, or nil when the cache has none that the core can
     /// read. Reads no photo. Do not call it where an interface waits: it reads a file of some megabytes for tens of
     /// thousands of photos, asks the system about each kind of video in it, and fetches a list that is not downloaded.
-    /// Throws `LibraryError.notDownloaded` when that one cannot be fetched.
+    /// Where that one cannot be fetched, it is the list of the last refresh on this device, as `refresh` says, or, where
+    /// there is none, this throws `LibraryError.notDownloaded`.
     public func photoList() throws -> PhotoList? {
-        try storedPhotoList().map(PhotoList.init)
+        let lists = try lastPhotoLists()
+        return lists.last.map { PhotoList($0, lacksListOfCache: lists.lacksListOfCache) }
     }
 
     /// The JPEG file with an item's thumbnail, which may not be downloaded, or nil when the item has none. It is that of
@@ -400,7 +408,7 @@ extension StoredPhotoList {
                         name: name, size: file.stamp.size, modified: file.stamp.modified,
                         known: file.known == FileKnowledge() ? nil : file.known,
                         photo: isOwn && photo?.number == 1 ? nil : photo?.text,
-                        tags: !mains.contains(name) && stored?.isOnlyAName == false
+                        tags: !mains.contains(name) && stored?.isNone == false
                             ? stored?.record.values.tags.map(\.text) : nil)
                 },
                 items: items)
@@ -452,7 +460,10 @@ extension StoredPhotoList.Item {
         }.distinct
         let otherTags = tagsOfOthers.without(own?.values.tags ?? [])
         self.otherTags = otherTags.isEmpty ? nil : otherTags.map(\.text)
-        changed = tagsOfOthers.isEmpty ? nil : own?.changedInMilliseconds
+        // Also that of a record which says that there is none: a later one tells that somebody saw to it since.
+        let stored = records.tags[item.photo.folder]?[item.photo.filename]
+        changed = tagsOfOthers.isEmpty ? nil : stored?.record.changedInMilliseconds
+        recordIsUndated = own.map { $0.changed == nil } == true ? true : nil
     }
 }
 

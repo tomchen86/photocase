@@ -503,4 +503,79 @@ import Testing
         try library.bringUpToDate()
         #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(tags: ["第2次"], rating: 5))
     }
+
+    // MARK: - Another program changes a record that an update puts back
+
+    /// Two photos exchanged their folders, and a third one came into `旅行`. The core has written the tag file of `旅行` when
+    /// it finds that it cannot write that of `京都`, and puts back what it wrote. The other program changes nothing but the
+    /// title, or writes the whole file in its own way.
+    @Test(arguments: [false, true])
+    func RECORDS_53_1_keepsWhatAnotherProgramWroteMeanwhile(writesAll: Bool) throws {
+        let photos: [PhotoPath] = ["京都/x.png", "旅行/x.png", "匯入/c.png"]
+        for (index, photo) in photos.enumerated() { try folder.photo(photo.path, bytes: 1000 + index) }
+        var library = try folder.library()
+        try library.change(photos, at: at("09:00")) { photo, values in values.title = "原本是\(photo.path)" }
+        try folder.move("京都/x.png", to: "x.png")
+        try folder.move("旅行/x.png", to: "京都/x.png")
+        try folder.move("x.png", to: "旅行/x.png")
+        try folder.move("匯入/c.png", to: "旅行/c.png")
+        let folder = folder
+        let other = WriterBefore(folder.url.appendingPathComponent("京都/_photocase.json")) {
+            var records = folder.writtenRecords(in: "旅行")
+            let third = try #require(records.firstIndex { $0["title"] as? String == "原本是匯入/c.png" })
+            if writesAll {
+                records[third]["title"] = "改過"
+                try folder.writeTagFile(in: "旅行", records)
+            } else {
+                let text = try #require(folder.text("旅行/_photocase.json"))
+                try folder.write(text.replacing("原本是匯入/c.png", with: "改過"), to: "旅行/_photocase.json")
+            }
+        }
+
+        try folder.withAFileThatCannotBeReplaced("京都/_photocase.json") {
+            NSFileCoordinator.addFilePresenter(other)
+            defer { NSFileCoordinator.removeFilePresenter(other) }
+            #expect(throws: (any Error).self) { try library.bringUpToDate() }
+        }
+
+        #expect(other.happened)
+        #expect(try library.values(of: "旅行/c.png")?.title == "改過")
+        #expect(textValue(folder.writtenRecord("旅行/x.png"), "title") == "原本是旅行/x.png")
+
+        try library.bringUpToDate()
+        #expect(
+            try folder.allValues().mapValues(\.title) == [
+                "京都/x.png": "原本是旅行/x.png", "旅行/x.png": "原本是京都/x.png", "旅行/c.png": "改過",
+            ])
+    }
+}
+
+/// Another program that takes part in the system's coordination, and does something once just before somebody writes a file.
+private final class WriterBefore: NSObject, NSFilePresenter, @unchecked Sendable {
+    let presentedItemURL: URL?
+    let presentedItemOperationQueue = OperationQueue()
+    /// The shared queues get no thread while a test waits on each of Swift's.
+    private let queue = DispatchQueue(label: "photocase.writer-before")
+    private let body: @Sendable () throws -> Void
+    private let lock = NSLock()
+    private var isDone = false
+
+    init(_ file: URL, _ body: @escaping @Sendable () throws -> Void) {
+        presentedItemURL = file
+        self.body = body
+        super.init()
+        presentedItemOperationQueue.underlyingQueue = queue
+    }
+
+    /// Whether somebody wanted to write the file, so that a test does not pass because nothing happened.
+    var happened: Bool { lock.withLock { isDone } }
+
+    func relinquishPresentedItem(toWriter writer: @escaping @Sendable ((@Sendable () -> Void)?) -> Void) {
+        let isFirst = lock.withLock {
+            defer { isDone = true }
+            return !isDone
+        }
+        if isFirst { do { try body() } catch { Issue.record(error, "the other program failed") } }
+        writer(nil)
+    }
 }

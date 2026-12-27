@@ -83,8 +83,10 @@ struct UpdatedLibrary {
     /// Brings a library up to date. Like a refresh, this opens no file that is known to carry nothing. Where a record
     /// changes meanwhile, `found` gets those that were found, for whoever starts over: the next look can find less.
     init(_ library: inout Library, records found: inout StoredPhotoList?) throws {
-        let (last, _, own) = library.lastPhotoLists(try library.photoListData())
-        ownList = own.flatMap { try? StoredPhotoList(data: $0) }
+        // Only the list in the cache could tell whether what a plan names is restricted.
+        let lists = try library.lastPhotoLists(needsListOfCache: true)
+        let last = lists.last
+        ownList = lists.own
         thumbnails = try Thumbnails(in: library)
         try library.checkFiles()
         logs = try DeviceLogs(in: library)
@@ -154,14 +156,14 @@ struct LoggedItem {
 
 extension UpdatedLibrary {
     /// How the log states that the files of an item go to other places, and that the record of its main file gets values, or
-    /// nil where neither is so.
-    mutating func log(_ files: [PlannedFile], _ values: RecordValues?, as name: PhotoPath, at time: Date) throws
-        -> LoggedItem?
-    {
+    /// nil where neither is so. An undo can leave the photo without a record (RECORDS-51.1).
+    mutating func log(
+        _ files: [PlannedFile], _ values: RecordValues?, leavesNone: Bool = false, as name: PhotoPath, at time: Date
+    ) throws -> LoggedItem? {
         var entry: LoggedRecord?
         if let values {
             var changes = RecordChanges()
-            entry = try records.edit(files[0].from, at: time, in: &changes) { $0 = values }
+            entry = try records.edit(files[0].from, at: time, in: &changes, leavesNone: leavesNone) { $0 = values }
         }
         entry?.photo = files[0].to
         let moves = files.filter { $0.from != $0.to }.map { records.move($0, stamp(of: $0.from)) }

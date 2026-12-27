@@ -233,4 +233,129 @@ import Testing
                 "旅行/海邊.jpg": Record(filename: "海邊.jpg", size: 1200, values: RecordValues(), changed: nil)
             ])
     }
+
+    // MARK: - A name that a change states
+
+    static let names: [PhotoPath: String] = [
+        "旅行/海邊.jpg": "IMG_0001.jpg", "旅行/夕陽.jpg": "IMG_0002.jpg", "旅行/IMG_0003.jpg": "IMG_0003.HEIC",
+    ]
+
+    /// Gives three photos the names that they had in an older library, and one of them a title. The second carries values
+    /// of its own.
+    func giveNames() throws {
+        try folder.photo("旅行/海邊.jpg", bytes: 1200)
+        try folder.fixture("tagged.jpg", to: "旅行/夕陽.jpg")
+        try folder.photo("旅行/IMG_0003.jpg", bytes: 700)
+        try folder.library().change(Array(Self.names.keys), at: at("09:00"), originalFilenames: Self.names) {
+            if $0 == "旅行/海邊.jpg" { $1.title = "海邊" }
+        }
+    }
+
+    /// Expects the records that these photos have before what they carry was read.
+    func expectNames(
+        changed: String = "09:00", _ values: RecordValues = RecordValues(title: "海邊"),
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        let records = try folder.allRecords()
+        #expect(records["旅行/海邊.jpg"]?.values == values, sourceLocation: sourceLocation)
+        #expect(records["旅行/海邊.jpg"]?.changed == at(changed), sourceLocation: sourceLocation)
+        #expect(folder.originalFilename("旅行/海邊.jpg") == "IMG_0001.jpg", sourceLocation: sourceLocation)
+        #expect(folder.originalFilename("旅行/夕陽.jpg") == "IMG_0002.jpg", sourceLocation: sourceLocation)
+        // It has this name but for what comes after the dot.
+        #expect(records["旅行/IMG_0003.jpg"] == nil, sourceLocation: sourceLocation)
+    }
+
+    @Test func RECORDS_54_1_statesTheNamesThatAChangeGives() throws {
+        try giveNames()
+
+        try expectNames()
+        let second = try folder.library().record(of: "旅行/夕陽.jpg")
+        #expect(second?.values == RecordValues())
+        #expect(second?.changed == at("09:00"))
+        #expect(folder.writtenRecord("旅行/夕陽.jpg")?["noRecord"] as? Bool == true)
+        #expect(folder.writtenRecord("旅行/海邊.jpg")?["noRecord"] == nil)
+        let entries = entries(try folder.logLines(macBook).last)
+        #expect(Set(entries.compactMap { $0["filename"] as? String }) == ["海邊.jpg", "夕陽.jpg"])
+        let stated = entries.compactMap { ($0["after"] as? [String: Any])?["originalFilename"] as? String }
+        #expect(stated.sorted() == ["IMG_0001.jpg", "IMG_0002.jpg"])
+        for entry in entries {
+            let after = entry["after"] as? [String: Any]
+            #expect((after?["noRecord"] as? Bool ?? false) == (entry["filename"] as? String == "夕陽.jpg"))
+        }
+
+        for _ in 1...2 {
+            try folder.bringUpToDate()
+            try expectNames()
+            #expect(try folder.library().values(of: "旅行/夕陽.jpg") == carriedByTaggedFiles)
+        }
+
+        // Whoever undoes the change takes back the title, and not where the photos came from.
+        try folder.undo(try #require(try folder.logLines(macBook).last?["id"] as? String), at: at("10:00"))
+        for _ in 1...2 {
+            try expectNames(changed: "10:00", RecordValues())
+            try folder.remove("旅行/_photocase.json")
+            try folder.bringUpToDate()
+        }
+    }
+
+    /// What the tag file has of the photo when only the log has come.
+    enum TagFile: CaseIterable { case none, sameTime, later }
+
+    @Test(arguments: TagFile.allCases)
+    func RECORDS_54_1_givesTheNamesWhereOnlyTheLogHasCome(tagFile: TagFile) throws {
+        try giveNames()
+        try folder.remove("旅行/_photocase.json")
+        if tagFile != .none {
+            let time = tagFile == .later ? "10:00" : "09:00"
+            try folder.writeTagFile(
+                in: "旅行", [written("海邊.jpg", size: 1200, changed: at(time), ["title": "海邊", "rating": 3])])
+        }
+
+        for _ in 1...2 {
+            try folder.bringUpToDate(as: iPhone)
+            try expectNames(
+                changed: tagFile == .later ? "10:00" : "09:00",
+                RecordValues(title: "海邊", rating: tagFile == .none ? 0 : 3))
+            #expect(try folder.library().values(of: "旅行/夕陽.jpg") == carriedByTaggedFiles)
+        }
+    }
+
+    @Test func RECORDS_54_1_givesAPhotoThatHasARecordItsName() throws {
+        let photo: PhotoPath = "旅行/海邊.jpg"
+        try folder.photo(photo.path, bytes: 1200)
+        try folder.writeTagFile(in: "旅行", [written("海邊.jpg", size: 1200, changed: at("08:00"), ["rating": 4])])
+        func expect(changed: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
+            let record = Record(filename: "海邊.jpg", size: 1200, values: RecordValues(rating: 4), changed: at(changed))
+            #expect(try folder.library().record(of: photo) == record, sourceLocation: sourceLocation)
+            #expect(folder.originalFilename(photo) == "IMG_0001.jpg", sourceLocation: sourceLocation)
+        }
+
+        let library = try folder.library()
+        let change = try library.change([photo], at: at("09:00"), originalFilenames: [photo: "IMG_0001.jpg"]) { _, _ in
+        }
+        try expect(changed: "09:00")
+        let again = try library.change([photo], at: at("09:30"), originalFilenames: [photo: "IMG_0001.jpg"]) { _, _ in }
+        #expect(again == nil)
+        try expect(changed: "09:00")
+
+        try folder.undo(try #require(change).id, at: at("10:00"))
+        try expect(changed: "09:00")
+        try folder.bringUpToDate()
+        try expect(changed: "09:00")
+    }
+
+    @Test(arguments: ["匯入/IMG_0001.jpg", ""])
+    func RECORDS_54_1_refusesATextThatIsNoFilename(name: String) throws {
+        try folder.photo("旅行/海邊.jpg", bytes: 1200)
+        try folder.photo("旅行/夕陽.jpg", bytes: 800)
+
+        #expect(throws: RecordsError.invalidFilename(name)) {
+            try folder.library().change(
+                ["旅行/夕陽.jpg", "旅行/海邊.jpg"], at: at("09:00"), originalFilenames: ["旅行/海邊.jpg": name]
+            ) { $1.title = "海邊" }
+        }
+
+        #expect(folder.tagFiles.isEmpty)
+        #expect(!folder.hasLogs)
+    }
 }
