@@ -188,7 +188,7 @@ import Testing
                 == Record(filename: "IMG_0001.jpg", size: 1200, values: values, changed: at("10:00")))
     }
 
-    /// Each applies the photo's own changes first (RECORDS-20.1, RECORDS-26.1), here without an update before it.
+    /// Each applies the photo's own changes first (RECORDS-20.2, RECORDS-26.1), here without an update before it.
     @Test(arguments: [true, false])
     func RECORDS_18_3_anUndoAndARenameStartFromThePhotosRecord(undo: Bool) throws {
         let tagged: [String: Any] = ["tags": ["分級|限制級"]]

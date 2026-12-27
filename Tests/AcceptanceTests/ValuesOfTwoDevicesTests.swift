@@ -1,0 +1,246 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// What several devices give one photo before they have heard of each other: each of its values is as the last change of this
+/// value left it.
+@Suite struct ValuesOfTwoDevicesTests {
+    static let iPad = device("iPad", id: "33333333-3333-4333-8333-333333333333")
+    let folder: TestFolder
+    let photo: PhotoPath = "旅行/IMG_0001.jpg"
+    let source = "https://example.com/1"
+
+    init() throws {
+        folder = try TestFolder()
+        try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: at("07:00"))
+    }
+
+    /// Writes the record that the photo has before any of the devices does something.
+    func start(with record: [String: Any], changed: String? = "08:00") throws {
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: changed.map(at), record)])
+    }
+
+    /// Changes the photo on a device, in the folder that this device has.
+    @discardableResult
+    func change(
+        _ device: Device, at time: String, in library: TestFolder? = nil, _ edit: (inout RecordValues) -> Void
+    ) throws -> LoggedChange {
+        try #require(try (library ?? folder).library(as: device).set(photo, at: at(time), edit))
+    }
+
+    /// Expects this record, and that it stays, on either device.
+    func expect(
+        _ values: RecordValues, changed: String, of photo: PhotoPath? = nil,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        let photo = photo ?? self.photo
+        for device in [macBook, iPhone, macBook] {
+            try folder.bringUpToDate(as: device)
+            let record = Record(filename: photo.filename, size: 1200, values: values, changed: at(changed))
+            #expect(try folder.library().record(of: photo) == record, sourceLocation: sourceLocation)
+        }
+    }
+
+    // MARK: - Two devices
+
+    enum Value: CaseIterable {
+        case title, description, rating, source
+
+        func give(_ values: inout RecordValues) {
+            switch self {
+            case .title: values.title = "清水寺"
+            case .description: values.description = "夜景"
+            case .rating: values.rating = 5
+            case .source: values.source = "https://example.com/1"
+            }
+        }
+
+        var next: Value { Self.allCases[(Self.allCases.firstIndex(of: self)! + 1) % 4] }
+    }
+
+    @Test(arguments: Value.allCases, [true, false])
+    func RECORDS_61_1_keepsWhatEachDeviceGave(value: Value, isEarlier: Bool) throws {
+        for bringsTagFile in [true, false] {
+            let folder = try folder.copyOfLibrary()
+            let phone = try folder.copyOfLibrary()
+            try change(iPhone, at: isEarlier ? "09:55" : "10:05", in: phone) { value.give(&$0) }
+            try change(macBook, at: "10:00", in: folder) { value.next.give(&$0) }
+
+            try folder.take(iPhone, from: phone, tagFilesIn: bringsTagFile ? ["旅行"] : [])
+
+            var both = RecordValues()
+            value.give(&both)
+            value.next.give(&both)
+            for device in [macBook, iPhone] {
+                try folder.bringUpToDate(as: device)
+                let record = Record(
+                    filename: "IMG_0001.jpg", size: 1200, values: both, changed: at(isEarlier ? "10:00" : "10:05"))
+                #expect(try folder.library().record(of: photo) == record)
+            }
+            #expect(try folder.logLines(macBook).count == 1)
+        }
+    }
+
+    @Test func RECORDS_61_1_takesTheLaterOfTwoChangesOfOneValue() throws {
+        let phone = try folder.copyOfLibrary()
+        try change(iPhone, at: "09:55", in: phone) { ($0.title, $0.description, $0.rating) = ("清水寺", "夜景", 3) }
+        try change(macBook, at: "10:00") { ($0.title, $0.rating) = ("音羽山", 4) }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["旅行"])
+
+        try expect(RecordValues(title: "音羽山", description: "夜景", rating: 4), changed: "10:00")
+    }
+
+    /// One device takes the title away, the other one had found it.
+    @Test(arguments: ["09:55", "10:05"])
+    func RECORDS_61_1_takesAwayWhatOneDeviceTookAway(time: String) throws {
+        try start(with: ["title": "音羽山", "rating": 2])
+        let phone = try folder.copyOfLibrary()
+        try change(iPhone, at: time, in: phone) { $0.title = "" }
+        try change(macBook, at: "10:00") { $0.rating = 5 }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["旅行"])
+
+        try expect(RecordValues(rating: 5), changed: time == "09:55" ? "10:00" : time)
+    }
+
+    /// A photo that is cleared loses what the device knew of.
+    @Test func RECORDS_61_1_keepsWhatTheDeviceThatClearedAPhotoHadNotHeardOf() throws {
+        try start(with: ["title": "音羽山", "rating": 2])
+        let phone = try folder.copyOfLibrary()
+        try change(iPhone, at: "09:55", in: phone) { ($0.title, $0.description) = ("清水寺", "夜景") }
+        try change(macBook, at: "10:00") { $0 = RecordValues() }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["旅行"])
+
+        try expect(RecordValues(description: "夜景"), changed: "10:00")
+    }
+
+    // MARK: - What no log has
+
+    /// The MacBook has a record of the photo that the iPhone does not have yet: one that another program wrote, or what the
+    /// MacBook has read from the photo.
+    @Test(arguments: ["08:00", nil])
+    func RECORDS_61_1_keepsWhatOnlyOneDeviceHadFound(changed: String?) throws {
+        let phone = try folder.copyOfLibrary()
+        try start(with: ["title": "音羽山", "source": source], changed: changed)
+        try change(macBook, at: "10:00") { $0.rating = 5 }
+        try change(iPhone, at: "10:05", in: phone) { $0.description = "夜景" }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["旅行"])
+
+        try expect(
+            RecordValues(title: "音羽山", description: "夜景", rating: 5, source: source), changed: "10:05")
+    }
+
+    /// A record that another program wrote is newer than all lines. What it does not have does not come back, neither at once nor
+    /// with the next change in the app, but what a device gives the photo later comes to it.
+    @Test func RECORDS_61_1_takesARecordThatWasWrittenByHandAsItIs() throws {
+        let phone = try folder.copyOfLibrary()
+        try change(iPhone, at: "09:55", in: phone) { ($0.title, $0.source) = ("清水寺", source) }
+        try change(macBook, at: "10:00") { ($0.rating, $0.title) = (5, "音羽山") }
+        try start(with: ["rating": 3], changed: "10:30")
+        try folder.take(iPhone, from: phone)
+        try expect(RecordValues(rating: 3), changed: "10:30")
+
+        try change(macBook, at: "11:00") { $0.rating = 4 }
+        try expect(RecordValues(rating: 4), changed: "11:00")
+
+        try change(iPhone, at: "10:40", in: phone) { $0.description = "夜景" }
+        try folder.take(iPhone, from: phone)
+        try expect(RecordValues(description: "夜景", rating: 4), changed: "11:00")
+    }
+
+    /// Another program corrects the title in the tag file, or takes it out, and leaves the time as it is. That is later than what
+    /// the iPhone did before that time, and stays when the photo gets another value.
+    @Test(arguments: ["音羽山清水寺", ""])
+    func RECORDS_61_1_keepsWhatSomebodyCorrectedByHand(title: String) throws {
+        try start(with: ["title": "音羽山"])
+        let phone = try folder.copyOfLibrary()
+        try change(iPhone, at: "09:55", in: phone) { ($0.title, $0.description) = ("清水寺", "夜景") }
+        try change(macBook, at: "10:00") { $0.rating = 5 }
+        var record = try #require(folder.writtenRecord(photo))
+        record["title"] = title
+        try folder.writeTagFile(in: "旅行", [record])
+
+        try folder.take(iPhone, from: phone)
+        try expect(RecordValues(title: title, description: "夜景", rating: 5), changed: "10:00")
+
+        try change(macBook, at: "11:00") { $0.source = source }
+        try expect(RecordValues(title: title, description: "夜景", rating: 5, source: source), changed: "11:00")
+    }
+
+    // MARK: - What comes later
+
+    /// The iPhone gives a title and a rating, and undoes that, the iPad, which has heard of the first, takes the title away and
+    /// gives a description, and the MacBook, which has heard of nothing, gives a source.
+    @Test(arguments: [["p1", "p2", "t1"], ["p1", "t1", "p2"], ["t1", "p1", "p2"], ["t1", "p2"], ["p2", "t1"]])
+    func RECORDS_61_1_comesToOneRecordInWhateverOrderTheLogsCome(order: [String]) throws {
+        try start(with: ["title": "音羽山"])
+        var devices: [String: (device: Device, folder: TestFolder)] = [:]
+        let phone = try folder.copyOfLibrary()
+        let first = try change(iPhone, at: "09:50", in: phone) { ($0.title, $0.rating) = ("清水寺", 4) }
+        let tablet = try phone.copyOfLibrary()
+        try change(Self.iPad, at: "10:00", in: tablet) { ($0.title, $0.description) = ("", "夜景") }
+        devices["p1"] = (iPhone, try phone.copyOfLibrary())
+        try phone.undo(first.id, at: at("10:05"), as: iPhone)
+        devices["p2"] = (iPhone, phone)
+        devices["t1"] = (Self.iPad, tablet)
+        try change(macBook, at: "10:10") { $0.source = source }
+
+        for step in order {
+            let (device, other) = try #require(devices[step])
+            try folder.take(device, from: other)
+            try folder.bringUpToDate()
+        }
+
+        try expect(RecordValues(description: "夜景", source: source), changed: "10:10")
+    }
+
+    /// The core dropped the title weeks ago, when it still took the newest record as a whole, and both devices have the logs. The
+    /// title comes back with the time that the record has, and no log gets a line.
+    @Test func RECORDS_61_1_bringsBackATitleThatWasDropped() throws {
+        let phone = try folder.copyOfLibrary()
+        try change(iPhone, at: "09:55", in: phone) { $0.title = "清水寺" }
+        try change(macBook, at: "10:00") { $0.rating = 5 }
+        let dropped = try #require(folder.text("旅行/_photocase.json"))
+        try folder.take(iPhone, from: phone)
+        try folder.write(dropped, to: "旅行/_photocase.json")
+
+        try expect(RecordValues(title: "清水寺", rating: 5), changed: "10:00")
+        #expect(try folder.logLines(macBook).count == 1)
+        #expect(try folder.logLines(iPhone).count == 1)
+
+        try change(macBook, at: "11:00") { $0.title = "" }
+        try expect(RecordValues(rating: 5), changed: "11:00")
+    }
+
+    /// A run of the MacBook moves the photo, and rates it. The iPhone, which has not heard of this, gives it a title where it was.
+    @Test func RECORDS_61_1_keepsATitleThatAPhotoGotWhileARunMovedIt() async throws {
+        let phone = try folder.copyOfLibrary()
+        try change(iPhone, at: "09:55", in: phone) { $0.title = "清水寺" }
+        let report = try await folder.organize(
+            [["path": photo.path, "folder": "京都", "rating": 5]], at: at("10:00"))
+        #expect(report.left.isEmpty)
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["旅行"])
+
+        try expect(RecordValues(title: "清水寺", rating: 5), changed: "10:00", of: "京都/IMG_0001.jpg")
+    }
+
+    // MARK: - What a person has said of a photo
+
+    /// Whether the photo is not restricted is not put together: only a device that has heard of the answer passes it on, and
+    /// where a device took it back, it is gone.
+    @Test(arguments: [true, false])
+    func RECORDS_61_1_givesNoAnswerOfWhichTheNewestHadNotHeard(isGiven: Bool) throws {
+        try start(with: isGiven ? ["rating": 2] : ["rating": 2, "notRestricted": true])
+        let phone = try folder.copyOfLibrary()
+        try change(iPhone, at: "09:55", in: phone) { ($0.title, $0.isNotRestricted) = ("清水寺", isGiven) }
+        try change(macBook, at: "10:00") { $0.rating = 5 }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["旅行"])
+
+        try expect(RecordValues(title: "清水寺", rating: 5), changed: "10:00")
+    }
+}
