@@ -74,23 +74,25 @@ extension UpToDateRecords {
         let entries = entries.map { Dictionary($0.map { ($0.photo, $0) }, uniquingKeysWith: { $1 }) }
         var following: [FollowingPart] = []
         for (name, all) in namesakes(of: entries.map { Array($0.keys) }) {
-            let photos = all.files.filter { $0.family == .photo }.map(\.place)
-            let parts = all.files.filter { $0.family == .raw || $0.family == .video }.map(\.place)
+            // In the order of their names, in which a run writes their first records, whichever device it runs on.
+            let files = all.files.inOrder(of: \.place.filename)
+            let photos = files.filter { $0.family == .photo }.map(\.place)
+            let parts = files.filter { $0.family == .raw || $0.family == .video }.map(\.place)
             let gone = all.missing.filter { $0.family == .photo }
             if entries == nil, photos.isEmpty, !gone.isEmpty {
-                // Such a photo can be somewhere else by now, with other tags. It gives them, and takes none off.
-                let leaders = gone.compactMap { place -> Leader? in
-                    guard let photo = photo(at: place) else { return nil }
-                    let now = leader(at: self.place(of: photo) ?? place, nil, restricted, after: changes)
-                    return Leader(tags: now.tags, changed: now.changed)
-                }
                 for place in parts where record(at: place, after: changes)?.record.changed == nil {
+                    // Such a photo can be somewhere else by now, with other tags. It gives them, and takes none off.
+                    let leaders = gone.compactMap { gone -> Leader? in
+                        guard let photo = photo(at: gone), !isLeft(place, by: photo) else { return nil }
+                        let now = leader(at: self.place(of: photo) ?? gone, nil, restricted, after: changes)
+                        return Leader(tags: now.tags, changed: now.changed)
+                    }
                     follow(leaders, at: place, restricted, isAll: true, in: &changes)
                 }
             }
             // The main file of the only item here that can have more than one.
             let items =
-                photos.count == 1 ? [] : ItemFiles.items(in: name.folder, names: all.files.map(\.place.filename))
+                photos.count == 1 ? [] : ItemFiles.items(in: name.folder, names: files.map(\.place.filename))
             let main = items.first.map { $0.photo($0.candidates[0]) } ?? photos.first
             let first = main.map { leader(at: $0, entries?[$0], restricted, after: changes) }
             if entries == nil, first?.tags.isEmpty != false,
@@ -123,7 +125,7 @@ extension UpToDateRecords {
 
     /// The files and the records of the names that these photos have, or, without them, that any raw or video has.
     private func namesakes(of photos: [PhotoPath]?) -> [PhotoPath: Namesakes] {
-        let (files, missing) = (which.stated.files, which.stated.records.filter { $0.file == nil }.map(\.place))
+        let (files, missing) = (which.stated.files, which.stated.recordAt.keys.inOrder(of: \.path))
         func name(of place: PhotoPath) -> PhotoPath { PhotoPath(folder: place.folder, filename: place.stem) }
         let places =
             photos ?? files.filter { $0.family == .raw || $0.family == .video }.map(\.place)
@@ -135,6 +137,20 @@ extension UpToDateRecords {
         }
         for place in missing where folders.contains(place.folder) { found[name(of: place)]?.missing.append(place) }
         return found
+    }
+
+    /// Whether the run or the undo that took a photo to where it is was to take along the raw or the video at a place, and has
+    /// not. As long as that is so, the record of this one is not known (PHOTOLIST-38.2).
+    private func isLeft(_ place: PhotoPath, by photo: Int) -> Bool {
+        func last(_ photo: Int) -> (line: Int, move: LoggedMove)? {
+            let stated = which.stated
+            return stated.photos[photo].moves.last.flatMap { number in
+                stated.move(number).map { (stated.mentions[number].line, $0) }
+            }
+        }
+        guard let own = self.photo(at: place).flatMap(last), let taken = last(photo) else { return false }
+        return own.line == taken.line && own.move.isOfTheItem(of: taken.move) && own.move.from == place
+            && taken.move.to == self.place(of: photo)
     }
 
     /// Whether the record at a place has a restricted tag once `changes` are made.

@@ -396,7 +396,7 @@ struct KnownRecords {
             ) {
                 let (place, tags) = (PhotoPath(folder: folder.path, filename: name), tags ?? [])
                 if isNamedByFirst(place) { return }
-                if files[place] != nil, !hasAppeared(place), let record = record(at: place) {
+                if let file = files[place], file.stamp == lastFiles[place]?.stamp, let record = record(at: place) {
                     // To compare texts takes a fraction of the time, and mostly nothing has changed.
                     let isSame = record.record.changed != nil || record.record.values.tags.map(\.text) == tags
                     if isSame || isWhole(record, restrictedTags(tags)) { return }

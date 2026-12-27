@@ -648,7 +648,7 @@ import Testing
     }
 
     /// A raw had no tag but its photo's, or none, so the photo is known without the record of the raw. The raw is not, once it
-    /// is somewhere else.
+    /// is somewhere else, nor is another photo beside which it is then, if it had a tag.
     @Test(arguments: [[], ["分級|限制級"]] as [[TagPath]])
     func needsTheRecordOfARawOnlyWhereItIsApart(tags: [TagPath]) {
         let files: [PhotoPath: FileStamp] = ["旅行/a.jpg": old, "旅行/a.CR2": new]
@@ -659,5 +659,29 @@ import Testing
         #expect(unknown(lost).isEmpty)
         let apart = list(["旅行/a.jpg": old, "匯出/a.CR2": new], photo, after: lost)
         #expect(unknown(apart) == ["匯出/a.CR2"])
+
+        let other = FileStamp(size: 7, modified: 1_000)
+        let records = photo.merging(["匯出/a.jpg": record([], photo: "匯出/a.jpg", other, changed: 3_000)]) { $1 }
+        let beside = list(["旅行/a.jpg": old, "匯出/a.jpg": other, "匯出/a.CR2": new], records, after: lost)
+        #expect(unknown(beside) == (tags.isEmpty ? [] : ["匯出/a.jpg"]))
+    }
+
+    /// A run was cut off between a photo and its raw, and another program has changed the raw since. The record that this one
+    /// had from its photo is at the place where the run was to take it, and nothing says that the file is another one.
+    @Test func takesAChangedRawForTheOneThatARunLeft() {
+        let moves = ["a.jpg": old, "a.CR2": old].sorted { $0.key > $1.key }.map { name, stamp in
+            var move = LoggedMove(
+                from: PhotoPath(folder: "旅行", filename: name), to: PhotoPath(folder: "京都", filename: name),
+                size: stamp.size, modified: Date(timeIntervalSince1970: TimeInterval(stamp.modified)))
+            move.stored = record([secret], photo: move.from)
+            return move
+        }
+        var tags = TagFile()
+        for name in ["a.jpg", "a.CR2"] { tags[name] = record([secret], photo: PhotoPath("旅行/\(name)")) }
+        let now = RecordsNow(tags: ["京都": tags, "旅行": TagFile()], reported: [], restricted: [secret], moves: moves)
+        let files = KnownFiles(["京都": ["a.jpg": old], "旅行": ["a.CR2": new]], last: nil, thumbnails: thumbnails) { _ in
+            false
+        }
+        #expect(now.filesLeftApart(in: files, of: URL(fileURLWithPath: "/nowhere")) == ["旅行/a.CR2"])
     }
 }

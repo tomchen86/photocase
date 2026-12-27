@@ -43,23 +43,55 @@ import Testing
         #expect(try tags(in: mac) == ["旅行/a.jpg": [secret], "旅行/a.CR2": [secret]])
     }
 
-    /// The log had the change of the photo, and the tag file could not be written. One tag has the old name of the other one
-    /// now, so a raw that followed the renames twice, or not at all, would have another tag than its photo.
-    @Test func followsOnceWhereASaveIsMadeAgain() throws {
+    /// The log had the change of the photo, and the tag list, or the tag file, could not be written. One tag has the old name of
+    /// the other one now, so a raw that followed the renames twice, or not at all, would have another tag than its photo.
+    @Test(arguments: [Library.tagListFile, "旅行/\(TagFile.name)"])
+    func followsOnceWhereASaveIsMadeAgain(without file: String) throws {
         var mac = try library()
         try mac.library.change(["旅行/a.jpg"], at: at(10)) { $1.tags = [secret] }
-        var tagList = mac.library.tagList
+        var (library, tagList) = (mac.library, mac.library.tagList)
         try tagList.rename("人物|甲", to: "丙")
         try tagList.rename(secret, to: "甲")
-        let folder = mac.folder.appendingPathComponent("旅行").path
-        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder) }
-        #expect(throws: (any Error).self) { try mac.library.save(tagList, at: at(20)) }
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder)
+        try mac.lock(file) { #expect(throws: (any Error).self) { try library.save(tagList, at: at(20)) } }
         #expect(try tags(in: mac) == ["旅行/a.jpg": [secret], "旅行/a.CR2": [secret]])
 
-        try mac.library.save(tagList, at: at(30))
+        try library.save(tagList, at: at(30))
         #expect(try tags(in: mac) == ["旅行/a.jpg": ["人物|甲"], "旅行/a.CR2": ["人物|甲"]])
+    }
+
+    /// Another device found the photo in another folder and changed it there, before this one saw that the photo has left its
+    /// raw. The raw gets the tag that the photo has now, and keeps one of its own (RECORDS-59.1). First records state no time.
+    @Test(arguments: [
+        ["a.jpg": RecordValues(rating: 3)],
+        ["a.jpg": RecordValues(tags: ["人物|乙"]), "a.CR2": RecordValues(tags: ["人物|乙"])],
+    ])
+    func getsWhatItsPhotoHasElsewhereByNow(records: [String: RecordValues]) throws {
+        var mac = try library()
+        var file = TagFile()
+        for (name, values) in records {
+            let place = PhotoPath(folder: "旅行", filename: name)
+            let stamp = try #require(FileStamp(of: mac.folder.appendingPathComponent(place.path)))
+            file[name] = StoredRecord(Record(filename: name, size: stamp.size, values: values, changed: nil))
+            file[name]?.modified = stamp.modified
+            file[name]?.stated.photo = PhotoIdentifier(place: place, stamp: stamp).text
+        }
+        try file.write(to: mac.folder.appendingPathComponent("旅行/\(TagFile.name)"))
+        var phone = try mac.copy(to: root.appendingPathComponent("phone"), as: DeviceFolder.phone)
+        for folder in [mac.folder, phone.folder] {
+            let other = folder.appendingPathComponent("匯出")
+            try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(
+                at: folder.appendingPathComponent("旅行/a.jpg"), to: other.appendingPathComponent("a.jpg"))
+        }
+        let getsTag = records.count == 1
+        try phone.library.change(["匯出/a.jpg"], at: at(20)) { $1.tags = getsTag ? [secret] : [] }
+        // The drive brings the logs first.
+        for (path, log) in try phone.files where path.hasSuffix(".jsonl") { try mac.replace(path, with: log) }
+
+        try mac.library.bringUpToDate()
+        let ofPhoto = try #require(try mac.library.record(of: "匯出/a.jpg")?.values)
+        #expect(ofPhoto.tags == (getsTag ? [secret] : []) && ofPhoto.rating == (getsTag ? 3 : 0))
+        #expect(try tags(in: mac)["旅行/a.CR2"] == [secret])
     }
 
     /// The drive brings the tag of another device once the folders are listed. Somebody had copied the raw before.
@@ -103,5 +135,46 @@ import Testing
         }
         #expect(report.left.map(\.photo) == ["旅行/a.jpg"])
         #expect(try tags(in: mac).isEmpty)
+    }
+
+    enum Afterwards: CaseIterable { case nothing, isDeleted, isMovedOn }
+
+    /// A run gives the photo the tag, and is cut off before it moves the raw. While the photo is where the run took it, the
+    /// record of the raw is not known (PHOTOLIST-38.2). Once somebody has deleted the photo, or another run has moved it on, the
+    /// raw has the tag from the record that a late drive still has beside it (RECORDS-59.1).
+    @Test(arguments: Afterwards.allCases)
+    func isHiddenWhereARunWasCutOff(photo afterwards: Afterwards) async throws {
+        func plan(_ item: [String: any Sendable]) throws -> Data {
+            try JSONSerialization.data(withJSONObject: ["items": [item]])
+        }
+        var mac = try library()
+        try mac.library.change(["旅行/a.jpg"], at: at(10)) { $1.rating = 3 }
+        let (folder, copy) = (mac.folder, root.appendingPathComponent("cut off"))
+        _ = try await mac.library.organize(
+            by: plan(["path": "旅行/a.jpg", "folder": "京都", "tags": [secret.text]]), at: at(20), restricted: .everything
+        ) { step in
+            guard case .move("旅行/a.CR2", _) = step else { return }
+            #expect(throws: Never.self) { try FileManager.default.copyItem(at: folder, to: copy) }
+        }
+        switch afterwards {
+        case .nothing: break
+        case .isDeleted: try FileManager.default.removeItem(at: copy.appendingPathComponent("京都/a.jpg"))
+        case .isMovedOn:
+            let tagFile = copy.appendingPathComponent("旅行/\(TagFile.name)")
+            let late = try Data(contentsOf: tagFile)
+            var library = try Library.open(copy, as: DeviceFolder.mac)
+            _ = try await library.organize(
+                by: plan(["path": "京都/a.jpg", "folder": "大阪"]), at: at(30), restricted: .everything)
+            try late.write(to: tagFile)
+        }
+
+        var library = try Library.open(copy, as: DeviceFolder.phone)
+        for _ in 1...2 {
+            let items = try await library.refresh().list.items
+            #expect(items.count == (afterwards == .isDeleted ? 1 : 2))
+            #expect(items.filter(PhotoFilter(hiddenTags: [secret]).matches).isEmpty)
+            let raw = items.first { $0.photo == "旅行/a.CR2" }
+            #expect(raw?.record == (afterwards == .nothing ? .unreadable : .values(RecordValues(tags: [secret]))))
+        }
     }
 }
