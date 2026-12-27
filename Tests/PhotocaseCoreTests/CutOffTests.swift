@@ -281,6 +281,12 @@ struct DeviceFolder {
         try FileManager.default.setAttributes([.modificationDate: time], ofItemAtPath: url.path)
     }
 
+    /// Finder leaves a copy the time of the file.
+    func copyFile(_ photo: String, to copy: String) throws {
+        try FileManager.default.copyItem(
+            at: folder.appendingPathComponent(photo), to: folder.appendingPathComponent(copy))
+    }
+
     /// The library's files but for its cache, by their paths.
     var files: [String: Data] {
         get throws {

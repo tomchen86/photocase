@@ -58,4 +58,28 @@ import Testing
             json: JSONObject(data: Data(contentsOf: one.appendingPathComponent(TagFile.path(in: place.folder)))))
         #expect(tags[place.filename]?.originalFilename == "IMG_0001.jpg")
     }
+
+    /// A run renames a photo, and a change then gives it the name that an older library knew. The drive brings the tag file from
+    /// before that back.
+    @Test func isTheOneThatTheLastChangeGave() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("photocase-names-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: base) }
+        var mac = try DeviceFolder(base, DeviceFolder.mac, photos: ["旅行/IMG_0001.jpg"])
+        var rules = mac.library.rules
+        (rules.renaming, rules.filenameRule) = (true, "{keywords}")
+        try mac.library.save(rules, at: at(0))
+        let plan = Data(#"{"items": [{"path": "旅行/IMG_0001.jpg", "keywords": "海邊"}]}"#.utf8)
+        #expect(try await mac.library.organize(by: plan, at: at(10), restricted: .everything).run != nil)
+        let (photo, tagFile): (PhotoPath, String) = ("旅行/海邊.jpg", "旅行/_photocase.json")
+        let older = try mac.contents(tagFile)
+        #expect(String(decoding: older, as: UTF8.self).contains("IMG_0001.jpg"))
+        try mac.library.change([photo], at: at(20), originalFilenames: [photo: "DSC_0005.jpg"]) { _, _ in }
+
+        for _ in 1...2 {
+            try mac.library.bringUpToDate()
+            let tags = try TagFile(json: JSONObject(data: mac.contents(tagFile)))
+            #expect(tags[photo.filename]?.originalFilename == "DSC_0005.jpg")
+            try mac.replace(tagFile, with: older)
+        }
+    }
 }

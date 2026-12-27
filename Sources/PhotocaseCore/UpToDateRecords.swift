@@ -368,7 +368,10 @@ struct UpToDateRecords {
         let own = which.file[photo].flatMap(ownRecord)
         let held = stated.records(of: photo, own: own).filter(isOfOthers) + [before].compactMap(\.self)
         let moved = others.moves.last.flatMap(stated.move)?.stored
-        return stated.newest(among: held + [moved].compactMap(\.self).filter(isOfOthers), changedBy: others)
+        var record = stated.newest(among: held + [moved].compactMap(\.self).filter(isOfOthers), changedBy: others)
+        // The answer was about another file than the one that is here now (RECORDS-49.1).
+        if which.answersLost.contains(photo) { record?.record.values.isNotRestricted = false }
+        return record
     }
 }
 

@@ -92,6 +92,53 @@ import Testing
         #expect(record.changed == at(21))
     }
 
+    /// Another version of the tag file has the record of another photo that had this name, by its size. It is about that one.
+    @Test func takeNothingFromTheRecordOfAnotherPhoto() throws {
+        var (mac, _) = try devices()
+        try changeAndUndo(on: &mac, at: 10)
+        let written = try mac.contents(Self.tagFile)
+        let other = #"{"filename": "1.jpg", "size": 5, "tags": ["分級|限制級"], "title": "音羽山", "mood": 3}"#
+        mac.drive.keep(Data(#"{"records": [\#(other)]}"#.utf8), of: Self.tagFile)
+        try mac.library.bringUpToDate()
+
+        #expect(try mac.contents(Self.tagFile) == written)
+    }
+
+    /// The Mac hears of a tag that the iPhone gave the photo, and puts it into the record that its own undo had left. Then it
+    /// hears that the iPhone has undone that, too, and has rated the photo since.
+    @Test func keepNoTagThatWasUndone() throws {
+        var (mac, phone) = try devices()
+        let line = try #require(try phone.library.change([Self.photo], at: at(5)) { $1.tags = [Self.hidden] })
+        try changeAndUndo(on: &mac, at: 10)
+        try mac.replace(DeviceFolder.phone.log, with: phone.contents(DeviceFolder.phone.log))
+        try mac.library.bringUpToDate()
+        #expect(try mac.library.record(of: Self.photo)?.values == RecordValues(tags: [Self.hidden]))
+        try phone.library.undo(line.id, at: at(6))
+        try phone.library.change([Self.photo], at: at(20)) { $1.rating = 3 }
+        try mac.replace(DeviceFolder.phone.log, with: phone.contents(DeviceFolder.phone.log))
+        try mac.library.bringUpToDate()
+
+        #expect(try mac.library.record(of: Self.photo)?.values == RecordValues(rating: 3))
+    }
+
+    /// An app of the version before keeps `noRecord` as a field that it does not know, also where a person has emptied the
+    /// record since. The log does not say it then, so nobody reads again what the photo carries.
+    @Test func leaveARecordEmptyThatAnOlderAppEmptied() throws {
+        var (mac, _) = try devices()
+        try changeAndUndo(on: &mac, at: 10)
+        for (minutes, rating) in [(20.0, 3), (21, 0)] {
+            try mac.library.change([Self.photo], at: at(minutes)) { $1.rating = rating }
+        }
+        let text = String(decoding: try mac.contents(Self.tagFile), as: UTF8.self)
+        let kept = text.replacing(#""filename""#, with: #""noRecord": true, "filename""#)
+        try mac.replace(Self.tagFile, with: Data(kept.utf8))
+        mac.drive.throwOut([])
+        try mac.library.bringUpToDate()
+
+        #expect(try mac.library.record(of: Self.photo)?.values == RecordValues())
+        #expect(try mac.contents(Self.tagFile) == Data(text.utf8))
+    }
+
     /// The Mac has read the photo since the undo, and then a run moves it. The move states what the photo had by then, and the
     /// run gave it none of that.
     @Test func keepWhatThePhotoCarriesAfterARun() async throws {

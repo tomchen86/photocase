@@ -98,9 +98,12 @@ extension StatedPhotos {
         if !last.isEmpty || newest.saysNone && !isNone {
             values.tags += history.tags(beside: values.tags, givenBy: last)
         }
-        if values != newest.record.values { newest.record.values = values }
         isNone = isNone && values == RecordValues()
-        if newest.saysNone != isNone { newest.saysNone = isNone }
+        if values != newest.record.values || newest.saysNone != isNone {
+            // Always both: beside an answer it says nothing, but that can go again (RECORDS-49.1).
+            newest.record.values = values
+            newest.saysNone = isNone
+        }
         for fields in history.unrecognized { newest.add(fields) }
         return newest
     }
