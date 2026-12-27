@@ -29,7 +29,7 @@ import Testing
         try #require(Set(app.photos) == ["a.png", "c.png"])
     }
 
-    @Test(arguments: [true, false]) func BROWSE_41_1_showsALibraryWithoutANetwork(isStarted: Bool) async throws {
+    @Test(arguments: [true, false]) func BROWSE_41_2_showsALibraryWithoutANetwork(isStarted: Bool) async throws {
         try await addHiddenPhoto()
         let files = folder.allFiles
         try app.throwOutAll(of: folder)
@@ -51,7 +51,7 @@ import Testing
 
     /// The app knows what the file held, and not what it says now.
     @Test(arguments: [settingsFile, "_photocase.json", "_photocase/logs/\(macBookID)/2026-12-20.jsonl"])
-    func BROWSE_41_1_showsNothingWhereAnotherDeviceHasChangedAFile(file: String) async throws {
+    func BROWSE_41_2_showsNothingWhereAnotherDeviceHasChangedAFile(file: String) async throws {
         try await addHiddenPhoto()
         try #require(folder.has(file))
         switch file {
@@ -79,6 +79,39 @@ import Testing
         app.model.tryAgain()
         await app.model.finishWork()
         #expect(app.photos == ["a.png"])
+    }
+
+    /// The Mac at home has listed a new photo, and the phone has only heard that there is another list.
+    @Test func BROWSE_41_2_goesByItsOwnListWhereAnotherDeviceWroteTheOneOfTheLibrary() async throws {
+        try await addHiddenPhoto()
+        try folder.image("d.png", .red, bytes: 5000)
+        var mac = try folder.library(as: macBook)
+        try await mac.refresh()
+        let list = folder.text(try folder.photoListFile())
+        try app.throwOutAll(of: folder)
+
+        app.startAgain()
+        let log = ScreenLog(app.model)
+        await app.model.finishWork()
+
+        #expect(app.photos == ["c.png"])
+        let text = app.model.notice?.text ?? ""
+        #expect(text.contains("先不顯示") && text.contains("隱藏私密照片"))
+        #expect(!log.screens.contains { $0.names("秘密") || $0.names("b.png") || ($0.count ?? 0) > 1 })
+
+        await app.perform(.hideRestricted)
+        #expect(Set(app.photos) == ["a.png", "c.png", "d.png", "秘密/b.png"])
+        #expect(app.model.notice == nil)
+
+        await app.perform(.hideRestricted)
+        #expect(app.photos == ["c.png"])
+        #expect(app.model.notice?.text == text)
+
+        try app.bringBackAll(of: folder)
+        #expect(folder.text(try folder.photoListFile()) == list)
+        await app.refresh()
+        #expect(Set(app.photos) == ["a.png", "c.png", "d.png"])
+        #expect(app.model.notice == nil)
     }
 
     // MARK: - A library that is removed

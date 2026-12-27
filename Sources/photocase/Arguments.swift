@@ -1,4 +1,4 @@
-/// What the tool can be asked to do (ORGANIZE-29.1).
+/// What the tool can be asked to do (ORGANIZE-29.2).
 enum Command: String, CaseIterable {
     case create, use, list, show, apply, undo, history
     case addTags = "add-tags"

@@ -27,7 +27,7 @@ extension Library {
     ) async throws -> Listing {
         var asked = Set<PhotoPath>()
         while true {
-            let (report, records) = try await refreshed()
+            let (report, records, _) = try await refreshed()
             let found = try items(of: report.list, in: part)
             let shown = found.prefix(count ?? found.count)
             let filesOfPrivateRecords = records.filesOfPrivateRecords

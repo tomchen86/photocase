@@ -127,7 +127,7 @@ WHEN a person removes a library from the list, also one that could not be opened
 
 - **WHEN** only `京都/_photocase.json` of a library has the title `清水寺`, the library's folder is moved, the folder `京都` is deleted there, and the app comes to the front, is started, or is shown the new place by the person (BROWSE-4.2)
 - **THEN** no file in the app's own folder holds `清水寺`
-- **AND** where a new library was made at the old place and added to the list, and then the moved one is opened or removed from the list, the app still shows the new one without a network (BROWSE-41.1)
+- **AND** where a new library was made at the old place and added to the list, and then the moved one is opened or removed from the list, the app still shows the new one without a network (BROWSE-41.2)
 - **AND** where the folder `Trip` of a library is renamed to `TRIP` instead, and the app comes to the front, the app shows it without a network
 
 ### Requirement: BROWSE-4.2 A library that cannot be opened stays in the list
@@ -198,9 +198,9 @@ WHERE a person opens a library without its settings or without its tag list (BRO
 - **THEN** the app shows only `a.png` after the refresh, and no photo after the save, says that this was not finished, and names the file, and the folder holds what it held
 - **AND** where the folder is renamed after that refresh instead, and the file is moved away there, the app shows no photo once it comes to the front, and names the file
 
-### Requirement: BROWSE-41.1 A library is shown without a network
+### Requirement: BROWSE-41.2 A library is shown without a network
 
-WHILE the settings, the tag list, the photo list, a tag file, or a log of a library is not downloaded, and the cloud drive cannot fetch it, the app SHALL open and refresh the library, and hide its restricted photos, as if the file were downloaded, where it is as the app last read or wrote it at the same place (LIBRARY-36.1), and otherwise SHALL say that it is not downloaded (BROWSE-4.2, BROWSE-26.2), and, while restricted photos are hidden, show no photo (BROWSE-29.2).
+WHILE the settings, the tag list, the photo list, a tag file, or a log of a library is not downloaded, and the cloud drive cannot fetch it, the app SHALL open and refresh the library, and hide its restricted photos, as if the file were downloaded, where it is as the app last read or wrote it at the same place (LIBRARY-36.1), or where it is the photo list and an earlier refresh of the app gave one, by which the app then goes (PHOTOLIST-32.3), and otherwise SHALL say that it is not downloaded (BROWSE-4.2, BROWSE-26.2), and, while restricted photos are hidden, show no photo (BROWSE-29.2).
 
 #### Scenario: a phone without a network
 
@@ -219,6 +219,13 @@ WHILE the settings, the tag list, the photo list, a tag file, or a log of a libr
 | `_photocase/settings.json` | `地點|京都` is restricted too |
 | `_photocase.json` | `c.png` has the tag `分級|限制級` |
 | the log that the app has read | `地點|京都` was restricted |
+
+#### Scenario: another device has listed a new photo since
+
+- **WHEN** that library also has `c.png` with the tag `地點|京都`, which the app has shown, another device adds `d.png` and refreshes the library, so that the photo list in the cache is another one, no file of the library is downloaded any more, the drive can fetch none, and the app is started
+- **THEN** the app shows `c.png` alone, shows no other photo at any moment, nor the number or the folder of one, and says that some photos do not show since their tags cannot be read yet (BROWSE-29.2)
+- **AND** once the switch is turned off, it shows the photos that it finds, also `a.png` and `秘密/b.png`, and says nothing
+- **AND** once the switch is on again, it shows `c.png` alone and says so again, and once the drive can fetch the files, and the app refreshes the library, it shows `a.png`, `c.png`, and `d.png`, and says nothing
 
 ### Requirement: BROWSE-5.1 The app follows a library that is moved
 

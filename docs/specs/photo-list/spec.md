@@ -20,11 +20,11 @@ The system supports a format when it opens files of that format. The answer is t
 
 The cache is the folder `_photocase/cache`. A file is unchanged when it has the size and the modification time, in whole seconds, that it had at the last refresh, or, where the core kept what it knows of a file that was not listed (PHOTOLIST-36.1), at the last one that found it.
 
-The photo list that the core goes by is the one in the cache. Where the last refresh on this device could not replace that one (PHOTOLIST-32.2), it is the one that this refresh gave, as long as the cache still holds the list that could not be replaced.
+The photo list that the core goes by is the one in the cache. Where the last refresh on this device could not replace that one (PHOTOLIST-32.3), it is the one that this refresh gave, as long as the cache still holds the list that could not be replaced. While the core does not know what the one in the cache holds, and the drive cannot fetch it, it is the one that the last refresh on this device gave, where there is one (LIBRARY-36.1).
 
 What the core knows of a file is what refreshes have recorded of it, on whichever device: its facts (PHOTOLIST-2.1 to PHOTOLIST-5.1, and how a video is coded) or that it is damaged, its thumbnail or that none can be made, and that it carries nothing for a first record (RECORDS-28.4). It can know one of these and not another: of a raw that came with its JPEG, it knows only the last. The core knows them for as long as the file is unchanged. Where none can be made because the system cannot decode the codec, that is, like the support of a format, the answer of the device that asks. The core tells it by how the video is coded, without reading the file again.
 
-The core also knows the record that a refresh, this one included, last found for a file, whether the file has changed since or not, for as long as the photo list names the file, or keeps what the core knows of it (PHOTOLIST-36.1). Where the list does not name that file at its path with its size and its modification time, as when another device wrote it while the file was not there, or where there is no list, as while a drive replaces it, the one that the last refresh on this device gave (LIBRARY-36.1) counts for this, and for nothing else, as long as the folder of the cache is there. That record is lost when the core does not find it any more once the library is up to date:
+The core also knows the record that a refresh, this one included, last found for a file, whether the file has changed since or not, for as long as the photo list names the file, or keeps what the core knows of it (PHOTOLIST-36.1). Where the list does not name that file at its path with its size and its modification time, as when another device wrote it while the file was not there, or where there is no list, as while a drive replaces it, the one that the last refresh on this device gave (LIBRARY-36.1) counts for this, and otherwise only for PHOTOLIST-40.1, as long as the folder of the cache is there. That record is lost when the core does not find it any more once the library is up to date:
 
 - A file that is gone from its path, or changed there, is the same photo as a photo or a video that appeared at another path since the list that has this record, also at a later refresh while the record is lost, whatever the name is there, with its size and the same modification time, within two seconds (`docs/specs/records/spec.md`, Purpose), unless that one's record states the identifier of another photo that the list had and that was not itself missing. Unless the core finds the record for such a one, the file that is at its path now is the same photo too, changed. Where the file is gone, the same photo is also one that appeared at another path beside a file that has this size and time, is no photo or video by its name, and begins with the name of that photo, such as the `b.png_original` that exiftool leaves of `b.png`, or, where it begins with the name of none, is in its item. Changed or not, it is also the one that runs and undos have moved from its path since, as the logs say (RECORDS-38.1). The identifier that the record had makes no other file the same photo, since a copy can have it too (RECORDS-41.1). In doubt, two more files with this size and time are the same photo: one whose record states an identifier with the file's own path, while the photo that had this identifier is still as it was at another path, and one that is there again as it was in a folder that listed nothing (PHOTOLIST-36.1), where it has no record, or where the identifier of the lost one names its path.
 - The core finds the record where a tag file that it can read has one for the photo, or would have one but for RECORDS-43.2: under the name that the file has, or, while the core reports that record with the file (RECORDS-25.4), under one that the file had. The record may have changed.
@@ -798,7 +798,7 @@ WHILE a refresh runs, the core SHALL report how many items there are and how man
 
 ### Requirement: PHOTOLIST-30.2 A watched library is refreshed when its files change
 
-WHILE a library is watched on a Mac, the core SHALL refresh it once at the start, and SHALL start to refresh it again within 5 seconds of the last change that another program, or a cloud drive, made to a file of an item, a folder, the settings, the tag list, a tag file, or a log, and of the moment at which a file is downloaded for want of which the last refresh failed (LIBRARY-31.2, PHOTOLIST-32.2), whether or not the system tells of that as a change, or, where a refresh runs at the time, within 5 seconds of the end of that refresh, also after a refresh that failed, which it reports.
+WHILE a library is watched on a Mac, the core SHALL refresh it once at the start, and SHALL start to refresh it again within 5 seconds of the last change that another program, or a cloud drive, made to a file of an item, a folder, the settings, the tag list, a tag file, or a log, and of the moment at which a file is downloaded for want of which the last refresh failed (LIBRARY-31.2, PHOTOLIST-32.3), whether or not the system tells of that as a change, or, where a refresh runs at the time, within 5 seconds of the end of that refresh, also after a refresh that failed, which it reports.
 
 #### Scenario: files are added, removed, moved, renamed, and changed
 
@@ -847,7 +847,7 @@ WHILE a library is watched on a Mac, the core SHALL refresh it once at the start
 
 ### Requirement: PHOTOLIST-31.2 Changes that come together cause one refresh
 
-WHILE a library is watched, the core SHALL refresh it once for changes that follow each other by less than one second, after the last of them, and SHALL NOT refresh it for what the core itself writes through this program, for a change in a package (RECORDS-44.1), or for a change that another program makes to the cache, except that the photo list comes after a refresh that failed for want of it (PHOTOLIST-32.2), for which it SHALL refresh as for a change of any other file (PHOTOLIST-30.2).
+WHILE a library is watched, the core SHALL refresh it once for changes that follow each other by less than one second, after the last of them, and SHALL NOT refresh it for what the core itself writes through this program, for a change in a package (RECORDS-44.1), or for a change that another program makes to the cache, except that the photo list comes after a refresh that failed for want of it (PHOTOLIST-32.3), for which it SHALL refresh as for a change of any other file (PHOTOLIST-30.2).
 
 #### Scenario: photos are copied one after another for longer than five seconds
 
@@ -874,9 +874,9 @@ WHILE a library is watched, the core SHALL refresh it once for changes that foll
 - **WHEN** a library is watched whose photo list is not downloaded and cannot be read, so that the refresh at the start fails, and the cloud drive then brings the list
 - **THEN** the core refreshes the library
 
-### Requirement: PHOTOLIST-32.2 A cache file that is not downloaded is still there
+### Requirement: PHOTOLIST-32.3 A cache file that is not downloaded is still there
 
-IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHALL fetch the photo list before it uses it, unless it knows what the list holds (LIBRARY-36.1), SHALL fail the refresh and write nothing where a list that it does not know cannot be fetched, SHALL give the list that it would have written, go by that one from then on (Purpose), and leave the one in the cache and its thumbnails as they are, except that a file that was moved takes its thumbnail along (PHOTOLIST-19.1), where one that it knows cannot be fetched, SHALL NOT make a thumbnail again because it is not downloaded, and SHALL make a missing thumbnail only once its photo is downloaded.
+IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHALL fetch the photo list before it uses it, unless it knows what the list holds (LIBRARY-36.1), SHALL fail the refresh and write nothing where a list that it does not know cannot be fetched and no refresh on this device has given one, SHALL give the list that it would have written, go by that one from then on (Purpose), and leave the one in the cache and its thumbnails as they are, except that a file that was moved takes its thumbnail along (PHOTOLIST-19.1), where one that it knows cannot be fetched, or one that it does not know and in the place of which it goes by its own, SHALL in the latter case also say that the record of each item is not known (PHOTOLIST-6.4) whose main file has none, or one that states no time of its last change, since only the list in the cache could tell that a restricted one is lost (PHOTOLIST-37.3), and refresh a library that is watched once this list is downloaded, as after a refresh that failed for want of it (PHOTOLIST-30.2, PHOTOLIST-31.2), SHALL NOT make a thumbnail again because it is not downloaded, and SHALL make a missing thumbnail only once its photo is downloaded.
 
 #### Scenario: a new device, with everything in the cloud
 
@@ -894,6 +894,24 @@ IF a file of the cache is in a cloud drive and not downloaded, THEN the core SHA
 - **WHEN** the core knows what the photo list holds, `a.png` and `b.png`, the list is not downloaded, the drive cannot fetch it, `b.png` is deleted, `c.png` is added, and an app opens the library and refreshes it
 - **THEN** the refresh gives `a.png` and `c.png`, each with its thumbnail, so does whoever opens the library on this device after it, and the photo list in the cache is as it was
 - **AND** once the drive can fetch it, a refresh gives the same, and so does whoever opens the library then
+
+#### Scenario: a newer list that cannot be fetched
+
+- **WHEN** an app has refreshed a library in which `a.png` has no record, since its only change was undone (RECORDS-51.1), `b.png` the rating 3 since 08:50, and `c.png` a record with the rating 4 that states no time, the `iPhone` adds `d.png` and `f.png` and refreshes the library, the photo list and `d.png` are not downloaded, the drive can fetch neither, and of `f.png` it has only brought the thumbnail, `e.png` is added, and the app opens the library and refreshes it
+- **THEN** the refresh gives all five, `b.png` with its rating and its thumbnail, and says that the records of the other four are not known, also that of `c.png`, and so does whoever opens the library on this device after it
+- **AND** the photo list in the cache is as it was, and no thumbnail is gone
+- **AND** once the drive can fetch the list and the photo, a refresh says that `a.png`, `d.png`, and `e.png` have no record, and gives `c.png` its rating, and the list in the cache names all five
+
+#### Scenario: a private photo that only a newer list knows
+
+- **WHEN** a library restricts `分級|限制級`, an app has refreshed it when `旅行/a.png` had no record, another program then gives the photo this tag, the `iPhone` refreshes the library, `旅行/_photocase.json` is removed, the photo list is not downloaded, the drive cannot fetch it, and the app opens the library and refreshes it twice
+- **THEN** each time the record of `旅行/a.png` is not known, and it is not once the drive can fetch the list either (PHOTOLIST-37.3)
+- **AND** it is the same where the list comes while the first of these refreshes is under way
+
+#### Scenario: a newer list that comes while the library is watched
+
+- **WHEN** an app has refreshed a library that holds `a.png`, the `iPhone` adds `b.png` and refreshes it, the photo list is not downloaded, the drive cannot fetch it, the app opens the library and watches it, and the cloud drive then brings the list, which the system does not tell of
+- **THEN** the core says that no record of the two is known, and refreshes the library less than 5 seconds after the list came, and then neither of them has a record
 
 #### Scenario: a private photo that only the list knows which could not be written
 
@@ -1203,3 +1221,17 @@ The core SHALL give with each item, apart from its record and the tags of its ot
 
 - **WHEN** a library restricts `分級|限制級`, `匯入/a.png` has this tag, the `MacBook` moves the photo to `旅行` in Finder and refreshes the library, the `iPhone`, which has not heard of this, renames it to `匯入/b.png` and refreshes it, the drive then has both files, both logs, and of each tag file the one that the `MacBook` wrote, or the one that the `iPhone` wrote, and each device refreshes the library
 - **THEN** neither of the two files shows while restricted items are hidden (SEARCH-16.2), on either device
+
+### Requirement: PHOTOLIST-40.1 What either list knows of a lost record counts
+
+WHERE both the photo list and the one that the last refresh on this device gave (LIBRARY-36.1) keep a lost record (PHOTOLIST-37.3), the core SHALL take it to have had each tag which was restricted that one of the two says it had, and its photo to have been at each place to which one of the two says that it went.
+
+#### Scenario: a private tag that only this device knows of
+
+- **WHEN** a library restricts `分級|限制級`, the record of `旅行/a.png`, which only the tag file says and which states no time, has the tag `地點|京都` when the `iPhone` refreshes the library, another program then adds `分級|限制級` to it, the app on the `MacBook` refreshes the library, `旅行/_photocase.json` is removed, both devices refresh the library, the photo list in the cache is then that of the `iPhone`, the tag file comes back as it was at first, with `地點|京都` alone, and the app opens the library and refreshes it twice
+- **THEN** each time the record of `旅行/a.png` is not known, so that the photo is left out while restricted items are hidden (SEARCH-16.2)
+
+#### Scenario: a place that only this device knows of
+
+- **WHEN** a library restricts `分級|限制級`, `旅行/a.png` has this tag, which only the tag file says, both devices have refreshed the library, `旅行/_photocase.json` is removed, both refresh it, the photo is moved to `京都`, the app on the `MacBook` refreshes it, the photo list in the cache is then that of the `iPhone` from before, another program edits `京都/a.png`, which gives it another size, and the app opens the library and refreshes it twice
+- **THEN** each time the record of `京都/a.png` is not known

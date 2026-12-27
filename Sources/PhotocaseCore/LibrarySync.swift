@@ -26,11 +26,11 @@ extension Library {
     /// Throws `LibraryError.foundNoPhotos`, and writes nothing, where no photo of the last list is at its place.
     package mutating func bringUpToDateWithList() throws -> RefreshReport {
         try whereItIsThere {
+            let lists = try lastPhotoLists()
+            let (last, own) = (lists.last, lists.own)
             // Those that the first look found, where it starts over.
             var records: StoredPhotoList?
             return try startingOver {
-                let (last, _, ownData) = lastPhotoLists(try photoListData())
-                let own = ownData.flatMap { try? StoredPhotoList(data: $0) }
                 try checkFiles()
                 let logs = try DeviceLogs(in: self)
                 let folders = try PhotoFolders(in: self)
@@ -55,7 +55,7 @@ extension Library {
                 report.takeTags(from: folders.folders.mapValues(\.tags))
                 let list = listWithoutReading(
                     files, (report.notMoved, found), now, in: folders, after: records ?? last, and: own)
-                return RefreshReport(list: PhotoList(list), upToDate: report)
+                return RefreshReport(list: PhotoList(list, lacksListOfCache: lists.lacksListOfCache), upToDate: report)
             }
         }
     }
@@ -130,6 +130,10 @@ extension Library {
             if !isLeft {
                 try writeVersions(in: snapshot)
                 try records.write(changes, in: self)
+                // Only now is all of what they hold in the tag files (RECORDS-4.2, RECORDS-51.1).
+                for folder in snapshot.ordered {
+                    try removeVersions(folder.versions, of: TagFile.path(in: folder.path))
+                }
             }
         } catch {
             // What the photos would have now is all that a refresh, which starts over, can know of them.
@@ -180,8 +184,11 @@ extension Library {
     @discardableResult
     func mergeTagFiles(of folders: PhotoFolders, report: inout UpToDateReport) throws -> Bool {
         for folder in folders.ordered {
+            folder.outdone = [:]
             folder.versions = try takeVersions(of: TagFile.path(in: folder.path), report: &report) { object in
-                folder.tags.merge(try TagFile(json: object))
+                for (name, record) in folder.tags.merge(try TagFile(json: object)) {
+                    folder.outdone[name, default: []].append(record)
+                }
             }
         }
         return folders.folders.values.contains { !$0.versions.isEmpty }
@@ -217,14 +224,13 @@ extension Library {
         return canChange
     }
 
-    /// Writes what the versions of the tag files hold, and only then removes them.
+    /// Writes the records that the versions of the tag files hold.
     private func writeVersions(in snapshot: PhotoFolders) throws {
         for folder in snapshot.ordered where !folder.versions.isEmpty {
             let changes = folder.changesOfVersions
             try folder.tags.writeIfChanged(in: self, folder: folder.path)
             changesMade.add(changes)
             folder.beforeVersions = folder.tags
-            try removeVersions(folder.versions, of: TagFile.path(in: folder.path))
         }
     }
 

@@ -12,7 +12,7 @@ import Testing
 
     // MARK: - A device's changes go to its own log
 
-    @Test func RECORDS_15_2_appendsOneLineForAChangeToTwoPhotos() throws {
+    @Test func RECORDS_15_3_appendsOneLineForAChangeToTwoPhotos() throws {
         try folder.photo("旅行/京都/IMG_0001.jpg", bytes: 1200, modified: utc("2026-08-14T15:30:05.750Z"))
         try folder.photo("IMG_0002.jpg", bytes: 800)
         try folder.writeTagFile(
@@ -57,13 +57,13 @@ import Testing
         #expect(tagTexts(second["before"]).isEmpty)
         #expect(textValue(second["before"], "title").isEmpty)
         #expect(textValue(second["after"], "title") == "封面")
-        // Each side states every value, also the empty ones.
-        for entry in entries {
-            for side in ["before", "after"] {
-                let stated = Set((entry[side] as? [String: Any] ?? [:]).keys)
-                #expect(stated == ["tags", "title", "description", "rating", "source"])
-            }
-        }
+        // Each side states every value, also the empty ones, and the first the time that the record had until then.
+        let values: Set = ["tags", "title", "description", "rating", "source"]
+        func stated(_ side: Any?) -> Set<String> { Set((side as? [String: Any] ?? [:]).keys).subtracting(["noRecord"]) }
+        #expect(stated(first["before"]) == values.union(["changed"]))
+        #expect((first["before"] as? [String: Any])?["changed"] as? String == "2026-12-20T08:00:00.000Z")
+        #expect(stated(second["before"]) == values)
+        #expect(entries.allSatisfy { stated($0["after"]) == values })
 
         let logged = try library.loggedChanges()
         #expect(logged.count == 1)
@@ -79,7 +79,7 @@ import Testing
         #expect(logged.first?.records.first { $0.photo == "旅行/京都/IMG_0001.jpg" } == expected)
     }
 
-    @Test func RECORDS_15_2_appendsASecondChangeOfTheDayToTheSameFile() throws {
+    @Test func RECORDS_15_3_appendsASecondChangeOfTheDayToTheSameFile() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         let library = try folder.library(as: macBook)
         // 00:30 and 23:59 UTC are on two days in every time zone an hour or more from UTC.
@@ -98,7 +98,7 @@ import Testing
         #expect(Set(folder.files(under: "_photocase/logs").keys) == ["_photocase/logs/\(macBookID)/2026-12-20.jsonl"])
     }
 
-    @Test func RECORDS_15_2_givesTheChangesOfTwoDevicesDifferentIds() throws {
+    @Test func RECORDS_15_3_givesTheChangesOfTwoDevicesDifferentIds() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
         let mac = try folder.library(as: macBook)
@@ -113,7 +113,7 @@ import Testing
         #expect(try mac.loggedChanges().map(\.id).sorted() == [first.id, second.id].sorted())
     }
 
-    @Test func RECORDS_15_2_startsAFileForTheNextDayInUTC() throws {
+    @Test func RECORDS_15_3_startsAFileForTheNextDayInUTC() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         let library = try folder.library(as: macBook)
         try library.set("旅行/IMG_0001.jpg", at: at("23:59:59.999")) { $0.rating = 4 }
@@ -127,7 +127,7 @@ import Testing
         #expect(times == ["2026-12-20T23:59:59.999Z", "2026-12-21T00:00:00.000Z"])
     }
 
-    @Test func RECORDS_15_2_logsTheTimeEachRecordGot() throws {
+    @Test func RECORDS_15_3_logsTheTimeEachRecordGot() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("09:05"), ["rating": 3])])
         let library = try folder.library(as: macBook)
@@ -139,9 +139,10 @@ import Testing
         let entry = try #require((line["records"] as? [[String: Any]])?.first)
         #expect(entry["changed"] as? String == "2026-12-20T09:05:00.001Z")
         #expect(number(entry["before"], "rating") == 3)
+        #expect((entry["before"] as? [String: Any])?["changed"] as? String == "2026-12-20T09:05:00.000Z")
     }
 
-    @Test func RECORDS_15_2_logsAChangeBeforeItReplacesTheTagFile() throws {
+    @Test func RECORDS_15_3_logsAChangeBeforeItReplacesTheTagFile() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         var library = try folder.library(as: macBook)
         let travel = folder.url.appendingPathComponent("旅行").path

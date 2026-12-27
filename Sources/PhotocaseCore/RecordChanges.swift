@@ -8,10 +8,14 @@ extension Library {
     ///
     /// Where a photo gets a tag that only a log restricts, the settings restrict it first (LIBRARY-26.2). The rules of this
     /// library value have it once it is brought up to date.
+    ///
+    /// `originalFilenames` are the names that some of these photos had before, as an older library kept them (RECORDS-54.1).
+    /// A name that is none, `RecordsError.invalidFilename`, refuses the whole change.
     @discardableResult
     public func change(
         _ photos: [PhotoPath],
         at time: Date = Date(),
+        originalFilenames: [PhotoPath: String] = [:],
         _ edit: (PhotoPath, inout RecordValues) throws -> Void
     ) throws -> LoggedChange? {
         // Edits the latest values of each distinct photo in the order requested. Throws before writing anything
@@ -21,13 +25,16 @@ extension Library {
         let distinct = photos.filter { seen.insert($0).inserted }
         guard !distinct.isEmpty else { return nil }
         for photo in distinct where !photo.isValid { throw RecordsError.notAPhoto(photo) }
+        for name in originalFilenames.values where !PhotoPath.isFilename(name) {
+            throw RecordsError.invalidFilename(name)
+        }
         return try whereItIsThere {
             let (logs, records, changes, entries) = try workingOut {
                 // Which photo a file is can depend on any other file and record. The logs come first, as in an update.
                 let logs = try DeviceLogs(in: self)
                 var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
                 try records.folders.checkTagFiles(of: distinct)
-                let (changes, entries) = try records.edit(distinct, at: time, edit)
+                let (changes, entries) = try records.edit(distinct, at: time, names: originalFilenames, edit)
                 // The settings are written before the log is.
                 let log = entries.isEmpty ? [] : [DeviceLogs.file(of: device, at: time)]
                 return ((logs, records, changes, entries), changes.files + log)
@@ -89,6 +96,8 @@ extension UpToDateRecords {
         var entries: [LoggedRecord] = []
         var tagChanges: [LoggedTagChange] = []
         for (entry, photo) in zip(original.records, which.stated.photos(ofEntriesIn: line)) {
+            // It only gave the photo its first name, which stays (RECORDS-54.1).
+            guard entry.before != entry.after else { continue }
             guard place(of: photo) == entry.photo else {
                 left.append(entry.photo)
                 continue
@@ -98,7 +107,10 @@ extension UpToDateRecords {
                 let current = record(at: entry.photo, after: own)?.record,
                 current.changed == entry.changed, current.values == entry.after
             {
-                if let undo = try edit(entry.photo, at: time, in: &own, { $0 = entry.before }) {
+                let undo = try edit(entry.photo, at: time, in: &own, leavesNone: entry.state.hadNone) {
+                    $0 = entry.before
+                }
+                if let undo {
                     entries.append(undo)
                     let (gone, back) = (TagSet(undo.before.tags), TagSet(undo.after.tags))
                     tagChanges += original.tagChanges.filter { back.contains($0.from) && gone.contains($0.to) }

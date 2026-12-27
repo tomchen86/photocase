@@ -116,7 +116,7 @@ import Testing
 
     // MARK: - Fields the core does not recognize
 
-    @Test func LIBRARY_3_1_keepsUnrecognizedFieldsInTheSettings() throws {
+    @Test func LIBRARY_3_2_keepsUnrecognizedFieldsInTheSettings() throws {
         try folder.write(
             #"{"folderRule": "{yyyy}", "x-agent": {"lastRun": "2026-12-01", "count": 3}}"#,
             to: settingsFile
@@ -132,7 +132,7 @@ import Testing
         #expect(written["x-agent"] as? NSDictionary == ["lastRun": "2026-12-01", "count": 3])
     }
 
-    @Test func LIBRARY_3_1_keepsUnrecognizedFieldsInTheTagListAndInACategory() throws {
+    @Test func LIBRARY_3_2_keepsUnrecognizedFieldsInTheTagListAndInACategory() throws {
         try folder.write(
             #"{"x-note": "手動整理過", "categories": [{"name": "人物", "x-sort": "manual", "tags": ["家人"]}]}"#,
             to: tagListFile
@@ -153,7 +153,7 @@ import Testing
         #expect(Set(category["tags"] as? [String] ?? []) == ["家人", "朋友"])
     }
 
-    @Test func LIBRARY_3_1_keepsACategorysUnrecognizedFieldsWhenItIsRenamedAndMoved() throws {
+    @Test func LIBRARY_3_2_keepsACategorysUnrecognizedFieldsWhenItIsRenamedAndMoved() throws {
         try folder.write(
             #"{"categories": [{"name": "人物", "x-sort": "manual", "tags": ["家人"]}, {"name": "主題"}]}"#,
             to: tagListFile
@@ -175,7 +175,7 @@ import Testing
         #expect(inside.first?["tags"] as? [String] == ["家人"])
     }
 
-    @Test func LIBRARY_3_1_keepsUnrecognizedFieldsInATemplateSavedAgain() throws {
+    @Test func LIBRARY_3_2_keepsUnrecognizedFieldsInATemplateSavedAgain() throws {
         try folder.write(
             #"{"x-author": "小明", "tagList": {"x-old": 1}, "rules": {"x-old": 1}}"#,
             to: "_photocase/templates/旅行.json"
@@ -195,6 +195,54 @@ import Testing
         #expect(tagList["x-old"] == nil)
         let rules = try #require(written["rules"] as? [String: Any])
         #expect(rules["x-old"] == nil)
+    }
+
+    @Test func LIBRARY_3_2_addsTheUnrecognizedFieldsOfOtherVersionsOfTheSettings() throws {
+        try folder.write(#"{"folderRule": "{yyyy}", "x-agent": 1}"#, to: settingsFile)
+        let drive = TestCloudDrive(folder)
+        drive.keep(
+            #"{"folderRule": "{yyyy}/{mm}", "x-agent": 2, "x-faces": "on"}"#, asVersion: "v1", of: settingsFile)
+        drive.keep(#"{"x-faces": "off", "x-map": true}"#, asVersion: "v2", of: settingsFile)
+        var library = try folder.library(in: drive)
+
+        try library.bringUpToDate()
+
+        let written = folder.json(settingsFile)
+        #expect(number(written, "x-agent") == 1)
+        #expect(written?["x-faces"] as? String == "on")
+        #expect(written?["x-map"] as? Bool == true)
+        #expect(library.rules.folderRule == "{yyyy}")
+        #expect(drive.versions(of: settingsFile).isEmpty)
+    }
+
+    @Test func LIBRARY_3_2_addsTheUnrecognizedFieldsOfAnotherVersionOfTheTagList() throws {
+        try folder.write(
+            """
+            {"categories": [
+              {"name": "人物", "x-sort": "manual", "categories": [{"name": "家人", "tags": ["外婆"]}]}]}
+            """, to: tagListFile)
+        let drive = TestCloudDrive(folder)
+        drive.keep(
+            """
+            {"x-note": "另一台", "categories": [
+              {"name": "人物", "x-sort": "name", "x-people": {"外婆": 3}, "categories": [
+                {"name": "家人", "x-color": "red", "tags": ["外婆"]}]}]}
+            """,
+            asVersion: "v1", of: tagListFile)
+        var library = try folder.library(in: drive)
+
+        try library.bringUpToDate()
+
+        let written = folder.json(tagListFile)
+        #expect(written?["x-note"] as? String == "另一台")
+        let categories = written?["categories"] as? [[String: Any]] ?? []
+        #expect(categories.count == 1)
+        #expect(categories.first?["x-sort"] as? String == "manual")
+        #expect(categories.first?["x-people"] as? NSDictionary == ["外婆": 3])
+        let inner = categories.first?["categories"] as? [[String: Any]]
+        #expect(inner?.map { $0["x-color"] as? String } == ["red"])
+        #expect(library.tagList.tags == ["人物|家人|外婆"])
+        #expect(drive.versions(of: tagListFile).isEmpty)
     }
 
     // MARK: - A file that cannot be read

@@ -6,7 +6,7 @@ How an agent organizes the photos of a library through the command-line tool: wh
 
 An item, its main file, and the files that belong to it are those of the photo list (PHOTOLIST-7.1 to PHOTOLIST-9.1). An item's name is the filename of its main file up to the last `.`, which all its files share. A folder is written as its path from the library's folder, with `/` between the names, and the library's folder itself as an empty text. A photo is named by its path as `docs/specs/records/spec.md` has it, in the case in which its folder lists it. Whether something else has a name already is asked less strictly: there, two names of files or folders are the same when they differ only in case or in how their characters are composed, on every volume. At an item's turn (ORGANIZE-9.1) the volume says whether a file has a name, and a record counts only under exactly that name.
 
-A plan is a JSON object whose `items` are objects, each about one item. A run is what the core does with a plan, from the check to the last folder. An item's turn is the moment at which the run comes to it. A run that moves no file is a change like any other, in the log and when it is undone (RECORDS-15.2, RECORDS-20.1, RECORDS-21.1).
+A plan is a JSON object whose `items` are objects, each about one item. A run is what the core does with a plan, from the check to the last folder. An item's turn is the moment at which the run comes to it. A run that moves no file is a change like any other, in the log and when it is undone (RECORDS-15.3, RECORDS-20.1, RECORDS-21.1).
 
 A name is taken in a folder when one of these has it there:
 
@@ -931,7 +931,7 @@ WHEN `photocase create` is given a folder and a template, by the name of a built
 - **WHEN** the template is neither a built-in one nor a file, the file is no template, or the folder is a library already
 - **THEN** the tool ends with 2 and says which it is, and the folder is as it was
 
-### Requirement: ORGANIZE-29.1 The tool's commands, what they print, and how they end
+### Requirement: ORGANIZE-29.2 The tool's commands, what they print, and how they end
 
 The tool SHALL offer the commands of the table below, SHALL print what the table names as JSON to the standard output, with nothing else there, SHALL print everything else as short text in Traditional Chinese, what it refuses to the standard error, SHALL print in text one space in the place of the line breaks, control characters, and characters that change the direction of writing that a name or a record holds, so that none of them passes for something that the tool says, and SHALL end with the exit code 0 where it did what was asked, 1 where it left a part, and 2 where it refused.
 
@@ -959,7 +959,7 @@ A part is left where `apply` or `undo` left an item, or broke off after it had b
 
 - **WHEN** a library with renaming off holds `phone.mov` and `聊天.png`, `list --no-places` is run, then `apply` with `--dry-run` and a plan that moves `phone.mov` to `旅行` and gives it the title `東京鐵塔`, then `apply` with the same plan, `show 旅行/phone.mov`, `history`, `undo` with the identifier that `apply` printed, and `show phone.mov`
 - **THEN** the first prints one JSON object with the tags of the tag list and both items, `phone.mov` with every field above but `place` and `noPreview`, and `record` `null`
-- **AND** the dry run prints `旅行/phone.mov` and `東京鐵塔` and changes nothing, `show` prints that title, `history` prints the identifier, and after the undo `phone.mov` is back and its title is empty
+- **AND** the dry run prints `旅行/phone.mov` and `東京鐵塔` and changes nothing, `show` prints that title, `history` prints the identifier, and after the undo `phone.mov` is back, and its `record` is `null` again (RECORDS-51.1)
 - **AND** every one of them ends with 0
 
 #### Scenario: a restricted photo
@@ -1048,7 +1048,7 @@ The skill SHALL be the file `organize-photos/SKILL.md` at the top of the reposit
 #### Scenario: the fields
 
 - **WHEN** the text of the skill is searched for words in code marks that are made of letters alone
-- **THEN** each is `photocase`, a command, a field of a plan (ORGANIZE-1.1), a field that `list` prints (ORGANIZE-29.1), those of the `rules` included, or one of the values `photo`, `file`, `true`, `false`, and `null`
+- **THEN** each is `photocase`, a command, a field of a plan (ORGANIZE-1.1), a field that `list` prints (ORGANIZE-29.2), those of the `rules` included, or one of the values `photo`, `file`, `true`, `false`, and `null`
 - **AND** every field of a plan is among them, and so are `agentInstructions`, `takenFrom`, and `restricted`
 
 #### Scenario: the example of a plan

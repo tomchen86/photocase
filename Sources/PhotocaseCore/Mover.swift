@@ -301,6 +301,7 @@ final class Mover {
         if let after = file.after {
             (record.record, record.modified) = (after.record, after.modified)
             (record.stated, record.originalFilename) = (after.stated, after.originalFilename)
+            record.saysNone = after.saysNone
         } else {
             record.record.filename = file.to.filename
         }
@@ -405,9 +406,11 @@ final class Mover {
             }
             if var entry = item.entry {
                 let main = item.files[0]
-                let values = record(of: photosOfEntries[entry.photo], main)?.record.values
+                let record = record(of: photosOfEntries[entry.photo], main)
                 entry.photo = moved.contains(main.from) ? main.to : main.from
-                (entry.before, entry.after) = (entry.after, values ?? RecordValues())
+                (entry.before, entry.after) = (entry.after, record?.record.values ?? RecordValues())
+                entry.state = LoggedState(
+                    since: entry.changed, hadNone: entry.state.hasNone, hasNone: record?.isNone ?? true)
                 entry.changed = entry.changed.following(entry.changed)
                 entries.append(entry)
             }
