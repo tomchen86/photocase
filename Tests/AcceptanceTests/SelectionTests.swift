@@ -53,6 +53,18 @@ import Testing
         #expect(app.marked == "f")
     }
 
+    /// It counts from the first photo that is selected, and not from the one that was pressed before the frame.
+    @Test func SELECTION_1_1_countsFromTheFirstOneAfterAFrame() async throws {
+        let app = try await TestApp.withPhotos(ten, in: folder)
+        app.model.press("f.png")
+        app.frame("a c", with: .command)
+        app.model.endFrame()
+        #expect(app.marked == "a c f")
+
+        app.model.press("b.png", with: .shift)
+        #expect(app.marked == "a b c f")
+    }
+
     @Test func SELECTION_1_1_countsInTheOrderOfTheGrid() async throws {
         try folder.photo("d.png", taken: "2026:08:14 10:00:00")
         try folder.photo("b.png", taken: "2026:08:13 10:00:00")

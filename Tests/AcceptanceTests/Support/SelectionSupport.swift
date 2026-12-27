@@ -1,6 +1,7 @@
 import Foundation
 import PhotocaseAppModel
 import PhotocaseCore
+import Synchronization
 import Testing
 
 extension TestApp {
@@ -99,4 +100,21 @@ extension TestApp {
         }
         return names(of: files)
     }
+}
+
+/// Copies that another app takes, none of which ends until `letGo`.
+final class HeldCopies: Sendable {
+    private let made = Mutex<[String]>([])
+    private let end = DispatchSemaphore(value: 0)
+
+    var names: [String] { made.withLock { $0 } }
+
+    func make(of file: URL) {
+        made.withLock { $0.append(file.lastPathComponent) }
+        // A test that failed does not let go.
+        _ = end.wait(timeout: .now() + 60)
+        end.signal()
+    }
+
+    func letGo() { end.signal() }
 }
