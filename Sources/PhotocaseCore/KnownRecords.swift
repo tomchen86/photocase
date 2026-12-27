@@ -438,7 +438,7 @@ struct KnownRecords {
                 PhotoIdentifier(record.photo).map {
                     let own = beside[[record.place, record.photo]]?.restricted.sorted() ?? []
                     let tags = (record.tags ?? []) + own.filter { !(record.tags ?? []).contains($0) }
-                    let isAsKept = tags.count == record.tags?.count
+                    let isAsKept = tags == record.tags ?? []
                     return Known(
                         place: PhotoPath(record.place), photo: $0, stamp: record.stamp ?? $0.stamp, tags: tags,
                         restricted: restrictedTags(tags, (record.restricted ?? []) + own),

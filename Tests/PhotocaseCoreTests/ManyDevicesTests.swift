@@ -138,8 +138,9 @@ private struct KeptList {
     var hidden: [Int: Photo] = [:]
     /// The main files of those that were beside one.
     var mains: [Int: Photo] = [:]
-    /// The main file that each photo that was hidden was beside last, and the last change that its record stated then.
-    var changes: [Int: (main: Int, time: Date)] = [:]
+    /// The main file that each photo that was hidden was beside last, the last change that its record stated then, and whether
+    /// the photo was a raw that had no tag but those of this one, so that the record of this one is enough.
+    var changes: [Int: (main: Int, time: Date, isEnough: Bool)] = [:]
     /// The private main files of the items that were hidden, by what was beside them, also once these main files are gone.
     var besides: [Int: (main: Int, photo: Photo)] = [:]
 }
@@ -1122,8 +1123,14 @@ private struct LibraryOfDevices {
                 problems.append("\(self.now): \(number) shows on \(device)")
             }
             if isHidden {
-                let main = mainFile(of: item, beside: photo, on: device).map { ($0.main, $0.time ?? .distantPast) }
-                kept.changes[number] = main ?? lists.lazy.compactMap { $0.changes[number] }.first
+                let last = lists.lazy.compactMap { $0.changes[number] }.first
+                let main = mainFile(of: item, beside: photo, on: device).map { main, time in
+                    let own = records[photo.place]?.record.values.tags
+                    let tags = records[listed[main]!.place]?.record.values.tags ?? []
+                    let isEnough = own.map { photo.place.isRawOrVideo && $0.without(tags).isEmpty }
+                    return (main, time ?? .distantPast, isEnough ?? (last?.main == main && last?.isEnough == true))
+                }
+                kept.changes[number] = main ?? last
             }
             if isHidden, !stillPrivate.isEmpty || isPrivate(photo.place) {
                 kept.hidden[number] = photo
@@ -1339,13 +1346,15 @@ private struct LibraryOfDevices {
     /// main file beside it that states a later one than then (PHOTOLIST-37.3), and one that waits is reported
     /// (RECORDS-25.4).
     private func isBelieved(
-        _ photo: Photo, in item: StoredPhotoList.Item, since last: (main: Int, time: Date)?, on device: Int
+        _ photo: Photo, in item: StoredPhotoList.Item, since last: (main: Int, time: Date, isEnough: Bool)?,
+        on device: Int
     ) -> Bool {
         if records.reported.contains(where: { $0.couldTake.contains(photo.place) }) { return true }
         guard let (main, time) = mainFile(of: item, beside: photo, on: device) else {
             return records[photo.place]?.record.changed != nil
         }
-        return main == last?.main && time ?? .distantPast > last?.time ?? .distantPast
+        return main == last?.main
+            && (last?.isEnough == true ? time != nil : time ?? .distantPast > last?.time ?? .distantPast)
     }
 
     /// The main file of a photo's item and the last change that its record states, or nil where it is the photo itself.
