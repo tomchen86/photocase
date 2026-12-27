@@ -825,6 +825,7 @@ IF a record no longer has the time that the logged change gave it, or of the val
 
 - **WHEN** one change gave `旅行/IMG_0001.jpg` the title `清水寺` and the rating 5 at 09:00, another program makes `音羽山清水寺` of the title in the tag file and leaves the time, and the change is undone
 - **THEN** the record still has that title, the rating 5, and the time 09:00, the core reports `旅行/IMG_0001.jpg`, and the log holds no undo
+- **AND** where the other program only adds the description `夜景`, the record has this description alone, and the core reports nothing
 
 #### Scenario: a newer record waits under another name
 
@@ -2356,7 +2357,7 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 - **WHEN** the `iPhone` says of the photo at 09:55 that it is not restricted (RECORDS-49.1), or that it can be restricted, which a person had denied before, and gives it the title `清水寺`, the `MacBook`, which has not heard of this, gives it the rating 5 at 10:00, both devices have synced since, and the library is brought up to date
 - **THEN** the record has the title and the rating, and does not say that the photo is not restricted
-- **AND** it does not say so either where the record said it, the `MacBook` took it back at 10:00 and undid that at 10:15, and the `iPhone`, which has heard of the first alone, gave the photo the rating 5 at 10:20
+- **AND** it does not say so either where the record said it, the `MacBook` took it back at 10:00, undid that at 10:15, and gave the photo the description `夜景` at 10:16, and the `iPhone`, which has heard of the first alone, gave it the title at 10:20: the record then has the title and the description
 
 #### Scenario: a title that comes after an undo
 

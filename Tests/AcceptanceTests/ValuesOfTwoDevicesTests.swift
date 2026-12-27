@@ -243,4 +243,20 @@ import Testing
 
         try expect(RecordValues(title: "清水寺", rating: 5), changed: "10:00")
     }
+
+    /// The MacBook takes the answer back, undoes that, and gives a description. The iPhone, which has heard of the first alone,
+    /// changes the photo later, and its record says nothing of the answer.
+    @Test func RECORDS_61_1_givesNoAnswerThatTheNewestDoesNotHave() throws {
+        try start(with: ["rating": 2, "notRestricted": true])
+        let first = try change(macBook, at: "10:00") { $0.isNotRestricted = false }
+        let phone = try folder.copyOfLibrary()
+        try change(iPhone, at: "10:20", in: phone) { $0.title = "清水寺" }
+        try folder.undo(first.id, at: at("10:15"))
+        try change(macBook, at: "10:16") { $0.description = "夜景" }
+        #expect(try folder.library().values(of: photo)?.isNotRestricted == true)
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["旅行"])
+
+        try expect(RecordValues(title: "清水寺", description: "夜景", rating: 2), changed: "10:20")
+    }
 }

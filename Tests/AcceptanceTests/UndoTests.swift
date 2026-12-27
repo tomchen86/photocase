@@ -193,6 +193,29 @@ import Testing
         #expect(entries.map { $0["filename"] as? String } == ["IMG_0001.jpg"])
     }
 
+    /// Another program corrects the title that the change gave, or adds a description, and leaves the time of the record.
+    @Test(arguments: [true, false])
+    func RECORDS_21_2_leavesARecordInWhichSomebodyCorrectedWhatTheChangeGave(isCorrected: Bool) throws {
+        let photo: PhotoPath = "旅行/IMG_0001.jpg"
+        let change = try #require(
+            try folder.library().set(photo, at: at("09:00")) { ($0.title, $0.rating) = ("清水寺", 5) })
+        var record = try #require(folder.writtenRecord(photo))
+        if isCorrected { record["title"] = "音羽山清水寺" } else { record["description"] = "夜景" }
+        try folder.writeTagFile(in: "旅行", [record])
+
+        let report = try folder.undo(change.id, at: at("10:00"))
+
+        #expect(report.left == (isCorrected ? [photo] : []))
+        #expect((report.undo == nil) == isCorrected)
+        let values = isCorrected ? RecordValues(title: "音羽山清水寺", rating: 5) : RecordValues(description: "夜景")
+        let expected = Record(
+            filename: "IMG_0001.jpg", size: 1200, values: values, changed: at(isCorrected ? "09:00" : "10:00"))
+        for _ in 1...2 {
+            #expect(try folder.library().record(of: photo) == expected)
+            try folder.bringUpToDate()
+        }
+    }
+
     @Test func RECORDS_21_2_logsNoUndoWhenEveryRecordChangedAgain() throws {
         var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
