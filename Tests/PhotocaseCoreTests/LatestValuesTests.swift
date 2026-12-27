@@ -24,16 +24,17 @@ import Testing
     }
 
     /// What the photo has where the tag file holds these values, and another version of it that the drive kept holds others
-    /// with the same time, once the library is up to date. Nil where it has no record.
+    /// with the same time or with an earlier one, once the library is up to date. Nil where it has no record.
     private func values(
-        _ held: RecordValues, and other: RecordValues? = nil, at minutes: Double, _ lines: [LoggedChange]
+        _ held: RecordValues, and other: RecordValues? = nil, from earlier: Double? = nil, at minutes: Double,
+        _ lines: [LoggedChange]
     ) -> RecordValues? {
-        func record(_ values: RecordValues) -> StoredRecord {
+        func record(_ values: RecordValues, at minutes: Double) -> StoredRecord {
             StoredRecord(Record(filename: Self.photo.filename, size: 1200, values: values, changed: at(minutes)))
         }
         let folder = PhotoFolder(path: "", tags: TagFile())
-        folder.tags[Self.photo.filename] = record(held)
-        if let other { folder.outdone[Self.photo.filename] = [record(other)] }
+        folder.tags[Self.photo.filename] = record(held, at: minutes)
+        if let other { folder.outdone[Self.photo.filename] = [record(other, at: earlier ?? minutes)] }
         folder.photos[Self.photo.filename] = FileStamp(size: 1200, modified: 1_780_000_000)
         var records = UpToDateRecords(PhotoFolders(folders: ["": folder], files: [:], unreadable: []), lines)
         guard let change = records.changesOfAll().at[Self.photo] else { return held }
@@ -81,6 +82,21 @@ import Testing
         ]
         let held = RecordValues(title: "清水寺", rating: 3)
         #expect(values(held, at: 15, lines) == RecordValues(title: "夜景", rating: 3))
+    }
+
+    /// The Mac has given a title, and later a rating. The iPad gets the Mac's tag file before the line of the rating, takes the
+    /// title for as new as that, and puts it together with what the iPhone has done. The iPhone's title is the later one.
+    @Test func aTitleThatADeviceTookForNewerDoesNotStay() {
+        let old = RecordValues(title: "海邊")
+        let (macTitle, macRating) = (RecordValues(title: "清水寺"), RecordValues(title: "清水寺", rating: 5))
+        let (title, described) = (RecordValues(title: "夜景"), RecordValues(title: "夜景", description: "夜"))
+        let lines = [
+            line("1", by: "a", at: 10, old, since: 0, macTitle), line("2", by: "b", at: 15, old, since: 0, title),
+            line("3", by: "a", at: 20, macTitle, since: 10, macRating),
+            line("4", by: "b", at: 30, title, since: 15, described),
+        ]
+        let held = RecordValues(title: "清水寺", description: "夜", rating: 5)
+        #expect(values(held, at: 30, lines) == RecordValues(title: "夜景", description: "夜", rating: 5))
     }
 
     /// Only the iPhone has the photo's first record, with a rating. The Mac has given the photo a title before that came, so it
@@ -138,6 +154,21 @@ import Testing
         #expect(values(rated, at: 120, lines) == RecordValues(title: "海邊", rating: 3))
     }
 
+    /// The iPad has said of the photo that it is not private. Its line has not come, and only a version of the tag file that the
+    /// drive kept says so. The Mac described the photo before that, and what it did later is undone, so its description is the
+    /// newest that counts. In doubt, the photo is hidden.
+    @Test func anAnswerInAnotherVersionOfTheTagFileDoesNotShowThePhoto() {
+        let (old, said) = (RecordValues(title: "海邊"), RecordValues(title: "海邊", isNotRestricted: true))
+        let described = RecordValues(title: "海邊", description: "夜")
+        let rated = RecordValues(title: "海邊", description: "夜", rating: 3)
+        let lines = [
+            line("1", by: "a", at: 50, old, since: 0, described),
+            line("2", by: "a", at: 70, described, since: 50, rated),
+            line("3", by: "a", at: 85, undoes: "2", rated, since: 70, described),
+        ]
+        #expect(values(described, and: said, from: 60, at: 85, lines) == described)
+    }
+
     /// The Mac rates a photo without a record, and undoes that. The iPad had read the title 清水寺 from the photo, and puts this
     /// together with the time of the undo. The iPhone has given the photo another title before the undo.
     @Test func whatThePhotoCarriesIsOlderThanWhatSomebodyGave() {
@@ -157,6 +188,17 @@ import Testing
             line("1", by: "a", at: 10, nil, title), line("2", by: "b", at: 20, undoes: "1", title, since: 10, nil),
         ]
         #expect(values(RecordValues(), at: 10, lines) == RecordValues())
+    }
+
+    /// The Mac puts a tag on a photo and takes it off. The iPhone, which has not heard of that, rates the photo and undoes this.
+    /// The photo keeps the empty record that the Mac has left.
+    @Test func anEmptyRecordThatAChangeHasLeftStays() {
+        let (tagged, rated) = (RecordValues(tags: ["地點|京都"]), RecordValues(rating: 5))
+        let lines = [
+            line("1", by: "a", at: 10, nil, tagged), line("2", by: "a", at: 20, tagged, since: 10, RecordValues()),
+            line("3", by: "b", at: 30, nil, rated), line("4", by: "b", at: 40, undoes: "3", rated, since: 30, nil),
+        ]
+        #expect(values(RecordValues(), at: 20, lines) == RecordValues())
     }
 
     /// The run is to rate the photo where it is, and leaves it, since somebody has written another title into the tag file
