@@ -21,9 +21,12 @@ import Testing
         try folder.makeLibrary()
         try await app.add(folder)
 
-        let elsewhere = [AppViewerTests.commands.keys, EditingTests.commands.keys, AppTagsTests.commands.keys]
-        let named = elsewhere.reduce(into: Set(Self.names.keys)) { $0.formUnion($1) }
-        #expect(named.union(AppTemplatesTests.commands.keys) == Set(Command.allCases))
+        let tables = [
+            Self.names.keys.map(\.self), AppViewerTests.commands.keys.map(\.self),
+            EditingTests.commands.keys.map(\.self), AppTagsTests.commands.keys.map(\.self),
+            AppTemplatesTests.commands.keys.map(\.self), SelectionTests.commands.keys.map(\.self),
+        ]
+        #expect(Set(tables.joined()) == Set(Command.allCases))
         for (command, expected) in Self.names {
             let state = app.model.state(of: command)
             #expect(state.title == expected.title)

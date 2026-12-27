@@ -1,6 +1,8 @@
 extension Command {
-    /// - Parameter isViewing: Whether a photo is open, which some commands are about then.
-    func title(isViewing: Bool) -> String {
+    /// - Parameters:
+    ///   - isViewing: Whether a photo is open, which some commands are about then.
+    ///   - isSelecting: Whether `select` ends the selecting.
+    func title(isViewing: Bool, isSelecting: Bool = false) -> String {
         switch self {
         case .addLibrary: text("加入照片庫…")
         case .libraryMenu: text("照片庫")
@@ -38,6 +40,11 @@ extension Command {
         case .rate5: text("評 5 顆星")
         case .fewerStars: text("少一顆星")
         case .moreStars: text("多一顆星")
+        case .select: isSelecting ? text("完成") : text("選取")
+        case .selectAll: text("全選")
+        case .selectNone: text("取消全選")
+        case .copy: text("拷貝")
+        case .share: text("分享…")
         }
     }
 
@@ -76,16 +83,20 @@ extension Command {
         case .rate5: "⌥5"
         case .fewerStars: "⌥["
         case .moreStars: "⌥]"
+        case .selectAll: "⌘A"
+        case .selectNone: "⇧⌘A"
+        case .copy: "⌘C"
+        case .select, .share: nil
         }
     }
 
     /// What it does, and its key (BROWSE-33.3).
-    func help(isViewing: Bool) -> String {
-        let explanation = explanation(isViewing: isViewing)
+    func help(isViewing: Bool, isSelecting: Bool = false) -> String {
+        let explanation = explanation(isViewing: isViewing, isSelecting: isSelecting)
         return key.map { text("\(explanation)（\($0)）") } ?? explanation
     }
 
-    private func explanation(isViewing: Bool) -> String {
+    private func explanation(isViewing: Bool, isSelecting: Bool) -> String {
         switch self {
         case .addLibrary: text("選一個資料夾，當作照片庫打開")
         case .libraryMenu: text("切換、加入或移除照片庫")
@@ -119,6 +130,11 @@ extension Command {
         case .rate1, .rate2, .rate3, .rate4, .rate5: text("給這張照片這麼多顆星")
         case .fewerStars: text("把這張照片的星等減一顆")
         case .moreStars: text("把這張照片的星等加一顆")
+        case .select: isSelecting ? text("結束選取，不再選取任何照片") : text("選取好幾張照片，再一起拷貝或分享")
+        case .selectAll: text("選取這裡的每一張照片")
+        case .selectNone: text("不再選取任何照片")
+        case .copy: isViewing ? text("拷貝這張照片的檔案，可以貼到其他 App") : text("拷貝選取的照片，可以貼到其他 App")
+        case .share: isViewing ? text("把這張照片傳給別人或其他 App") : text("把選取的照片傳給別人或其他 App")
         }
     }
 }

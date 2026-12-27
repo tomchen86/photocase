@@ -111,6 +111,15 @@ struct EntryField: View {
         #endif
     }
 
+    /// Whether the cursor is in a field.
+    static var isInAField: Bool {
+        #if os(macOS)
+            (NSApp.keyWindow?.firstResponder as? NSText)?.isEditable == true
+        #else
+            UIResponder.first is any UITextInput
+        #endif
+    }
+
     /// What the field holds once its word is finished, for a person who leaves the field without a touch on another one: a
     /// tap on the photo, or a swipe. The input method finishes its word as the keyboard goes, which would be too late.
     /// On a Mac the word stands in the field as it will stay, but the field tells of it only once it is finished.

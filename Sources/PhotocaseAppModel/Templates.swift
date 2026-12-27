@@ -247,7 +247,7 @@ extension AppModel {
         showTexts()
     }
 
-    private func run(_ body: @escaping @MainActor () async -> Void) {
+    func run(_ body: @escaping @MainActor () async -> Void) {
         work.begin()
         Task {
             await body()

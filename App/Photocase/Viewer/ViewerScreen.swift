@@ -69,7 +69,7 @@ struct ViewerScreen: View {
             if let viewer = model.viewer, !state.isLeaving {
                 // Without a layer of its own, what fades away does so below the stage.
                 if let drawing = model.drawing(of: viewer.photo) {
-                    FileMessage(model: model, kind: drawing.kind).zIndex(1)
+                    FileMessage(model: model, photo: viewer.photo, kind: drawing.kind).zIndex(1)
                 }
                 if !viewer.isAlone { surroundings(viewer).zIndex(1).transition(Self.fading) }
             }
@@ -203,8 +203,8 @@ struct ViewerScreen: View {
 #endif
 
 extension View {
-    /// A button above the photo. On a Mac the bar of the window draws it.
-    fileprivate func onGlass(isOn: Bool = false) -> some View {
+    /// A button above the photo, or below the grid. On a Mac the bar of the window draws it.
+    func onGlass(isOn: Bool = false) -> some View {
         #if os(iOS)
             menuStyle(.button)
                 .buttonStyle(BarIcon())
@@ -222,24 +222,10 @@ struct ViewerButtons: View {
     let model: AppModel
     let photo: PhotoPath
     @State private var anchor = Anchor()
-    @State private var share = Anchor()
 
     var body: some View {
         let items = model.menu(on: photo)
-        if let item = items.first(where: { $0.action == .share }) {
-            #if os(iOS)
-                // The system's own button for it cannot come up from under the details of an iPhone.
-                Button(item.title, systemImage: item.action.symbol) {
-                    if let view = share.view { model.perform(item, on: photo, from: view) }
-                }
-                .help(Text(verbatim: item.title))
-                .onGlass()
-                .background { AnchorView(anchor: share) }
-            #else
-                ShareLink(item: item.file) { Label(item.title, systemImage: item.action.symbol) }
-                    .help(Text(verbatim: item.title))
-            #endif
-        }
+        ShareButton(model: model)
         CommandButton(model: model, command: .details, symbol: "info.circle")
             .toggleStyle(.button)
             .onGlass(isOn: model.viewer?.details != nil)
@@ -268,6 +254,21 @@ struct ViewerButtons: View {
             Label("更多", systemImage: "ellipsis")
         }
         .help("這張照片還可以做的事")
+        .onGlass()
+        .background { AnchorView(anchor: anchor) }
+    }
+}
+
+/// Shares the open photo, or those that are selected. The system's own button would have the files before the model hands
+/// them over.
+struct ShareButton: View {
+    let model: AppModel
+    @State private var anchor = Anchor()
+
+    var body: some View {
+        CommandButton(model: model, command: .share, symbol: FileMenuItem.Action.share.symbol) {
+            model.share(from: anchor.view)
+        }
         .onGlass()
         .background { AnchorView(anchor: anchor) }
     }
@@ -302,6 +303,7 @@ struct ViewerButtons: View {
 /// Why the file is not there yet, or cannot be shown, over its thumbnail.
 private struct FileMessage: View {
     let model: AppModel
+    let photo: PhotoPath
     let kind: PhotoDrawing.Kind
     @State private var anchor = Anchor()
     @Environment(\.colorScheme) private var colorScheme
@@ -317,9 +319,10 @@ private struct FileMessage: View {
             card {
                 Text(verbatim: problem.text).allowsHitTesting(false)
                 switch problem.help {
-                case .openElsewhere(let file):
+                case .openElsewhere:
                     Button("用其他 App 打開") {
-                        if let view = anchor.view { FileActions.openElsewhere(file, from: view) }
+                        FileActions.anchor = anchor.view
+                        model.choose(.openElsewhere, on: photo)
                     }
                     .help("選一個能打開這個檔案的 App")
                     .background { AnchorView(anchor: anchor) }

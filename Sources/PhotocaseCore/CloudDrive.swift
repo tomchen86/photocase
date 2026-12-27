@@ -8,8 +8,7 @@ public struct SystemCloudDrive: CloudDrive {
     public func isDownloaded(_ file: URL) -> Bool {
         // iCloud reports its download status. File Provider placeholders, including Google Drive's, can instead
         // be regular files with a logical size and the dataless flag. Neither check opens the file.
-        var info = stat()
-        guard lstat(file.path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return false }
+        guard hasContents(file) else { return false }
         do {
             // A URL keeps what it was told before.
             var file = file
@@ -21,6 +20,32 @@ public struct SystemCloudDrive: CloudDrive {
         } catch {
             return false
         }
+    }
+
+    /// iCloud takes up to a tenth of a second for each file on an iPhone. It has none of those in a folder outside it.
+    public func areDownloaded(_ files: [URL]) -> [Bool] {
+        var foldersOutside: [URL: Bool] = [:]
+        return files.map { file in
+            let folder = file.deletingLastPathComponent()
+            let isOutside = foldersOutside[folder] ?? isOutsideICloud(folder)
+            foldersOutside[folder] = isOutside
+            return isOutside ? hasContents(file) : isDownloaded(file)
+        }
+    }
+
+    private func isOutsideICloud(_ folder: URL) -> Bool {
+        var folder = folder
+        folder.removeAllCachedResourceValues()
+        guard !folder.path.contains("/Mobile Documents/"),
+            let values = try? folder.resourceValues(forKeys: [.isUbiquitousItemKey])
+        else { return false }
+        return values.isUbiquitousItem != true
+    }
+
+    /// Whether a file is there, and more than a placeholder of a drive.
+    private func hasContents(_ file: URL) -> Bool {
+        var info = stat()
+        return lstat(file.path, &info) == 0 && info.st_flags & UInt32(SF_DATALESS) == 0
     }
 
     public func download(_ file: URL) throws {

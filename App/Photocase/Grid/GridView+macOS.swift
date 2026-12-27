@@ -112,13 +112,83 @@
             scroll(to: top)
         }
 
+        /// The frame that a person draws, in the content.
+        func show(frame: CGRect?) {
+            guard let frame else { return marquee.removeFromSuperlayer() }
+            if marquee.superlayer == nil {
+                (marquee.borderWidth, marquee.zPosition) = (1, 2)
+                marquee.borderColor = NSColor.controlAccentColor.cgColor
+                marquee.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.15).cgColor
+                pictures.addSublayer(marquee)
+            }
+            marquee.frame = frame
+        }
+
+        private let marquee = StillLayer()
+
         // MARK: Fingers, the pointer, and keys
+
+        /// From the top left corner of the view, not of its content.
+        private func point(_ place: CGPoint) -> CGPoint { CGPoint(x: place.x, y: place.y - top) }
+
+        /// The button went down on this photo, and is let go only later: a person may drag it (SELECTION-9.1).
+        private var pressed: (photo: PhotoPath, event: NSEvent)?
+
+        override func mouseDown(with event: NSEvent) {
+            // The system asks for a menu by itself only with the right button.
+            if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
+            guard let controller else { return }
+            window?.makeFirstResponder(self)
+            let place = convert(event.locationInWindow, from: nil)
+            let keys = SelectionKeys(event.modifierFlags)
+            guard let item = indexPathForItem(at: place) else {
+                return controller.beginFrame(at: point(place), with: keys)
+            }
+            guard let photo = controller.photo(at: item) else { return }
+            if event.clickCount == 2, keys.isEmpty { controller.model.view(photo) } else { pressed = (photo, event) }
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            guard let pressed else {
+                controller?.stroke?.move(to: point(convert(event.locationInWindow, from: nil)))
+                return
+            }
+            let (start, place) = (pressed.event.locationInWindow, event.locationInWindow)
+            guard hypot(place.x - start.x, place.y - start.y) > 4 else { return }
+            self.pressed = nil
+            drag(pressed.photo, pressed.event)
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            if let pressed {
+                controller?.model.press(pressed.photo, with: SelectionKeys(pressed.event.modifierFlags))
+                self.pressed = nil
+            } else if controller?.stroke != nil {
+                controller?.endFrame()
+            }
+        }
+
+        private func drag(_ photo: PhotoPath, _ event: NSEvent) {
+            guard let model = controller?.model else { return }
+            let drag = PhotoDrag(model, model.photosToDrag(from: photo))
+            let pictures = Dictionary(
+                faces.compactMap { place, face in face.photo.map { ($0, (item(at: place)?.view.frame, face)) } },
+                uniquingKeysWith: { first, _ in first })
+            let start = pictures[photo]?.0 ?? CGRect(origin: convert(event.locationInWindow, from: nil), size: .zero)
+            let items = drag.dragged.photos.map { photo in
+                let item = NSDraggingItem(pasteboardWriter: PhotoPromise(photo, of: drag))
+                let (frame, face) = pictures[photo] ?? (nil, nil)
+                let picture = face?.thumbnail.map { NSImage(cgImage: $0, size: .zero) }
+                item.setDraggingFrame(frame.map { face?.pictureFrame(in: $0) ?? $0 } ?? start, contents: picture)
+                return item
+            }
+            if !items.isEmpty { beginDraggingSession(with: items, event: event, source: drag) }
+        }
 
         @objc private func pinch(_ fingers: NSMagnificationGestureRecognizer) {
             switch fingers.state {
             case .began, .changed:
-                let place = fingers.location(in: self)
-                controller?.pinch(to: 1 + fingers.magnification, at: CGPoint(x: place.x, y: place.y - top))
+                controller?.pinch(to: 1 + fingers.magnification, at: point(fingers.location(in: self)))
             case .ended, .cancelled, .failed: controller?.endPinch()
             default: break
             }
@@ -147,21 +217,40 @@
                 .leftArrow: .left, .rightArrow: .right, .upArrow: .up, .downArrow: .down,
             ]
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-            if modifiers.isEmpty, let direction = event.specialKey.flatMap({ arrows[$0] }) {
-                controller?.model.moveSelection(direction)
+            if modifiers.isSubset(of: .shift), let direction = event.specialKey.flatMap({ arrows[$0] }) {
+                controller?.model.moveSelection(direction, extends: modifiers == .shift)
             } else if !modifiers.isEmpty || event.characters != " " || controller?.model.press(.space) != true {
                 super.keyDown(with: event)
             }
         }
 
         override func performKeyEquivalent(with event: NSEvent) -> Bool {
-            // The plus sign is on the same key, above this one, and few people press ⇧ for it.
+            let command: Command? =
+                switch event.charactersIgnoringModifiers {
+                // The plus sign is on the same key, above this one, and few people press ⇧ for it.
+                case "=": .larger
+                // The list at the side would take these where a person was there last, and has nothing to do with them.
+                case "a" where !InputMethod.isInAField: .selectAll
+                case "c" where !isCopiedNearer: .copy
+                default: nil
+                }
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-            guard modifiers == .command, event.charactersIgnoringModifiers == "=",
-                let model = controller?.model, model.state(of: .larger).isEnabled
+            guard modifiers == .command, let command, let model = controller?.model, model.state(of: command).isEnabled
             else { return super.performKeyEquivalent(with: event) }
-            model.perform(.larger)
+            model.perform(command)
             return true
+        }
+
+        /// Whether somebody nearer to the cursor copies something: a field, or text that is marked in the details.
+        private var isCopiedNearer: Bool {
+            var next = window?.firstResponder
+            while let one = next, !one.responds(to: #selector(NSText.copy(_:))) { next = one.nextResponder }
+            return next != nil
+        }
+
+        /// The system's own view would take `全選` for a selection of its own, which this one does not use.
+        override func responds(to action: Selector!) -> Bool {
+            action != #selector(selectAll(_:)) && super.responds(to: action)
         }
 
         override func menu(for event: NSEvent) -> NSMenu? {
@@ -221,6 +310,14 @@
         }
     }
 
+    extension SelectionKeys {
+        fileprivate init(_ flags: NSEvent.ModifierFlags) {
+            self = []
+            if flags.contains(.command) { insert(.command) }
+            if flags.contains(.shift) { insert(.shift) }
+        }
+    }
+
     private final class PhotoItem: NSCollectionViewItem {
         static let name = NSUserInterfaceItemIdentifier("photo")
         let photoView = PhotoView()
@@ -228,12 +325,11 @@
         override func loadView() { view = photoView }
 
         func show(_ place: IndexPath, _ controller: GridController) {
-            photoView.press = { [weak self, weak controller] isTwice in
+            photoView.press = { [weak self, weak controller] keys in
                 guard let self, let controller, let view = collectionView, let place = view.indexPath(for: self),
                     let photo = controller.photo(at: place)
                 else { return }
-                view.window?.makeFirstResponder(view)
-                if isTwice { controller.model.view(photo) } else { controller.model.press(photo) }
+                controller.model.press(photo, with: keys)
             }
             controller.show(place, in: photoView.face)
         }
@@ -241,7 +337,8 @@
 
     private final class PhotoView: NSView {
         let face = PhotoFace()
-        var press: (_ isTwice: Bool) -> Void = { _ in }
+        /// For assistive technology. The pointer is for the grid.
+        var press: (SelectionKeys) -> Void = { _ in }
 
         init() {
             super.init(frame: .zero)
@@ -260,17 +357,20 @@
             face.layOut(in: bounds.size)
         }
 
-        override func mouseDown(with event: NSEvent) {
-            // The system asks for a menu by itself only with the right button.
-            if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
-            press(event.clickCount == 2)
-        }
-
         override func accessibilityLabel() -> String? { face.cell?.name }
         override func isAccessibilitySelected() -> Bool { face.isSelected }
         override func accessibilityPerformPress() -> Bool {
-            press(false)
+            press([])
             return true
+        }
+        override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+            let name = face.isSelected ? String(localized: "從選取的照片中拿掉") : String(localized: "加入選取的照片")
+            return [
+                NSAccessibilityCustomAction(name: name) { [weak self] in
+                    self?.press(.command)
+                    return self != nil
+                }
+            ]
         }
     }
 

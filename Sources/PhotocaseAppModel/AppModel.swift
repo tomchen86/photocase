@@ -23,8 +23,23 @@ public final class AppModel {
     public private(set) var grids = [Grid()]
     /// That of the last place.
     public var grid: Grid { grids.last ?? Grid() }
-    /// The photo that is selected. It changes with every arrow key, so it is not in `grid` with all the photos.
+    /// The photo that is selected, or, of several, the one from which the arrow keys go on. It changes with every arrow
+    /// key, so it is not in `grid` with all the photos.
     public internal(set) var selected: PhotoPath?
+    /// All that are selected.
+    public internal(set) var selection: Set<PhotoPath> = []
+    /// Whether a tap selects on an iPhone or an iPad, from `選取` to `完成`.
+    public internal(set) var isSelecting = false
+    /// How many are selected, such as `已選取 3 張`.
+    public internal(set) var selectionText: String?
+    /// What the view hands to the system now, or what the system's sharing has while it is open.
+    public internal(set) var handover: Handover? {
+        didSet { stillGiven.request = handover?.request }
+    }
+    @ObservationIgnored public let stillGiven = StillGiven()
+    /// Whether something is on its way to another app, from the command until the system has it. An iPhone and an iPad stay
+    /// awake for that (SELECTION-13.1).
+    public private(set) var isTakingAlong = false
     /// The photo that the view brings on the screen, and keeps there while two fingers change the size. Where a menu or
     /// a key changes it, the view keeps the photo in the middle.
     public internal(set) var inView: PhotoInView?
@@ -106,6 +121,8 @@ public final class AppModel {
     var viewing: Viewing?
     /// The animated images that play in the grid.
     var moving: Set<PhotoPath> = []
+    /// Whether `selection` has more than one, for whoever does not want to hear of each change of it.
+    var areSeveralSelected = false
 
     /// What a person narrows the photos down with. What the screen has of it is made in `showResult` and `showFilters`.
     @ObservationIgnored var narrowing = Narrowing()
@@ -116,7 +133,13 @@ public final class AppModel {
     /// `places`, also while nothing of the library can be shown.
     @ObservationIgnored var path = [Place.allPhotos]
     /// The photos of each of `places`, in order.
-    @ObservationIgnored private(set) var photos: [[PhotoItem]] = [[]]
+    @ObservationIgnored private(set) var photos: [[PhotoItem]] = [[]] {
+        didSet { gridOrder = GridOrder(photos.last ?? []) }
+    }
+    /// Those of the last place.
+    @ObservationIgnored private(set) var gridOrder = GridOrder([])
+    /// What `selection` and `selected` are made from.
+    @ObservationIgnored var chosen = PhotoSelection()
     @ObservationIgnored private var drawn: Drawn?
     @ObservationIgnored private var sizes = GridSizes()
     /// The size that the grid had when two fingers came down, while they are there.
@@ -157,6 +180,25 @@ public final class AppModel {
     /// What the field in which the person is holds at this moment, also of a word that an input method has not finished.
     /// The view sets it for as long as somebody is there.
     @ObservationIgnored public var textInField: (() -> String)?
+
+    /// What is copied, shared, or opened in another app, from the command until the system has the files.
+    @ObservationIgnored var taking: Taking? {
+        didSet { if isTakingAlong != (taking != nil) { isTakingAlong = taking != nil } }
+    }
+    /// What the app says of photos that did not go along.
+    @ObservationIgnored var leftOut: LeftOut?
+    /// The number of the last `handover`, or of the last drag.
+    @ObservationIgnored var lastRequest = 0
+    /// The drags that began in the open library, by their numbers.
+    @ObservationIgnored var drags: [Int: Drag] = [:]
+    /// The files that were dropped and are looked for.
+    @ObservationIgnored var drops: [ObjectIdentifier: FileSearch] = [:]
+    @ObservationIgnored let placesForDrops = Places()
+    @ObservationIgnored let placesForCopies = Places()
+    /// Where the copies are whose addresses are given to other apps (`lend`). Another one after each start.
+    @ObservationIgnored let folderOfLent = UUID().uuidString
+    /// Whoever waits for the end of a refresh.
+    @ObservationIgnored var refreshes: [CheckedContinuation<Void, Never>] = []
 
     /// The photos on the screen in the grid, the one nearest the middle first.
     @ObservationIgnored var seen: [PhotoPath] = []
@@ -241,10 +283,11 @@ public final class AppModel {
             default: nil
             }
         let isViewing = viewer != nil
-        var help = command.help(isViewing: isViewing)
+        let isSelecting = command == .select && isSelecting
+        var help = command.help(isViewing: isViewing, isSelecting: isSelecting)
         if command == .filter, let filterText { help += text("。現在的條件：\(filterText)") }
         return CommandState(
-            title: command.title(isViewing: isViewing), help: help, key: command.key,
+            title: command.title(isViewing: isViewing, isSelecting: isSelecting), help: help, key: command.key,
             isEnabled: isEnabled(command), isOn: isOn)
     }
 
@@ -276,7 +319,7 @@ public final class AppModel {
         case .includeSubfolders:
             if case .folder = places.last { return shown != nil }
             return false
-        case .openPhoto: return viewer == nil && selected != nil
+        case .openPhoto: return viewer == nil && selected != nil && !areSeveralSelected
         case .previous: return viewer?.previous != nil
         case .next: return viewer?.next != nil
         case .details: return viewer?.isFullScreen == false
@@ -284,6 +327,10 @@ public final class AppModel {
         case .actualSize: return zoom != nil
         case .playPause: return isVideoOpen
         case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5, .fewerStars, .moreStars: return viewer?.canChange == true
+        case .select: return surroundings.device != .mac && viewer == nil && (isSelecting || !grid.sections.isEmpty)
+        case .selectAll: return viewer == nil && !grid.sections.isEmpty
+        case .selectNone: return viewer == nil && selected != nil
+        case .copy, .share: return viewer != nil || selected != nil
         }
     }
 
@@ -300,21 +347,23 @@ public final class AppModel {
         shown?.path(from: [place]) == [place]
     }
 
-    /// The menu on a photo, by a right click or a long press, or that of the open photo.
+    /// The menu on a photo, by a right click or a long press, or that of the open photo. On one of several selected photos,
+    /// it is about all of them.
     public func menu(on photo: PhotoPath) -> [FileMenuItem] {
-        guard shown?.item(photo) != nil,
-            let file = open?.folder?.appendingPathComponent(photo.path, isDirectory: false)
-        else { return [] }
-        let isOpen = viewer != nil
-        var items = isOpen ? [] : [FileMenuItem(action: .open, title: text("打開"), file: file)]
-        items += [
-            FileMenuItem(action: .copy, title: text("拷貝"), file: file),
-            FileMenuItem(action: .share, title: text("分享…"), file: file),
-            FileMenuItem(action: .openElsewhere, title: text("用其他 App 打開"), file: file),
-        ]
-        if surroundings.device == .mac { items.append(Self.showInFinder(file)) }
-        if isOpen || places.last != Place(folderOf: photo) {
-            items.append(FileMenuItem(action: .showInFolder, title: text("在資料夾中顯示"), file: file))
+        guard shown?.item(photo) != nil, let folder = open?.folder else { return [] }
+        let photos = together(with: photo)
+        let files = photos.map { folder.appendingPathComponent($0.path, isDirectory: false) }
+        func item(_ action: FileMenuItem.Action, _ title: String) -> FileMenuItem {
+            FileMenuItem(action: action, title: title, files: files)
+        }
+        let (isOpen, isAlone, isMac) = (viewer != nil, photos.count == 1, surroundings.device == .mac)
+        var items = isAlone && !isOpen ? [item(.open, text("打開"))] : []
+        items += [item(.copy, text("拷貝")), item(.share, text("分享…"))]
+        if isAlone || isMac { items.append(item(.openElsewhere, text("用其他 App 打開"))) }
+        // The Finder opens a window for each folder.
+        if isMac, photos.allSatisfy({ $0.folder == photo.folder }) { items.append(Self.showInFinder(files)) }
+        if isOpen || isAlone && places.last != Place(folderOf: photo) {
+            items.append(item(.showInFolder, text("在資料夾中顯示")))
         }
         return items
     }
@@ -324,11 +373,11 @@ public final class AppModel {
         guard surroundings.device == .mac, case .folder(let path) = place, shown?.row(of: place) != nil,
             let folder = open?.folder?.appendingPathComponent(path, isDirectory: true)
         else { return [] }
-        return [Self.showInFinder(folder)]
+        return [Self.showInFinder([folder])]
     }
 
-    private static func showInFinder(_ file: URL) -> FileMenuItem {
-        FileMenuItem(action: .showInFinder, title: text("在 Finder 中顯示"), file: file)
+    private static func showInFinder(_ files: [URL]) -> FileMenuItem {
+        FileMenuItem(action: .showInFinder, title: text("在 Finder 中顯示"), files: files)
     }
 
     // MARK: The app
@@ -337,6 +386,7 @@ public final class AppModel {
     public func start() {
         isStarted = true
         forgetSharedTemplates()
+        forgetLent()
         let unsavedLastTime = unsavedLastTime
         if let last = kept.libraries.first { open(last.id) }
         guard unsavedLastTime > 0 else { return }
@@ -399,6 +449,13 @@ public final class AppModel {
         case .rate5: rate(5)
         case .fewerStars: rate(max(rating - 1, 0))
         case .moreStars: rate(min(rating + 1, 5))
+        case .select: if isSelecting { endSelecting() } else { beginSelecting() }
+        case .selectAll:
+            beginSelecting()
+            select { $0.selectAll() }
+        case .selectNone: select { $0.selectNone() }
+        case .copy: take(.copy)
+        case .share: take(.share)
         case .settings: open?.openSettings()
         case .back where viewer != nil: closePhoto()
         case .back: go(to: path.dropLast())
@@ -522,6 +579,9 @@ public final class AppModel {
     /// Nothing is lost by it: what was typed is saved, and a change that is not saved goes on.
     private func leaveLibrary() {
         leavePhoto()
+        giveUpTaking()
+        giveUpDrops()
+        endSelecting()
         tagTexts = TagTexts()
         dropTagWork()
         searching?.cancel()
@@ -700,6 +760,7 @@ public final class AppModel {
             wishProblem = nil
             showEverything()
             noteRefreshEnded()
+            if library.isRefreshing == false { goOnAfterRefresh() }
             lookAtGridAgain()
             savedTemplates.read(kept.libraries[0])
         case .lost where library === open:
@@ -741,6 +802,10 @@ public final class AppModel {
 
     func go(to path: [Place]) {
         guard shown != nil else { return }
+        if path.last != self.path.last {
+            giveUpTaking()
+            endSelecting()
+        }
         self.path = path
         // A Mac asks for another name in the line of the item, which is not there any more.
         (tagTexts, showsAddedItem, editedTag) = (TagTexts(), false, nil)
@@ -755,7 +820,10 @@ public final class AppModel {
         enter(Place(folderOf: photo))
         // The search text or a condition may not find it any more.
         guard place(of: photo) != nil else { return }
-        if surroundings.device == .mac { selected = photo }
+        if surroundings.device == .mac {
+            chosen.select(only: photo)
+            showSelection()
+        }
         bringInView(photo)
     }
 
@@ -806,10 +874,12 @@ public final class AppModel {
     }
 
     /// A click on a Mac, or a tap.
-    public func press(_ photo: PhotoPath) {
+    public func press(_ photo: PhotoPath, with keys: SelectionKeys = []) {
         guard place(of: photo) != nil else { return }
+        if !keys.isEmpty { beginSelecting() }
         switch surroundings.device {
-        case .mac: selected = photo
+        case .mac: select { $0.press(photo, with: keys) }
+        case _ where isSelecting: select { $0.press(photo, with: keys.isEmpty ? .command : keys) }
         case .iPad: view(photo)
         case .iPhone:
             guard layout.size < 2 else { return view(photo) }
@@ -823,7 +893,8 @@ public final class AppModel {
     }
 
     /// An arrow key.
-    public func moveSelection(_ direction: Direction) {
+    /// - Parameter extends: Whether ⇧ is held.
+    public func moveSelection(_ direction: Direction, extends: Bool = false) {
         guard surroundings.device != .iPhone, let first = grid.sections.first?.items.first else { return }
         var next = first.photo
         if let place = selected.flatMap(place) {
@@ -831,14 +902,17 @@ public final class AppModel {
                 from: place, counts: grid.sections.map(\.items.count), columns: layout.columns)
             next = grid.sections[section].items[item].photo
         }
-        selected = next
+        if extends { beginSelecting() }
+        select { $0.press(next, with: extends ? .shift : []) }
         bringInView(next)
     }
 
     /// Where a photo is in the grid on the screen.
     func place(of photo: PhotoPath) -> (section: Int, item: Int)? {
-        for (section, items) in (grids.last?.sections ?? []).map(\.items).enumerated() {
-            if let item = items.firstIndex(where: { $0.photo == photo }) { return (section, item) }
+        guard var item = gridOrder.places[photo] else { return nil }
+        for (section, count) in grid.sections.map(\.items.count).enumerated() {
+            if item < count { return (section, item) }
+            item -= count
         }
         return nil
     }
@@ -850,10 +924,10 @@ public final class AppModel {
 
     @ObservationIgnored private var requests = 0
 
-    /// Leaves the open photo, or the one that is selected, for another place.
+    /// Leaves the open photo, and what the app says of photos, for another place.
     private func leavePhoto() {
         forgetPhoto()
-        (selected, inView) = (nil, nil)
+        (inView, leftOut) = (nil, nil)
         (lost, unsavedLastTime) = ([], 0)
     }
 
@@ -934,8 +1008,11 @@ extension AppModel {
         sortMenu = SortMenu(
             order: order, keys: PhotoOrder.Key.allCases.map { SortMenu.Choice($0, title: $0.title) },
             directions: order.key.directions)
+        leaveOutWhatIsHidden()
         if let shown {
+            let place = path.last
             path = shown.path(from: path)
+            if path.last != place { endSelecting() }
             draw(shown)
             allTags = shown.allTags
         } else {
@@ -966,7 +1043,8 @@ extension AppModel {
 
     /// Selects no photo that the grid does not have, and brings none on the screen.
     private func leaveWhatIsGone() {
-        if let selected, place(of: selected) == nil { self.selected = nil }
+        chosen.follow(gridOrder)
+        showSelection()
         if let photo = inView?.photo, place(of: photo) == nil { inView = nil }
     }
 
@@ -1074,6 +1152,7 @@ extension AppModel {
 
     /// The first of several problems (BROWSE-26.2).
     private var currentNotice: Notice? {
+        if let leftOut { return Notice(text: leftOut.text, offersToTryAgain: false) }
         if !lost.isEmpty {
             return Notice(text: lost.map(words).joined(separator: "\n"), offersToTryAgain: false)
         }
@@ -1117,6 +1196,7 @@ extension AppModel {
 
     /// What takes long (BROWSE-24.1).
     private var currentActivity: Activity? {
+        if let activityOfTaking { return activityOfTaking }
         guard let text = waitingForDownload else { return activityInTheLibrary }
         guard let activity = activityInTheLibrary else { return Activity(text: text) }
         return Activity(text: activity.text + " " + text, progress: activity.progress)

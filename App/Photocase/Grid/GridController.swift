@@ -32,6 +32,11 @@ import SwiftUI
     }
     private var ghost: Ghost?
 
+    /// The finger that selects, or the pointer that draws a frame.
+    var stroke: GridStroke? {
+        didSet { oldValue?.stop() }
+    }
+
     private let behind: GridBehind
     /// The photo whose cell is empty, since it is open or on its way there.
     private var emptied: PhotoPath?
@@ -59,7 +64,7 @@ import SwiftUI
         let (new, layout, inView) = (model.grids[index], model.layout, model.inView)
         let (place, library) = (model.places[index], model.libraries.first(where: \.isOpen)?.id)
         // Asked even while no photo is drawn, or SwiftUI would not call again once there are thumbnails.
-        _ = (model.selected, new.sections.first?.items.first.map { model.cell(of: $0.photo) })
+        _ = (model.selection, new.sections.first?.items.first.map { model.cell(of: $0.photo) })
         waiting = nil
         guard layout.width > 0, view.viewport.height > 0 else {
             waiting = (index, typeSize, inset)
@@ -134,7 +139,7 @@ import SwiftUI
         let photo = photo(at: place)
         // Without a cell the photo is gone or hidden, also where the list is still the old one.
         face.show(
-            photo, photo.flatMap(model.cell), isSelected: photo != nil && photo == model.selected,
+            photo, photo.flatMap(model.cell), isSelected: photo.map(model.selection.contains) == true,
             radius: layout.edge == 0 ? 0 : layout.spacing > 2 ? 6 : 2, scale: view.pixels)
         face.layer.isHidden = photo != nil && photo == emptied
     }
@@ -247,7 +252,7 @@ import SwiftUI
         return first...max(first, placing.plan.height + view.insets.bottom - view.viewport.height)
     }
 
-    private func scroll(to top: CGFloat) {
+    func scroll(to top: CGFloat) {
         view.scroll(to: min(max(top, range.lowerBound), range.upperBound))
     }
 

@@ -129,7 +129,7 @@ extension AppModel {
             if key == .escape, viewer.isFullScreen { setFullScreen(false) } else { closePhoto() }
             return true
         }
-        guard key == .space, let selected else { return false }
+        guard key == .space, !areSeveralSelected, let selected else { return false }
         view(selected)
         return true
     }
@@ -166,12 +166,12 @@ extension AppModel {
         if case .beginRecord = wish?.kind { begin(nil as Wish?) }
         looking?.cancel()
         downloading?.cancel()
-        // A change can need the file too (EDITING-10.1).
-        guard let viewing, viewing.download == .underWay, open?.needsDownload(of: viewing.photo) != true else { return }
-        file(of: viewing.photo).map(downloads.stop)
+        guard let viewing else { return }
+        if viewing.photo == taking?.openPhoto { giveUpTaking() }
+        if viewing.download == .underWay { file(of: viewing.photo).map(downloads.stop) }
     }
 
-    private func file(of photo: PhotoPath) -> URL? {
+    func file(of photo: PhotoPath) -> URL? {
         open?.folder?.appendingPathComponent(photo.path, isDirectory: false)
     }
 
@@ -196,14 +196,18 @@ extension AppModel {
         (viewing, viewer, viewedPhotos, zoom, gone) = (nil, nil, [], nil, nil)
     }
 
-    /// Has a photo on the screen of the grid, or the nearest one that the place has (VIEWER-2.1).
+    /// Has a photo on the screen of the grid, or the nearest one that the place has (VIEWER-2.1). A selection of several,
+    /// or that of the selecting, stays as it is (SELECTION-5.1).
     func keepInGrid(_ photo: PhotoPath) {
         var nearest: PhotoPath? = photo
         if place(of: photo) == nil {
             let there = Set(photos.last?.map(\.photo) ?? [])
             nearest = viewedPhotos.nearest(to: photo, where: there.contains)
         }
-        if surroundings.device == .mac || selected != nil { selected = nearest }
+        if surroundings.device == .mac || selected != nil, !isSelecting, !areSeveralSelected {
+            chosen.select(only: nearest)
+            showSelection()
+        }
         if inView?.photo != nearest { inView = nil }
         if inView == nil, let nearest { bringInView(nearest) }
     }

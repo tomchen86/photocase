@@ -255,7 +255,7 @@ import Testing
     // MARK: - Menus
 
     @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
-    func BROWSE_20_2_offersWhatCanBeDoneWithAPhoto(device: Surroundings.Device) async throws {
+    func BROWSE_20_3_offersWhatCanBeDoneWithAPhoto(device: Surroundings.Device) async throws {
         let app = try TestApp(device)
         try folder.image("旅行/a.png")
         try folder.makeLibrary()
@@ -277,7 +277,7 @@ import Testing
         #expect(app.model.menu(on: PhotoPath("旅行/a.png")).map(\.title) == titles)
     }
 
-    @Test func BROWSE_20_2_showsAPhotoInItsFolder() async throws {
+    @Test func BROWSE_20_3_showsAPhotoInItsFolder() async throws {
         let app = try TestApp(.mac)
         try folder.image("旅行/a.png")
         try folder.image("旅行/b.png")

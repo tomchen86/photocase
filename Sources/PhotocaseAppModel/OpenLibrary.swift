@@ -172,6 +172,14 @@ import PhotocaseCore
         }
     }
 
+    /// The system still takes files of the library, so that the right to its folder stays until `letGo`.
+    func hold() { running += 1 }
+
+    func letGo() {
+        running -= 1
+        closeFolder()
+    }
+
     /// Gives back the right to the folder of a library that was left, once nothing is under way there.
     private func closeFolder() {
         guard isLeft, running == 0, let folder else { return }
@@ -662,7 +670,7 @@ import PhotocaseCore
     }
 
     /// Whether a change of a photo waits, or will wait, until the photo is downloaded (EDITING-10.1).
-    func needsDownload(of photo: PhotoPath) -> Bool {
+    private func needsDownload(of photo: PhotoPath) -> Bool {
         changes.unsavedPhotos.contains(photo) && photos?.whileShowing.item(photo)?.isUnread != false
     }
 

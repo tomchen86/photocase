@@ -197,11 +197,13 @@ struct LostPhoto {
     var isHidden: Bool
 }
 
-/// The downloads of photos that the app has begun: one for each file, also where both the open photo and a change of it
-/// wait.
+/// The downloads of photos that the app has begun: one for each file, also where the open photo, a change of it, and a
+/// copy of it wait.
 @MainActor final class Downloads {
     private let drive: any PhotoDownloads
     private var tasks: [URL: Task<Bool, Never>] = [:]
+    /// How many wait for each.
+    private var waiting: [URL: Int] = [:]
 
     init(_ drive: any PhotoDownloads) {
         self.drive = drive
@@ -209,11 +211,12 @@ struct LostPhoto {
 
     /// Its value is whether the file has arrived.
     func fetch(_ file: URL) -> Task<Bool, Never> {
+        waiting[file, default: 0] += 1
         if let task = tasks[file] { return task }
         let task = Task {
             let hasArrived = (try? await drive.download(file)) != nil
             // Another one can have begun since this one was stopped.
-            if !Task.isCancelled { tasks[file] = nil }
+            if !Task.isCancelled { (tasks[file], waiting[file]) = (nil, nil) }
             return hasArrived
         }
         tasks[file] = task
@@ -222,8 +225,11 @@ struct LostPhoto {
 
     func isUnderWay(_ file: URL) -> Bool { tasks[file] != nil }
 
+    /// One who waited does not need the file any more. The download ends where nobody else does.
     func stop(_ file: URL) {
-        tasks.removeValue(forKey: file)?.cancel()
+        guard let count = waiting[file] else { return }
+        waiting[file] = count > 1 ? count - 1 : nil
+        if count == 1 { tasks.removeValue(forKey: file)?.cancel() }
     }
 }
 

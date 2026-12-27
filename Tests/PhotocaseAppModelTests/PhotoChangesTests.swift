@@ -210,6 +210,28 @@ import UniformTypeIdentifiers
         #expect(!downloads.isUnderWay(file))
     }
 
+    /// Whoever stops a copy takes nothing from the open photo, which needs the same file.
+    @MainActor @Test func goesOnFetchingWhileSomebodyStillWaits() async {
+        let drive = Drive()
+        let downloads = Downloads(drive)
+        let file = URL(fileURLWithPath: "/a.png")
+        let (one, other) = (downloads.fetch(file), downloads.fetch(file))
+        while await drive.asked == 0 { await Task.yield() }
+        downloads.stop(file)
+        #expect(downloads.isUnderWay(file))
+        await drive.end(.success(()))
+        #expect(await one.value)
+        #expect(await other.value)
+        // It is over, so nobody stops the next one by that.
+        let next = downloads.fetch(file)
+        while await drive.asked < 2 { await Task.yield() }
+        #expect(downloads.isUnderWay(file))
+        downloads.stop(file)
+        #expect(!downloads.isUnderWay(file))
+        await drive.end(.failure(CancellationError()))
+        #expect(await !next.value)
+    }
+
     @MainActor @Test func fetchesAFileAnewAfterItWasStopped() async {
         let drive = Drive()
         let downloads = Downloads(drive)
