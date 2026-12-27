@@ -86,9 +86,11 @@ private struct Truth {
     /// The tags that it was given, and whether the restricted one was among them. Nobody takes that one off.
     var tags: Set<TagPath> = []
     var isPrivate = false
-    /// The time of the last change that a device made to it, and the rating that this gave it, or nil where two devices
-    /// did so at one time, and whether it says that the photo is not restricted, as nobody has said again since.
-    var last: (changed: Date, rating: Int?, isNotRestricted: Bool)?
+    /// The time of the last change that a device made to it, and whether this says that the photo is not restricted, as nobody
+    /// has said again since, or nil where two devices did so at one time.
+    var last: (changed: Date, isNotRestricted: Bool?)?
+    /// The rating that the last change of its rating gave it, and the time of that, or nil where two devices did so at one time.
+    var lastRating: (changed: Date, rating: Int?)?
     /// How many lines of each device's log somebody has to have to know all that was written about it.
     var lines: [Int: Int] = [:]
     /// Every place where it has been, and every size and time that it has had.
@@ -263,12 +265,11 @@ private struct LibraryOfDevices {
             let given = self.truth.filter { $0.alike == truth.alike }.reduce(Set<TagPath>()) { $0.union($1.tags) }
             if !tags.isSubset(of: given) { problems.append("\(number) has tags that nobody gave it: \(tags)") }
             if truth.isPrivate, !tags.contains(Self.restricted) { problems.append("\(number) lost its restricted tag") }
+            let values = record?.record.values
             if let last = truth.last,
                 record?.record.changed != last.changed
-                    || last.rating.map({
-                        $0 != record?.record.values.rating
-                            || last.isNotRestricted != record?.record.values.isNotRestricted
-                    }) == true
+                    || last.isNotRestricted.map({ $0 != values?.isNotRestricted }) == true
+                    || truth.lastRating?.rating.map({ $0 != values?.rating }) == true
             {
                 problems.append("\(number) does not have its last change")
             }
@@ -789,9 +790,15 @@ private struct LibraryOfDevices {
         truth[number].tags.formUnion(entry.after.tags.without(entry.before.tags))
         if entry.after.tags.contains(Self.restricted) { truth[number].isPrivate = true }
         if truth[number].last?.changed == entry.changed {
-            truth[number].last?.rating = nil
+            truth[number].last?.isNotRestricted = nil
         } else if truth[number].last.map({ entry.changed > $0.changed }) ?? true {
-            truth[number].last = (entry.changed, entry.after.rating, entry.after.isNotRestricted)
+            truth[number].last = (entry.changed, entry.after.isNotRestricted)
+        }
+        guard entry.before.rating != entry.after.rating else { return }
+        if truth[number].lastRating?.changed == entry.changed {
+            truth[number].lastRating?.rating = nil
+        } else if truth[number].lastRating.map({ entry.changed > $0.changed }) ?? true {
+            truth[number].lastRating = (entry.changed, entry.after.rating)
         }
     }
 

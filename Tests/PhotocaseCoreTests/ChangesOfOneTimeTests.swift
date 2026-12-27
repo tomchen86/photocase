@@ -46,7 +46,7 @@ import Testing
 
         #expect(Set(both.map { $0.tags[photo.filename]?.record.changed }).count == 1)
         #expect(record?.record.values.tags == [restricted])
-        #expect(record?.record.values.rating == (winning == restricting ? 1 : 4))
+        #expect(record?.record.values.rating == 4)
     }
 
     /// Another program gave the tag, so the first change that states it takes it off. The second one has not heard of that,

@@ -62,9 +62,12 @@ extension Library {
         guard let run = now.logs.lines.first(where: { $0.id == id }) else { throw RecordsError.noLoggedChange(id: id) }
         let check = CheckedUndo(of: run, now)
         let items = try check.items.compactMap { item in
-            let undone = item.undone
+            let (undone, old) = (
+                item.undone, now.records.record(at: item.files[0].from, after: RecordChanges())?.record
+            )
             return try now.log(
-                item.files, undone?.before, leavesNone: undone?.state.hadNone == true, as: item.name, at: time)
+                item.files, undone.flatMap { old?.values.changed(from: $0.after, to: $0.before) },
+                leavesNone: undone?.state.hadNone == true, as: item.name, at: time)
         }
         return (run, now, try workedOut(items, now, undoing: id, at: time), check.left)
     }
@@ -124,7 +127,7 @@ struct CheckedUndo {
         let name: PhotoPath
         /// Where each file is, and where it goes, the main file first. It stays where the run never came to it.
         let files: [PlannedFile]
-        /// What gave the record of the main file the values that it is to lose, or nil where it keeps them.
+        /// What gave the record of the main file what it is to lose, or nil where it keeps that.
         let undone: LoggedRecord?
     }
 
@@ -136,12 +139,12 @@ struct CheckedUndo {
     private let run: LoggedChange
     /// The photo of each move and of each entry of the run, by its number in the line. An `.xmp` file is none.
     private let photos: (moves: [Int: Int], entries: [Int])
-    /// What undos of the run have put back already, and have not taken back since: the paths of a file, and a photo with the
-    /// values that its record got.
+    /// What undos of the run have put back already, and have not taken back since: the paths of a file, and a photo with what
+    /// its record got.
     private var movedBack: Set<[String]> = []
     private var givenBack: [Int: [LoggedRecord]] = [:]
-    /// What a photo has got where an undo of the run was taken back, or undone.
-    private var givenAgain: [Int: [LoggedRecord]] = [:]
+    /// The times that a photo's record has got where an undo of the run was taken back, or undone.
+    private var givenAgain: [Int: [Date]] = [:]
 
     init(of run: LoggedChange, _ now: UpdatedLibrary) {
         (self.now, self.run) = (now, run)
@@ -155,7 +158,7 @@ struct CheckedUndo {
             movedBack.formUnion(lines[undo].moves.map { Self.key($0.to, $0.from) }.filter { !moves.contains($0) })
             for line in takenBack {
                 for (entry, photo) in zip(lines[line].records, stated.photos(ofEntriesIn: line)) {
-                    givenAgain[photo, default: []].append(entry)
+                    givenAgain[photo, default: []].append(entry.changed)
                 }
             }
             let photos = Set(takenBack.flatMap(stated.photos(ofEntriesIn:)))
@@ -179,7 +182,7 @@ struct CheckedUndo {
     /// Checks an item that the run did not move (RECORDS-21.2).
     private mutating func check(_ entry: LoggedRecord, of photo: Int) {
         if now.records.place(of: photo) == entry.photo, now.stamp(of: entry.photo).size == entry.size,
-            hasValues(of: entry, photo, recordAt: entry.photo)
+            isGiven(entry, to: photo, recordAt: entry.photo)
         {
             let file = PlannedFile(from: entry.photo, to: entry.photo)
             items.append(Item(name: entry.photo, files: [file], undone: entry))
@@ -188,15 +191,14 @@ struct CheckedUndo {
         }
     }
 
-    /// Whether a record is as the run gave it, or as it was given that again.
-    private func hasValues(of entry: LoggedRecord, _ photo: Int?, recordAt place: PhotoPath) -> Bool {
-        let again = photo.flatMap { givenAgain[$0] } ?? []
-        return ([entry] + again.filter { $0.after == entry.after }).contains { isAsGiven($0, recordAt: place) }
+    /// Whether a record still has what the run gave it, or got again.
+    private func isGiven(_ entry: LoggedRecord, to photo: Int?, recordAt place: PhotoPath) -> Bool {
+        isGiven(entry, at: [entry.changed] + (photo.flatMap { givenAgain[$0] } ?? []), recordAt: place)
     }
 
-    private func isAsGiven(_ entry: LoggedRecord, recordAt place: PhotoPath) -> Bool {
-        let record = now.folders.folders[place.folder]?.tags[place.filename]?.record
-        return record?.values == entry.after && record?.changed == entry.changed
+    private func isGiven(_ entry: LoggedRecord, at times: [Date], recordAt place: PhotoPath) -> Bool {
+        guard let record = now.folders.folders[place.folder]?.tags[place.filename]?.record else { return false }
+        return times.contains { $0 == record.changed } && entry.isStill(in: record.values)
     }
 
     /// Checks an item of which the run was to move these files, given by the numbers of their moves.
@@ -211,7 +213,7 @@ struct CheckedUndo {
             if !isBack, photo.flatMap({ givenBack[$0] }) == nil { left.append(main.to) }
             return
         }
-        let hasGivenValues = entry.map { hasValues(of: $0, photo, recordAt: place.path) } ?? false
+        let hasGivenValues = entry.map { isGiven($0, to: photo, recordAt: place.path) } ?? false
         let files = zip(moves, places).compactMap { move, place in place.map { (move, $0.path, isMoved: $0.isMoved) } }
         guard files.contains(where: \.isMoved) else {
             // The run never came to it, or an undo has put it back already.
@@ -221,7 +223,9 @@ struct CheckedUndo {
             }
             return
         }
-        let hasOtherValues = photo.flatMap { givenBack[$0] }?.contains { isAsGiven($0, recordAt: place.path) }
+        let hasOtherValues = photo.flatMap { givenBack[$0] }?.contains {
+            isGiven($0, at: [$0.changed], recordAt: place.path)
+        }
         let own = Set(files.filter(\.isMoved).map(\.1))
         guard entry == nil || hasGivenValues || hasOtherValues == true, let folder = oldFolder(of: main),
             files.allSatisfy({ !$0.isMoved || canGoBack($0.0, to: folder, own) })

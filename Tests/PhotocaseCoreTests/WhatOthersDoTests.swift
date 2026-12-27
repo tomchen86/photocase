@@ -492,7 +492,7 @@ import Testing
     }
 
     /// The phone changes a photo just when a run is undone, and the undo leaves it, since it is locked. The line that takes this
-    /// back gives the photo what the phone said. These are not the values of the run, so a second undo leaves them too.
+    /// back gives the photo what the phone said. A second undo puts the photo back, and takes only the rating of the run.
     @Test func undoesNoChangeOfAnotherDevice() async throws {
         try photo("a.png")
         var library = try Library.open(folder, as: mac)
@@ -512,11 +512,11 @@ import Testing
         #expect(try library.undo(id, at: time(20), onStep: phoneChanges).left == ["旅行/a.png"])
         try setLocked("旅行/a.png", false)
 
-        #expect(try library.undo(id, at: time(30)) == UndoReport(undo: nil, left: ["旅行/a.png"]))
+        #expect(try library.undo(id, at: time(30)).left == [])
 
         for _ in 1...2 {
-            let values = try library.record(of: "旅行/a.png")?.values
-            #expect(isThere("旅行/a.png") && values?.title == "夜景" && values?.rating == 5)
+            let values = try library.record(of: "a.png")?.values
+            #expect(isThere("a.png") && values?.title == "夜景" && values?.rating == 0)
             try library.bringUpToDate()
         }
     }

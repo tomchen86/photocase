@@ -361,14 +361,15 @@ struct UpToDateRecords {
         func isOfLine(_ mention: Int) -> Bool { stated.mentions[mention].line == line }
         let given = photos[photo].mentions.filter(isOfLine).compactMap(stated.entry).map(\.changed)
         var others = photos[photo]
-        others.mentions.removeAll(where: isOfLine)
+        others.mentions.removeAll { isOfLine($0) && stated.mentions[$0].isMove }
         others.moves.removeAll(where: isOfLine)
         func isOfOthers(_ record: StoredRecord) -> Bool { !given.contains { $0 == record.record.changed } }
         // The one from before was at the photo's place, so of one time it comes before that of a move (RECORDS-18.3).
         let own = which.file[photo].flatMap(ownRecord)
         let held = stated.records(of: photo, own: own).filter(isOfOthers) + [before].compactMap(\.self)
         let moved = others.moves.last.flatMap(stated.move)?.stored
-        var record = stated.newest(among: held + [moved].compactMap(\.self).filter(isOfOthers), changedBy: others)
+        var record = stated.newest(
+            among: held + [moved].compactMap(\.self).filter(isOfOthers), changedBy: others, without: line)
         // The answer was about another file than the one that is here now (RECORDS-49.1).
         if which.answersLost.contains(photo) { record?.record.values.isNotRestricted = false }
         return record

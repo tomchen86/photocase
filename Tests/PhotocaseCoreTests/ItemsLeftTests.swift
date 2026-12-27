@@ -87,7 +87,7 @@ import Testing
         #expect(taken.after.title == (isChangedThere ? "夜景" : "清水寺"))
         try library.bringUpToDate()
         let values = try library.record(of: "存檔/b.png")?.values
-        #expect(values?.title == taken.after.title && values?.rating == (isChangedThere ? 5 : 3))
+        #expect(values?.title == taken.after.title && values?.rating == 3)
     }
 
     /// When another program changes a photo that a run names.
