@@ -102,8 +102,9 @@ On an iPhone with `small`, and with a folder in which 40 folders are, named `01`
 
 1. In the folder with the 40, scroll to five places, from near the top to near the end. At each, wait until nothing moves, note the first folder of which at least half is below the row of the filters, turn the phone to its side, and turn it back. At two of them at least, that folder must not be the first of its row on the side, or the check says nothing: a grid that keeps the first of the row would pass.
 2. The same at All Photos, at the second and the third size, with the first photo of which at least half is below the row of the filters, and the label that is over it.
+3. At All Photos once more, at the third size: turn the phone to its side, scroll there by about two screens, note the first photo in the same way, and turn the phone back.
 
-After each turn the folder, or the photo, is in the first row of which at least half is below the row of the filters, and so is it once the phone is upright again, where the grid is not at its end. The label says the same month.
+After each turn the folder, or the photo, is in the first row of which at least half is below the row of the filters, unless the grid is at its end there, and so is it once the phone is upright again. The label says the same as before, at the second size a year and at the third a month.
 
 ## What the system keeps of the screen (BROWSE-40.1)
 

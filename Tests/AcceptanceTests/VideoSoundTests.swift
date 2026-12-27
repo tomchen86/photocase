@@ -14,10 +14,10 @@ import Testing
 
     /// Restricted photos are hidden, so that the app looks at each video once more before it plays it.
     private func open(
-        _ device: Surroundings.Device = .iPhone, inTheCloud: Set<String> = [], photos: [PhotoPath: [TagPath]] = [:],
-        hides: Bool = true
+        _ device: Surroundings.Device = .iPhone, inTheCloud: Set<String> = [], tags: [TagPath] = [],
+        photos: [PhotoPath: [TagPath]] = [:], hides: Bool = true
     ) async throws -> TestApp {
-        try folder.makeLibrary(tags: [restricted], restricted: [restricted], photos: photos)
+        try folder.makeLibrary(tags: [restricted] + tags, restricted: [restricted], photos: photos)
         let app = try TestApp(device)
         app.drive.setNotDownloaded(inTheCloud)
         try await app.add(folder)
@@ -162,10 +162,39 @@ import Testing
         #expect(!app.model.hasSound)
     }
 
-    @Test(arguments: [true, false])
-    func VIEWER_25_1_givesTheSoundBackWhereTheVideoGoes(isHidden: Bool) async throws {
+    /// What a person presses while a video plays with its sound on, and that closes it.
+    enum Closing: CaseIterable {
+        case tag, folder, otherLibrary
+    }
+
+    @Test(arguments: Closing.allCases)
+    func VIEWER_25_1_givesTheSoundBackHoweverThePhotoIsClosed(by closing: Closing) async throws {
+        let other = try TestFolder(named: "其他")
+        try other.makeLibrary()
+        try folder.fixture("phone.mov", to: "旅行/a.mov")
+        let app = try await open(tags: ["地點|京都"], photos: ["旅行/a.mov": ["地點|京都"]])
+        try await app.add(other)
+        try await app.open("旅遊")
+        try app.view("旅行/a.mov")
+        _ = try await hasSound(app, at: "旅行/a.mov")
+        app.model.setMuted(false)
+        #expect(app.model.hasSound)
+
+        switch closing {
+        case .tag: app.model.follow(.tag("地點|京都"))
+        case .folder: app.model.follow(.folder("旅行"))
+        case .otherLibrary: try await app.open("其他")
+        }
+
+        #expect(app.viewed == nil)
+        #expect(!app.model.hasSound)
+    }
+
+    @Test(arguments: [(true, nil), (false, "b.png"), (true, "b.webm"), (false, "b.webm")] as [(Bool, String?)])
+    func VIEWER_25_1_goesOnFromAVideoThatGoes(isHidden: Bool, next: String?) async throws {
         try folder.fixture("phone.mov", to: "a.mov")
-        if !isHidden { try folder.image("b.png") }
+        if next == "b.png" { try folder.image("b.png") }
+        if next == "b.webm" { try folder.fixture("clip.webm", to: "b.webm") }
         let app = try await open(photos: isHidden ? ["a.mov": [restricted]] : [:], hides: false)
         try app.view("a.mov")
         _ = try await hasSound(app, at: "a.mov")
@@ -179,7 +208,11 @@ import Testing
             await app.refresh()
         }
 
-        #expect(app.viewed == (isHidden ? nil : "b.png"))
-        #expect(!app.model.hasSound)
+        #expect(app.viewed == next)
+        guard let next else {
+            #expect(!app.model.hasSound)
+            return
+        }
+        #expect(try await hasSound(app, at: next) == (next == "b.webm"))
     }
 }

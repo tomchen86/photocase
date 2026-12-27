@@ -430,7 +430,7 @@ WHILE a category is open in All Tags on a Mac, the app SHALL show under its name
 
 #### Scenario: a category in another one, and an empty one
 
-- **WHEN** the tag list has the tags `地點|關西|京都`, `地點|關西|大阪`, and `地點|關西|奈良|公園`, and the category `作品`, three photos have one of these tags each, and `地點 › 關西`, `地點`, and `作品` are opened
+- **WHEN** the tag list has the tags `地點|關西|京都`, `地點|關西|大阪`, and `地點|關西|奈良|公園`, and the category `作品`, a photo has the first two of these tags, one has the second, and one the third, and `地點 › 關西`, `地點`, and `作品` are opened
 - **THEN** the lines are `地點 · 2 個標籤 · 1 個子分類 · 3 張照片`, `0 個標籤 · 1 個子分類 · 3 張照片`, and `0 個標籤 · 0 張照片`
 
 #### Scenario: something hidden in it
@@ -449,6 +449,6 @@ WHILE the tags of a category, or those in no category, are listed on a Mac, the 
 
 #### Scenario: more than three, and a hidden one
 
-- **WHEN** `小明` is in `人物`, `朋友`, `同學`, `家人`, and `鄰居`, and `私人|小華`, which is restricted, has the name of `人物|小華`
+- **WHEN** `小明` is in `人物`, `朋友`, `同學`, `家人`, and `鄰居`, `人物|小華` has the name of `私人|小華` in the restricted category `私人`, and `人物|小美` that of `家教|小美`, which only a restricted photo has
 - **THEN** the mark at `人物 › 小明` names those in `朋友`, `同學`, and `家人`, joined by `、`
-- **AND** `人物 › 小華` is marked while restricted photos are shown, and not once they are hidden
+- **AND** `人物 › 小華` and `人物 › 小美` are marked while restricted photos are shown, and not once they are hidden

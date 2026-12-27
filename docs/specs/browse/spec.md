@@ -1031,9 +1031,9 @@ WHILE the app is not in front on an iPhone or an iPad, and the open library rest
 
 ### Requirement: BROWSE-43.1 (manual) Turning an iPhone keeps the place in the grid
 
-WHEN an iPhone is turned, the app SHALL still show at the top of the grid what stood there before, the photo with the label of its month, or the line of a folder, a category, or a tag above the photos, and SHALL show it there also after the iPhone is turned back.
+WHEN an iPhone is turned, the app SHALL still show at the top of the grid, as far as the grid can be scrolled, what stood there before, the photo with the label of its section (BROWSE-17.1), or the line of a folder, a category, or a tag above the photos, and SHALL show it there also after the iPhone is turned back, unless the person has scrolled meanwhile.
 
 #### Scenario: turned and turned back
 
 - **WHEN** a folder with 40 folders in it and All Photos are scrolled down, and the iPhone is turned to its side and back (`Tests/Manual/browse.md`)
-- **THEN** each time the folder that was the first at the top is in the first row of which at least half can be seen, and so is the photo with its month
+- **THEN** each time the folder that was the first at the top is in the first row of which at least half can be seen, and so is the photo with the label of its section

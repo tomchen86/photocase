@@ -470,7 +470,16 @@ WHEN a person presses `這張不是私密照片`, the app SHALL save as a change
 
 ### Requirement: VIEWER-25.1 The music of another app goes on after a video with sound
 
-WHEN a video begins to play with its sound on, on an iPhone or an iPad, the app SHALL take the sound of the device, for which the system stops the music of another app, SHALL keep it while the video is paused or at its end and until the file of the next video was looked at, SHALL give it back, so that this music goes on by itself, WHEN the person turns the sound off, closes the photo, leaves the app, or goes on to a photo or to a video that is not there yet or cannot be played, also where the video is hidden or gone, and SHALL take it at no other time, nor ever on a Mac, where the system plays both.
+WHILE the open video plays with its sound on, on an iPhone or an iPad, the app SHALL have the sound of the device, for which the system stops the music of another app, SHALL then keep it or give it back as the table says, so that this music goes on by itself once it is given back, and SHALL take it at no other time, nor ever on a Mac, where the system plays both.
+
+| What happens then | The sound of the device |
+|---|---|
+| the video is paused, or comes to its end | the app keeps it |
+| another video takes its place, since the person goes on, or since the open one is hidden or gone | the app keeps it until it has looked at the file of that video, and while that one plays; where it is not there yet, or cannot be played, the app gives it back |
+| anything else takes its place | the app gives it back |
+| the person turns the sound off | the app gives it back |
+| the photo is closed, also by a tag or a folder that is pressed in its details, or by another library | the app gives it back |
+| the app is not in front any more, also where only the Control Center or an alert of the system is over it | the app gives it back, and has it again once it is in front and the video plays on |
 
 #### Scenario: from one video to the next
 
@@ -489,6 +498,11 @@ WHEN a video begins to play with its sound on, on an iPhone or an iPad, the app 
 - **WHEN** the sound is on, and the open video cannot be played, the next one is still in the cloud, or the only one gets hidden
 - **THEN** the app does not have the sound of the device, and in the second case has it once the video has arrived and plays
 
+#### Scenario: a video that goes, and a photo that is closed
+
+- **WHEN** `a.mov` plays with its sound on, and is hidden or deleted, so that `b.webm` or `b.png` is open, or a tag or the folder in its details is pressed, or another library is opened
+- **THEN** the app has the sound of the device with `b.webm`, and with nothing else
+
 ### Requirement: VIEWER-26.1 (manual) The window's own buttons cover none of the app's
 
 WHILE the app is in a window of an iPad that does not fill the screen, however narrow, the app SHALL keep the buttons and the name above an open photo clear of the window's own buttons, as the bars of the system do.
@@ -497,3 +511,12 @@ WHILE the app is in a window of an iPad that does not fill the screen, however n
 
 - **WHEN** a photo is opened in a window of an iPad that is as narrow as an iPhone, and in one that is half as wide as the screen (`Tests/Manual/viewer.md`)
 - **THEN** no part of a button or of the name lies under the window's own buttons, and a finger on the middle of the button that goes back closes the photo
+
+### Requirement: VIEWER-27.1 (manual) A video that the system stops is shown as paused
+
+WHEN the system stops the open video while the app is in front on an iPhone or an iPad, as for headphones that are taken off, an alarm, or an app beside it that takes the sound, the app SHALL show it as paused, so that one press on the button plays it on, with its sound where that is on.
+
+#### Scenario: headphones
+
+- **WHEN** a video plays with its sound on in headphones, and they are taken off (`Tests/Manual/viewer.md`)
+- **THEN** the button says `播放`, and one press plays the video on, heard from the phone

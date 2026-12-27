@@ -81,16 +81,31 @@ A screenshot of each:
 
 The tests check when the app has the sound of the device. That other music goes on can only be heard on a phone: a simulator has no other app that plays, and it does not stop one for another. See "What a person does". What an agent can check on the iPhone and the iPad, with `影片/a.mov` and `影片/b.webm`: turn the sound on, off, and on again while the video plays, and record. The counter in the picture goes on each time after at most half a second, and the button is as it was pressed.
 
+## VIEWER-27.1 A video that the system stops is shown as paused
+
+A simulator has no headphones and gets no calls. See "What a person does".
+
 ## VIEWER-26.1 The window's own buttons cover none of the app's
 
 On the iPad, with windows that can be resized (Settings, Multitasking & Gestures, Windowed Apps). Make the window as narrow as it gets, and then half as wide as the screen, at the left edge of the screen and away from it. In each:
 
-1. Take a screenshot of an open photo with a long filename, of the grid of a folder, of `所有標籤`, of the settings, of the details of a photo, and with several photos selected. No part of a button or of a text lies under the window's own buttons (the three dots).
+1. Take a screenshot of an open photo with a long filename, without its details and with them. No part of a button or of the name lies under the window's own buttons (the three dots).
 2. Tap the middle of the button above the photo that goes back. The photo closes, and the window does not change.
-3. Make the window as large as the screen. The buttons above the photo are where they were before the window was made smaller.
+
+Before the first window, and again once the window is as large as the screen, take a screenshot of the open photo: the buttons above it are in the same places. In the narrowest window take one each of the grid of a folder, of `所有標籤`, of the settings, and with several photos selected, whose bars are the system's: nothing lies under the three dots there either.
 
 ## What a person does
 
 On a Mac with a trackpad: pinch, double tap with two fingers, swipe to the next photo with two fingers, and drag a zoomed photo, with a photo and with a video. No script can play these. On a phone, once: whether the sound is off with the switch at its side on and off.
 
-On a phone, for VIEWER-25.1, with a MOV and with a WebM each: play music in another app, and open the video. The music plays on. Turn the sound of the video on: the music stops. Then, each time with the music and the sound on again: close the photo, swipe to a photo, turn the sound off, and go to the home screen. The music goes on by itself within two seconds. Swipe from one video to the next with the sound on: no music is heard between them.
+On a phone, for VIEWER-25.1, with a MOV and with a WebM each, music in another app, and the switch at the side of the phone on, and once off:
+
+1. Open the video. The music plays on.
+2. Turn the sound of the video on. The music stops, and the video is heard.
+3. Pause the video, and play on. No music is heard in the pause, and the video is heard after it. Swipe to the next video: no music is heard between them, and the second one is heard.
+4. Each time with the sound of the video on again: close the photo, swipe to a photo, turn the sound off, and go to the home screen. The music goes on by itself within two seconds.
+5. Come back from the home screen, and open and close the Control Center. Each time the music stops again, and the video plays on and is heard.
+
+The web engine has a sound of its own for a WebM, which the app cannot give back while the page is there. Where the music does not go on in step 4 with a WebM, wait ten seconds more, and write down in which of the four cases it does not, and whether it does once the photo is closed.
+
+For VIEWER-27.1, with a MOV and with a WebM: play the video with its sound on in headphones, and take them off, or turn them off. It stands still, its button says `播放`, and one press plays it on, heard from the phone. Then let a timer of the Clock app end while the video plays, and stop it. The video plays on by itself, or its button says `播放`: at no time does it stand still under a button that says `暫停`.

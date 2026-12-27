@@ -104,7 +104,7 @@ import Testing
         try folder.makeLibrary(
             tags: ["地點|關西|京都", "地點|關西|大阪", "地點|關西|奈良|公園"], categories: ["作品"],
             photos: [
-                "a.png": ["地點|關西|京都"], "b.png": ["地點|關西|大阪"], "c.png": ["地點|關西|奈良|公園"],
+                "a.png": ["地點|關西|京都", "地點|關西|大阪"], "b.png": ["地點|關西|大阪"], "c.png": ["地點|關西|奈良|公園"],
             ])
         try await app.add(folder)
 
@@ -156,17 +156,22 @@ import Testing
 
     @Test func TAGMANAGER_19_1_namesThreeAndNothingHidden() async throws {
         let app = try TestApp(.mac)
+        try folder.images("a.png")
+        // `私人` is restricted, and so is what is in it. Only a hidden photo has `家教|小美`, which the tag list lacks.
         try folder.makeLibrary(
-            tags: ["人物|小明", "人物|小華", "朋友|小明", "同學|小明", "家人|小明", "鄰居|小明", "私人|小華"],
-            restricted: ["私人|小華"])
+            tags: ["人物|小明", "人物|小華", "人物|小美", "朋友|小明", "同學|小明", "家人|小明", "鄰居|小明", "私人|小華"],
+            restricted: ["私人"], photos: ["a.png": ["私人|小華", "家教|小美"]])
         try await app.add(folder)
         app.openAllTags("人物")
         let first = "其他地方也有「小明」：朋友 › 小明、同學 › 小明、家人 › 小明"
-        #expect(try app.page().tags.rows.map(\.namesakes) == [first, "其他地方也有「小華」：私人 › 小華"])
+        #expect(
+            try app.page().tags.rows.map(\.namesakes) == [
+                first, "其他地方也有「小華」：私人 › 小華", "其他地方也有「小美」：家教 › 小美",
+            ])
 
         await app.perform(.hideRestricted)
 
-        #expect(try app.page().tags.rows.map(\.namesakes) == [first, nil])
+        #expect(try app.page().tags.rows.map(\.namesakes) == [first, nil, nil])
     }
 
     // MARK: - What can be done

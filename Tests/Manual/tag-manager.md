@@ -33,7 +33,7 @@ On the Mac, each once with the pointer and once with the keyboard alone (Full Ke
 |---|---|
 | open `所有標籤` | the categories at the left as a tree, the tags of the open one at the right in a table with `標籤` and `照片` |
 | open a category in another one, with tags and a category in it | under its name one line, such as `地點 · 2 個標籤 · 1 個子分類 · 3 張照片` (TAGMANAGER-18.1), and beside it a button that says only `看照片` |
-| give a tag the name of one in another category, and rest the pointer on the mark beside it | the mark is two squares, one on the other, and says where the other one is (TAGMANAGER-19.1). No category at the left has one |
+| give a tag the name of one in another category, and rest the pointer on the mark beside it | the mark is two squares, one on the other, and says where the other one is (TAGMANAGER-19.1). In the elements of the screen it is called `有同名的分類或標籤`. No category at the left has one |
 | select a tag and press Return, type a name, and press Esc | the name is a field in its line, with how many photos change beside it, and is as it was afterwards. Nothing was saved |
 | the same, and press Return at the end | the tag has the new name and is still selected |
 | the same with the name of a neighbour | the question about merging, and with Esc the field again, with the name |
