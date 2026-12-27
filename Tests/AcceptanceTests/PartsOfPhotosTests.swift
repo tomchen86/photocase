@@ -511,6 +511,34 @@ import Testing
             try tags() == ["旅行/a.jpg": [restricted], "匯出/a.CR2": [restricted], "匯出/d.CR2": ["相機|RAW"]])
     }
 
+    // MARK: - Its record is gone
+
+    /// Somebody copied the raw, looked, and then deleted the first one, so that the copy has its record now. Or another
+    /// program takes the tag off the photo, and deletes the other record.
+    @Test(arguments: [false, true])
+    func PHOTOLIST_37_3_knowsAPhotoWhoseRawHasNoRecordAnyMore(byAnotherProgram: Bool) async throws {
+        try makePair()
+        if !byAnotherProgram { try folder.copy("旅行/a.CR2", to: "桌面/a.CR2") }
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        try await folder.refresh()
+        #expect(try tags() == ["旅行/a.jpg": [restricted], "旅行/a.CR2": [restricted]])
+
+        if byAnotherProgram {
+            try folder.writeTagFile(
+                in: "旅行", [written("a.jpg", size: 700, changed: at("10:00"), ["tags": [place.text]])])
+        } else {
+            try folder.remove("旅行/a.CR2")
+        }
+        for _ in 1...2 {
+            let list = try await folder.refresh().list
+            #expect(list["旅行/a.jpg"]?.record == .values(RecordValues(tags: [byAnotherProgram ? place : restricted])))
+            #expect(
+                try tags()
+                    == (byAnotherProgram
+                        ? ["旅行/a.jpg": [place]] : ["旅行/a.jpg": [restricted], "桌面/a.CR2": [restricted]]))
+        }
+    }
+
     // MARK: - Its photo is gone
 
     /// Somebody deleted the photo while no app had this rule. Its record is still there, and the raw can have a first record,
