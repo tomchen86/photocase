@@ -13,7 +13,7 @@ Each line of a log states all values of a photo from before and after the change
 
 - **Title, description, rating, and source are each what the last change of this one left.** Two devices that change the same value: the later one wins, as before. To empty a value is a change of it. A change that is undone is none.
 - **What a change only found is as old as where it comes from.** The logs lead back, line by line, to the change that gave it. Without this, a title that the iPad took away would come back from the Mac's next change, which still states it.
-- **What no line gave counts at the time of the record that has it.** Another program wrote it, or the photo carries it. An empty value counts so only in the newest record: that an older one lacks a title says nothing.
+- **What no line gave counts at the time of the record that has it.** Another program wrote it, or the photo carries it. An empty value counts so only in the newest record: that another one lacks a title says nothing.
 - **A record that no line gave its time stays as it is, as a whole.** Somebody wrote it by hand, or its log has not come yet.
 - **The photo keeps the time of its newest record.** No device makes up a time, so all come to the same file, in whatever order the logs and the tag files arrive, and none of it is logged.
 - **"This photo is not restricted" is not merged.** It stays only where the newest record has it too. What hides a photo is no weaker than it was.
