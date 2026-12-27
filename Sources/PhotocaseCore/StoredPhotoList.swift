@@ -75,10 +75,12 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
             var restricted: [String]?
             /// Those of the tags that a raw or a video had from its photo then.
             var fromPhoto: [String]?
-            /// The main file of the item in which a raw or a video had no tag but those of this one then, where that is now.
-            var beside: String?
         }
         struct Item: Codable, Equatable, Sendable {
+            /// In the place of a time: any record that the main file has of its own is enough, since the lost one is that of a
+            /// raw or a video which had no tag but those of this file.
+            static let ownIsEnough = -1
+
             var main: String
             /// The last change that the main file's record stated when the records were lost, in milliseconds since 1970,
             /// or 0 when it stated none.

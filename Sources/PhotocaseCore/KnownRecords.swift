@@ -176,8 +176,6 @@ struct KnownRecords {
         var restricted: [String]
         /// Those of its tags that a raw or a video had from its photo when it was found.
         var fromPhoto: [String] = []
-        /// The main file of the item to which it gave no tag, as that of a raw or a video that had none but those of this one.
-        var beside: PhotoPath?
     }
 
     /// Known records that can be about the same files.
@@ -191,7 +189,7 @@ struct KnownRecords {
         /// one of them later, or its record to another file than the first that was like it.
         var gone: Set<FileStamp> = []
         /// The other items that have or had one of these files, by the main file, each with the time of the last change that
-        /// the record of the main file stated when the records were lost.
+        /// the record of the main file stated when the records were lost, or `ownIsEnough`.
         var items: [PhotoPath: Int] = [:]
     }
 
@@ -391,9 +389,7 @@ struct KnownRecords {
         // Many files can be the same, such as a cover in each folder.
         var gone: [Look: Int] = [:]
         for folder in list.allFolders {
-            func add(
-                _ name: String, _ tags: [String]?, _ items: [PhotoPath: Int] = [:], beside: PhotoPath? = nil
-            ) {
+            func add(_ name: String, _ tags: [String]?, _ items: [PhotoPath: Int] = [:]) {
                 let (place, tags) = (PhotoPath(folder: folder.path, filename: name), tags ?? [])
                 if isNamedByFirst(place) { return }
                 if let file = files[place], file.stamp == lastFiles[place]?.stamp, let record = record(at: place) {
@@ -406,7 +402,7 @@ struct KnownRecords {
                 else { return }
                 let known = Known(
                     place: place, photo: photo, stamp: stamp, tags: tags, restricted: restrictedTags(tags),
-                    fromPhoto: lastFiles[place]?.fromPhoto ?? [], beside: beside)
+                    fromPhoto: lastFiles[place]?.fromPhoto ?? [])
                 if let look = look(of: place), look.isGone, items.isEmpty {
                     if let index = gone[look] {
                         groups[index].records.append(known)
@@ -425,7 +421,7 @@ struct KnownRecords {
                     // "The photo's own record is enough where the lost one is that of a raw or a video which had no tag but
                     // those of that photo, and so gave the item none" (Purpose of `docs/specs/photo-list/spec.md`).
                     let isOfMain = PhotoPath(name).isRawOrVideo && tags.allSatisfy(own.contains)
-                    add(name, tags, isOfMain ? [:] : [main: item.changed ?? 0], beside: isOfMain ? main : nil)
+                    add(name, tags, [main: isOfMain ? StoredPhotoList.Away.Item.ownIsEnough : item.changed ?? 0])
                 }
             }
         }
@@ -438,11 +434,10 @@ struct KnownRecords {
                 PhotoIdentifier(record.photo).map {
                     let own = beside[[record.place, record.photo]]?.restricted.sorted() ?? []
                     let tags = (record.tags ?? []) + own.filter { !(record.tags ?? []).contains($0) }
-                    let isAsKept = tags == record.tags ?? []
                     return Known(
                         place: PhotoPath(record.place), photo: $0, stamp: record.stamp ?? $0.stamp, tags: tags,
                         restricted: restrictedTags(tags, (record.restricted ?? []) + own),
-                        fromPhoto: record.fromPhoto ?? [], beside: isAsKept ? record.beside.map { PhotoPath($0) } : nil)
+                        fromPhoto: record.fromPhoto ?? [])
                 }
             }.filter { !isKeptByFirst($0.place, $0.photo) }
             if records.isEmpty || others.isEmpty && !photos.isEmpty { continue }
@@ -566,20 +561,8 @@ struct KnownRecords {
 
             var lost = Group(
                 state: .isLost, records: Array(known.dropFirst(found.count)), photos: photos, gone: candidates.gone)
-            var besides: [[PhotoPath]] = []
-            if tags != nil {
-                besides = lost.records.map { $0.beside.map(places(ofMain:)) ?? [] }
-                // One that waits for a person can be that of another photo, so it is not "the photo's own record".
-                lost.items = items(with: photos, of: group, areLost: group.state == .isLost).filter { item in
-                    record(at: item.key) == nil || !besides.allSatisfy { $0.contains(item.key) }
-                }
-                for (index, places) in besides.enumerated() where places.count == 1 {
-                    lost.records[index].beside = places[0]
-                }
-            }
-            // The list knows that of a raw or a video as long as its photo is there, since a drive can still bring the file.
-            let photosOfThose = besides.joined().filter { files[$0] != nil || isUnlisted($0.folder) }
-            let places = photos + lost.items.keys + photosOfThose
+            if tags != nil { lost.items = items(with: photos, of: group, areLost: group.state == .isLost) }
+            let places = photos + lost.items.keys
             // The list keeps nothing else of the files that only this device knew.
             let isNew = group.state == .isAtItsFile && first == nil
             guard isNew ? places.contains(where: { files[$0] != nil }) : !places.isEmpty else {
@@ -587,7 +570,9 @@ struct KnownRecords {
                 continue
             }
             filesWithout.formUnion(photos)
-            filesWithout.formUnion(lost.items.filter { lastChange(at: $0.key) <= $0.value }.keys)
+            // One that waits for a person can be that of another photo, so it is not "the photo's own record".
+            filesWithout.formUnion(
+                lost.items.filter { record(at: $0.key) == nil || lastChange(at: $0.key) <= $0.value }.keys)
             kept.append(lost)
         }
         return kept
@@ -673,8 +658,9 @@ struct KnownRecords {
                 let main = items[place]?.photo ?? place
                 // A change from before such a file came beside it, or came back, says nothing of the two together.
                 let isNew = !wasBeside && photos.contains { $0 != main && items[$0]?.photo == main }
-                let time = areLost && main == place && !isNew ? time : max(time, lastChange(at: main))
-                result[main] = max(result[main] ?? 0, time)
+                let isAsItWas = time == StoredPhotoList.Away.Item.ownIsEnough || areLost && !isNew
+                let time = isAsItWas && main == place ? time : max(time, lastChange(at: main))
+                result[main] = max(result[main] ?? time, time)
             }
         }
         for photo in photos {
@@ -825,7 +811,7 @@ struct KnownRecords {
                     stamp: record.stamp.isSame(as: record.photo.stamp) ? nil : record.stamp,
                     tags: record.tags.isEmpty ? nil : record.tags,
                     restricted: record.restricted.isEmpty ? nil : record.restricted,
-                    fromPhoto: record.fromPhoto.isEmpty ? nil : record.fromPhoto, beside: record.beside?.path)
+                    fromPhoto: record.fromPhoto.isEmpty ? nil : record.fromPhoto)
             },
             photos: group.photos.map(\.path),
             gone: gone.isEmpty ? nil : gone.sorted { ($0.modified, $0.size) < ($1.modified, $1.size) },
