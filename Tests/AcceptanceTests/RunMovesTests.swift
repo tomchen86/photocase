@@ -132,7 +132,7 @@ import Testing
 
     // MARK: - Records
 
-    @Test func ORGANIZE_5_1_takesTheWholeRecordAlong() async throws {
+    @Test func ORGANIZE_5_2_takesTheWholeRecordAlong() async throws {
         try folder.nameBy("{date} {keywords} {original}")
         try folder.photo("IMG_0001.HEIC", bytes: 1200)
         try folder.writeTagFile([
@@ -155,7 +155,7 @@ import Testing
         #expect(folder.photoFiles.keys.sorted() == ["旅行/" + name])
     }
 
-    @Test func ORGANIZE_5_1_keepsTheTimeOfARecordThatOnlyMoves() async throws {
+    @Test func ORGANIZE_5_2_keepsTheTimeOfARecordThatOnlyMoves() async throws {
         try folder.photo("a.jpg", bytes: 1200)
         try folder.photo("b.jpg", bytes: 800)
         try folder.photo("c.jpg", bytes: 700)
@@ -177,7 +177,7 @@ import Testing
     }
 
     /// The record has its time from a device whose clock is ahead of the one that runs the plan and undoes the run.
-    @Test func ORGANIZE_5_1_countsOnADeviceWhoseClockIsBehind() async throws {
+    @Test func ORGANIZE_5_2_countsOnADeviceWhoseClockIsBehind() async throws {
         try folder.photo("IMG_0001.jpg", bytes: 1200)
         try folder.library(as: iPhone).set("IMG_0001.jpg", at: at("10:05")) { $0.rating = 3 }
         let plan = [["path": "IMG_0001.jpg", "folder": "旅行", "rating": 5] as [String: Any]]
@@ -195,7 +195,7 @@ import Testing
         }
     }
 
-    @Test func ORGANIZE_5_1_takesTheRecordsOfTheOtherFilesAlong() async throws {
+    @Test func ORGANIZE_5_2_takesTheRecordsOfTheOtherFilesAlong() async throws {
         try folder.photo("IMG_0002.CR2", bytes: 2000)
         try folder.photo("IMG_0002.jpg", bytes: 800)
         try folder.writeTagFile([

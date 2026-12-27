@@ -224,9 +224,9 @@ WHEN a run moves or renames an item, the core SHALL move every file of the item 
 - **AND** the log names the folder of `c.jpg` as `Kyoto`
 - **AND** it is the same for a folder in a folder, as when `旅行/Kyoto` is there and a plan says `旅行/kyoto`
 
-### Requirement: ORGANIZE-5.1 A record goes with its photo
+### Requirement: ORGANIZE-5.2 A record goes with its photo
 
-WHEN a run moves or renames an item, the core SHALL move the record of each of its files with the file, with every field, those that the core does not recognize included, and with its time, except what the plan changes, which is a change like any other (RECORDS-7.2, RECORDS-8.1), SHALL leave no record of the file at its old place, and SHALL make none for a file that had none, except for its name (RECORDS-40.1).
+WHEN a run moves or renames an item, the core SHALL move the record of each of its files with the file, with every field, those that the core does not recognize included, and with its time, except what the plan changes, which is a change like any other (RECORDS-7.2, RECORDS-8.1), SHALL leave no record of the file at its old place, and SHALL make none for a file that had none, except for its name (RECORDS-40.1), or for a restricted tag that the plan gives its photo (RECORDS-56.1).
 
 #### Scenario: moved and renamed, with new values
 

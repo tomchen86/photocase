@@ -2512,8 +2512,8 @@ WHEN the record of a photo is changed, or a library is brought up to date, the c
 
 #### Scenario: a run, and its undo
 
-- **WHEN** a run moves `旅行/a.jpg`, with `旅行/a.CR2` beside it, to `京都` and gives it the tag `分級|限制級`, the library is refreshed, and the run is undone
-- **THEN** both records have the tag after the refresh, and neither has it after the undo and the next one
+- **WHEN** a run gives `旅行/a.jpg`, with `旅行/a.CR2` beside it, the tag `分級|限制級`, and moves both to `京都` or leaves them where they are, and the run is then undone
+- **THEN** both records have the tag after the run, and neither has it after the undo, each time before any refresh and after one, and the line of the run has one entry
 
 ### Requirement: RECORDS-58.1 The record of a raw goes to no raw of another photo
 

@@ -247,14 +247,20 @@ import Testing
         }
     }
 
-    @Test func RECORDS_57_1_followsAPhotoThatARunMovesAndAnUndoBringsBack() async throws {
+    /// The run moves both files, or gives the photo a tag where it is. The app can be closed, so nothing waits for a refresh.
+    @Test(arguments: ["京都", "旅行"])
+    func RECORDS_57_1_followsAPhotoInARunAndInItsUndo(new: String) async throws {
         try makePair()
         try folder.setTags([restricted])
-        let report = try await folder.organize([["path": "旅行/a.jpg", "folder": "京都", "tags": [restricted.text]]])
-        #expect(try await refresh() == (all: ["b.jpg", "京都/a.jpg"], shown: ["b.jpg"]))
-        #expect(try tags() == ["京都/a.jpg": [restricted], "京都/a.CR2": [restricted]])
+        let report = try await folder.organize([["path": "旅行/a.jpg", "folder": new, "tags": [restricted.text]]])
+        let secret = ["\(new)/a.jpg": [restricted], "\(new)/a.CR2": [restricted]]
+        #expect(try tags() == secret)
+        #expect(entries(try folder.logLines(macBook).last).count == 1)
+        #expect(try await refresh() == (all: ["b.jpg", "\(new)/a.jpg"], shown: ["b.jpg"]))
+        #expect(try tags() == secret)
 
         try folder.undo(try #require(report.run).id)
+        #expect(try tags().isEmpty)
         #expect(try await refresh() == (all: ["b.jpg", "旅行/a.jpg"], shown: ["b.jpg", "旅行/a.jpg"]))
         #expect(try tags().isEmpty)
     }
