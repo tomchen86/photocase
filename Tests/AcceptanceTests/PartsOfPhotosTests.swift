@@ -1,0 +1,290 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// The raw and the video of a private photo: beside it, and parted from it, for which one step in Finder is enough.
+@Suite struct PartsOfPhotosTests {
+    let folder: TestFolder
+    let restricted: TagPath = "分級|限制級"
+    let place: TagPath = "地點|京都"
+
+    init() throws {
+        folder = try TestFolder()
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+    }
+
+    /// What somebody does in Finder with a photo and the raw or the video beside it.
+    enum Parting: CaseIterable { case copiesIt, movesIt, deletesThePhoto, movesThePhoto }
+
+    /// A photo with its raw, and a Live Photo with its video.
+    static let pairs = [["旅行/a.jpg", "旅行/a.CR2"], ["旅行/a.HEIC", "旅行/a.MOV"]]
+
+    /// Writes a photo and what is beside it, and a public photo.
+    private func makePair(_ pair: [String] = pairs[0]) throws {
+        try folder.photo(pair[0], bytes: 700)
+        try folder.photo(pair[1], bytes: 2100)
+        try folder.photo("b.jpg", bytes: 900)
+    }
+
+    /// Parts the two, and returns where the raw or the video is alone then.
+    private func part(_ pair: [String], _ parting: Parting) throws -> String {
+        let (photo, other) = (PhotoPath(pair[0]), PhotoPath(pair[1]))
+        switch parting {
+        case .copiesIt: try folder.copy(pair[1], to: "匯出/\(other.filename)")
+        case .movesIt: try folder.move(pair[1], to: "匯出/\(other.filename)")
+        case .deletesThePhoto: try folder.remove(pair[0])
+        case .movesThePhoto: try folder.move(pair[0], to: "匯出/\(photo.filename)")
+        }
+        return [.copiesIt, .movesIt].contains(parting) ? "匯出/\(other.filename)" : pair[1]
+    }
+
+    /// The items that a refresh lists, and those of them that show while restricted ones are hidden.
+    private func refresh(as device: Device = macBook) async throws -> (all: [String], shown: [String]) {
+        let list = try await folder.refresh(as: device).list
+        let filter = PhotoFilter(hiddenTags: [restricted])
+        return (list.paths, sorted(list.items.filter(filter.matches)))
+    }
+
+    /// The tags of every record that has any.
+    private func tags() throws -> [String: [TagPath]] { try folder.allValues().mapValues(\.tags) }
+
+    // MARK: - It has the tag
+
+    @Test(arguments: Parting.allCases, pairs)
+    func RECORDS_56_1_hidesWhatIsPartedFromAPrivatePhoto(parting: Parting, pair: [String]) async throws {
+        try makePair(pair)
+        try folder.library().set(PhotoPath(pair[0]), at: at("09:00")) { $0.tags = [restricted] }
+        #expect(try await refresh() == (all: ["b.jpg", pair[0]], shown: ["b.jpg"]))
+
+        let alone = try part(pair, parting)
+        for device in [macBook, iPhone] {
+            let (all, shown) = try await refresh(as: device)
+            #expect(all.contains(alone))
+            #expect(shown == ["b.jpg"])
+        }
+    }
+
+    /// The tag file is as an app without this rule left it. Nobody does a thing but open the library once.
+    @Test(arguments: Parting.allCases)
+    func RECORDS_56_1_holdsForAPhotoThatWasPrivateBefore(parting: Parting) async throws {
+        try makePair()
+        try folder.writeTagFile(
+            in: "旅行",
+            [written("a.jpg", size: 700, changed: at("08:00"), ["tags": [restricted.text, place.text]])])
+        try await folder.refresh()
+        #expect(try tags() == ["旅行/a.jpg": [restricted, place], "旅行/a.CR2": [restricted]])
+        #expect(try folder.logLines(macBook).isEmpty)
+
+        let alone = try part(Self.pairs[0], parting)
+        let (all, shown) = try await refresh()
+        #expect(all.contains(alone))
+        #expect(shown == ["b.jpg"])
+    }
+
+    /// A library that is watched starts no refresh for what the app writes itself, so it cannot wait for the next one.
+    @Test func RECORDS_56_1_writesItWithTheChangeAndLogsNothingOfIt() throws {
+        try makePair()
+        var library = try folder.library()
+        try library.set("旅行/a.jpg", at: at("09:00")) {
+            $0.tags = [place, restricted]
+            $0.rating = 4
+        }
+
+        #expect(try folder.allValues()["旅行/a.CR2"] == RecordValues(tags: [restricted]))
+        #expect(folder.writtenRecord("旅行/a.CR2")?["size"] as? Int == 2100)
+        #expect(folder.writtenRecord("旅行/a.CR2")?["changed"] as? String == stamp(at("09:00")))
+        let lines = try folder.logLines(macBook)
+        #expect(lines.count == 1)
+        #expect(entries(lines.first).map { $0["filename"] as? String } == ["a.jpg"])
+
+        let files = folder.allFiles
+        for device in [macBook, iPhone] { try folder.bringUpToDate(as: device) }
+        #expect(folder.allFiles == files)
+    }
+
+    @Test func RECORDS_56_1_keepsWhatTheRecordHas() throws {
+        try makePair()
+        try folder.writeTagFile(
+            in: "旅行",
+            [
+                written(
+                    "a.CR2", size: 2100, changed: at("07:00"),
+                    ["tags": ["相機|RAW"], "rating": 3, "x-agent": ["run": 3]])
+            ])
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+
+        #expect(
+            try folder.allValues() == [
+                "旅行/a.jpg": RecordValues(tags: [restricted]),
+                "旅行/a.CR2": RecordValues(tags: ["相機|RAW", restricted], rating: 3),
+            ])
+        #expect((folder.writtenRecord("旅行/a.CR2")?["x-agent"] as? [String: Int]) == ["run": 3])
+        #expect(folder.writtenRecord("旅行/a.CR2")?["changed"] as? String == stamp(at("09:00")))
+    }
+
+    /// Somebody deleted the photo while no app had this rule. Its record is still there.
+    @Test func RECORDS_56_1_holdsForARawWhosePhotoIsGone() async throws {
+        try folder.photo("旅行/a.CR2", bytes: 2100)
+        try folder.writeTagFile(
+            in: "旅行", [written("a.jpg", size: 700, changed: at("08:00"), ["tags": [restricted.text]])])
+        #expect(try await refresh() == (all: ["旅行/a.CR2"], shown: []))
+
+        // A person can show it, for good.
+        try folder.library().set("旅行/a.CR2", at: at("09:00")) { $0.tags = [] }
+        for _ in 1...2 { #expect(try await refresh().shown == ["旅行/a.CR2"]) }
+    }
+
+    // MARK: - It loses the tag
+
+    @Test(arguments: Parting.allCases)
+    func RECORDS_57_1_showsWhatIsPartedFromAPhotoThatIsNoLongerPrivate(parting: Parting) async throws {
+        try makePair()
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted, place] }
+        try folder.library().set("旅行/a.jpg", at: at("09:05")) { $0.rating = 2 }
+        #expect(try tags()["旅行/a.CR2"] == [restricted])
+
+        try folder.library().set("旅行/a.jpg", at: at("10:00")) { $0.tags = [place] }
+        #expect(try tags() == ["旅行/a.jpg": [place]])
+        #expect(entries(try folder.logLines(macBook).last).count == 1)
+        #expect(try await refresh() == (all: ["b.jpg", "旅行/a.jpg"], shown: ["b.jpg", "旅行/a.jpg"]))
+
+        let alone = try part(Self.pairs[0], parting)
+        let (all, shown) = try await refresh()
+        #expect(all.contains(alone))
+        #expect(shown == all)
+    }
+
+    @Test func RECORDS_57_1_losesItWithAnUndo() async throws {
+        try makePair()
+        var library = try folder.library()
+        let change = try #require(try library.set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] })
+        #expect(try tags().count == 2)
+
+        let undone = try library.undo(change.id, at: at("09:10"))
+        #expect(try tags().isEmpty)
+        #expect(try await refresh().shown == ["b.jpg", "旅行/a.jpg"])
+        try library.undo(try #require(undone.undo).id, at: at("09:20"))
+        #expect(try tags() == ["旅行/a.jpg": [restricted], "旅行/a.CR2": [restricted]])
+    }
+
+    /// The iPhone has an app without this rule, which takes the tag off the photo alone.
+    @Test func RECORDS_57_1_losesWhatAnotherAppTookOffThePhoto() async throws {
+        try makePair()
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted, place] }
+        #expect(try tags()["旅行/a.CR2"] == [restricted])
+        var records = folder.writtenRecords(in: "旅行")
+        for index in records.indices where records[index]["filename"] as? String == "a.jpg" {
+            records[index]["tags"] = [place.text]
+            records[index]["changed"] = stamp(at("10:00"))
+        }
+        try folder.writeTagFile(in: "旅行", records)
+        try folder.writeLog(
+            iPhone,
+            [
+                logLine(
+                    id: "p1", time: at("10:00"),
+                    [
+                        logged(
+                            "旅行/a.jpg", size: 700, changed: at("10:00"),
+                            before: ["tags": [restricted.text, place.text]], after: ["tags": [place.text]])
+                    ])
+            ])
+
+        #expect(try await refresh().shown == ["b.jpg", "旅行/a.jpg"])
+        #expect(try tags() == ["旅行/a.jpg": [place]])
+    }
+
+    /// Another program gave the raw one of the two private tags, and says when, or does not.
+    @Test(arguments: [nil, "08:00"])
+    func RECORDS_57_1_keepsATagOfItsOwn(changed: String?) async throws {
+        try folder.setRules { $0.restrictedTags = ["分級|限制級", "私人"] }
+        try makePair()
+        try folder.writeTagFile(
+            in: "旅行", [written("a.CR2", size: 2100, changed: changed.map(at), ["tags": ["私人", "相機|RAW"]])])
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted, "私人"] }
+        #expect(try tags()["旅行/a.CR2"] == ["私人", "相機|RAW", restricted])
+
+        try folder.library().set("旅行/a.jpg", at: at("10:00")) { $0.tags = [] }
+        for _ in 1...2 {
+            try await folder.refresh()
+            #expect(try tags() == ["旅行/a.CR2": ["私人", "相機|RAW"]])
+        }
+    }
+
+    enum TagChange: CaseIterable { case renamed, merged, deleted }
+
+    /// In the log, and so in the history that the app shows, the photo and its raw are one.
+    @Test(arguments: TagChange.allCases, pairs)
+    func RECORDS_57_1_followsThePhotoWhereTheTagChanges(change: TagChange, pair: [String]) async throws {
+        try makePair(pair)
+        try folder.setTags([restricted, "分級|私人", place])
+        try folder.library().set(PhotoPath(pair[0]), at: at("09:00")) { $0.tags = [restricted, place] }
+        var library = try folder.library()
+        try library.editTagList(at: at("10:00")) { list in
+            switch change {
+            case .renamed: try list.rename(restricted, to: "秘密")
+            case .merged: try list.merge(restricted, into: "分級|私人")
+            case .deleted: try list.delete(restricted)
+            }
+        }
+
+        let new: [TagPath] = change == .deleted ? [] : [change == .renamed ? "分級|秘密" : "分級|私人"]
+        #expect(try tags()[pair[0]] == new + [place])
+        #expect(try tags()[pair[1]] == (new.isEmpty ? nil : new))
+        #expect(entries(try folder.logLines(macBook).last).count == 1)
+
+        // As before, it goes with the photo's.
+        try folder.library().set(PhotoPath(pair[0]), at: at("11:00")) { $0.tags = [place] }
+        #expect(try tags() == [pair[0]: [place]])
+        let files = folder.allFiles
+        for device in [macBook, iPhone] { try folder.bringUpToDate(as: device) }
+        #expect(folder.allFiles == files)
+    }
+
+    @Test func RECORDS_57_1_followsAPhotoThatARunMovesAndAnUndoBringsBack() async throws {
+        try makePair()
+        try folder.setTags([restricted])
+        let report = try await folder.organize([["path": "旅行/a.jpg", "folder": "京都", "tags": [restricted.text]]])
+        #expect(try await refresh() == (all: ["b.jpg", "京都/a.jpg"], shown: ["b.jpg"]))
+        #expect(try tags() == ["京都/a.jpg": [restricted], "京都/a.CR2": [restricted]])
+
+        try folder.undo(try #require(report.run).id)
+        #expect(try await refresh() == (all: ["b.jpg", "旅行/a.jpg"], shown: ["b.jpg", "旅行/a.jpg"]))
+        #expect(try tags().isEmpty)
+    }
+
+    // MARK: - Its record finds it, and no other raw
+
+    /// A camera that writes every raw with one size took both photos in one second.
+    private func makeBurst() throws {
+        let shot = utc("2026-08-14T15:30:05.000Z")
+        for (name, bytes) in [("a", 700), ("b", 701)] {
+            try folder.photo("旅行/\(name).jpg", bytes: bytes, modified: shot)
+            try folder.photo("旅行/\(name).CR2", bytes: 2100, modified: shot)
+        }
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+    }
+
+    @Test func RECORDS_58_1_givesNothingToTheRawOfAnotherPhoto() async throws {
+        try makeBurst()
+        #expect(try tags() == ["旅行/a.jpg": [restricted], "旅行/a.CR2": [restricted]])
+
+        for file in ["旅行/a.jpg", "旅行/a.CR2"] { try folder.remove(file) }
+        for _ in 1...2 {
+            let report = try await folder.refresh().report
+            #expect(report.upToDate.notMoved.isEmpty)
+            #expect(try await refresh() == (all: ["旅行/b.jpg"], shown: ["旅行/b.jpg"]))
+        }
+        #expect(try folder.library().values(of: "旅行/b.CR2") == nil)
+    }
+
+    @Test func RECORDS_58_1_findsTheRawThatWentWithItsPhoto() async throws {
+        try makeBurst()
+        try folder.move("旅行/a.jpg", to: "秘密/x.jpg")
+        try folder.move("旅行/a.CR2", to: "秘密/x.CR2")
+
+        #expect(try await refresh() == (all: ["旅行/b.jpg", "秘密/x.jpg"], shown: ["旅行/b.jpg"]))
+        #expect(try tags() == ["秘密/x.jpg": [restricted], "秘密/x.CR2": [restricted]])
+        #expect(folder.writtenRecords(in: "旅行").isEmpty)
+    }
+}
