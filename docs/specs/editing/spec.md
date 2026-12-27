@@ -137,7 +137,7 @@ WHEN a change gives the open photo a restricted tag while restricted photos are 
 
 #### Scenario: a photo whose raw has a copy
 
-- **WHEN** `a.CR2` is beside `a.jpg`, `匯出/a.CR2` is a copy of it, `c.png` is another photo, restricted photos are hidden, and the person gives `a.jpg` the tag `分級|限制級`, while the save is held
+- **WHEN** `a.CR2` is beside `a.jpg`, `匯出/a.CR2` is a copy of it, `c.png` is another photo, whose raw `c.CR2` has the size and the modification time of `a.CR2`, restricted photos are hidden, and the person gives `a.jpg` the tag `分級|限制級`, while the save is held
 - **THEN** `c.png` is open at once, and at no moment after that does the app show `a.jpg` or `匯出/a.CR2`, the name of one of them, or a number that counts it, also after the save, before any refresh
 
 ### Requirement: EDITING-8.1 Rating with the keys

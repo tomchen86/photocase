@@ -2450,24 +2450,30 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 ### Requirement: RECORDS-56.1 A raw or a video has the restricted tags of its photo
 
-WHEN the record of a photo is changed, or a library is brought up to date, the core SHALL give the record of each raw and each video of the photo (Purpose), or a new record where there is none, each restricted tag that the photo's record then has and that one lacks, after its other tags, and the time of the photo's record where that is the later one, SHALL leave everything else in it as it is, SHALL write it together with the photo's record, and SHALL log nothing of this.
+WHEN the record of a photo is changed, or a library is brought up to date, the core SHALL give each restricted tag that the photo's record then has to each record of a raw or a video of the photo (Purpose) that lacks it, after its other tags, or to a new record where the raw or the video has none, and with such a tag the time of the photo's record, where that is the later one. It SHALL leave a record that lacks none as it is, and everything else in the others, SHALL write them together with the photo's record, and SHALL log nothing of this.
 
 #### Scenario: a raw or a video that is parted from its private photo
 
-- **WHEN** a library restricts the category `分級`, `旅行/a.jpg` has the raw `旅行/a.CR2` beside it and gets the tag `分級|限制級`, the library is refreshed, and then somebody copies the raw to `匯出` in Finder, moves it there, copies it there and deletes the folder `旅行`, deletes `旅行/a.jpg`, or moves `旅行/a.jpg` to `匯出`
+- **WHEN** a library restricts the category `分級`, `旅行/a.jpg` has the raw `旅行/a.CR2` beside it and gets the tag `分級|限制級`, the library is refreshed, and then somebody copies the raw to `匯出` in Finder, moves it there, copies it there and deletes the folder `旅行` before the next refresh, deletes `旅行/a.jpg`, or moves `旅行/a.jpg` to `匯出`
 - **THEN** once the library is refreshed, on this device or another, the raw that is alone now is an item, and it is hidden while restricted items are (SEARCH-16.2)
-- **AND** it is the same for `旅行/a.HEIC` and the video of this Live Photo, `旅行/a.MOV`
+- **AND** it is the same for `旅行/a.HEIC` and the video of this Live Photo, `旅行/a.MOV`, and for the raws `旅行/a.CR2` and `旅行/a.DNG`, of which the first is the main file (PHOTOLIST-8.1)
 
 #### Scenario: a photo that was private before
 
-- **WHEN** a tag file has a record of `a.jpg` with the tags `分級|限制級` and `地點|京都` and the time 08:00, and none of `a.CR2` beside it, as an app without this rule leaves it, and the library is refreshed
-- **THEN** the record of `a.CR2` has the tag `分級|限制級` alone, the library has no log, and the photo list still has one item for the two, with no tag of other files (PHOTOLIST-34.1)
+- **WHEN** a tag file has a record of `a.jpg` with the tags `分級|限制級` and `地點|京都` and the time 08:00, or without a time, and no record of `a.CR2` beside it, as an app without this rule leaves it, and the library is refreshed
+- **THEN** the record of `a.CR2` has the tag `分級|限制級` alone, and the time of the other one, the library has no log, and the photo list still has one item for the two, with no tag of other files (PHOTOLIST-34.1)
 - **AND** the raw is hidden as above once it is parted from the photo
 
 #### Scenario: a raw that comes later
 
 - **WHEN** `a.jpg` has the tag `分級|限制級`, a drive then brings `a.CR2` without downloading it, and the library is refreshed
 - **THEN** the record of `a.CR2` has the tag, and the raw is hidden once `a.jpg` is deleted
+
+#### Scenario: two photos beside one video
+
+- **WHEN** `a.HEIC`, `a.jpg`, and `a.MOV` are in one folder, and `a.jpg` gets the tag `分級|限制級`
+- **THEN** the video, which is in the item of `a.HEIC` (PHOTOLIST-9.1), has no record, and `a.HEIC` shows while restricted items are hidden
+- **AND** where `a.HEIC` has the tag, and `a.jpg` does not, the video has it, and `a.jpg` shows
 
 #### Scenario: written with the change
 
@@ -2483,7 +2489,7 @@ WHEN the record of a photo is changed, or a library is brought up to date, the c
 
 ### Requirement: RECORDS-57.1 A raw or a video loses a restricted tag with its photo
 
-WHEN the record of a photo is changed, or a library is brought up to date, the core SHALL take off the record of each raw and each video of the photo, and of each missing one of its name (Purpose) in the same tag file, each restricted tag that the photo's record then lacks, but had when the other record last changed, by the last change of the photo in the logs until then, or, where there is none, by the `before` of its first one, SHALL give that record the time of the photo's record where that is the later one, SHALL keep it where it has no value left, and SHALL log nothing of this.
+WHEN the record of a photo is changed, or a library is brought up to date, the core SHALL take off the record of each raw and each video of the photo, and of each missing one of its name (Purpose) in the same tag file, each restricted tag that the photo's record then lacks, but had when the other record last changed. Of the changes of the photo in the logs that state the tag, in their `before` or their `after`, the last one until then tells that by its `after`, or, where there is none, the first one by its `before`. With such a tag, the core SHALL give that record the time of the photo's record, where that is the later one. It SHALL keep a record that has no value left, and SHALL log nothing of this.
 
 #### Scenario: a tag that is taken off
 
@@ -2495,6 +2501,11 @@ WHEN the record of a photo is changed, or a library is brought up to date, the c
 
 - **WHEN** the change that gave `a.jpg` the tag is undone, and then the undo
 - **THEN** the record of `a.CR2` has no tag after the first, and the tag after the second
+
+#### Scenario: a tag of which the last change says nothing
+
+- **WHEN** the `iPhone` gives `a.HEIC`, with `a.MOV` beside it, the tag at 09:55, and the `MacBook`, which has not heard of this, gives it the rating 5 at 10:00 (RECORDS-39.2), or it gets the rating in the app, and then another program writes the tag into the record, the library is refreshed, and a person takes the tag off `a.HEIC`
+- **THEN** both records had the tag after the refresh, neither has it from then on, and the photo shows while restricted items are hidden
 
 #### Scenario: an app without this rule takes it off
 
@@ -2523,13 +2534,14 @@ WHEN the record of a photo is changed, or a library is brought up to date, the c
 
 ### Requirement: RECORDS-59.1 A raw or a video whose photo is gone gets the restricted tags of its record
 
-WHEN a library is brought up to date, and a raw or a video is no photo's (Purpose) and has no record, or one without a time, while a photo of its name has a record in the tag file of its folder when that begins, the core SHALL give it the restricted tags of that photo as if the photo were there (RECORDS-56.1).
+WHEN a library is brought up to date, and a raw or a video has no photo of its name (Purpose) beside it, and no record, or one without a time, while the tag file of its folder has a record of such a photo when that begins, the core SHALL give it the restricted tags of that photo as if the photo were there (RECORDS-56.1).
 
 #### Scenario: a photo that was deleted before
 
 - **WHEN** a tag file has a record of `a.jpg` with the tag `分級|限制級`, and none of `a.CR2`, or one with the rating 3 and no time, only the raw is there, and the library is refreshed
 - **THEN** the raw is hidden while restricted items are
-- **AND** once a person takes the tag off the raw, it shows, also after two more refreshes
+- **AND** once a person takes the tag off the raw, it shows, also after two more refreshes, and after the tag gets another name in the tag list, which the record of `a.jpg` then has
+- **AND** it is the same for `a.HEIC` and the video `a.MOV`
 
 #### Scenario: a raw that comes before its photo
 
@@ -2539,13 +2551,14 @@ WHEN a library is brought up to date, and a raw or a video is no photo's (Purpos
 
 ### Requirement: RECORDS-60.1 Raws and videos follow their photo where the tag list changes
 
-WHEN a save of the tag list renames, moves, merges, or deletes a restricted tag (RECORDS-26.1, RECORDS-27.1), the core SHALL first have all raws and videos follow their photos (RECORDS-56.1, RECORDS-57.1), SHALL then change a tag that one of them has from its photo (Purpose) as it does in the photo's record, with the time of that one, and SHALL log the change of the photo alone.
+WHEN a save of the tag list renames, moves, merges, or deletes a restricted tag (RECORDS-26.1, RECORDS-27.1), the core SHALL first have all raws and videos follow their photos (RECORDS-56.1, RECORDS-57.1). Where a raw or a video of a photo, or a missing one of its name, then has the tag from that photo (Purpose), the core SHALL change it as in the photo's record, with the time of that record, and SHALL log the change of the photo alone, other than RECORDS-26.1 and RECORDS-27.1 say. It SHALL log that of a raw or a video whose photo is gone like that of every other photo.
 
 #### Scenario: a tag that is renamed, merged, or deleted
 
 - **WHEN** `a.jpg` with `a.CR2`, or `a.HEIC` with `a.MOV`, has the tag `分級|限制級`, and this is renamed to `秘密`, merged into `分級|私人`, or deleted
 - **THEN** the record of the raw or the video has the new path, or no tag, as that of the photo has, and the change in the log has one entry, also where the raw or the video was deleted before
 - **AND** once the new tag is taken off the photo, the other record has none either
+- **AND** where `a.jpg` was deleted before, and not the raw, the tag is deleted, and this change is undone, the raw has the tag again
 
 #### Scenario: an app without this rule took the tag off before
 

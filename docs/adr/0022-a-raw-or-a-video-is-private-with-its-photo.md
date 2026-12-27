@@ -37,4 +37,4 @@ Other ways:
 - Where another program gave the raw a tag that the photo has as well, taking it off the photo can take it off the raw: nothing tells the two apart then.
 - A raw that was parted before any app with this rule had seen the two together shows, as it does today.
 - No log tells of the raw. So a copy of it shows once the folder of the photo is deleted as a whole, with its tag file, after a refresh had seen the copy.
-- A parted private raw hides the public photos of its burst, where the camera writes every raw with one size. ADR-0019 says that of every private raw.
+- A private raw that is away from the folder of its photo hides the public photos of its burst, where the camera writes every raw with one size. ADR-0019 says that of every private raw.

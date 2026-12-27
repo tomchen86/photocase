@@ -27,7 +27,7 @@ What the core knows of a file is what refreshes have recorded of it, on whicheve
 The core also knows the record that a refresh, this one included, last found for a file, whether the file has changed since or not, for as long as the photo list names the file, or keeps what the core knows of it (PHOTOLIST-36.1). Where the list does not name that file at its path with its size and its modification time, as when another device wrote it while the file was not there, or where there is no list, as while a drive replaces it, the one that the last refresh on this device gave (LIBRARY-36.1) counts for this, and otherwise only for PHOTOLIST-40.1, as long as the folder of the cache is there. That record is lost when the core does not find it any more once the library is up to date:
 
 - A file that is gone from its path, or changed there, is the same photo as a photo or a video that appeared at another path since the list that has this record, also at a later refresh while the record is lost, whatever the name is there, with its size and the same modification time, within two seconds (`docs/specs/records/spec.md`, Purpose), unless that one's record states the identifier of another photo that the list had and that was not itself missing. Unless the core finds the record for such a one, the file that is at its path now is the same photo too, changed. Where the file is gone, the same photo is also one that appeared at another path beside a file that has this size and time, is no photo or video by its name, and begins with the name of that photo, such as the `b.png_original` that exiftool leaves of `b.png`, or, where it begins with the name of none, is in its item. Changed or not, it is also the one that runs and undos have moved from its path since, as the logs say (RECORDS-38.1). The identifier that the record had makes no other file the same photo, since a copy can have it too (RECORDS-41.1). In doubt, two more files with this size and time are the same photo: one whose record states an identifier with the file's own path, while the photo that had this identifier is still as it was at another path, and one that is there again as it was in a folder that listed nothing (PHOTOLIST-36.1), where it has no record, or where the identifier of the lost one names its path.
-- The core finds the record where a tag file that it can read has one for the photo, or would have one but for RECORDS-43.2: under the name that the file has, or, while the core reports that record with the file (RECORDS-25.4), under one that the file had. The record may have changed. For the item of a photo, the photo's own record is enough where the lost one is that of a raw or a video which had no tag but those of that photo, and so gave the item none (PHOTOLIST-34.1).
+- The core finds the record where a tag file that it can read has one for the photo, or would have one but for RECORDS-43.2: under the name that the file has, or, while the core reports that record with the file (RECORDS-25.4), under one that the file had. The record may have changed. For the item of a photo, the photo's own record is enough where the lost one is that of a raw or a video which had no tag but those of that photo, and so gave the item none (PHOTOLIST-34.1). For every other item, that one is still lost.
 - Where the known record had a restricted tag and several files can be the photo, a record counts for all of them only where it states the identifier that the known one had, or has that tag and is the record of a file with the size and the time that the photo had. Any other counts for its own file alone: it can be that of another photo at the old path. One record that is found counts for one known record, as in a burst.
 - A record that states no time of its last change (RECORDS-2.2), and lacks a tag which the known one had and which was restricted at a refresh since, is not that record, and does not take its place. A first record (RECORDS-28.4) can be such a one.
 
@@ -1114,6 +1114,7 @@ IF the record of an item's main file, or one with tags of another file that the 
 - **WHEN** `旅行/a.jpg`, with the raw `旅行/a.CR2` beside it, has the tag `分級|限制級`, `桌面` has a copy of the raw alone, the library is refreshed, and the raw in `旅行` is deleted
 - **THEN** at each of the next two refreshes both items have the tag, and no record is unknown
 - **AND** where another program instead takes the tag off the photo's record, and the record of the raw out of the tag file, the record of `旅行/a.jpg` is known, without the tag
+- **AND** where the raw is moved to `匯出` instead, and the tag file has its record no longer, as that of another device can be, the record of `匯出/a.CR2` is not known
 
 #### Scenario: a JPEG that is no longer beside its raw
 
@@ -1179,6 +1180,7 @@ WHILE some of the photos and videos that a run or an undo was to move as one ite
 - **WHEN** a library restricts `分級|限制級`, a tag that `匯入/IMG_0001.HEIC` has, with the video `IMG_0001.MOV` beside it (RECORDS-56.1), and that the raw `匯入/IMG_0002.CR2` has, but not `IMG_0002.jpg` beside it, a run that moves all of them to `旅行` is cut off before any one of its changes, and the library is refreshed
 - **THEN** none of the four files shows while restricted items are hidden (SEARCH-16.2), and the only one whose record is ever not known is that of the JPEG
 - **AND** once the run is undone, a refresh gives both items their tags, and no record is unknown
+- **AND** where `匯入/IMG_0001.HEIC` has the tag only from the run itself, neither it nor its video shows once the log has the run, and the only record that is ever not known is that of the video at its old place
 
 #### Scenario: a video beside another photo, which is private
 
@@ -1187,7 +1189,7 @@ WHILE some of the photos and videos that a run or an undo was to move as one ite
 
 ### Requirement: PHOTOLIST-39.2 The tags of the photos that an item looks like
 
-The core SHALL give with each item, apart from its record and the tags of its other files, each tag that a photo has which the item looks like (Purpose), by the newest that the library holds for that photo when the core makes the list (RECORDS-18.3, RECORDS-39.2, PHOTOLIST-6.4), also where the item has the tag itself, each once, with the path at which that photo is or was last, and where several such photos have the tag, with the first of their paths in order. It SHALL give them in the order of these paths, and a tag that a raw or a video has from its photo (`docs/specs/records/spec.md`, Purpose), or had from it when its record was lost, only where the item's main file looks like that one.
+The core SHALL give with each item, apart from its record and the tags of its other files, each tag that a photo has which the item looks like (Purpose), by the newest that the library holds for that photo when the core makes the list (RECORDS-18.3, RECORDS-39.2, PHOTOLIST-6.4), also where the item has the tag itself, each once, with the path at which that photo is or was last, and where several such photos have the tag, with the first of their paths in order. It SHALL give them in the order of these paths, and a tag that a raw or a video has from its photo (`docs/specs/records/spec.md`, Purpose), or had from it when its record was lost, or has, while it is missing, in a record without any value but restricted tags, only where the item's main file looks like that raw or video.
 
 #### Scenario: a copy, and photos that have only the size or the time
 
@@ -1238,6 +1240,12 @@ The core SHALL give with each item, apart from its record and the tags of its ot
 
 - **WHEN** only the tag file of `旅行` says that `旅行/a.jpg` in that library has the tag, it is removed after a refresh, and the library is refreshed twice
 - **THEN** `匯出/a.CR2` still looks like `旅行/a.CR2` with the tag, and `b.jpg` looks like no photo
+
+#### Scenario: a raw that leaves its old place last
+
+- **WHEN** `旅行/a.jpg`, with `旅行/a.CR2` beside it, has the tag `分級|限制級`, a drive brings both to `匯出` and takes only `旅行/a.jpg` away, the library is refreshed, and then the drive takes `旅行/a.CR2` away, too
+- **THEN** `匯出/a.jpg`, which has the tag itself, looks like no photo, and once a person takes the tag off it, it shows while restricted items are hidden
+- **AND** it is the same for `旅行/a.HEIC` and `旅行/a.MOV`
 
 #### Scenario: two devices that move one photo before either has heard of the other
 

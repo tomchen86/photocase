@@ -87,6 +87,8 @@ extension HeldLibraryTests {
             try folder.photo("a.CR2", bytes: 2100)
             try folder.copy("a.CR2", to: "匯出/a.CR2")
             try folder.image("c.png")
+            // Many cameras write every raw with one size.
+            try folder.copy("a.CR2", to: "c.CR2")
             try folder.makeLibrary(tags: [restricted], restricted: [restricted])
             try await open("a.jpg", hiding: true)
             #expect(Screen(app.model).count == 3)
