@@ -158,6 +158,7 @@ import Testing
     @Test(arguments: [true, false])
     func VIEWER_25_1_givesTheSoundBackWhereTheVideoGoes(isHidden: Bool) async throws {
         try folder.fixture("phone.mov", to: "a.mov")
+        if !isHidden { try folder.image("b.png") }
         let app = try await open(photos: isHidden ? ["a.mov": [restricted]] : [:], hides: false)
         try app.view("a.mov")
         _ = try await hasSound(app, at: "a.mov")
@@ -171,6 +172,7 @@ import Testing
             await app.refresh()
         }
 
-        #expect(app.model.viewer == nil && !app.model.hasSound)
+        #expect(app.viewed == (isHidden ? nil : "b.png"))
+        #expect(!app.model.hasSound)
     }
 }
