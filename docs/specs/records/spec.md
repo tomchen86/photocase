@@ -727,7 +727,7 @@ IF a line of a log is not a JSON object that the core can read as a change, THEN
 
 ### Requirement: RECORDS-20.2 Undo puts back what a logged change changed
 
-WHEN asked to undo a change that a log holds, whichever device logged it, the core SHALL first bring the records of that change's photos up to date (RECORDS-18.3), SHALL then give each record that still has what the change gave it (RECORDS-21.2) the values from before the change, of those alone that the change changed, and of its tags those that the change took off in place of those that it gave, as a change like any other (RECORDS-8.1), and SHALL log this as a change of the device that undoes, with the `id` of the undone change as `undoes`.
+WHEN asked to undo a change that a log holds, whichever device logged it, the core SHALL first bring the records of that change's photos up to date (RECORDS-18.3), SHALL then, in each record that still has what the change gave it (RECORDS-21.2), put back the values that the change changed as they were before it, take off the tags that it gave, and put back those that it took off, as a change like any other (RECORDS-8.1), and SHALL log this as a change of the device that undoes, with the `id` of the undone change as `undoes`.
 
 #### Scenario: a tag is replaced, and that is undone
 
@@ -776,7 +776,7 @@ WHEN asked to undo a change that a log holds, whichever device logged it, the co
 
 ### Requirement: RECORDS-21.2 A record that changed again is left and reported
 
-IF a record no longer has the time that the logged change gave it, or of the values that this one changed, no longer each as it left it, lacks a tag that it gave, or has one that it took off, or its photo is no longer in that folder under that name and with that size, THEN the core SHALL leave that record as it is, SHALL report it, and SHALL undo the rest of the change.
+IF a record no longer has the time that the logged change gave it, or no longer has a value that this change changed as the change left it, lacks a tag that the change gave it, or has one that the change took off, or its photo is no longer in that folder under that name and with that size, THEN the core SHALL leave that record as it is, SHALL report it, and SHALL undo the rest of the change.
 
 #### Scenario: one of two records changed again
 
