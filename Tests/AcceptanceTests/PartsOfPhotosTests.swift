@@ -50,7 +50,9 @@ import Testing
     }
 
     /// The tags of every record that has any.
-    private func tags() throws -> [String: [TagPath]] { try folder.allValues().mapValues(\.tags) }
+    private func tags() throws -> [String: [TagPath]] {
+        try folder.allValues().mapValues(\.tags).filter { !$0.value.isEmpty }
+    }
 
     // MARK: - It has the tag
 
@@ -215,6 +217,24 @@ import Testing
         #expect(try tags() == ["旅行/a.jpg": [place]])
     }
 
+    /// The record of a raw that was deleted stays, and no person sees it. With the tag, it could still hide a copy.
+    @Test(arguments: [true, false])
+    func RECORDS_57_1_losesItWhereTheRawWasDeleted(byThisApp: Bool) async throws {
+        try makePair()
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted, place] }
+        try folder.remove("旅行/a.CR2")
+        try await folder.refresh()
+        #expect(try tags() == ["旅行/a.jpg": [restricted, place], "旅行/a.CR2": [restricted]])
+
+        if byThisApp {
+            try folder.library().set("旅行/a.jpg", at: at("10:00")) { $0.tags = [place] }
+        } else {
+            try takeOffOnTheIPhone()
+            try await folder.refresh()
+        }
+        #expect(try tags() == ["旅行/a.jpg": [place]])
+    }
+
     /// Another program gave one raw another private tag, and one the same as the photo gets, and says when, or does not.
     @Test(arguments: [nil, "08:00"])
     func RECORDS_57_1_keepsATagOfItsOwn(changed: String?) async throws {
@@ -275,14 +295,18 @@ import Testing
 
     enum TagChange: CaseIterable { case renamed, merged, deleted }
 
-    /// In the log, and so in the history that the app shows, the photo and its raw are one.
-    @Test(arguments: TagChange.allCases, pairs)
-    func RECORDS_60_1_followsThePhotoWhereTheTagChanges(change: TagChange, pair: [String]) async throws {
+    /// Writes a private photo and what is beside it, in a library in which nothing but its tag is restricted. The new path of
+    /// that one is only restricted because the old one is.
+    private func makePairWithATagToChange(_ pair: [String]) throws {
         try makePair(pair)
-        // The new path is only restricted because the old one is.
         try folder.setRules { $0.restrictedTags = [restricted] }
         try folder.setTags([restricted, "分級|私人", place])
         try folder.library().set(PhotoPath(pair[0]), at: at("09:00")) { $0.tags = [restricted, place] }
+    }
+
+    /// Changes the tag in the tag list, and expects the photo and the other file to have what it is now. In the log, and so
+    /// in the history that the app shows, the two are one.
+    private func make(_ change: TagChange, _ pair: [String]) throws {
         var library = try folder.library()
         try library.editTagList(at: at("10:00")) { list in
             switch change {
@@ -291,11 +315,17 @@ import Testing
             case .deleted: try list.delete(restricted)
             }
         }
-
         let new: [TagPath] = change == .deleted ? [] : [change == .renamed ? "分級|秘密" : "分級|私人"]
         #expect(try tags()[pair[0]] == new + [place])
         #expect(try tags()[pair[1]] == (new.isEmpty ? nil : new))
         #expect(entries(try folder.logLines(macBook).last).count == 1)
+    }
+
+    @Test(arguments: TagChange.allCases, pairs)
+    func RECORDS_60_1_followsThePhotoWhereTheTagChanges(change: TagChange, pair: [String]) async throws {
+        try makePairWithATagToChange(pair)
+        #expect(try tags()[pair[1]] == [restricted])
+        try make(change, pair)
 
         // As before, it goes with the photo's.
         try folder.library().set(PhotoPath(pair[0]), at: at("11:00")) { $0.tags = [place] }
@@ -303,6 +333,15 @@ import Testing
         let files = folder.allFiles
         for device in [macBook, iPhone] { try folder.bringUpToDate(as: device) }
         #expect(folder.allFiles == files)
+    }
+
+    @Test(arguments: TagChange.allCases)
+    func RECORDS_60_1_followsThePhotoWhereTheRawWasDeleted(change: TagChange) async throws {
+        try makePairWithATagToChange(Self.pairs[0])
+        try folder.remove("旅行/a.CR2")
+        try await folder.refresh()
+        #expect(try tags()["旅行/a.CR2"] == [restricted])
+        try make(change, Self.pairs[0])
     }
 
     /// No refresh comes in between, so the raw still has a tag that its photo has lost.
@@ -324,7 +363,104 @@ import Testing
         #expect(sorted(list.items.filter(filter.matches)) == ["b.jpg", "旅行/a.jpg"])
     }
 
-    // MARK: - Its record finds it, and no other raw
+    // MARK: - It goes where its photo goes
+
+    /// What somebody does in Finder with a private photo and the raw beside it, both of which the library has a copy of.
+    enum Step: CaseIterable { case movesBoth, renamesBoth, deletesBoth, deletesTheRaw }
+
+    /// Writes a private photo with its raw, and a copy of both.
+    private func makeCopy() throws {
+        try makePair()
+        for file in Self.pairs[0] { try folder.copy(file, to: "備份/\(PhotoPath(file).filename)") }
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+    }
+
+    /// Moves the private photo and its raw. The new path is without the ending.
+    private func movePair(to new: String) throws {
+        for ending in ["jpg", "CR2"] { try folder.move("旅行/a.\(ending)", to: "\(new).\(ending)") }
+    }
+
+    /// A person has rated the copy, or has said that it is not private. What becomes of the other photo changes nothing there.
+    @Test(arguments: Step.allCases, [false, true])
+    func RECORDS_58_1_givesNothingToTheRawOfACopy(step: Step, isNotRestricted: Bool) async throws {
+        try makeCopy()
+        try folder.library().set("備份/a.jpg", at: at("09:10")) {
+            if isNotRestricted { $0.isNotRestricted = true } else { $0.rating = 2 }
+        }
+        try await folder.refresh()
+        #expect(try tags() == ["旅行/a.jpg": [restricted], "旅行/a.CR2": [restricted]])
+
+        var photo: PhotoPath? = "旅行/a.jpg"
+        switch step {
+        case .movesBoth:
+            try movePair(to: "匯出/a")
+            photo = "匯出/a.jpg"
+        case .renamesBoth:
+            try movePair(to: "旅行/x")
+            photo = "旅行/x.jpg"
+        case .deletesBoth:
+            for file in Self.pairs[0] { try folder.remove(file) }
+            photo = nil
+        case .deletesTheRaw: try folder.remove("旅行/a.CR2")
+        }
+        for _ in 1...2 {
+            #expect(try await folder.refresh().report.upToDate.notMoved.isEmpty)
+            #expect(try await refresh().shown == (isNotRestricted ? ["b.jpg", "備份/a.jpg"] : ["b.jpg"]))
+            #expect(try tags()["備份/a.CR2"] == nil)
+        }
+
+        guard let photo else { return }
+        try folder.library().set(photo, at: at("10:00")) { $0.tags = [] }
+        for _ in 1...2 {
+            let (all, shown) = try await refresh()
+            #expect(shown == all)
+            #expect(try tags().isEmpty)
+        }
+    }
+
+    /// Another program has rated the raw itself.
+    @Test func RECORDS_58_1_takesAlongWhatTheRawHasOfItsOwn() async throws {
+        try folder.writeTagFile(in: "旅行", [written("a.CR2", size: 2100, changed: at("08:00"), ["rating": 3])])
+        try makeCopy()
+        try folder.library().set("備份/a.jpg", at: at("09:10")) { $0.isNotRestricted = true }
+        let own = RecordValues(tags: [restricted], rating: 3)
+        #expect(try folder.allValues()["旅行/a.CR2"] == own)
+
+        try movePair(to: "匯出/a")
+        #expect(try await folder.refresh().report.upToDate.notMoved.isEmpty)
+        #expect(try await refresh().shown == ["b.jpg", "備份/a.jpg"])
+        #expect(try folder.allValues()["匯出/a.CR2"] == own)
+    }
+
+    /// Only a person can say which of the two the photo is. That is one question, and not one for each file.
+    @Test(arguments: [true, false])
+    func RECORDS_58_1_asksOnlyAboutThePhoto(isPrivate: Bool) async throws {
+        try makeCopy()
+        #expect(try tags()["旅行/a.CR2"] == [restricted])
+        if !isPrivate { try folder.library().set("旅行/a.jpg", at: at("09:10")) { $0.tags = [] } }
+        try await folder.refresh()
+        try movePair(to: "匯出/a")
+
+        for _ in 1...2 {
+            let refreshed = try await folder.refresh()
+            #expect(refreshed.report.upToDate.notMoved.map(\.record) == ["旅行/a.jpg"])
+            #expect(refreshed.list.paths == ["b.jpg", "備份/a.jpg", "匯出/a.jpg"])
+            #expect(refreshed.list.items.allSatisfy { $0.record == .none })
+        }
+    }
+
+    /// Somebody copied the raw alone, as for another program.
+    @Test func RECORDS_58_1_findsTheRawThatIsBesideItsPhoto() async throws {
+        try makePair()
+        try folder.copy("旅行/a.CR2", to: "桌面/a.CR2")
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        try await folder.refresh()
+        #expect(try tags() == ["旅行/a.jpg": [restricted], "旅行/a.CR2": [restricted]])
+
+        try movePair(to: "匯出/a")
+        #expect(try await folder.refresh().report.upToDate.notMoved.isEmpty)
+        #expect(try tags() == ["匯出/a.jpg": [restricted], "匯出/a.CR2": [restricted]])
+    }
 
     /// A camera that writes every raw with one size took both photos in one second.
     private func makeBurst() throws {
@@ -340,10 +476,9 @@ import Testing
         try makeBurst()
         #expect(try tags() == ["旅行/a.jpg": [restricted], "旅行/a.CR2": [restricted]])
 
-        for file in ["旅行/a.jpg", "旅行/a.CR2"] { try folder.remove(file) }
+        for file in Self.pairs[0] { try folder.remove(file) }
         for _ in 1...2 {
-            let report = try await folder.refresh().report
-            #expect(report.upToDate.notMoved.isEmpty)
+            #expect(try await folder.refresh().report.upToDate.notMoved.isEmpty)
             #expect(try await refresh() == (all: ["旅行/b.jpg"], shown: ["旅行/b.jpg"]))
         }
         #expect(try folder.library().values(of: "旅行/b.CR2") == nil)
@@ -351,23 +486,29 @@ import Testing
 
     @Test func RECORDS_58_1_findsTheRawThatWentWithItsPhoto() async throws {
         try makeBurst()
-        try folder.move("旅行/a.jpg", to: "秘密/x.jpg")
-        try folder.move("旅行/a.CR2", to: "秘密/x.CR2")
+        try movePair(to: "秘密/x")
 
         #expect(try await refresh() == (all: ["旅行/b.jpg", "秘密/x.jpg"], shown: ["旅行/b.jpg"]))
         #expect(try tags() == ["秘密/x.jpg": [restricted], "秘密/x.CR2": [restricted]])
         #expect(folder.writtenRecords(in: "旅行").isEmpty)
     }
 
-    /// Somebody moves the raw to where another photo has the name of its own one, such as an export.
-    @Test func RECORDS_58_1_findsTheRawBesideAnotherPhotoOfItsName() async throws {
+    /// Somebody moves the raw to where another photo has the name of its own one, such as an export. That of a public photo is
+    /// found wherever it is, and whatever it is called there.
+    @Test func RECORDS_58_1_findsTheRawBesideAnotherPhoto() async throws {
         try makePair()
-        try folder.photo("匯出/a.jpg", bytes: 800)
+        try folder.photo("旅行/c.jpg", bytes: 710)
+        try folder.photo("旅行/c.CR2", bytes: 2110)
+        for (name, bytes) in [("a", 800), ("d", 810)] { try folder.photo("匯出/\(name).jpg", bytes: bytes) }
+        try folder.library().set("旅行/c.jpg", at: at("08:00")) { $0.rating = 2 }
+        try folder.library().set("旅行/c.CR2", at: at("08:00")) { $0.tags = ["相機|RAW"] }
         try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try folder.move("旅行/a.CR2", to: "匯出/a.CR2")
+        try folder.move("旅行/c.CR2", to: "匯出/d.CR2")
 
-        #expect(try await refresh() == (all: ["b.jpg", "匯出/a.jpg", "旅行/a.jpg"], shown: ["b.jpg"]))
-        #expect(try tags() == ["旅行/a.jpg": [restricted], "匯出/a.CR2": [restricted]])
+        #expect(try await refresh().shown == ["b.jpg", "匯出/d.jpg", "旅行/c.jpg"])
+        #expect(
+            try tags() == ["旅行/a.jpg": [restricted], "匯出/a.CR2": [restricted], "匯出/d.CR2": ["相機|RAW"]])
     }
 
     // MARK: - Its photo is gone

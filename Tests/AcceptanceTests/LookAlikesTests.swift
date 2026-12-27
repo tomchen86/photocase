@@ -141,6 +141,26 @@ import Testing
         #expect(list["匯出/a.CR2"]?.record == .values(RecordValues(tags: [restricted])))
     }
 
+    /// The tag file of the private photo is gone, and no log tells of it.
+    @Test func PHOTOLIST_39_2_looksLikeALostRawOnlyByItsMainFile() async throws {
+        for (name, bytes) in [("旅行/a", 700), ("b", 701)] {
+            try photo("\(name).jpg", bytes: bytes)
+            try photo("\(name).CR2")
+        }
+        try folder.writeTagFile(
+            in: "旅行", [written("a.jpg", size: 700, changed: at("08:00"), ["tags": [restricted.text]])])
+        try folder.copy("旅行/a.CR2", to: "匯出/a.CR2")
+        try await folder.refresh()
+        #expect(try folder.library().values(of: "旅行/a.CR2")?.tags == [restricted])
+
+        try folder.remove("旅行/_photocase.json")
+        for _ in 1...2 {
+            #expect(try await looks() == ["匯出/a.CR2": [LookAlike(photo: "旅行/a.CR2", tags: [restricted])]])
+            let items = try #require(try folder.library().photoList()).items
+            #expect(items.filter(PhotoFilter(hiddenTags: [restricted]).matches).map(\.photo) == ["b.jpg"])
+        }
+    }
+
     // MARK: - During a refresh
 
     /// The log of the iPhone comes once the refresh has brought the library up to date.
