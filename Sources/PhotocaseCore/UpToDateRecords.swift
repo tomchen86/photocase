@@ -320,7 +320,7 @@ struct UpToDateRecords {
     // MARK: - The newest record
 
     /// "the newest, by its time, of all that the library holds for this photo", or nil where it holds nothing.
-    private func newest(of index: Int) -> StoredRecord? {
+    func newest(of index: Int) -> StoredRecord? {
         let all = stated.held(for: index, own: which.file[index].flatMap(ownRecord))
         // One that only has the photo's first name is none here.
         var newest = stated.newest(among: all.filter { !$0.isOnlyAName }, changedBy: photos[index])

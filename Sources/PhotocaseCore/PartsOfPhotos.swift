@@ -80,13 +80,15 @@ extension UpToDateRecords {
             }
             let (photos, parts) = (files(.photo), files(.raw, .video))
             let gone = all.missing.filter { $0.family == .photo }
-            if entries == nil, photos.isEmpty, !gone.isEmpty {
+            if entries == nil, photos.isEmpty {
                 for place in parts where record(at: place, after: changes)?.record.changed == nil {
+                    let (moved, ofRecords) = (photosMovedWithout(place), gone.compactMap(photo))
+                    let ofBoth = ofRecords + moved.keys.filter { !ofRecords.contains($0) }.sorted()
                     // Such a photo can be somewhere else by now, with other tags. It gives them, and takes none off.
-                    let leaders = gone.compactMap { gone -> Leader? in
-                        guard let photo = photo(at: gone), !isLeft(place, by: photo) else { return nil }
-                        let now = leader(at: self.place(of: photo) ?? gone, nil, restricted, after: changes)
-                        return Leader(tags: now.tags, changed: now.changed)
+                    let leaders = ofBoth.filter { moved[$0] != true }.map { photo in
+                        let there = self.place(of: photo).flatMap { record(at: $0, after: changes) }
+                        let now = (there ?? newest(of: photo))?.record
+                        return Leader(tags: now?.values.tags.filter(restricted.covers) ?? [], changed: now?.changed)
                     }
                     follow(leaders, at: place, restricted, isAll: true, in: &changes)
                 }
@@ -140,18 +142,22 @@ extension UpToDateRecords {
         return found
     }
 
-    /// Whether the run or the undo that took a photo to where it is was to take along the raw or the video at a place, and has
-    /// not. As long as that is so, the record of this one is not known (PHOTOLIST-38.2).
-    private func isLeft(_ place: PhotoPath, by photo: Int) -> Bool {
-        func last(_ photo: Int) -> (line: Int, move: LoggedMove)? {
-            let stated = which.stated
-            return stated.photos[photo].moves.last.flatMap { number in
-                stated.move(number).map { (stated.mentions[number].line, $0) }
-            }
+    /// The photos with which a run or an undo was to move the raw or the video at a place, and has not, and whether each is
+    /// still where that took it. As long as it is, the record of the raw or the video is not known (PHOTOLIST-38.2).
+    private func photosMovedWithout(_ place: PhotoPath) -> [Int: Bool] {
+        let stated = which.stated
+        guard let last = photo(at: place).flatMap({ stated.photos[$0].moves.last }), let own = stated.move(last),
+            own.from == place
+        else { return [:] }
+        var found: [Int: Bool] = [:]
+        for (photo, moves) in stated.photos.map(\.moves).enumerated() {
+            let isOfLine = { stated.mentions[$0].line == stated.mentions[last].line }
+            guard let number = moves.last(where: isOfLine), let move = stated.move(number), own.isOfTheItem(of: move),
+                move.from.family == .photo
+            else { continue }
+            found[photo] = number == moves.last && move.to == self.place(of: photo)
         }
-        guard let own = self.photo(at: place).flatMap(last), let taken = last(photo) else { return false }
-        return own.line == taken.line && own.move.isOfTheItem(of: taken.move) && own.move.from == place
-            && taken.move.to == self.place(of: photo)
+        return found
     }
 
     /// Whether the record at a place has a restricted tag once `changes` are made.

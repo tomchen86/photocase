@@ -148,18 +148,19 @@ import Testing
         #expect(try tags(in: mac).isEmpty)
     }
 
-    enum Afterwards: CaseIterable { case nothing, isDeleted, isMovedOn }
+    enum Afterwards: CaseIterable { case nothing, isDeleted, isMovedOn, isDeletedLater, isMovedOnLater }
 
     /// A run gives the photo the tag, and is cut off before it moves the raw. While the photo is where the run took it, the
-    /// record of the raw is not known (PHOTOLIST-38.2). Once somebody has deleted the photo, or another run has moved it on, the
-    /// raw has the tag from the record that a late drive still has beside it (RECORDS-59.1).
+    /// record of the raw is not known (PHOTOLIST-38.2). Once somebody has deleted the photo or moved it on, the raw has the tag
+    /// (RECORDS-59.1), also where no record of the photo is beside it any more.
     @Test(arguments: Afterwards.allCases)
     func isHiddenWhereARunWasCutOff(photo afterwards: Afterwards) async throws {
         func plan(_ item: [String: any Sendable]) throws -> Data {
             try JSONSerialization.data(withJSONObject: ["items": [item]])
         }
         var mac = try library()
-        try mac.library.change(["旅行/a.jpg"], at: at(10)) { $1.rating = 3 }
+        let isLater = [.isDeletedLater, .isMovedOnLater].contains(afterwards)
+        if !isLater { try mac.library.change(["旅行/a.jpg"], at: at(10)) { $1.rating = 3 } }
         let (folder, copy) = (mac.folder, root.appendingPathComponent("cut off"))
         _ = try await mac.library.organize(
             by: plan(["path": "旅行/a.jpg", "folder": "京都", "tags": [secret.text]]), at: at(20), restricted: .everything
@@ -177,12 +178,22 @@ import Testing
             _ = try await library.organize(
                 by: plan(["path": "京都/a.jpg", "folder": "大阪"]), at: at(30), restricted: .everything)
             try late.write(to: tagFile)
+        case .isDeletedLater, .isMovedOnLater:
+            var library = try Library.open(copy, as: DeviceFolder.mac)
+            let raw = try await library.refresh().list.items.first { $0.photo == "旅行/a.CR2" }
+            #expect(raw?.record == .unreadable)
+            let photo = copy.appendingPathComponent("京都/a.jpg")
+            if afterwards == .isDeletedLater {
+                try FileManager.default.removeItem(at: photo)
+            } else {
+                try FileManager.default.moveItem(at: photo, to: copy.appendingPathComponent("a.jpg"))
+            }
         }
 
         var library = try Library.open(copy, as: DeviceFolder.phone)
         for _ in 1...2 {
             let items = try await library.refresh().list.items
-            #expect(items.count == (afterwards == .isDeleted ? 1 : 2))
+            #expect(items.count == ([.isDeleted, .isDeletedLater].contains(afterwards) ? 1 : 2))
             #expect(items.filter(PhotoFilter(hiddenTags: [secret]).matches).isEmpty)
             let raw = items.first { $0.photo == "旅行/a.CR2" }
             #expect(raw?.record == (afterwards == .nothing ? .unreadable : .values(RecordValues(tags: [secret]))))
