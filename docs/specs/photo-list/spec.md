@@ -1174,6 +1174,11 @@ WHILE some of the photos and videos that a run or an undo was to move as one ite
 - **THEN** none of the four files shows while restricted items are hidden (SEARCH-16.2), and the only one whose record is ever not known is that of the JPEG
 - **AND** once the run is undone, a refresh gives both items their tags, and no record is unknown
 
+#### Scenario: a video beside another photo, which is private
+
+- **WHEN** a run moved `IMG_0001.HEIC` with its video `IMG_0001.MOV` from `匯入` to `旅行`, the video is back in `匯入`, another photo comes there as `IMG_0001.HEIC` and gets the tag `分級|限制級`, and the library is refreshed
+- **THEN** the video has the tag from that photo, and the one in `旅行` shows while restricted items are hidden
+
 ### Requirement: PHOTOLIST-39.2 The tags of the photos that an item looks like
 
 The core SHALL give with each item, apart from its record and the tags of its other files, each tag that a photo has which the item looks like (Purpose), by the newest that the library holds for that photo when the core makes the list (RECORDS-18.3, RECORDS-39.2, PHOTOLIST-6.4), also where the item has the tag itself, each once, with the path at which that photo is or was last, and where several such photos have the tag, with the first of their paths in order. It SHALL give them in the order of these paths, and a tag that a raw or a video has from its photo (`docs/specs/records/spec.md`, Purpose) only where the item's main file looks like that one.

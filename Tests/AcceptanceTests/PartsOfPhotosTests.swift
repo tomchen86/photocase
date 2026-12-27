@@ -8,9 +8,10 @@ import Testing
     let restricted: TagPath = "分級|限制級"
     let place: TagPath = "地點|京都"
 
+    /// All of the category is restricted.
     init() throws {
         folder = try TestFolder()
-        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try folder.setRules { $0.restrictedTags = ["分級"] }
     }
 
     /// What somebody does in Finder with a photo and the raw or the video beside it.
@@ -107,15 +108,18 @@ import Testing
     /// A library that is watched starts no refresh for what the app writes itself, so it cannot wait for the next one.
     @Test func RECORDS_56_1_writesItWithTheChangeAndLogsNothingOfIt() throws {
         try makePair()
+        try folder.photo("旅行/a.MOV", bytes: 3000)
         var library = try folder.library()
         try library.set("旅行/a.jpg", at: at("09:00")) {
             $0.tags = [place, restricted]
             $0.rating = 4
         }
 
-        #expect(try folder.allValues()["旅行/a.CR2"] == RecordValues(tags: [restricted]))
-        #expect(folder.writtenRecord("旅行/a.CR2")?["size"] as? Int == 2100)
-        #expect(folder.writtenRecord("旅行/a.CR2")?["changed"] as? String == stamp(at("09:00")))
+        for (part, size) in [("旅行/a.CR2", 2100), ("旅行/a.MOV", 3000)] {
+            #expect(try folder.allValues()[part] == RecordValues(tags: [restricted]))
+            #expect(folder.writtenRecord(PhotoPath(part))?["size"] as? Int == size)
+            #expect(folder.writtenRecord(PhotoPath(part))?["changed"] as? String == stamp(at("09:00")))
+        }
         let lines = try folder.logLines(macBook)
         #expect(lines.count == 1)
         #expect(entries(lines.first).map { $0["filename"] as? String } == ["a.jpg"])
@@ -125,13 +129,15 @@ import Testing
         #expect(folder.allFiles == files)
     }
 
-    @Test func RECORDS_56_1_keepsWhatTheRecordHas() throws {
+    /// The clock of another device can be ahead, and the time of a record never goes back.
+    @Test(arguments: [["07:00", "09:00"], ["11:00", "11:00"]])
+    func RECORDS_56_1_keepsWhatTheRecordHas(changed: [String]) throws {
         try makePair()
         try folder.writeTagFile(
             in: "旅行",
             [
                 written(
-                    "a.CR2", size: 2100, changed: at("07:00"),
+                    "a.CR2", size: 2100, changed: at(changed[0]),
                     ["tags": ["相機|RAW"], "rating": 3, "x-agent": ["run": 3]])
             ])
         try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
@@ -142,7 +148,7 @@ import Testing
                 "旅行/a.CR2": RecordValues(tags: ["相機|RAW", restricted], rating: 3),
             ])
         #expect((folder.writtenRecord("旅行/a.CR2")?["x-agent"] as? [String: Int]) == ["run": 3])
-        #expect(folder.writtenRecord("旅行/a.CR2")?["changed"] as? String == stamp(at("09:00")))
+        #expect(folder.writtenRecord("旅行/a.CR2")?["changed"] as? String == stamp(at(changed[1])))
     }
 
     // MARK: - It loses the tag
@@ -273,6 +279,8 @@ import Testing
     @Test(arguments: TagChange.allCases, pairs)
     func RECORDS_60_1_followsThePhotoWhereTheTagChanges(change: TagChange, pair: [String]) async throws {
         try makePair(pair)
+        // The new path is only restricted because the old one is.
+        try folder.setRules { $0.restrictedTags = [restricted] }
         try folder.setTags([restricted, "分級|私人", place])
         try folder.library().set(PhotoPath(pair[0]), at: at("09:00")) { $0.tags = [restricted, place] }
         var library = try folder.library()
@@ -300,6 +308,7 @@ import Testing
     /// No refresh comes in between, so the raw still has a tag that its photo has lost.
     @Test func RECORDS_60_1_renamesNoTagThatAnotherAppTookOffThePhoto() async throws {
         try makePair()
+        try folder.setRules { $0.restrictedTags = [restricted] }
         try folder.setTags([restricted, place])
         try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted, place] }
         #expect(try tags()["旅行/a.CR2"] == [restricted])
@@ -350,14 +359,30 @@ import Testing
         #expect(folder.writtenRecords(in: "旅行").isEmpty)
     }
 
+    /// Somebody moves the raw to where another photo has the name of its own one, such as an export.
+    @Test func RECORDS_58_1_findsTheRawBesideAnotherPhotoOfItsName() async throws {
+        try makePair()
+        try folder.photo("匯出/a.jpg", bytes: 800)
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        try folder.move("旅行/a.CR2", to: "匯出/a.CR2")
+
+        #expect(try await refresh() == (all: ["b.jpg", "匯出/a.jpg", "旅行/a.jpg"], shown: ["b.jpg"]))
+        #expect(try tags() == ["旅行/a.jpg": [restricted], "匯出/a.CR2": [restricted]])
+    }
+
     // MARK: - Its photo is gone
 
-    /// Somebody deleted the photo while no app had this rule. Its record is still there.
-    @Test func RECORDS_59_1_hidesARawWhosePhotoIsGone() async throws {
+    /// Somebody deleted the photo while no app had this rule. Its record is still there, and the raw can have a first record,
+    /// which was read from an `.xmp` file and states no time.
+    @Test(arguments: [false, true])
+    func RECORDS_59_1_hidesARawWhosePhotoIsGone(hasFirstRecord: Bool) async throws {
         try folder.photo("旅行/a.CR2", bytes: 2100)
         try folder.writeTagFile(
-            in: "旅行", [written("a.jpg", size: 700, changed: at("08:00"), ["tags": [restricted.text]])])
+            in: "旅行",
+            [written("a.jpg", size: 700, changed: at("08:00"), ["tags": [restricted.text]])]
+                + (hasFirstRecord ? [written("a.CR2", size: 2100, changed: nil, ["rating": 3])] : []))
         #expect(try await refresh() == (all: ["旅行/a.CR2"], shown: []))
+        #expect(try folder.library().values(of: "旅行/a.CR2")?.rating == (hasFirstRecord ? 3 : 0))
 
         // A person can show it, for good.
         try folder.library().set("旅行/a.CR2", at: at("09:00")) { $0.tags = [] }
@@ -367,7 +392,7 @@ import Testing
     /// A drive brings the tag file first, then the raw, and the photo last.
     @Test func RECORDS_59_1_hidesARawThatComesBeforeItsPhoto() async throws {
         let mac = try TestFolder()
-        try mac.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try mac.setRules { $0.restrictedTags = ["分級"] }
         try mac.photo("旅行/a.jpg", bytes: 700)
         try mac.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
         for file in ["旅行/_photocase.json", mac.logFile(macBook)] {

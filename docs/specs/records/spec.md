@@ -16,7 +16,7 @@ Some volumes cut a time to two seconds. So two modification times are the same, 
 
 A file fits a photo when it has the size and the modification time that a record, a change, a move, or the identifier states for this photo. Where nothing states a time for the photo, the size is enough, but only for a file at a place that is stated for the photo, or, where a record of it has no file at its place, for one in the folder of this record or with its filename. A file that is no photo or video by its name (`docs/specs/photo-list/spec.md`, Purpose), such as the `IMG_0001.jpg_original` that exiftool leaves of a photo it edits, fits no photo that has the name of one at any place that is stated for it, nor a record of such a photo. A file fits a record that states no time by its size alone. A record without an identifier that states no size is about the file at its place, or, where there is none, about a photo of its own. In step 5, the file at the place of a record that states no size, or that it fits by times that are the same, is not given to a photo for which nothing states a time (RECORDS-50.1).
 
-A raw or a video is a photo of its own here, with a record of its own, also where the photo list has it in the item of a photo (`docs/specs/photo-list/spec.md`, PHOTOLIST-7.1). The raws and the videos of a photo are those in the item whose main file it is, where it is no video itself. A photo of the name of a raw or a video is one that is neither of the two and has the same name up to the last `.`. A raw or a video has a tag from its photo where a photo of its name has a record with this tag in the same tag file, whether that photo is there or not. Its record says nothing of its own where it holds nothing but tags from its photo, and for such a one, steps 5 and 6 leave out some files (RECORDS-58.1).
+A raw or a video is a photo of its own here, with a record of its own, also where the photo list has it in the item of a photo (`docs/specs/photo-list/spec.md`, PHOTOLIST-7.1). The raws and the videos of a photo are those in the item whose main file it is, where it is no video itself. A photo of the name of a raw or a video is one that is neither of the two and has the same name up to the last `.`. A raw or a video has a tag from its photo where a photo of its name has a record with this tag in the same tag file, whether that photo is there or not. Its record says nothing of its own where it holds nothing but tags from its photo, and for such a one, step 5 leaves out some files (RECORDS-58.1).
 
 The core finds out for all photos together which file each of them is, in the steps below. Each step looks only for photos that have no file yet, and only among files that are no photo's yet. A file that a step finds for two photos is that of the one that a later line of the logs is about, or else of the one whose identifier comes first in the order of its code points, but neither's where nothing states a time for either. A photo of which a person has said that it is not restricted, by the newest that the library holds for it, gives way there to one of which nobody has (RECORDS-49.1). In step 5, where a file also fits such another one, by times that are the same, only its filename can say that it is the first one's: where it is the one that the first one had last, and not the one that the other one had last, the first one gets the file, also where the step finds it for both. Otherwise, while the other one has no file, the file can be that one, and the first one does not get it. Where the other one has its file, the file can be a new copy of that one: the first one gets it, but from then on nobody has said of the first one that it is not restricted. Where a step looks at the places of a photo's records, it takes them in the order of their paths. A record of a photo is out of date where the last logged move about the photo that names the record's place took the photo away from there, and the photo has a record at another place too. Where it has no other, it can have been moved back in Finder. In steps 4 and 5, a file that fits no record of the photo, but only what else the library states, does not count where another one that is no photo's yet fits a record of it, or is at the place of a record of it that is not out of date: it is like what the photo was before another program changed it. Steps 1 to 5 are taken once with times that are equal, and then once with times that are the same.
 
@@ -2454,7 +2454,7 @@ WHEN the record of a photo is changed, or a library is brought up to date, the c
 
 #### Scenario: a raw or a video that is parted from its private photo
 
-- **WHEN** a library restricts `分級|限制級`, `旅行/a.jpg` has the raw `旅行/a.CR2` beside it and gets this tag, the library is refreshed, and then somebody copies the raw to `匯出` in Finder, moves it there, copies it there and deletes the folder `旅行`, deletes `旅行/a.jpg`, or moves `旅行/a.jpg` to `匯出`
+- **WHEN** a library restricts the category `分級`, `旅行/a.jpg` has the raw `旅行/a.CR2` beside it and gets the tag `分級|限制級`, the library is refreshed, and then somebody copies the raw to `匯出` in Finder, moves it there, copies it there and deletes the folder `旅行`, deletes `旅行/a.jpg`, or moves `旅行/a.jpg` to `匯出`
 - **THEN** once the library is refreshed, on this device or another, the raw that is alone now is an item, and it is hidden while restricted items are (SEARCH-16.2)
 - **AND** it is the same for `旅行/a.HEIC` and the video of this Live Photo, `旅行/a.MOV`
 
@@ -2471,14 +2471,14 @@ WHEN the record of a photo is changed, or a library is brought up to date, the c
 
 #### Scenario: written with the change
 
-- **WHEN** `a.jpg` gets the tags `地點|京都` and `分級|限制級` and the rating 4 at 09:00
-- **THEN** the tag file also has a record of `a.CR2`, with the tag `分級|限制級` alone, the size of the raw, and the time 09:00, before any refresh, and the log has one change with one entry, that of `a.jpg`
+- **WHEN** `a.jpg`, with `a.CR2` and `a.MOV` beside it, gets the tags `地點|京都` and `分級|限制級` and the rating 4 at 09:00
+- **THEN** the tag file also has a record of `a.CR2` and one of `a.MOV`, each with the tag `分級|限制級` alone, the size of its file, and the time 09:00, before any refresh, and the log has one change with one entry, that of `a.jpg`
 - **AND** neither this device nor another one changes a file when it then brings the library up to date
 
 #### Scenario: a raw that has a record
 
-- **WHEN** the record of `a.CR2` has the tag `相機|RAW`, the rating 3, `"x-agent": {"run": 3}`, and the time 07:00, and `a.jpg` gets the tag `分級|限制級` at 09:00
-- **THEN** the record of `a.CR2` has the tags `相機|RAW` and `分級|限制級`, the rating, the `x-agent`, and the time 09:00
+- **WHEN** the record of `a.CR2` has the tag `相機|RAW`, the rating 3, `"x-agent": {"run": 3}`, and the time 07:00, or 11:00, and `a.jpg` gets the tag `分級|限制級` at 09:00
+- **THEN** the record of `a.CR2` has the tags `相機|RAW` and `分級|限制級`, the rating, the `x-agent`, and the time 09:00, or still 11:00
 
 ### Requirement: RECORDS-57.1 A raw or a video loses a restricted tag with its photo
 
@@ -2517,7 +2517,7 @@ WHEN the record of a photo is changed, or a library is brought up to date, the c
 
 ### Requirement: RECORDS-58.1 The record of a raw goes to no raw of another photo
 
-WHEN a raw or a video is missing whose record says nothing of its own (Purpose), the core SHALL take no raw or video of another photo for it in steps 5 and 6, unless that has the filename that the missing one had last, and SHALL report none as one that it could be (RECORDS-25.4).
+WHEN a raw or a video is missing whose record says nothing of its own (Purpose), the core SHALL take no raw or video of another photo for it in step 5, unless that has the filename that the missing one had last, and SHALL report none as one that it could be (RECORDS-25.4).
 
 #### Scenario: a private photo of a burst that is deleted
 
@@ -2529,13 +2529,18 @@ WHEN a raw or a video is missing whose record says nothing of its own (Purpose),
 - **WHEN** `旅行/a.jpg` and `旅行/a.CR2` become `秘密/x.jpg` and `秘密/x.CR2` in Finder instead
 - **THEN** both have their records there, and the tag file of `旅行` has none
 
+#### Scenario: a private raw that joins another photo
+
+- **WHEN** `旅行/a.jpg`, with `旅行/a.CR2` beside it, has the tag `分級|限制級`, `匯出/a.jpg` is another photo, and somebody moves the raw to `匯出`
+- **THEN** the raw has its record there, so that `匯出/a.jpg` is hidden as well (SEARCH-16.2)
+
 ### Requirement: RECORDS-59.1 A raw or a video whose photo is gone gets the restricted tags of its record
 
 WHEN a library is brought up to date, and a raw or a video is no photo's (Purpose) and has no record, or one without a time, while a photo of its name has a record in the tag file of its folder when that begins, the core SHALL give it the restricted tags of that photo as if the photo were there (RECORDS-56.1).
 
 #### Scenario: a photo that was deleted before
 
-- **WHEN** a tag file has a record of `a.jpg` with the tag `分級|限制級` and none of `a.CR2`, only the raw is there, and the library is refreshed
+- **WHEN** a tag file has a record of `a.jpg` with the tag `分級|限制級`, and none of `a.CR2`, or one with the rating 3 and no time, only the raw is there, and the library is refreshed
 - **THEN** the raw is hidden while restricted items are
 - **AND** once a person takes the tag off the raw, it shows, also after two more refreshes
 

@@ -202,6 +202,23 @@ import Testing
         #expect(apart == ["旅行/清水寺 IMG_0002.jpg"])
     }
 
+    /// The video is where the run found it, but beside another photo now, and is private with that one (RECORDS-56.1).
+    @Test func PHOTOLIST_38_2_knowsAPhotoWhoseVideoIsBesideAPrivateOne() async throws {
+        let restricted: TagPath = "分級|限制級"
+        try folder.setRules { $0.restrictedTags = [restricted] }
+        try await folder.organize([["path": "匯入/IMG_0001.HEIC", "folder": "旅行"]])
+        try folder.move("旅行/IMG_0001.MOV", to: "匯入/IMG_0001.MOV")
+        try folder.photo("匯入/IMG_0001.HEIC", bytes: 1300)
+        try folder.library().set("匯入/IMG_0001.HEIC", at: at("11:00")) { $0.tags = [restricted] }
+
+        let list = try await folder.refresh().list
+
+        #expect(try folder.library().values(of: "匯入/IMG_0001.MOV") == RecordValues(tags: [restricted]))
+        #expect(list["旅行/IMG_0001.HEIC"]?.record == .values(RecordValues(tags: ["地點|京都"])))
+        let shown = list.items.filter(PhotoFilter(hiddenTags: [restricted]).matches).map(\.photo.path)
+        #expect(shown.contains("旅行/IMG_0001.HEIC") && !shown.contains("匯入/IMG_0001.HEIC"))
+    }
+
     @Test(arguments: [true, false])
     func ORGANIZE_11_1_putsBackWhateverACutOffRunHasDone(broughtUpToDateBefore: Bool) async throws {
         let before = (folders: folder.photoFolders, values: try folder.allValues())
