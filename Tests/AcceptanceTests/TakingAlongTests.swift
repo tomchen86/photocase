@@ -335,6 +335,40 @@ import Testing
         #expect(!app.drive.wasAskedOnTheMainThread)
     }
 
+    /// The address bar of a browser takes nothing else, and wants it when the drag begins.
+    @Test func SELECTION_9_1_givesTheAddressesOfCopies() async throws {
+        for number in 0...100 { try folder.image("\(number).png") }
+        try folder.makeLibrary()
+        let app = try TestApp(.mac)
+        try await app.addSorted(folder)
+        func drag(wasDropped: Bool) throws -> [URL] {
+            let dragged = app.model.photosToDrag(from: "1.png")
+            let copies = app.model.lend(dragged)
+            for (photo, copy) in copies {
+                #expect(!copy.path.contains(folder.url.lastPathComponent))
+                #expect(try Data(contentsOf: copy) == Data(contentsOf: folder.url.appendingPathComponent(photo.path)))
+            }
+            app.model.endDrag(dragged, wasDropped: wasDropped)
+            return Array(copies.values)
+        }
+        func isThere(_ copy: URL) -> Bool { FileManager.default.fileExists(atPath: copy.path) }
+
+        app.model.perform(.selectAll)
+        #expect(try drag(wasDropped: false) == [])
+        app.model.press("0.png", with: .command)
+        let copies = try drag(wasDropped: false)
+        #expect(copies.count == 100 && !copies.contains(where: isThere))
+        app.drive.setNotDownloaded(["/2.png"])
+        #expect(try drag(wasDropped: false) == [])
+        #expect(app.downloads.asked == [])
+
+        app.model.press("1.png")
+        let dropped = try drag(wasDropped: true)
+        #expect(dropped.count == 1 && dropped.allSatisfy(isThere))
+        await app.restart()
+        #expect(!dropped.contains(where: isThere))
+    }
+
     @Test func SELECTION_9_1_countsAllThatADropLacks() async throws {
         let app = try await TestApp.withPhotos("a b c", in: folder, on: .iPad)
         app.drive.setNotDownloaded(["/a.png", "/b.png"])
