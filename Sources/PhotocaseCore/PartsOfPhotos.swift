@@ -75,9 +75,10 @@ extension UpToDateRecords {
         var following: [FollowingPart] = []
         for (name, all) in namesakes(of: entries.map { Array($0.keys) }) {
             // In the order of their names, in which a run writes their first records, whichever device it runs on.
-            let files = all.files.inOrder(of: \.place.filename)
-            let photos = files.filter { $0.family == .photo }.map(\.place)
-            let parts = files.filter { $0.family == .raw || $0.family == .video }.map(\.place)
+            func files(_ families: PhotoFormat.Family...) -> [PhotoPath] {
+                all.files.filter { $0.family.map(families.contains) == true }.map(\.place).inOrder(of: \.filename)
+            }
+            let (photos, parts) = (files(.photo), files(.raw, .video))
             let gone = all.missing.filter { $0.family == .photo }
             if entries == nil, photos.isEmpty, !gone.isEmpty {
                 for place in parts where record(at: place, after: changes)?.record.changed == nil {
@@ -92,7 +93,7 @@ extension UpToDateRecords {
             }
             // The main file of the only item here that can have more than one.
             let items =
-                photos.count == 1 ? [] : ItemFiles.items(in: name.folder, names: files.map(\.place.filename))
+                photos.count == 1 ? [] : ItemFiles.items(in: name.folder, names: all.files.map(\.place.filename))
             let main = items.first.map { $0.photo($0.candidates[0]) } ?? photos.first
             let first = main.map { leader(at: $0, entries?[$0], restricted, after: changes) }
             if entries == nil, first?.tags.isEmpty != false,
