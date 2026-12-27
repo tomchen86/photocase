@@ -207,10 +207,13 @@ final class WebPlayback: Playback {
     @ObservationIgnored private let web: WebVideoView
     @ObservationIgnored private var watching: Task<Void, Never>?
     @ObservationIgnored private var hasSize = false
+    /// Where the video begins, in seconds.
+    @ObservationIgnored private let begin: Double
 
     init(_ file: URL, from begin: Double) {
-        web = WebVideoView(file, from: begin)
+        (web, self.begin) = (WebVideoView(file, from: begin), begin)
         super.init(view: web)
+        time = begin
         web.hasEnded = { [weak self] in self?.fail() }
         watching = Task { [weak self] in
             while !Task.isCancelled {
@@ -237,6 +240,8 @@ final class WebPlayback: Playback {
             hasSize = true
             view.isHidden = false
             hasPicture(CGSize(width: answer[2], height: answer[3]))
+            // The engine can begin at the start, whatever the page says.
+            if time < begin { seek(to: begin) }
             apply()
         }
     }
