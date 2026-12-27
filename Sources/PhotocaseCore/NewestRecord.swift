@@ -155,12 +155,14 @@ struct PhotoHistory {
     private var moves: [Move] = []
     /// The changes that are undone, by the numbers of their lines.
     private(set) var undone: Set<Int> = []
+    private let logged: [LoggedChange]
 
     init(
         of photo: StatedPhoto, _ all: [Change], _ changes: [Change], _ records: [StoredRecord],
         _ versions: [StoredRecord], without line: Int?, in stated: StatedPhotos
     ) {
         (self.all, self.changes, self.records, self.versions) = (all, changes, records, versions)
+        logged = stated.lines
         for mention in photo.moves {
             let line = stated.mentions[mention].line
             moves.append(
@@ -210,6 +212,10 @@ struct PhotoHistory {
         return all[line...].contains {
             $0.root == all[change].line && $0.isUndoing && $0.entry.changed <= then
         }
+    }
+
+    func isOfOneLog(_ one: Int, _ other: Int) -> Bool {
+        logged[all[one].line].device.id == logged[all[other].line].device.id
     }
 
     /// Whether each line found what the one before it had left, none is undone, and nothing else says anything else. Then the
