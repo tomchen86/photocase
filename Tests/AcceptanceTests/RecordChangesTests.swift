@@ -554,6 +554,8 @@ import Testing
 private final class WriterBefore: NSObject, NSFilePresenter, @unchecked Sendable {
     let presentedItemURL: URL?
     let presentedItemOperationQueue = OperationQueue()
+    /// The shared queues get no thread while a test waits on each of Swift's.
+    private let queue = DispatchQueue(label: "photocase.writer-before")
     private let body: @Sendable () throws -> Void
     private let lock = NSLock()
     private var isDone = false
@@ -561,6 +563,8 @@ private final class WriterBefore: NSObject, NSFilePresenter, @unchecked Sendable
     init(_ file: URL, _ body: @escaping @Sendable () throws -> Void) {
         presentedItemURL = file
         self.body = body
+        super.init()
+        presentedItemOperationQueue.underlyingQueue = queue
     }
 
     /// Whether somebody wanted to write the file, so that a test does not pass because nothing happened.
