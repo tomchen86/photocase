@@ -51,7 +51,7 @@ import Testing
         #expect(folder.originalFilename("匯入/IMG_0001.HEIC") == nil, sourceLocation: sourceLocation)
     }
 
-    @Test func ORGANIZE_12_1_putsBackEveryItemOfARun() async throws {
+    @Test func ORGANIZE_12_2_putsBackEveryItemOfARun() async throws {
         try addPhotos()
         let before = folder.photoFiles
         let run = try #require(try await folder.organize(items).run)
@@ -70,7 +70,7 @@ import Testing
 
     /// The app's `undo(_:at:)` puts back the whole run as well, and not only what it did to records.
     @Test(arguments: [true, false])
-    func ORGANIZE_12_1_undoesARunOfAnotherDevice(asAnyChange: Bool) async throws {
+    func ORGANIZE_12_2_undoesARunOfAnotherDevice(asAnyChange: Bool) async throws {
         try addPhotos()
         let before = folder.photoFiles
         let run = try #require(try await folder.organize(items, as: macBook).run)
@@ -87,7 +87,7 @@ import Testing
         #expect(folder.files(under: folder.logFolder(macBook)) == logs)
     }
 
-    @Test func ORGANIZE_12_1_undoesAnUndo() async throws {
+    @Test func ORGANIZE_12_2_undoesAnUndo() async throws {
         try addPhotos()
         let run = try #require(try await folder.organize(items).run)
         let (files, folders, values) = (folder.photoFiles, folder.photoFolders, try folder.allValues())
@@ -107,7 +107,7 @@ import Testing
         #expect(folder.photoFolders == ["匯入/"])
     }
 
-    @Test func ORGANIZE_12_1_undoesARunWithAClockThatIsBehind() async throws {
+    @Test func ORGANIZE_12_2_undoesARunWithAClockThatIsBehind() async throws {
         let shot = utc("2026-08-14T15:30:05.000Z")
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: shot)
         let first: [String: Any] = ["path": "匯入/IMG_0001.jpg", "folder": "旅行", "rating": 5]
@@ -140,7 +140,7 @@ import Testing
     }
 
     /// Without the restriction of its old name, the photo would show as soon as it has the tag again.
-    @Test func ORGANIZE_12_1_restrictsTheTagThatItGivesBack() async throws {
+    @Test func ORGANIZE_12_2_restrictsTheTagThatItGivesBack() async throws {
         try folder.setTags(["分級|R18", "地點|京都"])
         try folder.photo("a.jpg", bytes: 1200)
         try folder.photo("b.jpg", bytes: 800)
@@ -181,7 +181,7 @@ import Testing
         }
     }
 
-    @Test func ORGANIZE_12_1_takesWhatAPhotoGotAfterTheRunAlong() async throws {
+    @Test func ORGANIZE_12_2_takesWhatAPhotoGotAfterTheRunAlong() async throws {
         try folder.photo("IMG_0001.jpg", bytes: 1200)
         let run = try #require(try await folder.organize([["path": "IMG_0001.jpg", "folder": "旅行"]]).run)
         try folder.library(as: iPhone).set("旅行/IMG_0001.jpg", at: at("10:30")) { $0.rating = 5 }
@@ -197,7 +197,7 @@ import Testing
             ])
     }
 
-    @Test func ORGANIZE_12_1_removesOnlyFoldersThatItEmpties() async throws {
+    @Test func ORGANIZE_12_2_removesOnlyFoldersThatItEmpties() async throws {
         try addPhotos()
         try folder.photo("旅行/a.jpg", bytes: 600)
         let run = try #require(try await folder.organize(items).run)
@@ -208,7 +208,7 @@ import Testing
         #expect(folder.contents.contains("旅行/a.jpg"))
     }
 
-    @Test func ORGANIZE_12_1_takesAFolderThatIsWrittenInOtherLetters() async throws {
+    @Test func ORGANIZE_12_2_takesAFolderThatIsWrittenInOtherLetters() async throws {
         try folder.photo("Import/a.jpg", bytes: 1200)
         try folder.library().set("Import/a.jpg", at: at("08:00")) { $0.rating = 4 }
         let run = try #require(try await folder.organize([["path": "Import/a.jpg", "folder": "旅行"]]).run)

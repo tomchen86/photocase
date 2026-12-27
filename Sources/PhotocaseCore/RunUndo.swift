@@ -5,7 +5,7 @@ private typealias UndoOfRun = (run: LoggedChange, now: UpdatedLibrary, work: Wor
 
 extension Library {
     /// Undoes a run, or the undo of one, as a run backwards (ADR-0012): what is still where the change put it goes back,
-    /// with the values from before (ORGANIZE-12.1).
+    /// with what it changed as it was before (ORGANIZE-12.2).
     mutating func undoMoves(
         of id: String, at time: Date, restricted: RestrictedPhotos, onStep: @escaping (OrganizingStep) -> Void
     ) throws -> UndoReport {

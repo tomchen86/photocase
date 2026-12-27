@@ -493,9 +493,9 @@ IF a run or an undo is cut off at any moment, by a crash, a full disk, or a Mac 
 - **WHEN** nothing can be written in `_photocase/logs`, or the library was opened without a device, and a plan moves a photo
 - **THEN** the core refuses the run, and no file or folder has changed
 
-### Requirement: ORGANIZE-12.1 An undo puts back a run
+### Requirement: ORGANIZE-12.2 An undo puts back a run
 
-WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichever device ran it, the core SHALL move every file of its items back to the folder and the name from before the run, with its record, which gets the values from before the run (RECORDS-20.2), SHALL make again a folder that the run removed, or take the one that is there under the same name, as that one is written, SHALL remove the folders that this empties (ORGANIZE-10.1), and SHALL log this as one change of its own, which can be undone in the same way.
+WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichever device ran it, the core SHALL move every file of its items back to the folder and the name from before the run, with its record, in which it puts back what the run changed (RECORDS-20.2), SHALL make again a folder that the run removed, or take the one that is there under the same name, as that one is written, SHALL remove the folders that this empties (ORGANIZE-10.1), and SHALL log this as one change of its own, which can be undone in the same way.
 
 #### Scenario: a run of several items
 
@@ -947,7 +947,7 @@ The tool SHALL offer the commands of the table below, SHALL print what the table
 | `list [<path>] [--untagged] [--limit <number>] [--no-previews] [--no-places] [--restricted]` | ORGANIZE-15.1 to ORGANIZE-20.1 | JSON: `library`, the folder; `rules`, the organizing rules by the names of the settings, those with their default included; `tags`, the tags of the tag list in its order; `items`; `more`, how many items a `--limit` left out |
 | `show <path> [--restricted]` | lists the one item with this main file (ORGANIZE-15.1), without a preview and the name of a place, and shows its record | JSON: `path`, `restricted`, `record` |
 | `apply <plan file> [--dry-run] [--restricted]` | ORGANIZE-1.1 to ORGANIZE-11.1 | text, with the identifier of the run and how to undo it |
-| `undo <identifier> [--restricted]` | undoes a run (ORGANIZE-12.1) or a change that the app made (RECORDS-20.2) | text |
+| `undo <identifier> [--restricted]` | undoes a run (ORGANIZE-12.2) or a change that the app made (RECORDS-20.2) | text |
 | `history` | lists the last 20 changes of all logs, the newest first (RECORDS-35.1) | text, each with its identifier, its time, its device, and how many photos it moved and changed |
 | `add-tags <tag>…` | ORGANIZE-22.1 | text |
 | `refresh` | refreshes the photo list (PHOTOLIST-26.2) | text |
