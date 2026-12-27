@@ -209,6 +209,9 @@ final class WebPlayback: Playback {
     @ObservationIgnored private let web: WebVideoView
     @ObservationIgnored private var watching: Task<Void, Never>?
     @ObservationIgnored private var hasSize = false
+    /// How often it may still be told where to begin. While the engine loads, it lets that pass now and then, and in some
+    /// files it cannot go anywhere.
+    @ObservationIgnored private var tries = 20
 
     init(_ file: URL, from begin: Double) {
         web = WebVideoView(file, from: begin)
@@ -228,13 +231,18 @@ final class WebPlayback: Playback {
         let wasPlaying = isPlaying
         guard
             let answer = await web.ask(
-                "[v.currentTime, v.duration || 0, v.videoWidth, v.videoHeight, +!!v.error, +v.paused]"),
+                "[v.currentTime, v.duration || 0, v.videoWidth, v.videoHeight, +!!v.error, +v.paused, +v.seeking]"),
             !Task.isCancelled
         else { return }
         length = answer[1].isFinite ? answer[1] : 0
         if answer[4] == 1 { return fail() }
         if hasSize {
-            time = answer[0]
+            if tries > 0, answer[6] == 1 || answer[0] < time - 0.5 {
+                tries -= 1
+                if answer[6] == 0 { seek(to: time) }
+            } else {
+                (time, tries) = (answer[0], 0)
+            }
             // Unless the page was told something else since it was asked.
             if wasPlaying == isPlaying { changed(answer[5] == 0 && !isAtEnd) }
         } else if answer[2] > 0 {
