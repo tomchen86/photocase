@@ -568,8 +568,9 @@ struct KnownRecords {
                 state: .isLost, records: Array(known.dropFirst(found.count)), photos: photos, gone: candidates.gone)
             if tags != nil {
                 let besides = lost.records.map { $0.beside.map(places(ofMain:)) ?? [] }
+                // One that waits for a person can be that of another photo, so it is not "the photo's own record".
                 lost.items = items(with: photos, of: group, areLost: group.state == .isLost).filter { item in
-                    !besides.allSatisfy { $0.contains(item.key) }
+                    record(at: item.key) == nil || !besides.allSatisfy { $0.contains(item.key) }
                 }
                 for (index, places) in besides.enumerated() where places.count == 1 {
                     lost.records[index].beside = places[0]

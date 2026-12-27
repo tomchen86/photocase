@@ -666,6 +666,22 @@ import Testing
         #expect(unknown(beside) == (tags.isEmpty ? [] : ["匯出/a.jpg"]))
     }
 
+    /// A raw had the tag of its photo, and the tag file has neither record any more. It has one that waits, since it can be
+    /// that of this photo or of another one that is like it. That is not the photo's own, so it is not enough.
+    @Test func needsThePhotosOwnRecordForOneOfItsRaw() {
+        let (photo, raw, place): (PhotoPath, PhotoPath, PhotoPath) = ("旅行/a.jpg", "旅行/a.CR2", "旅行/b.jpg")
+        let files: [PhotoPath: FileStamp] = [photo: old, raw: new, "旅行/c.jpg": old]
+        let last = list(files, [photo: record([secret], photo: photo), raw: record([secret], photo: raw, new)])
+        var waiting = record([secret], photo: place)
+        (waiting.record.size, waiting.modified) = (old.size, old.modified)
+        let reported = [RecordWithoutFile(record: place, couldTake: [photo, "旅行/c.jpg"])]
+
+        let lost = list(files, [place: waiting], reported: reported, after: last)
+        #expect(unknown(lost) == [photo.path])
+        let own = record([], photo: photo, changed: 4_000)
+        #expect(unknown(list(files, [place: waiting, photo: own], reported: reported, after: lost)).isEmpty)
+    }
+
     /// A run was cut off between a photo and its raw, and another program has changed the raw since. The record that this one
     /// had from its photo is at the place where the run was to take it, and nothing says that the file is another one.
     @Test func takesAChangedRawForTheOneThatARunLeft() {
