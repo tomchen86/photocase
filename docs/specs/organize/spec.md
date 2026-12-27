@@ -6,7 +6,7 @@ How an agent organizes the photos of a library through the command-line tool: wh
 
 An item, its main file, and the files that belong to it are those of the photo list (PHOTOLIST-7.1 to PHOTOLIST-9.1). An item's name is the filename of its main file up to the last `.`, which all its files share. A folder is written as its path from the library's folder, with `/` between the names, and the library's folder itself as an empty text. A photo is named by its path as `docs/specs/records/spec.md` has it, in the case in which its folder lists it. Whether something else has a name already is asked less strictly: there, two names of files or folders are the same when they differ only in case or in how their characters are composed, on every volume. At an item's turn (ORGANIZE-9.1) the volume says whether a file has a name, and a record counts only under exactly that name.
 
-A plan is a JSON object whose `items` are objects, each about one item. A run is what the core does with a plan, from the check to the last folder. An item's turn is the moment at which the run comes to it. A run that moves no file is a change like any other, in the log and when it is undone (RECORDS-15.3, RECORDS-20.1, RECORDS-21.1).
+A plan is a JSON object whose `items` are objects, each about one item. A run is what the core does with a plan, from the check to the last folder. An item's turn is the moment at which the run comes to it. A run that moves no file is a change like any other, in the log and when it is undone (RECORDS-15.3, RECORDS-20.2, RECORDS-21.2).
 
 A name is taken in a folder when one of these has it there:
 
@@ -381,7 +381,7 @@ IF, at an item's turn, the record of one of its files has neither the values and
 
 - **WHEN** a plan moves `IMG_0001.jpg` and `IMG_0002.jpg` to `旅行` and gives each the rating 5, the second has the title `清水寺`, and once the run has begun, it gets the title `夜景` instead, through another library value of the folder, or from another program that writes it into the tag file and leaves the time of the record as it was
 - **THEN** `IMG_0002.jpg` is at its old place with the title `夜景`, also after the library is brought up to date, and the core reports it
-- **AND** it has no rating, but where the other library value gave the title after the run was logged, it has the rating 5, which the log held by then
+- **AND** it has no rating, also where the other library value gave the title after the run was logged, and so had found the rating 5
 
 #### Scenario: a folder that cannot be written
 
@@ -495,7 +495,7 @@ IF a run or an undo is cut off at any moment, by a crash, a full disk, or a Mac 
 
 ### Requirement: ORGANIZE-12.1 An undo puts back a run
 
-WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichever device ran it, the core SHALL move every file of its items back to the folder and the name from before the run, with its record, which gets the values from before the run (RECORDS-20.1), SHALL make again a folder that the run removed, or take the one that is there under the same name, as that one is written, SHALL remove the folders that this empties (ORGANIZE-10.1), and SHALL log this as one change of its own, which can be undone in the same way.
+WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichever device ran it, the core SHALL move every file of its items back to the folder and the name from before the run, with its record, which gets the values from before the run (RECORDS-20.2), SHALL make again a folder that the run removed, or take the one that is there under the same name, as that one is written, SHALL remove the folders that this empties (ORGANIZE-10.1), and SHALL log this as one change of its own, which can be undone in the same way.
 
 #### Scenario: a run of several items
 
@@ -511,7 +511,7 @@ WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichev
 
 #### Scenario: on another device
 
-- **WHEN** the `MacBook` ran a plan, and the `iPhone` undoes the run, in the way in which it undoes any change that a log holds (RECORDS-20.1)
+- **WHEN** the `MacBook` ran a plan, and the `iPhone` undoes the run, in the way in which it undoes any change that a log holds (RECORDS-20.2)
 - **THEN** the files and the records are as before the run, the undo is in the `iPhone`'s log, and the `MacBook`'s log is unchanged
 
 #### Scenario: on a device whose clock is behind
@@ -537,9 +537,9 @@ WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichev
 - **WHEN** a run only moved `IMG_0001.jpg` to `旅行`, the photo then got the rating 5, and the run is undone
 - **THEN** the photo is `IMG_0001.jpg` in the library's folder, with the rating 5
 
-### Requirement: ORGANIZE-13.1 An undo leaves what changed since
+### Requirement: ORGANIZE-13.2 An undo leaves what changed since
 
-IF a file that a run moved is neither where the run put it nor back where the run found it, or has another size or modification time, the item has got another file, something has the name that one of its files would get back, a file, a record, or the folder cannot be moved, written, or made, or the record no longer has the values that the run gave it, with the time from the run or from a line that undoes an undo of it (RECORDS-42.1), nor those that a cut-off undo of the run gave it, THEN the core SHALL leave the whole item as it is, but for a file to whose place something has come since the undo moved it, as in ORGANIZE-9.1, SHALL replace no file, SHALL state nothing of the item in the log where it finds this before it logs the undo, SHALL report the item, unless the run never came to it or an undo of the run has put it back already, and SHALL undo the rest of the run.
+IF a file that a run moved is neither where the run put it nor back where the run found it, or has another size or modification time, the item has got another file, something has the name that one of its files would get back, a file, a record, or the folder cannot be moved, written, or made, or the record no longer has what the run gave it (RECORDS-21.2), with the time from the run or from a line that undoes an undo of it (RECORDS-42.1), nor what a cut-off undo of the run gave it, THEN the core SHALL leave the whole item as it is, but for a file to whose place something has come since the undo moved it, as in ORGANIZE-9.1, SHALL replace no file, SHALL state nothing of the item in the log where it finds this before it logs the undo, SHALL report the item, unless the run never came to it or an undo of the run has put it back already, and SHALL undo the rest of the run.
 
 | After a run moved `IMG_0001.HEIC`, with its `.MOV`, and `IMG_0002.jpg` to `旅行` and gave each the rating 5 | When it is undone |
 |---|---|
@@ -547,7 +547,7 @@ IF a file that a run moved is neither where the run put it nor back where the ru
 | `旅行/IMG_0001.HEIC` was replaced by a file of another size, or by one of the same size with another modification time | the first item stays |
 | `旅行/IMG_0001.MOV` was moved to `京都` | the first item stays, and the `.MOV` is still in `京都` |
 | `旅行/IMG_0001.MOV` was replaced by a file of the same size with another modification time | the first item stays |
-| `旅行/IMG_0001.HEIC` got the title `夜景`, in the app, or in the tag file from another program that left the time of the record as it was | the first item stays, with that title and the rating 5 |
+| `旅行/IMG_0001.HEIC` got the title `夜景` in the app | the first item stays, with that title and the rating 5 |
 | another program put `IMG_0001.xmp` beside them in `旅行` | the first item stays, all three files |
 | `旅行/IMG_0001.MOV` is locked in Finder | the first item stays |
 
@@ -557,6 +557,11 @@ IF a file that a run moved is neither where the run put it nor back where the ru
 - **THEN** the first item is as the row says, and the core reports `旅行/IMG_0001.HEIC` and nothing else
 - **AND** `IMG_0002.jpg` is in the library's folder again, without a rating, and a file that came is as it was, with its bytes
 - **AND** the undo's line of the log states the move and the values of `IMG_0002.jpg` and of no other photo, but where the `.MOV` is locked
+
+#### Scenario: a title that the run did not give
+
+- **WHEN** a run moved `IMG_0001.HEIC` to `旅行` with the rating 5, another program gives its record the title `夜景` in the tag file and leaves the time, or another device had given it this title before the run, which had not heard of that, and the run is undone
+- **THEN** the item is in the library's folder again, with the title and without a rating, also once the library is brought up to date, and the core reports nothing
 
 #### Scenario: a card that is imported again
 
@@ -581,7 +586,7 @@ IF a file that a run moved is neither where the run put it nor back where the ru
 #### Scenario: another photo that has the name now
 
 - **WHEN** a run moved `IMG_0002.jpg` to `旅行` and gave `封面.png`, which had no rating, and `夜景.png`, a photo of the same size that had the rating 3, the rating 5, `封面.png` is then moved to `京都` in Finder and `夜景.png` renamed to `封面.png`, the library is brought up to date, and the run is undone
-- **THEN** `IMG_0002.jpg` is in the library's folder again, both other photos still have the rating 5, and the core reports `封面.png` and `夜景.png` and nothing else (RECORDS-21.1)
+- **THEN** `IMG_0002.jpg` is in the library's folder again, both other photos still have the rating 5, and the core reports `封面.png` and `夜景.png` and nothing else (RECORDS-21.2)
 
 #### Scenario: undone twice
 
@@ -942,7 +947,7 @@ The tool SHALL offer the commands of the table below, SHALL print what the table
 | `list [<path>] [--untagged] [--limit <number>] [--no-previews] [--no-places] [--restricted]` | ORGANIZE-15.1 to ORGANIZE-20.1 | JSON: `library`, the folder; `rules`, the organizing rules by the names of the settings, those with their default included; `tags`, the tags of the tag list in its order; `items`; `more`, how many items a `--limit` left out |
 | `show <path> [--restricted]` | lists the one item with this main file (ORGANIZE-15.1), without a preview and the name of a place, and shows its record | JSON: `path`, `restricted`, `record` |
 | `apply <plan file> [--dry-run] [--restricted]` | ORGANIZE-1.1 to ORGANIZE-11.1 | text, with the identifier of the run and how to undo it |
-| `undo <identifier> [--restricted]` | undoes a run (ORGANIZE-12.1) or a change that the app made (RECORDS-20.1) | text |
+| `undo <identifier> [--restricted]` | undoes a run (ORGANIZE-12.1) or a change that the app made (RECORDS-20.2) | text |
 | `history` | lists the last 20 changes of all logs, the newest first (RECORDS-35.1) | text, each with its identifier, its time, its device, and how many photos it moved and changed |
 | `add-tags <tag>…` | ORGANIZE-22.1 | text |
 | `refresh` | refreshes the photo list (PHOTOLIST-26.2) | text |

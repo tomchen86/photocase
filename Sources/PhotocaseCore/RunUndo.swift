@@ -117,7 +117,7 @@ extension LoggedMove {
 }
 
 /// What the undo of a run puts back, and what it leaves. All of this is found before anything is logged: "SHALL state nothing
-/// of the item in the log where it finds this before it logs the undo" (ORGANIZE-13.1).
+/// of the item in the log where it finds this before it logs the undo" (ORGANIZE-13.2).
 struct CheckedUndo {
     struct Item {
         /// The main file, where the run had put it.
@@ -176,7 +176,7 @@ struct CheckedUndo {
         [from, to].map { FileName.key($0.path) }
     }
 
-    /// Checks an item that the run did not move (RECORDS-21.1).
+    /// Checks an item that the run did not move (RECORDS-21.2).
     private mutating func check(_ entry: LoggedRecord, of photo: Int) {
         if now.records.place(of: photo) == entry.photo, now.stamp(of: entry.photo).size == entry.size,
             hasValues(of: entry, photo, recordAt: entry.photo)

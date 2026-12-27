@@ -1,7 +1,7 @@
 import Foundation
 
 // The newest record of a photo by all that the library holds for it (RECORDS-18.3), with what that says of its tags
-// (RECORDS-39.2, RECORDS-55.1), of its other values once something is undone (RECORDS-52.1), of its first record
+// (RECORDS-39.2, RECORDS-55.1), of its other values once something is undone (RECORDS-61.1), of its first record
 // (RECORDS-51.1), and of fields that the core does not recognize (RECORDS-4.2). What is undone, and what a photo would have
 // without that: the Purpose of `docs/specs/records/spec.md`.
 
@@ -212,7 +212,7 @@ private struct PhotoHistory {
     /// What a record that has its time from one of these changes can hold by the logs: what this one gave it, and what lines
     /// that go back to another change, and are later than the time in the `before` of the change to which this one goes back,
     /// state after them or in a move. If it holds anything else, "another program wrote it, or the photo carries it"
-    /// (RECORDS-52.1). So does a move whose record has such a time: it states what the photo had already.
+    /// (RECORDS-61.1). So does a move whose record has such a time: it states what the photo had already.
     private func known(to givers: [Change]) -> [RecordValues] {
         givers.flatMap { giver -> [RecordValues] in
             let (time, since) = (giver.entry.changed, changes.first { $0.line == giver.root }?.entry.state.since)
@@ -241,7 +241,7 @@ private struct PhotoHistory {
     }
 
     /// What the photo would have beside its tags without what is undone, where an undo is among the changes that gave the
-    /// newest its time (RECORDS-52.1). Nil where none is, or where the newest has a value that the logs do not explain.
+    /// newest its time (RECORDS-61.1). Nil where none is, or where the newest has a value that the logs do not explain.
     func valuesWithoutWhatIsUndone(of newest: RecordValues, givenBy last: [Change]) -> (RecordValues, isNone: Bool)? {
         let undos = last.filter(\.isUndo)
         guard !undos.isEmpty else { return nil }
