@@ -194,6 +194,7 @@ public final class AppModel {
     /// The files that were dropped and are looked for.
     @ObservationIgnored var drops: [ObjectIdentifier: FileSearch] = [:]
     @ObservationIgnored let placesForDrops = Places()
+    @ObservationIgnored let placesForCopies = Places()
     /// Where the copies are whose addresses are given to other apps (`lend`). Another one after each start.
     @ObservationIgnored let folderOfLent = UUID().uuidString
     /// Whoever waits for the end of a refresh.

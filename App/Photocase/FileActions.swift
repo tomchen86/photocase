@@ -37,8 +37,10 @@ extension AppModel {
                 stayAwake(isTakingAlong)
             #endif
             guard handover?.request != current?.request else { continue }
-            current?.takeBack()
+            // The system can say at once that the old one is closed, which is not about the new one.
+            let old = current
             current = nil
+            old?.takeBack()
             guard let handover else { continue }
             switch handover.use {
             case .copy: copy(handover, model)
@@ -220,10 +222,14 @@ extension AppModel {
             UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
         }
 
+        /// It still sends the file once its menu is closed, and must be there until then.
+        private static var lastMenu: UIDocumentInteractionController?
+
         /// The apps that can open the file, and the system's sheet where it knows of none.
         private static func openElsewhere(_ handover: Handover, _ model: AppModel) {
             let file = handover.files[0]
             let menu = UIDocumentInteractionController(url: file)
+            lastMenu = menu
             let closing = Closing { end(handover.request, model) }
             menu.delegate = closing
             // The system wants both kept for as long as its menu is open.

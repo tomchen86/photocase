@@ -307,7 +307,9 @@
                 let item = UIDragItem(
                     itemProvider: NSItemProvider(copyOf: photo.filename) { [model] give in
                         Task {
-                            do { give(.success(try await model.fileToDrop(photo, of: dragged))) } catch {
+                            do {
+                                try await model.copyDropped(photo, of: dragged) { give(.success($0)) }
+                            } catch {
                                 give(.failure(error))
                             }
                         }

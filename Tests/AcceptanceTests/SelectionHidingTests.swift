@@ -179,6 +179,36 @@ import Testing
         #expect(!tellsOfB(log))
     }
 
+    /// Four are downloaded at a time.
+    @Test func SELECTION_10_1_downloadsNoPhotoThatIsHiddenBeforeItsTurn() async throws {
+        let app = try await TestApp.withPhotos(
+            "a b c d e f", in: folder, on: .iPad, tags: ["e": [restricted]], restricted: [restricted])
+        app.drive.setNotDownloaded(["/a.png", "/b.png", "/c.png", "/d.png", "/e.png", "/f.png"])
+        await app.refresh()
+        app.model.perform(.selectAll)
+        app.model.perform(.copy)
+        #expect(try await app.wait { app.downloads.underWay == ["a.png", "b.png", "c.png", "d.png"] })
+
+        app.model.perform(.hideRestricted)
+
+        #expect(try await app.handedOverWithDownloads() == "a b c d f")
+        #expect(!app.downloads.asked.contains("e.png"))
+        #expect(app.model.notice == nil)
+    }
+
+    /// ⇧ keeps what was selected before it, but for what is hidden since.
+    @Test func SELECTION_10_1_bringsNoPhotoBackWithTheShiftKey() async throws {
+        let app = try await open(.mac)
+        app.model.press("b.png")
+        app.model.press("c.png", with: .command)
+        #expect(app.marked == "b c")
+
+        app.model.perform(.hideRestricted)
+        app.model.press("a.png", with: .shift)
+
+        #expect(app.marked == "a c")
+    }
+
     @Test func SELECTION_10_1_closesTheSharing() async throws {
         let app = try await open()
         try app.select("a c")
@@ -241,6 +271,68 @@ import Testing
         #expect(!tellsOfB(log))
     }
 
+    /// A few photos are copied at a time, so that the last ones of many wait for minutes after the app looked at them.
+    @Test func SELECTION_10_1_copiesNoPhotoThatIsHiddenBeforeItsTurn() async throws {
+        let app = try await TestApp.withPhotos(
+            "a b c d e", in: folder, on: .iPad, tags: ["b": [restricted]], restricted: [restricted])
+        try app.select("a b c d e")
+        let (dragged, copies) = (app.model.photosToDrag(from: "a.png"), HeldCopies())
+        func copy(_ photo: PhotoPath) -> Task<Void, any Error> {
+            Task { try await app.model.copyDropped(photo, of: dragged) { copies.make(of: $0) } }
+        }
+        let first = (["a.png", "c.png", "d.png", "e.png"] as [PhotoPath]).map(copy)
+        #expect(try await app.wait { copies.names.count == 4 })
+        let last = copy("b.png")
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(copies.names.count == 4)
+
+        app.model.perform(.hideRestricted)
+        copies.letGo()
+
+        for copy in first { try await copy.value }
+        await #expect(throws: (any Error).self) { try await last.value }
+        #expect(copies.names.sorted() == ["a.png", "c.png", "d.png", "e.png"])
+        #expect(app.model.notice == nil)
+    }
+
+    /// Copies of the photo go with it, but for one of which the person has said that it is not private (SEARCH-16.2).
+    @Test func SELECTION_10_1_takesOutWhatLooksLikeAPhotoThatIsMadePrivate() async throws {
+        for name in ["a.png", "d.png"] { try folder.image(name) }
+        for name in ["b.png", "c.png"] { try folder.copy("a.png", to: name) }
+        try folder.makeLibrary(tags: [restricted], restricted: [restricted])
+        let app = try TestApp(.iPad)
+        try await app.addSorted(folder)
+        await app.perform(.hideRestricted)
+        try app.select("a b c d")
+        let dragged = app.model.photosToDrag(from: "b.png")
+        app.model.perform(.copy)
+        #expect(await app.handedOver() == "a b c d")
+        app.model.choose(.open, on: "a.png")
+
+        app.model.typeTag("限制級")
+        app.model.addTypedTag()
+
+        #expect(app.marked == "d")
+        #expect(app.model.handover?.files.map(\.lastPathComponent) == ["d.png"])
+        await app.model.finishWork()
+        #expect(app.marked == "d")
+        #expect(await app.drop(dragged) == "d")
+        app.model.perform(.back)
+
+        await app.perform(.hideRestricted)
+        try app.view("c.png")
+        _ = try app.details()
+        #expect(app.model.viewer?.restrictedLook != nil)
+        app.model.sayThatItIsNotRestricted()
+        await app.model.finishWork()
+        app.model.perform(.back)
+        try app.select("a b c d")
+        app.model.perform(.hideRestricted)
+        #expect(app.marked == "c d")
+        app.model.perform(.copy)
+        #expect(await app.handedOver() == "c d")
+    }
+
     /// What the app said of the photo goes with it, whether it was copied alone or with others.
     @Test(arguments: [true, false])
     func SELECTION_10_1_takesBackWhatItSaidOfAPhoto(isAlone: Bool) async throws {
@@ -255,6 +347,21 @@ import Testing
 
         #expect(app.model.notice == nil)
         await app.model.finishWork()
+        #expect(app.model.notice == nil)
+    }
+
+    /// Only the last list still knows that it was private.
+    @Test func SELECTION_10_1_takesBackWhatItSaidOfAPhotoThatIsNotInTheListAnyMore() async throws {
+        let app = try await open()
+        try folder.remove("b.png")
+        app.model.choose(.copy, on: "b.png")
+        #expect(await app.handedOver() == nil)
+        await app.refresh()
+        #expect(app.photos == ["a.png", "c.png"])
+        #expect(app.model.notice?.text.contains("找不到") == true)
+
+        app.model.perform(.hideRestricted)
+
         #expect(app.model.notice == nil)
     }
 

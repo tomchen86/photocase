@@ -46,16 +46,14 @@
             nonisolated(unsafe) let done = done
             Task {
                 do {
-                    try await Self.copy(try await model.fileToDrop(photo, of: dragged), to: place)
+                    try await model.copyDropped(photo, of: dragged) { file in
+                        try FileManager.default.copyItem(at: file, to: place)
+                    }
                     done(nil)
                 } catch {
                     done(error)
                 }
             }
-        }
-
-        @concurrent private static func copy(_ file: URL, to place: URL) async throws {
-            try FileManager.default.copyItem(at: file, to: place)
         }
     }
 

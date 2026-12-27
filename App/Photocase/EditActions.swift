@@ -7,7 +7,14 @@ import SwiftUI
 #if os(macOS)
     extension Quitting: NSMenuItemValidation {
         @objc func copy(_ sender: Any?) { model?.perform(.copy) }
-        @objc func selectAll(_ sender: Any?) { model?.perform(.selectAll) }
+        @objc func selectAll(_ sender: Any?) {
+            // ⌘A opens no menu, so the line can still be sent here from the last time that one was opened elsewhere.
+            if InputMethod.isInAField {
+                (NSApp.keyWindow?.firstResponder as? NSText)?.selectAll(sender)
+            } else {
+                model?.perform(.selectAll)
+            }
+        }
 
         func applicationDidFinishLaunching(_ notification: Notification) {
             NotificationCenter.default.addObserver(
@@ -24,7 +31,7 @@ import SwiftUI
             let command: Command? =
                 switch item.action {
                 case #selector(copy(_:)): .copy
-                case #selector(selectAll(_:)): .selectAll
+                case #selector(selectAll(_:)) where !InputMethod.isInAField: .selectAll
                 default: nil
                 }
             guard let command, let state = model?.state(of: command) else { return true }

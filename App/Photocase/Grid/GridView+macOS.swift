@@ -231,7 +231,7 @@
                 case "=": .larger
                 // The list at the side would take these where a person was there last, and has nothing to do with them.
                 case "a" where !InputMethod.isInAField: .selectAll
-                case "c" where !InputMethod.isInAField: .copy
+                case "c" where !isCopiedNearer: .copy
                 default: nil
                 }
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
@@ -239,6 +239,13 @@
             else { return super.performKeyEquivalent(with: event) }
             model.perform(command)
             return true
+        }
+
+        /// Whether somebody nearer to the cursor copies something: a field, or text that is marked in the details.
+        private var isCopiedNearer: Bool {
+            var next = window?.firstResponder
+            while let one = next, !one.responds(to: #selector(NSText.copy(_:))) { next = one.nextResponder }
+            return next != nil
         }
 
         /// The system's own view would take `全選` for a selection of its own, which this one does not use.

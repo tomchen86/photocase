@@ -165,17 +165,15 @@ struct LeftOut {
 
 /// The photos of one drag, with what a drop of them lacked so far.
 struct Drag {
-    fileprivate let photos: Set<PhotoPath>
-    /// Has what was known of them when it began. A copy of that for each drag would take room.
-    fileprivate let list: ShownPhotos
+    /// What was known of them when it began. Not the list that they are from: a drag is kept for as long as its library is
+    /// open, and an iPhone and an iPad begin one with each long press.
+    fileprivate let items: [PhotoPath: PhotoItem]
     /// Whether the person still drags them.
     fileprivate var isUnderWay = true
     fileprivate var isDropped = false
     fileprivate var lacks: [PhotoPath: Lack] = [:]
     /// The copies whose addresses the other app may have.
     fileprivate var lent: [PhotoPath: URL] = [:]
-
-    fileprivate func item(_ photo: PhotoPath) -> PhotoItem? { photos.contains(photo) ? list.item(photo) : nil }
 }
 
 // MARK: - What a person does
@@ -185,6 +183,7 @@ extension AppModel {
     private static let most = 1000
     /// Of how many photos `lend` makes copies while the drag waits for them.
     private static let mostLent = 100
+    private static let longestToLend = Duration.milliseconds(500)
 
     /// Does what a line of the menu on a photo says, but for `showInFinder`, which the view does with its files.
     /// `finishWork` waits until `handover` is there, but not for a download.
@@ -257,7 +256,8 @@ extension AppModel {
         guard gridOrder.places[photo] != nil, let shown else { return DraggedPhotos(photos: [], request: 0) }
         let photos = together(with: photo)
         lastRequest += 1
-        drags[lastRequest] = Drag(photos: photos.count > 1 ? selection : [photo], list: shown)
+        let items = photos.compactMap { photo in shown.item(photo).map { (photo, $0) } }
+        drags[lastRequest] = Drag(items: Dictionary(items, uniquingKeysWith: { first, _ in first }))
         return DraggedPhotos(photos: photos, request: lastRequest)
     }
 
@@ -267,12 +267,29 @@ extension AppModel {
         if !wasDropped { forgetDrag(dragged.request) }
     }
 
-    /// The library's own file of a photo that was dropped on another app, of which the view gives a copy, never this
-    /// address. The view asks for each one only once it was dropped. Throws where the file cannot be given, or may not be
-    /// given any more.
+    /// Lets `copy` make the copy of a photo that was dropped on another app. The view asks for each one only once it was
+    /// dropped. Throws where the file cannot be given, or may not be given any more.
+    /// - Parameter copy: Gets the library's own file, whose address nobody else gets. It runs on a thread of its own, and
+    ///   not on one of the few that all tasks share.
+    public func copyDropped(
+        _ photo: PhotoPath, of dragged: DraggedPhotos, _ copy: @escaping @Sendable (URL) throws -> Void
+    ) async throws {
+        let file = try await fileToDrop(photo, of: dragged)
+        await placesForCopies.take()
+        defer { placesForCopies.leave() }
+        // Of many photos that were dropped, the last ones wait for minutes, and can have been hidden since.
+        guard let open, let item = drags[dragged.request]?.items[photo], !hidden(in: open)(item) else {
+            throw CocoaError(.userCancelled)
+        }
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
+            DispatchQueue.global(qos: .userInitiated).async { done.resume(with: Result { try copy(file) }) }
+        }
+    }
+
+    /// The library's own file of a photo that was dropped, for `copyDropped`.
     public func fileToDrop(_ photo: PhotoPath, of dragged: DraggedPhotos) async throws -> URL {
         // Those of another library are gone from `drags`.
-        guard let open, let drag = drags[dragged.request], let item = drag.item(photo) else {
+        guard let open, let drag = drags[dragged.request], let item = drag.items[photo] else {
             throw CocoaError(.fileNoSuchFile)
         }
         if !drag.isDropped {
@@ -294,7 +311,7 @@ extension AppModel {
                 guard let lack = lacks[photo], var drag = drags[dragged.request] else { return }
                 drag.lacks[photo] = lack
                 drags[dragged.request] = drag
-                leaveOut(drag.lacks, of: drag.lacks.keys.compactMap(drag.item), in: open)
+                leaveOut(drag.lacks, of: drag.lacks.keys.compactMap { drag.items[$0] }, in: open)
                 showTexts()
             }
         } onCancel: {
@@ -306,15 +323,18 @@ extension AppModel {
 
     /// The addresses of copies of the files, for an app on a Mac that takes nothing else. The system wants them when the drag
     /// begins, and nothing can be waited for there. Such an app would not say which photos it lacks, so there are none where
-    /// one of the files is not on this device, is on another disk, or could be another one than the list tells of.
+    /// one of the files is not on this device, is on another disk, or could be another one than the list tells of, and none
+    /// where iCloud takes long to tell of them.
     public func lend(_ dragged: DraggedPhotos) -> [PhotoPath: URL] {
         guard surroundings.device == .mac, dragged.photos.count <= Self.mostLent, let open, let library = open.library,
             open.folder.map(isOnOwnDisk) == true, let drag = drags[dragged.request], drag.lent.isEmpty
         else { return [:] }
         let isHidden = hidden(in: open)
+        let start = ContinuousClock.now
         var lent: [PhotoPath: URL] = [:]
         for photo in dragged.photos {
-            guard let item = drag.item(photo), !isHidden(item), let file = file(of: photo),
+            guard start.duration(to: .now) < Self.longestToLend, let item = drag.items[photo], !isHidden(item),
+                let file = file(of: photo),
                 case let place = library.look(at: item), case .file = place, mayGive(item, place),
                 let copy = copyToLend(of: file)
             else {
@@ -503,9 +523,9 @@ extension AppModel {
         let isHidden = hidden(in: open)
         for search in drops.values { search.leaveOut(isHidden) }
         for (request, drag) in drags {
-            drags[request]?.lacks = drag.lacks.filter { drag.item($0.key).map(isHidden) == false }
+            drags[request]?.lacks = drag.lacks.filter { drag.items[$0.key].map(isHidden) == false }
             guard drag.isUnderWay else { continue }
-            let lent = drag.lent.filter { drag.item($0.key).map(isHidden) != false }
+            let lent = drag.lent.filter { drag.items[$0.key].map(isHidden) != false }
             takeBack(Array(lent.values))
             for photo in lent.keys { drags[request]?.lent[photo] = nil }
         }

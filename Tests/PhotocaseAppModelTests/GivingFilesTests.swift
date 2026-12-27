@@ -1,8 +1,9 @@
 import Foundation
-import PhotocaseAppModel
 import PhotocaseCore
 import Synchronization
 import Testing
+
+@testable import PhotocaseAppModel
 
 /// Folders by their paths. It counts the rights that were not given back.
 private final class CountingPaths: FolderAccess {
@@ -18,6 +19,26 @@ private final class CountingPaths: FolderAccess {
     }
     func close(_ folder: URL) { counts.withLock { $0[folder.lastPathComponent, default: 0] -= 1 } }
     func isOnNetworkShare(_ folder: URL) -> Bool { false }
+}
+
+/// A drive that takes long to tell whether a file is on this device, as iCloud can.
+private final class SlowDrive: CloudDrive {
+    private let state = Mutex((isSlow: false, questions: 0))
+
+    var questions: Int { state.withLock { $0.questions } }
+    func beginToBeSlow() { state.withLock { $0.isSlow = true } }
+
+    func isDownloaded(_ file: URL) -> Bool {
+        let isSlow = state.withLock { state in
+            if state.isSlow { state.questions += 1 }
+            return state.isSlow
+        }
+        if isSlow { Thread.sleep(forTimeInterval: 0.6) }
+        return true
+    }
+    func otherVersions(of file: URL) throws -> [FileVersion] { [] }
+    func remove(_ versions: [FileVersion], of file: URL) throws {}
+    func download(_ file: URL) throws {}
 }
 
 /// How files leave the app, beyond what the spec says: the copies whose addresses are given to apps on a Mac, and the
@@ -141,6 +162,39 @@ private final class CountingPaths: FolderAccess {
             try Data("another photo".utf8).write(to: library.appendingPathComponent(known.path))
 
             #expect(model.lend(dragged).isEmpty)
+        }
+    }
+
+    /// The person holds the photos under the pointer meanwhile, and the app does nothing else.
+    @Test func lendsNothingWhereTheDriveTakesLongToTell() async throws {
+        let drive = SlowDrive()
+        try await withLibrary(.mac, more: ["旅行/c.png", "旅行/d.png", "旅行/e.png"], drive: drive) { model, _ in
+            await show(false, in: model)
+            model.perform(.selectAll)
+            let dragged = model.photosToDrag(from: known)
+            #expect(dragged.photos.count == 4)
+            drive.beginToBeSlow()
+
+            #expect(model.lend(dragged).isEmpty)
+
+            // A refresh can ask beside it.
+            #expect(drive.questions < 4)
+        }
+    }
+
+    /// A drag is kept for as long as its library is open, and an iPhone begins one with each long press.
+    @Test func keepsNoListOfPhotosForADrag() async throws {
+        try await withLibrary { model, library in
+            weak var list = model.shown
+            #expect(list != nil)
+            let dragged = model.photosToDrag(from: known)
+            try Data("new".utf8).write(to: library.appendingPathComponent("旅行/c.png"))
+            model.perform(.refresh)
+            await model.finishWork()
+
+            #expect(model.shown?.item("旅行/c.png") != nil)
+            #expect(list == nil)
+            #expect(try await model.fileToDrop(known, of: dragged).lastPathComponent == "a.png")
         }
     }
 
