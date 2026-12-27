@@ -11,9 +11,8 @@ import Testing
 
     deinit { try? FileManager.default.removeItem(at: root) }
 
-    private func library() throws -> DeviceFolder {
-        var mac = try DeviceFolder(
-            root.appendingPathComponent("mac"), DeviceFolder.mac, photos: ["旅行/a.jpg", "旅行/a.CR2"])
+    private func library(_ photos: [PhotoPath] = ["旅行/a.jpg", "旅行/a.CR2"]) throws -> DeviceFolder {
+        var mac = try DeviceFolder(root.appendingPathComponent("mac"), DeviceFolder.mac, photos: photos)
         try mac.save(at: 0) { for tag in ["人物|甲", secret, "地點|京都"] { try $0.add(tag) } }
         try mac.restrict([secret], at: 1)
         return mac
@@ -28,6 +27,18 @@ import Testing
             }
         }
         return found.filter { !$0.value.isEmpty }
+    }
+
+    /// All in the same step as the change, and also where the video of one of the photos is missing by then.
+    @Test func followsEachPhotoThatIsChangedAtOnce() throws {
+        var mac = try library(["旅行/a.jpg", "旅行/a.CR2", "旅行/b.HEIC", "旅行/b.MOV"])
+        let photos: [PhotoPath] = ["旅行/a.jpg", "旅行/b.HEIC"]
+        try mac.library.change(photos, at: at(10)) { $1.tags = [secret] }
+        #expect(try tags(in: mac).keys.sorted() == ["旅行/a.CR2", "旅行/a.jpg", "旅行/b.HEIC", "旅行/b.MOV"])
+
+        try FileManager.default.removeItem(at: mac.folder.appendingPathComponent("旅行/b.MOV"))
+        try mac.library.change(photos, at: at(20)) { $1.tags = [] }
+        #expect(try tags(in: mac).isEmpty)
     }
 
     /// Nothing restricts the old name when the rename is undone, but the undo does (LIBRARY-25.1).

@@ -54,8 +54,8 @@ struct RecordsNow {
     }
 
     /// The files of private items of which a run or an undo has moved only some, since it was cut off, or could not put one
-    /// back (PHOTOLIST-38.2). Without those that have a restricted tag themselves. The video of a Live Photo has no record, so
-    /// nothing else would hide it while it is apart from its photo.
+    /// back (PHOTOLIST-38.2). Without those that have a restricted tag themselves. Where the run itself gives a Live Photo the
+    /// tag, its video has no record yet, so nothing else would hide it while it is apart from its photo.
     func filesLeftApart(in files: KnownFiles, of library: URL) -> Set<PhotoPath> {
         guard !self.restricted.isEmpty else { return [] }
         let restricted = TagSet(restricted)
