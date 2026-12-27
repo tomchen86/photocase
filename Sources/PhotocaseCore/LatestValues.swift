@@ -110,8 +110,8 @@ private struct ValueHistory<Value: Hashable> {
 
     let history: PhotoHistory
     let read: (RecordValues) -> Value
-    /// What `isPutTogether` has found.
-    private var answers: [Question: Bool] = [:]
+    /// What `merged` has found.
+    private var answers: [Question: Source?] = [:]
     private var lines: [PhotoHistory.Change] { history.all }
 
     init(_ history: PhotoHistory, _ read: @escaping (RecordValues) -> Value) {
@@ -153,7 +153,7 @@ private struct ValueHistory<Value: Hashable> {
             if isChanged(by: root), !history.isUndone(root, from: line, asOf: then) { return (left(by: root), undos) }
             let old = before(root)
             // What another program wrote during a run, only the line that takes this back can state (RECORDS-42.1).
-            if root != line, old.value != after(line), !isPutTogether(after(line), by: line) {
+            if root != line, old.value != after(line), merged(after(line), by: line) == nil {
                 return (origin(after(line), old.time, old.place), undos)
             }
             source = self.source(of: old)
@@ -166,25 +166,35 @@ private struct ValueHistory<Value: Hashable> {
         // whose time a device can have put the record together.
         if let line = givers.first(where: { after($0) == point.value && isChanged(by: $0) }) { return .line(line) }
         if let line = givers.first(where: { after($0) == point.value }) { return .line(line) }
-        for line in givers where isPutTogether(point.value, by: line) { return .line(line) }
+        for line in givers {
+            if let source = merged(point.value, by: line) { return source }
+        }
         // Step 1, and the end of step 3.
         if case .before(let line) = point.place, lines[line].entry.state.hadNone { return .itself(nowhere) }
         let isCarried = !givers.isEmpty && givers.allSatisfy { lines[$0].entry.state.hasNone }
         return .itself(origin(point.value, isCarried ? nil : point.time, point.place))
     }
 
-    /// Whether "a device has put the record together" that has its time from a line, but another value than this gave it: out of
-    /// what the library held until that time, of which not all had come to the device. Of a line that has the value itself, the
-    /// same of the record that it gave back in place of what the undone change had found.
-    private mutating func isPutTogether(_ value: Value, by line: Int) -> Bool {
+    /// From where a record has its value where "a device has put the record together", out of what the library held until the time
+    /// that a line gave it, of which not all had come to the device: the core goes on from that line, or the value is that of a
+    /// `before` which the device had. Nil where another program wrote it. Of a line that has the value itself, the same of the
+    /// record that it gave back in place of what the undone change had found.
+    private mutating func merged(_ value: Value, by line: Int) -> Source? {
         let question = Question(line: line, value: value)
         if let answer = answers[question] { return answer }
         // Another program can have written lines that lead to each other.
-        answers[question] = false
+        answers.updateValue(nil, forKey: question)
+        let answer = source(of: value, mergedBy: line)
+        answers.updateValue(answer, forKey: question)
+        return answer
+    }
+
+    private mutating func source(of value: Value, mergedBy line: Int) -> Source? {
         let then = lines[line].entry.changed
         var start = Source.line(line)
         if after(line) == value, let root = history.root(of: line) { start = source(of: before(root)) }
         let (origin, undos) = way(from: start, asOf: then)
+        if origin.value == value { return .line(line) }
 
         /// Whether the device knew that the change of a line was undone. An undo that left no record has left no time either,
         /// where its line had not come (RECORDS-51.1).
@@ -194,20 +204,16 @@ private struct ValueHistory<Value: Hashable> {
                     && (!lines[$0].entry.state.hasNone || history.isOfOneLog($0, line))
             }
         }
-        var answer = origin.value == value
-        for other in lines.indices where !answer && other != line {
-            let before = before(other)
-            if after(other) == value, before.value != value {
-                answer =
-                    lines[other].entry.changed <= then && left(by: other).isLater(than: origin) && !isGone(other)
-            } else if before.value == value, before.time.map({ $0 < then }) ?? true,
-                case .itself(let found) = source(of: before)
-            {
-                answer = found.isLater(than: origin)
-            }
+        // Where the line of a record had not come, the device took what this had only found for another program's.
+        let isLeftByAnother = lines.indices.contains { other in
+            other != line && after(other) == value && lines[other].entry.changed <= then
+                && left(by: other).isLater(than: origin) && !isGone(other)
         }
-        answers[question] = answer
-        return answer
+        if isLeftByAnother { return .line(line) }
+        for before in lines.indices.map(before) where before.value == value && before.time.map({ $0 < then }) ?? true {
+            if case .itself(let found) = source(of: before), found.isLater(than: origin) { return .itself(found) }
+        }
+        return nil
     }
 
     // MARK: - Which one is the latest

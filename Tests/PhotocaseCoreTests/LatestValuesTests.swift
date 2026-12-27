@@ -1,0 +1,133 @@
+import Foundation
+import Synchronization
+import Testing
+
+@testable import PhotocaseCore
+
+/// From where a photo has a value, where a device has put its record together out of what had come to it, or another program has
+/// written into it. Each change here states what its device had found.
+@Suite struct LatestValuesTests {
+    private static let photo: PhotoPath = "1.jpg"
+
+    /// The time that a line gives the record, in minutes. `old` and `new` are nil where the photo has no record.
+    private func line(
+        _ id: String, by device: String, at minutes: Double, undoes: String? = nil, _ old: RecordValues?,
+        since: Double? = nil, _ new: RecordValues?
+    ) -> LoggedChange {
+        var entry = LoggedRecord(
+            photo: Self.photo, size: 1200, changed: at(minutes), before: old ?? RecordValues(),
+            after: new ?? RecordValues())
+        entry.state.since = since.map { at($0) }
+        (entry.state.hadNone, entry.state.hasNone) = (old == nil, new == nil)
+        return LoggedChange(
+            id: id, device: Device(id: device, name: device), time: at(minutes), undoes: undoes, records: [entry])
+    }
+
+    /// What the photo has where the tag file holds these values, once the library is up to date.
+    private func values(_ held: RecordValues, at minutes: Double, _ lines: [LoggedChange]) -> RecordValues? {
+        let folder = PhotoFolder(path: "", tags: TagFile())
+        folder.tags[Self.photo.filename] = StoredRecord(
+            Record(filename: Self.photo.filename, size: 1200, values: held, changed: at(minutes)))
+        folder.photos[Self.photo.filename] = FileStamp(size: 1200, modified: 1_780_000_000)
+        var records = UpToDateRecords(PhotoFolders(folders: ["": folder], files: [:], unreadable: []), lines)
+        guard let change = records.changesOfAll().at[Self.photo] else { return held }
+        return change.record?.record.values
+    }
+
+    /// The app gives the title 清水寺, somebody writes 音羽山 by hand, the app rates the photo, and somebody writes 清水寺 again.
+    @Test func aCorrectionByHandCountsAfterAnotherOne() {
+        let (first, second) = (RecordValues(title: "清水寺"), RecordValues(title: "音羽山"))
+        let (rated, corrected) = (RecordValues(title: "音羽山", rating: 5), RecordValues(title: "清水寺", rating: 5))
+        let last = RecordValues(title: "清水寺", description: "夜", rating: 5)
+        let lines = [
+            line("1", by: "a", at: 10, nil, first), line("2", by: "a", at: 20, second, since: 10, rated),
+            line("3", by: "a", at: 30, corrected, since: 20, last),
+        ]
+        #expect(values(last, at: 30, lines) == last)
+    }
+
+    /// The iPad has heard of the title, and sees in the tag file that the photo has no record any more, but not yet why. So its
+    /// next change gives the photo the title once more, until the line of the undo comes.
+    @Test func aTitleWhoseUndoComesLateDoesNotStay() {
+        let (title, rated) = (RecordValues(title: "清水寺"), RecordValues(rating: 2))
+        let change = line("1", by: "a", at: 10, nil, title)
+        let rating = line("3", by: "a", at: 30, nil, since: 20, rated)
+        let both = RecordValues(title: "清水寺", rating: 2)
+        #expect(values(rated, at: 30, [change, rating]) == both)
+
+        let undo = line("2", by: "b", at: 20, undoes: "1", title, since: 10, nil)
+        #expect(values(both, at: 30, [change, rating, undo]) == rated)
+    }
+
+    /// The Mac has replaced a title that only its tag file had. The iPhone rates the photo without a record, and then gets the
+    /// tag file from before: its record has the old title with the time of the rating.
+    @Test func anOldTitleThatATagFileBroughtLateDoesNotCountAsNewer() {
+        let (old, new) = (RecordValues(title: "清水寺"), RecordValues(title: "夜景"))
+        let lines = [
+            line("1", by: "a", at: 10, old, since: 0, new), line("2", by: "b", at: 15, nil, RecordValues(rating: 3)),
+        ]
+        let held = RecordValues(title: "清水寺", rating: 3)
+        #expect(values(held, at: 15, lines) == RecordValues(title: "夜景", rating: 3))
+    }
+
+    /// Two devices give the record one time. The one that has put it together had not heard of the other's title.
+    @Test func ofTwoChangesOfOneTimeEitherCanHavePutTheRecordTogether() {
+        let old = RecordValues(title: "清水寺")
+        let lines = [
+            line("1", by: "a", at: 30, old, since: 0, RecordValues(title: "夜景")),
+            line("2", by: "b", at: 25, old, since: 0, RecordValues(title: "海邊")),
+            line("3", by: "c", at: 30, old, since: 0, RecordValues(title: "清水寺", rating: 2)),
+        ]
+        let held = RecordValues(title: "海邊", rating: 2)
+        #expect(values(held, at: 30, lines) == RecordValues(title: "夜景", rating: 2))
+    }
+
+    /// Somebody said of the photo that it is not private, and took that back. A record that still says it comes from a device
+    /// that had not heard of that, and whose line has not come yet. In doubt, the photo is hidden.
+    @Test(arguments: [false, true]) func anAnswerThatWasTakenBackDoesNotComeBack(hasCome: Bool) {
+        let (old, said) = (RecordValues(title: "海邊"), RecordValues(title: "海邊", isNotRestricted: true))
+        let (rated, none) = (RecordValues(title: "海邊", rating: 3, isNotRestricted: true), RecordValues(title: "海邊"))
+        var lines = [
+            line("1", by: "a", at: 40, old, since: 0, said),
+            line("2", by: "b", at: 55, undoes: "1", said, since: 40, old),
+            line("4", by: "b", at: 105, rated, since: 60, none),
+            line("5", by: "b", at: 120, undoes: "4", none, since: 105, rated),
+        ]
+        if hasCome { lines.insert(line("3", by: "a", at: 60, said, since: 40, rated), at: 1) }
+        #expect(values(rated, at: 120, lines) == RecordValues(title: "海邊", rating: 3))
+    }
+
+    /// The run is to rate the photo where it is, and leaves it, since somebody has written another title into the tag file
+    /// meanwhile. Only the line that takes the rating back says so afterwards.
+    @Test func whatAnotherProgramWritesDuringARunStays() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("latest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        var mac = try DeviceFolder(root, DeviceFolder.mac, photos: [Self.photo])
+        let tagFile = "_photocase.json"
+        try mac.replace(
+            tagFile,
+            with: Data(
+                #"{"records": [{"filename": "1.jpg", "size": 100, "title": "清水寺", "changed": "2026-01-01T08:00:00.000Z"}]}"#
+                    .utf8))
+        let folder = mac
+        let hasWritten = Mutex(false)
+        let plan = Data(#"{"items": [{"path": "1.jpg", "rating": 5}]}"#.utf8)
+        let report = try await mac.library.organize(by: plan, at: at(10), restricted: .everything) { _ in
+            guard
+                hasWritten.withLock({
+                    let isFirst = !$0
+                    $0 = true
+                    return isFirst
+                })
+            else { return }
+            let text = (try? folder.contents(tagFile)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            try? folder.replace(tagFile, with: Data(text.replacing("清水寺", with: "音羽山").utf8))
+        }
+
+        #expect(report.left.map(\.photo) == [Self.photo])
+        for _ in 1...3 {
+            try mac.library.bringUpToDate()
+            #expect(try mac.library.record(of: Self.photo)?.values == RecordValues(title: "音羽山"))
+        }
+    }
+}
