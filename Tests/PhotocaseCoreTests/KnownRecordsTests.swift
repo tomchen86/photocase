@@ -646,4 +646,18 @@ import Testing
         // The raw is back there, or was there all the time, and the photo is not.
         #expect(unknown(list(["甲/a.cr2": old], [:], after: without)) == ["甲/a.cr2"])
     }
+
+    /// A raw had no tag but its photo's, or none, so the photo is known without the record of the raw. The raw is not, once it
+    /// is somewhere else.
+    @Test(arguments: [[], ["分級|限制級"]] as [[TagPath]])
+    func needsTheRecordOfARawOnlyWhereItIsApart(tags: [TagPath]) {
+        let files: [PhotoPath: FileStamp] = ["旅行/a.jpg": old, "旅行/a.CR2": new]
+        let photo = ["旅行/a.jpg": record([secret], photo: "旅行/a.jpg", changed: 3_000)] as [PhotoPath: StoredRecord]
+        let raw = ["旅行/a.CR2": record(tags, photo: "旅行/a.CR2", new, changed: 3_000)] as [PhotoPath: StoredRecord]
+
+        let lost = list(files, photo, after: list(files, photo.merging(raw) { $1 }))
+        #expect(unknown(lost).isEmpty)
+        let apart = list(["旅行/a.jpg": old, "匯出/a.CR2": new], photo, after: lost)
+        #expect(unknown(apart) == ["匯出/a.CR2"])
+    }
 }

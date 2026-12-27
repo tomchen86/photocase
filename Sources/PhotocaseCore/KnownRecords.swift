@@ -419,12 +419,12 @@ struct KnownRecords {
             }
             for item in folder.items {
                 if let record = item.record { add(item.main, record.tags) }
-                let main = PhotoPath(folder: folder.path, filename: item.main)
+                let (main, own) = (PhotoPath(folder: folder.path, filename: item.main), item.record?.tags ?? [])
                 for name in item.others ?? [] {
                     guard let tags = lastFiles[PhotoPath(folder: folder.path, filename: name)]?.tags else { continue }
                     // "The photo's own record is enough where the lost one is that of a raw or a video which had no tag but
                     // those of that photo, and so gave the item none" (Purpose of `docs/specs/photo-list/spec.md`).
-                    let isOfMain = PhotoPath(name).isRawOrVideo && Set(tags).isSubset(of: item.record?.tags ?? [])
+                    let isOfMain = PhotoPath(name).isRawOrVideo && tags.allSatisfy(own.contains)
                     add(name, tags, isOfMain ? [:] : [main: item.changed ?? 0], beside: isOfMain ? main : nil)
                 }
             }

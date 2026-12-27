@@ -116,9 +116,12 @@ extension Library {
         return true
     }
 
-    /// The tag file of a folder as it is now. `names` are what the folder holds.
-    func readTagFile(in folder: String, listing names: some Sequence<String>) throws -> TagFile {
-        if names.contains(TagFile.name) { return try readTagFile(in: folder) }
+    /// The tag file of a folder as it is now. `names` are what the folder holds. It is `last` where that was read from the same:
+    /// to make the records takes most of the time.
+    func readTagFile(
+        in folder: String, listing names: some Sequence<String>, after last: TagFile? = nil
+    ) throws -> TagFile {
+        if names.contains(TagFile.name) { return try readTagFile(in: folder, after: last) }
         // An ordinary file with a case variant of the reserved name must never be replaced.
         let path = TagFile.path(in: folder)
         guard !FileManager.default.fileExists(atPath: self.folder.appendingPathComponent(path).path) else {
@@ -127,9 +130,10 @@ extension Library {
         return TagFile()
     }
 
-    private func readTagFile(in folder: String) throws -> TagFile {
+    private func readTagFile(in folder: String, after last: TagFile? = nil) throws -> TagFile {
         let path = TagFile.path(in: folder)
         guard let json = try readObject(path) else { return TagFile() }
+        if let last, last.isRead(from: json) { return last }
         return try Self.parse(path) { try TagFile(json: json) }
     }
 }
@@ -310,7 +314,7 @@ extension PhotoFolders {
                     pending.append(new)
                 }
                 if before != nil || names.contains(TagFile.name) {
-                    tags = try library.readTagFile(in: path, listing: names)
+                    tags = try library.readTagFile(in: path, listing: names, after: before?.tags)
                 }
             } catch LibraryError.unreadable {
                 tags = nil

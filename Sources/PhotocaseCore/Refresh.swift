@@ -404,7 +404,7 @@ extension StoredPhotoList {
                 guard let own = stored?.record.values.tags, !own.isEmpty, PhotoPath(name).isRawOrVideo else {
                     return nil
                 }
-                let found = own.filter { ofPhotos[PhotoPath.stem(of: name)]?.contains($0) == true }
+                let found = own.of(ofPhotos[PhotoPath.stem(of: name)] ?? [])
                 return found.isEmpty ? nil : found.map(\.text)
             }
             return Folder(
@@ -468,8 +468,9 @@ extension StoredPhotoList.Item {
         record = (own?.values).map(StoredPhotoList.Values.init)
         let tagsOfOthers = others.flatMap { name in
             records[PhotoPath(folder: item.photo.folder, filename: name)]?.record.values.tags ?? []
-        }.distinct
-        let otherTags = tagsOfOthers.without(own?.values.tags ?? [])
+        }
+        let otherTags = tagsOfOthers.filter { own?.values.tags.contains($0) != true }.distinct
+            .without(own?.values.tags ?? [])
         self.otherTags = otherTags.isEmpty ? nil : otherTags.map(\.text)
         // Also that of a record which says that there is none: a later one tells that somebody saw to it since.
         let stored = records.tags[item.photo.folder]?[item.photo.filename]

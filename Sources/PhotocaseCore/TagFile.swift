@@ -353,6 +353,9 @@ struct TagFile {
         }
     }
 
+    /// Whether the file held this when it was read, or written.
+    func isRead(from json: JSONObject) -> Bool { baseline == json }
+
     /// Whether the file held the same when this was read, or written, as when the other one was.
     func isRead(like other: TagFile) -> Bool { baseline == other.baseline }
 

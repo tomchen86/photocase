@@ -72,7 +72,7 @@ struct UpToDateRecords {
     /// They are of the tag files as they are once these have the changes.
     func looks(_ restricted: [TagPath]) -> [StoredPhotoList.Look] {
         let restricted = TagSet(restricted)
-        var ofPhotos: [String: [String: TagSet]] = [:]
+        var ofPhotos: [String: [String: [TagPath]]] = [:]
         /// What a raw or a video that is missing has from its photo. With no value but restricted tags, it can have had them from
         /// one that is elsewhere by now.
         func fromPhoto(_ place: PhotoPath, _ values: RecordValues) -> [TagPath] {
@@ -80,7 +80,7 @@ struct UpToDateRecords {
             if values.hasNone(but: restricted) { return values.tags }
             let found = ofPhotos[place.folder] ?? folders.folders[place.folder]?.tags.tagsOfPhotos ?? [:]
             ofPhotos[place.folder] = found
-            return values.tags.filter { found[place.stem]?.contains($0) == true }
+            return values.tags.of(found[place.stem] ?? [])
         }
         return photos.indices.compactMap { index in
             let (photo, file) = (photos[index], which.file[index].map { stated.files[$0] })

@@ -5,7 +5,7 @@ package struct Looks {
         let place: PhotoPath
         let tags: [TagPath]
         /// Those that a raw or a video has from its photo. Another item looks like it with these only by its main file.
-        var fromPhoto = TagSet([])
+        var fromPhoto: [TagPath] = []
         let stamps: [FileStamp]
         /// Whether it can have the file at its place. Another photo can be there by now.
         var isThere = true
@@ -59,7 +59,7 @@ package struct Looks {
                 ]
                     + parts.map { place, stamp in
                         Photo(
-                            place: place, tags: tags, fromPhoto: TagSet(main.isRawOrVideo ? [] : tags), stamps: [stamp])
+                            place: place, tags: tags, fromPhoto: main.isRawOrVideo ? [] : tags, stamps: [stamp])
                     }
             })
     }
@@ -67,13 +67,21 @@ package struct Looks {
     /// All that a list tells of, but for photos that no file of it looks like: those with files, also in folders that list
     /// nothing for now, those that are missing, and those whose records are lost.
     init(of list: StoredPhotoList) {
-        var count: [Int: Int] = [:]
-        for file in list.allFolders.lazy.flatMap(\.files) { count[file.size, default: 0] += 1 }
+        // What has no tag but those of its photo can only be what a main file looks like.
+        var (count, ofMains): ([Int: Int], Set<Int>) = ([:], [])
+        for folder in list.allFolders {
+            let mains = Set(folder.items.map(\.main))
+            for file in folder.files {
+                count[file.size, default: 0] += 1
+                if mains.contains(file.name) { ofMains.insert(file.size) }
+            }
+        }
         let stated = list.statedLooks
         var photos: [Photo] = []
         for folder in list.allFolders {
             func isAlike(_ file: StoredPhotoList.File) -> Bool {
-                count[file.size] != 1
+                (file.fromPhoto != nil && file.fromPhoto == file.tags
+                    ? ofMains.contains(file.size) : count[file.size] != 1)
                     || !stated.isEmpty && stated[PhotoPath(folder: folder.path, filename: file.name).path] != nil
             }
             let files = folder.files.filter(isAlike)
@@ -132,9 +140,8 @@ package struct Looks {
 extension Looks.Photo {
     /// As a list tells of it.
     fileprivate init(place: PhotoPath, _ tags: [String], fromPhoto: [String]?, stamps: [FileStamp]) {
-        self.init(
-            place: place, tags: tags.map { TagPath($0) }, fromPhoto: TagSet((fromPhoto ?? []).map { TagPath($0) }),
-            stamps: stamps)
+        let fromPhoto = (fromPhoto ?? []).map { TagPath($0) }
+        self.init(place: place, tags: tags.map { TagPath($0) }, fromPhoto: fromPhoto, stamps: stamps)
     }
 }
 
