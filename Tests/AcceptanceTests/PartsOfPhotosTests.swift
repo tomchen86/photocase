@@ -147,7 +147,7 @@ import Testing
 
     // MARK: - It loses the tag
 
-    @Test(arguments: Parting.allCases)
+    @Test(arguments: [Parting.copiesIt, .movesIt, .deletesThePhoto, .movesThePhoto])
     func RECORDS_57_1_showsWhatIsPartedFromAPhotoThatIsNoLongerPrivate(parting: Parting) async throws {
         try makePair()
         try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted, place] }
@@ -226,6 +226,20 @@ import Testing
         for _ in 1...2 {
             #expect(try tags() == ["旅行/a.CR2": ["私人", "相機|RAW"], "旅行/c.CR2": [restricted]])
             try await folder.refresh()
+        }
+    }
+
+    /// The first record of each of the two is read from the file that Lightroom wrote. That of the raw must not be read again.
+    @Test func RECORDS_57_1_doesNotReadTheTagAgainFromAnXMPFile() async throws {
+        try makePair()
+        try folder.write(lightroomXMP(Carried(hierarchical: [restricted.text])), to: "旅行/a.xmp")
+        try await folder.refresh()
+        #expect(try tags() == ["旅行/a.jpg": [restricted], "旅行/a.CR2": [restricted]])
+
+        try folder.library().set("旅行/a.jpg", at: at("10:00")) { $0.tags = [] }
+        for _ in 1...2 {
+            #expect(try tags().isEmpty)
+            #expect(try await refresh().shown == ["b.jpg", "旅行/a.jpg"])
         }
     }
 

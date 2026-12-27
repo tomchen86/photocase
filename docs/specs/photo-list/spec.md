@@ -1166,7 +1166,7 @@ IF the record of an item's main file, or one with tags of another file that the 
 
 ### Requirement: PHOTOLIST-38.2 What a run has left apart is not known
 
-WHILE some of the photos and videos that a run or an undo was to move as one item are at their old places and others at their new ones, as where it was cut off (ORGANIZE-11.1) or could not put one back (ORGANIZE-9.1), and the record of one of them has a restricted tag, the core SHALL say of each of them that has none itself that the record of its item is not known.
+WHILE some of the photos and videos that a run or an undo was to move as one item are at their old places and others at their new ones, as where it was cut off (ORGANIZE-11.1) or could not put one back (ORGANIZE-9.1), and the record of one of them has a restricted tag that it does not have from a photo of another item (RECORDS-56.1), the core SHALL say of each of them that has none itself that the record of its item is not known.
 
 #### Scenario: a run that is cut off between two files of one item
 

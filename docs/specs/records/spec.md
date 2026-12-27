@@ -2488,7 +2488,7 @@ WHEN the record of a photo is changed, or a library is brought up to date, the c
 
 - **WHEN** `a.jpg`, with `a.CR2` beside it, gets the tags `分級|限制級` and `地點|京都` at 09:00 and the rating 2 at 09:05, and loses `分級|限制級` at 10:00
 - **THEN** the record of `a.CR2` has no tag, before any refresh, the last change in the log has one entry, and the photo shows while restricted items are hidden
-- **AND** so does the raw once it is parted from the photo, in each way of RECORDS-56.1
+- **AND** so does the raw once it is copied or moved to `匯出`, or `a.jpg` is deleted or moved there
 
 #### Scenario: a change that is undone
 
@@ -2504,6 +2504,11 @@ WHEN the record of a photo is changed, or a library is brought up to date, the c
 
 - **WHEN** a library also restricts `私人`, another program wrote a record of `a.CR2` with the tags `私人` and `相機|RAW`, and one of `c.CR2` with the tag `分級|限制級`, both with the time 08:00, or both with none, and `a.jpg` and `c.jpg` get the tag `分級|限制級` at 09:00 and lose it at 10:00
 - **THEN** the record of `a.CR2` has the tags `私人`, `相機|RAW`, and `分級|限制級` after the first change, and `私人` and `相機|RAW` from the second on, also after a refresh, and that of `c.CR2` always has its tag
+
+#### Scenario: a tag that an `.xmp` file carries, too
+
+- **WHEN** `a.jpg` and `a.CR2` have no record, `a.xmp` beside them carries the tag `分級|限制級` (RECORDS-29.1), the library is refreshed, and a person takes the tag off `a.jpg`
+- **THEN** both records had it, and neither has it from then on, also after two more refreshes
 
 #### Scenario: a tag that is renamed, merged, or deleted
 
