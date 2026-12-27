@@ -33,7 +33,8 @@ import Testing
                     var ends: [Story.End] = []
                     for index in stride(from: part, to: seeds.count, by: count) {
                         var story = try Story(seed: seeds[index], kind, start, in: root)
-                        ends.append(try await story.tell())
+                        do { try await story.tell() } catch { story.end.problems.append("\(error)") }
+                        ends.append(story.end)
                         try story.remove()
                     }
                     return ends
@@ -168,13 +169,12 @@ struct Story {
         return Data([0xFF, 0xD8, 0xFF, 0xE1, UInt8(length >> 8), UInt8(length & 255)] + xmp + [0xFF, 0xD9])
     }
 
-    mutating func tell() async throws -> End {
+    mutating func tell() async throws {
         if kind == .inTurn { try bringAll() }
         for _ in 0..<Int.random(in: 6...22, using: &lot) { try await step() }
         for device in devices { device.folder.drive.throwOut([]) }
         try bringAll()
         try look()
-        return end
     }
 
     private mutating func note(_ text: String) { end.story += "  \(text)\n" }
@@ -311,16 +311,19 @@ struct Story {
         }
     }
 
-    /// Finds the photos in the device's folder after a run or an undo, and passes on where they are.
+    /// Finds the photos in the device's folder after a run or an undo, and passes on where they are. A run gives a photo the
+    /// name `1 (2).jpg` where a record has its own one, and that record's file is missing.
     private mutating func findPhotos(on device: Int) {
         for (number, photo) in devices[device].photos.enumerated() {
-            for folder in Self.folders where folder != photo.place.folder {
-                let place = PhotoPath(folder: folder, filename: photo.place.filename)
-                let file = devices[device].folder.folder.appendingPathComponent(place.path)
-                guard FileManager.default.fileExists(atPath: file.path) else { continue }
-                places[number] = (place, places[number].version + 1)
-                devices[device].photos[number] = places[number]
+            let found = Self.folders.flatMap { folder in
+                let files = devices[device].folder.folder.appendingPathComponent(folder)
+                return ((try? FileManager.default.contentsOfDirectory(atPath: files.path)) ?? [])
+                    .filter { $0.hasPrefix("\(number + 1)") }.map { PhotoPath(folder: folder, filename: $0) }
             }
+            if found.count != 1 { end.problems.append("photo \(number + 1) is at \(found.map(\.path))") }
+            guard let place = found.first, place != photo.place else { continue }
+            places[number] = (place, places[number].version + 1)
+            devices[device].photos[number] = places[number]
         }
     }
 
