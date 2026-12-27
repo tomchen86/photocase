@@ -143,7 +143,7 @@ public struct PhotoItem: Equatable, Sendable {
 }
 
 /// A photo that an item looks like: one of its files has the size and the time that the library states for this photo, which is
-/// none of them (PHOTOLIST-39.1).
+/// none of them (PHOTOLIST-39.2).
 public struct LookAlike: Equatable, Sendable {
     /// Where the photo is, or was last.
     public var photo: PhotoPath

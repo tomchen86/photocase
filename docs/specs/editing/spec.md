@@ -120,9 +120,9 @@ WHILE restricted photos are hidden, the app SHALL offer no restricted tag or cat
 - **AND** after Return, the record has `分級|限制級`
 - **AND** where the tag list has `分級|秘密`, which is restricted, before `作品|秘密`, Return after `秘密` adds `作品|秘密`
 
-### Requirement: EDITING-7.2 A photo that the person makes private goes, and the app says why
+### Requirement: EDITING-7.3 A photo that the person makes private goes, and the app says why
 
-WHEN a change gives the open photo a restricted tag while restricted photos are hidden, the app SHALL show the photo no longer, nor one that is hidden for looking like it (SEARCH-16.2), from that moment on and also before the change is saved, SHALL go on as VIEWER-4.1 says, and SHALL say `這張照片現在有私密標籤，所以不再顯示。關掉「隱藏私密照片」就看得到。` in the place of the text there.
+WHEN a change gives the open photo a restricted tag while restricted photos are hidden, the app SHALL show the photo no longer, nor one that is hidden for looking like it, or like a raw or a video beside it (SEARCH-16.2), from that moment on and also before the change is saved, SHALL go on as VIEWER-4.1 says, and SHALL say `這張照片現在有私密標籤，所以不再顯示。關掉「隱藏私密照片」就看得到。` in the place of the text there.
 
 #### Scenario: by the person
 
@@ -134,6 +134,11 @@ WHEN a change gives the open photo a restricted tag while restricted photos are 
 
 - **WHEN** `b.png` is a copy of `a.png`, `c.png` is another photo, restricted photos are hidden, and the person gives `a.png` the tag `分級|限制級`, while the save is held
 - **THEN** `c.png` is open at once, and at no moment after that does the app show `a.png` or `b.png`, the name of one of them, or a number that counts it
+
+#### Scenario: a photo whose raw has a copy
+
+- **WHEN** `a.CR2` is beside `a.jpg`, `匯出/a.CR2` is a copy of it, `c.png` is another photo, restricted photos are hidden, and the person gives `a.jpg` the tag `分級|限制級`, while the save is held
+- **THEN** `c.png` is open at once, and at no moment after that does the app show `a.jpg` or `匯出/a.CR2`, the name of one of them, or a number that counts it, also after the save, before any refresh
 
 ### Requirement: EDITING-8.1 Rating with the keys
 

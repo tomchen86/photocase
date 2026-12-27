@@ -81,6 +81,24 @@ import Testing
         #expect(shown == ["b.jpg"])
     }
 
+    /// A drive brings the raw later, and does not download it, so nobody can read it.
+    @Test func RECORDS_56_1_holdsForARawThatComesLaterAndIsNotDownloaded() async throws {
+        let drive = TestCloudDrive(folder)
+        try folder.photo("旅行/a.jpg", bytes: 700)
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        try await folder.refresh()
+        try folder.photo("旅行/a.CR2", bytes: 2100)
+        try folder.setRights(0o000, of: "旅行/a.CR2")
+        drive.setNotDownloaded(["旅行/a.CR2"])
+
+        try await folder.refresh(in: drive)
+        #expect(try tags() == ["旅行/a.jpg": [restricted], "旅行/a.CR2": [restricted]])
+        try folder.remove("旅行/a.jpg")
+        let items = try await folder.refresh(in: drive).list.items
+        #expect(items.map(\.photo) == ["旅行/a.CR2"])
+        #expect(items.filter(PhotoFilter(hiddenTags: [restricted]).matches).isEmpty)
+    }
+
     /// A library that is watched starts no refresh for what the app writes itself, so it cannot wait for the next one.
     @Test func RECORDS_56_1_writesItWithTheChangeAndLogsNothingOfIt() throws {
         try makePair()
@@ -120,18 +138,6 @@ import Testing
             ])
         #expect((folder.writtenRecord("旅行/a.CR2")?["x-agent"] as? [String: Int]) == ["run": 3])
         #expect(folder.writtenRecord("旅行/a.CR2")?["changed"] as? String == stamp(at("09:00")))
-    }
-
-    /// Somebody deleted the photo while no app had this rule. Its record is still there.
-    @Test func RECORDS_56_1_holdsForARawWhosePhotoIsGone() async throws {
-        try folder.photo("旅行/a.CR2", bytes: 2100)
-        try folder.writeTagFile(
-            in: "旅行", [written("a.jpg", size: 700, changed: at("08:00"), ["tags": [restricted.text]])])
-        #expect(try await refresh() == (all: ["旅行/a.CR2"], shown: []))
-
-        // A person can show it, for good.
-        try folder.library().set("旅行/a.CR2", at: at("09:00")) { $0.tags = [] }
-        for _ in 1...2 { #expect(try await refresh().shown == ["旅行/a.CR2"]) }
     }
 
     // MARK: - It loses the tag
@@ -194,20 +200,27 @@ import Testing
         #expect(try tags() == ["旅行/a.jpg": [place]])
     }
 
-    /// Another program gave the raw one of the two private tags, and says when, or does not.
+    /// Another program gave one raw another private tag, and one the same as the photo gets, and says when, or does not.
     @Test(arguments: [nil, "08:00"])
     func RECORDS_57_1_keepsATagOfItsOwn(changed: String?) async throws {
         try folder.setRules { $0.restrictedTags = ["分級|限制級", "私人"] }
         try makePair()
+        try makePair(["旅行/c.jpg", "旅行/c.CR2"])
         try folder.writeTagFile(
-            in: "旅行", [written("a.CR2", size: 2100, changed: changed.map(at), ["tags": ["私人", "相機|RAW"]])])
-        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted, "私人"] }
+            in: "旅行",
+            [
+                written("a.CR2", size: 2100, changed: changed.map(at), ["tags": ["私人", "相機|RAW"]]),
+                written("c.CR2", size: 2100, changed: changed.map(at), ["tags": [restricted.text]]),
+            ])
+        var library = try folder.library()
+        try library.change(["旅行/a.jpg", "旅行/c.jpg"], at: at("09:00")) { _, values in values.tags = [restricted] }
         #expect(try tags()["旅行/a.CR2"] == ["私人", "相機|RAW", restricted])
+        #expect(try tags()["旅行/c.CR2"] == [restricted])
 
-        try folder.library().set("旅行/a.jpg", at: at("10:00")) { $0.tags = [] }
+        try library.change(["旅行/a.jpg", "旅行/c.jpg"], at: at("10:00")) { _, values in values.tags = [] }
         for _ in 1...2 {
+            #expect(try tags() == ["旅行/a.CR2": ["私人", "相機|RAW"], "旅行/c.CR2": [restricted]])
             try await folder.refresh()
-            #expect(try tags() == ["旅行/a.CR2": ["私人", "相機|RAW"]])
         }
     }
 
@@ -286,5 +299,38 @@ import Testing
         #expect(try await refresh() == (all: ["旅行/b.jpg", "秘密/x.jpg"], shown: ["旅行/b.jpg"]))
         #expect(try tags() == ["秘密/x.jpg": [restricted], "秘密/x.CR2": [restricted]])
         #expect(folder.writtenRecords(in: "旅行").isEmpty)
+    }
+
+    // MARK: - Its photo is gone
+
+    /// Somebody deleted the photo while no app had this rule. Its record is still there.
+    @Test func RECORDS_59_1_hidesARawWhosePhotoIsGone() async throws {
+        try folder.photo("旅行/a.CR2", bytes: 2100)
+        try folder.writeTagFile(
+            in: "旅行", [written("a.jpg", size: 700, changed: at("08:00"), ["tags": [restricted.text]])])
+        #expect(try await refresh() == (all: ["旅行/a.CR2"], shown: []))
+
+        // A person can show it, for good.
+        try folder.library().set("旅行/a.CR2", at: at("09:00")) { $0.tags = [] }
+        for _ in 1...2 { #expect(try await refresh().shown == ["旅行/a.CR2"]) }
+    }
+
+    /// A drive brings the tag file first, then the raw, and the photo last.
+    @Test func RECORDS_59_1_hidesARawThatComesBeforeItsPhoto() async throws {
+        let mac = try TestFolder()
+        try mac.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try mac.photo("旅行/a.jpg", bytes: 700)
+        try mac.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        for file in ["旅行/_photocase.json", mac.logFile(macBook)] {
+            try folder.write(try #require(mac.text(file)), to: file)
+        }
+
+        try folder.photo("旅行/a.CR2", bytes: 2100)
+        #expect(try await refresh(as: iPhone) == (all: ["旅行/a.CR2"], shown: []))
+        try folder.photo("旅行/a.jpg", bytes: 700)
+        #expect(try await refresh(as: iPhone) == (all: ["旅行/a.jpg"], shown: []))
+        try folder.library().set("旅行/a.jpg", at: at("10:00")) { $0.tags = [] }
+        #expect(try await refresh() == (all: ["旅行/a.jpg"], shown: ["旅行/a.jpg"]))
+        #expect(try tags().isEmpty)
     }
 }

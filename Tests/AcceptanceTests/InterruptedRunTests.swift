@@ -173,8 +173,8 @@ import Testing
         }
     }
 
-    /// The video of the Live Photo has no record, and that of the JPEG does not say that its raw is private.
-    @Test func PHOTOLIST_38_1_hidesWhatARunThatIsCutOffHasLeftApart() async throws {
+    /// The record of the JPEG does not say that its raw is private. That of the video does say it of the Live Photo.
+    @Test func PHOTOLIST_38_2_hidesWhatARunThatIsCutOffHasLeftApart() async throws {
         let restricted: [TagPath] = ["地點|京都", "分級|限制級"]
         var library = try folder.library()
         try library.restrict(restricted, at: at("09:00"))
@@ -199,7 +199,7 @@ import Testing
             #expect(items["匯入/IMG_0002.jpg"]?.otherTags == ["分級|限制級"], "\(step)")
             #expect(!items.items.contains { $0.record == .unreadable }, "\(step)")
         }
-        #expect(apart == ["匯入/IMG_0001.MOV", "旅行/清水寺 IMG_0002.jpg"])
+        #expect(apart == ["旅行/清水寺 IMG_0002.jpg"])
     }
 
     @Test(arguments: [true, false])

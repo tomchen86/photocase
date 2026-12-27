@@ -12,7 +12,7 @@ A photo or a video is such a file whose name ends in one of these, in any case:
 - a raw photo: `dng`, `cr2`, `cr3`, `nef`, `arw`, `raf`, `orf`, `rw2`;
 - a video: `mov`, `mp4`, `m4v`, `3gp`, `3g2`, `avi`, `mkv`, `webm`, `mpg`, `mpeg`, `wmv`, `flv`, `mts`, `m2ts`.
 
-An item is one entry of the list: a main file, which is a photo or a video, and the files that belong to it. What the list says about an item is about its main file, except its files and their tags (PHOTOLIST-7.1, PHOTOLIST-34.1), and the photos that it looks like (PHOTOLIST-39.1).
+An item is one entry of the list: a main file, which is a photo or a video, and the files that belong to it. What the list says about an item is about its main file, except its files and their tags (PHOTOLIST-7.1, PHOTOLIST-34.1), and the photos that it looks like (PHOTOLIST-39.2).
 
 An item looks like a photo that is none of its files when a photo or a video of the item has the size and, within two seconds, the modification time of that photo's file, or those that the library states for that photo in a record, a change, a move, or its identifier (`docs/specs/records/spec.md`, Purpose). A copy looks like what it was made of, and the frames that a camera takes within two seconds look like each other where it writes every file with one size, as many do with raw photos. That photo can be missing.
 
@@ -1164,19 +1164,19 @@ IF the record of an item's main file, or one with tags of another file that the 
 - **WHEN** a library that was never refreshed holds `旅行/a.png`, whose record has the tag `分級|限制級`, which only the tag file says, and `旅行/b.png`, to which the `iPhone`'s log gives the rating 4, and `旅行/_photocase.json` is removed once a refresh has found the items
 - **THEN** in the list of that refresh the record of `旅行/a.png` is not known, and `旅行/b.png` has the rating 4
 
-### Requirement: PHOTOLIST-38.1 What a run has left apart is not known
+### Requirement: PHOTOLIST-38.2 What a run has left apart is not known
 
-WHILE some of the photos and videos that a run or an undo was to move as one item are at their old places and others at their new ones, as where it was cut off (ORGANIZE-11.1) or could not put one back (ORGANIZE-9.1), and the record of one of them has a restricted tag, the core SHALL say of each other one that the record of its item is not known.
+WHILE some of the photos and videos that a run or an undo was to move as one item are at their old places and others at their new ones, as where it was cut off (ORGANIZE-11.1) or could not put one back (ORGANIZE-9.1), and the record of one of them has a restricted tag, the core SHALL say of each of them that has none itself that the record of its item is not known.
 
 #### Scenario: a run that is cut off between two files of one item
 
-- **WHEN** a library restricts `分級|限制級`, a tag that `匯入/IMG_0001.HEIC` and the raw `匯入/IMG_0002.CR2` have, and not `IMG_0001.MOV` and `IMG_0002.jpg` beside them, a run that moves all of them to `旅行` is cut off before any one of its changes, and the library is refreshed
-- **THEN** none of the four files shows while restricted items are hidden (SEARCH-16.2)
+- **WHEN** a library restricts `分級|限制級`, a tag that `匯入/IMG_0001.HEIC` has, with the video `IMG_0001.MOV` beside it (RECORDS-56.1), and that the raw `匯入/IMG_0002.CR2` has, but not `IMG_0002.jpg` beside it, a run that moves all of them to `旅行` is cut off before any one of its changes, and the library is refreshed
+- **THEN** none of the four files shows while restricted items are hidden (SEARCH-16.2), and the only one whose record is ever not known is that of the JPEG
 - **AND** once the run is undone, a refresh gives both items their tags, and no record is unknown
 
-### Requirement: PHOTOLIST-39.1 The tags of the photos that an item looks like
+### Requirement: PHOTOLIST-39.2 The tags of the photos that an item looks like
 
-The core SHALL give with each item, apart from its record and the tags of its other files, each tag that a photo has which the item looks like (Purpose), by the newest that the library holds for that photo when the core makes the list (RECORDS-18.3, RECORDS-39.2, PHOTOLIST-6.4), also where the item has the tag itself, each once, with the path at which that photo is or was last, and where several such photos have the tag, with the first of their paths in order. It SHALL give them in the order of these paths.
+The core SHALL give with each item, apart from its record and the tags of its other files, each tag that a photo has which the item looks like (Purpose), by the newest that the library holds for that photo when the core makes the list (RECORDS-18.3, RECORDS-39.2, PHOTOLIST-6.4), also where the item has the tag itself, each once, with the path at which that photo is or was last, and where several such photos have the tag, with the first of their paths in order. It SHALL give them in the order of these paths, and a tag that a raw or a video has from its photo (`docs/specs/records/spec.md`, Purpose) only where the item's main file looks like that one.
 
 #### Scenario: a copy, and photos that have only the size or the time
 
@@ -1216,6 +1216,12 @@ The core SHALL give with each item, apart from its record and the tags of its ot
 - **WHEN** the raws `a.CR2` and `b.CR2` have one size and one modification time, `a.CR2` has the tag `分級|限制級`, `b.jpg` is beside `b.CR2`, and the library is refreshed
 - **THEN** the item `b.jpg` looks like `a.CR2` with the tag, and has no tag of other files
 - **AND** once `b.CR2` has the tag itself, a refresh gives the item this one as a tag of other files, too (PHOTOLIST-34.1), and `a.CR2` looks like `b.CR2` with it
+
+#### Scenario: the raw of a private photo of a burst
+
+- **WHEN** a camera that writes every raw with one size took `旅行/a.jpg` with `旅行/a.CR2` and `b.jpg` with `b.CR2` in one second, `旅行/a.jpg` has the tag `分級|限制級`, `匯出/a.CR2` is a copy of its raw, and the library is refreshed
+- **THEN** `匯出/a.CR2` looks like `旅行/a.CR2` with the tag, and `b.jpg` looks like no photo
+- **AND** once `旅行/a.jpg` and `旅行/a.CR2` are deleted, or the whole folder `旅行`, and the library is refreshed twice, `匯出/a.CR2` is hidden while restricted items are, and `b.jpg` shows
 
 #### Scenario: two devices that move one photo before either has heard of the other
 

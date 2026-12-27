@@ -1174,7 +1174,7 @@ private struct LibraryOfDevices {
 
     /// The files that show although they look like another photo which is private by the newest that a tag file or a line of
     /// the logs states, and although no person has said of the main file of their item that it is not restricted
-    /// (PHOTOLIST-39.1, RECORDS-49.1). What a person has said stays at the place, also where another file is there by now,
+    /// (PHOTOLIST-39.2, RECORDS-49.1). What a person has said stays at the place, also where another file is there by now,
     /// and with a file of this filename.
     private func copiesThatShow(in list: StoredPhotoList, on device: Int) -> [String] {
         let (listed, photos) = (listed(on: device).filter(\.place.isNamedAsPhoto), knownPhotos(on: device))

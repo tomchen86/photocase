@@ -85,7 +85,7 @@ package struct Looks {
         self.init(photos)
     }
 
-    /// The photos that an item looks like (PHOTOLIST-39.1).
+    /// The photos that an item looks like (PHOTOLIST-39.2).
     package mutating func lookAlikes(of item: PhotoItem) -> [LookAlike] {
         if tags.isEmpty { return [] }
         func isOwn(_ tag: Tag) -> Bool {

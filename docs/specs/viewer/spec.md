@@ -433,7 +433,7 @@ The app SHALL let the text of the details and of the messages of an open photo g
 
 ### Requirement: VIEWER-23.1 Why a photo counts as restricted that only looks like one
 
-WHILE restricted photos are not hidden, and the details are open of a photo that would be hidden only because it looks like a photo with a restricted tag (SEARCH-16.2), also where it could be that photo itself (RECORDS-25.4), the app SHALL say so in the details, with the path and the restricted tag that come first there (PHOTOLIST-39.1), as in `這張照片的大小和時間跟「旅行/a.png」一樣，那張有私密標籤「分級 › 限制級」，所以這張也當成私密照片。`, SHALL offer `這張不是私密照片` there, and SHALL do neither in another place, nor anywhere WHILE restricted photos are hidden.
+WHILE restricted photos are not hidden, and the details are open of a photo that would be hidden only because it looks like a photo with a restricted tag (SEARCH-16.2), also where it could be that photo itself (RECORDS-25.4), the app SHALL say so in the details, with the path and the restricted tag that come first there (PHOTOLIST-39.2), as in `這張照片的大小和時間跟「旅行/a.png」一樣，那張有私密標籤「分級 › 限制級」，所以這張也當成私密照片。`, SHALL offer `這張不是私密照片` there, and SHALL do neither in another place, nor anywhere WHILE restricted photos are hidden.
 
 #### Scenario: copies of a restricted photo and of another one
 

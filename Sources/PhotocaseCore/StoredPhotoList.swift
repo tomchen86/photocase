@@ -15,7 +15,7 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
     var away: [Away]?
     /// The restricted tags of the refresh that made the list, in order. Nil when there are none.
     var restricted: [String]?
-    /// What files look like photos by beside the files of these (PHOTOLIST-39.1). Nil when there is nothing.
+    /// What files look like photos by beside the files of these (PHOTOLIST-39.2). Nil when there is nothing.
     var looks: [Look]?
 
     var allFolders: [Folder] { folders + (unlisted ?? []) }

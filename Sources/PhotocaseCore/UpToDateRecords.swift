@@ -65,7 +65,7 @@ struct UpToDateRecords {
         kept = placesToKeep()
     }
 
-    /// What files look like photos by, where a list cannot tell it by the files of these (PHOTOLIST-39.1): the sizes and the
+    /// What files look like photos by, where a list cannot tell it by the files of these (PHOTOLIST-39.2): the sizes and the
     /// times that the library states for a photo that is missing, or that has another file now, and that another file has.
     /// They are of the tag files as they are once these have the changes.
     var looks: [StoredPhotoList.Look] {

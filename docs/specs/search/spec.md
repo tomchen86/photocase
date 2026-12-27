@@ -468,7 +468,7 @@ The core SHALL find by a filter the items that meet each condition that is set i
 
 ### Requirement: SEARCH-16.2 Hiding restricted items
 
-WHILE restricted items are hidden, the core SHALL leave out of what a filter finds each item where its record or that of another of its files has a restricted tag, each item that looks like a photo with a restricted tag (PHOTOLIST-39.1), unless its record states that a person has said that it is not restricted (RECORDS-49.1), and, where the library restricts any tag, each item whose record is not known.
+WHILE restricted items are hidden, the core SHALL leave out of what a filter finds each item where its record or that of another of its files has a restricted tag, each item that looks like a photo with a restricted tag (PHOTOLIST-39.2), unless its record states that a person has said that it is not restricted (RECORDS-49.1), and, where the library restricts any tag, each item whose record is not known.
 
 #### Scenario: which items are hidden
 

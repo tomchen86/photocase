@@ -31,7 +31,7 @@ import Testing
 
     // MARK: - What an item looks like
 
-    @Test func PHOTOLIST_39_1_givesTheTagsOfThePhotosThatAnItemLooksLike() async throws {
+    @Test func PHOTOLIST_39_2_givesTheTagsOfThePhotosThatAnItemLooksLike() async throws {
         try photo("a.png")
         try folder.copy("a.png", to: "旅行/b.png")
         try photo("旅行/c.png", seconds: -2)
@@ -52,7 +52,7 @@ import Testing
 
     /// Its record waits where it was, or beside it where another photo has come there.
     @Test(arguments: [false, true])
-    func PHOTOLIST_39_1_looksLikeAPhotoThatCouldBeEitherOfTwoFiles(isPlaceTaken: Bool) async throws {
+    func PHOTOLIST_39_2_looksLikeAPhotoThatCouldBeEitherOfTwoFiles(isPlaceTaken: Bool) async throws {
         try photo("旅行/a.png")
         try folder.library().set("旅行/a.png", at: at("09:00")) { $0.tags = [restricted] }
         try folder.copy("旅行/a.png", to: "秘密/c.png")
@@ -68,7 +68,7 @@ import Testing
         #expect(try folder.library().values(of: waiting.photo) == RecordValues(tags: [restricted]))
     }
 
-    @Test func PHOTOLIST_39_1_looksLikeAPhotoOfWhichOnlyALogTells() async throws {
+    @Test func PHOTOLIST_39_2_looksLikeAPhotoOfWhichOnlyALogTells() async throws {
         try photo("旅行/a.png")
         try folder.library().set("旅行/a.png", at: at("09:00")) { $0.tags = [restricted] }
         for copy in ["b.png", "c.png"] { try folder.copy("旅行/a.png", to: copy) }
@@ -80,7 +80,7 @@ import Testing
 
     /// Its record states no time, so only its file tells what it looks like.
     @Test(arguments: [nil, 1200])
-    func PHOTOLIST_39_1_looksLikeAPhotoOfWhichAnotherProgramWrote(size: Int?) async throws {
+    func PHOTOLIST_39_2_looksLikeAPhotoOfWhichAnotherProgramWrote(size: Int?) async throws {
         try photo("a.png")
         try folder.copy("a.png", to: "b.png")
         try folder.writeTagFile([written("a.png", size: size, ["tags": [restricted.text]])])
@@ -90,7 +90,7 @@ import Testing
     }
 
     /// The photo has another size since, but it is still the one that the copy was made of.
-    @Test func PHOTOLIST_39_1_looksLikeAPhotoThatWasEditedSince() async throws {
+    @Test func PHOTOLIST_39_2_looksLikeAPhotoThatWasEditedSince() async throws {
         try photo("a.png")
         try folder.library().set("a.png", at: at("09:00")) { $0.tags = [restricted] }
         try folder.copy("a.png", to: "b.png")
@@ -103,7 +103,7 @@ import Testing
         }
     }
 
-    @Test func PHOTOLIST_39_1_looksLikeAPhotoByAnyOfItsFiles() async throws {
+    @Test func PHOTOLIST_39_2_looksLikeAPhotoByAnyOfItsFiles() async throws {
         try photo("a.CR2")
         try photo("b.CR2")
         try photo("b.jpg", bytes: 700)
@@ -118,8 +118,45 @@ import Testing
         #expect(try folder.library().photoList()?["b.jpg"]?.otherTags == [restricted])
     }
 
+    // MARK: - The raw of a private photo
+
+    /// A camera that writes every raw with one size took two photos in one second. One is private, and its raw was copied.
+    private func makeBurst() async throws {
+        for (name, bytes) in [("旅行/a", 700), ("b", 701)] {
+            try photo("\(name).jpg", bytes: bytes)
+            try photo("\(name).CR2")
+        }
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        try folder.copy("旅行/a.CR2", to: "匯出/a.CR2")
+    }
+
+    private func shown() async throws -> [String] {
+        sorted(try await folder.refresh().list.items.filter(PhotoFilter(hiddenTags: [restricted]).matches))
+    }
+
+    /// The other photo of the burst stays, as it was before its neighbour became private.
+    @Test func PHOTOLIST_39_2_looksLikeTheRawOfAPhotoOnlyByItsMainFile() async throws {
+        try await makeBurst()
+
+        for _ in 1...2 {
+            #expect(try await looks() == ["匯出/a.CR2": [LookAlike(photo: "旅行/a.CR2", tags: [restricted])]])
+            #expect(try await shown() == ["b.jpg"])
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func PHOTOLIST_39_2_hidesACopyOfARawWhosePhotoIsDeleted(withItsFolder: Bool) async throws {
+        try await makeBurst()
+        #expect(try await shown() == ["b.jpg"])
+
+        for file in withItsFolder ? ["旅行"] : ["旅行/a.jpg", "旅行/a.CR2"] { try folder.remove(file) }
+        for _ in 1...2 { #expect(try await shown() == ["b.jpg"]) }
+    }
+
+    // MARK: - During a refresh
+
     /// The log of the iPhone comes once the refresh has brought the library up to date.
-    @Test func PHOTOLIST_39_1_looksLikeAPhotoThatGetsItsTagDuringTheRefresh() async throws {
+    @Test func PHOTOLIST_39_2_looksLikeAPhotoThatGetsItsTagDuringTheRefresh() async throws {
         try photo("a.png")
         try folder.copy("a.png", to: "旅行/b.png")
         let line = logLine(
@@ -142,7 +179,7 @@ import Testing
     enum Kept: Sendable, CaseIterable { case ofTheMacBook, ofTheIPhone }
 
     @Test(arguments: Kept.allCases)
-    func PHOTOLIST_39_1_hidesAPhotoThatTwoDevicesMovedAtOnce(kept: Kept) async throws {
+    func PHOTOLIST_39_2_hidesAPhotoThatTwoDevicesMovedAtOnce(kept: Kept) async throws {
         try photo("匯入/a.png")
         try folder.library().set("匯入/a.png", at: at("09:00")) { $0.tags = [restricted] }
         try await folder.refresh()

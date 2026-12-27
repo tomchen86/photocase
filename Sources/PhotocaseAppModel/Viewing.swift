@@ -81,7 +81,7 @@ struct Scales {
 /// Why the open photo is another one than a person opened (VIEWER-4.1).
 enum GonePhoto {
     case hidden, away
-    /// By a tag that the person gave it (EDITING-7.2).
+    /// By a tag that the person gave it (EDITING-7.3).
     case madePrivate
 
     var text: String {

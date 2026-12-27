@@ -114,7 +114,7 @@ import Testing
     }
 
     /// Expects that no file of a private item shows, in a listing or in a dry run, also where it is apart from the photo with
-    /// the record (PHOTOLIST-38.1), and that the record of every other one is known.
+    /// the record (PHOTOLIST-38.2), and that the record of every other one is known.
     private func expectHidden(of before: Contents, in folder: LibraryFolder, _ note: Comment) async throws {
         let copy = try LibraryFolder(copyOf: folder)
         var library = try Library.open(copy.url, as: Self.phone)
