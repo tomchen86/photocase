@@ -32,6 +32,8 @@ Other ways:
 - Each raw and each video of a private photo has one more record. Those of public photos have none.
 - Once it is parted, a raw is a private photo like any other. When somebody then takes the tag off the photo that it was beside, the raw keeps it until somebody takes it off the raw itself.
 - Only the record of the photo tells the raw of a copy from one that is missing. Where the photo was moved some time before its raw, or after its raw was deleted, the raw of a copy can get the tag, and hides that copy.
+- Where somebody gives a private raw the name of another photo, beside that one, nothing says any more that it is the private one. The core then does not know the record of that photo, and it is hidden until a person changes it.
+- Where one device changes the raw itself and another one its photo, before either has heard of the other, the later record of the raw wins. No log says what else it had, so a tag that only the other device gave the raw is lost.
 - Where another program gave the raw a tag that the photo has as well, taking it off the photo can take it off the raw: nothing tells the two apart then.
 - A raw that was parted before any app with this rule had seen the two together shows, as it does today.
 - No log tells of the raw. So a copy of it shows once the folder of the photo is deleted as a whole, with its tag file, after a refresh had seen the copy.

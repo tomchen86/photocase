@@ -492,6 +492,23 @@ import Testing
         #expect(folder.writtenRecords(in: "旅行").isEmpty)
     }
 
+    /// What is left of a photo that had both is one item, and the raw in it is no other photo.
+    @Test(arguments: [true, false])
+    func RECORDS_58_1_findsTheVideoBesideTheRaw(isPrivate: Bool) async throws {
+        try makePair()
+        try folder.photo("旅行/a.MOV", bytes: 2900)
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        try await folder.refresh()
+        if !isPrivate { try folder.library().set("旅行/a.jpg", at: at("09:10")) { $0.tags = [] } }
+        try movePair(to: "匯出/x")
+        try folder.move("旅行/a.MOV", to: "匯出/x.MOV")
+        try folder.remove("匯出/x.jpg")
+
+        for _ in 1...2 { #expect(try await refresh().shown == (isPrivate ? ["b.jpg"] : ["b.jpg", "匯出/x.CR2"])) }
+        let parts = ["匯出/x.CR2": [restricted], "匯出/x.MOV": [restricted]]
+        #expect(try tags().filter { $0.key != "旅行/a.jpg" } == (isPrivate ? parts : [:]))
+    }
+
     /// Somebody moves the raw to where another photo has the name of its own one, such as an export. One that has a tag of its
     /// own is found wherever it is, and whatever it is called there.
     @Test(arguments: ["相機|RAW", "分級|限制級"] as [TagPath])

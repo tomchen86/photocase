@@ -2523,7 +2523,7 @@ WHEN the record of a photo is changed, or a library is brought up to date, the c
 
 ### Requirement: RECORDS-58.1 The record of a raw goes where its photo goes
 
-WHEN step 5 looks for the file of a raw or a video that goes with its photo (Purpose), the core SHALL first look for the file of that photo, SHALL take the raw or the video beside that file, if it fits, and SHALL else leave out each one beside another file that fits that photo, and each one beside any other photo, unless it has the filename there that the missing one had last, also where it reports which files the missing one could be (RECORDS-25.4).
+WHEN step 5 looks for the file of a raw or a video that goes with its photo (Purpose), the core SHALL first look for the file of that photo, SHALL take the raw or the video beside that file, if it fits, and SHALL else leave out each one beside another file that fits that photo, and each one beside any other photo that is no raw and no video, unless it has the filename there that the missing one had last, also where it reports which files the missing one could be (RECORDS-25.4).
 
 #### Scenario: a copy of both files
 
@@ -2557,6 +2557,11 @@ WHEN step 5 looks for the file of a raw or a video that goes with its photo (Pur
 
 - **WHEN** `旅行/a.jpg`, with `旅行/a.CR2` beside it, has the tag `分級|限制級`, `匯出/a.jpg` is another photo, and somebody moves the raw to `匯出`
 - **THEN** the raw has its record there, so that `匯出/a.jpg` is hidden as well (SEARCH-16.2)
+
+#### Scenario: a raw and a video whose photo is deleted
+
+- **WHEN** `旅行/a.jpg`, with `旅行/a.CR2` and `旅行/a.MOV` beside it, has the tag `分級|限制級`, the library is refreshed, somebody takes the tag off or leaves it, all three become `匯出/x.jpg`, `匯出/x.CR2`, and `匯出/x.MOV` in Finder, `匯出/x.jpg` is deleted, and the library is refreshed
+- **THEN** the raw and the video have their records in `匯出`, and their item shows, or is hidden while restricted items are
 
 #### Scenario: a raw with a tag of its own
 
