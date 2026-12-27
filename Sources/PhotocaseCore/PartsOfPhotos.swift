@@ -1,0 +1,187 @@
+import Foundation
+
+// The raws and the videos of photos, and those of the names of photos, in the words of the Purpose of
+// `docs/specs/records/spec.md`. Why they have the restricted tags of their photos, and no log says so: ADR-0022.
+
+extension PhotoPath {
+    /// Whether a file at this path is a raw or a video by its name.
+    var isRawOrVideo: Bool { family.map { $0 != .photo } ?? false }
+}
+
+extension TagFile {
+    /// The tags of the photos that are neither raws nor videos, by their names up to the last dot. A raw or a video of such a
+    /// name has those of them from its photo that its own record has.
+    var tagsOfPhotos: [String: TagSet] {
+        var found: [String: TagSet] = [:]
+        for (name, stored) in records where !stored.record.values.tags.isEmpty && PhotoPath(name).family == .photo {
+            for tag in stored.record.values.tags { found[PhotoPath.stem(of: name), default: TagSet([])].insert(tag) }
+        }
+        return found
+    }
+}
+
+extension RecordValues {
+    /// Whether a record holds nothing but restricted tags, as that of a raw or a video which only follows its photo.
+    func hasNone(but restricted: TagSet) -> Bool {
+        var others = self
+        others.tags.removeAll(where: restricted.covers)
+        return others == RecordValues()
+    }
+}
+
+/// What has one name up to the last dot in a folder: the files, and the places of the records that have no file there.
+private struct Namesakes {
+    var files: [PhotoPath] = []
+    var missing: [PhotoPath] = []
+}
+
+/// A raw or a video that follows a photo, or a place where the record of a missing one does.
+struct FollowingPart {
+    let place: PhotoPath
+    let photo: PhotoPath
+    /// Whether its record is another one for that than the tag file has.
+    let isChanged: Bool
+}
+
+/// A photo that raws and videos follow: the restricted tags of its record, the time of that, and the photo's number and the
+/// change that is being made to it, by which the logs tell what tags it had.
+private struct Leader {
+    let tags: [TagPath]
+    let changed: Date?
+    var number: Int?
+    var entry: LoggedRecord?
+}
+
+extension UpToDateRecords {
+    /// Has raws and videos follow their photos (RECORDS-56.1, RECORDS-57.1), and adds to `changes` what that changes: those of
+    /// the photos to which `entries` are the changes, or all of them once `changes` has brought every photo up to date, and then
+    /// also where the photo is gone (RECORDS-59.1). Returns those of which one or the photo has a restricted tag.
+    @discardableResult
+    mutating func followPhotos(
+        _ restricted: [TagPath], changedBy entries: [LoggedRecord]? = nil, in changes: inout RecordChanges
+    ) -> [FollowingPart] {
+        guard !restricted.isEmpty else { return [] }
+        let restricted = TagSet(restricted)
+        let entries = entries.map { Dictionary($0.map { ($0.photo, $0) }, uniquingKeysWith: { $1 }) }
+        var parts: [FollowingPart] = []
+        for (name, all) in namesakes(of: entries.map { Array($0.keys) }) {
+            guard (all.files + all.missing).contains(where: { isPrivate($0, restricted, after: changes) }) else {
+                continue
+            }
+            let gone = all.missing.filter { $0.family == .photo }
+            if entries == nil, !all.files.contains(where: { $0.family == .photo }) {
+                let leaders = gone.compactMap { leader(goneFrom: $0, restricted, after: changes) }
+                let undated = all.files.filter {
+                    $0.isRawOrVideo && record(at: $0, after: changes)?.record.changed == nil
+                }
+                for place in undated { follow(leaders, at: place, restricted, isAll: true, in: &changes) }
+            }
+            for item in ItemFiles.items(in: name.folder, names: all.files.map(\.filename)) {
+                let main = item.photo(item.candidates[0])
+                guard main.family != .video, entries.map({ $0[main] != nil }) ?? true else { continue }
+                let leader = leader(at: main, entries?[main], restricted, after: changes)
+                for place in item.files.map(item.photo) where place != main && place.isRawOrVideo {
+                    let isChanged = follow([leader], at: place, restricted, isAll: entries == nil, in: &changes)
+                    parts.append(FollowingPart(place: place, photo: main, isChanged: isChanged))
+                }
+            }
+            let photos = all.files.filter { $0.family == .photo }
+            guard photos.contains(where: { entries == nil || entries?[$0] != nil }) else { continue }
+            // One that another photo of the name still has stays.
+            let leaders = (photos + gone.filter { record(at: $0, after: changes) != nil }).map {
+                leader(at: $0, entries?[$0], restricted, after: changes)
+            }
+            for place in all.missing
+            where place.isRawOrVideo && self.photo(at: place).map({ which.file[$0] == nil }) == true {
+                let isChanged = follow(leaders, at: place, restricted, isAll: entries == nil, in: &changes)
+                parts += photos.map { FollowingPart(place: place, photo: $0, isChanged: isChanged) }
+            }
+        }
+        if entries != nil { complete(&changes) }
+        return parts
+    }
+
+    /// The files and the records of the names that these photos have, or, without them, that any raw or video has.
+    private func namesakes(of photos: [PhotoPath]?) -> [PhotoPath: Namesakes] {
+        let (files, missing) = (which.stated.files, which.stated.records.filter { $0.file == nil }.map(\.place))
+        func name(of place: PhotoPath) -> PhotoPath { PhotoPath(folder: place.folder, filename: place.stem) }
+        let places =
+            photos ?? files.filter { $0.family == .raw || $0.family == .video }.map(\.place)
+            + missing.filter(\.isRawOrVideo)
+        var found = Dictionary(places.map { (name(of: $0), Namesakes()) }, uniquingKeysWith: { first, _ in first })
+        let folders = Set(places.map(\.folder))
+        for file in files where !file.isUnknown && folders.contains(file.place.folder) {
+            found[name(of: file.place)]?.files.append(file.place)
+        }
+        for place in missing where folders.contains(place.folder) { found[name(of: place)]?.missing.append(place) }
+        return found
+    }
+
+    /// Whether the record at a place has a restricted tag, now or once `changes` are made.
+    private func isPrivate(_ place: PhotoPath, _ restricted: TagSet, after changes: RecordChanges) -> Bool {
+        [folders.folders[place.folder]?.tags[place.filename], record(at: place, after: changes)].contains {
+            $0?.record.values.tags.contains(where: restricted.covers) == true
+        }
+    }
+
+    private func leader(
+        at photo: PhotoPath, _ entry: LoggedRecord?, _ restricted: TagSet, after changes: RecordChanges
+    ) -> Leader {
+        let record = record(at: photo, after: changes)?.record
+        return Leader(
+            tags: record?.values.tags.filter(restricted.covers) ?? [], changed: record?.changed,
+            number: self.photo(at: photo), entry: entry)
+    }
+
+    /// The photo of which a tag file had a record when the update began, and that is not there. Where it is elsewhere, what it
+    /// has got since is not what was beside the raw or the video.
+    private func leader(goneFrom place: PhotoPath, _ restricted: TagSet, after changes: RecordChanges) -> Leader? {
+        guard let photo = photo(at: place), let old = folders.folders[place.folder]?.tags[place.filename],
+            which.file[photo] == nil || old.record.values.tags.contains(where: restricted.covers)
+        else { return nil }
+        let now = leader(at: self.place(of: photo) ?? place, nil, restricted, after: changes)
+        return Leader(tags: now.tags, changed: now.changed)
+    }
+
+    /// Has the record at a place follow photos: it gets the tags that it lacks of theirs where its file is there, and loses
+    /// those that one of them had when it last changed, and that none has any more. Returns whether that changes it.
+    @discardableResult
+    private mutating func follow(
+        _ photos: [Leader], at place: PhotoPath, _ restricted: TagSet, isAll: Bool, in changes: inout RecordChanges
+    ) -> Bool {
+        // It can still be in the folder from which somebody took the file.
+        var own = RecordChanges()
+        if !isAll, changes.at[place] == nil, let photo = photo(at: place) { own.add(self.changes(of: photo)) }
+        let old = own.at[place].map(\.record) ?? record(at: place, after: changes)
+        let (tags, given) = (old?.record.values.tags ?? [], photos.flatMap(\.tags))
+        let lost = tags.without(given).filter { tag in
+            restricted.covers(tag) && photos.contains { had(tag, $0, at: old?.record.changed) }
+        }
+        let new = hasFile(at: place) ? given.distinct.without(tags) : []
+        guard !lost.isEmpty || !new.isEmpty else { return false }
+
+        var record = old ?? .empty
+        record.record.values.tags = tags.without(lost) + new
+        let changed = photos.compactMap(\.changed).max()
+        if changed.isLater(than: record.record.changed) { record.record.changed = changed }
+        // One that is empty later is a record all the same, so that no `.xmp` file gives it the tag again.
+        record.saysNone = false
+        changes.add(own, ofPhotoAt: place)
+        // The logs can have given it back what this takes off again.
+        guard put(record, at: place, in: &changes) != folders.folders[place.folder]?.tags[place.filename] else {
+            changes.remove(place)
+            return false
+        }
+        return true
+    }
+
+    /// Whether a photo had a tag at a time (RECORDS-57.1). "Of the changes of the photo in the logs that state the tag […], the
+    /// last one until then tells that by its `after`, or, where there is none, the first one by its `before`."
+    private func had(_ tag: TagPath, _ photo: Leader, at time: Date?) -> Bool {
+        let logged = photo.number.map { which.stated.photos[$0].mentions.compactMap(which.stated.entry) } ?? []
+        let changes = (logged + [photo.entry].compactMap(\.self)).sorted { $0.changed < $1.changed }
+            .filter { TagSet($0.before.tags + $0.after.tags).contains(tag) }
+        let last = changes.last { !Optional($0.changed).isLater(than: time) }
+        return TagSet(last?.after.tags ?? changes.first?.before.tags ?? []).contains(tag)
+    }
+}

@@ -101,13 +101,7 @@ extension Library {
         }
         return try logAndRestrict(
             entries, moves: moves, tagChanges: tagChanges, undoing: undone.id, at: time, before: tags, after: logs,
-            own: { _, logs, restricted in
-                // The tags in whose place the undone change, or a later one, had put a restricted one (LIBRARY-25.1).
-                let names = TagNames(logs)
-                return entries.flatMap(\.after.tags).distinct.filter {
-                    names.replacements(of: $0, since: undone.time).contains(where: restricted.covers)
-                }
-            }, onStep: onStep)
+            own: { _, logs, restricted in logs.restricted(by: entries, undoing: undone, restricted) }, onStep: onStep)
     }
 }
 

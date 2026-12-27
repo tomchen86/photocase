@@ -38,6 +38,8 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var photo: String?
         /// The tags of the file's record, where the file is not the main one of an item. Nil when it has no record.
         var tags: [String]?
+        /// The tags that a raw or a video has from its photo (`docs/specs/records/spec.md`, Purpose). Nil when there are none.
+        var fromPhoto: [String]?
 
         var stamp: FileStamp { FileStamp(size: size, modified: modified) }
     }
@@ -71,6 +73,10 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
             var tags: [String]?
             /// Those of the tags that were restricted at a refresh since a refresh last found the record.
             var restricted: [String]?
+            /// Those of the tags that a raw or a video had from its photo then.
+            var fromPhoto: [String]?
+            /// The main file of the item in which a raw or a video had no tag but those of this one then, where that is now.
+            var beside: String?
         }
         struct Item: Codable, Equatable, Sendable {
             var main: String
@@ -96,6 +102,8 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var photo: String
         /// Nil where the list has the photo's file, and says what tags it has.
         var tags: [String]?
+        /// Those of the tags that a raw or a video that is missing has from its photo, or can have had from it.
+        var fromPhoto: [String]?
         /// Each size with a time, but for those of the photo's file.
         var stamps: [FileStamp]
     }

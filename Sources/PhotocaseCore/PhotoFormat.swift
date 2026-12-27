@@ -81,6 +81,8 @@ struct PhotoFormat: Hashable, Sendable {
 }
 
 extension PhotoPath {
+    var family: PhotoFormat.Family? { PhotoFormat(filename: filename)?.family }
+
     /// Whether a file at this path is a photo or a video by its name. A tag file can have a record of any other file too.
-    var isNamedAsPhoto: Bool { PhotoFormat(filename: filename) != nil }
+    var isNamedAsPhoto: Bool { family != nil }
 }

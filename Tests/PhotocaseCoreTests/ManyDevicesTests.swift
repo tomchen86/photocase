@@ -122,6 +122,8 @@ private struct Truth {
 private struct KnownPhoto {
     var time: Date
     var isPrivate = true
+    /// Whether it is a raw that has the restricted tag from its photo, or is missing and can have had it from one.
+    var isOfItsPhoto = false
     var isAnswered = true
     var hasCopies = false
     var stamps: [FileStamp] = []
@@ -656,6 +658,7 @@ private struct LibraryOfDevices {
             guard let tag = carried[place].flatMap(\.self) else { continue }
             records.firstRecord(RecordValues(tags: [tag]), at: place, after: changes).map { changes.add([$0]) }
         }
+        records.followPhotos([Self.restricted], in: &changes)
         // RECORDS-43.2
         let isWithheld = writing && devices[device].changesMade.hasTwice(changes, in: records.folders)
         if writing, !isWithheld {
@@ -667,7 +670,7 @@ private struct LibraryOfDevices {
         records.folders.withhold(changes)
         self.records.tags = records.folders.folders.mapValues(\.tags)
         self.records.reported = reported
-        self.records.looks = records.looks
+        self.records.looks = records.looks([Self.restricted])
         self.records.moves = lines(on: device).inOrderOfChanges.flatMap { lines(on: device)[$0].moves }
         hasWithheld = isWithheld
         if walk == .answers { noteAnswers(on: device) }
@@ -693,11 +696,18 @@ private struct LibraryOfDevices {
     /// photo at its place.
     private func knownPhotos(on device: Int) -> [String: KnownPhoto] {
         var photos: [String: KnownPhoto] = [:]
+        let listed = listed(on: device)
+        func isOfItsPhoto(_ place: PhotoPath, _ values: RecordValues) -> Bool {
+            guard place.isRawOrVideo else { return false }
+            return records.tags[place.folder]?.tagsOfPhotos[place.stem]?.contains(Self.restricted) == true
+                || !listed.contains { $0.place == place } && values.hasNone(but: TagSet([Self.restricted]))
+        }
         func add(_ said: Statement, _ values: RecordValues, _ changed: Date?) {
             let (name, time) = (said.identifier.photo ?? said.place.path, changed ?? .distantPast)
             var photo = photos[name] ?? KnownPhoto(time: time)
             if time > photo.time { (photo.time, photo.isPrivate, photo.isAnswered) = (time, true, true) }
             if time == photo.time {
+                photo.isOfItsPhoto = isOfItsPhoto(said.place, values)
                 if !values.tags.contains(Self.restricted) { photo.isPrivate = false }
                 if !values.isNotRestricted { photo.isAnswered = false }
             }
@@ -710,7 +720,6 @@ private struct LibraryOfDevices {
             let said = Statement(place: entry.photo, size: entry.size, modified: modified, identifier: entry.stated)
             add(said, entry.after, entry.changed)
         }
-        let listed = listed(on: device)
         for (folder, file) in records.tags {
             for (name, stored) in file.records {
                 let place = PhotoPath(folder: folder, filename: name)
@@ -746,8 +755,9 @@ private struct LibraryOfDevices {
     ) throws {
         noteAbsentPhotos(on: device)
         var records = records(on: device)
-        let (changes, entries) = try records.edit([photo.place], at: change.time) { change.edit(number, &$1) }
+        var (changes, entries) = try records.edit([photo.place], at: change.time) { change.edit(number, &$1) }
         guard let entry = entries.first else { return }
+        records.followPhotos([Self.restricted], changedBy: entries, in: &changes)
         log(
             LoggedChange(id: "\(device)-\(now)", device: name(device), time: change.time, undoes: nil, records: entries)
         )
@@ -1190,6 +1200,7 @@ private struct LibraryOfDevices {
             let isOnlyOne = listed.filter { $0.stamp.isSame(as: file.stamp) }.count == 1
             let other = photos.first { name, photo in
                 name != own && photo.isPrivate && (photo.hasCopies || !isOnlyOne)
+                    && (!photo.isOfItsPhoto || item.photo == file.place)
                     && photo.stamps.contains { $0.isSame(as: file.stamp) }
             }
             let isAnswered = answered.contains { photo in

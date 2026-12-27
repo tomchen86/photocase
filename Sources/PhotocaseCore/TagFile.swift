@@ -212,6 +212,9 @@ struct StoredRecord: Equatable, Sendable {
         self.record = record
     }
 
+    /// One that states nothing yet.
+    static let empty = StoredRecord(Record(filename: "", size: nil, values: RecordValues(), changed: nil))
+
     /// A record as a logged change made it, over an older one of the photo, without the fields of that one that the core does
     /// not recognize. A change that was logged while the file was missing says no more of the file than the older one did.
     init(_ change: LoggedRecord, over older: StoredRecord?) {

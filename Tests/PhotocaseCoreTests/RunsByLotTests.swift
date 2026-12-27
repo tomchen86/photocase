@@ -22,7 +22,7 @@ import Testing
         var lot = Lot(state: UInt64(seed))
         let drawn = DrawnLibrary(by: &lot)
         let folder = try drawn.folder()
-        let before = try folder.contents()
+        let before = try folder.contents().upToDate
         let preview = try await Library.open(folder.url).dryRun(of: drawn.plan, restricted: .everything)
         #expect(try folder.contents() == before, "seed \(seed): a dry run")
         let after = before.after(preview)
@@ -162,7 +162,7 @@ import Testing
         var lot = Lot(state: UInt64(seed) &+ 1_000_000)
         let drawn = DrawnLibrary(by: &lot)
         let folder = try drawn.folder()
-        let before = try folder.contents()
+        let before = try folder.contents().upToDate
         let after = before.after(try await Library.open(folder.url).dryRun(of: drawn.plan, restricted: .everything))
         let others = try Others(folder, drawn, lot, after)
 
@@ -517,6 +517,26 @@ private struct Contents: Equatable {
 
     static func == (one: Contents, other: Contents) -> Bool {
         one.photos == other.photos && one.folders == other.folders && one.ownFiles == other.ownFiles
+    }
+
+    /// The library once it is up to date: a raw or a video beside a private photo is private too.
+    var upToDate: Contents {
+        var (result, values) = (self, values)
+        for (folder, places) in Dictionary(grouping: photos.keys, by: \.folder) {
+            for item in ItemFiles.items(in: folder, names: places.map(\.filename)) {
+                let main = item.photo(item.candidates[0])
+                guard main.family != .video, values[main]?.tags.contains(DrawnLibrary.restricted) == true else {
+                    continue
+                }
+                for place in item.files.map(item.photo) where place != main && place.isRawOrVideo {
+                    let own = values[place] ?? RecordValues()
+                    values[place] = own
+                    values[place]?.tags = (own.tags + [DrawnLibrary.restricted]).distinct
+                }
+            }
+        }
+        result.expected = (values, names)
+        return result
     }
 
     /// The library as a dry run says that it will be.

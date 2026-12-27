@@ -2,7 +2,8 @@
 struct ListedFile {
     let place: PhotoPath
     let stamp: FileStamp
-    let isNamedAsPhoto: Bool
+    /// Nil where it is no photo or video by its name.
+    let family: PhotoFormat.Family?
     /// Whether it is in a folder whose tag file cannot be read. It then "becomes no photo's", and "can be each photo that it
     /// fits" (RECORDS-46.1).
     let isUnknown: Bool
@@ -11,8 +12,10 @@ struct ListedFile {
         self.place = place
         self.stamp = stamp
         self.isUnknown = isUnknown
-        isNamedAsPhoto = place.isNamedAsPhoto
+        family = place.family
     }
+
+    var isNamedAsPhoto: Bool { family != nil }
 }
 
 /// A record in a tag file.

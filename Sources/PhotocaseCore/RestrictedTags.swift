@@ -151,12 +151,31 @@ extension DeviceLogs {
         let named = lines.flatMap(\.tagChanges).flatMap { [$0.from, $0.to] }
         return tags.contains(where: TagSet(restrictedTags.restricted + named).covers)
     }
+
+    /// The tags that the undo of a change gives back and restricts, since the undone change, or a later one, had put a
+    /// restricted one in their place (LIBRARY-25.1).
+    func restricted(by entries: [LoggedRecord], undoing undone: LoggedChange, _ restricted: TagSet) -> [TagPath] {
+        let names = TagNames(self)
+        return entries.flatMap(\.after.tags).distinct.filter {
+            names.replacements(of: $0, since: undone.time).contains(where: restricted.covers)
+        }
+    }
 }
 
 extension Library {
     /// The restricted tags in all three places: this library, its settings as they are now, and the logs.
     func restrictedTags(in settings: Settings, _ logs: DeviceLogs) -> TagSet {
         TagSet(rules.restrictedTags + settings.restrictedTags + logs.restrictedTags.restricted)
+    }
+
+    /// The restricted tags for raws and videos that follow a change of their photo, as this device knows them: settings that
+    /// cannot be read now hold up no change. With what the undo of a change, by these entries, is about to restrict.
+    func restrictedTags(
+        after logs: DeviceLogs, undoing undone: LoggedChange? = nil, _ entries: [LoggedRecord] = []
+    ) -> [TagPath] {
+        let known = (try? Settings(in: self))?.restrictedTags(after: logs) ?? logs.restrictedTags.restricted
+        let tags = rules.restrictedTags + known
+        return tags + (undone.map { logs.restricted(by: entries, undoing: $0, TagSet(tags)) } ?? [])
     }
 
     /// Replaces the settings where these are other ones. Those that are in memory only are written where a person asked for

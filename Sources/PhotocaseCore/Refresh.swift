@@ -82,7 +82,7 @@ extension Library {
         upToDate.report.takeTags(from: tags)
         var now = RecordsNow(
             tags: tags, reported: upToDate.report.notMoved, restricted: rules.restrictedTags, moves: logsNow.moves,
-            looks: upToDate.records.looks)
+            looks: upToDate.records.looks(rules.restrictedTags))
         if isNew { now.takeRestrictedOnesOfOthers(atPlaces, before, in: files) }
         let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last, and: own)
         // Where a drive lists no photo yet, the cache may be all that there is of them (PHOTOLIST-36.1).
@@ -127,6 +127,7 @@ extension Library {
         let reported = records.withoutFile
         var changes = records.changesOfAll()
         records.readFirstRecords(in: self, ended: [], tagList: tagList, files: &files, into: &changes)
+        records.followPhotos(rules.restrictedTags, in: &changes)
         folders.withhold(changes)
         return (reported, records)
     }
@@ -140,7 +141,7 @@ extension Library {
         let mains = items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) }
         let now = RecordsNow(
             tags: folders.folders.mapValues(\.tags), reported: found.reported, restricted: rules.restrictedTags,
-            moves: logs.moves, looks: found.records.looks)
+            moves: logs.moves, looks: found.records.looks(rules.restrictedTags))
         return list(of: mains, files: files, records: now, in: folders, after: last, and: own)
     }
 
@@ -397,6 +398,15 @@ extension StoredPhotoList {
                 return Item(item, records: records, isUnknown: isUnknown)
             }
             let mains = Set(items.map(\.main))
+            // Built only where a raw or a video has a tag.
+            lazy var ofPhotos = tags?.tagsOfPhotos ?? [:]
+            func fromPhoto(_ name: String, _ stored: StoredRecord?) -> [String]? {
+                guard let own = stored?.record.values.tags, !own.isEmpty, PhotoPath(name).isRawOrVideo else {
+                    return nil
+                }
+                let found = own.filter { ofPhotos[PhotoPath.stem(of: name)]?.contains($0) == true }
+                return found.isEmpty ? nil : found.map(\.text)
+            }
             return Folder(
                 path: path,
                 files: files.inOrder(of: \.key).map { name, file in
@@ -409,7 +419,8 @@ extension StoredPhotoList {
                         known: file.known == FileKnowledge() ? nil : file.known,
                         photo: isOwn && photo?.number == 1 ? nil : photo?.text,
                         tags: !mains.contains(name) && stored?.isNone == false
-                            ? stored?.record.values.tags.map(\.text) : nil)
+                            ? stored?.record.values.tags.map(\.text) : nil,
+                        fromPhoto: fromPhoto(name, stored))
                 },
                 items: items)
         }
