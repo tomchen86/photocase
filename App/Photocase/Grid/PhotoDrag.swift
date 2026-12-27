@@ -34,7 +34,7 @@
             guard let photo = (promise as? PhotoPromise)?.photo, model.cell(of: photo) != nil else {
                 return String(localized: "照片")
             }
-            return URL(fileURLWithPath: photo.path).lastPathComponent
+            return photo.filename
         }
 
         func filePromiseProvider(
