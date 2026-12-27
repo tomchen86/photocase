@@ -493,22 +493,24 @@ import Testing
         #expect(folder.writtenRecords(in: "旅行").isEmpty)
     }
 
-    /// Somebody moves the raw to where another photo has the name of its own one, such as an export. That of a public photo is
-    /// found wherever it is, and whatever it is called there.
-    @Test func RECORDS_58_1_findsTheRawBesideAnotherPhoto() async throws {
+    /// Somebody moves the raw to where another photo has the name of its own one, such as an export. One that has a tag of its
+    /// own is found wherever it is, and whatever it is called there.
+    @Test(arguments: ["相機|RAW", "分級|限制級"] as [TagPath])
+    func RECORDS_58_1_findsTheRawBesideAnotherPhoto(own: TagPath) async throws {
         try makePair()
         try folder.photo("旅行/c.jpg", bytes: 710)
         try folder.photo("旅行/c.CR2", bytes: 2110)
         for (name, bytes) in [("a", 800), ("d", 810)] { try folder.photo("匯出/\(name).jpg", bytes: bytes) }
         try folder.library().set("旅行/c.jpg", at: at("08:00")) { $0.rating = 2 }
-        try folder.library().set("旅行/c.CR2", at: at("08:00")) { $0.tags = ["相機|RAW"] }
+        try folder.library().set("旅行/c.CR2", at: at("08:00")) { $0.tags = [own] }
         try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try folder.move("旅行/a.CR2", to: "匯出/a.CR2")
         try folder.move("旅行/c.CR2", to: "匯出/d.CR2")
 
-        #expect(try await refresh().shown == ["b.jpg", "匯出/d.jpg", "旅行/c.jpg"])
         #expect(
-            try tags() == ["旅行/a.jpg": [restricted], "匯出/a.CR2": [restricted], "匯出/d.CR2": ["相機|RAW"]])
+            try await refresh().shown
+                == (own == restricted ? ["b.jpg", "旅行/c.jpg"] : ["b.jpg", "匯出/d.jpg", "旅行/c.jpg"]))
+        #expect(try tags() == ["旅行/a.jpg": [restricted], "匯出/a.CR2": [restricted], "匯出/d.CR2": [own]])
     }
 
     // MARK: - Its record is gone
@@ -537,6 +539,23 @@ import Testing
                     == (byAnotherProgram
                         ? ["旅行/a.jpg": [place]] : ["旅行/a.jpg": [restricted], "桌面/a.CR2": [restricted]]))
         }
+    }
+
+    /// Somebody moves the raw to another photo and gives it the name of that one. Nothing says any more whose raw it is.
+    @Test func PHOTOLIST_37_3_doesNotKnowAPhotoThatGotAPrivateRaw() async throws {
+        try makePair()
+        try folder.photo("匯出/d.jpg", bytes: 800)
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        try await folder.refresh()
+        try folder.move("旅行/a.CR2", to: "匯出/d.CR2")
+
+        for _ in 1...2 {
+            #expect(try await folder.refresh().list["匯出/d.jpg"]?.record == .unreadable)
+            #expect(try await refresh().shown == ["b.jpg"])
+        }
+        #expect(try folder.library().values(of: "匯出/d.CR2") == nil)
+        try folder.library().set("匯出/d.jpg", at: at("10:00")) { $0.rating = 4 }
+        #expect(try await refresh().shown == ["b.jpg", "匯出/d.jpg"])
     }
 
     // MARK: - Its photo is gone
