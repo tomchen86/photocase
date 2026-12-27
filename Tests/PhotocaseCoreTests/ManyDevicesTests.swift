@@ -1001,7 +1001,9 @@ private struct LibraryOfDevices {
             put(new, as: number, on: device)
             moved = lot.isDrawn(40) ? [main, number] : [number]
         }
-        try tagInFile(devices[device].photos[moved[0]]!, on: device, withSize: true)
+        // A raw that moves alone has the tag of its own, or from its photo, which stays.
+        let tagged = lot.isDrawn(50) ? main : moved[0]
+        try tagInFile(devices[device].photos[tagged]!, on: device, withSize: true)
         var problems = try refresh(on: device)
 
         for item in waiting(for: other) { bring(item, to: other) }
@@ -1445,7 +1447,9 @@ private struct LibraryOfDevices {
         }
         if appeared.count >= showing.count { return true }
         let alike = here.filter { truth[$0.key].alike == truth[number].alike }
-        return alike.values.filter { isPrivate($0.place) }.count >= alike.keys.filter { list.hidden[$0] != nil }.count
+        // It is one of them itself, also while it is nowhere.
+        let hidden = Set(alike.keys).union([number]).filter { list.hidden[$0] != nil }
+        return alike.values.filter { isPrivate($0.place) }.count >= hidden.count
     }
 
     /// The identifiers of the photos that a list knows, by the places of their files or of their records.
