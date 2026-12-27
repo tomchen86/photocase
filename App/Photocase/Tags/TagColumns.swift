@@ -102,7 +102,14 @@
             Table(of: PlaceRow.self, selection: $selected) {
                 TableColumn("標籤") { row in
                     NameInLine(model: model, row: row, renamedLine: renamedLine) {
-                        PlaceName(row: row).help(Text(verbatim: row.help))
+                        HStack(spacing: 8) {
+                            PlaceName(row: row).help(Text(verbatim: row.help))
+                            if let namesakes = row.namesakes {
+                                Image(systemName: "square.on.square").font(.caption).foregroundStyle(.secondary)
+                                    .help(Text(verbatim: namesakes))
+                                    .accessibilityLabel("有同名的分類或標籤")
+                            }
+                        }
                     }
                 }
                 TableColumn("照片") { row in
@@ -197,7 +204,9 @@
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: place.item == nil ? page.tags.title : page.title).font(.title2.weight(.semibold))
-                    if let path = page.path { Text(verbatim: path).foregroundStyle(.secondary) }
+                    if let numbers = page.numbers {
+                        Text(verbatim: numbers).font(.callout).foregroundStyle(.secondary)
+                    }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
@@ -207,16 +216,13 @@
                         model.enter(photos.place)
                     } label: {
                         Label {
-                            ViewThatFits(in: .horizontal) {
-                                Text("\(photos.title)（\(photos.count ?? 0) 張）")
-                                Text("\(photos.count ?? 0) 張")
-                            }
+                            Text(verbatim: photos.title)
                         } icon: {
                             Image(systemName: photos.symbol)
                         }
                     }
+                    .fixedSize()
                     .help(Text(verbatim: photos.help))
-                    .accessibilityLabel(Text(verbatim: photos.title))
                 }
             }
             .padding(.horizontal, 16)

@@ -1,16 +1,6 @@
 {
   "sourceLanguage" : "zh-Hant",
   "strings" : {
-    "%@（%lld 張）" : {
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@（%2$lld 張）"
-          }
-        }
-      }
-    },
     "%@，打不開" : {
 
     },
@@ -262,6 +252,9 @@
 
     },
     "書" : {
+
+    },
+    "有同名的分類或標籤" : {
 
     },
     "標籤" : {

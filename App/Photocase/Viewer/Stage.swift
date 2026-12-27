@@ -59,6 +59,9 @@ import SwiftUI
     private var ticks = 0
     private var link: CADisplayLink?
     private var time: CFTimeInterval?
+    #if os(iOS)
+        private let sound = DeviceSound()
+    #endif
 
     /// The open photo on its way from where it was drawn to where it belongs.
     private struct Flight {
@@ -87,7 +90,12 @@ import SwiftUI
     func update() {
         // Asked in any case, so that SwiftUI calls again.
         let (viewer, isAway, zoom) = (model.viewer, model.isAway, model.zoom)
-        guard let viewer else { return leave() }
+        guard let viewer else {
+            leave()
+            // Nothing moves any more while the app is away, and the sound is given back at the end.
+            if isAway, closing != nil { finishClosing() }
+            return
+        }
         if open != viewer.photo {
             if open == nil {
                 finishClosing()
@@ -120,9 +128,24 @@ import SwiftUI
         move()
     }
 
-    private func play() {
-        guard let open, let viewer = model.viewer else { return }
-        pages[open]?.playback?.play(viewer.isPlaying && !model.isAway, isMuted: viewer.isMuted)
+    /// Lets the open video play as the model has it, but not before the sound of the device is as it has that
+    /// (`AppModel.hasSound`).
+    /// - Parameter isReady: Whether the app has just taken the sound for it.
+    private func play(isReady: Bool = false) {
+        let playback = open.flatMap { pages[$0]?.playback }
+        var isPlaying = model.viewer?.isPlaying == true && !model.isAway
+        var isMuted = model.viewer?.isMuted != false
+        #if os(iOS)
+            if model.hasSound, !isReady, isPlaying, let playback, !playback.isHeard {
+                // Each time, since the system can have taken it since. Until then one that plays goes on without it.
+                (isPlaying, isMuted) = (playback.isPlaying, true)
+                sound.take { [weak self] in self?.play(isReady: true) }
+            } else if !model.hasSound, sound.isTaken {
+                (isPlaying, isMuted) = (false, true)
+                sound.giveBack(after: playback) { [weak self] in self?.play() }
+            }
+        #endif
+        playback?.play(isPlaying, isMuted: isMuted)
     }
 
     private func show(_ photo: PhotoPath) {
@@ -216,6 +239,7 @@ import SwiftUI
     private func finishClosing() {
         closing?.close()
         (closing, flight) = (nil, nil)
+        play()
         cover = Spring(pace: 24)
         behind.grid?.empty(nil)
         view.fade(to: 1)
