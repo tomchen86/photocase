@@ -33,6 +33,8 @@
         fileprivate(set) var photoOfMenu: PhotoPath?
         /// The system asks for a menu while it still lifts the photo, and may never open it.
         fileprivate var isMenuOpen = false
+        fileprivate let drag: UIDragInteraction
+        fileprivate var isDragged = false
         /// Of a refresh that a person pulls for.
         private let sign = UIRefreshControl()
         /// The finger that selects (SELECTION-4.1).
@@ -45,6 +47,7 @@
 
         init(_ controller: GridController) {
             self.controller = controller
+            drag = UIDragInteraction(delegate: controller)
             super.init(frame: .zero, collectionViewLayout: controller.placing)
             backgroundColor = .clear
             alwaysBounceVertical = true
@@ -55,9 +58,10 @@
             register(HostingCell.self, forCellWithReuseIdentifier: "place")
             register(
                 HostingCell.self, forSupplementaryViewOfKind: GridPlacing.head, withReuseIdentifier: GridPlacing.head)
-            (dataSource, delegate, dragDelegate) = (controller, controller, controller)
+            (dataSource, delegate) = (controller, controller)
             // An iPhone has it off.
-            dragInteractionEnabled = true
+            drag.isEnabled = true
+            addInteraction(drag)
             slide.maximumNumberOfTouches = 1
             for fingers in [UIPinchGestureRecognizer(target: self, action: #selector(pinch)), slide, pressWithKeys] {
                 fingers.delegate = controller
@@ -166,7 +170,7 @@
 
         @objc private func slid(_ finger: UIPanGestureRecognizer) {
             // The photo that the system began to lift is not dragged any more.
-            dragInteractionEnabled = ![.began, .changed].contains(finger.state)
+            drag.isEnabled = ![.began, .changed].contains(finger.state)
             switch finger.state {
             case .began: controller?.beginSlide(from: point(startOfSlide), to: point(finger.location(in: self)))
             case .changed: controller?.stroke?.move(to: point(finger.location(in: self)))
@@ -263,7 +267,7 @@
 
         /// Once the photo is lifted, with its menu open, the finger drags it.
         func gestureRecognizerShouldBegin(_ finger: UIGestureRecognizer) -> Bool {
-            finger !== view.slide || !view.hasActiveDrag && !view.isMenuOpen && view.slides
+            finger !== view.slide || !view.isDragged && !view.isMenuOpen && view.slides
         }
 
         /// The grid scrolls, and the system goes back, only with a finger that does not select.
@@ -291,40 +295,52 @@
         }
     }
 
-    extension GridController: UICollectionViewDragDelegate {
+    /// The drag of the collection view itself makes a picture of each photo that is dragged, for which the app would stand
+    /// still, with thousands for minutes.
+    extension GridController: UIDragInteractionDelegate {
         /// One item for each photo. The files are looked for only once they are dropped (SELECTION-9.1).
-        func collectionView(
-            _ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at place: IndexPath
-        ) -> [UIDragItem] {
-            guard let photo = photo(at: place) else { return [] }
-            let dragged = model.photosToDrag(from: photo)
+        func dragInteraction(_ drag: UIDragInteraction, itemsForBeginning session: any UIDragSession) -> [UIDragItem] {
+            guard let place = view.indexPathForItem(at: session.location(in: view)), let pressed = photo(at: place)
+            else { return [] }
+            let dragged = model.photosToDrag(from: pressed)
             return dragged.photos.map { photo in
-                let name = URL(fileURLWithPath: photo.path).lastPathComponent
-                return UIDragItem(
-                    itemProvider: NSItemProvider(copyOf: name) { [model] give in
+                let item = UIDragItem(
+                    itemProvider: NSItemProvider(copyOf: photo.filename) { [model] give in
                         Task {
                             do { give(.success(try await model.fileToDrop(photo, of: dragged))) } catch {
                                 give(.failure(error))
                             }
                         }
                     })
+                if photo == pressed { item.localObject = place }
+                return item
             }
         }
 
-        func collectionView(
-            _ collectionView: UICollectionView, dragSessionAllowsMoveOperation session: any UIDragSession
-        ) -> Bool {
+        /// Only the photo under the finger is lifted. The system says how many go with it.
+        func dragInteraction(
+            _ drag: UIDragInteraction, previewForLifting item: UIDragItem, session: any UIDragSession
+        ) -> UITargetedDragPreview? {
+            guard let place = item.localObject as? IndexPath, let cell = view.cellForItem(at: place) as? PhotoCell
+            else { return nil }
+            let parameters = UIDragPreviewParameters()
+            let picture = cell.face.place(in: cell.face.layer)
+            parameters.visiblePath = UIBezierPath(roundedRect: picture.frame, cornerRadius: picture.radius)
+            return UITargetedDragPreview(view: cell, parameters: parameters)
+        }
+
+        func dragInteraction(_ drag: UIDragInteraction, sessionAllowsMoveOperation session: any UIDragSession) -> Bool {
             false
         }
 
-        func collectionView(
-            _ collectionView: UICollectionView, dragPreviewParametersForItemAt place: IndexPath
-        ) -> UIDragPreviewParameters? {
-            guard let face = (collectionView.cellForItem(at: place) as? PhotoCell)?.face else { return nil }
-            let parameters = UIDragPreviewParameters()
-            let picture = face.place(in: face.layer)
-            parameters.visiblePath = UIBezierPath(roundedRect: picture.frame, cornerRadius: picture.radius)
-            return parameters
+        func dragInteraction(_ drag: UIDragInteraction, sessionWillBegin session: any UIDragSession) {
+            view.isDragged = true
+        }
+
+        func dragInteraction(
+            _ drag: UIDragInteraction, session: any UIDragSession, didEndWith operation: UIDropOperation
+        ) {
+            view.isDragged = false
         }
     }
 

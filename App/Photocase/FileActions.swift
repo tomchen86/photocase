@@ -102,27 +102,47 @@ extension AppModel {
     #else
         // MARK: Copying
 
+        /// The clipboard answers nothing until it has taken all files of a copy, which can be half a minute. So the main
+        /// thread never asks it.
+        private static let clipboard = DispatchQueue(label: "clipboard", qos: .userInitiated)
+
         private static func copy(_ handover: Handover, _ model: AppModel) {
-            let (request, board) = (handover.request, UIPasteboard.general)
+            let request = handover.request
             var left = Set(handover.files.indices)
             var lacking = 0
             var asked = ContinuousClock.now
-            board.itemProviders = handover.files.enumerated().map { index, file in
+            // Only the clipboard's queue has these two from here on.
+            nonisolated(unsafe) let providers = handover.files.enumerated().map { index, file in
                 provider(of: file, for: handover, model) { isGiven in
                     guard current?.request == request, left.remove(index) != nil else { return }
                     asked = .now
                     if !isGiven { lacking += 1 }
-                    if left.isEmpty { end(request, model, lacking: lacking) }
                 }
             }
-            let change = board.changeCount
-            // What is hidden meanwhile does not stay on the clipboard either.
-            current = (request, { if board.changeCount == change { board.items = [] } })
+            nonisolated(unsafe) var change = 0
+            clipboard.async {
+                UIPasteboard.general.itemProviders = providers
+                change = UIPasteboard.general.changeCount
+            }
+            // What is hidden meanwhile does not stay on the clipboard either. That comes before the next copy.
+            current = (
+                request,
+                {
+                    clipboard.async {
+                        if UIPasteboard.general.changeCount == change { UIPasteboard.general.items = [] }
+                    }
+                }
+            )
             giveUpCopy = { end(request, model, lacking: lacking + left.count) }
             Task {
-                // Another app can put something else on the clipboard, and then the system asks for nothing more.
-                while current?.request == request {
-                    if board.changeCount != change { return end(request, model) }
+                while true {
+                    let isOurs = await withCheckedContinuation { answer in
+                        clipboard.async { answer.resume(returning: UIPasteboard.general.changeCount == change) }
+                    }
+                    guard current?.request == request else { return }
+                    if left.isEmpty { return end(request, model, lacking: lacking) }
+                    // Another app has put something else on the clipboard, and the system asks for nothing more.
+                    if !isOurs { return end(request, model) }
                     if asked.duration(to: .now) > .seconds(20) { return giveUpCopy() }
                     try? await Task.sleep(for: .seconds(1))
                 }
@@ -230,17 +250,22 @@ extension AppModel {
 
 #if os(iOS)
     extension NSItemProvider {
+        /// By the endings of the names. To ask the system takes longer than all else, and thousands are dragged at once.
+        @MainActor private static var formats: [String: UTType] = [:]
+
         /// A photo of which another app gets a copy, and never the file in its place.
         /// - Parameter answer: Is called on a thread of the system when the other app wants the file, and gives it, or why
         ///   there is none. The system has made its copy once `give` returns.
-        convenience init(
+        @MainActor convenience init(
             copyOf name: String,
             _ answer: @escaping @Sendable (_ give: @escaping @Sendable (Result<URL, any Error>) -> Void) -> Void
         ) {
             self.init()
             // Without it Files calls every photo the same.
             suggestedName = name
-            let format = UTType(filenameExtension: URL(fileURLWithPath: name).pathExtension) ?? .data
+            let ending = (name as NSString).pathExtension
+            let format = Self.formats[ending] ?? UTType(filenameExtension: ending) ?? .data
+            Self.formats[ending] = format
             registerFileRepresentation(for: format, openInPlace: false) { give in
                 // It may be called from any thread.
                 nonisolated(unsafe) let give = give
