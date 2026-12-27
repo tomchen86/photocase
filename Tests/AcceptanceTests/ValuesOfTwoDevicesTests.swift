@@ -119,18 +119,19 @@ import Testing
     // MARK: - What no log has
 
     /// The MacBook has a record of the photo that the iPhone does not have yet: one that another program wrote, or what the
-    /// MacBook has read from the photo.
+    /// MacBook has read from the photo. That this one has no description takes away none that the iPhone gave before.
     @Test(arguments: ["08:00", nil])
     func RECORDS_61_1_keepsWhatOnlyOneDeviceHadFound(changed: String?) throws {
         let phone = try folder.copyOfLibrary()
+        try change(iPhone, at: "07:50", in: phone) { $0.description = "夜景" }
         try start(with: ["title": "音羽山", "source": source], changed: changed)
         try change(macBook, at: "10:00") { $0.rating = 5 }
-        try change(iPhone, at: "10:05", in: phone) { $0.description = "夜景" }
+        try change(iPhone, at: "10:05", in: phone) { $0.tags = ["地點|京都"] }
 
         try folder.take(iPhone, from: phone, tagFilesIn: ["旅行"])
 
         try expect(
-            RecordValues(title: "音羽山", description: "夜景", rating: 5, source: source), changed: "10:05")
+            RecordValues(tags: ["地點|京都"], title: "音羽山", description: "夜景", rating: 5, source: source), changed: "10:05")
     }
 
     /// A record that another program wrote is newer than all lines. What it does not have does not come back, neither at once nor
@@ -251,7 +252,7 @@ import Testing
     // MARK: - What a person has said of a photo
 
     /// Whether the photo is not restricted is not put together: only a device that has heard of the answer passes it on, and
-    /// where a device took it back, it is gone.
+    /// where a device took it back, it is gone. An undo of something else brings it no more than a change does.
     @Test(arguments: [true, false])
     func RECORDS_61_1_givesNoAnswerOfWhichTheNewestHadNotHeard(isGiven: Bool) throws {
         try start(with: isGiven ? ["rating": 2] : ["rating": 2, "notRestricted": true])
@@ -262,6 +263,10 @@ import Testing
         try folder.take(iPhone, from: phone, tagFilesIn: ["旅行"])
 
         try expect(RecordValues(title: "清水寺", rating: 5), changed: "10:00")
+
+        let last = try change(macBook, at: "10:10") { $0.description = "夜景" }
+        try folder.undo(last.id, at: at("10:20"))
+        try expect(RecordValues(title: "清水寺", rating: 5), changed: "10:20")
     }
 
     /// The MacBook takes the answer back, undoes that, and gives a description. The iPhone, which has heard of the first alone,

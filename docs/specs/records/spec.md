@@ -38,8 +38,8 @@ An undo, as which a line that takes back what a run left (RECORDS-42.1) counts h
 The title, the description, the rating, and the source of a photo, and what a person has said of it (RECORDS-49.1), are each a value of its own here. A logged change changes each value that its `before` and its `after` state differently, also where it empties it, and this counts where the change is neither undone nor undoes another one. A record has each value from somewhere, and so has a `before`, as a record with the time that it states:
 
 - Where a logged change gave the record its time: from this change, if it changes the value and counts; from where its `before` has the value, if it only found it; and from where the `before` of the undone change has it, or, once that one counts again, from that one, if this change is undone or undoes another one.
-- But where the record has another value than the `after` of that change, and than the one to which this leads, a device can have put the two together (RECORDS-61.1), if a change until then gave the photo this value after the one from which the `after` has its own: from the last of these that counts. Where each of them is undone since, the record counts as one with the value of that `after`.
-- Where there is none, or where no logged change gave the record its time: from another program, which wrote it at that time, or from the photo, which carries it. It is the photo, and there is no time, where the `after` of the change that gave the record its time states `noRecord` (RECORDS-51.1).
+- But where the record has neither the value that the `after` of that change states nor the one to which this leads, and another change, not on the way there and later than where it leads, had given the photo this value by then, a device has put the two together (RECORDS-61.1): the record counts as one with the value of that `after`, and the other change counts by itself.
+- Where there is no such change, or where no logged change gave the record its time: from another program, which wrote it at that time, or from the photo, which carries it. It is the photo, and there is no time, where the `after` of the change that gave the record its time states `noRecord` (RECORDS-51.1).
 
 ## Requirements
 
@@ -2321,8 +2321,8 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 #### Scenario: a record that only one device had found
 
-- **WHEN** the tag file of the `MacBook` has a record of the photo with the title `音羽山`, the source `https://example.com/1`, and the time 08:00, or no time, as a first record (RECORDS-28.4), which the `iPhone` does not have yet, the `MacBook` gives the photo the rating 5 at 10:00, the `iPhone` gives it the description `夜景` at 10:05, both devices have synced since with the tag file of the `iPhone`, and the library is brought up to date
-- **THEN** the record has all four, and the time 10:05
+- **WHEN** the tag file of the `MacBook` has a record of the photo with the title `音羽山`, the source `https://example.com/1`, and the time 08:00, or no time, as a first record (RECORDS-28.4), which the `iPhone` does not have yet, the `iPhone` gives the photo the description `夜景` at 07:50, the `MacBook` the rating 5 at 10:00, the `iPhone` the tag `地點|京都` at 10:05, both devices have synced since with the tag file of the `iPhone`, and the library is brought up to date
+- **THEN** the record has all five, and the time 10:05
 
 #### Scenario: a newer record that was written by hand
 
@@ -2363,7 +2363,8 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 - **WHEN** the `iPhone` says of the photo at 09:55 that it is not restricted (RECORDS-49.1), or that it can be restricted, which a person had denied before, and gives it the title `清水寺`, the `MacBook`, which has not heard of this, gives it the rating 5 at 10:00, both devices have synced since, and the library is brought up to date
 - **THEN** the record has the title and the rating, and does not say that the photo is not restricted
-- **AND** it does not say so either where the record said it, the `MacBook` took it back at 10:00, undid that at 10:15, and gave the photo the description `夜景` at 10:16, and the `iPhone`, which has heard of the first alone, gave it the title at 10:20: the record then has the title and the description
+- **AND** it still does not once the `MacBook` has given the photo the description `夜景` at 10:10 and undone that at 10:20
+- **AND** it does not either where the record said so, the `MacBook` took it back at 10:00, undid that at 10:15, and gave the photo the description `夜景` at 10:16, and the `iPhone`, which has heard of the first alone, gave it the title at 10:20: the record then has the title and the description
 
 #### Scenario: a title that comes after an undo
 

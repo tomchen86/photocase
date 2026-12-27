@@ -231,7 +231,7 @@ import Testing
     enum Change: String, Sendable, CaseIterable {
         case placeTaken, placeTakenInSmallLetters, placeTakenByACopy, replaced, replacedByOneOfTheSameSize, videoMoved,
             videoReplaced
-        case recordChanged, fileJoined, locked
+        case recordChanged, recordChangedWithoutItsTime, fileJoined, locked
     }
 
     /// A run that moved a Live Photo and another photo to `旅行`, each with the rating 5.
@@ -265,6 +265,15 @@ import Testing
         case .recordChanged:
             try folder.library(as: iPhone).set("旅行/IMG_0001.HEIC", at: at("10:30")) { $0.title = "夜景" }
             rating.title = "夜景"
+        case .recordChangedWithoutItsTime:
+            // Another program did it, in the tag file.
+            try folder.writeTagFile(
+                in: "旅行",
+                [
+                    written("IMG_0001.HEIC", size: 1000, changed: at("10:00"), ["rating": 3]),
+                    written("IMG_0002.jpg", size: 1002, changed: at("10:00"), ["rating": 5]),
+                ])
+            rating.rating = 3
         case .fileJoined: try folder.photo("旅行/IMG_0001.xmp", bytes: 55)
         case .locked: try folder.setLocked("旅行/IMG_0001.MOV", true)
         }
@@ -317,6 +326,10 @@ import Testing
         let report = try folder.undo(run.id)
 
         #expect(report.left == [])
+        let entry = try #require(entries(folder.logLines(macBook).last).first)
+        #expect(entry["filename"] as? String == "IMG_0001.HEIC")
+        #expect(textValue(entry["after"], "title") == "夜景")
+        #expect(number(entry["after"], "rating") ?? 0 == 0)
         for _ in 1...2 {
             #expect(Set(folder.photoFiles.keys) == ["IMG_0001.HEIC", "IMG_0001.MOV", "IMG_0002.jpg"])
             #expect(try folder.allValues() == ["IMG_0001.HEIC": RecordValues(title: "夜景")])

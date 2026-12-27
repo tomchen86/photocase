@@ -548,6 +548,7 @@ IF a file that a run moved is neither where the run put it nor back where the ru
 | `旅行/IMG_0001.MOV` was moved to `京都` | the first item stays, and the `.MOV` is still in `京都` |
 | `旅行/IMG_0001.MOV` was replaced by a file of the same size with another modification time | the first item stays |
 | `旅行/IMG_0001.HEIC` got the title `夜景` in the app | the first item stays, with that title and the rating 5 |
+| `旅行/IMG_0001.HEIC` got the rating 3 in the tag file, from another program that left the time of the record as it was | the first item stays, with the rating 3 |
 | another program put `IMG_0001.xmp` beside them in `旅行` | the first item stays, all three files |
 | `旅行/IMG_0001.MOV` is locked in Finder | the first item stays |
 
@@ -562,6 +563,7 @@ IF a file that a run moved is neither where the run put it nor back where the ru
 
 - **WHEN** a run moved `IMG_0001.HEIC` to `旅行` with the rating 5, another program gives its record the title `夜景` in the tag file and leaves the time, or another device had given it this title before the run, which had not heard of that, and the run is undone
 - **THEN** the item is in the library's folder again, with the title and without a rating, also once the library is brought up to date, and the core reports nothing
+- **AND** the undo's entry in the log has an `after` with the title and without a rating
 
 #### Scenario: a card that is imported again
 
