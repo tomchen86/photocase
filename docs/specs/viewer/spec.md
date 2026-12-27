@@ -480,7 +480,7 @@ WHEN a video begins to play with its sound on, on an iPhone or an iPad, the app 
 
 #### Scenario: another app is in front
 
-- **WHEN** a MOV or a WebM plays with its sound on, the person goes to another app, and comes back
+- **WHEN** a MOV or a WebM plays with its sound on, the person goes to another app, or opens only the Control Center, and comes back
 - **THEN** the app does not have the sound of the device while it is away, and has it again once it is back
 - **AND** where the video was paused before, it has it only once the video plays on
 

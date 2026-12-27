@@ -68,6 +68,8 @@ import Testing
         app.model.perform(.next)
         #expect(try await hasSound(app, at: "c.png") == false)
         app.model.perform(.next)
+        // Nobody has looked at its file yet.
+        #expect(!app.model.hasSound)
         #expect(try await hasSound(app, at: "d.mov") == takes)
         app.model.perform(.back)
         #expect(app.model.viewer == nil && !app.model.hasSound)
@@ -109,6 +111,11 @@ import Testing
         app.model.leaveFront()
         #expect(!app.model.hasSound)
         await app.comeToFront()
+        #expect(try await hasSound(app, at: name))
+        // Only an alert of the system or the Control Center, after which nothing is refreshed.
+        app.model.leaveFront()
+        #expect(!app.model.hasSound)
+        app.model.comeToFront(wasAway: false)
         #expect(try await hasSound(app, at: name))
 
         app.model.setPlaying(false)
