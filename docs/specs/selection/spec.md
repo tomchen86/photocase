@@ -178,7 +178,7 @@ WHEN a person copies or shares the selected photos or the open one, or chooses t
 
 ### Requirement: SELECTION-9.1 Photos are dragged out as copies
 
-WHEN a person drags a photo out of the grid, the app SHALL drag all that are selected where that photo is one of them, in the order of the grid, and else that photo alone, with the selection as it was, SHALL give the app on which they are dropped a copy of the file of each, and never the library's own file or its address, looked for and downloaded only from the drop on, whatever the person does in the app meanwhile, but none any more once another library is opened, SHALL say of those of one drop that it cannot give, together, what SELECTION-8.1 says, and SHALL allow the other app nothing but to copy, whatever it asks for.
+WHEN a person drags a photo out of the grid, the app SHALL drag all that are selected where that photo is one of them, in the order of the grid, and else that photo alone, with the selection as it was, SHALL give the app on which they are dropped a copy of the file of each, and never the library's own file or its address, looked for and downloaded only from the drop on, whatever the person does in the app meanwhile, but none any more once another library is opened, SHALL, on a Mac, give an app that takes only the address of a file those of copies that are made as the drag begins, of all photos of the drag, or of none where there are more than 100, or where one of them is not on the device, is on another disk than the app, or may not be given then (SELECTION-10.1), SHALL delete these copies where the photos are not dropped, and else when the app is started again, SHALL say of those of one drop that it cannot give, together, what SELECTION-8.1 says, and SHALL allow the other app nothing but to copy, whatever it asks for.
 
 #### Scenario: one, and several
 
@@ -191,6 +191,12 @@ WHEN a person drags a photo out of the grid, the app SHALL drag all that are sel
 - **THEN** nothing is downloaded before the drop, and the file is given once it is there
 - **AND** where the drive cannot fetch it, no file is given, and the app says 1 and `連上網路`, or 2 where it cannot fetch two of those that were dropped
 - **AND** where a library that has another `a` is opened before the file is there, or before the drop, no file is given
+
+#### Scenario: an app that takes only addresses
+
+- **WHEN** a photo is dragged on a Mac to the address bar of a browser, or to an app in the Dock
+- **THEN** that app gets the address of a copy, which is not in the library, and which is gone once the drag ends without a drop, and after a drop once the app is started again
+- **AND** of 100 selected photos it gets 100 addresses, and none of 101, or where one of the photos is not downloaded, and nothing is downloaded for it
 
 ### Requirement: SELECTION-10.1 No restricted photo is selected or taken along
 
