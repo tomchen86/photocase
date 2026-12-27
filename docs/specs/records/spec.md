@@ -2479,6 +2479,7 @@ WHEN the record of a photo is changed, or a library is brought up to date, the c
 
 - **WHEN** the record of `a.CR2` has the tag `相機|RAW`, the rating 3, `"x-agent": {"run": 3}`, and the time 07:00, or 11:00, and `a.jpg` gets the tag `分級|限制級` at 09:00
 - **THEN** the record of `a.CR2` has the tags `相機|RAW` and `分級|限制級`, the rating, the `x-agent`, and the time 09:00, or still 11:00
+- **AND** it is the same, before any refresh, where the raw got its record in another folder and somebody then moved it beside `a.jpg`
 
 ### Requirement: RECORDS-57.1 A raw or a video loses a restricted tag with its photo
 

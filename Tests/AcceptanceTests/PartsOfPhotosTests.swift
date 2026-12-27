@@ -131,17 +131,16 @@ import Testing
         #expect(folder.allFiles == files)
     }
 
-    /// The clock of another device can be ahead, and the time of a record never goes back.
-    @Test(arguments: [["07:00", "09:00"], ["11:00", "11:00"]])
-    func RECORDS_56_1_keepsWhatTheRecordHas(changed: [String]) throws {
+    /// The clock of another device can be ahead, and the time of a record never goes back. The raw can also have got its
+    /// record in another folder, and no refresh has seen it beside the photo yet.
+    @Test(arguments: [["07:00", "09:00"], ["11:00", "11:00"]], ["旅行", "匯入"])
+    func RECORDS_56_1_keepsWhatTheRecordHas(changed: [String], in first: String) throws {
         try makePair()
-        try folder.writeTagFile(
-            in: "旅行",
-            [
-                written(
-                    "a.CR2", size: 2100, changed: at(changed[0]),
-                    ["tags": ["相機|RAW"], "rating": 3, "x-agent": ["run": 3]])
-            ])
+        try folder.setModified("旅行/a.CR2", at("06:00"))
+        let values: [String: Any] = [
+            "modified": stamp(at("06:00")), "tags": ["相機|RAW"], "rating": 3, "x-agent": ["run": 3],
+        ]
+        try folder.writeTagFile(in: first, [written("a.CR2", size: 2100, changed: at(changed[0]), values)])
         try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
 
         #expect(
