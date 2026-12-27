@@ -16,7 +16,7 @@ What closes this has to hold for photos that are private already, beside an app 
 - **The raws and the videos of a photo have its restricted tags in their own records.** Each device writes them there, together with a change of the photo, and whenever it brings the library up to date. So it also holds for a photo that became private before, or through another app, and for a raw that a drive brings later. When the files part, the record goes along with its file, as every record does, and a copy is hidden for looking like a private file (ADR-0019).
 - **Nothing of it is logged.** It follows from the record of the photo, which every device has. A line in the log says what the person did, and every device works out the rest for itself (ADR-0018).
 - **They lose the tag with the photo, but none of their own.** The logs tell the two apart: a tag that the photo had when the record of the raw last changed is the photo's. For this, the record of the raw takes on the time of the photo's record.
-- **The record of a raw goes where its photo goes.** When both have been moved, the photo is looked for first, and then the raw beside it. A raw beside a copy of that photo is not the missing one, nor is one that would have a new name beside another photo. Without this, a person who keeps a copy of both files would be asked twice which one was moved, and a copy that is not private would get the tag of a raw that somebody deletes. So would the next photo of a burst, since many cameras write every raw with one size. For the same reason, a raw that is private through its photo hides only what looks like it by its main file. A raw without a private tag, or with one of its own, is looked for as before.
+- **A raw that is private through its photo hides only what looks like it by its main file.** Many cameras write every raw with one size, so it would else hide the photos that were taken right before and after it.
 
 This narrows ADR-0019, by which a raw or the video of a Live Photo shows once it is parted from the photo beside it.
 
@@ -26,13 +26,13 @@ Other ways:
 - Write the tag only once the files part, which the list of the last refresh tells. That is hardly any record more. But the list is a cache: it can be deleted, an older app can refresh first, a drive can bring the files one after the other, and then the raw shows for good. Taking the tag off again needs the same rule as here.
 - Hide a raw that has the name and the time of a private photo, and write nothing. Names come again in every folder, and a JPEG that was edited, or exported from the raw, has another time.
 - State in a new field which tags are the photo's. That would tell them apart without the logs, but an app of today would not know it.
+- Look for a missing raw only beside its photo, and not by itself as for every other file. That would spare the public photos named below. But it is the largest part of all of this, and prevents no private photo from showing. It needs no new field, so it can come later.
 
 ## Consequences
 
 - Each raw and each video of a private photo has one more record. Those of public photos have none.
 - Once it is parted, a raw is a private photo like any other. When somebody then takes the tag off the photo that it was beside, the raw keeps it until somebody takes it off the raw itself.
-- Only the record of the photo tells the raw of a copy from one that is missing. Where the photo was moved some time before its raw, or after its raw was deleted, the raw of a copy can get the tag, and hides that copy.
-- Where somebody gives a private raw the name of another photo, beside that one, nothing says any more that it is the private one. The core then does not know the record of that photo, and it is hidden until a person changes it.
+- A missing raw is looked for by itself, like every file. Where the library has a copy of both files, the raw of the copy can so get the record of the first one, once somebody moves or deletes that, and hide a copy that is not private. So can the raw of the next photo of a burst, where the camera writes every raw with one size.
 - Where one device changes the raw itself and another one its photo, before either has heard of the other, the later record of the raw wins. No log says what else it had, so a tag that only the other device gave the raw is lost.
 - Where another program gave the raw a tag that the photo has as well, taking it off the photo can take it off the raw: nothing tells the two apart then.
 - A raw that was parted before any app with this rule had seen the two together shows, as it does today.
