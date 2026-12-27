@@ -1344,17 +1344,17 @@ private struct LibraryOfDevices {
 
     /// Whether a photo shows also where its record is lost: a record of its own that states a time is believed, one of the
     /// main file beside it that states a later one than then (PHOTOLIST-37.3), and one that waits is reported
-    /// (RECORDS-25.4).
+    /// (RECORDS-25.4). For a raw that had no tag but those of its photo, the record of this one is enough, also while it waits.
     private func isBelieved(
         _ photo: Photo, in item: StoredPhotoList.Item, since last: (main: Int, time: Date, isEnough: Bool)?,
         on device: Int
     ) -> Bool {
-        if records.reported.contains(where: { $0.couldTake.contains(photo.place) }) { return true }
-        guard let (main, time) = mainFile(of: item, beside: photo, on: device) else {
-            return records[photo.place]?.record.changed != nil
-        }
-        return main == last?.main
-            && (last?.isEnough == true ? time != nil : time ?? .distantPast > last?.time ?? .distantPast)
+        let main = mainFile(of: item, beside: photo, on: device)
+        let isEnough = last?.isEnough == true && main?.main == last?.main
+        let places = [photo.place] + (isEnough ? [PhotoPath(folder: photo.place.folder, filename: item.main)] : [])
+        if records.reported.contains(where: { $0.couldTake.contains(where: places.contains) }) { return true }
+        guard let (main, time) = main else { return records[photo.place]?.record.changed != nil }
+        return main == last?.main && (isEnough ? time != nil : time ?? .distantPast > last?.time ?? .distantPast)
     }
 
     /// The main file of a photo's item and the last change that its record states, or nil where it is the photo itself.
