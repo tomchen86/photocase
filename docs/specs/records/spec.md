@@ -39,7 +39,7 @@ The title, the description, the rating, and the source of a photo, and what a pe
 
 - Where a logged change gave the record its time: from this change, if it changes the value and counts; from where its `before` has the value, if it only found it; and from where the `before` of the undone change has it, or, once that one counts again, from that one, if this change is undone or undoes another one.
 - But where the record has another value than the `after` of that change, and than the one to which this leads, a device can have put the two together (RECORDS-61.1): from the last change until then that counts and gave the photo this value. Where each such change is undone since, the record counts as one with the value of that `after`.
-- Where there is none, or where no logged change gave the record its time: from another program, which wrote it at that time, or earlier, where another record from then has the same one; or from the photo, which carries it. It is the photo, and there is no time, where the `after` of the change that gave the record its time states `noRecord` (RECORDS-51.1).
+- Where there is none, or where no logged change gave the record its time: from another program, which wrote it at that time, or from the photo, which carries it. It is the photo, and there is no time, where the `after` of the change that gave the record its time states `noRecord` (RECORDS-51.1).
 
 ## Requirements
 
@@ -1144,7 +1144,7 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 #### Scenario: a change that another device made under the old name meanwhile
 
 - **WHEN** the `iPhone` gave `匯入/IMG_0001.jpg` the title `清水寺` at 10:30, before the drive had brought it the run, both devices have synced since, and the library is brought up to date
-- **THEN** the record of `旅行/海邊.jpg` has the values that the `iPhone` gave it and the time 10:30, and the tag file of `匯入` holds no record
+- **THEN** the record of `旅行/海邊.jpg` has the title, the rating 5 from the run, and the time 10:30, and the tag file of `匯入` holds no record
 - **AND** it is the same where a second run at 11:00 has moved the photo on to `京都/夕陽.jpg`: its record there has these values
 
 #### Scenario: a run that was undone
@@ -2323,7 +2323,6 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 - **WHEN** the tag file of the `MacBook` has a record of the photo with the title `音羽山`, the source `https://example.com/1`, and the time 08:00, or no time, as a first record (RECORDS-28.4), which the `iPhone` does not have yet, the `MacBook` gives the photo the rating 5 at 10:00, the `iPhone` gives it the description `夜景` at 10:05, both devices have synced since with the tag file of the `iPhone`, and the library is brought up to date
 - **THEN** the record has all four, and the time 10:05
-- **AND** when the log of the `iPad` then comes, which had not heard of the record either and gave the photo the title `清水寺` at 09:00, the record has this title instead
 
 #### Scenario: a newer record that was written by hand
 

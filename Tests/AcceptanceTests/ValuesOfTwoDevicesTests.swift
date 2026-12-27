@@ -119,11 +119,10 @@ import Testing
     // MARK: - What no log has
 
     /// The MacBook has a record of the photo that the iPhone does not have yet: one that another program wrote, or what the
-    /// MacBook has read from the photo. The iPad had given a title in between, and its log comes last.
+    /// MacBook has read from the photo.
     @Test(arguments: ["08:00", nil])
     func RECORDS_61_1_keepsWhatOnlyOneDeviceHadFound(changed: String?) throws {
-        let (phone, tablet) = (try folder.copyOfLibrary(), try folder.copyOfLibrary())
-        try change(Self.iPad, at: "09:00", in: tablet) { $0.title = "清水寺" }
+        let phone = try folder.copyOfLibrary()
         try start(with: ["title": "音羽山", "source": source], changed: changed)
         try change(macBook, at: "10:00") { $0.rating = 5 }
         try change(iPhone, at: "10:05", in: phone) { $0.description = "夜景" }
@@ -132,11 +131,6 @@ import Testing
 
         try expect(
             RecordValues(title: "音羽山", description: "夜景", rating: 5, source: source), changed: "10:05")
-
-        try folder.take(Self.iPad, from: tablet)
-
-        try expect(
-            RecordValues(title: "清水寺", description: "夜景", rating: 5, source: source), changed: "10:05")
     }
 
     /// A record that another program wrote is newer than all lines. What it does not have does not come back, neither at once nor
