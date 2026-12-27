@@ -16,10 +16,10 @@ Each line of a log states all values of a photo from before and after the change
 - **What no line gave counts at the time of the record that has it.** Another program wrote it, or the photo carries it. An empty value counts so only in the newest record: that another one lacks a title says nothing.
 - **A record that no line gave its time stays as it is, as a whole.** Somebody wrote it by hand, or its log has not come yet.
 - **The photo keeps the time of its newest record.** No device makes up a time, so all come to the same file, in whatever order the logs and the tag files arrive, and none of it is logged.
-- **"This photo is not restricted" is not merged.** It stays only where the newest record has it too. What hides a photo is no weaker than it was.
+- **"This photo is not restricted" is not merged.** It stays only where the newest that counts states it too, a change that is undone and its undo left out. What hides a photo is no weaker than it was.
 - **An undo takes back what its change changed, and no more.** A title that came from another device in between stays. A photo is left out of an undo only if a value that the change gave it has changed since.
 
-This narrows ADR-0004 and ADR-0009: the newer record gives the photo its time and wins as a whole only where no log knows of it; the earlier of two changes is dropped only where both changed the same value; and an undo gives back the values that its change changed, not all of them. It narrows ADR-0020 likewise: its rule for what an undo gives back is a part of this one, and a title on the phone and a rating on the Mac both stay.
+This narrows ADR-0004 and ADR-0009: the newer record gives the photo its time and wins as a whole only where no log knows of it; the earlier of two changes is dropped only where both changed the same value; and an undo gives back the values that its change changed, not all of them. What ADR-0012 says of these four values, that the newer record still wins as a whole, holds no longer, and a device that has not heard of an answer takes it back (ADR-0019), but no longer a title. It narrows ADR-0020 likewise: its rule for what an undo gives back is a part of this one, and a title on the phone and a rating on the Mac both stay.
 
 Tags keep their own rules (ADR-0009, ADR-0020). A photo has many, a later change that states a tag again passes it on, and for a private tag that is the safe side.
 
@@ -38,4 +38,3 @@ Other ways:
 - A version of the app from before this decision shows only the newest change, until a newer one has written the tag file: it leaves a record of the same time as it is, and shows what the newer one has put together there. Only where an undo gave the record its time does it work out the values itself, and it can come to others. Then the two write that record in turn, each at most twice while it has the library open, and again when somebody opens it anew, until the photo changes again or the older version is gone. Nothing is lost by it.
 - What another program or a person writes into a tag file by hand, with the time left as it was, counts as written at that time.
 - Lines from before ADR-0020 say nothing about the old time. What they only found, and no line before them states, counts as something the photo had from the start. Such lines are only in trial libraries.
-- The next change of these rules has one place to look at, and a value that a later version adds (ADR-0020) can follow the same rule.

@@ -124,13 +124,15 @@ import Testing
         try expect(RecordValues(tags: ["場景|夜景"], title: "清水寺", rating: 4), at: photo, at("10:10"))
     }
 
-    /// The device had not heard of the tag, nor of the title, when it gave the rating. Its undo takes back the rating alone.
+    /// The device had not heard of the private tag, nor of the title, when it gave the rating and a tag. Its undo takes back these
+    /// two alone.
     @Test func RECORDS_20_2_keepsWhatAnotherDeviceGaveMeanwhile() throws {
         let phone = try folder.copyOfLibrary()
         try phone.library(as: iPhone).set(photo, at: at("09:55")) {
             ($0.tags, $0.title) = ([restricted], "清水寺")
         }
-        let change = try #require(try folder.library().set(photo, at: at("10:00")) { $0.rating = 5 })
+        let change = try #require(
+            try folder.library().set(photo, at: at("10:00")) { ($0.tags, $0.rating) = (["地點|京都"], 5) })
         try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
 
         let report = try folder.undo(change.id, at: at("11:00"))

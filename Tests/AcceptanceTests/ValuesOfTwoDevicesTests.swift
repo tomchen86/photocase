@@ -91,6 +91,19 @@ import Testing
         try expect(RecordValues(title: "音羽山", description: "夜景", rating: 4), changed: "10:00")
     }
 
+    /// The clock of the MacBook is ten minutes behind. It has heard of the iPhone's title and gives another one, which is the later
+    /// of the two. The iPad has heard of neither.
+    @Test func RECORDS_61_1_goesByTheTimeThatAChangeGaveTheRecord() throws {
+        let tablet = try folder.copyOfLibrary()
+        try change(iPhone, at: "10:00") { $0.title = "清水寺" }
+        try change(macBook, at: "09:50") { $0.title = "音羽山" }
+        try change(Self.iPad, at: "10:05", in: tablet) { $0.rating = 5 }
+
+        try folder.take(Self.iPad, from: tablet, tagFilesIn: ["旅行"])
+
+        try expect(RecordValues(title: "音羽山", rating: 5), changed: "10:05")
+    }
+
     /// One device takes the title away, the other one had found it.
     @Test(arguments: ["09:55", "10:05"])
     func RECORDS_61_1_takesAwayWhatOneDeviceTookAway(time: String) throws {
@@ -131,6 +144,21 @@ import Testing
 
         try expect(
             RecordValues(title: "音羽山", description: "夜景", rating: 5, source: source), changed: "10:05")
+    }
+
+    /// The MacBook has only read the title that the photo carries, and the drive keeps its tag file beside that of the iPhone.
+    @Test(arguments: [true, false])
+    func RECORDS_61_1_keepsWhatOnlyAnotherVersionOfTheTagFileHas(isOther: Bool) throws {
+        let first = jsonText(["records": [written("IMG_0001.jpg", size: 1200, ["title": "清水寺"])]])
+        try change(iPhone, at: "10:00") { $0.rating = 5 }
+        let rated = try #require(folder.text("旅行/_photocase.json"))
+        try folder.write(isOther ? rated : first, to: "旅行/_photocase.json")
+        let drive = TestCloudDrive(folder)
+        drive.keep(isOther ? first : rated, asVersion: "v1", of: "旅行/_photocase.json")
+
+        try folder.bringUpToDate(in: drive)
+
+        try expect(RecordValues(title: "清水寺", rating: 5), changed: "10:00")
     }
 
     /// Another program wrote a record on each of the two. That the later one has no description takes none away.

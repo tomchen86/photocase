@@ -467,6 +467,7 @@ import Testing
 
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("10:20"), tagged)])
         var values = undone == .tookThemAway ? all : RecordValues(rating: 2)
+        values.isNotRestricted = false
         try expect(values, changed: "11:00")
 
         let title = line("p1", "09:00", had, since: "08:00", titled)
@@ -520,6 +521,20 @@ import Testing
 
         try expect(RecordValues(), changed: "11:00")
         #expect(saysNoRecord(folder.writtenRecord(Self.photo)))
+    }
+
+    /// Nobody undoes anything: a person takes off the only tag that the photo got. What it carries does not come into its record.
+    @Test func RECORDS_61_1_keepsTheEmptyRecordOfAPhotoWhoseOnlyTagIsTakenOff() throws {
+        try folder.photo("旅行/a.png", bytes: 1200)
+        try folder.library().set("旅行/a.png", at: at("09:00")) { $0.tags = ["地點|京都"] }
+        try folder.library().set("旅行/a.png", at: at("10:00")) { $0.tags = [] }
+        try addXMP("旅行/a.xmp")
+
+        try folder.bringUpToDate()
+        try folder.bringUpToDate(as: iPhone)
+
+        #expect(try folder.library().values(of: "旅行/a.png") == RecordValues())
+        #expect(!saysNoRecord(folder.writtenRecord("旅行/a.png")))
     }
 
     /// The iPhone undoes a tag last. The MacBook, which had only heard of the tag, undid a rating before. That undo still states

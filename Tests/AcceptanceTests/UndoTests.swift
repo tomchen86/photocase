@@ -216,6 +216,25 @@ import Testing
         }
     }
 
+    /// The change put one tag in the place of another. Somebody takes the new one out of the tag file, or puts the old one back,
+    /// and leaves the time of the record.
+    @Test(arguments: [[], ["地點|京都", "地點|奈良"]])
+    func RECORDS_21_2_leavesARecordInWhichSomebodyCorrectedTheTags(tags: [TagPath]) throws {
+        let photo: PhotoPath = "旅行/IMG_0001.jpg"
+        try folder.writeTagFile(
+            in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["tags": ["地點|京都"]])])
+        let change = try #require(try folder.library().set(photo, at: at("09:00")) { $0.tags = ["地點|奈良"] })
+        var record = try #require(folder.writtenRecord(photo))
+        record["tags"] = tags.map(\.text)
+        try folder.writeTagFile(in: "旅行", [record])
+
+        let report = try folder.undo(change.id, at: at("10:00"))
+
+        #expect(report.left == [photo])
+        #expect(report.undo == nil)
+        #expect(try folder.library().values(of: photo) == RecordValues(tags: tags))
+    }
+
     @Test func RECORDS_21_2_logsNoUndoWhenEveryRecordChangedAgain() throws {
         var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
