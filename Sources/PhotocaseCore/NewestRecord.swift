@@ -216,6 +216,7 @@ struct PhotoHistory {
         }
     }
 
+    /// Whether one device has logged both lines.
     func isOfOneLog(_ one: Int, _ other: Int) -> Bool {
         logged[all[one].line].device.id == logged[all[other].line].device.id
     }

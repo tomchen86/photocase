@@ -24,7 +24,7 @@ import Testing
     }
 
     /// What the photo has where the tag file holds these values, and another version of it that the drive kept holds others
-    /// with the same time, once the library is up to date.
+    /// with the same time, once the library is up to date. Nil where it has no record.
     private func values(
         _ held: RecordValues, and other: RecordValues? = nil, at minutes: Double, _ lines: [LoggedChange]
     ) -> RecordValues? {
@@ -37,7 +37,7 @@ import Testing
         folder.photos[Self.photo.filename] = FileStamp(size: 1200, modified: 1_780_000_000)
         var records = UpToDateRecords(PhotoFolders(folders: ["": folder], files: [:], unreadable: []), lines)
         guard let change = records.changesOfAll().at[Self.photo] else { return held }
-        return change.record?.record.values
+        return change.record.flatMap { $0.saysNone ? nil : $0.record.values }
     }
 
     /// The app gives the title 清水寺, somebody writes 音羽山 by hand, the app rates the photo, and somebody writes 清水寺 again.
@@ -83,6 +83,34 @@ import Testing
         #expect(values(held, at: 15, lines) == RecordValues(title: "夜景", rating: 3))
     }
 
+    /// Only the iPhone has the photo's first record, with a rating. The Mac has given the photo a title before that came, so it
+    /// finds the rating in a record with the time of the title. The rating is as old as the first record, and stays.
+    @Test func aRatingFromAFirstRecordThatCameLateStays() {
+        let (first, described) = (
+            RecordValues(title: "海邊", rating: 5), RecordValues(title: "海邊", description: "夜", rating: 5)
+        )
+        let (title, found) = (RecordValues(title: "清水寺"), RecordValues(title: "清水寺", rating: 5))
+        let rated = RecordValues(title: "清水寺", rating: 3)
+        let lines = [
+            line("1", by: "a", at: 10, nil, title), line("2", by: "a", at: 20, found, since: 10, rated),
+            line("3", by: "b", at: 25, first, described),
+            line("4", by: "a", at: 40, undoes: "2", rated, since: 20, found),
+        ]
+        #expect(values(found, at: 40, lines) == RecordValues(title: "清水寺", description: "夜", rating: 5))
+    }
+
+    /// The title 清水寺 was given, taken back, and given again. Then somebody writes one by hand that is older than it.
+    @Test func anOlderTitleThatSomebodyWritesAfterAnUndoneUndoStays() {
+        let (old, older) = (RecordValues(title: "海邊"), RecordValues(title: "夜景"))
+        let title = RecordValues(title: "清水寺")
+        let lines = [
+            line("1", by: "b", at: 5, old, since: 0, older), line("2", by: "a", at: 10, old, since: 0, title),
+            line("3", by: "a", at: 20, undoes: "2", title, since: 10, old),
+            line("4", by: "a", at: 30, undoes: "3", old, since: 20, title),
+        ]
+        #expect(values(older, at: 30, lines) == older)
+    }
+
     /// Two devices give the record one time. The one that has put it together had not heard of the other's title.
     @Test func ofTwoChangesOfOneTimeEitherCanHavePutTheRecordTogether() {
         let old = RecordValues(title: "清水寺")
@@ -108,6 +136,27 @@ import Testing
         ]
         if hasCome { lines.insert(line("3", by: "a", at: 60, said, since: 40, rated), at: 1) }
         #expect(values(rated, at: 120, lines) == RecordValues(title: "海邊", rating: 3))
+    }
+
+    /// The Mac rates a photo without a record, and undoes that. The iPad had read the title 清水寺 from the photo, and puts this
+    /// together with the time of the undo. The iPhone has given the photo another title before the undo.
+    @Test func whatThePhotoCarriesIsOlderThanWhatSomebodyGave() {
+        let (rated, given) = (RecordValues(rating: 5), RecordValues(title: "夜景"))
+        let lines = [
+            line("1", by: "a", at: 10, nil, rated), line("2", by: "b", at: 15, nil, given),
+            line("3", by: "a", at: 20, undoes: "1", rated, since: 10, nil),
+        ]
+        #expect(values(RecordValues(title: "清水寺"), at: 20, lines) == given)
+    }
+
+    /// Somebody takes a title away by hand before the change that gave it is undone. The photo keeps an empty record. Without
+    /// one, it would get the title again that it carries.
+    @Test func whatWasTakenAwayByHandIsStillFromARecord() {
+        let title = RecordValues(title: "清水寺")
+        let lines = [
+            line("1", by: "a", at: 10, nil, title), line("2", by: "b", at: 20, undoes: "1", title, since: 10, nil),
+        ]
+        #expect(values(RecordValues(), at: 10, lines) == RecordValues())
     }
 
     /// The run is to rate the photo where it is, and leaves it, since somebody has written another title into the tag file

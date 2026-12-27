@@ -41,22 +41,22 @@ extension PhotoHistory {
     /// Whether no line gave an answer that an undone change had given before: a device can have only found it, and its log may
     /// not have come yet. In doubt, the photo is hidden.
     private func isInDoubt(_ answer: Origin<Bool>) -> Bool {
-        if case .line = answer.place { return false }
-        return all.contains {
-            undone.contains($0.line) && $0.entry.after.isNotRestricted
-                && !Optional($0.entry.changed).isLater(than: answer.time)
-        }
+        !answer.isOfLine
+            && all.contains {
+                undone.contains($0.line) && $0.entry.after.isNotRestricted
+                    && !Optional($0.entry.changed).isLater(than: answer.time)
+            }
     }
 }
 
-/// From where a record has a value.
+/// A value that the photo's record has, and from where.
 private struct Origin<Value> {
     enum Place: Equatable {
         /// Another program wrote it into the record, or the photo carries it.
         case record
         /// The same of the `before` of a line, by the number of this among those about the photo.
         case before(Int)
-        /// The line that gave it.
+        /// The line that gave it, or from which the core goes on.
         case line(Int)
         /// The photo had no record.
         case nowhere
@@ -69,6 +69,7 @@ private struct Origin<Value> {
     let place: Place
 
     var isNowhere: Bool { place == .nowhere }
+    var isOfLine: Bool { if case .line = place { true } else { false } }
 
     /// "Of one time the first counts: what is from another program or from the photo, in the order of this list, then what the
     /// changes left, in the order of RECORDS-18.3, and last an empty value without a time."
@@ -88,113 +89,91 @@ private struct Origin<Value> {
 
 /// One of the values of a photo beside its tags, in all that the library holds for the photo.
 private struct ValueHistory<Value: Hashable> {
-    /// A record, or the `before` of a line: its value, the time that it states, and before which line the way goes on from
-    /// there. So each step goes to an earlier line, whatever another program has written.
-    private struct Point {
-        var value: Value
-        var time: Date?
-        var place = Origin<Value>.Place.record
-        var end = Int.max
-    }
-
-    /// From where a record has its value: from a line that gave it its time, or from nothing that a line says.
-    private enum Source {
-        case line(Int)
-        case itself(Origin<Value>)
-    }
-
-    private struct Question: Hashable {
-        let line: Int
-        let value: Value
-    }
-
     let history: PhotoHistory
     let read: (RecordValues) -> Value
-    /// What `merged` has found.
-    private var answers: [Question: Source?] = [:]
+    /// What `merged` has found for a line and a value.
+    private var answers: [Int: [Value: Origin<Value>?]] = [:]
     private var lines: [PhotoHistory.Change] { history.all }
 
     init(_ history: PhotoHistory, _ read: @escaping (RecordValues) -> Value) {
         (self.history, self.read) = (history, read)
     }
 
-    private func after(_ line: Int) -> Value { read(lines[line].entry.after) }
-    private func before(_ line: Int) -> Point {
-        let entry = lines[line].entry
-        return Point(value: read(entry.before), time: entry.state.since, place: .before(line), end: line)
-    }
-    private func isChanged(by line: Int) -> Bool { read(lines[line].entry.before) != after(line) }
-
     private func origin(_ value: Value, _ time: Date?, _ place: Origin<Value>.Place) -> Origin<Value> {
         Origin(value: value, isEmpty: value == read(RecordValues()), time: time, place: place)
     }
+    private func before(_ line: Int) -> Origin<Value> {
+        origin(read(lines[line].entry.before), lines[line].entry.state.since, .before(line))
+    }
     private func left(by line: Int) -> Origin<Value> { origin(after(line), lines[line].entry.changed, .line(line)) }
     private var nowhere: Origin<Value> { origin(read(RecordValues()), nil, .nowhere) }
+    private func after(_ line: Int) -> Value { read(lines[line].entry.after) }
+    private func isChanged(by line: Int) -> Bool { read(lines[line].entry.before) != after(line) }
 
     // MARK: - From where a record has the value
 
     /// "The core goes back, line by line, to where a record has such a value from." With `then`, it goes as far back as the
     /// lines until that time can lead. `undos` are the lines on the way that go back to another one.
-    private mutating func way(from start: Source, asOf then: Date? = nil) -> (origin: Origin<Value>, undos: [Int]) {
-        var (source, undos) = (start, [Int]())
-        while true {
-            let line: Int
-            switch source {
-            case .itself(let origin): return (origin, undos)
-            case .line(let number): line = number
-            }
+    private mutating func way(
+        from start: Origin<Value>, asOf then: Date? = nil
+    ) -> (origin: Origin<Value>, undos: [Int]) {
+        var (origin, undos) = (start, [Int]())
+        while case .line(let line) = origin.place {
             // Step 2.
             guard isChanged(by: line) else {
-                source = self.source(of: before(line))
+                origin = source(of: before(line))
                 continue
             }
-            guard let root = history.root(of: line) else { return (left(by: line), undos) }
+            guard let root = history.root(of: line) else { break }
             if root != line { undos.append(line) }
             if isChanged(by: root), !history.isUndone(root, from: line, asOf: then) { return (left(by: root), undos) }
             let old = before(root)
             // What another program wrote during a run, only the line that takes this back can state (RECORDS-42.1).
             if root != line, old.value != after(line), merged(after(line), by: line) == nil {
-                return (origin(after(line), old.time, old.place), undos)
+                return (self.origin(after(line), old.time, old.place), undos)
             }
-            source = self.source(of: old)
+            origin = source(of: old)
         }
+        return (origin, undos)
     }
 
-    private mutating func source(of point: Point) -> Source {
-        let givers = history.lines(at: point.time, before: min(point.end, lines.count))
+    /// Of what a record states: what the line has left from which the core goes on, or the same where no line says more.
+    private mutating func source(of stated: Origin<Value>) -> Origin<Value> {
+        // Each step goes to an earlier line, whatever another program has written.
+        let end = if case .before(let line) = stated.place { line } else { lines.count }
+        let givers = history.lines(at: stated.time, before: end)
         // "Of several […] the one that gave it the value, or else […] one whose `after` has it", or else, by step 3, one with
         // whose time a device can have put the record together.
-        if let line = givers.first(where: { after($0) == point.value && isChanged(by: $0) }) { return .line(line) }
-        if let line = givers.first(where: { after($0) == point.value }) { return .line(line) }
+        if let line = givers.first(where: { after($0) == stated.value && isChanged(by: $0) }) { return left(by: line) }
+        if let line = givers.first(where: { after($0) == stated.value }) { return left(by: line) }
         for line in givers {
-            if let source = merged(point.value, by: line) { return source }
+            if let source = merged(stated.value, by: line) { return source }
         }
         // Step 1, and the end of step 3.
-        if case .before(let line) = point.place, lines[line].entry.state.hadNone { return .itself(nowhere) }
+        if end < lines.count, lines[end].entry.state.hadNone { return nowhere }
         let isCarried = !givers.isEmpty && givers.allSatisfy { lines[$0].entry.state.hasNone }
-        return .itself(origin(point.value, isCarried ? nil : point.time, point.place))
+        return isCarried ? origin(stated.value, nil, stated.place) : stated
     }
 
-    /// From where a record has its value where "a device has put the record together", out of what the library held until the time
-    /// that a line gave it, of which not all had come to the device: the core goes on from that line, or the value is that of a
-    /// `before` which the device had. Nil where another program wrote it. Of a line that has the value itself, the same of the
-    /// record that it gave back in place of what the undone change had found.
-    private mutating func merged(_ value: Value, by line: Int) -> Source? {
-        let question = Question(line: line, value: value)
-        if let answer = answers[question] { return answer }
+    /// The same where "a device has put the record together", out of what the library held until the time that a line gave it, of
+    /// which not all had come to the device: the core goes on from that line, or the value is that of a `before` which the device
+    /// had. Nil where another program wrote it. Of a line that has the value itself, the same of the record that it gave back in
+    /// place of what the undone change had found.
+    private mutating func merged(_ value: Value, by line: Int) -> Origin<Value>? {
+        if let answer = answers[line]?[value] { return answer }
         // Another program can have written lines that lead to each other.
-        answers.updateValue(nil, forKey: question)
+        answers[line, default: [:]].updateValue(nil, forKey: value)
         let answer = source(of: value, mergedBy: line)
-        answers.updateValue(answer, forKey: question)
+        answers[line, default: [:]].updateValue(answer, forKey: value)
         return answer
     }
 
-    private mutating func source(of value: Value, mergedBy line: Int) -> Source? {
+    private mutating func source(of value: Value, mergedBy line: Int) -> Origin<Value>? {
         let then = lines[line].entry.changed
-        var start = Source.line(line)
-        if after(line) == value, let root = history.root(of: line) { start = source(of: before(root)) }
+        var start = left(by: line)
+        if start.value == value, let root = history.root(of: line) { start = source(of: before(root)) }
         let (origin, undos) = way(from: start, asOf: then)
-        if origin.value == value { return .line(line) }
+        if origin.value == value { return left(by: line) }
 
         /// Whether the device knew that the change of a line was undone. An undo that left no record has left no time either,
         /// where its line had not come (RECORDS-51.1).
@@ -209,9 +188,10 @@ private struct ValueHistory<Value: Hashable> {
             other != line && after(other) == value && lines[other].entry.changed <= then
                 && left(by: other).isLater(than: origin) && !isGone(other)
         }
-        if isLeftByAnother { return .line(line) }
+        if isLeftByAnother { return left(by: line) }
         for before in lines.indices.map(before) where before.value == value && before.time.map({ $0 < then }) ?? true {
-            if case .itself(let found) = source(of: before), found.isLater(than: origin) { return .itself(found) }
+            let found = source(of: before)
+            if !found.isOfLine, found.isLater(than: origin) { return found }
         }
         return nil
     }
@@ -220,28 +200,24 @@ private struct ValueHistory<Value: Hashable> {
 
     /// "The latest in the list below, by the times that they are from" (RECORDS-61.1).
     mutating func latest(of newest: StoredRecord, isGiven: Bool) -> Origin<Value> {
-        // Point 1.
-        var latest = nowhere
-        if isGiven {
-            let point = Point(value: read(newest.record.values), time: newest.record.changed)
-            latest = way(from: source(of: point)).origin
+        func stated(by record: StoredRecord) -> Origin<Value> {
+            origin(read(record.record.values), record.record.changed, .record)
         }
+        // Point 1.
+        var latest = isGiven ? way(from: source(of: stated(by: newest))).origin : nowhere
         // Point 2.
         let records = (history.records + history.versions + history.recordsOfMoves).filter { !$0.saysNone }
-        let points = records.map { Point(value: read($0.record.values), time: $0.record.changed) }
-        for point in points + lines.indices.map(before) {
-            guard case .itself(let origin) = source(of: point), isGiven || origin.time == nil,
-                origin.isLater(than: latest)
-            else { continue }
-            if history.lines(at: point.time, before: lines.count).isEmpty, origin.isEmpty || isStatedEarlier(origin) {
+        for stated in records.map(stated(by:)) + lines.indices.map(before) {
+            let origin = source(of: stated)
+            guard !origin.isOfLine, isGiven || origin.time == nil, origin.isLater(than: latest) else { continue }
+            if history.lines(at: stated.time, before: lines.count).isEmpty, origin.isEmpty || isStatedEarlier(origin) {
                 continue
             }
             latest = origin
         }
         // Point 3.
         for line in lines.indices where isGiven && history.counts(lines[line]) && isChanged(by: line) {
-            let origin = left(by: line)
-            if origin.isLater(than: latest) { latest = origin }
+            if left(by: line).isLater(than: latest) { latest = left(by: line) }
         }
         return latest
     }
