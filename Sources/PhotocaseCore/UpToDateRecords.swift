@@ -304,9 +304,10 @@ struct UpToDateRecords {
 
     /// "the newest, by its time, of all that the library holds for this photo", or nil where it holds nothing.
     private func newest(of index: Int) -> StoredRecord? {
-        let all = stated.held(for: index, own: which.file[index].flatMap(ownRecord))
+        let own = which.file[index].flatMap(ownRecord)
+        let all = stated.held(for: index, own: own)
         // One that only has the photo's first name is none here.
-        var newest = stated.newest(among: all.filter { !$0.isOnlyAName }, changedBy: photos[index])
+        var newest = stated.newest(among: all.filter { !$0.isOnlyAName }, own: own, changedBy: photos[index])
         let name = firstName(of: index, all)
         if newest == nil, name != nil {
             newest = all.first ?? StoredRecord(Record(filename: "", size: nil, values: RecordValues(), changed: nil))
@@ -369,7 +370,7 @@ struct UpToDateRecords {
         let held = stated.records(of: photo, own: own).filter(isOfOthers) + [before].compactMap(\.self)
         let moved = others.moves.last.flatMap(stated.move)?.stored
         var record = stated.newest(
-            among: held + [moved].compactMap(\.self).filter(isOfOthers), changedBy: others, without: line)
+            among: held + [moved].compactMap(\.self).filter(isOfOthers), own: own, changedBy: others, without: line)
         // The answer was about another file than the one that is here now (RECORDS-49.1).
         if which.answersLost.contains(photo) { record?.record.values.isNotRestricted = false }
         return record

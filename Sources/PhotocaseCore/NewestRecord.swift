@@ -45,9 +45,10 @@ extension StatedPhotos {
 
     /// The records that gave way to those of a photo where the versions of a tag file were joined. One that is about another
     /// photo is of one that had this name before.
-    private func versions(of photo: StatedPhoto) -> [StoredRecord] {
+    private func versions(of photo: StatedPhoto, own: Int?) -> [StoredRecord] {
         guard !versions.isEmpty else { return [] }
-        return photo.records.map { records[$0] }.flatMap { record in
+        let places = [own].compactMap(\.self) + photo.records.filter { $0 != own }
+        return places.map { records[$0] }.flatMap { record in
             (versions[record.place] ?? []).filter { version in
                 guard let stated = version.stated.photo.flatMap(PhotoIdentifier.init) else {
                     return version.record.size.map { $0 == record.stored.record.size } ?? true
@@ -63,10 +64,10 @@ extension StatedPhotos {
             .record.values.isNotRestricted == true
     }
 
-    /// The newest of the records of a photo, with what the logs say about it. With `line`, as if this line had been undone, or
-    /// this undo never made (RECORDS-42.1).
+    /// The newest of the records of a photo, of which the one at its place is `own`, with what the logs say about it. With
+    /// `line`, as if this line had been undone, or this undo never made (RECORDS-42.1).
     func newest(
-        among records: [StoredRecord], changedBy photo: StatedPhoto, without line: Int? = nil
+        among records: [StoredRecord], own: Int? = nil, changedBy photo: StatedPhoto, without line: Int? = nil
     ) -> StoredRecord? {
         var newest: StoredRecord?
         for record in records where record.isNewer(than: newest) { newest = record }
@@ -93,7 +94,8 @@ extension StatedPhotos {
         }
         guard var newest else { return nil }
 
-        let history = PhotoHistory(of: photo, all, changes, records, versions(of: photo), without: line, in: self)
+        let history = PhotoHistory(
+            of: photo, all, changes, records, versions(of: photo, own: own), without: line, in: self)
         var (values, isNone) = (newest.record.values, newest.saysNone)
         if !last.isEmpty || isNone {
             if last.isEmpty || !history.isOneAfterTheOther(endingWith: newest) {

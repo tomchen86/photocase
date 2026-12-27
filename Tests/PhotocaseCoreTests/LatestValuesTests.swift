@@ -23,11 +23,17 @@ import Testing
             id: id, device: Device(id: device, name: device), time: at(minutes), undoes: undoes, records: [entry])
     }
 
-    /// What the photo has where the tag file holds these values, once the library is up to date.
-    private func values(_ held: RecordValues, at minutes: Double, _ lines: [LoggedChange]) -> RecordValues? {
+    /// What the photo has where the tag file holds these values, and another version of it that the drive kept holds others
+    /// with the same time, once the library is up to date.
+    private func values(
+        _ held: RecordValues, and other: RecordValues? = nil, at minutes: Double, _ lines: [LoggedChange]
+    ) -> RecordValues? {
+        func record(_ values: RecordValues) -> StoredRecord {
+            StoredRecord(Record(filename: Self.photo.filename, size: 1200, values: values, changed: at(minutes)))
+        }
         let folder = PhotoFolder(path: "", tags: TagFile())
-        folder.tags[Self.photo.filename] = StoredRecord(
-            Record(filename: Self.photo.filename, size: 1200, values: held, changed: at(minutes)))
+        folder.tags[Self.photo.filename] = record(held)
+        if let other { folder.outdone[Self.photo.filename] = [record(other)] }
         folder.photos[Self.photo.filename] = FileStamp(size: 1200, modified: 1_780_000_000)
         var records = UpToDateRecords(PhotoFolders(folders: ["": folder], files: [:], unreadable: []), lines)
         guard let change = records.changesOfAll().at[Self.photo] else { return held }
@@ -44,6 +50,13 @@ import Testing
             line("3", by: "a", at: 30, corrected, since: 20, last),
         ]
         #expect(values(last, at: 30, lines) == last)
+    }
+
+    /// Somebody corrects the title by hand and leaves the time, and the drive makes that another version of the tag file. The
+    /// record states no identifier: a converted library gets one where a photo is changed.
+    @Test func aCorrectionInAnotherVersionOfTheTagFileStays() {
+        let (converted, corrected) = (RecordValues(title: "清水寺", rating: 4), RecordValues(title: "音羽山", rating: 4))
+        #expect(values(converted, and: corrected, at: 10, [line("1", by: "a", at: 10, nil, converted)]) == corrected)
     }
 
     /// The iPad has heard of the title, and sees in the tag file that the photo has no record any more, but not yet why. So its
