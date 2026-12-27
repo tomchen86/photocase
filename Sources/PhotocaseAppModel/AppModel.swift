@@ -410,6 +410,7 @@ public final class AppModel {
         isAway = false
         showCover()
         lookAgainAtWebVideo()
+        showSound()
         if wasAway {
             open?.comeToFront()
             readTemplates()
@@ -421,6 +422,7 @@ public final class AppModel {
         saveTyped()
         isAway = true
         showCover()
+        showSound()
     }
 
     /// The part of the window for the photos has this width, in points. `isCompact` is the system's narrow layout, as on

@@ -82,7 +82,9 @@ struct TagRows {
             if row.place.tag.flatMap({ itemsByKey[$0.key] })?.kind == .category {
                 addPage(row).map { categories.append($0) }
             } else {
-                tags.append(row.alone(detail: nil))
+                var line = row.alone(detail: nil)
+                line.namesakes = row.place.tag.flatMap(namesakes)
+                tags.append(line)
             }
         }
         let isEmpty = categories.isEmpty && tags.isEmpty
@@ -99,13 +101,23 @@ struct TagRows {
                 emptyText: isEmpty ? text("還沒有標籤。先新增一個分類，再把標籤放進去；也可以直接新增標籤。") : nil)
             return nil
         }
+        var numbers = [row.place.pathAbove, text("\(tags.count) 個標籤")].compactMap(\.self)
+        if !categories.isEmpty { numbers.append(text("\(categories.count) 個子分類")) }
+        numbers.append(text("\(row.count ?? 0) 張照片"))
         pages[tag.key] = TagPage(
-            title: row.title, path: row.place.pathAbove,
+            title: row.title, path: row.place.pathAbove, numbers: numbers.joined(separator: " · "),
             photos: PlaceRow(
                 place: row.place, title: text("看照片"), count: row.count, symbol: "photo.on.rectangle", help: row.help),
             categories: .init(title: text("子分類"), rows: categories), tags: .init(title: text("標籤"), rows: tags),
             emptyText: isEmpty ? text("這個分類還沒有標籤。") : nil)
         return row.opening(tag, with: categories)
+    }
+
+    /// Where else the name of a tag is used (TAGMANAGER-19.1).
+    private func namesakes(of tag: TagPath) -> String? {
+        let others = itemsByName.namesakes(of: tag)
+        if others.isEmpty { return nil }
+        return text("其他地方也有「\(tag.name)」：\(others.prefix(3).map(\.path.title).joined(separator: text("、")))")
     }
 
     /// Those of which the name is used more than once (TAGMANAGER-14.1).
@@ -125,6 +137,14 @@ struct TagRows {
             text: text(
                 "名稱一樣的分類和標籤，大小寫、全形半形、簡體繁體不同也算。同一個東西放在兩個地方的話，可以合併成一個；刻意分開的，不用改。"),
             groups: found, emptyText: found.isEmpty ? text("沒有同名的分類或標籤") : nil)
+    }
+}
+
+extension [String: [TagListItem]] {
+    /// The others with the name of a category or a tag, where these are `TagRows.itemsByName`.
+    func namesakes(of tag: TagPath) -> [TagListItem] {
+        let key = tag.key
+        return key.last.flatMap { self[$0] }?.filter { $0.path.key != key } ?? []
     }
 }
 

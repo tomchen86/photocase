@@ -216,10 +216,7 @@ final class ShownPhotos: Sendable {
     func kind(of tag: TagPath) -> TagListItem.Kind? { listed(tag)?.kind }
 
     /// The others with the name of a category or a tag, in the order of All Tags.
-    func namesakes(of tag: TagPath) -> [TagListItem] {
-        let key = tag.key
-        return key.last.flatMap { itemsByName[$0] }?.filter { $0.path.key != key } ?? []
-    }
+    func namesakes(of tag: TagPath) -> [TagListItem] { itemsByName.namesakes(of: tag) }
 
     /// How many photos have a tag, or one that is in a category.
     func count(of tag: TagPath) -> Int { counts.count(.tag(tag)) }
