@@ -154,7 +154,7 @@ import Testing
     /// Another program corrects the title in the tag file, or takes it out, and leaves the time as it is. That is later than what
     /// the iPhone did before that time, and stays when the photo gets another value.
     @Test(arguments: ["音羽山清水寺", ""])
-    func RECORDS_61_1_keepsWhatSomebodyCorrectedByHand(title: String) throws {
+    func RECORDS_61_1_keepsATitleThatSomebodyCorrectedOrEmptiedByHand(title: String) throws {
         try start(with: ["title": "音羽山"])
         let phone = try folder.copyOfLibrary()
         try change(iPhone, at: "09:55", in: phone) { ($0.title, $0.description) = ("清水寺", "夜景") }
