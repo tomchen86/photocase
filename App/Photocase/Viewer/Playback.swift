@@ -85,12 +85,14 @@ final class SystemPlayback: Playback {
             .receive(on: DispatchQueue.main).sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.changed(false) }
             }.store(in: &observers)
-        player.publisher(for: \.rate).dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.changed(self.player.rate != 0)
-            }
-        }.store(in: &observers)
+        // Not at once: where the app itself stops it and plays it on, the player can stop once more for a moment.
+        player.publisher(for: \.rate).dropFirst().debounce(for: .milliseconds(200), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.changed(self.player.rate != 0)
+                }
+            }.store(in: &observers)
         clock = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) {
             [weak self] time in
             MainActor.assumeIsolated {
