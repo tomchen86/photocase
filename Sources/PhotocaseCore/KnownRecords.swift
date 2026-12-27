@@ -566,8 +566,9 @@ struct KnownRecords {
 
             var lost = Group(
                 state: .isLost, records: Array(known.dropFirst(found.count)), photos: photos, gone: candidates.gone)
+            var besides: [[PhotoPath]] = []
             if tags != nil {
-                let besides = lost.records.map { $0.beside.map(places(ofMain:)) ?? [] }
+                besides = lost.records.map { $0.beside.map(places(ofMain:)) ?? [] }
                 // One that waits for a person can be that of another photo, so it is not "the photo's own record".
                 lost.items = items(with: photos, of: group, areLost: group.state == .isLost).filter { item in
                     record(at: item.key) == nil || !besides.allSatisfy { $0.contains(item.key) }
@@ -576,7 +577,9 @@ struct KnownRecords {
                     lost.records[index].beside = places[0]
                 }
             }
-            let places = photos + lost.items.keys
+            // The list knows that of a raw or a video as long as its photo is there, since a drive can still bring the file.
+            let photosOfThose = besides.joined().filter { files[$0] != nil || isUnlisted($0.folder) }
+            let places = photos + lost.items.keys + photosOfThose
             // The list keeps nothing else of the files that only this device knew.
             let isNew = group.state == .isAtItsFile && first == nil
             guard isNew ? places.contains(where: { files[$0] != nil }) : !places.isEmpty else {

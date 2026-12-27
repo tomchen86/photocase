@@ -666,6 +666,29 @@ import Testing
         #expect(unknown(beside) == (tags.isEmpty ? [] : ["匯出/a.jpg"]))
     }
 
+    /// A drive takes a raw or a video away with its record, brings the file to where somebody moved it, and its record last. It
+    /// had no tag but its photo's. So nothing is hidden while it is nowhere, and the list still has its record then, as long as
+    /// the photo is there, which can be moved at the same time.
+    @Test(arguments: ["a.CR2", "a.MOV"], ["旅行/a.jpg", "京都/a.jpg"] as [PhotoPath])
+    func findsARawOfAPrivatePhotoThatComesLater(name: String, photo: PhotoPath) {
+        let (first, raw) = (PhotoPath("旅行/a.jpg"), PhotoPath(folder: "旅行", filename: name))
+        let last = list([first: old, raw: new], [first: record([secret]), raw: record([secret])])
+        let own = [photo: record([secret], photo: first)]
+        let gone = list([photo: old], own, after: last)
+        #expect(unknown(gone).isEmpty)
+
+        let place = PhotoPath(folder: "匯出", filename: name)
+        let there = list([photo: old, place: new], own, after: gone)
+        #expect(unknown(there) == [place.path])
+        let all = own.merging([place: record([secret], photo: raw, new)]) { $1 }
+        #expect(list([photo: old, place: new], all, after: there).away == nil)
+
+        // It never comes back. The photo shows once somebody takes the tag off it, and the list forgets the record with it.
+        let shown = list([photo: old], [photo: record([], photo: first, changed: 4_000)], after: gone)
+        #expect(unknown(shown).isEmpty && shown.away?.count == 1)
+        #expect(list([:], [:], after: shown).away == nil)
+    }
+
     /// A raw had the tag of its photo, and the tag file has neither record any more. It has one that waits, since it can be
     /// that of this photo or of another one that is like it. That is not the photo's own, so it is not enough.
     @Test func needsThePhotosOwnRecordForOneOfItsRaw() {
