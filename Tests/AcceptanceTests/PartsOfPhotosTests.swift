@@ -14,7 +14,7 @@ import Testing
     }
 
     /// What somebody does in Finder with a photo and the raw or the video beside it.
-    enum Parting: CaseIterable { case copiesIt, movesIt, deletesThePhoto, movesThePhoto }
+    enum Parting: CaseIterable { case copiesIt, movesIt, copiesItAndDeletesTheFolder, deletesThePhoto, movesThePhoto }
 
     /// A photo with its raw, and a Live Photo with its video.
     static let pairs = [["旅行/a.jpg", "旅行/a.CR2"], ["旅行/a.HEIC", "旅行/a.MOV"]]
@@ -28,14 +28,17 @@ import Testing
 
     /// Parts the two, and returns where the raw or the video is alone then.
     private func part(_ pair: [String], _ parting: Parting) throws -> String {
-        let (photo, other) = (PhotoPath(pair[0]), PhotoPath(pair[1]))
+        let elsewhere = pair.map { "匯出/\(PhotoPath($0).filename)" }
         switch parting {
-        case .copiesIt: try folder.copy(pair[1], to: "匯出/\(other.filename)")
-        case .movesIt: try folder.move(pair[1], to: "匯出/\(other.filename)")
+        case .copiesIt: try folder.copy(pair[1], to: elsewhere[1])
+        case .movesIt: try folder.move(pair[1], to: elsewhere[1])
+        case .copiesItAndDeletesTheFolder:
+            try folder.copy(pair[1], to: elsewhere[1])
+            try folder.remove("旅行")
         case .deletesThePhoto: try folder.remove(pair[0])
-        case .movesThePhoto: try folder.move(pair[0], to: "匯出/\(photo.filename)")
+        case .movesThePhoto: try folder.move(pair[0], to: elsewhere[0])
         }
-        return [.copiesIt, .movesIt].contains(parting) ? "匯出/\(other.filename)" : pair[1]
+        return [.deletesThePhoto, .movesThePhoto].contains(parting) ? pair[1] : elsewhere[1]
     }
 
     /// The items that a refresh lists, and those of them that show while restricted ones are hidden.
@@ -71,8 +74,10 @@ import Testing
         try folder.writeTagFile(
             in: "旅行",
             [written("a.jpg", size: 700, changed: at("08:00"), ["tags": [restricted.text, place.text]])])
-        try await folder.refresh()
+        let list = try await folder.refresh().list
         #expect(try tags() == ["旅行/a.jpg": [restricted, place], "旅行/a.CR2": [restricted]])
+        #expect(list.paths == ["b.jpg", "旅行/a.jpg"])
+        #expect(list["旅行/a.jpg"]?.otherTags == [])
         #expect(try folder.logLines(macBook).isEmpty)
 
         let alone = try part(Self.pairs[0], parting)

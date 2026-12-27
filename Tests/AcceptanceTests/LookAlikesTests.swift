@@ -121,36 +121,24 @@ import Testing
     // MARK: - The raw of a private photo
 
     /// A camera that writes every raw with one size took two photos in one second. One is private, and its raw was copied.
-    private func makeBurst() async throws {
+    /// The other one shows, as it did before.
+    @Test func PHOTOLIST_39_2_looksLikeTheRawOfAPhotoOnlyByItsMainFile() async throws {
         for (name, bytes) in [("旅行/a", 700), ("b", 701)] {
             try photo("\(name).jpg", bytes: bytes)
             try photo("\(name).CR2")
         }
         try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
         try folder.copy("旅行/a.CR2", to: "匯出/a.CR2")
-    }
-
-    private func shown() async throws -> [String] {
-        sorted(try await folder.refresh().list.items.filter(PhotoFilter(hiddenTags: [restricted]).matches))
-    }
-
-    /// The other photo of the burst stays, as it was before its neighbour became private.
-    @Test func PHOTOLIST_39_2_looksLikeTheRawOfAPhotoOnlyByItsMainFile() async throws {
-        try await makeBurst()
 
         for _ in 1...2 {
             #expect(try await looks() == ["匯出/a.CR2": [LookAlike(photo: "旅行/a.CR2", tags: [restricted])]])
-            #expect(try await shown() == ["b.jpg"])
+            let items = try #require(try folder.library().photoList()).items
+            #expect(items.filter(PhotoFilter(hiddenTags: [restricted]).matches).map(\.photo) == ["b.jpg"])
         }
-    }
 
-    @Test(arguments: [false, true])
-    func PHOTOLIST_39_2_hidesACopyOfARawWhosePhotoIsDeleted(withItsFolder: Bool) async throws {
-        try await makeBurst()
-        #expect(try await shown() == ["b.jpg"])
-
-        for file in withItsFolder ? ["旅行"] : ["旅行/a.jpg", "旅行/a.CR2"] { try folder.remove(file) }
-        for _ in 1...2 { #expect(try await shown() == ["b.jpg"]) }
+        for file in ["旅行/a.jpg", "旅行/a.CR2"] { try folder.remove(file) }
+        let list = try await folder.refresh().list
+        #expect(list["匯出/a.CR2"]?.record == .values(RecordValues(tags: [restricted])))
     }
 
     // MARK: - During a refresh

@@ -1221,7 +1221,7 @@ The core SHALL give with each item, apart from its record and the tags of its ot
 
 - **WHEN** a camera that writes every raw with one size took `旅行/a.jpg` with `旅行/a.CR2` and `b.jpg` with `b.CR2` in one second, `旅行/a.jpg` has the tag `分級|限制級`, `匯出/a.CR2` is a copy of its raw, and the library is refreshed
 - **THEN** `匯出/a.CR2` looks like `旅行/a.CR2` with the tag, and `b.jpg` looks like no photo
-- **AND** once `旅行/a.jpg` and `旅行/a.CR2` are deleted, or the whole folder `旅行`, and the library is refreshed twice, `匯出/a.CR2` is hidden while restricted items are, and `b.jpg` shows
+- **AND** once `旅行/a.jpg` and `旅行/a.CR2` are deleted, and the library is refreshed, `匯出/a.CR2` has the tag itself
 
 #### Scenario: two devices that move one photo before either has heard of the other
 
