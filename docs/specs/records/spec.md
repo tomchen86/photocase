@@ -2348,7 +2348,7 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 - **WHEN** the record of the photo has the title `音羽山`, the `iPhone` gives it the title `清水寺` and the rating 4 at 09:50, the `iPad`, which has heard of this, takes the title away and gives it the description `夜景` at 10:00, the `iPhone` undoes its change at 10:05, the `MacBook`, which has heard of nothing, gives it the source `https://example.com/1` at 10:10, and the lines of the other two come one after another, in any order, with an update after each
 - **THEN** at the end the record has the description, the source, neither a title nor a rating, and the time 10:10
 
-#### Scenario: a title that an earlier version of the core dropped
+#### Scenario: a title that only the log still has
 
 - **WHEN** the `iPhone` gave the photo the title `清水寺` at 09:55, the `MacBook` the rating 5 at 10:00, the logs of both are there, the tag file holds the record with the rating alone and the time 10:00, and the library is brought up to date
 - **THEN** the record has the title too, still the time 10:00, and no log has a new line
