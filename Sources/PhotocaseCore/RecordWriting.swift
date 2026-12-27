@@ -55,19 +55,16 @@ extension UpToDateRecords {
         }
     }
 
-    /// Puts back what tag files held before some changes were written, but for the records that another program has changed
-    /// since (RECORDS-53.1). A folder can have been written more than once, and is read and put back at once: what others wrote
-    /// there would be taken for the core's own after the first time.
+    /// Puts back what tag files held before some changes were written, the last of these first, but for the records that
+    /// another program has changed since (RECORDS-53.1).
     private func putBack(
         _ writes: [(folder: String, old: [(name: String, record: StoredRecord?)])], of changes: RecordChanges,
         in library: Library
     ) {
-        let old = Dictionary(grouping: writes, by: \.folder).mapValues { $0.flatMap(\.old) }
-        var isBack: Set<String> = []
-        for (folder, _) in writes.reversed() where isBack.insert(folder).inserted {
+        for (folder, old) in writes.reversed() {
             try? library.write(to: TagFile.path(in: folder)) { target in
                 var file = try TagFile(json: JSONObject(data: Data(contentsOf: target)))
-                for (name, record) in old[folder] ?? [] {
+                for (name, record) in old {
                     let written = changes.at[PhotoPath(folder: folder, filename: name)]?.record
                     if file[name] == written { file[name] = record }
                 }

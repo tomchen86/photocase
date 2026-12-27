@@ -19,7 +19,9 @@ import Testing
     }
     deinit { try? FileManager.default.removeItem(at: folder) }
 
-    private func open() throws -> Library { try Library.open(folder, as: Device(id: "mac", name: "Mac")) }
+    private func open() throws -> Library {
+        try Library.open(folder, as: Device(id: "11111111-1111-4111-8111-111111111111", name: "Mac"))
+    }
 
     @Test func givesEachItemTheRecordsOfItsFiles() async throws {
         var library = try open()
@@ -47,5 +49,29 @@ import Testing
         }
         let now = Dictionary(uniqueKeysWithValues: library.withRecordsNow(items).map { ($0.photo.path, $0.record) })
         #expect(now == ["a.jpg": .unreadable, "旅行/b.png": .unreadable])
+    }
+
+    /// A private record can be lost where one says that there is none, and where one states no time and the list did not know
+    /// it: that one can have been read from the photo since.
+    @Test func knowsNoRecordThatCanStandInForALostOne() async throws {
+        var library = try open()
+        let line = try #require(try library.change(["a.jpg"]) { $1.tags = ["海邊"] })
+        let items = try await library.refresh().list.items
+        try library.undo(line.id)
+        let undated = #"{"records": [{"filename": "b.png", "tags": ["海邊"]}]}"#
+        try Data(undated.utf8).write(to: folder.appendingPathComponent("旅行/_photocase.json"))
+
+        func records(where all: ItemRecord) -> [String: ItemRecord] {
+            let items = items.map { item in
+                var item = item
+                item.record = all
+                return item
+            }
+            return Dictionary(uniqueKeysWithValues: library.withRecordsNow(items).map { ($0.photo.path, $0.record) })
+        }
+        let read = ItemRecord.values(RecordValues(tags: ["海邊"]))
+        #expect(records(where: .none) == ["a.jpg": ItemRecord.none, "旅行/b.png": read])
+        #expect(records(where: read) == ["a.jpg": .unreadable, "旅行/b.png": read])
+        #expect(records(where: .unreadable) == ["a.jpg": .unreadable, "旅行/b.png": .unreadable])
     }
 }

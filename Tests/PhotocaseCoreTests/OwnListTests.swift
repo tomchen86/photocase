@@ -55,6 +55,21 @@ import Testing
         #expect(records(last) == [Self.undated, Self.dated, .none])
     }
 
+    /// Whether a photo is restricted, only the newer list could tell. So a plan waits for it.
+    @Test func isNotEnoughForAPlan() async throws {
+        var (mac, _) = try await start()
+        let plan = Data(#"{"items": [{"path": "旅行/2.jpg", "rating": 4}]}"#.utf8)
+        let files = try mac.files
+        let refusal = try await mac.without([Self.list]) {
+            await #expect(throws: LibraryError.self) {
+                try await mac.library.organize(by: plan, at: at(30), restricted: .everything)
+            }
+        }
+        #expect(refusal == .notDownloaded(file: Self.list))
+        #expect(try mac.files == files)
+        #expect(try await mac.library.organize(by: plan, at: at(30), restricted: .everything).run != nil)
+    }
+
     /// The list comes while the refresh runs, which starts over since the app gives a photo a tag just before its first record
     /// is written. It stays until the next refresh, which goes by it.
     @Test func leavesAListThatComesWhileItStartsOver() async throws {

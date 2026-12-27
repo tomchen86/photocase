@@ -102,6 +102,22 @@ import Testing
         #expect(try String(decoding: mac.contents(DeviceFolder.mac.log), as: UTF8.self).hasPrefix(log))
     }
 
+    /// A line that is newer than the record gives the photo its own value of such a field, and leaves the other ones.
+    @Test func takeTheNewestValueOfAFieldOfALaterVersion() throws {
+        let older = Self.record("10", Self.values("清水寺"), #", "mood": "平靜", "weather": "晴""#)
+        try mac.replace(Self.tagFile, with: Data(older.utf8))
+        let line = Self.line(
+            1, "20", before: Self.values("清水寺") + #", "changed": "2026-12-20T06:10:00.000Z""#,
+            after: Self.values("金閣寺") + #", "mood": "開心""#)
+        try mac.replace(DeviceFolder.phone.log, with: Data((line + "\n").utf8))
+        try mac.library.bringUpToDate()
+
+        #expect(try mac.library.record(of: Self.photo)?.values == RecordValues(title: "金閣寺"))
+        let text = try text
+        #expect(text.contains(#""mood": "開心""#) && !text.contains("平靜"), "\(text)")
+        #expect(text.contains(#""weather": "晴""#), "\(text)")
+    }
+
     /// Whatever a later version adds, in a record, in the settings and in the tag list, is written as it was, also numbers
     /// and texts that this one would write in another way.
     @Test func leaveFieldsOfLaterVersionsAsTheyAre() throws {

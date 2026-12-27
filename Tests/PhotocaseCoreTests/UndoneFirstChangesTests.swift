@@ -75,6 +75,38 @@ import Testing
         #expect(try mac.library.record(of: Self.photo)?.values == RecordValues(tags: [Self.hidden], title: "清水寺"))
     }
 
+    /// The Mac had read the photo, and the drive keeps its tag file beside the one of the iPhone, which could not, and which is
+    /// newer. The photo is not downloaded any more.
+    @Test func keepWhatOnlyAnotherVersionOfTheTagFileHolds() throws {
+        var (mac, phone) = try devices()
+        mac.drive.throwOut([])
+        try mac.library.bringUpToDate()
+        try changeAndUndo(on: &phone, at: 20)
+        mac.drive.throwOut([Self.photo.path])
+        mac.drive.keep(try mac.contents(Self.tagFile), of: Self.tagFile)
+        try mac.replace(Self.tagFile, with: phone.contents(Self.tagFile))
+        try mac.library.bringUpToDate()
+
+        let record = try #require(try mac.library.record(of: Self.photo))
+        #expect(record.values == Self.carried)
+        #expect(record.changed == at(21))
+    }
+
+    /// The Mac has read the photo since the undo, and then a run moves it. The move states what the photo had by then, and the
+    /// run gave it none of that.
+    @Test func keepWhatThePhotoCarriesAfterARun() async throws {
+        var (mac, _) = try devices()
+        try changeAndUndo(on: &mac, at: 10)
+        mac.drive.throwOut([])
+        try mac.library.bringUpToDate()
+        let plan = Data(#"{"items": [{"path": "旅行/1.jpg", "folder": "京都"}]}"#.utf8)
+        #expect(try await mac.library.organize(by: plan, at: at(20), restricted: .everything).run != nil)
+        mac.drive.throwOut(["京都/1.jpg"])
+        try mac.library.bringUpToDate()
+
+        #expect(try mac.library.record(of: "京都/1.jpg")?.values == Self.carried)
+    }
+
     /// The Mac had read the photo. The iPhone, which could not, says after its undo that there is no record, and its tag file
     /// takes the place of the one of the Mac while the drive has thrown out the photo. Once it is back, it is read again.
     @Test(arguments: [false, true]) func areReadAgainOnceThePhotoIsBack(withLog: Bool) async throws {
