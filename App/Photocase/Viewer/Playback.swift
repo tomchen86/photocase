@@ -12,8 +12,10 @@ import SwiftUI
     /// The size of the picture in pixels, once there is one to see.
     @ObservationIgnored var hasPicture: (CGSize) -> Void = { _ in }
     @ObservationIgnored var hasFailed: () -> Void = {}
-    /// The video came to its end, or the system's controls let it play or stopped it.
+    /// The video came to its end, or the system or its controls let it play or stopped it (VIEWER-27.1).
     @ObservationIgnored var hasChanged: (_ isPlaying: Bool) -> Void = { _ in }
+    @ObservationIgnored fileprivate(set) var isPlaying = false
+    @ObservationIgnored fileprivate(set) var isMuted = true
 
     fileprivate init(view: PlatformView) {
         self.view = view
@@ -25,6 +27,15 @@ import SwiftUI
     func seek(to time: Double) {}
     /// Nothing of it is seen or heard any more.
     func stop() { view.removeFromSuperview() }
+    /// Returns once it stands still after `play(false, …)`.
+    func isStill() async {}
+    var isHeard: Bool { isPlaying && !isMuted }
+
+    fileprivate func changed(_ isPlaying: Bool) {
+        guard isPlaying != self.isPlaying else { return }
+        self.isPlaying = isPlaying
+        hasChanged(isPlaying)
+    }
 
     /// The point of the stage around which the video grows, for a view that zooms by itself.
     @ObservationIgnored var anchor: CGPoint?
@@ -46,12 +57,16 @@ final class SystemPlayback: Playback {
     @ObservationIgnored private let player: AVPlayer
     @ObservationIgnored private var observers: Set<AnyCancellable> = []
     @ObservationIgnored private var clock: Any?
-    @ObservationIgnored private var isPlaying = false
     /// Where a finger wants to be while the player is still on its way to another moment.
     @ObservationIgnored private var wanted: Double?
     @ObservationIgnored private var isSeeking = false
 
     init(_ file: URL) {
+        #if os(iOS)
+            // The category that an app begins with stops the music of another app also for a video without sound.
+            let session = AVAudioSession.sharedInstance()
+            if session.category == .soloAmbient { try? session.setCategory(.ambient) }
+        #endif
         // A film can name other files, also on the network. Only this one is read.
         let asset = AVURLAsset(
             url: file,
@@ -70,14 +85,14 @@ final class SystemPlayback: Playback {
             .receive(on: DispatchQueue.main).sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.changed(false) }
             }.store(in: &observers)
-        #if os(macOS)
-            player.publisher(for: \.rate).dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+        // Not at once: where the app itself stops it and plays it on, the player can stop once more for a moment.
+        player.publisher(for: \.rate).dropFirst().debounce(for: .milliseconds(200), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     self.changed(self.player.rate != 0)
                 }
             }.store(in: &observers)
-        #endif
         clock = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) {
             [weak self] time in
             MainActor.assumeIsolated {
@@ -96,21 +111,8 @@ final class SystemPlayback: Playback {
         if item.presentationSize.width > 0 { hasPicture(item.presentationSize) }
     }
 
-    private func changed(_ isPlaying: Bool) {
-        guard isPlaying != self.isPlaying else { return }
-        self.isPlaying = isPlaying
-        hasChanged(isPlaying)
-    }
-
     override func play(_ isPlaying: Bool, isMuted: Bool) {
-        #if os(iOS)
-            // Without sound it leaves the music of another app alone. The sound that a person turns on is heard also
-            // where the switch at the side of an iPhone is off.
-            let kind: AVAudioSession.Category = isMuted ? .ambient : .playback
-            let session = AVAudioSession.sharedInstance()
-            if session.category != kind { try? session.setCategory(kind) }
-        #endif
-        player.isMuted = isMuted
+        (self.isMuted, player.isMuted) = (isMuted, isMuted)
         guard isPlaying != self.isPlaying else { return }
         self.isPlaying = isPlaying
         if isPlaying, isAtEnd { seek(to: 0) }
@@ -206,12 +208,15 @@ final class SystemPlayback: Playback {
 final class WebPlayback: Playback {
     @ObservationIgnored private let web: WebVideoView
     @ObservationIgnored private var watching: Task<Void, Never>?
-    @ObservationIgnored private var state: (isPlaying: Bool, isMuted: Bool) = (false, true)
     @ObservationIgnored private var hasSize = false
+    /// How often it may still be told where to begin. While the engine loads, it lets that pass now and then, and in some
+    /// files it cannot go anywhere.
+    @ObservationIgnored private var tries = 20
 
     init(_ file: URL, from begin: Double) {
         web = WebVideoView(file, from: begin)
         super.init(view: web)
+        time = begin
         web.hasEnded = { [weak self] in self?.fail() }
         watching = Task { [weak self] in
             while !Task.isCancelled {
@@ -223,21 +228,30 @@ final class WebPlayback: Playback {
 
     /// Asks the page where the video is. The page itself has no script.
     private func look() async {
+        let wasPlaying = isPlaying
         guard
-            let answer = await web.ask("[v.currentTime, v.duration || 0, v.videoWidth, v.videoHeight, +!!v.error]"),
+            let answer = await web.ask(
+                "[v.currentTime, v.duration || 0, v.videoWidth, v.videoHeight, +!!v.error, +v.paused, +v.seeking]"),
             !Task.isCancelled
         else { return }
-        (time, length) = (answer[0], answer[1].isFinite ? answer[1] : 0)
+        length = answer[1].isFinite ? answer[1] : 0
         if answer[4] == 1 { return fail() }
-        if !hasSize, answer[2] > 0 {
+        if hasSize {
+            if tries > 0, answer[6] == 1 || answer[0] < time - 0.5 {
+                tries -= 1
+                if answer[6] == 0 { seek(to: time) }
+            } else {
+                (time, tries) = (answer[0], 0)
+            }
+            // Unless the page was told something else since it was asked.
+            if wasPlaying == isPlaying { changed(answer[5] == 0 && !isAtEnd) }
+        } else if answer[2] > 0 {
             hasSize = true
             view.isHidden = false
             hasPicture(CGSize(width: answer[2], height: answer[3]))
+            // The engine can begin at the start, whatever the page says.
+            if answer[0] < time { seek(to: time) }
             apply()
-        }
-        if state.isPlaying, isAtEnd {
-            state.isPlaying = false
-            hasChanged(false)
         }
     }
 
@@ -247,15 +261,15 @@ final class WebPlayback: Playback {
     }
 
     override func play(_ isPlaying: Bool, isMuted: Bool) {
-        guard (isPlaying, isMuted) != state else { return }
-        state = (isPlaying, isMuted)
+        guard (isPlaying, isMuted) != (self.isPlaying, self.isMuted) else { return }
+        (self.isPlaying, self.isMuted) = (isPlaying, isMuted)
         if hasSize { apply() }
     }
 
     private func apply() {
         // The engine goes back to the start by itself where the video is at its end.
-        if state.isPlaying, isAtEnd { time = 0 }
-        web.tell("v.muted = \(state.isMuted); \(state.isPlaying ? "v.play().catch(() => 0)" : "v.pause()")")
+        if isPlaying, isAtEnd { time = 0 }
+        web.tell("v.muted = \(isMuted); \(isPlaying ? "v.play().catch(() => 0)" : "v.pause()")")
     }
 
     override func seek(to time: Double) {
@@ -268,4 +282,68 @@ final class WebPlayback: Playback {
         web.close()
         super.stop()
     }
+
+    /// The page does one thing after another.
+    override func isStill() async { _ = await web.ask("[0]") }
 }
+
+#if os(iOS)
+    // MARK: - The sound of the device
+
+    /// The sound of the device, for which the system stops the music of another app (VIEWER-25.1). Each change takes the
+    /// system a moment, for which nothing on the screen waits.
+    @MainActor final class DeviceSound {
+        private(set) var isTaken = false
+        /// Then nothing else begins. Whoever asks for it hears of the end, and asks again.
+        private var isChanging = false
+        /// The app may be on its way out, where the system would stop it before the music goes on.
+        private var time = UIBackgroundTaskIdentifier.invalid
+
+        /// - Parameter done: Called once a video with sound may play.
+        func take(_ done: @escaping () -> Void) { change(to: true, after: nil, done) }
+
+        /// - Parameters:
+        ///   - playback: The open video, which was paused for it.
+        ///   - done: Called once a video without sound may play on.
+        func giveBack(after playback: Playback?, _ done: @escaping () -> Void) {
+            change(to: false, after: playback, done)
+        }
+
+        private func change(to isTaken: Bool, after playback: Playback?, _ done: @escaping () -> Void) {
+            guard !isChanging else { return }
+            isChanging = true
+            time = UIApplication.shared.beginBackgroundTask(withName: "sound") { [weak self] in self?.endTime() }
+            Task {
+                if !isTaken {
+                    await WebVideoView.closing?.value
+                    await playback?.isStill()
+                }
+                await Self.set(isTaken)
+                // `done` can begin the next change, which asks for a time of its own.
+                let time = time
+                (self.isTaken, isChanging) = (isTaken, false)
+                done()
+                UIApplication.shared.endBackgroundTask(time)
+            }
+        }
+
+        /// The system ends an app that keeps this past its time, as where the page of a WebM does not answer.
+        private func endTime() {
+            UIApplication.shared.endBackgroundTask(time)
+            time = .invalid
+        }
+
+        @concurrent private static func set(_ isTaken: Bool) async {
+            let session = AVAudioSession.sharedInstance()
+            if isTaken {
+                // It is heard also where the switch at the side of an iPhone is off.
+                try? session.setCategory(.playback)
+                try? session.setActive(true)
+            } else {
+                try? session.setActive(false, options: .notifyOthersOnDeactivation)
+                // Also where that failed, or a video without sound would stop the music again.
+                try? session.setCategory(.ambient)
+            }
+        }
+    }
+#endif

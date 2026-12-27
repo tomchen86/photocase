@@ -82,7 +82,7 @@ import SwiftUI
         let isAsked = asked != nil && !isOtherSize && !isPinching
         if isElsewhere || isAsked || !view.isOnScreen { endZoom() }
         if isOtherSize, !isElsewhere, view.isOnScreen { hold(isPinching ? inView?.photo : asked) }
-        let kept = isElsewhere || zoom != nil ? nil : hasOtherPhotos && isAtTop ? [] : photosToKeep()
+        let kept = isElsewhere || zoom != nil ? nil : hasOtherPhotos && isAtTop ? [] : itemsToKeep()
 
         var isMoved = false
         if hasOtherPhotos {
@@ -96,7 +96,7 @@ import SwiftUI
         if isOtherPlan || texts != self.texts {
             (self.typeSize, self.texts) = (typeSize, texts)
             placing.plan = GridPlan(parts, layout, texts, margin: margin(layout))
-            rest = nil
+            if kept == nil { rest = nil }
             isMoved = true
         }
         let before = self.layout
@@ -270,15 +270,65 @@ import SwiftUI
         placing.plan.parts[place.section].frame(of: place.item)
     }
 
-    /// A photo, and how far below the bar at the top it begins.
-    private typealias KeptPhoto = (photo: PhotoPath, height: CGFloat)
+    /// What a person sees in the grid: a photo, or the line of a folder, a category, or a tag above the photos.
+    private enum Item {
+        case photo(PhotoPath)
+        case place(Place)
+    }
 
-    /// Where the grid stands, for as long as nobody scrolls it. While a phone turns, the view has several sizes one after
-    /// another, and the photo at the top must be the same through all of them.
-    private var rest: (photos: [KeptPhoto], top: CGFloat, viewport: CGSize, bar: CGFloat)?
+    /// Something in the grid, how far below the bar at the top it begins, and how high it is.
+    private typealias KeptItem = (item: Item, top: CGFloat, height: CGFloat)
 
-    private func rest(on photo: KeptPhoto?) {
-        rest = ((photo.map { [$0] } ?? []) + visiblePhotos(), clearTop, view.viewport, view.insets.top)
+    private func item(at place: IndexPath) -> Item? {
+        if case .places(_, let rows) = parts[place.section] { return .place(rows[place.item].place) }
+        return photo(at: place).map(Item.photo)
+    }
+
+    private func place(of item: Item) -> IndexPath? {
+        switch item {
+        case .photo(let photo): return place(of: photo)
+        case .place(let place):
+            for (index, part) in parts.enumerated() {
+                guard case .places(_, let rows) = part else { continue }
+                return rows.firstIndex { $0.place == place }.map { IndexPath(item: $0, section: index) }
+            }
+            return nil
+        }
+    }
+
+    /// Where the grid stands, for as long as nobody scrolls it. While a phone turns, the view, what covers it, and the
+    /// photos get other sizes one after another, and what is at the top must be the same through all of them
+    /// (BROWSE-43.1).
+    private struct Rest {
+        /// The first is what is kept. The others take its place once it is gone.
+        var items: [KeptItem]
+        var top: CGFloat
+        var bar: CGFloat
+        var viewport: CGSize
+        var window: CGSize
+        /// Whether the window was turned since a person scrolled.
+        var isTurned = false
+    }
+
+    private var rest: Rest?
+
+    private func rest(on item: KeptItem?, isTurned: Bool = false) {
+        rest = Rest(
+            items: (item.map { [$0] } ?? []) + visibleItems(), top: clearTop, bar: view.insets.top,
+            viewport: view.viewport, window: view.windowSize, isTurned: isTurned)
+    }
+
+    /// Whether the window is on its way to another size, or was since a person scrolled.
+    private var isTurned: Bool { rest.map { $0.isTurned || $0.window != view.windowSize } ?? false }
+
+    /// Whether the system moved the grid, or will, since the view or what covers it has another size. A Mac does not tell
+    /// when a person scrolls, so that there `rest` can be a place that was left long ago.
+    private var isMovedBySystem: Bool {
+        #if os(iOS)
+            rest.map { $0.viewport != view.viewport || isTurned && $0.bar != view.insets.top } ?? false
+        #else
+            false
+        #endif
     }
 
     /// Where the bar at the top ends. It stays the same when the bar gets another height.
@@ -286,18 +336,23 @@ import SwiftUI
 
     private var isAtTop: Bool { view.top <= range.lowerBound + 1 }
 
-    private func photosToKeep() -> [KeptPhoto] {
-        if let rest, abs(rest.top - clearTop) < 1 { rest.photos } else { visiblePhotos() }
+    private func itemsToKeep() -> [KeptItem] {
+        if let rest, isMovedBySystem || abs(rest.top - clearTop) < 1 { rest.items } else { visibleItems() }
     }
 
-    /// The photos on the screen from the top down. Empty at the very top, where the grid stays when newer photos come.
-    private func visiblePhotos() -> [KeptPhoto] {
+    /// What is on the screen from the top down, without a first row of which less than half is seen. Empty at the very
+    /// top, where the grid stays when newer photos come.
+    private func visibleItems() -> [KeptItem] {
         guard !isAtTop else { return [] }
         let (first, last) = (clearTop, view.top + view.viewport.height)
         return placing.plan.parts(from: first, to: last).flatMap { index in
             let part = placing.plan.parts[index]
-            return part.items(from: first, to: last).compactMap { item in
-                photo(at: IndexPath(item: item, section: index)).map { ($0, part.frame(of: item).minY - first) }
+            return part.items(from: first, to: last).compactMap { place -> KeptItem? in
+                let frame = part.frame(of: place)
+                guard frame.midY >= first, let item = item(at: IndexPath(item: place, section: index)) else {
+                    return nil
+                }
+                return (item, frame.minY - first, frame.height)
             }
         }
     }
@@ -305,36 +360,43 @@ import SwiftUI
     /// The system keeps the middle of the view where it was when the view gets another height, and this the top.
     func viewWasLaidOut() {
         guard grid != nil, zoom == nil else { return }
-        if let rest, rest.viewport != view.viewport {
-            self.rest = nil
-            guard rest.photos.isEmpty else { return scroll(toKeep: rest.photos) }
-            // At the very top, or among the folders above the photos. A photo that is seen only on the way is not kept.
-            scroll(to: rest.top - view.insets.top)
-            self.rest = ([], clearTop, view.viewport, view.insets.top)
-            return
+        guard let rest else { return self.rest(on: nil) }
+        if isMovedBySystem {
+            placing.invalidateLayout()
+            return scroll(toKeep: rest.items)
         }
-        if let rest, rest.bar != view.insets.top {
+        if rest.bar != view.insets.top {
             // The label at the top goes along with the bar, and the grid stays at its very top.
             self.rest?.bar = view.insets.top
             placing.invalidateLayout()
             if abs(rest.top) < 1 { scroll(to: range.lowerBound) }
         }
-        if rest.map({ abs($0.top - clearTop) >= 1 }) ?? true { rest(on: nil) }
+        if abs(rest.top - clearTop) >= 1 { self.rest(on: nil) }
     }
 
-    /// Scrolls so that the first of these photos that is still there stands where it did.
-    private func stay(at kept: [KeptPhoto]?) {
+    /// Scrolls so that the first of these that is still there stands where it did.
+    private func stay(at kept: [KeptItem]?) {
         view.layOutNow()
         if let kept { scroll(toKeep: kept) } else { scroll(to: range.lowerBound) }
     }
 
-    private func scroll(toKeep photos: [KeptPhoto]) {
-        for photo in photos {
-            guard let place = place(of: photo.photo) else { continue }
-            scroll(to: planned(place).minY - photo.height - view.insets.top)
-            return rest(on: photo)
+    private func scroll(toKeep items: [KeptItem]) {
+        let isTurned = isTurned
+        for item in items {
+            guard let place = place(of: item.item) else { continue }
+            let frame = planned(place)
+            var top = item.top
+            if abs(frame.height - item.height) > 0.5 {
+                // As much of it is seen as before, and of what is above it only the text, or the row there would be the
+                // first one.
+                let part = placing.plan.parts[place.section]
+                top = min(top * frame.height / item.height, place.item < part.columns ? part.headHeight : 0)
+            }
+            scroll(to: frame.minY - top - view.insets.top)
+            return rest(on: item, isTurned: isTurned)
         }
-        scroll(to: view.top)
+        scroll(to: items.isEmpty ? range.lowerBound : view.top)
+        rest(on: nil, isTurned: isTurned)
     }
 
     /// Scrolls as little as it takes to see all of a photo, or to the middle where it is far away.

@@ -186,6 +186,8 @@ struct ViewerScreen: View {
             .padding(.leading, isSideways ? -24 : 16)
             .padding(.trailing, isSideways && model.viewer?.details == nil ? -24 : 16)
             .padding(.top, isSideways ? 24 : 0)
+            // Beside the buttons that the window of an iPad has there (VIEWER-26.1).
+            .containerCornerOffset(.leading, sizeToFit: true)
         }
     }
 

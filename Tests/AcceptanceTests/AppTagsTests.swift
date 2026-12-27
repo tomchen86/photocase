@@ -96,6 +96,84 @@ import Testing
         #expect(try app.page().emptyText?.contains("這個分類還沒有標籤") == true)
     }
 
+    // MARK: - What a Mac shows of a category
+
+    @Test func TAGMANAGER_18_1_showsTheNumbersOfTheOpenCategory() async throws {
+        let app = try TestApp(.mac)
+        try folder.images("a.png", "b.png", "c.png", "d.png")
+        try folder.makeLibrary(
+            tags: ["地點|關西|京都", "地點|關西|大阪", "地點|關西|奈良|公園"], categories: ["作品"],
+            photos: [
+                "a.png": ["地點|關西|京都", "地點|關西|大阪"], "b.png": ["地點|關西|大阪"], "c.png": ["地點|關西|奈良|公園"],
+            ])
+        try await app.add(folder)
+
+        app.openAllTags("地點", "地點|關西")
+        #expect(try app.page().numbers == "地點 · 2 個標籤 · 1 個子分類 · 3 張照片")
+        app.openAllTags("地點")
+        #expect(try app.page().numbers == "0 個標籤 · 1 個子分類 · 3 張照片")
+        app.openAllTags("作品")
+        #expect(try app.page().numbers == "0 個標籤 · 0 張照片")
+        app.openAllTags("地點", "地點|關西", "地點|關西|奈良")
+        #expect(try app.page().numbers == "地點 › 關西 · 1 個標籤 · 1 張照片")
+        app.openAllTags()
+        #expect(try app.page().numbers == nil)
+    }
+
+    @Test func TAGMANAGER_18_1_countsNothingThatIsHidden() async throws {
+        let app = try TestApp(.mac)
+        try folder.images("a.png", "b.png")
+        let restricted: [TagPath] = ["分級|限制級", "分級|私人"]
+        try folder.makeLibrary(
+            tags: ["分級|普遍級", "分級|限制級"], categories: ["分級|私人"], restricted: restricted,
+            photos: ["a.png": ["分級|普遍級"], "b.png": ["分級|限制級"]])
+        try await app.add(folder)
+        app.openAllTags("分級")
+        #expect(try app.page().numbers == "2 個標籤 · 1 個子分類 · 2 張照片")
+
+        await app.perform(.hideRestricted)
+
+        #expect(try app.page().numbers == "1 個標籤 · 1 張照片")
+    }
+
+    @Test func TAGMANAGER_19_1_marksATagWhoseNameIsUsedElsewhere() async throws {
+        let app = try TestApp(.mac)
+        try folder.makeLibrary(
+            tags: ["人物|小明", "人物|小華", "朋友|小明", "Cosplay"], categories: ["類型|cosplay"])
+        try await app.add(folder)
+
+        app.openAllTags("人物")
+        let people = try app.page().tags.rows
+        #expect(people.map(\.title) == ["小明", "小華"])
+        #expect(people.map(\.namesakes) == ["其他地方也有「小明」：朋友 › 小明", nil])
+        app.openAllTags()
+        #expect(try app.page().tags.rows.map(\.namesakes) == ["其他地方也有「Cosplay」：類型 › cosplay"])
+
+        try await app.rename("朋友|小明", to: "小美")
+        app.openAllTags("人物")
+        #expect(try app.page().tags.rows.map(\.namesakes) == [nil, nil])
+    }
+
+    @Test func TAGMANAGER_19_1_namesThreeAndNothingHidden() async throws {
+        let app = try TestApp(.mac)
+        try folder.images("a.png")
+        // `私人` is restricted, and so is what is in it. Only a hidden photo has `家教|小美`, which the tag list lacks.
+        try folder.makeLibrary(
+            tags: ["人物|小明", "人物|小華", "人物|小美", "朋友|小明", "同學|小明", "家人|小明", "鄰居|小明", "私人|小華"],
+            restricted: ["私人"], photos: ["a.png": ["私人|小華", "家教|小美"]])
+        try await app.add(folder)
+        app.openAllTags("人物")
+        let first = "其他地方也有「小明」：朋友 › 小明、同學 › 小明、家人 › 小明"
+        #expect(
+            try app.page().tags.rows.map(\.namesakes) == [
+                first, "其他地方也有「小華」：私人 › 小華", "其他地方也有「小美」：家教 › 小美",
+            ])
+
+        await app.perform(.hideRestricted)
+
+        #expect(try app.page().tags.rows.map(\.namesakes) == [first, nil, nil])
+    }
+
     // MARK: - What can be done
 
     @Test func TAGMANAGER_2_1_offersWhatFitsTheItem() async throws {

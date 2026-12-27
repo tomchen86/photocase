@@ -86,6 +86,8 @@
         private var clip: NSClipView? { enclosingScrollView?.contentView }
         var top: CGFloat { clip?.bounds.minY ?? 0 }
         var viewport: CGSize { clip?.bounds.size ?? .zero }
+        /// Nothing but the viewport changes with that of a Mac.
+        var windowSize: CGSize { .zero }
         var insets: NSEdgeInsets { enclosingScrollView?.contentInsets ?? NSEdgeInsets() }
         var pixels: CGFloat { window?.backingScaleFactor ?? 2 }
         var pictures: CALayer { layer ?? CALayer() }

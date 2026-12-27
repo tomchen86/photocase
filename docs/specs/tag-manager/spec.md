@@ -423,3 +423,32 @@ The app SHALL show and take what this spec says in the ways of the table, SHALL 
 
 - **WHEN** the steps of `Tests/Manual/tag-manager.md` are done on a Mac, an iPhone, and an iPad
 - **THEN** each holds
+
+### Requirement: TAGMANAGER-18.1 A Mac shows the numbers of the open category
+
+WHILE a category is open in All Tags on a Mac, the app SHALL show under its name, in place of its path alone and of the number at `看照片`, one line with the path of the category that it is in, where it is in one, the number of the tags directly in it (`2 個標籤`), that of the categories directly in it (`1 個子分類`), where there are any, and that of its photos (`3 張照片`), with ` · ` between them, none of which counts what is hidden.
+
+#### Scenario: a category in another one, and an empty one
+
+- **WHEN** the tag list has the tags `地點|關西|京都`, `地點|關西|大阪`, and `地點|關西|奈良|公園`, and the category `作品`, a photo has the first two of these tags, one has the second, and one the third, and `地點 › 關西`, `地點`, and `作品` are opened
+- **THEN** the lines are `地點 · 2 個標籤 · 1 個子分類 · 3 張照片`, `0 個標籤 · 1 個子分類 · 3 張照片`, and `0 個標籤 · 0 張照片`
+
+#### Scenario: something hidden in it
+
+- **WHEN** restricted photos are hidden, `分級` has the tags `普遍級` and `限制級` and the category `私人`, the last two are restricted, `a.png` has `分級|普遍級`, and `b.png` has `分級|限制級`
+- **THEN** the line of `分級` is `1 個標籤 · 1 張照片`
+
+### Requirement: TAGMANAGER-19.1 A Mac marks the tags whose name is used elsewhere
+
+WHILE the tags of a category, or those in no category, are listed on a Mac, the app SHALL mark each one whose name another item has too (TAGS-5.1), and SHALL say at the mark, under the resting pointer, where, with the paths of the first three in the order of All Tags, as in `其他地方也有「小明」：朋友 › 小明`, and to assistive technology `有同名的分類或標籤`, none of which names or counts what is hidden.
+
+#### Scenario: tags with and without namesakes
+
+- **WHEN** the tag list has the tags `人物|小明`, `人物|小華`, `朋友|小明`, and `Cosplay`, and the category `類型|cosplay`
+- **THEN** of the tags of `人物` only `小明` is marked, with `其他地方也有「小明」：朋友 › 小明`, and so is `Cosplay`, with `其他地方也有「Cosplay」：類型 › cosplay`
+
+#### Scenario: more than three, and a hidden one
+
+- **WHEN** `小明` is in `人物`, `朋友`, `同學`, `家人`, and `鄰居`, `人物|小華` has the name of `私人|小華` in the restricted category `私人`, and `人物|小美` that of `家教|小美`, which only a restricted photo has
+- **THEN** the mark at `人物 › 小明` names those in `朋友`, `同學`, and `家人`, joined by `、`
+- **AND** `人物 › 小華` and `人物 › 小美` are marked while restricted photos are shown, and not once they are hidden
