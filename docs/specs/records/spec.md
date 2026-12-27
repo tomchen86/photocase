@@ -2482,7 +2482,7 @@ WHEN the record of a photo is changed, or a library is brought up to date, the c
 
 ### Requirement: RECORDS-57.1 A raw or a video loses a restricted tag with its photo
 
-WHEN the record of a photo is changed, or a library is brought up to date, the core SHALL take off the record of each raw and each video of the photo (Purpose) each restricted tag that the photo's record then lacks, but had when the other record last changed, by the last change of the photo in the logs until then, or, where there is none, by the `before` of its first one, SHALL give that record the time of the photo's record where that is the later one, SHALL keep it where it has no value left, and SHALL log nothing of this, also where a save of the tag list renames, moves, merges, or deletes the tag (RECORDS-26.1, RECORDS-27.1).
+WHEN the record of a photo is changed, or a library is brought up to date, the core SHALL take off the record of each raw and each video of the photo (Purpose) each restricted tag that the photo's record then lacks, but had when the other record last changed, by the last change of the photo in the logs until then, or, where there is none, by the `before` of its first one, SHALL give that record the time of the photo's record where that is the later one, SHALL keep it where it has no value left, and SHALL log nothing of this.
 
 #### Scenario: a tag that is taken off
 
@@ -2509,12 +2509,6 @@ WHEN the record of a photo is changed, or a library is brought up to date, the c
 
 - **WHEN** `a.jpg` and `a.CR2` have no record, `a.xmp` beside them carries the tag `分級|限制級` (RECORDS-29.1), the library is refreshed, and a person takes the tag off `a.jpg`
 - **THEN** both records had it, and neither has it from then on, also after two more refreshes
-
-#### Scenario: a tag that is renamed, merged, or deleted
-
-- **WHEN** `a.jpg` with `a.CR2`, or `a.HEIC` with `a.MOV`, has the tag `分級|限制級`, and this is renamed to `秘密`, merged into `分級|私人`, or deleted
-- **THEN** the record of the raw or the video has the new path, or no tag, as that of the photo has, and the change in the log has one entry
-- **AND** once the new tag is taken off the photo, the other record has none either
 
 #### Scenario: a run, and its undo
 
@@ -2550,3 +2544,18 @@ WHEN a library is brought up to date, and a raw or a video is no photo's (Purpos
 - **WHEN** a drive brings the tag file of a folder, in which `a.jpg` has the tag `分級|限制級`, then `a.CR2`, and last `a.jpg`, and the library is refreshed after each of the two
 - **THEN** the raw is hidden at first, and then the photo
 - **AND** once the tag is taken off `a.jpg`, both show
+
+### Requirement: RECORDS-60.1 Raws and videos follow their photo where the tag list changes
+
+WHEN a save of the tag list renames, moves, merges, or deletes a restricted tag (RECORDS-26.1, RECORDS-27.1), the core SHALL first have all raws and videos follow their photos (RECORDS-56.1, RECORDS-57.1), SHALL then change a tag that one of them has from its photo (Purpose) as it does in the photo's record, with the time of that one, and SHALL log the change of the photo alone.
+
+#### Scenario: a tag that is renamed, merged, or deleted
+
+- **WHEN** `a.jpg` with `a.CR2`, or `a.HEIC` with `a.MOV`, has the tag `分級|限制級`, and this is renamed to `秘密`, merged into `分級|私人`, or deleted
+- **THEN** the record of the raw or the video has the new path, or no tag, as that of the photo has, and the change in the log has one entry
+- **AND** once the new tag is taken off the photo, the other record has none either
+
+#### Scenario: an app without this rule took the tag off before
+
+- **WHEN** `a.jpg` and `a.CR2` have the tag `分級|限制級`, the `iPhone`, whose app does not have this rule, takes it off `a.jpg` alone, and the `MacBook` renames the tag to `秘密` before it has brought the library up to date
+- **THEN** neither record has a restricted tag, and the photo shows while restricted items are hidden

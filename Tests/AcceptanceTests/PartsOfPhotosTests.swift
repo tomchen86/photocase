@@ -179,10 +179,7 @@ import Testing
     }
 
     /// The iPhone has an app without this rule, which takes the tag off the photo alone.
-    @Test func RECORDS_57_1_losesWhatAnotherAppTookOffThePhoto() async throws {
-        try makePair()
-        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted, place] }
-        #expect(try tags()["旅行/a.CR2"] == [restricted])
+    private func takeOffOnTheIPhone() throws {
         var records = folder.writtenRecords(in: "旅行")
         for index in records.indices where records[index]["filename"] as? String == "a.jpg" {
             records[index]["tags"] = [place.text]
@@ -200,6 +197,13 @@ import Testing
                             before: ["tags": [restricted.text, place.text]], after: ["tags": [place.text]])
                     ])
             ])
+    }
+
+    @Test func RECORDS_57_1_losesWhatAnotherAppTookOffThePhoto() async throws {
+        try makePair()
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted, place] }
+        #expect(try tags()["旅行/a.CR2"] == [restricted])
+        try takeOffOnTheIPhone()
 
         #expect(try await refresh().shown == ["b.jpg", "旅行/a.jpg"])
         #expect(try tags() == ["旅行/a.jpg": [place]])
@@ -243,11 +247,25 @@ import Testing
         }
     }
 
+    @Test func RECORDS_57_1_followsAPhotoThatARunMovesAndAnUndoBringsBack() async throws {
+        try makePair()
+        try folder.setTags([restricted])
+        let report = try await folder.organize([["path": "旅行/a.jpg", "folder": "京都", "tags": [restricted.text]]])
+        #expect(try await refresh() == (all: ["b.jpg", "京都/a.jpg"], shown: ["b.jpg"]))
+        #expect(try tags() == ["京都/a.jpg": [restricted], "京都/a.CR2": [restricted]])
+
+        try folder.undo(try #require(report.run).id)
+        #expect(try await refresh() == (all: ["b.jpg", "旅行/a.jpg"], shown: ["b.jpg", "旅行/a.jpg"]))
+        #expect(try tags().isEmpty)
+    }
+
+    // MARK: - The tag list changes
+
     enum TagChange: CaseIterable { case renamed, merged, deleted }
 
     /// In the log, and so in the history that the app shows, the photo and its raw are one.
     @Test(arguments: TagChange.allCases, pairs)
-    func RECORDS_57_1_followsThePhotoWhereTheTagChanges(change: TagChange, pair: [String]) async throws {
+    func RECORDS_60_1_followsThePhotoWhereTheTagChanges(change: TagChange, pair: [String]) async throws {
         try makePair(pair)
         try folder.setTags([restricted, "分級|私人", place])
         try folder.library().set(PhotoPath(pair[0]), at: at("09:00")) { $0.tags = [restricted, place] }
@@ -273,16 +291,22 @@ import Testing
         #expect(folder.allFiles == files)
     }
 
-    @Test func RECORDS_57_1_followsAPhotoThatARunMovesAndAnUndoBringsBack() async throws {
+    /// No refresh comes in between, so the raw still has a tag that its photo has lost.
+    @Test func RECORDS_60_1_renamesNoTagThatAnotherAppTookOffThePhoto() async throws {
         try makePair()
-        try folder.setTags([restricted])
-        let report = try await folder.organize([["path": "旅行/a.jpg", "folder": "京都", "tags": [restricted.text]]])
-        #expect(try await refresh() == (all: ["b.jpg", "京都/a.jpg"], shown: ["b.jpg"]))
-        #expect(try tags() == ["京都/a.jpg": [restricted], "京都/a.CR2": [restricted]])
+        try folder.setTags([restricted, place])
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted, place] }
+        #expect(try tags()["旅行/a.CR2"] == [restricted])
+        try takeOffOnTheIPhone()
 
-        try folder.undo(try #require(report.run).id)
-        #expect(try await refresh() == (all: ["b.jpg", "旅行/a.jpg"], shown: ["b.jpg", "旅行/a.jpg"]))
-        #expect(try tags().isEmpty)
+        var library = try folder.library()
+        try library.editTagList(at: at("10:10")) { try $0.rename(restricted, to: "秘密") }
+
+        #expect(try tags() == ["旅行/a.jpg": [place]])
+        let list = try await folder.refresh().list
+        let filter = PhotoFilter(hiddenTags: try folder.library().rules.restrictedTags)
+        #expect(filter.hiddenTags.contains("分級|秘密"))
+        #expect(sorted(list.items.filter(filter.matches)) == ["b.jpg", "旅行/a.jpg"])
     }
 
     // MARK: - Its record finds it, and no other raw
