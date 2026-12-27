@@ -218,8 +218,8 @@ import Testing
         try expect(RecordValues(description: "夜景", source: source), changed: "10:10")
     }
 
-    /// The core dropped the title weeks ago, when it still took the newest record as a whole, and both devices have the logs. The
-    /// title comes back with the time that the record has, and no log gets a line.
+    /// Both devices have the logs, but the tag file has no title, as a version of the core leaves it that takes the newest record
+    /// as a whole. The title comes back with the time that the record has, and no log gets a line.
     @Test func RECORDS_61_1_bringsBackATitleThatWasDropped() throws {
         let phone = try folder.copyOfLibrary()
         try change(iPhone, at: "09:55", in: phone) { $0.title = "清水寺" }
