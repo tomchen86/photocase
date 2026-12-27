@@ -94,6 +94,8 @@
 
         var top: CGFloat { bounds.minY }
         var viewport: CGSize { bounds.size }
+        /// It changes before anything in the window does.
+        var windowSize: CGSize { window?.bounds.size ?? .zero }
         var insets: UIEdgeInsets { adjustedContentInset }
         var pixels: CGFloat { traitCollection.displayScale }
         var pictures: CALayer { layer }

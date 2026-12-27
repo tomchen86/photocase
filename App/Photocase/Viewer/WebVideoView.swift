@@ -20,6 +20,8 @@ import WebKit
     private var isOpen = false
     /// The engine has ended by itself.
     var hasEnded: () -> Void = {}
+    /// Over once the last page that was closed is gone. Until then it has a sound of its own.
+    private(set) static var closing: Task<Void, Never>?
 
     /// - Parameter begin: Where the video begins, in seconds.
     init(_ file: URL, from begin: Double) {
@@ -92,7 +94,7 @@ import WebKit
         hasEnded = {}
         web.navigationDelegate = nil
         // The engine takes the video off the lock screen only after it has lost its sound, and only while it is there.
-        Task { [web] in
+        Self.closing = Task { [web] in
             _ = try? await web.evaluateJavaScript(
                 "document.querySelectorAll('video').forEach(v => { v.muted = true; v.pause(); v.src = ''; v.load() }); 0",
                 in: nil, contentWorld: .defaultClient)

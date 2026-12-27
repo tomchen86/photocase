@@ -194,6 +194,7 @@ extension AppModel {
     func forgetPhoto() {
         leaveOpenPhoto()
         (viewing, viewer, viewedPhotos, zoom, gone) = (nil, nil, [], nil, nil)
+        showSound()
     }
 
     /// Has a photo on the screen of the grid, or the nearest one that the place has (VIEWER-2.1). A selection of several,
@@ -249,6 +250,22 @@ extension AppModel {
         new.isPlaying = !viewing.isPaused && isVideoOpen
         new.isMuted = viewing.isMuted
         if new != viewer { viewer = new }
+        showSound()
+    }
+
+    /// Takes the sound of the device for a video that is heard, or gives it back (VIEWER-25.1).
+    func showSound() {
+        var has = false
+        if let viewing, !viewing.isMuted, !isAway, surroundings.device != .mac {
+            switch drawing(of: viewing.photo)?.kind {
+            // The app keeps it in a pause.
+            case .video, .webVideo: has = hasSound || !viewing.isPaused
+            // Nobody has looked at the file of the next video yet.
+            case .waiting: has = hasSound && shown?.item(viewing.photo)?.kind == .video
+            default: break
+            }
+        }
+        if has != hasSound { hasSound = has }
     }
 
     // MARK: What a person does there

@@ -19,6 +19,8 @@ public struct TagPage: Equatable, Sendable {
     public var title: String
     /// The path of the category that this one is in. Nil at the top.
     public var path: String?
+    /// The line with `path` and the numbers of the category, which a Mac shows under its name. Nil for All Tags.
+    public var numbers: String?
     /// The line that shows the photos of the category. Nil for All Tags.
     public var photos: PlaceRow?
     /// The categories directly in it, each with those in it as `inside`, for the list of a Mac.
@@ -32,11 +34,13 @@ public struct TagPage: Equatable, Sendable {
     public var emptyText: String?
 
     public init(
-        title: String, path: String? = nil, photos: PlaceRow? = nil, categories: Lines, tags: Lines,
+        title: String, path: String? = nil, numbers: String? = nil, photos: PlaceRow? = nil, categories: Lines,
+        tags: Lines,
         sameNames: PlaceRow? = nil, emptyText: String? = nil
     ) {
         self.title = title
         self.path = path
+        self.numbers = numbers
         self.photos = photos
         self.categories = categories
         self.tags = tags

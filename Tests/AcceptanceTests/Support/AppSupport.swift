@@ -246,6 +246,7 @@ func outline(_ rows: [PlaceRow]) -> [String] {
     var viewedPhotos: [PhotoPath]
     /// The open photo, and those that a swipe shows beside it.
     var drawings: [PhotoDrawing]
+    var hasSound: Bool
     var sidebarText: String?
 
     init(_ model: AppModel) {
@@ -267,6 +268,7 @@ func outline(_ rows: [PlaceRow]) -> [String] {
         viewer = model.viewer
         viewedPhotos = model.viewedPhotos
         drawings = [viewer?.photo, viewer?.previous, viewer?.next].compactMap { $0.flatMap(model.drawing) }
+        hasSound = model.hasSound
         sidebarText = model.sidebarText
     }
 

@@ -83,6 +83,8 @@ public struct PlaceRow: Equatable, Sendable, Identifiable {
     public var color: String?
     /// What the pointer on it, and assistive technology, tell.
     public var help: String
+    /// Where else its name is used, for the mark that a Mac shows beside a tag in All Tags. Nil where it is nowhere else.
+    public var namesakes: String?
     /// The newest photo there, for a line above the photos.
     public var cover: PhotoItem?
     public var inside: [PlaceRow]
@@ -91,7 +93,7 @@ public struct PlaceRow: Equatable, Sendable, Identifiable {
 
     public init(
         place: Place, title: String, detail: String? = nil, count: Int?, symbol: String, color: String? = nil,
-        help: String, cover: PhotoItem? = nil, inside: [PlaceRow] = []
+        help: String, namesakes: String? = nil, cover: PhotoItem? = nil, inside: [PlaceRow] = []
     ) {
         self.place = place
         self.title = title
@@ -100,6 +102,7 @@ public struct PlaceRow: Equatable, Sendable, Identifiable {
         self.symbol = symbol
         self.color = color
         self.help = help
+        self.namesakes = namesakes
         self.cover = cover
         self.inside = inside
     }

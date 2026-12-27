@@ -92,6 +92,14 @@ public final class AppModel {
     public private(set) var sidebarText: String?
     /// Whether something else is in front of the app on an iPhone or an iPad. No video plays meanwhile (VIEWER-21.1).
     public private(set) var isAway = false
+    /// Whether the app has the sound of the device, for which the system stops the music of another app (VIEWER-25.1).
+    ///
+    /// The view needs no more than this and `viewer`, but it has to keep an order. While this is true, it takes the sound
+    /// each time before a video begins to play: the system can have taken it away since. Once this is false, it stops
+    /// every player, also the page of a WebM, which needs a moment for it, gives the sound back so that the music goes
+    /// on, goes back to the category that leaves the music alone, also where giving it back failed, and only then lets a
+    /// video without sound play on.
+    public internal(set) var hasSound = false
     /// Whether the window shows nothing of the library, for the picture that the system keeps of it.
     public private(set) var isCovered = false
 
@@ -402,6 +410,7 @@ public final class AppModel {
         isAway = false
         showCover()
         lookAgainAtWebVideo()
+        showSound()
         if wasAway {
             open?.comeToFront()
             readTemplates()
@@ -413,6 +422,7 @@ public final class AppModel {
         saveTyped()
         isAway = true
         showCover()
+        showSound()
     }
 
     /// The part of the window for the photos has this width, in points. `isCompact` is the system's narrow layout, as on

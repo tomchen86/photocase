@@ -45,6 +45,8 @@ import SwiftUI
         if old == nil || new.thumbnail != old?.thumbnail { fetch(new.thumbnail) }
         // The one beside the open video is its thumbnail.
         guard new.kind != old?.kind || new.version != old?.version || isOpen != wasOpen && new.isVideo else { return }
+        // The app can be in front again before anything was drawn without it.
+        if isOpen, wasOpen { keepPlace() }
         clear()
         switch new.kind {
         case .picture(let file):
@@ -76,9 +78,13 @@ import SwiftUI
 
     /// The app is not in front. The web engine would leave its controls on the lock screen.
     func leaveScreen() {
-        guard let playback = playback as? WebPlayback else { return }
+        guard case .webVideo = drawing?.kind, playback != nil || playing != nil else { return }
+        keepPlace()
         clear()
-        begin = playback.time
+    }
+
+    private func keepPlace() {
+        if let playback = playback as? WebPlayback { begin = playback.time }
     }
 
     /// Makes the player for the video, if it is one that can be played.
