@@ -321,9 +321,14 @@ import SwiftUI
     /// Whether the window is on its way to another size, or was since a person scrolled.
     private var isTurned: Bool { rest.map { $0.isTurned || $0.window != view.windowSize } ?? false }
 
-    /// Whether the system moved the grid, or will, since the view or what covers it has another size.
+    /// Whether the system moved the grid, or will, since the view or what covers it has another size. A Mac does not tell
+    /// when a person scrolls, so that there `rest` can be a place that was left long ago.
     private var isMovedBySystem: Bool {
-        rest.map { $0.viewport != view.viewport || isTurned && $0.bar != view.insets.top } ?? false
+        #if os(iOS)
+            rest.map { $0.viewport != view.viewport || isTurned && $0.bar != view.insets.top } ?? false
+        #else
+            false
+        #endif
     }
 
     /// Where the bar at the top ends. It stays the same when the bar gets another height.

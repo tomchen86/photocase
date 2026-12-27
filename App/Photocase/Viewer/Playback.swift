@@ -296,6 +296,8 @@ final class WebPlayback: Playback {
         private(set) var isTaken = false
         /// Then nothing else begins. Whoever asks for it hears of the end, and asks again.
         private var isChanging = false
+        /// The app may be on its way out, where the system would stop it before the music goes on.
+        private var time = UIBackgroundTaskIdentifier.invalid
 
         /// - Parameter done: Called once a video with sound may play.
         func take(_ done: @escaping () -> Void) { change(to: true, after: nil, done) }
@@ -310,18 +312,25 @@ final class WebPlayback: Playback {
         private func change(to isTaken: Bool, after playback: Playback?, _ done: @escaping () -> Void) {
             guard !isChanging else { return }
             isChanging = true
-            // The app may be on its way out, where the system would stop it before the music goes on.
-            let time = UIApplication.shared.beginBackgroundTask()
+            time = UIApplication.shared.beginBackgroundTask(withName: "sound") { [weak self] in self?.endTime() }
             Task {
                 if !isTaken {
                     await WebVideoView.closing?.value
                     await playback?.isStill()
                 }
                 await Self.set(isTaken)
+                // `done` can begin the next change, which asks for a time of its own.
+                let time = time
                 (self.isTaken, isChanging) = (isTaken, false)
                 done()
                 UIApplication.shared.endBackgroundTask(time)
             }
+        }
+
+        /// The system ends an app that keeps this past its time, as where the page of a WebM does not answer.
+        private func endTime() {
+            UIApplication.shared.endBackgroundTask(time)
+            time = .invalid
         }
 
         @concurrent private static func set(_ isTaken: Bool) async {
