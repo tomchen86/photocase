@@ -95,7 +95,7 @@ import Testing
         try folder.remove(twin.path)
         try library.bringUpToDate()
         #expect(try library.values(of: kept) == nil)
-        #expect(try library.values(of: moved) == RecordValues(tags: [hidden], rating: isTagLast ? 0 : 4))
+        #expect(try library.values(of: moved) == RecordValues(tags: [hidden], rating: 4))
     }
 
     @Test func RECORDS_48_1_keepsNoRecordOfAPhotoThatIsGone() throws {

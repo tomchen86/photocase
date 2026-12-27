@@ -296,7 +296,7 @@ import Testing
 
         try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
 
-        try expect(["旅行/IMG_0001.jpg": RecordValues(tags: [restricted])])
+        try expect(["旅行/IMG_0001.jpg": RecordValues(tags: [restricted], title: "清水寺")])
         #expect(folder.writtenRecord("旅行/IMG_0001.jpg")?["changed"] as? String == stamp(at("10:00")))
     }
 
@@ -822,7 +822,7 @@ import Testing
 
         try folder.take(iPad, from: tablet, tagFilesIn: ["匯入"])
 
-        try expect(["京都/IMG_0001.jpg": RecordValues(tags: [restricted])])
+        try expect(["京都/IMG_0001.jpg": RecordValues(tags: [restricted], rating: 5)])
     }
 
     /// The other photo is gone again, its record is there before the log, and the clock behind it is an hour late.
@@ -850,7 +850,7 @@ import Testing
         try folder.take(iPhone, from: phone, tagFilesIn: ["京都"])
 
         try expect([
-            (driveKeepsTheFirst ? "旅行" : "京都") + "/IMG_0001.jpg": RecordValues(tags: [restricted])
+            (driveKeepsTheFirst ? "旅行" : "京都") + "/IMG_0001.jpg": RecordValues(tags: [restricted], rating: 5)
         ])
         #expect(folder.writtenRecords(in: driveKeepsTheFirst ? "京都" : "旅行").isEmpty)
     }
