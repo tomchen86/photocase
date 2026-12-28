@@ -211,11 +211,15 @@ import Testing
         #expect(app.model.viewer?.restrictedLook?.other == "這就是那張照片")
     }
 
-    /// Also where it can only be saved later. The person has given the photo a tag before, which says nothing of what it is.
+    /// Also where it can only be saved later. The person has given the photo a tag and a title before, which says nothing of what
+    /// it is, and what they typed stays.
     @Test(arguments: [false, true])
     func VIEWER_30_1_givesThePhotoTheRecordThatWaits(isLater: Bool) async throws {
         try await openCroppedPhoto()
         app.model.add("海邊")
+        app.model.beginTyping(.title)
+        app.model.type("音羽山")
+        app.model.endTyping()
         await app.model.finishWork()
         await app.refresh()
         #expect(app.model.viewer?.restrictedLook?.other == "這就是那張照片")
@@ -232,6 +236,7 @@ import Testing
         #expect(app.viewed == "龍/b.jpg" && app.model.viewer?.details != nil && app.model.viewer?.restrictedLook == nil)
         var values = waiting
         values.tags.insert("海邊", at: 0)
+        values.title = "音羽山"
         #expect(try folder.library(as: nil).values(of: "龍/b.jpg") == values)
         await app.perform(.hideRestricted)
         await app.restart()

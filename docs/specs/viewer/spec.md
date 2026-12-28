@@ -566,7 +566,7 @@ WHEN a person presses the button of VIEWER-28.1, the app SHALL take that tag off
 
 ### Requirement: VIEWER-30.1 A person says that a photo is the one that is missing
 
-WHERE the open photo looks like another one only because it could be that photo after another program changed it (PHOTOLIST-41.1), the app SHALL say this in the text of VIEWER-23.1 instead of the size and the time, as in `這張照片可能是「旅行/a.jpg」改過的樣子，那張有私密標籤「分級 › 限制級」，所以這張也當成私密照片。`. WHERE the photo that this text names is missing, the app SHALL offer `這就是那張照片` beside the other button, and WHEN a person presses it, SHALL save as a change of the open photo that it has, besides its own tags, those of the record that waits, and the title, the description, the rating, and the source of that record, each where this has one, and SHALL keep this and say so as VIEWER-24.1 does where it cannot save it.
+WHERE the open photo looks like another one only because it could be that photo after another program changed it (PHOTOLIST-41.1), the app SHALL say this in the text of VIEWER-23.1 instead of the size and the time, as in `這張照片可能是「旅行/a.jpg」改過的樣子，那張有私密標籤「分級 › 限制級」，所以這張也當成私密照片。`. WHERE the photo that this text names is missing, the app SHALL offer `這就是那張照片` beside the other button, and WHEN a person presses it, SHALL save as a change of the open photo that it has, besides its own tags, those of the record that waits, and of the title, the description, the rating, and the source each the one of the two that was changed later (RECORDS-61.1), and SHALL keep this and say so as VIEWER-24.1 does where it cannot save it.
 
 #### Scenario: a restricted photo that is cropped and gets another name
 
@@ -576,8 +576,8 @@ WHERE the open photo looks like another one only because it could be that photo 
 
 #### Scenario: a person says that it is that photo
 
-- **WHEN** the person gives `龍/b.jpg` the tag `海邊`, the library is refreshed, which leaves the text and the buttons there, and the person presses `這就是那張照片`
-- **THEN** both are gone, and the record of `龍/b.jpg` has the three tags, the title, and the rating
+- **WHEN** the person gives `龍/b.jpg` the tag `海邊` and the title `音羽山`, the library is refreshed, which leaves the text and the buttons there, and the person presses `這就是那張照片`
+- **THEN** both are gone, and the record of `龍/b.jpg` has the three tags, the title `音羽山`, and the rating 4
 - **AND** where nothing can be written in `龍` and in `_photocase` then, a text has `還沒有存好`, and it is the same once they can be written again and the library is refreshed
 - **AND** once restricted photos are hidden, the photo is not shown, also after the app was started again
 

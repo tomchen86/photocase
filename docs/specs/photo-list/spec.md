@@ -1277,34 +1277,39 @@ WHERE both the photo list and the one that the last refresh on this device gave 
 
 WHEN the core makes the list, it SHALL count a photo that is none of an item's files among those that the item looks like (PHOTOLIST-39.2) in these cases, too:
 
-- The item's main file has a filename that the library states for that photo, and both state the same second in which they were taken.
-- It has such a filename, that photo has a restricted tag, and nobody has read the main file yet.
-- That photo is missing, and only this second is the same, or only the filename, while one of the two does not state when it was taken, and the main file was modified around the time at which that photo went: at most a day before the refresh began that first gave the last list with that photo's file, and at most a day after the first refresh began that did not find this file any more.
+- The item's main file has a filename that the library states for that photo, and either both state the same second in which they were taken, or nobody has read the main file yet and that photo has a restricted tag.
+- That photo is missing, and the main file came around the time when it went: after the photo (`docs/specs/records/spec.md`, Purpose, step 9), or before it went but later than the photo itself came, as where a drive brings an edited photo before it takes the old file away. A file comes, and a photo goes, when the first refresh begins that finds it, or that does not find it any more, and between the two is at most a day. Besides, both state the same second, or the main file has such a filename and nothing says that it was taken in another second: one of the two states no time, or only a date of TIFF (PHOTOLIST-4.1), which can be that of the last change, or nobody has read that photo.
 
-For this the list SHALL keep of a missing photo when it was taken and when these two refreshes began, as long as the library states the photo. Where the list that the core goes by does not know that photo, the one that the last refresh on this device gave (LIBRARY-36.1) counts.
+An item in the second case SHALL stay in it whenever that photo is missing, also where another program changes its file again. For this the list SHALL keep when each file came, but for those that were there when it was first made, and of a missing photo, as long as the library states it, when it was taken, when it came and went, and which files with such a filename or that second came around that time, and whether after it.
 
 #### Scenario: a private photo that is cropped and renamed
 
 - **WHEN** a photo with the tags `分級|限制級` and `地點|京都` is in the library, which is refreshed, another program crops it, it gets another place in Finder, as in a line of this table, and the library is refreshed on the `MacBook`, twice, and on the `iPhone`
 - **THEN** each time the item at its new place looks like the photo at its old one with both tags, it is hidden while `分級|限制級` is (SEARCH-16.2), and the record waits where it was
-- **AND** it is the same on the `MacBook` where the first of these refreshes finds the photo list of the `iPhone`, which has refreshed the library without a list since the photo was moved
+- **AND** it is the same on the `MacBook` where the first of these refreshes finds the photo list of the `iPhone` three days later, which has refreshed the library without a list since the photo was moved, has not heard of the move, or has not downloaded the photo since
+- **AND** it stays so where another program crops the photo at its new place once more, two days later
+- **AND** for the first two lines of the table, it is the same where a refresh finds both files, before the old one goes half a day later
 
 | It was | It is now | It states when it was taken |
 |---|---|---|
 | `匯入/IMG_0001.jpg` | `旅行/清水寺.jpg` | before and after |
 | `匯入/image.png` | `旅行/image.png` | never |
 | `匯入/IMG_0001.jpg` | `旅行/IMG_0001.jpg` | not after the edit |
+| `匯入/image.png` | `旅行/image.png` | not before the edit |
+| `匯入/IMG_0001.jpg` | `旅行/IMG_0001.jpg` | after the edit only by a date of TIFF, that of the edit |
 
 #### Scenario: private photos that are deleted, and others of their second or their name
 
-- **WHEN** `匯入/IMG_0001.jpg`, a frame of a burst, and `匯入/image.png`, which does not state when it was taken, are deleted, whose records have the tag `分級|限制級`, `匯入/IMG_0002.jpg` is the next frame, of the same second, `旅行/image.png` was modified two days before, `龍/image.png` comes, modified two days later, `龍/IMG_0001.jpg` comes, taken in another second, and the library is refreshed after each step
+- **WHEN** `匯入/IMG_0001.jpg` and `匯入/IMG_0002.jpg`, frames of a burst with one second, and `匯入/image.png` and `旅行/image.png`, which do not state when they were taken, are in the library, which is refreshed, two days later `匯入/IMG_0001.jpg` and `匯入/image.png`, whose records have the tag `分級|限制級`, are deleted, `匯入/IMG_0002.jpg` is moved to `京都`, another program changes `旅行/image.png`, `龍/IMG_0001.jpg` comes, taken in another second, and the library is refreshed, and again two days later, when `龍/image.png` has come
 - **THEN** none of these looks like a photo
-- **AND** `京都/image.png`, which is written right after the deletion, looks like `匯入/image.png`
+- **AND** it is the same on a device that last refreshed the library when it had only `匯入/IMG_0001.jpg` and `匯入/image.png`
+- **AND** `京都/image.png`, which comes on the day of the deletion, looks like `匯入/image.png`
+- **AND** where a burst from `匯入/IMG_0001.jpg` to `匯入/IMG_0004.jpg` comes at once, and the first, which has the tag, is deleted the same evening, none of the others looks like it
 
 #### Scenario: an edited photo beside the one that it was made of
 
-- **WHEN** `匯入/IMG_0001.jpg` and `匯入/image.png` have the tag `分級|限制級`, are still there, `精選` holds a cropped version of each under the same filename, and `精選/IMG_0002.jpg`, which was taken in the same second as the first, `相機/IMG_0001.jpg` was taken a second later, and the library is refreshed
-- **THEN** only `精選/IMG_0001.jpg` looks like a photo, `匯入/IMG_0001.jpg`, with its tags
+- **WHEN** `匯入/IMG_0001.jpg`, `匯入/image.png`, and `匯入/清水寺.jpg`, which was `匯入/IMG_0009.jpg` before, have the tag `分級|限制級`, are still there, `精選` holds a cropped version of each under the filename that it had first, and `精選/IMG_0002.jpg`, which was taken in the same second as the first, `相機/IMG_0001.jpg` was taken a second later, and the library is refreshed
+- **THEN** only `精選/IMG_0001.jpg` and `精選/IMG_0009.jpg` look like a photo, `匯入/IMG_0001.jpg` and `匯入/清水寺.jpg`, with its tags
 
 #### Scenario: a photo that nobody has read
 
