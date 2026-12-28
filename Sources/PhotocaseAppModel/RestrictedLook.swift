@@ -1,7 +1,7 @@
 import PhotocaseCore
 
 /// Why the open photo counts as restricted although its own record has no restricted tag, and what ends that: a photo that it
-/// looks like (VIEWER-23.1), or a file beside it (VIEWER-28.1).
+/// looks like (VIEWER-23.1), or could be after another program changed it (VIEWER-30.1), or a file beside it (VIEWER-28.1).
 public struct RestrictedLook: Equatable, Sendable {
     /// Names the tag, and the photo that has it.
     public var text: String
@@ -19,18 +19,26 @@ extension AppModel {
     /// What the details say of a photo that would be hidden only for what it looks like, also by changes that are not saved
     /// yet.
     func restrictedLook(of item: PhotoItem) -> RestrictedLook? {
+        photoThatHides(item).map { look, tag in
+            let (photo, tag) = (look.photo.path, tag.title)
+            return RestrictedLook(
+                text: look.isOnlyByAnEdit
+                    ? text("這張照片可能是「\(photo)」改過的樣子，那張有私密標籤「\(tag)」，所以這張也當成私密照片。")
+                    : text("這張照片的大小和時間跟「\(photo)」一樣，那張有私密標籤「\(tag)」，所以這張也當成私密照片。"),
+                button: text("這張不是私密照片"), other: look.isMissing ? text("這就是那張照片") : nil)
+        }
+    }
+
+    /// The first photo with a restricted tag that an item looks like, and this tag, where the item would be hidden for
+    /// nothing else.
+    private func photoThatHides(_ item: PhotoItem) -> (look: LookAlike, tag: TagPath)? {
         guard !kept.hidesRestricted, let open, let photos = open.photos else { return nil }
         let (filter, restricted) = (PhotoFilter(hiddenTags: photos.restrictedTags), TagSet(photos.restrictedTags))
         var item = photos.item(item, with: open.changes.all).without(tagsTakenOffFiles: changes(of: item.photo))
         if item.record != .unreadable { item.record = .values(values(of: item)) }
         guard filter.matches(item.withoutLooks), !filter.matches(item) else { return nil }
-        for look in item.lookAlikes {
-            guard let tag = look.tags.first(where: restricted.covers) else { continue }
-            return RestrictedLook(
-                text: text("這張照片的大小和時間跟「\(look.photo.path)」一樣，那張有私密標籤「\(tag.title)」，所以這張也當成私密照片。"),
-                button: text("這張不是私密照片"))
-        }
-        return nil
+        return item.lookAlikes.lazy.compactMap { look in look.tags.first(where: restricted.covers).map { (look, $0) } }
+            .first
     }
 
     /// What the details say of a photo that is hidden for a file beside it, by the changes too that are not saved yet.
@@ -69,7 +77,12 @@ extension AppModel {
 
     /// Gives the open photo the record that waits for the missing photo which it looks like, while the details offer it
     /// (VIEWER-30.1).
-    public func sayThatItIsThatPhoto() {}
+    public func sayThatItIsThatPhoto() {
+        guard let item = viewer.flatMap({ shown?.item($0.photo) }), let look = photoThatHides(item)?.look,
+            viewer?.restrictedLook?.other != nil
+        else { return }
+        edit(.change(.isThatPhoto(look)))
+    }
 
     /// Takes the restricted tag off the file beside the open photo that the details name, while they offer it (VIEWER-29.1).
     public func takeTagOffTheFile() {

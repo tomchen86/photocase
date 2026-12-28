@@ -253,6 +253,47 @@ struct StatedPhotos {
         return others.lazy.compactMap { $0.0.stored?.originalFilename }.first
     }
 
+    /// The filename that a photo had last, "by its last move, or else by a record or a line of the logs".
+    func lastFilename(of photo: Int) -> String? {
+        let photo = photos[photo]
+        return photo.moves.last.flatMap(move)?.to.filename ?? photo.records.first.map { records[$0].place.filename }
+            ?? photo.mentions.last.flatMap { places($0).first?.filename }
+    }
+
+    /// Each filename that the library states for a photo.
+    func filenames(of photo: Int) -> [String] {
+        let photo = photos[photo]
+        var names: [String] = []
+        func add(_ name: String?) { if let name, !names.contains(name) { names.append(name) } }
+        add(photo.identifier?.place.filename)
+        for record in photo.records {
+            add(records[record].place.filename)
+            add(records[record].stored.originalFilename)
+        }
+        for mention in photo.mentions {
+            for place in places(mention) { add(place.filename) }
+            add(givenName(mention) ?? move(mention)?.stored?.originalFilename)
+        }
+        return names
+    }
+
+    /// What tells a photo from others in a photo list. Nil where nothing is stated of one any more.
+    func name(of photo: Int) -> Comings.Name? {
+        let photo = photos[photo]
+        let place = photo.records.first.map { records[$0].place } ?? photo.mentions.last.flatMap { places($0).first }
+        return place.map {
+            Comings.Name(
+                text: photo.identifier?.text ?? $0.path, identifier: photo.identifier,
+                place: photo.isIdentified ? nil : $0)
+        }
+    }
+
+    /// The photo that has an identifier.
+    func photo(identifiedBy identifier: PhotoIdentifier) -> Int? {
+        identifiers[PlaceAndSize(place: identifier.place, size: identifier.stamp.size)]?
+            .first { $0.identifier.isSame(identifier) }.map { photo(named: $0.photo) }
+    }
+
     /// The photo that each entry of a line is about, in the order of the entries.
     func photos(ofEntriesIn line: Int) -> [Int] {
         mentions.indices.filter { mentions[$0].line == line && !mentions[$0].isMove }

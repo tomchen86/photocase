@@ -73,6 +73,7 @@ struct UpdatedLibrary {
     private let lastRecords: StoredPhotoList?
     /// The list that the last refresh on this device gave, where that is another one.
     private let ownList: StoredPhotoList?
+    private let comings: Comings
     private let thumbnails: Thumbnails
     private let items: [ItemFiles]
     /// The number of the item of each file.
@@ -93,14 +94,17 @@ struct UpdatedLibrary {
         folders = try PhotoFolders(in: library)
         names = ComparedNames(folders)
         files = KnownFiles(folders.files, last: last, thumbnails: thumbnails, isUnlisted: folders.isUnlisted)
-        waiting = try library.bringUpToDate(
-            logs: logs, folders: folders, files: &files, after: last, and: ownList, records: &found
-        ).report.notMoved
+        comings = Comings(
+            after: last, and: ownList, files: folders.files, isUnlisted: folders.isUnlisted, at: Date())
+        let upToDate = try library.bringUpToDate(
+            logs: logs, folders: folders, files: &files, after: last, and: ownList, comings, records: &found)
+        waiting = upToDate.report.notMoved
         lastRecords = found ?? last
         // The settings of another device can come meanwhile, and before its tag files.
         library.restrictOlderNames(in: folders, of: try logs.current(in: library).since(logs))
         restricted = library.rules.restrictedTags
-        records = UpToDateRecords(folders, logs.lines, restricted: restricted)
+        records = UpToDateRecords(folders, logs.lines, restricted: restricted, lists: (comings, files))
+        records.unreadWithoutRecord = upToDate.records.unreadWithoutRecord
         missing = MissingFiles(last, folders)
         items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
         itemOf = Dictionary(
@@ -135,10 +139,10 @@ struct UpdatedLibrary {
 
     /// The photo list that a refresh at this moment would give, and the records that it goes by.
     func list(in library: Library) -> (records: RecordsNow, list: PhotoList) {
+        let mains = items.indices.map { MainFile(photo: items[$0].photo(main(of: $0)), files: items[$0].files) }
         let now = RecordsNow(
             tags: folders.folders.mapValues(\.tags), reported: waiting, restricted: restricted, moves: logs.moves,
-            looks: records.looks(restricted))
-        let mains = items.indices.map { MainFile(photo: items[$0].photo(main(of: $0)), files: items[$0].files) }
+            looks: records.looks(restricted), edited: records.edited(mains, files, restricted, comings))
         let list = library.list(of: mains, files: files, records: now, in: folders, after: lastRecords, and: ownList)
         return (now, PhotoList(list))
     }

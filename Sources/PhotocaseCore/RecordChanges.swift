@@ -18,6 +18,16 @@ extension Library {
         originalFilenames: [PhotoPath: String] = [:],
         _ edit: (PhotoPath, inout RecordValues) throws -> Void
     ) throws -> LoggedChange? {
+        try withoutActuallyEscaping(edit) { edit in
+            try change(photos, at: time, originalFilenames: originalFilenames) { _ in edit }
+        }
+    }
+
+    /// The same where the edit asks for more than the values of a photo: `edit` makes it of the records as they are before.
+    func change(
+        _ photos: [PhotoPath], at time: Date, originalFilenames: [PhotoPath: String] = [:],
+        by edit: (UpToDateRecords) -> (PhotoPath, inout RecordValues) throws -> Void
+    ) throws -> LoggedChange? {
         // Edits the latest values of each distinct photo in the order requested. Throws before writing anything
         // if any photo, tag file or edit is invalid.
         guard let device else { throw RecordsError.noDevice }
@@ -35,6 +45,7 @@ extension Library {
                 let restricted = restrictedTags(after: logs)
                 var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines, restricted: restricted)
                 try records.folders.checkTagFiles(of: distinct)
+                let edit = edit(records)
                 var (changes, entries) = try records.edit(distinct, at: time, names: originalFilenames, edit)
                 records.followPhotos(restricted, changedBy: entries, in: &changes)
                 // The settings are written before the log is.

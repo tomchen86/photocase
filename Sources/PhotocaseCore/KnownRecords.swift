@@ -11,6 +11,7 @@ struct RecordsNow {
     var moves: [LoggedMove]
     /// What the photo list cannot tell by itself of what looks like photos.
     var looks: [StoredPhotoList.Look] = []
+    var edited: EditedPhotos?
 
     /// Has each file that a refresh listed hidden where another photo has come to its place since, as after a run that gives
     /// the name of one photo to another, and one of the two has a restricted tag. The photo that is there now has its record

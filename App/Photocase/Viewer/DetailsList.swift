@@ -23,6 +23,8 @@ struct DetailsList: View {
                     if let look = model.viewer?.restrictedLook {
                         WhyRestricted(model: model, look: look, help: "以後隱藏私密照片時，這張還是會顯示") {
                             model.sayThatItIsNotRestricted()
+                        } other: {
+                            model.sayThatItIsThatPhoto()
                         }
                     }
                     if let look = model.viewer?.restrictedFile {
@@ -125,26 +127,27 @@ struct DetailsList: View {
     }
 }
 
-/// Why the photo counts as restricted without a restricted tag of its own, and what ends that (VIEWER-23.1, VIEWER-28.1).
+/// Why the photo counts as restricted without a restricted tag of its own, and what ends that (VIEWER-23.1, VIEWER-28.1,
+/// VIEWER-30.1).
 private struct WhyRestricted: View {
     let model: AppModel
     let look: RestrictedLook
     let help: LocalizedStringKey
     let end: () -> Void
-    /// The text that has stood there for a second. The button is off until then: the next text takes the place of one at
+    var other: () -> Void = {}
+    /// The text that has stood there for a second. The buttons are off until then: the next text takes the place of one at
     /// once, and the second press of a double click is not for that one, which nobody has read yet.
     @State private var read: RestrictedLook?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: look.text).textSelection(.enabled)
-            Button(action: end) {
-                Text(verbatim: look.button).multilineTextAlignment(.leading)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { buttons }
+                VStack(alignment: .leading, spacing: 8) { buttons }
             }
             .buttonStyle(.bordered)
-            .frame(minHeight: Touch.size)
             .disabled(read != look || model.viewer?.canChange != true)
-            .help(help)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -153,6 +156,17 @@ private struct WhyRestricted: View {
             try? await Task.sleep(for: .seconds(1))
             if !Task.isCancelled { read = look }
         }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        button(look.button, help, end)
+        if let title = look.other { button(title, "這張會有那張照片的標籤、文字和星等", other) }
+    }
+
+    private func button(_ title: String, _ help: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(verbatim: title).multilineTextAlignment(.leading) }
+            .frame(minHeight: Touch.size)
+            .help(help)
     }
 }
 

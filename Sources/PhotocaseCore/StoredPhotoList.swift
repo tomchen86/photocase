@@ -17,6 +17,13 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
     var restricted: [String]?
     /// What files look like photos by beside the files of these (PHOTOLIST-39.2). Nil when there is nothing.
     var looks: [Look]?
+    /// When the files came that state no other time (PHOTOLIST-41.1), in milliseconds since 1970. An app without that rule
+    /// keeps none of this, nor of what follows, and writes no list for want of it.
+    var came: Int?
+    /// The photos that are or were missing. Nil when there are none.
+    var gone: [Gone]?
+    /// The photos that files could be after another program changed them. Nil when there are none.
+    var edited: [Edited]?
 
     var allFolders: [Folder] { folders + (unlisted ?? []) }
 
@@ -40,6 +47,8 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var tags: [String]?
         /// The tags that a raw or a video has from its photo (`docs/specs/records/spec.md`, Purpose). Nil when there are none.
         var fromPhoto: [String]?
+        /// When it came. Nil where that is the time of the list.
+        var came: Int?
 
         var stamp: FileStamp { FileStamp(size: size, modified: modified) }
     }
@@ -111,9 +120,61 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var stamps: [FileStamp]
     }
 
+    /// What the list keeps of a photo that is missing, or that is back, "for as long as the library states it"
+    /// (PHOTOLIST-41.1). All times are in milliseconds since 1970.
+    struct Gone: Codable, Equatable, Sendable {
+        /// Its identifier, or where its record is, if it has none.
+        var photo: String
+        /// When it was taken, where its file stated it, and true where only a date of TIFF said so, or else nil.
+        var taken: String?
+        var takenIsOfTIFF: Bool?
+        /// Nil where that is the time of the list.
+        var came: Int?
+        /// Nil while it is back.
+        var went: Int?
+        /// When a device found it missing that still had it then. Nil where it went at that time.
+        var missed: Int?
+        /// The files that came after it or beside it, by lines 3 and 4.
+        var after: [PlacedFile]?
+        var beside: [PlacedFile]?
+        /// True where another file went that could be the photo too, or else nil. The list has no file that is gone.
+        var isInDoubt: Bool?
+
+        var stated: FileKnowledge.StatedTime? {
+            taken.map { FileKnowledge.StatedTime(second: $0, isOfTIFF: takenIsOfTIFF == true) }
+        }
+    }
+
+    /// A file as it was at a place.
+    struct PlacedFile: Codable, Hashable, Sendable {
+        var path: String
+        var stamp: FileStamp
+
+        init(_ place: PhotoPath, _ stamp: FileStamp) { (path, self.stamp) = (place.path, stamp) }
+
+        var place: PhotoPath { PhotoPath(path) }
+    }
+
+    /// A photo that main files of items could be after another program changed them (PHOTOLIST-41.1). It is not among the
+    /// `looks`: an app that does not know this rule would find other ones, and write the list again.
+    struct Edited: Codable, Equatable, Sendable {
+        /// Where the photo is, or was last.
+        var photo: String
+        /// Nil where the list has the photo's file, and says what tags it has.
+        var tags: [String]?
+        var files: [String]
+    }
+
     /// What the library states for photos that the list has, by their paths.
     var statedLooks: [String: [FileStamp]] {
         Dictionary((looks ?? []).filter { $0.tags == nil }.map { ($0.photo, $0.stamps) }, uniquingKeysWith: +)
+    }
+
+    /// The main files that could be photos which the list has, by the paths of these.
+    var editions: [String: [PhotoPath]] {
+        Dictionary(
+            (edited ?? []).filter { $0.tags == nil }.map { ($0.photo, $0.files.map { PhotoPath($0) }) },
+            uniquingKeysWith: +)
     }
 
     /// What a record holds. Nil is an empty value.
@@ -159,13 +220,28 @@ struct FileKnowledge: Codable, Equatable, Sendable {
     var taken: String?
     /// True when the file states the date, or nil when it is the file's modification time.
     var takenIsStated: Bool?
+    /// True when it states only a date of TIFF, "which can be that of the last change" (PHOTOLIST-41.1), or else nil. A list of
+    /// an app without that rule does not say it.
+    var takenIsOfTIFF: Bool?
+
+    /// The second in which a photo was taken, as its file states it.
+    struct StatedTime: Equatable, Sendable {
+        let second: String
+        let isOfTIFF: Bool
+    }
+
+    var stated: StatedTime? {
+        guard takenIsStated == true, let taken else { return nil }
+        return StatedTime(second: taken, isOfTIFF: takenIsOfTIFF == true)
+    }
 
     /// Whether some device has opened the file, or found that it cannot be.
     var isRead: Bool { facts != nil || isDamaged == true }
 
-    mutating func take(_ time: LocalTime, isStated: Bool) {
+    mutating func take(_ time: LocalTime, isStated: Bool, isOfTIFF: Bool = false) {
         taken = time.text
         takenIsStated = isStated ? true : nil
+        takenIsOfTIFF = isOfTIFF ? true : nil
     }
 
     var dateTaken: DateTaken? {
@@ -224,7 +300,7 @@ extension PhotoList {
     /// which states no time (PHOTOLIST-32.3).
     init(_ stored: StoredPhotoList, lacksListOfCache: Bool = false) {
         var looks = Looks(of: stored)
-        let stated = stored.statedLooks
+        let (stated, editions) = (stored.statedLooks, stored.editions)
         items = stored.folders.flatMap { folder in
             let files = Dictionary(uniqueKeysWithValues: folder.files.map { ($0.name, $0) })
             return folder.items.compactMap { stored -> PhotoItem? in
@@ -240,6 +316,7 @@ extension PhotoList {
                 item.state.others = (stored.others ?? []).filter { PhotoFormat(filename: $0) != nil }
                     .compactMap { files[$0]?.stamp }
                 if !stated.isEmpty { item.state.stated = stated[item.photo.path] ?? [] }
+                if !editions.isEmpty { item.state.editions = editions[item.photo.path] ?? [] }
                 item.lookAlikes = looks.lookAlikes(of: item)
                 return item
             }

@@ -135,6 +135,29 @@ import Testing
         #expect(try shown(toShow(answered)) == ["c.png"])
     }
 
+    /// Each of two copies could be the photo that is missing. Until it is saved, the one gets the tags that the person was told of.
+    @Test func hidesOneOfWhichAPersonSaidThatItIsTheMissingOne() async throws {
+        let known = try await refreshed { library in
+            try library.change(["a.png"]) { [secret] in $1.tags = [secret, "地點|京都"] }
+            try write("a photo", to: "d.png")
+            try FileManager.default.removeItem(at: photos.appendingPathComponent("a.png"))
+        }.known
+        let look = LookAlike(photo: "a.png", tags: [secret, "地點|京都"])
+        #expect(known.item("b.png")?.lookAlikes == [look])
+
+        let said = change("b.png", .isThatPhoto(look))
+        let photos = toShow(known, [said])
+        #expect(try shown(photos) == ["c.png"])
+        var values = RecordValues(tags: ["海邊", "地點|京都"])
+        said.change.apply(to: &values)
+        #expect(values.tags == ["海邊", "地點|京都", secret])
+        // The tags follow a change of them, and what the person said stays.
+        let renamed = LookAlike(photo: "a.png", tags: ["分級|成人", "地點|京都"])
+        #expect(said.following([.rename(secret, to: "成人")], in: photos)?.change == .isThatPhoto(renamed))
+        let deleted = LookAlike(photo: "a.png", tags: ["地點|京都"])
+        #expect(said.following([.delete(secret)], in: photos)?.change == .isThatPhoto(deleted))
+    }
+
     /// Where a save restricts more, a photo that could have a tag of that kind is hidden, unless a person has said so.
     @Test func hidesWhatCouldHaveATagThatIsRestrictedByNow() async throws {
         var (library, known) = try await refreshed { library in
@@ -278,9 +301,10 @@ import Testing
         }
     }
 
-    @Test @MainActor func tellsOfWhatAPersonSaidOnlyWhilePrivatePhotosShow() {
+    @Test(arguments: [.notRestricted, .isThatPhoto(LookAlike(photo: "c.png", tags: ["分級|限制級"]))] as [PhotoChange])
+    @MainActor func tellsOfWhatAPersonSaidOnlyWhilePrivatePhotosShow(_ said: PhotoChange) {
         let changes = PhotoChanges()
-        changes.add(.notRestricted, to: "a.png")
+        changes.add(said, to: "a.png")
         #expect(changes.unsaved(hiding: false).map(\.photo) == ["a.png"] && changes.unsaved(hiding: true).isEmpty)
         changes.add(.rating(3), to: "b.png")
         #expect(changes.unsaved(hiding: true).map(\.photo) == ["b.png"])
