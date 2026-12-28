@@ -176,8 +176,8 @@ struct Comings {
         }
     }
 
-    /// "[…] or elsewhere. It is so too when it is at the place of that one while no file has this size and this time any more:
-    /// another program has changed it."
+    /// "[…] or elsewhere. It is so too when it is at the place of that one while no photo or video has this size and this time any
+    /// more: another program has changed it […]."
     private mutating func findTimes(of new: [PhotoPath: FileStamp], in number: Int) {
         let (list, stamps) = (lists[number], Set(new.values))
         var times: [FileStamp: Int] = [:]

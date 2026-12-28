@@ -358,6 +358,23 @@ import Testing
         #expect(try values(of: Self.photo, in: mac) == Self.values)
     }
 
+    /// The photo was moved and then deleted, and another one is where it was first, as its identifier says. That is edited and
+    /// moved much later.
+    @Test func givesNothingToThePhotoAtItsFirstPlace() async throws {
+        let mac = try await start()
+        try move(Self.photo.path, to: "京都/a.jpg", in: mac)
+        #expect(try await looks(mac, after: 0.1).isEmpty)
+        #expect(try values(of: "京都/a.jpg", in: mac) == Self.values)
+        try remove("京都/a.jpg", in: mac)
+        try put(Self.photo.path, .at(7), width: 60, in: mac)
+        #expect(try await looks(mac, after: 1).isEmpty)
+        try remove(Self.photo.path, in: mac)
+        try put("旅行/a.jpg", .at(7), width: 40, in: mac)
+
+        #expect(try await looks(mac, after: 5).isEmpty)
+        #expect(try values(of: "旅行/a.jpg", in: mac) == nil)
+    }
+
     /// Either of two unchanged copies is more likely to be the photo.
     @Test func givesNothingWhereACopyCouldBeThePhoto() async throws {
         let mac = try await start()
