@@ -146,6 +146,26 @@ import Testing
             RecordValues(title: "音羽山", description: "夜景", rating: 5, source: source), changed: "10:05")
     }
 
+    /// The MacBook replaces that title. The first thing that comes to the iPhone is the tag file from before that, so its record
+    /// has the old title with the time of its own change.
+    @Test(arguments: ["08:00", nil])
+    func RECORDS_61_1_takesNoTitleFromAnOldTagFileForANewOne(changed: String?) throws {
+        let phone = try folder.copyOfLibrary()
+        try start(with: ["title": "音羽山", "source": source], changed: changed)
+        let old = try #require(folder.text("旅行/_photocase.json"))
+        try change(macBook, at: "10:00") { $0.title = "清水寺" }
+        try change(iPhone, at: "10:05", in: phone) { $0.description = "夜景" }
+        let drive = TestCloudDrive(phone)
+        drive.keep(old, asVersion: "v1", of: "旅行/_photocase.json")
+        try phone.bringUpToDate(as: iPhone, in: drive)
+        let found = RecordValues(title: "音羽山", description: "夜景", source: source)
+        #expect(try phone.library().values(of: photo) == found)
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["旅行"])
+
+        try expect(RecordValues(title: "清水寺", description: "夜景", source: source), changed: "10:05")
+    }
+
     /// The MacBook has only read the title that the photo carries, and the drive keeps its tag file beside that of the iPhone.
     @Test(arguments: [true, false])
     func RECORDS_61_1_keepsWhatOnlyAnotherVersionOfTheTagFileHas(isOther: Bool) throws {
@@ -211,6 +231,34 @@ import Testing
 
         try change(macBook, at: "11:00") { $0.source = source }
         try expect(RecordValues(title: title, description: "夜景", rating: 5, source: source), changed: "11:00")
+    }
+
+    /// The conversion of an older library gave the photo only the name that it had before, so its line states that there is no
+    /// record, and what the photo carries came into the record later. Who then takes the title away does not get it again.
+    @Test func RECORDS_61_1_keepsATitleAwayThatThePhotoCarriesAndSomebodyEmptiedByHand() throws {
+        let photo: PhotoPath = "旅行/夕陽.jpg"
+        try folder.fixture("tagged.jpg", to: "旅行/夕陽.jpg")
+        try folder.library().change([photo], at: at("09:00"), originalFilenames: [photo: "IMG_0002.jpg"]) { _, _ in }
+        try folder.bringUpToDate()
+        try #require(try folder.library().values(of: photo) == carriedByTaggedFiles)
+        try folder.library().set(photo, at: at("10:00")) { $0.description = "夜景" }
+        var record = try #require(folder.writtenRecord(photo))
+        #expect(record.removeValue(forKey: "title") as? String == "稻妻的雷")
+        try folder.writeTagFile(in: "旅行", [record])
+
+        var values = carriedByTaggedFiles
+        (values.title, values.description) = ("", "夜景")
+        for device in [macBook, iPhone] {
+            try folder.bringUpToDate(as: device)
+            let found = try folder.library().record(of: photo)
+            #expect(found?.values == values)
+            #expect(found?.changed == at("10:00"))
+        }
+
+        try folder.library().set(photo, at: at("11:00")) { $0.source = source }
+        values.source = source
+        try folder.bringUpToDate()
+        #expect(try folder.library().values(of: photo) == values)
     }
 
     /// Another program puts back the title from before the last change, and leaves the time as it is. It counts from then on, not
@@ -325,5 +373,22 @@ import Testing
         try folder.take(iPhone, from: phone, tagFilesIn: ["旅行"])
 
         try expect(RecordValues(title: "清水寺", description: "夜景", rating: 2), changed: "10:20")
+    }
+
+    /// The MacBook undoes the answer. The iPad has only heard that it was given, and its tag file comes before its log, so the
+    /// next change of the MacBook finds the answer again. In doubt, the photo is hidden.
+    @Test func RECORDS_61_1_givesNoAnswerThatIsUndoneBeforeTheLogThatStatesItComes() throws {
+        let answer = try change(iPhone, at: "09:00") { $0.isNotRestricted = true }
+        let pad = try folder.copyOfLibrary()
+        try folder.undo(answer.id, at: at("10:00"))
+        try change(Self.iPad, at: "10:30", in: pad) { $0.rating = 5 }
+        try folder.write(try #require(pad.text("旅行/_photocase.json")), to: "旅行/_photocase.json")
+        let last = try change(macBook, at: "11:00") { $0.title = "清水寺" }
+        #expect(last.records.first?.before.isNotRestricted == true)
+
+        try expect(RecordValues(title: "清水寺", rating: 5), changed: "11:00")
+
+        try folder.take(Self.iPad, from: pad)
+        try expect(RecordValues(title: "清水寺", rating: 5), changed: "11:00")
     }
 }

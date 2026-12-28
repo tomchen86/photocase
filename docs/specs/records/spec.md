@@ -37,11 +37,13 @@ An undo, as which a line that takes back what a run left (RECORDS-42.1) counts h
 
 The title, the description, the rating, and the source of a photo, and what a person has said of it (RECORDS-49.1), are each a value of its own here. A line of a log changes each value that its `before` and its `after` state differently, also where it empties it, and has only found one that both state alike. A change counts where its line is neither undone nor undoes another one.
 
-The core goes back, line by line, to where a record has such a value from. What stands there counts as the value of the record, with the time from there. A `before` is a record here too, with the time that it states. At each record the core looks at the line that gave it its time, of several at the one that gave it the value, or else at one whose `after` has it:
+The core goes back, line by line, to where a record has such a value from. What stands there counts as the value of the record, with the time from there. A `before` is a record here too, with the time that it states. At each record the core looks at the line that gave it its time, of several at the one that gave it the value, or else at one whose `after` has it, or else at each of them:
 
 1. There is no such line. Then another program wrote the value, at the time of the record, or, where the record has no time, the photo carries it. A `before` that states `noRecord` (RECORDS-51.1) has no value and no time.
-2. The `after` of the line has the value. If the line changed it and that counts, the value is from this line, at the time that it gave the record. If the line only found it, the core goes on with the `before` of the line. Else it goes on with the change to which the line goes back: with its `before` while it is undone, and with its `after` once it counts again. Where the logs do not have that change, the value is from this line.
-3. The `after` of the line has another value. Either a device has put the record together (RECORDS-61.1), and the core goes on as in 2, with the value that the `after` has. That is so where this leads to the value of the record, or where another line, also an undo or one that is undone, had given the photo the value of the record by then, is later than where this leads, and goes back to no change on the way there. Or else another program wrote the value, at the time of the record, or, where the `after` states `noRecord`, the photo carries it.
+2. The `after` of the line has the value. If the line changed it and that counts, the value is from this line, at the time that it gave the record. If the line only found it, the core goes on with the `before` of the line. Else it goes on with the change to which the line goes back: with its `before` while it is undone, and with its `after` once it counts again. Where the logs do not have that change, the value is from this line. What another program wrote into the record while a run was under way that then left the photo, only the line that takes this back states (RECORDS-42.1): this value stays, with the time that the record had before the run.
+3. The `after` of the line has another value. If a device has put the record together (RECORDS-61.1), the core goes on as in 2, with the value that the `after` has. Else another program wrote the value, at the time of the record, or, where the `after` states `noRecord`, the photo carries it.
+
+A device has put a record together where the value can have been the latest that it knew of then. To find out, the core goes back from the value that the `after` has, by the lines until the time of the record. The value of the record is then the one to which this leads, or one from later than that: a line until then had left the photo with it, also an undo or one that is undone, but not one that left `noRecord`, or a `before` that is older than the record has it from another program or from the photo. In this last case the value of the record is from there. What an undo on the way takes back does not count, since the device knew of this undo. But where the undo left `noRecord`, that holds only for a record of the same device: another one can have seen `noRecord` before it heard of the undo.
 
 ## Requirements
 
@@ -2302,10 +2304,10 @@ WHEN a change is logged for a photo that has no record, or one that says so, the
 WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.3), WHEN the library is brought up to date, the core SHALL give the photo, with this time and beside its tags, the title, the description, the rating, and the source that are each the latest in the list below, by the times that they are from (Purpose); SHALL do the same with what a person has said of the photo (RECORDS-49.1), but keep it only where the newest that counts states it too; and SHALL take the photo for one without a record (RECORDS-51.1) where no change that counts left it one, none of these values is from one, and it has no tag.
 
 1. What the newest has, also where that is empty.
-2. What another record of the photo, a version of one (RECORDS-13.1), the record that a move states, or a `before` has from another program or from the photo. Where no line gave the time that it is from, an empty value does not count, nor one that a line before it states: a device can have only found it, and its log may not have come yet.
+2. What another record of the photo, a version of one (RECORDS-13.1), the record that a move states, or a `before` has from another program or from the photo. Where the core goes on from a line to get there, only the `before` of that line counts. Where no line gave this record its time, an empty value does not count, nor one that a line before it states: a device can have only found it, and its log may not have come yet.
 3. What each change that counts has left, also where that is empty.
 
-Of one time the first counts: what is from another program or from the photo, in the order of this list, then what the changes left, in the order of RECORDS-18.3, and last an empty value without a time. The newest that counts is the newest of all that the library holds for the photo, each `before` included, but without undone changes, undos, and records with the time of one of these.
+Of one time the first counts: what is from another program or from the photo, in the order of this list, then what the changes left, in the order of RECORDS-18.3, and last an empty value without a time. Where no line gave what a person has said of the photo, and a change that is undone had given it by then, it does not count: in doubt the photo is hidden. The newest that counts is the newest of all that the library holds for the photo, of one time a record or a `before` first, but without undone changes, undos, and records with the time of one of these.
 
 #### Scenario: a title from one device and a rating from another
 
@@ -2337,6 +2339,7 @@ Of one time the first counts: what is from another program or from the photo, in
 
 - **WHEN** the tag file of the `MacBook` has a record of the photo with the title `音羽山`, the source `https://example.com/1`, and the time 08:00, or no time, as a first record (RECORDS-28.4), which the `iPhone` does not have yet, the `MacBook` gives the photo the rating 5 at 10:00, the `iPhone` gives it the description `夜景` at 10:05, both devices have synced since with the tag file of the `iPhone`, and the library is brought up to date
 - **THEN** the record has all four, and the time 10:05
+- **AND** where the `MacBook` gives the photo the title `清水寺` at 10:00 instead, and its tag file from before that is the first thing that comes to the `iPhone`, the record has the title `清水寺`, the source, the description, and the time 10:05
 - **AND** it also has all four where each of the two has a record from another program that the other one does not have, that of the `MacBook` with the title and the time 08:00, that of the `iPhone` with the description and the time 07:50, and the `iPhone` gives the photo the source at 10:05
 - **AND** where the `MacBook` has only read the title `清水寺`, which the photo carries, the `iPhone` gives the photo the rating 5 at 10:00, and the cloud drive keeps the tag file of the one as another version of that of the other (RECORDS-13.1), the record has the title, the rating, and the time 10:00
 
@@ -2352,6 +2355,12 @@ Of one time the first counts: what is from another program or from the photo, in
 - **WHEN** the record of the photo has the title `音羽山`, the `iPhone` gives it the title `清水寺` and the description `夜景` at 09:55, the `MacBook`, which has not heard of this, gives it the rating 5 at 10:00, another program then makes `音羽山清水寺` of the title in the tag file, or empties it, and leaves the time, the log of the `iPhone` comes, and the library is brought up to date
 - **THEN** the record has the corrected title, or none, the description, the rating 5, and the time 10:00
 - **AND** it keeps them when the photo gets the source `https://example.com/1` at 11:00
+
+#### Scenario: a title from the photo that somebody empties by hand
+
+- **WHEN** a change gives `旅行/夕陽.jpg`, which carries the title `稻妻的雷`, only the name that it had before, as the conversion of an older library does (RECORDS-54.1), the library is brought up to date, the photo gets the description `夜景` at 10:00, another program then takes the title out of the tag file and leaves the time, and the library is brought up to date
+- **THEN** the record has the description, no title, and the time 10:00
+- **AND** it still has no title when the photo gets the source `https://example.com/1` at 11:00
 
 #### Scenario: a title that somebody puts back by hand
 
@@ -2381,6 +2390,7 @@ Of one time the first counts: what is from another program or from the photo, in
 - **THEN** the record has the title and the rating, and does not say that the photo is not restricted
 - **AND** it still does not once the `MacBook` has given the photo the description `夜景` at 10:10 and undone that at 10:20
 - **AND** it does not either where the record said so, the `MacBook` took it back at 10:00, undid that at 10:15, and gave the photo the description `夜景` at 10:16, and the `iPhone`, which has heard of the first alone, gave it the title at 10:20: the record then has the title and the description
+- **AND** it does not either where the `iPhone` said so at 09:00, the `MacBook` undid that at 10:00, the `iPad`, which has heard of the first alone, gave the photo the rating at 10:30, its tag file comes before its log, and the `MacBook` gives the photo the title at 11:00, neither before that log comes nor after it
 
 #### Scenario: a title that comes after an undo
 
