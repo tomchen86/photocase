@@ -482,6 +482,19 @@ extension AppModel {
         if canDrop(tag, on: category) { ask(.move(tag, to: category)) }
     }
 
+    // MARK: Several tags at once (TAGMANAGER-20.1)
+
+    /// The menu on several tags that are selected in the table of a Mac.
+    public func tagMenu(on tags: [TagPath]) -> [TagMenuItem] { [] }
+
+    /// A person deletes the tags that are selected.
+    public func delete(_ tags: [TagPath]) {}
+
+    /// Whether any of the tags that are dragged can go into a category, or out of all of them.
+    public func canDrop(_ tags: [TagPath], on category: TagPath?) -> Bool { false }
+
+    public func drop(_ tags: [TagPath], on category: TagPath?) {}
+
     /// A pin was dragged before another one, or to the end.
     public func movePin(_ pin: TagPath, before next: TagPath?) {
         change(.movePin(pin, before: next))

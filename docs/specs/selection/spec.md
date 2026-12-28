@@ -176,9 +176,9 @@ WHEN a person copies or shares the selected photos or the open one, or chooses t
 - **THEN** the app hands over `a`, and says 1 and `找不到`, and where only `b` is selected, it hands over nothing
 - **AND** it says so also while a tag file cannot be read, which it tells of otherwise, and still after a refresh has taken `b` out of the grid
 
-### Requirement: SELECTION-9.1 Photos are dragged out as copies
+### Requirement: SELECTION-9.2 Photos are dragged out as copies
 
-WHEN a person drags a photo out of the grid, the app SHALL drag all that are selected where that photo is one of them, in the order of the grid, and else that photo alone, with the selection as it was, SHALL give the app on which they are dropped a copy of the file of each, and never the library's own file or its address, looked for and downloaded only from the drop on, whatever the person does in the app meanwhile, but none any more once another library is opened, SHALL, on a Mac, give an app that takes only the address of a file those of copies that are made as the drag begins, of all photos of the drag, or of none where there are more than 100, or where one of them is not on the device, is on another disk than the app, or may not be given then (SELECTION-10.1), SHALL delete these copies where the photos are not dropped, and else when the app is started again, SHALL say of those of one drop that it cannot give, together, what SELECTION-8.1 says, and SHALL allow the other app nothing but to copy, whatever it asks for.
+WHEN a person drags a photo out of the grid, the app SHALL drag all that are selected where that photo is one of them, in the order of the grid, and else that photo alone, with the selection as it was, SHALL give the app on which they are dropped a copy of the file of each, and never the library's own file or its address, looked for and downloaded only from the drop on, whatever the person does in the app meanwhile, but none any more once another library is opened, SHALL, on a Mac, give an app that takes only the address of a file those of copies that are made as the drag begins, of all photos of the drag, or of none where there are more than 100, or where one of them is not on the device, is on another disk than the app, or may not be given then (SELECTION-10.1), SHALL delete these copies where the photos are not dropped, and else when the app is started again, but for those of SELECTION-14.1, SHALL say of those of one drop that it cannot give, together, what SELECTION-8.1 says, and SHALL allow the other app nothing but to copy, whatever it asks for.
 
 #### Scenario: one, and several
 
@@ -195,8 +195,40 @@ WHEN a person drags a photo out of the grid, the app SHALL drag all that are sel
 #### Scenario: an app that takes only addresses
 
 - **WHEN** a photo is dragged on a Mac to the address bar of a browser, or to an app in the Dock
-- **THEN** that app gets the address of a copy, which is not in the library, and which is gone once the drag ends without a drop, and after a drop once the app is started again
+- **THEN** that app gets the address of a copy, which is not in the library, and which is gone once the drag ends without a drop, and after a drop once the app is started again, where nobody has changed it
 - **AND** of 100 selected photos it gets 100 addresses, and none of 101, or where one of the photos is not downloaded, and nothing is downloaded for it
+
+### Requirement: SELECTION-14.1 A copy that was changed in another app is kept
+
+WHEN the app is started and finds that a file was changed whose address another app got (SELECTION-9.2), or that another one was saved beside it, the app SHALL leave these files as they are, then and at each later start, SHALL say that they are still there (`改過的檔案還留著`) and are not in the library (`沒有存進照片庫`), with their names, six at most and then how many more there are, until the person goes to another place, SHALL offer to show them in the Finder (`在 Finder 中顯示`), SHALL say so again at each start until the person has taken that offer, and WHILE restricted photos are hidden, SHALL say in each case the same, without a name, a number, or that offer, and that they can be seen once `隱藏私密照片` is off.
+
+#### Scenario: a photo that a person draws on in Preview
+
+- **WHEN** `a.png` and `b.png` are dropped on Preview in the Dock, a line is drawn on `a.png` there and saved, and the app is started again
+- **THEN** the copy of `a.png` is there with the line, that of `b.png` is gone, `a.png` in the library is as it was, and the app says `改過的檔案還留著` with `a.png` and without `b.png`
+- **AND** the same where the changed file is as long as before, where Preview saves `a 2.png` beside an unchanged `a.png`, and where `a.png` is not in the library any more
+
+#### Scenario: until the person has looked
+
+- **WHEN** the person goes to another place, and the app is started twice more
+- **THEN** the text is gone at that other place, and there again after each start
+- **AND** once the person has chosen `在 Finder 中顯示`, the text is gone at once, and after the next start too, where the file is still there
+
+#### Scenario: a copy that the person takes away
+
+- **WHEN** the person moves the changed file out of its folder, in which the Finder leaves a `.DS_Store`, and the app is started
+- **THEN** the app says nothing
+
+#### Scenario: many of them
+
+- **WHEN** eight copies were changed
+- **THEN** the text names six of them, and has `還有 2 個`
+
+#### Scenario: a private photo
+
+- **WHEN** a copy of `b.png`, which has a restricted tag, was changed, restricted photos are hidden, and the app is started
+- **THEN** the app says `改過的檔案還留著` with `隱藏私密照片`, offers nothing, and has neither `b.png` nor a number, which is the same where the changed copy is that of a photo that is not restricted
+- **AND** once the switch is off, the text has `b.png` and the offer, and once it is on again, neither
 
 ### Requirement: SELECTION-10.1 No restricted photo is selected or taken along
 

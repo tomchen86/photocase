@@ -1691,3 +1691,18 @@ WHEN a template is added to those of a library, the core SHALL write what LIBRAR
 
 - **WHEN** a template that is called `.旅行` or `旅行/2026` is added
 - **THEN** the core refuses, and the folder holds what it held
+
+### Requirement: LIBRARY-42.1 A saved template gets another name, or is deleted
+
+WHEN a saved template is renamed, the core SHALL give its file the new name and leave what that holds as it is, WHEN one is deleted, SHALL delete its file, SHALL change no other file in either case, and IF the library has no template of that name, the new name cannot be that of a template (LIBRARY-12.1), or another template of the library has it, also in another case, THEN SHALL refuse and change nothing.
+
+#### Scenario: renamed and deleted
+
+- **WHEN** a library has the templates `旅行`, whose file also holds `"x-note": "手動整理過"`, and `Travel`, `旅行` is renamed to `出遊`, `Travel` to `travel`, and `travel` is deleted
+- **THEN** after each the library's templates are `Travel` and `出遊`, then `travel` and `出遊`, and then only `出遊`, whose file holds byte for byte what that of `旅行` held
+- **AND** no file outside `_photocase/templates` has changed
+
+#### Scenario: what is refused
+
+- **WHEN** `旅行` is renamed to `.旅行`, `旅行/2026`, a name of white space, or `travel`, or `工作`, which the library does not have, is renamed or deleted
+- **THEN** the core refuses, and the folder holds what it held

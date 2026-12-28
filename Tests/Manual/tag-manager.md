@@ -10,7 +10,7 @@ swift Tests/Manual/make-library.swift <folder>/tagged 2000 tags
 
 It has five categories and 22 tags, `地點` and `人物` are pinned, and `分級|限制級` is restricted.
 
-## TAGMANAGER-17.1 Arranging with every kind of input
+## TAGMANAGER-17.2 Arranging with every kind of input
 
 Record each part. After each step the change is in `_photocase/tag-list.json`, or, where the step says so, it is not.
 

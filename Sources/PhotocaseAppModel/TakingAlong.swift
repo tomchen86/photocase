@@ -347,6 +347,9 @@ extension AppModel {
         return lent
     }
 
+    /// The person has looked at the files of `notice` in the Finder, and is not told of them any more (SELECTION-14.1).
+    public func endNoticeOfFiles() {}
+
     private func copyToLend(of file: URL) -> URL? {
         // Two photos can have one name.
         let folder = lentFolder.appendingPathComponent(folderOfLent, isDirectory: true)

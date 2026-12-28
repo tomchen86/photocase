@@ -302,6 +302,12 @@ public struct Library: Sendable {
         }
     }
 
+    /// Gives a saved template another name, and leaves what its file holds as it is (LIBRARY-42.1).
+    public func renameTemplate(_ name: String, to newName: String) throws {}
+
+    /// Deletes a saved template (LIBRARY-42.1).
+    public func deleteTemplate(_ name: String) throws {}
+
     /// Adds the template's categories and tags that the library's tag list lacks, and replaces the organizing rules only
     /// when `replacingRules` is true. A restricted tag that this library does not know yet stays (LIBRARY-27.2). Writes
     /// what it changed.

@@ -363,10 +363,14 @@ public struct Notice: Equatable, Sendable {
     public var text: String
     /// Whether `AppModel.tryAgain` does it once more.
     public var offersToTryAgain: Bool
+    /// Files that a button beside it shows in the Finder, where there are any. The view then calls
+    /// `AppModel.endNoticeOfFiles`.
+    public var files: [URL]
 
-    public init(text: String, offersToTryAgain: Bool) {
+    public init(text: String, offersToTryAgain: Bool, files: [URL] = []) {
         self.text = text
         self.offersToTryAgain = offersToTryAgain
+        self.files = files
     }
 }
 

@@ -20,13 +20,18 @@ public struct TemplateRow: Identifiable, Equatable, Sendable {
     public var text: String
     /// Whether there is a file of it to share.
     public var canBeShared: Bool
+    /// Whether it can be renamed and deleted: where it is saved in the open library.
+    public var canBeChanged: Bool
 
-    public init(id: ID, title: String, detail: String? = nil, text: String, canBeShared: Bool) {
+    public init(
+        id: ID, title: String, detail: String? = nil, text: String, canBeShared: Bool, canBeChanged: Bool = false
+    ) {
         self.id = id
         self.title = title
         self.detail = detail
         self.text = text
         self.canBeShared = canBeShared
+        self.canBeChanged = canBeChanged
     }
 }
 
@@ -375,6 +380,14 @@ extension AppModel {
         typedTemplate = nil
         showTemplateForm()
     }
+
+    // MARK: - Renaming and deleting
+
+    /// A person wants to give a saved template another name, for which `templateForm` asks.
+    public func renameTemplate(_ template: TemplateRow.ID) {}
+
+    /// A person wants to delete a saved template, about which `question` asks.
+    public func deleteTemplate(_ template: TemplateRow.ID) {}
 
     // MARK: - Sharing
 

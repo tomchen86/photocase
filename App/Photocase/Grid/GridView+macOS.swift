@@ -133,7 +133,7 @@
         /// From the top left corner of the view, not of its content.
         private func point(_ place: CGPoint) -> CGPoint { CGPoint(x: place.x, y: place.y - top) }
 
-        /// The button went down on this photo, and is let go only later: a person may drag it (SELECTION-9.1).
+        /// The button went down on this photo, and is let go only later: a person may drag it (SELECTION-9.2).
         private var pressed: (photo: PhotoPath, event: NSEvent)?
 
         override func mouseDown(with event: NSEvent) {
