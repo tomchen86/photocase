@@ -1231,6 +1231,21 @@ import Testing
         try expect(left)
     }
 
+    /// The undo has logged that it takes the tag off, and leaves the photo. Its last line says what the photo has without that.
+    @Test func RECORDS_42_1_keepsATagOfARunWhoseUndoLeavesThePhoto() async throws {
+        let run = try await folder.organize(
+            [["path": "匯入/IMG_0001.jpg", "folder": "旅行", "tags": [restricted.text]]], at: at("09:00"))
+        try folder.setLocked("旅行/IMG_0001.jpg", true)
+        let folder = folder
+        defer { try? folder.setLocked("旅行/IMG_0001.jpg", false) }
+
+        let undo = try folder.undo(try #require(run.run).id, at: at("10:00"))
+
+        #expect(undo.left == ["旅行/IMG_0001.jpg"])
+        #expect(try entries(folder.logLines(macBook).last).map { tagTexts($0["after"]) } == [[restricted.text]])
+        try expect(["旅行/IMG_0001.jpg": RecordValues(tags: [restricted])])
+    }
+
     /// Somebody undoes an earlier run when this one is about to log its moves. That takes the photo away, and brings one that is
     /// like it to where this run was to move the photo.
     @Test func RECORDS_42_1_takesBackTheMoveOfAPhotoThatIsGone() async throws {
