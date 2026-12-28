@@ -204,11 +204,26 @@ extension UpToDateRecords {
     /// Whether a photo had a tag at a time (RECORDS-57.1). "Of the changes of the photo in the logs that state the tag […], the
     /// last one until then tells that by its `after`, or, where there is none, the first one by its `before`."
     private func had(_ tag: TagPath, _ photo: Leader, at time: Date?) -> Bool {
-        let logged = photo.mentions.compactMap(which.stated.entry)
-        let changes = (logged + [photo.entry].compactMap(\.self)).sorted { $0.changed < $1.changed }
-            .filter { TagSet($0.before.tags + $0.after.tags).contains(tag) }
+        let changes = changes(of: photo.mentions, photo.entry, stating: tag)
         let last = changes.last { !Optional($0.changed).isLater(than: time) }
         return TagSet(last?.after.tags ?? changes.first?.before.tags ?? []).contains(tag)
+    }
+
+    /// Whether a photo lost a tag that it has or had after one time and until another one, also one that it got only after the
+    /// first of them. Where no log says so, or not yet, its record of the second time does, or the `before` of a later change.
+    private func lost(_ tag: TagPath, _ photo: StatedPhoto, after start: Date?, until end: Date?) -> Bool {
+        let last = changes(of: photo.mentions, stating: tag).last { !Optional($0.changed).isLater(than: end) }
+        if let last, !TagSet(last.after.tags).contains(tag) { return Optional(last.changed).isLater(than: start) }
+        guard TagSet(which.stated.tags(of: photo)).contains(tag) else { return false }
+        let records = photo.records.map { which.stated.records[$0].stored.record }.map { ($0.changed, $0.values.tags) }
+        let befores = photo.mentions.compactMap(which.stated.entry).map { ($0.state.since, $0.before.tags) }
+        return (records + befores).contains { $0.0 == end && !TagSet($0.1).contains(tag) }
+    }
+
+    /// What the logs say of a photo in which they state a tag, and `entry`, in the order of the times.
+    private func changes(of mentions: [Int], _ entry: LoggedRecord? = nil, stating tag: TagPath) -> [LoggedRecord] {
+        (mentions.compactMap(which.stated.entry) + [entry].compactMap(\.self)).sorted { $0.changed < $1.changed }
+            .filter { TagSet($0.before.tags + $0.after.tags).contains(tag) }
     }
 }
 
@@ -262,7 +277,8 @@ struct Leaders {
             }
             let family = file?.family ?? places.first?.family
             let names = places.map(\.filename).withoutRepeats.map(PhotoPath.stem)
-            if family == .raw || family == .video, times.count > 1 || !stated.versions.isEmpty {
+            // Somebody can have given a raw the name of a photo.
+            if places.contains(where: \.isRawOrVideo), times.count > 1 || !stated.versions.isEmpty {
                 self.names[number] = names
             }
             if family != .video { others.append((number, names, times.withoutRepeats)) }
@@ -338,10 +354,8 @@ extension UpToDateRecords {
         let old = without.record
         // One that it follows can follow another one of them itself, and no line of it says what it lost so.
         let all = leaders.of(number, at: last.record.changed)
-            .map { Leader(tags: [], changed: nil, mentions: $0.mentions) }
         let tags = old.values.tags.filter { tag in
-            !given.contains(tag)
-                || !all.contains { had(tag, $0, at: old.changed) && !had(tag, $0, at: last.record.changed) }
+            !given.contains(tag) || !all.contains { lost(tag, $0, after: old.changed, until: last.record.changed) }
         }
         // One of which no line of the raw says anything, an older record has.
         let others = hidden.filter {
