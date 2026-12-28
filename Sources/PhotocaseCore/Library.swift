@@ -197,9 +197,9 @@ public struct Library: Sendable {
                         unfinished.contains(where: { !$0.records.isEmpty })
                             || made.contains(where: { $0.moves.contains { !$0.isCategory } })
                     else { return ((logs, nil, RecordChanges(), []), []) }
-                    var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
-                    var changes = RecordChanges()
                     let restricted = restrictedTags(after: logs)
+                    var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines, restricted: restricted)
+                    var changes = RecordChanges()
                     for (_, photo) in unfinished.flatMap(records.entries) { changes.add(records.changes(of: photo)) }
                     records.followPhotos(restricted, changedBy: unfinished.flatMap(\.records), in: &changes)
                     let followed = try records.followTags(made, restricted, at: time, into: &changes)

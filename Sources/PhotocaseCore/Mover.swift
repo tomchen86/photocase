@@ -379,7 +379,7 @@ final class Mover {
         let lines = try DeviceLogs(in: library).lines
         // Another device can have written about the photo meanwhile, under another name of it, or in its log alone. Somebody can
         // have taken it elsewhere, or have removed the folder with its record.
-        let held = UpToDateRecords(now, lines)
+        let held = UpToDateRecords(now, lines, restricted: [])
         // Nil where a drive has put an older log in the place of this one.
         let number = lines.firstIndex { $0.id == line.id }
         let stated = held.which.stated
@@ -420,14 +420,15 @@ final class Mover {
             try library.log(line)
         }
         let logs = try DeviceLogs(in: library)
-        var upToDate = UpToDateRecords(now, logs.lines)
+        let restricted = library.restrictedTags(after: logs)
+        var upToDate = UpToDateRecords(now, logs.lines, restricted: restricted)
         var changes = RecordChanges()
         for file in left.flatMap(\.item.files) {
             let place = moved.contains(file.from) ? file.to : file.from
             changes.add(upToDate.changes(at: place), ofPhotoAt: place)
         }
         upToDate.complete(&changes)
-        upToDate.followPhotos(library.restrictedTags(after: logs), changedBy: entries, in: &changes)
+        upToDate.followPhotos(restricted, changedBy: entries, in: &changes)
         do {
             // Another device's log can have come meanwhile, and what hides a photo is written first (LIBRARY-26.2).
             try library.restrict(before: changes.tags, after: logs) { onStep(.writeSettings) }

@@ -51,12 +51,12 @@ struct FollowingPart {
     let isChanged: Bool
 }
 
-/// A photo that raws and videos follow: the restricted tags of its record, the time of that, and the photo's number and the
-/// change that is being made to it, by which the logs tell what tags it had.
+/// A photo that raws and videos follow: the restricted tags of its record, the time of that, and what the logs say about the
+/// photo and the change that is being made to it, which tell what tags it had.
 private struct Leader {
     let tags: [TagPath]
     let changed: Date?
-    var number: Int?
+    var mentions: [Int] = []
     var entry: LoggedRecord?
 }
 
@@ -165,7 +165,7 @@ extension UpToDateRecords {
         let record = record(at: photo, after: changes)?.record
         return Leader(
             tags: record?.values.tags.filter(restricted.covers) ?? [], changed: record?.changed,
-            number: self.photo(at: photo), entry: entry)
+            mentions: self.photo(at: photo).map { which.stated.photos[$0].mentions } ?? [], entry: entry)
     }
 
     /// Has the record at a place follow photos: it gets the tags that it lacks of theirs where its file is there, and loses
@@ -204,10 +204,171 @@ extension UpToDateRecords {
     /// Whether a photo had a tag at a time (RECORDS-57.1). "Of the changes of the photo in the logs that state the tag […], the
     /// last one until then tells that by its `after`, or, where there is none, the first one by its `before`."
     private func had(_ tag: TagPath, _ photo: Leader, at time: Date?) -> Bool {
-        let logged = photo.number.map { which.stated.photos[$0].mentions.compactMap(which.stated.entry) } ?? []
-        let changes = (logged + [photo.entry].compactMap(\.self)).sorted { $0.changed < $1.changed }
-            .filter { TagSet($0.before.tags + $0.after.tags).contains(tag) }
+        let changes = changes(of: photo.mentions, photo.entry, stating: tag)
         let last = changes.last { !Optional($0.changed).isLater(than: time) }
         return TagSet(last?.after.tags ?? changes.first?.before.tags ?? []).contains(tag)
+    }
+
+    /// Whether a photo lost a tag that it has or had after one time and until another one, also one that it got only after the
+    /// first of them. Where no log says so, or not yet, its record of the second time does, or the `before` of a later change.
+    private func lost(_ tag: TagPath, _ photo: StatedPhoto, after start: Date?, until end: Date?) -> Bool {
+        let last = changes(of: photo.mentions, stating: tag).last { !Optional($0.changed).isLater(than: end) }
+        if let last, !TagSet(last.after.tags).contains(tag) { return Optional(last.changed).isLater(than: start) }
+        guard TagSet(which.stated.tags(of: photo)).contains(tag) else { return false }
+        let records = photo.records.map { which.stated.records[$0].stored.record }.map { ($0.changed, $0.values.tags) }
+        let befores = photo.mentions.compactMap(which.stated.entry).map { ($0.state.since, $0.before.tags) }
+        return (records + befores).contains { $0.0 == end && !TagSet($0.1).contains(tag) }
+    }
+
+    /// What the logs say of a photo in which they state a tag, and `entry`, in the order of the times.
+    private func changes(of mentions: [Int], _ entry: LoggedRecord? = nil, stating tag: TagPath) -> [LoggedRecord] {
+        (mentions.compactMap(which.stated.entry) + [entry].compactMap(\.self)).sorted { $0.changed < $1.changed }
+            .filter { TagSet($0.before.tags + $0.after.tags).contains(tag) }
+    }
+}
+
+// MARK: - What it has from its photo takes nothing else away (RECORDS-62.1)
+
+/// The photos that raws and videos can follow.
+struct Leaders {
+    /// A name up to the last `.`, and the time of a record.
+    private struct NameAndTime: Hashable {
+        let name: String
+        let time: Date?
+    }
+
+    /// All photos. A file of which only a record without an identifier says something has no number elsewhere, and comes last.
+    private var photos: [StatedPhoto] = []
+    /// The names that each raw and each video has or had in any folder: only of one of which the library holds more than one
+    /// record.
+    private var names: [Int: [String]] = [:]
+    /// The photos that are no videos and have or had such a name in any folder, and a record of this time.
+    private var having: [NameAndTime: [Int]] = [:]
+
+    init() {}
+
+    init(_ which: WhichFile) {
+        let stated = which.stated
+        photos = stated.photos
+        for index in stated.records.indices where stated.records[index].photo == nil {
+            if let photo = stated.records[index].file.flatMap({ which.photo[$0] }) {
+                photos[photo].records.append(index)
+            } else {
+                photos.append(StatedPhoto(records: [index]))
+            }
+        }
+        var others: [(photo: Int, names: [String], times: [Date?])] = []
+        for (number, photo) in photos.enumerated() {
+            let file = number < which.file.count ? which.file[number].map { stated.files[$0] } : nil
+            var places = [file?.place, photo.identifier?.place].compactMap(\.self)
+            var times = stated.versions(of: photo, own: nil).map(\.record.changed)
+            for index in photo.records {
+                places.append(stated.records[index].place)
+                times.append(stated.records[index].stored.record.changed)
+            }
+            for mention in photo.mentions {
+                if let entry = stated.entry(mention) {
+                    places.append(entry.photo)
+                    times += entry.state.hadNone ? [entry.changed] : [entry.changed, entry.state.since]
+                } else if let move = stated.move(mention) {
+                    places += [move.from, move.to]
+                    if let stored = move.stored { times.append(stored.record.changed) }
+                }
+            }
+            let family = file?.family ?? places.first?.family
+            let names = places.map(\.filename).withoutRepeats.map(PhotoPath.stem)
+            // Somebody can have given a raw the name of a photo.
+            if places.contains(where: \.isRawOrVideo), times.count > 1 || !stated.versions.isEmpty {
+                self.names[number] = names
+            }
+            if family != .video { others.append((number, names, times.withoutRepeats)) }
+        }
+        let ofParts = Set(names.values.joined())
+        for (photo, names, times) in others {
+            for name in names where ofParts.contains(name) {
+                for time in times { having[NameAndTime(name: name, time: time), default: []].append(photo) }
+            }
+        }
+    }
+
+    /// Those that a raw or a video can follow with a record of this time.
+    func of(_ part: Int, at time: Date?) -> [StatedPhoto] {
+        let found = (names[part] ?? []).flatMap { having[NameAndTime(name: $0, time: time)] ?? [] }
+        return found.withoutRepeats.filter { $0 != part }.map { photos[$0] }
+    }
+}
+
+extension Array where Element: Equatable {
+    /// Each element once, for a few of them.
+    fileprivate var withoutRepeats: [Element] { reduce(into: []) { if !$0.contains($1) { $0.append($1) } } }
+}
+
+extension StatedPhotos {
+    /// The tags of all records that a photo has or had, as the tag files, other versions of them, moves, and lines state them.
+    fileprivate func tags(of photo: StatedPhoto) -> [TagPath] {
+        let stored =
+            photo.records.map { records[$0].stored } + photo.moves.compactMap { move($0)?.stored }
+            + versions(of: photo, own: nil)
+        let tags =
+            stored.flatMap(\.record.values.tags)
+            + photo.mentions.compactMap(entry).flatMap { $0.before.tags + $0.after.tags }
+        return Array(Set(tags))
+    }
+}
+
+extension UpToDateRecords {
+    /// The newest of a raw or a video, where the newest of the records `held` for it only follows a photo. That one says that it
+    /// is private, and nothing else: "SHALL take the record that there would be without those that only follow, if there is any".
+    func withItsOwn(_ newest: StoredRecord, of number: Int, _ held: [StoredRecord], own: Int?) -> StoredRecord {
+        guard !leaders.of(number, at: newest.record.changed).isEmpty, let last = held.newest,
+            last.record.changed == newest.record.changed
+        else { return newest }
+        let (stated, part) = (which.stated, which.stated.photos[number])
+        let lines = part.mentions.compactMap(stated.entry)
+        /// "A record only follows the photo where […]": the photos of which that is so.
+        func followed(by record: StoredRecord) -> [Leader] {
+            leaders.of(number, at: record.record.changed).compactMap { photo in
+                let tags = stated.tags(of: photo).filter(restricted.covers)
+                let isFollowing = ([RecordValues()] + lines.flatMap { [$0.before, $0.after] }).contains {
+                    $0.isSame(as: record.record.values, but: tags)
+                }
+                return tags.isEmpty || !isFollowing ? nil : Leader(tags: tags, changed: nil, mentions: photo.mentions)
+            }
+        }
+        let leading = followed(by: last)
+        guard !leading.isEmpty else { return newest }
+        let (given, hidden) = (TagSet(leading.flatMap(\.tags)), newest.record.values.tags.filter(restricted.covers))
+        let (itself, latest) = (Leader(tags: [], changed: nil, mentions: part.mentions), lines.map(\.changed).max())
+        /// A device whose log has not come can have taken off a private tag of the raw's own, or not have heard of it. Until a
+        /// line tells which, its record does not count.
+        func isOpen(_ record: Record) -> Bool {
+            record.changed.isLater(than: latest)
+                && hidden.without(record.values.tags).contains {
+                    !given.contains($0) && had($0, itself, at: last.record.changed)
+                }
+        }
+        let versions = stated.versions(of: part, own: own, orAlike: true).filter { !$0.isOnlyAName }
+        let left = (held + versions).filter { $0 != last && followed(by: $0).isEmpty && !isOpen($0.record) }
+        guard let without = stated.newest(among: left, [], changedBy: part) else { return newest }
+
+        let old = without.record
+        // One that it follows can follow another one of them itself, and no line of it says what it lost so.
+        let all = leaders.of(number, at: last.record.changed)
+        let tags = old.values.tags.filter { tag in
+            !given.contains(tag) || !all.contains { lost(tag, $0, after: old.changed, until: last.record.changed) }
+        }
+        // One of which no line of the raw says anything, an older record has.
+        let others = hidden.filter {
+            given.contains($0) || !TagSet(lines.flatMap { $0.before.tags + $0.after.tags }).contains($0)
+        }
+        var record = newest
+        record.record.values = old.values
+        record.record.values.tags = tags + others.without(tags)
+        record.record.values.isNotRestricted =
+            old.values.isNotRestricted && newest.record.values.isNotRestricted
+        // The same tags in another order are no reason to write.
+        if record.record.values.isSame(as: newest.record.values) { record = newest }
+        record.add(without.unrecognized)
+        return record
     }
 }

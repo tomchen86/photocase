@@ -12,7 +12,8 @@ import Testing
     private func records(_ tags: TagFile, _ lines: [LoggedChange]) -> UpToDateRecords {
         let folder = PhotoFolder(path: "", tags: tags)
         folder.photos[photo.filename] = FileStamp(size: 1200, modified: 1_780_000_000)
-        return UpToDateRecords(PhotoFolders(folders: ["": folder], files: [:], unreadable: []), lines)
+        return UpToDateRecords(
+            PhotoFolders(folders: ["": folder], files: [:], unreadable: []), lines, restricted: [])
     }
 
     /// The tag file and the line of the log that a change leaves on a device.

@@ -144,6 +144,36 @@ import Testing
         #expect(text.contains("大阪") && text.contains("已經不在標籤清單裡"))
         #expect(app.model.question == nil)
         #expect(try folder.tagList().tags == ["地點|京都"] && folder.tags(of: "a.png") == ["地點|京都"])
+
+        // The same where it was gone before the app asked: no question about the other one alone.
+        await delete(["地點|京都", "地點|大阪"])
+        #expect(app.model.question == nil && app.model.notice?.text.contains("大阪") == true)
+        #expect(try folder.tagList().tags == ["地點|京都"])
+    }
+
+    /// Another device makes one of them private while the app asks, and private photos are hidden. No text names it from
+    /// then on, also not until the refresh ends.
+    @Test(arguments: [true, false])
+    func TAGMANAGER_10_1_namesNoTagThatBecamePrivateMeanwhile(answers: Bool) async throws {
+        try folder.images("a.png", "b.png")
+        try folder.makeLibrary(
+            tags: ["人物|小明", "人物|小華"], photos: ["a.png": ["人物|小明"], "b.png": ["人物|小華"]])
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+        await delete(["人物|小明", "人物|小華"])
+        #expect(try app.asked().contains("小華"))
+        let tagList = folder.data(tagListFile)
+        var library = try folder.library(as: iPhone)
+        var rules = library.rules
+        rules.restrictedTags = ["人物|小華"]
+        try library.save(rules, at: at("10:00"))
+
+        let log = ScreenLog(app.model)
+        if answers { try await app.answer(agree: true) } else { await app.refresh() }
+
+        #expect(!log.screens.contains { $0.notice?.text.contains("小華") == true })
+        #expect(app.model.question == nil && app.model.notice == nil && app.photos == ["a.png"])
+        #expect(folder.data(tagListFile) == tagList)
     }
 
     // MARK: - Dragging

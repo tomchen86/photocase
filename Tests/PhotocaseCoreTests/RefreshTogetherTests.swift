@@ -343,7 +343,7 @@ import Testing
         try FileManager.default.removeItem(at: file("旅行/a.jpg"))
         try FileManager.default.moveItem(at: file("a.jpg"), to: file("旅行/a.jpg"))
         var folders = try PhotoFolders(in: app)
-        var records = UpToDateRecords(folders, try DeviceLogs(in: app).lines)
+        var records = UpToDateRecords(folders, try DeviceLogs(in: app).lines, restricted: [])
         folders.withhold(records.changesOfAll())
         #expect(folders.folders["旅行"]?.tags["a.jpg"]?.record.values.tags == [Self.old])
 

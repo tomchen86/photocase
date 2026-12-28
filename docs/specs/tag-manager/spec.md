@@ -416,7 +416,7 @@ The app SHALL show and take what this spec says in the ways of the table, SHALL 
 | Where | How |
 |---|---|
 | iPhone, iPad, and a narrow window | All Tags is a list of which each level slides in, as in the system's settings; a swipe on a line offers to delete and to rename it, and pressing it long its menu |
-| Mac | the categories as a tree at the left, and at the right the tags of the open one as a table with the columns `標籤` and `照片`; Return, or `重新命名`, makes the name a field in its line, with what the form for it says beside it, where Return saves it and Esc leaves it as it was; ⌫ deletes; a double click shows the photos; an item is dragged onto a category, or onto `不在分類裡`, and a pin between two others; ⌘ and ⇧ select several tags of the table, which ⌫, the menu on one of them, and dragging one of them are then about (TAGMANAGER-20.1), while Return does nothing |
+| Mac | the categories as a tree at the left, and at the right the tags of the open one as a table with the columns `標籤` and `照片`; Return, or `重新命名`, makes the name a field in its line, with what the form for it says beside it, where Return saves it and Esc leaves it as it was; ⌫ deletes; a double click shows the photos; an item is dragged onto a category, or onto `不在分類裡`, and a pin between two others; ⌘ and ⇧ select several tags of the table, which ⌫, the menu on one of them, and dragging one of them are then about (TAGMANAGER-20.1), while Return, and a double click that leaves several selected, do nothing |
 | all | one button with `新增標籤…` and `新增分類…` beside the heading or in the toolbar, both also in the menu bar, and none at the end of a list; the page of a category has a button for its menu and one that pins it or takes it off |
 
 #### Scenario: on each kind of device

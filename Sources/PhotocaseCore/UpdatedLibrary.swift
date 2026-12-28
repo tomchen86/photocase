@@ -100,7 +100,7 @@ struct UpdatedLibrary {
         // The settings of another device can come meanwhile, and before its tag files.
         library.restrictOlderNames(in: folders, of: try logs.current(in: library).since(logs))
         restricted = library.rules.restrictedTags
-        records = UpToDateRecords(folders, logs.lines)
+        records = UpToDateRecords(folders, logs.lines, restricted: restricted)
         missing = MissingFiles(last, folders)
         items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
         itemOf = Dictionary(
@@ -182,7 +182,7 @@ extension UpdatedLibrary {
     /// the log. Of a photo that stays where it is, also the raws and the videos whose records follow (RECORDS-56.1).
     func items(_ items: [LoggedItem], by line: LoggedChange, restricted: [TagPath]) -> [MovedItem] {
         var records = UpToDateRecords(
-            folders, logs.lines + [line],
+            folders, logs.lines + [line], restricted: restricted,
             moved: Dictionary(line.moves.map { ($0.from, $0.to) }, uniquingKeysWith: { first, _ in first }))
         var changes = RecordChanges()
         for file in items.flatMap(\.files) { changes.add(records.changes(at: file.to), ofPhotoAt: file.to) }

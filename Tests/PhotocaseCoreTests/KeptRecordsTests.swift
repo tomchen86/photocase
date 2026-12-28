@@ -133,7 +133,7 @@ import Testing
             folders[folder]?.photos = files[folder] ?? [:]
         }
         let all = PhotoFolders(folders: folders, files: files, unreadable: [])
-        var records = UpToDateRecords(all, [])
+        var records = UpToDateRecords(all, [], restricted: [])
         all.withhold(records.changesOfAll())
         return Dictionary(
             uniqueKeysWithValues: all.folders.values.flatMap { folder in
