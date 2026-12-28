@@ -82,6 +82,10 @@ struct UnsavedChange: Identifiable, Sendable {
     /// Why it is not saved, once the app says so.
     var problem: Problem?
 
+    /// Whether it changes the record of this photo, for which the app has to know what the photo carries (EDITING-10.1), and
+    /// not that of another file of its item.
+    func isOf(_ photo: PhotoPath) -> Bool { self.photo == photo && change.file == nil }
+
     /// - Parameter photos: Those that were shown before the changes of the categories and tags.
     func following(_ edits: [TagEdit], in photos: PhotosToShow?) -> UnsavedChange? {
         var new = self

@@ -684,7 +684,7 @@ import Synchronization
 
     /// Whether a change of a photo waits, or will wait, until the photo is downloaded (EDITING-10.1).
     private func needsDownload(of photo: PhotoPath) -> Bool {
-        changes.unsavedPhotos.contains(photo) && photos?.whileShowing.item(photo)?.isUnread != false
+        changes.unsaved.contains { $0.isOf(photo) } && photos?.whileShowing.item(photo)?.isUnread != false
     }
 
     /// No text names one of these while restricted photos are hidden.
@@ -885,7 +885,7 @@ import Synchronization
         // One that arrived and is not there again counts as not fetched, or the app would ask for it for ever.
         guard changes.arrived.remove(photo) == nil else { return noteNotFetched(photo) }
         changes.update(
-            where: { $0.photo == photo && $0.stage == .unsaved }, to: { ($0.waits, $0.problem) = (.download, nil) })
+            where: { $0.isOf(photo) && $0.stage == .unsaved }, to: { ($0.waits, $0.problem) = (.download, nil) })
         guard let file = file(of: photo), changes.downloading.insert(photo).inserted else { return }
         // The right to the folder stays until then, and `Work.finish` does not wait for the network.
         running += 1
@@ -908,7 +908,7 @@ import Synchronization
 
     private func noteNotFetched(_ photo: PhotoPath) {
         changes.update(
-            where: { $0.photo == photo && $0.stage == .unsaved },
+            where: { $0.isOf(photo) && $0.stage == .unsaved },
             to: {
                 ($0.waits, $0.hasFailed) = (nil, true)
                 $0.problem = .failed(LibraryError.notDownloaded(file: photo.path))

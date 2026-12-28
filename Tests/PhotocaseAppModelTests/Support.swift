@@ -14,9 +14,12 @@ private struct Paths: FolderAccess {
 /// Runs `body` with an app that has one library open.
 @MainActor func withLibrary(
     _ device: Surroundings.Device = .iPhone, more files: [String] = [], drive: any CloudDrive = SystemCloudDrive(),
-    access: (any FolderAccess)? = nil, _ body: (AppModel, URL) async throws -> Void
+    photoDownloads: any PhotoDownloads = SystemPhotoDownloads(), access: (any FolderAccess)? = nil,
+    _ body: (AppModel, URL) async throws -> Void
 ) async throws {
-    try await withLibraryAndRestart(device, more: files, drive: drive, access: access) { model, library, _ in
+    try await withLibraryAndRestart(
+        device, more: files, drive: drive, photoDownloads: photoDownloads, access: access
+    ) { model, library, _ in
         try await body(model, library)
     }
 }
@@ -27,7 +30,7 @@ private struct Paths: FolderAccess {
 ///   - body: Also gets the library's folder, and what starts the same app once more.
 @MainActor func withLibraryAndRestart(
     _ device: Surroundings.Device = .iPhone, more files: [String] = [], drive: any CloudDrive = SystemCloudDrive(),
-    access: (any FolderAccess)? = nil,
+    photoDownloads: any PhotoDownloads = SystemPhotoDownloads(), access: (any FolderAccess)? = nil,
     _ body: (AppModel, URL, _ startAgain: @MainActor () -> AppModel) async throws -> Void
 ) async throws {
     let folder = FileManager.default.temporaryDirectory
@@ -48,7 +51,7 @@ private struct Paths: FolderAccess {
         .write(to: library.appendingPathComponent("秘密/_photocase.json"))
     let surroundings = Surroundings(
         device: device, deviceName: "iPhone", ownFolder: folder.appendingPathComponent("own"),
-        folderAccess: access ?? Paths(), cloudDrive: drive)
+        folderAccess: access ?? Paths(), cloudDrive: drive, photoDownloads: photoDownloads)
     let model = AppModel(surroundings)
     model.fit(width: 1000, isCompact: false)
     model.choose(library)

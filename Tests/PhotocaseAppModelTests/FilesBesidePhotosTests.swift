@@ -17,11 +17,18 @@ import Testing
         func remove(_ versions: [FileVersion], of file: URL) throws {}
     }
 
+    /// Goes on fetching a photo for as long as the test runs.
+    private struct SlowDownloads: PhotoDownloads {
+        func download(_ photo: URL) async throws { try await Task.sleep(for: .seconds(3600)) }
+    }
+
     /// Runs `body` with an app that shows private photos and the details of `旅行/a.png`, beside which `a.cr2` and `a.mov` have
     /// the private tag.
     private func withOpenPhoto(missing: String? = nil, _ body: (AppModel, URL) async throws -> Void) async throws {
         let files: [PhotoPath] = ["旅行/a.cr2", "旅行/a.mov"]
-        try await withLibrary(more: files.map(\.path), drive: Drive(missing: missing)) { model, library in
+        try await withLibrary(
+            more: files.map(\.path), drive: Drive(missing: missing), photoDownloads: SlowDownloads()
+        ) { model, library in
             try open(library).change(files) { $1.tags = [secret] }
             model.perform(.refresh)
             await model.finishWork()
@@ -81,7 +88,7 @@ import Testing
         }
     }
 
-    /// Nobody needs to know what the photo carries.
+    /// Nobody needs to know what the photo carries, which the app fetches meanwhile to show it.
     @Test func doesNotWaitForThePhoto() async throws {
         try await withOpenPhoto(missing: "a.png") { model, library in
             #expect(model.shown?.item("旅行/a.png")?.isUnread == true)
