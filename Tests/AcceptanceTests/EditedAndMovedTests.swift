@@ -81,7 +81,7 @@ import Testing
 
     /// It could be another photo in each of these, so the record waits where it was.
     enum Doubt: CaseIterable {
-        case ofTwoFiles, ofTwoPhotos, anotherSecond, noTime, anotherName, aRecordOfItsOwn
+        case ofTwoFiles, ofTwoPhotos, anotherSecond, noTime, anotherName, aRecordOfItsOwn, notMoved
     }
 
     @Test(arguments: Doubt.allCases)
@@ -95,6 +95,7 @@ import Testing
 
         try crop(place.path, second: doubt == .anotherSecond ? 6 : second, andMoveTo: new)
         switch doubt {
+        case .notMoved: try photo(place.path, width: 60)
         case .ofTwoFiles: try photo("龍/IMG_0001.jpg", width: 60)
         case .ofTwoPhotos: try folder.remove("備份/IMG_0001.jpg")
         case .aRecordOfItsOwn: try folder.writeTagFile(in: "旅行", [written(name, ["rating": 2])])
@@ -179,13 +180,15 @@ import Testing
         #expect(try folder.allValues().keys.sorted() == ["匯入/IMG_0001.jpg", "匯入/image.png"])
     }
 
-    /// Until somebody has read it, nobody knows whether it states another time.
+    /// Until somebody has read it, nobody knows whether it states another time. Only a private photo is worth the doubt.
     @Test func PHOTOLIST_41_1_looksLikeAPhotoOfItsNameUntilItIsRead() async throws {
         try photo("匯入/IMG_0001.jpg", with: values)
+        try photo("匯入/IMG_0002.jpg", with: RecordValues(tags: ["地點|京都"]))
         try await folder.refresh()
         try photo("相機/IMG_0001.jpg", second: 6)
+        try photo("相機/IMG_0002.jpg", second: 6)
         let drive = TestCloudDrive(folder)
-        drive.setNotDownloaded(["相機/IMG_0001.jpg"])
+        drive.setNotDownloaded(["相機/IMG_0001.jpg", "相機/IMG_0002.jpg"])
 
         let one = LookAlike(photo: "匯入/IMG_0001.jpg", tags: values.tags)
         #expect(try await looks(as: iPhone, in: drive) == ["相機/IMG_0001.jpg": [one]])

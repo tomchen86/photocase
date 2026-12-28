@@ -1275,7 +1275,7 @@ WHERE both the photo list and the one that the last refresh on this device gave 
 
 ### Requirement: PHOTOLIST-41.1 An item looks like a photo that it could be after an edit
 
-WHEN the core makes the list, it SHALL count a photo that is none of an item's files among those that the item looks like (PHOTOLIST-39.2) also where the item's main file has a filename that the library states for that photo, and both state the same second in which they were taken, or nobody has read the main file yet. WHERE that photo is missing, it SHALL count it, too, where only this second is the same, or only the filename while one of the two does not state when it was taken, if the main file was modified at most a day before the last refresh that found that photo began, and at most a day after the first that did not find it any more. For this the list SHALL keep of a missing photo when it was taken and when these two refreshes began, as long as the library states the photo.
+WHEN the core makes the list, it SHALL count a photo that is none of an item's files among those that the item looks like (PHOTOLIST-39.2) also where the item's main file has a filename that the library states for that photo, and both state the same second in which they were taken, or that photo has a restricted tag and nobody has read the main file yet. WHERE that photo is missing, it SHALL count it, too, where only this second is the same, or only the filename while one of the two does not state when it was taken, if the main file was modified at most a day before the refresh began that first gave the last list with that photo's file, and at most a day after the first refresh began that did not find this file any more. For this the list SHALL keep of a missing photo when it was taken and when these two refreshes began, as long as the library states the photo.
 
 #### Scenario: a private photo that is cropped and renamed
 
@@ -1301,6 +1301,6 @@ WHEN the core makes the list, it SHALL count a photo that is none of an item's f
 
 #### Scenario: a photo that nobody has read
 
-- **WHEN** `匯入/IMG_0001.jpg` has the tag `分級|限制級`, `相機/IMG_0001.jpg`, taken a second later, comes to the `iPhone`, where it is not downloaded, and the library is refreshed there
-- **THEN** it looks like `匯入/IMG_0001.jpg` with the tag
-- **AND** once the library is refreshed on the `MacBook`, which has the file, it looks like no photo on either
+- **WHEN** `匯入/IMG_0001.jpg` has the tag `分級|限制級`, `匯入/IMG_0002.jpg` has only `地點|京都`, a photo with the name of each, taken a second later, comes to `相機` on the `iPhone`, where neither is downloaded, and the library is refreshed there
+- **THEN** `相機/IMG_0001.jpg` looks like `匯入/IMG_0001.jpg` with the tag, and `相機/IMG_0002.jpg` like no photo
+- **AND** once the library is refreshed on the `MacBook`, which has the files, neither looks like a photo on either device
