@@ -118,6 +118,19 @@ At one of the two places at least, the photo that was noted must not be the firs
 
 Each time the photo that was noted last is in the first row of which at least half is below the bar.
 
+## A first read shows below the list of places (BROWSE-24.2)
+
+The tests check what the app says, not that it is on the screen: on an iPhone the list of places covers the grid. Make a folder that no device has refreshed, with so many files that the app looks for photos for more than two seconds, and a photo in each of thirty folders:
+
+```
+mkdir <folder>/many
+for n in {1..600}; do mkdir <folder>/many/$n; (cd <folder>/many/$n && touch {1..500}.txt); done
+n=0; find <folder>/small -name '*.jpg' | head -30 | while read photo; do n=$((n + 1)); cp "$photo" <folder>/many/$n/; done
+```
+
+1. On an iPhone with `small` open, go back to the list of places, choose `加入照片庫…` in the menu of the libraries, choose `many`, and agree to make a library of it. After two seconds `正在找照片` is below the list, with a number of files that grows and `第一次會比較久`, then `正在更新照片清單` in its place, and nothing once the refresh has ended. Where the app goes to the photos by itself, it says this below them; go back to the list at once, and it is there too.
+2. Stop the app, start it, go back to the list, and scroll to its end while the app refreshes. It says the same there without `第一次會比較久`, and the last line of the list can be scrolled above it.
+
 ## What the system keeps of the screen (BROWSE-40.1)
 
 The tests check when the window is covered. That the system's picture has the cover is to be seen: with a library whose settings restrict a tag, open a photo on the iPhone, press the home button, open the app switcher, and take a screenshot of it. It shows the cover, and so do the pictures in `Library/SplashBoard/Snapshots` of the app's folder (`xcrun simctl get_app_container <udid> <bundle identifier> data`). Do the same from the grid, and with restricted photos hidden.
