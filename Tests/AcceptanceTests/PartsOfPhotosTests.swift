@@ -336,10 +336,11 @@ import Testing
 
     /// Writes a private photo and what is beside it, in a library in which nothing but its tag is restricted. The new path of
     /// that one is only restricted because the old one is.
-    private func makePairWithATagToChange(_ pair: [String]) throws {
+    private func makePairWithATagToChange(_ pair: [String], isRawFirst: Bool = false) throws {
         try makePair(pair)
         try folder.setRules { $0.restrictedTags = [restricted] }
         try folder.setTags([restricted, "分級|私人", place])
+        if isRawFirst { try folder.library().set(PhotoPath(pair[1]), at: at("08:00")) { $0.tags = [restricted] } }
         try folder.library().set(PhotoPath(pair[0]), at: at("09:00")) { $0.tags = [restricted, place] }
     }
 
@@ -372,6 +373,16 @@ import Testing
         let files = folder.allFiles
         for device in [macBook, iPhone] { try folder.bringUpToDate(as: device) }
         #expect(folder.allFiles == files)
+    }
+
+    /// A person gave the raw the tag before its photo got it.
+    @Test(arguments: TagChange.allCases)
+    func RECORDS_60_1_followsThePhotoWhereTheRawHadTheTagFirst(change: TagChange) async throws {
+        try makePairWithATagToChange(Self.pairs[0], isRawFirst: true)
+        try make(change, Self.pairs[0])
+        let changed = try tags()
+        for _ in 1...2 { try await folder.refresh() }
+        #expect(try tags() == changed)
     }
 
     @Test(arguments: TagChange.allCases)
@@ -593,6 +604,35 @@ import Testing
 
         try folder.library().set("旅行/a.jpg", at: at("10:00")) { $0.tags = [] }
         #expect(try folder.library().values(of: part) == values)
+    }
+
+    /// A person gives the raw a private tag of its own, and another device, which has not heard of it, a rating. The drive brings
+    /// the tag file of that device as another version, and its log only later.
+    @Test(arguments: [false, true])
+    func RECORDS_62_1_keepsAPrivateTagUntilTheLogHasCome(isTakenOffThePhoto: Bool) async throws {
+        let (photo, part, tagFile) = (PhotoPath("旅行/a.jpg"), PhotoPath("旅行/a.CR2"), folder.tagFile(in: "旅行"))
+        try makePair()
+        try folder.setRules { $0.restrictedTags = ["分級", "私人"] }
+        let (phone, drive) = (try folder.copyOfLibrary(), TestCloudDrive(folder))
+        try folder.library().set(part, at: at("08:30")) { $0.tags = ["私人"] }
+        try phone.library(as: iPhone).set(part, at: at("08:40")) { $0.rating = 3 }
+        try folder.library().set(photo, at: at("09:00")) { $0.tags = [restricted] }
+
+        drive.keep(try #require(phone.text(tagFile)), asVersion: "v1", of: tagFile)
+        for _ in 1...2 { try await folder.refresh(in: drive) }
+        if isTakenOffThePhoto { try folder.library().set(photo, at: at("10:00")) { $0.tags = [] } }
+        var values = RecordValues(tags: isTakenOffThePhoto ? ["私人"] : ["私人", restricted])
+        func expectThem() throws {
+            let record = try folder.library().record(of: part)
+            #expect(record?.values == values)
+            #expect(record?.changed == at(isTakenOffThePhoto ? "10:00" : "09:00"))
+        }
+        try expectThem()
+
+        try folder.take(iPhone, from: phone)
+        for _ in 1...2 { try await folder.refresh() }
+        values.rating = 3
+        try expectThem()
     }
 
     /// A person clears the raw, and then the photo gets the tag. The drive keeps an old version of the tag file, with all that

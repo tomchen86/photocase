@@ -2662,6 +2662,7 @@ WHEN a save of the tag list renames, moves, merges, or deletes a restricted tag 
 - **THEN** the record of the raw or the video has the new path, or no tag, as that of the photo has, and the change in the log has one entry, also where the raw or the video was deleted before
 - **AND** once the new tag is taken off the photo, the other record has none either
 - **AND** where `a.jpg` was deleted before, and not the raw, the tag is deleted, and this change is undone, the raw has the tag again
+- **AND** where a person gave the raw the tag at 08:00, before `a.jpg` got it, the raw has the new path alone, or no tag, too, also after two refreshes
 
 #### Scenario: an app without this rule took the tag off before
 
@@ -2672,13 +2673,14 @@ WHEN a save of the tag list renames, moves, merges, or deletes a restricted tag 
 
 WHERE the newest that the library holds for a raw or a video (RECORDS-18.3) is a record that only follows its photo, WHEN the library is brought up to date, the core SHALL take the record that there would be without those that only follow, if there is any, and SHALL change it as follows:
 
-- it loses the restricted tags that the photo lost between its time and that of the newest (RECORDS-57.1), and gets those of the newest that the photo has or had,
+- it loses the restricted tags that the photo lost between its time and that of the newest, also one that the photo got only in between; where no log says that, the record of the photo that has the time of the newest does,
+- it gets those restricted tags of the newest that the photo has or had, or that no logged change of the raw or the video states,
 - it gets the time of the newest, and each field of it that the core does not recognize (RECORDS-4.2),
 - it keeps what a person has said of it (RECORDS-49.1) only where the newest states it too.
 
-The records that give way where two versions of a tag file are joined (RECORDS-13.1) count here too, also one whose identifier states another place, but the same size and modification time. A record only follows the photo where
+The records that give way where two versions of a tag file are joined (RECORDS-13.1) count here too, also one whose identifier states another place, but the same size and modification time. A record that is later than every logged change of the raw or the video SHALL NOT count while it lacks a restricted tag that the newest has, that these changes leave, and that the photo never had: the change that took the tag off, or did not know of it, can still come. A raw or a video counts as one also where somebody gave it the name of a photo. A record only follows the photo where
 
-- another photo, which can be a raw too, has in any folder the name that the raw or the video has or had up to the last `.`, has or had a restricted tag, and has or had a record of the same time, or, like this one, without a time,
+- another photo, which can be a raw too, has or had in any folder the name that the raw or the video has or had up to the last `.`, has or had a restricted tag, and has or had a record of the same time, or, like this one, without a time,
 - and this one has, besides restricted tags that this other photo has or had, no tag and no value, or just what the `before` or the `after` of a logged change of the raw or the video has besides such tags.
 
 #### Scenario: a raw that is moved alone
@@ -2700,6 +2702,12 @@ The records that give way where two versions of a tag file are joined (RECORDS-1
 - **AND** it still has what the `MacBook` had, and not this tag, once the tag is taken off `a.jpg`
 - **AND** where both devices have this record, and the `iPhone` gives it the title `音羽山` at 08:40, before its tag, the record has this title and the rating 5
 - **AND** where a person at the `MacBook` only said of `a.CR2` that it is not restricted, its record has the tag alone, and says nothing of this any more
+
+#### Scenario: a private tag of its own, and a log that comes late
+
+- **WHEN** a library also restricts `私人`, a person at the `MacBook` gives `a.CR2` this tag at 08:30, the `iPhone`, which has not heard of it, gives `a.CR2` the rating 3 at 08:40, `a.jpg` gets the tag `分級|限制級` at the `MacBook` at 09:00, and the cloud drive brings the `iPhone`'s tag file as another version (RECORDS-13.1), and its log only later
+- **THEN** the record of `a.CR2` has both tags and the time 09:00, and once the log has come, the rating 3 too
+- **AND** where the tag is taken off `a.jpg` at 10:00, before the log has come, the record has the tag `私人` and the time 10:00, and then the rating 3 too
 
 #### Scenario: other versions of the tag file
 
