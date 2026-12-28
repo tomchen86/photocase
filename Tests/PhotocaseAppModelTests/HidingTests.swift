@@ -107,7 +107,7 @@ extension Restrictions {
     /// A run moves a photo away and makes it private, and another one gives its name to a public photo. The last list still
     /// has the private photo there, with its thumbnail. An undo does the same the other way round.
     @Test func hidesAPhotoWhoseNameARunGaveToAnother() async throws {
-        // Two of one size would look like each other (PHOTOLIST-39.1).
+        // Two of one size would look like each other (PHOTOLIST-39.2).
         for (size, name) in [(10, "a.png"), (11, "b.png"), (12, "新/b.png")] {
             let file = photos.appendingPathComponent(name)
             try FileManager.default.createDirectory(

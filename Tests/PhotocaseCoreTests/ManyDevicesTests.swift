@@ -122,6 +122,8 @@ private struct Truth {
 private struct KnownPhoto {
     var time: Date
     var isPrivate = true
+    /// Whether it is a raw that has the restricted tag from its photo, or is missing and can have had it from one.
+    var isOfItsPhoto = false
     var isAnswered = true
     var hasCopies = false
     var stamps: [FileStamp] = []
@@ -136,8 +138,9 @@ private struct KeptList {
     var hidden: [Int: Photo] = [:]
     /// The main files of those that were beside one.
     var mains: [Int: Photo] = [:]
-    /// The main file that each photo that was hidden was beside last, and the last change that its record stated then.
-    var changes: [Int: (main: Int, time: Date)] = [:]
+    /// The main file that each photo that was hidden was beside last, the last change that its record stated then, and whether
+    /// the photo was a raw that had no tag but those of this one, so that the record of this one is enough.
+    var changes: [Int: (main: Int, time: Date, isEnough: Bool)] = [:]
     /// The private main files of the items that were hidden, by what was beside them, also once these main files are gone.
     var besides: [Int: (main: Int, photo: Photo)] = [:]
 }
@@ -656,6 +659,7 @@ private struct LibraryOfDevices {
             guard let tag = carried[place].flatMap(\.self) else { continue }
             records.firstRecord(RecordValues(tags: [tag]), at: place, after: changes).map { changes.add([$0]) }
         }
+        records.followPhotos([Self.restricted], in: &changes)
         // RECORDS-43.2
         let isWithheld = writing && devices[device].changesMade.hasTwice(changes, in: records.folders)
         if writing, !isWithheld {
@@ -667,7 +671,7 @@ private struct LibraryOfDevices {
         records.folders.withhold(changes)
         self.records.tags = records.folders.folders.mapValues(\.tags)
         self.records.reported = reported
-        self.records.looks = records.looks
+        self.records.looks = records.looks([Self.restricted])
         self.records.moves = lines(on: device).inOrderOfChanges.flatMap { lines(on: device)[$0].moves }
         hasWithheld = isWithheld
         if walk == .answers { noteAnswers(on: device) }
@@ -693,11 +697,18 @@ private struct LibraryOfDevices {
     /// photo at its place.
     private func knownPhotos(on device: Int) -> [String: KnownPhoto] {
         var photos: [String: KnownPhoto] = [:]
+        let listed = listed(on: device)
+        func isOfItsPhoto(_ place: PhotoPath, _ values: RecordValues) -> Bool {
+            guard place.isRawOrVideo else { return false }
+            return records.tags[place.folder]?.tagsOfPhotos[place.stem]?.contains(Self.restricted) == true
+                || !listed.contains { $0.place == place } && values.hasNone(but: TagSet([Self.restricted]))
+        }
         func add(_ said: Statement, _ values: RecordValues, _ changed: Date?) {
             let (name, time) = (said.identifier.photo ?? said.place.path, changed ?? .distantPast)
             var photo = photos[name] ?? KnownPhoto(time: time)
             if time > photo.time { (photo.time, photo.isPrivate, photo.isAnswered) = (time, true, true) }
             if time == photo.time {
+                photo.isOfItsPhoto = isOfItsPhoto(said.place, values)
                 if !values.tags.contains(Self.restricted) { photo.isPrivate = false }
                 if !values.isNotRestricted { photo.isAnswered = false }
             }
@@ -710,7 +721,6 @@ private struct LibraryOfDevices {
             let said = Statement(place: entry.photo, size: entry.size, modified: modified, identifier: entry.stated)
             add(said, entry.after, entry.changed)
         }
-        let listed = listed(on: device)
         for (folder, file) in records.tags {
             for (name, stored) in file.records {
                 let place = PhotoPath(folder: folder, filename: name)
@@ -746,8 +756,9 @@ private struct LibraryOfDevices {
     ) throws {
         noteAbsentPhotos(on: device)
         var records = records(on: device)
-        let (changes, entries) = try records.edit([photo.place], at: change.time) { change.edit(number, &$1) }
+        var (changes, entries) = try records.edit([photo.place], at: change.time) { change.edit(number, &$1) }
         guard let entry = entries.first else { return }
+        records.followPhotos([Self.restricted], changedBy: entries, in: &changes)
         log(
             LoggedChange(id: "\(device)-\(now)", device: name(device), time: change.time, undoes: nil, records: entries)
         )
@@ -990,7 +1001,9 @@ private struct LibraryOfDevices {
             put(new, as: number, on: device)
             moved = lot.isDrawn(40) ? [main, number] : [number]
         }
-        try tagInFile(devices[device].photos[moved[0]]!, on: device, withSize: true)
+        // A raw that moves alone has the tag of its own, or from its photo, which stays.
+        let tagged = lot.isDrawn(50) ? main : moved[0]
+        try tagInFile(devices[device].photos[tagged]!, on: device, withSize: true)
         var problems = try refresh(on: device)
 
         for item in waiting(for: other) { bring(item, to: other) }
@@ -1112,8 +1125,14 @@ private struct LibraryOfDevices {
                 problems.append("\(self.now): \(number) shows on \(device)")
             }
             if isHidden {
-                let main = mainFile(of: item, beside: photo, on: device).map { ($0.main, $0.time ?? .distantPast) }
-                kept.changes[number] = main ?? lists.lazy.compactMap { $0.changes[number] }.first
+                let last = lists.lazy.compactMap { $0.changes[number] }.first
+                let main = mainFile(of: item, beside: photo, on: device).map { main, time in
+                    let own = records[photo.place]?.record.values.tags
+                    let tags = records[listed[main]!.place]?.record.values.tags ?? []
+                    let isEnough = own.map { photo.place.isRawOrVideo && $0.without(tags).isEmpty }
+                    return (main, time ?? .distantPast, isEnough ?? (last?.main == main && last?.isEnough == true))
+                }
+                kept.changes[number] = main ?? last
             }
             if isHidden, !stillPrivate.isEmpty || isPrivate(photo.place) {
                 kept.hidden[number] = photo
@@ -1132,7 +1151,10 @@ private struct LibraryOfDevices {
                 let isReplaced = listed.values.contains {
                     $0.place == photo.place && item(of: $0, in: list)?.recordIsUnreadable == true
                 }
-                let isKnown = (isBeside || isReplaced) && !hasRecordWithoutFile(number)
+                // Of a raw that had no tag but its photo's, the list also knows a record that is still there without its file.
+                let isOfItsPhoto =
+                    isBeside && before.changes[number]?.isEnough == true && isPrivate(photo.place)
+                let isKnown = isOfItsPhoto || (isBeside || isReplaced) && !hasRecordWithoutFile(number)
                 guard before.list == last?.list || last?.list.names(photo) != true,
                     here.unlisted.contains(photo.place.folder) || isKnown,
                     !hasAnotherItsRecord(number, since: photo, before, now: list, on: device)
@@ -1174,7 +1196,7 @@ private struct LibraryOfDevices {
 
     /// The files that show although they look like another photo which is private by the newest that a tag file or a line of
     /// the logs states, and although no person has said of the main file of their item that it is not restricted
-    /// (PHOTOLIST-39.1, RECORDS-49.1). What a person has said stays at the place, also where another file is there by now,
+    /// (PHOTOLIST-39.2, RECORDS-49.1). What a person has said stays at the place, also where another file is there by now,
     /// and with a file of this filename.
     private func copiesThatShow(in list: StoredPhotoList, on device: Int) -> [String] {
         let (listed, photos) = (listed(on: device).filter(\.place.isNamedAsPhoto), knownPhotos(on: device))
@@ -1190,6 +1212,7 @@ private struct LibraryOfDevices {
             let isOnlyOne = listed.filter { $0.stamp.isSame(as: file.stamp) }.count == 1
             let other = photos.first { name, photo in
                 name != own && photo.isPrivate && (photo.hasCopies || !isOnlyOne)
+                    && (!photo.isOfItsPhoto || item.photo == file.place)
                     && photo.stamps.contains { $0.isSame(as: file.stamp) }
             }
             let isAnswered = answered.contains { photo in
@@ -1328,13 +1351,15 @@ private struct LibraryOfDevices {
     /// main file beside it that states a later one than then (PHOTOLIST-37.3), and one that waits is reported
     /// (RECORDS-25.4).
     private func isBelieved(
-        _ photo: Photo, in item: StoredPhotoList.Item, since last: (main: Int, time: Date)?, on device: Int
+        _ photo: Photo, in item: StoredPhotoList.Item, since last: (main: Int, time: Date, isEnough: Bool)?,
+        on device: Int
     ) -> Bool {
         if records.reported.contains(where: { $0.couldTake.contains(photo.place) }) { return true }
         guard let (main, time) = mainFile(of: item, beside: photo, on: device) else {
             return records[photo.place]?.record.changed != nil
         }
-        return main == last?.main && time ?? .distantPast > last?.time ?? .distantPast
+        return main == last?.main
+            && (last?.isEnough == true ? time != nil : time ?? .distantPast > last?.time ?? .distantPast)
     }
 
     /// The main file of a photo's item and the last change that its record states, or nil where it is the photo itself.
@@ -1425,7 +1450,9 @@ private struct LibraryOfDevices {
         }
         if appeared.count >= showing.count { return true }
         let alike = here.filter { truth[$0.key].alike == truth[number].alike }
-        return alike.values.filter { isPrivate($0.place) }.count >= alike.keys.filter { list.hidden[$0] != nil }.count
+        // It is one of them itself, also while it is nowhere.
+        let hidden = Set(alike.keys).union([number]).filter { list.hidden[$0] != nil }
+        return alike.values.filter { isPrivate($0.place) }.count >= hidden.count
     }
 
     /// The identifiers of the photos that a list knows, by the places of their files or of their records.

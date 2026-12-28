@@ -436,7 +436,7 @@ import Testing
         #expect(try recorded("a.png") == RecordValues(tags: ["海邊"], rating: 4))
     }
 
-    /// The other copy still has the tag, so this one looks like a private photo (PHOTOLIST-39.1).
+    /// The other copy still has the tag, so this one looks like a private photo (PHOTOLIST-39.2).
     @Test func BROWSE_29_2_hidesACopyThatThePersonTookTheTagOff() async throws {
         try folder.image("a.png")
         try folder.copy("a.png", to: "b.png")

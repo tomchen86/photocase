@@ -427,6 +427,7 @@ final class Mover {
             changes.add(upToDate.changes(at: place), ofPhotoAt: place)
         }
         upToDate.complete(&changes)
+        upToDate.followPhotos(library.restrictedTags(after: logs), changedBy: entries, in: &changes)
         do {
             // Another device's log can have come meanwhile, and what hides a photo is written first (LIBRARY-26.2).
             try library.restrict(before: changes.tags, after: logs) { onStep(.writeSettings) }
