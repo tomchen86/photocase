@@ -6,6 +6,14 @@ func text(_ key: String.LocalizationValue) -> String {
     String(localized: key, bundle: .module)
 }
 
+extension [String] {
+    /// The first six of these names, and how many more there are.
+    func sixAtMost() -> String {
+        let names = prefix(6).joined(separator: text("、"))
+        return count > 6 ? text("\(names)，還有 \(count - 6) 個") : names
+    }
+}
+
 /// Why a library cannot be opened, refreshed, or saved.
 enum Problem: Error {
     /// The system cannot find its folder, or does not let the app in.

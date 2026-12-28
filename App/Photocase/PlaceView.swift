@@ -331,6 +331,15 @@ struct Messages: View {
             Button("再試一次") { model.tryAgain() }
                 .help("把剛才沒有完成的事再做一次")
         }
+        #if os(macOS)
+            if !notice.files.isEmpty {
+                Button("在 Finder 中顯示") {
+                    NSWorkspace.shared.activateFileViewerSelecting(notice.files)
+                    model.endNoticeOfFiles()
+                }
+                .help("打開這些檔案所在的資料夾，之後不再提醒")
+            }
+        #endif
     }
 
     private func words(of notice: Notice) -> some View {

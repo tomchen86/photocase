@@ -207,8 +207,10 @@ public final class AppModel {
     @ObservationIgnored var drops: [ObjectIdentifier: FileSearch] = [:]
     @ObservationIgnored let placesForDrops = Places()
     @ObservationIgnored let placesForCopies = Places()
-    /// Where the copies are whose addresses are given to other apps (`lend`). Another one after each start.
-    @ObservationIgnored let folderOfLent = UUID().uuidString
+    /// The copies whose addresses are given to other apps (`lend`).
+    @ObservationIgnored let lentCopies: LentCopies
+    /// Those of an earlier start that were changed there, until the app has said so.
+    @ObservationIgnored var changedCopies: [URL] = []
     /// Whoever waits for the end of a refresh.
     @ObservationIgnored var refreshes: [CheckedContinuation<Void, Never>] = []
 
@@ -273,6 +275,7 @@ public final class AppModel {
         self.surroundings = surroundings
         downloads = Downloads(surroundings.photoDownloads)
         savedTemplates = SavedTemplates(surroundings, work)
+        lentCopies = LentCopies(in: surroundings.ownFolder)
         // A small file of the app's own, and the only one that is read here: before it is, nobody knows whether
         // restricted photos are hidden.
         let read = Kept.read(in: surroundings.ownFolder)
@@ -956,7 +959,7 @@ public final class AppModel {
     private func leavePhoto() {
         forgetPhoto()
         (inView, leftOut) = (nil, nil)
-        (lost, unsavedLastTime) = ([], 0)
+        (lost, unsavedLastTime, changedCopies) = ([], 0, [])
     }
 
     // MARK: Settings
@@ -1206,14 +1209,14 @@ extension AppModel {
             return Notice(text: words(change, of: library), offersToTryAgain: true)
         }
         if let notice = noticeOfTags { return notice }
-        guard let open else { return nil }
-        if let problem = open.settingsProblem {
+        if let problem = open?.settingsProblem {
             return Notice(
                 text: text("沒能打開「\(libraryName)」的設定。") + words(problem, library: libraryName),
                 offersToTryAgain: false)
         }
+        if let notice = noticeOfCopies { return notice }
         // Without photos, the main part tells it.
-        guard shown != nil else { return nil }
+        guard let open, shown != nil else { return nil }
         if let problem = open.problem {
             return Notice(text: words(problem, library: libraryName), offersToTryAgain: true)
         }
