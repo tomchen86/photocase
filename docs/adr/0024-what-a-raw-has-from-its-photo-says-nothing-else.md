@@ -24,7 +24,8 @@ Other ways:
 
 ## Consequences
 
-- A raw keeps what is its own, in whatever order the drive brings the files. The logs have the last word: what they say of the raw counts, also where it comes late.
+- A raw keeps what is its own, in whatever order the drive brings the tag files and the logs. The logs have the last word: what they say of the raw counts, also where it comes late.
 - Nobody can tell a device that has not heard of a value from another program that took it off. So where another program has put a raw back to what it had before its last change in the app, or has emptied its record, the values come back with the next private tag of its photo. A person can take them off in the app, for good. ADR-0023 says the same of every photo that two devices have changed.
 - What another program gave the raw, and no log tells of, is still lost where the other device has some other values of it, such as those that the file carries.
+- A raw that is moved beside its private photo can lie in both folders of another device for a while. The new file can then get a record as a copy, which has the private tag alone and keeps the file. Only where two versions of a tag file are joined does the raw get it back. Else its own record stays in the old folder without a file: nothing is deleted, but nobody sees it. Which file is which photo is not decided here.
 - An app from before this decision still drops the values where it is the first to see both records.
