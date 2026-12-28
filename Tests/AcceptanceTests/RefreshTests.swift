@@ -73,7 +73,8 @@ import Testing
         for number in 0..<250 {
             for name in ["甲", "乙"] { try folder.write("", to: "\(name)/\(number).txt") }
         }
-        let (log, numbers) = (ProgressLog(), Mutex<[Int]>([]))
+        let log = ProgressLog()
+        let numbers = Mutex<[Int]>([])
         var library = try folder.library()
 
         try await library.refresh {
