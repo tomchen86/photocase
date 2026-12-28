@@ -337,6 +337,28 @@ import Testing
         #expect(folder.fileNumbers == numbers)
     }
 
+    /// The first undo leaves the second photo for its later rating. Once that is undone too, nothing keeps the photo from it.
+    @Test func RECORDS_21_3_undoesAChangeOnceMoreForAPhotoThatItsUndoLeft() throws {
+        let photos: [PhotoPath] = ["旅行/IMG_0001.jpg", "旅行/IMG_0002.jpg"]
+        var library = try folder.library(as: macBook)
+        let change = try #require(
+            try library.change(photos, at: at("09:00")) { ($1.tags, $1.rating) = (["地點|京都"], 5) })
+        let later = try #require(try library.set(photos[1], at: at("09:30")) { $0.rating = 3 })
+        #expect(try library.undo(change.id, at: at("10:00")).left == [photos[1]])
+        #expect(try library.undo(later.id, at: at("10:10")).left == [])
+        #expect(try folder.allValues() == [photos[1].path: RecordValues(tags: ["地點|京都"], rating: 5)])
+
+        let report = try library.undo(change.id, at: at("10:20"))
+
+        #expect(report.left == [photos[0]])
+        #expect(report.undo?.records.map(\.photo) == [photos[1]])
+        for _ in 1...2 {
+            #expect(try folder.allValues() == [:])
+            #expect(try library.record(of: photos[1])?.changed == at("10:20"))
+            try folder.bringUpToDate()
+        }
+    }
+
     /// Somebody takes an undo back, and then wants it after all.
     @Test func RECORDS_21_3_undoesAChangeAgainOnceItsUndoIsUndone() throws {
         let photo: PhotoPath = "旅行/IMG_0001.jpg"

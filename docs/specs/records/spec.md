@@ -790,7 +790,7 @@ IF one of these holds for a photo of the change that is to be undone, THEN the c
 - The photo is no longer in that folder under that name and with that size.
 - A value that the change changed is no longer as the change left it, or the record lacks a tag that the change gave it, or has one that the change took off.
 - A later change that counts (Purpose), in the order of RECORDS-39.2, has changed one of these values too, or given the photo one of these tags or taken it off.
-- The change is undone already, or it is an undo itself, and what it undid counts again (Purpose).
+- For this photo, the change is undone already, or it is an undo itself, and what it undid counts again (Purpose). An undo that left the photo has undone nothing for it.
 - No logged change gave the record the time that it has: another program has written it since, or a log has not come yet.
 
 #### Scenario: a photo that got something else since
@@ -806,6 +806,7 @@ IF one of these holds for a photo of the change that is to be undone, THEN the c
 - **THEN** the record of `IMG_0001.jpg` has the rating it had before, and not the tag
 - **AND** the record of `IMG_0002.jpg` still has the tag, the rating 3, and the time 09:30
 - **AND** the core reports `旅行/IMG_0002.jpg`, and the undo in the log has one entry, for `IMG_0001.jpg`
+- **AND** when the change of 09:30 is then undone too, and that of 09:00 once more, the record of `IMG_0002.jpg` has the rating it had before, too, and not the tag, and the core reports `旅行/IMG_0001.jpg`
 
 #### Scenario: every record changed again
 
