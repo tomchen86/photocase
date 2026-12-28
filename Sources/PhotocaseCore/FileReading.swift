@@ -9,6 +9,8 @@ struct FileReading: Sendable {
     var facts: FileFacts?
     /// The date that the file states.
     var taken: LocalTime?
+    /// Whether that is only a date of TIFF.
+    var takenIsOfTIFF = false
     var thumbnail = ThumbnailReading.notMade
 
     static let damaged = FileReading()
@@ -130,9 +132,11 @@ enum PhotoFile {
             }
 
             let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
-            let dates = [exif[kCGImagePropertyExifDateTimeOriginal], tiff[kCGImagePropertyTIFFDateTime]]
+            func date(_ value: Any?) -> LocalTime? { (value as? String).flatMap(LocalTime.init) }
+            let original = date(exif[kCGImagePropertyExifDateTimeOriginal])
             return FileReading(
-                facts: facts, taken: dates.lazy.compactMap { ($0 as? String).flatMap(LocalTime.init) }.first)
+                facts: facts, taken: original ?? date(tiff[kCGImagePropertyTIFFDateTime]),
+                takenIsOfTIFF: original == nil)
         }
     }
 

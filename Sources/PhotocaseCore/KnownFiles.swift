@@ -10,6 +10,11 @@ struct KnownFiles {
         fileprivate(set) var origin: Origin?
     }
 
+    /// Whether nobody has read a file yet, and this device can.
+    func isToBeRead(_ photo: PhotoPath) -> Bool {
+        self[photo]?.known.isRead == false && PhotoFormat(filename: photo.filename)?.isSupported == true
+    }
+
     struct Origin: Sendable {
         var photo: PhotoPath
         /// Whether the file is no longer there.

@@ -44,17 +44,19 @@ extension Library {
                 // What the last refresh knows to carry nothing is not opened again.
                 var files = KnownFiles(
                     folders.files, last: last, thumbnails: try Thumbnails(in: self), isUnlisted: folders.isUnlisted)
+                let comings = Comings(
+                    after: last, and: own, files: folders.files, isUnlisted: folders.isUnlisted, at: Date())
                 var (report, _, now, found) = try bringUpToDate(
-                    logs: logs, folders: folders, files: &files, after: last, and: own, records: &records)
+                    logs: logs, folders: folders, files: &files, after: last, and: own, comings, records: &records)
                 // The settings of another device can come meanwhile, and before its tag files. A run can have begun too.
                 let new = now.since(logs)
                 restrictOlderNames(in: folders, of: new)
                 if !new.lines.isEmpty {
-                    (report.notMoved, found) = workOutRecords(in: folders, now, files: &files)
+                    (report.notMoved, found) = workOutRecords(in: folders, now, comings, files: &files)
                 }
                 report.takeTags(from: folders.folders.mapValues(\.tags))
                 let list = listWithoutReading(
-                    files, (report.notMoved, found), now, in: folders, after: records ?? last, and: own)
+                    files, (report.notMoved, found), now, in: folders, after: records ?? last, and: own, comings)
                 return RefreshReport(list: PhotoList(list, lacksListOfCache: lists.lacksListOfCache), upToDate: report)
             }
         }
@@ -85,7 +87,10 @@ extension Library {
     /// All is worked out first, and the drive fetches what is to change: what this device only remembers of a file is good
     /// enough to go by, and not to write to it. Without the settings or the tag list, nothing is written, and without a tag
     /// file, none of them.
-    mutating func bringUpToDate(logs: DeviceLogs, folders snapshot: PhotoFolders, files: inout KnownFiles) throws
+    /// - Parameter comings: What the photo lists know, where the core goes by one.
+    mutating func bringUpToDate(
+        logs: DeviceLogs, folders snapshot: PhotoFolders, files: inout KnownFiles, _ comings: Comings? = nil
+    ) throws
         -> (report: UpToDateReport, settings: Settings, logs: DeviceLogs, records: UpToDateRecords)
     {
         // None of these steps appends to a log or assigns a new time.
@@ -95,7 +100,8 @@ extension Library {
         rules = settings.merged.rules
         let tagLists = try mergeTagList(report: &report)
         try mergeTagFiles(of: snapshot, report: &report)
-        var records = UpToDateRecords(snapshot, logs.lines, restricted: rules.restrictedTags)
+        var records = UpToDateRecords(
+            snapshot, logs.lines, restricted: rules.restrictedTags, lists: comings.map { ($0, files) })
         report.notMoved = records.withoutFile
         var changes = records.changesOfAll()
         records.readFirstRecords(

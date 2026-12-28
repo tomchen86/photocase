@@ -20,6 +20,8 @@ struct WhichFile {
     private var places: [Int: [PhotoPath]] = [:]
     /// Those of which nobody has said it from now on: their files could be other photos, or copies of them (RECORDS-49.1).
     private(set) var answersLost: Set<Int> = []
+    /// The files that step 9 could give to a photo once somebody has read them.
+    private(set) var unread: Set<Int> = []
 
     /// What many files can have in common.
     private enum Look: Hashable {
@@ -45,7 +47,8 @@ struct WhichFile {
         }
     }
 
-    init(_ stated: StatedPhotos) {
+    /// - Parameter lists: What the photo lists know, "where the core goes by one", and what is known of the files here.
+    init(_ stated: StatedPhotos, _ lists: (comings: Comings, files: KnownFiles)? = nil) {
         self.stated = stated
         var recordAt = [Int?](repeating: nil, count: stated.files.count)
         for (index, record) in stated.records.enumerated() { record.file.map { recordAt[$0] = index } }
@@ -86,6 +89,7 @@ struct WhichFile {
         } while step6()
         take(find(step7))
         take(find(step8))
+        if let lists { takeStep9(lists.comings, lists.files) }
         // "SHALL state it only if a tag file or a log states it at the place of this file, or under its filename and no such
         // other one had this filename last."
         for (photo, places) in places {
@@ -231,6 +235,64 @@ struct WhichFile {
     private func step8(_ photo: Int) -> Int? {
         photos[photo].moves.last.flatMap(stated.move).flatMap { free(at: $0.to) }
             ?? photos[photo].records.lazy.compactMap(freeFile).first
+    }
+
+    /// 9. "The only file with the filename that the photo had last, by its last move, or else by a record or a line of the logs,
+    /// that is no photo's yet, came after the photo […], and was taken in the same second, where both state this second
+    /// themselves: somebody can edit a photo in another program and then move it. The step finds none where the file has a
+    /// record, or where another one with this filename and this second is gone too, a photo that still has no file or a file
+    /// that one of the two photo lists has."
+    ///
+    /// One that nobody has read yet could be the one, or another one. And as long as a file which is no photo's fits the photo,
+    /// that one is more likely to be it.
+    private mutating func takeStep9(_ comings: Comings, _ known: KnownFiles) {
+        let new = files.indices.filter { photo[$0] == nil && !files[$0].isUnknown && comings.isNew(files[$0].place) }
+        if new.isEmpty { return }
+        let named = Dictionary(grouping: new) { files[$0].place.filename }
+        var missing: [String: [(photo: Int, listed: Comings.Photo)]] = [:]
+        for photo in photos.indices where file[photo] == nil {
+            guard let name = stated.lastFilename(of: photo), named[name] != nil,
+                let listed = stated.name(of: photo).flatMap(comings.photo)
+            else { continue }
+            missing[name, default: []].append((photo, listed))
+        }
+        /// The second that a photo states itself: a date of TIFF can be that of the last change.
+        func second(_ time: FileKnowledge.StatedTime?) -> String? { time.flatMap { $0.isOfTIFF ? nil : $0.second } }
+        var found: [Int: [Int]] = [:]
+        for (name, photos) in missing {
+            for (photo, listed) in photos where listed.isGone && !listed.isInDoubt && !canBeUnknown.contains(photo) {
+                guard let taken = second(listed.taken),
+                    !photos.contains(where: { $0.photo != photo && second($0.listed.taken) == taken }),
+                    !isAnotherGone(named: name, takenAt: taken, besides: listed, comings),
+                    !files(fitting: self.photos[photo].stamps, isNamedAsPhoto: false).joined()
+                        .contains(where: { self.photo[$0] == nil })
+                else { continue }
+                let after = (named[name] ?? []).filter { comings.cameAfter(files[$0].place, files[$0].stamp, listed) }
+                let unread = after.filter { known.isToBeRead(files[$0].place) }
+                self.unread.formUnion(unread)
+                let same = after.filter { second(known[files[$0].place]?.known.stated) == taken }
+                if unread.isEmpty, same.count == 1, !hasRecord(same[0]) { found[same[0], default: []].append(photo) }
+            }
+        }
+        take(found)
+    }
+
+    /// Whether a file has a record. One at its place can be that of a photo which has another file now.
+    private func hasRecord(_ file: Int) -> Bool {
+        guard let record = recordAt[file] else { return false }
+        return fitsItsRecord(file) || stated.records[record].photo.map { self.file[$0] == nil } ?? true
+    }
+
+    /// Whether a file of a photo list is gone that could be the photo as well (step 9).
+    func isAnotherGone(
+        named name: String, takenAt second: String, besides photo: Comings.Photo, forGood: Bool = false,
+        _ comings: Comings
+    ) -> Bool {
+        comings.isAnotherGone(named: name, takenAt: second, besides: photo, forGood: forGood) { place, file in
+            let identifier =
+                file.photo.flatMap(PhotoIdentifier.init) ?? PhotoIdentifier(place: place, stamp: file.stamp)
+            return stated.photo(identifiedBy: identifier).map { self.file[$0] != nil } ?? false
+        }
     }
 
     // MARK: - All steps
@@ -560,8 +622,7 @@ struct WhichFile {
     }
 
     private func lastFilename(of photo: Int) -> String? {
-        photos[photo].moves.last.flatMap(stated.move)?.to.filename
-            ?? photos[photo].records.first.map { stated.records[$0].place.filename }
+        photos[photo].moves.isEmpty && photos[photo].records.isEmpty ? nil : stated.lastFilename(of: photo)
     }
 
     // MARK: - Photos about which the core writes

@@ -45,11 +45,15 @@ struct UpToDateRecords {
     let restricted: TagSet
     /// The photos that raws and videos can follow (RECORDS-62.1).
     private(set) var leaders = Leaders()
+    /// The photos without a record that carry something, and that could be a missing one once somebody has read them (step 9).
+    /// A first record would keep that one from them, so they get none, and theirs is not known.
+    var unreadWithoutRecord: Set<PhotoPath> = []
 
     /// `restricted` are the tags that raws and videos have from their photos. `moved` says where files are taken to be that the
-    /// folders have at another place.
+    /// folders have at another place. `lists` is what the photo lists know, and what is known of the files (step 9).
     init(
-        _ folders: PhotoFolders, _ lines: [LoggedChange], restricted: [TagPath], moved: [PhotoPath: PhotoPath] = [:]
+        _ folders: PhotoFolders, _ lines: [LoggedChange], restricted: [TagPath], moved: [PhotoPath: PhotoPath] = [:],
+        lists: (comings: Comings, files: KnownFiles)? = nil
     ) {
         (self.folders, self.restricted) = (folders, TagSet(restricted))
         var records: [(place: PhotoPath, stored: StoredRecord)] = []
@@ -69,7 +73,7 @@ struct UpToDateRecords {
                 files.append(ListedFile(place: moved[place] ?? place, stamp: stamp, isUnknown: true))
             }
         }
-        which = WhichFile(StatedPhotos(lines: lines, records: records, versions: versions, files: files))
+        which = WhichFile(StatedPhotos(lines: lines, records: records, versions: versions, files: files), lists)
         kept = placesToKeep()
         if !restricted.isEmpty { leaders = Leaders(which) }
     }
@@ -92,21 +96,15 @@ struct UpToDateRecords {
         return photos.indices.compactMap { index in
             let (photo, file) = (photos[index], which.file[index].map { stated.files[$0] })
             guard photo.stamps.contains(where: { $0 != file?.stamp }) else { return nil }
-            let places =
-                [file?.place, kept[index]].compactMap(\.self)
-                + photo.records.map { stated.records[$0] }.filter { !isTaken($0) }.map(\.place)
+            let places = places(of: index)
             let records = places.compactMap { place in folders.folders[place.folder]?.tags[place.filename] }
             let logged = photo.mentions.map { stated.statement(stated.mentions[$0]) }
             let stamps = Set(records.flatMap(\.stamps) + logged.flatMap(\.stamps)).filter { stamp in
                 let own = file.map { $0.isNamedAsPhoto && $0.stamp.isSame(as: stamp) } == true ? 1 : 0
                 return stamp != file?.stamp && which.count(fitting: [stamp], isNamedAsPhoto: true) > own
             }
-            guard !stamps.isEmpty,
-                let place = places.first ?? photo.mentions.last.flatMap({ stated.places($0).first })
-            else { return nil }
-            // That of a raw or a video can have followed its photo since it was read.
-            let record = place.isRawOrVideo ? records.first ?? newest(of: index) : newest(of: index)
-            let values = file == nil ? record?.record.values ?? RecordValues() : nil
+            guard !stamps.isEmpty, let place = lastPlace(of: index) else { return nil }
+            let values = file == nil ? self.values(of: index, lastAt: place) : nil
             let fromPhoto = values.map { fromPhoto(place, $0) } ?? []
             return values?.tags.isEmpty == true
                 ? nil
@@ -115,6 +113,24 @@ struct UpToDateRecords {
                     fromPhoto: fromPhoto.isEmpty ? nil : fromPhoto.map(\.text),
                     stamps: stamps.sorted { ($0.size, $0.modified) < ($1.size, $1.modified) })
         }.inOrder { "\($0.photo)\n\($0.stamps)" }
+    }
+
+    /// Where a photo has its file, and where its records are, but not at the places of others.
+    private func places(of index: Int) -> [PhotoPath] {
+        [which.file[index].map { stated.files[$0].place }, kept[index]].compactMap(\.self)
+            + photos[index].records.map { stated.records[$0] }.filter { !isTaken($0) }.map(\.place)
+    }
+
+    /// Where a photo is, or was last.
+    func lastPlace(of index: Int) -> PhotoPath? {
+        places(of: index).first ?? photos[index].mentions.last.flatMap { stated.places($0).first }
+    }
+
+    /// What is recorded for a photo, which is or was last at a place. The record of a raw or a video can have followed its
+    /// photo since it was read.
+    func values(of index: Int, lastAt place: PhotoPath) -> RecordValues {
+        let written = places(of: index).lazy.compactMap { folders.folders[$0.folder]?.tags[$0.filename] }.first
+        return (place.isRawOrVideo ? written ?? newest(of: index) : newest(of: index))?.record.values ?? RecordValues()
     }
 
     /// The place for the record of each photo that is missing while the files of other photos are at the places of all its
@@ -341,6 +357,14 @@ struct UpToDateRecords {
         if newest?.originalFilename != name { newest?.originalFilename = name }
         if which.answersLost.contains(index) { newest?.record.values.isNotRestricted = false }
         return newest
+    }
+
+    /// When a value of a photo beside its tags was changed last, or nil where nothing says it.
+    func time<Value: Hashable>(of value: KeyPath<RecordValues, Value>, in index: Int) -> Date? {
+        let own = which.file[index].flatMap(ownRecord)
+        return stated.time(
+            of: value, among: stated.held(for: index, own: own).filter { !$0.isOnlyAName },
+            stated.versions(of: photos[index], own: own), changedBy: photos[index])
     }
 
     /// The filename that the item of a photo had before the first run that renamed it, where the photo has another one now.
