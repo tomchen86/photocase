@@ -791,7 +791,7 @@ IF one of these holds for a photo of the change that is to be undone, THEN the c
 - A value that the change changed is no longer as the change left it, or the record lacks a tag that the change gave it, or has one that the change took off.
 - A later change that counts (Purpose), in the order of RECORDS-39.2, has changed one of these values too, or given the photo one of these tags or taken it off.
 - For this photo, the change is undone already, or it is an undo itself, and what it undid counts again (Purpose). An undo that left the photo has undone nothing for it.
-- No logged change gave the record the time that it has: another program has written it since, or a log has not come yet.
+- No logged change gave the record the time that it has, for example because another program has written it meanwhile, or because a log has not come yet.
 
 #### Scenario: a photo that got something else since
 
