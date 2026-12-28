@@ -1,9 +1,9 @@
 import Foundation
 
 // The newest record of a photo by all that the library holds for it (RECORDS-18.3), with what that says of its tags
-// (RECORDS-39.2, RECORDS-55.1), of its other values (RECORDS-61.1, in `LatestValues.swift`), of its first record
-// (RECORDS-51.1), and of fields that the core does not recognize (RECORDS-4.2). What is undone: the Purpose of
-// `docs/specs/records/spec.md`.
+// (RECORDS-39.2, RECORDS-55.1, RECORDS-64.1), of its other values (RECORDS-61.1, in `LatestValues.swift`), of its first record
+// (RECORDS-51.1), and of fields that the core does not recognize (RECORDS-4.2). What is undone, and from where a photo has a
+// tag: the Purpose of `docs/specs/records/spec.md`.
 
 extension [LoggedChange] {
     /// Of each line that undoes another one, by its number: the change to which it goes back, and whether that is undone where
@@ -86,6 +86,7 @@ extension StatedPhotos {
                 (values, isNone) = history.latestValues(of: newest, isGiven: !last.isEmpty)
             }
             values.tags += history.tags(beside: values.tags, givenBy: last)
+            values.tags = history.settled(values.tags, foundBy: last)
         }
         isNone = isNone && values == RecordValues()
         if values != newest.record.values || newest.saysNone != isNone {
@@ -353,6 +354,55 @@ struct PhotoHistory {
             for tag in all { stated.insert(tag) }
         }
         return tags
+    }
+
+    /// From where the photo has a tag: from the line that gave it, by its number among `changes`, or from another program or the
+    /// photo, by the time of the record that has it from there.
+    private enum TagOrigin: Hashable {
+        case line(Int)
+        case record(Date?)
+    }
+
+    /// The tags of the newest, to which `last` gave its time, without each that one of `last` only found and "that was taken off
+    /// wherever the photo had it from", and with each that "was taken off from where the change had found it, but not from
+    /// everywhere": "a device can have left it out before it had heard of all" (RECORDS-64.1).
+    func settled(_ tags: [TagPath], foundBy last: [Change]) -> [TagPath] {
+        // Where each line found the record that the one before it had left, nobody took off what the last one found.
+        guard !last.isEmpty,
+            zip(changes, changes.dropFirst()).contains(where: { $0.entry.changed != $1.entry.state.since })
+        else { return tags }
+        var (origins, taken) = ([[String]: Set<TagOrigin>](), [[String]: Set<TagOrigin>]())
+        // The origins of the tags that the lines left, by the time that these gave the record.
+        var left: [Date: [[String]: TagOrigin]] = [:]
+        func origin(of tag: [String], since time: Date?) -> TagOrigin {
+            time.flatMap { left[$0]?[tag] } ?? .record(time)
+        }
+        for (line, entry) in changes.map(\.entry).enumerated() {
+            let (before, after) = (Set(entry.before.tags.map(\.key)), Set(entry.after.tags.map(\.key)))
+            for tag in before.subtracting(after) {
+                taken[tag, default: []].insert(origin(of: tag, since: entry.state.since))
+            }
+            for tag in after {
+                let isGiven = !before.contains(tag)
+                let origin = isGiven ? .line(line) : origin(of: tag, since: entry.state.since)
+                origins[tag, default: []].insert(origin)
+                // "Of several at the one that gave it the value, or else at one whose `after` has it."
+                if isGiven || left[entry.changed]?[tag] == nil { left[entry.changed, default: [:]][tag] = origin }
+            }
+        }
+        var settled = tags
+        for entry in last.map(\.entry) {
+            for tag in entry.before.tags where TagSet(entry.after.tags).contains(tag) {
+                let taken = taken[tag.key, default: []]
+                guard taken.contains(origin(of: tag.key, since: entry.state.since)) else { continue }
+                if origins[tag.key, default: []].isSubset(of: taken) {
+                    settled = settled.without([tag])
+                } else {
+                    settled += [tag].without(settled)
+                }
+            }
+        }
+        return settled
     }
 
     // MARK: - Fields of later versions
