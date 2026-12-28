@@ -211,6 +211,14 @@ private struct ValueHistory<Value: Hashable> {
 
     /// "The latest in the list below, by the times that they are from" (RECORDS-61.1).
     mutating func latest(of newest: StoredRecord, isGiven: Bool) -> Origin<Value> {
+        // From the first line on, so that each finds the answers for those to which it leads back. Without them, a damaged log with
+        // hundreds of lines that do not follow from one another would end the program: it has no room for so many calls at once.
+        for line in lines.indices {
+            if lines[line].isUndo, isChanged(by: line) { _ = merged(after(line), by: line) }
+            for other in lines.indices[line...] where lines[other].entry.state.since == lines[line].entry.changed {
+                _ = source(of: before(other))
+            }
+        }
         func stated(by record: StoredRecord) -> Origin<Value> {
             origin(read(record.record.values), record.record.changed, .record)
         }

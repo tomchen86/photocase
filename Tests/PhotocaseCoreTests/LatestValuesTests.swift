@@ -251,6 +251,30 @@ import Testing
         #expect(values(RecordValues(), at: 20, lines) == RecordValues())
     }
 
+    /// A damaged log, in which each line has found another rating than the one before it had left.
+    @Test func manyLinesThatDoNotFollowFromOneAnotherAreRead() {
+        func values(at time: Double) -> RecordValues { RecordValues(title: "夜景 \(time)", rating: Int(time) % 5 + 1) }
+        let lines = stride(from: 1.0, through: 300, by: 1).map { time -> LoggedChange in
+            let found = RecordValues(rating: values(at: time).rating)
+            return line("\(time)", by: "a", at: time, found, since: time - 1, values(at: time))
+        }
+        #expect(self.values(values(at: 300), at: 300, lines) == values(at: 300))
+    }
+
+    /// The same where each second line undoes the one before it, and leaves a title that nobody had given.
+    @Test func manyUndosThatLeaveWhatNobodyGaveAreRead() {
+        let given = RecordValues(title: "清水寺")
+        func left(at time: Double) -> RecordValues { RecordValues(title: "夜景 \(time)") }
+        let lines = stride(from: 1.0, to: 300, by: 2).flatMap { time -> [LoggedChange] in
+            let (old, new) = (left(at: time - 1), left(at: time + 1))
+            return [
+                line("\(time)", by: "a", at: time, old, since: time - 1, given),
+                line("\(time)-", by: "a", at: time + 1, undoes: "\(time)", given, since: time, new),
+            ]
+        }
+        #expect(values(left(at: 300), at: 300, lines) == left(at: 300))
+    }
+
     /// The run is to rate the photo where it is, and leaves it, since somebody has written another title into the tag file
     /// meanwhile. Only the line that takes the rating back says so afterwards.
     @Test func whatAnotherProgramWritesDuringARunStays() async throws {
