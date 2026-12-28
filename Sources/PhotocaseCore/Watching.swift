@@ -18,7 +18,7 @@
         ) -> AsyncStream<Result<WatchedRefresh, any Error>> {
             AsyncStream(bufferingPolicy: .bufferingNewest(1)) { results in
                 let task = Task {
-                    await watch(giving: results, progress: progress)
+                    await watch(giving: results, progress: progress, found: found)
                     results.finish()
                 }
                 results.onTermination = { _ in task.cancel() }
@@ -27,7 +27,7 @@
 
         private func watch(
             giving results: AsyncStream<Result<WatchedRefresh, any Error>>.Continuation,
-            progress: (@Sendable (RefreshProgress) -> Void)?
+            progress: (@Sendable (RefreshProgress) -> Void)?, found: (@Sendable (Int) -> Void)?
         ) async {
             // From before the first refresh, so that no change during it is missed.
             guard let changes = FolderChanges(of: folder) else {
@@ -43,7 +43,7 @@
                 changes.forget()
                 var missing: String?
                 do {
-                    let refreshed = try await library.refreshed(progress: progress)
+                    let refreshed = try await library.refreshed(progress: progress, found: found)
                     results.yield(.success(WatchedRefresh(library: library, report: refreshed.report)))
                     if refreshed.lacksListOfCache { missing = PhotoListCache.list }
                 } catch {

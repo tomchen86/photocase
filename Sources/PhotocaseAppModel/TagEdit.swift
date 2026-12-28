@@ -108,20 +108,21 @@ extension TagPath? {
 
 extension PhotoChange {
     /// The same after a change of the categories and tags (TAGMANAGER-11.1). Nil where nothing is left of it.
-    /// - Parameter tags: Those that the photo had before that.
+    /// - Parameter tags: Those that the photo, or the other file that is changed, had before that.
     func following(_ edits: [TagEdit], of tags: [TagPath]) -> PhotoChange? {
         func follow(_ tag: TagPath) -> TagPath? {
             edits.reduce(Optional(tag)) { tag, edit in tag.flatMap(edit.follow) }
+        }
+        // One keeps a tag into which the one was merged that was taken off.
+        func followOff(_ tag: TagPath) -> TagPath? {
+            follow(tag).flatMap { new in tags.contains { $0.key != tag.key && follow($0)?.key == new.key } ? nil : new }
         }
         return switch self {
         case .rating, .text, .notRestricted: self
         case .add(let tag): follow(tag).map(PhotoChange.add)
         case .addNew(let tag): follow(tag).map(PhotoChange.addNew)
-        case .takeOff(let tag):
-            // The photo keeps a tag into which the one was merged that was taken off.
-            follow(tag).flatMap { new in
-                tags.contains { $0.key != tag.key && follow($0)?.key == new.key } ? nil : .takeOff(new)
-            }
+        case .takeOff(let tag): followOff(tag).map(PhotoChange.takeOff)
+        case .takeOffFile(let tag, let file): followOff(tag).map { .takeOffFile($0, file) }
         }
     }
 }
