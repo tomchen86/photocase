@@ -1148,6 +1148,32 @@ extension OpenLibrary {
         }
     }
 
+    /// Throws a `Problem` (TEMPLATES-9.1).
+    func renameTemplate(_ name: String, to newName: String) async throws {
+        try await changeTemplates { try $0.renameTemplate(name, to: newName) }
+    }
+
+    /// Throws a `Problem` (TEMPLATES-9.1).
+    func deleteTemplate(_ name: String) async throws {
+        try await changeTemplates { try $0.deleteTemplate(name) }
+    }
+
+    private func changeTemplates(_ change: @escaping @Sendable (Library) throws -> Void) async throws {
+        begin()
+        defer { end() }
+        do {
+            try await Self.changeTemplates(of: try await findLibrary(), change)
+        } catch {
+            throw problem(error)
+        }
+    }
+
+    @concurrent private static func changeTemplates(
+        of library: Library, _ change: @Sendable (Library) throws -> Void
+    ) async throws {
+        try change(library)
+    }
+
     @concurrent private static func save(
         _ library: Library, asTemplate name: String, replacing replaced: String?, comparedWith known: KnownPhotos
     ) async throws -> (isSaved: Bool, found: Restrictions) {

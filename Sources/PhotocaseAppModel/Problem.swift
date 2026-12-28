@@ -76,6 +76,10 @@ enum Problem: Error {
             return text("「\(name)」的 \(named(file)) 還沒下載。請連上網路後再試一次。")
         case LibraryError.missing(let file):
             return text("「\(name)」裡沒有 \(named(file))。所在的磁碟或雲端硬碟可能還沒準備好，也可能是有人移走了它。")
+        case LibraryError.noTemplate(let template):
+            return text("「\(name)」裡已經沒有「\(template)」範本，可能在別的裝置上改了名稱，或是刪除了。")
+        case LibraryError.templateNameTaken(let template):
+            return text("已經有「\(template)」範本，請換一個名稱。")
         case LibraryError.foundNoPhotos:
             return text("找不到「\(name)」的照片。所在的磁碟或雲端硬碟可能還沒準備好，也可能是有人移走了它們。")
         case LibraryError.concurrentChange(let file):

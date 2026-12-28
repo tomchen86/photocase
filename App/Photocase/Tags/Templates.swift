@@ -43,6 +43,35 @@ struct TemplateLines: View {
                 .disabled(isOff)
                 .help("把一個範本的檔案傳給別人")
             }
+            let changed = model.templates.filter(\.canBeChanged)
+            if !changed.isEmpty {
+                Menu {
+                    ForEach(changed) { template in
+                        Button {
+                            model.renameTemplate(template.id)
+                        } label: {
+                            Text(verbatim: template.title)
+                        }
+                    }
+                } label: {
+                    Label("重新命名範本", systemImage: "pencil")
+                }
+                .disabled(isOff)
+                .help("給存在這個照片庫的範本另一個名稱")
+                Menu {
+                    ForEach(changed) { template in
+                        Button(role: .destructive) {
+                            model.deleteTemplate(template.id)
+                        } label: {
+                            Text(verbatim: template.title)
+                        }
+                    }
+                } label: {
+                    Label("刪除範本", systemImage: "trash")
+                }
+                .disabled(isOff)
+                .help("刪除存在這個照片庫的範本，會先問過")
+            }
         }
     }
 }
@@ -323,7 +352,7 @@ private struct NewLibraryView: View {
     #endif
 }
 
-/// The form for the name of a new template.
+/// The form for the name of a template.
 private struct TemplateFormView: View {
     let model: AppModel
     let form: TemplateForm

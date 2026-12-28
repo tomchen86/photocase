@@ -185,7 +185,7 @@ extension View {
             presenting: model.question
         ) { question in
             Button(role: .cancel) { model.answer(agree: false) }
-            Button {
+            Button(role: question.destroys ? .destructive : nil) {
                 model.answer(agree: true)
             } label: {
                 Text(verbatim: question.agree)

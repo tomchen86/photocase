@@ -35,7 +35,7 @@ public struct TemplateRow: Identifiable, Equatable, Sendable {
     }
 }
 
-/// What a person enters to save the library as a template.
+/// What a person enters to save the library as a template, or for another name of one.
 public struct TemplateForm: Equatable, Sendable {
     public var title: String
     /// What goes into it.
@@ -122,9 +122,11 @@ extension OfferedTemplate {
     static let builtIn = Template.builtIn.map { OfferedTemplate($0) }
 }
 
-/// What a person has entered to save the library as a template.
+/// What a person has entered to save the library as a template, or for another name of one.
 struct TypedTemplate {
     let id = UUID()
+    /// The template that gets another name (TEMPLATES-9.1). Nil where the library is saved as one.
+    var renamed: String?
     var name: String
     /// Why it could not be saved, until they enter something else.
     var problem: Problem?
@@ -157,7 +159,8 @@ extension AppModel {
         func row(_ id: TemplateRow.ID, _ offered: OfferedTemplate, in library: KeptLibrary? = nil) -> TemplateRow {
             TemplateRow(
                 id: id, title: offered.template.name, detail: library?.id == open?.id ? nil : library?.name,
-                text: isKnown ? offered.text(hiding: hidden) : "", canBeShared: library != nil)
+                text: isKnown ? offered.text(hiding: hidden) : "", canBeShared: library != nil,
+                canBeChanged: library != nil && library?.id == open?.id)
         }
         var rows = OfferedTemplate.builtIn.map { row(.builtIn($0.template.name), $0) }
         // The open one is the first.
@@ -313,6 +316,7 @@ extension AppModel {
 
     private func templateForm(_ scene: TagScene) -> TemplateForm? {
         guard var typed = typedTemplate, let photos = open?.photos?.whileShowing else { return nil }
+        if let renamed = typed.renamed { return form(toRename: renamed, typed) }
         var texts = [text("分類、標籤和整理規則會存進範本，照片不會。之後建立新照片庫，或在其他照片庫，都能套用，也可以把檔案分享給別人。")]
         if kept.hidesRestricted {
             texts.append(text("裡面可能有私密標籤的名稱，現在沒有列出來。"))
@@ -333,13 +337,27 @@ extension AppModel {
         return TemplateForm(
             title: text("把「\(libraryName)」存成範本"), text: texts.joined(separator: "\n"), name: typed.name, note: note,
             agree: replaced == nil ? text("儲存") : text("取代"),
-            canSave: !typed.isSaving && !typed.trimmed.isEmpty && typed.refusal == nil && open?.canChangeTags == true)
+            canSave: canSave(typed))
     }
 
-    /// The template of the open library that has the name which is typed.
+    private func form(toRename template: String, _ typed: TypedTemplate) -> TemplateForm {
+        let taken = replacedTemplate
+        let note =
+            typed.problem.map { words($0, library: libraryName) } ?? typed.refusal
+            ?? taken.map { text("已經有「\($0)」範本，請換一個名稱。") }
+        return TemplateForm(
+            title: text("重新命名「\(template)」範本"), text: text("只會改範本的名稱，裡面的分類、標籤和規則都不會更動。"), name: typed.name,
+            note: note, agree: text("改名"), canSave: canSave(typed) && taken == nil)
+    }
+
+    private func canSave(_ typed: TypedTemplate) -> Bool {
+        !typed.isSaving && !typed.trimmed.isEmpty && typed.refusal == nil && open?.canChangeTags == true
+    }
+
+    /// The template of the open library, but not the one that is renamed, that has the name which is typed.
     private var replacedTemplate: String? {
         guard let open, let typed = typedTemplate else { return nil }
-        return savedTemplates.names(in: open.id).first { $0.isTemplateName(typed.trimmed) }
+        return savedTemplates.names(in: open.id).first { $0 != typed.renamed && $0.isTemplateName(typed.trimmed) }
     }
 
     /// The field of `templateForm` has this name now.
@@ -352,6 +370,7 @@ extension AppModel {
 
     public func saveTemplateForm() {
         guard templateForm?.canSave == true, var typed = typedTemplate, let library = open else { return }
+        if typed.trimmed == typed.renamed { return closeTemplateForm() }
         let replaced = replacedTemplate
         (typed.isSaving, typed.problem) = (true, nil)
         typedTemplate = typed
@@ -359,7 +378,12 @@ extension AppModel {
         run { [self] in
             var isSaved = false
             do {
-                isSaved = try await library.saveAsTemplate(typed.trimmed, replacing: replaced)
+                if let renamed = typed.renamed {
+                    try await library.renameTemplate(renamed, to: typed.trimmed)
+                    isSaved = true
+                } else {
+                    isSaved = try await library.saveAsTemplate(typed.trimmed, replacing: replaced)
+                }
             } catch {
                 typed.problem = Problem(error)
             }
@@ -369,7 +393,8 @@ extension AppModel {
                 typed.isSaving = false
                 typedTemplate = isSaved ? nil : typed
             } else if let problem = typed.problem, open === library {
-                tagTexts.refusal = (text("沒能存成範本。") + words(problem, library: libraryName), [])
+                let what = typed.renamed.map { text("沒能改「\($0)」範本的名稱。") } ?? text("沒能存成範本。")
+                tagTexts.refusal = (what + words(problem, library: libraryName), [])
             }
             showTexts()
         }
@@ -384,10 +409,44 @@ extension AppModel {
     // MARK: - Renaming and deleting
 
     /// A person wants to give a saved template another name, for which `templateForm` asks.
-    public func renameTemplate(_ template: TemplateRow.ID) {}
+    public func renameTemplate(_ template: TemplateRow.ID) {
+        guard let name = nameToChange(template) else { return }
+        begin(nil)
+        (typedTemplate, tagTexts) = (TypedTemplate(renamed: name, name: name), TagTexts())
+        showTexts()
+    }
 
     /// A person wants to delete a saved template, about which `question` asks.
-    public func deleteTemplate(_ template: TemplateRow.ID) {}
+    public func deleteTemplate(_ template: TemplateRow.ID) {
+        guard let name = nameToChange(template) else { return }
+        tagTexts = TagTexts()
+        begin(Wish(.deleteTemplate(name)))
+        question = Question(
+            title: text("刪除「\(name)」範本？"), text: text("標籤和照片都不會更動。") + text("在 App 裡不能還原。"),
+            agree: text("刪除"), destroys: true)
+    }
+
+    /// Nil where it is not one that is saved in the open library, or where that cannot be done now.
+    private func nameToChange(_ template: TemplateRow.ID) -> String? {
+        guard state(of: .importTemplate).isEnabled, case .saved(let name, let library) = template,
+            library == open?.id, templates.contains(where: { $0.id == template })
+        else { return nil }
+        return name
+    }
+
+    /// The person has agreed to it.
+    func deleteTemplate(named name: String) {
+        guard let library = open else { return }
+        run { [self] in
+            do {
+                try await library.deleteTemplate(name)
+            } catch  where open === library {
+                tagTexts.refusal = (text("沒能刪除「\(name)」範本。") + words(Problem(error), library: libraryName), [])
+            } catch {}
+            readTemplates(of: library.id)
+            showTexts()
+        }
+    }
 
     // MARK: - Sharing
 

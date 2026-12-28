@@ -253,6 +253,8 @@ public final class AppModel {
             case change(TagEdit, naming: [TagPath])
             /// The app reads the file of a template, to import it or to share it.
             case readTemplate
+            /// The app has asked whether to delete this template of the open library (TEMPLATES-9.1).
+            case deleteTemplate(String)
             /// The app has asked whether to share this file of a template (TEMPLATES-7.1).
             case share(Data, named: String)
         }
@@ -641,6 +643,9 @@ public final class AppModel {
             begin(editing)
             // Also what was kept for the photo until the person agreed.
             open?.saveChangesAgain()
+        case .deleteTemplate(let name):
+            begin(nil)
+            deleteTemplate(named: name)
         case .add, .locate, .readTemplate: break
         }
     }

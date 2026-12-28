@@ -287,10 +287,7 @@ public struct Library: Sendable {
         while true {
             number += 1
             let name = number == 1 ? template.name : "\(template.name) \(number)"
-            // Not every disk takes both for the same file.
-            guard !taken.contains(where: { $0.compare(name, options: .caseInsensitive) == .orderedSame }) else {
-                continue
-            }
+            guard Self.templateName(like: name, among: taken) == nil else { continue }
             let file = Self.templateFile(name)
             let isAdded = try holding(file) {
                 // What has the name is no template, or somebody saved one just now.
@@ -303,10 +300,35 @@ public struct Library: Sendable {
     }
 
     /// Gives a saved template another name, and leaves what its file holds as it is (LIBRARY-42.1).
-    public func renameTemplate(_ name: String, to newName: String) throws {}
+    public func renameTemplate(_ name: String, to newName: String) throws {
+        guard Self.isTemplateName(newName) else { throw LibraryError.invalidTemplateName(newName) }
+        try changingTemplate(name) { others in
+            if let other = Self.templateName(like: newName, among: others) {
+                throw LibraryError.templateNameTaken(by: other)
+            }
+            let old = try metadataURL(Self.templateFile(name))
+            // It refuses where something has come there meanwhile, but not where that is the file itself in another case.
+            try write(to: Self.templateFile(newName)) { try FileManager.default.moveItem(at: old, to: $0) }
+        }
+    }
 
     /// Deletes a saved template (LIBRARY-42.1).
-    public func deleteTemplate(_ name: String) throws {}
+    public func deleteTemplate(_ name: String) throws {
+        try changingTemplate(name) { _ in
+            try write(to: Self.templateFile(name)) { try FileManager.default.removeItem(at: $0) }
+        }
+    }
+
+    /// Runs `body` with the names of the other templates, while nobody else changes the file of this one.
+    private func changingTemplate(_ name: String, _ body: (_ others: [String]) throws -> Void) throws {
+        guard Self.isTemplateName(name) else { throw LibraryError.noTemplate(named: name) }
+        try holding(Self.templateFile(name)) {
+            var others = try templateNames()
+            guard let place = others.firstIndex(of: name) else { throw LibraryError.noTemplate(named: name) }
+            others.remove(at: place)
+            try body(others)
+        }
+    }
 
     /// Adds the template's categories and tags that the library's tag list lacks, and replaces the organizing rules only
     /// when `replacingRules` is true. A restricted tag that this library does not know yet stays (LIBRARY-27.2). Writes
@@ -356,6 +378,11 @@ public struct Library: Sendable {
     /// Whether a name can be a template's file name.
     private static func isTemplateName(_ name: String) -> Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !name.hasPrefix(".") && !name.contains("/")
+    }
+
+    /// The one that has the name, also in another case: not every disk takes both for the same file.
+    private static func templateName(like name: String, among names: [String]) -> String? {
+        names.first { $0.compare(name, options: .caseInsensitive) == .orderedSame }
     }
 
     /// Whether a folder has settings or a tag list.
@@ -447,4 +474,6 @@ public enum LibraryError: Error, Equatable, Sendable {
     case invalidTemplateName(String)
     /// The library has no template with this name.
     case noTemplate(named: String)
+    /// Another template of the library has the name that one was to get, maybe in another case.
+    case templateNameTaken(by: String)
 }

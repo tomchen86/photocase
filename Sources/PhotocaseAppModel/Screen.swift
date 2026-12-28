@@ -335,11 +335,14 @@ public struct Question: Equatable, Sendable {
     public var text: String
     /// What the button that agrees says.
     public var agree: String
+    /// Whether that button is red.
+    public var destroys: Bool
 
-    public init(title: String, text: String, agree: String) {
+    public init(title: String, text: String, agree: String, destroys: Bool = false) {
         self.title = title
         self.text = text
         self.agree = agree
+        self.destroys = destroys
     }
 }
 
