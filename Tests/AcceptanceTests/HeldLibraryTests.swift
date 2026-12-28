@@ -192,6 +192,11 @@ import Testing
         #expect(finding.text.contains("第一次會比較久"))
         #expect(finding.text.contains(/[0-9]/) == !hides)
         #expect(finding.progress == nil)
+        // The number goes at once when hiding is turned on, and is there again after that.
+        app.model.perform(.hideRestricted)
+        #expect(activityHas("正在找照片") && app.model.activity?.text.contains(/[0-9]/) == hides)
+        app.model.perform(.hideRestricted)
+        #expect(app.model.activity == finding)
         app.drive.hold(endOfTheRefresh)
         held.letGo()
 

@@ -523,7 +523,7 @@ WHEN the system stops the open video while the app is in front on an iPhone or a
 
 ### Requirement: VIEWER-28.1 A file beside a photo that hides it
 
-WHILE restricted photos are not hidden, and the details are open of a photo whose record is known and has no restricted tag, but where another file of its item has one (PHOTOLIST-34.1), as the raw or the video beside it can, the app SHALL say so in the details, with the name of the first such file, in the order of the code points of the names, and the first restricted tag of its record, as in `旁邊的「a.CR2」有私密標籤「分級 › 限制級」，所以這張也當成私密照片。`, SHALL offer `拿掉「a.CR2」的這個標籤` there, and SHALL do neither in another place, nor anywhere WHILE restricted photos are hidden.
+WHILE restricted photos are not hidden, and the details are open of a photo whose record is known and has no restricted tag, but where another file of its item has one (PHOTOLIST-34.1), as the raw or the video beside it can, the app SHALL say so in the details, with the name of the first such file, in the order of the code points of the names, and the first restricted tag of its record, as in `旁邊的「a.CR2」有私密標籤「分級 › 限制級」，所以這張也當成私密照片。`, SHALL offer `拿掉「a.CR2」的這個標籤` there, and SHALL do neither in another place, nor anywhere WHILE restricted photos are hidden, nor for a tag that the person has taken off the photo, until this is saved and the other file has kept the tag.
 
 #### Scenario: a raw with a tag that its photo does not have
 
@@ -534,7 +534,12 @@ WHILE restricted photos are not hidden, and the details are open of a photo whos
 #### Scenario: a tag of its own that stays
 
 - **WHEN** another program gave `a.CR2` the tag `分級|限制級`, `a.jpg` beside it gets the tag, too, and a person takes it off `a.jpg` in its details
-- **THEN** the raw keeps the tag (RECORDS-57.1), and the details, which said nothing of it before, name `a.CR2`
+- **THEN** the raw keeps the tag (RECORDS-57.1), and the details, which said nothing of it before, name `a.CR2` once the change is saved
+
+#### Scenario: a tag that the raw has only from the photo
+
+- **WHEN** `b.jpg` got the tag `分級|限制級` in the app, `b.CR2` beside it has it from there (RECORDS-56.1), and a person takes it off `b.jpg` in its details while nothing can be written in their folder and in `_photocase`
+- **THEN** at no moment do the details say anything of `b.CR2`, neither then nor once the folder can be written again and the library is refreshed, which takes the tag off both records
 
 ### Requirement: VIEWER-29.1 A person takes the restricted tag off the file beside a photo
 

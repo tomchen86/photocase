@@ -114,6 +114,8 @@ On a Mac, and on an iPad whose apps are in windows, with `small`, at All Photos 
 2. Draw the window by its edge to two thirds of its width, then to its old width, then to two thirds of its height, and wait after each until nothing moves.
 3. Scroll on by about six screens, note the first photo again, and do 2 once more. A grid that goes back to where it stood in 1 would pass 1 and 2.
 
+At one of the two places at least, the photo that was noted must not be the first of its row in the narrow window, or the check says nothing: a grid that keeps the first of the row would pass. Where it is, scroll on by one row and begin there.
+
 Each time the photo that was noted last is in the first row of which at least half is below the bar.
 
 ## What the system keeps of the screen (BROWSE-40.1)

@@ -71,7 +71,9 @@ import Testing
         app.model.jump(to: "旅行/a.jpg")
         #expect(app.model.viewer?.restrictedFile == told)
 
-        await app.perform(.hideRestricted)
+        app.model.perform(.hideRestricted)
+        #expect(!Screen(app.model).names(file) && !Screen(app.model).names("這個標籤"))
+        await app.model.finishWork()
 
         #expect(app.viewed == "b.jpg" && app.model.viewer?.restrictedFile == nil)
         for isOpen in [true, false] {
@@ -82,21 +84,44 @@ import Testing
         }
     }
 
-    /// The person took the tag off the photo, and it would be hidden all the same.
+    /// The person takes the tag off two photos. The first raw also has it from another program, so that its photo would be hidden
+    /// all the same. The other one has it only from its photo, and there is nothing to explain, also before that is saved.
     @Test func VIEWER_28_1_namesARawThatKeepsATagOfItsOwn() async throws {
-        try folder.image("a.jpg")
-        try folder.photo("a.CR2", bytes: 2100)
+        let closed = ["旅行", "_photocase/logs", "_photocase"]
+        for (name, bytes) in [("a", 2100), ("b", 2200)] {
+            try folder.image("旅行/\(name).jpg")
+            try folder.photo("旅行/\(name).CR2", bytes: bytes)
+        }
         try folder.makeLibrary(tags: [restricted], restricted: [restricted])
-        try folder.writeTagFile([written("a.CR2", size: 2100, changed: at("08:00"), ["tags": [restricted.text]])])
-        try folder.library().set("a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        try folder.writeTagFile(
+            in: "旅行", [written("a.CR2", size: 2100, changed: at("08:00"), ["tags": [restricted.text]])])
+        for photo: PhotoPath in ["旅行/a.jpg", "旅行/b.jpg"] {
+            try folder.library().set(photo, at: at("09:00")) { $0.tags = [restricted] }
+        }
         try await app.add(folder)
-        #expect(try open("a.jpg") == nil)
+        #expect(try open("旅行/a.jpg") == nil)
 
         app.model.takeOff(restricted)
+        // Nobody can tell yet whether the raw keeps it.
+        #expect(app.model.viewer?.restrictedFile == nil)
         await app.model.finishWork()
-
-        #expect(try folder.library(as: nil).values(of: "a.jpg")?.tags == [])
+        #expect(try folder.library(as: nil).values(of: "旅行/a.jpg")?.tags == [])
         #expect(app.model.viewer?.restrictedFile?.text.contains("「a.CR2」") == true)
+
+        app.model.jump(to: "旅行/b.jpg")
+        let log = ScreenLog(app.model)
+        for folder in closed { try self.folder.setRights(0o555, of: folder) }
+        defer { for folder in closed.reversed() { try? self.folder.setRights(0o755, of: folder) } }
+        app.model.takeOff(restricted)
+        await app.model.finishWork()
+        #expect(Screen(app.model).names("還沒有存好") && app.model.viewer?.restrictedFile == nil)
+        for folder in closed.reversed() { try self.folder.setRights(0o755, of: folder) }
+        await app.refresh()
+        #expect(app.viewed == "旅行/b.jpg" && app.model.viewer?.details != nil)
+        #expect(log.screens.allSatisfy { $0.viewer?.restrictedFile == nil })
+        for photo: PhotoPath in ["旅行/b.jpg", "旅行/b.CR2"] {
+            #expect(try folder.library(as: nil).values(of: photo)?.tags == [], "\(photo)")
+        }
     }
 
     // MARK: - The tag is taken off
