@@ -790,7 +790,7 @@ WHILE a refresh runs, the core SHALL report how many files it has found so far o
 
 - **WHEN** a library holds the photo `a.jpg`, 250 text files in the folder `甲`, and 250 in `乙`, and is refreshed
 - **THEN** the core reports numbers of files that only grow, none more than 100 above the one before, the last one 501, and then 0 and 1 items done of 1
-- **AND** a file that is added to each of the two folders when the core reports the first 100 files is in the last number, at least that of one of them
+- **AND** where a file is added to each of the two folders once the core has reported 100 files, the last number is 502 or 503, since it lists one of them, at least, only afterwards
 
 #### Scenario: three items
 
