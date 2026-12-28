@@ -447,6 +447,46 @@ import Testing
             try folder.allValues().keys.sorted() == ["匯入/IMG_0001.jpg", "匯入/image.png", "匯入/清水寺.jpg"])
     }
 
+    // MARK: - What exiftool leaves
+
+    /// exiftool leaves what the photo was beside it, as `IMG_0001.jpg_original`: no photo by its name, and so no copy of one.
+    private func editWithExiftool(_ path: String, width: Int) throws {
+        try folder.move(path, to: path + "_original")
+        try photo(path, width: width)
+    }
+
+    @Test(arguments: [false, true])
+    func RECORDS_63_1_givesTheRecordToAPhotoThatExiftoolEdited(isMovedAlone: Bool) async throws {
+        try photo("匯入/IMG_0001.jpg", with: values)
+        try await folder.refresh()
+        try editWithExiftool("匯入/IMG_0001.jpg", width: 40)
+        try folder.move("匯入/IMG_0001.jpg", to: "旅行/IMG_0001.jpg")
+        if !isMovedAlone { try folder.move("匯入/IMG_0001.jpg_original", to: "旅行/IMG_0001.jpg_original") }
+
+        try await folder.refresh()
+
+        #expect(try folder.allValues() == ["旅行/IMG_0001.jpg": values])
+    }
+
+    /// exiftool edits two photos that were there all along on the day when the private one is deleted, and an edited version of that
+    /// one a week later.
+    @Test func PHOTOLIST_41_1_isTheSameWhereExiftoolEditsAPhotoInItsPlace() async throws {
+        try photo("匯入/IMG_0001.jpg", with: values)
+        try photo("修圖/IMG_0001.jpg", width: 60)
+        try photo("精選/IMG_0002.jpg", width: 50)
+        try await folder.refresh(at: now)
+        try folder.remove("匯入/IMG_0001.jpg")
+        try photo("旅行/清水寺.jpg", width: 40)
+        try editWithExiftool("修圖/IMG_0001.jpg", width: 65)
+        try editWithExiftool("精選/IMG_0002.jpg", width: 55)
+
+        let one = LookAlike(photo: "匯入/IMG_0001.jpg", tags: values.tags)
+        #expect(try await looks(after: 2) == ["修圖/IMG_0001.jpg": [one], "旅行/清水寺.jpg": [one]])
+        try editWithExiftool("旅行/清水寺.jpg", width: 45)
+        #expect(try await looks(after: 9) == ["修圖/IMG_0001.jpg": [one], "旅行/清水寺.jpg": [one]])
+        #expect(try folder.allValues() == ["匯入/IMG_0001.jpg": values])
+    }
+
     /// Until somebody has read it, nobody knows whether it states another time. Only a private photo is worth the doubt.
     @Test func PHOTOLIST_41_1_looksLikeAPhotoOfItsNameUntilItIsRead() async throws {
         try photo("匯入/IMG_0001.jpg", with: values)
