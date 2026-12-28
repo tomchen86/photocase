@@ -23,7 +23,7 @@ This narrows ADR-0012 and ADR-0020, by which such a tag comes back, and ADR-0023
 Other ways:
 
 - The last change of a tag wins. It is half as long, and shows the photo above.
-- Follow the lines further where a device has put a tag into a record. It ends most of the second consequence below. But it can show a private photo until the log comes, writes in turn with an older app, and is twice as long.
+- Follow the lines further where a device has put a tag into a record. It ends most of the second consequence below. But it can show a private photo until the log comes, can write in turn with an older app, and is twice as long.
 - Put the new name in the place of the old one wherever a log says that it took it (`tagChanges`). It ends only the half about the tag list, and a photo that somebody gives the old name on purpose loses it.
 - A time for each tag in the record. It is a new field, an older version of the app leaves the times as they are when it changes a tag, and the logs say it already.
 
