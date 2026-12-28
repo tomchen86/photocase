@@ -213,11 +213,10 @@ private struct ValueHistory<Value: Hashable> {
     mutating func latest(of newest: StoredRecord, isGiven: Bool) -> Origin<Value> {
         // From the first line on, so that each finds the answers for those to which it leads back. Without them, a damaged log with
         // hundreds of lines that do not follow from one another would end the program: it has no room for so many calls at once.
+        let finders = Dictionary(grouping: lines.indices) { lines[$0].entry.state.since }
         for line in lines.indices {
             if lines[line].isUndo, isChanged(by: line) { _ = merged(after(line), by: line) }
-            for other in lines.indices[line...] where lines[other].entry.state.since == lines[line].entry.changed {
-                _ = source(of: before(other))
-            }
+            for finder in finders[lines[line].entry.changed, default: []] { _ = source(of: before(finder)) }
         }
         func stated(by record: StoredRecord) -> Origin<Value> {
             origin(read(record.record.values), record.record.changed, .record)

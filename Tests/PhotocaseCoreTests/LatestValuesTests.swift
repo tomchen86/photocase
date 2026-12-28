@@ -275,6 +275,20 @@ import Testing
         #expect(values(left(at: 300), at: 300, lines) == left(at: 300))
     }
 
+    /// The same where a device finds ever older records, each with a rating that nobody had given.
+    @Test func manyLinesThatFoundEverOlderRecordsAreRead() {
+        func values(at time: Double, _ rating: Int = 0) -> RecordValues {
+            RecordValues(title: "夜景 \(time)", rating: rating)
+        }
+        let given = stride(from: 1.0, through: 300, by: 1).map { time -> LoggedChange in
+            line("\(time)", by: "a", at: time, values(at: time - 1), since: time - 1, values(at: time))
+        }
+        let found = stride(from: 300.0, through: 1, by: -1).map { time -> LoggedChange in
+            line("\(time) found", by: "b", at: 601 - time, values(at: time, 5), since: time, values(at: time, 5))
+        }
+        #expect(self.values(values(at: 1, 5), at: 600, given + found) == values(at: 300, 5))
+    }
+
     /// The run is to rate the photo where it is, and leaves it, since somebody has written another title into the tag file
     /// meanwhile. Only the line that takes the rating back says so afterwards.
     @Test func whatAnotherProgramWritesDuringARunStays() async throws {
