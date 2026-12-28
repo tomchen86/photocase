@@ -1459,6 +1459,36 @@ IF a photo that a record states is missing, no file of another photo is at the p
 - **WHEN** the record of `旅行/IMG_0001.jpg` states the `size` 1200, that file is missing, and no file in the library has 1,200 bytes
 - **THEN** the record stays where it is, and the core reports nothing
 
+### Requirement: RECORDS-63.1 A record follows a photo that was edited and then moved
+
+WHEN a refresh finds by its filename and the second in which it was taken where a photo is that another program changed and somebody then moved in Finder (Purpose, step 9), the core SHALL give this file the photo's record, as to a photo that was only moved (RECORDS-23.5), and before it reads what the file carries (RECORDS-28.4), and where step 9 finds none, SHALL leave the record where it is.
+
+#### Scenario: a photo that is cropped and moved
+
+- **WHEN** `匯入/IMG_0001.jpg`, which states that it was taken on 2026-08-14 at 15:30:05, has the tag `地點|京都`, with or without `分級|限制級`, a title, and the rating 4, all from 09:00, the library is refreshed, another program crops the photo, which gives it another size and a later modification time, it is moved to `旅行` in Finder, and the library is refreshed
+- **THEN** the record of `旅行/IMG_0001.jpg` has all of this and the time 09:00, states the size that the file has now, and is the only one
+- **AND** another refresh writes nothing
+- **AND** a device that has the photo in its new place, and else all as it was before, comes to the same tag files by itself
+
+#### Scenario: a file that could be another photo
+
+- **WHEN** the same is done, but as in a line of this table, and the library is refreshed twice
+- **THEN** the record stays where it was, and the file in `旅行` has none, or still its own
+
+| | |
+|---|---|
+| two files | `龍/IMG_0001.jpg`, another version, states the same second, and has no record either |
+| two photos | `備份/IMG_0001.jpg`, taken in the same second, has the rating 2, and is deleted at the same time |
+| another second | the file in `旅行` states 15:30:06 |
+| no time | the photo is `匯入/image.png`, and neither it nor `旅行/image.png` states when it was taken |
+| another name | the photo is moved to `旅行/清水寺.jpg` |
+| a record of its own | another program wrote one of `旅行/IMG_0001.jpg`, with the rating 2 and no time |
+
+#### Scenario: a photo that carries something itself
+
+- **WHEN** the photo is cropped and moved as above, `旅行/IMG_0001.xmp` is beside it with the tag `海邊` and the rating 2, and the library is refreshed
+- **THEN** the record of `旅行/IMG_0001.jpg` has what it had in `匯入`, and nothing of these
+
 ### Requirement: RECORDS-26.1 Records follow a tag that is renamed, moved, or merged
 
 WHEN a tag list is saved in which a tag was renamed, moved, or merged into another, by itself or with a category it is in, and no earlier save applied that change, the core SHALL first bring the records up to date (RECORDS-18.3), SHALL then take the changes of that save in the order they were made and, for each, write the tag's new path in the place of each tag that names it at that point (TAGS-19.1) in every record of the library, also in a record whose file is missing, which keeps the size it states, and SHALL log what one save changed in the records as one change of the device.
@@ -2668,33 +2698,3 @@ WHEN a save of the tag list renames, moves, merges, or deletes a restricted tag 
 
 - **WHEN** `a.jpg` and `a.CR2` have the tag `分級|限制級`, the `iPhone`, whose app does not have this rule, takes it off `a.jpg` alone, and the `MacBook` renames the tag to `秘密` before it has brought the library up to date
 - **THEN** neither record has a restricted tag, and the photo shows while restricted items are hidden
-
-### Requirement: RECORDS-63.1 A record follows a photo that was edited and then moved
-
-WHEN a refresh finds by its filename and the second in which it was taken where a photo is that another program changed and somebody then moved in Finder (Purpose, step 9), the core SHALL give this file the photo's record, as to a photo that was only moved (RECORDS-23.5), and before it reads what the file carries (RECORDS-28.4), and where step 9 finds none, SHALL leave the record where it is.
-
-#### Scenario: a photo that is cropped and moved
-
-- **WHEN** `匯入/IMG_0001.jpg`, which states that it was taken on 2026-08-14 at 15:30:05, has the tag `地點|京都`, with or without `分級|限制級`, a title, and the rating 4, all from 09:00, the library is refreshed, another program crops the photo, which gives it another size and a later modification time, it is moved to `旅行` in Finder, and the library is refreshed
-- **THEN** the record of `旅行/IMG_0001.jpg` has all of this and the time 09:00, states the size that the file has now, and is the only one
-- **AND** another refresh writes nothing
-- **AND** a device that has the photo in its new place, and else all as it was before, comes to the same tag files by itself
-
-#### Scenario: a file that could be another photo
-
-- **WHEN** the same is done, but as in a line of this table, and the library is refreshed twice
-- **THEN** the record stays where it was, and the file in `旅行` has none, or still its own
-
-| | |
-|---|---|
-| two files | `龍/IMG_0001.jpg`, another version, states the same second, and has no record either |
-| two photos | `備份/IMG_0001.jpg`, taken in the same second, has the rating 2, and is deleted at the same time |
-| another second | the file in `旅行` states 15:30:06 |
-| no time | the photo is `匯入/image.png`, and neither it nor `旅行/image.png` states when it was taken |
-| another name | the photo is moved to `旅行/清水寺.jpg` |
-| a record of its own | another program wrote one of `旅行/IMG_0001.jpg`, with the rating 2 and no time |
-
-#### Scenario: a photo that carries something itself
-
-- **WHEN** the photo is cropped and moved as above, `旅行/IMG_0001.xmp` is beside it with the tag `海邊` and the rating 2, and the library is refreshed
-- **THEN** the record of `旅行/IMG_0001.jpg` has what it had in `匯入`, and nothing of these
