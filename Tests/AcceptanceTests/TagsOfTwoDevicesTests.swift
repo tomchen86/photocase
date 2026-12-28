@@ -1,0 +1,202 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+/// A tag that one device took off, or gave another name, while another device had not heard of it and changed the photo later.
+@Suite struct TagsOfTwoDevicesTests {
+    let folder: TestFolder
+    let photo: PhotoPath = "匯入/IMG_0001.jpg"
+
+    init() throws {
+        folder = try TestFolder()
+        try folder.setTags(["限制級", "地點|京都", "地點|大阪", "場景|夜景"])
+        try folder.setRules { $0.restrictedTags = ["限制級"] }
+        try folder.photo("匯入/IMG_0001.jpg", bytes: 1200, modified: at("07:00"))
+    }
+
+    /// Changes the photo on a device, in the folder that this device has.
+    @discardableResult
+    func change(
+        _ device: Device, at time: String, in library: TestFolder? = nil, _ edit: (inout RecordValues) -> Void
+    ) throws -> LoggedChange {
+        try #require(try (library ?? folder).library(as: device).set(photo, at: at(time), edit))
+    }
+
+    /// Expects this record on either device, that it stays, and that no device logs anything for it.
+    func expect(
+        _ values: RecordValues, changed: String, in folder: TestFolder,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        let lines = try [macBook, iPhone].map { try folder.logLines($0).count }
+        for device in [macBook, iPhone, macBook] {
+            try folder.bringUpToDate(as: device)
+            let record = Record(filename: photo.filename, size: 1200, values: values, changed: at(changed))
+            #expect(try folder.library().record(of: photo) == record, sourceLocation: sourceLocation)
+        }
+        #expect(try [macBook, iPhone].map { try folder.logLines($0).count } == lines, sourceLocation: sourceLocation)
+    }
+
+    // MARK: - Taken off
+
+    @Test(arguments: ["限制級", "地點|京都"] as [TagPath], [true, false])
+    func RECORDS_64_1_leavesATagOffThatAnotherDeviceOnlyFound(tag: TagPath, isUndo: Bool) throws {
+        try change(macBook, at: "08:00") { $0.tags = ["場景|夜景"] }
+        let given = try change(macBook, at: "09:00") { $0.tags.append(tag) }
+        let phone = try folder.copyOfLibrary()
+        if isUndo {
+            #expect(try folder.undo(given.id, at: at("10:00")).left == [])
+        } else {
+            try change(macBook, at: "10:00") { $0.tags.removeAll { $0 == tag } }
+        }
+        try change(iPhone, at: "10:05", in: phone) { $0.rating = 4 }
+        try change(iPhone, at: "10:06", in: phone) { $0.title = "清水寺" }
+
+        for folders in [["匯入"], []] {
+            let folder = try folder.copyOfLibrary()
+            try folder.take(iPhone, from: phone, tagFilesIn: folders)
+            try expect(
+                RecordValues(tags: ["場景|夜景"], title: "清水寺", rating: 4), changed: "10:06", in: folder)
+        }
+    }
+
+    /// The record is from another program, or the photo carries the tag.
+    @Test(arguments: ["08:00", nil])
+    func RECORDS_64_1_leavesATagOffThatNoChangeGave(changed: String?) throws {
+        try folder.writeTagFile(
+            in: "匯入",
+            [written("IMG_0001.jpg", size: 1200, changed: changed.map(at), ["tags": ["限制級", "場景|夜景"]])])
+        let phone = try folder.copyOfLibrary()
+        try change(macBook, at: "10:00") { $0.tags = ["場景|夜景"] }
+        try change(iPhone, at: "10:05", in: phone) { $0.rating = 4 }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+
+        try expect(RecordValues(tags: ["場景|夜景"], rating: 4), changed: "10:05", in: folder)
+    }
+
+    // MARK: - In the tag list
+
+    enum Edit: CaseIterable {
+        case rename, move, merge, delete
+
+        /// What the tag list does with `限制級`, and the tag that takes its place.
+        func make(_ list: inout TagList) throws {
+            switch self {
+            case .rename: try list.rename("限制級", to: "成人")
+            case .move: try list.move("限制級", to: "場景")
+            case .merge: try list.merge("限制級", into: "地點|大阪")
+            case .delete: try list.delete("限制級")
+            }
+        }
+
+        var tag: TagPath? {
+            switch self {
+            case .rename: "成人"
+            case .move: "場景|限制級"
+            case .merge: "地點|大阪"
+            case .delete: nil
+            }
+        }
+    }
+
+    @Test(arguments: Edit.allCases, [true, false])
+    func RECORDS_64_1_leavesTheOldNameOfATagOff(edit: Edit, bringsTagFile: Bool) throws {
+        try change(macBook, at: "09:00") { $0.tags = ["地點|京都", "限制級"] }
+        let phone = try folder.copyOfLibrary()
+        var library = try folder.library()
+        try library.editTagList(at: at("10:00")) { try edit.make(&$0) }
+        try change(iPhone, at: "10:05", in: phone) { $0.rating = 4 }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: bringsTagFile ? ["匯入"] : [])
+
+        try expect(
+            RecordValues(tags: ["地點|京都", edit.tag].compactMap(\.self), rating: 4), changed: "10:05", in: folder)
+        // What is private stays so, under either name.
+        if let tag = edit.tag {
+            #expect(try folder.library().rules.restrictedTags.contains(tag))
+            #expect(try folder.library().rules.restrictedTags.contains("限制級"))
+        }
+        #expect(try !folder.library().tagList.tags.contains("限制級"))
+    }
+
+    // MARK: - What stays
+
+    /// Each of the two devices gave the photo the tag. One of them took back what it had given itself.
+    @Test(arguments: [true, false])
+    func RECORDS_64_1_keepsATagThatAnotherDeviceGaveToo(isUndo: Bool) throws {
+        let phone = try folder.copyOfLibrary()
+        try change(iPhone, at: "09:50", in: phone) { $0.tags = ["限制級"] }
+        let given = try change(macBook, at: "09:55") { $0.tags = ["限制級"] }
+        if isUndo {
+            try folder.undo(given.id, at: at("10:05"))
+        } else {
+            try change(macBook, at: "10:05") { $0.tags = [] }
+        }
+        try change(iPhone, at: "10:10", in: phone) { $0.rating = 4 }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+
+        try expect(RecordValues(tags: ["限制級"], rating: 4), changed: "10:10", in: folder)
+    }
+
+    /// The MacBook took the tag off, and undid that or gave the photo the tag again.
+    @Test(arguments: [true, false])
+    func RECORDS_64_1_keepsATagThatTheDeviceGaveBack(isUndo: Bool) throws {
+        try change(macBook, at: "09:00") { $0.tags = ["限制級"] }
+        let phone = try folder.copyOfLibrary()
+        let taken = try change(macBook, at: "10:00") { $0.tags = [] }
+        if isUndo {
+            try folder.undo(taken.id, at: at("10:02"))
+        } else {
+            try change(macBook, at: "10:02") { $0.tags = ["限制級"] }
+        }
+        try change(iPhone, at: "10:05", in: phone) { $0.rating = 4 }
+
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+
+        try expect(RecordValues(tags: ["限制級"], rating: 4), changed: "10:05", in: folder)
+    }
+
+    /// The iPhone gave the tag back, which the MacBook had not heard of when it changed the photo. The drive brings the tag file that
+    /// says so before the log.
+    @Test func RECORDS_64_1_keepsATagWhoseLogIsStillOnItsWay() throws {
+        try change(macBook, at: "09:00") { $0.tags = ["限制級"] }
+        let phone = try folder.copyOfLibrary()
+        try change(iPhone, at: "09:30", in: phone) { $0.tags = [] }
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+        try expect(RecordValues(), changed: "09:30", in: folder)
+        try change(iPhone, at: "10:00", in: phone) { $0.tags = ["限制級"] }
+        try change(macBook, at: "10:05") { $0.rating = 4 }
+        try phone.take(macBook, from: folder)
+        try phone.bringUpToDate(as: iPhone)
+
+        try folder.write(try #require(phone.text("匯入/_photocase.json")), to: "匯入/_photocase.json")
+        try expect(RecordValues(tags: ["限制級"], rating: 4), changed: "10:05", in: folder)
+
+        try folder.take(iPhone, from: phone)
+        try expect(RecordValues(tags: ["限制級"], rating: 4), changed: "10:05", in: folder)
+    }
+
+    /// Another program wrote the tag into the tag file after a change had taken it off, with a time of its own or with the one that
+    /// was there. The iPhone, which changes the photo last, has heard of neither.
+    @Test(arguments: ["11:00", "10:30"])
+    func RECORDS_64_1_keepsATagThatAnotherProgramGaveBack(changed: String) throws {
+        try change(macBook, at: "09:00") { $0.tags = ["限制級"] }
+        let phone = try folder.copyOfLibrary()
+        try change(macBook, at: "10:00") { $0.tags = [] }
+        try change(macBook, at: "10:30") { $0.rating = 4 }
+        try folder.writeTagFile(
+            in: "匯入", [written("IMG_0001.jpg", size: 1200, changed: at(changed), ["tags": ["限制級"], "rating": 4])])
+        try expect(RecordValues(tags: ["限制級"], rating: 4), changed: changed, in: folder)
+
+        try change(macBook, at: "12:00") { $0.title = "清水寺" }
+
+        try expect(RecordValues(tags: ["限制級"], title: "清水寺", rating: 4), changed: "12:00", in: folder)
+
+        try change(iPhone, at: "12:05", in: phone) { $0.description = "京都" }
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+
+        try expect(
+            RecordValues(tags: ["限制級"], title: "清水寺", description: "京都", rating: 4), changed: "12:05", in: folder)
+    }
+}
