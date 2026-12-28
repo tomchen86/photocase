@@ -523,4 +523,65 @@ import Testing
         #expect(app.lines(.pins).last == "海邊 1")
         #expect(try folder.tagList().tags == ["海邊"])
     }
+
+    // MARK: - Names from a file
+
+    @Test func TAGMANAGER_21_1_showsANameInOneLine() async throws {
+        let written = "京\n\u{202E}都"
+        try folder.images("a.png")
+        try folder.makeLibrary(tags: ["作品|\(written)", "地點|\(written)"].map { TagPath($0) }, photos: [:])
+        var library = try folder.library(as: macBook)
+        let tag = TagPath("地點|\(written)")
+        try library.set("a.png", at: at("09:00")) { $0.tags = [tag] }
+        try await app.add(folder)
+        app.openAllTags("地點")
+        func expectOneLine(_ text: String?, sourceLocation: SourceLocation = #_sourceLocation) {
+            #expect(text?.contains("京 都") == true, sourceLocation: sourceLocation)
+            #expect(
+                text?.contains("\u{202E}") == false && text?.contains("京\n") == false, sourceLocation: sourceLocation)
+        }
+
+        let row = try #require(try app.page().tags.rows.first)
+        #expect(row.title == "京 都" && row.count == 1)
+        expectOneLine(row.help)
+        expectOneLine(row.namesakes)
+        #expect(app.sameNames.first?.map { $0.prefix(8) } == ["作品 › 京 都", "地點 › 京 都"])
+        try await app.choose("刪除…", on: tag)
+        expectOneLine(try app.asked())
+        try await app.answer(agree: false)
+        try await app.choose("移到…", on: tag)
+        expectOneLine(app.model.tagForm?.title)
+        app.model.closeTagForm()
+        #expect(menuOfNamesake(tag) == ["合併到「作品 › 京 都」"])
+        #expect(try folder.tagList().tags.contains(tag) && folder.tags(of: "a.png") == [tag])
+
+        try await app.choose("重新命名", on: tag)
+        #expect(app.model.tagForm?.name == "京 都")
+        expectOneLine(app.model.tagForm?.title)
+        app.model.saveTagForm()
+        await app.model.finishWork()
+        if app.model.question != nil { try await app.answer(agree: true) }
+        #expect(try folder.tags(of: "a.png") == ["地點|京 都"])
+        #expect(try folder.tagList().tags.contains("地點|京 都"))
+    }
+
+    @Test(arguments: ["א\u{200F}-ב", "می\u{200C}خواهم", "👩\u{200D}👧"])
+    func TAGMANAGER_21_1_leavesARealNameAsItIs(name: String) async throws {
+        let tag = TagPath(name)
+        try folder.images("a.png")
+        try folder.makeLibrary(tags: [tag], photos: ["a.png": [tag]])
+        try await app.add(folder)
+        app.openAllTags()
+        let before = folder.data(tagListFile)
+        func same(_ shown: String?) -> Bool { shown.map { Array($0.unicodeScalars) } == Array(name.unicodeScalars) }
+
+        #expect(same(try app.page().tags.rows.first?.title))
+        try await app.choose("重新命名", on: tag)
+        #expect(same(app.model.tagForm?.name))
+        app.model.saveTagForm()
+        await app.model.finishWork()
+        #expect(app.model.tagForm == nil && app.model.question == nil && folder.data(tagListFile) == before)
+    }
+
+    private func menuOfNamesake(_ tag: TagPath) -> [String] { app.menu(on: tag).filter { $0.hasPrefix("合併到") } }
 }

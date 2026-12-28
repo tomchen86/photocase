@@ -221,6 +221,9 @@ final class ShownPhotos: Sendable {
     /// How many photos have a tag, or one that is in a category.
     func count(of tag: TagPath) -> Int { counts.count(.tag(tag)) }
 
+    /// How many photos have one of these, each photo once.
+    func count(ofAny tags: [TagPath]) -> Int { Set(tags.flatMap { counts.indices(of: .tag($0)) }).count }
+
     /// All Tags or a category that is open there, or nil for every other place.
     func tagPage(at place: Place) -> TagPage? {
         switch place {
@@ -319,7 +322,7 @@ extension Place {
         case .untagged: text("未標籤")
         case .allTags: text("所有標籤")
         case .sameNames: text("同名的分類和標籤")
-        case .tag(let tag), .category(let tag): tag.names.last ?? ""
+        case .tag(let tag), .category(let tag): tag.shownName
         case .folder(let folder): PhotoPath(folder).filename
         }
     }
@@ -338,12 +341,31 @@ extension Place {
 
 extension TagPath {
     /// The path as a person reads it, such as `地點 › 關西`.
-    public var title: String { names.joined(separator: " › ") }
+    public var title: String { names.map(\.shownName).joined(separator: " › ") }
 
+    /// As the library's files have it.
     var name: String { names.last ?? "" }
+
+    /// The same as a person reads it.
+    var shownName: String { name.shownName }
 
     /// The category that it is in, or nil at the top.
     var above: TagPath? { names.count > 1 ? TagPath(names: names.dropLast()) : nil }
 
     func isOrIsIn(_ other: TagPath) -> Bool { key.starts(with: other.key) }
+}
+
+extension String {
+    /// The name of a category or a tag as a person reads it (TAGMANAGER-21.1): without line breaks, other control characters,
+    /// and what turns the direction of the text beside it. `inOneLine` also takes out marks that real names have.
+    fileprivate var shownName: String {
+        func isLeftOut(_ scalar: Unicode.Scalar) -> Bool {
+            switch scalar.value {
+            case 0..<0x20, 0x7F..<0xA0, 0x2028...0x202E, 0x2066...0x2069: true
+            default: false
+            }
+        }
+        guard unicodeScalars.contains(where: isLeftOut) else { return self }
+        return unicodeScalars.split(whereSeparator: isLeftOut).map { String($0) }.joined(separator: " ")
+    }
 }

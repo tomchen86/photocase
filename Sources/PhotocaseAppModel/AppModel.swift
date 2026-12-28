@@ -155,6 +155,10 @@ public final class AppModel {
     @ObservationIgnored private(set) var wish: Wish?
     @ObservationIgnored private var wishProblem: String?
     @ObservationIgnored private(set) var writing: Task<Void, Never>?
+    /// Whether restricted photos are hidden at the next start, by what is on the device now.
+    @ObservationIgnored private var hidesNextTime: Bool
+    /// Whether the device could not keep that they are (BROWSE-45.1).
+    @ObservationIgnored private var isHidingNotKept = false
     /// How many photos have a change that is not saved, as the app keeps it. Not in `kept`, which the grid observes.
     @ObservationIgnored private var unsaved = 0
     /// Whether the person agreed to lose what is not saved, with which the app then ends.
@@ -203,8 +207,10 @@ public final class AppModel {
     @ObservationIgnored var drops: [ObjectIdentifier: FileSearch] = [:]
     @ObservationIgnored let placesForDrops = Places()
     @ObservationIgnored let placesForCopies = Places()
-    /// Where the copies are whose addresses are given to other apps (`lend`). Another one after each start.
-    @ObservationIgnored let folderOfLent = UUID().uuidString
+    /// The copies whose addresses are given to other apps (`lend`).
+    @ObservationIgnored let lentCopies: LentCopies
+    /// Those of an earlier start that were changed there, until the app has said so.
+    @ObservationIgnored var changedCopies: [URL] = []
     /// Whoever waits for the end of a refresh.
     @ObservationIgnored var refreshes: [CheckedContinuation<Void, Never>] = []
 
@@ -253,6 +259,8 @@ public final class AppModel {
             case change(TagEdit, naming: [TagPath])
             /// The app reads the file of a template, to import it or to share it.
             case readTemplate
+            /// The app has asked whether to delete this template of the open library (TEMPLATES-9.1).
+            case deleteTemplate(String)
             /// The app has asked whether to share this file of a template (TEMPLATES-7.1).
             case share(Data, named: String)
         }
@@ -267,9 +275,11 @@ public final class AppModel {
         self.surroundings = surroundings
         downloads = Downloads(surroundings.photoDownloads)
         savedTemplates = SavedTemplates(surroundings, work)
+        lentCopies = LentCopies(in: surroundings.ownFolder)
         // A small file of the app's own, and the only one that is read here: before it is, nobody knows whether
         // restricted photos are hidden.
-        kept = Kept.read(in: surroundings.ownFolder)
+        let read = Kept.read(in: surroundings.ownFolder)
+        (kept, hidesNextTime) = (read, read.hidesRestricted)
         (unsavedLastTime, kept.unsaved) = (kept.unsaved ?? 0, nil)
         layout = sizes.layout(kept.size)
         showEverything()
@@ -518,7 +528,13 @@ public final class AppModel {
         work.begin()
         writing = Task { [writing, folder = surroundings.ownFolder] in
             await writing?.value
-            await Self.write(kept, in: folder, forgetting: paths)
+            let isWritten = await Self.write(kept, in: folder, forgetting: paths)
+            if isWritten { hidesNextTime = kept.hidesRestricted }
+            let isNotKept = !isWritten && self.kept.hidesRestricted && !hidesNextTime
+            if isNotKept != isHidingNotKept {
+                isHidingNotKept = isNotKept
+                showTexts()
+            }
             work.end()
         }
     }
@@ -532,11 +548,12 @@ public final class AppModel {
         write(forgetting: [])
     }
 
-    @concurrent private static func write(_ kept: Kept, in folder: URL, forgetting paths: Set<String>) async {
+    /// Gives whether the device has it.
+    @concurrent private static func write(_ kept: Kept, in folder: URL, forgetting paths: Set<String>) async -> Bool {
         // First, so that an app that is ended meanwhile still has the paths in its list. Where it fails, the app goes on.
         for path in paths { try? Library.forget(URL(fileURLWithPath: path, isDirectory: true), keptIn: folder) }
         // Where the device has no room, the app goes on, and the next change is another try.
-        try? kept.write(in: folder)
+        return (try? kept.write(in: folder)) != nil
     }
 
     /// The folder of a library was found, and the library is not opened there yet. Returns once the list says so, and what
@@ -641,6 +658,9 @@ public final class AppModel {
             begin(editing)
             // Also what was kept for the photo until the person agreed.
             open?.saveChangesAgain()
+        case .deleteTemplate(let name):
+            begin(nil)
+            deleteTemplate(named: name)
         case .add, .locate, .readTemplate: break
         }
     }
@@ -748,7 +768,8 @@ public final class AppModel {
     /// Does once more what `notice` offers, or else tries again the library that is `unavailable`. One that is open stays
     /// open, with its settings.
     public func tryAgain() {
-        let isOfChanges = unsavedChange != nil || unfinishedTagChange != nil
+        let isOfChanges = isHidingNotKept || unsavedChange != nil || unfinishedTagChange != nil
+        if isHidingNotKept { write(forgetting: []) }
         open?.tryTagsAgain()
         for library in openLibraries { library.saveChangesAgain() }
         downloadAgain()
@@ -938,7 +959,7 @@ public final class AppModel {
     private func leavePhoto() {
         forgetPhoto()
         (inView, leftOut) = (nil, nil)
-        (lost, unsavedLastTime) = ([], 0)
+        (lost, unsavedLastTime, changedCopies) = ([], 0, [])
     }
 
     // MARK: Settings
@@ -1162,6 +1183,10 @@ extension AppModel {
 
     /// The first of several problems (BROWSE-26.2).
     private var currentNotice: Notice? {
+        if kept.hidesRestricted, isHidingNotKept {
+            return Notice(
+                text: text("這台裝置沒能存下「隱藏私密照片」，可能是沒有空間了。下次打開時，私密照片會顯示出來。"), offersToTryAgain: true)
+        }
         if let leftOut { return Notice(text: leftOut.text, offersToTryAgain: false) }
         if !lost.isEmpty {
             return Notice(text: lost.map(words).joined(separator: "\n"), offersToTryAgain: false)
@@ -1184,14 +1209,14 @@ extension AppModel {
             return Notice(text: words(change, of: library), offersToTryAgain: true)
         }
         if let notice = noticeOfTags { return notice }
-        guard let open else { return nil }
-        if let problem = open.settingsProblem {
+        if let problem = open?.settingsProblem {
             return Notice(
                 text: text("沒能打開「\(libraryName)」的設定。") + words(problem, library: libraryName),
                 offersToTryAgain: false)
         }
+        if let notice = noticeOfCopies { return notice }
         // Without photos, the main part tells it.
-        guard shown != nil else { return nil }
+        guard let open, shown != nil else { return nil }
         if let problem = open.problem {
             return Notice(text: words(problem, library: libraryName), offersToTryAgain: true)
         }

@@ -28,6 +28,16 @@ import Testing
         #expect(PhotoChange.text(.title, "京都").following(edits, of: []) == .text(.title, "京都"))
     }
 
+    /// Each of several tags goes its own way, and all others stay.
+    @Test func followsEachOfSeveralTags() {
+        let moved = TagEdit.several(SeveralTags([.move("甲|一", to: "乙"), .merge("甲|二", into: "乙|二")]))
+        let deleted = TagEdit.several(SeveralTags([.delete("甲|一"), .delete("甲|二")]))
+
+        #expect((["甲|一", "甲|二", "甲|三", "甲"] as [TagPath]).map(moved.follow) == ["乙|一", "乙|二", "甲|三", "甲"])
+        #expect((["甲|一", "甲|二", "甲|三"] as [TagPath]).map(deleted.follow) == [nil, nil, "甲|三"])
+        #expect(moved.isOfPhotos && deleted.isOfPhotos)
+    }
+
     /// As if the one had been taken off before the two became one.
     @Test func keepsATagIntoWhichAnotherWasMergedThatIsTakenOff() {
         let (edits, off) = ([TagEdit.merge("人物|小明", into: "朋友|小明")], PhotoChange.takeOff("人物|小明"))

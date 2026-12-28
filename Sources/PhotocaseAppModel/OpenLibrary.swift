@@ -999,7 +999,11 @@ import Synchronization
                 if !isLeft, known?.isUpToDate == true { known?.hideToo(found) }
                 switch answer {
                 case .asks(let question, let names): return end(change, .asks(question, naming: names))
-                case .refused(let text, let names): return end(change, .refused(.cannotBe(text, naming: names)))
+                case .refused(let text, let names):
+                    // Before anything is said, so that what is hidden by now is named no more (TAGMANAGER-10.1).
+                    await makePhotos()
+                    guard changes.ofTags?.id == change.id else { return }
+                    return end(change, .refused(.cannotBe(text, naming: names)))
                 case .goes(let new, let restricted):
                     tagList = new
                     // Whatever comes of it, nothing is shown that is restricted then.
@@ -1146,6 +1150,32 @@ extension OpenLibrary {
         } catch {
             throw problem(error)
         }
+    }
+
+    /// Throws a `Problem` (TEMPLATES-9.1).
+    func renameTemplate(_ name: String, to newName: String) async throws {
+        try await changeTemplates { try $0.renameTemplate(name, to: newName) }
+    }
+
+    /// Throws a `Problem` (TEMPLATES-9.1).
+    func deleteTemplate(_ name: String) async throws {
+        try await changeTemplates { try $0.deleteTemplate(name) }
+    }
+
+    private func changeTemplates(_ change: @escaping @Sendable (Library) throws -> Void) async throws {
+        begin()
+        defer { end() }
+        do {
+            try await Self.changeTemplates(of: try await findLibrary(), change)
+        } catch {
+            throw problem(error)
+        }
+    }
+
+    @concurrent private static func changeTemplates(
+        of library: Library, _ change: @Sendable (Library) throws -> Void
+    ) async throws {
+        try change(library)
     }
 
     @concurrent private static func save(

@@ -300,7 +300,7 @@
     /// The drag of the collection view itself makes a picture of each photo that is dragged, for which the app would stand
     /// still, with thousands for minutes.
     extension GridController: UIDragInteractionDelegate {
-        /// One item for each photo. The files are looked for only once they are dropped (SELECTION-9.1).
+        /// One item for each photo. The files are looked for only once they are dropped (SELECTION-9.2).
         func dragInteraction(_ drag: UIDragInteraction, itemsForBeginning session: any UIDragSession) -> [UIDragItem] {
             guard let place = view.indexPathForItem(at: session.location(in: view)), let pressed = photo(at: place)
             else { return [] }

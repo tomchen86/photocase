@@ -10,7 +10,8 @@
         /// All Tags is that of the tags in no category.
         let open: Place
         @Binding var renamedLine: TagPath?
-        @State private var selected: Place?
+        /// Of the tags at the right.
+        @State private var selected: Set<Place> = []
         /// Which of the two lists has the keys, and which had them before the field in a line of it.
         @FocusState private var side: Side?
         @State private var lastSide: Side?
@@ -35,7 +36,7 @@
                 }
                 .frame(minWidth: 230, maxWidth: .infinity, maxHeight: .infinity)
             }
-            .onChange(of: open) { selected = nil }
+            .onChange(of: open) { selected = [] }
             .onChange(of: renamedLine) { if renamedLine == nil { side = lastSide } }
         }
 
@@ -121,22 +122,36 @@
                 ForEach(page.tags.rows) { row in TableRow(row).itemProvider { drag(row) } }
             }
             .contextMenu(forSelectionType: Place.self) { places in
-                if let place = places.first {
+                if places.count > 1 {
+                    let tags = places.compactMap(\.item)
+                    // Where only one of them is left, its menu has more, which is not about several.
+                    ForEach(model.tagMenu(on: tags).filter { $0.action == .delete }, id: \.action) { line in
+                        Button(role: .destructive) {
+                            model.delete(tags)
+                        } label: {
+                            Label(line.title, systemImage: line.action.symbol)
+                        }
+                    }
+                } else if let place = places.first {
                     PlaceMenu(model: model, place: place) { rename($0, in: .tags) }
                 } else {
                     CommandButton(model: model, command: .addTag)
                 }
             } primaryAction: { places in
-                places.first.map(model.enter)
+                if places.count == 1 { places.first.map(model.enter) }
             }
             .focused($side, equals: .tags)
-            .onDeleteCommand { selected?.item.map { model.perform(.delete, on: $0) } }
-            .onKeyPress(.return) { rename(selected, in: .tags) }
+            .onDeleteCommand { model.delete(selected.compactMap(\.item)) }
+            .onKeyPress(.return) {
+                // Several get no name, and their photos are not shown either.
+                if selected.count > 1, renamedLine == nil { return .handled }
+                return rename(selected.first, in: .tags)
+            }
             .onChange(of: page.tags.rows) { rows, new in
+                guard !selected.isEmpty, rows != new else { return }
                 // One that was renamed is still selected.
-                guard let old = selected, rows != new else { return }
-                let place = old.item.flatMap(model.now).map(Place.tag)
-                selected = new.contains { $0.place == place } ? place : nil
+                let now = Set(selected.compactMap { $0.item.flatMap(model.now).map(Place.tag) })
+                selected = now.intersection(new.map(\.place))
             }
             .overlay { TagsMissing(model: model, page: page) }
         }
@@ -170,19 +185,20 @@
             let model: AppModel
             let place: Place
 
-            /// The drop delegate gets the item only once it is dropped, but the drag's pasteboard has it before.
-            private var dragged: TagPath? {
-                NSPasteboard(name: .drag).string(forType: .init(UTType.draggedTag.identifier)).map { TagPath($0) }
+            /// The drop delegate gets the items only once they are dropped, but the drag's pasteboard has them before,
+            /// one for each tag that was selected.
+            private var dragged: [TagPath] {
+                (NSPasteboard(name: .drag).pasteboardItems ?? [])
+                    .compactMap { $0.string(forType: .init(UTType.draggedTag.identifier)) }.map { TagPath($0) }
             }
 
-            func validateDrop(info: DropInfo) -> Bool {
-                dragged.map { model.canDrop($0, on: place.item) } ?? false
-            }
+            func validateDrop(info: DropInfo) -> Bool { model.canDrop(dragged, on: place.item) }
 
             func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
 
             func performDrop(info: DropInfo) -> Bool {
-                guard let dragged else { return false }
+                let dragged = dragged
+                guard !dragged.isEmpty else { return false }
                 model.drop(dragged, on: place.item)
                 return true
             }

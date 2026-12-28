@@ -70,9 +70,9 @@ The app SHALL list its libraries at the top of the sidebar by the names of their
 - **THEN** the list is `甲`, which is open, and every file of `乙` is as it was
 - **AND** nothing is removed where the person does not agree, and once `甲` is removed too, the app shows that it has no library
 
-### Requirement: BROWSE-3.4 What the app keeps on the device
+### Requirement: BROWSE-3.5 What the app keeps on the device
 
-The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each and where its folder was last, the identifier of the device (RECORDS-17.1), the preferences below, how many photos have a change that is not saved (EDITING-12.1), what the core keeps there of the libraries in the list (LIBRARY-36.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, also those that an earlier version of the app kept, with each preference that it did not have yet as at first, and SHALL then open the library that was open last.
+The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each and where its folder was last, the identifier of the device (RECORDS-17.1), the preferences below, how many photos have a change that is not saved (EDITING-12.1), the copies that another app got (SELECTION-9.2), with what tells whether one was changed and whether the person has looked at it (SELECTION-14.1), what the core keeps there of the libraries in the list (LIBRARY-36.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, also those that an earlier version of the app kept, with each preference that it did not have yet as at first, and SHALL then open the library that was open last.
 
 | Preference | Kept for | At first |
 |---|---|---|
@@ -129,6 +129,22 @@ WHEN a person removes a library from the list, also one that could not be opened
 - **THEN** no file in the app's own folder holds `清水寺`
 - **AND** where a new library was made at the old place and added to the list, and then the moved one is opened or removed from the list, the app still shows the new one without a network (BROWSE-41.2)
 - **AND** where the folder `Trip` of a library is renamed to `TRIP` instead, and the app comes to the front, the app shows it without a network
+
+### Requirement: BROWSE-45.1 A device that cannot keep the switch is told of
+
+IF a person turns `隱藏私密照片` on and the app cannot keep that on the device (BROWSE-3.5), as where this has no room left, THEN the app SHALL hide restricted photos all the same, SHALL say at once, before every other text about a problem or a photo that went (VIEWER-4.1), that the device could not save it and that restricted photos show again the next time (`下次打開時，私密照片會顯示出來`), SHALL offer to try again, and SHALL take the text away once the app has kept it, also with another change of what it keeps, or once the switch is off.
+
+#### Scenario: a device without room
+
+- **WHEN** nothing can be written in the app's own folder, `b.png`, which has a restricted tag, is open, and `隱藏私密照片` is turned on
+- **THEN** `b.png` is not shown, and the app says `隱藏私密照片` and `下次打開時，私密照片會顯示出來`, and not that a photo is not shown any more, and still so after the person has gone to another place
+- **AND** it says so too where the person tries again and nothing can be written yet
+- **AND** once it can be, and the person tries again, or chooses another size of the thumbnails, the text is gone, and after a restart restricted photos are hidden
+
+#### Scenario: the switch is turned off
+
+- **WHEN** nothing can be written there, and the switch is turned on and off again, or was on when the app was started and is turned off
+- **THEN** the app says nothing of it
 
 ### Requirement: BROWSE-4.2 A library that cannot be opened stays in the list
 

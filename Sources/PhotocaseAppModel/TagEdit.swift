@@ -8,6 +8,8 @@ enum TagEdit: Equatable, Sendable {
     case move(TagPath, to: TagPath?)
     case merge(TagPath, into: TagPath)
     case delete(TagPath)
+    /// Deletes or moves several tags at once (TAGMANAGER-20.1).
+    case several(SeveralTags)
     case pin(TagPath)
     case unpin(TagPath)
     /// Before another pin, or to the end.
@@ -20,7 +22,7 @@ enum TagEdit: Equatable, Sendable {
     /// The category or the tag that it is about, which has to be there.
     var item: TagPath? {
         switch self {
-        case .add, .apply: nil
+        case .add, .several, .apply: nil
         case .rename(let item, _), .move(let item, _), .merge(let item, _), .delete(let item), .pin(let item),
             .unpin(let item), .movePin(let item, _), .style(let item, _, _):
             item
@@ -32,7 +34,7 @@ enum TagEdit: Equatable, Sendable {
         switch self {
         case .add(_, _, let category), .move(_, let category): category
         case .merge(_, let into): into
-        case .rename, .delete, .pin, .unpin, .movePin, .style, .apply: nil
+        case .rename, .delete, .several, .pin, .unpin, .movePin, .style, .apply: nil
         }
     }
 
@@ -43,22 +45,51 @@ enum TagEdit: Equatable, Sendable {
         case .rename(let item, let name): item.above.holding(name)
         case .move(let item, let category): category.holding(item.name)
         case .merge(_, let into): into
-        case .delete, .pin, .unpin, .movePin, .style, .apply: nil
+        case .delete, .several, .pin, .unpin, .movePin, .style, .apply: nil
         }
+    }
+
+    /// The changes of one category or one tag that it is made of.
+    var parts: [TagEdit] {
+        if case .several(let several) = self { several.edits } else { [self] }
     }
 
     /// Whether photos change with it.
     var isOfPhotos: Bool {
         switch self {
-        case .rename, .move, .merge, .delete: true
+        case .rename, .move, .merge, .delete, .several: true
         case .add, .pin, .unpin, .movePin, .style, .apply: false
         }
     }
 
     /// Where it takes a category or a tag. Nil where it is gone afterwards.
     func follow(_ tag: TagPath) -> TagPath? {
+        if case .several(let several) = self {
+            guard let edit = several.edit(of: tag) else { return tag }
+            return edit.follow(tag)
+        }
         guard isOfPhotos, let item, tag.isOrIsIn(item) else { return tag }
         return target.map { TagPath(names: $0.names + tag.names.dropFirst(item.names.count)) }
+    }
+}
+
+/// Tags that are deleted, or moved into one category or out of all of them, in the order in which they were listed.
+struct SeveralTags: Equatable, Sendable {
+    /// Each one of `delete`, `move`, and `merge`, about another tag.
+    let edits: [TagEdit]
+    /// By the keys of the tags. There can be hundreds, and each tag of each photo is looked up.
+    private let places: [[String]: Int]
+
+    init(_ edits: [TagEdit]) {
+        self.edits = edits
+        let keys = edits.enumerated().compactMap { place, edit in edit.item.map { ($0.key, place) } }
+        places = Dictionary(keys, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The change that is about a tag, or about the one that it is in.
+    func edit(of tag: TagPath) -> TagEdit? {
+        let key = tag.key
+        return key.indices.lazy.compactMap { places[Array(key[...$0])] }.first.map { edits[$0] }
     }
 }
 
