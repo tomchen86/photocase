@@ -123,7 +123,7 @@ extension Library {
     func workOutRecords(in folders: PhotoFolders, _ logs: DeviceLogs, files: inout KnownFiles)
         -> (reported: [RecordWithoutFile], records: UpToDateRecords)
     {
-        var records = UpToDateRecords(folders, logs.lines)
+        var records = UpToDateRecords(folders, logs.lines, restricted: rules.restrictedTags)
         let reported = records.withoutFile
         var changes = records.changesOfAll()
         records.readFirstRecords(in: self, ended: [], tagList: tagList, files: &files, into: &changes)

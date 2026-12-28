@@ -377,7 +377,8 @@ import Testing
         }
         let changed = try text("匯入/_photocase.json", in: folder).replacing("海邊", with: "夜景")
 
-        var records = UpToDateRecords(try PhotoFolders(in: library), try DeviceLogs(in: library).lines)
+        var records = UpToDateRecords(
+            try PhotoFolders(in: library), try DeviceLogs(in: library).lines, restricted: [])
         let changes = records.changesOfAll()
         let isChanged = Mutex(false)
         #expect(throws: LibraryError.concurrentChange(file: "匯入/_photocase.json")) {

@@ -42,10 +42,16 @@ struct UpToDateRecords {
     /// Where the record of a missing photo is kept, by its number, while other photos are at the places of all its records
     /// (RECORDS-48.1).
     private var kept: [Int: PhotoPath] = [:]
+    let restricted: TagSet
+    /// The photos that raws and videos can follow (RECORDS-62.1).
+    private(set) var leaders: [Int: [StatedPhoto]] = [:]
 
-    /// `moved` says where files are taken to be that the folders have at another place.
-    init(_ folders: PhotoFolders, _ lines: [LoggedChange], moved: [PhotoPath: PhotoPath] = [:]) {
-        self.folders = folders
+    /// `restricted` are the tags that raws and videos have from their photos. `moved` says where files are taken to be that the
+    /// folders have at another place.
+    init(
+        _ folders: PhotoFolders, _ lines: [LoggedChange], restricted: [TagPath], moved: [PhotoPath: PhotoPath] = [:]
+    ) {
+        (self.folders, self.restricted) = (folders, TagSet(restricted))
         var records: [(place: PhotoPath, stored: StoredRecord)] = []
         var versions: [PhotoPath: [StoredRecord]] = [:]
         var files: [ListedFile] = []
@@ -65,6 +71,7 @@ struct UpToDateRecords {
         }
         which = WhichFile(StatedPhotos(lines: lines, records: records, versions: versions, files: files))
         kept = placesToKeep()
+        if !restricted.isEmpty { leaders = which.leaders }
     }
 
     /// What files look like photos by, where a list cannot tell it by the files of these (PHOTOLIST-39.2): the sizes and the
@@ -324,7 +331,9 @@ struct UpToDateRecords {
         let own = which.file[index].flatMap(ownRecord)
         let all = stated.held(for: index, own: own)
         // One that only has the photo's first name is none here.
-        var newest = stated.newest(among: all.filter { !$0.isOnlyAName }, own: own, changedBy: photos[index])
+        let held = all.filter { !$0.isOnlyAName }
+        var newest = stated.newest(among: held, stated.versions(of: photos[index], own: own), changedBy: photos[index])
+        newest = newest.map { withItsOwn($0, of: index, held, own: own) }
         let name = firstName(of: index, all)
         if newest == nil, name != nil {
             newest = all.first ?? StoredRecord(Record(filename: "", size: nil, values: RecordValues(), changed: nil))
@@ -387,7 +396,8 @@ struct UpToDateRecords {
         let held = stated.records(of: photo, own: own).filter(isOfOthers) + [before].compactMap(\.self)
         let moved = others.moves.last.flatMap(stated.move)?.stored
         var record = stated.newest(
-            among: held + [moved].compactMap(\.self).filter(isOfOthers), own: own, changedBy: others, without: line)
+            among: held + [moved].compactMap(\.self).filter(isOfOthers), stated.versions(of: others, own: own),
+            changedBy: others, without: line)
         // The answer was about another file than the one that is here now (RECORDS-49.1).
         if which.answersLost.contains(photo) { record?.record.values.isNotRestricted = false }
         return record

@@ -95,7 +95,7 @@ extension Library {
         rules = settings.merged.rules
         let tagLists = try mergeTagList(report: &report)
         try mergeTagFiles(of: snapshot, report: &report)
-        var records = UpToDateRecords(snapshot, logs.lines)
+        var records = UpToDateRecords(snapshot, logs.lines, restricted: rules.restrictedTags)
         report.notMoved = records.withoutFile
         var changes = records.changesOfAll()
         records.readFirstRecords(
