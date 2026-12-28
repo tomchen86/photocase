@@ -106,6 +106,16 @@ On an iPhone with `small`, and with a folder in which 40 folders are, named `01`
 
 After each turn the folder, or the photo, is in the first row of which at least half is below the row of the filters, unless the grid is at its end there, and so is it once the phone is upright again. The label says the same as before, at the second size a year and at the third a month.
 
+## BROWSE-44.1 Another size of the window keeps the place
+
+On a Mac, and on an iPad whose apps are in windows, with `small`, at All Photos and the third size. Read the places of the photos from the elements of the screen, as for BROWSE-43.1.
+
+1. Scroll down by about four screens, wait until nothing moves, and note the first photo of which at least half is below the bar above the photos.
+2. Draw the window by its edge to two thirds of its width, then to its old width, then to two thirds of its height, and wait after each until nothing moves.
+3. Scroll on by about six screens, note the first photo again, and do 2 once more. A grid that goes back to where it stood in 1 would pass 1 and 2.
+
+Each time the photo that was noted last is in the first row of which at least half is below the bar.
+
 ## What the system keeps of the screen (BROWSE-40.1)
 
 The tests check when the window is covered. That the system's picture has the cover is to be seen: with a library whose settings restrict a tag, open a photo on the iPhone, press the home button, open the app switcher, and take a screenshot of it. It shows the cover, and so do the pictures in `Library/SplashBoard/Snapshots` of the app's folder (`xcrun simctl get_app_container <udid> <bundle identifier> data`). Do the same from the grid, and with restricted photos hidden.
