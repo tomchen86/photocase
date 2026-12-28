@@ -16,15 +16,17 @@ private struct MainFiles {
         /// Whether nobody has read it yet, though the system can. One that it cannot open is as one that states no time.
         let isUnread: Bool
         let taken: FileKnowledge.StatedTime?
-        /// Whether it can have come after a missing photo, or beside it.
-        let isNew: Bool
     }
 
+    /// Thousands of files can have one filename, as in many sets of drawings: nothing here goes by the name alone but for the
+    /// few that are unread or new.
+    struct NameAndSecond: Hashable { let name, second: String }
+
     private(set) var files: [File] = []
-    private var ofName: [String: Int] = [:]
-    /// The file before each one that has its name.
-    private var before: [Int?] = []
-    /// Of the new ones only.
+    private(set) var alike: [NameAndSecond: [Int]] = [:]
+    private(set) var unread: [String: [Int]] = [:]
+    /// Of those only that can have come after a missing photo, or beside it.
+    private(set) var new: [String: [Int]] = [:]
     private(set) var takenAt: [String: [Int]] = [:]
     private(set) var at: [PhotoPath: Int] = [:]
 
@@ -32,25 +34,15 @@ private struct MainFiles {
         files.reserveCapacity(items.count)
         for item in items {
             guard let file = known[item.photo] else { continue }
-            let isNew = comings.isNew(item.photo) || comings.keptFiles.contains(item.photo)
-            let taken = file.known.stated
-            before.append(ofName.updateValue(files.count, forKey: item.photo.filename))
-            if isNew {
+            let (name, taken, isUnread) = (item.photo.filename, file.known.stated, known.isToBeRead(item.photo))
+            if let taken { alike[.init(name: name, second: taken.second), default: []].append(files.count) }
+            if isUnread { unread[name, default: []].append(files.count) }
+            if comings.isNew(item.photo) || comings.keptFiles.contains(item.photo) {
                 at[item.photo] = files.count
+                new[name, default: []].append(files.count)
                 if let taken { takenAt[taken.second, default: []].append(files.count) }
             }
-            files.append(
-                File(
-                    place: item.photo, stamp: file.stamp, isUnread: known.isToBeRead(item.photo), taken: taken,
-                    isNew: isNew))
-        }
-    }
-
-    func forEach(named name: String, _ body: (Int) -> Void) {
-        var next = ofName[name]
-        while let file = next {
-            next = before[file]
-            body(file)
+            files.append(File(place: item.photo, stamp: file.stamp, isUnread: isUnread, taken: taken))
         }
     }
 }
@@ -82,26 +74,23 @@ extension UpToDateRecords {
                         comings.kept(name, listed, isMissing: false, after: [], beside: [], isInDoubt: false))
                 }
             }
-            var named: [Int] = []
-            for filename in which.stated.filenames(of: photo) {
-                mains.forEach(named: filename) { if mains.files[$0].place != there { named.append($0) } }
-            }
-            let taken = there == nil ? listed?.taken : named.isEmpty ? nil : files[there!]?.known.stated
-            var found: [Int: Link] = [:]
+            let names = which.stated.filenames(of: photo)
+            let taken = there.map { files[$0]?.known.stated } ?? listed?.taken
             // Lines 1 and 2.
-            if !named.isEmpty {
-                lazy var isPrivate = tags(of: photo, at: there).contains(where: restricted.covers)
-                for main in named {
-                    let file = mains.files[main]
-                    let isIt = file.isUnread ? isPrivate : taken != nil && file.taken?.second == taken?.second
-                    if isIt { found[main] = Link(photo: photo) }
-                }
-            }
+            var alike =
+                taken.map { taken in
+                    names.flatMap { mains.alike[.init(name: $0, second: taken.second)] ?? [] }
+                } ?? []
+            let unread = names.flatMap { mains.unread[$0] ?? [] }
+            if !unread.isEmpty, tags(of: photo, at: there).contains(where: restricted.covers) { alike += unread }
+            var found: [Int: Link] = [:]
+            for main in alike where mains.files[main].place != there { found[main] = Link(photo: photo) }
             // Lines 3 and 4.
             if there == nil, let listed, listed.isGone {
+                let named = names.flatMap { mains.new[$0] ?? [] }
                 let same = taken.flatMap { mains.takenAt[$0.second] } ?? []
                 let kept = comings.filesKept(of: listed).compactMap { mains.at[$0] }
-                for main in Set(named + same + kept) where mains.files[main].isNew {
+                for main in Set(named + same + kept) {
                     let file = mains.files[main]
                     guard let (coming, isKept) = comings.cameAround(file.place, file.stamp, listed) else { continue }
                     let isSame = taken != nil && file.taken?.second == taken?.second
@@ -177,14 +166,10 @@ extension UpToDateRecords {
         if which.isAnotherGone(named: name, takenAt: taken.second, besides: listed, forGood: true, comings) {
             return true
         }
-        var isOne = false
-        mains.forEach(named: name) { main in
-            let file = mains.files[main]
-            guard file.isNew, file.taken == taken, comings.came(file.place) >= listed.went,
-                which.stated.fileAt[file.place].map({ which.photo[$0] == nil }) == true
-            else { return }
-            if !comings.cameAfter(file.place, file.stamp, listed) { isOne = true }
+        return (mains.new[name] ?? []).map { mains.files[$0] }.contains { file in
+            file.taken == taken && comings.came(file.place) >= listed.went
+                && which.stated.fileAt[file.place].map { which.photo[$0] == nil } == true
+                && !comings.cameAfter(file.place, file.stamp, listed)
         }
-        return isOne
     }
 }
