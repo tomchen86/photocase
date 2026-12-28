@@ -54,9 +54,9 @@ import Testing
     }
 
     /// What another device knew when it made its photo list: it never had the photo where it was, as with an older app, it has not
-    /// heard of the move, or it has the photo at its new place and has not downloaded it.
+    /// heard of the move, it has the photo at its new place and has not downloaded it, or the drive has only taken the old one away.
     enum Other: CaseIterable {
-        case neverHadIt, hasItWhereItWas, hasNotReadIt
+        case neverHadIt, hasItWhereItWas, hasNotReadIt, sawItGo
     }
 
     /// Refreshes the library here, crops the photo and moves it, and lets the photo list of another device take the place of this
@@ -77,8 +77,19 @@ import Testing
         case .hasItWhereItWas:
             try there.image("家/c.png")
             try await there.refresh(as: iPhone, at: now + 3 * day)
-            try #require(there.data(list)).write(to: folder.url.appendingPathComponent(list))
+            try takeList(of: there)
+        case .sawItGo:
+            try there.image("家/c.png")
+            try there.remove(path)
+            try await there.refresh(as: iPhone, at: now)
+            try takeList(of: there)
         }
+    }
+
+    /// The photo list of another copy of the library takes the place of this one's, as a drive brings it.
+    private func takeList(of there: TestFolder) throws {
+        let list = try there.photoListFile()
+        try #require(there.data(list)).write(to: folder.url.appendingPathComponent(list))
     }
 
     // MARK: - The record that follows by itself
@@ -144,7 +155,7 @@ import Testing
     /// It could be another photo in each of these, so the record waits where it was.
     enum Doubt: CaseIterable {
         case ofTwoFiles, ofTwoPhotos, anotherSecond, noTime, anotherName, aRecordOfItsOwn, notMoved, wasThere
-        case cameBefore
+        case cameBefore, isAnotherOne
     }
 
     @Test(arguments: Doubt.allCases)
@@ -155,15 +166,20 @@ import Testing
         try photo(place, second: second, with: values)
         if doubt == .ofTwoPhotos { try photo("備份/IMG_0001.jpg", with: RecordValues(rating: 2)) }
         if doubt == .wasThere { try photo(new, width: 60) }
-        try await folder.refresh()
+        if doubt == .isAnotherOne { try photo("備份/IMG_0001.jpg", width: 60) }
+        _ = try await refreshInApp()
 
         if doubt == .wasThere {
             try folder.remove(place.path)
             try photo(new, width: 40)
         } else if doubt == .cameBefore {
             try photo(new, width: 40)
-            try await folder.refresh()
+            try await folder.refresh(as: iPhone, at: now + 0.1 * day)
             try folder.remove(place.path)
+        } else if doubt == .isAnotherOne {
+            try folder.remove(place.path)
+            try await folder.refresh()
+            try crop("備份/IMG_0001.jpg", andMoveTo: new)
         } else {
             try crop(place.path, second: doubt == .anotherSecond ? 6 : second, andMoveTo: new)
         }
@@ -172,10 +188,10 @@ import Testing
         case .ofTwoFiles: try photo("龍/IMG_0001.jpg", width: 60)
         case .ofTwoPhotos: try folder.remove("備份/IMG_0001.jpg")
         case .aRecordOfItsOwn: try folder.writeTagFile(in: "旅行", [written(name, ["rating": 2])])
-        case .anotherSecond, .noTime, .anotherName, .wasThere, .cameBefore: break
+        case .anotherSecond, .noTime, .anotherName, .wasThere, .cameBefore, .isAnotherOne: break
         }
         var left = try folder.allValues()
-        for _ in 1...2 { try await folder.refresh() }
+        for _ in 1...2 { _ = try await refreshInApp(after: 0.2) }
 
         #expect(left.removeValue(forKey: place.path) == values)
         #expect(try folder.library().values(of: place) == values)
@@ -198,7 +214,7 @@ import Testing
     // MARK: - What could be the photo
 
     enum Change: CaseIterable {
-        case anotherName, noTimeInEither, noTimeAnyMore, noTimeBefore, dateOfTIFF
+        case anotherName, noTimeInEither, noTimeAnyMore, noTimeBefore, dateOfTIFF, neverRead
     }
 
     @Test(arguments: Change.allCases)
@@ -207,9 +223,11 @@ import Testing
         let place: PhotoPath = isDownload ? "匯入/image.png" : "匯入/IMG_0001.jpg"
         let new = change == .anotherName ? "旅行/清水寺.jpg" : "旅行/\(place.filename)"
         try photo(place, second: isDownload ? nil : 5, with: values)
-        try await folder.refresh()
+        let drive = TestCloudDrive(folder)
+        if change == .neverRead { drive.setNotDownloaded([place.path]) }
+        try await folder.refresh(in: drive)
 
-        let second = change == .anotherName || change == .noTimeBefore ? 5 : nil
+        let second = [.anotherName, .noTimeBefore, .neverRead].contains(change) ? 5 : nil
         if change == .dateOfTIFF {
             try folder.image(place.path, width: 40, stating: Stated(tiffDate: "2026:12:20 10:00:00"))
             try folder.move(place.path, to: new)
@@ -274,7 +292,7 @@ import Testing
         _ = try await refreshInApp()
         try photo("匯入/IMG_0002.jpg")
         try photo("旅行/image.png", second: nil)
-        try await folder.refresh(as: iPhone, at: now)
+        try await folder.refresh(as: iPhone, at: now + 0.5 * day)
         try folder.remove("匯入/IMG_0001.jpg")
         try folder.remove("匯入/image.png")
         try folder.move("匯入/IMG_0002.jpg", to: "京都/IMG_0002.jpg")
@@ -292,6 +310,98 @@ import Testing
         try evening.image("京都/image.png", stating: Stated())
         let items = try await evening.refresh(at: now + 2.5 * day).list.items
         #expect(items.filter { !$0.lookAlikes.isEmpty }.map(\.photo.path) == ["京都/image.png"])
+    }
+
+    /// Downloads come one after another at one place, and each is moved on. Only the one that came on the day of the deletion could
+    /// be the photo, also at its new place.
+    @Test func PHOTOLIST_41_1_looksLikeNoPhotoWhereAnotherOneWasBefore() async throws {
+        try photo("匯入/image.png", second: nil, with: values)
+        try await folder.refresh(at: now)
+        try folder.remove("匯入/image.png")
+        try photo("下載/image.png", second: nil, width: 40)
+        try await folder.refresh(at: now)
+        try folder.move("下載/image.png", to: "京都/image.png")
+        try photo("下載/image.png", second: nil, width: 60)
+
+        let waiting = LookAlike(photo: "匯入/image.png", tags: values.tags)
+        #expect(try await looks(after: 2) == ["京都/image.png": [waiting]])
+    }
+
+    /// A new device gets the files one by one, or a drive takes a photo away there before it brings it back. The list of that
+    /// device says that the photo came today, and this device knows better.
+    @Test(arguments: [false, true])
+    func PHOTOLIST_41_1_goesByTheListThatHadAFileFirst(isNew: Bool) async throws {
+        try photo("匯入/image.png", second: nil, with: values)
+        try photo("旅行/image.png", second: nil, width: 40, modified: shot)
+        _ = try await refreshInApp()
+        let there = try folder.copyOfLibrary()
+        try there.image("家/c.png")
+        try there.remove("旅行/image.png")
+        try there.remove(isNew ? there.photoListFile() : "匯入/image.png")
+        try await there.refresh(as: iPhone, at: now + 9 * day)
+        try there.image("旅行/image.png", width: 40, stating: Stated(), modified: shot)
+        try await there.refresh(as: iPhone, at: now + 9.1 * day)
+        try takeList(of: there)
+
+        try folder.remove("匯入/image.png")
+        try photo("京都/image.png", second: nil, width: 60)
+
+        for days in [9.3, 9.4] {
+            let alike = try await refreshInApp(after: days).filter { !$0.lookAlikes.isEmpty }
+            #expect(alike.map(\.photo.path) == ["京都/image.png"])
+        }
+    }
+
+    /// The list of the device on which the photo was cropped comes before the photo itself does.
+    @Test func PHOTOLIST_41_1_looksLikeAPhotoThatAListNamedBeforeItCame() async throws {
+        try photo("匯入/IMG_0001.jpg", with: values)
+        _ = try await refreshInApp()
+        let cropped = Stated(original: "2026:08:14 15:30:05")
+        let there = try folder.copyOfLibrary()
+        try there.remove("匯入/IMG_0001.jpg")
+        try there.image("旅行/清水寺.jpg", width: 40, stating: cropped, modified: shot)
+        try await there.refresh(as: iPhone, at: now)
+        try folder.remove("匯入/IMG_0001.jpg")
+        try photo("家/c.jpg", second: 9)
+        try takeList(of: there)
+        _ = try await refreshInApp(after: 4)
+
+        try folder.image("旅行/清水寺.jpg", width: 40, stating: cropped, modified: shot)
+        let alike = try await refreshInApp(after: 4.1).filter { !$0.lookAlikes.isEmpty }
+        #expect(alike.map(\.photo.path) == ["旅行/清水寺.jpg"])
+    }
+
+    /// This device falls asleep when the drive has brought the cropped photo, and has not taken the old one away yet. The other
+    /// one saw it go that day.
+    @Test func PHOTOLIST_41_1_goesByTheListThatMissedThePhotoFirst() async throws {
+        try photo("匯入/IMG_0001.jpg", with: values)
+        _ = try await refreshInApp()
+        let cropped = Stated(original: "2026:08:14 15:30:05")
+        let there = try folder.copyOfLibrary()
+        try there.remove("匯入/IMG_0001.jpg")
+        for library in [there, folder] {
+            try library.image("旅行/清水寺.jpg", width: 40, stating: cropped, modified: shot)
+        }
+        try await there.refresh(as: iPhone, at: now + 0.5 * day)
+        #expect(try await refreshInApp(after: 0.6).allSatisfy(\.lookAlikes.isEmpty))
+        try folder.remove("匯入/IMG_0001.jpg")
+        try takeList(of: there)
+
+        #expect(try await refreshInApp(after: 4).map(\.lookAlikes.count) == [1])
+    }
+
+    /// Somebody takes the old photo out of the trash, and deletes it again days later.
+    @Test func PHOTOLIST_41_1_looksLikeAPhotoThatGoesAgain() async throws {
+        try photo("匯入/IMG_0001.jpg", with: values)
+        try await folder.refresh(at: now)
+        try crop("匯入/IMG_0001.jpg", andMoveTo: "旅行/清水寺.jpg")
+        let waiting = LookAlike(photo: "匯入/IMG_0001.jpg", tags: values.tags)
+        #expect(try await looks() == ["旅行/清水寺.jpg": [waiting]])
+
+        try photo("匯入/IMG_0001.jpg", modified: shot)
+        #expect(try await looks(after: 2).isEmpty)
+        try folder.remove("匯入/IMG_0001.jpg")
+        #expect(try await looks(after: 4) == ["旅行/清水寺.jpg": [waiting]])
     }
 
     /// Somebody kept the photo beside the edited one, or the drive has not taken it away yet. One has another name by now.

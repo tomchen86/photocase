@@ -22,6 +22,14 @@ The cache is the folder `_photocase/cache`. A file is unchanged when it has the 
 
 The photo list that the core goes by is the one in the cache. Where the last refresh on this device could not replace that one (PHOTOLIST-32.3), it is the one that this refresh gave, as long as the cache still holds the list that could not be replaced. While the core does not know what the one in the cache holds, and the drive cannot fetch it, it is the one that the last refresh on this device gave, where there is one (LIBRARY-36.1).
 
+When a file came, and when a photo went, two photo lists say together: the one that the core goes by, and the one that the last refresh on this device gave (LIBRARY-36.1), since the first can be that of a device that has not heard of a change yet.
+
+- A file came when the first refresh began that found it. A photo went when the first refresh began that did not find its file any more. Where the lists state different times, the earlier one counts, since a device that is new to a library finds old files today. Where none states one, as in the first refresh with a list of an app without this rule, it is when this refresh began.
+- A file is one that a list has when it has the size and the modification time of that one, at its place or elsewhere. It is so too when it is at the place of that one while no file has this size and this time any more: another program has changed it.
+- A file came after a missing photo when at least one of the two lists knows the photo, by its file or as a missing one (PHOTOLIST-41.1), and each that does either does not have the file, or states both that the photo went and that the file came then or later.
+- Else it came beside that photo when it came later than the photo itself, and at most a day before the photo went.
+- What a list keeps as a file that came after a photo, or beside it, stays that, and came after it where the two lists differ. It came neither after it nor beside it only where the other list knows the photo too, does not keep the file so, and says that it was there for more than a day before the photo went.
+
 What the core knows of a file is what refreshes have recorded of it, on whichever device: its facts (PHOTOLIST-2.1 to PHOTOLIST-5.1, and how a video is coded) or that it is damaged, its thumbnail or that none can be made, and that it carries nothing for a first record (RECORDS-28.4). It can know one of these and not another: of a raw that came with its JPEG, it knows only the last. The core knows them for as long as the file is unchanged. Where none can be made because the system cannot decode the codec, that is, like the support of a format, the answer of the device that asks. The core tells it by how the video is coded, without reading the file again.
 
 The core also knows the record that a refresh, this one included, last found for a file, whether the file has changed since or not, for as long as the photo list names the file, or keeps what the core knows of it (PHOTOLIST-36.1). It knows that of a raw or a video which had a restricted tag, and no tag but those of its photo, as long as this photo is there, although the file is gone. Where the list does not name that file at its path with its size and its modification time, as when another device wrote it while the file was not there, or where there is no list, as while a drive replaces it, the one that the last refresh on this device gave (LIBRARY-36.1) counts for this, and otherwise only for PHOTOLIST-40.1, as long as the folder of the cache is there. That record is lost when the core does not find it any more once the library is up to date:
@@ -1275,19 +1283,33 @@ WHERE both the photo list and the one that the last refresh on this device gave 
 
 ### Requirement: PHOTOLIST-41.1 An item looks like a photo that it could be after an edit
 
-WHEN the core makes the list, it SHALL count a photo that is none of an item's files among those that the item looks like (PHOTOLIST-39.2) in these cases, too:
+WHEN the core makes the list, it SHALL count a photo that is none of an item's files among those that the item looks like (PHOTOLIST-39.2) in the cases of this table, too:
 
-- The item's main file has a filename that the library states for that photo, and either both state the same second in which they were taken, or nobody has read the main file yet and that photo has a restricted tag.
-- That photo is missing, and the main file came around the time when it went: after the photo (`docs/specs/records/spec.md`, Purpose, step 9), or before it went but later than the photo itself came, as where a drive brings an edited photo before it takes the old file away. A file comes, and a photo goes, when the first refresh begins that finds it, or that does not find it any more, and between the two is at most a day. Besides, both state the same second, or the main file has such a filename and nothing says that it was taken in another second: one of the two states no time, or only a date of TIFF (PHOTOLIST-4.1), which can be that of the last change, or nobody has read that photo.
+| | The item's main file | That photo |
+|---|---|---|
+| 1 | has a filename that the library states for that photo, and both state the same second in which they were taken | is there or missing |
+| 2 | has such a filename, and nobody has read it yet | is there or missing, and has a restricted tag |
+| 3 | came around the time when that photo went, and both state the same second | is missing |
+| 4 | came around the time when that photo went, and has such a filename, and nothing says that the two were taken in different seconds | is missing |
 
-An item in the second case SHALL stay in it whenever that photo is missing, also where another program changes its file again. For this the list SHALL keep when each file came, but for those that were there when it was first made, and of a missing photo, as long as the library states it, when it was taken, when it came and went, and which files with such a filename or that second came around that time, and whether after it.
+Nothing says so where one of the two states no time, or only a date of TIFF (PHOTOLIST-4.1), which can be that of the last change, or where nobody has read that photo. The main file came around the time when that photo went where it came after it or beside it (Purpose), and at most a day after it went, or where one of the two lists still has that photo and neither has the file, as on a device that was not used for some days. An item in line 3 or 4 SHALL stay in it whenever that photo is missing, also where another program changes its file again.
+
+For this the list SHALL keep:
+
+| Of | It keeps |
+|---|---|
+| each file | when it came |
+| each photo that one of the two lists knows, once it is missing, for as long as the library states it, also while it is back | when it was taken, and whether only a date of TIFF says so; when it came, and when it went; which files of lines 3 and 4 came after it, and which beside it, also those that are not there on this device, as where a drive brings the list first |
 
 #### Scenario: a private photo that is cropped and renamed
 
 - **WHEN** a photo with the tags `分級|限制級` and `地點|京都` is in the library, which is refreshed, another program crops it, it gets another place in Finder, as in a line of this table, and the library is refreshed on the `MacBook`, twice, and on the `iPhone`
 - **THEN** each time the item at its new place looks like the photo at its old one with both tags, it is hidden while `分級|限制級` is (SEARCH-16.2), and the record waits where it was
-- **AND** it is the same on the `MacBook` where the first of these refreshes finds the photo list of the `iPhone` three days later, which has refreshed the library without a list since the photo was moved, has not heard of the move, or has not downloaded the photo since
+- **AND** it is the same on the `MacBook` where the first of these refreshes finds the photo list of the `iPhone` three days later, which has refreshed the library without a list since the photo was moved, has not heard of the move, has not downloaded the photo since, or has only seen that it was gone
 - **AND** it stays so where another program crops the photo at its new place once more, two days later
+- **AND** once the old photo is back at its place, the item looks like none, and like that photo again when it goes once more, days later
+- **AND** where the photo list of the `iPhone`, which has refreshed the library after the move, comes to the `MacBook` when the old file has gone there, and the photo at its new place only after another refresh, four days later, it looks like the old one from then on
+- **AND** it is the same on a `MacBook` that had both files for three days, where the photo list of the `iPhone` says that the old one went on the first of them
 - **AND** for the first two lines of the table, it is the same where a refresh finds both files, before the old one goes half a day later
 
 | It was | It is now | It states when it was taken |
@@ -1297,14 +1319,25 @@ An item in the second case SHALL stay in it whenever that photo is missing, also
 | `匯入/IMG_0001.jpg` | `旅行/IMG_0001.jpg` | not after the edit |
 | `匯入/image.png` | `旅行/image.png` | not before the edit |
 | `匯入/IMG_0001.jpg` | `旅行/IMG_0001.jpg` | after the edit only by a date of TIFF, that of the edit |
+| `匯入/IMG_0001.jpg` | `旅行/IMG_0001.jpg` | before and after, but nobody had read the photo before, since it was not downloaded |
 
 #### Scenario: private photos that are deleted, and others of their second or their name
 
-- **WHEN** `匯入/IMG_0001.jpg` and `匯入/IMG_0002.jpg`, frames of a burst with one second, and `匯入/image.png` and `旅行/image.png`, which do not state when they were taken, are in the library, which is refreshed, two days later `匯入/IMG_0001.jpg` and `匯入/image.png`, whose records have the tag `分級|限制級`, are deleted, `匯入/IMG_0002.jpg` is moved to `京都`, another program changes `旅行/image.png`, `龍/IMG_0001.jpg` comes, taken in another second, and the library is refreshed, and again two days later, when `龍/image.png` has come
+- **WHEN** `匯入/IMG_0001.jpg` and `匯入/image.png`, whose records have the tag `分級|限制級`, are in the library, `匯入/IMG_0002.jpg`, taken in the same second as the first, and `旅行/image.png` come half a day later, neither `image.png` states when it was taken, the library is refreshed each time, and two days after the first refresh the two with the tag are deleted, `匯入/IMG_0002.jpg` is moved to `京都`, another program changes `旅行/image.png`, `龍/IMG_0001.jpg` comes, taken in another second, and the library is refreshed, and again two days later, when `龍/image.png` has come
 - **THEN** none of these looks like a photo
 - **AND** it is the same on a device that last refreshed the library when it had only `匯入/IMG_0001.jpg` and `匯入/image.png`
 - **AND** `京都/image.png`, which comes on the day of the deletion, looks like `匯入/image.png`
 - **AND** where a burst from `匯入/IMG_0001.jpg` to `匯入/IMG_0004.jpg` comes at once, and the first, which has the tag, is deleted the same evening, none of the others looks like it
+
+#### Scenario: downloads that come one after another
+
+- **WHEN** `匯入/image.png`, whose record has the tag `分級|限制級`, is deleted, `下載/image.png` comes on the same day, the library is refreshed, `下載/image.png` is moved to `京都`, another picture comes to its place, neither of the three states when it was taken, and the library is refreshed two days later
+- **THEN** `京都/image.png` looks like `匯入/image.png`, and `下載/image.png` like no photo
+
+#### Scenario: a device that finds old files today
+
+- **WHEN** `匯入/image.png` has the tag `分級|限制級`, both it and `旅行/image.png` have been in the library for nine days, neither states when it was taken, and the photo list in the cache is that of the `iPhone`, which is new to the library and found `旅行/image.png` later today than the other one, or which found both gone and then only `旅行/image.png` again, as a drive moves files one by one, `匯入/image.png` is deleted, `京都/image.png` comes, and the `MacBook`, which has refreshed the library nine days ago, refreshes it
+- **THEN** only `京都/image.png` looks like `匯入/image.png`
 
 #### Scenario: an edited photo beside the one that it was made of
 
