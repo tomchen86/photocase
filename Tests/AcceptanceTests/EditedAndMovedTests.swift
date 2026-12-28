@@ -327,18 +327,19 @@ import Testing
         #expect(try await looks(after: 2) == ["京都/image.png": [waiting]])
     }
 
-    /// A new device gets the files one by one, or a drive takes a photo away there before it brings it back. The list of that
-    /// device says that the photo came today, and this device knows better.
+    /// A new device gets the files one by one, the last of them while the private photo is still there, or once it has gone. Its
+    /// list says that the last one came today, and this device knows better.
     @Test(arguments: [false, true])
-    func PHOTOLIST_41_1_goesByTheListThatHadAFileFirst(isNew: Bool) async throws {
+    func PHOTOLIST_41_1_goesByTheListThatHadAFileFirst(isGone: Bool) async throws {
         try photo("匯入/image.png", second: nil, with: values)
         try photo("旅行/image.png", second: nil, width: 40, modified: shot)
         _ = try await refreshInApp()
         let there = try folder.copyOfLibrary()
+        try there.remove(there.photoListFile())
         try there.image("家/c.png")
         try there.remove("旅行/image.png")
-        try there.remove(isNew ? there.photoListFile() : "匯入/image.png")
         try await there.refresh(as: iPhone, at: now + 9 * day)
+        if isGone { try there.remove("匯入/image.png") }
         try there.image("旅行/image.png", width: 40, stating: Stated(), modified: shot)
         try await there.refresh(as: iPhone, at: now + 9.1 * day)
         try takeList(of: there)

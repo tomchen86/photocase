@@ -25,7 +25,7 @@ The photo list that the core goes by is the one in the cache. Where the last ref
 When a file came, and when a photo went, two photo lists say together: the one that the core goes by, and the one that the last refresh on this device gave (LIBRARY-36.1), since the first can be that of a device that has not heard of a change yet.
 
 - A file came when the first refresh began that found it. A photo went when the first refresh began that did not find its file any more. Where the lists state different times, the earlier one counts, since a device that is new to a library finds old files today. Where none states one, as in the first refresh with a list of an app without this rule, it is when this refresh began.
-- A file is one that a list has when it has the size and the modification time of that one, at its place or elsewhere. It is so too when it is at the place of that one while no file has this size and this time any more: another program has changed it.
+- A file is one that a list has, or keeps what the core knows of (PHOTOLIST-36.1), when it has the size and the modification time of that one, at its place or elsewhere. It is so too when it is at the place of that one while no file has this size and this time any more: another program has changed it.
 - A file came after a missing photo when at least one of the two lists knows the photo, by its file or as a missing one (PHOTOLIST-41.1), and each that does either does not have the file, or states both that the photo went and that the file came then or later.
 - Else it came beside that photo when it came later than the photo itself, and at most a day before the photo went.
 - What a list keeps as a file that came after a photo, or beside it, stays that, and came after it where the two lists differ. It came neither after it nor beside it only where the other list knows the photo too, does not keep the file so, and says that it was there for more than a day before the photo went.
@@ -1336,7 +1336,7 @@ For this the list SHALL keep:
 
 #### Scenario: a device that finds old files today
 
-- **WHEN** `匯入/image.png` has the tag `分級|限制級`, both it and `旅行/image.png` have been in the library for nine days, neither states when it was taken, and the photo list in the cache is that of the `iPhone`, which is new to the library and found `旅行/image.png` later today than the other one, or which found both gone and then only `旅行/image.png` again, as a drive moves files one by one, `匯入/image.png` is deleted, `京都/image.png` comes, and the `MacBook`, which has refreshed the library nine days ago, refreshes it
+- **WHEN** `匯入/image.png` has the tag `分級|限制級`, both it and `旅行/image.png` have been in the library for nine days, neither states when it was taken, and the photo list in the cache is that of the `iPhone`, which is new to the library and found `旅行/image.png` later today than the other one, while that one was still there or once it had gone, as a drive brings files one by one, `匯入/image.png` is deleted, `京都/image.png` comes, and the `MacBook`, which has refreshed the library nine days ago, refreshes it
 - **THEN** only `京都/image.png` looks like `匯入/image.png`
 
 #### Scenario: an edited photo beside the one that it was made of
