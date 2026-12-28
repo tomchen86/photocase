@@ -72,7 +72,7 @@ The app SHALL list its libraries at the top of the sidebar by the names of their
 
 ### Requirement: BROWSE-3.5 What the app keeps on the device
 
-The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each and where its folder was last, the identifier of the device (RECORDS-17.1), the preferences below, how many photos have a change that is not saved (EDITING-12.1), the copies that were changed in another app, with whether the person has looked at them (SELECTION-14.1), what the core keeps there of the libraries in the list (LIBRARY-36.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, also those that an earlier version of the app kept, with each preference that it did not have yet as at first, and SHALL then open the library that was open last.
+The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each and where its folder was last, the identifier of the device (RECORDS-17.1), the preferences below, how many photos have a change that is not saved (EDITING-12.1), the copies that another app got (SELECTION-9.2), with what tells whether one was changed and whether the person has looked at it (SELECTION-14.1), what the core keeps there of the libraries in the list (LIBRARY-36.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, also those that an earlier version of the app kept, with each preference that it did not have yet as at first, and SHALL then open the library that was open last.
 
 | Preference | Kept for | At first |
 |---|---|---|

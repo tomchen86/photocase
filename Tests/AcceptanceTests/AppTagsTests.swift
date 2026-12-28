@@ -565,5 +565,23 @@ import Testing
         #expect(try folder.tagList().tags.contains("地點|京 都"))
     }
 
+    @Test(arguments: ["א\u{200F}-ב", "می\u{200C}خواهم", "👩\u{200D}👧"])
+    func TAGMANAGER_21_1_leavesARealNameAsItIs(name: String) async throws {
+        let tag = TagPath(name)
+        try folder.images("a.png")
+        try folder.makeLibrary(tags: [tag], photos: ["a.png": [tag]])
+        try await app.add(folder)
+        app.openAllTags()
+        let before = folder.data(tagListFile)
+        func same(_ shown: String?) -> Bool { shown.map { Array($0.unicodeScalars) } == Array(name.unicodeScalars) }
+
+        #expect(same(try app.page().tags.rows.first?.title))
+        try await app.choose("重新命名", on: tag)
+        #expect(same(app.model.tagForm?.name))
+        app.model.saveTagForm()
+        await app.model.finishWork()
+        #expect(app.model.tagForm == nil && app.model.question == nil && folder.data(tagListFile) == before)
+    }
+
     private func menuOfNamesake(_ tag: TagPath) -> [String] { app.menu(on: tag).filter { $0.hasPrefix("合併到") } }
 }

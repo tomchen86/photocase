@@ -200,19 +200,27 @@ WHEN a person drags a photo out of the grid, the app SHALL drag all that are sel
 
 ### Requirement: SELECTION-14.1 A copy that was changed in another app is kept
 
-WHEN the app is started and finds that a file was changed whose address another app got (SELECTION-9.2), or that another one was saved beside it, the app SHALL leave these files as they are, then and at each later start, SHALL say that they are still there (`改過的檔案還留著`) and are not in the library (`沒有存進照片庫`), with their names, six at most and then how many more there are, until the person goes to another place, SHALL offer to show them in the Finder (`在 Finder 中顯示`), SHALL say so again at each start until the person has taken that offer, and WHILE restricted photos are hidden, SHALL say in each case the same, without a name, a number, or that offer, and that they can be seen once `隱藏私密照片` is off.
+WHEN the app is started and finds that a file was changed whose address another app got (SELECTION-9.2), or that another one was saved beside it, the app SHALL leave these files as they are, then and at each later start. It SHALL say that they are still there (`改過的檔案還留著`) and are not in the library (`沒有存進照片庫`), with their names, six at most and then how many more there are, after a save that failed and before a refresh that failed (BROWSE-26.2), until the person goes to another place, and SHALL offer to show them in the Finder (`在 Finder 中顯示`). It SHALL say so again at each start until the person has taken that offer. WHILE restricted photos are hidden, it SHALL say in each case the same, without a name, a number, or that offer, and that they can be seen once `隱藏私密照片` is off.
+
+A file is changed where its size, or the time at which its content was last modified, is not what it was when the other app got it, and not where that app only opened it, or the Finder gave it a tag.
 
 #### Scenario: a photo that a person draws on in Preview
 
 - **WHEN** `a.png` and `b.png` are dropped on Preview in the Dock, a line is drawn on `a.png` there and saved, and the app is started again
 - **THEN** the copy of `a.png` is there with the line, that of `b.png` is gone, `a.png` in the library is as it was, and the app says `改過的檔案還留著` with `a.png` and without `b.png`
-- **AND** the same where the changed file is as long as before, where Preview saves `a 2.png` beside an unchanged `a.png`, and where `a.png` is not in the library any more
+- **AND** the same where opening `b.png` gave it an extended attribute, where the changed file is as long as before, where Preview saves `a 2.png` beside an unchanged `a.png`, and where `a.png` is not in the library any more
 
 #### Scenario: until the person has looked
 
 - **WHEN** the person goes to another place, and the app is started twice more
 - **THEN** the text is gone at that other place, and there again after each start
 - **AND** once the person has chosen `在 Finder 中顯示`, the text is gone at once, and after the next start too, where the file is still there
+
+#### Scenario: another text at the same time
+
+- **WHEN** a tag file cannot be read either, and the person gives a photo a rating, which cannot be saved
+- **THEN** the app says after the start that the changed file is still there, then `還沒有存好`, and once the rating is saved, the first again
+- **AND** once the person has chosen `在 Finder 中顯示`, it names the tag file
 
 #### Scenario: a copy that the person takes away
 

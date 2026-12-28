@@ -24,6 +24,11 @@ import Testing
         await app.model.finishWork()
     }
 
+    /// How many changes the logs of all devices hold.
+    private var logLines: Int {
+        folder.files(under: "_photocase/logs").values.reduce(0) { $0 + $1.split(separator: UInt8(ascii: "\n")).count }
+    }
+
     /// Expects that the app asks with each of these texts and has not changed the tag list.
     private func expectQuestion(
         _ texts: [String], since tagList: Data?, sourceLocation: SourceLocation = #_sourceLocation
@@ -42,7 +47,8 @@ import Testing
             photos: ["a.png": ["地點|京都", "地點|大阪"], "b.png": ["地點|大阪", "作品|原神"]])
         try await app.add(folder)
         let tagList = folder.data(tagListFile)
-        let tags: [TagPath] = ["地點|京都", "地點|大阪", "地點|奈良"]
+        // A view has what is selected in no order.
+        let tags: [TagPath] = ["地點|奈良", "地點|京都", "地點|大阪"]
 
         let menu = app.model.tagMenu(on: tags)
         #expect(menu.map(\.title) == ["刪除 3 個標籤…"] && menu.map(\.action) == [.delete])
@@ -50,11 +56,18 @@ import Testing
         // Each photo counts once: one has two of them.
         try expectQuestion(
             ["刪除 3 個標籤", "京都", "大阪", "奈良", "2 張", "照片本身不會被刪除", "在 App 裡不能還原"], since: tagList)
+        let places = try ["京都", "大阪", "奈良"].map { try app.asked().range(of: $0)?.lowerBound }.compactMap(\.self)
+        #expect(places.count == 3 && places == places.sorted())
         try await app.answer(agree: false)
         #expect(folder.data(tagListFile) == tagList)
+        await delete(tags)
+        await app.perform(.hideRestricted)
+        #expect(app.model.question == nil && folder.data(tagListFile) == tagList)
+        await app.perform(.hideRestricted)
 
         await delete(tags)
         let log = ScreenLog(app.model)
+        let lines = logLines
         try await app.answer(agree: true)
 
         #expect(try folder.tagList().tags == ["作品|原神"])
@@ -62,6 +75,7 @@ import Testing
         #expect(app.allTags == ["地點 0", "作品 1", "  原神 1"])
         let numbers = Set(log.screens.map { screen in outline(screen.allTags).filter { $0.hasPrefix("  ") }.count })
         #expect(numbers == [4, 1])
+        #expect(logLines == lines + 1)
     }
 
     @Test func TAGMANAGER_20_1_namesSixOfManyTags() async throws {
@@ -90,6 +104,10 @@ import Testing
         await delete(["分級|限制級", "分級|R15"])
 
         try expectQuestion(["3 張", "2 張照片不再是私密照片"], since: tagList)
+        await app.perform(.hideRestricted)
+        #expect(app.model.question == nil && folder.data(tagListFile) == tagList)
+        await app.perform(.hideRestricted)
+        await delete(["分級|限制級", "分級|R15"])
         try await app.answer(agree: true)
         await app.perform(.hideRestricted)
         #expect(Set(app.photos) == ["a.png", "b.png"])
@@ -133,17 +151,18 @@ import Testing
     @Test func TAGMANAGER_20_1_movesSeveralTagsInOneChange() async throws {
         try folder.images("a.png", "b.png")
         try folder.makeLibrary(
-            tags: ["人物|小明", "人物|小華", "人物|小美", "待整理"], categories: ["朋友"],
+            tags: ["人物|小明", "人物|小華", "待整理"], categories: ["朋友"],
             photos: ["a.png": ["人物|小明", "人物|小華"], "b.png": ["人物|小美"]])
         try await app.add(folder)
         #expect(!app.model.canDrop(["待整理"], on: nil))
         #expect(!app.model.canDrop(["人物|小明", "人物|小華"], on: "人物"))
 
         let log = ScreenLog(app.model)
-        await drop(["人物|小明", "人物|小華", "人物|小美"], on: "朋友")
+        // The tag list lacks the one that comes last.
+        await drop(["人物|小美", "人物|小華", "人物|小明"], on: "朋友")
 
         #expect(app.model.question == nil && app.model.notice == nil)
-        #expect(Set(try folder.tagList().tags) == ["朋友|小明", "朋友|小華", "朋友|小美", "待整理"])
+        #expect(try folder.tagList().tags.filter { $0 != "待整理" } == ["朋友|小明", "朋友|小華", "朋友|小美"])
         #expect(try Set(folder.tags(of: "a.png")) == ["朋友|小明", "朋友|小華"])
         #expect(try folder.tags(of: "b.png") == ["朋友|小美"])
         let friends = Set(log.screens.map { $0.allTags.first { $0.title == "朋友" }?.inside.count })
@@ -167,6 +186,10 @@ import Testing
         try expectQuestion(["2 張照片會變成私密照片"], since: tagList)
         try await app.answer(agree: true)
         #expect(try Set(folder.tags(of: "d.png")) == ["私人|小明", "私人|小華"])
+
+        await drop(["私人|小明", "私人|小華"], on: nil)
+        #expect(["仍然是私密的", "設定"].filter { app.model.question?.text.contains($0) != true } == [])
+        #expect(try Set(folder.tags(of: "d.png")) == ["私人|小明", "私人|小華"])
     }
 
     @Test func TAGMANAGER_20_1_asksWhereOneOfThemIsMerged() async throws {
@@ -185,6 +208,18 @@ import Testing
         #expect(Set(try folder.tagList().tags) == ["朋友|小明", "朋友|小華"])
         #expect(try folder.tags(of: "a.png") == ["朋友|小明"] && folder.tags(of: "b.png") == ["朋友|小明"])
         #expect(try folder.tags(of: "c.png") == ["朋友|小華"])
+    }
+
+    @Test func TAGMANAGER_20_1_namesSixOfManyThatAreMerged() async throws {
+        let names = (1...8).map { "標籤\($0)" }
+        try folder.makeLibrary(tags: names.flatMap { [TagPath("人物|" + $0), TagPath("朋友|" + $0)] })
+        try await app.add(folder)
+
+        await drop(names.map { TagPath("人物|" + $0) }, on: "朋友")
+
+        let asked = try app.asked()
+        #expect(names.filter { asked.contains("人物 › " + $0) && asked.contains("朋友 › " + $0) }.count == 6)
+        #expect(asked.contains("還有 2 個"))
     }
 
     @Test func TAGMANAGER_20_1_movesNoneWhereOneCannotBeThere() async throws {

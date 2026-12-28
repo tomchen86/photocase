@@ -455,34 +455,42 @@ WHILE the tags of a category, or those in no category, are listed on a Mac, the 
 
 ### Requirement: TAGMANAGER-20.1 Several tags are deleted or moved at once
 
-WHILE several tags are selected on a Mac, the app SHALL offer in the menu on them only to delete them, with their number (`刪除 3 個標籤…`), and WHEN a person deletes them, or drags them onto a category or out of all of them, SHALL do that to all of them in one change, which is shown at one moment, SHALL move only those that are not in that category directly, SHALL ask once before it, for all of them together, what TAGMANAGER-7.1, TAGMANAGER-8.1, and TAGMANAGER-9.1 say of one, with their names, six at most and then how many more there are, and with the numbers of the photos that the whole change is about, each photo counted once, SHALL ask also where one would be merged with a tag that is there (TAGMANAGER-5.1), with both paths of each such one, and IF one of them cannot be there (TAGMANAGER-4.1), or is gone (TAGMANAGER-10.1), THEN SHALL say why, and change none of them.
+WHILE several tags are selected on a Mac, the app SHALL offer in the menu on them only to delete them, with their number (`刪除 3 個標籤…`). WHEN a person deletes them, or drags them onto a category or out of all of them, the app SHALL do that to all of them, in the order in which the table has them, in one change, which has one line in the log and is shown at one moment, and SHALL move only those that are not in that category directly. It SHALL ask once before it where TAGMANAGER-5.1, TAGMANAGER-7.1, or TAGMANAGER-8.1 lets it ask about one of them, or about all of them together, and say what these and TAGMANAGER-9.1 say, as the table has it. IF one of them cannot be there (TAGMANAGER-4.1), or is gone (TAGMANAGER-10.1), THEN the app SHALL say why, and change none of them.
+
+| What the question has | Of which |
+|---|---|
+| names, six at most and then how many more there are | the tags that are deleted, or that become private or stay so, and of those that are merged with a tag that is there, both paths |
+| numbers, in each of which a photo counts once | the photos that have a tag which is deleted or merged, those that have no restricted tag any more after the whole change, and those that have one only then |
 
 #### Scenario: three tags are deleted
 
 - **WHEN** `a.png` has `地點|京都` and `地點|大阪`, `b.png` has `地點|大阪` and `作品|原神`, `地點|奈良` has no photo, and the three tags of `地點` are selected and deleted
-- **THEN** the menu had only `刪除 3 個標籤…`, and the app asks once, with `刪除 3 個標籤`, `京都`, `大阪`, `奈良`, `2 張`, `照片本身不會被刪除`, and `在 App 裡不能還原`, and has changed nothing
-- **AND** where the person agrees, `地點` has no tag at the moment at which the first one is gone, `a.png` has no tag, and `b.png` has `作品|原神`
+- **THEN** the menu had only `刪除 3 個標籤…`, and the app asks once, with `刪除 3 個標籤`, `京都`, `大阪`, and `奈良` in this order, whichever was selected first, `2 張`, `照片本身不會被刪除`, and `在 App 裡不能還原`, and has changed nothing
+- **AND** where the person agrees, `地點` has no tag at the moment at which the first one is gone, `a.png` has no tag, `b.png` has `作品|原神`, and the log has one line more
 
 #### Scenario: private tags among them
 
 - **WHEN** `分級|限制級` and `分級|R15` are restricted, `a.png` has both, `b.png` has `分級|R15`, `c.png` has `分級|限制級` and the restricted tag `私人|日記`, and the two tags of `分級` are deleted
 - **THEN** the app asks with `3 張`, which lose a tag, and `2 張照片不再是私密照片`, though without either tag alone `a.png` would still be private
+- **AND** where `隱藏私密照片` is turned on instead of an answer, the question is gone, and nothing has changed
 
 #### Scenario: several tags are dragged
 
 - **WHEN** `人物|小明`, `人物|小華`, and `人物|小美` are dragged onto `朋友`, which has no tag
-- **THEN** the app moves them without a question, and the photos of each have its new path
+- **THEN** the app moves them without a question, and the photos of each have its new path, also where the tag list lacks one that a photo has
 - **AND** where `小明` and `待整理`, which are in no category, and nothing else are dragged out of all categories, that is not marked and changes nothing
 
 #### Scenario: dragged into a private category
 
 - **WHEN** `d.png` has `人物|小明` and `人物|小華`, `e.png` has `人物|小華`, and both tags are dragged onto `私人`, which is restricted
 - **THEN** the app asks with `2 張照片會變成私密照片`, and has changed nothing
+- **AND** where the person agrees, and drags both out of `私人` again, it asks with `仍然是私密的` and `設定`
 
 #### Scenario: one that is there already
 
 - **WHEN** `人物|小明`, which two photos have, and `人物|小華` are dragged onto `朋友`, which has a tag `小明`
 - **THEN** the app asks with `人物 › 小明`, `朋友 › 小明`, `2 張`, and `在 App 裡不能還原`, without `人物 › 小華`, and where the person agrees, `朋友` has `小明` and `小華` once each, and `人物` has neither
+- **AND** where eight tags are dragged onto a category that has the same eight, the question has the paths of six of them, and `還有 2 個`
 - **AND** where `朋友` has a category `小明` instead, the app says `不能在同一層同名`, and neither tag is moved
 
 #### Scenario: while private photos are hidden
@@ -497,7 +505,7 @@ WHILE several tags are selected on a Mac, the app SHALL offer in the menu on the
 
 ### Requirement: TAGMANAGER-21.1 A name from a file stays in one line
 
-WHERE the name of an item has line breaks, other control characters, or characters that turn the direction of the text, as a file that another program wrote can have, the app SHALL show a space in the place of each run of them, and none at the beginning and the end, in every list, menu, form, question, and text of this spec, SHALL have the name as it is shown in the field for another name, so that saving it there takes them out, and SHALL otherwise leave it as it is in the library's files.
+WHERE the name of an item has line breaks, other control characters, or characters that turn the direction of the text beside them (U+202A to U+202E, and U+2066 to U+2069), as a file that another program wrote can have, the app SHALL show a space in the place of each run of them, and none at the beginning and the end, in every list, menu, form, question, and text of this spec, SHALL have the name as it is shown in the field for another name, so that saving it there takes them out, and SHALL otherwise leave it as it is in the library's files. What real names have, such as the marks of Arabic and Hebrew (U+061C, U+200E, U+200F) and the characters that join letters or emoji, SHALL be shown as it is.
 
 #### Scenario: a name with a line break
 
@@ -505,3 +513,8 @@ WHERE the name of an item has line breaks, other control characters, or characte
 - **THEN** the table has the tag as `京 都`, and so have the question before it is deleted, the form for another place, and the mark at another tag of that name, none of which has U+202E or a line break in the name
 - **AND** the tag list and `a.png` have the name as it was
 - **AND** once the person chooses `重新命名`, the field has `京 都`, and Return gives the tag and the photo this name
+
+#### Scenario: a name in Hebrew, in Persian, and an emoji
+
+- **WHEN** a tag is called `א`, U+200F, and `-ב`, or `می`, U+200C, and `خواهم`, or two emoji that U+200D joins, and the person chooses `重新命名` and then Return
+- **THEN** the table and the field have the name as it is, and the tag list is as it was

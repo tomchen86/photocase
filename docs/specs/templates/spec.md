@@ -165,7 +165,7 @@ The app SHALL let a person choose a template file in the system's picker, SHALL 
 
 ### Requirement: TEMPLATES-9.1 A saved template gets another name, or is deleted
 
-The app SHALL offer for each template that is saved in the open library, and for no other, to rename and to delete it, WHEN a person renames one, SHALL ask for a name, with the present one at first, SHALL say while it is typed why it cannot be (LIBRARY-12.1), or that the library has another template of that name (`已經有「Travel」範本`), which is not replaced, and SHALL save it as LIBRARY-42.1 says, WHEN a person deletes one, SHALL ask first, with its name, that no tag and no photo changes with it (`標籤和照片都不會更動`), and that this cannot be undone in the app (`在 App 裡不能還原`), and IF either cannot be done, THEN SHALL say why in the words of BROWSE-26.2, with the name that was typed still in the field.
+The app SHALL offer in `範本` the lines `重新命名範本` and `刪除範本`, each for the templates that are saved in the open library, and for no other. WHEN a person renames one, the app SHALL ask for a name, with the present one at first, SHALL say while it is typed why it cannot be (LIBRARY-12.1), or that the library has another template of that name (`已經有「Travel」範本`), which is not replaced, and SHALL save it as LIBRARY-42.1 says. WHEN a person deletes one, the app SHALL ask first, with its name, that no tag and no photo changes with it (`標籤和照片都不會更動`), and that this cannot be undone in the app (`在 App 裡不能還原`). IF either cannot be done, THEN the app SHALL say why in the words of BROWSE-26.2, with the name that was typed still in the field.
 
 #### Scenario: another name
 

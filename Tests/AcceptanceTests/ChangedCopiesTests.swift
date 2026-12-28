@@ -41,6 +41,8 @@ import Testing
         if saving == .besideIt { saved = copy.deletingLastPathComponent().appendingPathComponent("a 2.png") }
         if saving == .besideIt { try FileManager.default.copyItem(at: copy, to: saved) }
         let drawn = try draw(on: saved)
+        // As the system does to a file that a person opens.
+        try #require(setxattr(unchanged.path, "com.apple.lastuseddate#PS", "1", 1, 0, 0) == 0)
         if saving == .photoIsGone { try FileManager.default.removeItem(at: folder.url.appendingPathComponent("a.png")) }
 
         await app.restart()
@@ -79,6 +81,29 @@ import Testing
         await app.restart()
         #expect(app.model.notice?.files.map(\.lastPathComponent) == ["b.png"])
         #expect(isThere(first) && isThere(second))
+    }
+
+    /// What the person does just now is told first, and a problem that stays does not take the button away.
+    @Test func SELECTION_14_1_saysSoBetweenOtherTexts() async throws {
+        let app = try await TestApp.withPhotos("a b", in: folder, tags: ["b": ["海邊"]])
+        _ = try draw(on: try lend("a.png", by: app))
+        try folder.image("旅行/c.png")
+        try folder.write("not json", to: "旅行/_photocase.json")
+        try folder.setReplaceable("_photocase.json", false)
+        defer { try? folder.setReplaceable("_photocase.json", true) }
+
+        await app.restart()
+        #expect(app.model.notice?.text.contains(Self.stays) == true)
+        try app.view("b.png")
+        app.model.rate(4)
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
+        try folder.setReplaceable("_photocase.json", true)
+        app.model.tryAgain()
+        await app.model.finishWork()
+        #expect(app.model.notice?.text.contains(Self.stays) == true)
+
+        app.model.endNoticeOfFiles()
+        #expect(app.model.notice?.text.contains("旅行/_photocase.json") == true)
     }
 
     @Test func SELECTION_14_1_saysNothingOfACopyThatThePersonTookAway() async throws {
@@ -132,7 +157,9 @@ import Testing
             await app.perform(.hideRestricted)
             #expect(app.model.notice?.text.contains(photo + ".png") == true)
             #expect(app.model.notice?.files.count == 1)
-            await app.perform(.hideRestricted)
+            app.model.perform(.hideRestricted)
+            #expect(app.model.notice == hidden, "at once")
+            await app.model.finishWork()
             #expect(app.model.notice == hidden)
         }
         #expect(Set(texts).count == 1)
