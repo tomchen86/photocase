@@ -117,6 +117,19 @@ import Testing
         #expect(try saved(scene.answer(several([.move("甲|一", to: "乙"), .move("甲|三", to: "乙")]))).tags.count == 4)
     }
 
+    /// Whichever comes first. A photo that has two of them counts once.
+    @Test func tellsOfEachOfSeveralThatIsMergedOrStaysPrivate() throws {
+        let scene = try scene(
+            tags: ["甲|一", "甲|二", "乙|一", "乙|二", "私人|三", "私人|四"],
+            photos: [["甲|一", "甲|二"], ["甲|二"], ["私人|四"]], restricted: ["私人"])
+
+        let merged = try asked(scene.answer(several([.move("甲|一", to: "乙"), .move("甲|二", to: "乙")])))
+        #expect(merged.contains("有 2 張照片會跟著改"))
+
+        let stay = try asked(scene.answer(several([.move("私人|三", to: "乙"), .move("私人|四", to: "乙")])))
+        #expect(stay.contains("仍然是私密的：「乙 › 三」、「乙 › 四」") && !stay.contains("不再是私密照片"))
+    }
+
     /// One of them can be the reason why nothing is changed, whichever it is.
     @Test func changesNoneOfSeveralWhereOneCannotBeThere() throws {
         let scene = try scene(

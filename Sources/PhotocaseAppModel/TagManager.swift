@@ -563,7 +563,7 @@ extension AppModel {
             } else {
                 tagTexts.refusal = (words(refusal), [])
             }
-            showTexts()
+            showEverything()
         }
     }
 

@@ -61,10 +61,12 @@ struct LentCopies: Sendable {
         for file in files { setxattr(file.deletingLastPathComponent().path, Self.mark, "1", 1, 0, 0) }
     }
 
-    /// Nil where the system does not tell. Without what is hidden, such as the `.DS_Store` of the Finder.
+    /// Nil where the system does not tell. Without the `.DS_Store` of the Finder, but with a photo that is hidden there: the
+    /// library shows it, and its copy is hidden too.
     private static func files(in folder: URL) -> [URL]? {
-        try? FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter {
+            !$0.lastPathComponent.hasPrefix(".")
+        }
     }
 
     /// How long a file is, and when its content was changed last. Opening it, and a tag of the Finder, change neither.

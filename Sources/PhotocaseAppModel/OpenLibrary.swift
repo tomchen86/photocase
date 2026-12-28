@@ -999,7 +999,11 @@ import Synchronization
                 if !isLeft, known?.isUpToDate == true { known?.hideToo(found) }
                 switch answer {
                 case .asks(let question, let names): return end(change, .asks(question, naming: names))
-                case .refused(let text, let names): return end(change, .refused(.cannotBe(text, naming: names)))
+                case .refused(let text, let names):
+                    // Before anything is said, so that what is hidden by now is named no more (TAGMANAGER-10.1).
+                    await makePhotos()
+                    guard changes.ofTags?.id == change.id else { return }
+                    return end(change, .refused(.cannotBe(text, naming: names)))
                 case .goes(let new, let restricted):
                     tagList = new
                     // Whatever comes of it, nothing is shown that is restricted then.

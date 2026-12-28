@@ -45,6 +45,30 @@ import Testing
         #expect(told == ["a 2.png"] && isThere(copy))
     }
 
+    /// The Finder hides a file without a dot in its name too, and a copy is hidden as the photo is.
+    @Test func tellsOfAChangedFileThatTheFinderHides() async throws {
+        defer { try? FileManager.default.removeItem(at: own) }
+        let (told, copy) = try await afterRestart { copy in
+            try Data("drawn on".utf8).write(to: copy)
+            try #require(chflags(copy.path, UInt32(UF_HIDDEN)) == 0)
+        }
+
+        #expect(told == ["a.png"] && isThere(copy))
+    }
+
+    @Test func leavesWhatItCannotLookInto() async throws {
+        defer { try? FileManager.default.removeItem(at: own) }
+        var folder = own
+        let (told, copy) = try await afterRestart { copy in
+            folder = copy.deletingLastPathComponent()
+            try Data("drawn on".utf8).write(to: copy)
+            try #require(chmod(folder.path, 0) == 0)
+        }
+        try #require(chmod(folder.path, 0o755) == 0)
+
+        #expect(told == [] && isThere(copy))
+    }
+
     @Test func tellsOfAChangedFileUntilItWasSeen() async throws {
         defer { try? FileManager.default.removeItem(at: own) }
         let (told, copy) = try await afterRestart { try Data("drawn on".utf8).write(to: $0) }
