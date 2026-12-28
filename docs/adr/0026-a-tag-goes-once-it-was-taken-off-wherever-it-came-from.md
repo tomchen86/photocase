@@ -23,14 +23,15 @@ This narrows ADR-0012 and ADR-0020, by which such a tag comes back, and ADR-0023
 Other ways:
 
 - The last change of a tag wins. It is half as long, and shows the photo above.
-- Look also for where a tag is from that a device put into a record. It ends the second consequence below. But it can show a private photo until the log comes, writes in turn with an older app, and is twice as long.
+- Follow the lines further where a device has put a tag into a record. It ends most of the second consequence below. But it can show a private photo until the log comes, writes in turn with an older app, and is twice as long.
 - Put the new name in the place of the old one wherever a log says that it took it (`tagChanges`). It ends only the half about the tag list, and a photo that somebody gives the old name on purpose loses it.
 - A time for each tag in the record. It is a new field, an older version of the app leaves the times as they are when it changes a tag, and the logs say it already.
 
 ## Consequences
 
 - What came back before this decision goes at the first update, as far as the logs tell.
-- Where the tag file of the device that took a tag off comes before its log, and somebody changes the photo on the other device in between, that device puts the tag in again (RECORDS-39.2). It then stays until somebody takes it off once more, as before.
+- A tag that a device itself puts into a record (RECORDS-39.2) counts as from there, so two cases are as before. Where the tag file of the device that took a tag off comes before its log, and somebody changes the photo on the other device in between, that device puts the tag in again, and it stays until somebody takes it off once more. And where a device takes off a tag that it had from a log which came after a change of its own, the tag comes back with the next change of the device that gave it, if this one has not heard of that.
+- A tag that was taken off and given back can be missing on a device that has changed the photo and has heard only of the first, until the rest comes.
 - Where a change was undone, the photos that another device has changed since lose the tags of that change too, also private ones. Before, only the others did.
 - A tag that one device takes off, and to which another one gives a new name before it hears of that, is there with its new name.
 - Where two devices have each given a photo the same tag, and one takes it off without having heard of the other, the tag stays only if a later change states it. If taking it off is the newest change, it goes, as before. The logs could tell, but it is a rule more.

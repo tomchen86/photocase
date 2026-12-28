@@ -1969,7 +1969,7 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 ### Requirement: RECORDS-64.1 A tag that was taken off does not come back with a change that only found it
 
-WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.3), WHEN the library is brought up to date, the core SHALL leave out of this record each tag that this change only found, so that its `before` and its `after` have it, and that was taken off wherever the photo had it from (Purpose): from each change that counts and gave it the tag, and from another program or the photo, for each time at which a `before` has it from there. A change that counts takes a tag off from where its `before` has it.
+WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.3), WHEN the library is brought up to date, the core SHALL leave out of this record each tag that this change, or each of several that gave it this time, only found, so that its `before` and its `after` have it, and that was taken off wherever the photo had it from (Purpose): from each change that counts and gave it the tag, and from another program or the photo, for each time at which a `before` has it from there. A change that counts takes a tag off from where its `before` has it.
 
 #### Scenario: a tag that one device takes off
 
