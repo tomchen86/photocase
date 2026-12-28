@@ -46,17 +46,17 @@ import Testing
             records: [entry])
     }
 
-    /// The record that the raw has once the library is up to date, where the tag files hold these records, and other versions of
-    /// them had those of the raw and of `others`.
+    /// The record that the raw has once the library is up to date, where the tag files hold these records, the one at `gone`
+    /// without its file, and other versions of them had those of the raw and of `others`.
     private func upToDate(
         _ records: [PhotoPath: StoredRecord], versions: [StoredRecord] = [], others: [PhotoPath: StoredRecord] = [:],
-        _ lines: [LoggedChange] = []
+        gone: PhotoPath? = nil, _ lines: [LoggedChange] = []
     ) -> StoredRecord? {
         var folders: [String: PhotoFolder] = [:]
         for (place, record) in records {
             let folder = folders[place.folder] ?? PhotoFolder(path: place.folder, tags: TagFile())
             folder.tags[place.filename] = record
-            folder.photos[place.filename] = FileStamp(size: Self.size(place), modified: Self.time)
+            if place != gone { folder.photos[place.filename] = FileStamp(size: Self.size(place), modified: Self.time) }
             folder.outdone[place.filename] = place == Self.raw ? versions : others[place].map { [$0] }
             folders[place.folder] = folder
         }
@@ -172,6 +172,26 @@ import Testing
                 == RecordValues(tags: [Self.secret], title: "夜景", rating: 3))
         // Any other tag goes with the newer record.
         #expect(found([line(Self.raw, at: 10, nil, RecordValues(tags: values.tags))], tags: values.tags) == followed)
+    }
+
+    /// One change gave the raw and a photo of its name a rating, on a device that had no record of the raw where it lies now. An
+    /// older one has a private tag, from this photo or from another one of that name, and no line took it off.
+    @Test(arguments: [true, false]) func keepsThePrivateTagOfAnOlderRecord(isOfThisPhoto: Bool) {
+        let (rated, tag) = (RecordValues(rating: 3), isOfThisPhoto ? Self.secret : Self.own)
+        let ofPhoto = RecordValues(tags: [Self.secret], rating: 3)
+        let other: PhotoPath = "京都/a.jpg"
+        let given = [
+            line(Self.photo, at: 5, nil, isPrivate), line(other, at: 6, nil, RecordValues(tags: [tag])),
+            line(Self.photo, at: 60, isPrivate, since: 5, ofPhoto), line(Self.raw, at: 60, nil, rated),
+        ]
+        let found = upToDate(
+            [
+                Self.photo: record(ofPhoto, at: 60, from: Self.photo),
+                other: record(RecordValues(tags: [tag]), at: 6, from: other),
+                Self.raw: record(rated, at: 60, from: Self.raw),
+                "旅行/a.CR2": record(RecordValues(tags: [tag]), at: isOfThisPhoto ? 5 : 6, from: Self.raw),
+            ], gone: "旅行/a.CR2", given)
+        #expect(found?.record.values == RecordValues(tags: [tag], rating: 3))
     }
 
     /// The raw was in the folder of its photo, where the tag file of another device still names it by that place. What this has

@@ -322,15 +322,16 @@ extension UpToDateRecords {
         let leading = followed(by: last)
         guard !leading.isEmpty else { return newest }
         let versions = stated.versions(of: part, own: own, orAlike: true).filter { !$0.isOnlyAName }
-        let others = (held + versions).filter { $0 != last && followed(by: $0).isEmpty }
-        guard let without = stated.newest(among: others, [], changedBy: part) else { return newest }
+        let left = (held + versions).filter { $0 != last && followed(by: $0).isEmpty }
+        guard let without = stated.newest(among: left, [], changedBy: part) else { return newest }
 
         let (given, old) = (TagSet(leading.flatMap(\.tags)), without.record)
+        let hidden = newest.record.values.tags.filter(restricted.covers)
         // A device whose log has not come can have taken off a private tag of the raw's own, or not have heard of it. Until a
         // line tells which, the raw stays as it is.
         let itself = Leader(tags: [], changed: nil, mentions: part.mentions)
-        let isOpen = last.record.values.tags.without(old.values.tags).contains { tag in
-            restricted.covers(tag) && !given.contains(tag) && had(tag, itself, at: last.record.changed)
+        let isOpen = hidden.without(old.values.tags).contains {
+            !given.contains($0) && had($0, itself, at: last.record.changed)
         }
         guard !isOpen || lines.contains(where: { $0.changed == old.changed }) else { return newest }
 
@@ -338,9 +339,13 @@ extension UpToDateRecords {
             !given.contains(tag)
                 || !leading.contains { had(tag, $0, at: old.changed) && !had(tag, $0, at: last.record.changed) }
         }
+        // One of which no line of the raw says anything, an older record has.
+        let others = hidden.filter {
+            given.contains($0) || !TagSet(lines.flatMap { $0.before.tags + $0.after.tags }).contains($0)
+        }
         var record = newest
         record.record.values = old.values
-        record.record.values.tags = tags + last.record.values.tags.filter(given.contains).without(tags)
+        record.record.values.tags = tags + others.without(tags)
         record.record.values.isNotRestricted =
             old.values.isNotRestricted && newest.record.values.isNotRestricted
         record.add(without.unrecognized)
