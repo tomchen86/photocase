@@ -563,3 +563,26 @@ WHEN a person presses the button of VIEWER-28.1, the app SHALL take that tag off
 - **WHEN** nothing can be written in `旅行` and in `_photocase`, and the person presses it
 - **THEN** a text has `還沒有存好`, and none has it once restricted photos are hidden, while `旅行/a.jpg` stays hidden
 - **AND** once the folder can be written again, and the library is refreshed, no text has it any more, and the record of `旅行/a.CR2` has the tag `地點|京都` alone
+
+### Requirement: VIEWER-30.1 A person says that a photo is the one that is missing
+
+WHERE the open photo looks like another one only because it could be that photo after another program changed it (PHOTOLIST-41.1), the app SHALL say this in the text of VIEWER-23.1 instead of the size and the time, as in `這張照片可能是「旅行/a.jpg」改過的樣子，那張有私密標籤「分級 › 限制級」，所以這張也當成私密照片。`. WHERE the photo that this text names is missing, the app SHALL offer `這就是那張照片` beside the other button, and WHEN a person presses it, SHALL save as a change of the open photo that it has, besides its own tags, those of the record that waits, and of the title, the description, the rating, and the source each the one of the two that was changed later (RECORDS-61.1), and SHALL keep this and say so as VIEWER-24.1 does where it cannot save it.
+
+#### Scenario: a restricted photo that is cropped and gets another name
+
+- **WHEN** a library restricts `分級|限制級`, `旅行/a.jpg` has this tag, the tag `地點|京都`, a title, and the rating 4, another program crops it, it is moved to `龍/b.jpg` in Finder, the library is refreshed, and the details of `龍/b.jpg` are opened
+- **THEN** they have such a text, with `旅行/a.jpg` and `分級 › 限制級`, and both buttons
+- **AND** once restricted photos are hidden, nothing on the screen has the name of the photo or either button
+
+#### Scenario: a person says that it is that photo
+
+- **WHEN** the person gives `龍/b.jpg` the tag `海邊` and the title `音羽山`, the library is refreshed, which leaves the text and the buttons there, and the person presses `這就是那張照片`
+- **THEN** both are gone, and the record of `龍/b.jpg` has the three tags, the title `音羽山`, and the rating 4
+- **AND** where nothing can be written in `龍` and in `_photocase` then, a text has `還沒有存好`, and it is the same once they can be written again and the library is refreshed
+- **AND** once restricted photos are hidden, the photo is not shown, also after the app was started again
+
+#### Scenario: a copy of a restricted photo
+
+- **WHEN** the details of `b.png` are opened, as in VIEWER-23.1
+- **THEN** they do not have `這就是那張照片`
+- **AND** once `旅行/a.png` is deleted, `龍/f.png` is another copy of it, and the library is refreshed, they have it, beside the text of VIEWER-23.1
