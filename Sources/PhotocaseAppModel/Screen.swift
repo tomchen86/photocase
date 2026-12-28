@@ -335,11 +335,14 @@ public struct Question: Equatable, Sendable {
     public var text: String
     /// What the button that agrees says.
     public var agree: String
+    /// Whether that button is red.
+    public var destroys: Bool
 
-    public init(title: String, text: String, agree: String) {
+    public init(title: String, text: String, agree: String, destroys: Bool = false) {
         self.title = title
         self.text = text
         self.agree = agree
+        self.destroys = destroys
     }
 }
 
@@ -363,10 +366,14 @@ public struct Notice: Equatable, Sendable {
     public var text: String
     /// Whether `AppModel.tryAgain` does it once more.
     public var offersToTryAgain: Bool
+    /// Files that a button beside it shows in the Finder, where there are any. The view then calls
+    /// `AppModel.endNoticeOfFiles`.
+    public var files: [URL]
 
-    public init(text: String, offersToTryAgain: Bool) {
+    public init(text: String, offersToTryAgain: Bool, files: [URL] = []) {
         self.text = text
         self.offersToTryAgain = offersToTryAgain
+        self.files = files
     }
 }
 

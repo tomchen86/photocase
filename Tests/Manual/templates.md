@@ -25,6 +25,8 @@ On a Mac, an iPhone, and an iPad:
 | open `tagged`, and in `範本` choose `把這個照片庫存成範本…` | the name of the library, the text about what goes into it with `分級 › 限制級`, and the field above the keyboard |
 | save it, and choose `分享範本檔` for it | the question with `分級 › 限制級`, and then the share sheet with a file `tagged.json`, and on the Mac also a way to save it |
 | save the file, and compare it with `_photocase/templates/tagged.json` | the same bytes |
+| in `範本` rename `tagged` to `出遊` (TEMPLATES-9.1) | the field above the keyboard with `tagged` in it, and then `出遊` in the menu |
+| delete `出遊` there | the question, whose button is red, and the menu has it no more. Neither line is there for `生活照片` |
 | in `範本` choose `匯入範本檔…`, and `旅行.json` | the question with the rules that would change and all of `同一趟旅行放在一起。`, both buttons and the one that cancels, and Esc cancels on a Mac |
 | the same with the largest text size (`xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large`) | every text can be read to its end, and every button is in sight or can be scrolled to |
 | read `XCUIApplication.debugDescription` with the question open | a name for each button and each template, and which one is marked |

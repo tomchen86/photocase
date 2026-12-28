@@ -167,7 +167,7 @@ struct EditedTag {
 
     init(_ kind: TagForm.Kind, in category: TagPath? = nil) {
         (self.kind, self.category) = (kind, category)
-        if case .rename(let item) = kind { name = item.name }
+        if case .rename(let item) = kind { name = item.shownName }
         if case .move(let item) = kind { self.category = item.above }
     }
 
@@ -251,11 +251,12 @@ extension AppModel {
                 categories: [.init(nil, title: text("最上層"))] + categories, agree: text("新增"))
         case .rename(let item):
             form = TagForm(
-                kind: edited.kind, title: text("重新命名「\(item.name)」"), text: scene.reach(of: item), agree: text("改名"))
+                kind: edited.kind, title: text("重新命名「\(item.shownName)」"), text: scene.reach(of: item),
+                agree: text("改名"))
         case .move(let item):
             let none = item.above == nil ? [] : [SortMenu.Choice(nil as TagPath?, title: text("不放在分類裡"))]
             form = TagForm(
-                kind: edited.kind, title: text("把「\(item.name)」移到…"), text: scene.reach(of: item),
+                kind: edited.kind, title: text("把「\(item.shownName)」移到…"), text: scene.reach(of: item),
                 categories: none + categories, agree: text("移動"))
             if form.categories.isEmpty { form.text = text("沒有別的分類可以放。先新增一個分類，再移過去。") }
         }
@@ -482,6 +483,44 @@ extension AppModel {
         if canDrop(tag, on: category) { ask(.move(tag, to: category)) }
     }
 
+    // MARK: Several tags at once (TAGMANAGER-20.1)
+
+    /// The menu on several tags that are selected in the table of a Mac.
+    public func tagMenu(on tags: [TagPath]) -> [TagMenuItem] {
+        let tags = inOrder(tags)
+        if tags.count == 1 { return tagMenu(on: .tag(tags[0])) }
+        guard canChangeTags, !tags.isEmpty else { return [] }
+        return [TagMenuItem(action: .delete, title: text("刪除 \(tags.count) 個標籤…"))]
+    }
+
+    /// A person deletes the tags that are selected.
+    public func delete(_ tags: [TagPath]) {
+        let tags = inOrder(tags)
+        if tags.count == 1 { return perform(.delete, on: tags[0]) }
+        if canChangeTags, !tags.isEmpty { ask(.several(SeveralTags(tags.map { .delete($0) }))) }
+    }
+
+    /// Whether any of the tags that are dragged can go into a category, or out of all of them.
+    public func canDrop(_ tags: [TagPath], on category: TagPath?) -> Bool {
+        tags.contains { canDrop($0, on: category) }
+    }
+
+    /// Those that are in that category already stay as they are.
+    public func drop(_ tags: [TagPath], on category: TagPath?) {
+        guard canDrop(tags, on: category) else { return }
+        let moved = inOrder(tags).filter { $0.above?.key != category?.key }
+        if moved.count == 1 { return drop(moved[0], on: category) }
+        ask(.several(SeveralTags(moved.map { .move($0, to: category) })))
+    }
+
+    /// In the order in which the table has them. One that is gone comes last, and one that was hidden meanwhile not at all.
+    private func inOrder(_ tags: [TagPath]) -> [TagPath] {
+        guard let scene = tagScene, let shown else { return [] }
+        let selected = TagSet(tags)
+        let there = shown.tagItems.map(\.path).filter(selected.contains)
+        return there + tags.distinct.without(there).filter { !scene.isHidden($0) }
+    }
+
     /// A pin was dragged before another one, or to the end.
     public func movePin(_ pin: TagPath, before next: TagPath?) {
         change(.movePin(pin, before: next))
@@ -524,7 +563,7 @@ extension AppModel {
             } else {
                 tagTexts.refusal = (words(refusal), [])
             }
-            showTexts()
+            showEverything()
         }
     }
 
@@ -543,7 +582,7 @@ extension AppModel {
         open?.changes.ofTags?.mayAsk = false
         (editedTag, typedTemplate) = (nil, nil)
         switch wish?.kind {
-        case .change, .share: begin(nil as Wish?)
+        case .change, .deleteTemplate, .share: begin(nil as Wish?)
         default: break
         }
     }

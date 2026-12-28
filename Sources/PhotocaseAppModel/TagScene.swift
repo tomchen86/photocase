@@ -59,12 +59,45 @@ struct TagScene: Sendable {
 
     /// Why a change cannot be made like this, or nil.
     func refusal(of edit: TagEdit) -> (text: String, names: [TagPath])? {
+        if case .several(let several) = edit { return refusal(of: several) }
         for tag in [edit.item, edit.destination].compactMap(\.self) where all.kind(of: tag) == nil {
-            return (text("「\(tag.name)」已經不在標籤清單裡，可能在別的裝置上改了名稱，或是刪除了。"), [tag])
+            return (words(ofGone: tag), [tag])
         }
         if edit.isOfPhotos, let tag = [edit.item, edit.merged].compactMap(\.self).first(where: hidesSomething) {
-            return (text("「\(tag.name)」裡有現在沒有顯示的東西。請先關掉「隱藏私密照片」，再改這個分類。"), [tag])
+            return (words(ofHiddenIn: tag), [tag])
         }
+        return refusalOfTarget(of: edit)
+    }
+
+    /// The first of the tags for which it cannot be done.
+    private func refusal(of several: SeveralTags) -> (text: String, names: [TagPath])? {
+        for edit in several.edits {
+            // One that is a category by now is not what the person selected.
+            guard let tag = edit.item, all.kind(of: tag) == .tag else {
+                return edit.item.map { (words(ofGone: $0), [$0]) }
+            }
+            if let category = edit.destination, all.kind(of: category) == nil {
+                return (words(ofGone: category), [category])
+            }
+        }
+        for item in all.tagItems where hides && shown.kind(of: item.path) == nil {
+            if let tag = several.edit(of: item.path)?.item { return (words(ofHiddenIn: tag), [tag]) }
+        }
+        return several.edits.lazy.compactMap { edit in
+            refusalOfTarget(of: edit).map { ($0.text, $0.names + [edit.item].compactMap(\.self)) }
+        }.first
+    }
+
+    private func words(ofGone tag: TagPath) -> String {
+        text("「\(tag.shownName)」已經不在標籤清單裡，可能在別的裝置上改了名稱，或是刪除了。")
+    }
+
+    private func words(ofHiddenIn tag: TagPath) -> String {
+        text("「\(tag.shownName)」裡有現在沒有顯示的東西。請先關掉「隱藏私密照片」，再改這個分類。")
+    }
+
+    /// Why nothing can have the name, or come to the place, that the change gives it.
+    private func refusalOfTarget(of edit: TagEdit) -> (text: String, names: [TagPath])? {
         guard edit.merged == nil, let target = edit.target else { return nil }
         if target.name.unicodeScalars.contains("|") {
             return (text("名稱不能有「|」，它用來分開一層一層的分類。"), [])
@@ -72,7 +105,7 @@ struct TagScene: Sendable {
         guard target.key != edit.item?.key, let there = all.kind(of: target) else { return nil }
         if there != kind(of: edit) {
             // The person gave the name and the place.
-            return (text("這裡已經有叫「\(target.name)」的\(there.title)。分類和標籤不能在同一層同名，請換一個名稱。"), [])
+            return (text("這裡已經有叫「\(target.shownName)」的\(there.title)。分類和標籤不能在同一層同名，請換一個名稱。"), [])
         }
         if isHidden(target) {
             return (text("已經有「\(target.title)」了，它是私密的，現在沒有列出來。關掉「隱藏私密照片」就看得到。"), [])
@@ -96,11 +129,8 @@ struct TagScene: Sendable {
     func answer(_ edit: TagEdit, agreedTo agreed: Question? = nil) -> TagAnswer {
         if case .apply(let template, let use) = edit { return answer(template, use, agreedTo: agreed) }
         if let refusal = refusal(of: edit) { return .refused(refusal.text, naming: refusal.names) }
-        if let item = edit.item, edit.merged == nil, let target = edit.target, target.key != item.key,
-            let there = all.listed(target)
-        {
-            return answer(.merge(item, into: there.path), agreedTo: agreed)
-        }
+        let merging = merging(edit)
+        if merging != edit { return answer(merging, agreedTo: agreed) }
         let new: TagList
         do {
             new = try applied(edit)
@@ -117,16 +147,26 @@ struct TagScene: Sendable {
         let (title, agree) = self.title(of: edit, hasNamesakes: !namesakes.isEmpty)
         let question = Question(title: title, text: texts.joined(separator: "\n"), agree: agree)
         if question == agreed { return .goes(new, restricted: after) }
-        let names = [edit.item, edit.destination].compactMap(\.self) + namesakes.map(\.path)
+        let names = edit.parts.flatMap { [$0.item, $0.destination] }.compactMap(\.self) + namesakes.map(\.path)
         return .asks(question, naming: names)
     }
 
+    /// The same change, which merges what goes to where one of its name is.
+    private func merging(_ edit: TagEdit) -> TagEdit {
+        if case .several(let several) = edit { return .several(SeveralTags(several.edits.map(merging))) }
+        guard let item = edit.item, edit.merged == nil, let target = edit.target, target.key != item.key,
+            let there = all.listed(target)
+        else { return edit }
+        return .merge(item, into: there.path)
+    }
+
     private func title(of edit: TagEdit, hasNamesakes: Bool) -> (title: String, agree: String) {
-        let (name, target) = (edit.item?.name ?? "", edit.target)
-        let isUsed = text("其他地方已經有「\(target?.name ?? "")」")
+        let (name, target) = (edit.item?.shownName ?? "", edit.target)
+        let isUsed = text("其他地方已經有「\(target?.shownName ?? "")」")
         switch edit {
-        case .add: return (hasNamesakes ? isUsed : text("新增「\(target?.name ?? "")」？"), text("仍要新增"))
-        case .rename(_, let new): return (hasNamesakes ? isUsed : text("把「\(name)」改成「\(new)」？"), text("仍要改名"))
+        case .add: return (hasNamesakes ? isUsed : text("新增「\(target?.shownName ?? "")」？"), text("仍要新增"))
+        case .rename:
+            return (hasNamesakes ? isUsed : text("把「\(name)」改成「\(target?.shownName ?? "")」？"), text("仍要改名"))
         case .move(_, let category):
             return (
                 category.map { text("把「\(name)」移到「\($0.title)」？") } ?? text("把「\(name)」移到最上層？"), text("移動")
@@ -135,6 +175,13 @@ struct TagScene: Sendable {
         case .delete(let item):
             let isCategory = all.kind(of: item) == .category
             return (isCategory ? text("刪除分類「\(name)」？") : text("刪除標籤「\(name)」？"), text("刪除"))
+        case .several(let several):
+            let count = several.edits.count
+            guard let target = several.edits.first?.target else { return (text("刪除 \(count) 個標籤？"), text("刪除")) }
+            return (
+                target.above.map { text("把 \(count) 個標籤移到「\($0.title)」？") } ?? text("把 \(count) 個標籤移到最上層？"),
+                text("移動")
+            )
         case .pin, .unpin, .movePin, .style, .apply: return ("", "")
         }
     }
@@ -152,20 +199,43 @@ struct TagScene: Sendable {
                 isCategory ? text("裡面的標籤和子分類會放進「\(into.title)」。") : nil,
                 text("「\(item.title)」會從清單拿掉。"),
             ].compactMap(\.self)
-        case .delete(let item):
-            let inside = shown.tagItems.filter { $0.path.key != item.key && $0.path.isOrIsIn(item) }
-            let (tags, categories) = (inside.count { $0.kind == .tag }, inside.count { $0.kind == .category })
-            let what = [
-                tags > 0 ? text("\(tags) 個標籤") : nil, categories > 0 ? text("\(categories) 個子分類") : nil,
-            ].compactMap(\.self).joined(separator: text("和"))
-            let count = shown.count(of: item)
-            return [
-                inside.isEmpty ? nil : text("裡面的 \(what)也會一起刪除。"),
-                (count == 0 ? text("目前沒有照片用到。") : text("會從 \(numberOfPhotos(count))照片上拿掉。"))
-                    + text("照片本身不會被刪除。"),
-            ].compactMap(\.self)
+        case .delete(let item): return consequences(ofDeleting: [item])
+        case .several(let several):
+            guard several.edits.first?.target != nil else {
+                let tags = several.edits.compactMap(\.item)
+                let names = tags.map { text("「\($0.shownName)」") }.sixAtMost()
+                return [text("會刪除\(names)。")] + consequences(ofDeleting: tags)
+            }
+            return consequences(ofMerging: several.edits.filter { $0.merged != nil })
         case .add, .rename, .move, .pin, .unpin, .movePin, .style, .apply: return []
         }
+    }
+
+    private func consequences(ofDeleting items: [TagPath]) -> [String] {
+        let deleted = TagSet(items)
+        let inside = shown.tagItems.filter { deleted.holds($0.path) }
+        let (tags, categories) = (inside.count { $0.kind == .tag }, inside.count { $0.kind == .category })
+        let what = [
+            tags > 0 ? text("\(tags) 個標籤") : nil, categories > 0 ? text("\(categories) 個子分類") : nil,
+        ].compactMap(\.self).joined(separator: text("和"))
+        let count = shown.count(ofAny: items)
+        return [
+            inside.isEmpty ? nil : text("裡面的 \(what)也會一起刪除。"),
+            (count == 0 ? text("目前沒有照片用到。") : text("會從 \(numberOfPhotos(count))照片上拿掉。"))
+                + text("照片本身不會被刪除。"),
+        ].compactMap(\.self)
+    }
+
+    /// Of several tags, those that are merged. The others only get another place.
+    private func consequences(ofMerging edits: [TagEdit]) -> [String] {
+        if edits.count < 2 { return edits.flatMap(consequences) }
+        let paths = edits.compactMap { edit in
+            edit.item.flatMap { item in edit.target.map { text("・\(item.title) → \($0.title)") } }
+        }
+        let count = shown.count(ofAny: edits.compactMap(\.item))
+        return [text("這些標籤那裡已經有了，會合併成一個，原本的會從清單拿掉：")] + paths.prefix(6)
+            + (paths.count > 6 ? [text("還有 \(paths.count - 6) 個")] : [])
+            + [count == 0 ? text("目前沒有照片用到。") : text("有 \(numberOfPhotos(count))照片會跟著改。")]
     }
 
     // MARK: Names that are used already
@@ -194,9 +264,12 @@ struct TagScene: Sendable {
 
     /// What the core restricts after a change (LIBRARY-17.3, LIBRARY-24.1). The old names stay restricted.
     private func restrictedTags(after edit: TagEdit) -> [TagPath] {
-        guard edit.isOfPhotos, let item = edit.item, let target = edit.target else { return restrictedTags }
-        let moved = restrictedTags.filter { $0.isOrIsIn(item) }.compactMap(edit.follow)
-        return (restrictedTags + moved + (restricted.covers(item) ? [target] : [])).distinct
+        let moved = edit.parts.flatMap { edit -> [TagPath] in
+            guard edit.isOfPhotos, let item = edit.item, let target = edit.target else { return [] }
+            return restrictedTags.filter { $0.isOrIsIn(item) }.compactMap(edit.follow)
+                + (restricted.covers(item) ? [target] : [])
+        }
+        return moved.isEmpty ? restrictedTags : (restrictedTags + moved).distinct
     }
 
     /// What a change does to private photos, categories, and tags (TAGMANAGER-8.1).
@@ -209,24 +282,30 @@ struct TagScene: Sendable {
                 text("「\(target.title)」是私密的名稱，有它的照片都是私密照片。")
                     + (hides ? text("所以「隱藏私密照片」打開時，它不會列出來。") : ""))
         }
-        guard edit.isOfPhotos, let item = edit.item else { return texts }
+        guard edit.isOfPhotos else { return texts }
 
         let (opened, closed) = countPhotos(that: edit, after)
         if opened > 0 { texts.append(text("\(numberOfPhotos(opened))照片不再是私密照片，之後會顯示出來。")) }
         if closed > 0 { texts.append(text("\(numberOfPhotos(closed))照片會變成私密照片。")) }
 
         let closedTags = shown.tagItems.map(\.path).filter { tag in
-            !restricted.covers(tag) && !(edit.merged != nil && tag.isOrIsIn(item))
+            !restricted.covers(tag) && !edit.merges(tag)
         }.compactMap(edit.follow).filter(after.covers)
         let known = TagSet(closedTags + (isPrivateName ? [edit.target].compactMap(\.self) : []))
         // Not those in one that is named already.
         let named = closedTags.filter { !known.holds($0) && !(isPrivateName && $0.key == edit.target?.key) }
         if !named.isEmpty {
-            let names = named.prefix(6).map { text("「\($0.title)」") }.joined(separator: text("、"))
-            texts.append(named.count > 6 ? text("\(names)等 \(named.count) 個會變成私密的。") : text("\(names)會變成私密的。"))
+            let names = named.map { text("「\($0.title)」") }.sixAtMost()
+            texts.append(named.count > 6 ? text("這些標籤會變成私密的：\(names)。") : text("\(names)會變成私密的。"))
         }
-        if case .move = edit, let target = edit.target, restricted.holds(item), !restricted.covers(target) {
-            texts.append(text("「\(target.title)」仍然是私密的。要讓它不再私密，請到「設定」把它從私密標籤拿掉。"))
+        let stay = edit.parts.compactMap { edit in
+            if case .move(let item, _) = edit, restricted.holds(item) { edit.target } else { nil }
+        }.filter { !restricted.covers($0) }.map { text("「\($0.title)」") }
+        if !stay.isEmpty {
+            texts.append(
+                stay.count == 1
+                    ? text("\(stay[0])仍然是私密的。要讓它不再私密，請到「設定」把它從私密標籤拿掉。")
+                    : text("這些標籤仍然是私密的：\(stay.sixAtMost())。要讓它們不再私密，請到「設定」把它們從私密標籤拿掉。"))
         }
         return texts
     }
@@ -263,14 +342,19 @@ struct TagScene: Sendable {
     func applied(_ edit: TagEdit) throws -> TagList {
         var list = tagList
         let there = TagSet(list.categories + list.tags)
-        let (needed, whole) = ([edit.item, edit.destination], edit.isOfPhotos ? [edit.item, edit.merged] : [])
+        let needed = edit.parts.flatMap { [$0.item, $0.destination] }.compactMap(\.self)
+        let above = TagSet(needed.flatMap { tag in tag.names.indices.map { TagPath(names: Array(tag.names[...$0])) } })
+        let whole = TagSet(
+            edit.parts.filter(\.isOfPhotos).flatMap { [$0.item, $0.merged] }.compactMap(\.self))
         for item in all.tagItems where !there.contains(item.path) {
-            let isNeeded =
-                needed.contains { $0?.isOrIsIn(item.path) == true }
-                || whole.contains { $0.map(item.path.isOrIsIn) == true }
             // Where the tag list has a tag of which photos have it as a category, nothing can be put into that.
-            if isNeeded { _ = try? list.add(item) }
+            if above.contains(item.path) || whole.covers(item.path) { _ = try? list.add(item) }
         }
+        for edit in edit.parts { try change(&list, by: edit) }
+        return list
+    }
+
+    private func change(_ list: inout TagList, by edit: TagEdit) throws {
         switch edit {
         case .add(let kind, let name, let category):
             try list.add(TagListItem(kind, TagPath(names: (category?.names ?? []) + [name])))
@@ -286,8 +370,9 @@ struct TagScene: Sendable {
             let old = list.style(of: category)
             try list.setStyle(CategoryStyle(color: color ?? old.color, icon: icon ?? old.icon), of: category)
         case .apply(let applied, _): try list.addMissing(from: applied.template.tagList)
+        // Each of its parts comes by itself.
+        case .several: break
         }
-        return list
     }
 
     /// The pins in another order. One that is hidden stays after the pin that it came after (TAGMANAGER-15.1).
@@ -304,13 +389,16 @@ struct TagScene: Sendable {
     }
 
     private func refused(_ edit: TagEdit, after error: any Error) -> TagAnswer {
+        if case .several(let several) = edit {
+            return .refused(text("這些標籤不能這樣改。"), naming: several.edits.compactMap(\.item))
+        }
         guard case .merge(let item, let into) = edit, case TagListError.nameTaken(let by) = error else {
-            let name = (edit.item ?? edit.target)?.name ?? ""
+            let name = (edit.item ?? edit.target)?.shownName ?? ""
             return .refused(text("「\(name)」不能這樣改。"), naming: [edit.item].compactMap(\.self))
         }
         return .refused(
             text(
-                "「\(item.title)」和「\(into.title)」裡都有「\(by.path.name)」，一個是標籤，一個是分類。分類和標籤不能在同一層同名，請先把其中一個改名，再合併。"
+                "「\(item.title)」和「\(into.title)」裡都有「\(by.path.shownName)」，一個是標籤，一個是分類。分類和標籤不能在同一層同名，請先把其中一個改名，再合併。"
             ), naming: [item, into, by.path])
     }
 }
@@ -321,9 +409,16 @@ extension TagEdit {
         if case .merge(_, let into) = self { into } else { nil }
     }
 
+    /// Whether a category or a tag goes into another one that is there.
+    fileprivate func merges(_ tag: TagPath) -> Bool {
+        if case .several(let several) = self { return several.edit(of: tag)?.merged != nil }
+        return merged != nil && item.map(tag.isOrIsIn) == true
+    }
+
     fileprivate var cannotBeTakenBack: Bool {
         switch self {
         case .merge, .delete: true
+        case .several(let several): several.edits.contains(where: \.cannotBeTakenBack)
         case .add, .rename, .move, .pin, .unpin, .movePin, .style, .apply: false
         }
     }

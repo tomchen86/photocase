@@ -13,6 +13,7 @@ extension LibraryError: LocalizedError {
         case .alreadyALibrary: "這個資料夾已經是一個圖庫"
         case .invalidTemplateName(let name): "「\(name)」不能當範本的名稱：名稱不能是空的，不能用「.」開頭，也不能有「/」"
         case .noTemplate(let name): "沒有叫「\(name)」的範本"
+        case .templateNameTaken(let name): "已經有叫「\(name)」的範本"
         }
     }
 }
