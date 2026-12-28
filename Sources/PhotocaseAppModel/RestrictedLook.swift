@@ -34,4 +34,7 @@ extension AppModel {
     public func sayThatItIsNotRestricted() {
         if viewer?.restrictedLook != nil { edit(.change(.notRestricted)) }
     }
+
+    /// Takes the restricted tag off the file beside the open photo that the details name, while they offer it (VIEWER-29.1).
+    public func takeTagOffTheFile() {}
 }

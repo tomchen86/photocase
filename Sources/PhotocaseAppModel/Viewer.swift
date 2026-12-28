@@ -15,6 +15,9 @@ public struct Viewer: Equatable, Sendable {
     /// What the details say of a photo that is restricted only by its look. Nil for every other one, while restricted photos
     /// are hidden, and while the details are closed.
     public var restrictedLook: RestrictedLook?
+    /// What the details say of a photo that is restricted only by a file beside it (VIEWER-28.1). Nil where `restrictedLook`
+    /// is.
+    public var restrictedFile: RestrictedLook?
     /// Whether the buttons and the row are hidden, so that only the photo is on the screen.
     public var isAlone = false
     /// Whether the window is in full screen. The view follows it, and tells when the system changed it.

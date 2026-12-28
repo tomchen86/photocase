@@ -51,7 +51,7 @@ import Testing
         #expect(library.rules.folderRule == "{yyyy}/{mm}")
     }
 
-    @Test func PHOTOLIST_29_1_countsTheItemsThatAreDone() async throws {
+    @Test func PHOTOLIST_29_2_countsTheItemsThatAreDone() async throws {
         try folder.image("a.jpg")
         try folder.fixture("phone.mov", to: "a.mov")
         try folder.image("旅行/b.png")
@@ -62,11 +62,37 @@ import Testing
             var library = try folder.library()
             try await library.refresh { log.add($0) }
 
-            #expect(log.steps == (0...3).map { RefreshProgress(done: $0, total: 3) })
+            let found = log.steps.prefix { $0.found != nil }
+            #expect(found.last == RefreshProgress(done: 0, total: 0, found: 4))
+            #expect(Array(log.steps.dropFirst(found.count)) == (0...3).map { RefreshProgress(done: $0, total: 3) })
         }
     }
 
-    @Test func PHOTOLIST_29_1_countsTheItemsBeforeItReadsFirstRecords() async throws {
+    /// Who adds a large folder sees that something happens long before the core knows how many photos there are.
+    @Test func PHOTOLIST_29_2_countsTheFilesThatItFinds() async throws {
+        try folder.image("a.jpg")
+        for number in 0..<250 {
+            for name in ["甲", "乙"] { try folder.write("", to: "\(name)/\(number).txt") }
+        }
+        let log = ProgressLog()
+        var library = try folder.library()
+
+        try await library.refresh { [folder] step in
+            // Whatever is listed first, one of the two folders is not by now.
+            if let found = step.found, found >= 100, !log.steps.contains(where: { ($0.found ?? 0) >= 100 }) {
+                for name in ["甲", "乙"] { try? folder.write("", to: "\(name)/new.txt") }
+            }
+            log.add(step)
+        }
+
+        let found = log.steps.compactMap(\.found)
+        #expect(zip([0] + found, found).allSatisfy { $0 <= $1 && $1 - $0 <= 100 })
+        #expect([502, 503].contains(found.last), "\(found)")
+        #expect(log.steps.prefix(found.count).allSatisfy { $0.found != nil && $0.done == 0 && $0.total == 0 })
+        #expect(Array(log.steps.dropFirst(found.count)) == (0...1).map { RefreshProgress(done: $0, total: 1) })
+    }
+
+    @Test func PHOTOLIST_29_2_countsTheItemsBeforeItReadsFirstRecords() async throws {
         try folder.fixture("tagged.jpg", to: "a.jpg")
         let tagFile = folder.url.appendingPathComponent("_photocase.json").path
         let (before, after) = (ProgressLog(), ProgressLog())
@@ -77,7 +103,8 @@ import Testing
         }.list
 
         #expect(list["a.jpg"]?.record == .values(carriedByTaggedFiles))
-        #expect(before.steps == [RefreshProgress(done: 0, total: 1)])
+        #expect(before.steps.last == RefreshProgress(done: 0, total: 1))
+        #expect(before.steps.dropLast().allSatisfy { $0.found != nil })
         #expect(after.steps == [RefreshProgress(done: 1, total: 1)])
     }
 }

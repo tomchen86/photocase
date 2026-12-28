@@ -1204,7 +1204,7 @@ extension AppModel {
             offersToTryAgain: true)
     }
 
-    /// What takes long (BROWSE-24.1).
+    /// What takes long (BROWSE-24.2).
     private var currentActivity: Activity? {
         if let activityOfTaking { return activityOfTaking }
         guard let text = waitingForDownload else { return activityInTheLibrary }
