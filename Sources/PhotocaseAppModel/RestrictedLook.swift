@@ -1,10 +1,11 @@
 import PhotocaseCore
 
-/// Why the open photo counts as restricted although no file of its item has a restricted tag (VIEWER-23.1).
+/// Why the open photo counts as restricted although its own record has no restricted tag, and what ends that: a photo that it
+/// looks like (VIEWER-23.1), or a file beside it (VIEWER-28.1).
 public struct RestrictedLook: Equatable, Sendable {
     /// Names the tag, and the photo that has it.
     public var text: String
-    /// The title of the button for `AppModel.sayThatItIsNotRestricted`.
+    /// The title of the button for `AppModel.sayThatItIsNotRestricted`, or for `AppModel.takeTagOffTheFile`.
     public var button: String
 
     public init(text: String, button: String) {
@@ -18,7 +19,7 @@ extension AppModel {
     func restrictedLook(of item: PhotoItem) -> RestrictedLook? {
         guard !kept.hidesRestricted, let open, let photos = open.photos else { return nil }
         let (filter, restricted) = (PhotoFilter(hiddenTags: photos.restrictedTags), TagSet(photos.restrictedTags))
-        var item = photos.item(item, with: open.changes.all)
+        var item = photos.item(item, with: open.changes.all).without(tagsTakenOffFiles: changes(of: item.photo))
         if item.record != .unreadable { item.record = .values(values(of: item)) }
         guard filter.matches(item.withoutLooks), !filter.matches(item) else { return nil }
         for look in item.lookAlikes {
@@ -30,8 +31,45 @@ extension AppModel {
         return nil
     }
 
+    /// What the details say of a photo that is hidden for a file beside it, by the changes too that are not saved yet.
+    func restrictedFile(of item: PhotoItem) -> RestrictedLook? {
+        fileThatHides(item).map { file, tag in
+            RestrictedLook(
+                text: text("旁邊的「\(file)」有私密標籤「\(tag.title)」，所以這張也當成私密照片。"),
+                button: text("拿掉「\(file)」的這個標籤"))
+        }
+    }
+
+    /// The first other file of an item that has a restricted tag, and its first one, where the photo itself has none
+    /// (VIEWER-28.1). Not one that the person takes off the photo: until the shown photos have that change, nobody can tell
+    /// whether the file keeps it.
+    private func fileThatHides(_ item: PhotoItem) -> (file: String, tag: TagPath)? {
+        guard !kept.hidesRestricted, let restricted = open?.photos.map({ TagSet($0.restrictedTags) }),
+            item.record != .unreadable, !values(of: item).tags.contains(where: restricted.covers)
+        else { return nil }
+        let changes = changes(of: item.photo)
+        let tags = item.without(tagsTakenOffFiles: changes).tagsOfOthers
+        let takenOff = changes.flatMap(\.takenOff)
+        // They are in the order of their names.
+        return item.files.lazy.compactMap { file in
+            tags[file]?.without(takenOff).first(where: restricted.covers).map { (file, $0) }
+        }.first
+    }
+
+    private func changes(of photo: PhotoPath) -> [PhotoChange] {
+        open?.changes.all.filter { $0.photo == photo }.map(\.change) ?? []
+    }
+
     /// Saves that a person has said of the open photo that it is not restricted, while the details offer it (VIEWER-24.1).
     public func sayThatItIsNotRestricted() {
         if viewer?.restrictedLook != nil { edit(.change(.notRestricted)) }
+    }
+
+    /// Takes the restricted tag off the file beside the open photo that the details name, while they offer it (VIEWER-29.1).
+    public func takeTagOffTheFile() {
+        guard let item = viewer.flatMap({ shown?.item($0.photo) }), let (file, tag) = fileThatHides(item),
+            viewer?.restrictedFile != nil
+        else { return }
+        edit(.change(.takeOffFile(tag, file)))
     }
 }

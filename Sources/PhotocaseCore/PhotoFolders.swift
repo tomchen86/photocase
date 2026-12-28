@@ -96,8 +96,8 @@ extension Library {
                 item.record = .unreadable
             }
             let others = item.files.filter { $0 != item.photo.filename }
-            item.otherTags = others.flatMap { file[$0]?.record.values.tags ?? [] }.distinct
-                .without(item.record.values.tags)
+            item.tagsOfOthers = PhotoItem.tagsOfOthers(others) { file[$0]?.record.values.tags }
+            item.otherTags = others.flatMap { item.tagsOfOthers[$0] ?? [] }.distinct.without(item.record.values.tags)
             return item
         }
     }
@@ -243,8 +243,14 @@ struct PhotoFolders {
 }
 
 extension PhotoFolders {
-    /// Skips an unreadable folder's records, but still descends into its children.
-    init(in library: Library) throws {
+    /// Skips an unreadable folder's records, but still descends into its children. `found` is told how many files there are
+    /// so far, after each folder and after every 100 files of one (PHOTOLIST-29.2).
+    init(in library: Library, found: ((Int) -> Void)? = nil) throws {
+        var (count, told) = (0, 0)
+        func tell() {
+            told = count
+            found?(count)
+        }
         var pending = [""]
         while let path = pending.popLast() {
             let directory = library.folder.appendingPathComponent(path, isDirectory: true)
@@ -281,8 +287,11 @@ extension PhotoFolders {
                 } else if info.isRegularFile == true, let stamp = FileStamp(info) {
                     self.files[path, default: [:]][name] = stamp
                     folders[path]?.add(name, stamp)
+                    count += 1
+                    if count == told + 100 { tell() }
                 }
             }
+            tell()
         }
         unreadable.sort()
     }

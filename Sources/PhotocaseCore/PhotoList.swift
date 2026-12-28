@@ -89,6 +89,9 @@ public struct PhotoItem: Equatable, Sendable {
     public var record: ItemRecord
     /// The tags that the records of the item's other files have and the main file's record does not, each once.
     public var otherTags: [TagPath]
+    /// Which of the item's other files has which tags, by its name. Also those that the main file's record has, but no file
+    /// without a tag.
+    public var tagsOfOthers: [String: [TagPath]]
     /// The photos that the item looks like, with their tags, each tag with the first of them. Also those that the item has
     /// itself, so that this stays right when only its own record changes.
     public var lookAlikes: [LookAlike]
@@ -112,6 +115,7 @@ public struct PhotoItem: Equatable, Sendable {
         playback: Playback? = nil,
         record: ItemRecord = .none,
         otherTags: [TagPath] = [],
+        tagsOfOthers: [String: [TagPath]] = [:],
         lookAlikes: [LookAlike] = []
     ) {
         self.photo = photo
@@ -129,7 +133,14 @@ public struct PhotoItem: Equatable, Sendable {
         self.playback = playback
         self.record = record
         self.otherTags = otherTags
+        self.tagsOfOthers = tagsOfOthers
         self.lookAlikes = lookAlikes
+    }
+
+    static func tagsOfOthers(_ files: [String], _ tags: (String) -> [TagPath]?) -> [String: [TagPath]] {
+        files.reduce(into: [:]) { all, name in
+            if let tags = tags(name), !tags.isEmpty { all[name] = tags }
+        }
     }
 
     /// Whether the main file's record has no tags. Not where the record is not known.

@@ -66,7 +66,8 @@ struct KnownPhotos: Equatable, Sendable {
             let old = changed[item.photo] ?? item
             guard let new = found[item.photo] else { return nil }
             var item = old
-            (item.record, item.otherTags, item.lookAlikes) = (new.record, new.otherTags, new.lookAlikes)
+            (item.record, item.lookAlikes) = (new.record, new.lookAlikes)
+            (item.otherTags, item.tagsOfOthers) = (new.otherTags, new.tagsOfOthers)
             return item == old ? nil : item
         }
     }
@@ -259,7 +260,12 @@ struct Restrictions: Sendable {
 extension PhotoItem {
     /// With the restricted tags that the app knew the photo to have, where the tag files, which were read again, have none.
     /// Only a log can have one yet (ADR-0018), until the next refresh writes it, and the photo would show until then.
-    /// - Parameter takenOff: What the person took off since the app knew `old`.
+    /// - Parameter changes: What the person changed since the app knew `old`.
+    func keepingRestricted(_ restricted: [TagPath], of old: PhotoItem, after changes: [PhotoChange]) -> PhotoItem {
+        keepingRestricted(restricted, of: old.without(tagsTakenOffFiles: changes), but: changes.flatMap(\.takenOff))
+    }
+
+    /// - Parameter takenOff: What the person took off the photo since the app knew `old`.
     func keepingRestricted(_ restricted: [TagPath], of old: PhotoItem, but takenOff: [TagPath]) -> PhotoItem {
         guard PhotoFilter(hiddenTags: restricted).matches(withoutLooks) else { return self }
         let covered = TagSet(restricted)
@@ -268,6 +274,21 @@ extension PhotoItem {
         values.tags += kept(old.record.values.tags)
         if values != record.values { item.record = .values(values) }
         item.otherTags += kept(old.otherTags)
+        for (file, tags) in old.tagsOfOthers where !kept(tags).isEmpty {
+            item.tagsOfOthers[file, default: []] += kept(tags).without(item.tagsOfOthers[file] ?? [])
+        }
+        return item
+    }
+
+    /// The item without the tags that these changes take off its other files (VIEWER-29.1).
+    func without(tagsTakenOffFiles changes: [PhotoChange]) -> PhotoItem {
+        var item = self
+        for case .takeOffFile(let tag, let file) in changes {
+            item.tagsOfOthers[file] = item.tagsOfOthers[file]?.without([tag])
+            if !TagSet(item.tagsOfOthers.values.flatMap(\.self)).contains(tag) {
+                item.otherTags = item.otherTags.without([tag])
+            }
+        }
         return item
     }
 

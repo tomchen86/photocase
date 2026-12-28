@@ -122,8 +122,8 @@ extension AppModel {
         var after = before
         change.apply(to: &after)
         if change.line == .tags { viewing?.tagText = "" }
-        // The tag list can lack a tag that the photo has.
-        if after != before || change.isOfTagList {
+        // The tag list can lack a tag that the photo has, and another file can have one that it lacks.
+        if after != before || change.isOfTagList || change.file != nil {
             open?.change(item.photo, change)
             noteUnsaved()
         }

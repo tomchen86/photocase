@@ -520,3 +520,46 @@ WHEN the system stops the open video while the app is in front on an iPhone or a
 
 - **WHEN** a video plays with its sound on in headphones, and they are taken off (`Tests/Manual/viewer.md`)
 - **THEN** the button says `播放`, and one press plays the video on, heard from the phone
+
+### Requirement: VIEWER-28.1 A file beside a photo that hides it
+
+WHILE restricted photos are not hidden, and the details are open of a photo whose record is known and has no restricted tag, but where another file of its item has one (PHOTOLIST-34.1), as the raw or the video beside it can, the app SHALL say so in the details, with the name of the first such file, in the order of the code points of the names, and the first restricted tag of its record, as in `旁邊的「a.CR2」有私密標籤「分級 › 限制級」，所以這張也當成私密照片。`, SHALL offer `拿掉「a.CR2」的這個標籤` there, and SHALL do neither in another place, nor anywhere WHILE restricted photos are hidden, nor for a tag that the person has taken off the photo, until this is saved and the other file has kept the tag.
+
+#### Scenario: a raw with a tag that its photo does not have
+
+- **WHEN** a library restricts `分級|限制級`, `旅行/a.CR2` beside `旅行/a.jpg` has the tags `地點|京都` and `分級|限制級`, `b.CR2` beside `b.jpg` has the tag `地點|京都`, `c.jpg` and `c.CR2` beside it both have `分級|限制級`, restricted photos are not hidden, and each of the three photos is opened
+- **THEN** only the details of `旅行/a.jpg` have such a text, with `a.CR2` and `分級 › 限制級`, and `拿掉「a.CR2」的這個標籤`, and only while they are open
+- **AND** once restricted photos are hidden, the grid has only `b.jpg`, and nothing on the screen has the name of `a.CR2` or says that there is such a file
+
+#### Scenario: a tag of its own that stays
+
+- **WHEN** another program gave `a.CR2` the tag `分級|限制級`, `a.jpg` beside it gets the tag, too, and a person takes it off `a.jpg` in its details
+- **THEN** the raw keeps the tag (RECORDS-57.1), and the details, which said nothing of it before, name `a.CR2` once the change is saved
+
+#### Scenario: a tag that the raw has only from the photo
+
+- **WHEN** `b.jpg` got the tag `分級|限制級` in the app, `b.CR2` beside it has it from there (RECORDS-56.1), and a person takes it off `b.jpg` in its details while nothing can be written in their folder and in `_photocase`
+- **THEN** at no moment do the details say anything of `b.CR2`, neither then nor once the folder can be written again and the library is refreshed, which takes the tag off both records
+
+### Requirement: VIEWER-29.1 A person takes the restricted tag off the file beside a photo
+
+WHEN a person presses the button of VIEWER-28.1, the app SHALL take that tag off the record of that file, and change nothing else, as a change of this file that is logged and can be undone as any other (RECORDS-15.3, RECORDS-20.2), SHALL show the photo while restricted ones are hidden where nothing else hides it, and else say in the details what does: the next such tag or file (VIEWER-28.1), or then a photo that it looks like (VIEWER-23.1), and where it cannot save this, SHALL keep it, SHALL say that it is not saved yet (`還沒有存好`), but not WHILE restricted photos are hidden, and SHALL save it after the next refresh that succeeds.
+
+#### Scenario: a raw that was private for no reason
+
+- **WHEN** the person presses it in the details of `旅行/a.jpg`, as in VIEWER-28.1
+- **THEN** the photo is still open, its details have neither the text nor the button any more, the record of `旅行/a.CR2` has the tag `地點|京都` alone, `旅行/a.jpg` has no record, and the log has one more change, with one entry, that of `旅行/a.CR2`
+- **AND** once restricted photos are hidden, the grid has `旅行/a.jpg`, also after two more refreshes and after the app was started again
+- **AND** once this change is undone, `旅行/a.CR2` has both tags, and `旅行/a.jpg` is hidden
+
+#### Scenario: several files, and a photo that it looks like
+
+- **WHEN** a library also restricts `私人`, `a.CR2` beside `a.jpg` has the tags `分級|限制級` and `私人`, `a.mov` has the tag `私人`, `秘密/x.CR2` is a copy of `a.CR2` with the tag `分級|限制級`, and the person presses the button in the details of `a.jpg` three times, and then `這張不是私密照片`
+- **THEN** the details name `a.CR2` with `分級 › 限制級`, `a.CR2` with `私人`, `a.mov` with `私人`, and `秘密/x.CR2` (VIEWER-23.1), one after another, and then nothing
+- **AND** once restricted photos are hidden, the grid has `a.jpg`
+
+#### Scenario: a folder in which nothing can be written
+
+- **WHEN** nothing can be written in `旅行` and in `_photocase`, and the person presses it
+- **THEN** a text has `還沒有存好`, and none has it once restricted photos are hidden, while `旅行/a.jpg` stays hidden
+- **AND** once the folder can be written again, and the library is refreshed, no text has it any more, and the record of `旅行/a.CR2` has the tag `地點|京都` alone

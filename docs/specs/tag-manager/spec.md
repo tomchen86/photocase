@@ -340,7 +340,7 @@ IF a change that was begun cannot be saved, THEN the app SHALL try it by itself 
 
 ### Requirement: TAGMANAGER-13.1 A change that was cut off, or that another device undid
 
-WHEN a library is refreshed after a change that was cut off, the app SHALL give the photos what they were to get, with nobody asking for it, and, where the tag list still has the old name, SHALL let the person make the same change again, which ends as if it had not been cut off; WHEN a refresh brings back an item that the person renamed, moved, merged, or deleted since the library was opened, SHALL say that it is there again (`又出現了`), with its path, and nothing of one that is hidden; and WHILE the library lacks its settings or its tag list (BROWSE-38.1), SHALL hide after each change what its logs restrict.
+WHEN a library is refreshed after a change that was cut off, the app SHALL give the photos what they were to get, with nobody asking for it, and, where the tag list still has the old name, SHALL let the person make the same change again, which ends as if it had not been cut off; WHEN a refresh brings back an item that the person renamed, moved, merged, or deleted since the library was opened, SHALL say that it is there again (`又出現了`), with its path, and nothing of one that is hidden; and WHILE the library lacks its settings or its tag list (BROWSE-38.2), SHALL hide after each change what its logs restrict.
 
 #### Scenario: the app quits in the middle
 

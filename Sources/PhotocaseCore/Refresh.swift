@@ -7,19 +7,22 @@ extension Library {
     /// and this library has the rules and the tag list that the files hold at the end; any other change meanwhile needs
     /// another refresh. Where files that belong together did not all change yet, a restricted tag stays restricted until
     /// then.
-    /// Where a record changes just as the refresh writes it, the refresh starts over once, and tells `progress` so.
+    /// Before that, `found` is told how many files there are so far, one call at a time (PHOTOLIST-29.2).
+    /// Where a record changes just as the refresh writes it, the refresh starts over once, and tells both so.
     /// Throws `LibraryError.notDownloaded` when one of the library's own files is in the cloud and cannot be fetched, also
     /// where that is so only at the end. Where that is the photo list, it goes by the one that the last refresh on this device
     /// gave, if there is one, and then the record of a photo that has none, or an undated one, is not known.
     @discardableResult
-    public mutating func refresh(progress: (@Sendable (RefreshProgress) -> Void)? = nil) async throws -> RefreshReport {
-        try await refreshed(progress: progress).report
+    public mutating func refresh(
+        progress: (@Sendable (RefreshProgress) -> Void)? = nil, found: (@Sendable (Int) -> Void)? = nil
+    ) async throws -> RefreshReport {
+        try await refreshed(progress: progress, found: found).report
     }
 
     /// Does the same, and gives the records that the list was made of too, and whether it went by the list of the last refresh
     /// here for want of the one in the cache.
     mutating func refreshed(
-        progress: (@Sendable (RefreshProgress) -> Void)? = nil
+        progress: (@Sendable (RefreshProgress) -> Void)? = nil, found: (@Sendable (Int) -> Void)? = nil
     ) async throws -> (report: RefreshReport, records: RecordsNow, lacksListOfCache: Bool) {
         try checkIsThere()
         do {
@@ -28,11 +31,11 @@ extension Library {
             let lists = try lastPhotoLists()
             var records: StoredPhotoList?
             do {
-                return try await refreshOnce(after: lists, records: &records, progress: progress)
+                return try await refreshOnce(after: lists, records: &records, progress: progress, found: found)
             } catch LibraryError.concurrentChange {
                 // As when the app gives a photo a tag before its first record is written. Nobody did anything wrong, and
                 // the watching does not hear of what this program writes. The next look finds the record.
-                return try await refreshOnce(after: lists, records: &records, progress: progress)
+                return try await refreshOnce(after: lists, records: &records, progress: progress, found: found)
             }
         } catch {
             try checkIsThere()
@@ -44,7 +47,7 @@ extension Library {
     /// found where it does not either.
     private mutating func refreshOnce(
         after lists: LastPhotoLists, records: inout StoredPhotoList?,
-        progress: (@Sendable (RefreshProgress) -> Void)?
+        progress: (@Sendable (RefreshProgress) -> Void)?, found: (@Sendable (Int) -> Void)?
     ) async throws -> (report: RefreshReport, records: RecordsNow, lacksListOfCache: Bool) {
         // The folders are listed once, and what is read later is kept under the size and the time that a file has here,
         // where it still has them after it was read.
@@ -52,7 +55,7 @@ extension Library {
         let thumbnails = try Thumbnails(in: self)
         try checkFiles()
         let logs = try DeviceLogs(in: self)
-        var folders = try PhotoFolders(in: self)
+        var folders = try PhotoFolders(in: self, found: found)
         var files = KnownFiles(folders.files, last: last, thumbnails: thumbnails, isUnlisted: folders.isUnlisted)
         let items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
         if items.isEmpty, last?.folders.contains(where: { !$0.items.isEmpty }) == true {

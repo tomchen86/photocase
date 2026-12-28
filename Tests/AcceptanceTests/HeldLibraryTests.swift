@@ -142,7 +142,7 @@ import Testing
 
     // MARK: - What takes long
 
-    @Test func BROWSE_24_1_showsHowFarARefreshIs() async throws {
+    @Test func BROWSE_24_2_showsHowFarARefreshIs() async throws {
         try folder.makeLibrary()
         for name in ["a.png", "b.png", "c.png"] { try folder.image(name) }
         try await add(folder)
@@ -161,7 +161,7 @@ import Testing
         #expect(app.model.activity == nil)
     }
 
-    @Test func BROWSE_24_1_countsNoHiddenPhoto() async throws {
+    @Test func BROWSE_24_2_countsNoHiddenPhoto() async throws {
         try await addHiddenPhoto()
         await app.perform(.hideRestricted)
 
@@ -175,7 +175,66 @@ import Testing
         await app.letGo()
     }
 
-    @Test func BROWSE_24_1_showsThatASaveRuns() async throws {
+    /// The first refresh of a library stands still at the tag file of its second folder, where it has found three files.
+    @Test(arguments: [false, true])
+    func BROWSE_24_2_countsTheFilesUntilItKnowsThePhotos(hides: Bool) async throws {
+        try folder.makeLibrary()
+        for name in ["a.png", "b.png", "旅行/c.png"] { try folder.image(name) }
+        try folder.write("清水寺", to: "筆記.txt")
+        try folder.writeTagFile(in: "旅行", [])
+        if hides { await app.perform(.hideRestricted) }
+        let held = await HeldFile(folder.url.appendingPathComponent(folder.tagFile(in: "旅行")))
+        defer { held.letGo() }
+
+        app.model.choose(folder.url)
+        #expect(try await app.wait(seconds: 10) { activityHas("正在找照片", hides ? "" : "3") })
+        let finding = try #require(app.model.activity)
+        #expect(finding.text.contains("第一次會比較久"))
+        #expect(finding.text.contains(/[0-9]/) == !hides)
+        #expect(finding.progress == nil)
+        // The number goes at once when hiding is turned on, and is there again after that.
+        app.model.perform(.hideRestricted)
+        #expect(activityHas("正在找照片") && app.model.activity?.text.contains(/[0-9]/) == hides)
+        app.model.perform(.hideRestricted)
+        #expect(app.model.activity == finding)
+        app.drive.hold(endOfTheRefresh)
+        held.letGo()
+
+        #expect(try await app.wait { app.drive.isHolding && activityHas("正在更新照片清單", hides ? "" : "3") })
+        let updating = try #require(app.model.activity)
+        #expect(updating.text.contains("第一次會比較久") && !updating.text.contains("正在找照片"))
+        #expect(updating.text.contains(/[0-9]/) == !hides)
+        await app.letGo()
+        #expect(app.model.activity == nil && app.photos.count == 3)
+
+        // It is no first time any more.
+        try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
+        #expect(try await app.wait { activityHas("正在更新照片清單") })
+        #expect(app.model.activity?.text.contains("第一次") == false)
+        await app.letGo()
+    }
+
+    @Test func BROWSE_24_2_saysNothingOfAFirstTimeWhereAnotherDeviceHasRefreshed() async throws {
+        try folder.makeLibrary()
+        for name in ["a.png", "旅行/c.png"] { try folder.image(name) }
+        try folder.writeTagFile(in: "旅行", [])
+        try await folder.refresh(as: macBook)
+        let held = await HeldFile(folder.url.appendingPathComponent(folder.tagFile(in: "旅行")))
+        defer { held.letGo() }
+
+        app.model.choose(folder.url)
+        #expect(try await app.wait(seconds: 10) { activityHas("正在找照片") })
+        #expect(app.model.activity?.text.contains("第一次") == false)
+        held.letGo()
+        await app.model.finishWork()
+        #expect(app.photos.count == 2)
+    }
+
+    private func activityHas(_ texts: String...) -> Bool {
+        texts.allSatisfy { $0.isEmpty || app.model.activity?.text.contains($0) == true }
+    }
+
+    @Test func BROWSE_24_2_showsThatASaveRuns() async throws {
         try folder.makeLibrary()
         try folder.image("a.png")
         try await add(folder)
