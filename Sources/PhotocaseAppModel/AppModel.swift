@@ -155,6 +155,10 @@ public final class AppModel {
     @ObservationIgnored private(set) var wish: Wish?
     @ObservationIgnored private var wishProblem: String?
     @ObservationIgnored private(set) var writing: Task<Void, Never>?
+    /// Whether restricted photos are hidden at the next start, by what is on the device now.
+    @ObservationIgnored private var hidesNextTime: Bool
+    /// Whether the device could not keep that they are (BROWSE-45.1).
+    @ObservationIgnored private var isHidingNotKept = false
     /// How many photos have a change that is not saved, as the app keeps it. Not in `kept`, which the grid observes.
     @ObservationIgnored private var unsaved = 0
     /// Whether the person agreed to lose what is not saved, with which the app then ends.
@@ -271,7 +275,8 @@ public final class AppModel {
         savedTemplates = SavedTemplates(surroundings, work)
         // A small file of the app's own, and the only one that is read here: before it is, nobody knows whether
         // restricted photos are hidden.
-        kept = Kept.read(in: surroundings.ownFolder)
+        let read = Kept.read(in: surroundings.ownFolder)
+        (kept, hidesNextTime) = (read, read.hidesRestricted)
         (unsavedLastTime, kept.unsaved) = (kept.unsaved ?? 0, nil)
         layout = sizes.layout(kept.size)
         showEverything()
@@ -520,7 +525,13 @@ public final class AppModel {
         work.begin()
         writing = Task { [writing, folder = surroundings.ownFolder] in
             await writing?.value
-            await Self.write(kept, in: folder, forgetting: paths)
+            let isWritten = await Self.write(kept, in: folder, forgetting: paths)
+            if isWritten { hidesNextTime = kept.hidesRestricted }
+            let isNotKept = !isWritten && self.kept.hidesRestricted && !hidesNextTime
+            if isNotKept != isHidingNotKept {
+                isHidingNotKept = isNotKept
+                showTexts()
+            }
             work.end()
         }
     }
@@ -534,11 +545,12 @@ public final class AppModel {
         write(forgetting: [])
     }
 
-    @concurrent private static func write(_ kept: Kept, in folder: URL, forgetting paths: Set<String>) async {
+    /// Gives whether the device has it.
+    @concurrent private static func write(_ kept: Kept, in folder: URL, forgetting paths: Set<String>) async -> Bool {
         // First, so that an app that is ended meanwhile still has the paths in its list. Where it fails, the app goes on.
         for path in paths { try? Library.forget(URL(fileURLWithPath: path, isDirectory: true), keptIn: folder) }
         // Where the device has no room, the app goes on, and the next change is another try.
-        try? kept.write(in: folder)
+        return (try? kept.write(in: folder)) != nil
     }
 
     /// The folder of a library was found, and the library is not opened there yet. Returns once the list says so, and what
@@ -753,7 +765,8 @@ public final class AppModel {
     /// Does once more what `notice` offers, or else tries again the library that is `unavailable`. One that is open stays
     /// open, with its settings.
     public func tryAgain() {
-        let isOfChanges = unsavedChange != nil || unfinishedTagChange != nil
+        let isOfChanges = isHidingNotKept || unsavedChange != nil || unfinishedTagChange != nil
+        if isHidingNotKept { write(forgetting: []) }
         open?.tryTagsAgain()
         for library in openLibraries { library.saveChangesAgain() }
         downloadAgain()
@@ -1167,6 +1180,10 @@ extension AppModel {
 
     /// The first of several problems (BROWSE-26.2).
     private var currentNotice: Notice? {
+        if kept.hidesRestricted, isHidingNotKept {
+            return Notice(
+                text: text("這台裝置沒能存下「隱藏私密照片」，可能是沒有空間了。下次打開時，私密照片會顯示出來。"), offersToTryAgain: true)
+        }
         if let leftOut { return Notice(text: leftOut.text, offersToTryAgain: false) }
         if !lost.isEmpty {
             return Notice(text: lost.map(words).joined(separator: "\n"), offersToTryAgain: false)

@@ -60,10 +60,10 @@ struct TagScene: Sendable {
     /// Why a change cannot be made like this, or nil.
     func refusal(of edit: TagEdit) -> (text: String, names: [TagPath])? {
         for tag in [edit.item, edit.destination].compactMap(\.self) where all.kind(of: tag) == nil {
-            return (text("「\(tag.name)」已經不在標籤清單裡，可能在別的裝置上改了名稱，或是刪除了。"), [tag])
+            return (text("「\(tag.shownName)」已經不在標籤清單裡，可能在別的裝置上改了名稱，或是刪除了。"), [tag])
         }
         if edit.isOfPhotos, let tag = [edit.item, edit.merged].compactMap(\.self).first(where: hidesSomething) {
-            return (text("「\(tag.name)」裡有現在沒有顯示的東西。請先關掉「隱藏私密照片」，再改這個分類。"), [tag])
+            return (text("「\(tag.shownName)」裡有現在沒有顯示的東西。請先關掉「隱藏私密照片」，再改這個分類。"), [tag])
         }
         guard edit.merged == nil, let target = edit.target else { return nil }
         if target.name.unicodeScalars.contains("|") {
@@ -72,7 +72,7 @@ struct TagScene: Sendable {
         guard target.key != edit.item?.key, let there = all.kind(of: target) else { return nil }
         if there != kind(of: edit) {
             // The person gave the name and the place.
-            return (text("這裡已經有叫「\(target.name)」的\(there.title)。分類和標籤不能在同一層同名，請換一個名稱。"), [])
+            return (text("這裡已經有叫「\(target.shownName)」的\(there.title)。分類和標籤不能在同一層同名，請換一個名稱。"), [])
         }
         if isHidden(target) {
             return (text("已經有「\(target.title)」了，它是私密的，現在沒有列出來。關掉「隱藏私密照片」就看得到。"), [])
@@ -122,11 +122,12 @@ struct TagScene: Sendable {
     }
 
     private func title(of edit: TagEdit, hasNamesakes: Bool) -> (title: String, agree: String) {
-        let (name, target) = (edit.item?.name ?? "", edit.target)
-        let isUsed = text("其他地方已經有「\(target?.name ?? "")」")
+        let (name, target) = (edit.item?.shownName ?? "", edit.target)
+        let isUsed = text("其他地方已經有「\(target?.shownName ?? "")」")
         switch edit {
-        case .add: return (hasNamesakes ? isUsed : text("新增「\(target?.name ?? "")」？"), text("仍要新增"))
-        case .rename(_, let new): return (hasNamesakes ? isUsed : text("把「\(name)」改成「\(new)」？"), text("仍要改名"))
+        case .add: return (hasNamesakes ? isUsed : text("新增「\(target?.shownName ?? "")」？"), text("仍要新增"))
+        case .rename:
+            return (hasNamesakes ? isUsed : text("把「\(name)」改成「\(target?.shownName ?? "")」？"), text("仍要改名"))
         case .move(_, let category):
             return (
                 category.map { text("把「\(name)」移到「\($0.title)」？") } ?? text("把「\(name)」移到最上層？"), text("移動")
@@ -305,12 +306,12 @@ struct TagScene: Sendable {
 
     private func refused(_ edit: TagEdit, after error: any Error) -> TagAnswer {
         guard case .merge(let item, let into) = edit, case TagListError.nameTaken(let by) = error else {
-            let name = (edit.item ?? edit.target)?.name ?? ""
+            let name = (edit.item ?? edit.target)?.shownName ?? ""
             return .refused(text("「\(name)」不能這樣改。"), naming: [edit.item].compactMap(\.self))
         }
         return .refused(
             text(
-                "「\(item.title)」和「\(into.title)」裡都有「\(by.path.name)」，一個是標籤，一個是分類。分類和標籤不能在同一層同名，請先把其中一個改名，再合併。"
+                "「\(item.title)」和「\(into.title)」裡都有「\(by.path.shownName)」，一個是標籤，一個是分類。分類和標籤不能在同一層同名，請先把其中一個改名，再合併。"
             ), naming: [item, into, by.path])
     }
 }

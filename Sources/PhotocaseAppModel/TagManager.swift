@@ -167,7 +167,7 @@ struct EditedTag {
 
     init(_ kind: TagForm.Kind, in category: TagPath? = nil) {
         (self.kind, self.category) = (kind, category)
-        if case .rename(let item) = kind { name = item.name }
+        if case .rename(let item) = kind { name = item.shownName }
         if case .move(let item) = kind { self.category = item.above }
     }
 
@@ -251,11 +251,12 @@ extension AppModel {
                 categories: [.init(nil, title: text("最上層"))] + categories, agree: text("新增"))
         case .rename(let item):
             form = TagForm(
-                kind: edited.kind, title: text("重新命名「\(item.name)」"), text: scene.reach(of: item), agree: text("改名"))
+                kind: edited.kind, title: text("重新命名「\(item.shownName)」"), text: scene.reach(of: item),
+                agree: text("改名"))
         case .move(let item):
             let none = item.above == nil ? [] : [SortMenu.Choice(nil as TagPath?, title: text("不放在分類裡"))]
             form = TagForm(
-                kind: edited.kind, title: text("把「\(item.name)」移到…"), text: scene.reach(of: item),
+                kind: edited.kind, title: text("把「\(item.shownName)」移到…"), text: scene.reach(of: item),
                 categories: none + categories, agree: text("移動"))
             if form.categories.isEmpty { form.text = text("沒有別的分類可以放。先新增一個分類，再移過去。") }
         }

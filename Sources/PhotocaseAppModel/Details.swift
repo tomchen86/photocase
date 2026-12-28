@@ -36,7 +36,7 @@ extension AppModel {
 
     private func newRow(_ tag: TagPath) -> PlaceRow {
         PlaceRow(
-            place: .tag(tag), title: tag.names.last ?? "", detail: Place.tag(tag).pathAbove, count: nil, symbol: "tag",
+            place: .tag(tag), title: tag.shownName, detail: Place.tag(tag).pathAbove, count: nil, symbol: "tag",
             color: shown?.row(of: .tag(TagPath(names: Array(tag.names.prefix(1)))))?.color,
             help: text("顯示有「\(tag.title)」的照片"))
     }
