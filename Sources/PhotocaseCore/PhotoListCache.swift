@@ -33,6 +33,9 @@ struct LastPhotoLists {
 }
 
 extension Library {
+    /// Whether some device has given the cache a photo list, also where that is not downloaded or cannot be read.
+    package var hasPhotoList: Bool { isThere(folder.appendingPathComponent(PhotoListCache.list)) != false }
+
     /// The last photo list is that of the cache, or, as long as this is the one that the last refresh on this device could not
     /// replace (PHOTOLIST-32.3), the one that this refresh gave. That one also stands in for a list that cannot be fetched and
     /// is not known, but not with `needsListOfCache`, which throws `notDownloaded` then, as this does where there is no such one.

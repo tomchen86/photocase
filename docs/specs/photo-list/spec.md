@@ -782,9 +782,15 @@ The core SHALL report the folders that hold an item at any depth as a tree under
 - **THEN** the library's folder has 1 item alone and 5 in all, and holds the folders `旅行` and `旅行記`
 - **AND** `旅行` has 2 alone and 3 in all, `旅行/2026` has 0 and 1, `旅行/2026/京都` has 1 and 1, and `旅行記` has 1 and 1
 
-### Requirement: PHOTOLIST-29.1 A refresh says how far it is
+### Requirement: PHOTOLIST-29.2 A refresh says how far it is
 
-WHILE a refresh runs, the core SHALL report how many items there are and how many are done, once the items are found, before it brings the library up to date (PHOTOLIST-26.2), and after each item.
+WHILE a refresh runs, the core SHALL report how many files it has found so far of those that it looks at (Purpose), at least after each folder and after every 100 files of one, and then how many items there are and how many are done, once the items are found, before it brings the library up to date (PHOTOLIST-26.2), and after each item.
+
+#### Scenario: many files
+
+- **WHEN** a library holds the photo `a.jpg`, 250 text files in the folder `甲`, and 250 in `乙`, and is refreshed
+- **THEN** the core reports numbers of files that only grow, none more than 100 above the one before, the last one 501, and then 0 and 1 items done of 1
+- **AND** where a file is added to each of the two folders once the core has reported 100 files, the last number is 502 or 503, since it lists one of them, at least, only afterwards
 
 #### Scenario: three items
 

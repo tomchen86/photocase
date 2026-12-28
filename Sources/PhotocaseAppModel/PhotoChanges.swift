@@ -11,6 +11,8 @@ enum PhotoChange: Equatable, Sendable {
     case takeOff(TagPath)
     /// The person said that the photo is not restricted (VIEWER-24.1).
     case notRestricted
+    /// Takes a tag off another file of the photo's item, by its name (VIEWER-29.1).
+    case takeOffFile(TagPath, String)
 
     /// The line of the details that shows it, or nil where there is none.
     var line: DetailRow.Kind? {
@@ -18,10 +20,17 @@ enum PhotoChange: Equatable, Sendable {
         case .rating: .rating
         case .text(let text, _): text.line
         case .add, .addNew, .takeOff: .tags
-        case .notRestricted: nil
+        case .notRestricted, .takeOffFile: nil
         }
     }
 
+    /// Whether it only ends that something else hides the photo, of which nothing is said while restricted photos are hidden.
+    var isOfHiding: Bool { self == .notRestricted || file != nil }
+
+    /// The other file whose record it changes, instead of the photo's.
+    var file: String? { if case .takeOffFile(_, let file) = self { file } else { nil } }
+
+    /// The tags that it takes off the photo.
     var takenOff: [TagPath] { if case .takeOff(let tag) = self { [tag] } else { [] } }
 
     /// Whether the tag list changes too.
@@ -38,6 +47,7 @@ enum PhotoChange: Equatable, Sendable {
         case .add(let tag), .addNew(let tag): values.tags += [tag].without(values.tags)
         case .takeOff(let tag): values.tags = values.tags.without([tag])
         case .notRestricted: values.isNotRestricted = true
+        case .takeOffFile: break
         }
     }
 }
@@ -72,11 +82,16 @@ struct UnsavedChange: Identifiable, Sendable {
     /// Why it is not saved, once the app says so.
     var problem: Problem?
 
+    /// Whether it changes the record of this photo, for which the app has to know what the photo carries (EDITING-10.1), and
+    /// not that of another file of its item.
+    func isOf(_ photo: PhotoPath) -> Bool { self.photo == photo && change.file == nil }
+
     /// - Parameter photos: Those that were shown before the changes of the categories and tags.
     func following(_ edits: [TagEdit], in photos: PhotosToShow?) -> UnsavedChange? {
         var new = self
-        let tags = photos?.whileShowing.item(photo)?.record.values.tags ?? []
-        guard let change = change.following(edits, of: tags) else { return nil }
+        let item = photos?.whileShowing.item(photo)
+        let tags = change.file.map { item?.tagsOfOthers[$0] } ?? item?.record.values.tags
+        guard let change = change.following(edits, of: tags ?? []) else { return nil }
         new.change = change
         return new
     }
@@ -133,10 +148,10 @@ struct UnsavedTagChange: Identifiable, Sendable {
     var unsaved: [UnsavedChange] { all.filter { $0.stage == .unsaved } }
     var unsavedPhotos: Set<PhotoPath> { Set(unsaved.map(\.photo)) }
 
-    /// Those of which the app may tell: while restricted photos are hidden, not where all that waits of a photo is that it
-    /// is not restricted (VIEWER-24.1).
+    /// Those of which the app may tell: while restricted photos are hidden, not where all that waits of a photo is that
+    /// something else does not hide it any more (VIEWER-24.1, VIEWER-29.1).
     func unsaved(hiding: Bool) -> [UnsavedChange] {
-        let told = Set(unsaved.filter { !hiding || $0.change != .notRestricted }.map(\.photo))
+        let told = Set(unsaved.filter { !hiding || !$0.change.isOfHiding }.map(\.photo))
         return unsaved.filter { told.contains($0.photo) }
     }
 
@@ -251,12 +266,16 @@ struct ChangeSaving: Sendable {
     /// - Parameter list: What an earlier look at the library's files found, so that one is enough for several changes.
     func run(in library: inout Library, _ list: inout PhotoList?) throws -> PhotoItem {
         let photo = change.photo
+        // What the photo carries, and its record, do not matter to a change of another file.
+        let isOfPhoto = change.change.file == nil
         let last = item ?? known?.item(photo)
-        if let last, last.isUnread { try checkCanBeRead(last, in: library) }
+        if isOfPhoto, let last, last.isUnread { try checkCanBeRead(last, in: library) }
         var now = last
         // The core writes a change to the log first, and does not write it again where only the log has it. To bring the
         // library up to date gives the tag file what it lacks, and a photo a record of what it carries.
-        if change.hasFailed || last?.isUnread != false || last?.record == .unreadable && !mayBeginRecord {
+        if change.hasFailed || last == nil
+            || isOfPhoto && (last?.isUnread == true || last?.record == .unreadable && !mayBeginRecord)
+        {
             let isIt = { (item: PhotoItem) in
                 item.photo.folder == photo.folder && item.files.contains(photo.filename)
             }
@@ -268,22 +287,30 @@ struct ChangeSaving: Sendable {
             }
         }
         guard let now else { throw RecordsError.notAPhoto(photo) }
-        if now.isUnread { try checkCanBeRead(now, in: library) }
-        if now.record == .unreadable, !mayBeginRecord { throw Problem.recordNotKnown }
+        if isOfPhoto {
+            if now.isUnread { try checkCanBeRead(now, in: library) }
+            if now.record == .unreadable, !mayBeginRecord { throw Problem.recordNotKnown }
+        }
 
         if case .addNew(let tag) = change.change { try add(tag, toTheListOf: &library) }
         do {
-            try library.change([photo]) { _, values in change.change.apply(to: &values) }
-        } catch RecordsError.notAPhoto(let photo) {
+            if case .takeOffFile(let tag, let file) = change.change {
+                let path = PhotoPath(folder: photo.folder, filename: file)
+                try library.change([path]) { $1.tags = $1.tags.without([tag]) }
+            } else {
+                try library.change([photo]) { _, values in change.change.apply(to: &values) }
+            }
+        } catch RecordsError.notAPhoto(let missing) {
             // This throws where the drive lists no photo at all just now, so that none of them is gone.
             if list == nil { list = try library.bringUpToDateWithList().list }
-            throw RecordsError.notAPhoto(photo)
+            // Where the other file is gone, nothing is left to do, and the next refresh tells what hides the photo.
+            if missing == photo { throw RecordsError.notAPhoto(photo) }
         }
         let saved = library.withRecordsNow([last ?? now])[0]
         // After the record, so that what is restricted is never older. Where this fails, the next refresh tells why.
         try? library.readAgain()
         let restricted = library.rules.restrictedTags + (known?.restrictedTags ?? [])
-        return saved.keepingRestricted(restricted, of: last ?? now, but: change.change.takenOff)
+        return saved.keepingRestricted(restricted, of: last ?? now, after: [change.change])
     }
 
     /// Throws where nobody can find out what the photo carries, which a record that is begun now would hide for good

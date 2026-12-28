@@ -1,5 +1,6 @@
 import Foundation
 import PhotocaseCore
+import Synchronization
 import Testing
 
 /// What a refresh does before it builds the list, and what it says while it runs.
@@ -51,7 +52,7 @@ import Testing
         #expect(library.rules.folderRule == "{yyyy}/{mm}")
     }
 
-    @Test func PHOTOLIST_29_1_countsTheItemsThatAreDone() async throws {
+    @Test func PHOTOLIST_29_2_countsTheItemsThatAreDone() async throws {
         try folder.image("a.jpg")
         try folder.fixture("phone.mov", to: "a.mov")
         try folder.image("旅行/b.png")
@@ -66,7 +67,35 @@ import Testing
         }
     }
 
-    @Test func PHOTOLIST_29_1_countsTheItemsBeforeItReadsFirstRecords() async throws {
+    /// Who adds a large folder sees that something happens long before the core knows how many photos there are.
+    @Test func PHOTOLIST_29_2_countsTheFilesThatItFinds() async throws {
+        try folder.image("a.jpg")
+        for number in 0..<250 {
+            for name in ["甲", "乙"] { try folder.write("", to: "\(name)/\(number).txt") }
+        }
+        let log = ProgressLog()
+        let numbers = Mutex<[Int]>([])
+        var library = try folder.library()
+
+        try await library.refresh {
+            log.add($0)
+        } found: { [folder] number in
+            #expect(log.steps.isEmpty)
+            let isFirst = numbers.withLock { numbers in
+                defer { numbers.append(number) }
+                return number >= 100 && numbers.allSatisfy { $0 < 100 }
+            }
+            // Whatever is listed first, one of the two folders is not by now.
+            if isFirst { for name in ["甲", "乙"] { try? folder.write("", to: "\(name)/new.txt") } }
+        }
+
+        let found = numbers.withLock { $0 }
+        #expect(zip([0] + found, found).allSatisfy { $0 <= $1 && $1 - $0 <= 100 }, "\(found)")
+        #expect(found.last.map([502, 503].contains) == true, "\(found)")
+        #expect(log.steps == (0...1).map { RefreshProgress(done: $0, total: 1) })
+    }
+
+    @Test func PHOTOLIST_29_2_countsTheItemsBeforeItReadsFirstRecords() async throws {
         try folder.fixture("tagged.jpg", to: "a.jpg")
         let tagFile = folder.url.appendingPathComponent("_photocase.json").path
         let (before, after) = (ProgressLog(), ProgressLog())
