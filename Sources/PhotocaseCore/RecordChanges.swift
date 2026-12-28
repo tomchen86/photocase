@@ -32,10 +32,11 @@ extension Library {
             let (logs, records, changes, entries) = try workingOut {
                 // Which photo a file is can depend on any other file and record. The logs come first, as in an update.
                 let logs = try DeviceLogs(in: self)
-                var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
+                let restricted = restrictedTags(after: logs)
+                var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines, restricted: restricted)
                 try records.folders.checkTagFiles(of: distinct)
                 var (changes, entries) = try records.edit(distinct, at: time, names: originalFilenames, edit)
-                records.followPhotos(restrictedTags(after: logs), changedBy: entries, in: &changes)
+                records.followPhotos(restricted, changedBy: entries, in: &changes)
                 // The settings are written before the log is.
                 let log = entries.isEmpty ? [] : [DeviceLogs.file(of: device, at: time)]
                 return ((logs, records, changes, entries), changes.files + log)
@@ -66,7 +67,8 @@ extension Library {
             }
             // The undo of a run finds out on its own what it changes.
             guard logs.lines[line].moves.isEmpty else { return (nil, []) }
-            var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
+            var records = UpToDateRecords(
+                try PhotoFolders(in: self), logs.lines, restricted: restrictedTags(after: logs))
             var undo = try records.undo(line, of: logs, at: time)
             records.followPhotos(
                 restrictedTags(after: logs, undoing: logs.lines[line], undo.entries), changedBy: undo.entries,
@@ -151,8 +153,6 @@ extension RecordValues {
 extension LoggedRecord {
     /// Whether a record still has what the change gave it (RECORDS-21.2), whatever else it has got.
     func isStill(in values: RecordValues) -> Bool {
-        let given = values.changed(from: before, to: after)
-        return given.isSameBesideTags(as: values) && given.tags.without(values.tags).isEmpty
-            && values.tags.without(given.tags).isEmpty
+        values.changed(from: before, to: after).isSame(as: values)
     }
 }

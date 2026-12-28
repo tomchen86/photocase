@@ -242,4 +242,10 @@ extension RecordValues {
         title == other.title && description == other.description && rating == other.rating && source == other.source
             && isNotRestricted == other.isNotRestricted
     }
+
+    /// Whether the two differ at most in these tags.
+    func isSame(as other: RecordValues, but tags: [TagPath] = []) -> Bool {
+        isSameBesideTags(as: other) && self.tags.without(other.tags + tags).isEmpty
+            && other.tags.without(self.tags + tags).isEmpty
+    }
 }
