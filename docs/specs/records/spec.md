@@ -28,7 +28,7 @@ The core finds out for all photos together which file each of them is, in the st
 6. An identifier that still has no file can be another name of another photo, since a device can write about a photo that another one has moved before it hears of the move. It is one by a move, if it has no number after it and a move that comes before the first line about it had brought another photo with its size and its time to its path: a new identifier avoids such a path (above), so its writer had not heard of the move. It then names the photo of the last such move. Else it names the photo whose file fits it too, where no other file of the library does, unless a person has said of only one of the two that it is not restricted (RECORDS-49.1). A record or a log that states the identifier with `copies` rules out this second case, since its own file may be one that was deleted or changed. After this all steps begin again, as long as they find such a name.
 7. The file at the place of a record of the photo that is not out of date, whatever its size and time are now: another program can change a photo.
 8. In the same way, the file where the last move about the photo ends, or else one at the place of any other record of the photo.
-9. The only file with the filename that the photo had last, by its last move or else by a record, that is no photo's yet and was taken in the same second, where both state this second themselves: somebody can edit a photo in another program and then move it. But none where this file has a record, or where another photo that still has no file had the same filename last and was taken in that second too. When a photo without a file was taken, only the photo list knows, so this step is taken where the core goes by one (`docs/specs/photo-list/spec.md`, Purpose).
+9. The only file with the filename that the photo had last, by its last move or else by a record, that is no photo's yet and was taken in the same second, where both state this second themselves: somebody can edit a photo in another program and then move it. But none where this file has a record, or where another photo that still has no file had the same filename last and was taken in that second too. When a photo without a file was taken, only the photo list knows (PHOTOLIST-41.1), so this step is taken where the core goes by one.
 
 A photo that has no file then is missing. A file in a folder whose tag file cannot be read becomes no photo's in any of this. But it can be each photo that it fits. For such a photo, step 4 looks only at the last place that the logs name for it, step 5 finds no file, though what counts in it is still reported (RECORDS-25.4), and step 6 finds another name only by a move.
 
@@ -1469,6 +1469,7 @@ WHEN a refresh finds by its filename and the second in which it was taken where 
 - **THEN** the record of `旅行/IMG_0001.jpg` has all of this and the time 09:00, states the size that the file has now, and is the only one
 - **AND** another refresh writes nothing
 - **AND** a device that has the photo in its new place, and else all as it was before, comes to the same tag files by itself
+- **AND** it is the same where this device finds the photo list of another one, which has refreshed the library without a list since the photo was moved
 
 #### Scenario: a file that could be another photo
 

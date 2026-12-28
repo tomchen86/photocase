@@ -5,6 +5,8 @@ import Testing
 /// A photo that another program changed, and that was then moved or renamed before anybody brought the library up to date.
 @Suite struct EditedAndMovedTests {
     let folder: TestFolder
+    /// Where the app keeps its own data on this device.
+    let install: TestFolder
     let restricted: TagPath = "分級|限制級"
     let values = RecordValues(tags: ["分級|限制級", "地點|京都"], title: "清水寺", rating: 4)
     let shot = utc("2026-08-14T15:30:05.000Z")
@@ -12,6 +14,7 @@ import Testing
 
     init() throws {
         folder = try TestFolder()
+        install = try TestFolder()
         try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
     }
 
@@ -40,6 +43,18 @@ import Testing
     ) async throws -> [String: [LookAlike]] {
         let items = try await folder.refresh(as: device, in: drive).list.items.filter { !$0.lookAlikes.isEmpty }
         return Dictionary(uniqueKeysWithValues: items.map { ($0.photo.path, $0.lookAlikes) })
+    }
+
+    /// Refreshes the library as the app does, which keeps on this device what its last refresh gave.
+    private func refreshInApp() async throws -> [PhotoItem] {
+        var library = try Library.open(folder.url, as: macBook, keptIn: install.url)
+        return try await library.refresh().list.items
+    }
+
+    /// The photo list comes from a device that never knew the photo where it was, such as one with an older app.
+    private func takeListOfAnotherDevice() async throws {
+        try folder.remove(try folder.photoListFile())
+        try await folder.refresh(as: iPhone)
     }
 
     // MARK: - The record that follows by itself
@@ -77,6 +92,18 @@ import Testing
         #expect(try folder.allValues() == ["旅行/IMG_0001.jpg": values])
         #expect(folder.tagFiles.sorted() == other.tagFiles.sorted())
         for file in folder.tagFiles { #expect(folder.data(file) == other.data(file), "\(file)") }
+    }
+
+    @Test func RECORDS_63_1_goesByWhatThisDeviceKnew() async throws {
+        try photo("匯入/IMG_0001.jpg", with: values)
+        _ = try await refreshInApp()
+        try crop("匯入/IMG_0001.jpg", andMoveTo: "旅行/IMG_0001.jpg")
+        try await takeListOfAnotherDevice()
+        #expect(try folder.allValues() == ["匯入/IMG_0001.jpg": values])
+
+        _ = try await refreshInApp()
+
+        #expect(try folder.allValues() == ["旅行/IMG_0001.jpg": values])
     }
 
     /// It could be another photo in each of these, so the record waits where it was.
@@ -143,6 +170,16 @@ import Testing
         let items = try #require(try folder.library().photoList()).items
         #expect(items.filter(PhotoFilter(hiddenTags: [restricted]).matches).isEmpty)
         #expect(try folder.allValues() == [place.path: values])
+    }
+
+    @Test func PHOTOLIST_41_1_goesByWhatThisDeviceKnew() async throws {
+        try photo("匯入/IMG_0001.jpg", with: values)
+        _ = try await refreshInApp()
+        try crop("匯入/IMG_0001.jpg", andMoveTo: "旅行/清水寺.jpg")
+        try await takeListOfAnotherDevice()
+
+        let waiting = LookAlike(photo: "匯入/IMG_0001.jpg", tags: values.tags)
+        for _ in 1...2 { #expect(try await refreshInApp().map(\.lookAlikes) == [[waiting]]) }
     }
 
     /// Two photos are deleted, whose records wait for good: a frame of a burst, and a download that states no time.

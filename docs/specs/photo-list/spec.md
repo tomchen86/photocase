@@ -1275,12 +1275,13 @@ WHERE both the photo list and the one that the last refresh on this device gave 
 
 ### Requirement: PHOTOLIST-41.1 An item looks like a photo that it could be after an edit
 
-WHEN the core makes the list, it SHALL count a photo that is none of an item's files among those that the item looks like (PHOTOLIST-39.2) also where the item's main file has a filename that the library states for that photo, and both state the same second in which they were taken, or that photo has a restricted tag and nobody has read the main file yet. WHERE that photo is missing, it SHALL count it, too, where only this second is the same, or only the filename while one of the two does not state when it was taken, if the main file was modified at most a day before the refresh began that first gave the last list with that photo's file, and at most a day after the first refresh began that did not find this file any more. For this the list SHALL keep of a missing photo when it was taken and when these two refreshes began, as long as the library states the photo.
+WHEN the core makes the list, it SHALL count a photo that is none of an item's files among those that the item looks like (PHOTOLIST-39.2) also where the item's main file has a filename that the library states for that photo, and both state the same second in which they were taken, or that photo has a restricted tag and nobody has read the main file yet. WHERE that photo is missing, it SHALL count it, too, where only this second is the same, or only the filename while one of the two does not state when it was taken, if the main file was modified at most a day before the refresh began that first gave the last list with that photo's file, and at most a day after the first refresh began that did not find this file any more. For this the list SHALL keep of a missing photo when it was taken and when these two refreshes began, as long as the library states the photo. Where the list that the core goes by does not know that photo, the one that the last refresh on this device gave (LIBRARY-36.1) counts.
 
 #### Scenario: a private photo that is cropped and renamed
 
 - **WHEN** a photo with the tags `分級|限制級` and `地點|京都` is in the library, which is refreshed, another program crops it, it gets another place in Finder, as in a line of this table, and the library is refreshed on the `MacBook`, twice, and on the `iPhone`
 - **THEN** each time the item at its new place looks like the photo at its old one with both tags, it is hidden while `分級|限制級` is (SEARCH-16.2), and the record waits where it was
+- **AND** it is the same on the `MacBook` where the first of these refreshes finds the photo list of the `iPhone`, which has refreshed the library without a list since the photo was moved
 
 | It was | It is now | It states when it was taken |
 |---|---|---|
