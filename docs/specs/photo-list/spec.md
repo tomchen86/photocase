@@ -12,7 +12,7 @@ A photo or a video is such a file whose name ends in one of these, in any case:
 - a raw photo: `dng`, `cr2`, `cr3`, `nef`, `arw`, `raf`, `orf`, `rw2`;
 - a video: `mov`, `mp4`, `m4v`, `3gp`, `3g2`, `avi`, `mkv`, `webm`, `mpg`, `mpeg`, `wmv`, `flv`, `mts`, `m2ts`.
 
-An item is one entry of the list: a main file, which is a photo or a video, and the files that belong to it. What the list says about an item is about its main file, except its files and their tags (PHOTOLIST-7.1, PHOTOLIST-34.1), and the photos that it looks like (PHOTOLIST-39.1).
+An item is one entry of the list: a main file, which is a photo or a video, and the files that belong to it. What the list says about an item is about its main file, except its files and their tags (PHOTOLIST-7.1, PHOTOLIST-34.1), and the photos that it looks like (PHOTOLIST-39.2).
 
 An item looks like a photo that is none of its files when a photo or a video of the item has the size and, within two seconds, the modification time of that photo's file, or those that the library states for that photo in a record, a change, a move, or its identifier (`docs/specs/records/spec.md`, Purpose). A copy looks like what it was made of, and the frames that a camera takes within two seconds look like each other where it writes every file with one size, as many do with raw photos. That photo can be missing.
 
@@ -24,10 +24,10 @@ The photo list that the core goes by is the one in the cache. Where the last ref
 
 What the core knows of a file is what refreshes have recorded of it, on whichever device: its facts (PHOTOLIST-2.1 to PHOTOLIST-5.1, and how a video is coded) or that it is damaged, its thumbnail or that none can be made, and that it carries nothing for a first record (RECORDS-28.4). It can know one of these and not another: of a raw that came with its JPEG, it knows only the last. The core knows them for as long as the file is unchanged. Where none can be made because the system cannot decode the codec, that is, like the support of a format, the answer of the device that asks. The core tells it by how the video is coded, without reading the file again.
 
-The core also knows the record that a refresh, this one included, last found for a file, whether the file has changed since or not, for as long as the photo list names the file, or keeps what the core knows of it (PHOTOLIST-36.1). Where the list does not name that file at its path with its size and its modification time, as when another device wrote it while the file was not there, or where there is no list, as while a drive replaces it, the one that the last refresh on this device gave (LIBRARY-36.1) counts for this, and otherwise only for PHOTOLIST-40.1, as long as the folder of the cache is there. That record is lost when the core does not find it any more once the library is up to date:
+The core also knows the record that a refresh, this one included, last found for a file, whether the file has changed since or not, for as long as the photo list names the file, or keeps what the core knows of it (PHOTOLIST-36.1). It knows that of a raw or a video which had a restricted tag, and no tag but those of its photo, as long as this photo is there, although the file is gone. Where the list does not name that file at its path with its size and its modification time, as when another device wrote it while the file was not there, or where there is no list, as while a drive replaces it, the one that the last refresh on this device gave (LIBRARY-36.1) counts for this, and otherwise only for PHOTOLIST-40.1, as long as the folder of the cache is there. That record is lost when the core does not find it any more once the library is up to date:
 
 - A file that is gone from its path, or changed there, is the same photo as a photo or a video that appeared at another path since the list that has this record, also at a later refresh while the record is lost, whatever the name is there, with its size and the same modification time, within two seconds (`docs/specs/records/spec.md`, Purpose), unless that one's record states the identifier of another photo that the list had and that was not itself missing. Unless the core finds the record for such a one, the file that is at its path now is the same photo too, changed. Where the file is gone, the same photo is also one that appeared at another path beside a file that has this size and time, is no photo or video by its name, and begins with the name of that photo, such as the `b.png_original` that exiftool leaves of `b.png`, or, where it begins with the name of none, is in its item. Changed or not, it is also the one that runs and undos have moved from its path since, as the logs say (RECORDS-38.1). The identifier that the record had makes no other file the same photo, since a copy can have it too (RECORDS-41.1). In doubt, two more files with this size and time are the same photo: one whose record states an identifier with the file's own path, while the photo that had this identifier is still as it was at another path, and one that is there again as it was in a folder that listed nothing (PHOTOLIST-36.1), where it has no record, or where the identifier of the lost one names its path.
-- The core finds the record where a tag file that it can read has one for the photo, or would have one but for RECORDS-43.2: under the name that the file has, or, while the core reports that record with the file (RECORDS-25.4), under one that the file had. The record may have changed.
+- The core finds the record where a tag file that it can read has one for the photo, or would have one but for RECORDS-43.2: under the name that the file has, or, while the core reports that record with the file (RECORDS-25.4), under one that the file had. The record may have changed. For the item of a photo, the photo's own record, under the name that the photo has, is enough where the lost one is that of a raw or a video which had no tag but those of that photo, and so gave the item none (PHOTOLIST-34.1). For every other item, that one is still lost.
 - Where the known record had a restricted tag and several files can be the photo, a record counts for all of them only where it states the identifier that the known one had, or has that tag and is the record of a file with the size and the time that the photo had. Any other counts for its own file alone: it can be that of another photo at the old path. One record that is found counts for one known record, as in a burst.
 - A record that states no time of its last change (RECORDS-2.2), and lacks a tag which the known one had and which was restricted at a refresh since, is not that record, and does not take its place. A first record (RECORDS-28.4) can be such a one.
 
@@ -1109,6 +1109,13 @@ IF the record of an item's main file, or one with tags of another file that the 
 - **THEN** `旅行/b.jpg` has the rating 3 and no tag of other files, and `京都/b.CR2` has the tag
 - **AND** where `旅行/_photocase.json` is removed together with the raw, the record of `旅行/b.jpg` is not known at the next two refreshes, though the log gives it back, and is known again once a person gives the photo the rating 4
 
+#### Scenario: a raw that had no tag but that of its photo
+
+- **WHEN** `旅行/a.jpg`, with the raw `旅行/a.CR2` beside it, has the tag `分級|限制級`, `桌面` has a copy of the raw alone, the library is refreshed, and the raw in `旅行` is deleted
+- **THEN** at each of the next two refreshes both items have the tag, and no record is unknown
+- **AND** where another program instead takes the tag off the photo's record, and the record of the raw out of the tag file, the record of `旅行/a.jpg` is known, without the tag
+- **AND** where the raw is moved to `匯出` instead, and the tag file has its record no longer, as that of another device can be, the record of `匯出/a.CR2` is not known
+
 #### Scenario: a JPEG that is no longer beside its raw
 
 - **WHEN** a library is refreshed in which `旅行/b.jpg` has the tag `分級|限制級`, which only the tag file says, and the raw `旅行/b.CR2` beside it has no record, `旅行/b.jpg` and `旅行/_photocase.json` are removed, and the library is refreshed twice
@@ -1138,6 +1145,7 @@ IF the record of an item's main file, or one with tags of another file that the 
 - **WHEN** a library is refreshed in which `旅行/b.jpg` has the rating 3, and the raw `旅行/b.CR2` beside it has the tag `分級|限制級`, which only the tag file says, another device moves the raw to `京都`, the drive brings first that the raw and its record are gone from `旅行`, then the raw, and then `京都/_photocase.json`, and the library is refreshed after each
 - **THEN** after the first two the record of `旅行/b.jpg` is not known, and after the second that of `京都/b.CR2` is not either
 - **AND** after the third `旅行/b.jpg` has the rating 3 and no tag of other files, and `京都/b.CR2` has the tag
+- **AND** where `旅行/b.jpg` has the tag as well, so that the raw has it from there, the record of `旅行/b.jpg` is known each time, that of `京都/b.CR2` is not known after the second, and it has the tag after the third; and it is the same for `旅行/b.HEIC` and the video `旅行/b.MOV`, and where the file is gone a refresh before its record is
 
 #### Scenario: photos that lost nothing
 
@@ -1164,19 +1172,25 @@ IF the record of an item's main file, or one with tags of another file that the 
 - **WHEN** a library that was never refreshed holds `旅行/a.png`, whose record has the tag `分級|限制級`, which only the tag file says, and `旅行/b.png`, to which the `iPhone`'s log gives the rating 4, and `旅行/_photocase.json` is removed once a refresh has found the items
 - **THEN** in the list of that refresh the record of `旅行/a.png` is not known, and `旅行/b.png` has the rating 4
 
-### Requirement: PHOTOLIST-38.1 What a run has left apart is not known
+### Requirement: PHOTOLIST-38.2 What a run has left apart is not known
 
-WHILE some of the photos and videos that a run or an undo was to move as one item are at their old places and others at their new ones, as where it was cut off (ORGANIZE-11.1) or could not put one back (ORGANIZE-9.1), and the record of one of them has a restricted tag, the core SHALL say of each other one that the record of its item is not known.
+WHILE some of the photos and videos that a run or an undo was to move as one item are at their old places and others at their new ones, as where it was cut off (ORGANIZE-11.1) or could not put one back (ORGANIZE-9.1), and the record of one of them has a restricted tag that it does not have from a photo of another item (RECORDS-56.1), the core SHALL say of each of them that has none itself that the record of its item is not known.
 
 #### Scenario: a run that is cut off between two files of one item
 
-- **WHEN** a library restricts `分級|限制級`, a tag that `匯入/IMG_0001.HEIC` and the raw `匯入/IMG_0002.CR2` have, and not `IMG_0001.MOV` and `IMG_0002.jpg` beside them, a run that moves all of them to `旅行` is cut off before any one of its changes, and the library is refreshed
-- **THEN** none of the four files shows while restricted items are hidden (SEARCH-16.2)
+- **WHEN** a library restricts `分級|限制級`, a tag that `匯入/IMG_0001.HEIC` has, with the video `IMG_0001.MOV` beside it (RECORDS-56.1), and that the raw `匯入/IMG_0002.CR2` has, but not `IMG_0002.jpg` beside it, a run that moves all of them to `旅行` is cut off before any one of its changes, and the library is refreshed
+- **THEN** none of the four files shows while restricted items are hidden (SEARCH-16.2), and the only one whose record is ever not known is that of the JPEG
 - **AND** once the run is undone, a refresh gives both items their tags, and no record is unknown
+- **AND** where `匯入/IMG_0001.HEIC` has the tag only from the run itself, neither it nor its video shows once the log has the run, and the only record that is ever not known is that of the video at its old place
 
-### Requirement: PHOTOLIST-39.1 The tags of the photos that an item looks like
+#### Scenario: a video beside another photo, which is private
 
-The core SHALL give with each item, apart from its record and the tags of its other files, each tag that a photo has which the item looks like (Purpose), by the newest that the library holds for that photo when the core makes the list (RECORDS-18.3, RECORDS-39.2, PHOTOLIST-6.4), also where the item has the tag itself, each once, with the path at which that photo is or was last, and where several such photos have the tag, with the first of their paths in order. It SHALL give them in the order of these paths.
+- **WHEN** a run moved `IMG_0001.HEIC` with its video `IMG_0001.MOV` from `匯入` to `旅行`, the video is back in `匯入`, another photo comes there as `IMG_0001.HEIC` and gets the tag `分級|限制級`, and the library is refreshed
+- **THEN** the video has the tag from that photo, and the one in `旅行` shows while restricted items are hidden
+
+### Requirement: PHOTOLIST-39.2 The tags of the photos that an item looks like
+
+The core SHALL give with each item, apart from its record and the tags of its other files, each tag that a photo has which the item looks like (Purpose), by the newest that the library holds for that photo when the core makes the list (RECORDS-18.3, RECORDS-39.2, PHOTOLIST-6.4), also where the item has the tag itself, each once, with the path at which that photo is or was last, and where several such photos have the tag, with the first of their paths in order. It SHALL give them in the order of these paths, and a tag that a raw or a video has from its photo (`docs/specs/records/spec.md`, Purpose), or had from it when its record was lost, or has, while it is missing, in a record without any value but restricted tags, only where the item's main file looks like that raw or video.
 
 #### Scenario: a copy, and photos that have only the size or the time
 
@@ -1216,6 +1230,23 @@ The core SHALL give with each item, apart from its record and the tags of its ot
 - **WHEN** the raws `a.CR2` and `b.CR2` have one size and one modification time, `a.CR2` has the tag `分級|限制級`, `b.jpg` is beside `b.CR2`, and the library is refreshed
 - **THEN** the item `b.jpg` looks like `a.CR2` with the tag, and has no tag of other files
 - **AND** once `b.CR2` has the tag itself, a refresh gives the item this one as a tag of other files, too (PHOTOLIST-34.1), and `a.CR2` looks like `b.CR2` with it
+
+#### Scenario: the raw of a private photo of a burst
+
+- **WHEN** a camera that writes every raw with one size took `旅行/a.jpg` with `旅行/a.CR2` and `b.jpg` with `b.CR2` in one second, `旅行/a.jpg` has the tag `分級|限制級`, `匯出/a.CR2` is a copy of its raw, and the library is refreshed
+- **THEN** `匯出/a.CR2` looks like `旅行/a.CR2` with the tag, and `b.jpg` looks like no photo
+- **AND** once `旅行/a.jpg` and `旅行/a.CR2` are deleted, and the library is refreshed, `匯出/a.CR2` has the tag itself
+
+#### Scenario: the raw of a private photo whose tag file is gone
+
+- **WHEN** only the tag file of `旅行` says that `旅行/a.jpg` in that library has the tag, it is removed after a refresh, and the library is refreshed twice
+- **THEN** `匯出/a.CR2` still looks like `旅行/a.CR2` with the tag, and `b.jpg` looks like no photo
+
+#### Scenario: a raw that leaves its old place last
+
+- **WHEN** `旅行/a.jpg`, with `旅行/a.CR2` beside it, has the tag `分級|限制級`, a drive brings both to `匯出` and takes only `旅行/a.jpg` away, the library is refreshed, and then the drive takes `旅行/a.CR2` away, too
+- **THEN** `匯出/a.jpg`, which has the tag itself, looks like no photo, and once a person takes the tag off it, it shows while restricted items are hidden
+- **AND** it is the same for `旅行/a.HEIC` and `旅行/a.MOV`
 
 #### Scenario: two devices that move one photo before either has heard of the other
 

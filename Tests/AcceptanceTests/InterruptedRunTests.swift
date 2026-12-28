@@ -173,8 +173,8 @@ import Testing
         }
     }
 
-    /// The video of the Live Photo has no record, and that of the JPEG does not say that its raw is private.
-    @Test func PHOTOLIST_38_1_hidesWhatARunThatIsCutOffHasLeftApart() async throws {
+    /// The record of the JPEG does not say that its raw is private. That of the video does say it of the Live Photo.
+    @Test func PHOTOLIST_38_2_hidesWhatARunThatIsCutOffHasLeftApart() async throws {
         let restricted: [TagPath] = ["地點|京都", "分級|限制級"]
         var library = try folder.library()
         try library.restrict(restricted, at: at("09:00"))
@@ -199,7 +199,45 @@ import Testing
             #expect(items["匯入/IMG_0002.jpg"]?.otherTags == ["分級|限制級"], "\(step)")
             #expect(!items.items.contains { $0.record == .unreadable }, "\(step)")
         }
-        #expect(apart == ["匯入/IMG_0001.MOV", "旅行/清水寺 IMG_0002.jpg"])
+        #expect(apart == ["旅行/清水寺 IMG_0002.jpg"])
+    }
+
+    /// The run itself gives the tag, so the video has no record that says it.
+    @Test func PHOTOLIST_38_2_hidesAVideoWhereTheRunItselfGivesTheTag() async throws {
+        let restricted: TagPath = "分級|限制級"
+        try folder.setRules { $0.restrictedTags = [restricted] }
+        try folder.setTags([restricted])
+        let log = StepLog(folder)
+        try await folder.organize(
+            [["path": "匯入/IMG_0001.HEIC", "folder": "旅行", "tags": [restricted.text]]], restricted: .everything,
+            onStep: { log.add($0) })
+
+        var apart: Set<String> = []
+        for (index, moment) in log.moments.enumerated().dropFirst() {
+            let list = try await moment.copy.refresh(as: iPhone).list
+            let shown = list.items.filter(PhotoFilter(hiddenTags: [restricted]).matches).map(\.photo.path)
+            #expect(
+                !shown.contains { $0.contains("IMG_0001") }, "cut off before change \(index), \(moment.step): \(shown)")
+            apart.formUnion(list.items.filter { $0.record == .unreadable }.map(\.photo.path))
+        }
+        #expect(apart == ["匯入/IMG_0001.MOV"])
+    }
+
+    /// The video is where the run found it, but beside another photo now, and is private with that one (RECORDS-56.1).
+    @Test func PHOTOLIST_38_2_knowsAPhotoWhoseVideoIsBesideAPrivateOne() async throws {
+        let restricted: TagPath = "分級|限制級"
+        try folder.setRules { $0.restrictedTags = [restricted] }
+        try await folder.organize([["path": "匯入/IMG_0001.HEIC", "folder": "旅行"]])
+        try folder.move("旅行/IMG_0001.MOV", to: "匯入/IMG_0001.MOV")
+        try folder.photo("匯入/IMG_0001.HEIC", bytes: 1300)
+        try folder.library().set("匯入/IMG_0001.HEIC", at: at("11:00")) { $0.tags = [restricted] }
+
+        let list = try await folder.refresh().list
+
+        #expect(try folder.library().values(of: "匯入/IMG_0001.MOV") == RecordValues(tags: [restricted]))
+        #expect(list["旅行/IMG_0001.HEIC"]?.record == .values(RecordValues(tags: ["地點|京都"])))
+        let shown = list.items.filter(PhotoFilter(hiddenTags: [restricted]).matches).map(\.photo.path)
+        #expect(shown.contains("旅行/IMG_0001.HEIC") && !shown.contains("匯入/IMG_0001.HEIC"))
     }
 
     @Test(arguments: [true, false])

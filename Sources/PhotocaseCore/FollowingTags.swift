@@ -10,8 +10,12 @@ extension UpToDateRecords {
     /// Puts the new path of each tag in its place in every record as it is once the library is up to date. Adds to
     /// `changes` what this changes in the tag files, and only for the photos whose records followed. `made` is each
     /// change with everything it gives a new path in the tag list as it is now.
+    ///
+    /// Raws and videos follow their photos first. Where one of the `restricted` tags that they have from these changes, they
+    /// change as their photos do, and are not among what this returns, and so in no log (RECORDS-60.1).
     mutating func followTags(
-        _ made: [(change: TagListChange, moves: [PathMove])], at time: Date, into changes: inout RecordChanges
+        _ made: [(change: TagListChange, moves: [PathMove])], _ restricted: [TagPath], at time: Date,
+        into changes: inout RecordChanges
     ) throws -> [FollowedRecord] {
         guard !made.isEmpty else { return [] }
         let ofTags = { (moves: [PathMove]) in PathChanges(moves.filter { !$0.isCategory }) }
@@ -24,23 +28,37 @@ extension UpToDateRecords {
         }
 
         var upToDate = changesOfAll()
+        let parts = followPhotos(restricted, in: &upToDate)
+        let photosOf = Dictionary(grouping: parts, by: \.place).mapValues { $0.map(\.photo) }
+        let (before, restricted) = (upToDate, TagSet(restricted))
         var followed: [FollowedRecord] = []
+        var changed = parts.filter(\.isChanged).flatMap { [$0.place, $0.photo] }
         for place in places(after: upToDate) {
-            guard let old = record(at: place, after: upToDate)?.record.values.tags, !old.isEmpty else { continue }
-            let photo = photo(at: place)
-            let done = photo.flatMap { earlier[$0] }
+            guard var record = record(at: place, after: upToDate), !record.record.values.tags.isEmpty else { continue }
+            let (old, photos) = (record.record.values.tags, photosOf[place] ?? [])
+            let done = ([place] + photos).compactMap(photo).lazy.compactMap { earlier[$0] }.first
             let paths = old.map { tag in
                 let changes = done?.contains(tag) == true ? notLogged : all
                 let to = changes.reduce(tag as TagPath?) { path, change in path.flatMap { change.follow($0) } }
                 return (from: tag, to: to)
             }
             let new = paths.compactMap(\.to).distinct
-            guard new != old, let entry = try edit(place, at: time, in: &upToDate, { $0.tags = new }) else { continue }
-            let replaced = paths.compactMap { from, to in to.map { LoggedTagChange(from: from, to: $0) } }
-            followed.append(FollowedRecord(entry: entry, tagChanges: replaced.filter { $0.from.key != $0.to.key }))
-            if let photo { changes.add(self.changes(of: photo)) }
+            guard new != old else { continue }
+            changed.append(place)
+            let leaders = photos.compactMap { self.record(at: $0, after: before)?.record }
+            let ofPhotos = TagSet(leaders.flatMap(\.values.tags).filter(restricted.covers))
+            if paths.allSatisfy({ $0.to == $0.from || ofPhotos.contains($0.from) }) {
+                let last = time.following(leaders.compactMap(\.changed).max())
+                record.record.values.tags = new
+                record.record.changed = max(record.record.changed ?? last, last)
+                put(record, at: place, in: &upToDate)
+            } else if let entry = try edit(place, at: time, in: &upToDate, { $0.tags = new }) {
+                let replaced = paths.compactMap { from, to in to.map { LoggedTagChange(from: from, to: $0) } }
+                followed.append(FollowedRecord(entry: entry, tagChanges: replaced.filter { $0.from.key != $0.to.key }))
+            }
         }
-        changes.add(followed.compactMap { upToDate.at[$0.entry.photo] })
+        for photo in changed.compactMap(photo) { changes.add(self.changes(of: photo)) }
+        changes.add(changed.compactMap { upToDate.at[$0] })
         return followed
     }
 

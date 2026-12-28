@@ -199,8 +199,10 @@ public struct Library: Sendable {
                     else { return ((logs, nil, RecordChanges(), []), []) }
                     var records = UpToDateRecords(try PhotoFolders(in: self), logs.lines)
                     var changes = RecordChanges()
+                    let restricted = restrictedTags(after: logs)
                     for (_, photo) in unfinished.flatMap(records.entries) { changes.add(records.changes(of: photo)) }
-                    let followed = try records.followTags(made, at: time, into: &changes)
+                    records.followPhotos(restricted, changedBy: unfinished.flatMap(\.records), in: &changes)
+                    let followed = try records.followTags(made, restricted, at: time, into: &changes)
                     records.complete(&changes)
                     return ((logs, records, changes, followed), changes.files)
                 }

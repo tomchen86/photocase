@@ -100,6 +100,7 @@ extension Library {
         var changes = records.changesOfAll()
         records.readFirstRecords(
             in: self, ended: settings.merged.ended(by: logs), tagList: tagLists.merged, files: &files, into: &changes)
+        records.followPhotos(rules.restrictedTags, in: &changes)
         let isLeft: Bool
         do {
             isLeft = try changesMade.hasTwice(changes, in: snapshot) || !fetchTagFiles(for: changes, in: snapshot)

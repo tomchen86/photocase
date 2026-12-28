@@ -38,6 +38,7 @@ extension [TagPath] {
 
     /// Those that name none of `others`.
     package func without(_ others: [TagPath]) -> [TagPath] {
+        if isEmpty { return [] }
         let others = TagSet(others)
         return filter { !others.contains($0) }
     }
@@ -72,6 +73,7 @@ package struct TagSet: Sendable {
 
     /// Whether a path is one of them or inside one: with the restricted tags, whether it is restricted.
     package func covers(_ tag: TagPath) -> Bool {
-        contains(tag) || holds(tag)
+        let key = tag.key
+        return key.indices.contains { keys.contains(Array(key[...$0])) }
     }
 }
