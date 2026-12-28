@@ -456,6 +456,38 @@ import Testing
         for _ in 1...2 { #expect(try await refresh().shown == ["b.jpg"]) }
     }
 
+    /// Another device moves the raw away from its photo. The drive brings first that it is gone from there, and that its record
+    /// is, at once or with a refresh in between, then the raw, and its record last.
+    @Test(arguments: pairs, [true, false])
+    func PHOTOLIST_37_3_doesNotKnowARawWhoseRecordComesAfterIt(pair: [String], isGoneAtOnce: Bool) async throws {
+        let (moved, isPrivate) = ("京都/\(PhotoPath(pair[1]).filename)", RecordValues(tags: [restricted]))
+        try makePair(pair)
+        try folder.library().set(PhotoPath(pair[0]), at: at("09:00")) { $0.tags = [restricted] }
+        try await folder.refresh()
+        let phone = try folder.copyOfLibrary()
+        try phone.move(pair[1], to: moved)
+        try await phone.refresh(as: iPhone)
+
+        func expect(_ raw: ItemRecord?) async throws {
+            for _ in 1...2 {
+                let list = try await folder.refresh().list
+                #expect(list[pair[0]]?.record == .values(isPrivate))
+                #expect(list[moved]?.record == raw)
+            }
+        }
+        try folder.remove(pair[1])
+        if !isGoneAtOnce { try await expect(nil) }
+        try folder.write(try #require(phone.text(phone.tagFile(in: "旅行"))), to: folder.tagFile(in: "旅行"))
+        try await expect(nil)
+        try phone.move(moved, away: folder)
+        try await expect(.unreadable)
+        try folder.write(try #require(phone.text(phone.tagFile(in: "京都"))), to: folder.tagFile(in: "京都"))
+        try await expect(.values(isPrivate))
+
+        try folder.library().set(PhotoPath(pair[0]), at: at("10:00")) { $0.tags = [] }
+        #expect(try await refresh().shown == ["b.jpg", pair[0]])
+    }
+
     /// A drive brings a move file by file, the old raw goes last, and a refresh comes before that. The raw at the new place has
     /// the tag from its photo by then, so the old record stays, with a tag that nobody can take off.
     @Test(arguments: pairs)
