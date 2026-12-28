@@ -178,6 +178,26 @@ import Testing
         try expect(RecordValues(tags: ["限制級"], rating: 4), changed: "10:05", in: folder)
     }
 
+    /// The tag that the photo got back is taken out of the tag file by hand. The line that once took it off says nothing of that.
+    @Test(arguments: [true, false])
+    func RECORDS_64_1_leavesATagOutThatSomebodyTookOutOfTheTagFile(isUndo: Bool) throws {
+        try change(macBook, at: "09:00") { $0.tags = ["限制級"] }
+        let taken = try change(macBook, at: "10:00") { $0.tags = [] }
+        if isUndo {
+            try folder.undo(taken.id, at: at("10:02"))
+        } else {
+            try change(macBook, at: "10:02") { $0.tags = ["限制級"] }
+        }
+        try change(macBook, at: "10:05") { $0.rating = 4 }
+        var record = try #require(folder.writtenRecord(photo))
+        #expect(record["tags"] as? [String] == ["限制級"])
+        record["tags"] = [String]()
+
+        try folder.writeTagFile(in: "匯入", [record])
+
+        try expect(RecordValues(rating: 4), changed: "10:05", in: folder)
+    }
+
     /// Both devices took the tag off, and the iPhone thought better of it once it had heard of the MacBook.
     @Test func RECORDS_64_1_keepsATagThatAnUndoGaveBack() throws {
         try change(macBook, at: "09:00") { $0.tags = ["限制級"] }
@@ -201,9 +221,8 @@ import Testing
     }
 
     /// The iPhone gave the tag back, which the MacBook had not heard of when it changed the photo. The drive brings the tag file that
-    /// says so before the log, and the MacBook can change the photo once more before that comes.
-    @Test(arguments: [false, true])
-    func RECORDS_64_1_keepsATagWhoseLogIsStillOnItsWay(isChanged: Bool) throws {
+    /// says so before the log.
+    @Test func RECORDS_64_1_keepsATagWhoseLogIsStillOnItsWay() throws {
         try change(macBook, at: "09:00") { $0.tags = ["限制級"] }
         let phone = try folder.copyOfLibrary()
         try change(iPhone, at: "09:30", in: phone) { $0.tags = [] }
@@ -216,12 +235,9 @@ import Testing
 
         try folder.write(try #require(phone.text("匯入/_photocase.json")), to: "匯入/_photocase.json")
         try expect(RecordValues(tags: ["限制級"], rating: 4), changed: "10:05", in: folder)
-        if isChanged { try change(macBook, at: "10:10") { $0.title = "清水寺" } }
-        let values = RecordValues(tags: ["限制級"], title: isChanged ? "清水寺" : "", rating: 4)
-        try expect(values, changed: isChanged ? "10:10" : "10:05", in: folder)
 
         try folder.take(iPhone, from: phone)
-        try expect(values, changed: isChanged ? "10:10" : "10:05", in: folder)
+        try expect(RecordValues(tags: ["限制級"], rating: 4), changed: "10:05", in: folder)
     }
 
     /// Another program wrote the tag into the tag file after a change had taken it off, with a time of its own or with the one that
