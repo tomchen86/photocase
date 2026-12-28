@@ -321,20 +321,21 @@ extension UpToDateRecords {
         }
         let leading = followed(by: last)
         guard !leading.isEmpty else { return newest }
+        let (given, hidden) = (TagSet(leading.flatMap(\.tags)), newest.record.values.tags.filter(restricted.covers))
+        let (itself, latest) = (Leader(tags: [], changed: nil, mentions: part.mentions), lines.map(\.changed).max())
+        /// A device whose log has not come can have taken off a private tag of the raw's own, or not have heard of it. Until a
+        /// line tells which, its record does not count.
+        func isOpen(_ record: Record) -> Bool {
+            record.changed.isLater(than: latest)
+                && hidden.without(record.values.tags).contains {
+                    !given.contains($0) && had($0, itself, at: last.record.changed)
+                }
+        }
         let versions = stated.versions(of: part, own: own, orAlike: true).filter { !$0.isOnlyAName }
-        let left = (held + versions).filter { $0 != last && followed(by: $0).isEmpty }
+        let left = (held + versions).filter { $0 != last && followed(by: $0).isEmpty && !isOpen($0.record) }
         guard let without = stated.newest(among: left, [], changedBy: part) else { return newest }
 
-        let (given, old) = (TagSet(leading.flatMap(\.tags)), without.record)
-        let hidden = newest.record.values.tags.filter(restricted.covers)
-        // A device whose log has not come can have taken off a private tag of the raw's own, or not have heard of it. Until a
-        // line tells which, the raw stays as it is.
-        let itself = Leader(tags: [], changed: nil, mentions: part.mentions)
-        let isOpen = hidden.without(old.values.tags).contains {
-            !given.contains($0) && had($0, itself, at: last.record.changed)
-        }
-        guard !isOpen || lines.contains(where: { $0.changed == old.changed }) else { return newest }
-
+        let old = without.record
         let tags = old.values.tags.filter { tag in
             !given.contains(tag)
                 || !leading.contains { had(tag, $0, at: old.changed) && !had(tag, $0, at: last.record.changed) }
@@ -348,6 +349,8 @@ extension UpToDateRecords {
         record.record.values.tags = tags + others.without(tags)
         record.record.values.isNotRestricted =
             old.values.isNotRestricted && newest.record.values.isNotRestricted
+        // The same tags in another order are no reason to write.
+        if record.record.values.isSame(as: newest.record.values) { record = newest }
         record.add(without.unrecognized)
         return record
     }

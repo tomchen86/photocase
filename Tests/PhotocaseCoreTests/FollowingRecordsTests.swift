@@ -143,7 +143,9 @@ import Testing
     /// off there, or that device had not heard of it. Until a line tells, the raw stays private, also without its photo's tag.
     @Test func keepsItsOwnPrivateTagUntilALineTakesItOff() {
         let (isOwn, rated) = (RecordValues(tags: [Self.own]), RecordValues(rating: 3))
-        func found(_ lines: [LoggedChange], isGone: Bool = false, tags: [TagPath] = [Self.own]) -> RecordValues? {
+        func found(
+            _ lines: [LoggedChange], isGone: Bool = false, tags: [TagPath] = [Self.own], other: StoredRecord? = nil
+        ) -> RecordValues? {
             var ofPhoto = [line(Self.photo, at: 60, nil, isPrivate)]
             if isGone { ofPhoto.append(line(Self.photo, at: 70, isPrivate, since: 60, RecordValues())) }
             let (time, given): (Double, [TagPath]) = isGone ? (70, []) : (60, [Self.secret])
@@ -151,7 +153,7 @@ import Testing
                 [
                     Self.photo: record(RecordValues(tags: given), at: time, from: Self.photo),
                     Self.raw: record(RecordValues(tags: tags + given), at: time, from: Self.raw),
-                ], versions: [record(rated, at: 20, from: Self.raw)], ofPhoto + lines)?.record.values
+                ], versions: [other ?? record(rated, at: 20, from: Self.raw)], ofPhoto + lines)?.record.values
         }
         let given = line(Self.raw, at: 10, nil, isOwn)
         #expect(found([given]) == RecordValues(tags: [Self.own, Self.secret]))
@@ -170,6 +172,9 @@ import Testing
         #expect(
             found([given, takenOff, titled, line(Self.raw, at: 20, RecordValues(), since: 14, rated)])
                 == RecordValues(tags: [Self.secret], title: "夜景", rating: 3))
+        // A record from before the tag says nothing about it, and has what is the raw's own too.
+        let older = found([given], other: record(values, at: 8, from: Self.raw))
+        #expect(older.map { Set($0.tags) } == Set(values.tags + [Self.own, Self.secret]))
         // Any other tag goes with the newer record.
         #expect(found([line(Self.raw, at: 10, nil, RecordValues(tags: values.tags))], tags: values.tags) == followed)
     }
@@ -192,6 +197,19 @@ import Testing
                 "旅行/a.CR2": record(RecordValues(tags: [tag]), at: isOfThisPhoto ? 5 : 6, from: Self.raw),
             ], gone: "旅行/a.CR2", given)
         #expect(found?.record.values == RecordValues(tags: [tag], rating: 3))
+    }
+
+    /// The photo lost its tag, and got it back on another device, so the raw has it last in its record. The line of the raw has it
+    /// first.
+    @Test func isNotWrittenForTheOrderOfItsTags() {
+        let own = RecordValues(tags: [Self.secret, Self.own], title: "清水寺")
+        let ofRaw = record(RecordValues(tags: [Self.own, Self.secret], title: "清水寺"), at: 60, from: Self.raw)
+        let lines = [
+            line(Self.photo, at: 5, nil, isPrivate), line(Self.raw, at: 10, nil, own),
+            line(Self.photo, at: 60, isPrivate, since: 5, RecordValues(tags: [Self.secret], rating: 3)),
+        ]
+        let ofPhoto = record(RecordValues(tags: [Self.secret], rating: 3), at: 60, from: Self.photo)
+        #expect(upToDate([Self.photo: ofPhoto, Self.raw: ofRaw], lines) == ofRaw)
     }
 
     /// The raw was in the folder of its photo, where the tag file of another device still names it by that place. What this has
