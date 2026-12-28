@@ -140,6 +140,29 @@ import Testing
         #expect(try folder.allValues() == ["旅行/IMG_0001.jpg": values])
     }
 
+    /// The photo has its record again, so the video or the raw that was beside it must not make that record count as lost.
+    @Test(arguments: ["MOV", "CR2"], [true, false])
+    func PHOTOLIST_37_3_knowsTheRecordOfAPhotoThatIsMovedWithItsVideo(part: String, isRestricted: Bool) async throws {
+        var values = values
+        if !isRestricted { values.tags = ["地點|京都"] }
+        try photo("匯入/IMG_0001.jpg", with: values)
+        try folder.photo("匯入/IMG_0001.\(part)", bytes: 2100)
+        let phone = try TestFolder()
+        func refreshOnPhone() async throws -> [PhotoItem] {
+            var library = try Library.open(folder.url, as: iPhone, keptIn: phone.url)
+            return try await library.refresh(at: now).list.items
+        }
+        _ = try await refreshOnPhone()
+        _ = try await refreshInApp()
+        try crop("匯入/IMG_0001.jpg", andMoveTo: "旅行/IMG_0001.jpg")
+        try folder.move("匯入/IMG_0001.\(part)", to: "旅行/IMG_0001.\(part)")
+
+        for items in [try await refreshInApp(), try await refreshOnPhone(), try await refreshInApp()] {
+            #expect(items.map(\.photo.path) == ["旅行/IMG_0001.jpg"])
+            #expect(items.map(\.record) == [.values(values)])
+        }
+    }
+
     /// Somebody moves everything out of the folder, and then removes it with the tag file in it.
     @Test func RECORDS_63_1_goesByTheLogWhereTheTagFileIsGone() async throws {
         try photo("匯入/IMG_0001.jpg", with: values)
