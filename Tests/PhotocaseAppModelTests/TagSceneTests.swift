@@ -94,6 +94,44 @@ import Testing
         #expect(try asked(scene.answer(.rename("人物", to: "私人"))).contains("2 張照片會變成私密照片"))
     }
 
+    // MARK: Several tags at once
+
+    private func several(_ edits: [TagEdit]) -> TagEdit { .several(SeveralTags(edits)) }
+
+    /// A photo with a private tag that goes and one that stays is still private, and one that gets a tag twice counts once.
+    @Test func countsWhatSeveralTagsDoTogether() throws {
+        let scene = try scene(
+            tags: ["甲|一", "甲|二", "甲|三", "私人|一"], categories: ["乙"],
+            photos: [["甲|一", "甲|二"], ["甲|二"], ["甲|二", "私人|一"], ["甲|三"], ["甲|一"]],
+            restricted: ["甲|一", "甲|二", "私人"])
+
+        let deleted = try asked(scene.answer(several([.delete("甲|一"), .delete("甲|二"), .delete("甲|三")])))
+        #expect(deleted.contains("刪除 3 個標籤") && deleted.contains("5 張照片上拿掉"))
+        #expect(deleted.contains("3 張照片不再是私密照片"))
+
+        let closed = try asked(scene.answer(several([.move("甲|三", to: "私人"), .move("甲|一", to: "私人")])))
+        #expect(closed.contains("「甲 › 一」會從清單拿掉") && closed.contains("1 張照片會變成私密照片"))
+        #expect(closed.contains("「私人 › 三」會變成私密的"))
+
+        // Where nothing becomes private or public, nobody is asked.
+        #expect(try saved(scene.answer(several([.move("甲|一", to: "乙"), .move("甲|三", to: "乙")]))).tags.count == 4)
+    }
+
+    /// One of them can be the reason why nothing is changed, whichever it is.
+    @Test func changesNoneOfSeveralWhereOneCannotBeThere() throws {
+        let scene = try scene(
+            tags: ["甲|一", "甲|二"], categories: ["乙|一"], photos: [["甲|一"]])
+
+        for edits in [["甲|一", "甲|二"], ["甲|二", "甲|一"]] as [[TagPath]] {
+            #expect(
+                refused(scene.answer(several(edits.map { .move($0, to: "乙") })))?.contains("不能在同一層同名") == true)
+        }
+        #expect(refused(scene.answer(several([.delete("甲|一"), .delete("甲|沒有")])))?.contains("「沒有」") == true)
+        // It was a tag when the person selected it.
+        #expect(
+            refused(scene.answer(several([.delete("甲|一"), .delete("乙|一")])))?.contains("已經不在") == true)
+    }
+
     /// The private names stay private, so a category can bring its tags to one of them.
     @Test func tellsOfWhatIsInACategoryAndBecomesPrivate() throws {
         let scene = try scene(

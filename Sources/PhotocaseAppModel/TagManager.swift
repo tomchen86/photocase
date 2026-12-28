@@ -486,15 +486,40 @@ extension AppModel {
     // MARK: Several tags at once (TAGMANAGER-20.1)
 
     /// The menu on several tags that are selected in the table of a Mac.
-    public func tagMenu(on tags: [TagPath]) -> [TagMenuItem] { [] }
+    public func tagMenu(on tags: [TagPath]) -> [TagMenuItem] {
+        let tags = inOrder(tags)
+        if tags.count == 1 { return tagMenu(on: .tag(tags[0])) }
+        guard canChangeTags, !tags.isEmpty else { return [] }
+        return [TagMenuItem(action: .delete, title: text("刪除 \(tags.count) 個標籤…"))]
+    }
 
     /// A person deletes the tags that are selected.
-    public func delete(_ tags: [TagPath]) {}
+    public func delete(_ tags: [TagPath]) {
+        let tags = inOrder(tags)
+        if tags.count == 1 { return perform(.delete, on: tags[0]) }
+        if canChangeTags, !tags.isEmpty { ask(.several(SeveralTags(tags.map { .delete($0) }))) }
+    }
 
     /// Whether any of the tags that are dragged can go into a category, or out of all of them.
-    public func canDrop(_ tags: [TagPath], on category: TagPath?) -> Bool { false }
+    public func canDrop(_ tags: [TagPath], on category: TagPath?) -> Bool {
+        tags.contains { canDrop($0, on: category) }
+    }
 
-    public func drop(_ tags: [TagPath], on category: TagPath?) {}
+    /// Those that are in that category already stay as they are.
+    public func drop(_ tags: [TagPath], on category: TagPath?) {
+        guard canDrop(tags, on: category) else { return }
+        let moved = inOrder(tags).filter { $0.above?.key != category?.key }
+        if moved.count == 1 { return drop(moved[0], on: category) }
+        ask(.several(SeveralTags(moved.map { .move($0, to: category) })))
+    }
+
+    /// In the order in which the table has them. One that is gone comes last, and one that was hidden meanwhile not at all.
+    private func inOrder(_ tags: [TagPath]) -> [TagPath] {
+        guard let scene = tagScene, let shown else { return [] }
+        let selected = TagSet(tags)
+        let there = shown.tagItems.map(\.path).filter(selected.contains)
+        return there + tags.distinct.without(there).filter { !scene.isHidden($0) }
+    }
 
     /// A pin was dragged before another one, or to the end.
     public func movePin(_ pin: TagPath, before next: TagPath?) {

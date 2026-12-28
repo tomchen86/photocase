@@ -221,6 +221,9 @@ final class ShownPhotos: Sendable {
     /// How many photos have a tag, or one that is in a category.
     func count(of tag: TagPath) -> Int { counts.count(.tag(tag)) }
 
+    /// How many photos have one of these, each photo once.
+    func count(ofAny tags: [TagPath]) -> Int { Set(tags.flatMap { counts.indices(of: .tag($0)) }).count }
+
     /// All Tags or a category that is open there, or nil for every other place.
     func tagPage(at place: Place) -> TagPage? {
         switch place {
