@@ -576,11 +576,13 @@ WHERE the open photo looks like another one only because it could be that photo 
 
 #### Scenario: a person says that it is that photo
 
-- **WHEN** the person gives `龍/b.jpg` the tag `海邊`, the library is refreshed, and the person presses `這就是那張照片`, also where nothing can be written in `龍` and in `_photocase` until the next refresh, and a text has `還沒有存好` meanwhile
-- **THEN** the text and the buttons were still there after the tag, and are gone now, and the record of `龍/b.jpg` has the three tags, the title, and the rating
-- **AND** once restricted photos are hidden, it is not shown, also after the app was started again
+- **WHEN** the person gives `龍/b.jpg` the tag `海邊`, the library is refreshed, which leaves the text and the buttons there, and the person presses `這就是那張照片`
+- **THEN** both are gone, and the record of `龍/b.jpg` has the three tags, the title, and the rating
+- **AND** where nothing can be written in `龍` and in `_photocase` then, a text has `還沒有存好`, and it is the same once they can be written again and the library is refreshed
+- **AND** once restricted photos are hidden, the photo is not shown, also after the app was started again
 
-#### Scenario: a copy of a restricted photo that is there
+#### Scenario: a copy of a restricted photo
 
 - **WHEN** the details of `b.png` are opened, as in VIEWER-23.1
 - **THEN** they do not have `這就是那張照片`
+- **AND** once `旅行/a.png` is deleted, `龍/f.png` is another copy of it, and the library is refreshed, they have it, beside the text of VIEWER-23.1

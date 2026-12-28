@@ -194,12 +194,21 @@ import Testing
         #expect(!screen.names("b.jpg") && !screen.names("這就是那張照片"))
     }
 
-    /// The photo that it looks like has its file, so no record waits.
-    @Test func VIEWER_30_1_offersNoRecordOfAPhotoThatIsThere() async throws {
+    /// While the photo that a copy looks like has its file, no record waits. Then either of two copies could be the photo.
+    @Test func VIEWER_30_1_offersTheRecordOnceThePhotoIsGone() async throws {
         try await openLibrary()
         try app.view("b.png")
         _ = try app.details()
-        #expect(app.model.viewer?.restrictedLook != nil && app.model.viewer?.restrictedLook?.other == nil)
+        let look = try #require(app.model.viewer?.restrictedLook)
+        #expect(look.other == nil)
+
+        try folder.copy("旅行/a.png", to: "龍/f.png")
+        try folder.remove("旅行/a.png")
+        await app.refresh()
+
+        #expect(app.viewed == "b.png" && app.model.viewer?.details != nil)
+        #expect(app.model.viewer?.restrictedLook?.text == look.text)
+        #expect(app.model.viewer?.restrictedLook?.other == "這就是那張照片")
     }
 
     /// Also where it can only be saved later. The person has given the photo a tag before, which says nothing of what it is.

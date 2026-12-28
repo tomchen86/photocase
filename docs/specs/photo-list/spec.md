@@ -1275,7 +1275,13 @@ WHERE both the photo list and the one that the last refresh on this device gave 
 
 ### Requirement: PHOTOLIST-41.1 An item looks like a photo that it could be after an edit
 
-WHEN the core makes the list, it SHALL count a photo that is none of an item's files among those that the item looks like (PHOTOLIST-39.2) also where the item's main file has a filename that the library states for that photo, and both state the same second in which they were taken, or that photo has a restricted tag and nobody has read the main file yet. WHERE that photo is missing, it SHALL count it, too, where only this second is the same, or only the filename while one of the two does not state when it was taken, if the main file was modified at most a day before the refresh began that first gave the last list with that photo's file, and at most a day after the first refresh began that did not find this file any more. For this the list SHALL keep of a missing photo when it was taken and when these two refreshes began, as long as the library states the photo. Where the list that the core goes by does not know that photo, the one that the last refresh on this device gave (LIBRARY-36.1) counts.
+WHEN the core makes the list, it SHALL count a photo that is none of an item's files among those that the item looks like (PHOTOLIST-39.2) in these cases, too:
+
+- The item's main file has a filename that the library states for that photo, and both state the same second in which they were taken.
+- It has such a filename, that photo has a restricted tag, and nobody has read the main file yet.
+- That photo is missing, and only this second is the same, or only the filename, while one of the two does not state when it was taken, and the main file was modified around the time at which that photo went: at most a day before the refresh began that first gave the last list with that photo's file, and at most a day after the first refresh began that did not find this file any more.
+
+For this the list SHALL keep of a missing photo when it was taken and when these two refreshes began, as long as the library states the photo. Where the list that the core goes by does not know that photo, the one that the last refresh on this device gave (LIBRARY-36.1) counts.
 
 #### Scenario: a private photo that is cropped and renamed
 
