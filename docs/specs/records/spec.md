@@ -736,7 +736,7 @@ IF a line of a log is not a JSON object that the core can read as a change, THEN
 
 ### Requirement: RECORDS-20.2 Undo puts back what a logged change changed
 
-WHEN asked to undo a change that a log holds, whichever device logged it, the core SHALL first bring the records of that change's photos up to date (RECORDS-18.3), SHALL then, in each record that still has what the change gave it (RECORDS-21.2), put back the values that the change changed as they were before it, take off the tags that it gave, and put back those that it took off, as a change like any other (RECORDS-8.1), and SHALL log this as a change of the device that undoes, with the `id` of the undone change as `undoes`.
+WHEN asked to undo a change that a log holds, whichever device logged it, the core SHALL first bring the records of that change's photos up to date (RECORDS-18.3), SHALL then, in each record that still has what the change gave it (RECORDS-21.3), put back the values that the change changed as they were before it, take off the tags that it gave, and put back those that it took off, as a change like any other (RECORDS-8.1), and SHALL log this as a change of the device that undoes, with the `id` of the undone change as `undoes`.
 
 #### Scenario: a tag is replaced, and that is undone
 
@@ -783,15 +783,28 @@ WHEN asked to undo a change that a log holds, whichever device logged it, the co
 - **AND** the undo in the log has the `time` `2026-12-20T09:01:00.000Z`
 - **AND** bringing the library up to date afterwards leaves the record so
 
-### Requirement: RECORDS-21.2 A record that changed again is left and reported
+### Requirement: RECORDS-21.3 What was changed again is left and reported
 
-IF a record no longer has the time that the logged change gave it, or no longer has a value that this change changed as the change left it, lacks a tag that the change gave it, or has one that the change took off, or its photo is no longer in that folder under that name and with that size, THEN the core SHALL leave that record as it is, SHALL report it, and SHALL undo the rest of the change.
+IF one of these holds for a photo of the change that is to be undone, THEN the core SHALL leave its record as it is, SHALL report it, and SHALL undo the rest of the change:
+
+- The photo is no longer in that folder under that name and with that size.
+- A value that the change changed is no longer as the change left it, or the record lacks a tag that the change gave it, or has one that the change took off.
+- A later change that counts (Purpose), in the order of RECORDS-39.2, has changed one of these values or tags too.
+- The change is undone already, or it is an undo itself, and what it undid counts again (Purpose).
+- No logged change gave the record the time that it has: another program has written it since, or a log has not come yet.
+
+#### Scenario: a photo that got something else since
+
+- **WHEN** one change takes the tag `分級|限制級`, which is restricted, off `旅行/IMG_0001.jpg` and `旅行/IMG_0002.jpg` at 09:00, `IMG_0002.jpg` gets the rating 5 at 09:30, and the change is undone at 10:00
+- **THEN** both records have the tag again and the time 10:00, that of `IMG_0002.jpg` still has the rating 5, and the core reports nothing
+- **AND** when the undo is undone at 11:00, neither has the tag, and that of `IMG_0002.jpg` still has the rating
+- **AND** it is the same where the `iPhone` gave the rating, which had not heard of the change, both devices have synced since, and either of them undoes the change
 
 #### Scenario: one of two records changed again
 
-- **WHEN** one change gave `旅行/IMG_0001.jpg` and `旅行/IMG_0002.jpg` the rating 5 at 09:00, `IMG_0002.jpg` got the title `夜景` at 09:30, and the change is undone at 10:00
-- **THEN** the record of `IMG_0001.jpg` has the rating it had before
-- **AND** the record of `IMG_0002.jpg` still has the rating 5, the title `夜景`, and the time 09:30
+- **WHEN** one change gave `旅行/IMG_0001.jpg` and `旅行/IMG_0002.jpg` the tag `地點|京都` and the rating 5 at 09:00, `IMG_0002.jpg` got the rating 3 at 09:30, and the change is undone at 10:00
+- **THEN** the record of `IMG_0001.jpg` has the rating it had before, and not the tag
+- **AND** the record of `IMG_0002.jpg` still has the tag, the rating 3, and the time 09:30
 - **AND** the core reports `旅行/IMG_0002.jpg`, and the undo in the log has one entry, for `IMG_0001.jpg`
 
 #### Scenario: every record changed again
@@ -803,11 +816,13 @@ IF a record no longer has the time that the logged change gave it, or no longer 
 
 - **WHEN** a change gave `旅行/IMG_0001.jpg` the rating 5 at 09:00, the photo then got the rating 3 at 09:10 and the rating 5 at 09:20, and the first change is undone
 - **THEN** the record still has the rating 5 and the time 09:20, and the core reports `旅行/IMG_0001.jpg`
+- **AND** where the rating is 5 again at 09:20 because the change of 09:10 was undone, the record has the rating from before the first change
 
 #### Scenario: a change is undone twice
 
 - **WHEN** a change is undone, and then undone a second time
 - **THEN** the second time changes no record, reports each photo of the change, and logs nothing
+- **AND** it is the same where another program has put back in between what the change had given, and has left the time
 
 #### Scenario: another device changed the record again, and only its log shows it
 
@@ -834,7 +849,7 @@ IF a record no longer has the time that the logged change gave it, or no longer 
 
 - **WHEN** one change gave `旅行/IMG_0001.jpg` the title `清水寺` and the rating 5 at 09:00, another program makes `音羽山清水寺` of the title in the tag file and leaves the time, and the change is undone
 - **THEN** the record still has that title, the rating 5, and the time 09:00, the core reports `旅行/IMG_0001.jpg`, and the log holds no undo
-- **AND** where the other program only adds the description `夜景`, the record has this description alone, and the core reports nothing
+- **AND** where the other program only adds the description `夜景`, the record has this description alone, and the core reports nothing, but where it also gives the record the time 09:30, the record stays as it is, and the core reports it
 - **AND** where the change put the tag `地點|奈良` in the place of `地點|京都`, and the other program takes the new one out or puts the old one back, the core leaves the record as it is and reports it
 
 #### Scenario: a newer record waits under another name
@@ -1877,8 +1892,8 @@ WHEN a save of a tag list replaces tags in records by others (RECORDS-26.1), or 
 
 #### Scenario: an undo that leaves a record
 
-- **WHEN** one record has the tag `人物|家人` and another the tag `地點|京都`, one save of the tag list renames them to `人物|親人` and `地點|奈良`, the second record then gets the rating 3, and that save is undone
-- **THEN** the undo leaves the second record (RECORDS-21.2), and its line has the `tagChanges` `[{"from": "人物|親人", "to": "人物|家人"}]`
+- **WHEN** one record has the tag `人物|家人` and another the tag `地點|京都`, one save of the tag list renames them to `人物|親人` and `地點|奈良`, the second record then loses its tag, and that save is undone
+- **THEN** the undo leaves the second record (RECORDS-21.3), and its line has the `tagChanges` `[{"from": "人物|親人", "to": "人物|家人"}]`
 
 #### Scenario: a tag that a record writes another way
 
@@ -2126,7 +2141,7 @@ WHEN a library is brought up to date and a file that is no other photo fits the 
 
 ### Requirement: RECORDS-42.1 What a run leaves is taken back in the log
 
-WHEN a run or an undo has left items that its line of the log states (ORGANIZE-9.1, ORGANIZE-13.2), also where RECORDS-37.1 would keep what the line gave them, the core SHALL log at its end one more line with the `id` of the first as `undoes`, which states for each of these items the moves back of all its files but those that stay at their new place, also where somebody has taken a file elsewhere, and for its record an entry with the values that the first line gives it as `before`, and as `after` those that the photo's record would have then without that first line (RECORDS-18.3), for which a record with the time that the line gives it does not count, since the line has then been applied already, and the one from before the run does.
+WHEN a run or an undo has left items that its line of the log states (ORGANIZE-9.1, ORGANIZE-13.3), also where RECORDS-37.1 would keep what the line gave them, the core SHALL log at its end one more line with the `id` of the first as `undoes`, which states for each of these items the moves back of all its files but those that stay at their new place, also where somebody has taken a file elsewhere, and for its record an entry with the values that the first line gives it as `before`, and as `after` those that the photo's record would have then without that first line (RECORDS-18.3), for which a record with the time that the line gives it does not count, since the line has then been applied already, and the one from before the run does.
 
 #### Scenario: an item that a run leaves
 

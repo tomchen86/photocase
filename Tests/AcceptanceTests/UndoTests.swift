@@ -152,8 +152,58 @@ import Testing
 
     // MARK: - A record that changed again
 
+    /// Somebody takes the private tag off two photos by mistake, and gives one of them a rating before they see it.
+    @Test func RECORDS_21_3_givesATagBackToAPhotoThatGotARatingSince() throws {
+        let photos: [PhotoPath] = ["旅行/IMG_0001.jpg", "旅行/IMG_0002.jpg"]
+        var library = try folder.library(as: macBook)
+        try library.change(photos, at: at("08:00")) { $1.tags = ["分級|限制級"] }
+        let change = try #require(try library.change(photos, at: at("09:00")) { $1.tags = [] })
+        try library.set("旅行/IMG_0002.jpg", at: at("09:30")) { $0.rating = 5 }
+
+        let report = try library.undo(change.id, at: at("10:00"))
+
+        #expect(report.left == [])
+        let undo = try #require(report.undo)
+        #expect(undo.records.map(\.photo) == photos)
+        for _ in 1...2 {
+            #expect(
+                try folder.allValues() == [
+                    "旅行/IMG_0001.jpg": RecordValues(tags: ["分級|限制級"]),
+                    "旅行/IMG_0002.jpg": RecordValues(tags: ["分級|限制級"], rating: 5),
+                ])
+            for photo in photos { #expect(try library.record(of: photo)?.changed == at("10:00")) }
+            try folder.bringUpToDate()
+        }
+
+        #expect(try library.undo(undo.id, at: at("11:00")).left == [])
+        for _ in 1...2 {
+            #expect(try folder.allValues() == ["旅行/IMG_0002.jpg": RecordValues(rating: 5)])
+            try folder.bringUpToDate()
+        }
+    }
+
+    /// The rating is what the first change gave again, but only since the second one was undone.
+    @Test func RECORDS_21_3_undoesOneChangeAfterTheOther() throws {
+        let photo: PhotoPath = "旅行/IMG_0001.jpg"
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
+        var library = try folder.library(as: macBook)
+        let first = try #require(try library.set(photo, at: at("09:00")) { $0.rating = 5 })
+        let second = try #require(try library.set(photo, at: at("09:10")) { $0.rating = 3 })
+        try library.undo(second.id, at: at("09:20"))
+        #expect(try library.values(of: photo) == RecordValues(rating: 5))
+
+        let report = try library.undo(first.id, at: at("10:00"))
+
+        #expect(report.left == [])
+        for _ in 1...2 {
+            #expect(try folder.allValues() == [photo.path: RecordValues(rating: 2)])
+            #expect(try library.record(of: photo)?.changed == at("10:00"))
+            try folder.bringUpToDate()
+        }
+    }
+
     /// One change gave both photos the same values, and the second has the first one's name now.
-    @Test func RECORDS_21_2_leavesAnotherPhotoThatHasTheNameNow() throws {
+    @Test func RECORDS_21_3_leavesAnotherPhotoThatHasTheNameNow() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200, modified: utc("2026-08-14T15:30:05.000Z"))
         try folder.photo("旅行/IMG_0002.jpg", bytes: 1200, modified: utc("2026-09-01T08:00:00.000Z"))
         try folder.library().set("旅行/IMG_0002.jpg", at: at("08:00")) { $0.rating = 3 }
@@ -171,20 +221,21 @@ import Testing
         #expect(try folder.allValues() == ["京都/IMG_0001.jpg": rated, "旅行/IMG_0001.jpg": rated])
     }
 
-    @Test func RECORDS_21_2_leavesAndReportsARecordThatChangedAgain() throws {
+    @Test func RECORDS_21_3_leavesAndReportsARecordThatChangedAgain() throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
         var library = try folder.library(as: macBook)
         let change = try #require(
             try library.change(["旅行/IMG_0001.jpg", "旅行/IMG_0002.jpg"], at: at("09:00")) { _, values in
-                values.rating = 5
+                (values.tags, values.rating) = (["地點|京都"], 5)
             })
-        try library.set("旅行/IMG_0002.jpg", at: at("09:30")) { $0.title = "夜景" }
+        try library.set("旅行/IMG_0002.jpg", at: at("09:30")) { $0.rating = 3 }
 
         let report = try library.undo(change.id, at: at("10:00"))
 
         #expect(try library.values(of: "旅行/IMG_0001.jpg") == RecordValues(rating: 2))
         let left = Record(
-            filename: "IMG_0002.jpg", size: 800, values: RecordValues(title: "夜景", rating: 5), changed: at("09:30"))
+            filename: "IMG_0002.jpg", size: 800, values: RecordValues(tags: ["地點|京都"], rating: 3),
+            changed: at("09:30"))
         #expect(try library.record(of: "旅行/IMG_0002.jpg") == left)
         #expect(report.left == ["旅行/IMG_0002.jpg"])
         let lines = try folder.logLines(macBook)
@@ -195,7 +246,7 @@ import Testing
 
     /// Another program corrects the title that the change gave, or adds a description, and leaves the time of the record.
     @Test(arguments: [true, false])
-    func RECORDS_21_2_leavesARecordInWhichSomebodyCorrectedWhatTheChangeGave(isCorrected: Bool) throws {
+    func RECORDS_21_3_leavesARecordInWhichSomebodyCorrectedWhatTheChangeGave(isCorrected: Bool) throws {
         let photo: PhotoPath = "旅行/IMG_0001.jpg"
         let change = try #require(
             try folder.library().set(photo, at: at("09:00")) { ($0.title, $0.rating) = ("清水寺", 5) })
@@ -219,7 +270,7 @@ import Testing
     /// The change put one tag in the place of another. Somebody takes the new one out of the tag file, or puts the old one back,
     /// and leaves the time of the record.
     @Test(arguments: [[], ["地點|京都", "地點|奈良"]])
-    func RECORDS_21_2_leavesARecordInWhichSomebodyCorrectedTheTags(tags: [TagPath]) throws {
+    func RECORDS_21_3_leavesARecordInWhichSomebodyCorrectedTheTags(tags: [TagPath]) throws {
         let photo: PhotoPath = "旅行/IMG_0001.jpg"
         try folder.writeTagFile(
             in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["tags": ["地點|京都"]])])
@@ -235,7 +286,7 @@ import Testing
         #expect(try folder.library().values(of: photo) == RecordValues(tags: tags))
     }
 
-    @Test func RECORDS_21_2_logsNoUndoWhenEveryRecordChangedAgain() throws {
+    @Test func RECORDS_21_3_logsNoUndoWhenEveryRecordChangedAgain() throws {
         var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
         try library.set("旅行/IMG_0001.jpg", at: at("09:30")) { $0.rating = 3 }
@@ -249,7 +300,7 @@ import Testing
         #expect(try folder.logLines(macBook).count == 2)
     }
 
-    @Test func RECORDS_21_2_leavesARecordThatChangedAgainAndHoldsTheSameValues() throws {
+    @Test func RECORDS_21_3_leavesARecordThatChangedAgainAndHoldsTheSameValues() throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
         var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
@@ -266,7 +317,7 @@ import Testing
         #expect(try folder.logLines(macBook).count == 3)
     }
 
-    @Test func RECORDS_21_2_changesNothingWhenAChangeIsUndoneASecondTime() throws {
+    @Test func RECORDS_21_3_changesNothingWhenAChangeIsUndoneASecondTime() throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
         var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
@@ -283,7 +334,49 @@ import Testing
         #expect(folder.fileNumbers == numbers)
     }
 
-    @Test func RECORDS_21_2_leavesARecordThatAnotherDevicesLogChangedAgain() throws {
+    /// Another program puts the tag back in the tag file, and leaves the time.
+    @Test func RECORDS_21_3_changesNothingASecondTimeWhereSomebodyPutTheTagBackByHand() throws {
+        let photo: PhotoPath = "旅行/IMG_0001.jpg"
+        var library = try folder.library(as: macBook)
+        try library.set(photo, at: at("08:00")) { $0.rating = 2 }
+        let change = try #require(try library.set(photo, at: at("09:00")) { $0.tags = ["分級|限制級"] })
+        try library.undo(change.id, at: at("10:00"))
+        var record = try #require(folder.writtenRecord(photo))
+        record["tags"] = ["分級|限制級"]
+        try folder.writeTagFile(in: "旅行", [record])
+
+        let report = try library.undo(change.id, at: at("11:00"))
+
+        #expect(report == UndoReport(undo: nil, left: [photo]))
+        let expected = Record(
+            filename: "IMG_0001.jpg", size: 1200, values: RecordValues(tags: ["分級|限制級"], rating: 2),
+            changed: at("10:00"))
+        #expect(try library.record(of: photo) == expected)
+        #expect(try folder.logLines(macBook).count == 3)
+    }
+
+    /// Nobody knows what else the other program has changed.
+    @Test func RECORDS_21_3_leavesARecordThatAnotherProgramGaveANewTime() throws {
+        let photo: PhotoPath = "旅行/IMG_0001.jpg"
+        var library = try folder.library(as: macBook)
+        let change = try #require(try library.set(photo, at: at("09:00")) { $0.rating = 5 })
+        try folder.writeTagFile(
+            in: "旅行",
+            [written("IMG_0001.jpg", size: 1200, changed: at("09:30"), ["rating": 5, "description": "夜景"])])
+
+        let report = try library.undo(change.id, at: at("10:00"))
+
+        #expect(report == UndoReport(undo: nil, left: [photo]))
+        let expected = Record(
+            filename: "IMG_0001.jpg", size: 1200, values: RecordValues(description: "夜景", rating: 5),
+            changed: at("09:30"))
+        for _ in 1...2 {
+            #expect(try library.record(of: photo) == expected)
+            try folder.bringUpToDate()
+        }
+    }
+
+    @Test func RECORDS_21_3_leavesARecordThatAnotherDevicesLogChangedAgain() throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
         var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
@@ -309,7 +402,7 @@ import Testing
         #expect(report.undo == nil)
     }
 
-    @Test func RECORDS_21_2_leavesARecordThatAnotherDeviceChangedAtTheSameTime() throws {
+    @Test func RECORDS_21_3_leavesARecordThatAnotherDeviceChangedAtTheSameTime() throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
         var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
@@ -327,7 +420,7 @@ import Testing
     }
 
     @Test(arguments: [true, false])
-    func RECORDS_21_2_leavesTheRecordOfAPhotoThatIsNoLongerThereBeforeTheLibraryIsBroughtUpToDate(
+    func RECORDS_21_3_leavesTheRecordOfAPhotoThatIsNoLongerThereBeforeTheLibraryIsBroughtUpToDate(
         renamed: Bool
     ) throws {
         var library = try folder.library(as: macBook)
@@ -371,7 +464,7 @@ import Testing
         #expect(folder.files(under: "_photocase/logs") == logs)
     }
 
-    @Test func RECORDS_21_2_leavesTheRecordOfAPhotoThatWasRenamed() throws {
+    @Test func RECORDS_21_3_leavesTheRecordOfAPhotoThatWasRenamed() throws {
         var library = try folder.library(as: macBook)
         let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
         try folder.move("旅行/IMG_0001.jpg", to: "旅行/清水寺.jpg")

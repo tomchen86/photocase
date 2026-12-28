@@ -59,6 +59,26 @@ import Testing
         }
     }
 
+    /// The MacBook takes the tag off by mistake, the iPhone rates the photo without having heard of it, and somebody undoes the
+    /// first once both have synced.
+    @Test(arguments: [macBook, iPhone], [["匯入"], []])
+    func RECORDS_21_3_givesATagBackToAPhotoThatAnotherDeviceRatedMeanwhile(
+        undoing device: Device, tagFilesIn folders: [String]
+    ) throws {
+        try change(macBook, at: "09:00") { $0.tags = ["限制級", "場景|夜景"] }
+        let phone = try folder.copyOfLibrary()
+        let mistake = try change(macBook, at: "10:00") { $0.tags = ["場景|夜景"] }
+        try change(iPhone, at: "10:05", in: phone) { $0.rating = 4 }
+        try folder.take(iPhone, from: phone, tagFilesIn: folders)
+        try expect(RecordValues(tags: ["場景|夜景"], rating: 4), changed: "10:05", in: folder)
+
+        let report = try folder.undo(mistake.id, at: at("11:00"), as: device)
+
+        #expect(report.left == [])
+        #expect(try folder.library().values(of: photo)?.tags.contains("限制級") == true)
+        try expect(RecordValues(tags: ["限制級", "場景|夜景"], rating: 4), changed: "11:00", in: folder)
+    }
+
     /// The clock of the MacBook was ahead, so both changes get the millisecond after the time that they found.
     @Test func RECORDS_64_1_leavesATagOffWhereTwoChangesHaveOneTime() throws {
         try change(macBook, at: "20:00") { $0.tags = ["限制級"] }

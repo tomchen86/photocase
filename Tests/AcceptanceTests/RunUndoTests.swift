@@ -247,7 +247,7 @@ import Testing
     }
 
     @Test(arguments: Change.allCases)
-    func ORGANIZE_13_2_leavesAnItemThatChanged(change: Change) async throws {
+    func ORGANIZE_13_3_leavesAnItemThatChanged(change: Change) async throws {
         let run = try await moveTwoItems()
         try #require(Set(folder.photoFiles.keys) == ["旅行/IMG_0001.HEIC", "旅行/IMG_0001.MOV", "旅行/IMG_0002.jpg"])
         var rating = RecordValues(rating: 5)
@@ -263,8 +263,8 @@ import Testing
         case .videoReplaced:
             try folder.photo("旅行/IMG_0001.MOV", bytes: 1001, modified: utc("2026-09-01T08:00:00.000Z"))
         case .recordChanged:
-            try folder.library(as: iPhone).set("旅行/IMG_0001.HEIC", at: at("10:30")) { $0.title = "夜景" }
-            rating.title = "夜景"
+            try folder.library(as: iPhone).set("旅行/IMG_0001.HEIC", at: at("10:30")) { $0.rating = 3 }
+            rating.rating = 3
         case .recordChangedWithoutItsTime:
             // Another program did it, in the tag file.
             try folder.writeTagFile(
@@ -302,23 +302,26 @@ import Testing
         }
     }
 
-    /// The run did not give the title that the photo has now. Another program wrote it into the tag file and left the time, or
-    /// another device gave it before the run, which had not heard of that.
-    @Test(arguments: [true, false])
-    func ORGANIZE_13_2_keepsATitleThatTheRunDidNotGive(isWrittenByHand: Bool) async throws {
+    /// Who gave a photo that a run moved the title that it has now: another program, which wrote it into the tag file and left
+    /// the time, a person in the app, or another device before the run, which had not heard of that.
+    enum TitleGiver: CaseIterable { case program, app, otherDevice }
+
+    @Test(arguments: TitleGiver.allCases)
+    func ORGANIZE_13_3_keepsATitleThatTheRunDidNotGive(giver: TitleGiver) async throws {
         let phone = try TestFolder()
         try phone.photo("IMG_0001.HEIC", bytes: 1000, modified: utc("2026-08-14T15:30:05.000Z"))
         try phone.library(as: iPhone).set("IMG_0001.HEIC", at: at("09:00")) { $0.title = "夜景" }
         let run = try await moveTwoItems()
-        if isWrittenByHand {
+        switch giver {
+        case .program:
             try folder.writeTagFile(
                 in: "旅行",
                 [
                     written("IMG_0001.HEIC", size: 1000, changed: at("10:00"), ["title": "夜景", "rating": 5]),
                     written("IMG_0002.jpg", size: 1002, changed: at("10:00"), ["rating": 5]),
                 ])
-        } else {
-            try folder.take(iPhone, from: phone)
+        case .app: try folder.library().set("旅行/IMG_0001.HEIC", at: at("10:30")) { $0.title = "夜景" }
+        case .otherDevice: try folder.take(iPhone, from: phone)
         }
         try folder.bringUpToDate()
         #expect(try folder.library().values(of: "旅行/IMG_0001.HEIC") == RecordValues(title: "夜景", rating: 5))
@@ -337,7 +340,7 @@ import Testing
         }
     }
 
-    @Test func ORGANIZE_13_2_givesACopyInTheOldPlaceNothing() async throws {
+    @Test func ORGANIZE_13_3_givesACopyInTheOldPlaceNothing() async throws {
         let shot = utc("2026-08-14T15:30:05.000Z")
         try folder.photo("IMG_0001.jpg", bytes: 1200, modified: shot)
         try folder.library().set("IMG_0001.jpg", at: at("08:00")) { $0.title = "清水寺" }
@@ -359,7 +362,7 @@ import Testing
 
     /// `isCopy` is whether the file that comes is a copy of the one that would go there.
     @Test(arguments: ["IMG_0001.HEIC", "IMG_0001.MOV"], [false, true])
-    func ORGANIZE_13_2_replacesNoFileThatComesAtTheLastMoment(name: String, isCopy: Bool) async throws {
+    func ORGANIZE_13_3_replacesNoFileThatComesAtTheLastMoment(name: String, isCopy: Bool) async throws {
         let run = try await moveTwoItems()
         let (folder, before) = (folder, folder.photoFiles)
         let place = "旅行/" + name
@@ -385,7 +388,7 @@ import Testing
     }
 
     /// Both photos got their tag together, so that only the photo that a record states tells the two records apart.
-    @Test func ORGANIZE_13_2_leavesThePlaceToTheRecordOfAnotherPhoto() async throws {
+    @Test func ORGANIZE_13_3_leavesThePlaceToTheRecordOfAnotherPhoto() async throws {
         let (new, video, tagFile): (PhotoPath, PhotoPath, String) = (
             "旅行/IMG_0001.HEIC", "旅行/IMG_0001.MOV", "旅行/_photocase.json"
         )
@@ -415,7 +418,7 @@ import Testing
         }
     }
 
-    @Test func ORGANIZE_13_2_leavesAPhotoWhoseOldFolderIsAFileNow() async throws {
+    @Test func ORGANIZE_13_3_leavesAPhotoWhoseOldFolderIsAFileNow() async throws {
         try folder.photo("匯入/IMG_0001.jpg", bytes: 1200)
         let run = try #require(
             try await folder.organize([["path": "匯入/IMG_0001.jpg", "folder": "旅行", "rating": 5]]).run)
@@ -432,7 +435,7 @@ import Testing
         }
     }
 
-    @Test func ORGANIZE_13_2_leavesARecordThatChangedWhereThePhotoStayed() async throws {
+    @Test func ORGANIZE_13_3_leavesARecordThatChangedWhereThePhotoStayed() async throws {
         try folder.photo("IMG_0002.jpg", bytes: 800)
         try folder.photo("封面.png", bytes: 700)
         let report = try await folder.organize([
@@ -449,7 +452,7 @@ import Testing
     }
 
     /// The run gave both photos the same values, and the second has the first one's name now.
-    @Test func ORGANIZE_13_2_leavesAnotherPhotoThatHasTheNameNow() async throws {
+    @Test func ORGANIZE_13_3_leavesAnotherPhotoThatHasTheNameNow() async throws {
         try folder.photo("IMG_0002.jpg", bytes: 800)
         try folder.photo("封面.png", bytes: 700, modified: utc("2026-08-14T15:30:05.000Z"))
         try folder.photo("夜景.png", bytes: 700, modified: utc("2026-09-01T08:00:00.000Z"))
@@ -471,7 +474,7 @@ import Testing
         #expect(try folder.allValues() == ["京都/封面.png": rated, "封面.png": rated])
     }
 
-    @Test func ORGANIZE_13_2_doesNothingWhenARunIsUndoneTwice() async throws {
+    @Test func ORGANIZE_13_3_doesNothingWhenARunIsUndoneTwice() async throws {
         try folder.photo("IMG_0001.jpg", bytes: 1200)
         let run = try #require(
             try await folder.organize([["path": "IMG_0001.jpg", "folder": "旅行", "rating": 5]]).run)
@@ -487,7 +490,7 @@ import Testing
         #expect(try folder.allRecords() == records)
     }
 
-    @Test func ORGANIZE_13_2_undoesTheRestOnceAFileIsNoLongerLocked() async throws {
+    @Test func ORGANIZE_13_3_undoesTheRestOnceAFileIsNoLongerLocked() async throws {
         try folder.photo("IMG_0001.jpg", bytes: 1200)
         try folder.photo("IMG_0002.jpg", bytes: 800)
         let (folder, before) = (folder, folder.photoFiles)
