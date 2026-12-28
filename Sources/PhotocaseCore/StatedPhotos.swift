@@ -235,6 +235,16 @@ struct StatedPhotos {
         return index == 0 || !moves[index].isOfTheItem(of: moves[index - 1])
     }
 
+    /// The move of the main file in the item of a move.
+    func moveOfMainFile(_ move: Int) -> Int {
+        var main = move
+        while !isOfMainFile(main), main > 0, mentions[main - 1].line == mentions[move].line { main -= 1 }
+        return main
+    }
+
+    /// The photo that an entry or a move is about.
+    func photo(of mention: Int) -> Int { photo(named: photoOfMention[mention]) }
+
     /// The first name that a file beside the main file has in its record, where a line moves the main file with it. That one
     /// can have come later.
     func firstName(besideMainFile move: Int) -> String? {

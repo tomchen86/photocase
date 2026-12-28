@@ -61,7 +61,8 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var files: [String] { ((others ?? []) + [main]).inOrder }
     }
 
-    /// Records that are lost, or wait for a person at a place without a file, and whose they are (PHOTOLIST-37.3).
+    /// Records that are lost, that wait for a person at a place without a file, or whose raw or video is gone while its photo
+    /// is there, and whose they are (PHOTOLIST-37.3).
     struct Away: Codable, Equatable, Sendable {
         struct Record: Codable, Equatable, Sendable {
             /// Where the record was at last.
@@ -94,7 +95,7 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var gone: [FileStamp]?
         /// The other items that have or had such a file.
         var items: [Item]?
-        /// True when the records wait for a person, or nil when they are lost.
+        /// True when the records wait for a person, or else nil.
         var waits: Bool?
     }
 

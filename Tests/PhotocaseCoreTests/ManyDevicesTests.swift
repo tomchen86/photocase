@@ -1151,7 +1151,10 @@ private struct LibraryOfDevices {
                 let isReplaced = listed.values.contains {
                     $0.place == photo.place && item(of: $0, in: list)?.recordIsUnreadable == true
                 }
-                let isKnown = (isBeside || isReplaced) && !hasRecordWithoutFile(number)
+                // Of a raw that had no tag but its photo's, the list also knows a record that is still there without its file.
+                let isOfItsPhoto =
+                    isBeside && before.changes[number]?.isEnough == true && isPrivate(photo.place)
+                let isKnown = isOfItsPhoto || (isBeside || isReplaced) && !hasRecordWithoutFile(number)
                 guard before.list == last?.list || last?.list.names(photo) != true,
                     here.unlisted.contains(photo.place.folder) || isKnown,
                     !hasAnotherItsRecord(number, since: photo, before, now: list, on: device)

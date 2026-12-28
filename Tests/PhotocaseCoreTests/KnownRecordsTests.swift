@@ -668,12 +668,35 @@ import Testing
 
     /// A drive takes a raw or a video away with its record, brings the file to where somebody moved it, and its record last. It
     /// had no tag but its photo's. So nothing is hidden while it is nowhere, and the list still has its record then, as long as
-    /// the photo is there, which can be moved at the same time.
-    @Test(arguments: ["a.CR2", "a.MOV"], ["旅行/a.jpg", "京都/a.jpg"] as [PhotoPath])
-    func findsARawOfAPrivatePhotoThatComesLater(name: String, photo: PhotoPath) {
-        let (first, raw) = (PhotoPath("旅行/a.jpg"), PhotoPath(folder: "旅行", filename: name))
-        let last = list([first: old, raw: new], [first: record([secret]), raw: record([secret])])
+    /// the photo is there, which can be moved at the same time. The list can see that the file is gone before the record is.
+    @Test(arguments: ["a.CR2", "a.MOV"], [("旅行/a.jpg", false), ("旅行/a.jpg", true), ("京都/a.jpg", false)])
+    func findsARawOfAPrivatePhotoThatComesLater(name: String, _ story: (photo: PhotoPath, isFileGoneFirst: Bool)) {
+        let (first, raw, photo) = (PhotoPath("旅行/a.jpg"), PhotoPath(folder: "旅行", filename: name), story.photo)
+        var last = list([first: old, raw: new], [first: record([secret]), raw: record([secret])])
         let own = [photo: record([secret], photo: first)]
+        if story.isFileGoneFirst {
+            last = list([photo: old], [first: record([secret]), raw: record([secret])], after: last)
+            #expect(unknown(last).isEmpty)
+            // This hides nothing, also where the photo has another one beside it by now, which is the main file.
+            let other = PhotoPath(folder: photo.folder, filename: "a.HEIC")
+            let records = [first: record([secret]), raw: record([secret]), other: record(["地點|京都"])]
+            let beside = list([photo: old, other: FileStamp(size: 7, modified: 3_000)], records, after: last)
+            #expect(unknown(beside).isEmpty && beside.away == last.away)
+            // The photo can be in a folder that lists nothing for now.
+            let there = PhotoPath("京都/a.jpg")
+            let moved = list([there: old], records.merging([there: record([secret], photo: first)]) { $1 }, after: last)
+            let known = list([:], records, unlisted: "京都", after: moved).away?.flatMap(\.records).map(\.place)
+            #expect(known?.contains(raw.path) == true)
+            // Not where the two lose the tag or the photo is gone as well, nor where they had an ordinary tag alone, or the raw
+            // a private one of its own.
+            let none = record([], changed: 4_000)
+            #expect(list([photo: old], [first: none, raw: none], after: last).away == nil)
+            #expect(list([:], records, after: last).away == nil)
+            for (ofPhoto, ofRaw): ([TagPath], [TagPath]) in [(["地點|京都"], ["地點|京都"]), ([], [secret])] {
+                let others = [first: record(ofPhoto), raw: record(ofRaw)]
+                #expect(list([photo: old], others, after: list([first: old, raw: new], others)).away == nil)
+            }
+        }
         let gone = list([photo: old], own, after: last)
         #expect(unknown(gone).isEmpty)
 

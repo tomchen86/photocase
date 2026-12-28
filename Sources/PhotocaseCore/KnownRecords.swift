@@ -151,7 +151,8 @@ extension StoredRecord {
 /// last photo list has them all, but for those of which only the last refresh on this device knew. Each is looked for once,
 /// however many files can be its photo, and those that can be about the same files are looked for together. Reads no file.
 struct KnownRecords {
-    /// The records that are lost, or that wait for a person, as the photo list keeps them.
+    /// The records that are lost, that wait for a person, or whose raw or video is gone while its photo is there, as the photo
+    /// list keeps them.
     private(set) var away: [StoredPhotoList.Away] = []
     /// The files that can be the photo of a lost record, and the main files of the items that have or had such a file: the
     /// record of an item with one of these as its main file is not known (PHOTOLIST-37.3).
@@ -492,6 +493,8 @@ struct KnownRecords {
         // Those whose identifier a file states without having the record, and the candidates with these files.
         var (stated, withStating): ([Known], Candidates) = ([], candidates)
         var waiting: [(files: [PhotoPath], photos: Set<PhotoPath>, last: [Known], now: [Known])] = []
+        // Those with a restricted tag that are still there without their files.
+        var alone: [Known] = []
         // Later, the last list has forgotten which of them were another photo's.
         var others = group.state == .isAtItsFile ? unheardOf(for: candidates.files) : []
         // Those with a restricted tag choose first.
@@ -499,7 +502,11 @@ struct KnownRecords {
             let own = (candidates.stating[known.photo.place] ?? []).filter { $0.photo?.isSame(known.photo) == true }
             if own.contains(where: { isIt($0.record, known.restricted) }) { continue }
             let places = places(of: known)
-            if own.isEmpty, candidates.files.isEmpty, !places.isEmpty { continue }
+            if own.isEmpty, candidates.files.isEmpty, !places.isEmpty {
+                let isPrivate = places.compactMap(record(at:)).contains { isWhole($0, known.restricted) }
+                if isPrivate, !known.restricted.isEmpty { alone.append(known) }
+                continue
+            }
             let photos = candidates.files.union(own.map(\.file))
             if let (files, found) = report(of: known, among: places, at: photos, others: &others) {
                 // Once for all records that wait for the same files.
@@ -531,6 +538,15 @@ struct KnownRecords {
             rest.withRecord.removeAll { !rest.files.contains($0.file) }
             guard !rest.files.isEmpty else { continue }
             kept += lost(last, among: rest, of: Group(state: group.state, photos: []))
+        }
+        // These are not lost, and hide nothing. But a drive can take the record of a raw or a video away before it brings the
+        // file, so the list knows it "as long as this photo is there".
+        let enough = StoredPhotoList.Away.Item.ownIsEnough
+        let photos = (alone.isEmpty ? [] : group.items.filter { $0.value == enough }.keys.flatMap(places(ofMain:)))
+            .filter { files[$0] != nil || isUnlisted($0.folder) }
+        if !photos.isEmpty {
+            let items = Dictionary(photos.map { ($0, enough) }, uniquingKeysWith: max)
+            kept.append(Group(state: .isLost, records: alone, photos: [], gone: candidates.gone, items: items))
         }
         return kept + lost(left, among: candidates, of: group)
             + lost(stated, among: withStating, of: group, areStated: true)
