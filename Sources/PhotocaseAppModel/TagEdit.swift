@@ -119,6 +119,8 @@ extension PhotoChange {
         }
         return switch self {
         case .rating, .text, .notRestricted: self
+        case .isThatPhoto(let missing):
+            .isThatPhoto(LookAlike(photo: missing.photo, tags: missing.tags.compactMap(follow)))
         case .add(let tag): follow(tag).map(PhotoChange.add)
         case .addNew(let tag): follow(tag).map(PhotoChange.addNew)
         case .takeOff(let tag): followOff(tag).map(PhotoChange.takeOff)

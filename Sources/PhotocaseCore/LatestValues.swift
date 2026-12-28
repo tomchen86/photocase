@@ -25,6 +25,19 @@ extension PhotoHistory {
         return (values, isNowhere && !(isGiven && all.contains { counts($0) && !$0.entry.state.hasNone }))
     }
 
+    /// When the newest record got one of these values, or nil where nothing says it. An empty value in a record that no logged
+    /// change gave its time is none that somebody changed.
+    func time<Value: Hashable>(
+        of value: KeyPath<RecordValues, Value>, in newest: StoredRecord, isGiven: Bool
+    ) -> Date? {
+        guard isGiven else {
+            let isEmpty = newest.record.values[keyPath: value] == RecordValues()[keyPath: value]
+            return isEmpty ? nil : newest.record.changed
+        }
+        var history = ValueHistory(self) { $0[keyPath: value] }
+        return history.latest(of: newest, isGiven: true).time
+    }
+
     /// "The newest of all that the library holds for the photo, of one time a record or a `before` first, but without undone
     /// changes, undos, and records with the time of one of these."
     private var newestThatCounts: RecordValues? {

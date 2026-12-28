@@ -77,6 +77,42 @@ extension StatedPhotos {
         among records: [StoredRecord], _ versions: [StoredRecord], changedBy photo: StatedPhoto,
         without line: Int? = nil
     ) -> StoredRecord? {
+        guard var (newest, history, last) = given(among: records, versions, changedBy: photo, without: line) else {
+            return nil
+        }
+        var (values, isNone) = (newest.record.values, newest.saysNone)
+        if !last.isEmpty || isNone {
+            if last.isEmpty || !history.isOneAfterTheOther(endingWith: newest) {
+                (values, isNone) = history.latestValues(of: newest, isGiven: !last.isEmpty)
+            }
+            values.tags += history.tags(beside: values.tags, givenBy: last)
+        }
+        isNone = isNone && values == RecordValues()
+        if values != newest.record.values || newest.saysNone != isNone {
+            // Always both: beside an answer it says nothing, but that can go again (RECORDS-49.1).
+            newest.record.values = values
+            newest.saysNone = isNone
+        }
+        for fields in history.unrecognized { newest.add(fields) }
+        return newest
+    }
+
+    /// When a value of a photo beside its tags was changed last (RECORDS-61.1), or nil where nothing says it.
+    func time<Value: Hashable>(
+        of value: KeyPath<RecordValues, Value>, among records: [StoredRecord], _ versions: [StoredRecord],
+        changedBy photo: StatedPhoto
+    ) -> Date? {
+        given(among: records, versions, changedBy: photo).flatMap { newest, history, last in
+            history.time(of: value, in: newest, isGiven: !last.isEmpty)
+        }
+    }
+
+    /// The newest of the records of a photo by its time alone, with all that is known of the photo, and the changes that gave
+    /// it this time.
+    private func given(
+        among records: [StoredRecord], _ versions: [StoredRecord], changedBy photo: StatedPhoto,
+        without line: Int? = nil
+    ) -> (newest: StoredRecord, history: PhotoHistory, last: [PhotoHistory.Change])? {
         var newest = records.newest
 
         // The logs state the changes in the order of the devices and the lines, and so does this order those of one time.
@@ -99,24 +135,9 @@ extension StatedPhotos {
         {
             newest = StoredRecord(given.entry, over: newest)
         }
-        guard var newest else { return nil }
-
-        let history = PhotoHistory(of: photo, all, changes, records, versions, without: line, in: self)
-        var (values, isNone) = (newest.record.values, newest.saysNone)
-        if !last.isEmpty || isNone {
-            if last.isEmpty || !history.isOneAfterTheOther(endingWith: newest) {
-                (values, isNone) = history.latestValues(of: newest, isGiven: !last.isEmpty)
-            }
-            values.tags += history.tags(beside: values.tags, givenBy: last)
+        return newest.map {
+            ($0, PhotoHistory(of: photo, all, changes, records, versions, without: line, in: self), last)
         }
-        isNone = isNone && values == RecordValues()
-        if values != newest.record.values || newest.saysNone != isNone {
-            // Always both: beside an answer it says nothing, but that can go again (RECORDS-49.1).
-            newest.record.values = values
-            newest.saysNone = isNone
-        }
-        for fields in history.unrecognized { newest.add(fields) }
-        return newest
     }
 }
 
