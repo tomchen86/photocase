@@ -103,6 +103,25 @@ import Testing
         #expect(unknown(list(moved, [b: record([secret])], after: last)) == ["乙/a.jpg"])
     }
 
+    /// An edited photo took its record along to where somebody moved it, with its video or without it. A drive can bring the tag
+    /// file there after the photo, or both before it takes the old ones away.
+    @Test(arguments: ["乙/a.MOV", "甲/a.MOV"])
+    func findsTheRecordOfAnEditedPhotoThatWasBesideAVideo(video: PhotoPath) {
+        let (stamp, own) = (FileStamp(size: 9, modified: 1_000), record([secret], photo: "甲/a.jpg", changed: 1))
+        let before: [PhotoPath: FileStamp] = ["甲/a.jpg": old, "甲/a.MOV": stamp]
+        let last = list(before, ["甲/a.jpg": own])
+        let moved: [PhotoPath: FileStamp] = ["乙/a.jpg": new, video: stamp]
+        #expect(unknown(list(moved, ["乙/a.jpg": own], after: last)).isEmpty)
+
+        let without = list(moved, [:], after: last)
+        #expect(unknown(without) == [video.folder + "/a." + (video.folder == "乙" ? "jpg" : "MOV")])
+        #expect(unknown(list(moved, ["乙/a.jpg": own], after: without)).isEmpty)
+        for records in [["乙/a.jpg": own], ["乙/a.jpg": own, "甲/a.jpg": own]] as [[PhotoPath: StoredRecord]] {
+            let both = list(before.merging(moved) { $1 }, records, after: last)
+            #expect(unknown(list(moved, ["乙/a.jpg": own], after: both)).isEmpty)
+        }
+    }
+
     /// A photo is the one whose identifier its record states, and no other that is like it, or that was at its path.
     @Test func takesAPhotoForTheOneThatItsRecordStates() {
         let (a, b): (PhotoPath, PhotoPath) = ("甲/a.jpg", "甲/b.jpg")

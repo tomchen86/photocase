@@ -159,10 +159,19 @@ public struct LookAlike: Equatable, Sendable {
     /// Where the photo is, or was last.
     public var photo: PhotoPath
     public var tags: [TagPath]
+    /// Whether the item looks like it only because it could be that photo after another program changed it (PHOTOLIST-41.1).
+    /// Two are equal without this and the next one, which only say how a person is asked about it (VIEWER-30.1).
+    package var isOnlyByAnEdit = false
+    /// Whether the photo is missing, and its record waits.
+    package var isMissing = false
 
     public init(photo: PhotoPath, tags: [TagPath]) {
         self.photo = photo
         self.tags = tags
+    }
+
+    public static func == (one: LookAlike, other: LookAlike) -> Bool {
+        one.photo == other.photo && one.tags == other.tags
     }
 }
 
@@ -174,6 +183,8 @@ struct FileState: Equatable, Sendable {
     var others: [FileStamp] = []
     /// What the library states for the photo of the main file besides, and another file has.
     var stated: [FileStamp] = []
+    /// The main files of other items that could be the photo of this one after another program changed it (PHOTOLIST-41.1).
+    var editions: [PhotoPath] = []
 
     static func == (_: FileState, _: FileState) -> Bool { true }
 }

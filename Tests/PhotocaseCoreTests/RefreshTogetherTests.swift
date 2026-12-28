@@ -620,7 +620,9 @@ import Testing
         let items = try await refresh()
 
         let isShown = [.videoOfAPublicPhoto, .anotherVideo, .anotherVideoWithARecord].contains(apart)
-        #expect(preview.items.map(\.isRestricted) == [!isShown])
+        // Nobody has read the other video yet, and it has the name of the private one.
+        let isUnread = [.anotherVideo, .anotherVideoWithARecord].contains(apart)
+        #expect(preview.items.map(\.isRestricted) == [!isShown || isUnread])
         let secret = ItemRecord.values(RecordValues(tags: [Self.old]))
         let record: ItemRecord =
             switch apart {

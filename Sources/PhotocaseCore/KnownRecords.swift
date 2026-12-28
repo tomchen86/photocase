@@ -11,6 +11,7 @@ struct RecordsNow {
     var moves: [LoggedMove]
     /// What the photo list cannot tell by itself of what looks like photos.
     var looks: [StoredPhotoList.Look] = []
+    var edited: EditedPhotos?
 
     /// Has each file that a refresh listed hidden where another photo has come to its place since, as after a run that gives
     /// the name of one photo to another, and one of the two has a restricted tag. The photo that is there now has its record
@@ -251,6 +252,8 @@ struct KnownRecords {
     private var reported: [PhotoPath: RecordWithoutFile] = [:]
     /// The places of the records that have no file there or are reported, by the paths in the identifiers that they state.
     private var withoutFile: [PhotoPath: [PhotoPath]] = [:]
+    /// The places of the records that have a file, by the paths in the identifiers that they state. Seldom asked for.
+    private lazy var withFile: [PhotoPath: [PhotoPath]] = recordsWithFile()
     /// The places of the reported records that state no photo of the last list, by the size and the time that they state.
     private var unheardOf: [FileStamp: [PhotoPath]] = [:]
     private var lastFiles: [PhotoPath: StoredPhotoList.File] = [:]
@@ -502,6 +505,7 @@ struct KnownRecords {
             let own = (candidates.stating[known.photo.place] ?? []).filter { $0.photo?.isSame(known.photo) == true }
             if own.contains(where: { isIt($0.record, known.restricted) }) { continue }
             let places = places(of: known)
+            if own.isEmpty, candidates.files.isEmpty, places.isEmpty, wentAlong(known) { continue }
             if own.isEmpty, candidates.files.isEmpty, !places.isEmpty {
                 let isPrivate = places.compactMap(record(at:)).contains { isWhole($0, known.restricted) }
                 if isPrivate, !known.restricted.isEmpty { alone.append(known) }
@@ -616,13 +620,37 @@ struct KnownRecords {
     /// is there, and each without a file where a record states its identifier, since an update can have moved it before a
     /// refresh saw that.
     private func places(of known: Known) -> [PhotoPath] {
-        func isIt(_ place: PhotoPath, unlessStated: Bool) -> Bool {
-            guard let record = record(at: place), self.isIt(record, known.restricted) else { return false }
-            return record.stated.photo.flatMap(PhotoIdentifier.init)?.isSame(known.photo) ?? unlessStated
-        }
         let isFree = files[known.place] == nil || reported[known.place] != nil
-        return (isIt(known.place, unlessStated: isFree) ? [known.place] : [])
-            + (withoutFile[known.photo.place] ?? []).filter { $0 != known.place && isIt($0, unlessStated: false) }
+        return (isIt(at: known.place, known, unlessStated: isFree) ? [known.place] : [])
+            + (withoutFile[known.photo.place] ?? []).filter {
+                $0 != known.place && isIt(at: $0, known, unlessStated: false)
+            }
+    }
+
+    /// Whether the record at a place can be a known one, and states its photo, or none where `unlessStated` says so.
+    private func isIt(at place: PhotoPath, _ known: Known, unlessStated: Bool) -> Bool {
+        guard let record = record(at: place), isIt(record, known.restricted) else { return false }
+        return record.stated.photo.flatMap(PhotoIdentifier.init)?.isSame(known.photo) ?? unlessStated
+    }
+
+    /// "Where there is none of these, it is the one whose record states the identifier that the lost one had, as an edited
+    /// photo that took its record along (RECORDS-63.1)."
+    private mutating func wentAlong(_ known: Known) -> Bool {
+        withFile[known.photo.place]?.contains { isIt(at: $0, known, unlessStated: false) } == true
+    }
+
+    private func recordsWithFile() -> [PhotoPath: [PhotoPath]] {
+        var places: [PhotoPath: [PhotoPath]] = [:]
+        for (folder, tags) in now.tags {
+            for (name, record) in tags.records where !record.isOnlyAName {
+                let place = PhotoPath(folder: folder, filename: name)
+                guard files[place] != nil, let photo = record.stated.photo.flatMap(PhotoIdentifier.init) else {
+                    continue
+                }
+                places[photo.place, default: []].append(place)
+            }
+        }
+        return places
     }
 
     /// The places of reported records that can be those of photos at some of these files, and that the last list tells

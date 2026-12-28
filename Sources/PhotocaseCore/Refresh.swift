@@ -18,13 +18,14 @@ extension Library {
         at time: Date = Date(), progress: (@Sendable (RefreshProgress) -> Void)? = nil,
         found: (@Sendable (Int) -> Void)? = nil
     ) async throws -> RefreshReport {
-        try await refreshed(progress: progress, found: found).report
+        try await refreshed(at: time, progress: progress, found: found).report
     }
 
     /// Does the same, and gives the records that the list was made of too, and whether it went by the list of the last refresh
     /// here for want of the one in the cache.
     mutating func refreshed(
-        progress: (@Sendable (RefreshProgress) -> Void)? = nil, found: (@Sendable (Int) -> Void)? = nil
+        at time: Date = Date(), progress: (@Sendable (RefreshProgress) -> Void)? = nil,
+        found: (@Sendable (Int) -> Void)? = nil
     ) async throws -> (report: RefreshReport, records: RecordsNow, lacksListOfCache: Bool) {
         try checkIsThere()
         do {
@@ -33,11 +34,13 @@ extension Library {
             let lists = try lastPhotoLists()
             var records: StoredPhotoList?
             do {
-                return try await refreshOnce(after: lists, records: &records, progress: progress, found: found)
+                return try await refreshOnce(
+                    at: time, after: lists, records: &records, progress: progress, found: found)
             } catch LibraryError.concurrentChange {
                 // As when the app gives a photo a tag before its first record is written. Nobody did anything wrong, and
                 // the watching does not hear of what this program writes. The next look finds the record.
-                return try await refreshOnce(after: lists, records: &records, progress: progress, found: found)
+                return try await refreshOnce(
+                    at: time, after: lists, records: &records, progress: progress, found: found)
             }
         } catch {
             try checkIsThere()
@@ -48,7 +51,7 @@ extension Library {
     /// `records` is a list of the records that a refresh found which did not come to its end, and gets those that this one
     /// found where it does not either.
     private mutating func refreshOnce(
-        after lists: LastPhotoLists, records: inout StoredPhotoList?,
+        at time: Date, after lists: LastPhotoLists, records: inout StoredPhotoList?,
         progress: (@Sendable (RefreshProgress) -> Void)?, found: (@Sendable (Int) -> Void)?
     ) async throws -> (report: RefreshReport, records: RecordsNow, lacksListOfCache: Bool) {
         // The folders are listed once, and what is read later is kept under the size and the time that a file has here,
@@ -65,8 +68,13 @@ extension Library {
         }
         progress?(RefreshProgress(done: 0, total: items.count))
 
+        let comings = Comings(
+            after: last, and: own, files: folders.files, isUnlisted: folders.isUnlisted, at: time)
+        for item in itemsToReadFirst(items, files, folders, logs, comings) {
+            _ = try await read(item, withDate: true, files: &files, thumbnails: thumbnails)
+        }
         var upToDate = try bringUpToDate(
-            logs: logs, folders: folders, files: &files, after: last, and: own, records: &records)
+            logs: logs, folders: folders, files: &files, after: last, and: own, comings, records: &records)
         let mains = try await read(items, files: &files, thumbnails: thumbnails, progress: progress)
 
         // As if the library were brought up to date once more now (PHOTOLIST-6.4). The next refresh writes it.
@@ -79,7 +87,7 @@ extension Library {
         if isNew {
             // A record whose tag file cannot be read by now still waits.
             let unread = upToDate.report.notMoved.filter { folders.folders[$0.record.folder] == nil }
-            (upToDate.report.notMoved, upToDate.records) = workOutRecords(in: folders, logsNow, files: &files)
+            (upToDate.report.notMoved, upToDate.records) = workOutRecords(in: folders, logsNow, comings, files: &files)
             upToDate.report.notMoved += unread
         }
         // A record that stays in a folder that listed nothing does not say where its photo is.
@@ -87,7 +95,8 @@ extension Library {
         upToDate.report.takeTags(from: tags)
         var now = RecordsNow(
             tags: tags, reported: upToDate.report.notMoved, restricted: rules.restrictedTags, moves: logsNow.moves,
-            looks: upToDate.records.looks(rules.restrictedTags))
+            looks: upToDate.records.looks(rules.restrictedTags),
+            edited: upToDate.records.edited(mains, files, rules.restrictedTags, comings))
         if isNew { now.takeRestrictedOnesOfOthers(atPlaces, before, in: files) }
         let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last, and: own)
         // Where a drive lists no photo yet, the cache may be all that there is of them (PHOTOLIST-36.1).
@@ -108,27 +117,52 @@ extension Library {
         return (RefreshReport(list: given, upToDate: upToDate.report), now, lists.lacksListOfCache)
     }
 
+    /// The items that nobody has read, and whose main file has the filename of a photo that is missing: when it was taken can
+    /// say that it is this one (step 9 in the Purpose of `docs/specs/records/spec.md`).
+    private func itemsToReadFirst(
+        _ items: [ItemFiles], _ files: KnownFiles, _ folders: PhotoFolders, _ logs: DeviceLogs, _ comings: Comings
+    ) -> [ItemFiles] {
+        let new = items.filter { item in
+            let main = item.photo(item.candidates[0])
+            return files.isToBeRead(main) && comings.isNew(main)
+        }
+        if new.isEmpty { return [] }
+        let names = Set(new.map { $0.candidates[0] })
+        var missing: Set<String> = []
+        func note(_ name: String, in folder: String) {
+            if names.contains(name), folders.files[folder]?[name] == nil { missing.insert(name) }
+        }
+        for folder in folders.ordered {
+            for (name, _) in folder.tags.records { note(name, in: folder.path) }
+        }
+        for place in logs.lines.lazy.flatMap({ $0.records.map(\.photo) + $0.moves.map(\.to) }) {
+            note(place.filename, in: place.folder)
+        }
+        return new.filter { missing.contains($0.candidates[0]) }
+    }
+
     /// Brings the library up to date for a list after `last`. Where a record changes meanwhile, `records` gets a list of the
     /// records that were found, for whoever starts over: the next look can find less.
     mutating func bringUpToDate(
         logs: DeviceLogs, folders: PhotoFolders, files: inout KnownFiles, after last: StoredPhotoList?,
-        and own: StoredPhotoList?, records: inout StoredPhotoList?
+        and own: StoredPhotoList?, _ comings: Comings, records: inout StoredPhotoList?
     ) throws -> (report: UpToDateReport, settings: Settings, logs: DeviceLogs, records: UpToDateRecords) {
         do {
-            return try bringUpToDate(logs: logs, folders: folders, files: &files)
+            return try bringUpToDate(logs: logs, folders: folders, files: &files, comings)
         } catch LibraryError.concurrentChange(let file) {
-            let found = workOutRecords(in: folders, logs, files: &files)
-            records = listWithoutReading(files, found, logs, in: folders, after: last, and: own)
+            let found = workOutRecords(in: folders, logs, comings, files: &files)
+            records = listWithoutReading(files, found, logs, in: folders, after: last, and: own, comings)
             throw LibraryError.concurrentChange(file: file)
         }
     }
 
     /// Has `folders` give each photo the record that it has once the library is up to date, and writes nothing. This library
     /// has the rules and the tag list by then. Returns the records that wait for a person, and all of them.
-    func workOutRecords(in folders: PhotoFolders, _ logs: DeviceLogs, files: inout KnownFiles)
+    func workOutRecords(in folders: PhotoFolders, _ logs: DeviceLogs, _ comings: Comings, files: inout KnownFiles)
         -> (reported: [RecordWithoutFile], records: UpToDateRecords)
     {
-        var records = UpToDateRecords(folders, logs.lines, restricted: rules.restrictedTags)
+        var records = UpToDateRecords(
+            folders, logs.lines, restricted: rules.restrictedTags, lists: (comings, files))
         let reported = records.withoutFile
         var changes = records.changesOfAll()
         records.readFirstRecords(in: self, ended: [], tagList: tagList, files: &files, into: &changes)
@@ -140,13 +174,14 @@ extension Library {
     /// A list with the records as `folders` have them, once these are up to date.
     func listWithoutReading(
         _ files: KnownFiles, _ found: (reported: [RecordWithoutFile], records: UpToDateRecords), _ logs: DeviceLogs,
-        in folders: PhotoFolders, after last: StoredPhotoList?, and own: StoredPhotoList?
+        in folders: PhotoFolders, after last: StoredPhotoList?, and own: StoredPhotoList?, _ comings: Comings
     ) -> StoredPhotoList {
         let items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
         let mains = items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) }
         let now = RecordsNow(
             tags: folders.folders.mapValues(\.tags), reported: found.reported, restricted: rules.restrictedTags,
-            moves: logs.moves, looks: found.records.looks(rules.restrictedTags))
+            moves: logs.moves, looks: found.records.looks(rules.restrictedTags),
+            edited: found.records.edited(mains, files, rules.restrictedTags, comings))
         return list(of: mains, files: files, records: now, in: folders, after: last, and: own)
     }
 
@@ -160,6 +195,7 @@ extension Library {
             apart: records.filesLeftApart(in: files, of: folder)
         ) {
             records[$0] == nil && hasSidecarToRead($0, files, in: folders) || wasMoved($0, files, restricted)
+                || records.edited?.unreadWithoutRecord.contains($0) == true
         }
     }
 
@@ -389,6 +425,7 @@ extension StoredPhotoList {
     ) {
         let known = KnownRecords(
             after: last, and: own, items: items, files: files, records: records, isUnlisted: isUnlisted)
+        let comings = records.edited?.comings
         let items = Dictionary(grouping: items, by: \.photo.folder)
         folders = files.folders.inOrder(of: \.key).map { path, files in
             let tags = records.tags[path]
@@ -425,20 +462,33 @@ extension StoredPhotoList {
                         photo: isOwn && photo?.number == 1 ? nil : photo?.text,
                         tags: !mains.contains(name) && stored?.isNone == false
                             ? stored?.record.values.tags.map(\.text) : nil,
-                        fromPhoto: fromPhoto(name, stored))
+                        fromPhoto: fromPhoto(name, stored),
+                        came: comings?.stated(comings?.came(PhotoPath(folder: path, filename: name))))
                 },
                 items: items)
         }
-        unlisted = last?.kept(where: isUnlisted, without: files.origins.subtracting(known.keptWithFiles))
+        unlisted = last?.kept(where: isUnlisted, without: files.origins.subtracting(known.keptWithFiles), comings)
         away = known.away.isEmpty ? nil : known.away
         restricted = records.restricted.isEmpty ? nil : records.restricted.map(\.text).inOrder
         looks = records.looks.isEmpty ? nil : records.looks
+        guard let edited = records.edited, let comings else { return }
+        came = comings.came
+        gone = edited.gone.isEmpty ? nil : edited.gone
+        self.edited = edited.photos.isEmpty ? nil : edited.photos
     }
 
     /// What this list has of the folders that list nothing now, but for the files that are elsewhere (PHOTOLIST-36.1).
-    fileprivate func kept(where isUnlisted: (String) -> Bool, without elsewhere: Set<PhotoPath>) -> [Folder]? {
+    fileprivate func kept(
+        where isUnlisted: (String) -> Bool, without elsewhere: Set<PhotoPath>, _ comings: Comings?
+    ) -> [Folder]? {
         let kept = allFolders.filter { isUnlisted($0.path) }.compactMap { folder -> Folder? in
-            let files = folder.files.filter { !elsewhere.contains(PhotoPath(folder: folder.path, filename: $0.name)) }
+            let files = folder.files.compactMap { file -> File? in
+                let place = PhotoPath(folder: folder.path, filename: file.name)
+                if elsewhere.contains(place) { return nil }
+                var file = file
+                file.came = comings?.stated(comings?.came(file, unlistedAt: place))
+                return file
+            }
             let names = Set(files.map(\.name))
             let items = folder.items.filter { names.contains($0.main) }.map { item in
                 var item = item
@@ -596,7 +646,7 @@ private struct ItemReader: Sendable {
             file.known.facts = reading.facts
             file.known.isDamaged = reading.facts == nil ? true : nil
             if let taken = reading.taken {
-                file.known.take(taken, isStated: true)
+                file.known.take(taken, isStated: true, isOfTIFF: reading.takenIsOfTIFF)
             } else if file.known.taken == nil {
                 file.known.takeOwnTime(of: file.stamp)
             }

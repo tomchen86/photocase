@@ -14,11 +14,16 @@ extension UpToDateRecords {
         let staying = tags.without(ended)
         let restricted = Dictionary((tags + staying).map { ($0.key.last, $0) }) { $1 }
         let areHidden = TagSet(staying)
+        let unread = Set(which.unread.map { which.stated.files[$0].place })
         for photo in placesWithoutRecord(after: changes) {
             let sidecars = folders.folders[photo.folder]?.sidecars(of: photo.filename) ?? []
             guard let xmp = library.carried(by: photo.filename, sidecars: sidecars, in: photo.folder, files: &files),
                 !hasLeftItsRecord(photo, after: changes, in: library, files)
             else { continue }
+            if unread.contains(photo) {
+                unreadWithoutRecord.insert(photo)
+                continue
+            }
             var values = xmp
             values.tags =
                 values.tags.map { path in

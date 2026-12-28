@@ -11,6 +11,8 @@ enum PhotoChange: Equatable, Sendable {
     case takeOff(TagPath)
     /// The person said that the photo is not restricted (VIEWER-24.1).
     case notRestricted
+    /// The person said that the photo is a missing one that it looks like, whose record it gets (VIEWER-30.1).
+    case isThatPhoto(LookAlike)
     /// Takes a tag off another file of the photo's item, by its name (VIEWER-29.1).
     case takeOffFile(TagPath, String)
 
@@ -20,12 +22,17 @@ enum PhotoChange: Equatable, Sendable {
         case .rating: .rating
         case .text(let text, _): text.line
         case .add, .addNew, .takeOff: .tags
-        case .notRestricted, .takeOffFile: nil
+        case .notRestricted, .isThatPhoto, .takeOffFile: nil
         }
     }
 
-    /// Whether it only ends that something else hides the photo, of which nothing is said while restricted photos are hidden.
-    var isOfHiding: Bool { self == .notRestricted || file != nil }
+    /// Whether it only says something of what hides the photo, of which nothing is said while restricted photos are hidden.
+    var isOfHiding: Bool {
+        switch self {
+        case .notRestricted, .isThatPhoto, .takeOffFile: true
+        case .rating, .text, .add, .addNew, .takeOff: false
+        }
+    }
 
     /// The other file whose record it changes, instead of the photo's.
     var file: String? { if case .takeOffFile(_, let file) = self { file } else { nil } }
@@ -47,6 +54,8 @@ enum PhotoChange: Equatable, Sendable {
         case .add(let tag), .addNew(let tag): values.tags += [tag].without(values.tags)
         case .takeOff(let tag): values.tags = values.tags.without([tag])
         case .notRestricted: values.isNotRestricted = true
+        // Until it is saved, nobody has read what else that one's record has.
+        case .isThatPhoto(let missing): values.tags += missing.tags.without(values.tags)
         case .takeOffFile: break
         }
     }
@@ -294,11 +303,12 @@ struct ChangeSaving: Sendable {
 
         if case .addNew(let tag) = change.change { try add(tag, toTheListOf: &library) }
         do {
-            if case .takeOffFile(let tag, let file) = change.change {
+            switch change.change {
+            case .takeOffFile(let tag, let file):
                 let path = PhotoPath(folder: photo.folder, filename: file)
                 try library.change([path]) { $1.tags = $1.tags.without([tag]) }
-            } else {
-                try library.change([photo]) { _, values in change.change.apply(to: &values) }
+            case .isThatPhoto(let missing): try library.change(photo, toBe: missing)
+            default: try library.change([photo]) { _, values in change.change.apply(to: &values) }
             }
         } catch RecordsError.notAPhoto(let missing) {
             // This throws where the drive lists no photo at all just now, so that none of them is gone.
