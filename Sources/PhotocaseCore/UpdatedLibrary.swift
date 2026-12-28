@@ -137,7 +137,7 @@ struct UpdatedLibrary {
     func list(in library: Library) -> (records: RecordsNow, list: PhotoList) {
         let now = RecordsNow(
             tags: folders.folders.mapValues(\.tags), reported: waiting, restricted: restricted, moves: logs.moves,
-            looks: records.looks)
+            looks: records.looks(restricted))
         let mains = items.indices.map { MainFile(photo: items[$0].photo(main(of: $0)), files: items[$0].files) }
         let list = library.list(of: mains, files: files, records: now, in: folders, after: lastRecords, and: ownList)
         return (now, PhotoList(list))
@@ -179,15 +179,19 @@ extension UpdatedLibrary {
     }
 
     /// The items of a line, with the records that their files have once all of it is done, as any update would say it from
-    /// the log.
-    func items(_ items: [LoggedItem], by line: LoggedChange) -> [MovedItem] {
+    /// the log. Of a photo that stays where it is, also the raws and the videos whose records follow (RECORDS-56.1).
+    func items(_ items: [LoggedItem], by line: LoggedChange, restricted: [TagPath]) -> [MovedItem] {
         var records = UpToDateRecords(
             folders, logs.lines + [line],
             moved: Dictionary(line.moves.map { ($0.from, $0.to) }, uniquingKeysWith: { first, _ in first }))
+        var changes = RecordChanges()
+        for file in items.flatMap(\.files) { changes.add(records.changes(at: file.to), ofPhotoAt: file.to) }
+        let followed = records.followPhotos(restricted, changedBy: line.records, in: &changes).filter(\.isChanged)
+        let parts = Dictionary(grouping: followed, by: \.photo).mapValues { $0.map(\.place) }
         return items.map { item in
-            let files = item.files.map { file in
-                let changes = records.changes(at: file.to)
-                return MovedItem.File(
+            let others = (parts[item.files[0].to] ?? []).filter { !item.files.map(\.to).contains($0) }
+            let files = (item.files + others.map { PlannedFile(from: $0, to: $0) }).map { file in
+                MovedItem.File(
                     from: file.from, to: file.to, stamp: stamp(of: file.from),
                     before: folders.folders[file.from.folder]?.tags[file.from.filename],
                     after: records.record(at: file.to, after: changes))

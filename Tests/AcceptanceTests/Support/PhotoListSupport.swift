@@ -300,7 +300,7 @@ extension TestFolder {
             try #require(data.length <= bytes, "the photo is larger than the size to fill up to")
             data.increaseLength(by: bytes - data.length)
         } else {
-            // Two photos of one size that are written within two seconds look like each other to the core (PHOTOLIST-39.1).
+            // Two photos of one size that are written within two seconds look like each other to the core (PHOTOLIST-39.2).
             data.increaseLength(by: path.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 997 })
         }
 

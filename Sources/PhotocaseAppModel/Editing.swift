@@ -127,7 +127,7 @@ extension AppModel {
             open?.change(item.photo, change)
             noteUnsaved()
         }
-        // The photo can have become private by its tags (EDITING-7.2).
+        // The photo can have become private by its tags (EDITING-7.3).
         if change.line == .tags { showPhotos() } else { showViewer() }
         showTexts()
     }

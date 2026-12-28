@@ -15,7 +15,7 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
     var away: [Away]?
     /// The restricted tags of the refresh that made the list, in order. Nil when there are none.
     var restricted: [String]?
-    /// What files look like photos by beside the files of these (PHOTOLIST-39.1). Nil when there is nothing.
+    /// What files look like photos by beside the files of these (PHOTOLIST-39.2). Nil when there is nothing.
     var looks: [Look]?
 
     var allFolders: [Folder] { folders + (unlisted ?? []) }
@@ -38,6 +38,8 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var photo: String?
         /// The tags of the file's record, where the file is not the main one of an item. Nil when it has no record.
         var tags: [String]?
+        /// The tags that a raw or a video has from its photo (`docs/specs/records/spec.md`, Purpose). Nil when there are none.
+        var fromPhoto: [String]?
 
         var stamp: FileStamp { FileStamp(size: size, modified: modified) }
     }
@@ -59,7 +61,8 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var files: [String] { ((others ?? []) + [main]).inOrder }
     }
 
-    /// Records that are lost, or wait for a person at a place without a file, and whose they are (PHOTOLIST-37.3).
+    /// Records that are lost, that wait for a person at a place without a file, or whose raw or video is gone while its photo
+    /// is there, and whose they are (PHOTOLIST-37.3).
     struct Away: Codable, Equatable, Sendable {
         struct Record: Codable, Equatable, Sendable {
             /// Where the record was at last.
@@ -71,8 +74,14 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
             var tags: [String]?
             /// Those of the tags that were restricted at a refresh since a refresh last found the record.
             var restricted: [String]?
+            /// Those of the tags that a raw or a video had from its photo then.
+            var fromPhoto: [String]?
         }
         struct Item: Codable, Equatable, Sendable {
+            /// In the place of a time: any record that the main file has of its own is enough, since the lost one is that of a
+            /// raw or a video which had no tag but those of this file.
+            static let ownIsEnough = -1
+
             var main: String
             /// The last change that the main file's record stated when the records were lost, in milliseconds since 1970,
             /// or 0 when it stated none.
@@ -86,7 +95,7 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var gone: [FileStamp]?
         /// The other items that have or had such a file.
         var items: [Item]?
-        /// True when the records wait for a person, or nil when they are lost.
+        /// True when the records wait for a person, or else nil.
         var waits: Bool?
     }
 
@@ -96,6 +105,8 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var photo: String
         /// Nil where the list has the photo's file, and says what tags it has.
         var tags: [String]?
+        /// Those of the tags that a raw or a video that is missing has from its photo, or can have had from it.
+        var fromPhoto: [String]?
         /// Each size with a time, but for those of the photo's file.
         var stamps: [FileStamp]
     }

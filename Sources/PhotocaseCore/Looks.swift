@@ -1,9 +1,11 @@
 /// Photos by what others look like them by: a size with a time (Purpose of `docs/specs/photo-list/spec.md`). What looks like
 /// one size and time is worked out once, however many files have these, as thousands of raws of one camera can.
 package struct Looks {
-    private struct Photo {
+    fileprivate struct Photo {
         let place: PhotoPath
         let tags: [TagPath]
+        /// Those that a raw or a video has from its photo. Another item looks like it with these only by its main file.
+        var fromPhoto: [TagPath] = []
         let stamps: [FileStamp]
         /// Whether it can have the file at its place. Another photo can be there by now.
         var isThere = true
@@ -14,6 +16,7 @@ package struct Looks {
         let photo: Int
         let index: Int
         let name: Int
+        let isFromPhoto: Bool
     }
 
     /// In the order of their paths.
@@ -34,31 +37,51 @@ package struct Looks {
             return name
         }
         for (number, photo) in self.photos.enumerated() {
-            let own = photo.tags.enumerated().map { Tag(photo: number, index: $0, name: name($1)) }
+            let own = photo.tags.enumerated().map {
+                Tag(photo: number, index: $0, name: name($1), isFromPhoto: photo.fromPhoto.contains($1))
+            }
             for stamp in Set(photo.stamps) { tags[stamp, default: []] += own }
         }
     }
 
-    /// The main files of items, with the tags of their records.
+    /// The main files of items, with the tags of their records, and the raws and the videos beside them, which get those that
+    /// are restricted (RECORDS-56.1).
     package init(of items: [PhotoItem]) {
         self.init(
-            items.map { item in
-                Photo(
-                    place: item.photo, tags: item.record.values.tags,
-                    stamps: [item.state.stamp].compactMap(\.self) + item.state.stated)
+            items.flatMap { item in
+                let (main, tags) = (item.photo, item.record.values.tags)
+                let others = item.files.map { PhotoPath(folder: main.folder, filename: $0) }
+                    .filter { $0 != main && $0.isNamedAsPhoto }
+                let parts = zip(others, item.state.others).filter { $0.0.isRawOrVideo && main.family != .video }
+                return [
+                    Photo(
+                        place: main, tags: tags, stamps: [item.state.stamp].compactMap(\.self) + item.state.stated)
+                ]
+                    + parts.map { place, stamp in
+                        Photo(
+                            place: place, tags: tags, fromPhoto: main.isRawOrVideo ? [] : tags, stamps: [stamp])
+                    }
             })
     }
 
     /// All that a list tells of, but for photos that no file of it looks like: those with files, also in folders that list
     /// nothing for now, those that are missing, and those whose records are lost.
     init(of list: StoredPhotoList) {
-        var count: [Int: Int] = [:]
-        for file in list.allFolders.lazy.flatMap(\.files) { count[file.size, default: 0] += 1 }
+        // What has no tag but those of its photo can only be what a main file looks like.
+        var (count, ofMains): ([Int: Int], Set<Int>) = ([:], [])
+        for folder in list.allFolders {
+            let mains = Set(folder.items.map(\.main))
+            for file in folder.files {
+                count[file.size, default: 0] += 1
+                if mains.contains(file.name) { ofMains.insert(file.size) }
+            }
+        }
         let stated = list.statedLooks
         var photos: [Photo] = []
         for folder in list.allFolders {
             func isAlike(_ file: StoredPhotoList.File) -> Bool {
-                count[file.size] != 1
+                (file.fromPhoto != nil && file.fromPhoto == file.tags
+                    ? ofMains.contains(file.size) : count[file.size] != 1)
                     || !stated.isEmpty && stated[PhotoPath(folder: folder.path, filename: file.name).path] != nil
             }
             let files = folder.files.filter(isAlike)
@@ -68,32 +91,33 @@ package struct Looks {
                 guard let tags = mains[file.name] ?? file.tags else { continue }
                 let place = PhotoPath(folder: folder.path, filename: file.name)
                 let stamps = [file.stamp] + (stated[place.path] ?? [])
-                photos.append(Photo(place: place, tags: tags.map { TagPath($0) }, stamps: stamps))
+                photos.append(Photo(place: place, tags, fromPhoto: file.fromPhoto, stamps: stamps))
             }
         }
         for look in list.looks ?? [] {
             guard let tags = look.tags else { continue }
-            photos.append(
-                Photo(
-                    place: PhotoPath(look.photo), tags: tags.map { TagPath($0) }, stamps: look.stamps, isThere: false))
+            var photo = Photo(place: PhotoPath(look.photo), tags, fromPhoto: look.fromPhoto, stamps: look.stamps)
+            photo.isThere = false
+            photos.append(photo)
         }
         for record in (list.away ?? []).filter({ $0.waits != true }).flatMap(\.records) {
             let stamps = [record.stamp, PhotoIdentifier(record.photo)?.stamp].compactMap(\.self)
             photos.append(
-                Photo(place: PhotoPath(record.place), tags: (record.tags ?? []).map { TagPath($0) }, stamps: stamps))
+                Photo(place: PhotoPath(record.place), record.tags ?? [], fromPhoto: record.fromPhoto, stamps: stamps))
         }
         self.init(photos)
     }
 
-    /// The photos that an item looks like (PHOTOLIST-39.1).
+    /// The photos that an item looks like (PHOTOLIST-39.2).
     package mutating func lookAlikes(of item: PhotoItem) -> [LookAlike] {
         if tags.isEmpty { return [] }
         func isOwn(_ tag: Tag) -> Bool {
             let (photo, own) = (photos[tag.photo], item.photo.folder)
             return photo.isThere && photo.place.folder == own && item.files.contains(photo.place.filename)
         }
-        let first = ([item.state.stamp].compactMap(\.self) + item.state.others).flatMap { stamp in
-            tags(like: stamp).compactMap { tags in tags.first { !isOwn($0) } }
+        let stamps = [item.state.stamp].compactMap(\.self).map { ($0, isMain: true) }
+        let first = (stamps + item.state.others.map { ($0, isMain: false) }).flatMap { stamp, isMain in
+            tags(like: stamp).compactMap { tags in tags.first { !isOwn($0) && (isMain || !$0.isFromPhoto) } }
         }
         return [LookAlike](
             first.sorted { ($0.photo, $0.index) < ($1.photo, $1.index) }
@@ -110,6 +134,14 @@ package struct Looks {
         let tags = Dictionary(grouping: near, by: \.name).values.map { $0.sorted { $0.photo < $1.photo } }
         found[stamp] = tags
         return tags
+    }
+}
+
+extension Looks.Photo {
+    /// As a list tells of it.
+    fileprivate init(place: PhotoPath, _ tags: [String], fromPhoto: [String]?, stamps: [FileStamp]) {
+        let fromPhoto = (fromPhoto ?? []).map { TagPath($0) }
+        self.init(place: place, tags: tags.map { TagPath($0) }, fromPhoto: fromPhoto, stamps: stamps)
     }
 }
 

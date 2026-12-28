@@ -2,7 +2,8 @@
 struct ListedFile {
     let place: PhotoPath
     let stamp: FileStamp
-    let isNamedAsPhoto: Bool
+    /// Nil where it is no photo or video by its name.
+    let family: PhotoFormat.Family?
     /// Whether it is in a folder whose tag file cannot be read. It then "becomes no photo's", and "can be each photo that it
     /// fits" (RECORDS-46.1).
     let isUnknown: Bool
@@ -11,8 +12,10 @@ struct ListedFile {
         self.place = place
         self.stamp = stamp
         self.isUnknown = isUnknown
-        isNamedAsPhoto = place.isNamedAsPhoto
+        family = place.family
     }
+
+    var isNamedAsPhoto: Bool { family != nil }
 }
 
 /// A record in a tag file.
@@ -231,6 +234,16 @@ struct StatedPhotos {
         let (index, moves) = (mentions[move].index, lines[mentions[move].line].moves)
         return index == 0 || !moves[index].isOfTheItem(of: moves[index - 1])
     }
+
+    /// The move of the main file in the item of a move.
+    func moveOfMainFile(_ move: Int) -> Int {
+        var main = move
+        while !isOfMainFile(main), main > 0, mentions[main - 1].line == mentions[move].line { main -= 1 }
+        return main
+    }
+
+    /// The photo that an entry or a move is about.
+    func photo(of mention: Int) -> Int { photo(named: photoOfMention[mention]) }
 
     /// The first name that a file beside the main file has in its record, where a line moves the main file with it. That one
     /// can have come later.

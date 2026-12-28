@@ -646,4 +646,104 @@ import Testing
         // The raw is back there, or was there all the time, and the photo is not.
         #expect(unknown(list(["甲/a.cr2": old], [:], after: without)) == ["甲/a.cr2"])
     }
+
+    /// A raw had no tag but its photo's, or none, so the photo is known without the record of the raw. The raw is not, once it
+    /// is somewhere else, nor is another photo beside which it is then, if it had a tag.
+    @Test(arguments: [[], ["分級|限制級"]] as [[TagPath]])
+    func needsTheRecordOfARawOnlyWhereItIsApart(tags: [TagPath]) {
+        let files: [PhotoPath: FileStamp] = ["旅行/a.jpg": old, "旅行/a.CR2": new]
+        let photo = ["旅行/a.jpg": record([secret], photo: "旅行/a.jpg", changed: 3_000)] as [PhotoPath: StoredRecord]
+        let raw = ["旅行/a.CR2": record(tags, photo: "旅行/a.CR2", new, changed: 3_000)] as [PhotoPath: StoredRecord]
+
+        let lost = list(files, photo, after: list(files, photo.merging(raw) { $1 }))
+        #expect(unknown(lost).isEmpty)
+        let apart = list(["旅行/a.jpg": old, "匯出/a.CR2": new], photo, after: lost)
+        #expect(unknown(apart) == ["匯出/a.CR2"])
+
+        let other = FileStamp(size: 7, modified: 1_000)
+        let records = photo.merging(["匯出/a.jpg": record([], photo: "匯出/a.jpg", other, changed: 3_000)]) { $1 }
+        let beside = list(["旅行/a.jpg": old, "匯出/a.jpg": other, "匯出/a.CR2": new], records, after: lost)
+        #expect(unknown(beside) == (tags.isEmpty ? [] : ["匯出/a.jpg"]))
+    }
+
+    /// A drive takes a raw or a video away with its record, brings the file to where somebody moved it, and its record last. It
+    /// had no tag but its photo's. So nothing is hidden while it is nowhere, and the list still has its record then, as long as
+    /// the photo is there, which can be moved at the same time. The list can see that the file is gone before the record is.
+    @Test(arguments: ["a.CR2", "a.MOV"], [("旅行/a.jpg", false), ("旅行/a.jpg", true), ("京都/a.jpg", false)])
+    func findsARawOfAPrivatePhotoThatComesLater(name: String, _ story: (photo: PhotoPath, isFileGoneFirst: Bool)) {
+        let (first, raw, photo) = (PhotoPath("旅行/a.jpg"), PhotoPath(folder: "旅行", filename: name), story.photo)
+        var last = list([first: old, raw: new], [first: record([secret]), raw: record([secret])])
+        let own = [photo: record([secret], photo: first)]
+        if story.isFileGoneFirst {
+            last = list([photo: old], [first: record([secret]), raw: record([secret])], after: last)
+            #expect(unknown(last).isEmpty)
+            // This hides nothing, also where the photo has another one beside it by now, which is the main file.
+            let other = PhotoPath(folder: photo.folder, filename: "a.HEIC")
+            let records = [first: record([secret]), raw: record([secret]), other: record(["地點|京都"])]
+            let beside = list([photo: old, other: FileStamp(size: 7, modified: 3_000)], records, after: last)
+            #expect(unknown(beside).isEmpty && beside.away == last.away)
+            // The photo can be in a folder that lists nothing for now.
+            let there = PhotoPath("京都/a.jpg")
+            let moved = list([there: old], records.merging([there: record([secret], photo: first)]) { $1 }, after: last)
+            let known = list([:], records, unlisted: "京都", after: moved).away?.flatMap(\.records).map(\.place)
+            #expect(known?.contains(raw.path) == true)
+            // Not where the two lose the tag or the photo is gone as well, nor where they had an ordinary tag alone, or the raw
+            // a private one of its own.
+            let none = record([], changed: 4_000)
+            #expect(list([photo: old], [first: none, raw: none], after: last).away == nil)
+            #expect(list([:], records, after: last).away == nil)
+            for (ofPhoto, ofRaw): ([TagPath], [TagPath]) in [(["地點|京都"], ["地點|京都"]), ([], [secret])] {
+                let others = [first: record(ofPhoto), raw: record(ofRaw)]
+                #expect(list([photo: old], others, after: list([first: old, raw: new], others)).away == nil)
+            }
+        }
+        let gone = list([photo: old], own, after: last)
+        #expect(unknown(gone).isEmpty)
+
+        let place = PhotoPath(folder: "匯出", filename: name)
+        let there = list([photo: old, place: new], own, after: gone)
+        #expect(unknown(there) == [place.path])
+        let all = own.merging([place: record([secret], photo: raw, new)]) { $1 }
+        #expect(list([photo: old, place: new], all, after: there).away == nil)
+
+        // It never comes back. The photo shows once somebody takes the tag off it, and the list forgets the record with it.
+        let shown = list([photo: old], [photo: record([], photo: first, changed: 4_000)], after: gone)
+        #expect(unknown(shown).isEmpty && shown.away?.count == 1)
+        #expect(list([:], [:], after: shown).away == nil)
+    }
+
+    /// A raw had the tag of its photo, and the tag file has neither record any more. It has one that waits, since it can be
+    /// that of this photo or of another one that is like it. That is not the photo's own, so it is not enough.
+    @Test func needsThePhotosOwnRecordForOneOfItsRaw() {
+        let (photo, raw, place): (PhotoPath, PhotoPath, PhotoPath) = ("旅行/a.jpg", "旅行/a.CR2", "旅行/b.jpg")
+        let files: [PhotoPath: FileStamp] = [photo: old, raw: new, "旅行/c.jpg": old]
+        let last = list(files, [photo: record([secret], photo: photo), raw: record([secret], photo: raw, new)])
+        var waiting = record([secret], photo: place)
+        (waiting.record.size, waiting.modified) = (old.size, old.modified)
+        let reported = [RecordWithoutFile(record: place, couldTake: [photo, "旅行/c.jpg"])]
+
+        let lost = list(files, [place: waiting], reported: reported, after: last)
+        #expect(unknown(lost) == [photo.path])
+        let own = record([], photo: photo, changed: 4_000)
+        #expect(unknown(list(files, [place: waiting, photo: own], reported: reported, after: lost)).isEmpty)
+    }
+
+    /// A run was cut off between a photo and its raw, and another program has changed the raw since. The record that this one
+    /// had from its photo is at the place where the run was to take it, and nothing says that the file is another one.
+    @Test func takesAChangedRawForTheOneThatARunLeft() {
+        let moves = ["a.jpg": old, "a.CR2": old].sorted { $0.key > $1.key }.map { name, stamp in
+            var move = LoggedMove(
+                from: PhotoPath(folder: "旅行", filename: name), to: PhotoPath(folder: "京都", filename: name),
+                size: stamp.size, modified: Date(timeIntervalSince1970: TimeInterval(stamp.modified)))
+            move.stored = record([secret], photo: move.from)
+            return move
+        }
+        var tags = TagFile()
+        for name in ["a.jpg", "a.CR2"] { tags[name] = record([secret], photo: PhotoPath("旅行/\(name)")) }
+        let now = RecordsNow(tags: ["京都": tags, "旅行": TagFile()], reported: [], restricted: [secret], moves: moves)
+        let files = KnownFiles(["京都": ["a.jpg": old], "旅行": ["a.CR2": new]], last: nil, thumbnails: thumbnails) { _ in
+            false
+        }
+        #expect(now.filesLeftApart(in: files, of: URL(fileURLWithPath: "/nowhere")) == ["旅行/a.CR2"])
+    }
 }

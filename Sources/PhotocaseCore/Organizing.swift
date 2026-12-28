@@ -80,7 +80,9 @@ extension Library {
     {
         let (entries, moves) = (items.compactMap(\.entry), items.flatMap(\.moves))
         guard let line = try line(entries, moves: moves, undoing: id, at: time) else { return nil }
-        let moved = now.items(items, by: line)
+        let undone = id.flatMap { id in now.logs.lines.first { $0.id == id } }
+        let restricted = restrictedTags(after: now.logs, undoing: undone, entries)
+        let moved = now.items(items, by: line, restricted: restricted)
         let files = now.tagFiles(changedBy: moved, in: self) + [DeviceLogs.file(of: line.device, at: line.time)]
         return WorkedOut(now: now, items: moved, line: line, tags: now.tags(of: items), files: files)
     }

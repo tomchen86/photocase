@@ -123,7 +123,7 @@ struct KnownPhotos: Equatable, Sendable {
 }
 
 /// What changes hide before they are saved: the photos that have a restricted tag by them, and what looks like one of these
-/// (EDITING-7.2). A change only hides: a photo is shown for what its record says, never for what waits (EDITING-9.1).
+/// (EDITING-7.3). A change only hides: a photo is shown for what its record says, never for what waits (EDITING-9.1).
 struct MadePrivate {
     let photos: Set<PhotoPath>
     private var looks: Looks
@@ -161,7 +161,7 @@ struct PhotosToShow: Sendable {
     private(set) var whileHiding: ShownPhotos?
     /// Whether that one lacks a photo of which the last list says that its record is not known.
     let hidesNotKnown: Bool
-    /// The photos that have a restricted tag only by a change that is not saved yet (EDITING-7.2).
+    /// The photos that have a restricted tag only by a change that is not saved yet (EDITING-7.3).
     private(set) var madePrivate: Set<PhotoPath> = []
     let tagList: TagList
     private let known: KnownPhotos

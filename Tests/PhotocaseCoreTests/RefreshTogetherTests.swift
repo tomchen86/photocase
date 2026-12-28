@@ -585,11 +585,11 @@ import Testing
         case videoOfAPhotoWithoutItsRecord, videoOfAPhotoThatNobodyKnows
     }
 
-    /// A photo is at its new place, and its video at the old one, as where a run is cut off between the two. The video has no
-    /// record. It is not known only where its photo is private, or can be, and where it can be this video, and is not a copy of
-    /// it. A dry run says the same.
+    /// A photo is at its new place, and its video at the old one, as where a run is cut off between the two. The video has the
+    /// tag of its photo, which the log says too. Its record is not known only where another program has changed it, since it
+    /// can be this video then. A copy of it looks like it. A dry run says of each whether it is hidden.
     @Test(arguments: Apart.allCases)
-    func doesNotKnowTheRecordOfAVideoThatIsApartFromItsPrivatePhoto(_ apart: Apart) async throws {
+    func hidesAVideoThatIsApartFromItsPrivatePhoto(_ apart: Apart) async throws {
         try library(restricting: apart == .videoOfAPublicPhoto ? [] : [Self.old])
         try put("phone.mov", at: "a.mov")
         let before = try Data(contentsOf: file(TagFile.name))
@@ -619,10 +619,18 @@ import Testing
         let preview = try await Library.open(root, as: DeviceFolder.mac).dryRun(of: move)
         let items = try await refresh()
 
-        let isKnown = [.videoOfAPublicPhoto, .copy, .anotherVideo, .anotherVideoWithARecord].contains(apart)
-        #expect(preview.items.map(\.isRestricted) == [!isKnown])
-        #expect(items[video.path]?.record == (isKnown ? own.map(ItemRecord.values) ?? .none : .unreadable))
-        #expect(items["旅行/a.jpg"]?.record == (isAlone ? .unreadable : .values(RecordValues(tags: [Self.old]))))
+        let isShown = [.videoOfAPublicPhoto, .anotherVideo, .anotherVideoWithARecord].contains(apart)
+        #expect(preview.items.map(\.isRestricted) == [!isShown])
+        let secret = ItemRecord.values(RecordValues(tags: [Self.old]))
+        let record: ItemRecord =
+            switch apart {
+            case .videoOfAPublicPhoto, .anotherVideo, .anotherVideoWithARecord: own.map(ItemRecord.values) ?? .none
+            case .copy, .videoOfACopiedPhoto: .none
+            case .changedVideo: .unreadable
+            default: secret
+            }
+        #expect(items[video.path]?.record == record)
+        #expect(items["旅行/a.jpg"]?.record == (isAlone ? .unreadable : secret))
     }
 
     /// The old place of a photo has another one now, which is private, and beside it the video that a run has left there. The one
@@ -659,7 +667,7 @@ import Testing
 
     /// A run took the last photo of a folder, and the folder with it. While its undo goes on, the folders are listed before that
     /// one is back, and just when the photo has gone there and its video has not. Its record follows before the refresh ends.
-    @Test func doesNotKnowTheRecordOfAVideoWhosePhotoMovesToANewFolder() async throws {
+    @Test func hidesAVideoWhosePhotoMovesToANewFolder() async throws {
         let app = try library(restricting: [Self.old])
         try put("tagged.jpg", at: "匯入/b.jpg")
         try put("phone.mov", at: "匯入/b.mov")
@@ -691,13 +699,13 @@ import Testing
             })
 
         #expect(list.items.map(\.photo.path).sorted() == ["a.jpg", "旅行/b.mov"])
-        #expect(list.items.first { $0.photo == "旅行/b.mov" }?.record == .unreadable)
+        #expect(list.items.first { $0.photo == "旅行/b.mov" }?.record == .values(RecordValues(tags: [Self.old])))
     }
 
     /// The same while an undo goes on: the photo's new folder is listed before it comes and its old one after it has gone, so
     /// only its video is listed.
     @Test(arguments: [true, false])
-    func doesNotKnowTheRecordOfAVideoWhosePhotoMovesWhileTheFoldersAreListed(isPrivate: Bool) async throws {
+    func hidesAVideoWhosePhotoMovesWhileTheFoldersAreListed(isPrivate: Bool) async throws {
         let app = try library(restricting: [Self.old])
         if !isPrivate { try app.change(["a.jpg"]) { $1 = RecordValues(rating: 3) } }
         try put("phone.mov", at: "a.mov")
@@ -718,7 +726,8 @@ import Testing
         let list = try await refreshed(whileListed: { try FileManager.default.moveItem(at: old, to: new) })
 
         #expect(list.items.map(\.photo.path).sorted() == ["z.jpg", "旅行/a.mov"])
-        #expect(list.items.first { $0.photo == "旅行/a.mov" }?.record == (isPrivate ? .unreadable : ItemRecord.none))
+        let record = isPrivate ? ItemRecord.values(RecordValues(tags: [Self.old])) : .none
+        #expect(list.items.first { $0.photo == "旅行/a.mov" }?.record == record)
     }
 
     /// Refreshes the library, and changes it when the library's folder is listed and those in it are not, and once more when
