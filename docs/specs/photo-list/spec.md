@@ -795,7 +795,7 @@ WHILE a refresh runs, the core SHALL report how many files it has found so far o
 #### Scenario: three items
 
 - **WHEN** a library with three items is refreshed, and is refreshed again without a change
-- **THEN** the core reports each time, after the numbers of files, 0, 1, 2, and 3 items done, in this order, each of 3
+- **THEN** the core reports each time 0, 1, 2, and 3 items done, in this order, each of 3
 
 #### Scenario: before the first records are read
 

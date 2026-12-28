@@ -271,13 +271,10 @@ public struct RefreshProgress: Equatable, Sendable {
     public var done: Int
     /// How many there are.
     public var total: Int
-    /// How many files a refresh has found so far, while it does not know yet how many items there are. Nil from then on.
-    public var found: Int?
 
-    public init(done: Int, total: Int, found: Int? = nil) {
+    public init(done: Int, total: Int) {
         self.done = done
         self.total = total
-        self.found = found
     }
 }
 

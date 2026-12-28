@@ -1,5 +1,6 @@
 import Foundation
 import PhotocaseCore
+import Synchronization
 import Testing
 
 /// What a refresh does before it builds the list, and what it says while it runs.
@@ -62,9 +63,7 @@ import Testing
             var library = try folder.library()
             try await library.refresh { log.add($0) }
 
-            let found = log.steps.prefix { $0.found != nil }
-            #expect(found.last == RefreshProgress(done: 0, total: 0, found: 4))
-            #expect(Array(log.steps.dropFirst(found.count)) == (0...3).map { RefreshProgress(done: $0, total: 3) })
+            #expect(log.steps == (0...3).map { RefreshProgress(done: $0, total: 3) })
         }
     }
 
@@ -74,22 +73,25 @@ import Testing
         for number in 0..<250 {
             for name in ["甲", "乙"] { try folder.write("", to: "\(name)/\(number).txt") }
         }
-        let log = ProgressLog()
+        let (log, numbers) = (ProgressLog(), Mutex<[Int]>([]))
         var library = try folder.library()
 
-        try await library.refresh { [folder] step in
-            // Whatever is listed first, one of the two folders is not by now.
-            if let found = step.found, found >= 100, !log.steps.contains(where: { ($0.found ?? 0) >= 100 }) {
-                for name in ["甲", "乙"] { try? folder.write("", to: "\(name)/new.txt") }
+        try await library.refresh {
+            log.add($0)
+        } found: { [folder] number in
+            #expect(log.steps.isEmpty)
+            let isFirst = numbers.withLock { numbers in
+                defer { numbers.append(number) }
+                return number >= 100 && numbers.allSatisfy { $0 < 100 }
             }
-            log.add(step)
+            // Whatever is listed first, one of the two folders is not by now.
+            if isFirst { for name in ["甲", "乙"] { try? folder.write("", to: "\(name)/new.txt") } }
         }
 
-        let found = log.steps.compactMap(\.found)
-        #expect(zip([0] + found, found).allSatisfy { $0 <= $1 && $1 - $0 <= 100 })
-        #expect([502, 503].contains(found.last), "\(found)")
-        #expect(log.steps.prefix(found.count).allSatisfy { $0.found != nil && $0.done == 0 && $0.total == 0 })
-        #expect(Array(log.steps.dropFirst(found.count)) == (0...1).map { RefreshProgress(done: $0, total: 1) })
+        let found = numbers.withLock { $0 }
+        #expect(zip([0] + found, found).allSatisfy { $0 <= $1 && $1 - $0 <= 100 }, "\(found)")
+        #expect(found.last.map([502, 503].contains) == true, "\(found)")
+        #expect(log.steps == (0...1).map { RefreshProgress(done: $0, total: 1) })
     }
 
     @Test func PHOTOLIST_29_2_countsTheItemsBeforeItReadsFirstRecords() async throws {
@@ -103,8 +105,7 @@ import Testing
         }.list
 
         #expect(list["a.jpg"]?.record == .values(carriedByTaggedFiles))
-        #expect(before.steps.last == RefreshProgress(done: 0, total: 1))
-        #expect(before.steps.dropLast().allSatisfy { $0.found != nil })
+        #expect(before.steps == [RefreshProgress(done: 0, total: 1)])
         #expect(after.steps == [RefreshProgress(done: 1, total: 1)])
     }
 }

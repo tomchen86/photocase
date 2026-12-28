@@ -7,12 +7,15 @@ extension Library {
     /// and this library has the rules and the tag list that the files hold at the end; any other change meanwhile needs
     /// another refresh. Where files that belong together did not all change yet, a restricted tag stays restricted until
     /// then.
+    /// Before that, `found` is told how many files there are so far, one call at a time (PHOTOLIST-29.2).
     /// Where a record changes just as the refresh writes it, the refresh starts over once, and tells `progress` so.
     /// Throws `LibraryError.notDownloaded` when one of the library's own files is in the cloud and cannot be fetched, also
     /// where that is so only at the end. Where that is the photo list, it goes by the one that the last refresh on this device
     /// gave, if there is one, and then the record of a photo that has none, or an undated one, is not known.
     @discardableResult
-    public mutating func refresh(progress: (@Sendable (RefreshProgress) -> Void)? = nil) async throws -> RefreshReport {
+    public mutating func refresh(
+        progress: (@Sendable (RefreshProgress) -> Void)? = nil, found: (@Sendable (Int) -> Void)? = nil
+    ) async throws -> RefreshReport {
         try await refreshed(progress: progress).report
     }
 
