@@ -44,7 +44,7 @@ struct UpToDateRecords {
     private var kept: [Int: PhotoPath] = [:]
     let restricted: TagSet
     /// The photos that raws and videos can follow (RECORDS-62.1).
-    private(set) var leaders: [Int: [StatedPhoto]] = [:]
+    private(set) var leaders = Leaders()
 
     /// `restricted` are the tags that raws and videos have from their photos. `moved` says where files are taken to be that the
     /// folders have at another place.
@@ -71,7 +71,7 @@ struct UpToDateRecords {
         }
         which = WhichFile(StatedPhotos(lines: lines, records: records, versions: versions, files: files))
         kept = placesToKeep()
-        if !restricted.isEmpty { leaders = which.leaders }
+        if !restricted.isEmpty { leaders = Leaders(which) }
     }
 
     /// What files look like photos by, where a list cannot tell it by the files of these (PHOTOLIST-39.2): the sizes and the

@@ -214,68 +214,106 @@ extension UpToDateRecords {
 
 // MARK: - What it has from its photo takes nothing else away (RECORDS-62.1)
 
-extension WhichFile {
-    /// The photos that each raw and each video can follow, by its number: those that have or had in any folder a name that it
-    /// has or had, up to the last `.`, and are no videos. Only for one of which the library holds more than one record.
-    var leaders: [Int: [StatedPhoto]] {
-        // A record that states no identifier can be about a file that is no photo's by its number.
-        var photos = stated.photos
-        for (index, record) in stated.records.enumerated() where record.photo == nil {
-            if let photo = record.file.flatMap({ photo[$0] }) {
+/// The photos that raws and videos can follow.
+struct Leaders {
+    /// A name up to the last `.`, and the time of a record.
+    private struct NameAndTime: Hashable {
+        let name: String
+        let time: Date?
+    }
+
+    /// All photos. A file of which only a record without an identifier says something has no number elsewhere, and comes last.
+    private var photos: [StatedPhoto] = []
+    /// The names that each raw and each video has or had in any folder: only of one of which the library holds more than one
+    /// record.
+    private var names: [Int: [String]] = [:]
+    /// The photos that are no videos and have or had such a name in any folder, and a record of this time.
+    private var having: [NameAndTime: [Int]] = [:]
+
+    init() {}
+
+    init(_ which: WhichFile) {
+        let stated = which.stated
+        photos = stated.photos
+        for index in stated.records.indices where stated.records[index].photo == nil {
+            if let photo = stated.records[index].file.flatMap({ which.photo[$0] }) {
                 photos[photo].records.append(index)
             } else {
                 photos.append(StatedPhoto(records: [index]))
             }
         }
-        var (parts, named): ([(number: Int, names: Set<String>)], [String: [Int]]) = ([], [:])
+        var others: [(photo: Int, names: [String], times: [Date?])] = []
         for (number, photo) in photos.enumerated() {
-            let file = number < file.count ? file[number].map { stated.files[$0].place } : nil
-            let places =
-                [file, photo.identifier?.place].compactMap(\.self) + photo.records.map { stated.records[$0].place }
-                + photo.mentions.flatMap(stated.places)
-            let (family, names) = (places.first?.family, Set(places.map(\.stem)))
-            if family == .raw || family == .video, number < stated.photos.count,
-                photo.records.count + photo.mentions.count > 1 || !stated.versions.isEmpty
-            {
-                parts.append((number, names))
+            let file = number < which.file.count ? which.file[number].map { stated.files[$0] } : nil
+            var places = [file?.place, photo.identifier?.place].compactMap(\.self)
+            var times = stated.versions(of: photo, own: nil).map(\.record.changed)
+            for index in photo.records {
+                places.append(stated.records[index].place)
+                times.append(stated.records[index].stored.record.changed)
             }
-            if family != .video { for name in names { named[name, default: []].append(number) } }
+            for mention in photo.mentions {
+                if let entry = stated.entry(mention) {
+                    places.append(entry.photo)
+                    times += entry.state.hadNone ? [entry.changed] : [entry.changed, entry.state.since]
+                } else if let move = stated.move(mention) {
+                    places += [move.from, move.to]
+                    if let stored = move.stored { times.append(stored.record.changed) }
+                }
+            }
+            let family = file?.family ?? places.first?.family
+            let names = places.map(\.filename).withoutRepeats.map(PhotoPath.stem)
+            if family == .raw || family == .video, times.count > 1 || !stated.versions.isEmpty {
+                self.names[number] = names
+            }
+            if family != .video { others.append((number, names, times.withoutRepeats)) }
         }
-        return Dictionary(
-            uniqueKeysWithValues: parts.map { part, names in
-                (part, names.flatMap { named[$0] ?? [] }.filter { $0 != part }.map { photos[$0] })
-            })
+        let ofParts = Set(names.values.joined())
+        for (photo, names, times) in others {
+            for name in names where ofParts.contains(name) {
+                for time in times { having[NameAndTime(name: name, time: time), default: []].append(photo) }
+            }
+        }
+    }
+
+    /// Those that a raw or a video can follow with a record of this time.
+    func of(_ part: Int, at time: Date?) -> [StatedPhoto] {
+        let found = (names[part] ?? []).flatMap { having[NameAndTime(name: $0, time: time)] ?? [] }
+        return found.withoutRepeats.filter { $0 != part }.map { photos[$0] }
     }
 }
 
+extension Array where Element: Equatable {
+    /// Each element once, for a few of them.
+    fileprivate var withoutRepeats: [Element] { reduce(into: []) { if !$0.contains($1) { $0.append($1) } } }
+}
+
 extension StatedPhotos {
-    /// Each record that a photo has or had, as a tag file, another version of one, or a line states it.
-    fileprivate func states(of photo: StatedPhoto) -> [(values: RecordValues, time: Date?)] {
-        let entries = photo.mentions.compactMap(entry)
+    /// The tags of all records that a photo has or had, as the tag files, other versions of them, moves, and lines state them.
+    fileprivate func tags(of photo: StatedPhoto) -> [TagPath] {
         let stored =
-            photo.records.map { records[$0].stored } + versions(of: photo, own: nil)
-            + photo.moves.compactMap { move($0)?.stored }
-        return stored.map { ($0.record.values, $0.record.changed) } + entries.map { ($0.after, $0.changed) }
-            + entries.filter { !$0.state.hadNone }.map { ($0.before, $0.state.since) }
+            photo.records.map { records[$0].stored } + photo.moves.compactMap { move($0)?.stored }
+            + versions(of: photo, own: nil)
+        let tags =
+            stored.flatMap(\.record.values.tags)
+            + photo.mentions.compactMap(entry).flatMap { $0.before.tags + $0.after.tags }
+        return Array(Set(tags))
     }
 }
 
 extension UpToDateRecords {
     /// The newest of a raw or a video, where the newest of the records `held` for it only follows a photo. That one says that it
     /// is private, and nothing else: "SHALL take the record that there would be without those that only follow, if there is any".
-    func withItsOwn(_ newest: StoredRecord, of part: Int, _ held: [StoredRecord], own: Int?) -> StoredRecord {
-        guard let last = held.newest, last.record.changed == newest.record.changed, let photos = leaders[part] else {
-            return newest
-        }
-        let (stated, part) = (which.stated, which.stated.photos[part])
-        let logged = part.mentions.compactMap(stated.entry).flatMap { [$0.before, $0.after] }
+    func withItsOwn(_ newest: StoredRecord, of number: Int, _ held: [StoredRecord], own: Int?) -> StoredRecord {
+        guard !leaders.of(number, at: newest.record.changed).isEmpty, let last = held.newest,
+            last.record.changed == newest.record.changed
+        else { return newest }
+        let (stated, part) = (which.stated, which.stated.photos[number])
+        let lines = part.mentions.compactMap(stated.entry)
         /// "A record only follows the photo where […]": the photos of which that is so.
         func followed(by record: StoredRecord) -> [Leader] {
-            photos.compactMap { photo -> Leader? in
-                let states = stated.states(of: photo)
-                guard states.contains(where: { $0.time == record.record.changed }) else { return nil }
-                let tags = states.flatMap(\.values.tags).filter(restricted.covers)
-                let isFollowing = ([RecordValues()] + logged).contains {
+            leaders.of(number, at: record.record.changed).compactMap { photo in
+                let tags = stated.tags(of: photo).filter(restricted.covers)
+                let isFollowing = ([RecordValues()] + lines.flatMap { [$0.before, $0.after] }).contains {
                     $0.isSame(as: record.record.values, but: tags)
                 }
                 return tags.isEmpty || !isFollowing ? nil : Leader(tags: tags, changed: nil, mentions: photo.mentions)
@@ -284,10 +322,18 @@ extension UpToDateRecords {
         let leading = followed(by: last)
         guard !leading.isEmpty else { return newest }
         let versions = stated.versions(of: part, own: own, orAlike: true).filter { !$0.isOnlyAName }
-        let others = (held + versions).filter { followed(by: $0).isEmpty }
+        let others = (held + versions).filter { $0 != last && followed(by: $0).isEmpty }
         guard let without = stated.newest(among: others, [], changedBy: part) else { return newest }
 
         let (given, old) = (TagSet(leading.flatMap(\.tags)), without.record)
+        // A device whose log has not come can have taken off a private tag of the raw's own, or not have heard of it. Until a
+        // line tells which, the raw stays as it is.
+        let itself = Leader(tags: [], changed: nil, mentions: part.mentions)
+        let isOpen = last.record.values.tags.without(old.values.tags).contains { tag in
+            restricted.covers(tag) && !given.contains(tag) && had(tag, itself, at: last.record.changed)
+        }
+        guard !isOpen || lines.contains(where: { $0.changed == old.changed }) else { return newest }
+
         let tags = old.values.tags.filter { tag in
             !given.contains(tag)
                 || !leading.contains { had(tag, $0, at: old.changed) && !had(tag, $0, at: last.record.changed) }
@@ -297,7 +343,6 @@ extension UpToDateRecords {
         record.record.values.tags = tags + last.record.values.tags.filter(given.contains).without(tags)
         record.record.values.isNotRestricted =
             old.values.isNotRestricted && newest.record.values.isNotRestricted
-        record.saysNone = newest.saysNone && record.record.values == RecordValues()
         record.add(without.unrecognized)
         return record
     }
