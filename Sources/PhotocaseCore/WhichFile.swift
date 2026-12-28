@@ -264,7 +264,7 @@ struct WhichFile {
                 guard let taken = second(listed.taken),
                     !photos.contains(where: { $0.photo != photo && second($0.listed.taken) == taken }),
                     !isAnotherGone(named: name, takenAt: taken, besides: listed, comings),
-                    !files(fitting: self.photos[photo].stamps, isNamedAsPhoto: false).joined()
+                    !files(fitting: self.photos[photo].stamps, isNamedAsPhoto: true).joined()
                         .contains(where: { self.photo[$0] == nil })
                 else { continue }
                 let after = (named[name] ?? []).filter { comings.cameAfter(files[$0].place, files[$0].stamp, listed) }

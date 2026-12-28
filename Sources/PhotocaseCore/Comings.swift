@@ -92,7 +92,8 @@ struct Comings {
     private let files: [String: [String: FileStamp]]
     private let isUnlisted: (String) -> Bool
     private var lists: [List]
-    /// Where files have the sizes and times now that the lists have at places which no longer do.
+    /// Where photos and videos have the sizes and times now that the lists have at places which no longer do. What exiftool
+    /// leaves of a photo beside it is none by its name: the photo was changed in its place (ADR-0014).
     private var places: [FileStamp: [PhotoPath]] = [:]
     /// The files of the lists that are gone, by their names, and those in folders that list nothing for now.
     private var gone: [String: [(list: Int, index: Index)]] = [:]
@@ -169,7 +170,8 @@ struct Comings {
         if stamps.isEmpty { return }
         for (folder, here) in files {
             for (name, stamp) in here where stamps.contains(stamp) {
-                places[stamp, default: []].append(PhotoPath(folder: folder, filename: name))
+                let place = PhotoPath(folder: folder, filename: name)
+                if place.isNamedAsPhoto { places[stamp, default: []].append(place) }
             }
         }
     }

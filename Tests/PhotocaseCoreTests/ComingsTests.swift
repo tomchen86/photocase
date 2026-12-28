@@ -73,6 +73,13 @@ import Testing
         try FileManager.default.removeItem(at: device.folder.appendingPathComponent(path))
     }
 
+    private func move(_ path: String, to newPath: String, in device: DeviceFolder) throws {
+        let new = device.folder.appendingPathComponent(newPath)
+        try FileManager.default.createDirectory(
+            at: new.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: device.folder.appendingPathComponent(path), to: new)
+    }
+
     /// What each item looks like, once the library is refreshed twice. The second one writes nothing.
     private func looks(_ device: DeviceFolder, after days: Double = 0) async throws -> [String: [String]] {
         var results: [[String: [String]]] = []
@@ -366,6 +373,63 @@ import Testing
         #expect(looks == Dictionary(uniqueKeysWithValues: (copies + ["旅行/a.jpg"]).map { ($0, [Self.photo.path]) }))
         #expect(try values(of: Self.photo, in: mac) == Self.values)
     }
+
+    // MARK: - What exiftool leaves
+
+    /// Changes a picture as exiftool does, which leaves what it was beside it as `a.jpg_original`.
+    private func editWithExiftool(_ path: String, width: Int, in device: DeviceFolder) throws {
+        try move(path, to: path + "_original", in: device)
+        try put(path, width: width, in: device)
+    }
+
+    /// Also where the photo is moved alone.
+    @Test(arguments: [false, true]) func knowsAPhotoThatExiftoolEdited(isMovedAlone: Bool) async throws {
+        let mac = try await start()
+        try editWithExiftool(Self.photo.path, width: 40, in: mac)
+        try move(Self.photo.path, to: "旅行/a.jpg", in: mac)
+        if !isMovedAlone { try move("匯入/a.jpg_original", to: "旅行/a.jpg_original", in: mac) }
+
+        #expect(try await looks(mac, after: 1).isEmpty)
+        #expect(try values(of: "旅行/a.jpg", in: mac) == Self.values && values(of: Self.photo, in: mac) == nil)
+    }
+
+    /// It stays private when exiftool changes it once more, days after the photo went.
+    @Test func hidesAnEditedPhotoThatExiftoolChangesLater() async throws {
+        let mac = try await start()
+        try remove(Self.photo.path, in: mac)
+        try put("旅行/清水寺.jpg", width: 40, in: mac)
+        #expect(try await looks(mac, after: 1) == ["旅行/清水寺.jpg": [Self.photo.path]])
+        try editWithExiftool("旅行/清水寺.jpg", width: 45, in: mac)
+
+        for days in [9, 12] {
+            #expect(try await looks(mac, after: Double(days)) == ["旅行/清水寺.jpg": [Self.photo.path]])
+        }
+    }
+
+    /// Two others of the photo's second were there all along, and one of them has its name.
+    @Test func givesNothingToOthersThatExiftoolEdited() async throws {
+        let mac = try await start(beside: ["修圖/a.jpg": 60, "精選/c.jpg": 50])
+        try remove(Self.photo.path, in: mac)
+        try editWithExiftool("修圖/a.jpg", width: 65, in: mac)
+        try editWithExiftool("精選/c.jpg", width: 55, in: mac)
+
+        #expect(try await looks(mac, after: 2) == ["修圖/a.jpg": [Self.photo.path]])
+        #expect(try values(of: Self.photo, in: mac) == Self.values)
+    }
+
+    /// Another photo with this name and this second was edited and moved too.
+    @Test func givesNothingWhereExiftoolEditedAnotherOneThatWent() async throws {
+        let mac = try await start(beside: ["備份/a.jpg": 60])
+        try editWithExiftool("備份/a.jpg", width: 65, in: mac)
+        try remove("備份/a.jpg", in: mac)
+        try remove(Self.photo.path, in: mac)
+        try put("旅行/a.jpg", width: 40, in: mac)
+
+        #expect(try await looks(mac) == ["旅行/a.jpg": [Self.photo.path]])
+        #expect(try values(of: Self.photo, in: mac) == Self.values)
+    }
+
+    // MARK: - A folder that lists nothing
 
     /// A drive lists nothing in the photo's folder for a while, as with one that it has not opened yet.
     @Test func givesNothingWhileTheFolderListsNothing() async throws {
