@@ -131,27 +131,28 @@ private struct WhyRestricted: View {
     let look: RestrictedLook
     let help: LocalizedStringKey
     let end: () -> Void
-    /// Since when the text stands there. The next one takes its place at once, and the second press of a double click is not
-    /// for that one, which nobody has read yet.
-    @State private var since = Date.now
+    /// The text that has stood there for a second. The button is off until then: the next text takes the place of one at
+    /// once, and the second press of a double click is not for that one, which nobody has read yet.
+    @State private var read: RestrictedLook?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: look.text).textSelection(.enabled)
-            Button {
-                if since.timeIntervalSinceNow < -1 { end() }
-            } label: {
+            Button(action: end) {
                 Text(verbatim: look.button).multilineTextAlignment(.leading)
             }
             .buttonStyle(.bordered)
             .frame(minHeight: Touch.size)
-            .disabled(model.viewer?.canChange != true)
+            .disabled(read != look || model.viewer?.canChange != true)
             .help(help)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 9))
-        .onChange(of: look) { since = .now }
+        .task(id: look) {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { read = look }
+        }
     }
 }
 
