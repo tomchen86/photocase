@@ -158,4 +158,73 @@ import Testing
         app.model.perform(.back)
         #expect(app.photos.isEmpty)
     }
+
+    // MARK: - A photo that could be a missing one
+
+    /// Opens a library with a private photo that another program then crops, and that gets another name in another folder, and
+    /// shows the details of it.
+    private func openCroppedPhoto() async throws {
+        try folder.image("旅行/a.jpg", stating: Stated(original: "2026:08:14 15:30:05"))
+        try folder.image("旅行/c.png")
+        try folder.makeLibrary(
+            tags: ["分級|限制級", "地點|京都", "海邊"], restricted: ["分級|限制級"], records: ["旅行/a.jpg": waiting])
+        try await app.add(folder)
+        await app.model.finishWork()
+        try folder.image("旅行/a.jpg", width: 40, stating: Stated(original: "2026:08:14 15:30:05"))
+        try folder.move("旅行/a.jpg", to: "龍/b.jpg")
+        await app.refresh()
+        try app.view("龍/b.jpg")
+        _ = try app.details()
+    }
+
+    private let waiting = RecordValues(tags: ["分級|限制級", "地點|京都"], title: "清水寺", rating: 4)
+
+    @Test func VIEWER_30_1_saysWhichMissingPhotoItCouldBe() async throws {
+        try await openCroppedPhoto()
+
+        let look = try #require(app.model.viewer?.restrictedLook)
+        #expect(look.text.contains("「旅行/a.jpg」") && look.text.contains("「分級 › 限制級」"))
+        #expect(look.text.contains("改過") && !look.text.contains("大小和時間"))
+        #expect(look.button == "這張不是私密照片" && look.other == "這就是那張照片")
+        await app.perform(.hideRestricted)
+
+        app.model.perform(.back)
+        let screen = Screen(app.model)
+        #expect(screen.photos == ["旅行/c.png"])
+        #expect(!screen.names("b.jpg") && !screen.names("這就是那張照片"))
+    }
+
+    /// The photo that it looks like has its file, so no record waits.
+    @Test func VIEWER_30_1_offersNoRecordOfAPhotoThatIsThere() async throws {
+        try await openLibrary()
+        try app.view("b.png")
+        _ = try app.details()
+        #expect(app.model.viewer?.restrictedLook != nil && app.model.viewer?.restrictedLook?.other == nil)
+    }
+
+    /// Also where it can only be saved later. The person has given the photo a tag before, which says nothing of what it is.
+    @Test(arguments: [false, true])
+    func VIEWER_30_1_givesThePhotoTheRecordThatWaits(isLater: Bool) async throws {
+        try await openCroppedPhoto()
+        app.model.add("海邊")
+        await app.model.finishWork()
+        #expect(app.model.viewer?.restrictedLook?.other == "這就是那張照片")
+        let closed = isLater ? ["龍", "_photocase/logs", "_photocase"] : []
+        for folder in closed { try self.folder.setRights(0o555, of: folder) }
+        defer { for folder in closed.reversed() { try? self.folder.setRights(0o755, of: folder) } }
+
+        app.model.sayThatItIsThatPhoto()
+        await app.model.finishWork()
+        #expect(Screen(app.model).names("還沒有存好") == isLater)
+        for folder in closed.reversed() { try self.folder.setRights(0o755, of: folder) }
+        if isLater { await app.refresh() }
+
+        #expect(app.viewed == "龍/b.jpg" && app.model.viewer?.details != nil && app.model.viewer?.restrictedLook == nil)
+        var values = waiting
+        values.tags.insert("海邊", at: 0)
+        #expect(try folder.library(as: nil).values(of: "龍/b.jpg") == values)
+        await app.perform(.hideRestricted)
+        await app.restart()
+        #expect(app.photos == ["旅行/c.png"])
+    }
 }

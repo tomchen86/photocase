@@ -7,9 +7,11 @@ public struct RestrictedLook: Equatable, Sendable {
     public var text: String
     /// The title of the button for `AppModel.sayThatItIsNotRestricted`, or for `AppModel.takeTagOffTheFile`.
     public var button: String
+    /// The title of a second button, for `AppModel.sayThatItIsThatPhoto`, or nil where there is none (VIEWER-30.1).
+    public var other: String?
 
-    public init(text: String, button: String) {
-        (self.text, self.button) = (text, button)
+    public init(text: String, button: String, other: String? = nil) {
+        (self.text, self.button, self.other) = (text, button, other)
     }
 }
 
@@ -64,6 +66,10 @@ extension AppModel {
     public func sayThatItIsNotRestricted() {
         if viewer?.restrictedLook != nil { edit(.change(.notRestricted)) }
     }
+
+    /// Gives the open photo the record that waits for the missing photo which it looks like, while the details offer it
+    /// (VIEWER-30.1).
+    public func sayThatItIsThatPhoto() {}
 
     /// Takes the restricted tag off the file beside the open photo that the details name, while they offer it (VIEWER-29.1).
     public func takeTagOffTheFile() {

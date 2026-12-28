@@ -14,7 +14,7 @@ A photo or a video is such a file whose name ends in one of these, in any case:
 
 An item is one entry of the list: a main file, which is a photo or a video, and the files that belong to it. What the list says about an item is about its main file, except its files and their tags (PHOTOLIST-7.1, PHOTOLIST-34.1), and the photos that it looks like (PHOTOLIST-39.2).
 
-An item looks like a photo that is none of its files when a photo or a video of the item has the size and, within two seconds, the modification time of that photo's file, or those that the library states for that photo in a record, a change, a move, or its identifier (`docs/specs/records/spec.md`, Purpose). A copy looks like what it was made of, and the frames that a camera takes within two seconds look like each other where it writes every file with one size, as many do with raw photos. That photo can be missing.
+An item looks like a photo that is none of its files when a photo or a video of the item has the size and, within two seconds, the modification time of that photo's file, or those that the library states for that photo in a record, a change, a move, or its identifier (`docs/specs/records/spec.md`, Purpose). A copy looks like what it was made of, and the frames that a camera takes within two seconds look like each other where it writes every file with one size, as many do with raw photos. That photo can be missing. An item also looks like a photo that its main file could be after another program changed it (PHOTOLIST-41.1).
 
 The system supports a format when it opens files of that format. The answer is that of the device that asks. The core tells it by the file's name, without reading the file, so it is the same for a file that is not downloaded.
 
@@ -1272,3 +1272,35 @@ WHERE both the photo list and the one that the last refresh on this device gave 
 
 - **WHEN** a library restricts `分級|限制級`, `旅行/a.png` has this tag, which only the tag file says, both devices have refreshed the library, `旅行/_photocase.json` is removed, both refresh it, the photo is moved to `京都`, the app on the `MacBook` refreshes it, the photo list in the cache is then that of the `iPhone` from before, another program edits `京都/a.png`, which gives it another size, and the app opens the library and refreshes it twice
 - **THEN** each time the record of `京都/a.png` is not known
+
+### Requirement: PHOTOLIST-41.1 An item looks like a photo that it could be after an edit
+
+WHEN the core makes the list, it SHALL count a photo that is none of an item's files among those that the item looks like (PHOTOLIST-39.2) also where the item's main file has a filename that the library states for that photo, and both state the same second in which they were taken, or nobody has read the main file yet. WHERE that photo is missing, it SHALL count it, too, where only this second is the same, or only the filename while one of the two does not state when it was taken, if the main file was modified at most a day before the last refresh that found that photo began, and at most a day after the first that did not find it any more. For this the list SHALL keep of a missing photo when it was taken and when these two refreshes began, as long as the library states the photo.
+
+#### Scenario: a private photo that is cropped and renamed
+
+- **WHEN** a photo with the tags `分級|限制級` and `地點|京都` is in the library, which is refreshed, another program crops it, it gets another place in Finder, as in a line of this table, and the library is refreshed on the `MacBook`, twice, and on the `iPhone`
+- **THEN** each time the item at its new place looks like the photo at its old one with both tags, it is hidden while `分級|限制級` is (SEARCH-16.2), and the record waits where it was
+
+| It was | It is now | It states when it was taken |
+|---|---|---|
+| `匯入/IMG_0001.jpg` | `旅行/清水寺.jpg` | before and after |
+| `匯入/image.png` | `旅行/image.png` | never |
+| `匯入/IMG_0001.jpg` | `旅行/IMG_0001.jpg` | not after the edit |
+
+#### Scenario: private photos that are deleted, and others of their second or their name
+
+- **WHEN** `匯入/IMG_0001.jpg`, a frame of a burst, and `匯入/image.png`, which does not state when it was taken, are deleted, whose records have the tag `分級|限制級`, `匯入/IMG_0002.jpg` is the next frame, of the same second, `旅行/image.png` was modified two days before, `龍/image.png` comes, modified two days later, `龍/IMG_0001.jpg` comes, taken in another second, and the library is refreshed after each step
+- **THEN** none of these looks like a photo
+- **AND** `京都/image.png`, which is written right after the deletion, looks like `匯入/image.png`
+
+#### Scenario: an edited photo beside the one that it was made of
+
+- **WHEN** `匯入/IMG_0001.jpg` and `匯入/image.png` have the tag `分級|限制級`, are still there, `精選` holds a cropped version of each under the same filename, and `精選/IMG_0002.jpg`, which was taken in the same second as the first, `相機/IMG_0001.jpg` was taken a second later, and the library is refreshed
+- **THEN** only `精選/IMG_0001.jpg` looks like a photo, `匯入/IMG_0001.jpg`, with its tags
+
+#### Scenario: a photo that nobody has read
+
+- **WHEN** `匯入/IMG_0001.jpg` has the tag `分級|限制級`, `相機/IMG_0001.jpg`, taken a second later, comes to the `iPhone`, where it is not downloaded, and the library is refreshed there
+- **THEN** it looks like `匯入/IMG_0001.jpg` with the tag
+- **AND** once the library is refreshed on the `MacBook`, which has the file, it looks like no photo on either
