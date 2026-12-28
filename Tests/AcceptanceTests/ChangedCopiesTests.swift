@@ -85,14 +85,15 @@ import Testing
         let app = try await TestApp.withPhotos("a b", in: folder)
         let (taken, left) = (try lend("a.png", by: app), try lend("b.png", by: app))
         _ = try draw(on: taken)
-        try FileManager.default.moveItem(at: taken, to: try TestFolder().url.appendingPathComponent("a.png"))
+        let elsewhere = try TestFolder()
+        try FileManager.default.moveItem(at: taken, to: elsewhere.url.appendingPathComponent("a.png"))
         for copy in [taken, left] {
             try Data([0]).write(to: copy.deletingLastPathComponent().appendingPathComponent(".DS_Store"))
         }
 
         await app.restart()
 
-        #expect(app.model.notice == nil && !isThere(left))
+        #expect(app.model.notice == nil && !isThere(left) && elsewhere.data("a.png") != nil)
         // The same app does say it of one that is still there.
         _ = try draw(on: try lend("b.png", by: app))
         await app.restart()
