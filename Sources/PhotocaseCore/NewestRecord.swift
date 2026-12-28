@@ -392,14 +392,10 @@ struct PhotoHistory {
         }
         var settled = tags
         for entry in last.map(\.entry) {
-            for tag in entry.before.tags where TagSet(entry.after.tags).contains(tag) {
-                let taken = taken[tag.key, default: []]
+            for tag in entry.after.tags.of(entry.before.tags) {
+                let (origins, taken) = (origins[tag.key, default: []], taken[tag.key, default: []])
                 guard taken.contains(origin(of: tag.key, since: entry.state.since)) else { continue }
-                if origins[tag.key, default: []].isSubset(of: taken) {
-                    settled = settled.without([tag])
-                } else {
-                    settled += [tag].without(settled)
-                }
+                settled = origins.isSubset(of: taken) ? settled.without([tag]) : settled + [tag].without(settled)
             }
         }
         return settled
