@@ -2670,7 +2670,7 @@ WHEN a save of the tag list renames, moves, merges, or deletes a restricted tag 
 
 ### Requirement: RECORDS-62.1 What a raw or a video has from its photo takes nothing else away
 
-WHERE the newest that the library holds for a raw or a video (RECORDS-18.3) is a record that only follows its photo, WHEN the library is brought up to date, the core SHALL take the record that there would be without this one, if there is any, SHALL have that follow the photo until the time of the newest (RECORDS-56.1, RECORDS-57.1), SHALL give it that time and the restricted tags of the newest, and SHALL keep what a person has said of it (RECORDS-49.1) only where the newest states it too. The records that give way where two versions of a tag file are joined (RECORDS-13.1) count here too. A record only follows the photo where
+WHERE the newest that the library holds for a raw or a video (RECORDS-18.3) is a record that only follows its photo, WHEN the library is brought up to date, the core SHALL take the record that there would be without this one, if there is any, SHALL have that follow the photo until the time of the newest (RECORDS-56.1, RECORDS-57.1), SHALL give it that time and the restricted tags of the newest, and SHALL keep what a person has said of it (RECORDS-49.1) only where the newest states it too. The records that give way where two versions of a tag file are joined (RECORDS-13.1) count here too, also one whose identifier states another place, but the same size and modification time. A record only follows the photo where
 
 - another photo, with the name that the raw or the video has or had up to the last `.`, has or had a restricted tag, and a record with the time of this one, or also without one,
 - and this one has, besides restricted tags, nothing, or just what the `before` or the `after` of a logged change of the raw or the video has.
@@ -2681,6 +2681,11 @@ WHERE the newest that the library holds for a raw or a video (RECORDS-18.3) is a
 - **THEN** on both devices the record of the raw in `匯出` has all three tags, the title, the rating 3, the `x-agent`, and the time 09:30, the raw is hidden while items with `分級|限制級` are, and no log has a new line
 - **AND** where a person takes the tag off `a.jpg` on the `iPhone` at 10:00, before the rest has come, the record has the other two tags and the time 10:00
 - **AND** it is the same for `a.HEIC` and the video `a.MOV`
+
+#### Scenario: a raw that is moved to its photo
+
+- **WHEN** a person, or another program, gives the raw `匯出/a.CR2` these values at 08:00, `旅行/a.jpg` gets the tag `分級|限制級` at 09:00, and somebody moves the raw to `旅行` in Finder; the cloud drive brings the `iPhone` the new file first, and a refresh gives it a record with this tag alone while the old one is still there; after that the old file goes, before or after the tag file of `旅行` comes as another version (RECORDS-13.1)
+- **THEN** on both devices the record of `旅行/a.CR2` has all three tags, the title, the rating 3, and the time 09:00, and no log has a new line
 
 #### Scenario: a raw of which another device knows more
 

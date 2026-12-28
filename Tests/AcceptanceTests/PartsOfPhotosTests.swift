@@ -425,7 +425,7 @@ import Testing
         let values: [String: Any] = [
             "tags": Self.own.tags.map(\.text), "title": Self.own.title, "rating": 3, "x-agent": ["run": 3],
         ]
-        try folder.writeTagFile(in: "旅行", [written(part.filename, size: 2100, changed: at("08:00"), values)])
+        try folder.writeTagFile(in: part.folder, [written(part.filename, size: 2100, changed: at("08:00"), values)])
     }
 
     /// Expects on both devices, each time after two refreshes, this record of the raw or the video, and only these log lines.
@@ -495,6 +495,44 @@ import Testing
             let agent = library.writtenRecord(PhotoPath(moved))?["x-agent"] as? [String: Any]
             #expect(agent?["run"] as? Int == 3)
         }
+    }
+
+    /// Somebody moves the raw from a folder of its own beside its private photo. The drive brings the other device the new file
+    /// before it takes the old one away, and the library is refreshed while both are there.
+    @Test(arguments: [true, false], [true, false])
+    func RECORDS_62_1_keepsWhatARawHasThatIsMovedToItsPhoto(isFromTheApp: Bool, isOldFileGoneFirst: Bool) async throws {
+        let (from, part) = (PhotoPath("匯出/a.CR2"), PhotoPath("旅行/a.CR2"))
+        let (old, new) = (folder.tagFile(in: "匯出"), folder.tagFile(in: "旅行"))
+        try makePair(["旅行/a.jpg", from.path])
+        try folder.setRules { $0.restrictedTags = ["分級", "私人"] }
+        if isFromTheApp {
+            try folder.library().set(from, at: at("08:00")) { $0 = Self.own }
+        } else {
+            try writeOwn(from)
+        }
+        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        let phone = try folder.copyOfLibrary()
+        let drive = TestCloudDrive(phone)
+        try folder.move(from.path, to: part.path)
+        try await folder.refresh()
+
+        try phone.copy(from.path, to: part.path)
+        try await phone.refresh(as: iPhone)
+        #expect(try phone.allValues()[part.path] == RecordValues(tags: [restricted]))
+        if isOldFileGoneFirst {
+            try phone.remove(from.path)
+            try await phone.refresh(as: iPhone)
+        }
+        try phone.write(try #require(folder.text(old)), to: old)
+        drive.keep(try #require(folder.text(new)), asVersion: "v1", of: new)
+        try await phone.refresh(as: iPhone, in: drive)
+        if !isOldFileGoneFirst { try phone.remove(from.path) }
+        try await phone.refresh(as: iPhone)
+
+        for file in [old, new] { try folder.write(try #require(phone.text(file)), to: file) }
+        var values = Self.own
+        values.tags.append(restricted)
+        try await expect(values, changed: "09:00", at: part.path, on: phone, lines: (isFromTheApp ? 2 : 1, 0))
     }
 
     /// What one device knows of a raw, and the other one does not: a private tag that a person gave it there, values that another
