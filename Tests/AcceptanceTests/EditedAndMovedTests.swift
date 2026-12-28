@@ -199,6 +199,25 @@ import Testing
         #expect(try folder.allValues().count == left.count + 1)
     }
 
+    /// On another device the photo was copied and then cropped at its place, so the copy is the photo now. A drive brings the tag
+    /// files and the cropped photo first, and the copy and the photo list later.
+    @Test func RECORDS_63_1_waitsForAPhotoThatADriveHasNotBroughtYet() async throws {
+        try photo("相機/IMG_0001.jpg", with: values)
+        _ = try await refreshInApp()
+        let list = try folder.photoListFile()
+        let last = try #require(folder.data(list))
+        try folder.copy("相機/IMG_0001.jpg", to: "精選/IMG_0001.jpg")
+        try photo("相機/IMG_0001.jpg", width: 40)
+        try await folder.refresh(as: iPhone, at: now)
+        #expect(try folder.allValues() == ["精選/IMG_0001.jpg": values])
+        try folder.remove("精選/IMG_0001.jpg")
+        try last.write(to: folder.url.appendingPathComponent(list))
+
+        for _ in 1...2 { _ = try await refreshInApp(after: 0.1) }
+
+        #expect(try folder.allValues() == ["精選/IMG_0001.jpg": values])
+    }
+
     /// Without the record that waits, the photo would get the tag and the rating that it carries.
     @Test func RECORDS_63_1_comesBeforeWhatThePhotoCarries() async throws {
         try photo("匯入/IMG_0001.jpg", with: values)

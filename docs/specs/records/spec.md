@@ -1490,6 +1490,11 @@ WHEN a refresh finds by its filename and the second in which it was taken where 
 | a file that came before the photo went | another version comes to `旅行/IMG_0001.jpg`, a refresh on the `iPhone` finds both, and then the photo is deleted, before this device sees that version |
 | another one that is gone | the photo is deleted, the library is refreshed, and `旅行/IMG_0001.jpg` is what `備份/IMG_0001.jpg` was, taken in the same second and without a record, which another program cropped |
 
+#### Scenario: a photo that a drive has not brought yet
+
+- **WHEN** `相機/IMG_0001.jpg`, which states when it was taken, has a record, on the `iPhone` it is copied to `精選`, the one in `相機` is cropped, and the library is refreshed, which gives the record to the copy, a drive brings the tag files, the log, and the cropped photo to the `MacBook`, but neither the copy nor the photo list, and the library is refreshed there
+- **THEN** `精選/IMG_0001.jpg` still has the record, and `相機/IMG_0001.jpg` has none
+
 #### Scenario: a photo that carries something itself
 
 - **WHEN** the photo is cropped and moved as above, `旅行/IMG_0001.xmp` is beside it with the tag `海邊` and the rating 2, and the library is refreshed
