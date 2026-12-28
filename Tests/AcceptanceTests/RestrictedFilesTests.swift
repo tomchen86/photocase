@@ -179,7 +179,12 @@ import Testing
         await app.model.finishWork()
         #expect(Screen(app.model).names("還沒有存好"))
         await app.perform(.hideRestricted)
-        #expect(!Screen(app.model).names("還沒有存好") && !Screen(app.model).names("旅行/a.jpg"))
+        // That the open photo went has the place of any other text, until the person goes on.
+        for place: Place in [.untagged, .allPhotos] {
+            #expect(!Screen(app.model).names("還沒有存好") && !app.photos.contains("旅行/a.jpg"))
+            app.model.show(place)
+        }
+        #expect(app.model.notice == nil && app.photos == ["b.jpg"])
         await app.perform(.hideRestricted)
         #expect(Screen(app.model).names("還沒有存好"))
 
