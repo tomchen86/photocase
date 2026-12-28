@@ -28,6 +28,11 @@ extension [LoggedChange] {
     }
 }
 
+extension [StoredRecord] {
+    /// The newest by its time, of one time the first.
+    var newest: StoredRecord? { reduce(nil) { $1.isNewer(than: $0) ? $1 : $0 } }
+}
+
 extension StatedPhotos {
     /// The records that the tag files hold for a photo, the one at its place, `own`, first, and what it had at its last move.
     func held(for photo: Int, own: Int?) -> [StoredRecord] {
@@ -44,8 +49,8 @@ extension StatedPhotos {
     }
 
     /// The records that gave way to those of a photo where the versions of a tag file were joined. One that is about another
-    /// photo is of one that had this name before.
-    private func versions(of photo: StatedPhoto, own: Int?) -> [StoredRecord] {
+    /// photo is of one that had this name before, but with `orAlike`, it counts too where that has the size and the time.
+    func versions(of photo: StatedPhoto, own: Int?, orAlike: Bool = false) -> [StoredRecord] {
         guard !versions.isEmpty else { return [] }
         let places = [own].compactMap(\.self) + photo.records.filter { $0 != own }
         return places.map { records[$0] }.flatMap { record in
@@ -54,23 +59,25 @@ extension StatedPhotos {
                     return version.record.size.map { $0 == record.stored.record.size } ?? true
                 }
                 return version.stated.photo == record.stored.stated.photo || photo.identifier?.isSame(stated) == true
+                    || orAlike && photo.stamps.contains { $0.isSame(as: stated.stamp) }
             }
         }
     }
 
     /// Whether a person has said of a photo that it is not restricted, "by the newest that the library holds for it".
     func isNotRestricted(_ photo: Int) -> Bool {
-        newest(among: held(for: photo, own: nil).filter { !$0.isOnlyAName }, changedBy: photos[photo])?
-            .record.values.isNotRestricted == true
+        newest(
+            among: held(for: photo, own: nil).filter { !$0.isOnlyAName }, versions(of: photos[photo], own: nil),
+            changedBy: photos[photo])?.record.values.isNotRestricted == true
     }
 
-    /// The newest of the records of a photo, of which the one at its place is `own`, with what the logs say about it. With
+    /// The newest of the records of a photo, with what the `versions` that gave way to them and the logs say about it. With
     /// `line`, as if this line had been undone, or this undo never made (RECORDS-42.1).
     func newest(
-        among records: [StoredRecord], own: Int? = nil, changedBy photo: StatedPhoto, without line: Int? = nil
+        among records: [StoredRecord], _ versions: [StoredRecord], changedBy photo: StatedPhoto,
+        without line: Int? = nil
     ) -> StoredRecord? {
-        var newest: StoredRecord?
-        for record in records where record.isNewer(than: newest) { newest = record }
+        var newest = records.newest
 
         // The logs state the changes in the order of the devices and the lines, and so does this order those of one time.
         let all = (photo.moves.isEmpty ? photo.mentions : photo.mentions.filter { !mentions[$0].isMove })
@@ -94,8 +101,7 @@ extension StatedPhotos {
         }
         guard var newest else { return nil }
 
-        let history = PhotoHistory(
-            of: photo, all, changes, records, versions(of: photo, own: own), without: line, in: self)
+        let history = PhotoHistory(of: photo, all, changes, records, versions, without: line, in: self)
         var (values, isNone) = (newest.record.values, newest.saysNone)
         if !last.isEmpty || isNone {
             if last.isEmpty || !history.isOneAfterTheOther(endingWith: newest) {

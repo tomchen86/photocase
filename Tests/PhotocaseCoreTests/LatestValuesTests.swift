@@ -41,7 +41,8 @@ import Testing
         folder.tags[Self.photo.filename] = record(held, at: minutes)
         if let other { folder.outdone[Self.photo.filename] = [record(other, at: earlier ?? minutes)] }
         folder.photos[Self.photo.filename] = FileStamp(size: 1200, modified: 1_780_000_000)
-        var records = UpToDateRecords(PhotoFolders(folders: ["": folder], files: [:], unreadable: []), lines)
+        var records = UpToDateRecords(
+            PhotoFolders(folders: ["": folder], files: [:], unreadable: []), lines, restricted: [])
         guard let change = records.changesOfAll().at[Self.photo] else { return held }
         return change.record.flatMap { $0.saysNone ? nil : $0.record.values }
     }

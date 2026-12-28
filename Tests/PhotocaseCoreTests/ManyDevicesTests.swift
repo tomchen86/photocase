@@ -518,7 +518,9 @@ private struct LibraryOfDevices {
             folders[name] = PhotoFolder(path: name, tags: tags ?? TagFile())
             folders[name]?.photos = files[name] ?? [:]
         }
-        return UpToDateRecords(PhotoFolders(folders: folders, files: files, unreadable: []), lines(on: device))
+        return UpToDateRecords(
+            PhotoFolders(folders: folders, files: files, unreadable: []), lines(on: device),
+            restricted: [Self.restricted])
     }
 
     /// What a device has of the logs.

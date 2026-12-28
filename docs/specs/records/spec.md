@@ -2704,8 +2704,69 @@ WHEN a save of the tag list renames, moves, merges, or deletes a restricted tag 
 - **THEN** the record of the raw or the video has the new path, or no tag, as that of the photo has, and the change in the log has one entry, also where the raw or the video was deleted before
 - **AND** once the new tag is taken off the photo, the other record has none either
 - **AND** where `a.jpg` was deleted before, and not the raw, the tag is deleted, and this change is undone, the raw has the tag again
+- **AND** where a person gave the raw the tag at 08:00, before `a.jpg` got it, the raw has the new path alone, or no tag, too, also after two refreshes
 
 #### Scenario: an app without this rule took the tag off before
 
 - **WHEN** `a.jpg` and `a.CR2` have the tag `分級|限制級`, the `iPhone`, whose app does not have this rule, takes it off `a.jpg` alone, and the `MacBook` renames the tag to `秘密` before it has brought the library up to date
 - **THEN** neither record has a restricted tag, and the photo shows while restricted items are hidden
+
+### Requirement: RECORDS-62.1 What a raw or a video has from its photo takes nothing else away
+
+WHERE the newest that the library holds for a raw or a video (RECORDS-18.3) is a record that only follows its photo, WHEN the library is brought up to date, the core SHALL take the record that there would be without those that only follow, if there is any, and SHALL change it as follows:
+
+- it loses the restricted tags that the photo lost between its time and that of the newest, also one that the photo got only in between; where no log says that, the record of the photo that has the time of the newest does,
+- it gets those restricted tags of the newest that the photo has or had, or that no logged change of the raw or the video states,
+- it gets the time of the newest, and each field of it that the core does not recognize (RECORDS-4.2),
+- it keeps what a person has said of it (RECORDS-49.1) only where the newest states it too.
+
+The records that give way where two versions of a tag file are joined (RECORDS-13.1) count here too, also one whose identifier states another place, but the same size and modification time. A record that is later than every logged change of the raw or the video SHALL NOT count while it lacks a restricted tag that the newest has, that these changes leave, and that the photo never had: the change that took the tag off, or did not know of it, can still come. A raw or a video counts as one also where somebody gave it the name of a photo. A record only follows the photo where
+
+- another photo, which can be a raw too, has or had in any folder the name that the raw or the video has or had up to the last `.`, has or had a restricted tag, and has or had a record of the same time, or, like this one, without a time,
+- and this one has, besides restricted tags that this other photo has or had, no tag and no value, or just what the `before` or the `after` of a logged change of the raw or the video has besides such tags.
+
+#### Scenario: a raw that is moved alone
+
+- **WHEN** a library also restricts `私人`, another program wrote a record of `旅行/a.CR2` with the tags `相機|RAW` and `私人`, the title `清水寺`, the rating 3, and `"x-agent": {"run": 3}`, `a.jpg` beside it gets the tag `分級|限制級` at 09:00 and the rating 4 at 09:30, somebody moves the raw alone to `匯出` in Finder, where it keeps its name or gets another one, and the library is refreshed; the cloud drive first brings the `iPhone` the tag file of `旅行`, where a refresh then gives the raw a record with the tag `分級|限制級` alone, and after that the tag file of `匯出` and then the raw, or the raw and then the tag file as another version (RECORDS-13.1), with a refresh after each
+- **THEN** on both devices the record of the raw in `匯出` has all three tags, the title, the rating 3, the `x-agent`, and the time 09:30, the raw is hidden while items with `分級|限制級` are, and no log has a new line
+- **AND** where a person takes the tag off `a.jpg` on the `iPhone` at 10:00, before the rest has come, the record has the other two tags and the time 10:00
+- **AND** it is the same for the video `a.MOV` of `a.HEIC`, or of the raw `a.CR2`
+
+#### Scenario: a raw that is moved to its photo
+
+- **WHEN** a person, or another program, gives the raw `匯出/a.CR2` these values at 08:00, `旅行/a.jpg` gets the tag `分級|限制級` at 09:00, and somebody moves the raw to `旅行` in Finder; the cloud drive brings the `iPhone` the new file first, and a refresh gives it a record with this tag alone while the old one is still there; after that the old file goes, before or after the tag file of `旅行` comes as another version (RECORDS-13.1)
+- **THEN** on both devices the record of `旅行/a.CR2` has all three tags, the title, the rating 3, and the time 09:00, and no log has a new line
+
+#### Scenario: a raw of which another device knows more
+
+- **WHEN** the `MacBook` gives `a.CR2` the tag `私人` at 08:30, or another program there writes a record of it as above, or both devices have this record and the `MacBook` changes the rating to 5 at 08:30, the `iPhone`, which has not heard of it, gives `a.jpg` the tag `分級|限制級` at 09:00 and the rating 4 at 09:10, another program adds `"x-people": ["小明"]` to the record that `a.CR2` has there then, and after that the log comes, or the tag file as another version (RECORDS-13.1)
+- **THEN** on both devices the record of `a.CR2` has what the `MacBook` had, the tag `分級|限制級`, the `x-people`, and the time 09:00
+- **AND** it still has what the `MacBook` had, and not this tag, once the tag is taken off `a.jpg`
+- **AND** where both devices have this record, and the `iPhone` gives it the title `音羽山` at 08:40, before its tag, the record has this title and the rating 5
+- **AND** where a person at the `MacBook` only said of `a.CR2` that it is not restricted, its record has the tag alone, and says nothing of this any more
+
+#### Scenario: a private tag of its own, and a log that comes late
+
+- **WHEN** a library also restricts `私人`, a person at the `MacBook` gives `a.CR2` this tag at 08:30, the `iPhone`, which has not heard of it, gives `a.CR2` the rating 3 at 08:40, `a.jpg` gets the tag `分級|限制級` at the `MacBook` at 09:00, and the cloud drive brings the `iPhone`'s tag file as another version (RECORDS-13.1), and its log only later
+- **THEN** the record of `a.CR2` has both tags and the time 09:00, and once the log has come, the rating 3 too
+- **AND** where the tag is taken off `a.jpg` at 10:00, before the log has come, the record has the tag `私人` and the time 10:00, and then the rating 3 too
+
+#### Scenario: other versions of the tag file
+
+- **WHEN** another program wrote a record of `a.CR2` with the tag `相機|RAW`, the title `清水寺`, and the rating 3, `a.jpg` gets the tag `分級|限制級` at 09:00 and `分級|私人` too at 09:30 where nobody has heard of that, and the cloud drive then keeps this record and that of 09:00 as versions of the tag file
+- **THEN** the record of `a.CR2` has all three tags, the title, the rating 3, and the time 09:30
+- **AND** it is the same where a person already gave `a.CR2` the rating 3, while it had the first private tag
+- **AND** where no record states a time, and `a.jpg` has the tag `分級|限制級` by another program, the record of `a.CR2` has this tag, the other three values, and no time
+- **AND** where the version is about another raw, which was `a.CR2` before and had another size, the record of `a.CR2` has the tags of `a.jpg` alone
+
+#### Scenario: what a person took off a raw
+
+- **WHEN** a person at the `MacBook` gives `a.CR2` these values, with the private tag `私人`, at 08:00 and clears it at 08:30, `a.jpg` gets the tag `分級|限制級` at 09:00, and the cloud drive keeps an older version of the tag file, or brings the `iPhone`, which has only heard of the first change, the tag file and, after a refresh, the log
+- **THEN** the record of `a.CR2` has the tag `分級|限制級` alone, and the time 09:00
+- **AND** it is the same where the `iPhone` gives `a.jpg` the tag, and then the log comes
+
+#### Scenario: what another program wrote
+
+- **WHEN** a person gives `a.CR2` these values at 08:00, another program takes the title off with the time 08:30, and `a.jpg` gets the tag `分級|限制級` at 09:00
+- **THEN** the record of `a.CR2` has the three tags, the rating 3, no title, and the time 09:00
+- **AND** where `a.jpg` had the tag before, and the program leaves `a.CR2` this tag alone with the time 09:30, or `a.jpg` was never private, and the program empties the record of `a.CR2` and gives both files the time 09:00, the record of `a.CR2` stays as the program wrote it
