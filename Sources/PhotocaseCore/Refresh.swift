@@ -12,9 +12,11 @@ extension Library {
     /// Throws `LibraryError.notDownloaded` when one of the library's own files is in the cloud and cannot be fetched, also
     /// where that is so only at the end. Where that is the photo list, it goes by the one that the last refresh on this device
     /// gave, if there is one, and then the record of a photo that has none, or an undated one, is not known.
+    /// `time` is when it begins (PHOTOLIST-41.1).
     @discardableResult
     public mutating func refresh(
-        progress: (@Sendable (RefreshProgress) -> Void)? = nil, found: (@Sendable (Int) -> Void)? = nil
+        at time: Date = Date(), progress: (@Sendable (RefreshProgress) -> Void)? = nil,
+        found: (@Sendable (Int) -> Void)? = nil
     ) async throws -> RefreshReport {
         try await refreshed(progress: progress, found: found).report
     }

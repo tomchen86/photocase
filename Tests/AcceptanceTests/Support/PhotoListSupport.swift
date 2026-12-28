@@ -24,9 +24,11 @@ struct Refreshed {
 extension TestFolder {
     /// Opens the folder as a library and refreshes it, as an app that was just started does.
     @discardableResult
-    func refresh(as device: Device? = macBook, in drive: TestCloudDrive? = nil) async throws -> Refreshed {
+    func refresh(
+        as device: Device? = macBook, in drive: TestCloudDrive? = nil, at time: Date = Date()
+    ) async throws -> Refreshed {
         var library = try library(as: device, in: drive)
-        let report = try await library.refresh()
+        let report = try await library.refresh(at: time)
         return Refreshed(library: library, report: report)
     }
 }
