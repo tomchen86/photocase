@@ -2052,6 +2052,7 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 - **WHEN** a photo got the tag `限制級` from the `MacBook` at 09:00, the `iPhone` takes it off at 09:30, both devices sync, the `iPhone` gives the photo the tag again at 10:00, the `MacBook`, which has not heard of that, gives it the rating 4 at 10:05, the `iPhone` hears of the rating, and the cloud drive brings the `MacBook` the tag file of the `iPhone`, but not its log
 - **THEN** the record has the tag, the rating, and the time 10:05 once the library is brought up to date, and also after the log has come
+- **AND** it is the same where both devices had given the photo the title `清水寺` before that, without having heard of each other
 
 ### Requirement: RECORDS-40.1 The name from before the first run that renamed a photo is kept
 

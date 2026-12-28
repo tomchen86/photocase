@@ -221,23 +221,30 @@ import Testing
     }
 
     /// The iPhone gave the tag back, which the MacBook had not heard of when it changed the photo. The drive brings the tag file that
-    /// says so before the log.
-    @Test func RECORDS_64_1_keepsATagWhoseLogIsStillOnItsWay() throws {
+    /// says so before the log. With a title, the two had changed the photo once before without having heard of each other.
+    @Test(arguments: ["", "清水寺"])
+    func RECORDS_64_1_keepsATagWhoseLogIsStillOnItsWay(title: String) throws {
+        if !title.isEmpty {
+            let phone = try folder.copyOfLibrary()
+            try change(macBook, at: "08:00") { $0.title = title }
+            try change(iPhone, at: "08:05", in: phone) { $0.title = title }
+            try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+        }
         try change(macBook, at: "09:00") { $0.tags = ["限制級"] }
         let phone = try folder.copyOfLibrary()
         try change(iPhone, at: "09:30", in: phone) { $0.tags = [] }
         try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
-        try expect(RecordValues(), changed: "09:30", in: folder)
+        try expect(RecordValues(title: title), changed: "09:30", in: folder)
         try change(iPhone, at: "10:00", in: phone) { $0.tags = ["限制級"] }
         try change(macBook, at: "10:05") { $0.rating = 4 }
         try phone.take(macBook, from: folder)
         try phone.bringUpToDate(as: iPhone)
 
         try folder.write(try #require(phone.text("匯入/_photocase.json")), to: "匯入/_photocase.json")
-        try expect(RecordValues(tags: ["限制級"], rating: 4), changed: "10:05", in: folder)
+        try expect(RecordValues(tags: ["限制級"], title: title, rating: 4), changed: "10:05", in: folder)
 
         try folder.take(iPhone, from: phone)
-        try expect(RecordValues(tags: ["限制級"], rating: 4), changed: "10:05", in: folder)
+        try expect(RecordValues(tags: ["限制級"], title: title, rating: 4), changed: "10:05", in: folder)
     }
 
     /// Another program wrote the tag into the tag file after a change had taken it off, with a time of its own or with the one that
