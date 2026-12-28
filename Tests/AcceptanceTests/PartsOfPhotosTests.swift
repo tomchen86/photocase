@@ -452,7 +452,7 @@ import Testing
 
     /// Somebody moves the raw or the video alone in Finder, which is one step, or also gives it another name. The other device
     /// then has it beside its photo for a while, and no record of it. The photo can lose its tag there meanwhile.
-    @Test(arguments: pairs, Rest.allCases.flatMap { [($0, false), ($0, true)] })
+    @Test(arguments: pairs + [["旅行/a.CR2", "旅行/a.MOV"]], Rest.allCases.flatMap { [($0, false), ($0, true)] })
     func RECORDS_62_1_keepsWhatARawHasThatIsMovedAlone(pair: [String], how: (rest: Rest, isTakenOff: Bool)) async throws
     {
         let (photo, part) = (PhotoPath(pair[0]), PhotoPath(pair[1]))
@@ -568,7 +568,14 @@ import Testing
             values = RecordValues()  // In doubt it is hidden, as where the newer record wins as a whole.
         }
         try phone.library(as: iPhone).set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        try phone.library(as: iPhone).set("旅行/a.jpg", at: at("09:10")) { $0.rating = 4 }
         #expect(try phone.allValues()[part.path]?.rating == (bothKnowIt ? 3 : 0))
+        try phone.writeTagFile(
+            in: "旅行",
+            phone.writtenRecords(in: "旅行").map { record in
+                let isOfTheRaw = record["filename"] as? String == part.filename
+                return isOfTheRaw ? record.merging(["x-people": ["小明"]]) { one, _ in one } : record
+            })
 
         if news == .aRecordWithoutALog {
             drive.keep(try #require(folder.text(tagFile)), asVersion: "v1", of: tagFile)
@@ -581,7 +588,8 @@ import Testing
         both.tags.append(restricted)
         try await expect(
             both, changed: "09:00", at: part.path, on: phone,
-            lines: (news == .aRecordWithoutALog ? 0 : 1, news == .aRatingBesideATitle ? 2 : 1))
+            lines: (news == .aRecordWithoutALog ? 0 : 1, news == .aRatingBesideATitle ? 3 : 2))
+        for library in [phone, folder] { #expect(library.writtenRecord(part)?["x-people"] as? [String] == ["小明"]) }
 
         try folder.library().set("旅行/a.jpg", at: at("10:00")) { $0.tags = [] }
         #expect(try folder.library().values(of: part) == values)
@@ -589,24 +597,77 @@ import Testing
 
     /// A person clears the raw, and then the photo gets the tag. The drive keeps an old version of the tag file, with all that
     /// the raw had. Or it brings another device, which knows what the raw had, the new tag file, and the log only after a refresh.
-    @Test(arguments: [false, true])
-    func RECORDS_62_1_bringsNothingBackThatAPersonTookOffARaw(logComesLast: Bool) async throws {
+    /// Or that device gives the photo the tag, and then the log comes.
+    enum Late: CaseIterable { case anOldVersion, theLog, theLogAfterItsOwnTag }
+
+    @Test(arguments: Late.allCases)
+    func RECORDS_62_1_bringsNothingBackThatAPersonTookOffARaw(late: Late) async throws {
         let (part, tagFile) = (PhotoPath("旅行/a.CR2"), folder.tagFile(in: "旅行"))
         try makePair()
+        try folder.setRules { $0.restrictedTags = ["分級", "私人"] }
         try folder.library().set(part, at: at("08:00")) { $0 = Self.own }
         let phone = try folder.copyOfLibrary()
         let (drive, old) = (TestCloudDrive(phone), try #require(phone.text(tagFile)))
         try folder.library().set(part, at: at("08:30")) { $0 = RecordValues() }
-        try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        if late == .theLogAfterItsOwnTag {
+            try phone.library(as: iPhone).set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+        } else {
+            try folder.library().set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
+            try phone.write(try #require(folder.text(tagFile)), to: tagFile)
+        }
 
-        try phone.write(try #require(folder.text(tagFile)), to: tagFile)
-        if logComesLast { try await phone.refresh(as: iPhone) }
+        if late == .theLog { try await phone.refresh(as: iPhone) }
         try phone.take(macBook, from: folder)
-        if !logComesLast { drive.keep(old, asVersion: "v1", of: tagFile) }
+        if late == .anOldVersion { drive.keep(old, asVersion: "v1", of: tagFile) }
         for _ in 1...2 { try await phone.refresh(as: iPhone, in: drive) }
         let record = try phone.library(as: iPhone).record(of: part)
         #expect(record?.values == RecordValues(tags: [restricted]))
         #expect(record?.changed == at("09:00"))
+    }
+
+    /// What a drive keeps as other versions of the tag file, while the raw has a record that only follows its photo: the values of
+    /// the raw, where nothing states a time; these, and a record that only followed the photo before; these, where a person gave
+    /// the raw one of them while it had the tag already; or the values of another raw, which was at this place before.
+    enum Kept: CaseIterable { case valuesWithoutATime, alsoWhatFollowedBefore, valuesOfAPrivateRaw, valuesOfAnotherRaw }
+
+    @Test(arguments: Kept.allCases)
+    func RECORDS_62_1_takesWhatIsOfThisRawAndDoesNotFollow(kept: Kept) async throws {
+        let (photo, part, tagFile) = (PhotoPath("旅行/a.jpg"), PhotoPath("旅行/a.CR2"), folder.tagFile(in: "旅行"))
+        let (old, drive) = (try TestFolder(), TestCloudDrive(folder))
+        let own: [String: Any] = ["tags": ["相機|RAW"], "title": "清水寺", "rating": 3]
+        var values = RecordValues(tags: ["相機|RAW", restricted], title: "清水寺", rating: 3)
+        try makePair()
+        try folder.setRules { $0.restrictedTags = ["分級"] }
+        switch kept {
+        case .valuesWithoutATime:
+            try old.writeTagFile(in: "旅行", [written(part.filename, size: 2100, own)])
+            try folder.writeTagFile(in: "旅行", [written(photo.filename, size: 700, ["tags": [restricted.text]])])
+            try await folder.refresh()
+        case .alsoWhatFollowedBefore:
+            try old.writeTagFile(in: "旅行", [written(part.filename, size: 2100, changed: at("08:00"), own)])
+            try folder.library().set(photo, at: at("09:00")) { $0.tags = [restricted] }
+            drive.keep(try #require(folder.text(tagFile)), asVersion: "v2", of: tagFile)
+            try folder.library().set(photo, at: at("09:30")) { $0.tags = [restricted, "分級|私人"] }
+            values.tags.append("分級|私人")
+        case .valuesOfAPrivateRaw:
+            try old.writeTagFile(in: "旅行", [written(part.filename, size: 2100, changed: at("08:30"), own)])
+            try folder.library().set(photo, at: at("08:00")) { $0.tags = [restricted] }
+            try folder.library().set(part, at: at("08:10")) { $0.rating = 3 }
+            try folder.library().set(photo, at: at("09:30")) { $0.tags = [restricted, "分級|私人"] }
+            values.tags.append("分級|私人")
+        case .valuesOfAnotherRaw:
+            try old.photo(part.path, bytes: 3000)
+            try old.library(as: iPhone).set(part, at: at("08:00")) { $0 = values }
+            try folder.library().set(photo, at: at("09:30")) { $0.tags = [restricted] }
+            values = RecordValues(tags: [restricted])
+        }
+        #expect(try folder.library().values(of: part)?.title == "")
+
+        drive.keep(try #require(old.text(tagFile)), asVersion: "v1", of: tagFile)
+        for _ in 1...2 { try await folder.refresh(in: drive) }
+        let record = try folder.library().record(of: part)
+        #expect(record?.values == values)
+        #expect(record?.changed == (kept == .valuesWithoutATime ? nil : at("09:30")))
     }
 
     /// What another program does with the record of a raw that got its values in the app: it takes the title off, and then the

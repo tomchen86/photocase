@@ -10,8 +10,8 @@ The raw of a private photo has the photo's private tag in its own record, with t
 ## Decision
 
 - **Such a record says that the raw is private, and nothing else,** as long as it has only what the raw had before anyway. Everything else is as it would be without it. What a person took off the raw stays away, since the log that says so counts there.
-- **It is known by what it has:** the time of a record that its private photo has or had, and beside private tags no value, or just those that a line of the logs has from before or after a change of the raw. No new field is needed, and it holds for the records that are there already.
-- **The raw keeps the time and the private tags of this record.** So all devices come to the same one, an app from before this decision leaves it alone, and nothing shows that was hidden. For the same reason, a device that has not heard that a person said of the raw "this is not restricted" still takes that back (ADR-0019).
+- **It is known by what it has:** the time of a record that its private photo has or had, and beside the photo's private tags nothing, or just the values that a line of the logs has from before or after a change of the raw. No new field is needed, and it holds for the records that are there already.
+- **The raw keeps the time of this record, and the private tags that it has from the photo.** So all devices come to the same one, an app from before this decision leaves it alone, and nothing shows that the photo hides. For the same reason, a device that has not heard that a person said of the raw "this is not restricted" still takes that back (ADR-0019). A private tag that the photo never had is the raw's own, like a title: where a person took it off, it stays away.
 
 This narrows ADR-0022 and ADR-0023. Where one device changes the raw and another one its photo, the later record of the raw does not win as a whole any longer, but for what is named below. And a record that no line gave its time stays as a whole unless it is such a one.
 
