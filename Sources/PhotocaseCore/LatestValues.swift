@@ -25,16 +25,16 @@ extension PhotoHistory {
         return (values, isNowhere && !(isGiven && all.contains { counts($0) && !$0.entry.state.hasNone }))
     }
 
-    /// "The newest of all that the library holds for the photo, each `before` included, but without undone changes, undos, and
-    /// records with the time of one of these."
+    /// "The newest of all that the library holds for the photo, of one time a record or a `before` first, but without undone
+    /// changes, undos, and records with the time of one of these."
     private var newestThatCounts: RecordValues? {
         var newest: (time: Date?, values: RecordValues)?
         func add(_ values: RecordValues, at time: Date?) {
             if newest.map({ time.isLater(than: $0.time) }) ?? true { newest = (time, values) }
         }
         for record in records.map(\.record) where !isGone(at: record.changed) { add(record.values, at: record.changed) }
-        for change in all where counts(change) { add(change.entry.after, at: change.entry.changed) }
         for entry in all.map(\.entry) where !isGone(at: entry.state.since) { add(entry.before, at: entry.state.since) }
+        for change in all where counts(change) { add(change.entry.after, at: change.entry.changed) }
         return newest?.values
     }
 
@@ -43,7 +43,7 @@ extension PhotoHistory {
     private func isInDoubt(_ answer: Origin<Bool>) -> Bool {
         !answer.isOfLine
             && all.contains {
-                undone.contains($0.line) && $0.entry.after.isNotRestricted
+                undone.contains($0.line) && !$0.entry.before.isNotRestricted && $0.entry.after.isNotRestricted
                     && !Optional($0.entry.changed).isLater(than: answer.time)
             }
     }
@@ -161,8 +161,6 @@ private struct ValueHistory<Value: Hashable> {
     /// place of what the undone change had found.
     private mutating func merged(_ value: Value, by line: Int) -> Origin<Value>? {
         if let answer = answers[line]?[value] { return answer }
-        // Another program can have written lines that lead to each other.
-        answers[line, default: [:]].updateValue(nil, forKey: value)
         let answer = source(of: value, mergedBy: line)
         answers[line, default: [:]].updateValue(answer, forKey: value)
         return answer
@@ -185,8 +183,8 @@ private struct ValueHistory<Value: Hashable> {
         }
         // Where the line of a record had not come, the device took what this had only found for another program's.
         let isLeftByAnother = lines.indices.contains { other in
-            other != line && after(other) == value && lines[other].entry.changed <= then
-                && left(by: other).isLater(than: origin) && !isGone(other)
+            other != line && after(other) == value && !lines[other].entry.state.hasNone
+                && lines[other].entry.changed <= then && left(by: other).isLater(than: origin) && !isGone(other)
         }
         if isLeftByAnother { return left(by: line) }
         for before in lines.indices.map(before) where before.value == value && before.time.map({ $0 < then }) ?? true {

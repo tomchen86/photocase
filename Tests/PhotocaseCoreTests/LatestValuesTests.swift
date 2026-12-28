@@ -23,14 +23,19 @@ import Testing
             id: id, device: Device(id: device, name: device), time: at(minutes), undoes: undoes, records: [entry])
     }
 
-    /// What the photo has where the tag file holds these values, and another version of it that the drive kept holds others
-    /// with the same time or with an earlier one, once the library is up to date. Nil where it has no record.
+    /// What the photo has where the tag file holds these values, or says that there is no record, and another version of it that
+    /// the drive kept holds others with the same time or with an earlier one, once the library is up to date. Nil where it has no
+    /// record.
     private func values(
-        _ held: RecordValues, and other: RecordValues? = nil, from earlier: Double? = nil, at minutes: Double,
+        _ held: RecordValues?, and other: RecordValues? = nil, from earlier: Double? = nil, at minutes: Double,
         _ lines: [LoggedChange]
     ) -> RecordValues? {
-        func record(_ values: RecordValues, at minutes: Double) -> StoredRecord {
-            StoredRecord(Record(filename: Self.photo.filename, size: 1200, values: values, changed: at(minutes)))
+        func record(_ values: RecordValues?, at minutes: Double) -> StoredRecord {
+            let filename = Self.photo.filename
+            var record = StoredRecord(
+                Record(filename: filename, size: 1200, values: values ?? RecordValues(), changed: at(minutes)))
+            record.saysNone = values == nil
+            return record
         }
         let folder = PhotoFolder(path: "", tags: TagFile())
         folder.tags[Self.photo.filename] = record(held, at: minutes)
@@ -99,6 +104,20 @@ import Testing
         #expect(values(held, at: 30, lines) == RecordValues(title: "夜景", description: "夜", rating: 5))
     }
 
+    /// The iPad undoes the title of the iPhone. The tag file, which says that there is no record, comes to the Mac before the log
+    /// of the iPad. The title does not come back, neither now nor once this log is there. Nor does one that only an older version
+    /// of the tag file has, which the drive kept.
+    @Test func aTitleWhoseUndoOnlyTheTagFileKnowsYetDoesNotComeBack() {
+        let title = RecordValues(title: "清水寺")
+        let (change, undo) = (
+            line("1", by: "a", at: 10, nil, title), line("2", by: "b", at: 20, undoes: "1", title, since: 10, nil)
+        )
+        #expect(values(nil, at: 20, [change]) == nil)
+        #expect(values(nil, at: 20, [change, undo]) == nil)
+        let rated = line("3", by: "a", at: 5, nil, RecordValues(rating: 3))
+        #expect(values(nil, and: RecordValues(title: "清水寺", rating: 3), from: 10, at: 20, [rated]) == nil)
+    }
+
     /// Only the iPhone has the photo's first record, with a rating. The Mac has given the photo a title before that came, so it
     /// finds the rating in a record with the time of the title. The rating is as old as the first record, and stays.
     @Test func aRatingFromAFirstRecordThatCameLateStays() {
@@ -152,6 +171,36 @@ import Testing
         ]
         if hasCome { lines.insert(line("3", by: "a", at: 60, said, since: 40, rated), at: 1) }
         #expect(values(rated, at: 120, lines) == RecordValues(title: "海邊", rating: 3))
+    }
+
+    /// The photo is not private from the start. A rating is undone, and another program then writes a title and a new time into
+    /// the record. Nobody has taken the answer back, so the next change in the app keeps it.
+    @Test func anAnswerThatAnUndoneChangeHadOnlyFoundStays() {
+        let (said, written) = (RecordValues(isNotRestricted: true), RecordValues(title: "海邊", isNotRestricted: true))
+        let (rated, last) = (
+            RecordValues(rating: 3, isNotRestricted: true), RecordValues(title: "海邊", rating: 5, isNotRestricted: true)
+        )
+        let lines = [
+            line("1", by: "a", at: 10, said, since: 0, rated),
+            line("2", by: "a", at: 20, undoes: "1", rated, since: 10, said),
+            line("3", by: "a", at: 40, written, since: 30, last),
+        ]
+        #expect(values(last, at: 40, lines) == last)
+    }
+
+    /// Somebody takes the answer out of the tag file by hand and leaves the time. The Mac has given a title without having heard of
+    /// the answer, so by the logs the record without it could be one that a device put together. The Mac's next change finds no
+    /// answer, and is undone. The record that it had found is the newest that counts, and hides the photo.
+    @Test func anAnswerThatSomebodyTookOutByHandDoesNotComeBackWithAnUndo() {
+        let (said, other) = (RecordValues(isNotRestricted: true), RecordValues(title: "清水寺"))
+        let title = RecordValues(title: "海邊")
+        let lines = [
+            line("1", by: "a", at: 10, nil, said),
+            line("2", by: "a", at: 20, said, since: 10, RecordValues(title: "海邊", isNotRestricted: true)),
+            line("3", by: "b", at: 15, nil, other), line("4", by: "b", at: 30, title, since: 20, other),
+            line("5", by: "b", at: 40, undoes: "4", other, since: 30, title),
+        ]
+        #expect(values(title, at: 40, lines) == title)
     }
 
     /// The iPad has said of the photo that it is not private. Its line has not come, and only a version of the tag file that the
