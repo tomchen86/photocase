@@ -300,17 +300,20 @@ import Testing
         #expect(try folder.logLines(macBook).count == 2)
     }
 
-    @Test func RECORDS_21_3_leavesARecordThatChangedAgainAndHoldsTheSameValues() throws {
+    @Test(arguments: [
+        [RecordValues(rating: 5), RecordValues(rating: 3)],
+        [RecordValues(tags: ["分級|限制級"], rating: 2), RecordValues(rating: 2)],
+    ])
+    func RECORDS_21_3_leavesARecordThatChangedAgainAndHoldsTheSameValues(values: [RecordValues]) throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
         var library = try folder.library(as: macBook)
-        let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0.rating = 5 })
-        try library.set("旅行/IMG_0001.jpg", at: at("09:10")) { $0.rating = 3 }
-        try library.set("旅行/IMG_0001.jpg", at: at("09:20")) { $0.rating = 5 }
+        let change = try #require(try library.set("旅行/IMG_0001.jpg", at: at("09:00")) { $0 = values[0] })
+        try library.set("旅行/IMG_0001.jpg", at: at("09:10")) { $0 = values[1] }
+        try library.set("旅行/IMG_0001.jpg", at: at("09:20")) { $0 = values[0] }
 
         let report = try library.undo(change.id, at: at("10:00"))
 
-        let expected = Record(
-            filename: "IMG_0001.jpg", size: 1200, values: RecordValues(rating: 5), changed: at("09:20"))
+        let expected = Record(filename: "IMG_0001.jpg", size: 1200, values: values[0], changed: at("09:20"))
         #expect(try library.record(of: "旅行/IMG_0001.jpg") == expected)
         #expect(report.left == ["旅行/IMG_0001.jpg"])
         #expect(report.undo == nil)

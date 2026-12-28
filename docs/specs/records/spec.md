@@ -816,6 +816,7 @@ IF one of these holds for a photo of the change that is to be undone, THEN the c
 
 - **WHEN** a change gave `旅行/IMG_0001.jpg` the rating 5 at 09:00, the photo then got the rating 3 at 09:10 and the rating 5 at 09:20, and the first change is undone
 - **THEN** the record still has the rating 5 and the time 09:20, and the core reports `旅行/IMG_0001.jpg`
+- **AND** it is the same with a tag that the change gave the photo, and that was then taken off and given again
 - **AND** where the rating is 5 again at 09:20 because the change of 09:10 was undone, the record has the rating from before the first change
 
 #### Scenario: a change is undone twice
@@ -2634,6 +2635,7 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 - **THEN** the record has the tag and the time 11:00
 - **AND** it is the same where the `iPhone` had undone its change at 09:20, and undone that at 09:40
 - **AND** where the `MacBook` also gave the photo the title `清水寺` at 12:00, before the log came, the record has the tag, the title, and the time 12:00
+- **AND** where the log comes before the undo, also where the photo then gets the rating 4 at 10:30, the record has the tag as soon as the change is undone, not only after the next update
 
 #### Scenario: a tag that the photo had already
 
