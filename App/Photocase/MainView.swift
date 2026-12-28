@@ -11,6 +11,9 @@ struct MainView: View {
     @State private var columns = NavigationSplitViewVisibility.automatic
     @State private var behind = GridBehind()
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
     #if os(macOS)
         @State private var wasAway = false
         /// What was there before the photo was alone in full screen.
@@ -23,6 +26,12 @@ struct MainView: View {
     private var places: some View {
         NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $column) {
             Sidebar(model: model, picker: picker, column: $column)
+                #if os(iOS)
+                    // Alone on the screen, as on an iPhone after another library is added there.
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if sizeClass == .compact { Messages(model: model) }
+                    }
+                #endif
         } detail: {
             NavigationStack(path: steps) {
                 PlaceView(model: model, picker: picker, behind: behind, index: 0, renamedLine: $renamedLine)

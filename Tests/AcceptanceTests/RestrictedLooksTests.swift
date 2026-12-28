@@ -91,7 +91,12 @@ import Testing
         await app.model.finishWork()
         #expect(Screen(app.model).names("還沒有存好"))
         await app.perform(.hideRestricted)
-        #expect(!Screen(app.model).names("還沒有存好"))
+        // That the open photo went has the place of any other text, until the person goes on.
+        for place: Place in [.untagged, .allPhotos] {
+            #expect(!Screen(app.model).names("還沒有存好"))
+            app.model.show(place)
+        }
+        #expect(app.model.notice == nil)
         await app.perform(.hideRestricted)
         #expect(Screen(app.model).names("還沒有存好"))
 
@@ -99,7 +104,6 @@ import Testing
         await app.refresh()
         #expect(!Screen(app.model).names("還沒有存好"))
         #expect(try folder.library(as: nil).values(of: "旅行/b.png") == RecordValues(isNotRestricted: true))
-        app.model.perform(.back)
         try app.view("旅行/b.png")
         _ = try app.details()
         #expect(app.model.viewer?.restrictedLook == nil)

@@ -648,15 +648,22 @@ WHEN a library is opened, the app SHALL show the list of its last refresh until 
 - **THEN** the grid shows the photo only once the fingers are lifted
 - **AND** while restricted photos are hidden, a photo that got a restricted tag meanwhile is gone as soon as the refresh has ended
 
-### Requirement: BROWSE-24.1 What takes long shows that it runs
+### Requirement: BROWSE-24.2 What takes long shows that it runs
 
-WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在更新照片清單`, with the numbers of photos that are done and that there are (PHOTOLIST-29.1) while `隱藏私密照片` is off, and WHILE a save has run for more than half a second, SHALL show `正在儲存`.
+WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在找照片`, with the number of files that were found so far, and once it knows how many photos there are, `正在更新照片清單` in its place, with the numbers of photos that are done and that there are (PHOTOLIST-29.2). It SHALL show both without a number WHILE `隱藏私密照片` is on. In a library that has no photo list yet, from no device (ADR-0010), it SHALL add to both that the first time takes longer (`第一次會比較久`), until a refresh has succeeded. WHILE a save has run for more than half a second, the app SHALL show `正在儲存`.
 
 #### Scenario: a refresh
 
 - **WHEN** a refresh of a library with 3 photos runs for 2 seconds, and goes on
 - **THEN** the app shows nothing of it before the 2 seconds are over, then its text with the number 3, and nothing again once it has ended
 - **AND** while restricted photos are hidden, the text has no number
+
+#### Scenario: a large library that is added
+
+- **WHEN** a person adds a folder that is a library and that no device has refreshed, with `a.png`, `b.png`, `筆記.txt`, and the folder `旅行`, and the refresh stands still for more than 2 seconds once it has come to `旅行`
+- **THEN** the app shows `正在找照片` with the number 3, and that the first time takes longer, and once it knows how many photos there are, `正在更新照片清單` with that number, and still that the first time takes longer
+- **AND** where restricted photos are hidden, it shows the same without a number, also from the moment on in which the person turns that on
+- **AND** at the next refresh, and where another device has refreshed the library before, it says nothing of a first time
 
 #### Scenario: a save
 
@@ -1037,3 +1044,12 @@ WHEN an iPhone is turned, the app SHALL still show at the top of the grid, as fa
 
 - **WHEN** a folder with 40 folders in it and All Photos are scrolled down, and the iPhone is turned to its side and back (`Tests/Manual/browse.md`)
 - **THEN** each time the folder that was the first at the top is in the first row of which at least half can be seen, and so is the photo with the label of its section
+
+### Requirement: BROWSE-44.1 (manual) Another size of the window keeps the place in the grid
+
+WHEN the window of a Mac or an iPad gets another size, the app SHALL still show at the top of the grid, as far as the grid can be scrolled, what stood there before, as BROWSE-43.1 says of an iPhone that is turned.
+
+#### Scenario: narrower and wider
+
+- **WHEN** All Photos is scrolled down by some screens, twice, to two places, and at each the window is drawn narrower, wider, and lower (`Tests/Manual/browse.md`)
+- **THEN** each time the photo that was the first at the top is in the first row of which at least half can be seen, and never one from a place at which the grid stood before

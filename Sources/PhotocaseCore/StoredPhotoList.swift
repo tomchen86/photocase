@@ -234,6 +234,9 @@ extension PhotoList {
                 if lacksListOfCache, stored.record == nil || stored.recordIsUndated == true {
                     item.record = .unreadable
                 }
+                item.tagsOfOthers = PhotoItem.tagsOfOthers(stored.others ?? []) { name in
+                    files[name]?.tags.map { $0.map { TagPath($0) } }
+                }
                 item.state.others = (stored.others ?? []).filter { PhotoFormat(filename: $0) != nil }
                     .compactMap { files[$0]?.stamp }
                 if !stated.isEmpty { item.state.stated = stated[item.photo.path] ?? [] }

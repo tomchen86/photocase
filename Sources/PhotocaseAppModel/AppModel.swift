@@ -1204,7 +1204,7 @@ extension AppModel {
             offersToTryAgain: true)
     }
 
-    /// What takes long (BROWSE-24.1).
+    /// What takes long (BROWSE-24.2).
     private var currentActivity: Activity? {
         if let activityOfTaking { return activityOfTaking }
         guard let text = waitingForDownload else { return activityInTheLibrary }
@@ -1217,11 +1217,16 @@ extension AppModel {
         if open.isSaveSlow { return Activity(text: text("正在儲存…")) }
         if open.isTagChangeSlow { return changingTags(open.tagProgress) }
         guard open.isRefreshSlow else { return nil }
+        let firstTime = open.isFirstTime ? text("（第一次會比較久）") : ""
         // The numbers count the hidden photos too.
-        guard !kept.hidesRestricted, let progress = open.progress, progress.total > 0 else {
-            return Activity(text: text("正在更新照片清單…"))
+        let hides = kept.hidesRestricted
+        guard let progress = open.progress else {
+            let finding =
+                hides || open.filesFound == 0 ? text("正在找照片…") : text("正在找照片：\(open.filesFound) 個檔案")
+            return Activity(text: finding + firstTime)
         }
+        guard !hides, progress.total > 0 else { return Activity(text: text("正在更新照片清單…") + firstTime) }
         return Activity(
-            text: text("正在更新照片清單：\(progress.done)／\(progress.total)"), progress: progress)
+            text: text("正在更新照片清單：\(progress.done)／\(progress.total)") + firstTime, progress: progress)
     }
 }
