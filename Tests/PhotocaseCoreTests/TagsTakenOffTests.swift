@@ -81,6 +81,18 @@ import Testing
         #expect(tags([city], at: 20, lines) == [city])
     }
 
+    /// The device that rated the photo has undone that, so the newest change is an undo.
+    @Test func aTagGoesThatAnUndoOnlyFound() {
+        var undo = line("4", by: "b", at: 40, since: 30, [night], [night])
+        undo.undoes = "3"
+        (undo.records[0].before.rating, undo.records[0].after.rating) = (4, 0)
+        let lines = [
+            line("1", by: "a", at: 10, since: nil, [], [night]), line("2", by: "a", at: 20, since: 10, [night], []),
+            line("3", by: "b", at: 30, since: 10, [night], [night]), undo,
+        ]
+        #expect(tags([night], at: 40, lines) == [])
+    }
+
     /// Somebody writes the tag into the tag file by hand, a device takes it off, and somebody writes it there again.
     @Test func eachTimeAtWhichAnotherProgramWroteTheTagCounts() {
         let lines = [
