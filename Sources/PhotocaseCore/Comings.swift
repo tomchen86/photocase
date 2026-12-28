@@ -258,7 +258,7 @@ struct Comings {
             if let index {
                 photo.missed = now
                 if isUnlisted(list.folders[index.folder].path) { photo.isGone = false }
-            } else if let missed = kept?.missed {
+            } else if let missed = kept?.missed ?? kept?.went {
                 photo.missed = max(missed, photo.missed ?? missed)
             }
             let came = [index.map(list.came), kept.map { $0.came ?? list.came }].compactMap(\.self)

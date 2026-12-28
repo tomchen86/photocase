@@ -25,8 +25,13 @@ import Testing
             case .at(let second):
                 [kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: Self.text(second)]]
                     as CFDictionary
+            // ImageIO writes this date only beside something of the camera.
             case .changedAt(let second):
-                [kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFDateTime: Self.text(second)]] as CFDictionary
+                [
+                    kCGImagePropertyTIFFDictionary: [
+                        kCGImagePropertyTIFFDateTime: Self.text(second), kCGImagePropertyTIFFMake: "a camera",
+                    ]
+                ] as CFDictionary
             }
         }
 
@@ -43,6 +48,7 @@ import Testing
         mac.library = try mac.open()
         try mac.library.change([Self.photo], at: at(10)) { $1 = Self.values }
         _ = try await looks(mac)
+        #expect(try mac.open().photoList()?.items.first { $0.photo == Self.photo }?.taken?.source == .photo)
         return mac
     }
 
@@ -116,6 +122,33 @@ import Testing
         #expect(try values(of: "精選/c.jpg", in: mac) == nil)
     }
 
+    /// The first refresh finds the edited photo beside the private one, which goes later that day.
+    @Test func knowsWhatCameSinceAnOlderApp() async throws {
+        let mac = try await start()
+        try forgetTimes(mac, alsoHere: true)
+        try put("旅行/清水寺.jpg", width: 40, in: mac)
+        #expect(try await looks(mac, after: 1).isEmpty)
+        try remove(Self.photo.path, in: mac)
+
+        for days in [1.5, 9] {
+            #expect(try await looks(mac, after: days) == ["旅行/清水寺.jpg": [Self.photo.path]])
+        }
+    }
+
+    /// The list of an older app on the iPhone comes, which has not heard yet that the photo is gone.
+    @Test func keepsWhatItKnowsWhereAnOlderAppHasThePhoto() async throws {
+        let mac = try await start()
+        try put("旅行/清水寺.jpg", width: 40, in: mac)
+        #expect(try await looks(mac, after: 0.2).isEmpty)
+        let list = try mac.contents(PhotoListCache.list)
+        try remove(Self.photo.path, in: mac)
+        #expect(try await looks(mac, after: 0.5) == ["旅行/清水寺.jpg": [Self.photo.path]])
+
+        try mac.replace(PhotoListCache.list, with: list)
+        try forgetTimes(mac, alsoHere: false)
+        #expect(try await looks(mac, after: 3) == ["旅行/清水寺.jpg": [Self.photo.path]])
+    }
+
     @Test(arguments: [false, true], ["旅行/a.jpg", "旅行/清水寺.jpg"])
     func knowsAnEditedPhotoAfterAnOlderApp(alsoHere: Bool, _ new: String) async throws {
         let mac = try await start(beside: ["匯入/b.jpg": 60])
@@ -155,6 +188,34 @@ import Testing
         }
     }
 
+    // MARK: - What the two lists say together
+
+    /// The iPhone's list says that the photo went two days before the Mac missed it.
+    @Test func goesByTheEarlierOfTheTimesOfAPhoto() async throws {
+        let mac = try await start()
+        try remove(Self.photo.path, in: mac)
+        let phone = try mac.copy(to: root.appendingPathComponent("iphone"), as: DeviceFolder.phone)
+        for (device, days) in [(phone, 1.0), (mac, 3)] { #expect(try await looks(device, after: days).isEmpty) }
+
+        try mac.replace(PhotoListCache.list, with: phone.contents(PhotoListCache.list))
+        try put("旅行/清水寺.jpg", width: 40, in: mac)
+        #expect(try await looks(mac, after: 3.5).isEmpty)
+    }
+
+    /// Another photo made room for it: the file at that one's old place is not that one.
+    @Test func knowsAnEditedPhotoAtTheOldPlaceOfAnotherOne() async throws {
+        let mac = try await start()
+        try put("旅行/a.jpg", .at(7), width: 60, in: mac)
+        #expect(try await looks(mac).isEmpty)
+        try FileManager.default.moveItem(
+            at: mac.folder.appendingPathComponent("旅行/a.jpg"), to: mac.folder.appendingPathComponent("家/b.jpg"))
+        try remove(Self.photo.path, in: mac)
+        try put("旅行/a.jpg", width: 40, in: mac)
+
+        #expect(try await looks(mac, after: 2).isEmpty)
+        #expect(try values(of: "旅行/a.jpg", in: mac) == Self.values)
+    }
+
     // MARK: - What a refresh cannot read or write
 
     /// The drive cannot bring the tag file of the old folder: the refresh knows the record from the log, and leaves it there.
@@ -173,6 +234,34 @@ import Testing
         #expect(try values(of: Self.photo, in: mac) == nil)
     }
 
+    /// Of two files with the photo's name the drive brings one later, which is another photo. The iPhone can have seen the first
+    /// one beside the photo, and the Mac only after it.
+    @Test(arguments: [false, true]) func givesTheRecordOnceEachFileIsRead(seenBeside: Bool) async throws {
+        let mac = try await start()
+        try remove(Self.photo.path, in: mac)
+        try put("旅行/a.jpg", width: 40, in: mac)
+        try put("精選/a.jpg", .at(7), width: 50, in: mac)
+        try await mac.without(["精選/a.jpg"]) {
+            var library = try mac.open()
+            _ = try await library.refresh(at: now + 60)
+        }
+        #expect(try values(of: Self.photo, in: mac) == Self.values)
+        #expect(try values(of: "旅行/a.jpg", in: mac) == nil)
+        if seenBeside {
+            var list = try StoredPhotoList(data: mac.contents(PhotoListCache.list))
+            list.gone = try #require(list.gone).map {
+                var gone = $0
+                (gone.after, gone.beside) = (nil, gone.after)
+                return gone
+            }
+            #expect(list.gone?.first?.beside?.map(\.path) == ["旅行/a.jpg"])
+            try mac.replace(PhotoListCache.list, with: list.data())
+        }
+
+        #expect(try await looks(mac, after: 1).isEmpty)
+        #expect(try values(of: "旅行/a.jpg", in: mac) == Self.values)
+    }
+
     /// The app brings the library up to date when it starts, and refreshes it later. The edited photo carries a tag of its own.
     @Test func takesNoFirstRecordFromAFileThatCouldBeThePhoto() async throws {
         let mac = try await start()
@@ -188,25 +277,44 @@ import Testing
         #expect(try values(of: "旅行/a.jpg", in: mac) == Self.values)
     }
 
-    /// Here the drive brings the edited photo's contents days after its name.
-    @Test func hidesAnEditedPhotoOnceItIsRead() async throws {
+    /// A camera counts to the same names again. No refresh reads a raw beside a photo, so nobody waits for that.
+    @Test func givesAFirstRecordToAFileThatNobodyReads() async throws {
+        let mac = try await start(beside: ["匯入/b.cr2": 60])
+        try mac.library.change(["匯入/b.cr2"], at: at(20)) { $1 = Self.values }
+        try remove("匯入/b.cr2", in: mac)
+        _ = try await looks(mac, after: 1)
+
+        let new = RecordValues(tags: ["海邊"])
+        try put("旅行/b.jpg", .at(7), width: 70, in: mac)
+        try put("旅行/b.cr2", .at(7), carrying: new, width: 75, in: mac)
+        #expect(try await looks(mac, after: 300).isEmpty)
+        #expect(try values(of: "旅行/b.cr2", in: mac) == new)
+        #expect(try mac.open().photoList()?.items.contains { $0.record == .unreadable } == false)
+    }
+
+    /// Here the drive brings the edited photo's contents days after its name. The iPhone can have missed the photo days before.
+    @Test(arguments: [false, true]) func hidesAnEditedPhotoOnceItIsRead(missedBefore: Bool) async throws {
         let mac = try await start()
         try remove(Self.photo.path, in: mac)
+        let phone = try mac.copy(to: root.appendingPathComponent("iphone"), as: DeviceFolder.phone)
+        if missedBefore { #expect(try await looks(phone).isEmpty) }
         try put("旅行/清水寺.jpg", width: 40, in: mac)
         let list = try await mac.without(["旅行/清水寺.jpg"]) {
             var library = try mac.open()
-            return try await library.refresh(at: now + 60).list
+            return try await library.refresh(at: now + 3 * 86_400).list
         }
         #expect(!list.items.contains { !$0.lookAlikes.isEmpty })
+        if missedBefore { try mac.replace(PhotoListCache.list, with: phone.contents(PhotoListCache.list)) }
 
-        #expect(try await looks(mac, after: 4) == ["旅行/清水寺.jpg": [Self.photo.path]])
+        #expect(try await looks(mac, after: 7) == ["旅行/清水寺.jpg": [Self.photo.path]])
     }
 
     /// A date of TIFF can be that of the last change. It is enough to hide a photo, and not to give it a record.
-    @Test(arguments: [false, true])
-    func givesNoRecordByADateOfTIFF(ofThePhoto: Bool) async throws {
+    @Test(arguments: [false, true], [false, true])
+    func givesNoRecordByADateOfTIFF(ofThePhoto: Bool, seenToGo: Bool) async throws {
         let mac = try await start(ofThePhoto ? .changedAt(5) : .at(5))
         try remove(Self.photo.path, in: mac)
+        if seenToGo { #expect(try await looks(mac).isEmpty) }
         try put("旅行/a.jpg", ofThePhoto ? .at(5) : .changedAt(5), width: 40, in: mac)
 
         for days in [0.0, 5] { #expect(try await looks(mac, after: days) == ["旅行/a.jpg": [Self.photo.path]]) }
@@ -226,6 +334,36 @@ import Testing
         try put("旅行/a.jpg", width: 40, in: mac)
 
         for days in [0.1, 0.2, 7] { #expect(try await looks(mac, after: days) == ["旅行/a.jpg": [Self.photo.path]]) }
+        #expect(try values(of: Self.photo, in: mac) == Self.values)
+    }
+
+    /// Another photo with this name and this second went before, of whose file the list has nothing any more.
+    @Test func givesNothingWhereAnotherPhotoWentBefore() async throws {
+        let mac = try await start(beside: ["備份/a.jpg": 60])
+        try mac.library.change(["備份/a.jpg"], at: at(20)) { $1.rating = 1 }
+        _ = try await looks(mac, after: 0.01)
+        try remove("備份/a.jpg", in: mac)
+        #expect(try await looks(mac, after: 0.02) == [:])
+        try remove(Self.photo.path, in: mac)
+        try put("旅行/a.jpg", width: 40, in: mac)
+
+        #expect(try await looks(mac, after: 0.03) == ["旅行/a.jpg": [Self.photo.path]])
+        #expect(try values(of: Self.photo, in: mac) == Self.values)
+    }
+
+    /// Either of two unchanged copies is more likely to be the photo.
+    @Test func givesNothingWhereACopyCouldBeThePhoto() async throws {
+        let mac = try await start()
+        let old = mac.folder.appendingPathComponent(Self.photo.path)
+        let copies = ["家/x.jpg", "家/y.jpg"]
+        for copy in copies {
+            try FileManager.default.copyItem(at: old, to: mac.folder.appendingPathComponent(copy))
+        }
+        try remove(Self.photo.path, in: mac)
+        try put("旅行/a.jpg", width: 40, in: mac)
+
+        let looks = try await looks(mac)
+        #expect(looks == Dictionary(uniqueKeysWithValues: (copies + ["旅行/a.jpg"]).map { ($0, [Self.photo.path]) }))
         #expect(try values(of: Self.photo, in: mac) == Self.values)
     }
 

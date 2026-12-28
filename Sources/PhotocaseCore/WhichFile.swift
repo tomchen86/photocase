@@ -268,7 +268,7 @@ struct WhichFile {
                         .contains(where: { self.photo[$0] == nil })
                 else { continue }
                 let after = (named[name] ?? []).filter { comings.cameAfter(files[$0].place, files[$0].stamp, listed) }
-                let unread = after.filter { known.isToBeRead(files[$0].place) }
+                let unread = after.filter { known.isToBeRead(files[$0].place) && known.canBeMain(files[$0].place) }
                 self.unread.formUnion(unread)
                 let same = after.filter { second(known[files[$0].place]?.known.stated) == taken }
                 if unread.isEmpty, same.count == 1, !hasRecord(same[0]) { found[same[0], default: []].append(photo) }

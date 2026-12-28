@@ -10,9 +10,17 @@ struct KnownFiles {
         fileprivate(set) var origin: Origin?
     }
 
-    /// Whether nobody has read a file yet, and this device can.
+    /// Whether nobody has read a main file yet, and this device can.
     func isToBeRead(_ photo: PhotoPath) -> Bool {
         self[photo]?.known.isRead == false && PhotoFormat(filename: photo.filename)?.isSupported == true
+    }
+
+    /// Whether a file can be the main one of an item. A refresh reads no other.
+    func canBeMain(_ photo: PhotoPath) -> Bool {
+        guard photo.isRawOrVideo else { return true }
+        let stem = PhotoPath.stem(of: photo.filename)
+        let names = (folders[photo.folder] ?? [:]).keys.filter { PhotoPath.stem(of: $0) == stem }
+        return ItemFiles.items(in: photo.folder, names: names).contains { $0.candidates.contains(photo.filename) }
     }
 
     struct Origin: Sendable {
