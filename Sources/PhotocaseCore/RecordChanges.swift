@@ -109,10 +109,10 @@ extension UpToDateRecords {
             var own = self.changes(at: entry.photo)
             if which.stated.file(at: entry.photo)?.stamp.size == entry.size,
                 let current = record(at: entry.photo, after: own)?.record,
-                current.changed == entry.changed, current.values == entry.after
+                current.changed == entry.changed, entry.isStill(in: current.values)
             {
                 let undo = try edit(entry.photo, at: time, in: &own, leavesNone: entry.state.hadNone) {
-                    $0 = entry.before
+                    $0 = $0.changed(from: entry.after, to: entry.before)
                 }
                 if let undo {
                     entries.append(undo)
@@ -127,5 +127,32 @@ extension UpToDateRecords {
         }
         complete(&changes)
         return (changes, entries, tagChanges, left)
+    }
+}
+
+extension RecordValues {
+    /// These, with each value that differs between two others as the new one of them has it, without the tags that only the old
+    /// one has, and with those that only the new one has.
+    func changed(from old: RecordValues, to new: RecordValues) -> RecordValues {
+        var values = self
+        func change<Value: Equatable>(_ value: WritableKeyPath<RecordValues, Value>) {
+            if old[keyPath: value] != new[keyPath: value] { values[keyPath: value] = new[keyPath: value] }
+        }
+        change(\.title)
+        change(\.description)
+        change(\.rating)
+        change(\.source)
+        change(\.isNotRestricted)
+        values.tags = new.tags.without(old.tags.without(tags)) + tags.without(old.tags + new.tags)
+        return values
+    }
+}
+
+extension LoggedRecord {
+    /// Whether a record still has what the change gave it (RECORDS-21.2), whatever else it has got.
+    func isStill(in values: RecordValues) -> Bool {
+        let given = values.changed(from: before, to: after)
+        return given.isSameBesideTags(as: values) && given.tags.without(values.tags).isEmpty
+            && values.tags.without(given.tags).isEmpty
     }
 }

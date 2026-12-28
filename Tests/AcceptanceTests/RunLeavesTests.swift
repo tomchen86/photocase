@@ -254,8 +254,8 @@ import Testing
             #expect(
                 try folder.allValues() == [
                     "旅行/IMG_0001.jpg": RecordValues(rating: 5),
-                    // What the log held by then was there when the app gave the title.
-                    "IMG_0002.jpg": RecordValues(title: "夜景", rating: writer == .app && !beforeTheLog ? 5 : 0),
+                    // The app can have found the rating in the log when it gave the title.
+                    "IMG_0002.jpg": RecordValues(title: "夜景"),
                 ])
             try folder.bringUpToDate()
         }

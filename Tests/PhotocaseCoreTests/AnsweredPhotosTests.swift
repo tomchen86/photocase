@@ -139,7 +139,7 @@ import Testing
         #expect(try library.record(of: "旅行/c.png")?.values == RecordValues(title: "清水寺"))
     }
 
-    /// The Mac has not heard of the answer, changes the photo later, and undoes that. So the answer counts again (RECORDS-52.1),
+    /// The Mac has not heard of the answer, changes the photo later, and undoes that. So the answer counts again (RECORDS-61.1),
     /// but not for a new copy whose record comes before it.
     @Test func giveAnAnswerThatAnUndoBringsBackToNoRecordOfACopy() throws {
         let (restricted, answered, copy): (PhotoPath, PhotoPath, PhotoPath) = ("旅行/a.png", "旅行/b.png", "京都/c.png")

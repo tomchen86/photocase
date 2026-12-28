@@ -315,7 +315,7 @@ import Testing
 
         try folder.bringUpToDate(as: iPhone)
 
-        try expectRecord(of: photo, RecordValues(tags: ["地點|京都"], title: "清水寺"), changed: at("10:30"))
+        try expectRecord(of: photo, RecordValues(tags: ["地點|京都"], title: "清水寺", rating: 5), changed: at("10:30"))
         #expect(folder.writtenRecords(in: "旅行").count == (movedAgain ? 0 : 1))
     }
 
@@ -338,7 +338,7 @@ import Testing
         try folder.bringUpToDate(as: macBook)
 
         try expectRecord(
-            of: "旅行/海邊.jpg", RecordValues(tags: ["地點|京都"], title: "清水寺"), changed: at("10:30"))
+            of: "旅行/海邊.jpg", RecordValues(tags: ["地點|京都"], title: "清水寺", rating: 5), changed: at("10:30"))
     }
 
     @Test func RECORDS_23_5_restoresTheRecordOfAPhotoWhoseRunWasUndone() throws {

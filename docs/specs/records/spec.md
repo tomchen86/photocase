@@ -37,9 +37,15 @@ A run of the tool, and the undo of one (`docs/specs/organize/spec.md`), moves ph
 
 An undo, as which a line that takes back what a run left (RECORDS-42.1) counts here too, undoes the line whose `id` it states. Somebody can undo an undo, and then the change counts again, and two devices can undo the same change. So a line goes back to a change when it is that change, undoes it, or undoes a line that goes back to it, and of all lines that go back to one change, the last in the order of RECORDS-39.2 says whether the change is undone.
 
-What a photo would have without what is undone is what the library would hold for it (RECORDS-18.3) without each change that is undone, each line that undoes another one, and each record and `before` with a time that one of these gave, but with the `before` of each undone change as a record with the time that it states (RECORDS-15.3), or, where another of these gave that time, with those of its values that the logs do not explain. Where a value of that is one that an undone change had given earlier, it counts only if the change that it then comes from gave it, too, and so states another one in its `before`. Otherwise another device had only found it, and the photo has in its place what it would have had just before then.
+The title, the description, the rating, and the source of a photo, and what a person has said of it (RECORDS-49.1), are each a value of its own here. A line of a log changes each value that its `before` and its `after` state differently, also where it empties it, and has only found one that both state alike. A change counts where its line is neither undone nor undoes another one.
 
-The logs explain a value of a record, or of a `before`, by the line that gave its time, if the value is in the `after` of that line, or in an `after` with no later time, or a record that a move states, of a line that goes back to another change and is later than the time in the `before` of the change to which the first line goes back. A record that a move states with that same time, or with one that an undone change or a line that undoes another one gave, explains nothing: it says what the photo had when it was moved, not what a change gave it. What the logs do not explain, another program wrote, or the photo carries.
+The core goes back, line by line, to where a record has such a value from. What stands there counts as the value of the record, with the time from there. A `before` is a record here too, with the time that it states. At each record the core looks at the line that gave it its time, of several at the one that gave it the value, or else at one whose `after` has it, or else at each of them:
+
+1. There is no such line. Then another program wrote the value, at the time of the record, or, where the record has no time, the photo carries it. A `before` that states `noRecord` (RECORDS-51.1) has no value and no time.
+2. The `after` of the line has the value. If the line changed it and that counts, the value is from this line, at the time that it gave the record. If the line only found it, the core goes on with the `before` of the line. Else it goes on with the change to which the line goes back: with its `before` while it is undone, and with its `after` once it counts again. Where the logs do not have that change, the value is from this line. What another program wrote into the record while a run was under way that then left the photo, only the line that takes this back states (RECORDS-42.1): this value stays, with the time that the record had before the run.
+3. The `after` of the line has another value. If a device has put the record together (RECORDS-61.1), the core goes on as in 2, with the value that the `after` has. Else another program wrote the value, at the time of the record, or, where the `after` states `noRecord`, the photo carries it.
+
+A device has put a record together where the value can have been the latest that it knew of then. To find out, the core goes back from the value that the `after` has, by the lines until the time of the record. The value of the record is then the one to which this leads, or one from later than that: a line until then had left the photo with it, also an undo or one that is undone, but not one that left `noRecord`, or a `before` that is older than the record has it from another program or from the photo. In this last case the value of the record is from there. What an undo on the way takes back does not count, since the device knew of this undo. But where the undo left `noRecord`, that holds only for a record of the same device: another one can have seen `noRecord` before it heard of the undo.
 
 ## Requirements
 
@@ -725,9 +731,9 @@ IF a line of a log is not a JSON object that the core can read as a change, THEN
 - **AND** the core reports that file of the `iPhone`'s log, and the file is unchanged
 - **AND** the core lists one change among the changes the logs hold
 
-### Requirement: RECORDS-20.1 Undo puts back the values from before a logged change
+### Requirement: RECORDS-20.2 Undo puts back what a logged change changed
 
-WHEN asked to undo a change that a log holds, whichever device logged it, the core SHALL first bring the records of that change's photos up to date (RECORDS-18.3), SHALL then give each record whose time and values are the ones that change gave it the values from before the change, as a change like any other (RECORDS-8.1), and SHALL log this as a change of the device that undoes, with the `id` of the undone change as `undoes`.
+WHEN asked to undo a change that a log holds, whichever device logged it, the core SHALL first bring the records of that change's photos up to date (RECORDS-18.3), SHALL then, in each record that still has what the change gave it (RECORDS-21.2), put back the values that the change changed as they were before it, take off the tags that it gave, and put back those that it took off, as a change like any other (RECORDS-8.1), and SHALL log this as a change of the device that undoes, with the `id` of the undone change as `undoes`.
 
 #### Scenario: a tag is replaced, and that is undone
 
@@ -751,6 +757,11 @@ WHEN asked to undo a change that a log holds, whichever device logged it, the co
 - **THEN** the record has the rating it had before
 - **AND** the undo is in the `MacBook`'s log, and the `iPhone`'s log is unchanged
 
+#### Scenario: a tag and a title that another device gave the photo meanwhile
+
+- **WHEN** the `iPhone` gave `旅行/IMG_0001.jpg` the tag `分級|限制級` and the title `清水寺` at 09:55, the `MacBook`, which had not heard of this, gave it the tag `地點|京都` and the rating 5 at 10:00, both devices have synced since, and the change of 10:00 is undone at 11:00
+- **THEN** the record has the tag `分級|限制級` alone, the title, no rating, and the time 11:00, and the core reports nothing
+
 #### Scenario: an undo is undone
 
 - **WHEN** a change replaced the tag `地點|京都` by `地點|奈良`, it is undone, and the undo is then undone
@@ -769,9 +780,9 @@ WHEN asked to undo a change that a log holds, whichever device logged it, the co
 - **AND** the undo in the log has the `time` `2026-12-20T09:01:00.000Z`
 - **AND** bringing the library up to date afterwards leaves the record so
 
-### Requirement: RECORDS-21.1 A record that changed again is left and reported
+### Requirement: RECORDS-21.2 A record that changed again is left and reported
 
-IF a record no longer has the time and the values that the logged change gave it, or its photo is no longer in that folder under that name and with that size, THEN the core SHALL leave that record as it is, SHALL report it, and SHALL undo the rest of the change.
+IF a record no longer has the time that the logged change gave it, or no longer has a value that this change changed as the change left it, lacks a tag that the change gave it, or has one that the change took off, or its photo is no longer in that folder under that name and with that size, THEN the core SHALL leave that record as it is, SHALL report it, and SHALL undo the rest of the change.
 
 #### Scenario: one of two records changed again
 
@@ -816,10 +827,12 @@ IF a record no longer has the time and the values that the logged change gave it
 - **WHEN** one change gave `旅行/IMG_0001.jpg`, which had no rating, and `旅行/IMG_0002.jpg`, a photo of the same size that had the rating 3, the rating 5, the first is then moved to `京都` in Finder and the second renamed to `IMG_0001.jpg`, the library is brought up to date, and the change is undone
 - **THEN** both still have the rating 5, the core reports both, and the log holds no undo
 
-#### Scenario: a tag that another device gave the photo meanwhile
+#### Scenario: a title that somebody corrects in the tag file
 
-- **WHEN** the `iPhone` gave `旅行/IMG_0001.jpg` the tag `分級|限制級` at 09:55, the `MacBook`, which had not heard of this, gave it the rating 5 at 10:00, both devices have synced since, and the change of 10:00 is undone
-- **THEN** the record still has the tag (RECORDS-39.2) and the rating 5, and the core reports `旅行/IMG_0001.jpg`
+- **WHEN** one change gave `旅行/IMG_0001.jpg` the title `清水寺` and the rating 5 at 09:00, another program makes `音羽山清水寺` of the title in the tag file and leaves the time, and the change is undone
+- **THEN** the record still has that title, the rating 5, and the time 09:00, the core reports `旅行/IMG_0001.jpg`, and the log holds no undo
+- **AND** where the other program only adds the description `夜景`, the record has this description alone, and the core reports nothing
+- **AND** where the change put the tag `地點|奈良` in the place of `地點|京都`, and the other program takes the new one out or puts the old one back, the core leaves the record as it is and reports it
 
 #### Scenario: a newer record waits under another name
 
@@ -923,7 +936,7 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 #### Scenario: a record that another program wrote at the photo's new place
 
 - **WHEN** `匯入/IMG_0001.jpg` is moved to `旅行` in Finder, where another program writes a record for it with the title `清水寺`, the time 09:30, and no `photo`, or one that is no identifier, `旅行/IMG_0001.jpg`, the `iPhone`, which has not heard of this, gives `匯入/IMG_0001.jpg` the tag `分級|限制級` at 10:00, both have synced since, and the library is brought up to date
-- **THEN** the record of `旅行/IMG_0001.jpg` has that tag and the time 10:00, and the tag file of `匯入` holds none
+- **THEN** the record of `旅行/IMG_0001.jpg` has that tag, the title, and the time 10:00, and the tag file of `匯入` holds none
 
 #### Scenario: the file elsewhere already has a record with a time
 
@@ -1138,7 +1151,7 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 #### Scenario: a change that another device made under the old name meanwhile
 
 - **WHEN** the `iPhone` gave `匯入/IMG_0001.jpg` the title `清水寺` at 10:30, before the drive had brought it the run, both devices have synced since, and the library is brought up to date
-- **THEN** the record of `旅行/海邊.jpg` has the values that the `iPhone` gave it and the time 10:30, and the tag file of `匯入` holds no record
+- **THEN** the record of `旅行/海邊.jpg` has the title, the rating 5 from the run, and the time 10:30, and the tag file of `匯入` holds no record
 - **AND** it is the same where a second run at 11:00 has moved the photo on to `京都/夕陽.jpg`: its record there has these values
 
 #### Scenario: a run that was undone
@@ -1291,12 +1304,12 @@ WHEN a library is brought up to date, the core SHALL write the record of each ph
 #### Scenario: two devices that each run one photo
 
 - **WHEN** the `MacBook` moves `匯入/IMG_0001.jpg` at 10:00 to `旅行` with the rating 5, the `iPhone`, which has not heard of this, moves it at 10:05 to `京都` with the tag `分級|限制級`, the cloud drive keeps the photo in `旅行`, or in `京都`, and brings everything else to both, and the library is brought up to date
-- **THEN** the photo's record has the tag, no tag file holds another record, and it is the same on both devices
+- **THEN** the photo's record has the tag and the rating 5, no tag file holds another record, and it is the same on both devices
 
 #### Scenario: two runs whose clocks disagree
 
 - **WHEN** a run of 10:00 moves `匯入/IMG_0001.jpg` to `旅行`, an `iPhone` that has seen this, and whose clock is behind, moves it on to `京都` with the rating 5 at 09:59, another device that has heard of neither gives `匯入/IMG_0001.jpg` the tag `分級|限制級` at 10:05, and the library is brought up to date
-- **THEN** the record of `京都/IMG_0001.jpg` has the tag, and no tag file holds another record
+- **THEN** the record of `京都/IMG_0001.jpg` has the tag and the rating 5, and no tag file holds another record
 
 #### Scenario: a copy that is deleted
 
@@ -1609,7 +1622,7 @@ WHEN a library is brought up to date and a photo has no record, and its file is 
 #### Scenario: any later change is newer
 
 - **WHEN** a photo took its first record from its file, and a log holds a change that gave the photo the rating 1 at 2020-01-01 00:00:00.000 UTC
-- **THEN** bringing the library up to date gives the record the rating 1 and that time, and of what the file carries it keeps the tags (RECORDS-39.2)
+- **THEN** bringing the library up to date gives the record the rating 1 and that time, and it keeps everything else that the file carries (RECORDS-39.2, RECORDS-61.1)
 
 ### Requirement: RECORDS-29.1 An `.xmp` file beside a photo comes before the photo's own file
 
@@ -1821,7 +1834,7 @@ WHEN a save of a tag list replaces tags in records by others (RECORDS-26.1), or 
 #### Scenario: an undo that leaves a record
 
 - **WHEN** one record has the tag `人物|家人` and another the tag `地點|京都`, one save of the tag list renames them to `人物|親人` and `地點|奈良`, the second record then gets the rating 3, and that save is undone
-- **THEN** the undo leaves the second record (RECORDS-21.1), and its line has the `tagChanges` `[{"from": "人物|親人", "to": "人物|家人"}]`
+- **THEN** the undo leaves the second record (RECORDS-21.2), and its line has the `tagChanges` `[{"from": "人物|親人", "to": "人物|家人"}]`
 
 #### Scenario: a tag that a record writes another way
 
@@ -1904,12 +1917,12 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 #### Scenario: a tag from before the first change in the logs
 
 - **WHEN** another program wrote the record of a photo, with the tag `分級|限制級`, the `MacBook` gives the photo the rating 5 at 10:00, the `iPhone`, to which the cloud drive has not brought the record yet, gives it the title `清水寺` at 10:05, both devices have synced since, and the library is brought up to date
-- **THEN** the photo's record has the tag, the title, no rating, and the time 10:05
+- **THEN** the photo's record has the tag, the title, the rating 5, and the time 10:05
 
 #### Scenario: a change at the new place, before the log has come
 
 - **WHEN** a run of the `MacBook` moved `匯入/IMG_0001.jpg` to `旅行` with the tag `分級|限制級` and the title `清水寺` at 10:00, the `iPhone` has the photo there, but neither the log nor the tag file, and gives it the rating 4 at 10:05, both devices have synced since, and the library is brought up to date
-- **THEN** the photo's record has the tag, the rating 4, no title, and the time 10:05
+- **THEN** the photo's record has the tag, the title, the rating 4, and the time 10:05
 
 #### Scenario: a tag that is taken off
 
@@ -1930,7 +1943,7 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 #### Scenario: a tag that a device passes on after another has taken it off
 
 - **WHEN** a photo has the tags `地點|京都` and `場景|夜景`, the `MacBook` takes `地點|京都` off at 10:00, the `iPhone`, which has not heard of this, gives the photo the rating 4 at 10:05, the `MacBook`, which has not heard of that, gives it the title `清水寺` at 10:10, both devices have synced since, and the library is brought up to date
-- **THEN** the record has the tag `場景|夜景`, the title, and the time 10:10, and no tag `地點|京都`
+- **THEN** the record has the tag `場景|夜景`, the title, the rating 4, and the time 10:10, and no tag `地點|京都`
 
 #### Scenario: a tag that two devices replaced
 
@@ -1940,12 +1953,12 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 #### Scenario: two changes that gave the record one time
 
 - **WHEN** the record of a photo has the rating 1 and the time 09:05, from a device whose clock is ahead, the `iPhone` gives the photo the tag `分級|限制級` at 09:00, the `MacBook`, which has not heard of this, gives it the rating 4 at 09:01, so that the record gets the time 09:05:00.001 from each of them, the cloud drive keeps the tag file of one of the two, both logs have come, and the library is brought up to date
-- **THEN** the record has the tag, whichever tag file was kept, and the rating 4 where that is the `MacBook`'s
+- **THEN** the record has the tag and the rating 4, whichever tag file was kept
 
 #### Scenario: a tag that a photo got under another name
 
 - **WHEN** the `MacBook` moves `匯入/IMG_0001.jpg` to `旅行` in Finder and gives it the rating 4 there, the `iPhone`, which has not heard of this, gives it the tag `分級|限制級` at its old place, then hears of it and gives the photo the title `清水寺`, another program changes the photo on the `MacBook`, which still has heard of nothing and gives it the tag `地點|京都`, both devices have synced since, and the library is brought up to date
-- **THEN** the photo's record has both tags, although nothing says any more that the two names are one photo's (step 6)
+- **THEN** the photo's record has both tags, the title, and the rating, although nothing says any more that the two names are one photo's (step 6)
 
 #### Scenario: a newer record that was written by hand
 
@@ -2024,7 +2037,7 @@ WHEN a library is brought up to date and a file that is no other photo fits the 
 
 ### Requirement: RECORDS-42.1 What a run leaves is taken back in the log
 
-WHEN a run or an undo has left items that its line of the log states (ORGANIZE-9.1, ORGANIZE-13.1), also where RECORDS-37.1 would keep what the line gave them, the core SHALL log at its end one more line with the `id` of the first as `undoes`, which states for each of these items the moves back of all its files but those that stay at their new place, also where somebody has taken a file elsewhere, and for its record an entry with the values that the first line gives it as `before`, and as `after` those that the photo's record would have then without that first line (RECORDS-18.3), for which a record with the time that the line gives it does not count, since the line has then been applied already, and the one from before the run does.
+WHEN a run or an undo has left items that its line of the log states (ORGANIZE-9.1, ORGANIZE-13.2), also where RECORDS-37.1 would keep what the line gave them, the core SHALL log at its end one more line with the `id` of the first as `undoes`, which states for each of these items the moves back of all its files but those that stay at their new place, also where somebody has taken a file elsewhere, and for its record an entry with the values that the first line gives it as `before`, and as `after` those that the photo's record would have then without that first line (RECORDS-18.3), for which a record with the time that the line gives it does not count, since the line has then been applied already, and the one from before the run does.
 
 #### Scenario: an item that a run leaves
 
@@ -2127,7 +2140,7 @@ WHEN a photo that has a record is missing, the files of other photos are at the 
 - **WHEN** `旅行/a.png`, which has the tag `分級|限制級`, is moved to `龍/b.png` in Finder, `秘密/c.png` with the same size and modification time comes to the library, another device that has not heard of the tag gives both the rating 4, `京都/a.png`, a larger photo with the rating 3, is moved to `旅行`, and the library is brought up to date, once and again
 - **THEN** each time `旅行/_photocase.json` holds a record for `a.png (2)` with the tag, and the core reports nothing
 - **AND** when `秘密/c.png` is deleted, and the library is brought up to date, `龍/b.png` has the rating 4 and the tag, and no tag file holds another record with it
-- **AND** it is the same where the tag was given after the rating, and `龍/b.png` then has the tag and no rating
+- **AND** it is the same where the tag was given after the rating
 
 #### Scenario: a photo that is gone, and another one in its place
 
@@ -2155,7 +2168,7 @@ WHILE the core saves a tag list that changes records (RECORDS-26.1, RECORDS-27.1
 
 ### Requirement: RECORDS-49.1 A person can say that a photo is not restricted
 
-WHERE a person has said that a photo is not restricted, the core SHALL state it with the photo's values, as `"notRestricted": true` in its record and in each `before` and `after` of a log that has it, SHALL state no such field where nobody has said it, SHALL otherwise treat it as it does the title, SHALL give this photo no file by its size and its time that could be another one of which nobody has said it, nor take the two for one photo by these, SHALL no longer state it, and log nothing, once the photo gets a file that could be a new copy of such another one (Purpose), and, where the photo has a file that could be such another one by its size and its time, SHALL state it only if a tag file or a log states it at the place of this file, or under its filename and no such other one had this filename last, and, while the photo is missing, SHALL state it in a record of it (RECORDS-23.5) only on this same condition for the place of that record, since the file that comes there could be such a copy.
+WHERE a person has said that a photo is not restricted, the core SHALL state it with the photo's values, as `"notRestricted": true` in its record and in each `before` and `after` of a log that has it, SHALL state no such field where nobody has said it, SHALL otherwise treat it as it does the title, but for what RECORDS-61.1 says of it, SHALL give this photo no file by its size and its time that could be another one of which nobody has said it, nor take the two for one photo by these, SHALL no longer state it, and log nothing, once the photo gets a file that could be a new copy of such another one (Purpose), and, where the photo has a file that could be such another one by its size and its time, SHALL state it only if a tag file or a log states it at the place of this file, or under its filename and no such other one had this filename last, and, while the photo is missing, SHALL state it in a record of it (RECORDS-23.5) only on this same condition for the place of that record, since the file that comes there could be such a copy.
 
 #### Scenario: in the record and in the log
 
@@ -2281,18 +2294,107 @@ WHEN a change is logged for a photo that has no record, or one that says so, the
 
 - **WHEN** the record of `旅行/IMG_0001.jpg` in the tag file has the title `稻妻的雷`, the tag `分級|限制級`, and no time, since the MacBook has read them from the photo, the log of the iPhone comes, which had not read them, and at 10:00 gave the photo only the `originalFilename` `DSC_0001.jpg`, or only a field of a later version, with `"noRecord": true` in `before` and `after`, and the library is brought up to date
 - **THEN** the record has that title, that tag, what the iPhone gave, and the time 10:00, and no `noRecord`
-- **AND** where the iPhone, which has not heard of that, gives the photo the rating 4 at 11:00, the record has that tag, the rating, and the time 11:00
+- **AND** where the iPhone, which has not heard of that, gives the photo the rating 4 at 11:00, the record has that title, that tag, the rating, and the time 11:00
 
 #### Scenario: nothing older comes back
 
 - **WHEN** `旅行/a.png` has no record, gets the title `夜景` at 09:00, that change is undone at 10:00, the cloud drive brings back the tag file from 09:00, and the library is brought up to date
 - **THEN** the record has no title, the time 10:00, and `"noRecord": true`
 
-### Requirement: RECORDS-52.1 An undo gives back what the photo would have without the change
+### Requirement: RECORDS-61.1 Each value is as its last change left it
 
-WHERE an undo, alone or at the same time as another change, gave the newest that the library holds for a photo its time (RECORDS-18.3), and the logs have the line that it undoes, WHEN the library is brought up to date, the core SHALL give the photo, with that time and beside its tags, the title, the description, the rating, the source, and what a person said of it (RECORDS-49.1) that it would have without what is undone (Purpose), or take it for one without a record (RECORDS-51.1) where it would have none and has no tag, but SHALL leave it as it is where the logs do not explain one of these five of the newest by the undo (Purpose), since in that case another program wrote it, or the photo carries it.
+WHERE a logged change gave the newest that the library holds for a photo its time (RECORDS-18.3), WHEN the library is brought up to date, the core SHALL give the photo, with this time and beside its tags, the title, the description, the rating, and the source that are each the latest in the list below, by the times that they are from (Purpose); SHALL do the same with what a person has said of the photo (RECORDS-49.1), but keep it only where the newest that counts states it too; and SHALL take the photo for one without a record (RECORDS-51.1) where no change that counts left it one, none of these values is from one, and it has no tag.
 
-#### Scenario: a title that comes after the undo
+1. What the newest has, also where that is empty.
+2. What another record of the photo, a version of one (RECORDS-13.1), the record that a move states, or a `before` has from another program or from the photo. Where the core goes on from a line to get there, only the `before` of that line counts. Where no line gave this record its time, an empty value does not count, nor one that a line before it states: a device can have only found it, and its log may not have come yet.
+3. What each change that counts has left, also where that is empty.
+
+Of one time the first counts: what is from another program or from the photo, in the order of this list, then what the changes left, in the order of RECORDS-18.3, and last an empty value without a time. Where no line gave what a person has said of the photo, and a change that is undone had given it by then, it does not count: in doubt the photo is hidden. The newest that counts is the newest of all that the library holds for the photo, of one time a record or a `before` first, but without undone changes, undos, and records with the time of one of these.
+
+#### Scenario: a title from one device and a rating from another
+
+- **WHEN** the `iPhone` gives `旅行/IMG_0001.jpg`, which has no record, the title `清水寺` at 09:55, the `MacBook`, which has not heard of this, gives it the rating 5 at 10:00, both devices have synced since, and each of them brings the library up to date
+- **THEN** on both, the record has the title, the rating, and the time 10:00, whichever of the two tag files the cloud drive has kept, and no log has a new line
+- **AND** it is the same for a description, a rating, and a source from the `iPhone`, and where the `iPhone`'s change is the later one, at 10:05, and that is the time
+
+#### Scenario: one value from both devices
+
+- **WHEN** the `iPhone` gives the photo the title `清水寺`, the description `夜景`, and the rating 3 at 09:55, the `MacBook`, which has not heard of this, gives it the title `音羽山` and the rating 4 at 10:00, both devices have synced since, and the library is brought up to date
+- **THEN** the record has the title `音羽山`, the description `夜景`, the rating 4, and the time 10:00
+
+#### Scenario: a clock that is behind
+
+- **WHEN** the `iPhone` gives the photo the title `清水寺` at 10:00, the `MacBook`, which has heard of this and whose clock is ten minutes behind, gives it the title `音羽山` at 09:50, the `iPad`, which has heard of neither, gives it the rating 5 at 10:05, all three have synced since, and the library is brought up to date
+- **THEN** the record has the title `音羽山`, the rating, and the time 10:05
+
+#### Scenario: a title that one device takes away
+
+- **WHEN** the record of the photo has the title `音羽山` and the rating 2, the `iPhone` takes the title away at 09:55, or at 10:05, the `MacBook`, which has not heard of this, gives the photo the rating 5 at 10:00, both devices have synced since, and the library is brought up to date
+- **THEN** the record has the rating 5 and no title
+
+#### Scenario: a photo that one device clears
+
+- **WHEN** the record of the photo has the title `音羽山` and the rating 2, the `iPhone` gives it the title `清水寺` and the description `夜景` at 09:55, the `MacBook`, which has not heard of this, clears it at 10:00, both devices have synced since, and the library is brought up to date
+- **THEN** the record has the description, neither a title nor a rating, and the time 10:00, since the `MacBook` did not know of a description
+
+#### Scenario: a record that only one device had found
+
+- **WHEN** the tag file of the `MacBook` has a record of the photo with the title `音羽山`, the source `https://example.com/1`, and the time 08:00, or no time, as a first record (RECORDS-28.4), which the `iPhone` does not have yet, the `MacBook` gives the photo the rating 5 at 10:00, the `iPhone` gives it the description `夜景` at 10:05, both devices have synced since with the tag file of the `iPhone`, and the library is brought up to date
+- **THEN** the record has all four, and the time 10:05
+- **AND** where the `MacBook` gives the photo the title `清水寺` at 10:00 instead, and its tag file from before that is the first thing that comes to the `iPhone`, the record has the title `清水寺`, the source, the description, and the time 10:05
+- **AND** it also has all four where each of the two has a record from another program that the other one does not have, that of the `MacBook` with the title and the time 08:00, that of the `iPhone` with the description and the time 07:50, and the `iPhone` gives the photo the source at 10:05
+- **AND** where the `MacBook` has only read the title `清水寺`, which the photo carries, the `iPhone` gives the photo the rating 5 at 10:00, and the cloud drive keeps the tag file of the one as another version of that of the other (RECORDS-13.1), the record has the title, the rating, and the time 10:00
+
+#### Scenario: a newer record that was written by hand
+
+- **WHEN** the `iPhone` gave the photo the title `清水寺` and the source `https://example.com/1` at 09:55, the `MacBook` the title `音羽山` and the rating 5 at 10:00, another program writes a record of it with the rating 3 and the time 10:30 into the tag file, and the library is brought up to date with both logs
+- **THEN** the record has the rating 3 alone, and the time 10:30
+- **AND** when the `MacBook` gives the photo the rating 4 at 11:00, it has this rating alone
+- **AND** when the log of the `iPhone` then brings the description `夜景`, given at 10:40, it has this too, and the time 11:00
+
+#### Scenario: a title that somebody corrects or empties by hand
+
+- **WHEN** the record of the photo has the title `音羽山`, the `iPhone` gives it the title `清水寺` and the description `夜景` at 09:55, the `MacBook`, which has not heard of this, gives it the rating 5 at 10:00, another program then makes `音羽山清水寺` of the title in the tag file, or empties it, and leaves the time, the log of the `iPhone` comes, and the library is brought up to date
+- **THEN** the record has the corrected title, or none, the description, the rating 5, and the time 10:00
+- **AND** it keeps them when the photo gets the source `https://example.com/1` at 11:00
+
+#### Scenario: a title from the photo that somebody empties by hand
+
+- **WHEN** a change gives `旅行/夕陽.jpg`, which carries the title `稻妻的雷`, only the name that it had before, as the conversion of an older library does (RECORDS-54.1), the library is brought up to date, the photo gets the description `夜景` at 10:00, another program then takes the title out of the tag file and leaves the time, and the library is brought up to date
+- **THEN** the record has the description, no title, and the time 10:00
+- **AND** it still has no title when the photo gets the source `https://example.com/1` at 11:00
+
+#### Scenario: a title that somebody puts back by hand
+
+- **WHEN** the photo has the title `音羽山` from another program, or from the `MacBook` at 09:00, the `MacBook` gives it the title `清水寺` at 10:00, another program puts `音羽山` back in the tag file and leaves the time, and the library is brought up to date
+- **THEN** the record has the title `音羽山` and the time 10:00
+- **AND** it keeps this title when the photo gets the rating 5 at 11:00
+
+#### Scenario: three devices, in whatever order
+
+- **WHEN** the record of the photo has the title `音羽山`, the `iPhone` gives it the title `清水寺` and the rating 4 at 09:50, the `iPad`, which has heard of this, takes the title away and gives it the description `夜景` at 10:00, the `iPhone` undoes its change at 10:05, the `MacBook`, which has heard of nothing, gives it the source `https://example.com/1` at 10:10, and the lines of the other two come one after another, in any order, with an update after each
+- **THEN** at the end the record has the description, the source, neither a title nor a rating, and the time 10:10
+
+#### Scenario: a title that only the log still has
+
+- **WHEN** the `iPhone` gave the photo the title `清水寺` at 09:55, the `MacBook` the rating 5 at 10:00, the logs of both are there, the tag file holds the record with the rating alone and the time 10:00, and the library is brought up to date
+- **THEN** the record has the title too, still the time 10:00, and no log has a new line
+- **AND** when a person takes the title away at 11:00, it stays away
+
+#### Scenario: a photo that a run moves meanwhile
+
+- **WHEN** the `iPhone` gives `旅行/IMG_0001.jpg` the title `清水寺` at 09:55, a run of the `MacBook`, which has not heard of this, moves the photo to `京都` with the rating 5 at 10:00, both devices have synced since, and the library is brought up to date
+- **THEN** the record of `京都/IMG_0001.jpg` has the title, the rating, and the time 10:00
+
+#### Scenario: an answer that the newest change had not heard of
+
+- **WHEN** the `iPhone` says of the photo at 09:55 that it is not restricted (RECORDS-49.1), or that it can be restricted, which a person had denied before, and gives it the title `清水寺`, the `MacBook`, which has not heard of this, gives it the rating 5 at 10:00, both devices have synced since, and the library is brought up to date
+- **THEN** the record has the title and the rating, and does not say that the photo is not restricted
+- **AND** it still does not once the `MacBook` has given the photo the description `夜景` at 10:10 and undone that at 10:20
+- **AND** it does not either where the record said so, the `MacBook` took it back at 10:00, undid that at 10:15, and gave the photo the description `夜景` at 10:16, and the `iPhone`, which has heard of the first alone, gave it the title at 10:20: the record then has the title and the description
+- **AND** it does not either where the `iPhone` said so at 09:00, the `MacBook` undid that at 10:00, the `iPad`, which has heard of the first alone, gave the photo the rating at 10:30, its tag file comes before its log, and the `MacBook` gives the photo the title at 11:00, neither before that log comes nor after it
+
+#### Scenario: a title that comes after an undo
 
 - **WHEN** the record of `旅行/IMG_0001.jpg` has the rating 2 and the time 08:00, the `iPhone` gives the photo the title `清水寺` at 09:00, the `MacBook`, which has not heard of this, gives it the rating 5 at 10:00 and undoes that change at 11:00, the `iPhone`'s log then comes, and the library is brought up to date
 - **THEN** the record has the title `清水寺`, the rating 2, and the time 11:00
@@ -2318,7 +2420,7 @@ WHERE an undo, alone or at the same time as another change, gave the newest that
 
 #### Scenario: what another device undid meanwhile
 
-- **WHEN** in the first scenario the `iPhone`, which gave the photo the title, has heard of the rating by then, and also undoes that change at 10:30, or gives the photo the description `夜景` at 10:20 and undoes this at 10:40, neither of which the `MacBook` has heard of at 11:00
+- **WHEN** a title comes after an undo, as above, but the `iPhone`, which gave it, has heard of the rating by then, and also undoes that change at 10:30, or gives the photo the description `夜景` at 10:20 and undoes this at 10:40, neither of which the `MacBook` has heard of at 11:00
 - **THEN** the record has the title `清水寺`, the rating 2, no description, and the time 11:00
 
 #### Scenario: what another device only found
@@ -2326,7 +2428,7 @@ WHERE an undo, alone or at the same time as another change, gave the newest that
 - **WHEN** the record of `旅行/IMG_0001.jpg` has the rating 2 and the time 08:00, the `MacBook` gives the photo the title `音羽山`, the description `夜景`, the rating 5, and the source `https://example.com/1` and says of it that it is not restricted (RECORDS-49.1) at 10:00, the `iPhone`, which has heard of this, gives it the tag `地點|京都` at 10:20, the `MacBook`, which has not heard of that, undoes its change at 11:00, the `iPhone`'s log then comes, and the library is brought up to date
 - **THEN** the record has the tag, the rating 2, none of the other values, and the time 11:00
 - **AND** where the `iPhone` had given the photo the title `清水寺` at 09:00, of which the `MacBook` had not heard, the record has this title, too
-- **AND** where the photo had all these values, and the change at 10:00 took them away, the record has them, and the tag
+- **AND** where the photo had all these values, and the change at 10:00 took them away, the record has them, and the tag, but does not say that the photo is not restricted, since the newest that counts, that of the `iPhone`, does not
 - **AND** where the `iPhone`'s tag file comes before its log, it is the same but for the tag and the title `清水寺`, which come with the log
 - **AND** where the `iPhone` also gave the photo the rating 4 at 10:40 and the rating 3 at 10:50, and these two lines come only then, one after the other, the record has the rating 4, then the rating 3, and otherwise the same
 
@@ -2340,16 +2442,17 @@ WHERE an undo, alone or at the same time as another change, gave the newest that
 - **WHEN** the `iPhone` gives `旅行/IMG_0001.jpg`, which has no record, the title `清水寺` at 09:00, the `MacBook`, which has heard of this, gives it the rating 5 at 10:00 and undoes that change at 11:00, the `iPhone` had undone the title at 10:30, and its log then comes
 - **THEN** the record has no value, the time 11:00, and `"noRecord": true`
 - **AND** it is the same where the `iPhone` gives the photo the tag `地點|京都` instead and undoes that at 11:00, and the `MacBook`, which has only heard of the tag, undoes its own change at 10:30
+- **AND** where nothing is undone, but a person takes off the only tag that a photo without a record got, the record stays empty and does not state `noRecord` (RECORDS-10.1), also where the photo carries values
 
 #### Scenario: what another device did after the title
 
-- **WHEN** in the first scenario the `iPhone`, which has still not heard of the `MacBook`, also gives the photo the description `夜景`, the rating 4, and the source `https://example.com/1` and says of it that it is not restricted (RECORDS-49.1) at 09:30, or undoes the title at 12:00, and that line comes only once the record has the title
+- **WHEN** a title comes after an undo, as above, and the `iPhone`, which has still not heard of the `MacBook`, also gives the photo the description `夜景`, the rating 4, and the source `https://example.com/1` and says of it that it is not restricted (RECORDS-49.1) at 09:30, or undoes the title at 12:00, and that line comes only once the record has the title
 - **THEN** the record has all of this, the title `清水寺`, and the time 11:00, or no title, the rating 2, and the time 12:00
 
 #### Scenario: an undo that is undone
 
-- **WHEN** in the first scenario the `MacBook` also undoes the undo at 12:00, before the `iPhone`'s log comes
-- **THEN** the record has the rating 5, no title, and the time 12:00, as the `MacBook`'s change is the later of the two
+- **WHEN** a title comes after an undo, as above, but the `MacBook` also undoes the undo at 12:00, before the `iPhone`'s log comes
+- **THEN** the record has the title `清水寺`, the rating 5, and the time 12:00
 - **AND** where it undoes that as well at 13:00, before the log comes, the record has the title `清水寺`, the rating 2, and the time 13:00
 - **AND** it is the same where the `iPhone` had undone the rating as well at 10:30, since the last of these lines decides
 - **AND** where the `iPhone` undoes the title at 09:30, and that line comes only once the record has it, the record then has the rating 2, no title, and the time 13:00
@@ -2361,7 +2464,7 @@ WHERE an undo, alone or at the same time as another change, gave the newest that
 
 #### Scenario: a record that somebody corrected by hand
 
-- **WHEN** in the first scenario the photo also had the title `音羽山` from the start, and another program makes `音羽山清水寺` of it in the tag file after the undo and leaves the time, before the `iPhone`'s log comes
+- **WHEN** a title comes after an undo, as above, but the photo also had the title `音羽山` from the start, and another program makes `音羽山清水寺` of it in the tag file after the undo and leaves the time, before the `iPhone`'s log comes
 - **THEN** the record still has the title `音羽山清水寺` and the rating 2
 - **AND** where nobody changes the title after the undo, the record has the title `清水寺`
 
@@ -2436,7 +2539,7 @@ WHERE a logged change gave the newest that the library holds for a photo its tim
 
 - **WHEN** it is as in the first scenario, but the `iPhone` undid its change at 09:30, or took the tag off then, or had heard of the tag from the `MacBook` and only gave the photo the rating 2 at 10:30
 - **THEN** the record has no tag
-- **AND** it is the same, with the time 13:00, where only the `MacBook` gives the tag, and the two devices undo that in turn, as the rating in RECORDS-52.1
+- **AND** it is the same, with the time 13:00, where only the `MacBook` gives the tag, and the two devices undo that in turn, as the rating in RECORDS-61.1
 
 #### Scenario: a tag that somebody took out of the tag file
 

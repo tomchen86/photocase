@@ -55,7 +55,7 @@ import Testing
 
         try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
 
-        try expect(RecordValues(tags: [restricted], title: "清水寺"), at: photo, at("10:05"))
+        try expect(RecordValues(tags: [restricted], title: "清水寺", rating: 5), at: photo, at("10:05"))
     }
 
     @Test func RECORDS_39_2_keepsATagWhereAChangeCameBeforeTheLog() async throws {
@@ -67,7 +67,8 @@ import Testing
 
         try folder.take(iPhone, from: phone, tagFilesIn: ["匯入", "旅行"])
 
-        try expect(RecordValues(tags: [restricted], rating: 4), at: "旅行/IMG_0001.jpg", at("10:05"))
+        try expect(
+            RecordValues(tags: [restricted], title: "清水寺", rating: 4), at: "旅行/IMG_0001.jpg", at("10:05"))
     }
 
     @Test func RECORDS_39_2_takesATagOffOnceAPersonDoes() throws {
@@ -120,21 +121,27 @@ import Testing
 
         try folder.take(iPhone, from: phone)
 
-        try expect(RecordValues(tags: ["場景|夜景"], title: "清水寺"), at: photo, at("10:10"))
+        try expect(RecordValues(tags: ["場景|夜景"], title: "清水寺", rating: 4), at: photo, at("10:10"))
     }
 
-    /// Undoing the rating would otherwise take the tag off with it, since the device had not heard of it.
-    @Test func RECORDS_21_1_leavesARecordThatGotATagMeanwhile() throws {
+    /// The device had not heard of the private tag, nor of the title, when it gave the rating and a tag. Its undo takes back these
+    /// two alone.
+    @Test func RECORDS_20_2_keepsWhatAnotherDeviceGaveMeanwhile() throws {
         let phone = try folder.copyOfLibrary()
-        try phone.library(as: iPhone).set(photo, at: at("09:55")) { $0.tags = [restricted] }
-        let change = try #require(try folder.library().set(photo, at: at("10:00")) { $0.rating = 5 })
+        try phone.library(as: iPhone).set(photo, at: at("09:55")) {
+            ($0.tags, $0.title) = ([restricted], "清水寺")
+        }
+        let change = try #require(
+            try folder.library().set(photo, at: at("10:00")) { ($0.tags, $0.rating) = (["地點|京都"], 5) })
         try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
 
         let report = try folder.undo(change.id, at: at("11:00"))
 
-        #expect(report.undo == nil)
-        #expect(report.left == [photo])
-        try expect(RecordValues(tags: [restricted], rating: 5), at: photo, at("10:00"))
+        #expect(report.undo?.records.map(\.photo) == [photo])
+        #expect(report.left == [])
+        let values = RecordValues(tags: [restricted], title: "清水寺")
+        #expect(try folder.library().values(of: photo) == values)
+        try expect(values, at: photo, at("11:00"))
     }
 
     @Test func RECORDS_39_2_keepsWhatTwoDevicesPutInThePlaceOfOneTag() throws {
@@ -160,8 +167,7 @@ import Testing
 
         try folder.take(iPhone, from: phone, tagFilesIn: driveKeepsTheTag ? ["匯入"] : [])
 
-        try expect(
-            RecordValues(tags: [restricted], rating: driveKeepsTheTag ? 1 : 4), at: photo, at("09:05:00.001"))
+        try expect(RecordValues(tags: [restricted], rating: 4), at: photo, at("09:05:00.001"))
     }
 
     /// The change that gave the tag is about the photo's other name, which nothing connects with it once the photo is another.
@@ -181,7 +187,8 @@ import Testing
         try folder.library().set(place, at: at("09:30")) { $0.tags = ["地點|京都"] }
         try folder.take(iPhone, from: phone, tagFilesIn: [])
 
-        try expect(RecordValues(tags: ["地點|京都", restricted], rating: 4), at: place, at("09:30"))
+        try expect(
+            RecordValues(tags: ["地點|京都", restricted], title: "清水寺", rating: 4), at: place, at("09:30"))
     }
 
     @Test func RECORDS_39_2_takesANewerRecordThatWasWrittenByHandAsItIs() throws {

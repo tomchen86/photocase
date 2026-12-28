@@ -321,9 +321,10 @@ struct UpToDateRecords {
 
     /// "the newest, by its time, of all that the library holds for this photo", or nil where it holds nothing.
     func newest(of index: Int) -> StoredRecord? {
-        let all = stated.held(for: index, own: which.file[index].flatMap(ownRecord))
+        let own = which.file[index].flatMap(ownRecord)
+        let all = stated.held(for: index, own: own)
         // One that only has the photo's first name is none here.
-        var newest = stated.newest(among: all.filter { !$0.isOnlyAName }, changedBy: photos[index])
+        var newest = stated.newest(among: all.filter { !$0.isOnlyAName }, own: own, changedBy: photos[index])
         let name = firstName(of: index, all)
         if newest == nil, name != nil {
             newest = all.first ?? StoredRecord(Record(filename: "", size: nil, values: RecordValues(), changed: nil))
@@ -378,14 +379,15 @@ struct UpToDateRecords {
         func isOfLine(_ mention: Int) -> Bool { stated.mentions[mention].line == line }
         let given = photos[photo].mentions.filter(isOfLine).compactMap(stated.entry).map(\.changed)
         var others = photos[photo]
-        others.mentions.removeAll(where: isOfLine)
+        others.mentions.removeAll { isOfLine($0) && stated.mentions[$0].isMove }
         others.moves.removeAll(where: isOfLine)
         func isOfOthers(_ record: StoredRecord) -> Bool { !given.contains { $0 == record.record.changed } }
         // The one from before was at the photo's place, so of one time it comes before that of a move (RECORDS-18.3).
         let own = which.file[photo].flatMap(ownRecord)
         let held = stated.records(of: photo, own: own).filter(isOfOthers) + [before].compactMap(\.self)
         let moved = others.moves.last.flatMap(stated.move)?.stored
-        var record = stated.newest(among: held + [moved].compactMap(\.self).filter(isOfOthers), changedBy: others)
+        var record = stated.newest(
+            among: held + [moved].compactMap(\.self).filter(isOfOthers), own: own, changedBy: others, without: line)
         // The answer was about another file than the one that is here now (RECORDS-49.1).
         if which.answersLost.contains(photo) { record?.record.values.isNotRestricted = false }
         return record

@@ -90,7 +90,7 @@ import Testing
     }
 
     /// Another program made the photo private, and the device does not see that by the size and the time of the tag file. A
-    /// change that went by what the device remembers would take the tag off again. An undo leaves such a photo as it is.
+    /// change that went by what the device remembers would take the tag off again, and so would an undo.
     @Test(arguments: [false, true]) func changesTheRecordThatTheDriveBrings(isUndone: Bool) throws {
         defer { try? FileManager.default.removeItem(at: root) }
         var start = try cutOff.libraryThatHasNotHeardOfThePhone(.files)
@@ -104,7 +104,7 @@ import Testing
         try here.without([Self.tagFile], canFetch: true) {
             if isUndone {
                 let report = try here.library.undo(id, at: at(300))
-                #expect(report.left == [photo])
+                #expect(report.left == [])
             } else {
                 try here.library.change([photo], at: at(300)) { $1.rating = 5 }
             }
@@ -113,7 +113,7 @@ import Testing
         for _ in 1...2 {
             let values = try #require(try here.library.record(of: photo)).values
             #expect(values.tags.contains("私人|日記"))
-            #expect(values.rating == (isUndone ? 3 : 5))
+            #expect(values.rating == (isUndone ? 0 : 5))
             try here.library.bringUpToDate()
         }
     }

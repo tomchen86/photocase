@@ -166,8 +166,9 @@ import Testing
 
         try library.bringUpToDate()
 
-        // The tags that the file carries were there before (RECORDS-39.2).
-        let values = RecordValues(tags: carriedByTaggedFiles.tags, rating: 1)
+        // What the file carries was there before (RECORDS-39.2, RECORDS-61.1).
+        var values = carriedByTaggedFiles
+        values.rating = 1
         let expected = Record(filename: "IMG_0001.jpg", size: size, values: values, changed: longAgo)
         #expect(try library.record(of: "收藏/IMG_0001.jpg") == expected)
     }

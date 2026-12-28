@@ -248,11 +248,13 @@ import Testing
 
     /// The MacBook has read the photo since the iPhone said that it has no record. The iPhone has not heard of that, and
     /// changes the photo once more.
-    @Test func RECORDS_51_1_keepsTheTagOfTheFirstRecord() throws {
+    @Test func RECORDS_51_1_keepsTheFirstRecord() throws {
         try folder.photo(Self.photo.path, bytes: 1200, modified: at("07:00"))
         let name = ["originalFilename": "DSC_0001.jpg"]
         let none: [String: Any] = ["noRecord": true]
-        let read: [String: Any] = ["originalFilename": "DSC_0001.jpg", "tags": [restricted.text]]
+        let read: [String: Any] = [
+            "originalFilename": "DSC_0001.jpg", "tags": [restricted.text], "title": "稻妻的雷",
+        ]
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("10:00"), read)])
 
         try folder.writeLog(
@@ -262,7 +264,7 @@ import Testing
                 line("p2", "11:00", none, since: "10:00", ["rating": 4]),
             ])
 
-        try expect(RecordValues(tags: [restricted], rating: 4), changed: "11:00")
+        try expect(RecordValues(tags: [restricted], title: "稻妻的雷", rating: 4), changed: "11:00")
     }
 
     @Test func RECORDS_51_1_bringsBackNothingThatIsOlderThanTheUndo() throws {
@@ -324,7 +326,7 @@ import Testing
     }
 
     @Test(arguments: ["09:00", "10:30", "11:00"], [true, false])
-    func RECORDS_52_1_givesTheTitleThatComesAfterTheUndo(time: String, hasRecord: Bool) throws {
+    func RECORDS_61_1_givesTheTitleThatComesAfterTheUndo(time: String, hasRecord: Bool) throws {
         let own: [String: Any]? = hasRecord ? ["rating": 2] : nil
         _ = try rateAndUndo(own)
 
@@ -335,7 +337,7 @@ import Testing
     }
 
     /// Only the iPhone had read the rating that the photo carries, before the MacBook gave it the same one.
-    @Test func RECORDS_52_1_keepsWhatAnotherDeviceHadFoundBefore() throws {
+    @Test func RECORDS_61_1_keepsWhatAnotherDeviceHadFoundBefore() throws {
         _ = try rateAndUndo(nil)
         let carried: [String: Any] = ["rating": 5]
 
@@ -345,7 +347,7 @@ import Testing
         try expect(RecordValues(title: "清水寺", rating: 5), changed: "11:00")
     }
 
-    @Test func RECORDS_52_1_givesTheTitleOfATagFileThatComesBeforeItsLog() throws {
+    @Test func RECORDS_61_1_givesTheTitleOfATagFileThatComesBeforeItsLog() throws {
         _ = try rateAndUndo(["rating": 2])
         let record = written("IMG_0001.jpg", size: 1200, changed: at("09:00"), ["title": "清水寺", "rating": 2])
 
@@ -358,7 +360,7 @@ import Testing
 
     /// The title came from another program, and only the run in which the iPhone moved the photo states it.
     @Test(arguments: [false, true])
-    func RECORDS_52_1_givesTheTitleThatAMoveStates(isUndoneRun: Bool) async throws {
+    func RECORDS_61_1_givesTheTitleThatAMoveStates(isUndoneRun: Bool) async throws {
         if isUndoneRun {
             try folder.photo(Self.photo.path, bytes: 1200, modified: at("07:00"))
             let item: [String: Any] = ["path": Self.photo.path, "folder": "京都", "rating": 5]
@@ -377,7 +379,7 @@ import Testing
         try expect(RecordValues(rating: 4), changed: "11:00")
     }
 
-    @Test func RECORDS_52_1_keepsWhatIsNewerThanTheTitleThatComes() throws {
+    @Test func RECORDS_61_1_keepsWhatIsNewerThanTheTitleThatComes() throws {
         _ = try rateAndUndo(["title": "音羽山"], changed: "09:30")
         // Not only the values from before say so, but also their time.
         let undone = entries(try folder.logLines(macBook).first).first
@@ -388,7 +390,7 @@ import Testing
         try expect(RecordValues(title: "音羽山"), changed: "11:00")
     }
 
-    @Test func RECORDS_52_1_givesTheTitleToAPhotoThatARunLeft() async throws {
+    @Test func RECORDS_61_1_givesTheTitleToAPhotoThatARunLeft() async throws {
         let photo: PhotoPath = "匯入/IMG_0001.jpg"
         try await runThatLeaves(photo)
 
@@ -399,7 +401,7 @@ import Testing
 
     /// Where the photo is locked, the first undo leaves it, and a second one puts it back.
     @Test(arguments: [false, true])
-    func RECORDS_52_1_givesTheTitleToAPhotoOfAnUndoneRun(isLocked: Bool) async throws {
+    func RECORDS_61_1_givesTheTitleToAPhotoOfAnUndoneRun(isLocked: Bool) async throws {
         let (photo, moved): (PhotoPath, PhotoPath) = ("匯入/IMG_0001.jpg", "旅行/IMG_0001.jpg")
         try folder.photo(photo.path, bytes: 1200)
         try folder.writeTagFile(in: "匯入", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
@@ -421,7 +423,7 @@ import Testing
 
     /// The iPhone had heard of the rating. It undid it too, or gave a description beside it and undid that.
     @Test(arguments: [true, false])
-    func RECORDS_52_1_givesTheTitleWhereAnotherDeviceUndidSomethingToo(isTheRating: Bool) throws {
+    func RECORDS_61_1_givesTheTitleWhereAnotherDeviceUndidSomethingToo(isTheRating: Bool) throws {
         let undone = try #require(try rateAndUndo(["rating": 2]).undo?.undoes)
         let title = line("p1", "09:00", ["rating": 2], since: "08:00", ["title": "清水寺", "rating": 2])
         let both: [String: Any] = ["description": "夜景", "rating": 5]
@@ -445,7 +447,7 @@ import Testing
     /// The iPhone has heard of the MacBook's change, and not of its undo at 11:00. Beside the tag that it gives, or the rating, its
     /// lines state what it found. Its tag file comes first, and then one line after the other.
     @Test(arguments: Undone.allCases)
-    func RECORDS_52_1_leavesWhatAnotherDeviceOnlyFound(undone: Undone) throws {
+    func RECORDS_61_1_leavesWhatAnotherDeviceOnlyFound(undone: Undone) throws {
         let source = "https://example.com/1"
         let all = RecordValues(
             title: "音羽山", description: "夜景", rating: 5, source: source, isNotRestricted: true)
@@ -465,6 +467,7 @@ import Testing
 
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("10:20"), tagged)])
         var values = undone == .tookThemAway ? all : RecordValues(rating: 2)
+        values.isNotRestricted = false
         try expect(values, changed: "11:00")
 
         let title = line("p1", "09:00", had, since: "08:00", titled)
@@ -485,7 +488,7 @@ import Testing
     }
 
     /// A copy of a restricted photo. The iPhone has heard that it is not restricted, and rates it.
-    @Test func RECORDS_52_1_hidesAPhotoAgainWhoseAnswerIsUndone() async throws {
+    @Test func RECORDS_61_1_hidesAPhotoAgainWhoseAnswerIsUndone() async throws {
         try folder.setRules { $0.restrictedTags = [restricted] }
         try folder.image("a.png")
         try folder.copy("a.png", to: "b.png")
@@ -504,7 +507,7 @@ import Testing
     }
 
     /// The MacBook had heard of the title, and not that the iPhone undid it since. So nothing is left that anybody gave.
-    @Test func RECORDS_52_1_takesThePhotoForOneWithoutARecord() throws {
+    @Test func RECORDS_61_1_takesThePhotoForOneWithoutARecord() throws {
         try folder.photo(Self.photo.path, bytes: 1200)
         let title = line("p1", "09:00", ["noRecord": true], since: nil, ["title": "清水寺"])
         try folder.writeLog(iPhone, [title])
@@ -520,9 +523,23 @@ import Testing
         #expect(saysNoRecord(folder.writtenRecord(Self.photo)))
     }
 
+    /// Nobody undoes anything: a person takes off the only tag that the photo got. What it carries does not come into its record.
+    @Test func RECORDS_61_1_keepsTheEmptyRecordOfAPhotoWhoseOnlyTagIsTakenOff() throws {
+        try folder.photo("旅行/a.png", bytes: 1200)
+        try folder.library().set("旅行/a.png", at: at("09:00")) { $0.tags = ["地點|京都"] }
+        try folder.library().set("旅行/a.png", at: at("10:00")) { $0.tags = [] }
+        try addXMP("旅行/a.xmp")
+
+        try folder.bringUpToDate()
+        try folder.bringUpToDate(as: iPhone)
+
+        #expect(try folder.library().values(of: "旅行/a.png") == RecordValues())
+        #expect(!saysNoRecord(folder.writtenRecord("旅行/a.png")))
+    }
+
     /// The iPhone undoes a tag last. The MacBook, which had only heard of the tag, undid a rating before. That undo still states
     /// the tag, though nothing gives it any more.
-    @Test func RECORDS_52_1_takesThePhotoForOneWithoutARecordWhereAnUndoStatesATag() throws {
+    @Test func RECORDS_61_1_takesThePhotoForOneWithoutARecordWhereAnUndoStatesATag() throws {
         let tagged: [String: Any] = ["tags": ["地點|京都"]]
         try folder.photo(Self.photo.path, bytes: 1200)
         try folder.writeLog(iPhone, [line("p1", "09:00", ["noRecord": true], since: nil, tagged)])
@@ -540,7 +557,7 @@ import Testing
 
     /// What comes later are all other values, or that the title was undone. The iPhone has still not heard of the MacBook.
     @Test(arguments: [false, true])
-    func RECORDS_52_1_givesWhatTheOtherDeviceDidAfterTheTitle(isUndo: Bool) throws {
+    func RECORDS_61_1_givesWhatTheOtherDeviceDidAfterTheTitle(isUndo: Bool) throws {
         _ = try rateAndUndo(["rating": 2])
         let titled: [String: Any] = ["title": "清水寺", "rating": 2]
         let title = line("p1", "09:00", ["rating": 2], since: "08:00", titled)
@@ -564,10 +581,10 @@ import Testing
         try expect(values, changed: isUndo ? "12:00" : "11:00")
     }
 
-    /// The change that is given again is later than the title. Once that is undone, too, it is as after the first undo. It
-    /// makes no difference that the iPhone had undone the rating as well.
+    /// The change is given again, and then undone as well. The title stays each time. It makes no difference that the iPhone had
+    /// undone the rating as well.
     @Test(arguments: ["12:00", "13:00"], [false, true])
-    func RECORDS_52_1_givesTheUndoneChangeAgain(last: String, isUndoneThere: Bool) throws {
+    func RECORDS_61_1_givesTheUndoneChangeAgain(last: String, isUndoneThere: Bool) throws {
         let first = try #require(try rateAndUndo(["rating": 2]).undo)
         var undo = first
         for time in ["12:00", "13:00"] where time <= last {
@@ -578,7 +595,7 @@ import Testing
         let there = line("p2", "10:30", undoes: first.undoes, ["rating": 5], since: "10:00", ["rating": 2])
         try folder.writeLog(iPhone, isUndoneThere ? [title, there] : [title])
 
-        let values = last == "12:00" ? RecordValues(rating: 5) : RecordValues(title: "清水寺", rating: 2)
+        let values = RecordValues(title: "清水寺", rating: last == "12:00" ? 5 : 2)
         try expect(values, changed: last)
     }
 
@@ -603,13 +620,13 @@ import Testing
         #expect(saysNoRecord(folder.writtenRecord(Self.photo)))
     }
 
-    @Test func RECORDS_52_1_letsTheLastOfAllLinesDecide() throws {
+    @Test func RECORDS_61_1_letsTheLastOfAllLinesDecide() throws {
         try undoInTurn(["rating": 5]) { $0.rating = 5 }
     }
 
     /// The MacBook undid its rating, took that back, and undid it again. The title that the iPhone's log then brings goes once
     /// the iPhone has undone it.
-    @Test func RECORDS_52_1_takesATitleAwayThatIsUndoneOnceItHasCome() throws {
+    @Test func RECORDS_61_1_takesATitleAwayThatIsUndoneOnceItHasCome() throws {
         var undo = try #require(try rateAndUndo(["rating": 2]).undo)
         for time in ["12:00", "13:00"] { undo = try #require(try folder.undo(undo.id, at: at(time)).undo) }
         let titled: [String: Any] = ["title": "清水寺", "rating": 2]
@@ -623,7 +640,7 @@ import Testing
 
     /// The title that the undo gave back makes room for a later one, and the one that somebody wrote after it does not.
     @Test(arguments: [false, true])
-    func RECORDS_52_1_keepsWhatSomebodyCorrectedByHand(isCorrected: Bool) throws {
+    func RECORDS_61_1_keepsWhatSomebodyCorrectedByHand(isCorrected: Bool) throws {
         _ = try rateAndUndo(["title": "音羽山", "rating": 2])
         if isCorrected {
             let text = try #require(folder.text("旅行/_photocase.json"))
@@ -639,7 +656,7 @@ import Testing
     enum CarriedToo: CaseIterable { case itsRating, anEarlierRating, aRestrictedTag }
 
     /// A device that cannot read what the photo carries leaves it in the record.
-    @Test(arguments: CarriedToo.allCases) func RECORDS_52_1_keepsWhatThePhotoCarries(what: CarriedToo) throws {
+    @Test(arguments: CarriedToo.allCases) func RECORDS_61_1_keepsWhatThePhotoCarries(what: CarriedToo) throws {
         try folder.photo("旅行/a.png", bytes: 1200)
         let library = try folder.library()
         if what == .anEarlierRating {
@@ -673,7 +690,7 @@ import Testing
     /// The iPhone said of a copy of a restricted photo that it is not restricted (RECORDS-49.1). Here that copy is gone, and a
     /// new one has its record. On the other Mac the first copy is still there.
     @Test(arguments: zip(["b.png", "旅行/a.png"], ["a (1).png", "京都/a.png"]))
-    func RECORDS_52_1_givesNoAnswerThatIsAboutAnotherFile(said: String, copy: String) throws {
+    func RECORDS_61_1_givesNoAnswerThatIsAboutAnotherFile(said: String, copy: String) throws {
         try folder.photo("a.png", bytes: 1200)
         try folder.copy("a.png", to: said)
         try folder.library().set("a.png", at: at("09:00")) { $0.tags = [restricted] }
@@ -751,9 +768,8 @@ import Testing
             try folder.writeLog(iPhone, lines)
         }
 
-        // Of the other values the newest record decides, where it is not from an undo.
         var values = RecordValues(tags: there.isLeft ? [restricted] : [], title: isTitled ? "清水寺" : "")
-        if there.isRated, !isTitled { values.rating = 2 }
+        if there.isRated { values.rating = 2 }
         try expect(values, changed: isTitled ? "12:00" : "11:00")
     }
 
