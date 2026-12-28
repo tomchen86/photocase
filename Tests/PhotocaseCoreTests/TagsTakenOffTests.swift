@@ -42,7 +42,8 @@ import Testing
         let lines = [
             line("given", by: "a", at: 10, since: nil, [], [night]),
             line("taken", by: "a", at: 20, since: 10, [night], []),
-            line("rated", by: "b", at: 30, since: 10, [night], [night]),
+            line("rated", by: "b", at: 25, since: 10, [night], [night]),
+            line("rated too", by: "c", at: 30, since: 10, [night], [night]),
         ]
         #expect(tags([night], at: 30, lines) == [])
 
@@ -51,29 +52,31 @@ import Testing
         #expect(records.record(of: 0, without: taken, nil)?.record.values.tags == [night])
     }
 
-    /// Two devices gave the tag, the second of them at the time at which a third one, `found`, rated the photo. Whoever takes the
-    /// tag off a record of this time takes it from the second.
-    @Test(arguments: [("b", "c"), ("c", "b")])
-    func ofTwoLinesOfOneTimeTheOneThatGaveTheTagCounts(given: String, found: String) {
-        let lines = [
-            line("1", by: "a", at: 10, since: nil, [], [night]),
-            line("2", by: given, at: 20, since: nil, [], [night]),
-            line("3", by: found, at: 20, since: 10, [night], [night]),
-            line("4", by: "a", at: 25, since: 10, [night], []),
+    /// Two devices gave the tag, the second of them at the time at which a third one rated the photo. Whoever takes the tag off a
+    /// record of this time takes it from the second, whichever of the two lines comes first.
+    @Test(arguments: [true, false])
+    func ofTwoLinesOfOneTimeTheOneThatGaveTheTagCounts(comesFirst: Bool) {
+        let two = [
+            line("2", by: "b", at: 20, since: nil, [], [night]),
+            line("3", by: "c", at: 20, since: 10, [night], [night]),
         ]
+        let lines =
+            [line("1", by: "a", at: 10, since: nil, [], [night])] + (comesFirst ? two : two.reversed())
+            + [line("4", by: "a", at: 25, since: 10, [night], [])]
         let rated = line("6", by: "d", at: 40, since: 10, [night], [night])
         #expect(tags([night], at: 40, lines + [rated]) == [night])
         #expect(tags([night], at: 40, lines + [line("5", by: "a", at: 30, since: 20, [night], []), rated]) == [])
     }
 
-    /// One device takes the tag off and the other one rates the photo at one time, in either order of the devices.
-    @Test(arguments: [("b", "c"), ("c", "b")])
-    func aTagGoesThatOneOfTwoChangesOfOneTimeOnlyFound(taking: String, rating: String) {
-        let lines = [
-            line("1", by: "a", at: 10, since: nil, [], [city, night]),
-            line("2", by: taking, at: 20, since: 10, [city, night], [city]),
-            line("3", by: rating, at: 20, since: 10, [city, night], [city, night]),
+    /// One device takes the tag off and the other one rates the photo at one time, whichever of the two lines comes first.
+    @Test(arguments: [true, false])
+    func aTagGoesThatOneOfTwoChangesOfOneTimeOnlyFound(comesFirst: Bool) {
+        let two = [
+            line("2", by: "b", at: 20, since: 10, [city, night], [city]),
+            line("3", by: "c", at: 20, since: 10, [city, night], [city, night]),
         ]
+        let lines =
+            [line("1", by: "a", at: 10, since: nil, [], [city, night])] + (comesFirst ? two : two.reversed())
         #expect(tags([city, night], at: 20, lines) == [city])
         #expect(tags([city], at: 20, lines) == [city])
     }
@@ -98,6 +101,34 @@ import Testing
         ]
         #expect(tags([city], at: 25, lines) == [city, night])
         #expect(tags([night, city], at: 25, lines) == [night, city])
+    }
+
+    /// Somebody has taken the tag out of the tag file by hand, once a device had given it back, or before another one gave it.
+    @Test func aTagThatNoLineTookOffFromWhereTheChangeHadItStaysOut() {
+        let lines = [
+            line("1", by: "a", at: 10, since: nil, [], [night]),
+            line("2", by: "b", at: 15, since: 10, [night], [night]),
+            line("3", by: "a", at: 20, since: 10, [night], []),
+        ]
+        let givenBack = [
+            line("4", by: "a", at: 22, since: 20, [], [night]),
+            line("5", by: "a", at: 30, since: 22, [night], [night]),
+        ]
+        #expect(tags([], at: 30, lines + givenBack) == [])
+        #expect(tags([night], at: 30, lines + givenBack) == [night])
+        #expect(tags([], at: 30, lines + [line("4", by: "b", at: 30, since: 15, [], [night])]) == [])
+    }
+
+    /// The tag file of a device that gave the tag back has come, and its log has not.
+    @Test func aTagThatTheNewestChangeDoesNotStateStays() {
+        let lines = [
+            line("1", by: "a", at: 10, since: nil, [], [night]),
+            line("2", by: "c", at: 15, since: 10, [night], [night]),
+            line("3", by: "b", at: 20, since: 10, [night], []),
+            line("4", by: "a", at: 25, since: 20, [], []),
+        ]
+        #expect(tags([night], at: 25, lines) == [night])
+        #expect(tags([], at: 25, lines) == [])
     }
 
     @Test func aTagIsTheSameInAnotherWriting() {
