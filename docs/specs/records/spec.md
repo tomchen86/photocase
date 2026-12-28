@@ -824,6 +824,7 @@ IF one of these holds for a photo of the change that is to be undone, THEN the c
 - **WHEN** a change is undone, and then undone a second time
 - **THEN** the second time changes no record, reports each photo of the change, and logs nothing
 - **AND** it is the same where another program has put back in between what the change had given, and has left the time
+- **AND** where the undo was undone in between, the second time undoes the change again
 
 #### Scenario: another device changed the record again, and only its log shows it
 

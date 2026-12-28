@@ -337,6 +337,27 @@ import Testing
         #expect(folder.fileNumbers == numbers)
     }
 
+    /// Somebody takes an undo back, and then wants it after all.
+    @Test func RECORDS_21_3_undoesAChangeAgainOnceItsUndoIsUndone() throws {
+        let photo: PhotoPath = "旅行/IMG_0001.jpg"
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
+        var library = try folder.library(as: macBook)
+        let change = try #require(try library.set(photo, at: at("09:00")) { $0.rating = 5 })
+        let undo = try #require(try library.undo(change.id, at: at("10:00")).undo)
+        try library.undo(undo.id, at: at("11:00"))
+        #expect(try library.values(of: photo) == RecordValues(rating: 5))
+
+        // The undo is undone already, and the change is not.
+        #expect(try library.undo(undo.id, at: at("11:30")).left == [photo])
+        #expect(try library.undo(change.id, at: at("12:00")).left == [])
+
+        for _ in 1...2 {
+            #expect(try folder.allValues() == [photo.path: RecordValues(rating: 2)])
+            #expect(try library.record(of: photo)?.changed == at("12:00"))
+            try folder.bringUpToDate()
+        }
+    }
+
     /// Another program puts the tag back in the tag file, and leaves the time.
     @Test func RECORDS_21_3_changesNothingASecondTimeWhereSomebodyPutTheTagBackByHand() throws {
         let photo: PhotoPath = "旅行/IMG_0001.jpg"
