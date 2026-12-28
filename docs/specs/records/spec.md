@@ -2534,7 +2534,7 @@ WHEN the record of a photo is changed, or a library is brought up to date, the c
 
 ### Requirement: RECORDS-59.1 A raw or a video whose photo is gone gets the restricted tags of its record
 
-WHEN a library is brought up to date, and a raw or a video has no photo of its name (Purpose) beside it, and no record, or one without a time, while the tag file of its folder has a record of such a photo when that begins, the core SHALL give it the restricted tags of that photo as if the photo were there (RECORDS-56.1).
+WHEN a library is brought up to date, and a raw or a video has no photo of its name (Purpose) beside it, and no record, or one without a time, the core SHALL give it the restricted tags of another photo as if that were there (RECORDS-56.1). This is each photo of its name of which the tag file of its folder has a record when that begins, and the one with which a run or an undo was to move it from where it still is: the main file of its item, where that is no video. As long as this last one is where the run or the undo took it, it gives no tag, and the record of the raw or the video is not known (PHOTOLIST-38.2).
 
 #### Scenario: a photo that was deleted before
 
@@ -2551,7 +2551,7 @@ WHEN a library is brought up to date, and a raw or a video has no photo of its n
 
 ### Requirement: RECORDS-60.1 Raws and videos follow their photo where the tag list changes
 
-WHEN a save of the tag list renames, moves, merges, or deletes a restricted tag (RECORDS-26.1, RECORDS-27.1), the core SHALL first have all raws and videos follow their photos (RECORDS-56.1, RECORDS-57.1). Where a raw or a video of a photo, or a missing one of its name, then has the tag from that photo (Purpose), the core SHALL change it as in the photo's record, with the time of that record, and SHALL log the change of the photo alone, other than RECORDS-26.1 and RECORDS-27.1 say. It SHALL log that of a raw or a video whose photo is gone like that of every other photo.
+WHEN a save of the tag list renames, moves, merges, or deletes a restricted tag (RECORDS-26.1, RECORDS-27.1), the core SHALL first have all raws and videos follow their photos (RECORDS-56.1, RECORDS-57.1). Where a raw or a video of a photo, or a missing one of its name, then has the tag from that photo (Purpose), the core SHALL change it as in the photo's record, with the time of that record, where that is the later one, and SHALL log the change of the photo alone, other than RECORDS-26.1 and RECORDS-27.1 say. This also holds where the photo is a raw itself, and both have the tag. The core SHALL log the change of a raw or a video whose photo is gone like that of every other photo.
 
 #### Scenario: a tag that is renamed, merged, or deleted
 
