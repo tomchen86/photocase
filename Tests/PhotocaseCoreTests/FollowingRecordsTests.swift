@@ -7,6 +7,7 @@ import Testing
 /// program leaves less than usual to know it by. `分級|限制級` and `私人` are private, and the raw lies alone in `匯出`.
 @Suite struct FollowingRecordsTests {
     private static let (photo, raw, video): (PhotoPath, PhotoPath, PhotoPath) = ("旅行/a.jpg", "匯出/a.CR2", "旅行/a.MOV")
+    private static let otherRaw: PhotoPath = "旅行/a.ARW"
     private static let (secret, own): (TagPath, TagPath) = ("分級|限制級", "私人")
     private static let time = 1_780_000_000
     /// What the raw has of its own.
@@ -197,6 +198,44 @@ import Testing
                 "旅行/a.CR2": record(RecordValues(tags: [tag]), at: isOfThisPhoto ? 5 : 6, from: Self.raw),
             ], gone: "旅行/a.CR2", given)
         #expect(found?.record.values == RecordValues(tags: [tag], rating: 3))
+    }
+
+    /// Another raw with the same private tag of its own followed the photo when that lost its tag, and the raw seems to follow
+    /// that one.
+    @Test func losesWhatThePhotoOfAnotherRawLost() {
+        let both = RecordValues(tags: [Self.secret, Self.own])
+        let ofRaw = record(RecordValues(tags: ["相機|RAW", Self.own]), at: 60, from: Self.raw)
+        let lines = [
+            line(Self.photo, at: 5, nil, isPrivate),
+            line(Self.raw, at: 10, isPrivate, RecordValues(tags: [Self.secret, "相機|RAW"])),
+            line(Self.otherRaw, at: 30, isPrivate, both), line(Self.raw, at: 40, isPrivate, both),
+            line(Self.photo, at: 60, isPrivate, since: 5, RecordValues(rating: 2)),
+        ]
+        let found = upToDate(
+            [
+                Self.photo: record(RecordValues(rating: 2), at: 60, from: Self.photo),
+                Self.otherRaw: record(RecordValues(tags: [Self.own]), at: 60, from: Self.otherRaw), Self.raw: ofRaw,
+            ], versions: [record(both, at: 40, from: Self.raw)], lines)
+        #expect(found == ofRaw)
+    }
+
+    /// Another raw lost the private tag that the raw has of its own, at the moment at which the photo got its tag.
+    @Test func keepsItsOwnPrivateTagThatAnotherRawLost() {
+        let first = RecordValues(tags: [Self.own])
+        let tagged = RecordValues(tags: [Self.own, "相機|RAW"])
+        let rated = RecordValues(rating: 3)
+        let lines = [
+            line(Self.raw, at: 10, nil, first), line(Self.otherRaw, at: 20, nil, first),
+            line(Self.raw, at: 40, first, since: 10, tagged), line(Self.otherRaw, at: 60, first, since: 20, rated),
+            line(Self.photo, at: 60, nil, isPrivate),
+        ]
+        let found = upToDate(
+            [
+                Self.photo: record(isPrivate, at: 60, from: Self.photo),
+                Self.otherRaw: record(rated, at: 60, from: Self.otherRaw),
+                Self.raw: record(RecordValues(tags: [Self.own, Self.secret]), at: 60, from: Self.raw),
+            ], versions: [record(tagged, at: 40, from: Self.raw)], lines)
+        #expect(found.map { Set($0.record.values.tags) } == Set(tagged.tags + [Self.secret]))
     }
 
     /// The photo lost its tag, and got it back on another device, so the raw has it last in its record. The line of the raw has it

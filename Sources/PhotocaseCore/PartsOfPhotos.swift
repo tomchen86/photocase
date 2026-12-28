@@ -336,9 +336,12 @@ extension UpToDateRecords {
         guard let without = stated.newest(among: left, [], changedBy: part) else { return newest }
 
         let old = without.record
+        // One that it follows can follow another one of them itself, and no line of it says what it lost so.
+        let all = leaders.of(number, at: last.record.changed)
+            .map { Leader(tags: [], changed: nil, mentions: $0.mentions) }
         let tags = old.values.tags.filter { tag in
             !given.contains(tag)
-                || !leading.contains { had(tag, $0, at: old.changed) && !had(tag, $0, at: last.record.changed) }
+                || !all.contains { had(tag, $0, at: old.changed) && !had(tag, $0, at: last.record.changed) }
         }
         // One of which no line of the raw says anything, an older record has.
         let others = hidden.filter {
