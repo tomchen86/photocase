@@ -13,6 +13,68 @@ import Testing
         folder = try TestFolder(named: "旅遊")
     }
 
+    // MARK: - A device that cannot keep it
+
+    private static let showsAgain = "下次打開時，私密照片會顯示出來"
+
+    private func openAPrivatePhoto() async throws {
+        try folder.image("a.png")
+        try folder.image("b.png")
+        try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"], photos: ["b.png": ["分級|限制級"]])
+        try await app.add(folder)
+        try app.view("b.png")
+    }
+
+    /// - Parameter tries: Whether the person tries again, or does something else that the app keeps.
+    @Test(arguments: [true, false])
+    func BROWSE_45_1_saysThatTheDeviceCannotKeepTheSwitch(tries: Bool) async throws {
+        try await openAPrivatePhoto()
+        try app.own.setRights(0o555, of: "")
+        defer { try? app.own.setRights(0o755, of: "") }
+        func expectNotice(sourceLocation: SourceLocation = #_sourceLocation) {
+            let notice = app.model.notice
+            #expect(notice?.text.contains(Self.showsAgain) == true, sourceLocation: sourceLocation)
+            #expect(notice?.text.contains("隱藏私密照片") == true, sourceLocation: sourceLocation)
+            #expect(notice?.offersToTryAgain == true, sourceLocation: sourceLocation)
+        }
+
+        await app.perform(.hideRestricted)
+        expectNotice()
+        #expect(app.viewed != "b.png")
+        app.model.show(.allPhotos)
+        expectNotice()
+        #expect(app.photos == ["a.png"])
+        app.model.tryAgain()
+        await app.model.finishWork()
+        expectNotice()
+
+        try app.own.setRights(0o755, of: "")
+        if tries { app.model.tryAgain() } else { app.model.perform(.larger) }
+        await app.model.finishWork()
+        #expect(app.model.notice == nil)
+        await app.restart()
+        #expect(app.model.state(of: .hideRestricted).isOn == true && app.photos == ["a.png"])
+    }
+
+    /// The next start then hides more than the person asked for, and nothing shows.
+    @Test func BROWSE_45_1_saysNothingOnceTheSwitchIsOff() async throws {
+        try await openAPrivatePhoto()
+        app.model.show(.allPhotos)
+        try app.own.setRights(0o555, of: "")
+        await app.perform(.hideRestricted)
+        #expect(app.model.notice?.text.contains(Self.showsAgain) == true)
+        await app.perform(.hideRestricted)
+        #expect(app.model.notice == nil)
+
+        try app.own.setRights(0o755, of: "")
+        await app.perform(.hideRestricted)
+        await app.restart()
+        try app.own.setRights(0o555, of: "")
+        defer { try? app.own.setRights(0o755, of: "") }
+        await app.perform(.hideRestricted)
+        #expect(app.model.state(of: .hideRestricted).isOn == false && app.model.notice == nil)
+    }
+
     // MARK: - The switch
 
     @Test func BROWSE_28_2_countsAndNamesNothingThatIsHidden() async throws {

@@ -119,4 +119,53 @@ import Testing
 
         #expect(folder.contents == before)
     }
+
+    // MARK: - Another name, and none
+
+    /// A library with the templates `旅行`, whose file holds something of another program, and `Travel`.
+    private func makeTemplates() throws -> Library {
+        var library = try folder.library(as: macBook)
+        try library.save(try makeTagList(tags: ["待整理"]), at: at("08:00"))
+        try library.saveAsTemplate(named: "Travel")
+        try folder.write(
+            #"{"x-note": "手動整理過", "tagList": {"tags": ["海邊"]}}"#, to: "_photocase/templates/旅行.json")
+        return library
+    }
+
+    @Test func LIBRARY_42_1_renamesAndDeletesATemplate() throws {
+        let library = try makeTemplates()
+        let content = folder.data("_photocase/templates/旅行.json")
+        func others() -> [String: Data] { folder.allFiles.filter { !$0.key.hasPrefix("_photocase/templates/") } }
+        let before = others()
+
+        try library.renameTemplate("旅行", to: "出遊")
+        #expect(Set(try library.templateNames()) == ["Travel", "出遊"])
+        try library.renameTemplate("Travel", to: "travel")
+        #expect(Set(try library.templateNames()) == ["travel", "出遊"])
+        #expect(try library.template(named: "travel").tagList.tags == ["待整理"])
+        try library.deleteTemplate("travel")
+
+        #expect(try library.templateNames() == ["出遊"])
+        #expect(folder.data("_photocase/templates/出遊.json") == content && others() == before)
+    }
+
+    @Test(arguments: [".旅行", "旅行/2026", "  ", "travel"])
+    func LIBRARY_42_1_refusesANameThatCannotBe(name: String) throws {
+        let library = try makeTemplates()
+        let before = folder.allFiles
+
+        #expect(throws: LibraryError.self) { try library.renameTemplate("旅行", to: name) }
+
+        #expect(folder.allFiles == before)
+    }
+
+    @Test func LIBRARY_42_1_refusesATemplateThatIsNotThere() throws {
+        let library = try makeTemplates()
+        let before = folder.allFiles
+
+        #expect(throws: LibraryError.noTemplate(named: "工作")) { try library.renameTemplate("工作", to: "出遊") }
+        #expect(throws: LibraryError.noTemplate(named: "工作")) { try library.deleteTemplate("工作") }
+
+        #expect(folder.allFiles == before)
+    }
 }

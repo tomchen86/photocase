@@ -294,7 +294,7 @@ import Testing
     // MARK: - Dragging
 
     @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
-    func SELECTION_9_1_dragsAllThatAreSelected(device: Surroundings.Device) async throws {
+    func SELECTION_9_2_dragsAllThatAreSelected(device: Surroundings.Device) async throws {
         let app = try await TestApp.withPhotos("a b c", in: folder, on: device)
         try app.select("c a")
 
@@ -311,7 +311,7 @@ import Testing
     }
 
     @Test(arguments: [true, false])
-    func SELECTION_9_1_downloadsAPhotoOnceItIsDropped(arrives: Bool) async throws {
+    func SELECTION_9_2_downloadsAPhotoOnceItIsDropped(arrives: Bool) async throws {
         let app = try await TestApp.withPhotos("a b", in: folder, on: .iPad)
         app.drive.setNotDownloaded(["/a.png"])
         await app.refresh()
@@ -336,7 +336,7 @@ import Testing
     }
 
     /// The address bar of a browser takes nothing else, and wants it when the drag begins.
-    @Test func SELECTION_9_1_givesTheAddressesOfCopies() async throws {
+    @Test func SELECTION_9_2_givesTheAddressesOfCopies() async throws {
         for number in 0...100 { try folder.image("\(number).png") }
         try folder.makeLibrary()
         let app = try TestApp(.mac)
@@ -369,7 +369,7 @@ import Testing
         #expect(!dropped.contains(where: isThere))
     }
 
-    @Test func SELECTION_9_1_countsAllThatADropLacks() async throws {
+    @Test func SELECTION_9_2_countsAllThatADropLacks() async throws {
         let app = try await TestApp.withPhotos("a b c", in: folder, on: .iPad)
         app.drive.setNotDownloaded(["/a.png", "/b.png"])
         await app.refresh()
@@ -392,7 +392,7 @@ import Testing
     /// Another library can have a photo of the same name.
     /// - Parameter isDropped: Whether it is opened after the drop, while the file is still on its way.
     @Test(arguments: [true, false])
-    func SELECTION_9_1_givesNoPhotoOfAnotherLibrary(isDropped: Bool) async throws {
+    func SELECTION_9_2_givesNoPhotoOfAnotherLibrary(isDropped: Bool) async throws {
         let app = try await TestApp.withPhotos("a b", in: folder, on: .iPad)
         if isDropped { app.drive.setNotDownloaded(["/a.png"]) }
         await app.refresh()

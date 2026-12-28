@@ -744,6 +744,25 @@ import Testing
         #expect(try library.save(list, at: after(4)).change == nil)
     }
 
+    /// Another program saves a template under the new name while the core waits for its turn to write that file.
+    @Test func aTemplateThatComesAtTheLastMomentIsNotReplaced() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try makeLibrary()
+        try library.saveAsTemplate(named: "旅行")
+        let new = folder.appendingPathComponent("_photocase/templates/出遊.json")
+        let isRefused = Mutex(false)
+
+        try hold(
+            new,
+            during: {
+                do { try library.renameTemplate("旅行", to: "出遊") } catch { isRefused.withLock { $0 = true } }
+            }, and: [{ try Data("{}".utf8).write(to: new) }])
+
+        #expect(isRefused.withLock { $0 })
+        #expect(try Data(contentsOf: new) == Data("{}".utf8))
+        #expect(try library.template(named: "旅行").tagList.tags == ["人物|甲"])
+    }
+
     @Test func aSavedTagListBringsTheRestrictedTagsOfTheSettings() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         var library = try makeLibrary()

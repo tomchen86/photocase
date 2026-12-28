@@ -45,7 +45,7 @@ struct TagRows {
             let icon = tag.names.count == 1 ? top?.icon : nil
             let count = counts.count(.tag(tag))
             return PlaceRow(
-                place: .tag(tag), title: tag.name, detail: detail, count: count,
+                place: .tag(tag), title: tag.shownName, detail: detail, count: count,
                 symbol: icon ?? (isCategory(tag) ? "square.stack" : "tag"), color: top?.color ?? "gray",
                 help: text("顯示有「\(tag.title)」的照片"), cover: counts.indices(of: .tag(tag)).first.map { items[$0] },
                 inside: withInside ? (inside[tag.key] ?? []).map { row($0) } : [])
@@ -117,7 +117,7 @@ struct TagRows {
     private func namesakes(of tag: TagPath) -> String? {
         let others = itemsByName.namesakes(of: tag)
         if others.isEmpty { return nil }
-        return text("其他地方也有「\(tag.name)」：\(others.prefix(3).map(\.path.title).joined(separator: text("、")))")
+        return text("其他地方也有「\(tag.shownName)」：\(others.prefix(3).map(\.path.title).joined(separator: text("、")))")
     }
 
     /// Those of which the name is used more than once (TAGMANAGER-14.1).

@@ -10,7 +10,7 @@ swift Tests/Manual/make-library.swift <folder>/tagged 2000 tags
 
 It has five categories and 22 tags, `地點` and `人物` are pinned, and `分級|限制級` is restricted.
 
-## TAGMANAGER-17.1 Arranging with every kind of input
+## TAGMANAGER-17.2 Arranging with every kind of input
 
 Record each part. After each step the change is in `_photocase/tag-list.json`, or, where the step says so, it is not.
 
@@ -40,6 +40,9 @@ On the Mac, each once with the pointer and once with the keyboard alone (Full Ke
 | select a tag and press ⌫ | the question. With Esc nothing has changed |
 | double-click a tag | its photos, and ⌘[ goes back |
 | drag a tag onto a category at the left, and then onto `不在分類裡` | the target is marked while the tag is over it, and the tag is there |
+| select three tags of a category with ⌘, and again with ⇧; choose the only line in the menu on one of them, and press Esc; press ⌫, and Esc; press Return | the line is `刪除 3 個標籤…`, and it and ⌫ ask about all three (TAGMANAGER-20.1). Return begins no field. Nothing has changed, and the three are still selected |
+| while the three are selected, open the menu on another tag, and press Esc | the menu of that one tag |
+| select the three again, drag a tag that is not one of them onto a category at the left, select the three once more, and drag one of them there | the first goes alone, and the three are still where they were; then all three are there after one drag |
 | drag a category onto another one, and onto one that is in it | it is in the first, and the second is not marked and changes nothing |
 | drag the second pin in the sidebar above the first | a line shows where it goes, and it is there. Nothing but a pin can be dropped between them |
 | press ⌘N and ⇧⌘N at All Photos, and read the menu bar | the form, and both lines with their keys |

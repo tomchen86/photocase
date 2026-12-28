@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How a person starts a library from a template, applies one to a library, saves one, and passes it on, with the app. What a template holds, how it is saved, and what applying it changes in the files is in `docs/specs/library/spec.md` (LIBRARY-8.1 to LIBRARY-16.1, LIBRARY-40.1, LIBRARY-41.1).
+How a person starts a library from a template, applies one to a library, saves one, and passes it on, with the app. What a template holds, how it is saved, and what applying it changes in the files is in `docs/specs/library/spec.md` (LIBRARY-8.1 to LIBRARY-16.1, LIBRARY-40.1 to LIBRARY-42.1).
 
 An item, a hidden item, and a change are those of `docs/specs/tag-manager/spec.md`. Applying a template is such a change: TAGMANAGER-10.1, TAGMANAGER-11.1, and TAGMANAGER-12.1 hold for it. What TAGMANAGER-10.1 says of the moment when `隱藏私密照片` is turned on, or another library is opened, holds for every question, form, and text here. A private name of a template is each of its items, and each of the restricted tags of its rules, that these rules, the open library, or the library that it is saved in restrict: a private tag that was renamed or deleted is still among the restricted tags (LIBRARY-24.1).
 
@@ -162,3 +162,33 @@ The app SHALL let a person choose a template file in the system's picker, SHALL 
 
 - **WHEN** the steps of `Tests/Manual/templates.md` are done on a Mac, an iPhone, and an iPad
 - **THEN** each holds
+
+### Requirement: TEMPLATES-9.1 A saved template gets another name, or is deleted
+
+The app SHALL offer in `範本` the lines `重新命名範本` and `刪除範本`, each for the templates that are saved in the open library, and for no other. WHEN a person renames one, the app SHALL ask for a name, with the present one at first, SHALL say while it is typed why it cannot be (LIBRARY-12.1), or that the library has another template of that name (`已經有「Travel」範本`), which is not replaced, and SHALL save it as LIBRARY-42.1 says. WHEN a person deletes one, the app SHALL ask first, with its name, that no tag and no photo changes with it (`標籤和照片都不會更動`), and that this cannot be undone in the app (`在 App 裡不能還原`). IF either cannot be done, THEN the app SHALL say why in the words of BROWSE-26.2, with the name that was typed still in the field.
+
+#### Scenario: another name
+
+- **WHEN** the open library has the templates `旅行` and `Travel`, `旅行` is to be renamed, and `travel`, `旅行/2026`, and then ` 出遊 ` is typed
+- **THEN** the field had `旅行` at first, the app says `已經有「Travel」範本` and `名稱不能有「/」` for the first two, neither of which can be saved, and then the templates are `Travel` and `出遊`, the latter with what `旅行` had
+- **AND** `Travel` can be renamed to `travel`
+
+#### Scenario: a template is deleted
+
+- **WHEN** `旅行` is to be deleted
+- **THEN** the app asks with `旅行`, `標籤和照片都不會更動`, and `在 App 裡不能還原`, and the template is still there where the person does not agree, and gone where they do, with nothing else changed
+
+#### Scenario: which ones
+
+- **WHEN** the open library has the template `旅行`, and another one in the list has `工作`
+- **THEN** only `旅行` can be renamed and deleted, and not `生活照片` nor `工作`
+
+#### Scenario: another library is opened
+
+- **WHEN** the app asks whether to delete `旅行`, or for another name for it, and another library, which has a template `旅行` too, is opened
+- **THEN** neither the question nor the form is there any more, and both libraries have their `旅行`
+
+#### Scenario: a folder in which nothing can be changed
+
+- **WHEN** nothing can be written in `_photocase/templates`, and `旅行` is renamed to `出遊`, or deleted
+- **THEN** the app says that it could not do it, still has `出遊` in the field in the first case, and the library has `旅行`

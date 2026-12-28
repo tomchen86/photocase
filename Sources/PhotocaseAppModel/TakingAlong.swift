@@ -336,9 +336,9 @@ extension AppModel {
             guard start.duration(to: .now) < Self.longestToLend, let item = drag.items[photo], !isHidden(item),
                 let file = file(of: photo),
                 case let place = library.look(at: item), case .file = place, mayGive(item, place),
-                let copy = copyToLend(of: file)
+                let copy = lentCopies.add(file)
             else {
-                takeBack(Array(lent.values))
+                lentCopies.remove(Array(lent.values))
                 return [:]
             }
             lent[photo] = copy
@@ -347,19 +347,25 @@ extension AppModel {
         return lent
     }
 
-    private func copyToLend(of file: URL) -> URL? {
-        // Two photos can have one name.
-        let folder = lentFolder.appendingPathComponent(folderOfLent, isDirectory: true)
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let copy = folder.appendingPathComponent(file.lastPathComponent, isDirectory: false)
-        // It takes no time and no room, however large the file is.
-        guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil,
-            clonefile(file.path, copy.path, 0) == 0
-        else { return nil }
-        return copy
+    /// The person has looked at the files of `notice` in the Finder, and is not told of them any more (SELECTION-14.1).
+    public func endNoticeOfFiles() {
+        guard notice?.files.isEmpty == false else { return }
+        lentCopies.noteSeen(changedCopies)
+        changedCopies = []
+        showTexts()
     }
 
-    private var lentFolder: URL { surroundings.ownFolder.appendingPathComponent("dragged", isDirectory: true) }
+    /// Of copies that another app changed. A name could be that of a private photo.
+    var noticeOfCopies: Notice? {
+        guard !changedCopies.isEmpty else { return nil }
+        if kept.hidesRestricted {
+            return Notice(
+                text: text("拖到其他 App 後改過的檔案還留著，沒有存進照片庫。關掉「隱藏私密照片」就看得到。"), offersToTryAgain: false)
+        }
+        return Notice(
+            text: text("拖到其他 App 後改過的檔案還留著，沒有存進照片庫：\(changedCopies.map(\.lastPathComponent).sixAtMost())"),
+            offersToTryAgain: false, files: changedCopies)
+    }
 
     private func isOnOwnDisk(_ folder: URL) -> Bool {
         func disk(_ folder: URL) -> NSObject? {
@@ -368,26 +374,21 @@ extension AppModel {
         return disk(folder).map { $0 == disk(surroundings.ownFolder) } == true
     }
 
-    /// The copies of the last start are of no use any more: the apps that got their addresses have had the time to read
-    /// them.
+    /// The copies of the last start are of no use any more, unless they were changed: the apps that got their addresses
+    /// have had the time to read them.
     func forgetLent() {
-        run { [folder = lentFolder, name = folderOfLent] in await Self.empty(folder, but: name) }
-    }
-
-    @concurrent private static func empty(_ folder: URL, but name: String) async {
-        for inside in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where inside != name {
-            try? FileManager.default.removeItem(at: folder.appendingPathComponent(inside))
+        run { [self] in
+            changedCopies = await lentCopies.removeUnchanged().inFinderOrder(surroundings.locale) {
+                $0.lastPathComponent
+            }
+            showTexts()
         }
     }
 
     /// Nothing of this drag is given any more. What was dropped, the other app may still read.
     private func forgetDrag(_ request: Int) {
-        guard let drag = drags.removeValue(forKey: request), !drag.isDropped, !drag.lent.isEmpty else { return }
-        takeBack(Array(drag.lent.values))
-    }
-
-    private func takeBack(_ lent: [URL]) {
-        for copy in lent { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }
+        guard let drag = drags.removeValue(forKey: request), !drag.isDropped else { return }
+        lentCopies.remove(Array(drag.lent.values))
     }
 }
 
@@ -526,7 +527,7 @@ extension AppModel {
             drags[request]?.lacks = drag.lacks.filter { drag.items[$0.key].map(isHidden) == false }
             guard drag.isUnderWay else { continue }
             let lent = drag.lent.filter { drag.items[$0.key].map(isHidden) != false }
-            takeBack(Array(lent.values))
+            lentCopies.remove(Array(lent.values))
             for photo in lent.keys { drags[request]?.lent[photo] = nil }
         }
     }

@@ -5,7 +5,7 @@
     import UniformTypeIdentifiers
 
     /// What the pointer drags out of the grid. Another app can only copy it, and never gets the address of a file of the
-    /// library (SELECTION-9.1).
+    /// library (SELECTION-9.2).
     @MainActor final class PhotoDrag: NSObject, NSDraggingSource, NSFilePromiseProviderDelegate {
         private let model: AppModel
         let dragged: DraggedPhotos
