@@ -576,7 +576,7 @@ WHERE the open photo looks like another one only because it could be that photo 
 
 #### Scenario: a person says that it is that photo
 
-- **WHEN** the person gives `龍/b.jpg` the tag `海邊` and then presses `這就是那張照片`, also where nothing can be written in `龍` and in `_photocase` until the next refresh, and a text has `還沒有存好` meanwhile
+- **WHEN** the person gives `龍/b.jpg` the tag `海邊`, the library is refreshed, and the person presses `這就是那張照片`, also where nothing can be written in `龍` and in `_photocase` until the next refresh, and a text has `還沒有存好` meanwhile
 - **THEN** the text and the buttons were still there after the tag, and are gone now, and the record of `龍/b.jpg` has the three tags, the title, and the rating
 - **AND** once restricted photos are hidden, it is not shown, also after the app was started again
 

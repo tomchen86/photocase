@@ -208,6 +208,7 @@ import Testing
         try await openCroppedPhoto()
         app.model.add("海邊")
         await app.model.finishWork()
+        await app.refresh()
         #expect(app.model.viewer?.restrictedLook?.other == "這就是那張照片")
         let closed = isLater ? ["龍", "_photocase/logs", "_photocase"] : []
         for folder in closed { try self.folder.setRights(0o555, of: folder) }

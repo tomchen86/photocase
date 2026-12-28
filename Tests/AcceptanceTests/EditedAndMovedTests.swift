@@ -95,7 +95,7 @@ import Testing
 
         try crop(place.path, second: doubt == .anotherSecond ? 6 : second, andMoveTo: new)
         switch doubt {
-        case .notMoved: try photo(place.path, width: 60)
+        case .notMoved: try photo(place.path, second: 6, width: 60)
         case .ofTwoFiles: try photo("龍/IMG_0001.jpg", width: 60)
         case .ofTwoPhotos: try folder.remove("備份/IMG_0001.jpg")
         case .aRecordOfItsOwn: try folder.writeTagFile(in: "旅行", [written(name, ["rating": 2])])

@@ -1483,7 +1483,7 @@ WHEN a refresh finds by its filename and the second in which it was taken where 
 | no time | the photo is `匯入/image.png`, and neither it nor `旅行/image.png` states when it was taken |
 | another name | the photo is moved to `旅行/清水寺.jpg` |
 | a record of its own | another program wrote one of `旅行/IMG_0001.jpg`, with the rating 2 and no time |
-| a photo that is still in its place | a third version, as large as neither, is at `匯入/IMG_0001.jpg` |
+| a photo that is still in its place | `匯入/IMG_0001.jpg` is there, another version, and states 15:30:06 |
 
 #### Scenario: a photo that carries something itself
 
