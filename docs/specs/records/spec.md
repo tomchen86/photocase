@@ -2677,7 +2677,7 @@ WHERE the newest that the library holds for a raw or a video (RECORDS-18.3) is a
 
 #### Scenario: a raw that is moved alone
 
-- **WHEN** a library also restricts `私人`, another program wrote a record of `旅行/a.CR2` with the tags `相機|RAW` and `私人`, the title `清水寺`, the rating 3, and `"x-agent": {"run": 3}`, `a.jpg` beside it gets the tag `分級|限制級` at 09:00 and the rating 4 at 09:30, somebody moves the raw alone to `匯出` in Finder, where it keeps its name or gets another one, and the library is refreshed; the cloud drive first brings the `iPhone` the tag file of `旅行`, where a refresh then gives the raw a record with the tag `分級|限制級` alone, and after that the tag file of `匯出` and the raw, one after the other, with a refresh each time
+- **WHEN** a library also restricts `私人`, another program wrote a record of `旅行/a.CR2` with the tags `相機|RAW` and `私人`, the title `清水寺`, the rating 3, and `"x-agent": {"run": 3}`, `a.jpg` beside it gets the tag `分級|限制級` at 09:00 and the rating 4 at 09:30, somebody moves the raw alone to `匯出` in Finder, where it keeps its name or gets another one, and the library is refreshed; the cloud drive first brings the `iPhone` the tag file of `旅行`, where a refresh then gives the raw a record with the tag `分級|限制級` alone, and after that the tag file of `匯出` and then the raw, or the raw and then the tag file as another version (RECORDS-13.1), with a refresh after each
 - **THEN** on both devices the record of the raw in `匯出` has all three tags, the title, the rating 3, the `x-agent`, and the time 09:30, the raw is hidden while items with `分級|限制級` are, and no log has a new line
 - **AND** where a person takes the tag off `a.jpg` on the `iPhone` at 10:00, before the rest has come, the record has the other two tags and the time 10:00
 - **AND** it is the same for `a.HEIC` and the video `a.MOV`
@@ -2687,6 +2687,7 @@ WHERE the newest that the library holds for a raw or a video (RECORDS-18.3) is a
 - **WHEN** the `MacBook` gives `a.CR2` the tag `私人` at 08:30, or another program there writes a record of it as above, or both devices have this record and the `MacBook` changes the rating to 5 at 08:30, the `iPhone`, which has not heard of it, gives `a.jpg` the tag `分級|限制級` at 09:00, and then the log comes, or the tag file as another version (RECORDS-13.1)
 - **THEN** on both devices the record of `a.CR2` has what the `MacBook` had, the tag `分級|限制級`, and the time 09:00
 - **AND** it still has what the `MacBook` had, and not this tag, once the tag is taken off `a.jpg`
+- **AND** where both devices have this record, and the `iPhone` gives it the title `音羽山` at 08:40, before its tag, the record has this title and the rating 5
 - **AND** where a person at the `MacBook` only said of `a.CR2` that it is not restricted, its record has the tag alone, and says nothing of this any more
 
 #### Scenario: what a person took off a raw

@@ -498,8 +498,9 @@ import Testing
     }
 
     /// What one device knows of a raw, and the other one does not: a private tag that a person gave it there, values that another
-    /// program wrote, another rating than the one that both know, or that a person said of it that it is not restricted.
-    enum News: CaseIterable { case aTag, aRecordWithoutALog, aRating, anAnswer }
+    /// program wrote, another rating than the one that both know, that besides a title which a person gave it on the other device,
+    /// or that a person said of it that it is not restricted.
+    enum News: CaseIterable { case aTag, aRecordWithoutALog, aRating, aRatingBesideATitle, anAnswer }
 
     /// The other device makes the photo private before it has heard of that. Then the log comes, or the tag file as another
     /// version.
@@ -508,7 +509,8 @@ import Testing
         let (part, tagFile) = (PhotoPath("旅行/a.CR2"), folder.tagFile(in: "旅行"))
         try makePair()
         try folder.setRules { $0.restrictedTags = ["分級", "私人"] }
-        if news == .aRating { try writeOwn(part) }
+        let bothKnowIt = [.aRating, .aRatingBesideATitle].contains(news)
+        if bothKnowIt { try writeOwn(part) }
         let phone = try folder.copyOfLibrary()
         let drive = TestCloudDrive(phone)
         var values = Self.own
@@ -517,15 +519,18 @@ import Testing
             values = RecordValues(tags: ["私人"])
             try folder.library().set(part, at: at("08:30")) { $0 = values }
         case .aRecordWithoutALog: try writeOwn(part)
-        case .aRating:
+        case .aRating, .aRatingBesideATitle:
             values.rating = 5
             try folder.library().set(part, at: at("08:30")) { $0.rating = 5 }
+            guard news == .aRatingBesideATitle else { break }
+            values.title = "音羽山"
+            try phone.library(as: iPhone).set(part, at: at("08:40")) { $0.title = "音羽山" }
         case .anAnswer:
             try folder.library().set(part, at: at("08:30")) { $0.isNotRestricted = true }
             values = RecordValues()  // In doubt it is hidden, as where the newer record wins as a whole.
         }
         try phone.library(as: iPhone).set("旅行/a.jpg", at: at("09:00")) { $0.tags = [restricted] }
-        #expect(try phone.allValues()[part.path]?.rating == (news == .aRating ? 3 : 0))
+        #expect(try phone.allValues()[part.path]?.rating == (bothKnowIt ? 3 : 0))
 
         if news == .aRecordWithoutALog {
             drive.keep(try #require(folder.text(tagFile)), asVersion: "v1", of: tagFile)
@@ -537,7 +542,8 @@ import Testing
         var both = values
         both.tags.append(restricted)
         try await expect(
-            both, changed: "09:00", at: part.path, on: phone, lines: (news == .aRecordWithoutALog ? 0 : 1, 1))
+            both, changed: "09:00", at: part.path, on: phone,
+            lines: (news == .aRecordWithoutALog ? 0 : 1, news == .aRatingBesideATitle ? 2 : 1))
 
         try folder.library().set("旅行/a.jpg", at: at("10:00")) { $0.tags = [] }
         #expect(try folder.library().values(of: part) == values)
