@@ -92,15 +92,12 @@ struct GroupSaving: Sendable {
         var takenOff: [PhotoPath: [TagPath]] = [:]
         for (photo, changes) in left {
             for change in changes {
-                switch change {
-                case .takeOff(let tag): takenOff[photo, default: []].append(tag)
-                case .takeOffFile(let tag, let name):
-                    let file = PhotoPath(folder: photo.folder, filename: name)
-                    // Where it is gone, nothing is left to do.
-                    if now[photo]?.files.contains(name) == true, !gone.contains(file) {
-                        takenOff[file, default: []].append(tag)
-                    }
-                default: break
+                guard let tag = change.tagTakenOff else { continue }
+                let name = change.file ?? photo.filename
+                let file = PhotoPath(folder: photo.folder, filename: name)
+                // Where another file is gone, nothing is left to do.
+                if now[photo]?.files.contains(name) == true, !gone.contains(file) {
+                    takenOff[file, default: []].append(tag)
                 }
             }
         }
@@ -134,7 +131,10 @@ struct GroupSaving: Sendable {
                 tags.formUnion(item.otherTags)
                 for photo in item.lookAlikes { tags.formUnion(photo.tags) }
             }
-            let tag = PrivateTag.new(besides: library.tagList.categories) { tags.contains(where: TagSet([$0]).covers) }
+            // A tag that was called so once, and has another name now, would be restricted too.
+            let tag = try PrivateTag.new(besides: library.tagList.categories) { name in
+                try tags.contains(where: TagSet([name] + library.otherNames(of: name)).covers)
+            }
             (privateTags, changedTagList) = ([tag], true)
             var rules = library.rules
             rules.restrictedTags.append(tag)

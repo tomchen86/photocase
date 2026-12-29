@@ -1,8 +1,32 @@
 import Foundation
 import PhotocaseCore
+import Synchronization
 import Testing
 
 @testable import PhotocaseAppModel
+
+/// Loses a file between the look at the library, which asks for the other versions of the settings, and the first write of
+/// a new private tag, before which the core asks once more.
+private final class LosingDrive: CloudDrive {
+    private let next = Mutex<(file: URL, asked: Int)?>(nil)
+
+    func lose(_ file: URL) { next.withLock { $0 = (file, 0) } }
+
+    func isDownloaded(_ file: URL) -> Bool { true }
+
+    func otherVersions(of file: URL) throws -> [FileVersion] {
+        guard file.lastPathComponent == "settings.json" else { return [] }
+        try next.withLock { next in
+            next?.asked += 1
+            guard let lost = next, lost.asked == 2 else { return }
+            try FileManager.default.removeItem(at: lost.file)
+        }
+        return []
+    }
+
+    func remove(_ versions: [FileVersion], of file: URL) throws {}
+    func download(_ file: URL) throws {}
+}
 
 /// What happens to several photos at once beyond the spec: the order of the changes, and a save that ends in the middle.
 @MainActor @Suite struct MakingPrivateTogetherTests {
@@ -128,20 +152,100 @@ import Testing
         }
     }
 
-    /// The first change is not saved yet when the second one is made.
+    /// The first change is not saved yet when the second one is made. The second time, the library has the tag, and no refresh
+    /// comes after the save that would try again what is left.
     @Test func endsWhatWasOnlyJustBegun() async throws {
-        try await withLibrary(.mac, more: ["c.png", "d.png"]) { model, library in
+        try await withLibrary(.iPhone, more: ["c.png", "d.png"]) { model, library in
             model.show(.allPhotos)
-            model.press("c.png")
-            model.press("d.png", with: .command)
-            try #require(model.state(of: .makePrivate).title == "設為私密")
+            for photo: PhotoPath in ["c.png", "d.png"] { model.press(photo, with: .command) }
+            for _ in 1...2 {
+                try #require(model.state(of: .makePrivate).title == "設為私密")
+                model.perform(.makePrivate)
+                #expect(model.state(of: .makePrivate).title == "取消私密")
+                model.perform(.makePrivate)
+                #expect(model.question == nil && model.state(of: .makePrivate).title == "設為私密")
+                await model.finishWork()
+                for photo: PhotoPath in ["c.png", "d.png"] { #expect(try tags(of: photo, in: library) == []) }
+                #expect(model.open?.changes.all.isEmpty == true && model.notice == nil)
+            }
+        }
+    }
+
+    /// One photo goes between the look at the library and the write. The other one is not lost with it.
+    @Test func losesOnlyWhatGoesMeanwhile() async throws {
+        let drive = LosingDrive()
+        try await withLibrary(.mac, more: ["c.png", "d.png"], drive: drive) { model, library in
+            model.show(.allPhotos)
+            for photo: PhotoPath in ["c.png", "d.png"] { model.press(photo, with: .command) }
+            drive.lose(library.appendingPathComponent("d.png"))
             model.perform(.makePrivate)
-            #expect(model.state(of: .makePrivate).title == "取消私密")
-            model.perform(.makePrivate)
-            #expect(model.question == nil && model.state(of: .makePrivate).title == "設為私密")
             await model.finishWork()
-            for photo: PhotoPath in ["c.png", "d.png"] { #expect(try tags(of: photo, in: library) == []) }
-            #expect(model.open?.changes.all.isEmpty == true && model.notice == nil)
+
+            try #require(!FileManager.default.fileExists(atPath: library.appendingPathComponent("d.png").path))
+            #expect(try tags(of: "c.png", in: library) == [tag])
+            #expect(model.notice?.text == "「d.png」已經不在原來的地方，它的更改沒有存下來。")
+            #expect(model.open?.changes.all.isEmpty == true)
+        }
+    }
+
+    /// No refresh comes after the save, since the library has the tag.
+    @Test func showsNothingOfAHiddenOneThatWent() async throws {
+        try await withLibrary(.mac, more: ["c.png", "d.png"]) { model, library in
+            @MainActor func shown() -> Set<String> {
+                Set(model.grids.last?.sections.flatMap(\.items).map(\.photo.path) ?? [])
+            }
+            model.show(.allPhotos)
+            model.choose(.makePrivate, on: "c.png")
+            await model.finishWork()
+            if model.state(of: .hideRestricted).isOn != true { model.perform(.hideRestricted) }
+            await model.finishWork()
+            try #require(shown() == ["旅行/a.png", "d.png"])
+            try FileManager.default.removeItem(at: library.appendingPathComponent("d.png"))
+            model.choose(.makePrivate, on: "d.png")
+            await model.finishWork()
+
+            #expect(shown() == ["旅行/a.png"])
+            #expect(model.notice?.text == "有一張照片已經不在原來的地方，它的更改沒有存下來。")
+        }
+    }
+
+    /// To restrict a name restricts every other name of that tag, and its photos would become private too.
+    @Test func takesNoNameThatAnotherTagHadBefore() async throws {
+        try await withLibrary(.mac, more: ["c.png", "d.png"]) { model, library in
+            let device = try Device.ofInstall(keptIn: library, name: "iPad")
+            var other = try Library.open(library, as: device)
+            var tagList = other.tagList
+            try tagList.addTag(tag.name, in: nil)
+            try other.save(tagList)
+            try other.change(["c.png"]) { $1.tags.append(tag) }
+            tagList = other.tagList
+            _ = try tagList.rename(tag, to: "日記")
+            try other.save(tagList)
+            model.show(.allPhotos)
+            for photo: PhotoPath in ["d.png", "旅行/a.png"] {
+                model.choose(.makePrivate, on: photo)
+                await model.finishWork()
+                #expect(try tags(of: photo, in: library) == ["私密 2"])
+            }
+            model.perform(.refresh)
+            await model.finishWork()
+
+            #expect(try tags(of: "c.png", in: library) == ["日記"])
+            #expect(try Library.open(library, as: device).rules.restrictedTags == [secret, "私密 2"])
+        }
+    }
+
+    @Test func saysNothingMoreOfOneThatWasLeftOutBefore() async throws {
+        try await withLibrary(.mac, more: ["c.png"]) { model, library in
+            try Data("{".utf8).write(to: library.appendingPathComponent("秘密/_photocase.json"))
+            model.perform(.refresh)
+            await model.finishWork()
+            model.show(.allPhotos)
+            model.choose(.makePrivate, on: "秘密/b.png")
+            #expect(model.notice?.text.contains("有 1 張照片讀不到標籤") == true)
+            model.choose(.makePrivate, on: "c.png")
+            #expect(model.notice?.text.contains("讀不到標籤") == false)
+            await model.finishWork()
         }
     }
 

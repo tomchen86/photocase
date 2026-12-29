@@ -35,10 +35,10 @@ enum PrivateTag {
 
     /// A name for a new one, so that no other photo becomes private by it.
     /// - Parameter isUsed: Whether a photo has a tag of this name, or one inside a category of this name.
-    static func new(besides categories: [TagPath], isUsed: (TagPath) -> Bool) -> TagPath {
+    static func new(besides categories: [TagPath], isUsed: (TagPath) throws -> Bool) rethrows -> TagPath {
         let categories = TagSet(categories)
         var number = 1
-        while categories.contains(numbered(number)) || isUsed(numbered(number)) { number += 1 }
+        while try categories.contains(numbered(number)) || isUsed(numbered(number)) { number += 1 }
         return numbered(number)
     }
 }

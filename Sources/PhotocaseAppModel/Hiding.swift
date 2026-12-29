@@ -63,6 +63,9 @@ struct KnownPhotos: Equatable, Sendable {
         if !new.isEmpty { candidates = candidates.mapValues { _ in true } }
     }
 
+    /// A save has found that a photo is not there any more. It stays hidden until a refresh, also without its change.
+    mutating func lose(_ photo: PhotoPath) { doubtful.insert(photo) }
+
     /// Photos with their records as the tag files have them now, after a change to them.
     mutating func take(_ items: [PhotoItem]) {
         for item in items { changed[item.photo] = item }
@@ -225,12 +228,7 @@ struct PhotosToShow: Sendable {
         if !areHidden(by: new) { hide(new) }
     }
 
-    /// Whether a photo of the list is hidden while restricted ones are.
-    func hides(_ photo: PhotoPath, with changes: [UnsavedChange]) -> Bool {
-        hidden(of: [photo], with: changes).contains(photo)
-    }
-
-    /// Those of the photos that are.
+    /// Those of these photos of the list that are hidden while restricted ones are.
     func hidden(of photos: Set<PhotoPath>, with changes: [UnsavedChange]) -> Set<PhotoPath> {
         var new = madePrivate(by: changes)
         return photos.filter { whileHiding?.item($0).map { new.hides($0) } ?? true }

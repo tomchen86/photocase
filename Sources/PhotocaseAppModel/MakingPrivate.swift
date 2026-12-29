@@ -66,7 +66,7 @@ extension AppModel {
     }
 
     private func leaveOut(_ items: [PhotoItem], _ text: String, in open: OpenLibrary) {
-        if !items.isEmpty { leftOut = LeftOut(text: text, items: items, library: open) }
+        leftOut = items.isEmpty ? nil : LeftOut(text: text, items: items, library: open)
     }
 
     // MARK: What the app says

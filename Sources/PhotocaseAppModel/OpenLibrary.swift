@@ -762,8 +762,9 @@ import Synchronization
                 await library.save(group)
                 // It has made the look of an earlier change old.
                 list = nil
-                let unsaved = changes.unsavedPhotos
-                waiting.formUnion(group.map(\.photo).filter(unsaved.contains))
+                // A photo of which another change waits, that a person made later, goes on.
+                let unsaved = Set(changes.unsaved.map(\.id))
+                waiting.formUnion(group.filter { unsaved.contains($0.id) }.map(\.photo))
             } else if await !library.save(change, &list) {
                 waiting.insert(change.photo)
             }
@@ -949,6 +950,7 @@ import Synchronization
             texts.removeAll { $0.field == field }
             if !text.isEmpty { texts.append((field, text)) }
         }
+        if changes.hidden.contains(photo) { known?.lose(photo) }
         changes.remove { $0.photo == photo && $0.stage == .unsaved }
         if changes.downloading.contains(photo), let file = file(of: photo) { downloads.stop(file) }
         tell(
