@@ -51,7 +51,7 @@ struct ViewerScreen: View {
                     // The photo above it can still be moved.
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             }
-            .onChange(of: model.viewer?.details == nil) { detent = .medium }
+            .onChange(of: model.viewer?.details == nil) { (detent, detentBefore) = (.medium, .medium) }
             // The keyboard covers the lower half.
             .onChange(of: model.viewer?.typing != nil) { _, isTyping in
                 if isTyping { detentBefore = detent }
@@ -268,14 +268,17 @@ struct ViewerScreen: View {
             let hasDetails = model.viewer?.details != nil
             BarBelow(model: model) {
                 HStack(spacing: 0) {
-                    CommandButton(
-                        model: model, command: .details, symbol: hasDetails ? "info.circle.fill" : "info.circle"
-                    )
-                    .toggleStyle(.button)
-                    CommandButton(model: model, command: .tags, symbol: "tag")
+                    // Each shows its own name large.
+                    Group {
+                        CommandButton(
+                            model: model, command: .details, symbol: hasDetails ? "info.circle.fill" : "info.circle"
+                        )
+                        .toggleStyle(.button)
+                        CommandButton(model: model, command: .tags, symbol: "tag")
+                    }
+                    .accessibilityShowsLargeContentViewer()
                 }
                 .buttonStyle(BarIcon(width: 54, height: BarIcon.sizeBelow))
-                .accessibilityShowsLargeContentViewer()
                 .glassEffect(.regular.interactive(), in: .capsule)
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
@@ -306,11 +309,14 @@ struct ViewerScreen: View {
 
         var width = size
         var height = size
+        @Environment(\.isEnabled) private var isEnabled
 
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
                 .labelStyle(.iconOnly)
                 .font(.body.weight(.medium))
+                // The system leaves that to a style of one's own.
+                .foregroundStyle(isEnabled ? .primary : .tertiary)
                 .frame(width: width, height: height)
                 .contentShape(.rect)
         }

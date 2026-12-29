@@ -620,6 +620,7 @@ WHILE a photo is open on an iPhone or an iPad, the app SHALL show above it the d
 | is not downloaded, and no device has read it | `沒有拍攝時間` | |
 
 - **AND** once the last one has arrived and is read, its day and its time stand there
+- **AND** where one is made private while restricted photos are hidden, its day is at no moment after that on the screen
 
 #### Scenario: a new year
 
@@ -643,7 +644,7 @@ WHEN a person chooses `標籤` while a photo is open on an iPhone or an iPad, th
 
 ### Requirement: VIEWER-37.1 (manual) Everything around an open photo has its room
 
-WHILE a photo is open on an iPhone or an iPad, the app SHALL have the controls of a video, and over them its messages, above the row of small pictures, as in Apple Photos, SHALL, on an iPhone held upright, keep the bar with `分享…` at the bottom of the screen over the open details, with `資訊` marked, but not while a person types there, SHALL let no two of these overlap, nor cut one off, also at the largest size of text and on an iPhone held sideways, SHALL let the buttons and the day grow only as far as the bars of the system do, and show each large while it is pressed long, and SHALL let all of them go and come together (VIEWER-7.1).
+WHILE a photo is open on an iPhone or an iPad, the app SHALL have the controls of a video, and over them its messages, above the row of small pictures, as in Apple Photos, SHALL, on an iPhone held upright, keep the bar with `分享…` at the bottom of the screen over the open details, with `資訊` marked, but not while a person types there, SHALL have the details there at their full height for as long as they type, so that the keyboard covers neither the field nor the tags that are offered, and then as high as before, SHALL show nothing above the photo while they are at their full height, SHALL let no two of these overlap, nor cut one off, also at the largest size of text and on an iPhone held sideways, SHALL let the buttons and the day grow only as far as the bars of the system do, and show each large while it is pressed long, and SHALL let all of them go and come together (VIEWER-7.1).
 
 #### Scenario: on each kind of device
 

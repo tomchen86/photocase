@@ -338,5 +338,6 @@ WHILE the selecting goes on, the app SHALL have in `更多` what the menu on one
 #### Scenario: none, one, and several
 
 - **WHEN** `選取` is chosen on an iPhone, and on an iPad, and `c` and then `a` are tapped
-- **THEN** `更多` has nothing at first, then `拷貝` with the file of `c`, and then the same lines with those of `a` and `c`
+- **THEN** `更多` has nothing at first, then `拷貝` and `設為私密` with the file of `c`, and then the same lines with those of `a` and `c`
+- **AND** once `設為私密` is chosen there while restricted photos are shown, it has `取消私密` in that place at once, also where that cannot be saved
 - **AND** at no time does it have `打開`, `在資料夾中顯示`, or `分享…`, and it has nothing any more after `完成`

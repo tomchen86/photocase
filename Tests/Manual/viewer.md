@@ -100,7 +100,9 @@ On the iPhone upright and sideways, and on the iPad, a screenshot of each, first
 |---|---|
 | Open a photo of this year, one of another year, and one that states no date | the day in the middle above, with the time or `檔案的修改時間` under it, and nothing cut off; back at the left, `更多` at the right |
 | Press the day, and press it again | the details are open, and closed; on the iPhone upright the bar is at the bottom of the screen over them, with `資訊` marked, and is gone while a field has the keyboard |
-| Press `標籤` | the details with the cursor in the field for a tag, which the keyboard does not cover |
+| Press `標籤` | the details with the cursor in the field for a tag, which the keyboard does not cover; on the iPhone upright they are at their full height, and nothing is above the photo |
+| Leave the field by scrolling, by drawing the details down until they close, and, from the title, with Return | the details are as high as before, or closed, and the buttons above and the bar are there again |
+| Open a photo in a folder whose `_photocase.json` holds `{"records": [` | `標籤` is grey |
 | Open `影片/a.mov` | from top to bottom the video's controls, the row of small pictures, and the bar |
 | With the video open, copy it while its file is in no place any more (move it away in Terminal, without a refresh) | the message above the controls, and the row and the bar below them |
 | Press back, the day, `更多`, and each button of the bar for a second, at the largest size of text | its text, large, in the middle of the screen |
