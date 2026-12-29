@@ -46,7 +46,7 @@ import Testing
 
     // MARK: - The command
 
-    static let commands: [Command: (title: String, key: String?)] = [.favorite: ("喜好", ".")]
+    static let commands: [Command: (title: String, key: String?)] = [.favorite: ("加入喜好項目", ".")]
 
     @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
     func EDITING_19_1_hasACommand(device: Surroundings.Device) async throws {
@@ -57,7 +57,7 @@ import Testing
         try await app.addSorted(folder)
 
         let state = app.model.state(of: .favorite)
-        #expect(state.title == "喜好" && state.key == ".")
+        #expect(state.title == "加入喜好項目" && state.key == ".")
         #expect(state.help.count > state.title.count && state.help.contains("."))
         #expect(!state.isEnabled && state.isOn != true)
         try app.select("a")
@@ -114,7 +114,7 @@ import Testing
             }
         }
         let before = try changes().count
-        expect("喜好", isOn: false)
+        expect("加入喜好項目", isOn: false)
 
         try await press(app)
         expect("從喜好項目中移除", isOn: true)
@@ -122,7 +122,7 @@ import Testing
         #expect(try changes().dropFirst(before) == [["b.png"]])
 
         try await press(app)
-        expect("喜好", isOn: false)
+        expect("加入喜好項目", isOn: false)
         #expect(!isSaved("a.png") && !isSaved("b.png"))
 
         app.model.choose(.favorite, on: "b.png")
@@ -268,7 +268,7 @@ import Testing
 
         try await press(app)
 
-        #expect(app.viewed == "a.png" && app.model.state(of: .favorite).title == "喜好")
+        #expect(app.viewed == "a.png" && app.model.state(of: .favorite).title == "加入喜好項目")
         app.model.perform(.next)
         #expect(app.viewed == "旅行/b.png")
         app.model.perform(.back)

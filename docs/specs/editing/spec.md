@@ -6,7 +6,7 @@ What a person changes of an open photo, in its details (VIEWER-8.1): its tags, t
 
 A change is what a person did to one of these five: gave a rating, added or took off a tag, or left other words in a text than were there. It is saved once the photo's record has it. Texts on the screen are in Traditional Chinese, as they stand here in code marks.
 
-`設為私密` and `取消私密` are changes too, of the tags of each photo that they are about: that on which the menu is, or all selected ones where it is one of several (BROWSE-20.5), and for a command the open photo, or those that are selected. A photo is private by its tags where its record, or that of a file beside it (PHOTOLIST-34.1), has a restricted tag. `喜好` is a change too, of whether each of the same photos has a heart (RECORDS-65.1).
+`設為私密` and `取消私密` are changes too, of the tags of each photo that they are about: that on which the menu is, or all selected ones where it is one of several (BROWSE-20.5), and for a command the open photo, or those that are selected. A photo is private by its tags where its record, or that of a file beside it (PHOTOLIST-34.1), has a restricted tag. `加入喜好項目` is a change too, of whether each of the same photos has a heart (RECORDS-65.1).
 
 ## Requirements
 
@@ -416,17 +416,17 @@ WHERE each of the photos that the menu or the command is about is private by its
 
 ### Requirement: EDITING-19.1 Photos get a heart in one step
 
-WHEN a person chooses `喜好`, in the menu on a photo or as a command, the app SHALL give a heart to each photo that it is about, and leave those that have one as they are, or, WHERE all of them have one, SHALL take it away from all, SHALL show this at once, without a question, SHALL leave an open photo open, and SHALL save it as one change (RECORDS-7.2), with what the table of EDITING-15.1 says of a photo that waits for a download, whose record is not known or cannot be changed, or that is not saved. The command SHALL have the key `.`, SHALL be of use WHILE a photo is open or at least one is selected, and WHILE all of these photos have a heart, SHALL be marked as on, and be called `從喜好項目中移除`, as the line of the menu is where the menu is about such photos. The heart and the stars SHALL change nothing of each other.
+WHEN a person chooses `加入喜好項目`, in the menu on a photo or as a command, the app SHALL give a heart to each photo that it is about, and leave those that have one as they are, or, WHERE all of them have one, SHALL take it away from all, SHALL show this at once, without a question, SHALL leave an open photo open, and SHALL save it as one change (RECORDS-7.2), with what the table of EDITING-15.1 says of a photo that waits for a download, whose record is not known or cannot be changed, or that is not saved. The command SHALL have the key `.`, SHALL be of use WHILE a photo is open or at least one is selected, and WHILE all of these photos have a heart, SHALL be marked as on, and be called `從喜好項目中移除`, as the line of the menu is where the menu is about such photos. The heart and the stars SHALL change nothing of each other.
 
 #### Scenario: each way
 
-- **WHEN** `a` and `b` of `a`, `b`, and `c` are selected on a Mac, an iPhone, and an iPad, and `喜好` is chosen in the menu on `b`, or as a command, or in the menu on `c`, or `c` is opened, and it is chosen in one of the two ways
+- **WHEN** `a` and `b` of `a`, `b`, and `c` are selected on a Mac, an iPhone, and an iPad, and `加入喜好項目` is chosen in the menu on `b`, or as a command, or in the menu on `c`, or `c` is opened, and it is chosen in one of the two ways
 - **THEN** `a` and `b` have a heart, and in the other cases `c` alone, the app has asked nothing and says nothing, and one change in the log has an entry for each of them
 
 #### Scenario: some of them have one
 
 - **WHEN** `a.png` has a heart and the rating 4, `b.png` has neither, both are selected, and `.` is pressed three times
-- **THEN** the command is `喜好` at first, and both have a heart after the first press, `從喜好項目中移除` and marked as on, and neither has one after the second, and `喜好` again, and both have one after the third
+- **THEN** the command is `加入喜好項目` at first, and both have a heart after the first press, `從喜好項目中移除` and marked as on, and neither has one after the second, and `加入喜好項目` again, and both have one after the third
 - **AND** the first of these changes has an entry for `b.png` alone, and `a.png` still has the rating 4
 
 #### Scenario: at once
@@ -453,7 +453,7 @@ WHEN a person chooses `喜好`, in the menu on a photo or as a command, the app 
 
 ### Requirement: EDITING-20.1 (manual) The heart for everybody
 
-The app SHALL draw the heart as Apple Photos does, SHALL have `喜好` in the places of the table, SHALL leave the key `.` to a text field WHILE the cursor is in it, the search field too, and SHALL tell assistive technology of a photo in the grid that has a heart that it has one.
+The app SHALL draw the heart as Apple Photos does, SHALL have `加入喜好項目` in the places of the table, SHALL leave the key `.` to a text field WHILE the cursor is in it, the search field too, and with it to an input method, which can have a sign of its own on this key, SHALL take a press of `.` for one, however long the key is held, and SHALL tell assistive technology of a photo in the grid that has a heart that it has one.
 
 | Place | What is there |
 |---|---|
@@ -465,3 +465,8 @@ The app SHALL draw the heart as Apple Photos does, SHALL have `喜好` in the pl
 
 - **WHEN** the steps of `Tests/Manual/editing.md` are done on a Mac, an iPhone, and an iPad
 - **THEN** each is as the requirement says
+
+#### Scenario: a key that is held
+
+- **WHEN** a photo without a heart is selected, `.` is held for two seconds, and is then pressed once more
+- **THEN** the photo gets a heart as the key goes down, and has it until the second press, which takes it away, and the log has two changes

@@ -2852,7 +2852,7 @@ The records that give way where two versions of a tag file are joined (RECORDS-1
 
 ### Requirement: RECORDS-65.1 A person can give a photo a heart
 
-WHERE a person has given a photo a heart, the core SHALL state it with the photo's values, as `"favorite": true` in its record and in each `before` and `after` of a log that has it, SHALL state `"favorite": false` there once the heart is taken away, also by an undo, and no such field where nobody has given the photo one, SHALL read a record, a `before`, and an `after` without the field as one that says nothing of a heart, and SHALL otherwise treat the heart as a value of its own, wherever a requirement says what becomes of the rating, but read none from a photo (RECORDS-28.4). A version of the app that does not know of hearts leaves in a record the `favorite` that it finds there, gives this record a new time with its next change, and says nothing of a heart in the log. So, WHERE a line says something of the heart of a photo, the core SHALL find out whether it has one (RECORDS-61.1) by such lines alone, and SHALL take a record or a `before` to which only other lines gave its time for one that says nothing of a heart. WHILE a photo that had no record has nothing but a heart, or nothing but one that was taken away, the core SHALL state `"noRecord": true` beside it, for the same versions (RECORDS-51.1), and SHALL itself take the photo for one with a record while it has the heart, and for one without a record after that.
+WHERE a person has given a photo a heart, the core SHALL state it with the photo's values, as `"favorite": true` in its record and in each `before` and `after` of a log that has it, SHALL state `"favorite": false` there once the heart is taken away, also by an undo, and no such field where nobody has given the photo one, SHALL read a record, a `before`, and an `after` without the field as one that says nothing of a heart, and SHALL otherwise treat the heart as a value of its own, wherever a requirement says what becomes of the rating, but read none from a photo (RECORDS-28.4). A version of the app that does not know of hearts leaves in a record the `favorite` that it finds there, gives this record a new time with its next change, and says nothing of a heart in the log. So, WHERE a line has given the photo a heart or taken one away, the core SHALL find out whether it has one (RECORDS-61.1) by the lines that say something of it alone, and SHALL take a record or a `before` to which only other lines gave its time for one that says nothing of a heart; a line that states the same in `before` and `after` has only found it. WHILE a photo that had no record has nothing but a heart, or nothing but one that was taken away, the core SHALL state `"noRecord": true` beside it, and SHALL do with the photo, as the same versions do, what RECORDS-51.1 says of one without a record: read what it carries, keep that with it, and not know its record while that cannot be read. Where the record is known, the core SHALL say that the photo has one WHILE it has the heart (PHOTOLIST-6.4).
 
 #### Scenario: in the record and in the log
 
@@ -2895,10 +2895,26 @@ WHERE a person has given a photo a heart, the core SHALL state it with the photo
 
 #### Scenario: nothing but a heart
 
-- **WHEN** `a.png` has no record and gets a heart, and `a.xmp`, which carries the title `清水寺`, comes beside it after that
-- **THEN** its record and the `after` of the change have `"favorite": true` and `"noRecord": true`, and the photo has a heart and no title
-- **AND** once the heart is taken away, it has the title, which its record then has, without `noRecord`
-- **AND** where it gets the rating 3 instead, its record has the heart, the rating, and no `noRecord`
+- **WHEN** `a.png` has no record and gets a heart at 09:00, and `a.xmp`, which carries the title `清水寺` and the tag `分級|限制級`, comes beside it after that, and the library is brought up to date
+- **THEN** its record and the `after` of the change had `"favorite": true` and `"noRecord": true`, and the record then has the heart, the title, the tag, and the time 09:00, and no `noRecord`
+- **AND** once the heart is taken away, it still has the title and the tag
+- **AND** where it gets the rating 3 before `a.xmp` comes, its record has the heart, the rating, and no `noRecord`
+- **AND** where the library restricts `分級|限制級`, and the drive cannot fetch `a.xmp`, the record of `a.png` is not known (PHOTOLIST-6.4), so that the photo is left out while restricted items are hidden (SEARCH-16.2)
+
+#### Scenario: a photo that only the other device had read
+
+- **WHEN** the record of `旅行/IMG_0001.jpg` has the title `稻妻的雷`, the tag `分級|限制級`, and no time, since the `MacBook` has read them from the photo, the `iPhone`, which had not, gives the photo a heart at 10:00, its log comes, the library is brought up to date, and the `iPhone`, which has not heard of that, gives the photo the rating 4 at 11:00, with this version of the app or with one that does not know of hearts
+- **THEN** the record has that title, that tag, the heart, and the time 10:00, and once the second line has come and the library is brought up to date, also the rating, and the time 11:00
+
+#### Scenario: a heart from one device, and a tag from another
+
+- **WHEN** the `MacBook` gives `旅行/IMG_0001.jpg`, which has no record, or the tag `海邊` and the rating 2, a heart at 09:55, or at 10:05, the `iPhone`, which has not heard of this, gives it the tag `分級|限制級` and the title `夜景` at 10:00, both devices have synced since, with the tag file of either, the library is brought up to date, and then the heart is undone
+- **THEN** the photo has the heart until it is undone, and before and after that the tags and the rating that it had, `分級|限制級`, and the title `夜景`
+
+#### Scenario: a heart of which no line tells
+
+- **WHEN** the `MacBook` gives `旅行/IMG_0001.jpg` a heart at 09:00, an older version of the app on the `iPhone`, which had found it, gives the photo the rating 5 at 10:05, the tag file and the log of the `iPhone` come to the `iPad`, but not yet the log of the `MacBook`, and the `iPad` gives the photo the rating 3 at 11:00
+- **THEN** the photo has the heart and the rating 3 on the `iPad`, also once the log of the `MacBook` has come and the library is brought up to date
 
 #### Scenario: a photo that is moved and changed
 

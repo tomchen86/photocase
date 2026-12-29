@@ -305,7 +305,7 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case copy, share
     /// `設為私密`, and `取消私密` where all of these are private by their tags.
     case makePrivate
-    /// `喜好`, and `從喜好項目中移除` where all of these have a heart.
+    /// `加入喜好項目`, and `從喜好項目中移除` where all of these have a heart.
     case favorite
 }
 

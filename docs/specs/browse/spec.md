@@ -585,14 +585,14 @@ WHEN a person clicks a photo with the right button or presses it long, the app S
 #### Scenario: the menus
 
 - **WHEN** the menu is opened on `旅行/a.png` in All Photos, and in `旅行`
-- **THEN** it has `打開`, `拷貝`, `分享…`, `喜好`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file `旅行/a.png`, and in `旅行` not `在資料夾中顯示`
+- **THEN** it has `打開`, `拷貝`, `分享…`, `加入喜好項目`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file `旅行/a.png`, and in `旅行` not `在資料夾中顯示`
 - **AND** an iPhone and an iPad do not have `在 Finder 中顯示`
 - **AND** the menu on the folder `旅行` has only `在 Finder 中顯示` on a Mac, and is empty on an iPhone
 
 #### Scenario: several photos
 
 - **WHEN** `旅行/a.png` and `旅行/b.png` are selected, and the menu is opened on `旅行/a.png`, and on `z.png`
-- **THEN** the first has `拷貝`, `分享…`, `喜好`, `用其他 App 打開`, `在 Finder 中顯示`, and `設為私密`, each with both files, and on an iPhone and an iPad only the first three and the last
+- **THEN** the first has `拷貝`, `分享…`, `加入喜好項目`, `用其他 App 打開`, `在 Finder 中顯示`, and `設為私密`, each with both files, and on an iPhone and an iPad only the first three and the last
 - **AND** once `z.png` is selected too, it has not `在 Finder 中顯示`
 - **AND** the menu on `z.png`, while it is not selected, is about this photo alone, and so is the menu of an open photo, also of a selected one
 
@@ -1172,6 +1172,11 @@ WHILE a shown photo has a heart, the app SHALL have in the sidebar, right after 
 - **WHEN** `a.png` has a heart, `b.png` one and the restricted tag `分級|限制級`, `喜好項目` is shown, and `隱藏私密照片` is turned on, and then `a.png` loses its heart
 - **THEN** from the first moment on the line has 1 and the grid `a.png` alone, and then there is no such line, and the text is that of a library in which no photo has a heart
 - **AND** nothing on the screen says that there is another
+
+#### Scenario: a photo that is just made private
+
+- **WHEN** neither change is saved yet, and `a.png` gets a heart and is made private while restricted photos are hidden, or is made private, gets a heart, and `隱藏私密照片` is turned on
+- **THEN** the sidebar has no line `喜好項目` and the grid no `a.png` from that moment on, also once both are saved and after a refresh, and once the switch is off, the line has 1
 
 ### Requirement: BROWSE-58.1 A thumbnail says that its photo has a heart
 

@@ -29,7 +29,7 @@ extension HeldLibraryTests {
             #expect(recorded("a.png") == nil)
             app.model.perform(.favorite)
             #expect(app.model.state(of: .favorite).isOn != true && app.viewed == "a.png")
-            #expect(app.model.state(of: .favorite).title == "喜好")
+            #expect(app.model.state(of: .favorite).title == "加入喜好項目")
             held.letGo()
             await app.model.finishWork()
 
@@ -67,6 +67,37 @@ extension HeldLibraryTests {
             await app.perform(.favorite)
             #expect(try await app.wait { cells.map { $0.cell?.isFavorite } == [true, false] })
             #expect(recorded("a.png") == true && recorded("b.mov") == false)
+        }
+
+        /// Neither the heart nor the private tag is saved yet, in both orders.
+        @Test(arguments: [true, false])
+        func BROWSE_57_1_countsNoPhotoThatIsJustMadePrivate(isHeartFirst: Bool) async throws {
+            let app = try TestApp(.mac)
+            try folder.images("a.png", "b.png")
+            try folder.makeLibrary(tags: ["私密"], restricted: ["私密"])
+            try await app.addSorted(folder)
+            if isHeartFirst { await app.perform(.hideRestricted) }
+            let held = await HeldFile(folder.url.appendingPathComponent("_photocase.json"), othersCanRead: true)
+            defer { held.letGo() }
+
+            app.model.choose(isHeartFirst ? .favorite : .makePrivate, on: "a.png")
+            app.model.choose(isHeartFirst ? .makePrivate : .favorite, on: "a.png")
+            if !isHeartFirst {
+                #expect(app.row(.favorites)?.count == 1)
+                app.model.perform(.hideRestricted)
+            }
+
+            #expect(app.photos == ["b.png"] && app.row(.favorites) == nil)
+            let log = ScreenLog(app.model)
+            held.letGo()
+            await app.model.finishWork()
+            await app.refresh()
+            #expect(try recorded("a.png") == true && folder.tags(of: "a.png") == ["私密"])
+            #expect(!log.screens.contains { $0.names("a.png") || $0.photos != ["b.png"] })
+            #expect(!log.screens.contains { $0.sidebar.flatMap(\.rows).contains { $0.place == .favorites } })
+
+            await app.perform(.hideRestricted)
+            #expect(app.photos == ["a.png", "b.png"] && app.row(.favorites)?.count == 1)
         }
 
         /// It has read the records before the heart was given.

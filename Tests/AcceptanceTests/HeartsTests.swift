@@ -6,6 +6,7 @@ import Testing
 @Suite struct HeartsTests {
     let folder: TestFolder
     let photo: PhotoPath = "旅行/IMG_0001.jpg"
+    let restricted: TagPath = "分級|限制級"
 
     init() throws {
         folder = try TestFolder()
@@ -98,6 +99,35 @@ import Testing
         }
     }
 
+    /// One device gives the photo a heart, the other one makes it private and gives it a title, and neither has heard of the
+    /// other. Then the heart is undone.
+    @Test(arguments: [false, true], ["09:55", "10:05"])
+    func RECORDS_65_1_takesNothingElseFromThePhoto(hadRecord: Bool, time: String) throws {
+        try folder.photo(photo.path, bytes: 1200, modified: at("07:00"))
+        if hadRecord { try folder.library().set(photo, at: at("08:00")) { ($0.tags, $0.rating) = (["海邊"], 2) } }
+        let (mac, phone) = (try folder.copyOfLibrary(), try folder.copyOfLibrary())
+        let heart = try #require(try mac.library().set(photo, at: at(time)) { $0.isFavorite = true })
+        try phone.library(as: iPhone).set(photo, at: at("10:00")) {
+            $0.tags.append(restricted)
+            $0.title = "夜景"
+        }
+
+        for bringsTagFile in [true, false] {
+            let both = try mac.copyOfLibrary()
+            try both.take(iPhone, from: phone, tagFilesIn: bringsTagFile ? ["旅行"] : [])
+            for isUndone in [false, true] {
+                if isUndone { try both.undo(heart.id, at: at("11:00")) }
+                for device in [macBook, iPhone, macBook] {
+                    try both.bringUpToDate(as: device)
+                    let values = try #require(try both.library().values(of: photo))
+                    #expect(Set(values.tags) == (hadRecord ? ["海邊", restricted] : [restricted]))
+                    #expect(values.title == "夜景" && values.rating == (hadRecord ? 2 : 0))
+                    #expect(values.isFavorite == !isUndone)
+                }
+            }
+        }
+    }
+
     /// What the MacBook had done, and what an older version of the app on the iPhone, which does not know of hearts, had found
     /// in the record when it gave the photo a rating.
     struct Older: Sendable, CustomTestStringConvertible {
@@ -170,6 +200,32 @@ import Testing
         #expect(stated(folder.writtenRecord(photo)) == row.has)
     }
 
+    /// The iPad has the record that an older version of the app on the iPhone wrote, and no line that says who gave the heart.
+    @Test func RECORDS_65_1_keepsAHeartOfWhichNoLineTells() throws {
+        let iPad = device("iPad", id: "33333333-3333-4333-8333-333333333333")
+        try folder.photo(photo.path, bytes: 1200, modified: at("07:00"))
+        let mac = try folder.copyOfLibrary()
+        try mac.library().set(photo, at: at("09:00")) { $0.isFavorite = true }
+        let entry = logged(
+            photo, size: 1200, modified: at("07:00"), changed: at("10:05"),
+            before: ["noRecord": true, "changed": stamp(at("09:00"))], after: ["rating": 5])
+        try folder.writeLog(
+            iPhone, [logLine(id: "aaaaaaaa-0000-4000-8000-000000000005", time: at("10:05"), [entry])])
+        let record = written("IMG_0001.jpg", size: 1200, changed: at("10:05"), ["rating": 5, "favorite": true])
+        try folder.writeTagFile(in: "旅行", [record])
+
+        try folder.library(as: iPad).set(photo, at: at("11:00")) { $0.rating = 3 }
+
+        for hasHeardOfTheMac in [false, true] {
+            if hasHeardOfTheMac { try folder.take(macBook, from: mac) }
+            for device in [iPad, macBook, iPad] {
+                try folder.bringUpToDate(as: device)
+                let values = try #require(try folder.library().values(of: photo))
+                #expect(values.isFavorite && values.rating == 3, "\(hasHeardOfTheMac)")
+            }
+        }
+    }
+
     // MARK: - Nothing but a heart
 
     private func says(_ object: Any?, _ field: String) -> Bool { (object as? [String: Any])?[field] as? Bool == true }
@@ -182,16 +238,71 @@ import Testing
         for object in [folder.writtenRecord("a.png"), after] {
             #expect(stated(object) == true && says(object, "noRecord"))
         }
-        try folder.write(exiftoolXMP(Carried(title: "清水寺")), to: "a.xmp")
+        try folder.write(exiftoolXMP(Carried(hierarchical: [restricted.text], title: "清水寺")), to: "a.xmp")
         try folder.bringUpToDate()
-        #expect(try folder.library().values(of: "a.png")?.title == "")
-        #expect(try hasHeart("a.png"))
+        let values = RecordValues(tags: [restricted], title: "清水寺", favorite: true)
+        let read = Record(filename: "a.png", size: 1200, values: values, changed: at("09:00"))
+        #expect(try folder.library().record(of: "a.png") == read)
+        #expect(folder.writtenRecord("a.png")?["noRecord"] == nil)
 
         try folder.library().set("a.png", at: at("09:30")) { $0.isFavorite = false }
         try folder.bringUpToDate()
         #expect(try folder.library().values(of: "a.png")?.title == "清水寺")
-        #expect(try !hasHeart("a.png"))
-        #expect(folder.writtenRecord("a.png")?["noRecord"] == nil)
+        #expect(try folder.library().values(of: "a.png")?.tags == [restricted] && !hasHeart("a.png"))
+    }
+
+    /// The drive cannot fetch the `.xmp` file that has come, which can carry a restricted tag.
+    @Test func RECORDS_65_1_doesNotKnowTheRecordWhereTheDriveCannotFetchTheFile() async throws {
+        try folder.setRules { $0.restrictedTags = [restricted] }
+        try folder.image("a.png")
+        try folder.library().set("a.png", at: at("09:00")) { $0.isFavorite = true }
+        #expect(try await folder.refresh().list["a.png"]?.record == .values(RecordValues(favorite: true)))
+        try folder.write(exiftoolXMP(Carried(hierarchical: [restricted.text])), to: "a.xmp")
+        let drive = TestCloudDrive(folder)
+        drive.setNotDownloaded(["a.xmp"])
+        try folder.setReadable("a.xmp", false)
+        defer { try? folder.setReadable("a.xmp", true) }
+
+        let list = try await folder.refresh(in: drive).list
+
+        #expect(list["a.png"]?.record == .unreadable)
+        #expect(!list.items.contains(where: PhotoFilter(hiddenTags: [restricted]).matches))
+    }
+
+    /// The MacBook has read what the photo carries, and the iPhone, which had not, gave it a heart. Then the iPhone, which has
+    /// not heard of that, gives it a rating, `isOlder` with a version that does not know of hearts.
+    @Test(arguments: [false, true])
+    func RECORDS_65_1_keepsWhatWasReadFromThePhoto(isOlder: Bool) throws {
+        try folder.photo(photo.path, bytes: 1200, modified: at("07:00"))
+        let phone = try folder.copyOfLibrary()
+        let read: [String: Any] = ["title": "稻妻的雷", "tags": [restricted.text]]
+        try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, read)])
+        try phone.library(as: iPhone).set(photo, at: at("10:00")) { $0.isFavorite = true }
+
+        /// Expects what was read, a heart, and what else the iPhone gave, on both devices.
+        func expect(rating: Int, changed: String) throws {
+            let values = RecordValues(tags: [restricted], title: "稻妻的雷", rating: rating, favorite: true)
+            for device in [macBook, iPhone, macBook] {
+                try folder.bringUpToDate(as: device)
+                let record = Record(filename: photo.filename, size: 1200, values: values, changed: at(changed))
+                #expect(try folder.library().record(of: photo) == record)
+            }
+            #expect(folder.writtenRecord(photo)?["noRecord"] == nil)
+        }
+        try folder.take(iPhone, from: phone)
+        try expect(rating: 0, changed: "10:00")
+
+        if isOlder {
+            let entry = logged(
+                photo, size: 1200, modified: at("07:00"), changed: at("11:00"),
+                before: ["noRecord": true, "changed": stamp(at("10:00"))], after: ["rating": 4])
+            try folder.writeLog(
+                iPhone, [logLine(id: "aaaaaaaa-0000-4000-8000-000000000011", time: at("11:00"), [entry])])
+        } else {
+            try phone.library(as: iPhone).set(photo, at: at("11:00")) { $0.rating = 4 }
+            try folder.take(iPhone, from: phone)
+        }
+        try expect(rating: 4, changed: "11:00")
     }
 
     @Test func RECORDS_65_1_countsAPhotoThatGetsMoreThanAHeartLikeAnyOther() throws {

@@ -597,7 +597,7 @@ import Testing
         let menu = app.model.menu(on: PhotoPath("旅行/a.png"))
         #expect(
             menu.map(\.title) == [
-                "拷貝", "分享…", "喜好", "用其他 App 打開", "在 Finder 中顯示", "在資料夾中顯示", "設為私密",
+                "拷貝", "分享…", "加入喜好項目", "用其他 App 打開", "在 Finder 中顯示", "在資料夾中顯示", "設為私密",
             ])
         #expect(menu.allSatisfy { $0.file.lastPathComponent == "a.png" })
 
