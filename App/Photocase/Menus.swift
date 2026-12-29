@@ -226,6 +226,8 @@ extension FileMenuItem.Action {
         case .openElsewhere: "arrow.up.forward.app"
         case .makePrivate: "eye.slash"
         case .endPrivate: "eye"
+        case .favorite: "heart"
+        case .unfavorite: "heart.slash"
         }
     }
 }

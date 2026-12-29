@@ -355,6 +355,7 @@ public final class AppModel {
         case .selectAll: return viewer == nil && !grid.sections.isEmpty
         case .selectNone: return viewer == nil && selected != nil
         case .copy, .share, .makePrivate: return viewer != nil || selected != nil
+        case .favorite: return false
         }
     }
 
@@ -490,6 +491,7 @@ public final class AppModel {
         case .copy: take(.copy)
         case .share: take(.share)
         case .makePrivate: performMakePrivate()
+        case .favorite: break
         case .settings: open?.openSettings()
         case .back where viewer != nil: closePhoto()
         case .back: go(to: path.dropLast())
@@ -1156,7 +1158,7 @@ extension AppModel {
         if shown != nil {
             switch places.last {
             case .allTags, .category, .sameNames: return .allTags
-            case .allPhotos, .unfiled, .untagged, .tag, .folder, nil: return .photos
+            case .allPhotos, .unfiled, .untagged, .favorites, .tag, .folder, nil: return .photos
             }
         }
         guard let problem = open.problem else { return .reading(text("正在讀取「\(libraryName)」…")) }

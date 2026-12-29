@@ -47,6 +47,7 @@ extension Command {
         case .copy: text("拷貝")
         case .share: text("分享…")
         case .makePrivate: arePrivate ? text("取消私密") : text("設為私密")
+        case .favorite: ""
         }
     }
 
@@ -88,7 +89,7 @@ extension Command {
         case .selectAll: "⌘A"
         case .selectNone: "⇧⌘A"
         case .copy: "⌘C"
-        case .select, .share, .makePrivate: nil
+        case .select, .share, .makePrivate, .favorite: nil
         }
     }
 
@@ -139,6 +140,7 @@ extension Command {
         case .share: isViewing ? text("把這張照片傳給別人或其他 App") : text("把選取的照片傳給別人或其他 App")
         case .makePrivate:
             arePrivate ? text("拿掉這些照片的私密標籤，之後不再隱藏") : text("給這些照片私密標籤，「隱藏私密照片」打開時就不顯示")
+        case .favorite: ""
         }
     }
 }

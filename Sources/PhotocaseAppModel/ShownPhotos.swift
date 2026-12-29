@@ -142,7 +142,7 @@ final class ShownPhotos: Sendable {
         switch place {
         case .tag(let tag), .category(let tag): .tag(tag.key)
         case .folder(let folder): .folder(folder)
-        case .allPhotos, .unfiled, .untagged, .allTags, .sameNames: nil
+        case .allPhotos, .unfiled, .untagged, .allTags, .favorites, .sameNames: nil
         }
     }
 
@@ -189,7 +189,7 @@ final class ShownPhotos: Sendable {
         let places: [Int]
         switch place {
         case .allPhotos: return isFound ?? [Bool](repeating: true, count: items.count)
-        case .allTags, .category, .sameNames: places = []
+        case .allTags, .category, .sameNames, .favorites: places = []
         case .unfiled: places = placesInFolder[""] ?? []
         case .untagged: places = counts.indices(of: .untagged)
         case .tag(let tag): places = counts.indices(of: .tag(tag))
@@ -229,7 +229,7 @@ final class ShownPhotos: Sendable {
         switch place {
         case .allTags: tagPages[[]]
         case .category(let tag): tagPages[tag.key]
-        case .allPhotos, .unfiled, .untagged, .sameNames, .tag, .folder: nil
+        case .allPhotos, .unfiled, .untagged, .favorites, .sameNames, .tag, .folder: nil
         }
     }
 
@@ -322,6 +322,7 @@ extension Place {
         case .untagged: text("未標籤")
         case .allTags: text("所有標籤")
         case .sameNames: text("同名的分類和標籤")
+        case .favorites: ""
         case .tag(let tag), .category(let tag): tag.shownName
         case .folder(let folder): PhotoPath(folder).filename
         }
@@ -333,7 +334,7 @@ extension Place {
             switch self {
             case .tag(let tag), .category(let tag): tag.names
             case .folder(let folder): folder.split(separator: "/").map(String.init)
-            case .allPhotos, .unfiled, .untagged, .allTags, .sameNames: []
+            case .allPhotos, .unfiled, .untagged, .allTags, .favorites, .sameNames: []
             }
         return names.count > 1 ? TagPath(names: names.dropLast()).title : nil
     }

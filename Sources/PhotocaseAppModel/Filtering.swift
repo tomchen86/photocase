@@ -270,6 +270,7 @@ extension AppModel {
             narrowing.conditions.minimumRating = rating == narrowing.conditions.minimumRating ? 0 : rating
         case .tag(let tag): return pressBox(of: tag)
         case .untagged: narrowing.conditions.untaggedOnly.toggle()
+        case .favorite: return
         }
         showResult()
     }

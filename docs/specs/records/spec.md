@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What is recorded for each photo, its tags, title, description, rating, and source, and whether a person has said that it is not restricted, in the tag file of its folder: how a record is changed, how the changes of two devices meet, what each device's log is for, and how a record follows its file and the tag list.
+What is recorded for each photo, its tags, title, description, rating, and source, whether a person has given it a heart, and whether one has said that it is not restricted, in the tag file of its folder: how a record is changed, how the changes of two devices meet, what each device's log is for, and how a record follows its file and the tag list.
 
 A photo here is any file under the library's folder, at any depth, other than the library's own files and those of a library inside it (every folder whose name is `_photocase` in any mix of capital and small letters, at any depth, with what it holds, and every tag file), the folder `_photo-agent` in the library's folder with everything inside it (LIBRARY-43.1), a package with everything inside it (RECORDS-44.1), a file whose name ends in `.xmp`, in any case, and a file or a folder whose name starts with `.`, with everything inside such a folder. A symbolic link is not a photo, and nothing is looked for behind one. A photo is named by its path from the library's folder, with `/` between the names: `旅行/京都/IMG_0001.jpg`. A name is a file's when it is written as the folder lists the file, canonical equivalence aside: a name that differs in case is another name, also on a volume that ignores case.
 
@@ -2849,3 +2849,58 @@ The records that give way where two versions of a tag file are joined (RECORDS-1
 - **WHEN** a person gives `a.CR2` these values at 08:00, another program takes the title off with the time 08:30, and `a.jpg` gets the tag `分級|限制級` at 09:00
 - **THEN** the record of `a.CR2` has the three tags, the rating 3, no title, and the time 09:00
 - **AND** where `a.jpg` had the tag before, and the program leaves `a.CR2` this tag alone with the time 09:30, or `a.jpg` was never private, and the program empties the record of `a.CR2` and gives both files the time 09:00, the record of `a.CR2` stays as the program wrote it
+
+### Requirement: RECORDS-65.1 A person can give a photo a heart
+
+WHERE a person has given a photo a heart, the core SHALL state it with the photo's values, as `"favorite": true` in its record and in each `before` and `after` of a log that has it, SHALL state `"favorite": false` there once the heart is taken away, also by an undo, and no such field where nobody has given the photo one, SHALL read a record, a `before`, and an `after` without the field as one that says nothing of a heart, and SHALL otherwise treat the heart as a value of its own, wherever a requirement says what becomes of the rating, but read none from a photo (RECORDS-28.4). A version of the app that does not know of hearts leaves in a record the `favorite` that it finds there, gives this record a new time with its next change, and says nothing of a heart in the log. So, WHERE only lines that say nothing of a heart gave a record or a `before` its time, the core SHALL go by the last change that counts and that gave the photo a heart or took it away, and by what stands there only where there is no such change. WHILE a photo that had no record has nothing but a heart, or nothing but one that was taken away, the core SHALL state `"noRecord": true` beside it, for the same versions (RECORDS-51.1), and SHALL itself take the photo for one with a record while it has the heart, and for one without a record after that.
+
+#### Scenario: in the record and in the log
+
+- **WHEN** `a.png` has the rating 4, `b.png` and `c.png` have no record, one change gives `a.png` and `b.png` a heart, another gives `c.png` the rating 3, and a third takes the heart of `b.png` away
+- **THEN** the record of `a.png` has the rating 4 and `"favorite": true`, that of `b.png` `"favorite": false`, and that of `c.png` no such field
+- **AND** in the log, each `before` of the first change has no such field and each `after` has `true`, the third has `true` in its `before` and `false` in its `after`, and the second has no such field
+- **AND** the core reports a heart of `a.png` alone, also after the folder is opened again
+
+#### Scenario: an undo
+
+- **WHEN** one change gives `a.png`, which has the rating 4, and `b.png` a heart, the heart of `b.png` is taken away and given again, `a.png` gets the rating 5, and the first change is undone
+- **THEN** the record of `a.png` has the rating 5 and `"favorite": false`, and that of `b.png` still has its heart and is reported as left (RECORDS-21.3)
+- **AND** once this undo is undone, `a.png` has its heart again, and the rating 5
+
+#### Scenario: two devices
+
+- **WHEN** the `iPhone` does with the heart of `旅行/IMG_0001.jpg` what a row says, the `MacBook`, which has not heard of this, gives the photo the rating 5 at 10:00, both devices have synced since, with the tag file of either, and the library is brought up to date
+- **THEN** the photo has the rating 5, and a heart or none as in its row, on both devices, and no log has a new line
+
+| The photo had | The `iPhone` | The photo has |
+|---|---|---|
+| no heart | gives it one at 09:55 | a heart |
+| no heart | gives it one at 10:05 | a heart |
+| a heart | takes it away at 09:55 | none |
+| a heart | takes it away at 10:05 | none |
+
+#### Scenario: a version that does not know of hearts
+
+- **WHEN** an older version of the app on the `iPhone` gives `旅行/IMG_0001.jpg` the rating 5 at 10:05, in a line that says nothing of a heart, and in a record with the `favorite` of its row, which it had found there, both devices have synced since, and the library is brought up to date, twice
+- **THEN** the photo has the rating 5, the time 10:05, and a heart or none as in its row, and no log has a new line
+
+| What the other device had done, and the `iPhone` had heard of only as far as its record says | The record of the `iPhone` | The photo has |
+|---|---|---|
+| gave the photo a heart at 09:00 | `true` | a heart |
+| gave it one at 09:00, and took it away at 10:00 | `true` | none |
+| gave it one at 08:00, took it away at 09:00, and gave it again at 10:00 | `false` | a heart |
+| gave it one at 09:00, and undid that at 10:00 | `true` | none |
+| gave it one at 10:00 | no such field | a heart |
+| nothing: another program wrote the `favorite` into the record | `true` | a heart |
+
+#### Scenario: nothing but a heart
+
+- **WHEN** `a.png` has no record and gets a heart, and `a.xmp`, which carries the title `清水寺`, comes beside it after that
+- **THEN** its record and the `after` of the change have `"favorite": true` and `"noRecord": true`, and the photo has a heart and no title
+- **AND** once the heart is taken away, it has the title, which its record then has, without `noRecord`
+- **AND** where it gets the rating 3 instead, its record has the heart, the rating, and no `noRecord`
+
+#### Scenario: a photo that is moved and changed
+
+- **WHEN** `a.png` has a heart and no other value, is moved to `旅行` in Finder, is then changed by another program there, is moved to `京都` by a run that gives it the title `清水寺`, and this run is undone, and the library is brought up to date after each step
+- **THEN** it has the heart each time

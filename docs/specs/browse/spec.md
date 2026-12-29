@@ -586,21 +586,21 @@ WHEN a person clicks a photo on a Mac, the app SHALL select it and no other, and
 - **WHEN** a photo is tapped on an iPad
 - **THEN** none is selected
 
-### Requirement: BROWSE-20.4 The menu on a photo and on a folder
+### Requirement: BROWSE-20.5 The menu on a photo and on a folder
 
-WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out this one where that folder itself is shown, and, at the end, to make it private, or no longer so (EDITING-15.1, EDITING-18.1), SHALL offer the same for all selected photos together where the photo is one of several that are selected and none is open (SELECTION-8.1), but not to open them here or to show them in their folder, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder.
+WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to give it a heart, or take that away (EDITING-19.1), to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out this one where that folder itself is shown, and, at the end, to make it private, or no longer so (EDITING-15.1, EDITING-18.1), SHALL offer the same for all selected photos together where the photo is one of several that are selected and none is open (SELECTION-8.1), but not to open them here or to show them in their folder, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder.
 
 #### Scenario: the menus
 
 - **WHEN** the menu is opened on `旅行/a.png` in All Photos, and in `旅行`
-- **THEN** it has `打開`, `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file `旅行/a.png`, and in `旅行` not `在資料夾中顯示`
+- **THEN** it has `打開`, `拷貝`, `分享…`, `喜好`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file `旅行/a.png`, and in `旅行` not `在資料夾中顯示`
 - **AND** an iPhone and an iPad do not have `在 Finder 中顯示`
 - **AND** the menu on the folder `旅行` has only `在 Finder 中顯示` on a Mac, and is empty on an iPhone
 
 #### Scenario: several photos
 
 - **WHEN** `旅行/a.png` and `旅行/b.png` are selected, and the menu is opened on `旅行/a.png`, and on `z.png`
-- **THEN** the first has `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, and `設為私密`, each with both files, and on an iPhone and an iPad only the first two and the last
+- **THEN** the first has `拷貝`, `分享…`, `喜好`, `用其他 App 打開`, `在 Finder 中顯示`, and `設為私密`, each with both files, and on an iPhone and an iPad only the first three and the last
 - **AND** once `z.png` is selected too, it has not `在 Finder 中顯示`
 - **AND** the menu on `z.png`, while it is not selected, is about this photo alone, and so is the menu of an open photo, also of a selected one
 
@@ -1114,3 +1114,38 @@ WHEN a person turns `隱藏私密照片` on while the open library restricts not
 
 - **WHEN** a library restricts `分級|限制級`, which no photo has, and the switch is turned on
 - **THEN** the app says nothing of it
+
+### Requirement: BROWSE-55.1 The photos with a heart are a place
+
+WHILE a shown photo has a heart, the app SHALL have in the sidebar, right after `全部照片` (BROWSE-7.2), the line `喜好項目`, with the number of those photos, SHALL show them there in the grid, in the order that is set, as Unfiled does with its own, SHALL bring the line, its number, and that grid up to date at once when a person gives a photo a heart or takes one away, and WHERE the last one goes while the place is shown, SHALL still show it (BROWSE-11.1), without the line, and say `還沒有喜好項目`, and how a photo gets there. WHILE restricted photos are hidden, it SHALL count and show none of them, and say the same where one of them has a heart as where none does.
+
+#### Scenario: from the first heart to the last
+
+- **WHEN** a library holds `a.png`, `旅行/b.png`, and `c.png`, no photo has a heart, `a.png` and `旅行/b.png` get one, `喜好項目` is chosen, and both are taken away there, one after the other
+- **THEN** the sidebar has no line `喜好項目` at first, then `喜好項目` 2 between `全部照片` and `未歸檔`, and the grid of this place has these two photos
+- **AND** then the line has 1 and the grid `旅行/b.png` alone, and then the line is gone, the place is still shown, and its text has `還沒有喜好項目`
+
+#### Scenario: a photo that is opened there
+
+- **WHEN** `a.png` and `旅行/b.png` have a heart, `a.png` is opened in `喜好項目`, `.` is pressed, and then →
+- **THEN** `a.png` is still open, and then `旅行/b.png`, and once that is closed, the grid has it alone
+
+#### Scenario: another device
+
+- **WHEN** the `iPhone` gives `c.png` a heart, and the library is refreshed on the Mac while `喜好項目` is shown there
+- **THEN** the grid and the number have it too
+
+#### Scenario: a private photo with a heart
+
+- **WHEN** `a.png` has a heart, `b.png` one and the restricted tag `分級|限制級`, `喜好項目` is shown, and `隱藏私密照片` is turned on, and then `a.png` loses its heart
+- **THEN** from the first moment on the line has 1 and the grid `a.png` alone, and then there is no such line, and the text is that of a library in which no photo has a heart
+- **AND** nothing on the screen says that there is another
+
+### Requirement: BROWSE-56.1 A thumbnail says that its photo has a heart
+
+The app SHALL say of each photo in the grid whether it has a heart, in every place and at every size, beside what BROWSE-18.2 has, from the moment on at which a person gives it one or takes it away, also before that is saved.
+
+#### Scenario: given, and taken away
+
+- **WHEN** `a.png` and the video `b.mov` get a heart while the save is held, and that of `b.mov` is taken away once it is saved
+- **THEN** both thumbnails have one at once, `b.mov` beside its mark, and then `a.png` alone, also after a refresh and after the app was started again

@@ -613,3 +613,14 @@ The core SHALL say whether an expression has signs, which are brackets, `AND`, `
 | `(海`, `海)`, `海 ()`, `海 AND`, `OR 海`, `海 &`, `海｜` | `海` |
 | `海 #video`, `海 -#nosuch`, `海 #`, `海 ＃title：山`, `海 @2025`, `海 ＠`, `海 @2025/13` | `海` |
 | `-(海 -山)` | `海`, and `山` with a `-` |
+
+### Requirement: SEARCH-21.1 Items with a heart
+
+The core SHALL find by `#favorite`, a condition without a value as those of SEARCH-6.1 are, the items that have a heart (PHOTOLIST-43.1), SHALL let a filter ask for these alone, together with each other condition that is set in it (SEARCH-15.1), and SHALL report how many of them there are as it does of the other options (SEARCH-17.1).
+
+#### Scenario: which items
+
+- **WHEN** the items are a photo with a heart, a video with a heart, the tag `類型|插畫`, and the rating 4, one with a heart and the restricted tag `分級|限制級`, one whose heart was taken away, one with the rating 5, one without a record, and one whose record is not known
+- **THEN** `#favorite` and `#FAVORITE` find the first three, `-#favorite` the other four, and `#favorite #rating>=3` the second
+- **AND** the filter finds the first three, with the kind video or the rating 3 the second, with untagged only the first, and with `分級|限制級` restricted and hidden the first two
+- **AND** the number of the option is 3, and 2 while that tag is hidden, whatever else is chosen

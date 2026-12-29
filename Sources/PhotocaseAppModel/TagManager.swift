@@ -536,7 +536,7 @@ extension AppModel {
             switch place {
             case .tag(let tag): now(tag).map(Place.tag) ?? place
             case .category(let tag): now(tag).map(Place.category) ?? place
-            case .allPhotos, .unfiled, .untagged, .allTags, .sameNames, .folder: place
+            case .allPhotos, .unfiled, .untagged, .allTags, .favorites, .sameNames, .folder: place
             }
         }
         editedTag?.follow(now)

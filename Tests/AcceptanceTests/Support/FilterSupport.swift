@@ -65,7 +65,7 @@ extension FilterOption {
         case .kind, .format: .kind
         case .minimumRating: .rating
         case .tag: .tags
-        case .untagged: .other
+        case .untagged, .favorite: .other
         }
     }
 }

@@ -1360,3 +1360,17 @@ For this the list SHALL keep:
 - **WHEN** `匯入/IMG_0001.jpg` has the tag `分級|限制級`, `匯入/IMG_0002.jpg` has only `地點|京都`, a photo with the name of each, taken a second later, comes to `相機` on the `iPhone`, where neither is downloaded, and the library is refreshed there
 - **THEN** `相機/IMG_0001.jpg` looks like `匯入/IMG_0001.jpg` with the tag, and `相機/IMG_0002.jpg` like no photo
 - **AND** once the library is refreshed on the `MacBook`, which has the files, neither looks like a photo on either device
+
+### Requirement: PHOTOLIST-43.1 An item has the heart of its photo
+
+The core SHALL say of each item, beside what PHOTOLIST-6.4 gives it, whether its photo has a heart (RECORDS-65.1), by the record of its main file alone, SHALL keep this in the photo list without another format for it (PHOTOLIST-14.2), and SHALL take a photo of which the list says nothing for one without a heart.
+
+#### Scenario: a library opened again
+
+- **WHEN** `a.jpg` has a heart, `b.jpg` has none, but the raw `b.CR2` beside it does, the heart of `c.png` was taken away, and the library is refreshed, and then opened again
+- **THEN** of the three items only `a.jpg` has a heart, each time
+
+#### Scenario: a list that says nothing of hearts
+
+- **WHEN** a version of the app that does not know of hearts has written the photo list of the same library, and the library is opened, and then refreshed
+- **THEN** the core has the list, in which no item has a heart, and after the refresh `a.jpg` has one, and no photo was read again

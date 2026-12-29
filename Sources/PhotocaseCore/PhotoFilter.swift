@@ -19,6 +19,8 @@ public struct PhotoFilter: Equatable, Sendable {
     /// Tags that an item must not have. A category stands for any tag inside it.
     public var excludedTags: [TagPath]
     public var untaggedOnly: Bool
+    /// Asks for the items that a person has given a heart.
+    public var favoritesOnly: Bool
     /// The library's restricted tags (`OrganizingRules.restrictedTags`) while restricted items are hidden. Empty while
     /// they are shown.
     public var hiddenTags: [TagPath]
@@ -31,6 +33,7 @@ public struct PhotoFilter: Equatable, Sendable {
         requirement: TagRequirement = .all,
         excludedTags: [TagPath] = [],
         untaggedOnly: Bool = false,
+        favoritesOnly: Bool = false,
         hiddenTags: [TagPath] = []
     ) {
         self.kinds = kinds
@@ -40,6 +43,7 @@ public struct PhotoFilter: Equatable, Sendable {
         self.requirement = requirement
         self.excludedTags = excludedTags
         self.untaggedOnly = untaggedOnly
+        self.favoritesOnly = favoritesOnly
         self.hiddenTags = hiddenTags
     }
 
@@ -84,6 +88,8 @@ public enum FilterOption: Hashable, Sendable {
     /// A tag, or a category for any tag inside it.
     case tag(TagPath)
     case untagged
+    /// An item with a heart.
+    case favorite
 }
 
 /// How many of the given items each option of a filter finds, whatever else is chosen, and which.
@@ -161,6 +167,7 @@ public struct FilterCounts: Sendable {
         case .minimumRating(let rating): ratings.filter { $0.key >= rating }.map(\.value)
         case .tag(let tag): [tags[tag.key] ?? []]
         case .untagged: [untagged]
+        case .favorite: []
         }
     }
 

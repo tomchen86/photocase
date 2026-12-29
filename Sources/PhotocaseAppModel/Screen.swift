@@ -40,6 +40,8 @@ public enum MainArea: Equatable, Sendable {
 /// Where a person looks.
 public enum Place: Hashable, Sendable {
     case allPhotos, unfiled, untagged, allTags
+    /// The photos with a heart (BROWSE-55.1).
+    case favorites
     /// What is in a category, to arrange it: a page of All Tags.
     case category(TagPath)
     /// The names that are used more than once: a page of All Tags.
@@ -56,7 +58,7 @@ public enum Place: Hashable, Sendable {
     public var isBesideCategories: Bool {
         switch self {
         case .category, .sameNames: true
-        case .allPhotos, .unfiled, .untagged, .allTags, .tag, .folder: false
+        case .allPhotos, .unfiled, .untagged, .allTags, .favorites, .tag, .folder: false
         }
     }
 
@@ -64,7 +66,7 @@ public enum Place: Hashable, Sendable {
     public var item: TagPath? {
         switch self {
         case .tag(let item), .category(let item): item
-        case .allPhotos, .unfiled, .untagged, .allTags, .sameNames, .folder: nil
+        case .allPhotos, .unfiled, .untagged, .allTags, .favorites, .sameNames, .folder: nil
         }
     }
 }
@@ -236,6 +238,8 @@ public struct Cell: Equatable, Sendable {
     public var moving: URL?
     /// What assistive technology calls the photo.
     public var name: String
+    /// Whether the photo has a heart (BROWSE-56.1).
+    public var isFavorite: Bool
 
     public enum Badge: Equatable, Sendable {
         case video
@@ -244,7 +248,8 @@ public struct Cell: Equatable, Sendable {
     }
 
     public init(
-        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, moving: URL? = nil, name: String
+        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, moving: URL? = nil, name: String,
+        isFavorite: Bool = false
     ) {
         self.thumbnail = thumbnail
         self.placeholder = placeholder
@@ -252,6 +257,7 @@ public struct Cell: Equatable, Sendable {
         self.badge = badge
         self.moving = moving
         self.name = name
+        self.isFavorite = isFavorite
     }
 }
 
@@ -267,6 +273,8 @@ public struct FileMenuItem: Equatable, Sendable {
         case showInFolder
         /// Gives the photos a private tag, or takes all of theirs off (EDITING-15.1, EDITING-18.1).
         case makePrivate, endPrivate
+        /// Gives the photos a heart, or takes all of theirs away (EDITING-19.1).
+        case favorite, unfavorite
     }
 
     public var action: Action
@@ -300,6 +308,8 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case copy, share
     /// `設為私密`, and `取消私密` where all of these are private by their tags.
     case makePrivate
+    /// `喜好`, and `從喜好項目中移除` where all of these have a heart.
+    case favorite
 }
 
 public struct CommandState: Equatable, Sendable {
