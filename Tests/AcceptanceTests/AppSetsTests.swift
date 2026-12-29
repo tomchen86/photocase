@@ -146,11 +146,8 @@ import Testing
         var lines: Int?
     }
 
-    @Test(arguments: [true, false])
-    func EDITING_25_1_savesASetBeforeTheAppQuits(canBeSaved: Bool) async throws {
+    @Test func EDITING_25_1_savesASetBeforeTheAppQuits() async throws {
         let app = try await TestApp.withComics(in: folder)
-        if !canBeSaved { try folder.setWritable("漫畫/第一話", false) }
-        defer { try? folder.setWritable("漫畫/第一話", true) }
         let lines = try folder.logLines(ofApp: app).count
         let (atTheEnd, folder) = (AtTheEnd(), folder)
         withObservationTracking {
@@ -167,9 +164,51 @@ import Testing
 
         #expect(try await app.wait(passing: .zero) { app.model.quits })
         #expect(app.model.question == nil)
-        #expect(atTheEnd.sets == (canBeSaved ? ["漫畫/第一話"] : []))
-        // It is in the log where the folder does not let it be written, so it was tried.
+        #expect(atTheEnd.sets == ["漫畫/第一話"])
         #expect(atTheEnd.lines == lines + 1)
+    }
+
+    /// One question, also where a photo's change is not saved either.
+    @Test(arguments: [true, false], [true, false])
+    func EDITING_25_1_asksBeforeTheAppQuitsWhereASetCannotBeSaved(hasPhoto: Bool, agrees: Bool) async throws {
+        let app = try await TestApp.withComics(in: folder)
+        try folder.setWritable("漫畫/第一話", false)
+        defer { try? folder.setWritable("漫畫/第一話", true) }
+        let lines = try folder.logLines(ofApp: app).count
+        if hasPhoto {
+            app.model.show(.allPhotos)
+            try app.view("漫畫/第一話/1.png")
+            app.model.rate(4)
+        }
+        app.model.choose(.makeSet, on: one)
+
+        app.model.quit()
+
+        #expect(try await app.wait(passing: .zero) { app.model.question != nil })
+        let text = try #require(app.model.question?.text)
+        #expect(text.contains("還沒有存好") && text.contains("1 個資料夾") && text.contains("1 張照片") == hasPhoto)
+        #expect(!app.model.quits)
+        // It is in the log, so it was tried.
+        #expect(try folder.logLines(ofApp: app).dropFirst(lines).contains { !marks($0).isEmpty })
+        app.model.answer(agree: agrees)
+        #expect(try await app.wait(seconds: agrees ? 30 : 0.5, passing: .zero) { app.model.quits } == agrees)
+        #expect(app.model.question == nil && app.row(one)?.symbol == PlaceRow.symbolOfSet)
+    }
+
+    @Test func EDITING_25_1_saysWhatIsLostWithALibrary() async throws {
+        let app = try await TestApp.withComics(in: folder)
+        try folder.setWritable("漫畫/第一話", false)
+        defer { try? folder.setWritable("漫畫/第一話", true) }
+        app.model.choose(.makeSet, on: one)
+
+        app.model.remove(try app.entry("書櫃").id)
+
+        #expect(try await app.wait { app.model.question != nil })
+        let text = try #require(app.model.question?.text)
+        #expect(text.contains("1 個資料夾") && text.contains("還沒有存好"))
+        app.model.answer(agree: true)
+        await app.model.finishWork()
+        #expect(app.model.libraries == [] && app.model.notice == nil)
     }
 
     @Test func EDITING_25_1_saysThatAFolderIsGone() async throws {

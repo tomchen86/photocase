@@ -340,6 +340,8 @@ struct Restrictions: Sendable {
     private(set) var files: Set<PhotoPath> = []
     /// The files that could take a record that waits for its own, and whether one of these is restricted, or may be.
     private(set) var candidates: [PhotoPath: Bool] = [:]
+    /// Beside that, the folders that are sets by these files, where the library was brought up to date for this.
+    private(set) var sets: Set<String> = []
 
     /// What is known right after a refresh, whose list has the records as they are: a record that waits for its file can
     /// be that of a photo which has none. Reads no file again, since the restricted tags could then be older than a record.
@@ -366,6 +368,7 @@ struct Restrictions: Sendable {
     /// - Parameter now: What the library was brought up to date with.
     init(in library: Library, broughtUpToDate now: RefreshReport, comparedWith known: KnownPhotos) {
         self.init(in: library, notMoved: now.upToDate.notMoved, before: known.restrictedTags)
+        sets = now.list.sets
         let filter = PhotoFilter(hiddenTags: tags + known.restrictedTags)
         var shown: [PhotoPath: PhotoItem] = [:]
         for item in now.list.items where filter.matches(item) { for file in item.allFiles { shown[file] = item } }

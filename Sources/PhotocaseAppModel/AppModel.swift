@@ -438,7 +438,7 @@ public final class AppModel {
 
     /// Does what a line of the menu on a folder says, but for `showInFinder`, which the view does with its files.
     public func choose(_ action: FileMenuItem.Action, on place: Place) {
-        guard let path = place.folder, let shown else { return }
+        guard let path = place.folder, let shown, !isPartlyRead else { return }
         let isOfOne = action == .makeSet || action == .endSet
         let folders = isOfOne ? [path].filter(shown.hasPhotos) : shown.foldersWithPhotos(in: path)
         switch action {

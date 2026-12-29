@@ -212,12 +212,19 @@ extension Answer {
         return Answer(lines, end: report.left.isEmpty && report.leftFolders.isEmpty ? .done : .leftAPart)
     }
 
-    static func marked(_ change: LoggedChange?, asSets areSets: Bool, in library: Library) -> Answer {
-        guard let change else { return Answer([areSets ? "這些資料夾已經是套圖，什麼都沒有動" : "這些資料夾本來就不是套圖，什麼都沒有動"]) }
-        return Answer([
+    static func marked(_ marked: MarkedFolders, asSets areSets: Bool, in library: Library) -> Answer {
+        guard let change = marked.change else {
+            return Answer([areSets ? "這些資料夾已經是套圖，什麼都沒有動" : "這些資料夾本來就不是套圖，什麼都沒有動"])
+        }
+        var lines = [
             "改好了：" + summary(of: change), "這次修改的代號：\(change.id)",
             "要復原：" + command("undo \(change.id)", in: library),
-        ])
+        ]
+        if !marked.unsaved.isEmpty {
+            lines.append("這些資料夾的 _photocase.json 還沒有寫進去，下次更新照片清單時會補寫：")
+            lines += marked.unsaved.map { "- \(oneLine($0.folder))：\(text(of: $0.error))" }
+        }
+        return Answer(lines, end: marked.unsaved.isEmpty ? .done : .leftAPart)
     }
 
     /// What a change did to photos, or, where it is about nothing but sets, to how many folders.

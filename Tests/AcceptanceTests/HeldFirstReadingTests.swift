@@ -212,6 +212,8 @@ extension HeldLibraryTests {
             app.model.typeTag("海邊")
             app.model.addTypedTag()
             for command in commands { app.model.perform(command) }
+            app.model.choose(.makeSet, on: .folder("2026"))
+            #expect(app.row(.folder("2026"))?.symbol != PlaceRow.symbolOfSet)
             try await Task.sleep(for: .milliseconds(200))
             #expect(app.model.settings == nil && app.model.notice == nil && folder.filesOutsideCache == before)
 

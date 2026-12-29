@@ -98,7 +98,8 @@ struct Tool {
             return .added(tags, report)
         case .markSets, .unmarkSets:
             let areSets = call.command == .markSets
-            return .marked(try library.mark(names.map(folderPath), asSets: areSets), asSets: areSets, in: library)
+            let marked = try library.mark(names.map(folderPath), asSets: areSets, refusing: true)
+            return .marked(marked, asSets: areSets, in: library)
         case .refresh: return .refreshed(try await library.refresh())
         case .videos:
             return .videos(try await library.checkVideos(in: names.first.map(folderPath) ?? "", with: FFmpeg()))

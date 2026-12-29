@@ -1159,7 +1159,7 @@ WHERE a run leaves a set (RECORDS-68.1) without a photo of its own, the core SHA
 
 ### Requirement: ORGANIZE-39.1 The tool says which folders are sets, and makes them
 
-The tool SHALL have, beside those of ORGANIZE-29.2, the commands `mark-sets <folder>…` and `unmark-sets <folder>…`, which make folders sets, or end that (RECORDS-68.1), and print as text how many these were, with the identifier of the change and how to undo it, or that nothing had to be done, SHALL print with `list`, where the library has a set, the field `sets`, the paths of all its folders that are sets, in the order of their paths, SHALL name in the text of `apply`, with `--dry-run` or without it, each folder that becomes a set with the run (ORGANIZE-38.1), SHALL say in `history` of a change of sets how many folders it was about, and SHALL name in the text of `undo` each folder that it left, and then end with 1.
+The tool SHALL have, beside those of ORGANIZE-29.2, the commands `mark-sets <folder>…` and `unmark-sets <folder>…`, which make folders sets, or end that (RECORDS-68.1), and print as text how many these were, with the identifier of the change and how to undo it, or that nothing had to be done, SHALL print with `list`, where the library has a set, the field `sets`, the paths of all its folders that are sets, in the order of their paths, SHALL name in the text of `apply`, with `--dry-run` or without it, each folder that becomes a set with the run (ORGANIZE-38.1), SHALL say in `history` of a change of sets how many folders it was about, and SHALL name in the text of `undo` each folder that it left, and in that of the two commands each whose tag file could not be written, and then end with 1.
 
 #### Scenario: from the command to the undo
 

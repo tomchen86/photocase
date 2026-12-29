@@ -68,7 +68,7 @@ import Testing
     /// Another program writes a tag file between the moment when it is read and that when the mark comes into it. Of what both
     /// say of the folder, the last counts.
     @Test(arguments: [nil, false, true]) func losesNothingThatIsWrittenMeanwhile(later: Bool?) throws {
-        var mac = try library()
+        let mac = try library()
         let (photo, folder) = (PhotoPath(folder: Self.folders[0], filename: "1.jpg"), Self.folders[0])
         try mac.library.change([photo], at: at(0)) { ($1.title, $1.tags) = ("舊", ["地點|京都"]) }
         let (now, other) = (try PhotoFolders(in: mac.library), mac.library)
@@ -141,7 +141,7 @@ import Testing
 
     /// As the app does it, which has shown the folders a moment ago.
     @Test func leavesOutWhatCannotBeASet() throws {
-        var mac = try library()
+        let mac = try library()
         try FileManager.default.removeItem(at: mac.folder.appendingPathComponent(Self.folders[1]))
 
         let marked = try mac.library.markThose(of: Self.folders, asSets: true, at: at(0))

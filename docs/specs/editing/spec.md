@@ -416,7 +416,7 @@ WHERE each of the photos that the menu or the command is about is private by its
 
 ### Requirement: EDITING-25.1 A folder that is made a set is saved like a change of a photo
 
-WHEN a person makes a folder a set, or the folders in a folder, or ends that (BROWSE-66.1, BROWSE-65.1), the app SHALL save it as one change (RECORDS-68.1), however many folders it is about, without waiting for a refresh to end, and before the app quits, SHALL leave out those that are gone by then, or have no photo of their own any more, save the others, and say this in one text, and IF it cannot be saved, THEN SHALL keep it, say so, and save it later as EDITING-11.1 has it for a photo. Each of these texts SHALL have the name of the folder in the place of the photo's, or, where it is about several, their number, and not name a folder that is not shown, and the app SHALL ask nothing about any of this when it quits.
+WHEN a person makes a folder a set, or the folders in a folder, or ends that (BROWSE-66.1, BROWSE-65.1), the app SHALL save it as one change (RECORDS-68.1), however many folders it is about, without waiting for a refresh to end, SHALL leave out those that are gone by then, or have no photo of their own any more, save the others, and say this in one text, and IF it cannot be saved, THEN SHALL keep it, say so, and save it later as EDITING-11.1 has it for a photo. Each of these texts SHALL have the name of the folder in the place of the photo's, or, where it is about several, their number, and not name a folder that is not shown. WHEN the person quits the app, or takes the library from the list, while this is not saved, the app SHALL save it first and, IF it cannot, or has not after five seconds, ask as EDITING-12.1 has it for photos, with the number of folders, and in one question where it asks about photos too.
 
 #### Scenario: while a refresh is held
 
@@ -432,7 +432,14 @@ WHEN a person makes a folder a set, or the folders in a folder, or ends that (BR
 #### Scenario: the app quits
 
 - **WHEN** `漫畫/第一話` is made a set, and the person quits the app at once
-- **THEN** the app quits once the tag file says so, or, where nothing can be written in that folder, once it has found that out, and asks nothing
+- **THEN** the app quits once the tag file says so, and asks nothing
+- **AND** where nothing can be written in that folder, or the drive does not answer while the app saves, it asks, with `1 個資料夾` and `還沒有存好`, and stays open where the person does not agree
+- **AND** where the rating of a photo in that folder cannot be saved either, one question has `1 張照片` and `1 個資料夾`
+
+#### Scenario: a library that is taken from the list
+
+- **WHEN** nothing can be written in `漫畫/第一話`, it is made a set, and the library is to be taken from the list
+- **THEN** the question whether to do so has `1 個資料夾` and `還沒有存好`
 
 #### Scenario: a folder that is gone
 
