@@ -57,6 +57,7 @@
             // It knows itself what covers it, and the photos reach under the camera at the side.
             contentInsetAdjustmentBehavior = .never
             topEdgeEffect.style = .soft
+            topEdgeEffect.isHidden = TopEdge.isOwn
             register(PhotoCell.self, forCellWithReuseIdentifier: "photo")
             register(HostingCell.self, forCellWithReuseIdentifier: "place")
             register(

@@ -55,15 +55,6 @@ struct PlaceView: View {
         return last.flatMap { model.isThere($0.place) ? $0.title : nil } ?? ""
     }
 
-    /// Where the place is, or on a Mac how many photos are selected. An iPhone and an iPad say that below the grid.
-    private var subtitle: String {
-        if isPhotoInBar { return "" }
-        #if os(macOS)
-            if isTop, let selected = model.selectionText { return selected }
-        #endif
-        return grid?.path ?? ""
-    }
-
     private var isPhone: Bool {
         #if os(iOS)
             UIDevice.current.userInterfaceIdiom == .phone
@@ -113,7 +104,6 @@ struct PlaceView: View {
                         CommandButton(model: model, command: .back, symbol: "chevron.backward")
                     }
                 #endif
-                        if !isCompact { SquareButton(model: model) }
                 if isPhotoInBar, let photo = model.viewer?.photo {
                     ToolbarItemGroup(placement: .primaryAction) { ViewerButtons(model: model, photo: photo) }
                 } else if let tagPlace {
@@ -122,6 +112,7 @@ struct PlaceView: View {
                     }
                 } else {
                     ToolbarItemGroup(placement: .primaryAction) {
+                        if !isCompact { SquareButton(model: model) }
                         SortMenu(model: model)
                         FilterButton(model: model)
                     }
@@ -173,6 +164,7 @@ struct PlaceView: View {
                     model: model, index: index, bars: bars, behind: behind, sectionAtTop: sectionAtTop,
                     inset: max(camera.leading, camera.trailing)
                 )
+                .fadesOut(under: bars.top)
                 .ignoresSafeArea(edges: camera.edges)
                 .onGeometryChange(for: EdgeInsets.self) {
                     $0.safeAreaInsets
@@ -185,6 +177,11 @@ struct PlaceView: View {
                 .safeAreaBar(edge: .top, spacing: 0) {
                     if let bar = model.filterBar { FilterRow(model: model, bar: bar, isTop: isTop) }
                 }
+                #if os(macOS)
+                    // With its background the system has a line of its own there.
+                    .toolbarBackgroundVisibility(
+                        TopEdge.isOwn && model.viewer == nil ? .hidden : .automatic, for: .windowToolbar)
+                #endif
                 // An open photo lies over the grid and over the row.
                 .accessibilityHidden(model.viewer != nil)
                 .searchField(model, isTop: isTop)
@@ -234,6 +231,9 @@ struct PlaceView: View {
                 RemoveLibrary(model: model)
             }
         }
+    }
+}
+
 /// What stands under the title: the date of the photos at the top and where the place is, or on a Mac how many photos are
 /// selected. An iPhone and an iPad say that below the grid.
 private struct Subtitle: ViewModifier {
@@ -250,9 +250,6 @@ private struct Subtitle: ViewModifier {
             if index == model.places.count - 1, let selected = model.selectionText { return selected }
         #endif
         return index < model.grids.count ? model.grids[index].subtitle(at: sectionAtTop.firstPhoto) ?? "" : ""
-    }
-}
-
     }
 }
 
