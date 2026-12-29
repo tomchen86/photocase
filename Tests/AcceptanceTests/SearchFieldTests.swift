@@ -94,7 +94,7 @@ import Testing
 
     // MARK: - Suggestions
 
-    @Test func FILTERBAR_10_3_suggestsTags() async throws {
+    @Test func FILTERBAR_10_4_suggestsTags() async throws {
         try await addLibrary(
             tags: ["類型|漫遊"], [[ofWorks, hutao], [ofWorks, hutao], [ofWorks, comic], [raiden]])
 
@@ -109,7 +109,7 @@ import Testing
         }
     }
 
-    @Test func FILTERBAR_10_3_suggestsEightAtMostAndNoneThatIsChosen() async throws {
+    @Test func FILTERBAR_10_4_suggestsEightAtMostAndNoneThatIsChosen() async throws {
         try await addLibrary((1...9).map { number in [TagPath("主題|夜\(number)")] } + [["主題|夜9"]])
         await app.search("夜")
         // The one with two photos, and then as in All Tags.
@@ -120,7 +120,7 @@ import Testing
         #expect(suggested == (1...8).map { "主題 › 夜\($0)" })
     }
 
-    @Test func FILTERBAR_10_3_makesAConditionOfASuggestion() async throws {
+    @Test func FILTERBAR_10_4_makesAConditionOfASuggestion() async throws {
         try await addLibrary([[comic], [raiden], [comic, raiden]])
 
         await app.search("海邊 -漫")
