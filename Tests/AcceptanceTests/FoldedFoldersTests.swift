@@ -143,23 +143,35 @@ import Testing
         #expect(grid.insideTitle == nil && grid.insideCount == nil)
     }
 
-    @Test func BROWSE_70_1_writesALargeNumberWithACommaAndCountsWhatIsShown() async throws {
+    @Test func BROWSE_70_1_writesALargeNumberWithAComma() async throws {
         // Nothing reads a photo that is not downloaded, so that this takes no time.
         app.drive.setNotDownloaded(["a.png"])
         for number in 1...1_002 { try folder.write("", to: "漫畫/\(number)/a.png") }
-        try folder.makeLibrary(
-            restricted: ["私人"], photos: ["漫畫/7/a.png": ["私人"], "漫畫/8/a.png": ["私人"], "漫畫/9/a.png": ["私人"]])
+        try folder.makeLibrary()
         try await app.add(folder)
         app.model.show(.folder("漫畫"))
         #expect(grid.insideCount == "1,002 個")
         app.model.foldInside(true)
+        #expect(grid.insideCount == "1,002 個")
+        #expect(grid.isInsideFolded)
+    }
+
+    /// The number would tell that there is a folder that is not shown.
+    @Test func BROWSE_70_1_countsOnlyTheFoldersThatAreShown() async throws {
+        for path in ["旅行/甲/1.png", "旅行/乙/1.png", "旅行/秘密/1.png"] { try folder.image(path) }
+        let secret: [TagPath] = ["分級|限制級"]
+        try folder.makeLibrary(tags: secret, restricted: secret, photos: ["旅行/秘密/1.png": secret])
+        try await app.add(folder)
+        app.model.show(.folder("旅行"))
+        app.model.foldInside(true)
+        #expect(grid.insideCount == "3 個")
 
         // At once, before the refresh that the switch begins.
         app.model.perform(.hideRestricted)
-        #expect(grid.insideCount == "999 個")
+        #expect(grid.insideCount == "2 個")
         await app.model.finishWork()
-        #expect(grid.insideCount == "999 個")
+        #expect(grid.insideCount == "2 個")
         #expect(grid.isInsideFolded)
-        #expect(!Screen(app.model).names("漫畫/8"))
+        #expect(!Screen(app.model).names("秘密"))
     }
 }
