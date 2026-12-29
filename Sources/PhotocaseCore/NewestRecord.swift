@@ -116,7 +116,25 @@ extension StatedPhotos {
         without line: Int? = nil
     ) -> (newest: StoredRecord, history: PhotoHistory, last: [PhotoHistory.Change])? {
         var newest = records.newest
+        let history = history(of: photo, records, versions, without: line)
+        // Two devices whose clocks are behind can give a record the same time. Then each of the two changes "gave the
+        // newest its time", and the record at the photo's place can be from either.
+        let time = history.changes.last?.entry.changed
+        let isNewer = newest?.record.changed.isLater(than: time) == true
+        let last = isNewer ? [] : history.changes.filter { $0.entry.changed == time }
+        if let given = last.first(where: { !$0.entry.state.hasNone }) ?? last.first,
+            time != newest?.record.changed || newest?.saysNone == true && !given.entry.state.hasNone
+        {
+            newest = StoredRecord(given.entry, over: newest)
+        }
+        return newest.map { ($0, history, last) }
+    }
 
+    /// What the logs say about a photo, beside what these records of it do.
+    func history(
+        of photo: StatedPhoto, _ records: [StoredRecord] = [], _ versions: [StoredRecord] = [],
+        without line: Int? = nil
+    ) -> PhotoHistory {
         // The logs state the changes in the order of the devices and the lines, and so does this order those of one time.
         let all = (photo.moves.isEmpty ? photo.mentions : photo.mentions.filter { !mentions[$0].isMove })
             .map { mentions[$0] }
@@ -128,18 +146,7 @@ extension StatedPhotos {
                     isUndoing: undos[$0.line]?.isUndone ?? false)
             }
         let changes = line == nil ? all : all.filter { $0.line != line }
-        // Two devices whose clocks are behind can give a record the same time. Then each of the two changes "gave the
-        // newest its time", and the record at the photo's place can be from either.
-        let time = changes.last?.entry.changed
-        let last = newest?.record.changed.isLater(than: time) == true ? [] : changes.filter { $0.entry.changed == time }
-        if let given = last.first(where: { !$0.entry.state.hasNone }) ?? last.first,
-            time != newest?.record.changed || newest?.saysNone == true && !given.entry.state.hasNone
-        {
-            newest = StoredRecord(given.entry, over: newest)
-        }
-        return newest.map {
-            ($0, PhotoHistory(of: photo, all, changes, records, versions, without: line, in: self), last)
-        }
+        return PhotoHistory(of: photo, all, changes, records, versions, without: line, in: self)
     }
 }
 
@@ -178,7 +185,7 @@ struct PhotoHistory {
     /// In the order of the times that they gave the photo's record (RECORDS-39.2).
     let all: [Change]
     /// Those that say which tags the photo has: all but the one that is taken back.
-    private let changes: [Change]
+    fileprivate let changes: [Change]
     let records: [StoredRecord]
     /// The records that gave way to one of these where versions of a tag file were joined.
     let versions: [StoredRecord]
@@ -284,6 +291,37 @@ struct PhotoHistory {
                 }
             return giver.entry.after.tags + others.flatMap(\.entry.after.tags) + moved.flatMap(\.values.tags)
         }
+    }
+
+    // MARK: - What an undo can take back
+
+    /// Whether what a line did to the photo still stands in its `record`, so that an undo can take it back: all of RECORDS-21.3
+    /// but where the photo is.
+    func stands(_ line: Int, in record: Record) -> Bool {
+        guard let number = all.firstIndex(where: { $0.line == line }) else { return false }
+        let (change, times) = (all[number], Set(all.map { Optional($0.entry.changed) }))
+        // What an undo did ends, too, where another line gives the change again.
+        guard change.entry.isStill(in: record.values), times.contains(record.changed), !isUndone(line),
+            undone.contains(change.root) == change.isUndoing
+        else { return false }
+        let given = change.entry.after.tags.without(change.entry.before.tags)
+        return !all[(number + 1)...].contains { later in
+            counts(later) && later.entry.changesTheSame(as: change.entry)
+                // "The photo has the tag from there too."
+                || !times.contains(later.entry.state.since) && !later.entry.before.tags.of(given).isEmpty
+        }
+    }
+
+    /// Whether a line is undone for the photo, which can be an undo itself: the last of all lines that go back to it says so.
+    func isUndone(_ line: Int) -> Bool {
+        var steps = [logged[line].id: 0]
+        var last = 0
+        for line in all.map({ logged[$0.line] }) {
+            guard let undone = line.undoes.flatMap({ steps[$0] }) else { continue }
+            last = undone + 1
+            steps[line.id] = last
+        }
+        return !last.isMultiple(of: 2)
     }
 
     // MARK: - The tags
