@@ -10,6 +10,11 @@ struct MainView: View {
     @State private var behind = GridBehind()
     @State private var cursor = SearchCursor()
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var sizeClass
+        /// Of the window.
+        @State private var width = 0.0
+    #endif
     #if os(macOS)
         @State private var wasAway = false
         /// What was there before the photo was alone in full screen.
@@ -120,8 +125,24 @@ struct MainView: View {
                 ViewerScreen(model: model, behind: behind)
             }
             .background { Cover(model: model) }
+            .onGeometryChange(for: Double.self) {
+                $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing
+            } action: {
+                width = $0
+            }
+            .onChange(of: width) { fit() }
+            .onChange(of: sizeClass) { fit() }
         #endif
     }
+
+    #if os(iOS)
+        /// A wide window stays wide until it says otherwise, and there the photos have less than all of its width: the place
+        /// that is shown tells how much.
+        private func fit() {
+            let isCompact = sizeClass == .compact
+            if width > 0, isCompact || model.tab != nil { model.fit(width: width, isCompact: isCompact) }
+        }
+    #endif
 
     private var hasTagSheet: Bool {
         guard let form = model.tagForm else { return false }

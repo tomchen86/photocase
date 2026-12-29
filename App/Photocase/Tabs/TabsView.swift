@@ -10,8 +10,6 @@
         let behind: GridBehind
         let cursor: SearchCursor
         @Binding var renamedLine: TagPath?
-        @Environment(\.horizontalSizeClass) private var sizeClass
-        @State private var width = 0.0
         /// How far the page of `選集` is scrolled.
         @State private var page = ScrollPosition()
 
@@ -30,13 +28,6 @@
             .tabBarMinimizeBehavior(.onScrollDown)
             // An open photo lies over all of it.
             .accessibilityHidden(model.viewer != nil)
-            .onGeometryChange(for: Double.self) {
-                $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing
-            } action: {
-                width = $0
-            }
-            .onChange(of: width) { fit() }
-            .onChange(of: sizeClass) { fit() }
             .onChange(of: model.topRequest) {
                 if model.tab == .collections {
                     withAnimation { page.scrollTo(edge: .top) }
@@ -44,10 +35,6 @@
                     behind.grid?.scrollToTop()
                 }
             }
-        }
-
-        private func fit() {
-            if width > 0 { model.fit(width: width, isCompact: sizeClass == .compact) }
         }
 
         /// The system calls it with the same tab too, where that is pressed again.

@@ -21,9 +21,6 @@ struct PlaceView: View {
     @State private var camera = CameraRoom()
     /// What it showed last. It stays while the place that a person has just left slides away.
     @State private var last: (place: Place, title: String)?
-    #if os(iOS)
-        @Environment(\.horizontalSizeClass) private var sizeClass
-    #endif
 
     /// Whether `AppModel.places` are those of this tab. While they are not, it stays as a place that a person has just left.
     private var isCurrent: Bool { tab == model.tab }
@@ -96,14 +93,6 @@ struct PlaceView: View {
         #endif
     }
 
-    private var isCompact: Bool {
-        #if os(iOS)
-            sizeClass == .compact
-        #else
-            false
-        #endif
-    }
-
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -113,7 +102,6 @@ struct PlaceView: View {
                 (camera, width) = ($0, $0.width)
             }
             .onChange(of: width) { fit() }
-            .onChange(of: isCompact) { fit() }
             .onChange(of: isTop) { fit() }
             .safeAreaInset(edge: .bottom, spacing: 0) { Messages(model: model) }
             #if os(iOS)
@@ -149,7 +137,7 @@ struct PlaceView: View {
                         if tab != nil {
                             SortMenu(model: model, hasFilter: true)
                         } else {
-                            if !isCompact { SquareButton(model: model) }
+                            SquareButton(model: model)
                             SortMenu(model: model)
                             FilterButton(model: model)
                         }
@@ -191,10 +179,10 @@ struct PlaceView: View {
             #endif
     }
 
-    /// Only for the place that is shown: on a Mac one below it is measured again without the sidebar once it is covered.
+    /// Only for the place that is shown: on a Mac one below it is measured again without the sidebar once it is covered. Of
+    /// a narrow window `MainView` tells it, also while no place is there.
     private func fit() {
-        // The tabs tell it themselves, also while there is no grid.
-        if isTop, tab == nil { model.fit(width: width, isCompact: isCompact) }
+        if isTop, tab == nil { model.fit(width: width, isCompact: false) }
     }
 
     /// Whether the bar above is about the open photo. An iPhone and an iPad have one of its own over it.
