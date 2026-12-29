@@ -236,16 +236,21 @@ extension AppModel {
         var taken: [SearchWord] = []
         for word in narrowing.expression.words where word.isExcluded {
             let named = shown.namedTags.filter { $0.isNamed(word.text) }
-            for tag in named { narrowing.set(tag.tag, .excluded) }
+            for tag in named.compactMap(\.place.tag) { narrowing.set(tag, .excluded) }
             if !named.isEmpty { taken.append(word) }
         }
         if !taken.isEmpty { search(narrowing.rest(without: taken)) }
     }
 
     public func accept(_ suggestion: SearchSuggestion) {
-        guard suggestions.contains(suggestion), let tag = suggestion.place.tag else { return }
-        narrowing.set(tag, suggestion.isExcluded ? .excluded : .required)
-        search(narrowing.rest(without: narrowing.suggestingWords))
+        guard suggestions.contains(suggestion) else { return }
+        let rest = narrowing.rest(without: narrowing.suggestingWords)
+        if let tag = suggestion.place.tag {
+            narrowing.set(tag, suggestion.isExcluded ? .excluded : .required)
+        } else {
+            enter(suggestion.place)
+        }
+        search(rest)
     }
 
     /// The examples that stand in the place of the suggestions while the search field has the cursor.
@@ -353,7 +358,7 @@ extension AppModel {
         }
         if panel != filterPanel { filterPanel = panel }
 
-        let suggestions = hasGrid ? shown.map(narrowing.suggestions) ?? [] : []
+        let suggestions = hasGrid ? shown.map { narrowing.suggestions(in: $0, at: places.last) } ?? [] : []
         if suggestions != self.suggestions { self.suggestions = suggestions }
 
         if narrowing.conditions.isSet != isFiltered { isFiltered.toggle() }

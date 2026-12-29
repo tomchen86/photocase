@@ -303,7 +303,8 @@ extension PhotoItem {
     /// The texts in which a word is looked for.
     var searchedTexts: [String] {
         let values = record.values
-        return [photo.filename, values.title, values.description, values.source] + values.tags.map(\.text)
+        return [photo.filename, photo.folder, values.title, values.description, values.source]
+            + values.tags.map(\.text)
     }
 
     fileprivate var pixels: (width: Int, height: Int)? {
