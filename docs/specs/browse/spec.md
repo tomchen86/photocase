@@ -6,6 +6,8 @@ What a person sees and does when they look through their libraries with the app:
 
 A place is what the main part of the window shows the photos of: All Photos, Unfiled, Untagged, a category or a tag, or a folder; All Tags is one too, and shows a list. Unfiled and Untagged are those of PHOTOLIST-27.1. The photos of a category are those that have a tag inside it at any depth.
 
+A window is narrow on an iPhone, however it is held, and on an iPad while the system gives it the layout of an iPhone. A narrow window has tabs (BROWSE-60.1) and no sidebar, and every other one is wide and has the sidebar.
+
 A photo here is an item of the photo list, so a video is one too. The shown photos are all photos, or, while restricted photos are hidden, those that are not hidden (BROWSE-28.2, BROWSE-29.2). Every number, section, cover, and place in the app is that of the shown photos, except in the settings of a library, which name every tag and count all photos.
 
 The app refreshes a library as the core does (`docs/specs/photo-list/spec.md`), and saves its settings through the core (`docs/specs/library/spec.md`). The network shares are the folders that the system says are on another computer.
@@ -72,18 +74,18 @@ The app SHALL list its libraries at the top of the sidebar by the names of their
 - **THEN** the list is `甲`, which is open, and every file of `乙` is as it was
 - **AND** nothing is removed where the person does not agree, and once `甲` is removed too, the app shows that it has no library
 
-### Requirement: BROWSE-3.5 What the app keeps on the device
+### Requirement: BROWSE-3.6 What the app keeps on the device
 
 The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each and where its folder was last, the identifier of the device (RECORDS-17.1), the preferences below, how many photos have a change that is not saved (EDITING-12.1), the copies that another app got (SELECTION-9.2), with what tells whether one was changed and whether the person has looked at it (SELECTION-14.1), what the core keeps there of the libraries in the list (LIBRARY-36.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, also those that an earlier version of the app kept, with each preference that it did not have yet as at first, and SHALL then open the library that was open last.
 
 | Preference | Kept for | At first |
 |---|---|---|
-| the size of the thumbnails | the device | the middle one of the five |
+| the size of the thumbnails | the device | the middle one of the five, and on an iPhone the fourth, which has three columns while it is held upright |
 | square or uncropped thumbnails | the device | square |
 | whether a folder shows the photos of its subfolders | the device | yes |
 | whether restricted photos are hidden | the device | no |
-| whether the row of capsules is hidden (FILTERBAR-3.1) | the device | no |
-| which sections of the sidebar are folded | the device | none |
+| whether the row of capsules is hidden in a wide window (FILTERBAR-3.2) | the device | no |
+| which sections of the sidebar and of `選集` are folded | the device | none |
 | the order of the photos | each library | by date taken, the newest first |
 
 #### Scenario: after a restart
@@ -134,7 +136,7 @@ WHEN a person removes a library from the list, also one that could not be opened
 
 ### Requirement: BROWSE-45.1 A device that cannot keep the switch is told of
 
-IF a person turns `隱藏私密照片` on and the app cannot keep that on the device (BROWSE-3.5), as where this has no room left, THEN the app SHALL hide restricted photos all the same, SHALL say at once, before every other text about a problem or a photo that went (VIEWER-4.1), that the device could not save it and that restricted photos show again the next time (`下次打開時，私密照片會顯示出來`), SHALL offer to try again, and SHALL take the text away once the app has kept it, also with another change of what it keeps, or once the switch is off.
+IF a person turns `隱藏私密照片` on and the app cannot keep that on the device (BROWSE-3.6), as where this has no room left, THEN the app SHALL hide restricted photos all the same, SHALL say at once, before every other text about a problem or a photo that went (VIEWER-4.1), that the device could not save it and that restricted photos show again the next time (`下次打開時，私密照片會顯示出來`), SHALL offer to try again, and SHALL take the text away once the app has kept it, also with another change of what it keeps, or once the switch is off.
 
 #### Scenario: a device without room
 
@@ -297,7 +299,7 @@ IF a folder on a network share, a library's or one that a person chose, lists no
 
 ### Requirement: BROWSE-7.3 What the sidebar lists
 
-The app SHALL list in the sidebar the sections and lines below, in this order, each line but All Tags with its number of photos, which for a folder counts those of the folders inside it, SHALL leave out a section without lines, and Unfiled and Untagged while they have no photos, and SHALL let a person fold each section. WHILE nothing of the open library can be shown yet (BROWSE-48.1), it SHALL list there the four lines of the first section alone, without numbers, which lead nowhere until then, and nothing of the library that was open before, and WHILE it says why it can show none (BROWSE-4.2, BROWSE-29.2), no line at all.
+The app SHALL list in the sidebar the sections and lines below, in this order, each line but All Tags with its number of photos, which for a folder counts those of the folders inside it, SHALL leave out a section without lines, and Unfiled and Untagged while they have no photos, and SHALL let a person fold each section. WHILE nothing of the open library can be shown yet (BROWSE-48.2), it SHALL list there the four lines of the first section alone, without numbers, which lead nowhere until then, and nothing of the library that was open before, and WHILE it says why it can show none (BROWSE-4.2, BROWSE-29.2), no line at all.
 
 | Section | Lines |
 |---|---|
@@ -495,9 +497,9 @@ The app SHALL sort the photos of every place in one of the orders below (SEARCH-
 - **WHEN** `b.png` was taken in 2024 and has the title `甲` and the rating 5, `a.png` in 2026 with the title `丙` and the rating 1, and `c.png` in 2025 with the title `乙` and the rating 3, in Traditional Chinese as in Taiwan, and each row is chosen in turn, and then its second direction
 - **THEN** by date they are `a`, `c`, `b`, by filename `a`, `b`, `c`, by title `c`, `a`, `b`, and by rating `b`, `c`, `a`, and each time the other way round in the second direction
 
-### Requirement: BROWSE-17.2 By date taken the grid is divided into sections
+### Requirement: BROWSE-17.3 By date taken the grid is divided into sections
 
-WHILE the photos are sorted by date taken, the app SHALL divide them into sections (SEARCH-19.1), by year at the two smallest sizes, by month at the two in the middle, and by day at the largest, each with a label above its photos, which is scrolled with them, with its date and its number of photos, and those without a date under `沒有拍攝時間` at the end, SHALL show under the title of the grid the date of the section whose photos are at the top, also while nothing is scrolled, before the path of the place where it has one (BROWSE-10.1), and only that path WHILE a folder, a category, or a tag is at the top, and WHILE they are sorted another way, SHALL do neither. At the top is the first row of which at least half can be seen (BROWSE-43.2). On a Mac the number of selected photos stands in the place of the date and the path while the app says it (SELECTION-6.1).
+WHILE the photos are sorted by date taken, and the window is wide (BROWSE-62.1), the app SHALL divide them into sections (SEARCH-19.1), by year at the two smallest sizes, by month at the two in the middle, and by day at the largest, each with a label above its photos, which is scrolled with them, with its date and its number of photos, and those without a date under `沒有拍攝時間` at the end, SHALL show under the title of the grid the date of the section whose photos are at the top, also while nothing is scrolled, before the path of the place where it has one (BROWSE-10.1), and only that path WHILE a folder, a category, or a tag is at the top, and WHILE they are sorted another way, SHALL do neither. At the top is the first row of which at least half can be seen (BROWSE-43.2). On a Mac the number of selected photos stands in the place of the date and the path while the app says it (SELECTION-6.1).
 
 #### Scenario: labels
 
@@ -694,9 +696,9 @@ WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在找�
 - **WHEN** the settings are saved while another program holds their file for longer than half a second
 - **THEN** the app shows `正在儲存`, and nothing again once the save has ended
 
-### Requirement: BROWSE-48.1 One sign that a library is being read
+### Requirement: BROWSE-48.2 One sign that a library is being read
 
-WHILE nothing of the open library can be shown yet, and nothing is wrong that the app could tell (BROWSE-4.2, BROWSE-6.2, BROWSE-29.2), as at the beginning of the first refresh, the app SHALL say in the place of the photos that the library is being read (`正在讀取`), with its name, whenever the text of BROWSE-24.2 is not there, and only then. On an iPhone, where the sidebar covers the photos, it SHALL say in the sidebar too, below its lines, what it says in the place of the photos that are not there, also of a share that lists nothing (BROWSE-6.2), and why it can show none (BROWSE-4.2, BROWSE-29.2). Of all these, only the text of BROWSE-24.2 SHALL have the system's sign that something runs.
+WHILE nothing of the open library can be shown yet, and nothing is wrong that the app could tell (BROWSE-4.2, BROWSE-6.2, BROWSE-29.2), as at the beginning of the first refresh, the app SHALL say in the place of the photos that the library is being read (`正在讀取`), with its name, whenever the text of BROWSE-24.2 is not there, and only then. In a narrow window it SHALL say in `選集`, in the place of the cards, what it says in the place of the photos that are not there, also of a share that lists nothing (BROWSE-6.2), and why it can show none (BROWSE-4.2, BROWSE-29.2). Of all these, only the text of BROWSE-24.2 SHALL have the system's sign that something runs.
 
 #### Scenario: a library that is added
 
@@ -706,19 +708,19 @@ WHILE nothing of the open library can be shown yet, and nothing is wrong that th
 
 #### Scenario: on an iPhone
 
-- **WHEN** the same is done on an iPhone
-- **THEN** the sidebar says `正在讀取` with `旅遊` too, until `正在更新照片清單` is there
+- **WHEN** the same is done on an iPhone, and `選集` is pressed
+- **THEN** it has no card and says `正在讀取` with `旅遊`, until `正在更新照片清單` is there
 
 #### Scenario: a share that lists nothing yet
 
-- **WHEN** a library on a network share is open on an iPhone, lists nothing when the app is started, and is not being refreshed at the moment
-- **THEN** the sidebar has its four lines, and says the same as the app says in the place of the photos
+- **WHEN** a library on a network share is open on an iPhone, lists nothing when the app is started, and is not being refreshed at the moment, and `選集` is pressed
+- **THEN** it has no card, and says the same as the app says in the place of the photos
 
 #### Scenario: a library that cannot be opened
 
-- **WHEN** the folder of the library `旅遊` is gone, and the app is started on an iPhone
-- **THEN** the sidebar has no line, and says the same as the app says in the place of the photos, with `旅遊` and `找不到`
-- **AND** on a Mac the sidebar has neither
+- **WHEN** the folder of the library `旅遊` is gone, the app is started on an iPhone, and `選集` is pressed
+- **THEN** it has no card, and says the same as the app says in the place of the photos, with `旅遊` and `找不到`
+- **AND** on a Mac the sidebar has no line, and says nothing of it
 
 ### Requirement: BROWSE-49.1 The photos of a new library come while it is read
 
@@ -745,7 +747,7 @@ WHILE the first refresh of a library has run for more than 2 seconds and gives p
 #### Scenario: a library that restricts a tag
 
 - **WHEN** a library that no device has refreshed restricts the tag `私人`, which one of its photos has, is opened, whether restricted photos are hidden or not, and its first refresh takes long
-- **THEN** the app shows no photo and no number of the library before that refresh has ended (BROWSE-48.1)
+- **THEN** the app shows no photo and no number of the library before that refresh has ended (BROWSE-48.2)
 
 #### Scenario: another library
 
@@ -1109,14 +1111,17 @@ WHEN the app is started again, it SHALL open a library that was chosen in the sy
 - **WHEN** a library is chosen in the picker on a Mac, and one in On My iPhone in the simulator, the app is quit, the folder is moved, and the app is started
 - **THEN** the app shows the photos of the library at its new place, and saves its settings there
 
-### Requirement: BROWSE-37.3 (manual) Where the commands are
+### Requirement: BROWSE-37.4 (manual) Where the commands are
 
-The app SHALL have one window, SHALL begin on an iPhone with the photos and not with the sidebar, and SHALL have the commands of BROWSE-33.3 in the places below, and those of the sidebar and of the grid in the same places on a Mac, an iPhone, and an iPad.
+The app SHALL have one window, and SHALL have the commands of BROWSE-33.3 in the places below.
 
 | Place | Commands |
 |---|---|
 | above the sidebar, the menu `照片庫` | the libraries of the list, `加入照片庫…`, removing the open one from the list, and on an iPhone and an iPad `設定…` |
-| above the grid | `返回`, which on an iPhone and an iPad is the system's own button and is there only where there is a place to go back to, and the menu `排序` with what to sort by, the directions, `顯示子資料夾中的照片`, `以正方形顯示縮圖`, `隱藏私密照片`, `放大縮圖`, and `縮小縮圖`; on a Mac and an iPad, but not in a window as narrow as an iPhone, a button for `以正方形顯示縮圖` before that menu, as the prototype has it: named by what a press does, `以完整比例顯示縮圖` with the symbol `rectangle.arrowtriangle.2.outward` while the thumbnails are square, and `以正方形顯示縮圖` with `rectangle.arrowtriangle.2.inward` while they are whole, also for assistive technology and where the system puts it into a menu, with the help `以正方形或完整比例顯示縮圖`, and never drawn as pressed; `篩選`, and the search field, which on an iPhone is where the system has it |
+| above the grid of a wide window | `返回`, which on an iPad is the system's own button and is there only where there is a place to go back to, and the menu `排序` with what to sort by, the directions, `顯示子資料夾中的照片`, `以正方形顯示縮圖`, `隱藏私密照片`, `放大縮圖`, and `縮小縮圖`; a button for `以正方形顯示縮圖` before that menu, as the prototype has it: named by what a press does, `以完整比例顯示縮圖` with the symbol `rectangle.arrowtriangle.2.outward` while the thumbnails are square, and `以正方形顯示縮圖` with `rectangle.arrowtriangle.2.inward` while they are whole, also for assistive technology and where the system puts it into a menu, with the help `以正方形或完整比例顯示縮圖`, and never drawn as pressed; `篩選`, and the search field |
+| above the grid of a narrow window | the system's button that goes back, where there is a place to go back to, and one menu, `排序與篩選`, with what to sort by, the directions, `篩選`, `顯示子資料夾中的照片`, `以正方形顯示縮圖`, `隱藏私密照片`, `放大縮圖`, and `縮小縮圖` |
+| above the page of `選集` | a menu with `顯示全部` and `收合全部`, which unfold and fold all of its sections, and `重新排列釘選…`, a list in which a person drags the pins into another order (TAGMANAGER-15.1), and beside it the menu `照片庫` |
+| the menu on a card, by a long press | that of its line in the sidebar |
 | the menu bar of a Mac | every command of BROWSE-33.3, the libraries of the list, and removing the open one from the list |
 
 #### Scenario: on each kind of device
@@ -1145,7 +1150,7 @@ WHILE the app is not in front on an iPhone or an iPad, and the open library rest
 
 ### Requirement: BROWSE-43.2 (manual) Turning an iPhone keeps the place in the grid
 
-WHEN an iPhone is turned, the app SHALL still show at the top of the grid, as far as the grid can be scrolled, what stood there before, the photo with the date of its section under the title (BROWSE-17.2), or the line of a folder, a category, or a tag above the photos, and SHALL show it there also after the iPhone is turned back, unless the person has scrolled meanwhile.
+WHEN an iPhone is turned, the app SHALL still show at the top of the grid, as far as the grid can be scrolled, what stood there before, the photo with the date of its section under the title (BROWSE-17.3), or the line of a folder, a category, or a tag above the photos, and SHALL show it there also after the iPhone is turned back, unless the person has scrolled meanwhile.
 
 #### Scenario: turned and turned back
 
@@ -1161,13 +1166,13 @@ WHEN the window of a Mac or an iPad gets another size, the app SHALL still show 
 - **WHEN** All Photos is scrolled down by some screens, twice, to two places, and at each the window is drawn narrower, wider, and lower (`Tests/Manual/browse.md`)
 - **THEN** each time the photo that was the first at the top is in the first row of which at least half can be seen, and never one from a place at which the grid stood before
 
-### Requirement: BROWSE-54.1 (manual) A place is shown where a person stopped
+### Requirement: BROWSE-54.2 (manual) A place is shown where a person stopped
 
-WHEN a person goes to a place by the sidebar in which they were since the app was started, the app SHALL show at the top of the grid, as far as the grid can be scrolled, what stood there when they left, as BROWSE-43.2 says of an iPhone that is turned, and where they were at the very top, the very top; and WHEN they go to a place for the first time, did not leave its beginning the last time, or none of what they saw there is in it any more, SHALL show its beginning: the top of the grid, but in All Photos, WHILE the photos are sorted by the date taken with the oldest first, the newest photo as the last one on the screen, where it SHALL stay WHEN newer ones come.
+WHEN a person goes to a place by the sidebar, or in a narrow window by a card or `圖庫` (BROWSE-60.1), in which they were since the app was started, the app SHALL show at the top of the grid, as far as the grid can be scrolled, what stood there when they left, as BROWSE-43.2 says of an iPhone that is turned, and where they were at the very top, the very top; and WHEN they go to a place for the first time, did not leave its beginning the last time, or none of what they saw there is in it any more, SHALL show its beginning: the top of the grid, but in All Photos, WHILE the photos are sorted by the date taken with the oldest first, the newest photo as the last one on the screen, where it SHALL stay WHEN newer ones come.
 
 #### Scenario: away and back
 
-- **WHEN** All Photos is scrolled down by some screens, a folder is chosen in the sidebar and scrolled, and All Photos and the folder are chosen once more, on a Mac and on an iPhone (`Tests/Manual/browse.md`)
+- **WHEN** All Photos is scrolled down by some screens, a folder is chosen and scrolled, and All Photos and the folder are chosen once more, on a Mac in the sidebar and on an iPhone in the tabs and on the card of the folder (`Tests/Manual/browse.md`)
 - **THEN** each time the photo that was the first at the top when the place was left is in the first row of which at least half can be seen
 
 #### Scenario: the app is started
@@ -1175,18 +1180,18 @@ WHEN a person goes to a place by the sidebar in which they were since the app wa
 - **WHEN** the app is quit with All Photos scrolled down, and started again, once with the newest photos first and once with the oldest first
 - **THEN** the newest photo is on the screen both times
 
-### Requirement: BROWSE-46.2 (manual) One frosted band is behind the top
+### Requirement: BROWSE-46.3 (manual) One frosted band is behind the top
 
-WHILE the grid is scrolled, the app SHALL show what goes under the title and the buttons above it, a photo as well as a folder, a category, a tag, or a label, blurred and toned down through one band, which ends in a straight edge right below them, as in Apple Photos on a Mac with macOS 27, or WHILE the row of `篩選` is there (FILTERBAR-3.1), right below that row, SHALL show everything below that edge as it is, SHALL have no second band and no other line there, neither between the buttons and the row nor behind a label between the photos, and SHALL keep the title, the date under it (BROWSE-17.2), the buttons, and the capsules legible over bright and over dark photos, in the light and in the dark appearance.
+WHILE the grid of a wide window is scrolled, the app SHALL show what goes under the title and the buttons above it, a photo as well as a folder, a category, a tag, or a label, blurred and toned down through one band, which ends in a straight edge right below them, as in Apple Photos on a Mac with macOS 27, or WHILE the row of `篩選` is there (FILTERBAR-3.2), right below that row, SHALL show everything below that edge as it is, SHALL have no second band and no other line there, neither between the buttons and the row nor behind a label between the photos, and SHALL keep the title, the date under it (BROWSE-17.3), the buttons, and the capsules legible over bright and over dark photos, in the light and in the dark appearance.
 
 #### Scenario: on a Mac
 
 - **WHEN** the steps of `Tests/Manual/browse.md` are done by a person on a Mac with macOS 27
 - **THEN** each holds
 
-#### Scenario: on an iPhone and an iPad
+#### Scenario: on an iPad
 
-- **WHEN** the same steps are done in the simulators
+- **WHEN** the same steps are done in the simulator
 - **THEN** each holds
 
 ### Requirement: BROWSE-47.1 The switch says how a photo becomes private
@@ -1206,7 +1211,7 @@ WHEN a person turns `隱藏私密照片` on while the open library restricts not
 
 ### Requirement: BROWSE-66.1 A folder is made a set in its menu, and says that it is one
 
-The app SHALL offer in the menu on a folder, in the sidebar and above the photos (BROWSE-10.1), on every device, `設為套圖`, or `取消套圖` where it is a set (RECORDS-68.1), WHERE the folder has a shown photo of its own, SHALL have for a set in both places another symbol than for other folders, and the word `套圖` in its text for the pointer and for assistive technology, from the moment on at which a person chooses one of the two, also before that is saved, and once a refresh has found it, and SHALL do and say of a folder without a shown photo of its own what it would where nobody had called it a set.
+The app SHALL offer in the menu on a folder, in the sidebar, above the photos (BROWSE-10.1), and on a card (BROWSE-61.1), on every device, `設為套圖`, or `取消套圖` where it is a set (RECORDS-68.1), WHERE the folder has a shown photo of its own, SHALL have for a set in each of these places another symbol than for other folders, and the word `套圖` in its text for the pointer and for assistive technology, from the moment on at which a person chooses one of the two, also before that is saved, and once a refresh has found it, and SHALL do and say of a folder without a shown photo of its own what it would where nobody had called it a set.
 
 #### Scenario: a set, and none again
 
@@ -1214,6 +1219,11 @@ The app SHALL offer in the menu on a folder, in the sidebar and above the photos
 - **THEN** its line in the sidebar and the one above the photos have another symbol than those of `漫畫/第二話`, and a text with `套圖` and `第一話`, before that refresh ends, also after it, and after the app was started again, and the menu on it has `取消套圖`
 - **AND** once that is chosen, both lines are as they were at first
 - **AND** neither the menu on `漫畫` nor that on All Photos, a category, or a tag has one of the two
+
+#### Scenario: a card
+
+- **WHEN** `旅行` holds a photo and is in no other folder, and `設為套圖` is chosen in the menu on its card in `選集` on an iPhone, and then `取消套圖`
+- **THEN** the card has at once the symbol of a set and a text with `套圖`, and then neither
 
 #### Scenario: another device
 
@@ -1246,3 +1256,86 @@ WHERE at least one of the folders directly inside a folder has a shown photo of 
 
 - **WHEN** both photos of `漫畫/私人` have the restricted tag `分級|限制級`, `隱藏私密照片` is on, `漫畫/私人` is a set or is none, and the folders in `漫畫` are made sets, and then none again
 - **THEN** the menu on `漫畫` has `取消裡面的套圖` after the first, `漫畫/私人` is what it was, and nothing on the screen names it at any moment
+
+### Requirement: BROWSE-60.1 A narrow window has tabs
+
+WHILE the window is narrow, the app SHALL have in the place of the sidebar the tabs `圖庫`, which is All Photos, `選集` (BROWSE-61.1), and `搜尋` (FILTERBAR-26.1), SHALL begin in `圖庫` with each library, SHALL show every other place that a person chooses on a card or by a command in `選集`, with its page to go back to, SHALL keep the places that were opened in a tab while a person is in another one, and WHEN they press the tab that they are in, SHALL go back to where it begins, or, where they are there already, scroll to its top, or in `搜尋` put the cursor into the field. WHEN the window gets narrow or wide, the app SHALL still show the same place, with those to go back to, and the same open photo, but `搜尋` where a text is entered (FILTERBAR-26.1), and All Photos where the page of `選集` was shown.
+
+#### Scenario: from tab to tab
+
+- **WHEN** a library with `a.png` and `旅行/京都/b.png` is open on an iPhone, the card `旅行` is pressed, `京都` is opened from there, and then `圖庫` is pressed, and `選集`
+- **THEN** the app shows `京都`, then All Photos with nothing to go back to, and then `京都` again, from where the person goes back to `旅行`, and to the page of `選集`
+- **AND** where `選集` is pressed once more in `京都`, the app shows its page, and where `圖庫` is pressed once more at All Photos, the top of the grid
+- **AND** `未歸檔` chosen with ⌘2 is shown in `選集`, and `全部照片` chosen with ⌘1 is `圖庫`
+- **AND** once another library is opened, the app is at once in `圖庫`, and `選集` at its page, with no card of the library before
+
+#### Scenario: a window that gets narrow, and wide again
+
+- **WHEN** on an iPad `旅行` is chosen in the sidebar, `京都` is opened from it, and in that `b.png`, and the window gets narrow, and wide again
+- **THEN** `b.png` stays open, and behind it is `京都`, narrow in `選集`, from where the person can go back to `旅行` and to the page, and wide with `旅行` to go back to
+- **AND** All Photos is `圖庫` in the narrow window, and where the page of `選集` is shown when the window gets wide, the app shows All Photos
+
+### Requirement: BROWSE-61.1 What `選集` has
+
+WHILE the window is narrow, the app SHALL have on the page of `選集` the sections below, in this order, each with a card for each place, SHALL say on a card the name of the place, the path that BROWSE-7.3 has beside a pin, and the number of photos there, or for a category the number of tags in it at any depth, such as `12 個標籤`, SHALL give it the newest photo of the place as its picture, or none where the place has no photo that is read (BROWSE-49.1), SHALL leave out a section without cards, but not `所有標籤`, SHALL let a person fold each section, one that the sidebar has too in both, and WHEN they press a card, SHALL show its place, and WHEN they press the name `所有標籤`, All Tags.
+
+| Section | Cards |
+|---|---|
+| `已釘選` | the pins of the sidebar, in their order |
+| `資料夾` | the folders that are in no other one, in the order of the sidebar |
+| `所有標籤` | the categories and tags that are in no category, in the order of All Tags |
+| `整理` | `未歸檔`, which is Unfiled, and `沒有標籤`, which is Untagged, each while it has photos |
+
+#### Scenario: a library
+
+- **WHEN** a library is open on an iPhone with `a.png` of 2026 without a tag, `旅行/b.png` of 2025 with `地點|京都`, and `旅行/夜/c.png` of 2024 with `地點|關西|大阪`, its tag list has the tag `待整理` too, and the pins are `地點` and `地點|京都`
+- **THEN** the page has
+
+| Section | Cards |
+|---|---|
+| `已釘選` | `地點` `2 個標籤` with the picture of `b.png`, `京都` 1 with `b.png` |
+| `資料夾` | `旅行` 2 with `b.png` |
+| `所有標籤` | `地點` `2 個標籤` with `b.png`, `待整理` 0 without a picture |
+| `整理` | `未歸檔` 1 with `a.png`, `沒有標籤` 1 with `a.png` |
+
+- **AND** a library with only `a.png` has the sections `所有標籤`, without a card, and `整理`
+
+#### Scenario: a section that is folded
+
+- **WHEN** `資料夾` and `整理` are folded on an iPad whose window is narrow, and the window gets wide
+- **THEN** `資料夾` is folded in the sidebar, and both are folded in `選集` after a restart
+
+#### Scenario: photos that are hidden
+
+- **WHEN** restricted photos are hidden, the restricted tag is `分級|限制級`, the tag list has `分級|限制級` and `分級|全年齡`, `旅行/b.png` of 2026 and `秘密/c.png` have `分級|限制級`, and `旅行/d.png` of 2025 has no tag
+- **THEN** at once, also while the library is refreshed, the card `旅行` has 1 and the picture of `d.png`, `分級` has `1 個標籤` and no picture, and there is no card `秘密`
+- **AND** where `旅行/e.png` of 2027 was shown, another program gives it `分級|限制級`, and the app is started, no card has its picture, or counts it, at any moment
+
+### Requirement: BROWSE-62.1 The grid of a narrow window is one run
+
+WHILE the window is narrow, the app SHALL show the photos of a place one after another without sections and labels, SHALL call All Photos `圖庫` above them, and Untagged `沒有標籤`, SHALL say under the title how many photos there are, such as `12 張`, and WHILE the grid is scrolled, they are sorted by date taken, and a photo is at the top, SHALL say in the place of that number the date of the section that this photo has in a wide window (BROWSE-17.3), either before the path of the place where it has one (BROWSE-10.1).
+
+#### Scenario: under the title
+
+- **WHEN** `旅行/京都` has `a.png` of 2026-08-14, `b.png` of 2025-08-02, and the folder `夜` with `c.png` of 2025-08-01, and is shown on an iPhone at the size of its row
+- **THEN** the grid has the three photos without a label, and under its title stands what the row says
+
+| Size | At the top | Under the title |
+|---|---|---|
+| fourth | nothing is scrolled | `3 張 · 旅行` |
+| fourth | scrolled, the folder `夜` | `3 張 · 旅行` |
+| fourth | scrolled, `b.png` | `2025年8月 · 旅行` |
+| first | scrolled, `b.png` | `2025年 · 旅行` |
+| fifth | scrolled, `b.png` | `2025年8月2日 · 旅行` |
+| fourth | scrolled, `b.png`, sorted by filename | `3 張 · 旅行` |
+
+- **AND** All Photos has the title `圖庫`, and `3 張` under it, and Untagged the title `沒有標籤`
+
+### Requirement: BROWSE-63.2 (manual) The tabs, the cards, and the top look as in Apple Photos
+
+WHILE the window is narrow, the app SHALL have the system's own bar of tabs, which gets small while a person scrolls down, with `搜尋` apart from the others, SHALL put the cursor into the field there WHEN they press it, and WHEN they end the search with the cross beside the field, have no text any more and go back to the tab of before, SHALL have no tabs WHILE they select (SELECTION-12.2) or a photo is open, SHALL have each tab as it was left, also as far as it was scrolled, SHALL go back WHEN a person swipes to the right anywhere in a place, SHALL have the title large at the upper left, the line of BROWSE-62.1 under it, and the buttons at the right, SHALL keep the title of `圖庫` and `搜尋` there, however far they are scrolled, over the photos, which reach the upper edge of the screen, but begin below the title WHILE they do not fill the screen, SHALL have the name of an opened place and its line above its photos, and both small in the bar once they are scrolled away, SHALL tone the photos down behind the title, the bar, and the buttons without an edge, so that each text can be read over bright and over dark photos, SHALL have the cards of a section in a row that scrolls sideways, each a square with round corners that its picture fills, with the name and the number at the lower left, and at the upper right the symbol of a category, of a set (BROWSE-66.1), of `未歸檔`, and of `沒有標籤`, SHALL draw a card grey, with the symbol of its place large in the middle, where it has no picture or the picture is not there yet, SHALL let every text grow with the size that the person has set, and SHALL name each card for assistive technology with its name and its number.
+
+#### Scenario: beside Apple Photos
+
+- **WHEN** the steps of `Tests/Manual/browse.md` are done in the simulators of an iPhone and of an iPad with a narrow window
+- **THEN** each picture is as its step says

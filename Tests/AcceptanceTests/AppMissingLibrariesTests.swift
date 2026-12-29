@@ -537,7 +537,7 @@ import Testing
 
     /// The sidebar of an iPhone covers the text in the place of the photos.
     @Test(arguments: [Surroundings.Device.iPhone, .mac])
-    func BROWSE_48_1_saysOnAnIPhoneThatAShareListsNothing(device: Surroundings.Device) async throws {
+    func BROWSE_48_2_saysOnAnIPhoneThatAShareListsNothing(device: Surroundings.Device) async throws {
         let app = try TestApp(device)
         try await app.add(folder)
         app.access.share(folder)
@@ -550,14 +550,15 @@ import Testing
             Issue.record("the app shows \(app.model.main)")
             return
         }
-        #expect(text.contains("旅遊") && app.model.sidebarText == (device == .iPhone ? text : nil))
+        #expect(text.contains("旅遊"))
+        expectTheSameInCollections(app)
         #expect(app.lines(.library) == ["全部照片", "未歸檔", "未標籤", "所有標籤"])
         #expect(app.model.sidebar.count == 1)
         #expect(away.contents.contains("旅行/a.png"))
     }
 
     @Test(arguments: [Surroundings.Device.iPhone, .mac])
-    func BROWSE_48_1_saysOnAnIPhoneWhyALibraryCannotBeOpened(device: Surroundings.Device) async throws {
+    func BROWSE_48_2_saysOnAnIPhoneWhyALibraryCannotBeOpened(device: Surroundings.Device) async throws {
         let app = try TestApp(device)
         try await app.add(folder)
         let away = try TestFolder(moving: folder, to: "away")
@@ -569,8 +570,17 @@ import Testing
             return
         }
         #expect(text.contains("旅遊") && text.contains("找不到") && app.model.sidebar.isEmpty)
-        #expect(app.model.sidebarText == (device == .iPhone ? text : nil))
+        expectTheSameInCollections(app)
         #expect(away.contents.contains("旅行/a.png"))
+    }
+
+    /// `選集` has no card, and `main` says why.
+    private func expectTheSameInCollections(_ app: TestApp, sourceLocation: SourceLocation = #_sourceLocation) {
+        guard app.device == .iPhone else { return }
+        let main = app.model.main
+        app.model.choose(.collections)
+        #expect(app.model.tab == .collections && app.model.places.isEmpty, sourceLocation: sourceLocation)
+        #expect(app.model.main == main && app.model.collections.isEmpty, sourceLocation: sourceLocation)
     }
 
     @Test func BROWSE_6_2_keepsThePhotosWhenAShareListsNothing() async throws {

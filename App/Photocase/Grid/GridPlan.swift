@@ -14,17 +14,19 @@ enum GridPart {
     /// Why there is no photo, under the places.
     case note(String)
     case photos(GridSection)
+    /// The name of a place that was opened, and what stands under it, above everything else in a narrow window.
+    case name(String, String?)
 
     var count: Int {
         switch self {
         case .places(_, let rows): rows.count
-        case .title, .note: 0
+        case .title, .note, .name: 0
         case .photos(let section): section.items.count
         }
     }
 
-    static func parts(of grid: Grid) -> [GridPart] {
-        var parts: [GridPart] = []
+    static func parts(of grid: Grid, hasName: Bool) -> [GridPart] {
+        var parts: [GridPart] = hasName ? [.name(grid.title, grid.subtitle(at: nil, isScrolled: false))] : []
         if !grid.inside.isEmpty {
             parts.append(.places(title: grid.insideTitle, grid.inside))
             if let text = grid.emptyText { parts.append(.note(text)) }
@@ -44,6 +46,7 @@ struct GridPlan {
         var note: CGFloat = 0
         /// Under the picture of a place.
         var place: CGFloat = 0
+        var name: CGFloat = 0
     }
 
     struct Part {
@@ -102,6 +105,7 @@ struct GridPlan {
                 new.margin = gap
             case .title: new.headHeight = texts.title
             case .note: new.headHeight = texts.note
+            case .name: new.headHeight = texts.name
             case .photos(let section):
                 new.headHeight = section.label == nil ? edge : texts.label
                 (new.count, new.columns, new.spacing, new.edge) = (section.items.count, layout.columns, spacing, edge)

@@ -82,6 +82,22 @@ extension HeldLibraryTests {
             #expect(app.row(.folder("2026"))?.symbol == PlaceRow.symbolOfSet)
         }
 
+        /// A card has the newest photo that is read as its picture.
+        @Test(arguments: [("2026/a.png", " : 2026/b.png", "2026/b.png"), ("2026/b.png", "", "2026/a.png")])
+        func BROWSE_61_1_hasNoPhotoOnACardBeforeItIsRead(held: String, tagged: String, newest: String) async throws {
+            try fourPhotos()
+            let phone = try TestApp(.iPhone)
+            phone.drive.hold(reading: "/" + held)
+            phone.model.choose(folder.url)
+            try #require(try await phone.wait(seconds: 15) { phone.photos.count == 3 })
+
+            #expect(phone.cards(.pins) == ["地點 1 個標籤" + tagged])
+            #expect(phone.cards(.folders) == ["2026 2 : \(newest)", "旅行 1 : 旅行/c.png"])
+            await phone.letGo()
+            #expect(phone.cards(.pins) == ["地點 1 個標籤 : 2026/b.png"])
+            #expect(phone.cards(.folders) == ["2026 2 : 2026/a.png", "旅行 1 : 旅行/c.png"])
+        }
+
         /// To take in what the files carry means to open each of them, which can take minutes.
         @Test(arguments: [false, true])
         func BROWSE_49_1_showsTheNewestBeforeAllFilesWereOpened(hides: Bool) async throws {

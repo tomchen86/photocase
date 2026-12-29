@@ -27,6 +27,26 @@ import Testing
         }
     }
 
+    @Test func BROWSE_66_1_showsItOnACard() async throws {
+        try folder.photo("旅行/a.png", taken: "2026:08:14 09:00:00")
+        try folder.makeLibrary()
+        let app = try TestApp(.iPhone)
+        try await app.add(folder)
+        app.model.choose(.collections)
+        func card() -> PlaceRow? { app.model.collections.first { $0.kind == .folders }?.rows.first }
+        #expect(card()?.symbol == "folder" && card()?.hasMark == false)
+
+        app.model.choose(.makeSet, on: .folder("旅行"))
+        for moment in ["at once", "once it is saved"] {
+            #expect(card()?.symbol == PlaceRow.symbolOfSet && card()?.hasMark == true, "\(moment)")
+            #expect(card()?.help.contains("套圖") == true && card()?.cardText == "1", "\(moment)")
+            await app.model.finishWork()
+        }
+        app.model.choose(.endSet, on: .folder("旅行"))
+        #expect(card()?.symbol == "folder" && card()?.hasMark == false && card()?.help.contains("套圖") == false)
+        await app.model.finishWork()
+    }
+
     @Test func BROWSE_66_1_showsWhatAnotherDeviceSaid() async throws {
         let app = try await TestApp.withComics(in: folder)
         try folder.mark(["漫畫/第一話"], at: at("09:00"), as: iPhone)

@@ -22,8 +22,9 @@ import Testing
         try await app.add(folder)
     }
 
-    @Test func TAGMANAGER_1_1_goesThroughAllTagsLevelByLevel() async throws {
-        let app = try TestApp(.iPhone)
+    @Test(arguments: [Surroundings.Device.iPhone, .iPad])
+    func TAGMANAGER_1_1_goesThroughAllTagsLevelByLevel(device: Surroundings.Device) async throws {
+        let app = try TestApp(device)
         try await addPlaces(to: app)
 
         app.openAllTags()
@@ -53,7 +54,8 @@ import Testing
             app.model.perform(.back)
             #expect(try app.page().title == title)
         }
-        #expect(!app.model.state(of: .back).isEnabled)
+        // In a narrow window the page of `選集` is below All Tags (BROWSE-60.1).
+        #expect(app.model.state(of: .back).isEnabled == (device == .iPhone))
     }
 
     @Test func TAGMANAGER_1_1_replacesTheOpenCategoryOnAMac() async throws {
