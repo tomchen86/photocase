@@ -155,6 +155,8 @@ extension PhotoChange {
         case .add(let tag): follow(tag).map(PhotoChange.add)
         case .addNew(let tag): follow(tag).map(PhotoChange.addNew)
         case .takeOff(let tag): followOff(tag).map(PhotoChange.takeOff)
+        // The photo stays private also where the tag is gone. The save makes it anew.
+        case .makePrivate(let tag): .makePrivate(follow(tag) ?? tag)
         case .takeOffFile(let tag, let file): followOff(tag).map { .takeOffFile($0, file) }
         }
     }
