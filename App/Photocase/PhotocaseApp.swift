@@ -23,7 +23,7 @@ struct PhotocaseApp: App {
 
     var body: some Scene {
         #if os(macOS)
-            Window("Photocase", id: "main") { window }
+            Window("相匣", id: "main") { window }
                 .defaultSize(width: 1180, height: 760)
                 .commands { MenuBar(model: model, picker: picker) }
         #else
