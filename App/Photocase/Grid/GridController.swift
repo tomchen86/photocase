@@ -225,11 +225,12 @@ import SwiftUI
 
     /// Where a photo is drawn on the stage that lies over the grid. Nil where it is not on the screen.
     func place(of photo: PhotoPath, on stage: StageView) -> (frame: CGRect, radius: CGFloat)? {
+        guard let face = view.faces.first(where: { $0.1.photo == photo })?.1 else { return nil }
         #if os(iOS)
-            guard let face = view.faces.first(where: { $0.1.photo == photo })?.1 else { return nil }
             return face.place(in: stage.layer)
         #else
-            return nil
+            // A symbol is not the photo, which fades in and out over it.
+            return face.thumbnail == nil ? nil : stage.layer.map(face.place)
         #endif
     }
 

@@ -8,6 +8,8 @@ import SwiftUI
     var playback: Playback?
     /// While the photo is on its way back into its cell, or is dragged there, only the photo is over the grid.
     var isLeaving = false
+    /// Whether a photo is open or on its way back. Only then a Mac has the stage.
+    var isThere = false
 }
 
 /// The grid behind an open photo: it grows out of its cell there, which stays empty until it is back.
@@ -51,7 +53,9 @@ import SwiftUI
     private var hand: Hand?
     /// For what the model was asked last.
     private var fitted: (photo: PhotoPath, size: CGSize, window: CGSize)?
-    private var isOpening = false
+    private(set) var isOpening = false
+    /// Where the photo was on its way back when it was opened again.
+    private var back: CGRect?
     /// Whether a person was in a field of the details at the last `update`.
     private var isTyping = false
     /// The photo comes by fading in, since no cell of it is on the screen, or the person wants less motion.
@@ -98,8 +102,14 @@ import SwiftUI
         }
         if open != viewer.photo {
             if open == nil {
+                var covered: CGFloat = 0
+                #if os(macOS)
+                    // Opened again on its way back, it grows from where it is.
+                    (covered, back) = (cover.value, closing?.photo == viewer.photo ? closing?.view.frame : nil)
+                #endif
                 finishClosing()
-                (isOpening, cover.value, cover.target) = (true, 0, 1)
+                (isOpening, cover.value, cover.target) = (true, covered, 1)
+                Task { state.isThere = open != nil }
             }
             // A key, the row, or a refresh brought it: it is there at once.
             standStill()
@@ -122,7 +132,8 @@ import SwiftUI
         play()
         up.target = viewer.details == nil ? 0 : room
         view.show(isAlone: viewer.isAlone)
-        behind.grid?.empty(viewer.photo)
+        // Not before the photo is there: a stage that has just been made is not in the window yet.
+        if !isOpening { behind.grid?.empty(viewer.photo) }
         if hand == nil, let zoom, let scale, scale != CGFloat(zoom.scale) { settle(around: nil) }
         view.arrangeSoon()
         move()
@@ -179,7 +190,10 @@ import SwiftUI
                 middle = limited(middle, page)
             }
         }
-        if isOpening { startOpening(page) }
+        if isOpening {
+            startOpening(page)
+            behind.grid?.empty(open)
+        }
         draw()
         move()
     }
@@ -191,7 +205,7 @@ import SwiftUI
     private func startOpening(_ page: Page) {
         isOpening = false
         if page.shape != nil, !reducesMotion, let cell = behind.grid?.place(of: page.photo, on: view) {
-            flight = Flight(from: cell.frame, radius: cell.radius, left: Spring(value: 1, pace: 24))
+            flight = Flight(from: back ?? cell.frame, radius: cell.radius, left: Spring(value: 1, pace: 24))
         } else {
             isFading = true
         }
@@ -210,9 +224,16 @@ import SwiftUI
         // Nothing of a photo that is hidden now stays, not even on its way out.
         guard let page, model.drawing(of: photo) != nil, !model.isCovered, page.shape != nil else {
             page?.close()
+            #if os(macOS)
+                behind.grid?.view.takeKeys()
+            #endif
             return finishClosing()
         }
         page.playback?.play(false, isMuted: true)
+        #if os(macOS)
+            // The system's controls would shrink with it.
+            (page.playback?.view as? PlayerView)?.controlsStyle = .none
+        #endif
         view.show(name: nil, on: page.view)
         (closing, ticks) = (page, 0)
         behind.grid?.view.takeKeys()
@@ -225,12 +246,20 @@ import SwiftUI
         /// The system's view of the open video.
         var video: PlayerView? { open.flatMap { pages[$0] }?.playback?.view as? PlayerView }
 
-        /// The stage itself goes, since no photo is open.
+        /// The stage stands elsewhere on the screen: a photo on its way goes on from where a person saw it.
+        func shift(by way: CGPoint) {
+            guard let flight else { return }
+            self.flight?.from = flight.from.offsetBy(dx: way.x, dy: way.y)
+            draw()
+        }
+
+        /// The stage itself goes. Mostly the photo is back in its cell by then, and the keys can be somebody else's.
         func closeAll() {
-            for page in pages.values { page.close() }
-            (open, pages, sides) = (nil, [:], [:])
             link?.invalidate()
             link = nil
+            guard open != nil || closing != nil else { return }
+            for page in pages.values { page.close() }
+            (open, pages, sides) = (nil, [:], [:])
             finishClosing()
             behind.grid?.view.takeKeys()
         }
@@ -246,7 +275,7 @@ import SwiftUI
         view.show(cover: 0)
         // SwiftUI may be drawing now.
         Task {
-            if open == nil { state.playback = nil }
+            if open == nil { (state.playback, state.isThere) = (nil, false) }
             if !isPulling { state.isLeaving = false }
         }
     }
@@ -332,6 +361,7 @@ import SwiftUI
     @objc private func tick(_ link: CADisplayLink) {
         let past = CGFloat(link.targetTimestamp - (time ?? link.timestamp))
         time = link.targetTimestamp
+        guard !isOpening else { return }
         // Where a frame came late, the way goes on from where it was.
         let step = min(past, 1 / 20)
         if !isPaging { side.step(step) }

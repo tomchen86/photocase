@@ -136,17 +136,7 @@ struct PlaceView: View {
             #if os(macOS)
                 // In the place itself: what is over the stack of places, or beside it, is not on the screen while another
                 // place than the first one is shown.
-                .overlay {
-                    if isTop, model.viewer != nil {
-                        // It goes at once, since the photo can be one that is hidden now.
-                        ViewerScreen(model: model, behind: behind)
-                        // Nothing of the grid is seen through the bar of the window (VIEWER-31.1).
-                        .background(.windowBackground, ignoresSafeAreaEdges: .top)
-                        .transition(
-                            .asymmetric(
-                                insertion: .opacity.animation(.easeOut(duration: 0.15)), removal: .identity))
-                    }
-                }
+                .overlay { if isTop { ViewerScreen(model: model, behind: behind) } }
                 .inspector(
                     isPresented: Binding {
                         isTop && model.viewer?.details != nil
@@ -223,8 +213,7 @@ struct PlaceView: View {
                     }
                 }
                 #if os(macOS)
-                    .toolbarBackgroundVisibility(
-                        hasOwnBand && model.viewer == nil ? .hidden : .automatic, for: .windowToolbar)
+                    .toolbarBackgroundVisibility(hasOwnBand ? .hidden : .automatic, for: .windowToolbar)
                 #else
                     // The system goes by the photos and not by the band: over dark ones it makes the title white.
                     .toolbarColorScheme(model.viewer == nil ? scheme : nil, for: .navigationBar)

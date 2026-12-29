@@ -7,10 +7,12 @@
         let model: AppModel
         let state: StageState
         let behind: GridBehind
+        @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
         func makeCoordinator() -> Stage { Stage(model, state, behind) }
         func makeNSView(context: Context) -> StageView { context.coordinator.view }
         func updateNSView(_ view: StageView, context: Context) {
+            context.coordinator.reducesMotion = reducesMotion
             context.coordinator.update()
             view.show(isFullScreen: model.viewer?.isFullScreen == true)
         }
@@ -20,18 +22,29 @@
     /// What the stage draws on, and the pointer, the trackpad, and the keys on it.
     final class StageView: NSView {
         private unowned let stage: Stage
+        /// Covers the grid, also behind the bar of the window (VIEWER-31.1).
         private let background = NSView()
+        /// Cuts the photos off at the bar, but not one that comes out from under it.
+        private let photos = Photos()
+        /// SwiftUI puts it into the window and lays it out before it is where it belongs, and nobody can say yet where the
+        /// cell of a photo is on it.
+        private var isInPlace = false
+        /// How high the bar above the stage is.
+        private var bar: CGFloat = 0
+        /// Where the stage begins on the screen.
+        private var corner = CGPoint.zero
         private var monitor: Any?
         private var isDragging = false
 
         init(_ stage: Stage) {
             self.stage = stage
             super.init(frame: .zero)
-            wantsLayer = true
-            layer?.masksToBounds = true
-            background.wantsLayer = true
-            addSubview(background)
+            for view in [self, background, photos] { view.wantsLayer = true }
+            photos.layer?.masksToBounds = true
+            subviews = [background, photos]
         }
+
+        private final class Photos: NSView { override var isFlipped: Bool { true } }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
@@ -39,16 +52,35 @@
 
         override func layout() {
             super.layout()
-            background.frame = bounds
+            guard isInPlace, let window else { return }
+            let place = convert(bounds, to: nil)
+            bar = max(0, window.frame.height - place.maxY)
+            let corner = window.convertPoint(toScreen: CGPoint(x: place.minX, y: place.maxY))
+            stage.shift(by: CGPoint(x: self.corner.x - corner.x, y: corner.y - self.corner.y))
+            self.corner = corner
+            background.frame = reaching(bar)
             stage.arrange()
         }
+
+        /// - Parameter height: How far under the bar.
+        private func reaching(_ height: CGFloat) -> CGRect {
+            CGRect(x: 0, y: -height, width: bounds.width, height: bounds.height + height)
+        }
+
+        /// From the moment on in which the photo closes, the pointer is the grid's.
+        override func hitTest(_ point: NSPoint) -> NSView? { stage.open == nil ? nil : super.hitTest(point) }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = nil
-            guard let window else { return }
-            window.makeFirstResponder(self)
+            (monitor, isInPlace) = (nil, false)
+            guard window != nil else { return }
+            // SwiftUI can take the stage out and put it back, also while the photo closes.
+            takeKeys()
+            DispatchQueue.main.async { [weak self] in
+                self?.isInPlace = true
+                self?.needsLayout = true
+            }
             // The system's view of a video takes them before the stage would get them.
             monitor = NSEvent.addLocalMonitorForEvents(
                 matching: [.magnify, .smartMagnify, .scrollWheel, .leftMouseDown]
@@ -70,10 +102,15 @@
         var canPull: Bool { false }
         var opensDetails: Bool { false }
 
-        func addPage(_ page: PageView) { addSubview(page) }
+        func addPage(_ page: PageView) { photos.addSubview(page) }
         func arrangeSoon() { needsLayout = true }
         func fade(to alpha: CGFloat) { alphaValue = alpha }
-        func show(cover: CGFloat) {}
+        func show(cover: CGFloat) {
+            background.alphaValue = cover
+            // In the places of the stage too.
+            photos.frame = reaching(bar * (1 - cover))
+            photos.bounds = photos.frame
+        }
         func show(name: String?, on page: PageView) { page.show(name: name) }
 
         func show(isAlone: Bool) {
@@ -90,7 +127,7 @@
 
         /// Not from a button to which the person came with Tab.
         func takeKeys() {
-            if let window, window.firstResponder === window { window.makeFirstResponder(self) }
+            if let window, stage.isOpening || window.firstResponder === window { window.makeFirstResponder(self) }
         }
         /// `PlaceView` does it.
         func hideGrid(_ isHidden: Bool) {}
@@ -122,7 +159,8 @@
             case .smartMagnify: stage.doubleTap(at: point)
             case .scrollWheel: return scrolls(event)
             case .leftMouseDown:
-                guard event.clickCount == 2, stage.video?.hasControl(at: event.locationInWindow) != true else {
+                guard event.clickCount.isMultiple(of: 2), stage.video?.hasControl(at: event.locationInWindow) != true
+                else {
                     return false
                 }
                 stage.model.perform(.back)
