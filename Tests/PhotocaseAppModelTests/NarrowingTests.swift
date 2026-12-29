@@ -108,7 +108,7 @@ import Testing
 
     /// The row has the number of photos that the grid has, also while the grid waits for the fingers.
     @Test func leavesTheGridAsItIsUnderTwoFingers() async throws {
-        try await withLibrary(more: ["旅行/c.png"]) { model, _ in
+        try await withLibrary(.iPad, more: ["旅行/c.png"]) { model, _ in
             if model.state(of: .hideRestricted).isOn == true { model.perform(.hideRestricted) }
             await model.finishWork()
             @MainActor func photos() -> [String] { model.grid.sections.flatMap(\.items).map(\.photo.path).sorted() }
@@ -139,7 +139,7 @@ import Testing
     }
 
     @Test func offersNothingInAllTags() async throws {
-        try await withLibrary { model, _ in
+        try await withLibrary(.iPad) { model, _ in
             if model.state(of: .hideRestricted).isOn == true { model.perform(.hideRestricted) }
             await model.finishWork()
             model.search("限")

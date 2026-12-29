@@ -7,6 +7,9 @@ struct PlaceView: View {
     let model: AppModel
     let picker: FolderPicker
     let behind: GridBehind
+    let cursor: SearchCursor
+    /// The one that it is in, or nil in a wide window.
+    var tab: AppTab?
     let index: Int
     @Binding var renamedLine: TagPath?
     @Environment(\.colorScheme) private var scheme
@@ -22,12 +25,15 @@ struct PlaceView: View {
         @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
 
+    /// Whether `AppModel.places` are those of this tab. While they are not, it stays as a place that a person has just left.
+    private var isCurrent: Bool { tab == model.tab }
+
     private var grid: Grid? {
-        index < model.grids.count ? model.grids[index] : nil
+        isCurrent && index < model.grids.count ? model.grids[index] : nil
     }
 
     private var place: Place? {
-        index < model.places.count ? model.places[index] : nil
+        isCurrent && index < model.places.count ? model.places[index] : nil
     }
 
     /// Also on its way out.
@@ -44,26 +50,38 @@ struct PlaceView: View {
     }
 
     /// Whether no other place lies over it. The one below stays as it is, and must open no panel of its own.
-    private var isTop: Bool { index == model.places.count - 1 }
+    private var isTop: Bool { isCurrent && index == model.places.count - 1 }
 
     private var title: String {
         #if os(macOS)
             // The open photo has the bar of the window.
             if let photo = model.viewer?.photo, let name = model.drawing(of: photo)?.name { return name }
         #endif
-        if let grid { return grid.title }
+        if let grid {
+            // While nothing can be shown, the tab is named all the same.
+            return grid.title.isEmpty && index == 0 ? tab?.title ?? "" : grid.title
+        }
         // A place that is hidden now is not named any more, not even on its way out.
         return last.flatMap { model.isThere($0.place) ? $0.title : nil } ?? ""
     }
 
-    /// Whether the app draws the band behind the title and the buttons itself (BROWSE-46.3). On a Mac the system has the
-    /// one of Apple Photos, but it would end above the row of capsules.
+    /// Whether the app draws the band behind the title and the buttons itself (BROWSE-46.3), or in a narrow window what
+    /// tones the photos down there (BROWSE-63.1). On a Mac the system has the one of Apple Photos, but it would end above
+    /// the row of capsules.
     private var hasOwnBand: Bool {
         #if os(macOS)
             model.filterBar != nil
         #else
             true
         #endif
+    }
+
+    /// Whether what goes under the title of a narrow window is there now, so that the title is white.
+    private var isOverPhotos: Bool {
+        guard tab != nil, model.main == .photos, tagPlace == nil else { return false }
+        // The first photos are there from the first moment on.
+        return sectionAtTop.isUnderTitle
+            ?? (model.filterBar == nil && grid.map { $0.inside.isEmpty && !$0.sections.isEmpty } == true)
     }
 
     private var isPhone: Bool {
@@ -103,9 +121,9 @@ struct PlaceView: View {
                 if let place, let grid { last = (place, grid.title) }
             }
             .navigationTitle(Text(verbatim: title))
-            .modifier(Subtitle(model: model, index: index, sectionAtTop: sectionAtTop))
+            .modifier(Subtitle(model: model, grid: grid, isTop: isTop, sectionAtTop: sectionAtTop))
             #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
+                .toolbarTitleDisplayMode(tab == nil ? .inline : .inlineLarge)
             #else
                 // The app's own is there at every place, and tells what it does and its key.
                 .navigationBarBackButtonHidden()
@@ -122,11 +140,15 @@ struct PlaceView: View {
                     ToolbarItemGroup(placement: .primaryAction) {
                         TagTools(model: model, picker: picker, place: tagPlace)
                     }
-                } else {
+                } else if tab == nil || model.searchExamples.isEmpty {
                     ToolbarItemGroup(placement: .primaryAction) {
-                        if !isCompact { SquareButton(model: model) }
-                        SortMenu(model: model)
-                        FilterButton(model: model)
+                        if tab != nil {
+                            SortMenu(model: model, hasFilter: true)
+                        } else {
+                            if !isCompact { SquareButton(model: model) }
+                            SortMenu(model: model)
+                            FilterButton(model: model)
+                        }
                     }
                     #if os(iOS)
                         ToolbarSpacer(placement: .primaryAction)
@@ -167,7 +189,8 @@ struct PlaceView: View {
 
     /// Only for the place that is shown: on a Mac one below it is measured again without the sidebar once it is covered.
     private func fit() {
-        if isTop { model.fit(width: width, isCompact: isCompact) }
+        // The tabs tell it themselves, also while there is no grid.
+        if isTop, tab == nil { model.fit(width: width, isCompact: isCompact) }
     }
 
     /// Whether the bar above is about the open photo. An iPhone and an iPad have one of its own over it.
@@ -181,20 +204,7 @@ struct PlaceView: View {
 
     @ViewBuilder private var content: some View {
         switch model.main {
-        case .noLibrary:
-            ContentUnavailableView {
-                Label("還沒有照片庫", systemImage: "photo.on.rectangle.angled")
-            } description: {
-                Text("照片庫就是一個放照片的資料夾，可以加入好幾個。照片留在原來的地方，不會搬動，也不會更動。")
-            } actions: {
-                CommandButton(model: model, command: .addLibrary) { picker.open(to: .add) }
-                    .buttonStyle(.borderedProminent)
-            }
-        case .reading(let text):
-            // There also without a text: with no view here, `Messages` would have none to stand below.
-            Text(verbatim: text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(32)
-        case .unavailable(let text):
-            unavailable(text)
+        case .noLibrary, .reading, .unavailable: NothingToShow(model: model, picker: picker)
         case .photos, .allTags:
             if let tagPlace {
                 #if os(macOS)
@@ -204,12 +214,18 @@ struct PlaceView: View {
                 #endif
             } else {
                 PhotoGrid(
-                    model: model, index: index, bars: bars, behind: behind, sectionAtTop: sectionAtTop,
+                    model: model, index: isCurrent ? index : nil, bars: bars, behind: behind,
+                    sectionAtTop: sectionAtTop,
                     inset: max(camera.leading, camera.trailing)
                 )
                 .scrollEdgeEffectHidden(hasOwnBand, for: .top)
                 .overlay(alignment: .top) {
-                    if hasOwnBand {
+                    if tab != nil {
+                        #if os(iOS)
+                            HeadShade(height: bars.top).opacity(isOverPhotos ? 1 : 0)
+                                .animation(.easeOut(duration: 0.2), value: isOverPhotos)
+                        #endif
+                    } else if hasOwnBand {
                         // The thinnest one: a thicker one hides more than the band that a Mac's system has without the row.
                         Rectangle().fill(.ultraThinMaterial.materialActiveAppearance(.active)).frame(height: bars.top)
                             .allowsHitTesting(false).accessibilityHidden(true)
@@ -224,9 +240,15 @@ struct PlaceView: View {
                 .overlay {
                     if let grid, grid.inside.isEmpty, let text = grid.emptyText { nothing(text) }
                 }
+                #if os(iOS)
+                    .overlay {
+                        if tab == .search, isTop, !model.searchExamples.isEmpty { SearchExamples(model: model) }
+                    }
+                #endif
                 .safeAreaBar(edge: .top, spacing: 0) {
-                    if let bar = model.filterBar {
-                        FilterRow(model: model, bar: bar, isTop: isTop).environment(\.colorScheme, scheme)
+                    if let bar = model.filterBar, isCurrent {
+                        FilterRow(model: model, bar: bar, isTop: isTop)
+                            .environment(\.colorScheme, isOverPhotos ? .dark : scheme)
                     }
                 }
                 #if os(macOS)
@@ -234,11 +256,12 @@ struct PlaceView: View {
                         hasOwnBand && model.viewer == nil ? .hidden : .automatic, for: .windowToolbar)
                 #else
                     // The system goes by the photos and not by the band: over dark ones it makes the title white.
-                    .toolbarColorScheme(model.viewer == nil ? scheme : nil, for: .navigationBar)
+                    .toolbarColorScheme(
+                        model.viewer != nil ? nil : isOverPhotos ? .dark : scheme, for: .navigationBar)
                 #endif
                 // An open photo lies over the grid and over the row.
                 .accessibilityHidden(model.viewer != nil)
-                .searchField(model, isTop: isTop)
+                .searchField(model, cursor, isTop: isTop, isThere: tab == nil || tab == .search && index == 0)
             }
         }
     }
@@ -257,42 +280,14 @@ struct PlaceView: View {
         }
         .allowsHitTesting(false)
     }
-
-    private func unavailable(_ text: String) -> some View {
-        // It scrolls where the text is larger than the screen.
-        ViewThatFits(in: .vertical) {
-            explanation(text)
-            ScrollView { explanation(text) }
-        }
-    }
-
-    private func explanation(_ text: String) -> some View {
-        ContentUnavailableView {
-            Label("現在看不到照片", systemImage: "exclamationmark.triangle")
-        } description: {
-            Text(verbatim: text)
-        } actions: {
-            Button("再試一次") { model.tryAgain() }
-                .buttonStyle(.borderedProminent)
-                .help("再打開這個照片庫一次")
-            if model.canOpenWithoutFile {
-                Button("不等它就打開") { model.openWithoutFile() }
-                    .help("不等缺少的那個檔案，現在就打開這個照片庫")
-            }
-            if let library = model.libraries.first(where: \.isOpen) {
-                Button("找出資料夾…") { picker.open(to: .locate(library.id)) }
-                    .help("選這個照片庫的資料夾現在的位置")
-                RemoveLibrary(model: model)
-            }
-        }
-    }
 }
 
 /// What stands under the title: the date of the photos at the top and where the place is, or on a Mac how many photos are
 /// selected. An iPhone and an iPad say that below the grid.
 private struct Subtitle: ViewModifier {
     let model: AppModel
-    let index: Int
+    let grid: Grid?
+    let isTop: Bool
     let sectionAtTop: SectionAtTop
 
     func body(content: Content) -> some View { content.navigationSubtitle(Text(verbatim: text)) }
@@ -301,9 +296,9 @@ private struct Subtitle: ViewModifier {
         #if os(macOS)
             // The open photo has the bar of the window.
             if model.viewer != nil { return "" }
-            if index == model.places.count - 1, let selected = model.selectionText { return selected }
+            if isTop, let selected = model.selectionText { return selected }
         #endif
-        return index < model.grids.count ? model.grids[index].subtitle(at: sectionAtTop.firstPhoto) ?? "" : ""
+        return grid?.subtitle(at: sectionAtTop.firstPhoto, isScrolled: sectionAtTop.isScrolled) ?? ""
     }
 }
 

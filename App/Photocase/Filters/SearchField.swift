@@ -3,33 +3,36 @@ import SwiftUI
 
 extension View {
     /// The system's search field for the photos of a place, and what is offered under it.
-    @ViewBuilder func searchField(_ model: AppModel, isTop: Bool) -> some View {
+    /// - Parameter isThere: Whether the place has one at all, which it never gets or loses.
+    @ViewBuilder func searchField(_ model: AppModel, _ cursor: SearchCursor, isTop: Bool, isThere: Bool) -> some View {
         #if os(macOS)
             // Behind the grid, which stays as it is when the field goes: an open photo has the bar of the window.
             background {
-                if model.viewer == nil { Color.clear.modifier(SearchField(model: model, isTop: isTop)) }
+                if model.viewer == nil { Color.clear.modifier(SearchField(model: model, cursor: cursor, isTop: isTop)) }
             }
         #else
-            modifier(SearchField(model: model, isTop: isTop))
+            if isThere { modifier(SearchField(model: model, cursor: cursor, isTop: isTop)) } else { self }
         #endif
     }
 }
 
+/// The last request for the cursor that a field has met (`AppModel.searchRequest`). The field of `搜尋` may be made only
+/// after a person asked for it.
+@MainActor final class SearchCursor { fileprivate var met = 0 }
+
 private struct SearchField: ViewModifier {
     let model: AppModel
+    let cursor: SearchCursor
     let isTop: Bool
     @State private var isOpen = false
     @State private var typing = Typing()
     @FocusState private var hasCursor: Bool
-    #if os(iOS)
-        @Environment(\.horizontalSizeClass) private var width
-    #endif
 
     func body(content: Content) -> some View {
         content
             #if os(iOS)
                 .safeAreaBar(edge: .bottom, spacing: 0) {
-                    if isNarrow, hasCursor, !model.suggestions.isEmpty || !model.searchExamples.isEmpty {
+                    if isNarrow, hasCursor, !model.suggestions.isEmpty {
                         ScrollView(.horizontal) {
                             HStack(spacing: 8) { suggestions.buttonStyle(.glass) }.padding(.horizontal, 16)
                             .padding(.vertical, 8)
@@ -44,7 +47,7 @@ private struct SearchField: ViewModifier {
                 } set: {
                     typing.enter($0, in: model)
                 },
-                isPresented: $isOpen, placement: placement, prompt: Text("搜尋")
+                isPresented: $isOpen, prompt: Text(verbatim: model.searchPrompt)
             )
             .searchFocused($hasCursor)
             .searchSuggestions { if !isNarrow { suggestions } }
@@ -52,28 +55,18 @@ private struct SearchField: ViewModifier {
                 typing.enter(model.searchText, in: model)
                 model.submitSearch()
             }
-            .onChange(of: model.searchRequest) { if isTop { (isOpen, hasCursor) = (true, true) } }
+            .onChange(of: model.searchRequest, initial: true) {
+                guard isTop, model.searchRequest != cursor.met else { return }
+                cursor.met = model.searchRequest
+                (isOpen, hasCursor) = (true, true)
+            }
             // An open photo lies over the field, and the keyboard would lie over the photo.
             .onChange(of: model.viewer == nil) { hasCursor = false }
     }
 
-    /// The system would lay the suggestions over the whole of a narrow window, with the photos and their number.
-    private var isNarrow: Bool {
-        #if os(iOS)
-            width == .compact
-        #else
-            false
-        #endif
-    }
-
-    /// In a narrow window of an iPad the system's own place is gone while the photos are scrolled, and stays so.
-    private var placement: SearchFieldPlacement {
-        #if os(iOS)
-            let isPad = UIDevice.current.userInterfaceIdiom == .pad
-            if isPad, isNarrow { return .navigationBarDrawer(displayMode: .always) }
-        #endif
-        return .automatic
-    }
+    /// The system would lay the suggestions over the whole of a narrow window, with the photos and their number. The
+    /// examples are on its page (`SearchExamples`).
+    private var isNarrow: Bool { model.tab != nil }
 
     /// The example with what it finds, as one text: the system's list on an iPad shows no second one.
     private func text(of example: SearchExample) -> Text {
@@ -115,6 +108,37 @@ private struct SearchField: ViewModifier {
         }
     }
 }
+
+#if os(iOS)
+    /// The page of `搜尋` while nothing is typed: what a search text can be, and what each finds (FILTERBAR-18.1).
+    struct SearchExamples: View {
+        let model: AppModel
+
+        var body: some View {
+            List {
+                ForEach(model.searchExamples, id: \.text) { example in
+                    Button {
+                        model.accept(example)
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: example.text).foregroundStyle(.primary)
+                                Text(verbatim: example.meaning).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .listStyle(.plain)
+            .scrollDismissesKeyboard(.interactively)
+        }
+    }
+#endif
 
 /// Tells the model what is typed, and whether an input method is still at work there, as the system's field knows.
 @MainActor private final class Typing {

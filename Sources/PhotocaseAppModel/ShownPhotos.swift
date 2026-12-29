@@ -88,6 +88,8 @@ final class ShownPhotos: Sendable {
     /// Every category and tag, in the same order.
     let tagItems: [TagListItem]
     let sameNames: SameNames
+    /// Those of `選集`.
+    let cards: Cards
     private let itemsByKey: [[String]: TagListItem]
     private let itemsByName: [String: [TagListItem]]
     private let tagPages: [[String]: TagPage]
@@ -136,6 +138,45 @@ final class ShownPhotos: Sendable {
         allTags.forEach(add)
         folders.forEach(add)
         self.rows = rows
+
+        /// Those at any depth.
+        func numberOfTags(in row: PlaceRow) -> Int {
+            row.inside.reduce(0) { count, row in
+                let isTag = row.place.tag.map { tags.itemsByKey[$0.key]?.kind == .tag } ?? false
+                return count + (isTag ? 1 : 0) + numberOfTags(in: row)
+            }
+        }
+        func card(_ row: PlaceRow) -> PlaceRow {
+            var card = row
+            card.cardText = (row.count ?? 0).formatted(.number.locale(locale))
+            if let tag = row.place.tag, tags.itemsByKey[tag.key]?.kind == .category {
+                // The line of a pin has nothing inside it.
+                card.cardText = text("\(numberOfTags(in: rows[.tag(tag.key)] ?? row)) 個標籤")
+                card.hasMark = true
+            }
+            card.inside = []
+            return card
+        }
+        func card(_ place: Place, photos places: [Int]) -> PlaceRow? {
+            guard let newest = places.min() else { return nil }
+            var row = PlaceRow(place, count: places.count)
+            (row.title, row.cover, row.hasMark) = (place.title(isNarrow: true), photos.items[newest], true)
+            return card(row)
+        }
+        cards = Cards(
+            pins: pins.map(card), folders: folders.map(card), tags: allTags.map(card),
+            organizing: [
+                card(.unfiled, photos: placesInFolder[""] ?? []),
+                card(.untagged, photos: counts.indices(of: .untagged)),
+            ].compactMap(\.self))
+    }
+
+    /// The cards of each section (BROWSE-61.1).
+    struct Cards: Sendable {
+        let pins: [PlaceRow]
+        let folders: [PlaceRow]
+        let tags: [PlaceRow]
+        let organizing: [PlaceRow]
     }
 
     private static func key(of place: Place) -> RowKey? {
@@ -167,6 +208,9 @@ final class ShownPhotos: Sendable {
     func row(of place: Place) -> PlaceRow? {
         Self.key(of: place).flatMap { rows[$0] }
     }
+
+    /// What a place is called above its photos.
+    func title(of place: Place, isNarrow: Bool) -> String { row(of: place)?.title ?? place.title(isNarrow: isNarrow) }
 
     /// Whether a person can be at a place.
     private func has(_ place: Place) -> Bool {
@@ -332,15 +376,30 @@ extension Place {
         }
     }
 
+    /// As Apple Photos calls them where the window is narrow (BROWSE-62.1).
+    func title(isNarrow: Bool) -> String {
+        switch self {
+        case .allPhotos where isNarrow: AppTab.library.title
+        case .untagged where isNarrow: text("沒有標籤")
+        default: title
+        }
+    }
+
+    private var names: [String] {
+        switch self {
+        case .tag(let tag), .category(let tag): tag.names
+        case .folder(let folder): folder.split(separator: "/").map(String.init)
+        case .allPhotos, .unfiled, .untagged, .allTags, .sameNames: []
+        }
+    }
+
     /// The path of the folder or the category that it is in, or nil at the top.
-    var pathAbove: String? {
-        let names: [String] =
-            switch self {
-            case .tag(let tag), .category(let tag): tag.names
-            case .folder(let folder): folder.split(separator: "/").map(String.init)
-            case .allPhotos, .unfiled, .untagged, .allTags, .sameNames: []
-            }
-        return names.count > 1 ? TagPath(names: names.dropLast()).title : nil
+    var pathAbove: String? { names.count > 1 ? TagPath(names: names.dropLast()).title : nil }
+
+    /// The path with its own name, for `搜尋`. Nil for All Photos.
+    var wholePath: String? {
+        if self == .allPhotos { return nil }
+        return names.isEmpty ? title(isNarrow: true) : TagPath(names: names).title
     }
 }
 

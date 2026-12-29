@@ -8,7 +8,8 @@
     /// The grid of the photos of a place.
     struct PhotoGrid: UIViewRepresentable {
         let model: AppModel
-        let index: Int
+        /// Nil in a tab that a person is not in.
+        let index: Int?
         /// What covers it.
         let bars: EdgeInsets
         let behind: GridBehind
@@ -21,6 +22,12 @@
         }
         func makeUIView(context: Context) -> GridView { context.coordinator.view }
         func updateUIView(_ view: GridView, context: Context) {
+            // The photos of a narrow window begin at the upper edge of the screen, and what a person reads or presses below
+            // the title (BROWSE-63.1).
+            if let index, index < model.grids.count {
+                view.beginsAtEdge =
+                    model.tab != nil && model.filterBar == nil && model.grids[index].inside.isEmpty
+            }
             view.bars = bars
             view.isSelecting = model.isSelecting
             context.coordinator.update(index, typeSize, inset)
@@ -113,17 +120,30 @@
         /// What covers the grid. The system tells its scroll views only of its own bars, or of none. It adds the room of the
         /// sign to the inset while a refresh runs that was pulled for, and takes as much away at the end.
         var bars = EdgeInsets() {
-            didSet {
-                guard bars != oldValue else { return }
-                let top = contentOffset
-                var inset = contentInset
-                inset.top += bars.top - oldValue.top
-                inset.bottom += bars.bottom - oldValue.bottom
-                contentInset = inset
-                // Under a finger the system would put it at its top for a moment.
-                if isDragging { contentOffset = top }
-                setNeedsLayout()
-            }
+            didSet { if bars != oldValue { makeRoom() } }
+        }
+        /// Whether the first photos are under the bar at the top, also before a person scrolls.
+        var beginsAtEdge = false {
+            didSet { if beginsAtEdge != oldValue { makeRoom() } }
+        }
+        /// What `contentInset` has of the bars.
+        private var room = (top: CGFloat(0), bottom: CGFloat(0))
+
+        /// How far the bars reach into it from above.
+        var covered: CGFloat { max(bars.top, insets.top) }
+
+        private func makeRoom() {
+            let new = (top: beginsAtEdge ? 0 : bars.top, bottom: bars.bottom)
+            guard new != room else { return }
+            let top = contentOffset
+            var inset = contentInset
+            inset.top += new.top - room.top
+            inset.bottom += new.bottom - room.bottom
+            room = new
+            contentInset = inset
+            // Under a finger the system would put it at its top for a moment.
+            if isDragging { contentOffset = top }
+            setNeedsLayout()
         }
 
         func layOutNow() {

@@ -4,8 +4,11 @@ import SwiftUI
 
 /// Which section of a grid is at its top. Nothing but the text under the title is drawn again when it is another one.
 @MainActor @Observable final class SectionAtTop {
-    /// Nil where the top has no photo.
-    var firstPhoto: PhotoPath?
+    /// In a narrow window the first photo at the top itself. Nil where the top has no photo.
+    fileprivate(set) var firstPhoto: PhotoPath?
+    fileprivate(set) var isScrolled = false
+    /// Whether the title of a narrow window has something of the grid behind it. Nil until the grid is there.
+    fileprivate(set) var isUnderTitle: Bool?
 }
 
 /// Draws one grid of the model in the system's collection view, brings photos on the screen, and lets the size glide.
@@ -59,10 +62,12 @@ import SwiftUI
     // MARK: What the model has
 
     /// Draws what is new since the last time. SwiftUI calls it whenever something changes that it read.
-    /// - Parameter inset: How far the photos reach under the camera, on each side.
-    func update(_ index: Int, _ typeSize: DynamicTypeSize, _ inset: CGFloat) {
+    /// - Parameters:
+    ///   - index: Nil in a tab that a person is not in.
+    ///   - inset: How far the photos reach under the camera, on each side.
+    func update(_ index: Int?, _ typeSize: DynamicTypeSize, _ inset: CGFloat) {
         // A place that a person just left stays as it was while it slides away, but for what is hidden now.
-        guard index < model.grids.count, index < model.places.count else {
+        guard let index, index < model.grids.count, index < model.places.count else {
             if let left = self.place, !model.isThere(left) { clear() }
             return showCells()
         }
@@ -253,30 +258,40 @@ import SwiftUI
     /// Tells which section is at the top (BROWSE-17.3), at most ten times a second: at the largest size of the photos
     /// each picture of a fast scroll can have another one.
     private func tellSection() {
-        guard telling == nil, firstPhotoOfSection != sectionAtTop.firstPhoto else { return }
+        guard telling == nil, grid != nil,
+            (firstPhotoAtTop, !isAtTop, isUnderTitle)
+                != (sectionAtTop.firstPhoto, sectionAtTop.isScrolled, sectionAtTop.isUnderTitle)
+        else { return }
         // SwiftUI can be at work on the grid just now.
         telling = Task { [weak self] in
-            if let self { sectionAtTop.firstPhoto = firstPhotoOfSection }
+            if let self {
+                let new = (firstPhotoAtTop, !isAtTop, isUnderTitle)
+                if new.0 != sectionAtTop.firstPhoto { sectionAtTop.firstPhoto = new.0 }
+                if new.1 != sectionAtTop.isScrolled { sectionAtTop.isScrolled = new.1 }
+                if new.2 != sectionAtTop.isUnderTitle { sectionAtTop.isUnderTitle = new.2 }
+            }
             try? await Task.sleep(for: .milliseconds(100))
             self?.telling = nil
             self?.tellSection()
         }
     }
 
+    /// Nothing is there where the grid is empty, or pulled down.
+    private var isUnderTitle: Bool { !parts.isEmpty && -view.top < view.covered * 0.7 }
+
     /// Of the section in whose photos the first row is of which at least half can be seen, or at the very top the first
-    /// row of all. Nil where that is one of folders, categories, or tags.
-    private var firstPhotoOfSection: PhotoPath? {
+    /// row of all, and in a narrow window of that row. Nil where it is one of folders, categories, or tags.
+    private var firstPhotoAtTop: PhotoPath? {
         var (first, last) = (clearTop, view.top + view.viewport.height)
         if let zoom {
             (first, last) = (zoom.height(inPlan: first, top: view.top), zoom.height(inPlan: last, top: view.top))
         }
         for index in placing.plan.parts(from: first, to: last) {
             let part = placing.plan.parts[index]
-            guard part.items(from: first, to: last).contains(where: { part.frame(of: $0).midY >= first }) else {
+            guard let item = part.items(from: first, to: last).first(where: { part.frame(of: $0).midY >= first }) else {
                 continue
             }
-            if case .photos(let section) = parts[index] { return section.items.first?.photo }
-            return nil
+            return photo(at: IndexPath(item: model.tab == nil ? 0 : item, section: index))
         }
         return nil
     }
@@ -288,6 +303,13 @@ import SwiftUI
         let first = -view.insets.top
         return first...max(first, placing.plan.height + view.insets.bottom - view.viewport.height)
     }
+
+    #if os(iOS)
+        func scrollToTop() {
+            endZoom()
+            view.setContentOffset(CGPoint(x: 0, y: range.lowerBound), animated: true)
+        }
+    #endif
 
     func scroll(to top: CGFloat) {
         view.scroll(to: min(max(top, range.lowerBound), range.upperBound))
@@ -440,7 +462,7 @@ import SwiftUI
         guard let place = place(of: photo) else { return }
         view.layOutNow()
         let frame = planned(place).insetBy(dx: 0, dy: -8)
-        let (first, last) = (clearTop, view.top + view.viewport.height - view.insets.bottom)
+        let (first, last) = (view.top + view.covered, view.top + view.viewport.height - view.insets.bottom)
         let room = last - first
         if toMiddle || frame.maxY < first - room || frame.minY > last + room {
             scroll(to: view.top + frame.midY - (first + last) / 2)

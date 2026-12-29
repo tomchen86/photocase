@@ -6,14 +6,10 @@ import SwiftUI
 struct MainView: View {
     let model: AppModel
     @Bindable var picker: FolderPicker
-    /// What an iPhone shows, where only one of the two has room: the photos first.
-    @State private var column = NavigationSplitViewColumn.detail
     @State private var columns = NavigationSplitViewVisibility.automatic
     @State private var behind = GridBehind()
+    @State private var cursor = SearchCursor()
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
-    #if os(iOS)
-        @Environment(\.horizontalSizeClass) private var sizeClass
-    #endif
     #if os(macOS)
         @State private var wasAway = false
         /// What was there before the photo was alone in full screen.
@@ -23,24 +19,31 @@ struct MainView: View {
     /// The line of a Mac in which the name of a category or a tag is a field now. Without one, a sheet asks for it.
     @State private var renamedLine: TagPath?
 
-    private var places: some View {
-        NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $column) {
-            Sidebar(model: model, picker: picker, column: $column)
-                #if os(iOS)
-                    // Alone on the screen, as on an iPhone after another library is added there.
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        if sizeClass == .compact { Messages(model: model) }
-                    }
-                #endif
+    @ViewBuilder private var places: some View {
+        #if os(iOS)
+            if model.tab != nil {
+                TabsView(model: model, picker: picker, behind: behind, cursor: cursor, renamedLine: $renamedLine)
+            } else {
+                besideTheSidebar
+            }
+        #else
+            besideTheSidebar
+        #endif
+    }
+
+    private var besideTheSidebar: some View {
+        NavigationSplitView(columnVisibility: $columns) {
+            Sidebar(model: model, picker: picker)
         } detail: {
-            NavigationStack(path: steps) {
-                PlaceView(model: model, picker: picker, behind: behind, index: 0, renamedLine: $renamedLine)
-                    .navigationDestination(for: Step.self) { step in
-                        PlaceView(
-                            model: model, picker: picker, behind: behind, index: step.index, renamedLine: $renamedLine)
-                    }
+            NavigationStack(path: Step.path(of: model)) {
+                place(0).navigationDestination(for: Step.self) { place($0.index) }
             }
         }
+    }
+
+    private func place(_ index: Int) -> some View {
+        PlaceView(
+            model: model, picker: picker, behind: behind, cursor: cursor, index: index, renamedLine: $renamedLine)
     }
 
     var body: some View {
@@ -124,19 +127,33 @@ struct MainView: View {
         guard let form = model.tagForm else { return false }
         return renamedLine.map { form.kind != .rename($0) } ?? true
     }
+}
 
-    private var steps: Binding<[Step]> {
+/// A place that was opened from another one.
+struct Step: Hashable {
+    /// In `AppModel.places`.
+    var index: Int
+    var place: Place
+
+    /// Those of a tab, or of a wide window, for its stack.
+    @MainActor static func path(in tab: AppTab? = nil, of model: AppModel) -> Binding<[Step]> {
         Binding {
-            shownSteps
+            shown(in: tab, of: model)
         } set: { steps in
+            // The stack of another tab waits as it is.
+            guard tab == model.tab else { return }
+            let count = shown(in: tab, of: model).count
             // A line that leads to another place, as `NavigationLink` has it.
-            if steps.count > shownSteps.count, let place = steps.last?.place { return model.enter(place) }
-            for _ in steps.count..<max(steps.count, shownSteps.count) { model.perform(.back) }
+            if steps.count > count, let place = steps.last?.place { return model.enter(place) }
+            for _ in steps.count..<max(steps.count, count) { model.perform(.back) }
         }
     }
 
-    private var shownSteps: [Step] {
-        let steps = model.places.enumerated().dropFirst().map { Step(index: $0.offset, place: $0.element) }
+    @MainActor private static func shown(in tab: AppTab?, of model: AppModel) -> [Step] {
+        let places = tab.map(model.places) ?? model.places
+        // The page of `選集` is no place, and the first one of all others is what the stack begins with.
+        let steps = places.enumerated().dropFirst(tab == .collections ? 0 : 1)
+            .map { Step(index: $0.offset, place: $0.element) }
         #if os(macOS)
             // Beside the categories, not over them.
             return steps.filter { !$0.place.isBesideCategories }
@@ -144,12 +161,6 @@ struct MainView: View {
             return steps
         #endif
     }
-}
-
-/// A place that was opened from another one.
-struct Step: Hashable {
-    var index: Int
-    var place: Place
 }
 
 extension View {

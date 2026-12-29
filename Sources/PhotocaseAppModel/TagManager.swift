@@ -532,13 +532,15 @@ extension AppModel {
     /// (TAGMANAGER-6.1, TAGMANAGER-11.1).
     func follow(_ edits: [TagEdit]) {
         func now(_ tag: TagPath) -> TagPath? { edits.reduce(Optional(tag)) { tag, edit in tag.flatMap(edit.follow) } }
-        path = path.map { place in
+        func now(_ place: Place) -> Place {
             switch place {
             case .tag(let tag): now(tag).map(Place.tag) ?? place
             case .category(let tag): now(tag).map(Place.category) ?? place
             case .allPhotos, .unfiled, .untagged, .allTags, .sameNames, .folder: place
             }
         }
+        path = path.map(now)
+        otherPaths = otherPaths.mapValues { $0.map(now) }
         editedTag?.follow(now)
         followTypedTag(now)
     }
@@ -547,8 +549,8 @@ extension AppModel {
         switch end {
         case .saved(let unreadable):
             editedTag = nil
-            if showsAddedItem, case .add(_, _, let category) = change.edit { go(to: self.path(to: category)) }
-            if showsAddedItem, case .apply = change.edit { go(to: [.allTags]) }
+            if showsAddedItem, case .add(_, _, let category) = change.edit { show(path: self.path(to: category)) }
+            if showsAddedItem, case .apply = change.edit { show(.allTags) }
             tagTexts.unreadable = unreadable
             showEverything()
         case .failed:
