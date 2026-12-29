@@ -277,13 +277,14 @@ extension PhotoFolders {
                     continue
                 }
                 if info.isDirectory == true {
+                    let folder = PhotoPath(folder: path, filename: name).path
                     // The library's own folder, or that of a library inside it.
-                    guard !Library.isOwnFolder(name), !Package.isPackage(file) else {
+                    guard !Library.isOwnFolder(name), !Library.isOfPrototype(folder), !Package.isPackage(file) else {
                         entries[path]?[name] = .closedFolder
                         continue
                     }
                     entries[path]?[name] = .folder
-                    pending.append(PhotoPath(folder: path, filename: name).path)
+                    pending.append(folder)
                 } else if info.isRegularFile == true, let stamp = FileStamp(info) {
                     self.files[path, default: [:]][name] = stamp
                     folders[path]?.add(name, stamp)
@@ -315,7 +316,7 @@ extension PhotoFolders {
                 for var name in names where listed[name] == nil && !name.hasPrefix(".") && !Library.isOwnFolder(name) {
                     name.makeContiguousUTF8()
                     let (new, url) = (PhotoPath(folder: path, filename: name).path, folder.appendingPathComponent(name))
-                    guard !known.contains(new),
+                    guard !known.contains(new), !Library.isOfPrototype(new),
                         (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true,
                         !Package.isPackage(url)
                     else { continue }

@@ -8,7 +8,7 @@
         @Test(arguments: [
             "", "a.jpg", "旅行", "旅行/a.jpg", "旅行/_photocase.json", "_photocase", "_photocase/settings.json",
             "_photocase/tag-list.json", "_photocase/logs", "_photocase/logs/iPhone/1.jsonl",
-            "_PHOTOCASE/settings.json",
+            "_PHOTOCASE/settings.json", "旅行/_photo-agent/1.jpg", "_photo-agent 2/1.jpg",
         ])
         func mattersToTheList(path: String) {
             #expect(FolderChanges.matters(path))
@@ -18,6 +18,7 @@
             ".DS_Store", "旅行/.DS_Store", ".git/index", "_photocase/cache", "_photocase/cache/photo-list-1.json",
             "_photocase/cache/thumbnails/a.jpg", "_photocase/templates/a.json", "旅行/_photocase/settings.json",
             "_PHOTOCASE/cache/photo-list-1.json", "旅行/_Photocase/settings.json",
+            "_photo-agent", "_photo-agent/index.json", "_Photo-Agent/thumbs/1.jpg",
         ])
         func doesNotMatterToTheList(path: String) {
             #expect(!FolderChanges.matters(path))

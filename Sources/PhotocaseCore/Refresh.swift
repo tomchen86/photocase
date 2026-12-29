@@ -470,7 +470,8 @@ extension StoredPhotoList {
         unlisted = last?.kept(where: isUnlisted, without: files.origins.subtracting(known.keptWithFiles), comings)
         away = known.away.isEmpty ? nil : known.away
         restricted = records.restricted.isEmpty ? nil : records.restricted.map(\.text).inOrder
-        looks = records.looks.isEmpty ? nil : records.looks
+        let looks = records.looks + (last?.looksOfPrototype(besides: records.looks) ?? [])
+        self.looks = looks.isEmpty ? nil : looks
         guard let edited = records.edited, let comings else { return }
         came = comings.came
         gone = edited.gone.isEmpty ? nil : edited.gone
