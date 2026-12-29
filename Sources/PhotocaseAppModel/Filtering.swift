@@ -242,6 +242,9 @@ extension AppModel {
         search(narrowing.rest(without: narrowing.suggestingWords))
     }
 
+    /// What stands in the search field while it is empty.
+    public var searchPrompt: String { "" }
+
     /// The examples that stand in the place of the suggestions while the search field has the cursor.
     public var searchExamples: [SearchExample] { hasSearchField && searchText.isEmpty ? SearchExample.all : [] }
 
@@ -309,7 +312,7 @@ extension AppModel {
 // MARK: - From there to what is on the screen
 
 extension AppModel {
-    /// Whether the grid is on the screen, with the search field above it (FILTERBAR-3.1).
+    /// Whether the grid is on the screen, with the search field above it (FILTERBAR-3.2).
     var hasSearchField: Bool { hasGrid && viewer == nil }
 
     private var hasGrid: Bool { shown != nil && places.last?.isOfAllTags != true }

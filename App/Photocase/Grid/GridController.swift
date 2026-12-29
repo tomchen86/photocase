@@ -250,7 +250,7 @@ import SwiftUI
         }
     }
 
-    /// Tells which section is at the top (BROWSE-17.2), at most ten times a second: at the largest size of the photos
+    /// Tells which section is at the top (BROWSE-17.3), at most ten times a second: at the largest size of the photos
     /// each picture of a fast scroll can have another one.
     private func tellSection() {
         guard telling == nil, firstPhotoOfSection != sectionAtTop.firstPhoto else { return }

@@ -15,17 +15,18 @@ swift Tests/Manual/tag-library.swift <folder>/large
 
 In `small`, 1000 photos have the tag `京都`, 666 `夜景`, 40 `漫畫`, and 20 the restricted `限制級`; 500 have the title `海邊` with a number; 333 have the rating 5; and six are animated.
 
-## FILTERBAR-15.3 How the row, the panels, and the search field look
+## FILTERBAR-15.4 How the row, the panels, and the search field look
 
 With `small`, at All Photos, on the Mac, the iPhone, and the iPad, once in the light and once in the dark appearance (`xcrun simctl ui <udid> appearance dark`). A screenshot of each:
 
 | On | Do | See |
 |---|---|---|
-| all | nothing | the four capsules right under the toolbar, grey, each with a symbol before its text and a sign after it that something opens, with no line between them and the toolbar; and in the search field `搜尋` and no more |
-| all | scroll down by half a thumbnail | the photos go under one frosted band behind the row and the toolbar, as BROWSE-46.2 says, and every capsule can be read |
+| all, on the iPhone after `篩選` | nothing | the four capsules right under the toolbar, grey, each with a symbol before its text and a sign after it that something opens, with no line between them and the toolbar; and in the search field, on the iPhone that of the tab `搜尋`, `搜尋` and no more |
+| Mac, iPad | scroll down by half a thumbnail | the photos go under one frosted band behind the row and the toolbar, as BROWSE-46.3 says, and every capsule can be read |
 | Mac, iPad | put the cursor in the empty search field, type `海`, delete it, and press the second example | the four examples are where the system has its suggestions, each with what it finds, are gone while `海` is there, and come back; then the field has `京都 OR 大阪`, with the cursor after it, and the grid what that finds |
-| iPhone, and an iPad window as narrow as it can be | the same | the examples are in one line above the keyboard, which scrolls sideways, and the photos can be seen above it |
-| all | choose `動圖` and `3 星以上` | both capsules have the accent colour and white text, the others are grey, `0 張` and `清除` stand beside them, and the icon of `篩選` has the accent colour, also once it is pressed and the row is gone |
+| iPhone, and an iPad window as narrow as it can be | press `搜尋`, type `海`, delete it, and press the second example | the page has the title `搜尋` and the four examples, each with what it finds below it; with `海` the photos take their place, with the suggestions in one line above the keyboard, which scrolls sideways; then the examples again, and then the field has `京都 OR 大阪`, the grid what that finds, and the row its explanation |
+| iPhone | in `選集`, open a folder, press `搜尋`, and enter `海邊` | the empty field says `在「…」中搜尋` with the name of the folder, and under the title `搜尋` stand the number of photos and that name |
+| all | choose `動圖` and `3 星以上` | both capsules have the accent colour and white text, the others are grey, `0 張` and `清除` stand beside them, and the icon of `篩選`, on the iPhone that of `排序與篩選`, has the accent colour, on the others also once it is pressed and the row is gone |
 | all | enter `#video`, then `#`, and then `#rating>=9` | the first capsule has the accent colour, then it is grey, and then red; the first and the last have white text, and each of the three another symbol |
 | Mac, iPad | press `標籤`, press the box of `京都`, and then that of `夜景` | the panel is under the capsule, its leading edge in line with that of the capsule, and stays there while the text of the capsule grows |
 | iPhone, and an iPad window as narrow as it can be | press `標籤` | a sheet comes from the bottom, and the list scrolls in it |

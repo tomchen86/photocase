@@ -67,7 +67,7 @@ extension KeyboardShortcut {
     }
 }
 
-/// Its name and its symbol tell what a press does. It is never drawn as pressed (BROWSE-37.3).
+/// Its name and its symbol tell what a press does. It is never drawn as pressed (BROWSE-37.4).
 struct SquareButton: View {
     let model: AppModel
 

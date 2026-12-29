@@ -18,7 +18,7 @@ import Testing
 
     // MARK: - In each place
 
-    @Test func FILTERBAR_1_1_narrowsEachPlaceDown() async throws {
+    @Test func FILTERBAR_1_2_narrowsEachPlaceDown() async throws {
         for photo in ["旅行/a.png", "旅行/京都/b.png", "旅行/c.png", "d.png"] { try folder.image(photo) }
         try folder.makeLibrary(records: [
             "旅行/a.png": RecordValues(tags: [kyoto], title: "海邊", rating: 5),
@@ -58,7 +58,7 @@ import Testing
         #expect(app.model.grid.inside.map(\.title) == ["京都"])
     }
 
-    @Test(arguments: [false, true]) func FILTERBAR_1_1_forgetsThem(byARestart: Bool) async throws {
+    @Test(arguments: [false, true]) func FILTERBAR_1_2_forgetsThem(byARestart: Bool) async throws {
         let other = try TestFolder(named: "乙")
         for library in [folder, other] {
             for photo in ["a.png", "b.png"] { try library.image(photo) }
@@ -88,7 +88,7 @@ import Testing
     }
 
     /// Space would open a photo that is not on the screen.
-    @Test func FILTERBAR_1_1_selectsNoPhotoThatIsNotFound() async throws {
+    @Test func FILTERBAR_1_2_selectsNoPhotoThatIsNotFound() async throws {
         let app = try TestApp(.mac)
         for photo in ["山.png", "海邊.png"] { try folder.image(photo) }
         try folder.makeLibrary()

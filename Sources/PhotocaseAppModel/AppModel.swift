@@ -16,8 +16,16 @@ public final class AppModel {
     /// Not where it is open and lost the file since.
     public private(set) var canOpenWithoutFile = false
     public private(set) var sidebar: [SidebarSection] = []
+    /// The tab that a person is in, or nil in a wide window, which has the sidebar.
+    public private(set) var tab: AppTab?
+    /// What the page of `選集` has. It is on the screen while `tab` is `collections` and `places` is empty. Empty in a wide
+    /// window, and while nothing of the library can be shown: then `main` says why, there too.
+    public private(set) var collections: [SidebarSection] = []
+    /// Another number each time that the view scrolls to the top of the tab that a person is in.
+    public private(set) var topRequest = 0
     /// The place that was chosen in the sidebar, and those that were opened from there, one after another. The last one
-    /// is on the screen.
+    /// is on the screen. In a narrow window they are those of the tab that a person is in, and in `選集` they lie over its
+    /// page, so that there is none while that is shown.
     public private(set) var places = [Place.allPhotos]
     /// One for each of `places`, since a swipe back shows the one below while the finger moves.
     public private(set) var grids = [Grid()]
@@ -813,7 +821,10 @@ public final class AppModel {
 
     // MARK: Places
 
-    /// A person chose a place in the sidebar.
+    /// A person pressed a tab, also the one that they are in.
+    public func choose(_ tab: AppTab) {}
+
+    /// A person chose a place in the sidebar, or a card in `選集`.
     public func show(_ place: Place) {
         go(to: [place])
     }
@@ -1149,7 +1160,7 @@ extension AppModel {
             }
         }
         guard let problem = open.problem else {
-            // `activity` says it then, and more of it (BROWSE-48.1).
+            // `activity` says it then, and more of it (BROWSE-48.2).
             return .reading(currentActivity == nil ? text("正在讀取「\(libraryName)」…") : "")
         }
         var words = words(problem, library: libraryName)

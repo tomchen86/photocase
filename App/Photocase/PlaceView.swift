@@ -56,7 +56,7 @@ struct PlaceView: View {
         return last.flatMap { model.isThere($0.place) ? $0.title : nil } ?? ""
     }
 
-    /// Whether the app draws the band behind the title and the buttons itself (BROWSE-46.2). On a Mac the system has the
+    /// Whether the app draws the band behind the title and the buttons itself (BROWSE-46.3). On a Mac the system has the
     /// one of Apple Photos, but it would end above the row of capsules.
     private var hasOwnBand: Bool {
         #if os(macOS)

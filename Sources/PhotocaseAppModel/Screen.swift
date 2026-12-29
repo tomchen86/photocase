@@ -69,7 +69,15 @@ public enum Place: Hashable, Sendable {
     }
 }
 
-/// A line that leads to a place: in the sidebar, among all tags, and above the photos of a folder or a category.
+/// The tabs of a narrow window (BROWSE-55.1).
+public enum AppTab: Hashable, Sendable, CaseIterable {
+    case library, collections, search
+
+    public var title: String { "" }
+}
+
+/// A line that leads to a place: in the sidebar, among all tags, and above the photos of a folder or a category. On the
+/// page of `選集` it is a card.
 public struct PlaceRow: Equatable, Sendable, Identifiable {
     public var place: Place
     public var title: String
@@ -85,8 +93,10 @@ public struct PlaceRow: Equatable, Sendable, Identifiable {
     public var help: String
     /// Where else its name is used, for the mark that a Mac shows beside a tag in All Tags. Nil where it is nowhere else.
     public var namesakes: String?
-    /// The newest photo there, for a line above the photos.
+    /// The newest photo there, for a line above the photos, and for a card.
     public var cover: PhotoItem?
+    /// What stands under the name on a card, such as `1,204` or `12 個標籤`. Nil for a line.
+    public var cardText: String?
     public var inside: [PlaceRow]
 
     public var id: Place { place }
@@ -111,12 +121,16 @@ public struct PlaceRow: Equatable, Sendable, Identifiable {
 public struct SidebarSection: Equatable, Sendable {
     public enum Kind: String, Sendable, CaseIterable {
         case library, pins, folders
+        /// These are only on the page of `選集`.
+        case tags, organizing
     }
 
     public var kind: Kind
     public var title: String
     public var isFolded: Bool
     public var rows: [PlaceRow]
+    /// Where a press on the title leads, on the page of `選集`. Nil where it leads nowhere.
+    public var place: Place?
 
     public init(kind: Kind, title: String, isFolded: Bool, rows: [PlaceRow]) {
         self.kind = kind
@@ -155,8 +169,11 @@ public struct Grid: Equatable, Sendable {
     }
 
     /// What stands under the title while this photo is at the top, such as `2026年8月 · 旅行`.
-    /// - Parameter photo: Nil while a folder, a category, or a tag is at the top.
-    public func subtitle(at photo: PhotoPath?) -> String? {
+    /// - Parameters:
+    ///   - photo: Nil while a folder, a category, or a tag is at the top.
+    ///   - isScrolled: Whether the grid is not at its top. Only that of a narrow window says something else then
+    ///     (BROWSE-57.1).
+    public func subtitle(at photo: PhotoPath?, isScrolled: Bool = true) -> String? {
         let section = photo.flatMap { photo in
             // The view tells the first one of a section, which takes no look at the thousands before it.
             sections.first { $0.items.first?.photo == photo }
