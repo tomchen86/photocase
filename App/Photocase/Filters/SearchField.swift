@@ -64,6 +64,16 @@ private struct SearchField: ViewModifier {
                 cursor.met = model.searchRequest
                 (isOpen, hasCursor) = (true, true)
             }
+            #if os(iOS)
+                .onChange(of: model.isSelecting) {
+                    guard isNarrow else { return }
+                    // The field goes with the tabs, and the keyboard would stay.
+                    hasCursor = false
+                    if !model.isSelecting, isTop, !model.searchText.isEmpty {
+                        Task { await UISearchController.comeBackWithTabs() }
+                    }
+                }
+            #endif
             // An open photo lies over the field, and the keyboard would lie over the photo.
             .onChange(of: model.viewer == nil) { hasCursor = false }
     }
@@ -206,6 +216,29 @@ private struct SearchField: ViewModifier {
 }
 
 #if os(iOS)
+    extension UISearchController {
+        /// The field of `搜尋`, which goes with the tabs while a person selects. The system does not bring it back with them
+        /// (iOS 27.2), and the text would narrow the photos down unseen. It does so only where the tab is chosen.
+        fileprivate static func comeBackWithTabs() async {
+            // Until the tabs are there.
+            try? await Task.sleep(for: .milliseconds(300))
+            func all(_ controller: UIViewController) -> [UIViewController] {
+                [controller] + controller.children.flatMap(all)
+            }
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            for place in scenes.compactMap({ $0.keyWindow?.rootViewController }).flatMap(all) {
+                guard let field = place.navigationItem.searchController?.searchBar.searchTextField, field.window == nil,
+                    let bar = place.tabBarController, let tab = bar.selectedTab as? UISearchTab
+                else { continue }
+                bar.selectedTab = bar.tabs.first
+                bar.selectedTab = tab
+                // The cursor comes with it, a moment later, and nobody asked for the keyboard.
+                for _ in 0..<50 where !field.isFirstResponder { try? await Task.sleep(for: .milliseconds(10)) }
+                field.resignFirstResponder()
+            }
+        }
+    }
+
     extension UIResponder {
         private static weak var found: UIResponder?
 

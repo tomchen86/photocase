@@ -335,6 +335,8 @@ extension SectionAtTop {
         var body: some View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: name).font(.largeTitle.bold()).minimumScaleFactor(0.7)
+                    // Smaller only where it is too wide, and not because the bar is low.
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(verbatim: sectionAtTop.subtitle(of: grid)).font(.subheadline.weight(.semibold)).monospacedDigit()
             }
             .lineLimit(1)

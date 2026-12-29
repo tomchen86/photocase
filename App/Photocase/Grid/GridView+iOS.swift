@@ -142,7 +142,8 @@
             guard let placing = controller?.placing else { return }
             // Not by what is left of the screen: the keyboard comes and goes.
             let isFull = placing.plan.height > viewport.height
-            let new = (top: beginsAtEdge && isFull ? 0 : bars.top, bottom: bars.bottom)
+            // The line under the title of a tab ends where the bar does.
+            let new = (top: !beginsAtEdge ? bars.top : isFull ? 0 : bars.top + 8, bottom: bars.bottom)
             // It must not scroll while it is drawn larger or smaller, and is laid out once more after that.
             guard new != room, placing.zoom == nil else { return }
             let top = contentOffset
