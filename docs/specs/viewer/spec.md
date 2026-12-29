@@ -594,7 +594,7 @@ WHERE the open photo looks like another one only because it could be that photo 
 
 ### Requirement: VIEWER-31.1 (manual) Nothing of the grid is behind the bar of an open photo
 
-WHILE a photo is open on a Mac, the app SHALL have the colour of the window behind the title and the buttons above the photo, as Apple Photos does, and SHALL let nothing of the grid be seen there, however far that is scrolled.
+WHILE a photo is open on a Mac, and not in full screen, the app SHALL have the colour of the window behind the title and the buttons above the photo, in place of the band of BROWSE-46.2, as Apple Photos does, and SHALL let nothing of the grid be seen there, however far that is scrolled.
 
 #### Scenario: over a scrolled grid
 
