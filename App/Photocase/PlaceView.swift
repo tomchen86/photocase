@@ -90,8 +90,9 @@ struct PlaceView: View {
             } action: {
                 (camera, width) = ($0, $0.width)
             }
-            .onChange(of: width) { model.fit(width: width, isCompact: isCompact) }
-            .onChange(of: isCompact) { model.fit(width: width, isCompact: isCompact) }
+            .onChange(of: width) { fit() }
+            .onChange(of: isCompact) { fit() }
+            .onChange(of: isTop) { fit() }
             .safeAreaInset(edge: .bottom, spacing: 0) { Messages(model: model) }
             #if os(iOS)
                 .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -133,6 +134,40 @@ struct PlaceView: View {
                     #endif
                 }
             }
+            #if os(macOS)
+                // In the place itself: what is over the stack of places, or beside it, is not on the screen while another
+                // place than the first one is shown.
+                .overlay {
+                    if isTop, model.viewer != nil {
+                        // It goes at once, since the photo can be one that is hidden now.
+                        ViewerScreen(model: model, behind: behind)
+                        // Nothing of the grid is seen through the bar of the window (VIEWER-31.1). On the way into full
+                        // screen and out of it that bar has a height, too, where the photo is alone on black.
+                        .background(
+                            model.viewer?.isAlone == true ? AnyShapeStyle(.black) : AnyShapeStyle(.windowBackground),
+                            ignoresSafeAreaEdges: .top
+                        )
+                        .transition(
+                            .asymmetric(
+                                insertion: .opacity.animation(.easeOut(duration: 0.15)), removal: .identity))
+                    }
+                }
+                .inspector(
+                    isPresented: Binding {
+                        isTop && model.viewer?.details != nil
+                    } set: {
+                        if isTop, $0 != (model.viewer?.details != nil) { model.perform(.details) }
+                    }
+                ) {
+                    DetailsList(model: model, rows: model.viewer?.details ?? [])
+                    .inspectorColumnWidth(min: 280, ideal: 320, max: 420)
+                }
+            #endif
+    }
+
+    /// Only for the place that is shown: on a Mac one below it is measured again without the sidebar once it is covered.
+    private func fit() {
+        if isTop { model.fit(width: width, isCompact: isCompact) }
     }
 
     /// Whether the bar above is about the open photo. An iPhone and an iPad have one of its own over it.
