@@ -19,7 +19,7 @@ extension HeldLibraryTests {
             await app.perform(.hideRestricted)
             #expect(Screen(app.model).count == 4)
             try app.select("a b")
-            let held = await HeldFile(folder.url.appendingPathComponent("_photocase.json"))
+            let held = await HeldFile(folder.url.appendingPathComponent("_photocase.json"), othersCanRead: true)
             defer { held.letGo() }
 
             app.model.choose(.makePrivate, on: "a.png")
