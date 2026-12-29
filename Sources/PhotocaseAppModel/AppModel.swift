@@ -275,7 +275,7 @@ public final class AppModel {
         var wanted: [String?] = []
         /// What was looked for in each place, in words.
         var narrowedTo: [String?]
-        /// Whether `photos` are older, since two fingers were on the grid.
+        /// Whether `photos` and the lines above them are older, since two fingers were on the grid.
         var isWaiting = false
 
         func hasPhotos(of other: Drawn) -> Bool {
@@ -284,11 +284,12 @@ public final class AppModel {
                 && look.stacksSets == other.look.stacksSets && look.sets == other.look.sets
         }
 
-        /// Whether the person did nothing between the two but to change the size, so that only the library can have other
-        /// photos or sets.
+        /// Whether the person did nothing between the two but to change the size, or to fold or sort the folders, so that
+        /// only the library can have other photos or sets.
         func isSameLook(as other: Drawn) -> Bool {
             var look = look
             (look.sets, look.size) = (other.look.sets, other.look.size)
+            (look.folderOrder, look.folded) = (other.look.folderOrder, other.look.folded)
             return path == other.path && look == other.look && narrowedTo == other.narrowedTo
         }
 
@@ -1310,15 +1311,16 @@ extension AppModel {
             shown: shown, path: path, look: look, isFound: results.map(\.isFound), narrowedTo: results.map(\.wanted))
         if let drawn, new.isElsewhere(than: drawn) { letGo() }
         let isPinching = fingers != nil
-        if !isPinching, !atOnce, let drawn, drawn.isWaiting || drawn.shown !== shown || drawn.look.sets != sets,
-            new.isSameLook(as: drawn), isGridMoving?() == true, photos.allSatisfy(shown.hasAll),
+        if !atOnce, let drawn, drawn.isWaiting || drawn.shown !== shown || drawn.look.sets != sets,
+            new.isSameLook(as: drawn), isPinching || isGridMoving?() == true, photos.allSatisfy(shown.hasAll),
             grids.map(\.inside).allSatisfy(shown.hasAll)
         {
-            // The photos stay as they are under the finger, and while the grid glides (BROWSE-51.1). What is gone or hidden
-            // goes at once.
-            drawAtRest()
+            // The photos and the folders stay as they are under the finger, and while the grid glides (BROWSE-51.1). What is
+            // gone or hidden goes at once, and so does another order of these folders.
             new = drawn
-            new.look.size = look.size
+            (new.look.size, new.look.folderOrder, new.look.folded) = (look.size, look.folderOrder, look.folded)
+            // `showSize` lets them in once the fingers are lifted.
+            if isPinching { new.isWaiting = true } else { drawAtRest() }
         } else if let drawn, new.hasPhotos(of: drawn), isPinching || !drawn.isWaiting {
             new.isWaiting = drawn.isWaiting
         } else if isPinching, !atOnce, let drawn, path == drawn.path, look.tab == drawn.look.tab {
