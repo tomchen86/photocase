@@ -58,7 +58,7 @@ import Testing
         let given = [change("a.png", .add(secret))]
         var photos = toShow(known)
         #expect(try shown(photos) == ["a.png", "b.png", "c.png"])
-        #expect(photos.hides("b.png", with: given) && !photos.hides("c.png", with: given))
+        #expect(photos.hidden(of: ["b.png", "c.png"], with: given) == ["b.png"])
         let copy = try #require(photos.whileShowing.item("b.png"))
         #expect(photos.item(copy, with: given).lookAlikes == [LookAlike(photo: "a.png", tags: [secret])])
 

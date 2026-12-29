@@ -10,7 +10,6 @@ struct MainView: View {
     @State private var column = NavigationSplitViewColumn.detail
     @State private var columns = NavigationSplitViewVisibility.automatic
     @State private var behind = GridBehind()
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -40,25 +39,6 @@ struct MainView: View {
                             model: model, picker: picker, behind: behind, index: step.index, renamedLine: $renamedLine)
                     }
             }
-            #if os(macOS)
-                .overlay {
-                    if model.viewer != nil {
-                        // It goes at once, since the photo can be one that is hidden now.
-                        ViewerScreen(model: model, behind: behind).transition(
-                            .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.15)), removal: .identity))
-                    }
-                }
-                .inspector(
-                    isPresented: Binding {
-                        model.viewer?.details != nil
-                    } set: {
-                        if $0 != (model.viewer?.details != nil) { model.perform(.details) }
-                    }
-                ) {
-                    DetailsList(model: model, rows: model.viewer?.details ?? [])
-                    .inspectorColumnWidth(min: 280, ideal: 320, max: 420)
-                }
-            #endif
         }
     }
 
@@ -95,14 +75,6 @@ struct MainView: View {
             .onChange(of: model.tagForm == nil) { if model.tagForm == nil { renamedLine = nil } }
             .task { model.start() }
             .task { await FileActions.follow(model) }
-            .onChange(of: reducesMotion, initial: true) { model.reducesMotion = reducesMotion }
-            .task {
-                let changes = NotificationCenter.default.notifications(named: .NSProcessInfoPowerStateDidChange)
-                model.savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-                for await _ in changes.map({ _ in }) {
-                    model.savesPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-                }
-            }
             #if os(macOS)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
                     wasAway = true

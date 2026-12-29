@@ -528,36 +528,25 @@ WHILE the photos are sorted by date taken, the app SHALL divide them into sectio
 - **AND** in All Photos, with the first photo at the top, it is `2026年8月`
 - **AND** where the first photo has a restricted tag, and restricted photos are then hidden, its date is gone from the first moment on
 
-### Requirement: BROWSE-18.2 What a thumbnail shows
+### Requirement: BROWSE-18.3 What a thumbnail shows
 
-The app SHALL show each photo as its thumbnail, cut to a square or whole, as chosen, SHALL mark a video, and an animated image with `GIF` or, of another format, `動圖`, SHALL play in the grid, of the animated images on the screen that are downloaded, and whose file VIEWER-5.1 lets it draw, the six nearest its middle, but none at the two smallest sizes, in Low Power Mode, or while the system asks for less motion, SHALL show a symbol where there is no thumbnail, and SHALL call the photo by its title, or by its filename where it has none.
+The app SHALL show each photo as its thumbnail, cut to a square or whole, as chosen, SHALL mark a video, and an animated image with `GIF` or, of another format, `動圖`, SHALL let none of them move in the grid, as in Apple Photos, SHALL show a symbol where there is no thumbnail, and SHALL call the photo by its title, or by its filename where it has none.
 
 #### Scenario: photos of each kind
 
 - **WHEN** a library holds `a.png` with the title `清水寺`, the animated `b.gif` and `c.png`, the video `d.mov`, and `e.gif` and `f.mov`, which are not downloaded
-- **THEN** each is shown as its row says while all six are on the screen
+- **THEN** each is shown as its row says, and stands still
 
-| Photo | Thumbnail | Mark | Plays | Name |
-|---|---|---|---|---|
-| `a.png` | yes | | | `清水寺` |
-| `b.gif` | yes | `GIF` | yes | `b.gif` |
-| `c.png` | yes | `動圖` | yes | `c.png` |
-| `d.mov` | yes | video | | `d.mov` |
-| `e.gif` | a symbol | `GIF` | no | `e.gif` |
-| `f.mov` | a symbol | video | | `f.mov` |
+| Photo | Thumbnail | Mark | Name |
+|---|---|---|---|
+| `a.png` | yes | | `清水寺` |
+| `b.gif` | yes | `GIF` | `b.gif` |
+| `c.png` | yes | `動圖` | `c.png` |
+| `d.mov` | yes | video | `d.mov` |
+| `e.gif` | a symbol | `GIF` | `e.gif` |
+| `f.mov` | a symbol | video | `f.mov` |
 
-- **AND** no animated image plays while the system asks for less motion, in Low Power Mode, or at the first and the second size, nor does `b.gif` once it is not downloaded any more
 - **AND** all are square at first, and whole once `以正方形顯示縮圖` is switched off
-
-#### Scenario: many animated images
-
-- **WHEN** ten animated images are on the screen, of which the third from the middle is not downloaded, and then others are scrolled there
-- **THEN** the six nearest the middle that are downloaded play, and after that six of the others, and no more of the first ones
-
-#### Scenario: another animated image in the place of one
-
-- **WHEN** restricted photos are hidden, `a.gif` plays and `b.gif` has a restricted tag, `a.gif` is scrolled away, another program deletes it and renames `b.gif` to `a.gif`, and it is scrolled back before a refresh
-- **THEN** at no moment does it play there, and its thumbnail is the one of before
 
 ### Requirement: BROWSE-19.1 A photo is selected by a click and by the arrow keys
 
@@ -589,21 +578,21 @@ WHEN a person clicks a photo on a Mac, the app SHALL select it and no other, and
 - **WHEN** a photo is tapped on an iPad
 - **THEN** none is selected
 
-### Requirement: BROWSE-20.3 The menu on a photo and on a folder
+### Requirement: BROWSE-20.4 The menu on a photo and on a folder
 
-WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out the last where that folder itself is shown, SHALL offer the same for all selected photos together where the photo is one of several that are selected and none is open (SELECTION-8.1), but not to open them here or to show them in their folder, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder.
+WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out this one where that folder itself is shown, and, at the end, to make it private, or no longer so (EDITING-15.1, EDITING-18.1), SHALL offer the same for all selected photos together where the photo is one of several that are selected and none is open (SELECTION-8.1), but not to open them here or to show them in their folder, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder.
 
 #### Scenario: the menus
 
 - **WHEN** the menu is opened on `旅行/a.png` in All Photos, and in `旅行`
-- **THEN** it has `打開`, `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, and `在資料夾中顯示`, each with the file `旅行/a.png`, and in `旅行` not the last
+- **THEN** it has `打開`, `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file `旅行/a.png`, and in `旅行` not `在資料夾中顯示`
 - **AND** an iPhone and an iPad do not have `在 Finder 中顯示`
 - **AND** the menu on the folder `旅行` has only `在 Finder 中顯示` on a Mac, and is empty on an iPhone
 
 #### Scenario: several photos
 
 - **WHEN** `旅行/a.png` and `旅行/b.png` are selected, and the menu is opened on `旅行/a.png`, and on `z.png`
-- **THEN** the first has `拷貝`, `分享…`, `用其他 App 打開`, and `在 Finder 中顯示`, each with both files, and on an iPhone and an iPad only the first two
+- **THEN** the first has `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, and `設為私密`, each with both files, and on an iPhone and an iPad only the first two and the last
 - **AND** once `z.png` is selected too, it has not `在 Finder 中顯示`
 - **AND** the menu on `z.png`, while it is not selected, is about this photo alone, and so is the menu of an open photo, also of a selected one
 
@@ -1045,14 +1034,14 @@ WHILE a library of 30,000 photos is shown, the app SHALL scroll and pinch withou
 - **WHEN** a library of 30,000 photos in 100 folders is made by the script in `Tests/Manual`, is scrolled from the top for 10 seconds, pinched from the smallest to the largest size and back, and ten folders are pressed one after another, on a Mac and in the simulator of an iPhone, and the screen is recorded (`Tests/Manual/browse.md`)
 - **THEN** no picture of the recording stands still for longer than 0.1 seconds while a finger moves, and each folder has its first row at most 0.3 seconds after the press
 
-### Requirement: BROWSE-35.2 (manual) What the system gives stays
+### Requirement: BROWSE-35.3 (manual) What the system gives stays
 
 The app SHALL leave in place what the system gives such an app: the button and ⌃⌘S that hide the sidebar, the swipe that goes back, the tap on the status bar that scrolls to the top, the size of the text that the person has set, and the reading aloud of what is on the screen.
 
 #### Scenario: on each kind of device
 
 - **WHEN** the steps of `Tests/Manual/browse.md` are done on a Mac, an iPhone, and an iPad
-- **THEN** each of these works as it does in Apple Photos, every button that is only an icon shows its text under the resting pointer, and animated images move in the grid
+- **THEN** each of these works as it does in Apple Photos, every button that is only an icon shows its text under the resting pointer, and no animated image moves in the grid
 
 ### Requirement: BROWSE-36.1 (manual) Access to a folder outlasts a restart
 
@@ -1115,6 +1104,20 @@ WHEN the window of a Mac or an iPad gets another size, the app SHALL still show 
 - **WHEN** All Photos is scrolled down by some screens, twice, to two places, and at each the window is drawn narrower, wider, and lower (`Tests/Manual/browse.md`)
 - **THEN** each time the photo that was the first at the top is in the first row of which at least half can be seen, and never one from a place at which the grid stood before
 
+### Requirement: BROWSE-54.1 (manual) A place is shown where a person stopped
+
+WHEN a person goes to a place by the sidebar in which they were since the app was started, the app SHALL show at the top of the grid, as far as the grid can be scrolled, what stood there when they left, as BROWSE-43.2 says of an iPhone that is turned, and where they were at the very top, the very top; and WHEN they go to a place for the first time, did not leave its beginning the last time, or none of what they saw there is in it any more, SHALL show its beginning: the top of the grid, but in All Photos, WHILE the photos are sorted by the date taken with the oldest first, the newest photo as the last one on the screen, where it SHALL stay WHEN newer ones come.
+
+#### Scenario: away and back
+
+- **WHEN** All Photos is scrolled down by some screens, a folder is chosen in the sidebar and scrolled, and All Photos and the folder are chosen once more, on a Mac and on an iPhone (`Tests/Manual/browse.md`)
+- **THEN** each time the photo that was the first at the top when the place was left is in the first row of which at least half can be seen
+
+#### Scenario: the app is started
+
+- **WHEN** the app is quit with All Photos scrolled down, and started again, once with the newest photos first and once with the oldest first
+- **THEN** the newest photo is on the screen both times
+
 ### Requirement: BROWSE-46.2 (manual) One frosted band is behind the top
 
 WHILE the grid is scrolled, the app SHALL show what goes under the title and the buttons above it, a photo as well as a folder, a category, a tag, or a label, blurred and toned down through one band, which ends in a straight edge right below them, as in Apple Photos on a Mac with macOS 27, or WHILE the row of `篩選` is there (FILTERBAR-3.1), right below that row, SHALL show everything below that edge as it is, SHALL have no second band and no other line there, neither between the buttons and the row nor behind a label between the photos, and SHALL keep the title, the date under it (BROWSE-17.2), the buttons, and the capsules legible over bright and over dark photos, in the light and in the dark appearance.
@@ -1128,3 +1131,18 @@ WHILE the grid is scrolled, the app SHALL show what goes under the title and the
 
 - **WHEN** the same steps are done in the simulators
 - **THEN** each holds
+
+### Requirement: BROWSE-47.1 The switch says how a photo becomes private
+
+WHEN a person turns `隱藏私密照片` on while the open library restricts nothing, the app SHALL say that this library has no private photo yet (`還沒有私密照片`), and how one becomes private: `設為私密` in the menu on a photo, with a right click on a Mac (`按右鍵`), and with a long press on an iPhone and an iPad (`長按`); after every text about a problem, and until the library restricts something, the switch is off, or the person goes to another place or library.
+
+#### Scenario: a library without a private photo
+
+- **WHEN** a library restricts nothing, and the switch is turned on, on a Mac and on an iPhone
+- **THEN** every photo is still shown, and a text has `還沒有私密照片`, `設為私密`, and `按右鍵`, or `長按`
+- **AND** it is gone once another place is shown, the switch is turned off, or a photo is made private, and after a start with the switch on there is none
+
+#### Scenario: a library that restricts a tag
+
+- **WHEN** a library restricts `分級|限制級`, which no photo has, and the switch is turned on
+- **THEN** the app says nothing of it
