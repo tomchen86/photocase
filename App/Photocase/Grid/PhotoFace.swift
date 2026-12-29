@@ -7,14 +7,16 @@ import SwiftUI
 @MainActor final class PhotoFace {
     let layer = StillLayer()
     private let picture = StillLayer()
-    private let symbol = StillLayer()
-    private let badge = StillLayer()
-    private let tick = StillLayer()
+    // Few photos have one of these, and hundreds of layers more take time.
+    private var symbol: StillLayer?
+    private var badge: StillLayer?
+    private var tick: StillLayer?
 
     private(set) var photo: PhotoPath?
     private(set) var cell: Cell?
     private(set) var isSelected = false
-    private(set) var thumbnail: CGImage?
+    private var shown: Thumbnail?
+    var thumbnail: CGImage? { shown?.image }
     private var radius: CGFloat = 0
     private var size = CGSize.zero
     private var isResting = true
@@ -22,23 +24,35 @@ import SwiftUI
 
     init() {
         picture.masksToBounds = true
-        [picture, symbol, badge, tick].forEach(layer.addSublayer)
+        picture.contentsGravity = .resizeAspectFill
+        picture.backgroundColor = CGColor(gray: 0.5, alpha: 0.2)
+        layer.addSublayer(picture)
+    }
+
+    /// Shows a drawing over the picture, or none.
+    private func show(_ drawing: CGImage?, in mark: inout StillLayer?, _ scale: CGFloat) {
+        if mark == nil, drawing != nil {
+            mark = StillLayer()
+            mark.map(layer.addSublayer)
+        }
+        mark?.show(drawing, scale)
     }
 
     /// - Parameter cell: Nil for a photo that is gone or hidden, of which nothing stays.
     func show(_ photo: PhotoPath?, _ cell: Cell?, isSelected: Bool, radius: CGFloat, scale: CGFloat) {
         let isOther = isResting || photo != self.photo || cell?.thumbnail != self.cell?.thumbnail
-        let old = self.cell
+        if !isOther, cell == self.cell, radius == self.radius, !isSelected, !self.isSelected { return }
+        let (old, wasSelected) = (self.cell, self.isSelected)
         (self.photo, self.cell, self.radius, isResting) = (photo, cell, radius, false)
         self.isSelected = isSelected
         if isOther { load(cell?.thumbnail) }
-        if cell?.placeholder != old?.placeholder {
-            symbol.show(cell.flatMap { Self.symbol($0.placeholder, scale) }, scale)
+        if cell?.symbol != old?.symbol { show(cell?.symbol.flatMap { Self.symbol($0, scale) }, in: &symbol, scale) }
+        if cell?.badge != old?.badge { show(cell?.badge.flatMap { Self.badge($0, scale) }, in: &badge, scale) }
+        if isSelected || wasSelected {
+            picture.borderWidth = isSelected ? 3 : 0
+            picture.borderColor = Self.accent
+            show(isSelected ? Self.tick(scale) : nil, in: &tick, scale)
         }
-        if cell?.badge != old?.badge { badge.show(cell?.badge.flatMap { Self.badge($0, scale) }, scale) }
-        picture.borderWidth = isSelected ? 3 : 0
-        picture.borderColor = Self.accent
-        tick.contents = isSelected ? Self.tick(scale) : nil
         layOut(in: size)
     }
 
@@ -46,7 +60,7 @@ import SwiftUI
     func rest() {
         stop()
         isResting = true
-        show(thumbnail: nil)
+        show(nil)
     }
 
     private func stop() {
@@ -65,16 +79,14 @@ import SwiftUI
         } else {
             picture.frame = whole
         }
-        picture.contentsGravity = .resizeAspectFill
         picture.cornerRadius = radius
-        picture.backgroundColor = CGColor(gray: 0.5, alpha: 0.2)
-        symbol.isHidden = cell?.thumbnail != nil
-        symbol.position = CGPoint(x: whole.midX, y: whole.midY)
+        symbol?.position = CGPoint(x: whole.midX, y: whole.midY)
         let (side, gap) = (min(26, size.width / 2), min(4, size.width / 12))
-        tick.frame = CGRect(
+        tick?.frame = CGRect(
             x: picture.frame.maxX - gap - side, y: picture.frame.maxY - gap - side, width: side, height: side)
         // Where it would cover the picture, the picture is too small for it.
         let room = isSelected ? side : 0
+        guard let badge else { return }
         badge.isHidden = badge.bounds.width > size.width - 8 - room
         badge.position = CGPoint(
             x: picture.frame.maxX - 5 - room - badge.bounds.midX, y: picture.frame.maxY - 5 - badge.bounds.midY)
@@ -88,32 +100,20 @@ import SwiftUI
         (stage.convert(picture.frame, from: layer), radius)
     }
 
-    /// A copy of the picture as it is drawn now.
-    func copy() -> CALayer {
-        let copy = StillLayer()
-        copy.frame = picture.frame
-        copy.contents = picture.contents
-        copy.contentsGravity = picture.contentsGravity
-        copy.cornerRadius = picture.cornerRadius
-        copy.masksToBounds = true
-        copy.backgroundColor = picture.backgroundColor
-        return copy
-    }
-
     private func load(_ file: URL?) {
         stop()
-        show(thumbnail: file.flatMap(Thumbnails.shared.known))
-        guard let file, thumbnail == nil else { return }
+        show(file.flatMap(Thumbnails.shared.knownThumbnail))
+        guard let file, shown == nil else { return }
         loading = Task { [weak self] in
-            let image = await Thumbnails.shared.image(file)
+            let thumbnail = await Thumbnails.shared.thumbnail(file)
             guard !Task.isCancelled else { return }
-            self?.show(thumbnail: image)
+            self?.show(thumbnail)
         }
     }
 
-    private func show(thumbnail: CGImage?) {
-        self.thumbnail = thumbnail
-        picture.contents = thumbnail
+    private func show(_ thumbnail: Thumbnail?) {
+        shown = thumbnail
+        picture.contents = thumbnail?.surface
         layOut(in: size)
     }
 
@@ -170,6 +170,11 @@ import SwiftUI
         drawings[key] = renderer.cgImage
         return drawings[key]
     }
+}
+
+extension Cell {
+    /// What stands there without a thumbnail.
+    fileprivate var symbol: String? { thumbnail == nil ? placeholder : nil }
 }
 
 /// A layer that never moves by itself.

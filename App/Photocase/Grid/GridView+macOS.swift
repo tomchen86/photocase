@@ -102,6 +102,14 @@
             }
         }
 
+        /// Shows everything that is no photo so strong.
+        func showTexts(_ strength: Double) {
+            for item in visibleItems() where item is TileItem { item.view.alphaValue = strength }
+            for head in visibleSupplementaryViews(ofKind: GridPlacing.head) {
+                (head as? HeadView)?.alphaValue = strength
+            }
+        }
+
         func layOutNow() {
             collectionViewLayout?.invalidateLayout()
             layoutSubtreeIfNeeded()
@@ -143,6 +151,7 @@
             // The system asks for a menu by itself only with the right button.
             if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
             guard let controller else { return }
+            controller.endZoom()
             window?.makeFirstResponder(self)
             let place = convert(event.locationInWindow, from: nil)
             let keys = SelectionKeys(event.modifierFlags)
@@ -194,13 +203,15 @@
             switch fingers.state {
             case .began, .changed:
                 controller?.pinch(to: 1 + fingers.magnification, at: point(fingers.location(in: self)))
-            case .ended, .cancelled, .failed: controller?.endPinch()
+            case .ended, .cancelled, .failed: controller?.endPinch(isCancelled: fingers.state != .ended)
             default: break
             }
         }
 
         @objc private func scrolls(_ notification: Notification) {
-            if notification.object as? NSScrollView == enclosingScrollView { controller?.endZoom() }
+            guard notification.object as? NSScrollView == enclosingScrollView, controller?.isPinching == false
+            else { return }
+            controller?.endZoom()
         }
 
         override var acceptsFirstResponder: Bool { true }
@@ -259,6 +270,7 @@
         }
 
         override func menu(for event: NSEvent) -> NSMenu? {
+            controller?.endZoom()
             guard let controller, let place = indexPathForItem(at: convert(event.locationInWindow, from: nil)),
                 let photo = controller.photo(at: place)
             else { return nil }
@@ -288,6 +300,7 @@
             let item = collectionView.makeItem(withIdentifier: name, for: place)
             (item as? PhotoItem)?.show(place, self)
             (item as? TileItem)?.show(tile(at: place))
+            if !isPhoto(place) { item.view.alphaValue = model.strengthOfTexts }
             return item
         }
 
@@ -297,6 +310,7 @@
         ) -> NSView {
             let view = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: HeadView.name, for: place)
             (view as? HeadView)?.show(head(of: place.section))
+            view.alphaValue = model.strengthOfTexts
             return view
         }
 

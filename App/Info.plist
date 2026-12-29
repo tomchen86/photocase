@@ -15,6 +15,9 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Without it an iPhone that can draw 120 pictures a second draws only 60 of the zoom of the grid (BROWSE-14.2). -->
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<!-- The app has one window (ADR-0013). Xcode adds the rest from the build settings. -->
 	<key>UIApplicationSceneManifest</key>
 	<dict>

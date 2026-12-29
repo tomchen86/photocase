@@ -44,7 +44,7 @@
         fileprivate private(set) lazy var slide = UIPanGestureRecognizer(target: self, action: #selector(slid))
         /// Where that finger came down. The way that the system tells begins only once it has moved a little.
         fileprivate var startOfSlide = CGPoint.zero
-        /// A press while ⌘ or ⇧ is held on a keyboard.
+        /// A press while ⌘ or ⇧ is held on a keyboard, or while the size changes, when no photo is where its cell is.
         fileprivate private(set) lazy var pressWithKeys = UITapGestureRecognizer(
             target: self, action: #selector(pressedWithKeys))
 
@@ -126,6 +126,20 @@
             }
         }
 
+        /// Shows everything that is no photo so strong.
+        func showTexts(_ strength: Double) {
+            for text in visibleCells + visibleSupplementaryViews(ofKind: GridPlacing.head) where text is HostingCell {
+                text.alpha = strength
+            }
+        }
+
+        func displayLink(target: Any, selector: Selector) -> CADisplayLink {
+            let link = CADisplayLink(target: target, selector: selector)
+            // As fast as the system scrolls.
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+            return link
+        }
+
         func layOutNow() {
             collectionViewLayout.invalidateLayout()
             layoutIfNeeded()
@@ -185,6 +199,7 @@
         }
 
         @objc private func pressedWithKeys(_ finger: UITapGestureRecognizer) {
+            controller?.endZoom()
             guard let place = indexPathForItem(at: finger.location(in: self)),
                 let photo = controller?.photo(at: place)
             else { return }
@@ -205,7 +220,7 @@
                 controller?.pinch(to: fingers.scale, at: point(fingers.location(in: self)))
             case .ended, .cancelled, .failed:
                 isScrollEnabled = true
-                controller?.endPinch()
+                controller?.endPinch(isCancelled: fingers.state != .ended)
             default: break
             }
         }
@@ -288,7 +303,7 @@
         }
 
         func gestureRecognizer(_ finger: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
-            finger !== view.pressWithKeys || !SelectionKeys(event.modifierFlags).isEmpty
+            finger !== view.pressWithKeys || !SelectionKeys(event.modifierFlags).isEmpty || model.isChangingSize
         }
     }
 
@@ -363,7 +378,10 @@
             let isPhoto = isPhoto(place)
             let cell = collectionView.dequeueReusableCell(withReuseIdentifier: isPhoto ? "photo" : "place", for: place)
             if let cell = cell as? PhotoCell { show(place, in: cell.face) }
-            if let cell = cell as? HostingCell { cell.show(tile(at: place)) }
+            if let cell = cell as? HostingCell {
+                cell.show(tile(at: place))
+                cell.alpha = model.strengthOfTexts
+            }
             return cell
         }
 
@@ -375,6 +393,7 @@
             // It lies over the photos, which can be pressed through it.
             head.isUserInteractionEnabled = false
             (head as? HostingCell)?.show(self.head(of: place.section))
+            head.alpha = model.strengthOfTexts
             return head
         }
 

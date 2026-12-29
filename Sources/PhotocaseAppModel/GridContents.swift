@@ -9,9 +9,13 @@ struct Look: Equatable {
     var withSubfolders: Bool
     var hidesRestricted: Bool
 
-    /// How long a section is (BROWSE-17.2), or nil where the grid is not divided.
-    var period: DatePeriod? {
-        order.key != .taken ? nil : size < 2 ? .year : size < 4 ? .month : .day
+    var period: DatePeriod? { order.period(at: size) }
+}
+
+extension PhotoOrder {
+    /// How long a section is at a size of the thumbnails (BROWSE-17.2), or nil where the grid is not divided.
+    func period(at size: Int) -> DatePeriod? {
+        key != .taken ? nil : size < 2 ? .year : size < 4 ? .month : .day
     }
 }
 

@@ -211,8 +211,10 @@ public struct GridLayout: Equatable, Sendable {
     /// The points between two thumbnails, and those at the left and the right edge of the grid, before `scale`.
     public var spacing: Double
     public var edge: Double
-    /// How much larger than that the whole grid is drawn: 1 unless two fingers are on it.
+    /// How much larger than that the whole grid is drawn: 1 at rest.
     public var scale: Double
+    /// How wide a column is, a thumbnail with the space beside it, before `scale`.
+    public var column: Double { width + spacing }
 
     public init(size: Int, columns: Int, width: Double, spacing: Double, edge: Double, scale: Double) {
         self.size = size

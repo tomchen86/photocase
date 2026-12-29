@@ -1,6 +1,49 @@
+import CoreVideo
 import Foundation
+import IOSurface
 import ImageIO
 import Synchronization
+
+/// The picture of a thumbnail as the screen takes it. A layer that gets an image makes a copy of it on the main thread, for
+/// which hundreds of new ones at once would keep the grid still for a second.
+final class Thumbnail: @unchecked Sendable {
+    /// Nobody writes to it once it is made.
+    let surface: IOSurface
+    /// The same memory, for all that take no surface.
+    let image: CGImage
+
+    fileprivate init?(_ picture: CGImage) {
+        let space = picture.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpaceCreateDeviceRGB()
+        guard
+            let surface = IOSurface(properties: [
+                .width: picture.width, .height: picture.height, .bytesPerElement: 4,
+                .pixelFormat: kCVPixelFormatType_32BGRA,
+            ])
+        else { return nil }
+        surface.lock(options: [], seed: nil)
+        defer { surface.unlock(options: [], seed: nil) }
+        let (bytesPerRow, size) = (surface.bytesPerRow, surface.allocationSize)
+        let info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        guard
+            let context = CGContext(
+                data: surface.baseAddress, width: picture.width, height: picture.height, bitsPerComponent: 8,
+                bytesPerRow: bytesPerRow, space: space, bitmapInfo: info),
+            // The image keeps the surface for as long as it is there.
+            let provider = CGDataProvider(
+                dataInfo: Unmanaged.passRetained(surface).toOpaque(), data: surface.baseAddress, size: size,
+                releaseData: { surface, _, _ in surface.map { Unmanaged<IOSurface>.fromOpaque($0).release() } }),
+            let image = CGImage(
+                width: picture.width, height: picture.height, bitsPerComponent: 8, bitsPerPixel: 32,
+                bytesPerRow: bytesPerRow, space: space, bitmapInfo: CGBitmapInfo(rawValue: info), provider: provider,
+                decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        else { return nil }
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
+        if let colors = space.copyPropertyList() {
+            IOSurfaceSetValue(surface, kIOSurfaceColorSpace, colors)
+        }
+        (self.surface, self.image) = (surface, image)
+    }
+}
 
 /// Reads and decodes thumbnails away from the main actor, on threads of their own: a file that a drive still fetches
 /// holds up only the thumbnails behind it. One that nobody wants any more is not read.
@@ -9,7 +52,7 @@ final class Thumbnails: Sendable {
 
     private struct Cache: @unchecked Sendable {
         // The system says that it can be used from any thread.
-        let images = NSCache<NSURL, CGImage>()
+        let thumbnails = NSCache<NSURL, Thumbnail>()
     }
 
     private let cache = Cache()
@@ -18,31 +61,34 @@ final class Thumbnails: Sendable {
     init() {
         #if os(macOS)
             // A large window shows close to 500 photos at once, each of up to 0.6 MB.
-            cache.images.totalCostLimit = 480 << 20
+            cache.thumbnails.totalCostLimit = 480 << 20
         #else
-            cache.images.totalCostLimit = 160 << 20
+            cache.thumbnails.totalCostLimit = 160 << 20
         #endif
         queue.maxConcurrentOperationCount = 6
         queue.qualityOfService = .userInitiated
     }
 
-    /// One that was read not long ago.
-    func known(_ file: URL) -> CGImage? {
-        cache.images.object(forKey: file as NSURL)
-    }
+    /// The picture of one that was read not long ago.
+    func known(_ file: URL) -> CGImage? { knownThumbnail(file)?.image }
+
+    func knownThumbnail(_ file: URL) -> Thumbnail? { cache.thumbnails.object(forKey: file as NSURL) }
+
+    func image(_ file: URL) async -> CGImage? { await thumbnail(file)?.image }
 
     /// Nil where the file cannot be read, or where the task was cancelled.
-    func image(_ file: URL) async -> CGImage? {
-        if let known = known(file) { return known }
+    func thumbnail(_ file: URL) async -> Thumbnail? {
+        if let known = knownThumbnail(file) { return known }
         let isCancelled = Mutex(false)
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 queue.addOperation { [cache] in
-                    let image = isCancelled.withLock { $0 } ? nil : Self.read(file)
-                    if let image {
-                        cache.images.setObject(image, forKey: file as NSURL, cost: image.bytesPerRow * image.height)
+                    let thumbnail = isCancelled.withLock { $0 } ? nil : Self.read(file)
+                    if let thumbnail {
+                        let cost = thumbnail.surface.allocationSize
+                        cache.thumbnails.setObject(thumbnail, forKey: file as NSURL, cost: cost)
                     }
-                    continuation.resume(returning: image)
+                    continuation.resume(returning: thumbnail)
                 }
             }
         } onCancel: {
@@ -50,10 +96,10 @@ final class Thumbnails: Sendable {
         }
     }
 
-    private static func read(_ file: URL) -> CGImage? {
-        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return nil }
-        // Decoded here, and not when it is drawn.
-        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+    /// Decoded here, and not when it is drawn.
+    private static func read(_ file: URL) -> Thumbnail? {
+        CGImageSourceCreateWithURL(file as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+            .flatMap(Thumbnail.init)
     }
 }
 

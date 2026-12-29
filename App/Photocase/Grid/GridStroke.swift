@@ -26,11 +26,7 @@ import SwiftUI
         follow(CGPoint(x: point.x, y: point.y + view.top))
         if speed == 0 { return stop() }
         guard link == nil else { return }
-        #if os(macOS)
-            link = view.displayLink(target: self, selector: #selector(tick))
-        #else
-            link = CADisplayLink(target: self, selector: #selector(tick))
-        #endif
+        link = view.displayLink(target: self, selector: #selector(tick))
         link?.add(to: .main, forMode: .common)
     }
 

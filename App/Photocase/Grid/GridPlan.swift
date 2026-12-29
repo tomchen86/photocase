@@ -34,7 +34,7 @@ enum GridPart {
     }
 }
 
-/// Where everything in the grid stands, before it is drawn larger or smaller. It follows from a few numbers for each
+/// Where everything in the grid stands while it is at rest. It follows from a few numbers for each
 /// part, so a photo far down has its place without anything above it being laid out.
 struct GridPlan {
     /// The heights of what is text, which only the system can tell.
@@ -52,21 +52,24 @@ struct GridPlan {
         var headHeight: CGFloat
         var count = 0
         var columns = 1
+        /// How many places stay empty before the first item.
+        var empty = 0
         var item = CGSize.zero
         var spacing: CGFloat = 0
         var edge: CGFloat = 0
         /// Below the last row.
         var margin: CGFloat = 0
 
-        private var rows: Int { (count + columns - 1) / columns }
+        private var rows: Int { count == 0 ? 0 : (empty + count + columns - 1) / columns }
         private var firstRow: CGFloat { top + headHeight }
         private var step: CGFloat { item.height + spacing }
         var bottom: CGFloat { firstRow + max(0, CGFloat(rows) * step - spacing) + margin }
 
         func frame(of index: Int) -> CGRect {
-            CGRect(
-                x: edge + CGFloat(index % columns) * (item.width + spacing),
-                y: firstRow + CGFloat(index / columns) * step, width: item.width, height: item.height)
+            let place = empty + index
+            return CGRect(
+                x: edge + CGFloat(place % columns) * (item.width + spacing),
+                y: firstRow + CGFloat(place / columns) * step, width: item.width, height: item.height)
         }
 
         /// The items of the rows that are at least partly between two heights.
@@ -74,7 +77,8 @@ struct GridPlan {
             guard count > 0, step > 0 else { return 0..<0 }
             let first = min(max(0, Int((top - firstRow) / step)), rows)
             let end = min(max(first, Int(((bottom - firstRow) / step).rounded(.up))), rows)
-            return min(first * columns, count)..<min(end * columns, count)
+            func item(_ row: Int) -> Int { min(max(row * columns - empty, 0), count) }
+            return item(first)..<item(end)
         }
     }
 
@@ -84,12 +88,14 @@ struct GridPlan {
 
     init() {}
 
-    /// - Parameter margin: Where the places begin, on each side.
-    init(_ parts: [GridPart], _ layout: GridLayout, _ texts: Texts, margin: CGFloat) {
+    /// - Parameters:
+    ///   - margin: Where the places begin, on each side.
+    ///   - empty: How many places stay empty before the first photo of a part.
+    init(_ parts: [GridPart], _ layout: GridLayout, _ texts: Texts, margin: CGFloat, empty: [Int: Int]) {
         let (item, spacing, edge) = (CGFloat(layout.width), CGFloat(layout.spacing), CGFloat(layout.edge))
         width = 2 * edge + CGFloat(layout.columns) * (item + spacing) - spacing
         var top: CGFloat = 0
-        for part in parts {
+        for (index, part) in parts.enumerated() {
             var new = Part(top: top, headHeight: 0)
             switch part {
             case .places(let title, let rows):
@@ -106,7 +112,7 @@ struct GridPlan {
                 new.headHeight = section.label == nil ? edge : texts.label
                 (new.count, new.columns, new.spacing, new.edge) = (section.items.count, layout.columns, spacing, edge)
                 new.item = CGSize(width: item, height: item)
-                new.margin = spacing
+                (new.empty, new.margin) = (empty[index, default: 0], spacing)
             }
             self.parts.append(new)
             top = new.bottom
@@ -127,27 +133,5 @@ struct GridPlan {
             if holds(parts[middle]) { high = middle } else { low = middle + 1 }
         }
         return low
-    }
-}
-
-/// The whole grid drawn larger or smaller around the middle of one photo, which stays at its height on the screen.
-struct GridZoom {
-    var photo: PhotoPath
-    /// The middle of the photo in the plan.
-    var middle: CGPoint
-    /// How far below the top of the grid's view it is seen.
-    var height: CGFloat
-    var scale: CGFloat
-
-    /// Where something of the plan is drawn, while the view shows its content from `top` on.
-    func place(_ frame: CGRect, top: CGFloat) -> CGRect {
-        CGRect(
-            x: middle.x + (frame.minX - middle.x) * scale, y: top + height + (frame.minY - middle.y) * scale,
-            width: frame.width * scale, height: frame.height * scale)
-    }
-
-    /// The height in the plan of what is drawn at a height.
-    func height(inPlan drawn: CGFloat, top: CGFloat) -> CGFloat {
-        middle.y + (drawn - top - height) / scale
     }
 }

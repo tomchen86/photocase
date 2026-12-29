@@ -43,7 +43,8 @@ public final class AppModel {
     /// The photo that the view brings on the screen, and keeps there while two fingers change the size. Where a menu or
     /// a key changes it, the view keeps the photo in the middle.
     public internal(set) var inView: PhotoInView?
-    public private(set) var layout = GridLayout(size: 2, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
+    /// The size that the grid has, or would go to if the fingers rested and were lifted, as it is at rest.
+    var restingLayout = GridLayout(size: 2, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
     public private(set) var allTags: [PlaceRow] = []
     public private(set) var sortMenu = SortMenu(order: PhotoOrder(.taken, ascending: false), keys: [], directions: [])
     /// The screen for the organizing rules, or nil while it is closed.
@@ -138,16 +139,32 @@ public final class AppModel {
     @ObservationIgnored var path = [Place.allPhotos]
     /// The photos of each of `places`, in order.
     @ObservationIgnored private(set) var photos: [[PhotoItem]] = [[]] {
-        didSet { gridOrder = GridOrder(photos.last ?? []) }
+        didSet {
+            let old = gridOrder
+            gridOrder = GridOrder(photos.last ?? [])
+            holdOn(from: old)
+        }
     }
     /// Those of the last place.
     @ObservationIgnored private(set) var gridOrder = GridOrder([])
     /// What `selection` and `selected` are made from.
     @ObservationIgnored var chosen = PhotoSelection()
     @ObservationIgnored private var drawn: Drawn?
-    @ObservationIgnored private var sizes = GridSizes()
-    /// The size that the grid had when two fingers came down, while they are there.
-    @ObservationIgnored private var sizeBeforePinch: Int?
+    /// The grid of the last place, in the sections of each size that was asked for.
+    @ObservationIgnored private var gridsByPeriod: [DatePeriod?: Grid] = [:]
+    @ObservationIgnored private(set) var sizes = GridSizes()
+    /// How far apart two fingers are, by what they were when they came down, while they are there.
+    @ObservationIgnored var fingers: Double?
+    /// From the first movement away from a size until the next one is reached. The view asks for it before each picture,
+    /// and is not told.
+    @ObservationIgnored var sizeChange: SizeChange?
+    /// The photo that is held, and by which the columns stay as they are afterwards (BROWSE-55.1).
+    var holding: Holding?
+    /// The one from the change before, until the size is reached.
+    @ObservationIgnored var heldBefore: Holding?
+    @ObservationIgnored var textsShown = 1.0
+    /// The sections of the grid that were asked for, as places in it, until the photos are others.
+    @ObservationIgnored var sections: [DatePeriod?: [Range<Int>]] = [:]
     @ObservationIgnored private(set) var wish: Wish?
     @ObservationIgnored private var wishProblem: String?
     @ObservationIgnored private(set) var writing: Task<Void, Never>?
@@ -212,6 +229,8 @@ public final class AppModel {
 
     /// The photos on the screen in the grid, the one nearest the middle first.
     @ObservationIgnored var seen: [PhotoPath] = []
+    /// Tells the one nearest the middle at this moment. The view sets it, which tells the others only now and then.
+    @ObservationIgnored public var photoInMiddle: (() -> PhotoPath?)?
 
     /// What `photos` and `grids` were made from.
     private struct Drawn {
@@ -231,8 +250,12 @@ public final class AppModel {
         }
 
         func hasGrids(of other: Drawn) -> Bool {
-            hasPhotos(of: other) && look.period == other.look.period && isWaiting == other.isWaiting
-                && wanted == other.wanted
+            hasPhotosAndTexts(of: other) && look.period == other.look.period
+        }
+
+        /// Whether nothing but the length of the sections can differ.
+        func hasPhotosAndTexts(of other: Drawn) -> Bool {
+            hasPhotos(of: other) && isWaiting == other.isWaiting && wanted == other.wanted
         }
     }
 
@@ -274,7 +297,7 @@ public final class AppModel {
         let read = Kept.read(in: surroundings.ownFolder)
         (kept, hidesNextTime) = (read, read.hidesRestricted)
         (unsavedLastTime, kept.unsaved) = (kept.unsaved ?? 0, nil)
-        layout = sizes.layout(kept.size)
+        restingLayout = sizes.layout(kept.size)
         showEverything()
         savedTemplates.tell = { [weak self] in
             self?.showTemplates()
@@ -318,8 +341,8 @@ public final class AppModel {
         case .filter, .search: return hasSearchField
         case .larger where viewer != nil: return zoom.map { $0.scale < Self.largestScale } ?? false
         case .smaller where viewer != nil: return zoom?.isZoomed ?? false
-        case .larger: return layout.size < GridSizes.largest
-        case .smaller: return layout.size > 0
+        case .larger: return restingLayout.size < GridSizes.largest
+        case .smaller: return restingLayout.size > 0
         case .settings: return canOpenSettings
         case .refresh: return open != nil
         case .back: return viewer != nil || places.count > 1
@@ -431,8 +454,11 @@ public final class AppModel {
     /// The part of the window for the photos has this width, in points. `isCompact` is the system's narrow layout, as on
     /// an iPhone held upright.
     public func fit(width: Double, isCompact: Bool) {
-        sizes = GridSizes(width: width, isCompact: isCompact)
-        layout = sizes.layout(layout.size, scale: layout.scale)
+        let new = GridSizes(width: width, isCompact: isCompact)
+        guard new != sizes else { return }
+        sizes = new
+        letGo()
+        restingLayout = sizes.layout(restingLayout.size)
     }
 
     public func perform(_ command: Command) {
@@ -481,8 +507,8 @@ public final class AppModel {
             open?.refresh()
         case .larger where viewer != nil: zoom(by: 1.5)
         case .smaller where viewer != nil: zoom(by: 1 / 1.5)
-        case .larger: setSize(layout.size + 1)
-        case .smaller: setSize(layout.size - 1)
+        case .larger: setSize(restingLayout.size + 1, around: photoInTheMiddle)
+        case .smaller: setSize(restingLayout.size - 1, around: photoInTheMiddle)
         case .square: change { $0.isSquare.toggle() }
         case .includeSubfolders:
             change { $0.withSubfolders.toggle() }
@@ -505,7 +531,7 @@ public final class AppModel {
 
     /// Changes what the app keeps on the device, and writes it. What the core keeps of a library goes where no library in
     /// the list is any more (BROWSE-42.1).
-    private func change(_ change: (inout Kept) -> Void) {
+    func change(_ change: (inout Kept) -> Void) {
         var new = kept
         change(&new)
         guard new != kept else { return }
@@ -588,8 +614,8 @@ public final class AppModel {
                 noteFolder: { [weak self] in await self?.note($0, of: library) },
                 tell: { [weak self] in self?.hear(of: $1, from: $0) })
             path = [.allPhotos]
-            sizeBeforePinch = nil
-            layout = sizes.layout(layout.size)
+            fingers = nil
+            letGo()
             readTemplates()
         }
         open?.refresh()
@@ -873,31 +899,6 @@ public final class AppModel {
         showPhotos()
     }
 
-    /// Two fingers are now `scale` times as far apart as when they came down, around a photo.
-    public func pinch(to scale: Double, around photo: PhotoPath?) {
-        if sizeBeforePinch == nil {
-            sizeBeforePinch = layout.size
-            if let photo, place(of: photo) != nil { bringInView(photo) }
-        }
-        let size = layout.size
-        layout = sizes.layout(pinching: scale, from: sizeBeforePinch ?? size)
-        if layout.size != size { showPhotos() }
-    }
-
-    /// The fingers were lifted.
-    /// - Parameter speed: How much `scale` grew in a second just before, or 0 for fingers that rested (BROWSE-13.2). Not
-    ///   used yet.
-    public func endPinch(speed: Double = 0) {
-        sizeBeforePinch = nil
-        setSize(layout.size)
-    }
-
-    private func setSize(_ size: Int) {
-        layout = sizes.layout(size)
-        change { $0.size = size }
-        showPhotos()
-    }
-
     /// A click on a Mac, or a tap.
     public func press(_ photo: PhotoPath, with keys: SelectionKeys = []) {
         guard place(of: photo) != nil else { return }
@@ -907,8 +908,8 @@ public final class AppModel {
         case _ where isSelecting: select { $0.press(photo, with: keys.isEmpty ? .command : keys) }
         case .iPad: view(photo)
         case .iPhone:
-            guard layout.size < 2 else { return view(photo) }
-            setSize(layout.size + 1)
+            guard restingLayout.size < 2 else { return view(photo) }
+            setSize(restingLayout.size + 1, around: photo)
             bringInView(photo)
         }
     }
@@ -924,7 +925,8 @@ public final class AppModel {
         var next = first.photo
         if let place = selected.flatMap(place) {
             let (section, item) = direction.next(
-                from: place, counts: grid.sections.map(\.items.count), columns: layout.columns)
+                from: place, counts: grid.sections.map(\.items.count), columns: restingLayout.columns,
+                empty: emptyPlaces)
             next = grid.sections[section].items[item].photo
         }
         if extends { beginSelecting() }
@@ -1043,6 +1045,7 @@ extension AppModel {
         } else {
             // Not even where the person was is told, but `path` still has it.
             (places, grids, self.photos, drawn, allTags) = ([.allPhotos], [Grid()], [[]], nil, [])
+            letGo()
         }
         showOpenPhoto()
         leaveWhatIsGone()
@@ -1080,10 +1083,12 @@ extension AppModel {
     /// Makes the grids, or as much of them as has changed.
     private func draw(_ shown: ShownPhotos) {
         let look = Look(
-            order: order, size: layout.size, withSubfolders: kept.withSubfolders, hidesRestricted: kept.hidesRestricted)
+            order: order, size: restingLayout.size, withSubfolders: kept.withSubfolders,
+            hidesRestricted: kept.hidesRestricted)
         let result = narrowing.result(in: shown)
         var new = Drawn(shown: shown, path: path, look: look, isFound: result.isFound)
-        let isPinching = sizeBeforePinch != nil
+        if let drawn, path.last != drawn.path.last || look.order != drawn.look.order { letGo() }
+        let isPinching = fingers != nil
         if let drawn, new.hasPhotos(of: drawn), isPinching || !drawn.isWaiting {
             new.isWaiting = drawn.isWaiting
         } else if isPinching, path == drawn?.path {
@@ -1096,12 +1101,30 @@ extension AppModel {
             }
         }
         new.wanted = result.wanted.map { photos.contains(where: \.isEmpty) ? $0 : "" }
-        if let drawn, new.hasGrids(of: drawn) {
-            self.drawn = new
-            return
-        }
-        (drawn, places) = (new, path)
-        grids = zip(path, photos).map { Grid($0, photos: $1, in: shown, look, wanted: result.wanted) }
+        let old = drawn
+        drawn = new
+        if let old, new.hasGrids(of: old) { return }
+        if let old, new.hasPhotosAndTexts(of: old) {} else { gridsByPeriod = [:] }
+        if places != path { places = path }
+        grids =
+            zip(path, photos).dropLast().map { Grid($0, photos: $1, in: shown, look, wanted: result.wanted) }
+            + [grid(at: restingLayout.size)]
+    }
+
+    /// The photos of the last place in the sections of a size. The same one each time, until the photos are others.
+    public func grid(at size: Int) -> Grid {
+        guard let drawn, let place = path.last, let photos = photos.last else { return grid }
+        var look = drawn.look
+        look.size = size
+        if let grid = gridsByPeriod[look.period] { return grid }
+        let grid = Grid(place, photos: photos, in: drawn.shown, look, wanted: narrowing.result(in: drawn.shown).wanted)
+        gridsByPeriod[look.period] = grid
+        return grid
+    }
+
+    /// The grid gets the sections of its size, and, where two fingers held them back, the photos that came meanwhile.
+    func showSize() {
+        if drawn?.isWaiting == true { showPhotos() } else if let shown { draw(shown) }
     }
 
     private func showSidebar() {
