@@ -50,6 +50,8 @@ struct FolderSortButton: View {
             }
             .labelStyle(.iconOnly)
             .font(.body)
+            // With larger letters it would be wider than its button, and go over the edge of the grid.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             // As large as a finger needs it.
             .frame(width: Self.side, height: Self.side)
             .contentShape(.rect)
