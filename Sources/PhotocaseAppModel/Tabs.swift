@@ -115,11 +115,9 @@ extension AppModel {
     /// The sections of the page, or none where the window has none or nothing can be shown (BROWSE-61.2).
     func sectionsOfCollections() -> [SidebarSection] {
         guard tab != nil, let shown else { return [] }
-        var folders = shown.cards.folders
-        _ = folders.mark(sets)
         let sections: [(SidebarSection.Kind, String, [PlaceRow])] = [
             (.pins, text("已釘選"), (shown.cards.favorites.map { [$0] } ?? []) + shown.cards.pins),
-            (.folders, text("資料夾"), folders),
+            (.folders, text("資料夾"), folders?.cards ?? []),
             (.tags, Place.allTags.title, shown.cards.tags), (.organizing, text("整理"), shown.cards.organizing),
         ]
         // All Tags is where the first tag is made.

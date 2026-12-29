@@ -11,6 +11,7 @@ struct Kept: Codable, Equatable, Sendable {
     var isSquare = true
     var withSubfolders = true
     var hidesRestricted = false
+    /// `SidebarSection.Kind`, and the words of `Look.Folded`.
     var folded: Set<String> = []
     /// Nil in what a version of the app kept that had no row of capsules yet: a file that lacks one of the others cannot be
     /// read.
@@ -66,6 +67,9 @@ struct KeptLibrary: Codable, Equatable, Identifiable, Sendable {
     private var isAscending = false
     /// Nil until a person has turned `疊起套圖` off once, also in what an earlier version wrote, which had no stacks.
     var stacksSets: Bool?
+    /// Nil until a person has sorted the folders once, also in what an earlier version wrote, which had one order for them.
+    private var foldersSortedBy: String?
+    private var areFoldersAscending: Bool?
 
     init(access: Data, name: String) {
         (self.access, self.name) = (access, name)
@@ -74,6 +78,17 @@ struct KeptLibrary: Codable, Equatable, Identifiable, Sendable {
     var order: PhotoOrder {
         get { PhotoOrder(PhotoOrder.Key(rawValue: sortedBy) ?? .taken, ascending: isAscending) }
         set { (sortedBy, isAscending) = (newValue.key.rawValue, newValue.ascending) }
+    }
+
+    var folderOrder: FolderOrder {
+        get {
+            // Of an order that only a later version knows, its direction says nothing here.
+            guard let key = foldersSortedBy.flatMap(FolderOrder.Key.init), let areFoldersAscending else {
+                return .first
+            }
+            return FolderOrder(key, ascending: areFoldersAscending)
+        }
+        set { (foldersSortedBy, areFoldersAscending) = (newValue.key.rawValue, newValue.ascending) }
     }
 
     mutating func isFound(at folder: URL) {

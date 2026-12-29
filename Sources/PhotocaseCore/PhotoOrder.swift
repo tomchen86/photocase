@@ -176,7 +176,7 @@ extension Sequence {
 
 extension LocalTime {
     /// The time as a number, in the order of the times.
-    fileprivate var number: Int {
+    package var number: Int {
         [month, day, hour, minute, second].reduce(year) { $0 * 100 + $1 }
     }
 }

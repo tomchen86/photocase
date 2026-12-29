@@ -78,8 +78,10 @@ struct Narrowing {
     }
 
     /// Up to eight tags that shown photos have, and folders that are listed (FILTERBAR-10.3).
-    /// - Parameter place: The one that is shown.
-    func suggestions(in shown: ShownPhotos, at place: Place?) -> [SearchSuggestion] {
+    /// - Parameters:
+    ///   - folders: Those that are listed, in the order of the sidebar.
+    ///   - place: The one that is shown.
+    func suggestions(in shown: ShownPhotos, _ folders: [NamedPlace], at place: Place?) -> [SearchSuggestion] {
         let words = suggestingWords
         guard let isExcluded = words.first?.isExcluded else { return [] }
         let typed = words.map(\.text).joined(separator: " ")
@@ -93,7 +95,7 @@ struct Narrowing {
         let tags = found(in: shown.namedTags).filter { tag in
             tag.line.count > 0 && tag.line.place.tag.map(chosen.contains) == false
         }
-        let folders = isExcluded ? [] : found(in: shown.namedFolders).filter { $0.line.place != place }
+        let folders = isExcluded ? [] : found(in: folders).filter { $0.line.place != place }
         let folderCount = min(folders.count, max(3, 8 - tags.count))
         let suggested = tags.prefix(8 - folderCount) + folders.prefix(folderCount)
         return (suggested.filter(\.isWhole) + suggested.filter { !$0.isWhole }).map {
