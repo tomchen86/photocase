@@ -15,7 +15,7 @@ swift Tests/Manual/tag-library.swift <folder>/large
 
 In `small`, 1000 photos have the tag `京都`, 666 `夜景`, 40 `漫畫`, and 20 the restricted `限制級`; 500 have the title `海邊` with a number; 333 have the rating 5; and six are animated.
 
-## FILTERBAR-15.1 How the row and the panels look
+## FILTERBAR-15.2 How the row and the panels look
 
 With `small`, at All Photos, on the Mac, the iPhone, and the iPad, once in the light and once in the dark appearance (`xcrun simctl ui <udid> appearance dark`). A screenshot of each:
 

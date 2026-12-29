@@ -140,7 +140,7 @@ import Testing
 
     // MARK: - Expressions
 
-    @Test func FILTERBAR_12_1_explainsAnExpression() async throws {
+    @Test func FILTERBAR_12_2_explainsAnExpression() async throws {
         try await addLibrary([[ofWorks], [comic]])
 
         let rows: [(String, FilterBar.Expression.State)] = [
@@ -167,7 +167,7 @@ import Testing
         #expect(suggested == ["不含 類型 › 漫畫"])
     }
 
-    @Test func FILTERBAR_12_1_showsTheRowForAnExpression() async throws {
+    @Test func FILTERBAR_12_2_showsTheRowForAnExpression() async throws {
         try await addLibrary()
         await app.perform(.filter)
         #expect(app.model.filterBar == nil)

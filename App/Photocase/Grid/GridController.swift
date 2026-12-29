@@ -298,7 +298,7 @@ import SwiftUI
 
     /// Where the grid stands, for as long as nobody scrolls it. While a phone turns, the view, what covers it, and the
     /// photos get other sizes one after another, and what is at the top must be the same through all of them
-    /// (BROWSE-43.1).
+    /// (BROWSE-43.2).
     private struct Rest {
         /// The first is what is kept. The others take its place once it is gone.
         var items: [KeptItem]

@@ -54,7 +54,7 @@ import Testing
 
     // MARK: - Sections
 
-    @Test func BROWSE_17_1_dividesThePhotosByDate() async throws {
+    @Test func BROWSE_17_2_dividesThePhotosByDate() async throws {
         try folder.photo("a.png", taken: "2026:08:14 09:00:00")
         try folder.photo("b.png", taken: "2026:08:14 23:30:05")
         try folder.photo("c.png", taken: "2026:08:02 09:00:00")

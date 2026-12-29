@@ -225,9 +225,9 @@ WHEN Return is pressed in the search field while the search text is plain, the a
 | `-原神` | empty | both `原神` |
 | `-漫`, `漫畫`, and `海邊` | as it was | none |
 
-### Requirement: FILTERBAR-12.1 A search text with signs is explained
+### Requirement: FILTERBAR-12.2 A search text with signs is explained
 
-WHILE the search text has signs (SEARCH-20.1), the app SHALL show before the other capsules a marked one that says how the core understood it (SEARCH-14.1), or, where nothing of it applies yet, one that is not marked and says what the core says of its first unfinished part (SEARCH-12.1), SHALL explain in its help text how white space, `OR`, `-`, and brackets are read, SHALL show the row for it also where the row is hidden (FILTERBAR-3.1), and SHALL neither suggest tags nor change anything at Return; and IF a part of it is wrong (SEARCH-11.1), THEN that capsule SHALL be marked as a mistake and say what the core says of the first such part.
+WHILE the search text has signs (SEARCH-20.1), the app SHALL show before the other capsules a marked one that says how the core understood it (SEARCH-14.1), or, where nothing of it applies yet, one that is not marked and says what the core says of its first unfinished part (SEARCH-12.1), SHALL explain in its help text how white space, `OR`, `-`, and brackets are read, by the examples of FILTERBAR-18.1 with what each finds, SHALL show the row for it also where the row is hidden (FILTERBAR-3.1), and SHALL neither suggest tags nor change anything at Return; and IF a part of it is wrong (SEARCH-11.1), THEN that capsule SHALL be marked as a mistake and say what the core says of the first such part.
 
 #### Scenario: what the capsule says
 
@@ -276,9 +276,9 @@ WHILE a result is worked out, the app SHALL go on to do what a person asks, SHAL
 - **WHEN** `海邊` is entered, the panel `星等` is open, `b.png` with the title `海邊` and `c.png` without one are added, and the library is refreshed
 - **THEN** `海邊` is still in the search field, the panel is open, and the grid has `b.png` and not `c.png`
 
-### Requirement: FILTERBAR-15.1 (manual) How the row and the panels look
+### Requirement: FILTERBAR-15.2 (manual) How the row, the panels, and the search field look
 
-The app SHALL have the row right under the toolbar without a line between them, with the photos that scroll under it fading out as under the system's bars, SHALL fill a marked capsule with the accent colour, and one with a mistake with red, both with white text, and leave the others grey, SHALL give the icon of `篩選` the accent colour while it is marked (FILTERBAR-3.1), SHALL open a panel under the leading edge of its capsule on a Mac and an iPad, where it stays when the text of the capsule changes, and as a sheet from the bottom on an iPhone and in a window as narrow, SHALL let the capsules scroll sideways where they do not fit, with the number and `清除` still on the screen, and SHALL show each state by a sign too, and not by its colour alone.
+The app SHALL have the row right under the toolbar without a line between them, with the photos that scroll under both fading out as BROWSE-46.1 says, SHALL fill a marked capsule with the accent colour, and one with a mistake with red, both with white text, and leave the others grey, SHALL give the icon of `篩選` the accent colour while it is marked (FILTERBAR-3.1), SHALL open a panel under the leading edge of its capsule on a Mac and an iPad, where it stays when the text of the capsule changes, and as a sheet from the bottom on an iPhone and in a window as narrow, SHALL let the capsules scroll sideways where they do not fit, with the number and `清除` still on the screen, SHALL show each state by a sign too, and not by its colour alone, SHALL say in the empty search field `搜尋` and no more, and SHALL show the examples of FILTERBAR-18.1 where the system has its suggestions, on an iPhone and in a window as narrow in one line above the keyboard, which scrolls sideways, so that the photos stay in sight.
 
 #### Scenario: on each kind of device
 
@@ -302,3 +302,25 @@ WHILE a library of 30,000 photos is shown, the app SHALL show each typed charact
 
 - **WHEN** a word is typed, an option is pressed in each panel, and the grid is scrolled, in the library of 30,000 photos of `Tests/Manual/filter-bar.md`, on a Mac and in the simulator of an iPhone, and the screen is recorded
 - **THEN** the frames keep these times
+
+### Requirement: FILTERBAR-18.1 Examples show what a search text can be
+
+WHILE the cursor is in the search field and nothing is typed, the app SHALL offer the examples below in the place of the suggestions of FILTERBAR-10.1, each with what it finds, the same ones in every library, so that they tell nothing of its tags (FILTERBAR-9.1), and WHEN a person chooses one, SHALL enter its text as if they had typed it, and leave the cursor in the field.
+
+| Example | What it finds |
+|---|---|
+| `京都 夜景` | `有京都，也有夜景` |
+| `京都 OR 大阪` | `有京都，或有大阪` |
+| `京都 -人物` | `有京都、沒有人物` |
+| `(京都 OR 大阪) -人物` | `有京都或大阪、沒有人物` |
+
+#### Scenario: when they are there
+
+- **WHEN** a library is open, `海` is typed, and taken away again, a photo is opened and closed, and All Tags is shown
+- **THEN** the four examples are there at first, once the field is empty again, and once the photo is closed, and not while `海` is there, while the photo is open, or in All Tags
+- **AND** they are the same where `地點|京都` is restricted and restricted photos are hidden, and where the library has no photo
+
+#### Scenario: one is chosen
+
+- **WHEN** `a.png` has the tags `地點|京都` and `主題|夜景`, `b.png` `地點|京都` and `人物|家人`, `c.png` `地點|大阪`, and `d.png` `主題|夜景`, and each example is chosen after the field was emptied
+- **THEN** the search field has its text, there is no example any more, and the grid has `a`, then `a`, `b`, and `c`, then `a`, and then `a` and `c`

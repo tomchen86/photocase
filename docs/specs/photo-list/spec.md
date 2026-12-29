@@ -4,7 +4,7 @@
 
 One list of the photos and videos in a library, with what is known about each and a thumbnail: what the list holds, how it stays current without reading files again, and how the Mac notices changes. Why the list and the thumbnails are in the library is in ADR-0010.
 
-A refresh is one step that the app and the tool ask for. The files it looks at are the ones that can have a record (`docs/specs/records/spec.md`, Purpose) and the `.xmp` files beside them. So the library's own files, those of a library inside it, whatever is in a folder whose name is `_photocase` in any mix of capital and small letters, whatever is in a package (RECORDS-44.1), whatever is hidden behind a name that starts with `.`, and symbolic links are never in the list.
+A refresh is one step that the app and the tool ask for. The files it looks at are the ones that can have a record (`docs/specs/records/spec.md`, Purpose) and the `.xmp` files beside them. So the library's own files, those of a library inside it, whatever is in a folder whose name is `_photocase` in any mix of capital and small letters, whatever is in the prototype's folder (LIBRARY-43.1) or in a package (RECORDS-44.1), whatever is hidden behind a name that starts with `.`, and symbolic links are never in the list.
 
 A photo or a video is such a file whose name ends in one of these, in any case:
 

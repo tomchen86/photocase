@@ -56,7 +56,7 @@ With `large`, on the Mac and on the iPhone, after the first refresh has ended:
 
 Look at the frames. While something moves, no frame stays for longer than 0.1 seconds. The first row of each folder is there at most 0.3 seconds after the frame in which its line in the sidebar is marked. A thumbnail may still be missing then, but not its place.
 
-## BROWSE-35.1 What the system gives stays
+## BROWSE-35.2 What the system gives stays
 
 With `small`. A screenshot of each:
 
@@ -86,7 +86,7 @@ This is about the system's rights, so build both apps again without `CODE_SIGNIN
 
 Each time the app shows the photos without asking for the folder, with the folder's name of now, and after a rule is changed in the settings, `_photocase/settings.json` at the new place has it, and nothing was made at the old one.
 
-## BROWSE-37.2 Where the commands are
+## BROWSE-37.3 Where the commands are
 
 With `small` and one more library. Take a screenshot of each menu of the requirement's table, open, on the Mac, the iPhone, and the iPad, once at All Photos and once in a folder, and compare it with its row. At All Photos `顯示子資料夾中的照片` is grey, and so is `返回` on the Mac, while the iPhone and the iPad do not show it there. The search field is in the toolbar on the Mac and the iPad, and where the system has it on the iPhone, at the bottom with iOS 26.
 
@@ -96,7 +96,7 @@ Start the app on the iPhone: the photos are on the screen, not the sidebar. Hold
 
 On an iPhone with a camera in the screen, with `small`. Turn it to each side (`XCUIDevice.shared.orientation`), at All Photos, at the second and the third size, and in a library with a folder in a folder, and take a screenshot of each. In the rows of pixels between two labels, the first and the last pixel at the left and at the right edge belong to a photo. The labels, the title, and the lines above the photos begin and end inside the safe area.
 
-## BROWSE-43.1 Turning an iPhone keeps the place
+## BROWSE-43.2 Turning an iPhone keeps the place
 
 On an iPhone with `small`, and with a folder in which 40 folders are, named `01` to `40`, each with a photo in it. Read the places of the lines and the photos from the elements of the screen with a UI test, before and after each turn (`XCUIDevice.shared.orientation`).
 
@@ -108,7 +108,7 @@ After each turn the folder, or the photo, is in the first row of which at least 
 
 ## BROWSE-44.1 Another size of the window keeps the place
 
-On a Mac, and on an iPad whose apps are in windows, with `small`, at All Photos and the third size. Read the places of the photos from the elements of the screen, as for BROWSE-43.1.
+On a Mac, and on an iPad whose apps are in windows, with `small`, at All Photos and the third size. Read the places of the photos from the elements of the screen, as for BROWSE-43.2.
 
 1. Scroll down by about four screens, wait until nothing moves, and note the first photo of which at least half is below the bar above the photos.
 2. Draw the window by its edge to two thirds of its width, then to its old width, then to two thirds of its height, and wait after each until nothing moves.

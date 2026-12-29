@@ -17,11 +17,11 @@ import Testing
 
     // MARK: - Built in
 
-    @Test func LIBRARY_8_1_offersTwoBuiltInTemplates() {
+    @Test func LIBRARY_8_2_offersTwoBuiltInTemplates() {
         #expect(Template.builtIn.map(\.name) == ["生活照片", "插畫與動漫收藏"])
     }
 
-    @Test func LIBRARY_8_1_everydayPhotosHoldsItsCategoriesTagsAndRules() throws {
+    @Test func LIBRARY_8_2_everydayPhotosHoldsItsCategoriesTagsAndRules() throws {
         let template = try builtInTemplate("生活照片")
 
         #expect(topLevelCategories(of: template.tagList) == EverydayPhotos.topLevelCategories)
@@ -33,7 +33,7 @@ import Testing
         #expect(template.rules == EverydayPhotos.rules)
     }
 
-    @Test func LIBRARY_8_1_illustrationAndAnimeHoldsItsCategoriesTagsAndRules() throws {
+    @Test func LIBRARY_8_2_illustrationAndAnimeHoldsItsCategoriesTagsAndRules() throws {
         let template = try builtInTemplate("插畫與動漫收藏")
 
         #expect(topLevelCategories(of: template.tagList) == IllustrationAndAnime.topLevelCategories)

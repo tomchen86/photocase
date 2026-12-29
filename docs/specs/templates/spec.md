@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How a person starts a library from a template, applies one to a library, saves one, and passes it on, with the app. What a template holds, how it is saved, and what applying it changes in the files is in `docs/specs/library/spec.md` (LIBRARY-8.1 to LIBRARY-16.1, LIBRARY-40.1 to LIBRARY-42.1).
+How a person starts a library from a template, applies one to a library, saves one, and passes it on, with the app. What a template holds, how it is saved, and what applying it changes in the files is in `docs/specs/library/spec.md` (LIBRARY-8.2 to LIBRARY-16.1, LIBRARY-40.1 to LIBRARY-42.1).
 
 An item, a hidden item, and a change are those of `docs/specs/tag-manager/spec.md`. Applying a template is such a change: TAGMANAGER-10.1, TAGMANAGER-11.1, and TAGMANAGER-12.1 hold for it. What TAGMANAGER-10.1 says of the moment when `隱藏私密照片` is turned on, or another library is opened, holds for every question, form, and text here. A private name of a template is each of its items, and each of the restricted tags of its rules, that these rules, the open library, or the library that it is saved in restrict: a private tag that was renamed or deleted is still among the restricted tags (LIBRARY-24.1).
 
@@ -17,7 +17,7 @@ WHERE a library is open, the app SHALL offer in `範本` the built-in templates,
 #### Scenario: from three places
 
 - **WHEN** the library `旅遊` has the saved template `我的收藏` with the category `地點`, the library `乙` has `工作`, both are in the list, and `旅遊` is open
-- **THEN** the app offers `生活照片`, `插畫與動漫收藏`, `我的收藏`, and `工作` with `乙`, the third with `地點`, and only the last two to share
+- **THEN** the app offers `生活照片`, `插畫與漫畫`, `我的收藏`, and `工作` with `乙`, the third with `地點`, and only the last two to share
 - **AND** the first two alone, and `我的收藏`, where the folder of `乙` is gone, or its template holds `not json`
 
 #### Scenario: a library that does not answer
@@ -37,8 +37,8 @@ WHEN the app asks whether to make a library in a folder (BROWSE-1.3), it SHALL o
 
 #### Scenario: another template
 
-- **WHEN** the folder `插畫` with `a.png` is chosen, then `插畫與動漫收藏`, and the person agrees
-- **THEN** the app had `生活照片` chosen at first, and shows `a.png` in a library with the categories and the rules of `插畫與動漫收藏`
+- **WHEN** the folder `插畫` with `a.png` is chosen, then `插畫與漫畫`, and the person agrees
+- **THEN** the app had `生活照片` chosen at first, and shows `a.png` in a library with the categories and the rules of `插畫與漫畫`
 
 #### Scenario: a template from a file
 
@@ -123,7 +123,7 @@ WHEN a template would be applied with its rules, the app SHALL say before how ma
 
 #### Scenario: a template that restricts something else
 
-- **WHEN** `私人` is restricted, `a.png` and `b.png` have it, `c.png` has `分級|限制級`, and `插畫與動漫收藏`, which restricts `分級|限制級`, is to be applied
+- **WHEN** `私人` is restricted, `a.png` and `b.png` have it, `c.png` has `分級|限制級`, and the saved template `我的收藏`, which restricts `分級|限制級`, is to be applied
 - **THEN** the app asks with `私人`, `分級 › 限制級`, `2 張照片不再是私密照片`, and `1 張照片會變成私密照片`
 - **AND** after `都套用`, `隱藏私密照片` hides only `c.png`, and after `加入分類和標籤` instead, only `a.png` and `b.png`
 
