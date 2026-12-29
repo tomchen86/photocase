@@ -404,7 +404,11 @@ import Synchronization
         if known == nil {
             let last = await Self.lastList(of: library, surroundings)
             isFirstTime = last.isFirstTime
-            guard let (list, files) = last.photos, !isLeft else { return }
+            if isLeft { return }
+            guard let (list, files) = last.photos else {
+                // The app can still say why the library could not be opened before.
+                return tell(self, .changed)
+            }
             known = KnownPhotos(last: list, restrictedTags: library.rules.restrictedTags + restrictedBySave)
             knownFiles = files
             await makePhotos()
@@ -682,6 +686,16 @@ import Synchronization
         saveChanges()
     }
 
+    /// A person made several photos private at once, or ended that.
+    func change(together new: [(photo: PhotoPath, changes: [PhotoChange])]) {
+        changes.add(together: new)
+        noteHidden()
+        for photo in new.map(\.photo) where file(of: photo).map(downloads.isUnderWay) == true {
+            if needsDownload(of: photo) { download(photo) }
+        }
+        saveChanges()
+    }
+
     /// Whether a change of a photo waits, or will wait, until the photo is downloaded (EDITING-10.1).
     private func needsDownload(of photo: PhotoPath) -> Bool {
         changes.unsaved.contains { $0.isOf(photo) } && photos?.whileShowing.item(photo)?.isUnread != false
@@ -689,15 +703,11 @@ import Synchronization
 
     /// No text names one of these while restricted photos are hidden.
     private func noteHidden() {
-        for photo in changes.unsavedPhotos {
-            // Of one that is not there any more, nothing new is known.
-            if let photos, photos.whileShowing.item(photo) == nil { continue }
-            if photos?.hides(photo, with: changes.all) == false {
-                changes.hidden.remove(photo)
-            } else {
-                changes.hidden.insert(photo)
-            }
-        }
+        var unsaved = changes.unsavedPhotos
+        // Of one that is not there any more, nothing new is known.
+        if let photos { unsaved = unsaved.filter { photos.whileShowing.item($0) != nil } }
+        changes.hidden.subtract(unsaved)
+        changes.hidden.formUnion(photos?.hidden(of: unsaved, with: changes.all) ?? unsaved)
     }
 
     /// Tries once more to save every change of a photo that is kept, also one that waits.
@@ -736,8 +746,10 @@ import Synchronization
         )
         // Those of one photo are saved in the order in which they were made.
         var waiting = Set<PhotoPath>()
+        /// Those that were tried together with another one.
+        var tried = Set<Int>()
         var list: PhotoList?
-        for id in (new + others).map(\.id) {
+        for id in (new + others).map(\.id) where !tried.contains(id) {
             if tagChange(of: changes) != nil {
                 changes.isAskedAgain = true
                 return
@@ -748,6 +760,15 @@ import Synchronization
             }
             if change.waits != nil {
                 waiting.insert(change.photo)
+            } else if change.group != nil {
+                let group = changes.group(of: change, without: waiting)
+                tried.formUnion(group.map(\.id))
+                await library.save(group)
+                // It has made the look of an earlier change old.
+                list = nil
+                // A photo of which another change waits, that a person made later, goes on.
+                let unsaved = Set(changes.unsaved.map(\.id))
+                waiting.formUnion(group.filter { unsaved.contains($0.id) }.map(\.photo))
             } else if await !library.save(change, &list) {
                 waiting.insert(change.photo)
             }
@@ -782,14 +803,66 @@ import Synchronization
             changes.update(where: { $0.id == change.id }, to: { $0.stage = .saved })
             changes.arrived.remove(item.photo)
             savedChanges[item.photo, default: []].append(change.change)
-            if let library { note(item, savedIn: library) }
+            if let library { note([item], savedIn: library) }
             if change.change.isOfTagList { refreshAfterTagList() }
             if !isLeft, changesOthers(change) { refresh() }
         case .failure(let error):
-            note(error, of: change)
+            note([change.photo: error], of: [change])
         }
         tell(self, .progressed)
         return changes[change.id]?.stage != .unsaved
+    }
+
+    /// Saves as one change what a person did to several photos at once (EDITING-15.1).
+    private func save(_ group: [UnsavedChange]) async {
+        begin()
+        defer { end() }
+        var saving = GroupSaving(group, saved.items, known, agreed: changes.agreed)
+        var library: Library?
+        var failed: [PhotoPath: any Error]
+        do {
+            var found = try await findLibrary()
+            saving = await Self.save(saving, in: &found)
+            (library, failed) = (found, saving.failed)
+        } catch {
+            failed = Dictionary(group.map { ($0.photo, error) }, uniquingKeysWith: { first, _ in first })
+        }
+        if changes.library !== self {
+            changes.isAskedAgain = true
+            return
+        }
+        let ids = Set(group.map(\.id))
+        // Also where it is not saved: the settings can have it already, and nothing is shown that is restricted then.
+        if let tag = saving.privateTags.first {
+            changes.makePrivate(ids, with: tag)
+            fates.noteAdded(tag)
+        }
+        // Without those that a person agreed to lose meanwhile.
+        let there = changes.all.filter { ids.contains($0.id) }
+        changes.update(where: { ids.contains($0.id) && saving.saved[$0.photo] != nil }, to: { $0.stage = .saved })
+        for change in there where saving.saved[change.photo] != nil {
+            changes.arrived.remove(change.photo)
+            savedChanges[change.photo, default: []].append(change.change)
+        }
+        if let library {
+            let restricted = (library.rules.restrictedTags + saving.privateTags).distinct
+            known?.saved(restricting: restricted, privateTags: saving.privateTags)
+            if saving.changedTagList { restrictedBySave = restricted }
+            note(Array(saving.saved.values), savedIn: library)
+        }
+        // Each refresh tries again what failed, so that one after each try would go on for ever.
+        let isFirstTry = !there.contains(where: \.hasFailed)
+        note(failed, of: there.filter { failed[$0.photo] != nil })
+        if saving.changedTagList, !saving.saved.isEmpty || isFirstTry {
+            refreshAfterTagList()
+        } else if !isLeft, !saving.saved.isEmpty, there.contains(where: changesOthers) {
+            refresh()
+        }
+        if !isLeft, !failed.isEmpty {
+            await makePhotos()
+            if !isLeft { tell(self, .changed) }
+        }
+        tell(self, .progressed)
     }
 
     /// Whether a saved change of a photo can change what others look like or have, which only a refresh tells: a record that
@@ -807,11 +880,13 @@ import Synchronization
         if !isRefreshing { beginRefresh() }
     }
 
-    private func note(_ item: PhotoItem, savedIn library: Library) {
+    private func note(_ items: [PhotoItem], savedIn library: Library) {
         if isLeft { return changes.remove { $0.stage == .saved } }
         numberOfSaves += 1
-        changedPhotos.insert(item.photo)
-        saved.items[item.photo] = item
+        for item in items {
+            changedPhotos.insert(item.photo)
+            saved.items[item.photo] = item
+        }
         saved.restrictedTags = library.rules.restrictedTags
         if isOpen(at: library.folder) { self.library = library }
         takeSaved()
@@ -834,31 +909,40 @@ import Synchronization
         }
     }
 
-    private func note(_ error: any Error, of change: UnsavedChange) {
-        let (id, photo) = (change.id, change.photo)
-        switch error {
-        case RecordsError.notAPhoto: return lose(photo)
-        case ChangeSaving.Failure.isNotDownloaded: return download(photo)
-        default: break
+    /// - Parameter errors: Why each photo is not saved.
+    private func note(_ errors: [PhotoPath: any Error], of failed: [UnsavedChange]) {
+        var problems: [PhotoPath: Problem] = [:]
+        for (photo, error) in errors.sorted(by: { $0.key.path < $1.key.path }) {
+            switch error {
+            case RecordsError.notAPhoto: lose(photo)
+            case ChangeSaving.Failure.isNotDownloaded: download(photo)
+            default: problems[photo] = problem(error)
+            }
         }
+        let failed = failed.filter { problems[$0.photo] != nil }
+        if failed.isEmpty { return }
         // It can have changed a file that the refresh has read already (BROWSE-25.2). Once is enough, since each refresh
         // tries it again.
-        if !change.hasFailed {
+        if !failed.contains(where: \.hasFailed) {
             if isRefreshing { isAskedAgain = true }
-            if change.change.isOfTagList { refreshAfterTagList() }
+            if failed.contains(where: \.change.isOfTagList) { refreshAfterTagList() }
         }
-        let problem = problem(error)
-        let isTriedAgain = problem.isOfAnotherProgram && change.tries < 2
+        let ids = Set(failed.map(\.id))
+        var isTriedAgain = false
         changes.update(
-            where: { $0.id == id },
-            to: {
-                $0.hasFailed = true
-                if isTriedAgain { ($0.tries, $0.waits) = ($0.tries + 1, .aSecond) } else { $0.problem = problem }
+            where: { ids.contains($0.id) },
+            to: { change in
+                change.hasFailed = true
+                if let problem = problems[change.photo], !problem.isOfAnotherProgram || change.tries >= 2 {
+                    change.problem = problem
+                } else {
+                    (change.tries, change.waits, isTriedAgain) = (change.tries + 1, .aSecond, true)
+                }
             })
         guard isTriedAgain else { return }
         Task { [changes, surroundings] in
             try? await surroundings.clock.sleep(for: .seconds(1))
-            changes.update(where: { $0.id == id && $0.waits == .aSecond }, to: { $0.waits = nil })
+            changes.update(where: { ids.contains($0.id) && $0.waits == .aSecond }, to: { $0.waits = nil })
             changes.library?.saveChanges()
         }
     }
@@ -870,6 +954,7 @@ import Synchronization
             texts.removeAll { $0.field == field }
             if !text.isEmpty { texts.append((field, text)) }
         }
+        if changes.hidden.contains(photo) { known?.lose(photo) }
         changes.remove { $0.photo == photo && $0.stage == .unsaved }
         if changes.downloading.contains(photo), let file = file(of: photo) { downloads.stop(file) }
         tell(
@@ -1362,6 +1447,12 @@ extension OpenLibrary {
         _ saving: ChangeSaving, in library: inout Library, _ list: inout PhotoList?
     ) async -> Result<PhotoItem, any Error> {
         Result { try saving.run(in: &library, &list) }
+    }
+
+    @concurrent private static func save(_ saving: GroupSaving, in library: inout Library) async -> GroupSaving {
+        var saving = saving
+        saving.run(in: &library)
+        return saving
     }
 
     /// Those of the photos that are in a list, with their records as the tag files have them now, and the library with

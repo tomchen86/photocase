@@ -9,6 +9,9 @@ enum PhotoChange: Equatable, Sendable {
     /// Adds a tag that the tag list gets too.
     case addNew(TagPath)
     case takeOff(TagPath)
+    /// Gives the photo the tag of EDITING-16.1, unless its record has a restricted one by then. Until the save has found
+    /// out which tag that is, this is the one that the app takes it for.
+    case makePrivate(TagPath)
     /// The person said that the photo is not restricted (VIEWER-24.1).
     case notRestricted
     /// The person said that the photo is a missing one that it looks like, whose record it gets (VIEWER-30.1).
@@ -21,7 +24,7 @@ enum PhotoChange: Equatable, Sendable {
         switch self {
         case .rating: .rating
         case .text(let text, _): text.line
-        case .add, .addNew, .takeOff: .tags
+        case .add, .addNew, .takeOff, .makePrivate: .tags
         case .notRestricted, .isThatPhoto, .takeOffFile: nil
         }
     }
@@ -30,7 +33,7 @@ enum PhotoChange: Equatable, Sendable {
     var isOfHiding: Bool {
         switch self {
         case .notRestricted, .isThatPhoto, .takeOffFile: true
-        case .rating, .text, .add, .addNew, .takeOff: false
+        case .rating, .text, .add, .addNew, .takeOff, .makePrivate: false
         }
     }
 
@@ -39,6 +42,17 @@ enum PhotoChange: Equatable, Sendable {
 
     /// The tags that it takes off the photo.
     var takenOff: [TagPath] { if case .takeOff(let tag) = self { [tag] } else { [] } }
+
+    /// The tag by which it makes the photo private, also where the library does not restrict that yet.
+    var privateTag: TagPath? { if case .makePrivate(let tag) = self { tag } else { nil } }
+
+    /// The tag that it takes off the photo, or off the other file.
+    var tagTakenOff: TagPath? {
+        switch self {
+        case .takeOff(let tag), .takeOffFile(let tag, _): tag
+        default: nil
+        }
+    }
 
     /// Whether the tag list changes too.
     var isOfTagList: Bool { if case .addNew = self { true } else { false } }
@@ -51,7 +65,7 @@ enum PhotoChange: Equatable, Sendable {
         case .text(.source, let text): values.source = text
         // It is a change once it is added.
         case .text(.tag, _): break
-        case .add(let tag), .addNew(let tag): values.tags += [tag].without(values.tags)
+        case .add(let tag), .addNew(let tag), .makePrivate(let tag): values.tags += [tag].without(values.tags)
         case .takeOff(let tag): values.tags = values.tags.without([tag])
         case .notRestricted: values.isNotRestricted = true
         // Until it is saved, nobody has read what else that one's record has.
@@ -81,7 +95,10 @@ struct UnsavedChange: Identifiable, Sendable {
 
     let id: Int
     let photo: PhotoPath
-    private(set) var change: PhotoChange
+    fileprivate(set) var change: PhotoChange
+    /// The same number for all that a person did at once, which is saved as one change (EDITING-15.1). Nil for a change in
+    /// the details.
+    var group: Int?
     var stage = Stage.unsaved
     var waits: Wait?
     /// How often it was tried again by itself, since another program held the file.
@@ -203,6 +220,42 @@ struct UnsavedTagChange: Identifiable, Sendable {
         all.append(UnsavedChange(id: lastID, photo: photo, change: change))
     }
 
+    /// Adds what a person did to several photos at once.
+    func add(together new: [(photo: PhotoPath, changes: [PhotoChange])]) {
+        lastID += 1
+        let group = lastID
+        for (photo, changes) in new {
+            for change in changes {
+                lastID += 1
+                all.append(UnsavedChange(id: lastID, photo: photo, change: change, group: group))
+            }
+        }
+    }
+
+    /// Those that can be saved now as one change, with this one: not of a photo that waits, or of which an earlier change is
+    /// not saved.
+    func group(of change: UnsavedChange, without waiting: Set<PhotoPath>) -> [UnsavedChange] {
+        var waiting = waiting
+        return unsaved.filter { other in
+            if other.group == change.group, other.waits == nil { return !waiting.contains(other.photo) }
+            waiting.insert(other.photo)
+            return false
+        }
+    }
+
+    /// A save has found out with which tag these make photos private. What was taken off one of them since is that one too.
+    func makePrivate(_ ids: Set<Int>, with tag: TagPath) {
+        var taken: [PhotoPath: TagPath] = [:]
+        for index in all.indices {
+            let photo = all[index].photo
+            if ids.contains(all[index].id), let old = all[index].change.privateTag {
+                (taken[photo], all[index].change) = (old, .makePrivate(tag))
+            } else if case .takeOff(let off) = all[index].change, off.key == taken[photo]?.key {
+                all[index].change = .takeOff(tag)
+            }
+        }
+    }
+
     func update(where isIncluded: (UnsavedChange) -> Bool, to change: (inout UnsavedChange) -> Void) {
         for index in all.indices where isIncluded(all[index]) { change(&all[index]) }
     }
@@ -278,7 +331,7 @@ struct ChangeSaving: Sendable {
         // What the photo carries, and its record, do not matter to a change of another file.
         let isOfPhoto = change.change.file == nil
         let last = item ?? known?.item(photo)
-        if isOfPhoto, let last, last.isUnread { try checkCanBeRead(last, in: library) }
+        if isOfPhoto, let last, last.isUnread { try library.checkCanBeRead(last, library.look(at: last)) }
         var now = last
         // The core writes a change to the log first, and does not write it again where only the log has it. To bring the
         // library up to date gives the tag file what it lacks, and a photo a record of what it carries.
@@ -297,7 +350,7 @@ struct ChangeSaving: Sendable {
         }
         guard let now else { throw RecordsError.notAPhoto(photo) }
         if isOfPhoto {
-            if now.isUnread { try checkCanBeRead(now, in: library) }
+            if now.isUnread { try library.checkCanBeRead(now, library.look(at: now)) }
             if now.record == .unreadable, !mayBeginRecord { throw Problem.recordNotKnown }
         }
 
@@ -323,18 +376,6 @@ struct ChangeSaving: Sendable {
         return saved.keepingRestricted(restricted, of: last ?? now, after: [change.change])
     }
 
-    /// Throws where nobody can find out what the photo carries, which a record that is begun now would hide for good
-    /// (EDITING-10.1).
-    private func checkCanBeRead(_ item: PhotoItem, in library: Library) throws {
-        switch library.look(at: item) {
-        // To save the change tells whether the photo is gone, or all of the library.
-        case .nothing: break
-        case .notDownloaded: throw Failure.isNotDownloaded
-        case .file:
-            _ = try Data(contentsOf: library.folder.appendingPathComponent(item.photo.path), options: .mappedIfSafe)
-        }
-    }
-
     private func add(_ tag: TagPath, toTheListOf library: inout Library) throws {
         try library.readAgain()
         guard let name = tag.names.last, !TagSet(library.tagList.tags).contains(tag) else { return }
@@ -344,6 +385,20 @@ struct ChangeSaving: Sendable {
             try library.save(tagList)
         } catch is TagListError {
             // The category is gone, or has another one of this name. The photo still gets the tag.
+        }
+    }
+}
+
+extension Library {
+    /// Throws where nobody can find out what the photo carries, which a record that is begun now would hide for good
+    /// (EDITING-10.1).
+    /// - Parameter place: What a look at the place of the photo found.
+    func checkCanBeRead(_ item: PhotoItem, _ place: FileInPlace) throws {
+        switch place {
+        // To save the change tells whether the photo is gone, or all of the library.
+        case .nothing: break
+        case .notDownloaded: throw ChangeSaving.Failure.isNotDownloaded
+        case .file: _ = try Data(contentsOf: folder.appendingPathComponent(item.photo.path), options: .mappedIfSafe)
         }
     }
 }

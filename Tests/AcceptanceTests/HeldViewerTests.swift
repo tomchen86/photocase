@@ -71,6 +71,24 @@ extension HeldLibraryTests {
             #expect(log.screens.allSatisfy { $0.sidebar.allSatisfy { !$0.rows.isEmpty } })
         }
 
+        /// One of its two files had not arrived, and no device has read its photos.
+        @Test func BROWSE_7_3_listsTheLinesOnceALibraryCanBeOpened() async throws {
+            try folder.image("旅行/e.png")
+            try folder.write(#"{"tags": ["待整理"]}"#, to: tagListFile)
+            try await app.add(folder)
+            try #require(app.model.canOpenWithoutFile && app.model.sidebar.isEmpty)
+            try folder.write("{}", to: settingsFile)
+
+            try await app.hold(endOfTheRefresh) { app.model.tryAgain() }
+
+            #expect(app.lines(.library) == ["全部照片", "未歸檔", "未標籤", "所有標籤"])
+            #expect(reading(app)?.contains("旅遊") == true)
+            #expect(try await app.wait { app.model.activity != nil })
+            #expect(app.lines(.library) == ["全部照片", "未歸檔", "未標籤", "所有標籤"] && reading(app) == nil)
+            await app.letGo()
+            #expect(app.photos == ["旅行/e.png"])
+        }
+
         /// What says in the place of the photos that they are being read. Nil where nothing does.
         private func reading(_ app: TestApp) -> String? {
             guard case .reading(let text) = app.model.main else { return nil }

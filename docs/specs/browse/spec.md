@@ -297,7 +297,7 @@ IF a folder on a network share, a library's or one that a person chose, lists no
 
 ### Requirement: BROWSE-7.3 What the sidebar lists
 
-The app SHALL list in the sidebar the sections and lines below, in this order, each line but All Tags with its number of photos, which for a folder counts those of the folders inside it, SHALL leave out a section without lines, and Unfiled and Untagged while they have no photos, and SHALL let a person fold each section. WHILE nothing of the open library can be shown yet (BROWSE-48.1), it SHALL list there the four lines of the first section alone, without numbers, which lead nowhere until then, and nothing of the library that was open before.
+The app SHALL list in the sidebar the sections and lines below, in this order, each line but All Tags with its number of photos, which for a folder counts those of the folders inside it, SHALL leave out a section without lines, and Unfiled and Untagged while they have no photos, and SHALL let a person fold each section. WHILE nothing of the open library can be shown yet (BROWSE-48.1), it SHALL list there the four lines of the first section alone, without numbers, which lead nowhere until then, and nothing of the library that was open before, and WHILE it says why it can show none (BROWSE-4.2, BROWSE-29.2), no line at all.
 
 | Section | Lines |
 |---|---|
@@ -589,21 +589,21 @@ WHEN a person clicks a photo on a Mac, the app SHALL select it and no other, and
 - **WHEN** a photo is tapped on an iPad
 - **THEN** none is selected
 
-### Requirement: BROWSE-20.3 The menu on a photo and on a folder
+### Requirement: BROWSE-20.4 The menu on a photo and on a folder
 
-WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out the last where that folder itself is shown, SHALL offer the same for all selected photos together where the photo is one of several that are selected and none is open (SELECTION-8.1), but not to open them here or to show them in their folder, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder.
+WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out this one where that folder itself is shown, and, at the end, to make it private, or no longer so (EDITING-15.1, EDITING-18.1), SHALL offer the same for all selected photos together where the photo is one of several that are selected and none is open (SELECTION-8.1), but not to open them here or to show them in their folder, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder.
 
 #### Scenario: the menus
 
 - **WHEN** the menu is opened on `旅行/a.png` in All Photos, and in `旅行`
-- **THEN** it has `打開`, `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, and `在資料夾中顯示`, each with the file `旅行/a.png`, and in `旅行` not the last
+- **THEN** it has `打開`, `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file `旅行/a.png`, and in `旅行` not `在資料夾中顯示`
 - **AND** an iPhone and an iPad do not have `在 Finder 中顯示`
 - **AND** the menu on the folder `旅行` has only `在 Finder 中顯示` on a Mac, and is empty on an iPhone
 
 #### Scenario: several photos
 
 - **WHEN** `旅行/a.png` and `旅行/b.png` are selected, and the menu is opened on `旅行/a.png`, and on `z.png`
-- **THEN** the first has `拷貝`, `分享…`, `用其他 App 打開`, and `在 Finder 中顯示`, each with both files, and on an iPhone and an iPad only the first two
+- **THEN** the first has `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, and `設為私密`, each with both files, and on an iPhone and an iPad only the first two and the last
 - **AND** once `z.png` is selected too, it has not `在 Finder 中顯示`
 - **AND** the menu on `z.png`, while it is not selected, is about this photo alone, and so is the menu of an open photo, also of a selected one
 
@@ -707,7 +707,7 @@ WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在找�
 
 ### Requirement: BROWSE-48.1 One sign that a library is being read
 
-WHILE nothing of the open library can be shown yet, and nothing is wrong that the app could tell (BROWSE-4.2, BROWSE-6.2), as at the beginning of the first refresh, the app SHALL say in the place of the photos that the library is being read (`正在讀取`), with its name, until the text of BROWSE-24.2 is there, and SHALL then say it no longer. On an iPhone, where the sidebar covers the photos, it SHALL say below the lines of the sidebar what it says in the place of the photos that are not there yet, also of a share that lists nothing (BROWSE-6.2). Of all these, only the text of BROWSE-24.2 SHALL have the system's sign that something runs.
+WHILE nothing of the open library can be shown yet, and nothing is wrong that the app could tell (BROWSE-4.2, BROWSE-6.2, BROWSE-29.2), as at the beginning of the first refresh, the app SHALL say in the place of the photos that the library is being read (`正在讀取`), with its name, whenever the text of BROWSE-24.2 is not there, and only then. On an iPhone, where the sidebar covers the photos, it SHALL say in the sidebar too, below its lines, what it says in the place of the photos that are not there, also of a share that lists nothing (BROWSE-6.2), and why it can show none (BROWSE-4.2, BROWSE-29.2). Of all these, only the text of BROWSE-24.2 SHALL have the system's sign that something runs.
 
 #### Scenario: a library that is added
 
@@ -724,6 +724,12 @@ WHILE nothing of the open library can be shown yet, and nothing is wrong that th
 
 - **WHEN** a library on a network share is open on an iPhone, lists nothing when the app is started, and is not being refreshed at the moment
 - **THEN** the sidebar has its four lines, and says the same as the app says in the place of the photos
+
+#### Scenario: a library that cannot be opened
+
+- **WHEN** the folder of the library `旅遊` is gone, and the app is started on an iPhone
+- **THEN** the sidebar has no line, and says the same as the app says in the place of the photos, with `旅遊` and `找不到`
+- **AND** on a Mac the sidebar has neither
 
 ### Requirement: BROWSE-49.1 The photos of a new library come while it is read
 
@@ -1159,9 +1165,9 @@ WHEN the window of a Mac or an iPad gets another size, the app SHALL still show 
 - **WHEN** All Photos is scrolled down by some screens, twice, to two places, and at each the window is drawn narrower, wider, and lower (`Tests/Manual/browse.md`)
 - **THEN** each time the photo that was the first at the top is in the first row of which at least half can be seen, and never one from a place at which the grid stood before
 
-### Requirement: BROWSE-46.1 (manual) The photos fade out under the top
+### Requirement: BROWSE-46.2 (manual) One frosted band is behind the top
 
-WHILE the grid is scrolled, the app SHALL let what goes under the title and the buttons above it, a photo as well as a folder, a category, a tag, or a label, fade out in one gradient, from its full picture below them to the colour of the window at the upper edge, and WHILE the row of `篩選` is there (FILTERBAR-3.1), from below that row, SHALL have no line, no edge, and no second band anywhere in it, nor a band behind a label between the photos, SHALL keep the title, the date under it (BROWSE-17.2), the buttons, and the capsules legible over bright and over dark photos, in the light and in the dark appearance, and WHILE nothing is scrolled, SHALL show there nothing but the colour of the window.
+WHILE the grid is scrolled, the app SHALL show what goes under the title and the buttons above it, a photo as well as a folder, a category, a tag, or a label, blurred and toned down through one band, which ends in a straight edge right below them, as in Apple Photos on a Mac with macOS 27, or WHILE the row of `篩選` is there (FILTERBAR-3.1), right below that row, SHALL show everything below that edge as it is, SHALL have no second band and no other line there, neither between the buttons and the row nor behind a label between the photos, and SHALL keep the title, the date under it (BROWSE-17.2), the buttons, and the capsules legible over bright and over dark photos, in the light and in the dark appearance.
 
 #### Scenario: on a Mac
 
@@ -1172,3 +1178,18 @@ WHILE the grid is scrolled, the app SHALL let what goes under the title and the 
 
 - **WHEN** the same steps are done in the simulators
 - **THEN** each holds
+
+### Requirement: BROWSE-47.1 The switch says how a photo becomes private
+
+WHEN a person turns `隱藏私密照片` on while the open library restricts nothing, the app SHALL say that this library has no private photo yet (`還沒有私密照片`), and how one becomes private: `設為私密` in the menu on a photo, with a right click on a Mac (`按右鍵`), and with a long press on an iPhone and an iPad (`長按`); after every text about a problem, and until the library restricts something, the switch is off, or the person goes to another place or library.
+
+#### Scenario: a library without a private photo
+
+- **WHEN** a library restricts nothing, and the switch is turned on, on a Mac and on an iPhone
+- **THEN** every photo is still shown, and a text has `還沒有私密照片`, `設為私密`, and `按右鍵`, or `長按`
+- **AND** it is gone once another place is shown, the switch is turned off, or a photo is made private, and after a start with the switch on there is none
+
+#### Scenario: a library that restricts a tag
+
+- **WHEN** a library restricts `分級|限制級`, which no photo has, and the switch is turned on
+- **THEN** the app says nothing of it

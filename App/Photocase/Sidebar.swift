@@ -26,16 +26,23 @@ struct Sidebar: View {
                     Text(verbatim: section.title)
                 }
             }
-        }
-        .overlay {
             if let text = model.sidebarText {
-                ContentUnavailableView {
-                    ProgressView()
-                } description: {
-                    Text(verbatim: text)
+                // Where the library cannot be opened there is no line, and the buttons are in the place of the photos.
+                Button {
+                    column = .detail
+                } label: {
+                    HStack {
+                        Text(verbatim: text).font(.callout)
+                        Spacer()
+                        Image(systemName: "chevron.forward").font(.footnote).accessibilityHidden(true)
+                    }
+                    .foregroundStyle(.secondary).contentShape(.rect)
                 }
+                .buttonStyle(.plain).listRowBackground(Color.clear)
             }
         }
+        // Another library has a list of its own, in which nothing of the one before can be left. The open one is the first.
+        .id(model.libraries.first?.id)
         .listStyle(.sidebar)
         .navigationTitle("照片庫")
         #if os(macOS)
@@ -48,6 +55,15 @@ struct Sidebar: View {
 
     private func line(_ row: PlaceRow) -> some View {
         PlaceLabel(row: row).contextMenu { PlaceMenu(model: model, place: row.place) }
+            #if os(macOS)
+                // Another line would stay marked while the app goes nowhere, and the open one is marked only where it can be
+                // chosen. On an iPhone, a press leads to the place of the photos.
+                .selectionDisabled(isReading && row.place != model.places.first)
+            #endif
+    }
+
+    private var isReading: Bool {
+        if case .reading = model.main { true } else { false }
     }
 
     private func movePin(of rows: [PlaceRow], _ from: IndexSet, _ to: Int) {

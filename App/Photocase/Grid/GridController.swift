@@ -439,8 +439,7 @@ import SwiftUI
     private func bring(_ photo: PhotoPath, toMiddle: Bool) {
         guard let place = place(of: photo) else { return }
         view.layOutNow()
-        // Nothing of it fades there.
-        let frame = planned(place).insetBy(dx: 0, dy: -TopEdge.reach)
+        let frame = planned(place).insetBy(dx: 0, dy: -8)
         let (first, last) = (clearTop, view.top + view.viewport.height - view.insets.bottom)
         let room = last - first
         if toMiddle || frame.maxY < first - room || frame.minY > last + room {
