@@ -9,6 +9,8 @@ import SwiftUI
     fileprivate(set) var isScrolled = false
     /// Whether the title of a narrow window has something of the grid behind it. Nil until the grid is there.
     fileprivate(set) var isUnderTitle: Bool?
+    /// Whether the grid has scrolled its own name away, so that the bar has it now.
+    fileprivate(set) var isNameGone = false
 }
 
 /// Draws one grid of the model in the system's collection view, brings photos on the screen, and lets the size glide.
@@ -22,6 +24,8 @@ import SwiftUI
     private var grid: Grid?
     private var place: Place?
     private var library: LibraryEntry.ID?
+    /// Whether the name of the place is above everything else in the grid.
+    var hasName = false
     private var layout = GridLayout(size: 0, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
     private var texts = GridPlan.Texts()
     private var typeSize = DynamicTypeSize.large
@@ -82,7 +86,8 @@ import SwiftUI
         }
 
         let isElsewhere = grid == nil || place != self.place || library != self.library
-        let hasOtherPhotos = isElsewhere || new != grid
+        let hadName = if case .name = parts.first { true } else { false }
+        let hasOtherPhotos = isElsewhere || new != grid || hasName != hadName
         let isOtherSize = layout.size != self.layout.size
         let isTop = index == model.grids.count - 1
         let asked = isTop && inView?.request != request ? inView?.photo : nil
@@ -97,7 +102,7 @@ import SwiftUI
         var isMoved = false
         if hasOtherPhotos {
             (grid, self.place, self.library) = (new, place, library)
-            parts = GridPart.parts(of: new)
+            parts = GridPart.parts(of: new, hasName: hasName)
         }
         let isOtherPlan = hasOtherPhotos || inset != self.inset || !layout.hasPlaces(of: self.layout)
         let isOtherMargin = inset != self.inset || layout.edge != self.layout.edge
@@ -171,6 +176,7 @@ import SwiftUI
                 case .places(let title?, _), .title(let title): GridTitle(text: title, margin: margin(layout))
                 case .places: EmptyView()
                 case .note(let text): GridNote(text: text, margin: margin(layout))
+                case .name(let name, let detail): GridName(name: name, detail: detail, margin: margin(layout))
                 case .photos(let section):
                     if let label = section.label { GridLabel(label: label, margin: margin(layout)) }
                 }
@@ -210,6 +216,8 @@ import SwiftUI
                 texts.place = height(PlaceTile.Caption(title: "旅", count: 1), in: 150)
             case .title(let title): texts.title = height(GridTitle(text: title, margin: margin(layout)))
             case .note(let text): texts.note = height(GridNote(text: text, margin: margin(layout)))
+            case .name(let name, let detail):
+                texts.name = height(GridName(name: name, detail: detail, margin: margin(layout)))
             case .photos(let section):
                 guard let label = section.label else { continue }
                 if longest.map({ $0.length < label.length }) ?? true { longest = label }
@@ -259,16 +267,20 @@ import SwiftUI
     /// each picture of a fast scroll can have another one.
     private func tellSection() {
         guard telling == nil, grid != nil,
-            (firstPhotoAtTop, !isAtTop, isUnderTitle)
-                != (sectionAtTop.firstPhoto, sectionAtTop.isScrolled, sectionAtTop.isUnderTitle)
+            (firstPhotoAtTop, !isAtTop, isUnderTitle, isNameGone)
+                != (
+                    sectionAtTop.firstPhoto, sectionAtTop.isScrolled, sectionAtTop.isUnderTitle,
+                    sectionAtTop.isNameGone
+                )
         else { return }
         // SwiftUI can be at work on the grid just now.
         telling = Task { [weak self] in
             if let self {
-                let new = (firstPhotoAtTop, !isAtTop, isUnderTitle)
+                let new = (firstPhotoAtTop, !isAtTop, isUnderTitle, isNameGone)
                 if new.0 != sectionAtTop.firstPhoto { sectionAtTop.firstPhoto = new.0 }
                 if new.1 != sectionAtTop.isScrolled { sectionAtTop.isScrolled = new.1 }
                 if new.2 != sectionAtTop.isUnderTitle { sectionAtTop.isUnderTitle = new.2 }
+                if new.3 != sectionAtTop.isNameGone { sectionAtTop.isNameGone = new.3 }
             }
             try? await Task.sleep(for: .milliseconds(100))
             self?.telling = nil
@@ -276,8 +288,13 @@ import SwiftUI
         }
     }
 
+    /// Below the name of the place.
+    private var firstItems: CGFloat { hasName ? placing.plan.parts.first?.bottom ?? 0 : 0 }
     /// Nothing is there where the grid is empty, or pulled down.
-    private var isUnderTitle: Bool { !parts.isEmpty && -view.top < view.covered * 0.7 }
+    private var isUnderTitle: Bool {
+        placing.plan.height > firstItems && firstItems - view.top < view.covered * 0.7
+    }
+    private var isNameGone: Bool { hasName && firstItems / 2 - view.top < view.covered }
 
     /// Of the section in whose photos the first row is of which at least half can be seen, or at the very top the first
     /// row of all, and in a narrow window of that row. Nil where it is one of folders, categories, or tags.

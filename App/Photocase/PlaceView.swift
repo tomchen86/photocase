@@ -78,12 +78,19 @@ struct PlaceView: View {
         guard tab != nil, tagPlace == nil else { return false }
         switch model.main {
         case .noLibrary, .reading, .unavailable: return false
-        case .photos, .allTags:
-            // The first photos are there from the first moment on.
-            return sectionAtTop.isUnderTitle
-                ?? (model.filterBar == nil && grid.map { $0.inside.isEmpty && !$0.sections.isEmpty } == true)
+        // The first photos are there from the first moment on.
+        case .photos, .allTags: return sectionAtTop.isUnderTitle ?? (beginsAtEdge && grid?.sections.isEmpty == false)
         }
     }
+
+    /// Whether a tab begins with it. The system has the large title of such a one in the bar, and below the bar where there
+    /// is a button that goes back.
+    private var isFirstOfTab: Bool { tab != nil && tab != .collections && index == 0 }
+
+    /// The photos of a tab begin at the upper edge of the screen, and those of another place below its name, as in Apple
+    /// Photos. The capsules leave no room for either.
+    private var beginsAtEdge: Bool { isFirstOfTab && model.filterBar == nil && grid?.inside.isEmpty == true }
+    private var hasName: Bool { tab != nil && !isFirstOfTab && model.filterBar == nil && tagPlace == nil }
 
     private var isPhone: Bool {
         #if os(iOS)
@@ -115,12 +122,16 @@ struct PlaceView: View {
             .navigationTitle(Text(verbatim: title))
             .modifier(Subtitle(model: model, grid: grid, isTop: isTop, sectionAtTop: sectionAtTop))
             #if os(iOS)
-                .toolbarTitleDisplayMode(tab == nil ? .inline : .inlineLarge)
+                .toolbarTitleDisplayMode(isFirstOfTab || tab != nil && tagPlace != nil ? .inlineLarge : .inline)
             #else
                 // The app's own is there at every place, and tells what it does and its key.
                 .navigationBarBackButtonHidden()
             #endif
             .toolbar {
+                if hasName, !sectionAtTop.isNameGone {
+                    // The grid has it, and the bar has none.
+                    ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
+                }
                 #if os(macOS)
                     ToolbarItem(placement: .navigation) {
                         CommandButton(model: model, command: .back, symbol: "chevron.backward")
@@ -208,14 +219,14 @@ struct PlaceView: View {
                 PhotoGrid(
                     model: model, index: isCurrent ? index : nil, bars: bars, behind: behind,
                     sectionAtTop: sectionAtTop,
+                    beginsAtEdge: beginsAtEdge, hasName: hasName,
                     inset: max(camera.leading, camera.trailing)
                 )
                 .scrollEdgeEffectHidden(hasOwnBand, for: .top)
                 .overlay(alignment: .top) {
                     if tab != nil {
                         #if os(iOS)
-                            HeadShade(height: bars.top).opacity(isOverPhotos ? 1 : 0)
-                                .animation(.easeOut(duration: 0.2), value: isOverPhotos)
+                            HeadShade(height: bars.top, isOverPhotos: isOverPhotos)
                         #endif
                     } else if hasOwnBand {
                         // The thinnest one: a thicker one hides more than the band that a Mac's system has without the row.

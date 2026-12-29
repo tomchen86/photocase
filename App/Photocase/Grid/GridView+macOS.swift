@@ -13,6 +13,9 @@
         let bars: EdgeInsets
         let behind: GridBehind
         let sectionAtTop: SectionAtTop
+        /// Only a narrow window has these.
+        let beginsAtEdge: Bool
+        let hasName: Bool
         var inset: CGFloat = 0
         @Environment(\.dynamicTypeSize) private var typeSize
 

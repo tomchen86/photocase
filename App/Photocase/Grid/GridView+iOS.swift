@@ -14,6 +14,10 @@
         let bars: EdgeInsets
         let behind: GridBehind
         let sectionAtTop: SectionAtTop
+        /// Whether the first photos are under the title of a tab (BROWSE-63.1).
+        let beginsAtEdge: Bool
+        /// Whether the name of the place is in the grid, above everything else.
+        let hasName: Bool
         var inset: CGFloat = 0
         @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -22,11 +26,9 @@
         }
         func makeUIView(context: Context) -> GridView { context.coordinator.view }
         func updateUIView(_ view: GridView, context: Context) {
-            // The photos of a narrow window begin at the upper edge of the screen, and what a person reads or presses below
-            // the title (BROWSE-63.1).
+            // One that a person is not in stays as it was.
             if let index, index < model.grids.count {
-                view.beginsAtEdge =
-                    model.tab != nil && model.filterBar == nil && model.grids[index].inside.isEmpty
+                (view.beginsAtEdge, context.coordinator.hasName) = (beginsAtEdge, hasName)
             }
             view.bars = bars
             view.isSelecting = model.isSelecting
