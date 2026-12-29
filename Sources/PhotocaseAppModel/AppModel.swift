@@ -124,6 +124,8 @@ public final class AppModel {
     var areSeveralSelected = false
     /// Whether the open photo, or all that are selected, are private by their tags, which `Command.makePrivate` ends then.
     var arePrivate = false
+    /// Whether they all have a heart, which `Command.favorite` takes away then.
+    var areFavorite = false
 
     /// What a person narrows the photos down with. What the screen has of it is made in `showResult` and `showFilters`.
     @ObservationIgnored var narrowing = Narrowing()
@@ -287,15 +289,18 @@ public final class AppModel {
             case .details: viewer?.details != nil
             case .row: viewer?.showsRow == true
             case .filter: kept.hidesFilterBar != true
+            case .favorite: areFavorite
             default: nil
             }
         let isViewing = viewer != nil
         let isSelecting = command == .select && isSelecting
-        var help = command.help(isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate)
+        var help = command.help(
+            isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate, areFavorite: areFavorite)
         if command == .filter, let filterText { help += text("。現在的條件：\(filterText)") }
         return CommandState(
-            title: command.title(isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate), help: help,
-            key: command.key, isEnabled: isEnabled(command), isOn: isOn)
+            title: command.title(
+                isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate, areFavorite: areFavorite),
+            help: help, key: command.key, isEnabled: isEnabled(command), isOn: isOn)
     }
 
     /// Whether a person is typing in a form, or is asked something, over the rest of the app.
@@ -337,8 +342,7 @@ public final class AppModel {
         case .select: return surroundings.device != .mac && viewer == nil && (isSelecting || !grid.sections.isEmpty)
         case .selectAll: return viewer == nil && !grid.sections.isEmpty
         case .selectNone: return viewer == nil && selected != nil
-        case .copy, .share, .makePrivate: return viewer != nil || selected != nil
-        case .favorite: return false
+        case .copy, .share, .makePrivate, .favorite: return viewer != nil || selected != nil
         }
     }
 
@@ -367,6 +371,9 @@ public final class AppModel {
         let (isOpen, isAlone, isMac) = (viewer != nil, photos.count == 1, surroundings.device == .mac)
         var items = isAlone && !isOpen ? [item(.open, text("打開"))] : []
         items += [item(.copy, text("拷貝")), item(.share, text("分享…"))]
+        let areFavorite = isOpen ? areFavorite : areFavorite(photos)
+        let heart = Command.favorite.title(isViewing: isOpen, areFavorite: areFavorite)
+        items.append(item(areFavorite ? .unfavorite : .favorite, heart))
         if isAlone || isMac { items.append(item(.openElsewhere, text("用其他 App 打開"))) }
         // The Finder opens a window for each folder.
         if isMac, photos.allSatisfy({ $0.folder == photo.folder }) { items.append(Self.showInFinder(files)) }
@@ -474,7 +481,7 @@ public final class AppModel {
         case .copy: take(.copy)
         case .share: take(.share)
         case .makePrivate: performMakePrivate()
-        case .favorite: break
+        case .favorite: changeHearts(of: viewer.map { [$0.photo] } ?? selectedPhotos)
         case .settings: open?.openSettings()
         case .back where viewer != nil: closePhoto()
         case .back: go(to: path.dropLast())

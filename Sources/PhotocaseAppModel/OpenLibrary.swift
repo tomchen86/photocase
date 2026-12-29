@@ -275,10 +275,22 @@ import Synchronization
         }
     }
 
-    /// The photos to show at one side of the switch, without those that a change makes private which is not saved yet.
+    /// What `photos(hiding:)` gave last, and from what, while hearts are not saved yet.
+    private var withHearts: (made: ShownPhotos, from: ShownPhotos, hearts: [PhotoPath: Bool])?
+
+    /// The photos to show at one side of the switch, without those that a change makes private which is not saved yet, and
+    /// with the hearts that are not saved yet (BROWSE-58.1).
     func photos(hiding: Bool) -> ShownPhotos? {
         if hiding { photos?.take(changes.all) }
-        return hiding ? photos?.whileHiding : photos?.whileShowing
+        let (shown, hearts) = (hiding ? photos?.whileHiding : photos?.whileShowing, changes.hearts)
+        guard let shown, !hearts.isEmpty else {
+            withHearts = nil
+            return shown
+        }
+        if let last = withHearts, last.from === shown, last.hearts == hearts { return last.made }
+        let made = shown.giving(hearts)
+        withHearts = (made, shown, hearts)
+        return made
     }
 
     /// The same as `last` where nothing has changed, so that nothing is drawn again.
