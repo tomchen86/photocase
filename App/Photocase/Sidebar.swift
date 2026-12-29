@@ -7,6 +7,7 @@ struct Sidebar: View {
     #if os(macOS)
         /// The folders that a person opened, for each library. Only in memory: kept on the device, they would name private folders.
         @State private var open: [UUID: Set<Place>] = [:]
+        @State private var systemList = SidebarList()
     #endif
 
     var body: some View {
@@ -53,6 +54,13 @@ struct Sidebar: View {
         #if os(macOS)
             .onKeyPress(keys: [.leftArrow, .rightArrow]) {
                 turn(isOpen: $0.key == .rightArrow, scroll) ? .handled : .ignored
+            }
+            .background(SidebarAnchor(list: systemList))
+            .onChange(
+                of: SidebarLines(
+                    sections: model.sidebar, open: openFolders.wrappedValue, order: model.folderSortMenu.order)
+            ) { old, new in
+                if new.isSameLook(as: old) { systemList.keep(old.all, new.all) }
             }
         #endif
         // Another library has a list of its own, in which nothing of the one before can be left. The open one is the first.

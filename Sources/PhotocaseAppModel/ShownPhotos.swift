@@ -501,8 +501,17 @@ extension PlaceRow {
 }
 
 extension [PlaceRow] {
+    private func isMarked(_ sets: Set<String>) -> Bool {
+        allSatisfy { row in
+            row.place.folder.map { sets.contains($0) == (row.symbol == PlaceRow.symbolOfSet) } != false
+                && row.inside.isMarked(sets)
+        }
+    }
+
     /// Has each line of a folder say whether that is one of these sets (BROWSE-66.1). Gives whether one says something else now.
     mutating func mark(_ sets: Set<String>) -> Bool {
+        // The same list as before is quick to compare, and one that was only looked through to be changed is another one.
+        if isMarked(sets) { return false }
         var isChanged = false
         for index in indices {
             if self[index].inside.mark(sets) { isChanged = true }
