@@ -30,7 +30,7 @@ import Testing
 
     // MARK: Before it is saved
 
-    /// The library restricts nothing yet.
+    /// The library restricts nothing yet, and has the tag, which no photo has.
     @Test func namesAndShowsNothingOfWhatWillBePrivate() throws {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("photocase-together-\(UUID().uuidString)", isDirectory: true)
@@ -40,8 +40,10 @@ import Testing
         let known = KnownPhotos(
             refreshed: SortedPhotos(unsorted: [item("a.png"), item("b.png", "地點|京都")]),
             Restrictions(in: library, notMoved: []))
-        var photos = PhotosToShow(known, [], tagList: TagList(), locale: Locale(identifier: "zh_Hant_TW"))
-        #expect(photos.whileHiding?.item("a.png") != nil)
+        var tagList = TagList()
+        _ = try tagList.addTag(tag.name, in: nil)
+        var photos = PhotosToShow(known, [], tagList: tagList, locale: Locale(identifier: "zh_Hant_TW"))
+        #expect(photos.whileHiding?.item("a.png") != nil && photos.whileHiding?.kind(of: tag) != nil)
         let changes = [UnsavedChange(id: 1, photo: "a.png", change: .makePrivate(tag))]
         photos.take(changes)
         #expect(photos.whileHiding?.item("a.png") == nil && photos.whileHiding?.item("b.png") != nil)
@@ -103,6 +105,26 @@ import Testing
             await model.finishWork()
             #expect(try tags(of: "x/e.png", in: library) == [tag])
             #expect(model.open?.changes.all.isEmpty == true)
+        }
+    }
+
+    /// The settings can be written, and the tag list cannot: each refresh that ends tries the save again.
+    @Test(.timeLimit(.minutes(2))) func triesOnlyOnceForEachRefresh() async throws {
+        try await withLibrary(.mac, more: ["c.png"]) { model, library in
+            let list = library.appendingPathComponent("_photocase/tag-list.json").path
+            try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: list)
+            defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: list) }
+            model.show(.allPhotos)
+            model.press("c.png")
+            model.perform(.makePrivate)
+            await model.finishWork()
+
+            #expect(try tags(of: "c.png", in: library) == [])
+            #expect(model.open?.changes.unsavedPhotos == ["c.png"] && model.notice?.offersToTryAgain == true)
+            try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: list)
+            model.tryAgain()
+            await model.finishWork()
+            #expect(try tags(of: "c.png", in: library) == [tag])
         }
     }
 
