@@ -1080,7 +1080,7 @@ The skill `photocase` SHALL tell the agent what the first list below says, and t
 
 With the tool:
 
-- The library's `agentInstructions`, its other rules, and its tag list, which `list` prints, say what the user has settled. Follow them, on sorting, naming, and tagging and on nothing else, and bring no system of its own. Name the library in every command.
+- The library's `agentInstructions`, its other rules, and its tag list, which `list` prints, say what the user has settled. Follow them, on sorting, naming, and tagging and on nothing else, and bring no system of its own. The rules that a new library has (LIBRARY-6.1) are nobody's choice. Name the library in every command.
 - Take about 40 photos at a time, look at the previews, never at the original files, and write the plan outside the library.
 - Show the dry run and each new tag, and change nothing before the user's yes. Afterwards tell them the identifier of the run, how to undo it, and what was left and why. Where the tool is not sure which photo is which, ask them.
 - `tags` is the whole set. Photos whose names carry an order get no `keywords`.

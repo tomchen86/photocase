@@ -129,7 +129,7 @@ On a Mac and on an iPhone, with `small`, at the third size. Read the places of t
 4. Choose `全部照片`, then the folder, then `全部照片`. Each time the noted photo of the place is in the first row of which at least half is below the bar.
 5. Scroll All Photos to its very top, choose the folder, and choose `全部照片` again. It is at its very top.
 6. Scroll All Photos down once more, quit the app, and start it. It is at its top.
-7. Sort by the date taken with the oldest first, quit the app, and start it. All Photos is at its end, and the newest photo is the last one on the screen.
+7. Sort by the date taken with the oldest first, quit the app, and start it. The newest photo is the last one on the screen, all of it above the lower edge, and any photos without a date are below it. Copy a photo that was taken today into the library: it is the last one then.
 
 ## BROWSE-46.2 One frosted band is behind the top
 

@@ -20,6 +20,8 @@ import SwiftUI
     private var place: Place?
     private var library: LibraryEntry.ID?
     private var index = 0
+    /// Whether it is All Photos from the oldest one to the newest.
+    private var isNewestLast = false
     private var layout = GridLayout(size: 0, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
     private var texts = GridPlan.Texts()
     private var typeSize = DynamicTypeSize.large
@@ -83,14 +85,18 @@ import SwiftUI
         let isTop = index == model.grids.count - 1
         let asked = isTop && inView?.request != request ? inView?.photo : nil
         if isTop { (request, behind.grid) = (inView?.request, self) }
-        if isElsewhere { keepStop() }
-        self.index = index
 
         // A photo that is asked for, as by an arrow key, does not wait for a glide.
         let isAsked = asked != nil && !isOtherSize && !isPinching
         if isElsewhere || isAsked || !view.isOnScreen { endZoom() }
+        if isElsewhere { keepStop() }
+        let order = model.sortMenu.order
+        let isNewestLast = index == 0 && place == .allPhotos && order.key == .taken && order.ascending
+        let staysAtNewest =
+            !isElsewhere && hasOtherPhotos && zoom == nil && self.isNewestLast && isNewestLast && isAtBeginning
+        (self.index, self.isNewestLast) = (index, isNewestLast)
         if isOtherSize, !isElsewhere, view.isOnScreen { hold(isPinching ? inView?.photo : asked) }
-        let kept = isElsewhere || zoom != nil ? nil : hasOtherPhotos && isAtTop ? [] : itemsToKeep()
+        let kept = isElsewhere || staysAtNewest || zoom != nil ? nil : hasOtherPhotos && isAtTop ? [] : itemsToKeep()
 
         var isMoved = false
         if hasOtherPhotos {
@@ -119,10 +125,15 @@ import SwiftUI
             moveZoom(from: before)
         } else if isElsewhere {
             goToStop()
+        } else if staysAtNewest {
+            goToBeginning()
         } else if isMoved {
             stay(at: kept)
         }
-        if let asked, zoom == nil { bring(asked, toMiddle: isElsewhere) }
+        if let asked, zoom == nil {
+            arrival = nil
+            bring(asked, toMiddle: isElsewhere)
+        }
         if isMoved || zoom != nil { view.layOutNow() }
         showCells()
     }
@@ -137,6 +148,7 @@ import SwiftUI
 
     func viewHasSize() {
         if let waiting, view.viewport.height > 0 { update(waiting.index, waiting.typeSize, waiting.inset) }
+        if let arrival, grid != nil, zoom == nil, arrival != (view.insets.top, view.insets.bottom) { goToStop() }
     }
 
     /// Shows what the model has for each photo on the screen: also a thumbnail that was made meanwhile.
@@ -251,6 +263,7 @@ import SwiftUI
             guard let self else { return }
             watching = nil
             guard behind.grid === self, view.isOnScreen else { return }
+            arrival = nil
             keepStop()
             let middle = CGPoint(x: view.viewport.width / 2, y: view.top + view.viewport.height / 2)
             let photos = view.faces.compactMap { place, face in
@@ -318,7 +331,7 @@ import SwiftUI
     }
 
     /// What a person sees in the grid: a photo, or the line of a folder, a category, or a tag above the photos.
-    enum Item {
+    enum Item: Hashable {
         case photo(PhotoPath)
         case place(Place)
     }
@@ -434,23 +447,54 @@ import SwiftUI
         var place: Place
     }
 
+    /// What covered the grid when it came to a place. A new grid hears of the bars only once it is laid out, and then goes
+    /// there again. Nil once it has stood there for a moment.
+    private var arrival: (top: CGFloat, bottom: CGFloat)?
+
     private func keepStop() {
         guard index == 0, grid != nil, zoom == nil, let place else { return }
-        behind.stops[Stop(library: library, place: place)] = itemsToKeep()
+        behind.stops[Stop(library: library, place: place)] = isAtBeginning ? nil : itemsToKeep()
     }
 
-    /// Begins where a person stopped, or where the newest photos are, which is at the end where All Photos begins with the
-    /// oldest one (BROWSE-54.1).
+    /// Begins where a person stopped, or else where the place begins (BROWSE-54.1).
     private func goToStop() {
-        view.layOutNow()
-        let stop = index == 0 ? place.flatMap { behind.stops[Stop(library: library, place: $0)] } : nil
-        // Where none of the first ones is there any more, the others are not looked for among all photos either.
-        if let stop, stop.isEmpty || stop.prefix(20).contains(where: { self.place(of: $0.item) != nil }) {
-            return scroll(toKeep: stop)
+        arrival = (view.insets.top, view.insets.bottom)
+        guard index == 0, let place, let stop = behind.stops[Stop(library: library, place: place)] else {
+            return goToBeginning()
         }
-        let order = model.sortMenu.order
-        let isNewestLast = index == 0 && place == .allPhotos && order.key == .taken && order.ascending
-        scroll(to: isNewestLast ? range.upperBound : range.lowerBound)
+        view.layOutNow()
+        // One look through all photos, however many of these are gone.
+        let seen = Set(stop.map(\.item))
+        var there: Set<Item> = []
+        for (section, part) in parts.enumerated() {
+            for item in 0..<part.count {
+                if let item = self.item(at: IndexPath(item: item, section: section)), seen.contains(item) {
+                    there.insert(item)
+                }
+            }
+        }
+        if there.isEmpty, !stop.isEmpty { return goToBeginning() }
+        scroll(toKeep: stop.filter { there.contains($0.item) })
+    }
+
+    private func goToBeginning() {
+        view.layOutNow()
+        scroll(to: beginning)
+        rest(on: nil)
+    }
+
+    /// The top, or where the newest photo is the last one on the screen. Those without a date come after it.
+    private var beginning: CGFloat {
+        let newest = parts.lastIndex {
+            if case .photos(let section) = $0 { section.items.first?.taken != nil } else { false }
+        }
+        guard isNewestLast, let newest else { return range.lowerBound }
+        let top = placing.plan.parts[newest].bottom + view.insets.bottom - view.viewport.height
+        return min(max(top, range.lowerBound), range.upperBound)
+    }
+
+    private var isAtBeginning: Bool {
+        abs(min(max(view.top, range.lowerBound), range.upperBound) - beginning) <= 1
     }
 
     private func scroll(toKeep items: [KeptItem]) {

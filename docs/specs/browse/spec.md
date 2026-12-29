@@ -1088,7 +1088,7 @@ WHEN the window of a Mac or an iPad gets another size, the app SHALL still show 
 
 ### Requirement: BROWSE-54.1 (manual) A place is shown where a person stopped
 
-WHEN a person goes to a place by the sidebar in which they were since the app was started, the app SHALL show at the top of the grid, as far as the grid can be scrolled, what stood there when they left, as BROWSE-43.2 says of an iPhone that is turned, and where they were at the very top, the very top; and WHEN they go to a place for the first time, or none of what they saw there is in it any more, SHALL show the top of the grid, but in All Photos the end of it where the photos are sorted by the date taken with the oldest first, so that the newest ones are seen.
+WHEN a person goes to a place by the sidebar in which they were since the app was started, the app SHALL show at the top of the grid, as far as the grid can be scrolled, what stood there when they left, as BROWSE-43.2 says of an iPhone that is turned, and where they were at the very top, the very top; and WHEN they go to a place for the first time, did not leave its beginning the last time, or none of what they saw there is in it any more, SHALL show its beginning: the top of the grid, but in All Photos, WHILE the photos are sorted by the date taken with the oldest first, the newest photo as the last one on the screen, where it SHALL stay WHEN newer ones come.
 
 #### Scenario: away and back
 
