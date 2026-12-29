@@ -10,7 +10,7 @@ The conditions are what a person sets in the panels: kinds and formats, a lowest
 
 ### Requirement: FILTERBAR-1.1 The grid has the result
 
-WHILE a search text is entered or a condition is set, the app SHALL have in the grid of each place only the photos that the search text finds (SEARCH-1.1) and the conditions find (SEARCH-15.1), and nothing of what is inside the place (BROWSE-10.1), SHALL have no photo selected that is not there, SHALL leave the numbers of the sidebar and of All Tags as they are, SHALL keep the search text and the conditions when a person goes to another place, and SHALL write them nowhere, and have none after another library is opened or the app is started again.
+WHILE a search text is entered or a condition is set, the app SHALL have in the grid of each place only the photos that the search text finds (SEARCH-1.1) and the conditions find (SEARCH-15.1), and nothing of what is inside the place (BROWSE-10.2), SHALL have no photo selected that is not there, SHALL leave the numbers of the sidebar and of All Tags as they are, SHALL keep the search text and the conditions when a person goes to another place, and SHALL write them nowhere, and have none after another library is opened or the app is started again.
 
 #### Scenario: in one place, and in another
 
@@ -189,10 +189,10 @@ WHILE the search text is plain, the app SHALL suggest the tags and the folders o
 
 | | Tags | Folders |
 |---|---|---|
-| Which | those that shown photos of the library have, but none that is chosen so already | those that the sidebar lists (BROWSE-7.3), whether they are folded there or not, but not the one that is shown, and none for a word with a `-` |
+| Which | those that shown photos of the library have, but none that is chosen so already | those that the sidebar lists (BROWSE-7.4), whether they are folded there or not, but not the one that is shown, and none for a word with a `-` |
 | The text is (SEARCH-5.1) | in the name of the tag, or of a category it is in | in the name of the folder itself |
 | Each by | its path, with `不含 ` before it for a word with a `-` | its path in the library |
-| Once it is chosen | the tag is required, or excluded for a word with a `-` | the folder is shown as one that is pressed above the photos (BROWSE-10.1), so that the person can go back, and the conditions stay |
+| Once it is chosen | the tag is required, or excluded for a word with a `-` | the folder is shown as one that is pressed above the photos (BROWSE-10.2), so that the person can go back, and the conditions stay |
 
 #### Scenario: what is suggested
 
@@ -259,7 +259,7 @@ WHILE the search text is plain, the app SHALL suggest the tags and the folders o
 
 ### Requirement: FILTERBAR-11.2 Return makes conditions of excluded words
 
-WHEN Return is pressed in the search field while the search text is plain, the app SHALL, for each word with a `-` that is the name of categories or tags of All Tags (TAGS-5.1) and is in the name of no folder that the sidebar lists (SEARCH-5.1, BROWSE-7.3), exclude all of that name and take the word out of the search text, and SHALL leave the rest of the text as it was typed.
+WHEN Return is pressed in the search field while the search text is plain, the app SHALL, for each word with a `-` that is the name of categories or tags of All Tags (TAGS-5.1) and is in the name of no folder that the sidebar lists (SEARCH-5.1, BROWSE-7.4), exclude all of that name and take the word out of the search text, and SHALL leave the rest of the text as it was typed.
 
 #### Scenario: words that name tags, and others
 
@@ -351,7 +351,7 @@ The app SHALL learn from the system whether an input method has finished a word 
 
 ### Requirement: FILTERBAR-17.1 (manual) A large library is narrowed down quickly
 
-WHILE a library of 30,000 photos is shown, the app SHALL show each typed character at most 0.1 seconds after its key, and the result and the numbers of an open panel at most 0.5 seconds after the last key or press, and SHALL scroll the result as BROWSE-34.1 says.
+WHILE a library of 30,000 photos is shown, the app SHALL show each typed character at most 0.1 seconds after its key, and the result and the numbers of an open panel at most 0.5 seconds after the last key or press, and SHALL scroll the result as BROWSE-34.2 says.
 
 #### Scenario: 30,000 photos
 

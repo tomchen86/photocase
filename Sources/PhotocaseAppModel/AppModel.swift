@@ -46,6 +46,8 @@ public final class AppModel {
     public private(set) var layout = GridLayout(size: 2, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
     public private(set) var allTags: [PlaceRow] = []
     public private(set) var sortMenu = SortMenu(order: PhotoOrder(.taken, ascending: false), keys: [], directions: [])
+    public private(set) var folderSortMenu = FolderSortMenu(
+        order: FolderOrder(.name, ascending: true), keys: [], directions: [])
     /// The screen for the organizing rules, or nil while it is closed.
     public private(set) var settings: SettingsScreen?
     public internal(set) var question: Question?
@@ -320,6 +322,7 @@ public final class AppModel {
         case .refresh: return open != nil
         case .back: return viewer != nil || places.count > 1
         case .showAllPhotos, .showUnfiled, .showUntagged, .showAllTags, .sortMenu: return shown != nil
+        case .folderSortMenu: return false
         // The form would take the place of what a person is typing or is asked.
         case .addTag, .addCategory, .saveAsTemplate, .importTemplate:
             return shown != nil && canChangeTags && !isAsking
@@ -442,7 +445,7 @@ public final class AppModel {
         guard isEnabled(command) else { return }
         switch command {
         // The view opens the menu, or the system's picker.
-        case .addLibrary, .libraryMenu, .sortMenu, .importTemplate: break
+        case .addLibrary, .libraryMenu, .sortMenu, .folderSortMenu, .importTemplate: break
         case .saveAsTemplate: askForTemplateName()
         case .addTag: addItem(.addTag)
         case .addCategory: addItem(.addCategory)
@@ -857,6 +860,13 @@ public final class AppModel {
         }
         showSidebar()
     }
+
+    /// Folds the folders, or the categories and tags, above the photos of the place that is shown, or shows them again.
+    public func foldInside(_ isFolded: Bool) {}
+
+    public func sortFolders(by key: FolderOrder.Key) {}
+
+    public func sortFolders(ascending: Bool) {}
 
     // MARK: The grid
 
