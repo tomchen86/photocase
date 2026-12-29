@@ -586,3 +586,12 @@ WHERE the open photo looks like another one only because it could be that photo 
 - **WHEN** the details of `b.png` are opened, as in VIEWER-23.1
 - **THEN** they do not have `這就是那張照片`
 - **AND** once `旅行/a.png` is deleted, `龍/f.png` is another copy of it, and the library is refreshed, they have it, beside the text of VIEWER-23.1
+
+### Requirement: VIEWER-31.1 (manual) Nothing of the grid is behind the bar of an open photo
+
+WHILE a photo is open on a Mac, and not in full screen, the app SHALL have the colour of the window behind the title and the buttons above the photo, in place of the band of BROWSE-46.2, as Apple Photos does, and SHALL let nothing of the grid be seen there, however far that is scrolled.
+
+#### Scenario: over a scrolled grid
+
+- **WHEN** a photo is opened on a Mac while other photos are under the bar of the window, in a place from the sidebar and in one that was opened from it (`Tests/Manual/viewer.md`)
+- **THEN** nothing of them is seen through the bar until the photo is closed, and then they are there as before
