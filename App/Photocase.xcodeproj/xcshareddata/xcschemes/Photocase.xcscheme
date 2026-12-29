@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A1000000000000000000AA06"
-               BuildableName = "Photocase.app"
+               BuildableName = "Picnook.app"
                BlueprintName = "Photocase"
                ReferencedContainer = "container:Photocase.xcodeproj">
             </BuildableReference>
@@ -43,7 +43,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A1000000000000000000AA06"
-            BuildableName = "Photocase.app"
+            BuildableName = "Picnook.app"
             BlueprintName = "Photocase"
             ReferencedContainer = "container:Photocase.xcodeproj">
          </BuildableReference>
