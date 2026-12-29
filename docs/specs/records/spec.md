@@ -790,7 +790,7 @@ IF one of these holds for a photo of the change that is to be undone, THEN the c
 - The photo is no longer in that folder under that name and with that size.
 - A value that the change changed is no longer as the change left it, or the record lacks a tag that the change gave it, or has one that the change took off.
 - A later change that counts (Purpose), in the order of RECORDS-39.2, has changed one of these values too, or given the photo one of these tags or taken it off.
-- For this photo, the change is undone already, or it is an undo itself, and the change to which it goes back counts again (Purpose). An undo that left the photo has undone nothing for it.
+- For this photo, the change is undone already, or it is an undo itself, and what it made of the change to which it goes back, undone or counting again (Purpose), no longer holds, or another undo of the same change, which is not undone itself, gave the photo one of its tags too. An undo that left the photo has undone nothing for it.
 - No logged change gave the record the time that it has, for example because another program has written it meanwhile, or because a log has not come yet. Or in such a record, or in one without a time, a later line has found a tag that the change gave: the photo has the tag from there too.
 
 #### Scenario: a photo that got something else since
@@ -817,7 +817,7 @@ IF one of these holds for a photo of the change that is to be undone, THEN the c
 
 - **WHEN** a change gave `旅行/IMG_0001.jpg` the rating 5 at 09:00, the photo then got the rating 3 at 09:10 and the rating 5 at 09:20, and the first change is undone
 - **THEN** the record still has the rating 5 and the time 09:20, and the core reports `旅行/IMG_0001.jpg`
-- **AND** it is the same with a tag that the change gave the photo, and that was then taken off and given again
+- **AND** it is the same with a title, a description, or a source, and with a tag that the change gave the photo, and that was then taken off and given again
 - **AND** where the rating is 5 again at 09:20 because the change of 09:10 was undone, the record has the rating from before the first change
 
 #### Scenario: a change is undone twice
@@ -825,7 +825,8 @@ IF one of these holds for a photo of the change that is to be undone, THEN the c
 - **WHEN** a change is undone, and then undone a second time
 - **THEN** the second time changes no record, reports each photo of the change, and logs nothing
 - **AND** it is the same where another program has put back in between what the change had given, and has left the time
-- **AND** where the undo was undone in between, the second time undoes the change again
+- **AND** where the undo was undone in between, the second time undoes the change again, and the core still leaves the photo when the first undo is undone once more
+- **AND** where a change took the tag `分級|限制級` off, the `MacBook` and the `iPhone` have both undone it without having heard of each other, both have synced since, and one of the two undos is undone, the photo keeps the tag, and the core reports it
 
 #### Scenario: another device changed the record again, and only its log shows it
 
@@ -860,6 +861,11 @@ IF one of these holds for a photo of the change that is to be undone, THEN the c
 - **WHEN** the `iPhone` has read the tag `分級|限制級` in `旅行/IMG_0001.jpg` itself, or has it in the record from another program, with the time 08:30, the `MacBook`, which has not heard of this, gives the photo the same tag at 09:00, the `iPhone` gives it the rating 5 at 09:30, both devices have synced since, and the change of 09:00 is undone at 10:00
 - **THEN** the record still has the tag, the rating 5, and the time 09:30, the core reports `旅行/IMG_0001.jpg`, and the log holds no undo
 - **AND** it is the same where another program has written the record with the tag at 09:10, before somebody gave the photo the rating
+
+#### Scenario: a photo whose new tag file came first
+
+- **WHEN** a run of the `iPhone` moved `匯入/IMG_0001.jpg`, which has the tag `限制級`, to `旅行` at 09:00, the `MacBook` has got the tag file from there, but neither the photo nor the log, deletes the tag from the tag list at 10:00, and undoes that at 11:00
+- **THEN** the photo has the tag again, also once it and the log have come, and the library is brought up to date
 
 #### Scenario: a newer record waits under another name
 

@@ -490,6 +490,23 @@ import Testing
         #expect(try folder.allRecords() == records)
     }
 
+    /// The iPhone was cut off before one of the steps of the undo, and what it did has come to the MacBook.
+    @Test func ORGANIZE_13_3_goesOnWithAnUndoThatAnotherDeviceBegan() async throws {
+        try folder.photo("IMG_0001.jpg", bytes: 1200)
+        let run = try #require(
+            try await folder.organize([["path": "IMG_0001.jpg", "folder": "旅行", "rating": 5]]).run)
+        let log = StepLog(folder)
+        try folder.undo(run.id, as: iPhone, onStep: { log.add($0) })
+        #expect(log.steps.count > 2)
+
+        for folder in log.moments.map(\.copy) {
+            try folder.bringUpToDate()
+            #expect(try folder.undo(run.id, at: at("12:00")).left == [])
+            #expect(Set(folder.photoFiles.keys) == ["IMG_0001.jpg"])
+            #expect(try folder.allValues() == [:])
+        }
+    }
+
     @Test func ORGANIZE_13_3_undoesTheRestOnceAFileIsNoLongerLocked() async throws {
         try folder.photo("IMG_0001.jpg", bytes: 1200)
         try folder.photo("IMG_0002.jpg", bytes: 800)

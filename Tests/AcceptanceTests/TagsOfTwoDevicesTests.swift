@@ -38,6 +38,44 @@ import Testing
 
     // MARK: - Taken off
 
+    /// A run of the iPhone moved the photo, and only the new tag file has come to the MacBook, so the photo has two records there
+    /// when the tag is deleted from the tag list.
+    @Test func RECORDS_21_3_givesADeletedTagBackToAPhotoWhoseNewTagFileCameFirst() async throws {
+        try change(macBook, at: "08:00") { $0.tags = ["限制級"] }
+        let phone = try folder.copyOfLibrary()
+        try await phone.organize([["path": photo.path, "folder": "旅行"]], at: at("09:00"), as: iPhone)
+        try folder.write(try #require(phone.text("旅行/_photocase.json")), to: "旅行/_photocase.json")
+        var library = try folder.library(as: macBook)
+        let line = try #require(try library.editTagList(at: at("10:00")) { try $0.delete("限制級") }.change)
+
+        try folder.undo(line.id, at: at("11:00"))
+
+        #expect(try folder.library().record(of: photo)?.values.tags == ["限制級"])
+        try folder.move(photo.path, to: "旅行/IMG_0001.jpg")
+        try folder.take(iPhone, from: phone, tagFilesIn: [])
+        for device in [macBook, iPhone] {
+            try folder.bringUpToDate(as: device)
+            #expect(try folder.library().record(of: "旅行/IMG_0001.jpg")?.values.tags == ["限制級"])
+        }
+    }
+
+    /// Each device undid the change that took the tag off, and had not heard of the other. So the photo has it from both undos.
+    @Test(arguments: [0, 1]) func RECORDS_21_3_leavesATagThatAnotherUndoGaveBackToo(number: Int) throws {
+        try change(macBook, at: "09:00") { $0.tags = ["限制級"] }
+        let line = try change(macBook, at: "10:00") { $0.tags = [] }
+        let phone = try folder.copyOfLibrary()
+        let undos = [
+            try folder.undo(line.id, at: at("11:00")).undo,
+            try phone.undo(line.id, at: at("11:05"), as: iPhone).undo,
+        ]
+        try folder.take(iPhone, from: phone, tagFilesIn: ["匯入"])
+
+        let report = try folder.undo(try #require(undos[number]).id, at: at("12:00"))
+
+        #expect(report == UndoReport(undo: nil, left: [photo]))
+        try expect(RecordValues(tags: ["限制級"]), changed: "11:05", in: folder)
+    }
+
     @Test(arguments: ["限制級", "地點|京都"] as [TagPath], [true, false])
     func RECORDS_64_1_leavesATagOffThatAnotherDeviceOnlyFound(tag: TagPath, isUndo: Bool) throws {
         try change(macBook, at: "08:00") { $0.tags = ["場景|夜景"] }
