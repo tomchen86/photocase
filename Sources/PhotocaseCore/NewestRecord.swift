@@ -77,9 +77,10 @@ extension StatedPhotos {
         among records: [StoredRecord], _ versions: [StoredRecord], changedBy photo: StatedPhoto,
         without line: Int? = nil
     ) -> StoredRecord? {
-        guard var (newest, history, last) = given(among: records, versions, changedBy: photo, without: line) else {
+        guard let (found, history, last) = given(among: records, versions, changedBy: photo, without: line) else {
             return nil
         }
+        var newest = found
         var (values, isNone) = (newest.record.values, newest.saysNone)
         if !last.isEmpty || isNone {
             if last.isEmpty || !history.isOneAfterTheOther(endingWith: newest) {
