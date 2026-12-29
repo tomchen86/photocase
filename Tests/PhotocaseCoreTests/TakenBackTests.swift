@@ -27,17 +27,15 @@ import Testing
     }
 
     /// The photos of an album of several folders, in the order in which they were taken. An older version of the app has logged
-    /// them without an identifier, so the undo is the first to state one.
+    /// them without the identifiers that their records have, so the undo is the first line to state these.
     @Test func writesEachTagFileOnce() throws {
         let photos = (1...12).map { PhotoPath(folder: ["旅行", "京都", "奈良"][$0 % 3], filename: "\($0).jpg") }
         var mac = try library(photos)
         try mac.library.change(photos.reversed(), at: at(10)) { $1.tags = [Self.secret] }
         let line = try #require(try mac.library.change(photos, at: at(20)) { $1.tags = [] })
         for photo in photos.prefix(5) { try mac.library.change([photo], at: at(30)) { $1.rating = 5 } }
-        for file in [DeviceFolder.mac.log] + Set(photos.map(\.folder)).map(TagFile.path) {
-            let text = String(decoding: try mac.contents(file), as: UTF8.self)
-            try mac.replace(file, with: Data(text.replacing(/"photo": ?"[^"]*", ?/, with: "").utf8))
-        }
+        let log = String(decoding: try mac.contents(DeviceFolder.mac.log), as: UTF8.self)
+        try mac.replace(DeviceFolder.mac.log, with: Data(log.replacing(/"photo":"[^"]*",/, with: "").utf8))
         let steps = Mutex<[OrganizingStep]>([])
 
         let left = try mac.library.undo(line.id, at: at(40)) { step in steps.withLock { $0.append(step) } }.left
@@ -46,6 +44,35 @@ import Testing
         #expect(try photos.allSatisfy { try mac.library.record(of: $0)?.values.tags == [Self.secret] })
         let written = steps.withLock { $0 }.filter { if case .writeTagFile = $0 { true } else { false } }
         #expect(written == ["京都", "奈良", "旅行"].map { .writeTagFile(in: $0) })
+    }
+
+    /// Two photos exchanged their names in Finder, and later once more, which the app has not seen yet. So the record at the
+    /// place of the photo that an undo changes is that of the other one, which gets it at its own place. No tag is private.
+    @Test func keepsTheRecordOfAPhotoThatHadTheName() throws {
+        let other: PhotoPath = "旅行/2.jpg"
+        var mac = try library([Self.photo, other])
+        try mac.restrict([], at: 2)
+        let places = [Self.photo.path, other.path, "旅行/3.jpg"].map(mac.folder.appendingPathComponent)
+        func exchangeNames() throws {
+            for (old, new) in [(0, 2), (1, 0), (2, 1)] {
+                try FileManager.default.moveItem(at: places[old], to: places[new])
+            }
+        }
+        try mac.library.change([Self.photo, other], at: at(5)) {
+            $1 = RecordValues(tags: [Self.secret], title: $0.path)
+        }
+        let line = try #require(try mac.library.change([Self.photo], at: at(10)) { $1.tags = [] })
+        try exchangeNames()
+        try mac.library.bringUpToDate()
+        try exchangeNames()
+
+        #expect(try mac.library.undo(line.id, at: at(40)).left == [])
+
+        let file = try TagFile(json: JSONObject(data: mac.contents(Self.tagFile)))
+        for photo in [Self.photo, other] {
+            #expect(
+                file[photo.filename]?.record.values == RecordValues(tags: [Self.secret], title: photo.path))
+        }
     }
 
     /// Somebody gives a photo a value, takes it away, and gives it again, or the other way round, and undoes the first of these
