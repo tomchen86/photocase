@@ -230,14 +230,13 @@ import Testing
     // MARK: - The place
 
     @Test func BROWSE_55_1_isThereFromTheFirstHeartToTheLast() async throws {
-        let app = try TestApp()
+        let app = try TestApp(.mac)
         for path in ["a.png", "旅行/b.png", "c.png"] { try folder.image(path) }
         try folder.makeLibrary()
         try await app.addSorted(folder)
         #expect(app.lines(.library) == ["全部照片 3", "未歸檔 2", "未標籤 3", "所有標籤"])
 
-        app.model.press("a.png")
-        app.model.press("旅行/b.png", with: .command)
+        for photo: PhotoPath in ["a.png", "旅行/b.png"] { app.model.press(photo, with: .command) }
         try await press(app)
         #expect(app.lines(.library) == ["全部照片 3", "喜好項目 2", "未歸檔 2", "未標籤 3", "所有標籤"])
         let row = app.row(.favorites)
@@ -337,7 +336,7 @@ import Testing
     // MARK: - The thumbnail
 
     @Test func BROWSE_56_1_saysWhichPhotosHaveAHeartInEveryPlace() async throws {
-        let app = try TestApp()
+        let app = try TestApp(.mac)
         try folder.image("旅行/a.png")
         try folder.fixture("phone.mov", to: "旅行/b.mov")
         try folder.image("旅行/c.png")

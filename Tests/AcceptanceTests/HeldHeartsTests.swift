@@ -39,7 +39,7 @@ extension HeldLibraryTests {
         }
 
         @Test func BROWSE_56_1_saysItBeforeItIsSaved() async throws {
-            let app = try TestApp()
+            let app = try TestApp(.mac)
             try folder.image("a.png")
             try folder.fixture("phone.mov", to: "b.mov")
             try folder.makeLibrary()
