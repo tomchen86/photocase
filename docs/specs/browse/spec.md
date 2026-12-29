@@ -1149,7 +1149,7 @@ WHEN a person turns `隱藏私密照片` on while the open library restricts not
 
 ### Requirement: BROWSE-57.1 The photos with a heart are a place
 
-WHILE a shown photo has a heart, the app SHALL have in the sidebar, right after `全部照片` (BROWSE-7.2), the line `喜好項目`, with the number of those photos, SHALL show them there in the grid, in the order that is set, as Unfiled does with its own, SHALL bring the line, its number, and that grid up to date at once when a person gives a photo a heart or takes one away, and WHERE the last one goes while the place is shown, SHALL still show it (BROWSE-11.1), without the line, and say `還沒有喜好項目`, and how a photo gets there. WHILE restricted photos are hidden, it SHALL count and show none of them, and say the same where one of them has a heart as where none does.
+WHILE a shown photo has a heart, the app SHALL have in the sidebar, right after `全部照片` (BROWSE-7.3), the line `喜好項目`, with the number of those photos, SHALL show them there in the grid, in the order that is set, as Unfiled does with its own, SHALL bring the line, its number, and that grid up to date at once when a person gives a photo a heart or takes one away, and WHERE the last one goes while the place is shown, SHALL still show it (BROWSE-11.1), without the line, and say `還沒有喜好項目`, and how a photo gets there. WHILE restricted photos are hidden, it SHALL count and show none of them, and say the same where one of them has a heart as where none does.
 
 #### Scenario: from the first heart to the last
 
@@ -1175,7 +1175,7 @@ WHILE a shown photo has a heart, the app SHALL have in the sidebar, right after 
 
 ### Requirement: BROWSE-58.1 A thumbnail says that its photo has a heart
 
-The app SHALL say of each photo in the grid whether it has a heart, in every place and at every size, beside what BROWSE-18.2 has, from the moment on at which a person gives it one or takes it away, also before that is saved.
+The app SHALL say of each photo in the grid whether it has a heart, in every place and at every size, beside what BROWSE-18.3 has, from the moment on at which a person gives it one or takes it away, also before that is saved.
 
 #### Scenario: given, and taken away
 
