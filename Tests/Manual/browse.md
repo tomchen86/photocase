@@ -29,21 +29,23 @@ A person gives the agent's terminal these rights once, in System Settings, Priva
 
 5. In the app, choose the folder in the system's picker and agree to make a library.
 
-Fingers are played by a UI test. The repository has none, so make a throwaway project outside it that drives the installed app by its bundle identifier. `XCUIElement.pinch(withScale:velocity:)` cannot rest halfway: BROWSE-14.1 needs finger paths (`XCPointerEventPath`), which are not public API, so they stay in that project. `xcrun simctl io <udid> recordVideo <file>` records the screen of a simulator, and `screencapture -v <file>` that of a Mac. Cut a recording into its frames to measure (`ffmpeg -i <file> -vsync passthrough <folder>/%05d.png`), and count a run only if nine in ten of the frames in which something moves came on time.
+Fingers are played by a UI test. The repository has none, so make a throwaway project outside it that drives the installed app by its bundle identifier. `XCUIElement.pinch(withScale:velocity:)` cannot rest halfway: BROWSE-14.2 needs finger paths (`XCPointerEventPath`), which are not public API, so they stay in that project. `xcrun simctl io <udid> recordVideo <file>` records the screen of a simulator, and `screencapture -v <file>` that of a Mac. Cut a recording into its frames to measure (`ffmpeg -i <file> -vsync passthrough <folder>/%05d.png`), and count a run only if nine in ten of the frames in which something moves came on time.
 
-## BROWSE-14.1 The grid follows the fingers as one piece
+## BROWSE-14.2 The zoom of the grid looks like that of Apple Photos
 
-With `small`, on the iPhone and on the iPad, at the third size, with a photo in the middle of the screen under the fingers:
+A person does 1 to 4, with `small` in photocase and any library in Photos, the two windows side by side on the Mac, two iPhones or one after the other on an iPhone and an iPad. Scroll both to the middle first.
 
-1. Record. Put two fingers down, move them slowly to 1.1 times their distance, and rest for a second. Go on to 1.4, rest for a second, and lift them.
-2. Do the same to 0.95 and 0.8.
-3. Do it once more to 1.1, and lift the fingers there. (On an iPhone that is 402 points wide the columns change at 1.16 and at 0.89, on an iPad later.)
+1. Pinch in slowly from the third size, rest halfway, go on to the smallest, turn round, go to the largest, and lift the fingers halfway between two sizes. Do it over a photo in the middle and over one at the left edge.
+2. Do the same at the very top of the grid, and with a quick pinch.
+3. On the Mac press ⌘+ and ⌘− slowly, and then four times as fast as you can.
+4. Turn on Reduce Motion in the system's settings, and do 1 and 3 once more: nothing grows or shrinks, one size fades into the next.
 
-Look at the frames. While the fingers rest, no two frames differ. The number of columns changes once on the way, within about 0.2 seconds, and never back. The middle of the photo that was under the fingers is within 8 points of its height in every frame. After the fingers are lifted the grid is still after less than 0.6 seconds, no thumbnail is ever larger or smaller than both its size at the lifting and at the end, and in step 3 the columns are those of the beginning.
+In 1 to 3 both look the same: no side is ever empty, no photo jumps, the photo under the fingers stays under them until the grid is still, and it is never larger than before the lifting and after it. Only photocase has labels: they are gone while the size changes, and come back once the grid is still.
 
-On the Mac, scroll halfway down, and press ⌘+ twice and ⌘− twice, a second apart. The grid glides to each size, and the middle of the photo that was in the middle of the screen is within 8 points of its height in every frame.
+An agent does 5 and 6.
 
-A person does the pinch with the trackpad of a Mac: no script can play that.
+5. Record 1 and 2 in the simulators with finger paths, and look at the frames: in each the columns reach both edges, and the middle of the held photo is within 2 points of the straight line from its first place to its last, which is level wherever the grid can be scrolled far enough.
+6. In time, with a Release build, `small`, square thumbnails, and on the Mac a window that fills the screen: record 10 seconds of pinching from the smallest size to the largest and back on an iPhone, and of ⌘− and ⌘+ on the Mac, with the template Animation Hitches of Instruments (`xcrun xctrace record --template 'Animation Hitches' --attach Photocase --time-limit 10s`). The sum of the hitches is under 50 milliseconds, the 5 in a second that Apple calls good. A simulator does not count: it draws late by itself.
 
 ## BROWSE-34.1 A large library stays quick
 

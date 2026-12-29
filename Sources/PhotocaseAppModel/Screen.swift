@@ -224,6 +224,38 @@ public struct GridLayout: Equatable, Sendable {
     }
 }
 
+/// The photos in the columns of one size, as they are drawn now. While the size changes, two of them or more lie over each
+/// other (BROWSE-13.2).
+public struct GridLayer: Equatable, Sendable {
+    /// `scale` is how much wider a column is drawn than at rest.
+    public var layout: GridLayout
+    /// From 0 to 1, over what lies beneath.
+    public var strength: Double
+    /// Where the photo is that is held (BROWSE-49.1), or nil where none is.
+    public var held: HeldPlace?
+
+    public struct HeldPlace: Equatable, Sendable {
+        /// From 0.
+        public var column: Int
+        /// How many places stay empty before the first photo of its section.
+        public var emptyPlaces: Int
+        /// The middle of the photo as it is drawn, in points from the left edge of the grid.
+        public var middle: Double
+
+        public init(column: Int, emptyPlaces: Int, middle: Double) {
+            self.column = column
+            self.emptyPlaces = emptyPlaces
+            self.middle = middle
+        }
+    }
+
+    public init(layout: GridLayout, strength: Double, held: HeldPlace?) {
+        self.layout = layout
+        self.strength = strength
+        self.held = held
+    }
+}
+
 /// One photo in the grid.
 public struct Cell: Equatable, Sendable {
     public var thumbnail: URL?
