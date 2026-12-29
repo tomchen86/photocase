@@ -27,7 +27,7 @@ public struct LibraryEntry: Identifiable, Equatable, Sendable {
 public enum MainArea: Equatable, Sendable {
     /// The app has no library.
     case noLibrary
-    /// A library is open and nothing of it can be shown yet, with what the app is doing.
+    /// A library is open and nothing of it can be shown yet, with what the app is doing. Empty while `activity` says it.
     case reading(String)
     /// The library that was chosen cannot be opened, with the reason, which names it.
     case unavailable(String)
@@ -232,8 +232,6 @@ public struct Cell: Equatable, Sendable {
     /// Whether the thumbnail is cut to a square. Otherwise all of it is seen.
     public var isSquare: Bool
     public var badge: Badge?
-    /// The animated image that moves in the grid, or nil for one that stands still.
-    public var moving: URL?
     /// What assistive technology calls the photo.
     public var name: String
 
@@ -244,13 +242,12 @@ public struct Cell: Equatable, Sendable {
     }
 
     public init(
-        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, moving: URL? = nil, name: String
+        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, name: String
     ) {
         self.thumbnail = thumbnail
         self.placeholder = placeholder
         self.isSquare = isSquare
         self.badge = badge
-        self.moving = moving
         self.name = name
     }
 }

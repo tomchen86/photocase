@@ -39,19 +39,82 @@ extension HeldLibraryTests {
             await app.letGo()
         }
 
-        @Test func BROWSE_7_2_saysThatTheLibraryIsBeingRead() async throws {
-            let app = try TestApp(.iPhone)
+        /// What the sidebar has is on the screen from one moment to the next, so every one of them counts.
+        @Test func BROWSE_7_3_listsTheLinesOfALibraryThatIsBeingRead() async throws {
+            let other = try TestFolder(named: "甲")
+            try other.image("2025/b.png")
+            try other.makeLibrary(tags: ["地點|京都"], pins: ["地點"], photos: ["2025/b.png": ["地點|京都"]])
+            try await app.add(other)
+            try #require(app.model.sidebar.map(\.kind) == [.library, .pins, .folders])
+            try folder.image("旅行/e.png")
+            try folder.makeLibrary(photos: ["旅行/e.png": ["海邊"]])
+
+            app.drive.hold(endOfTheRefresh)
+            app.model.choose(folder.url)
+            #expect(try await app.wait { app.model.libraries.first?.name == "旅遊" })
+            let log = ScreenLog(app.model)
+            #expect(try await app.wait { app.drive.isHolding })
+
+            #expect(app.model.sidebar.map(\.kind) == [.library] && app.model.sidebar.map(\.title) == ["旅遊"])
+            #expect(app.lines(.library) == ["全部照片", "未歸檔", "未標籤", "所有標籤"])
+            #expect(
+                app.model.sidebar.first?.rows.map(\.place) == [.allPhotos, .unfiled, .untagged, .allTags])
+            #expect(app.model.sidebar.flatMap(\.rows).allSatisfy { !$0.symbol.isEmpty && !$0.help.isEmpty })
+            app.model.show(.untagged)
+            #expect(app.model.places == [.allPhotos])
+
+            await app.letGo()
+            #expect(app.lines(.library) == ["全部照片 1", "所有標籤"] && app.lines(.folders) == ["旅行 1"])
+            #expect(app.model.places == [.allPhotos])
+            #expect(log.screens.allSatisfy { $0.sidebar.first?.title == "旅遊" })
+            #expect(log.screens.allSatisfy { $0.sidebar.allSatisfy { !$0.rows.isEmpty } })
+        }
+
+        /// One of its two files had not arrived, and no device has read its photos.
+        @Test func BROWSE_7_3_listsTheLinesOnceALibraryCanBeOpened() async throws {
+            try folder.image("旅行/e.png")
+            try folder.write(#"{"tags": ["待整理"]}"#, to: tagListFile)
+            try await app.add(folder)
+            try #require(app.model.canOpenWithoutFile && app.model.sidebar.isEmpty)
+            try folder.write("{}", to: settingsFile)
+
+            try await app.hold(endOfTheRefresh) { app.model.tryAgain() }
+
+            #expect(app.lines(.library) == ["全部照片", "未歸檔", "未標籤", "所有標籤"])
+            #expect(reading(app)?.contains("旅遊") == true)
+            #expect(try await app.wait { app.model.activity != nil })
+            #expect(app.lines(.library) == ["全部照片", "未歸檔", "未標籤", "所有標籤"] && reading(app) == nil)
+            await app.letGo()
+            #expect(app.photos == ["旅行/e.png"])
+        }
+
+        /// What says in the place of the photos that they are being read. Nil where nothing does.
+        private func reading(_ app: TestApp) -> String? {
+            guard case .reading(let text) = app.model.main else { return nil }
+            return text.isEmpty ? nil : text
+        }
+
+        @Test(arguments: [Surroundings.Device.mac, .iPhone, .iPad])
+        func BROWSE_48_1_saysOnceThatTheLibraryIsBeingRead(device: Surroundings.Device) async throws {
+            let app = try TestApp(device)
             try folder.image("a.png")
             try folder.makeLibrary()
 
+            // No time passes for the app until it is asked for.
             try await app.hold(endOfTheRefresh) { app.model.choose(folder.url) }
+            let text = try #require(reading(app))
+            #expect(text.contains("正在讀取") && text.contains("旅遊"))
+            // The sidebar of an iPhone covers the photos.
+            #expect(app.model.sidebarText == (device == .iPhone ? text : nil))
+            #expect(app.model.activity == nil)
 
-            #expect(app.model.sidebar.isEmpty)
-            #expect(app.model.sidebarText?.contains("正在讀取") == true)
-            #expect(app.model.sidebarText?.contains("旅遊") == true)
+            #expect(try await app.wait { app.model.activity != nil })
+            #expect(app.model.activity?.text.contains("正在更新照片清單") == true)
+            #expect(reading(app) == nil && app.model.sidebarText == nil)
+            #expect(app.photos.isEmpty && app.model.sidebar.map(\.kind) == [.library])
+
             await app.letGo()
-            #expect(app.lines(.library).first == "全部照片 1")
-            #expect(app.model.sidebarText == nil)
+            #expect(app.photos == ["a.png"] && app.model.activity == nil && app.model.sidebarText == nil)
         }
 
         /// The list cannot say what a file carries that no device has read.

@@ -59,10 +59,10 @@ final class Thumbnails: Sendable {
 
 /// An animated image that moves.
 enum MovingImage {
-    /// Shows one frame after another until the task is cancelled.
+    /// Shows one frame after another until the task is cancelled, or the first one alone.
     /// - Returns: False where the system cannot read a frame.
     @concurrent static func play(
-        _ file: URL, longerSide: Int, _ show: @MainActor @Sendable (CGImage) -> Void
+        _ file: URL, longerSide: Int, isStill: Bool, _ show: @MainActor @Sendable (CGImage) -> Void
     ) async -> Bool {
         guard let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return false }
         let count = CGImageSourceGetCount(source)
@@ -79,7 +79,7 @@ enum MovingImage {
                     return false
                 }
                 await show(image)
-                if count == 1 { return true }
+                if count == 1 || isStill { return true }
                 // Where a frame came late, the ones after it do not hurry.
                 next = max(next + delays[frame], .now)
                 guard (try? await Task.sleep(until: next)) != nil else { return true }
