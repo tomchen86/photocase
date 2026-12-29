@@ -71,6 +71,8 @@ import Testing
             items = items.filter { _ in Int.random(in: 0..<8, using: &lot) != 0 }
             for number in 0..<Int.random(in: 0...5, using: &lot) { items.append(item(100 + number, &lot)) }
             items.shuffle(using: &lot)
+            // A list that is damaged can have a photo twice.
+            if seed.isMultiple(of: 10), let item = items.first { items.append(item) }
 
             let list = PhotoList(items: items)
             let (after, anew) = (

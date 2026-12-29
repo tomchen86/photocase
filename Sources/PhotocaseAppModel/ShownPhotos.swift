@@ -22,15 +22,18 @@ final class SortedPhotos: Sendable {
         dates = DateTitles(of: items)
     }
 
-    /// The same photos as in `last`, or most of them, of which some are not as they were: what is almost in order takes much
-    /// less time to sort.
+    /// Mostly the photos of `last`, of which some are not as they were: what is almost in order takes much less time to sort.
     init(_ list: PhotoList, after last: SortedPhotos, locale: Locale) {
         let new = list.items
-        let places = Dictionary(zip(new.map(\.photo), new.indices), uniquingKeysWith: { first, _ in first })
-        // Where each photo of `last` is in the list now, and which ones of the list are none of these.
-        let now = last.items.map { places[$0.photo] }
-        var added = Set(new.indices)
-        for place in now { place.map { _ = added.remove($0) } }
+        let indices = Dictionary(zip(new.map(\.photo), new.indices), uniquingKeysWith: { first, _ in first })
+        var isAdded = [Bool](repeating: true, count: new.count)
+        // Where each photo of `last` is in the list, each place once: a list that is damaged can have a photo twice.
+        let now = last.items.map { item -> Int? in
+            guard let index = indices[item.photo], isAdded[index] else { return nil }
+            isAdded[index] = false
+            return index
+        }
+        let added = new.indices.filter { isAdded[$0] }
         func isOther(_ old: PhotoItem, _ item: PhotoItem, for key: PhotoOrder.Key) -> Bool {
             switch key {
             case .taken: old.taken != item.taken
@@ -39,33 +42,26 @@ final class SortedPhotos: Sendable {
             case .rating: old.taken != item.taken || old.record.values.rating != item.record.values.rating
             }
         }
-        func indices(by key: PhotoOrder.Key) -> (ascending: [Int], descending: [Int]) {
-            let moved = last.items.indices.filter { place in
-                now[place].map { isOther(last.items[place], new[$0], for: key) } ?? true
+        let orders = PhotoOrder.Key.allCases.map { key -> (key: PhotoOrder.Key, ascending: [Int], descending: [Int]) in
+            let isMoved = zip(last.items, now).map { old, index in index.map { isOther(old, new[$0], for: key) } ?? true
             }
-            let isMoved = Set(moved)
+            // Those that have moved come after all that are in order.
             func order(_ ascending: Bool) -> [Int] {
-                (last.places[key]?[ascending] ?? []).filter { !isMoved.contains($0) }.compactMap { now[$0] }
-                    + moved.compactMap { now[$0] } + added.sorted()
+                guard let places = last.places[key]?[ascending] else { return Array(new.indices) }
+                return (places.filter { !isMoved[$0] } + places.filter { isMoved[$0] }).compactMap { now[$0] } + added
             }
-            return new.indices(by: key, locale: locale, after: (order(true), order(false)))
+            let sorted = new.indices(by: key, locale: locale, after: (order(true), order(false)))
+            return (key, sorted.ascending, sorted.descending)
         }
-        let orders = PhotoOrder.Key.allCases.map { ($0, indices(by: $0)) }
-        let taken = orders.first { $0.0 == .taken }?.1.descending ?? []
-        var placeOfIndex = [Int](repeating: 0, count: new.count)
-        for (place, index) in taken.enumerated() { placeOfIndex[index] = place }
-        (self.list, items) = (list, taken.map { new[$0] })
+        let taken = orders.first { $0.key == .taken }?.descending ?? []
+        var places = [Int](repeating: 0, count: new.count)
+        for (place, index) in taken.enumerated() { places[index] = place }
+        let items = taken.map { new[$0] }
+        (self.list, self.items, dates) = (list, items, DateTitles(of: items, after: last.dates))
         self.places = Dictionary(
-            uniqueKeysWithValues: orders.map { key, indices in
-                (
-                    key,
-                    [
-                        true: indices.ascending.map { placeOfIndex[$0] },
-                        false: indices.descending.map { placeOfIndex[$0] },
-                    ]
-                )
+            uniqueKeysWithValues: orders.map { order in
+                (order.key, [true: order.ascending.map { places[$0] }, false: order.descending.map { places[$0] }])
             })
-        dates = DateTitles(of: items, after: last.dates)
     }
 
     /// Photos of which nobody asks for an order or for dates.
