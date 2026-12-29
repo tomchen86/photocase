@@ -165,7 +165,6 @@ extension AppModel {
         keepInGrid(viewing.photo)
         showViewer()
         closePanel()
-        playInGrid()
         look()
         showTexts()
     }
@@ -197,7 +196,6 @@ extension AppModel {
             keepInGrid(photo)
         }
         forgetPhoto()
-        playInGrid()
         showTexts()
     }
 
@@ -392,7 +390,7 @@ extension AppModel {
         let place = viewing?.places[photo]
         var drawing = PhotoDrawing(
             kind: kind(of: item, place, folder.appendingPathComponent(photo.path, isDirectory: false)),
-            thumbnail: cellFiles[photo].thumbnail, version: place.hashValue, name: item.name)
+            thumbnail: thumbnails[photo], version: place.hashValue, name: item.name)
         if let width = item.width, let height = item.height { drawing.pixels = CGSize(width: width, height: height) }
         return drawing
     }
@@ -441,7 +439,7 @@ extension AppModel {
         ["vp09": "VP9", "vp08": "VP8", "av01": "AV1", "hvc1": "HEVC", "hev1": "HEVC"][code] ?? code
     }
 
-    /// Whether the app draws the file of a shown photo (VIEWER-5.1, BROWSE-18.2): while restricted photos are hidden,
+    /// Whether the app draws the file of a shown photo (VIEWER-5.1): while restricted photos are hidden,
     /// only the one of which the last list tells, and none that could carry a tag of which no list tells.
     func mayDraw(_ item: PhotoItem, _ place: FileInPlace?) -> Bool {
         !checksFiles || place.map(item.isStill) == true && !(item.contents == .pending && item.record == .none)
