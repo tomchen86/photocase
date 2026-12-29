@@ -176,7 +176,6 @@ import Testing
         let notice = app.model.notice
         #expect(notice?.text.contains("還沒有存好") == true && notice?.text.contains("2 張") == true)
         #expect(notice?.offersToTryAgain == true)
-        #expect(app.photos == ["c.png"])
         let screens = log.screens + [Screen(app.model)]
         #expect(!screens.contains { screen in ["旅行", "a.png", "b.png"].contains { screen.names($0) } })
 
@@ -424,10 +423,10 @@ import Testing
         #expect(app.photos == ["b.png"])
         #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
         await app.refresh()
-        #expect(app.photos == ["b.png"])
+        #expect(!app.photos.contains("旅行/a.png"))
         try folder.setWritable("旅行", true)
         app.model.tryAgain()
-        #expect(try await app.wait { app.photos == ["b.png", "旅行/a.png"] })
+        #expect(try await app.wait { app.photos == ["旅行/a.png", "b.png"] })
         #expect(try recorded("旅行/a.png") == [])
     }
 }

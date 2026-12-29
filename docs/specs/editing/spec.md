@@ -353,12 +353,12 @@ WHEN photos are made private (EDITING-15.1), the app SHALL bring the library up 
 
 ### Requirement: EDITING-17.1 A photo that was made private can be found again
 
-WHEN photos are made private (EDITING-15.1) WHILE restricted photos are hidden, the app SHALL show none of them any more, as EDITING-7.3 says of an open one, also where the grid is shown, and with `這 3 張照片現在有私密標籤，所以不再顯示。關掉「隱藏私密照片」就看得到。` where they are several, and WHILE restricted photos are shown, SHALL leave them where they are. Where no photo of the library was private by its tags before, the app SHALL also say that only it hides them (`只有相匣會藏起來`), and what still shows them (`在 Finder 和其他 App 裡還是看得到`, and on an iPhone and an iPad `在「檔案」和其他 App 裡還是看得到`), SHALL say this WHILE restricted photos are shown too, after `已設為私密`, and SHALL offer `隱藏私密照片` there, which turns the switch on, and after which it says in the grid what it says of photos that go. Each of these texts SHALL stand in the place of that of VIEWER-4.1, and for as long.
+WHEN photos are made private (EDITING-15.1) WHILE restricted photos are hidden, the app SHALL show none of them any more, as EDITING-7.3 says of an open one, also where the grid is shown, and with `這 3 張照片現在有私密標籤，所以不再顯示。關掉「隱藏私密照片」就看得到。` where they are several, and WHILE restricted photos are shown, SHALL leave them where they are. Where no photo of the library was private by its tags before, the app SHALL also say that only it hides them (`只有相匣會藏起來`), and what still shows them (`在 Finder 和其他 App 裡還是看得到`, and on an iPhone and an iPad `在「檔案」和其他 App 裡還是看得到`), SHALL say this WHILE restricted photos are shown too, after `已設為私密`, and SHALL offer `隱藏私密照片` there, which turns the switch on, and after which it says in the grid what it says of photos that go. Each of these texts SHALL stand in the place of that of VIEWER-4.1, and for as long, but after one that a change is not saved (EDITING-11.1), since the photo is not private yet by then.
 
 #### Scenario: while private photos are hidden
 
 - **WHEN** restricted photos are hidden, `c` is a copy of `a`, `a` and `b` of `a`, `b`, `c`, and `d` are selected and made private, and the save is held, in a library that restricts a tag, and in one that restricts none
-- **THEN** the grid has only `d` at once, with a text that has `這 2 張照片`, `隱藏私密照片`, and `只有相匣會藏起來`, and at no moment after that does the app show one of the others, its name, the name of a private tag, or a number that counts it, also after the save and a refresh
+- **THEN** the grid has only `d` at once, with a text that has `這 2 張照片`, `隱藏私密照片`, and `只有相匣會藏起來`, and at no moment after that does the app show one of the others, its name, the name of a private tag, or a number that counts it, also after the save and a refresh, or after one that began before
 - **AND** all four are there once the switch is off, and the text is gone
 
 #### Scenario: every photo of a folder
@@ -375,7 +375,7 @@ WHEN photos are made private (EDITING-15.1) WHILE restricted photos are hidden, 
 
 ### Requirement: EDITING-18.1 Photos are private no longer
 
-WHERE each of the photos that the menu or the command is about is private by its tags, the app SHALL have `取消私密` there in the place of `設為私密`, and WHEN a person chooses it, SHALL take every restricted tag off these photos and off the files beside them, and change nothing else, in the way in which EDITING-15.1 has them made private, and SHALL say which tags these were (`拿掉了私密標籤`) where one is another than that of EDITING-16.1, in the place of the text of VIEWER-4.1 and for as long, and not WHILE restricted photos are hidden. A photo that only looks like a private one has `設為私密`, and what VIEWER-23.1 to VIEWER-30.1 offer.
+WHERE each of the photos that the menu or the command is about is private by its tags, the app SHALL have `取消私密` there in the place of `設為私密`, and WHEN a person chooses it, SHALL take every restricted tag off these photos and off the files beside them, and change nothing else, in the way in which EDITING-15.1 has them made private, and SHALL say which tags these were (`拿掉了私密標籤`) where one is another than that of EDITING-16.1, in the place of the texts of EDITING-17.1 and for as long, and not WHILE restricted photos are hidden. A photo that only looks like a private one has `設為私密`, and what VIEWER-23.1 to VIEWER-30.1 offer.
 
 #### Scenario: which of the two is offered
 

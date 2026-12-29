@@ -45,5 +45,23 @@ extension HeldLibraryTests {
             #expect(app.photos == ["a.png", "b.png", "c.png", "d.png"])
             #expect(app.model.notice == nil)
         }
+
+        /// It has read the rules, the tag list, and the records before the tag was made.
+        @Test func EDITING_17_1_showsNoneOfThemAfterARefreshThatBeganBefore() async throws {
+            let folder = try TestFolder(named: "旅遊")
+            let app = try await TestApp.withPhotos("a b", in: folder)
+            await app.perform(.hideRestricted)
+            try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
+
+            app.model.choose(.makePrivate, on: "a.png")
+
+            try #require(app.photos == ["b.png"])
+            let log = ScreenLog(app.model)
+            #expect(try await app.wait { (try? folder.tags(of: "a.png")) == ["私密"] })
+            #expect(app.drive.isHolding)
+            await app.letGo()
+            #expect(app.photos == ["b.png"])
+            #expect(!log.screens.contains { $0.names("a.png") || $0.names("\"私密\"") || ($0.count ?? 0) > 1 })
+        }
     }
 }
