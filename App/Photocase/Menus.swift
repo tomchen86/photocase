@@ -65,6 +65,19 @@ extension KeyboardShortcut {
     }
 }
 
+/// Its symbol tells how the thumbnails are now. It is never drawn as pressed (BROWSE-37.3).
+struct SquareButton: View {
+    let model: AppModel
+
+    var body: some View {
+        let isSquare = model.state(of: .square).isOn == true
+        CommandButton(
+            model: model, command: .square,
+            symbol: isSquare ? "rectangle.arrowtriangle.2.outward" : "rectangle.arrowtriangle.2.inward", isSwitch: false
+        )
+    }
+}
+
 /// The menu above the grid.
 struct SortMenu: View {
     let model: AppModel

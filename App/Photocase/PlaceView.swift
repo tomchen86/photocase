@@ -112,6 +112,7 @@ struct PlaceView: View {
                         CommandButton(model: model, command: .back, symbol: "chevron.backward")
                     }
                 #endif
+                        if !isCompact { SquareButton(model: model) }
                 if isPhotoInBar, let photo = model.viewer?.photo {
                     ToolbarItemGroup(placement: .primaryAction) { ViewerButtons(model: model, photo: photo) }
                 } else if let tagPlace {
