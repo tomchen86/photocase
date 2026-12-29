@@ -13,10 +13,11 @@
                 shade(Color(.systemBackground), [1, 0.95, 0.7, 0]).frame(height: height).opacity(isOverPhotos ? 0 : 1)
                 ZStack {
                     Rectangle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
-                        .mask { shade(.black, [1, 1, 0.6, 0]) }
-                    shade(.black, [0.45, 0.4, 0.2, 0])
+                        .mask { shade(.black, [1, 1, 0.9, 0]) }
+                    // The number under the title stands at the third of them.
+                    shade(.black, [0.5, 0.5, 0.45, 0])
                 }
-                .frame(height: height * 1.3).opacity(isOverPhotos ? 1 : 0)
+                .frame(height: height * 1.5).opacity(isOverPhotos ? 1 : 0)
             }
             .animation(.easeOut(duration: 0.2), value: isOverPhotos)
             .allowsHitTesting(false)

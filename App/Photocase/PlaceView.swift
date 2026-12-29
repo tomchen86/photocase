@@ -92,7 +92,8 @@ struct PlaceView: View {
     private var hasName: Bool { tab != nil && !isFirstOfTab && model.filterBar == nil && tagPlace == nil }
 
     private var roomForTitle: Double {
-        max(96, width - (isPhone ? 190 : 255) - (model.isSelecting ? 45 : 0))
+        // An iPhone on its side has more room than a title needs, and its bar begins beside the camera.
+        min(300, max(96, width - (isPhone ? 190 : 255) - (model.isSelecting ? 45 : 0)))
     }
 
     private var isPhone: Bool {
