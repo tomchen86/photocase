@@ -27,7 +27,6 @@ struct GridTitle: View {
         Text(verbatim: text)
             .font(.title3.weight(.semibold))
             .padding(EdgeInsets(top: 14, leading: margin, bottom: 10, trailing: margin))
-            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
     }
 }

@@ -585,7 +585,10 @@
     private final class HostingCell: UICollectionViewCell {
         func show(_ view: some View) {
             // The grid has given it its margins. The system would add the room beside the camera once more.
-            contentConfiguration = UIHostingConfiguration { view.ignoresSafeArea() }.margins(.all, 0)
+            contentConfiguration = UIHostingConfiguration {
+                view.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).ignoresSafeArea()
+            }
+            .margins(.all, 0)
         }
 
         /// What has gone under the bar is not pressed there. `covered` has the room of the sign too, while a refresh runs.

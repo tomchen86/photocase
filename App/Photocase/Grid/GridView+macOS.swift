@@ -488,7 +488,7 @@
         /// Shows a view in the size that the grid gives it, whatever bar is above.
         fileprivate func fill(with view: some View) {
             (sizingOptions, safeAreaRegions) = ([], [])
-            rootView = AnyView(view)
+            rootView = AnyView(view.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading))
         }
     }
 
