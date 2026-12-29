@@ -5,6 +5,10 @@ struct Sidebar: View {
     let model: AppModel
     let picker: FolderPicker
     @Binding var column: NavigationSplitViewColumn
+    #if os(macOS)
+        /// The folders that a person opened, for each library. Only in memory: kept on the device, they would name private folders.
+        @State private var open: [UUID: Set<Place>] = [:]
+    #endif
 
     var body: some View {
         List(selection: chosen) {
@@ -20,7 +24,15 @@ struct Sidebar: View {
                         ForEach(section.rows, id: \.place) { line($0) }
                             .onMove { from, to in movePin(of: section.rows, from, to) }
                     } else {
-                        PlaceTree(rows: section.rows) { row, _ in line(row) }
+                        #if os(macOS)
+                            // Each a line of its own (BROWSE-34.2). As `PlaceTree` has them, one inside another, the list works
+                            // through all of them at each change: 1,400 folders in one took 1.5 seconds to open.
+                            ForEach(section.rows.seen(open: openFolders.wrappedValue)) { seen in
+                                line(seen.row, FolderLabel(seen: seen, isOpen: isOpen(seen.id)))
+                            }
+                        #else
+                            PlaceTree(rows: section.rows) { row, _ in line(row) }
+                        #endif
                     }
                 } header: {
                     Text(verbatim: section.title)
@@ -41,6 +53,9 @@ struct Sidebar: View {
                 .buttonStyle(.plain).listRowBackground(Color.clear)
             }
         }
+        #if os(macOS)
+            .onKeyPress(keys: [.leftArrow, .rightArrow]) { turn(isOpen: $0.key == .rightArrow) ? .handled : .ignored }
+        #endif
         // Another library has a list of its own, in which nothing of the one before can be left. The open one is the first.
         .id(model.libraries.first?.id)
         .listStyle(.sidebar)
@@ -53,14 +68,54 @@ struct Sidebar: View {
         }
     }
 
-    private func line(_ row: PlaceRow) -> some View {
-        PlaceLabel(row: row).contextMenu { PlaceMenu(model: model, place: row.place) }
+    private func line(_ row: PlaceRow) -> some View { line(row, PlaceLabel(row: row)) }
+
+    private func line(_ row: PlaceRow, _ label: some View) -> some View {
+        label.contextMenu { PlaceMenu(model: model, place: row.place) }
             #if os(macOS)
                 // Another line would stay marked while the app goes nowhere, and the open one is marked only where it can be
                 // chosen. On an iPhone, a press leads to the place of the photos.
                 .selectionDisabled(isReading && row.place != model.places.first)
             #endif
     }
+
+    #if os(macOS)
+        private var openFolders: Binding<Set<Place>> {
+            let library = model.libraries.first?.id
+            return Binding {
+                library.flatMap { open[$0] } ?? []
+            } set: {
+                if let library { open[library] = $0 }
+            }
+        }
+
+        private func isOpen(_ folder: Place) -> Binding<Bool> {
+            let folders = openFolders
+            return Binding {
+                folders.wrappedValue.contains(folder)
+            } set: {
+                if $0 { folders.wrappedValue.insert(folder) } else { folders.wrappedValue.remove(folder) }
+            }
+        }
+
+        /// → opens the marked folder. ← closes it, and where there is nothing to close, goes to the folder that it is in.
+        private func turn(isOpen: Bool) -> Bool {
+            guard let folders = model.sidebar.first(where: { $0.kind == .folders }), !folders.isFolded else {
+                return false
+            }
+            let seen = folders.rows.seen(open: openFolders.wrappedValue)
+            guard let index = seen.firstIndex(where: { $0.id == model.places.first }) else { return false }
+            let (row, depth) = (seen[index].row, seen[index].depth)
+            if isOpen {
+                guard !row.inside.isEmpty else { return false }
+                openFolders.wrappedValue.insert(row.place)
+            } else if openFolders.wrappedValue.remove(row.place) == nil {
+                guard let outer = seen[..<index].last(where: { $0.depth < depth }) else { return false }
+                chosen.wrappedValue = outer.id
+            }
+            return true
+        }
+    #endif
 
     private var isReading: Bool {
         if case .reading = model.main { true } else { false }
@@ -81,6 +136,45 @@ struct Sidebar: View {
         }
     }
 }
+
+#if os(macOS)
+    /// As the system draws a line with others inside it: the arrow is left of where the lines of the other sections begin, and each
+    /// level is 12 further in.
+    private struct FolderLabel: View {
+        let seen: SeenRow
+        @Binding var isOpen: Bool
+
+        var body: some View {
+            let inner = Double(seen.depth) * 12
+            if seen.row.inside.isEmpty {
+                PlaceLabel(row: seen.row).padding(.leading, inner)
+            } else {
+                PlaceLabel(row: seen.row)
+                    .accessibilityValue(isOpen ? "已展開" : "已收合")
+                    .accessibilityAction(named: isOpen ? "收合「\(seen.row.title)」" : "展開「\(seen.row.title)」") {
+                        isOpen.toggle()
+                    }
+                    .padding(.leading, inner)
+                    .overlay(alignment: .leading) { arrow.offset(x: inner - 18) }
+            }
+        }
+
+        private var arrow: some View {
+            Button {
+                isOpen.toggle()
+            } label: {
+                Image(systemName: "chevron.forward")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+                    .frame(width: 18, height: 24)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHidden(true)
+        }
+    }
+#endif
 
 /// Lines with those inside them, which a person opens and closes.
 struct PlaceTree<Line: View>: View {

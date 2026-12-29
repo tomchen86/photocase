@@ -108,6 +108,30 @@ public struct PlaceRow: Equatable, Sendable, Identifiable {
     }
 }
 
+/// A row of a tree among those that are seen, one after another.
+public struct SeenRow: Equatable, Sendable, Identifiable {
+    public var row: PlaceRow
+    /// How many rows it is inside.
+    public var depth: Int
+
+    public var id: Place { row.place }
+}
+
+extension [PlaceRow] {
+    /// Those that are seen, from the top down, where a person opened `open`. One of them inside a row that is not open is not seen.
+    public func seen(open: Set<Place>) -> [SeenRow] {
+        var seen: [SeenRow] = []
+        func add(_ rows: [PlaceRow], _ depth: Int) {
+            for row in rows {
+                seen.append(SeenRow(row: row, depth: depth))
+                if open.contains(row.place) { add(row.inside, depth + 1) }
+            }
+        }
+        add(self, 0)
+        return seen
+    }
+}
+
 public struct SidebarSection: Equatable, Sendable {
     public enum Kind: String, Sendable, CaseIterable {
         case library, pins, folders
