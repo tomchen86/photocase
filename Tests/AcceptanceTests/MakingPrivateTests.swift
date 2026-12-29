@@ -147,6 +147,7 @@ import Testing
         let log = ScreenLog(app.model)
         #expect(try await app.wait { (try? recorded("a.png")) == ["私密"] })
         #expect(try await app.wait { app.model.activity?.text.contains("下載完才會存好") == true })
+        #expect(try await app.wait { app.downloads.underWay == ["b.jpg"] })
         #expect(folder.writtenRecord("b.jpg") == nil)
         app.downloads.arrive()
         #expect(try await app.wait { (try? recorded("b.jpg"))??.contains("私密") == true })
