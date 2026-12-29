@@ -48,6 +48,8 @@ private struct HeartsOnDevices {
         offsets = [0, lot.isDrawn(50) ? 0 : 7, lot.isDrawn(50) ? 0 : -7]
         let mac = try DeviceFolder(root.appendingPathComponent("0"), DeviceFolder.mac, photos: Self.photos)
         devices = [mac]
+        // Often there is a heart already that the older version carries along.
+        if lot.isDrawn(60) { try change(0, what: 0) }
         if lot.isDrawn(60) { try change(0) }
         if lot.isDrawn(30) { try change(0) }
         if isByHand, lot.isDrawn(60) { try write(0) }
@@ -91,9 +93,9 @@ private struct HeartsOnDevices {
 
     private func time(_ number: Int) -> Date { at(minutes + offsets[number]) }
 
-    private mutating func change(_ number: Int) throws {
+    private mutating func change(_ number: Int, what: Int? = nil) throws {
         let photos = lot.isDrawn(25) ? Self.photos : [Self.photos[Int.random(in: 0...1, using: &lot)]]
-        let what = Int.random(in: number == Self.older ? 5..<12 : 0..<12, using: &lot)
+        let what = what ?? Int.random(in: number == Self.older ? 5..<12 : 0..<12, using: &lot)
         let edit = edit(what)
         let time = time(number)
         try use(number) { library in try library.change(photos, at: time) { edit(&$1) } }
@@ -216,18 +218,27 @@ private struct HeartsOnDevices {
         return outcomes
     }
 
-    /// All files have come to all.
+    /// All files have come to all. Of the tag files the drive keeps one, and it can be any of them.
     private mutating func end() throws {
-        let file = try devices.compactMap { try $0.files[TagFile.name] }.randomElement(using: &lot)
         for number in devices.indices {
             for other in devices.indices where other != number { try copyLog(of: other, to: number) }
-            if let file { try devices[number].replace(TagFile.name, with: file) }
         }
-        story.append("all have the logs of all, and one tag file")
-        for number in devices.indices { try update(number) }
-        let ends = try outcomes(0)
-        if try outcomes(1) != ends { problems.append("the devices do not agree: \(try text(0)); \(try text(1))") }
+        let lines = try DeviceLogs(in: devices[0].open()).lines
+        for file in try devices.compactMap({ try $0.files[TagFile.name] }).shuffled(using: &lot) {
+            for number in devices.indices { try devices[number].replace(TagFile.name, with: file) }
+            story.append("all have the logs of all, and one tag file: \(try text(0))")
+            for number in devices.indices { try update(number) }
+            let ends = try outcomes(0)
+            if try outcomes(1) != ends { problems.append("the devices do not agree: \(try text(0)); \(try text(1))") }
+            for photo in Self.photos where !isByHand {
+                let hasHeart = Self.hasHeart(photo, by: lines)
+                if hasHeart != (ends[photo.path]?.values.isFavorite == true) {
+                    problems.append("\(photo.path) \(hasHeart ? "lost its heart" : "has a heart")")
+                }
+            }
+        }
 
+        let ends = try outcomes(0)
         // Neither version takes back what the other one wrote. The older one can write another heart into a record, and this
         // one puts it right again. What another program wrote, and left the record its time, can go with the next change.
         if let file = try devices[0].files[TagFile.name] { try devices[Self.older].replace(TagFile.name, with: file) }
@@ -238,13 +249,6 @@ private struct HeartsOnDevices {
         guard !isByHand else { return }
         if !isKept { problems.append("the older one changes it") }
         if try outcomes(0) != ends { problems.append("it does not stay") }
-        let lines = try DeviceLogs(in: devices[0].open()).lines
-        for photo in Self.photos {
-            let hasHeart = Self.hasHeart(photo, by: lines)
-            if hasHeart != (ends[photo.path]?.values.isFavorite == true) {
-                problems.append("\(photo.path) \(hasHeart ? "lost its heart" : "has a heart")")
-            }
-        }
     }
 
     /// Whether the last change that gave a photo a heart or took one away, and that is not undone, gave it one.
