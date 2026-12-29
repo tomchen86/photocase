@@ -75,10 +75,11 @@ import Testing
         #expect(marks(try folder.logLines(iPhone).last).map(\.new) == [Mark(false, one, at("09:05:00.001"))])
     }
 
-    @Test(arguments: ["", "不在", "空的", "漫畫", "樂譜.pages", ".隱藏", "_photocase", "旅行/a.png", "../漫畫"])
+    @Test(arguments: ["", "不在", "空的", "漫畫", "筆記", "樂譜.pages", ".隱藏", "_photocase", "旅行/a.png", "../漫畫"])
     func RECORDS_68_1_refusesWhatCannotBeASet(name: String) throws {
         try folder.photo("a.png", bytes: 700)
         try folder.photo("旅行/a.png", bytes: 700)
+        try folder.write("共兩頁", to: "筆記/說明.txt")
         try folder.photo("樂譜.pages/a.png", bytes: 700)
         try folder.photo(".隱藏/a.png", bytes: 700)
         try folder.photo("_photocase/a.png", bytes: 700)

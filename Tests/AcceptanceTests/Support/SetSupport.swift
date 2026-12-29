@@ -98,7 +98,35 @@ extension TestApp {
     func setLines(of place: Place) -> [String] {
         model.menu(on: place).map(\.title).filter { $0 != "在 Finder 中顯示" }
     }
+
+    /// Chooses the line of the menu on a place that has these words.
+    func choose(_ title: String, on place: Place, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let line = model.menu(on: place).first { $0.title == title }
+        let action = try #require(line, "the menu has no \(title)", sourceLocation: sourceLocation).action
+        model.choose(action, on: place)
+    }
+
+    /// The folders that the sidebar says are sets. Of those in `漫畫`, which is shown, the ones above the photos have to say
+    /// the same.
+    func sets(sourceLocation: SourceLocation = #_sourceLocation) -> Set<String> {
+        func sets(_ rows: [PlaceRow]) -> Set<String> {
+            rows.reduce(into: []) { result, row in
+                result.formUnion(sets(row.inside))
+                #expect((row.symbol != "folder") == row.help.contains("套圖"), sourceLocation: sourceLocation)
+                if case .folder(let path) = row.place, row.symbol != "folder" { result.insert(path) }
+            }
+        }
+        let all = sets(model.sidebar.first { $0.kind == .folders }?.rows ?? [])
+        #expect(
+            sets(model.grid.inside).filter { PhotoPath($0).folder == "漫畫" }
+                == all.filter { PhotoPath($0).folder == "漫畫" }, sourceLocation: sourceLocation)
+        return all
+    }
 }
+
+/// The two lines for all folders in a folder (BROWSE-65.1).
+let makeSetsInside = "將裡面的資料夾設為套圖"
+let endSetsInside = "取消裡面的套圖"
 
 extension TestFolder {
     /// The lines that the app has written into the logs, in their order.

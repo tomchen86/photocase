@@ -8,6 +8,7 @@ import Testing
     let folder: TestFolder
     let one = Place.folder("漫畫/第一話")
     let two = Place.folder("漫畫/第二話")
+    let comics = Place.folder("漫畫")
 
     init() throws {
         folder = try TestFolder(named: "書櫃")
@@ -20,7 +21,8 @@ import Testing
         let app = try await TestApp.withComics(in: folder, tags: ["地點|京都"], photos: ["海邊.png": ["地點|京都"]])
 
         #expect(app.setLines(of: one) == ["設為套圖"])
-        for place in [Place.folder("漫畫"), .allPhotos, .unfiled, .category("地點"), .tag("地點|京都"), .folder("不在")] {
+        #expect(app.setLines(of: comics) == [makeSetsInside])
+        for place in [Place.allPhotos, .unfiled, .category("地點"), .tag("地點|京都"), .folder("不在")] {
             #expect(app.setLines(of: place) == [], "\(place)")
         }
     }
@@ -47,19 +49,67 @@ import Testing
         try await app.add(folder)
         let place = Place.folder("私人")
         #expect(app.row(place)?.help.contains("套圖") == true && app.row(place)?.symbol != "folder")
-        #expect(app.setLines(of: place) == ["取消套圖"])
+        #expect(app.setLines(of: place) == ["取消套圖", makeSetsInside])
         let log = ScreenLog(app.model)
 
         app.model.perform(.hideRestricted)
-        #expect(app.row(place)?.symbol == "folder" && app.setLines(of: place) == [])
+        #expect(app.row(place)?.symbol == "folder" && app.setLines(of: place) == [makeSetsInside])
         await app.model.finishWork()
 
-        #expect(app.row(place)?.count == 1 && app.setLines(of: place) == [])
+        #expect(app.row(place)?.count == 1 && app.setLines(of: place) == [makeSetsInside])
         let hidden = log.screens.filter { $0.count == 1 }
         #expect(!hidden.isEmpty && !hidden.contains { $0.names("套圖") })
         app.model.perform(.hideRestricted)
         await app.model.finishWork()
-        #expect(app.row(place)?.symbol != "folder" && app.setLines(of: place) == ["取消套圖"])
+        #expect(app.row(place)?.symbol != "folder" && app.setLines(of: place) == ["取消套圖", makeSetsInside])
+    }
+
+    // MARK: - All folders in a folder
+
+    @Test func BROWSE_65_1_isOfferedWhereFoldersInsideHavePhotos() async throws {
+        try folder.image("漫畫/封面.png", width: 60)
+        try folder.image("漫畫/特典/海報/1.png", width: 50)
+        let app = try await TestApp.withComics(in: folder, tags: ["地點|京都"], photos: ["漫畫/封面.png": ["地點|京都"]])
+
+        #expect(app.setLines(of: comics) == ["設為套圖", makeSetsInside])
+        #expect(app.setLines(of: .folder("漫畫/特典")) == [makeSetsInside])
+        for place in [one, two, .folder("漫畫/特典/海報")] {
+            #expect(app.setLines(of: place) == ["設為套圖"], "\(place)")
+        }
+        for place in [Place.allPhotos, .unfiled, .category("地點"), .tag("地點|京都")] {
+            #expect(app.setLines(of: place) == [], "\(place)")
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func BROWSE_65_1_leavesAHiddenFolderAsItIs(isSet: Bool) async throws {
+        try folder.image("漫畫/私人/1.png", width: 60)
+        try folder.image("漫畫/私人/2.png", .blue, width: 60)
+        let app = try TestApp()
+        try folder.image("漫畫/第一話/1.png")
+        try folder.image("漫畫/第二話/1.png", .blue)
+        try folder.makeLibrary(
+            restricted: ["分級|限制級"], photos: ["漫畫/私人/1.png": ["分級|限制級"], "漫畫/私人/2.png": ["分級|限制級"]])
+        if isSet { try folder.mark(["漫畫/私人"], at: at("09:00")) }
+        try await app.add(folder)
+        app.model.show(comics)
+        app.model.perform(.hideRestricted)
+        await app.model.finishWork()
+        let log = ScreenLog(app.model)
+        let hidden: Set = isSet ? ["漫畫/私人"] : []
+
+        try app.choose(makeSetsInside, on: comics)
+        #expect(app.setLines(of: comics) == [endSetsInside])
+        await app.model.finishWork()
+        #expect(app.setLines(of: comics) == [endSetsInside])
+        #expect(folder.markedFolders == hidden.union(["漫畫/第一話", "漫畫/第二話"]))
+
+        try app.choose(endSetsInside, on: comics)
+        await app.model.finishWork()
+        #expect(app.setLines(of: comics) == [makeSetsInside])
+        #expect(folder.markedFolders == hidden)
+        #expect(folder.mark(of: "漫畫/私人") == (isSet ? Mark(true, "漫畫/私人", at("09:00")) : nil))
+        #expect(!log.screens.contains { $0.names("私人") })
     }
 
     // MARK: - Saving
@@ -133,5 +183,52 @@ import Testing
         await app.refresh()
         #expect(app.saysSet(.folder("漫畫/01")) == false)
         #expect(folder.markedFolders == [] && !folder.contents.contains("漫畫/第一話/"))
+    }
+
+    @Test(arguments: [1, 2, 3])
+    func EDITING_25_1_savesTheOthersWhereSomeAreGone(count: Int) async throws {
+        try folder.image("漫畫/第三話/1.png", width: 60)
+        let app = try await TestApp.withComics(in: folder)
+        let lines = try folder.logLines(ofApp: app).count
+        let all = ["漫畫/第二話", "漫畫/第一話", "漫畫/第三話"]
+        let (gone, others) = (all.prefix(count), Set(all.dropFirst(count)))
+        for place in gone { try folder.move(place, to: place + " 舊") }
+
+        try app.choose(makeSetsInside, on: comics)
+        #expect(try await app.wait { app.model.notice != nil })
+        await app.model.finishWork()
+
+        let text = "\(try #require(app.model.notice))"
+        #expect(text.contains(count == 1 ? "第二話" : "\(count) 個資料夾"))
+        #expect(folder.markedFolders == others)
+        let new = try folder.logLines(ofApp: app).dropFirst(lines).map { Set(marks($0).compactMap(\.new?.folder)) }
+        #expect(new == (others.isEmpty ? [] : [others]))
+        #expect(gone.allSatisfy { !folder.contents.contains($0 + "/") })
+    }
+
+    @Test(arguments: [true, false])
+    func EDITING_25_1_keepsSetsOfWhichOneCannotBeSaved(isRefreshed: Bool) async throws {
+        try folder.image("漫畫/第三話/1.png", width: 60)
+        let app = try await TestApp.withComics(in: folder)
+        let lines = try folder.logLines(ofApp: app).count
+        let all: Set = ["漫畫/第一話", "漫畫/第二話", "漫畫/第三話"]
+        try folder.setWritable("漫畫/第二話", false)
+        defer { try? folder.setWritable("漫畫/第二話", true) }
+
+        try app.choose(makeSetsInside, on: comics)
+        #expect(try await app.wait { app.model.notice != nil })
+        await app.model.finishWork()
+        if isRefreshed { await app.refresh() }
+
+        #expect("\(String(describing: app.model.notice))".contains("還沒有存好"))
+        #expect(app.sets() == all && folder.mark(of: "漫畫/第二話") == nil)
+
+        try folder.setWritable("漫畫/第二話", true)
+        app.model.tryAgain()
+        await app.model.finishWork()
+
+        #expect(folder.markedFolders == all && app.sets() == all)
+        #expect(app.model.notice == nil)
+        #expect(try folder.logLines(ofApp: app).count == lines + 1)
     }
 }

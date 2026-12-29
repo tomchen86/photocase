@@ -41,6 +41,37 @@ extension HeldLibraryTests {
             #expect(app.saysSet(one) == false && folder.markedFolders == [])
         }
 
+        @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
+        func BROWSE_65_1_makesTheFoldersInAFolderSets(device: Surroundings.Device) async throws {
+            let comics = Place.folder("漫畫")
+            try folder.image("漫畫/封面.png", width: 60)
+            try folder.image("漫畫/特典/海報/1.png", width: 50)
+            let app = try await TestApp.withComics(device, in: folder)
+            app.model.choose(.makeSet, on: one)
+            await app.model.finishWork()
+            let lines = try folder.logLines(ofApp: app).count
+            try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
+
+            try app.choose(makeSetsInside, on: comics)
+
+            #expect(app.sets() == ["漫畫/第一話", "漫畫/第二話"])
+            #expect(app.setLines(of: comics) == ["設為套圖", endSetsInside])
+            #expect(app.model.question == nil)
+            await app.letGo()
+            #expect(app.sets() == ["漫畫/第一話", "漫畫/第二話"] && app.model.notice == nil)
+            #expect(folder.markedFolders == ["漫畫/第一話", "漫畫/第二話"])
+            var new = try folder.logLines(ofApp: app).dropFirst(lines).map { marks($0).map(\.new?.folder) }
+            #expect(new == [["漫畫/第二話"]])
+
+            try app.choose(endSetsInside, on: comics)
+
+            #expect(app.sets() == [] && app.setLines(of: comics) == ["設為套圖", makeSetsInside])
+            await app.model.finishWork()
+            #expect(app.sets() == [] && folder.markedFolders == [])
+            new = try folder.logLines(ofApp: app).dropFirst(lines + 1).map { marks($0).map(\.new?.folder) }
+            #expect(new.map(Set.init) == [["漫畫/第一話", "漫畫/第二話"]])
+        }
+
         @Test func EDITING_25_1_savesASetWhileARefreshIsHeld() async throws {
             let app = try await TestApp.withComics(in: folder)
             try folder.image("旅行/a.png", width: 60)
