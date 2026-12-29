@@ -87,7 +87,8 @@ public struct SelectionKeys: OptionSet, Sendable {
 
     /// The one from which the arrow keys go on.
     var current: PhotoPath? {
-        if let last, photos.contains(last) { last } else { start }
+        // The one that was pressed can be in a stack since.
+        if let last, photos.contains(last) { order.cell(of: last) } else { start }
     }
 
     /// Whether these are more than one photo and more than one stack.

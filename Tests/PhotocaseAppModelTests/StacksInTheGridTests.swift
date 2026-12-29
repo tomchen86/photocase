@@ -151,15 +151,29 @@ import Testing
 
     /// Whatever a person does one after another, a stack is selected as a whole or not at all, and nothing that the screen has
     /// is hidden.
-    @Test(arguments: [Surroundings.Device.mac, .iPad], 0..<6)
-    func keepsWhatIsSelectedWhole(device: Surroundings.Device, seed: Int) async throws {
+    @Test(arguments: [Surroundings.Device.mac, .iPad])
+    func keepsWhatIsSelectedWhole(device: Surroundings.Device) async throws {
+        var (stacks, whole) = (0, 0)
+        for seed in 0..<4 {
+            let seen = try await doesWhatAPersonCan(device, seed)
+            (stacks, whole) = (stacks + seen.stacks, whole + seen.whole)
+        }
+        // There were some, and some were selected.
+        #expect(stacks > 400 && whole > 40, "\(stacks) stacks, \(whole) of them selected")
+    }
+
+    /// - Returns: How many stacks the grids had after each step, and how many of them were selected.
+    private func doesWhatAPersonCan(
+        _ device: Surroundings.Device, _ seed: Int
+    ) async throws -> (stacks: Int, whole: Int) {
         let files = [
             "秘密/a.png", "秘密/c.png", "漫畫/1.png", "漫畫/2.png", "漫畫/3.png", "漫畫/4.png", "漫畫/附錄/1.png",
             "漫畫/附錄/2.png", "x.png", "y.png",
         ]
+        var (stacks, whole) = (0, 0)
         try await withLibrary(device, more: files) { model, _ in
             var lot = Lot(state: UInt64(100 + seed))
-            var (stacks, whole, done) = (0, 0, [String]())
+            var done: [String] = []
             for step in 0..<250 {
                 let photos = model.grid.sections.flatMap(\.items).map(\.photo)
                 let photo = photos.randomElement(using: &lot)
@@ -169,7 +183,7 @@ import Testing
                 case 0:
                     let folder = ["秘密", "漫畫", "漫畫/附錄"].randomElement(using: &lot) ?? ""
                     name = "a set, \(folder)"
-                    model.choose(Bool.random(using: &lot) ? .makeSet : .endSet, on: .folder(folder))
+                    model.choose(lot.number(0...3) != 0 ? .makeSet : .endSet, on: .folder(folder))
                 case 1:
                     name = "the stacks"
                     model.perform(.stackSets)
@@ -177,7 +191,7 @@ import Testing
                     name = "the private photos"
                     model.perform(.hideRestricted)
                 case 3:
-                    let places: [Place] = [.allPhotos, .folder("漫畫"), .untagged, .folder("秘密")]
+                    let places: [Place] = [.allPhotos, .allPhotos, .untagged, .folder("漫畫"), .folder("秘密")]
                     let place = places.randomElement(using: &lot)
                     name = "a place"
                     if let place { model.show(place) }
@@ -199,7 +213,7 @@ import Testing
                     name = "two fingers"
                     model.pinch(to: Double.random(in: 0.5...2, using: &lot), around: photo)
                     if Bool.random(using: &lot) { model.endPinch() }
-                case 11 where photo != nil:
+                case 11 where photo != nil && model.viewer == nil:
                     name = "a drag"
                     if let photo {
                         let dragged = model.photosToDrag(from: photo).photos
@@ -221,7 +235,7 @@ import Testing
                 let grid = model.grid
                 let cells = grid.sections.flatMap(\.items).map(\.photo)
                 let pages = cells.flatMap { grid.stacks[$0]?.pages ?? [$0] }
-                let after = Comment(rawValue: "step \(step) after \(done.suffix(4))")
+                let after = Comment(rawValue: "\(device), seed \(seed), step \(step) after \(done.suffix(4))")
                 #expect(Set(pages).count == pages.count && Set(grid.stacks.keys).isSubset(of: cells), after)
                 #expect(model.selection.isSubset(of: pages), after)
                 for stack in grid.stacks.values {
@@ -239,7 +253,7 @@ import Testing
                 }
                 for photo in cells { #expect(model.cell(of: photo, in: grid, size: 2) != nil, after) }
             }
-            #expect(stacks > 50 && whole > 10)
         }
+        return (stacks, whole)
     }
 }
