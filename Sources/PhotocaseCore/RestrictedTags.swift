@@ -219,8 +219,8 @@ extension Library {
     /// the logs restrict of `tags`, which the tag list or records are about to get (LIBRARY-26.2). `own` tells the former
     /// from the settings and the logs as they are now, and from the restricted tags in all three places.
     mutating func logAndRestrict(
-        _ records: [LoggedRecord], moves: [LoggedMove] = [], tagChanges: [LoggedTagChange], undoing: String? = nil,
-        at time: Date,
+        _ records: [LoggedRecord], moves: [LoggedMove] = [], sets: [LoggedSet] = [], tagChanges: [LoggedTagChange],
+        undoing: String? = nil, at time: Date,
         before tags: [TagPath], after logs: DeviceLogs, own: (Settings, DeviceLogs, TagSet) -> [TagPath],
         onStep: (OrganizingStep) -> Void = { _ in },
         didLog: (LoggedChange) -> Void = { _ in }
@@ -235,7 +235,8 @@ extension Library {
                     changed: settings.nextChange(after: logs, at: time), added: own, removed: [])
             }
             let line = try line(
-                records, moves: moves, tagChanges: tagChanges, restrictions: change, undoing: undoing, at: time)
+                records, moves: moves, sets: sets, tagChanges: tagChanges, restrictions: change, undoing: undoing,
+                at: time)
             if let line { logs.append(line) }
             settings.restrict(own, before: tags, after: logs)
             // A saved tag list keeps only the first of the restricted tags with the same names (LIBRARY-17.3).

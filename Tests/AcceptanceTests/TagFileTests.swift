@@ -12,7 +12,7 @@ import Testing
 
     // MARK: - One tag file in each folder that has records
 
-    @Test func RECORDS_1_1_keepsTheFirstRecordOfAFolderInItsTagFile() throws {
+    @Test func RECORDS_1_2_keepsTheFirstRecordOfAFolderInItsTagFile() throws {
         try folder.photo("旅行/京都/IMG_0001.jpg", bytes: 1200)
         try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
         let library = try folder.library()
@@ -26,7 +26,7 @@ import Testing
         #expect(folder.tagFiles == ["旅行/京都/_photocase.json"])
     }
 
-    @Test func RECORDS_1_1_keepsTheRecordsOfTheLibrarysOwnFolderBesideItsPhotos() throws {
+    @Test func RECORDS_1_2_keepsTheRecordsOfTheLibrarysOwnFolderBesideItsPhotos() throws {
         try folder.photo("IMG_0001.jpg", bytes: 1200)
         let library = try folder.library()
 
@@ -36,7 +36,7 @@ import Testing
         #expect(folder.tagFiles == ["_photocase.json"])
     }
 
-    @Test func RECORDS_1_1_keepsOneRecordForEachPhoto() throws {
+    @Test func RECORDS_1_2_keepsOneRecordForEachPhoto() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
         let library = try folder.library()
@@ -52,7 +52,7 @@ import Testing
         #expect(try library.values(of: "旅行/IMG_0002.jpg") == RecordValues(tags: ["地點|奈良"]))
     }
 
-    @Test func RECORDS_1_1_readsATagFileWrittenByHand() throws {
+    @Test func RECORDS_1_2_readsATagFileWrittenByHand() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
         try folder.write(
@@ -66,7 +66,7 @@ import Testing
         #expect(try library.records(in: "旅行").map(\.filename) == ["IMG_0001.jpg"])
     }
 
-    @Test func RECORDS_1_1_findsARecordWhoseFilenameIsWrittenWithCombiningCharacters() throws {
+    @Test func RECORDS_1_2_findsARecordWhoseFilenameIsWrittenWithCombiningCharacters() throws {
         // ポ as one character in the file's name, and as ホ followed by U+309A in the tag file.
         let composed = "\u{30DD}スター.png"
         let decomposed = "\u{30DB}\u{309A}スター.png"
@@ -81,7 +81,7 @@ import Testing
         #expect(folder.writtenRecords(in: "旅行").count == 1)
     }
 
-    @Test func RECORDS_1_1_writesNoTagFileUntilAFolderHasARecord() throws {
+    @Test func RECORDS_1_2_writesNoTagFileUntilAFolderHasARecord() throws {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         var library = try folder.library()
 

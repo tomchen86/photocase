@@ -17,6 +17,8 @@ import Synchronization
         case progressed
         /// A photo is not there any more that had a change.
         case lost(LostPhoto)
+        /// The same of folders that a person made sets.
+        case lostFolders(LostFolders)
         /// A refresh has ended, and something else is to be shown.
         case refreshed
         /// These changes of the categories and tags are in the photos from now on.
@@ -63,6 +65,8 @@ import Synchronization
 
     private(set) var isSaving = false
     private(set) var isSaveSlow = false
+    /// The same of a save of what was said of folders, which can go on beside one of the settings.
+    private(set) var isSaveOfSetsSlow = false
     private(set) var isRefreshSlow = false
     /// Nil until the refresh that runs knows how many photos there are.
     private(set) var progress: RefreshProgress?
@@ -130,7 +134,7 @@ import Synchronization
     var restrictedTags: [TagPath] { known?.restrictedTags ?? [] }
 
     /// Whether the photos are those that a first refresh has given before its end. Nothing can be changed until one has
-    /// succeeded (BROWSE-50.2).
+    /// succeeded (BROWSE-50.3).
     var isPartlyRead: Bool { known?.read != nil }
 
     // MARK: - What a person does
@@ -444,6 +448,7 @@ import Synchronization
                 return tell(self, .changed)
             }
             known = KnownPhotos(last: list, restrictedTags: library.rules.restrictedTags + restrictedBySave)
+            listedSets = list.list.sets
             knownThumbnails = thumbnails
             await makePhotos()
             if isLeft { return }
@@ -456,6 +461,8 @@ import Synchronization
         if isOutOfDate { return }
         self.library = library
         known?.hideToo(found)
+        // The last list knows nothing of a set that was made after it.
+        listedSets = found.sets
         await makePhotos()
         if !isLeft { tell(self, .changed) }
     }
@@ -499,12 +506,13 @@ import Synchronization
         switch result {
         case .success(let refreshed):
             let (list, thumbnails, found) = await Self.contents(of: refreshed, last: known?.all, surroundings)
-            let (library, records) = await recordsNow(in: list, refreshed.library, found.tags)
+            let (library, records, sets) = await foundNow(in: list, refreshed.library, found.tags)
             if isLeft { return }
             if !isOutOfDate {
                 (self.library, known) = (library, KnownPhotos(refreshed: list, found))
                 known?.saved(restricting: library.rules.restrictedTags)
                 known?.take(records)
+                take(sets, after: refreshed.report.list.sets)
                 (saved, savedChanges) = (Saved(), [:])
                 changes.update(where: { $0.stage == .saved }, to: { $0.stage = .known })
                 (knownThumbnails, unreadable) = (thumbnails, refreshed.report.upToDate.unreadable)
@@ -532,19 +540,20 @@ import Synchronization
         refreshEnded(isTriedAgain: isTriedAgain)
     }
 
-    /// The records of the photos that were changed: a refresh can have read one before the app changed it, or before another
-    /// device did after that.
-    private func recordsNow(
+    /// The records of the photos that were changed, and which of the changed folders are sets: a refresh can have read one
+    /// before the app changed it, or before another device did after that.
+    private func foundNow(
         in list: SortedPhotos, _ library: Library, _ restricted: [TagPath]
-    ) async -> (Library, [PhotoItem]) {
-        var (library, records) = (library, [PhotoItem]())
+    ) async -> (Library, [PhotoItem], sets: [String: Bool]) {
+        var (library, records, sets) = (library, [PhotoItem](), [String: Bool]())
         var number = -1
-        while !isLeft, !changedPhotos.isEmpty, number != numberOfSaves {
+        while !isLeft, !changedPhotos.isEmpty || !savedSets.isEmpty, number != numberOfSaves {
             number = numberOfSaves
+            sets = await Self.setsNow(of: Set(savedSets.keys), in: library)
             (library, records) = await Self.recordsNow(
                 of: changedPhotos, in: list, library, restricted, after: savedChanges)
         }
-        return (library, records)
+        return (library, records, sets)
     }
 
     /// After a refresh that failed: the photos stay, but for those that the library's files restrict by now, or for all
@@ -617,7 +626,7 @@ import Synchronization
         guard let library, var made = await Self.known(after: given, before, knownThumbnails, library, surroundings)
         else { return false }
         if made.isUpToDateNow {
-            let (library, records) = await recordsNow(in: made.known.all, made.library, made.known.restrictedTags)
+            let (library, records, _) = await foundNow(in: made.known.all, made.library, made.known.restrictedTags)
             made.library = library
             made.known.saved(restricting: library.rules.restrictedTags)
             made.known.take(records)
@@ -626,6 +635,10 @@ import Synchronization
         guard !Task.isCancelled, takesEarly, known == before else { return false }
         early.taken(given)
         if made.isUpToDateNow { self.library = made.library }
+        switch given.list {
+        case .begun(let refreshed, _), .found(let refreshed): listedSets = refreshed.report.list.sets
+        case nil: break
+        }
         (known, knownThumbnails) = (made.known, made.thumbnails)
         await makePhotos()
         if Task.isCancelled || isLeft { return false }
@@ -807,12 +820,14 @@ import Synchronization
     /// Tries once more to save every change of a photo that is kept, also one that waits.
     func saveChangesAgain() {
         changes.update(where: { $0.stage == .unsaved }, to: { $0.waits = nil })
+        changes.updateSets(where: { _ in true }, to: { $0.waitsASecond = false })
         saveChanges()
     }
 
     /// Saves the changes, one after another. No refresh and no other library has to wait for it.
     private func saveChanges() {
-        guard !changes.unsaved.isEmpty || Self.tagChange(of: changes) != nil else { return }
+        let isAny = !changes.unsaved.isEmpty || Self.tagChange(of: changes) != nil || !changes.sets.isEmpty
+        guard isAny else { return }
         changes.isAskedAgain = true
         if changes.isSaving { return }
         changes.isSaving = true
@@ -831,7 +846,8 @@ import Synchronization
         changes.ofTags.flatMap { $0.isUnderWay && !$0.waitsASecond ? $0 : nil }
     }
 
-    /// Tries each change once: that of the categories and tags first, and then those that no failed one stands before.
+    /// Tries each change once: that of the categories and tags first, then those that no failed one stands before, and
+    /// then what was said of folders.
     private static func saveAll(_ changes: PhotoChanges) async {
         if let change = tagChange(of: changes) { await changes.library?.save(change) }
         let failed = Set(changes.unsaved.filter(\.hasFailed).map(\.photo))
@@ -866,6 +882,11 @@ import Synchronization
             } else if await !library.save(change, &list) {
                 waiting.insert(change.photo)
             }
+        }
+        for id in changes.sets.map(\.id) {
+            // The person can have said something else of these folders meanwhile, or have agreed to lose this.
+            guard let sets = changes.sets.first(where: { $0.id == id }), !sets.waitsASecond else { continue }
+            await changes.library?.save(sets)
         }
     }
 
@@ -1098,7 +1119,103 @@ import Synchronization
     func forgetChanges() {
         for photo in changes.downloading { file(of: photo).map(downloads.stop) }
         changes.remove { _ in true }
+        changes.updateSets(where: { _ in true }, to: { $0.folders = [] })
         changes.ofTags = nil
+    }
+
+    // MARK: - Folders that are sets
+
+    /// Those of the last list.
+    private var listedSets: Set<String> = []
+    /// What was saved of folders, also before that list came, until a refresh finds the same.
+    private var savedSets: [String: Bool] = [:]
+
+    /// The folders that are sets, also by what is not saved yet (BROWSE-66.1).
+    var sets: Set<String> {
+        let saved = listedSets.filter { savedSets[$0] == nil }.union(savedSets.filter { $0.value }.keys)
+        return changes.sets.reduce(into: saved) { sets, new in
+            if new.areSets { sets.formUnion(new.folders) } else { sets.subtract(new.folders) }
+        }
+    }
+
+    /// A person says at once of these folders that they are sets, or are none any more.
+    func change(_ folders: [String], areSets: Bool) {
+        changes.add(folders, areSets: areSets)
+        saveChanges()
+    }
+
+    /// - Parameter now: What the tag files of those in `savedSets` say after the refresh that has found `sets`: it can have
+    ///   read one before that was changed.
+    private func take(_ now: [String: Bool], after sets: Set<String>) {
+        (listedSets, savedSets) = (sets, now.filter { sets.contains($0.key) != $0.value })
+    }
+
+    private func save(_ new: UnsavedSets) async {
+        begin()
+        defer { end() }
+        let slow = Task {
+            try? await surroundings.clock.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            isSaveOfSetsSlow = true
+            tell(self, .progressed)
+        }
+        let result: Result<(MarkedFolders, now: [String: Bool]), any Error>
+        do {
+            result = .success(try await Self.save(new, in: try await findLibrary()))
+        } catch {
+            result = .failure(error)
+        }
+        slow.cancel()
+        isSaveOfSetsSlow = false
+        guard changes.sets.contains(where: { $0.id == new.id }) else { return }
+        if changes.library !== self {
+            // It was opened again, maybe at another place, where this has to be too.
+            changes.isAskedAgain = true
+            return
+        }
+        var problem: Problem?
+        switch result {
+        case .success((let marked, let now)):
+            let left = marked.unsaved.map(\.folder)
+            for folder in Set(new.folders).subtracting(left + marked.gone) {
+                savedSets[folder] = now[folder] ?? new.areSets
+            }
+            numberOfSaves += 1
+            changes.updateSets(where: { $0.id == new.id }, to: { ($0.folders, $0.isLogged) = (left, true) })
+            problem = marked.unsaved.first.map { self.problem($0.error) }
+            if !marked.gone.isEmpty { lose(marked.gone) }
+        case .failure(let error):
+            problem = self.problem(error)
+        }
+        if let problem { note(problem, ofSets: new.id) }
+        tell(self, isLeft ? .progressed : .changed)
+    }
+
+    private func note(_ problem: Problem, ofSets id: Int) {
+        var isTriedAgain = false
+        changes.updateSets(
+            where: { $0.id == id },
+            to: { sets in
+                if !problem.isOfAnotherProgram || sets.tries >= 2 {
+                    sets.problem = problem
+                } else {
+                    (sets.tries, sets.waitsASecond, isTriedAgain) = (sets.tries + 1, true, true)
+                }
+            })
+        guard isTriedAgain else { return }
+        Task { [changes, surroundings] in
+            try? await surroundings.clock.sleep(for: .seconds(1))
+            changes.updateSets(where: { $0.id == id }, to: { $0.waitsASecond = false })
+            changes.library?.saveChanges()
+        }
+    }
+
+    /// The folders are gone, or have no photo any more, which the list does not say yet.
+    private func lose(_ folders: [String]) {
+        let shown = photos(hiding: true)
+        let isHidden = !folders.allSatisfy { shown?.hasPhotos(inFolder: $0) == true }
+        tell(self, .lostFolders(LostFolders(library: id, folders: folders, isHidden: isHidden)))
+        if !isLeft { refresh() }
     }
 
     // MARK: - The categories and tags
@@ -1498,7 +1615,8 @@ extension OpenLibrary {
         of refreshed: WatchedRefresh, last: SortedPhotos?, _ surroundings: Surroundings
     ) async -> (list: SortedPhotos, thumbnails: ThumbnailTable, found: Restrictions) {
         let list = refreshed.report.list
-        let same = last.flatMap { $0.list == list && $0.list.hasFiles(of: list) ? $0 : nil }
+        // Which folders are sets changes nothing of the photos.
+        let same = last.flatMap { $0.list.items == list.items && $0.list.hasFiles(of: list) ? $0 : nil }
         let photos =
             same ?? last.map { SortedPhotos(list, after: $0, locale: surroundings.locale) }
             ?? SortedPhotos(list, locale: surroundings.locale)
@@ -1589,6 +1707,19 @@ extension OpenLibrary {
         var saving = saving
         saving.run(in: &library)
         return saving
+    }
+
+    /// Gives what the tag files say then, too, where the log has had it since an earlier try: another device can have said
+    /// something else of a folder since.
+    @concurrent private static func save(
+        _ sets: UnsavedSets, in library: Library
+    ) async throws -> (MarkedFolders, now: [String: Bool]) {
+        let marked = try library.markThose(of: sets.folders, asSets: sets.isLogged ? nil : sets.areSets)
+        return (marked, sets.isLogged ? library.setsNow(of: sets.folders) : [:])
+    }
+
+    @concurrent private static func setsNow(of folders: Set<String>, in library: Library) async -> [String: Bool] {
+        library.setsNow(of: folders)
     }
 
     /// Those of the photos that are in a list, with their records as the tag files have them now, and the library with

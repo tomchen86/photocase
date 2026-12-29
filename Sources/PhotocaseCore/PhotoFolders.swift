@@ -138,7 +138,7 @@ extension Library {
         return TagFile()
     }
 
-    private func readTagFile(in folder: String, after last: TagFile? = nil) throws -> TagFile {
+    func readTagFile(in folder: String, after last: TagFile? = nil) throws -> TagFile {
         let path = TagFile.path(in: folder)
         guard let json = try readObject(path) else { return TagFile() }
         if let last, last.isRead(from: json) { return last }
@@ -358,8 +358,10 @@ extension PhotoFolders {
     }
 
     /// Throws for the first of these photos that is in a folder whose tag file cannot be read (RECORDS-5.1).
-    func checkTagFiles(of photos: [PhotoPath]) throws {
-        for file in photos.map({ TagFile.path(in: $0.folder) }) where unreadable.contains(file) {
+    func checkTagFiles(of photos: [PhotoPath]) throws { try checkTagFiles(in: photos.map(\.folder)) }
+
+    func checkTagFiles(in folders: [String]) throws {
+        for file in folders.map(TagFile.path(in:)) where unreadable.contains(file) {
             throw LibraryError.unreadable(file: file)
         }
     }

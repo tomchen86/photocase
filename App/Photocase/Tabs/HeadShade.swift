@@ -2,7 +2,7 @@
     import SwiftUI
 
     /// What is between the grid of a narrow window and its title, its buttons, and the time, without an edge. It tones photos
-    /// down, so that white text can be read over a white one (BROWSE-63.2), and hides anything else.
+    /// down, so that white text can be read over a white one (BROWSE-63.3), and hides anything else.
     struct HeadShade: View {
         /// What the bars cover.
         let height: CGFloat
