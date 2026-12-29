@@ -121,8 +121,6 @@ private struct CapsuleLabel: View {
         .padding(.vertical, 7)
         .foregroundStyle(color == nil ? Color.primary : .white)
         .background(color ?? .secondary.opacity(0.2), in: .capsule)
-        // It can be read over any photo.
-        .background(.background, in: .capsule)
         .contentShape(.capsule)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: text))

@@ -56,6 +56,16 @@ struct PlaceView: View {
         return last.flatMap { model.isThere($0.place) ? $0.title : nil } ?? ""
     }
 
+    /// Whether the app draws the band behind the title and the buttons itself (BROWSE-46.2). On a Mac the system has the
+    /// one of Apple Photos, but it would end above the row of capsules.
+    private var hasOwnBand: Bool {
+        #if os(macOS)
+            model.filterBar != nil
+        #else
+            true
+        #endif
+    }
+
     private var isPhone: Bool {
         #if os(iOS)
             UIDevice.current.userInterfaceIdiom == .phone
@@ -165,7 +175,14 @@ struct PlaceView: View {
                     model: model, index: index, bars: bars, behind: behind, sectionAtTop: sectionAtTop,
                     inset: max(camera.leading, camera.trailing)
                 )
-                .fadesOut(under: bars.top)
+                #if os(iOS)
+                    .scrollEdgeEffectHidden(true, for: .top)
+                #endif
+                .overlay(alignment: .top) {
+                    if hasOwnBand {
+                        Rectangle().fill(.bar).frame(height: bars.top).allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
                 .ignoresSafeArea(edges: camera.edges)
                 .onGeometryChange(for: EdgeInsets.self) {
                     $0.safeAreaInsets
@@ -181,10 +198,10 @@ struct PlaceView: View {
                     }
                 }
                 #if os(macOS)
-                    // With its background the system has a line of its own there.
-                    .toolbarBackgroundVisibility(model.viewer == nil ? .hidden : .automatic, for: .windowToolbar)
+                    .toolbarBackgroundVisibility(
+                        hasOwnBand && model.viewer == nil ? .hidden : .automatic, for: .windowToolbar)
                 #else
-                    // The system goes by the photos and not by the gradient: over dark ones it makes the title white.
+                    // The system goes by the photos and not by the band: over dark ones it makes the title white.
                     .toolbarColorScheme(model.viewer == nil ? scheme : nil, for: .navigationBar)
                 #endif
                 // An open photo lies over the grid and over the row.
