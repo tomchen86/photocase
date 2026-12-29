@@ -83,8 +83,7 @@ struct PlaceView: View {
         }
     }
 
-    /// Whether a tab begins with it. The system has the large title of such a one in the bar, and below the bar where there
-    /// is a button that goes back.
+    /// Whether a tab begins with it. Such a one has its title large in the bar, however far it is scrolled.
     private var isFirstOfTab: Bool { tab != nil && tab != .collections && index == 0 }
 
     /// The photos of a tab begin at the upper edge of the screen, and those of another place below its name, as in Apple
@@ -116,13 +115,29 @@ struct PlaceView: View {
                     if isTop, model.isSelecting { SelectingBar(model: model) }
                 }
             #endif
+            #if os(iOS)
+                .modifier(RoomForSearchField(isThere: tab == .search))
+            #endif
             .onChange(of: grid?.title, initial: true) {
                 if let place, let grid { last = (place, grid.title) }
             }
             .navigationTitle(Text(verbatim: title))
-            .modifier(Subtitle(model: model, grid: grid, isTop: isTop, sectionAtTop: sectionAtTop))
+            .modifier(
+                Subtitle(
+                    model: model, grid: isFirstOfTab || hasName && !sectionAtTop.isNameGone ? nil : grid, isTop: isTop,
+                    sectionAtTop: sectionAtTop)
+            )
             #if os(iOS)
-                .toolbarTitleDisplayMode(isFirstOfTab || tab != nil && tagPlace != nil ? .inlineLarge : .inline)
+                .toolbarTitleDisplayMode(tab != nil && tagPlace != nil ? .inlineLarge : .inline)
+                .toolbar(removing: isFirstOfTab ? .title : nil)
+                .toolbar {
+                    if isFirstOfTab {
+                        ToolbarItem(placement: .topBarLeading) {
+                            LargeTitle(name: title, grid: grid, sectionAtTop: sectionAtTop, isOverPhotos: isOverPhotos)
+                        }
+                        .sharedBackgroundVisibility(.hidden)
+                    }
+                }
             #else
                 // The app's own is there at every place, and tells what it does and its key.
                 .navigationBarBackButtonHidden()
@@ -306,9 +321,39 @@ private struct Subtitle: ViewModifier {
             if model.viewer != nil { return "" }
             if isTop, let selected = model.selectionText { return selected }
         #endif
-        return grid?.subtitle(at: sectionAtTop.firstPhoto, isScrolled: sectionAtTop.isScrolled) ?? ""
+        return sectionAtTop.subtitle(of: grid)
     }
 }
+
+extension SectionAtTop {
+    fileprivate func subtitle(of grid: Grid?) -> String { grid?.subtitle(at: firstPhoto, isScrolled: isScrolled) ?? "" }
+}
+
+#if os(iOS)
+    /// The title of a tab, and what stands under it, as in Apple Photos. The system would make its own small, and put it in
+    /// the middle, as soon as a person scrolls.
+    private struct LargeTitle: View {
+        let name: String
+        let grid: Grid?
+        let sectionAtTop: SectionAtTop
+        let isOverPhotos: Bool
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: name).font(.largeTitle.bold())
+                Text(verbatim: sectionAtTop.subtitle(of: grid)).font(.subheadline.weight(.semibold)).monospacedDigit()
+            }
+            .lineLimit(1)
+            // As far down as in Apple Photos.
+            .offset(y: 4)
+            .foregroundStyle(isOverPhotos ? .white : .primary)
+            // The bar does not grow with the text.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+        }
+    }
+#endif
 
 /// What the photos cover beside the safe area, so that they reach both edges of an iPhone (BROWSE-39.1).
 private struct CameraRoom: Equatable {

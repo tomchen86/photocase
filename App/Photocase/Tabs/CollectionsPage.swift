@@ -199,11 +199,13 @@
                     if let detail = row.detail { Text(verbatim: detail).font(.caption2).lineLimit(1) }
                     Text(verbatim: row.cardText ?? "").font(.caption).monospacedDigit().lineLimit(1)
                 }
-                .minimumScaleFactor(0.6)
+                .minimumScaleFactor(0.85)
                 .foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.5), radius: 2)
                 .padding(10)
             }
+            // A white photo has an edge too.
+            .overlay { shape.stroke(.primary.opacity(0.12), lineWidth: 1) }
             .overlay(alignment: .topTrailing) {
                 if image != nil, row.hasMark {
                     Image(systemName: row.symbol).symbolVariant(row.color == nil ? .none : .fill).font(.footnote)

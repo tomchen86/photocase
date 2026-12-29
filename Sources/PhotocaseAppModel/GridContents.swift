@@ -53,7 +53,10 @@ extension Grid {
             photosTitle: inside.isEmpty || photos.isEmpty ? nil : photosTitle,
             sections: Self.sections(photos, isNarrow ? nil : look.period, shown.dates),
             emptyText: emptyText)
-        if isNarrow { run = Run(count: wanted == "" ? nil : numberOfPhotos(photos.count), period: look.period) }
+        // The page of All Tags has no photos to count.
+        if isNarrow, !place.isOfAllTags {
+            run = Run(count: wanted == "" ? nil : numberOfPhotos(photos.count), period: look.period)
+        }
     }
 
     private static func sections(_ photos: [PhotoItem], _ period: DatePeriod?, _ dates: DateTitles) -> [GridSection] {

@@ -50,6 +50,10 @@ private struct SearchField: ViewModifier {
                 isPresented: $isOpen, prompt: Text(verbatim: model.searchPrompt)
             )
             .searchFocused($hasCursor)
+            #if os(iOS)
+                // The title and the capsules stay while a person types.
+                .searchPresentationToolbarBehavior(isNarrow ? .avoidHidingContent : .automatic)
+            #endif
             .searchSuggestions { if !isNarrow { suggestions } }
             .onSubmit(of: .search) {
                 typing.enter(model.searchText, in: model)
@@ -110,6 +114,36 @@ private struct SearchField: ViewModifier {
 }
 
 #if os(iOS)
+    /// Keeps what stands at the lower edge above the field of `搜尋`, which lies over it at the keyboard: the system leaves
+    /// room for the keyboard alone.
+    struct RoomForSearchField: ViewModifier {
+        let isThere: Bool
+        /// Where the keyboard begins.
+        @State private var end = 0.0
+        @State private var room = 0.0
+
+        func body(content: Content) -> some View {
+            content
+                .safeAreaPadding(.bottom, room)
+                .onGeometryChange(for: Double.self) {
+                    $0.frame(in: .global).maxY
+                } action: {
+                    end = $0
+                }
+                .task(id: end) {
+                    // Again once the field is in its place.
+                    for wait in [0, 100, 400] {
+                        try? await Task.sleep(for: .milliseconds(wait))
+                        if Task.isCancelled { return }
+                        let field = (isThere ? UIResponder.first as? UITextField : nil).map {
+                            $0.convert($0.bounds, to: nil).minY
+                        }
+                        room = field.map { max(0, end - $0) } ?? 0
+                    }
+                }
+        }
+    }
+
     /// The page of `搜尋` while nothing is typed: what a search text can be, and what each finds (FILTERBAR-18.1).
     struct SearchExamples: View {
         let model: AppModel
