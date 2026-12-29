@@ -103,8 +103,7 @@ struct GridPlan {
             case .title: new.headHeight = texts.title
             case .note: new.headHeight = texts.note
             case .photos(let section):
-                // The first photos begin where nothing of them fades while the grid is at its top.
-                new.headHeight = section.label != nil ? texts.label : top == 0 ? max(edge, TopEdge.reach) : edge
+                new.headHeight = section.label == nil ? edge : texts.label
                 (new.count, new.columns, new.spacing, new.edge) = (section.items.count, layout.columns, spacing, edge)
                 new.item = CGSize(width: item, height: item)
                 new.margin = spacing
