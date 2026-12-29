@@ -90,8 +90,9 @@ struct PlaceView: View {
             } action: {
                 (camera, width) = ($0, $0.width)
             }
-            .onChange(of: width) { model.fit(width: width, isCompact: isCompact) }
-            .onChange(of: isCompact) { model.fit(width: width, isCompact: isCompact) }
+            .onChange(of: width) { fit() }
+            .onChange(of: isCompact) { fit() }
+            .onChange(of: isTop) { fit() }
             .safeAreaInset(edge: .bottom, spacing: 0) { Messages(model: model) }
             #if os(iOS)
                 .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -133,6 +134,26 @@ struct PlaceView: View {
                     #endif
                 }
             }
+            #if os(macOS)
+                // In the place itself: what is over the stack of places, or beside it, is not on the screen while another
+                // place than the first one is shown.
+                .overlay { if isTop { ViewerScreen(model: model, behind: behind) } }
+                .inspector(
+                    isPresented: Binding {
+                        isTop && model.viewer?.details != nil
+                    } set: {
+                        if isTop, $0 != (model.viewer?.details != nil) { model.perform(.details) }
+                    }
+                ) {
+                    DetailsList(model: model, rows: model.viewer?.details ?? [])
+                    .inspectorColumnWidth(min: 280, ideal: 320, max: 420)
+                }
+            #endif
+    }
+
+    /// Only for the place that is shown: on a Mac one below it is measured again without the sidebar once it is covered.
+    private func fit() {
+        if isTop { model.fit(width: width, isCompact: isCompact) }
     }
 
     /// Whether the bar above is about the open photo. An iPhone and an iPad have one of its own over it.
@@ -156,19 +177,16 @@ struct PlaceView: View {
                     .buttonStyle(.borderedProminent)
             }
         case .reading(let text):
-            ContentUnavailableView {
-                ProgressView()
-            } description: {
-                Text(verbatim: text)
-            }
+            // There also without a text: with no view here, `Messages` would have none to stand below.
+            Text(verbatim: text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(32)
         case .unavailable(let text):
             unavailable(text)
         case .photos, .allTags:
             if let tagPlace {
                 #if os(macOS)
-                    TagColumns(model: model, open: tagPlace, renamedLine: $renamedLine)
+                    TagColumns(model: model, picker: picker, open: tagPlace, renamedLine: $renamedLine)
                 #else
-                    TagLevel(model: model, place: tagPlace, index: index)
+                    TagLevel(model: model, picker: picker, place: tagPlace, index: index)
                 #endif
             } else {
                 PhotoGrid(
@@ -198,8 +216,7 @@ struct PlaceView: View {
                     }
                 }
                 #if os(macOS)
-                    .toolbarBackgroundVisibility(
-                        hasOwnBand && model.viewer == nil ? .hidden : .automatic, for: .windowToolbar)
+                    .toolbarBackgroundVisibility(hasOwnBand ? .hidden : .automatic, for: .windowToolbar)
                 #else
                     // The system goes by the photos and not by the band: over dark ones it makes the title white.
                     .toolbarColorScheme(model.viewer == nil ? scheme : nil, for: .navigationBar)

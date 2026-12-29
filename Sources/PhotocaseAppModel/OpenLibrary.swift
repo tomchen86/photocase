@@ -52,7 +52,7 @@ import Synchronization
     private(set) var photos: PhotosToShow?
     /// What a person changed of the photos.
     let changes: PhotoChanges
-    private(set) var files = CellFileTable()
+    private(set) var thumbnails = ThumbnailTable()
     private(set) var settings: SettingsEditing?
     /// What was wrong with the last opening or refresh.
     private(set) var problem: Problem?
@@ -87,8 +87,8 @@ import Synchronization
     /// The file without which a person wants to open the library, until it was opened.
     private var agreed: [String] = []
     private var known: KnownPhotos?
-    /// The files of `known`, which get to `files` together with the photos.
-    private var knownFiles = CellFileTable()
+    /// The thumbnails of `known`, which get to `thumbnails` together with the photos.
+    private var knownThumbnails = ThumbnailTable()
     /// What the last save restricted, or tried to, until a refresh that began after it succeeds (BROWSE-32.1).
     private var restrictedBySave: [TagPath] = []
 
@@ -262,7 +262,7 @@ import Synchronization
             let (settled, photos) = await Self.photos(known, waiting, tagList, last: last, surroundings.locale)
             // Otherwise it has changed again meanwhile.
             guard version == self.version else { continue }
-            (self.known, self.photos, files, shownVersion) = (settled, photos, knownFiles, version)
+            (self.known, self.photos, thumbnails, shownVersion) = (settled, photos, knownThumbnails, version)
             changes.remove { $0.stage == .known }
             // At the same moment, so that no list and no change of a photo has one name while another has the other.
             changes.follow(toFollow, in: last)
@@ -294,7 +294,7 @@ import Synchronization
     private func forget() {
         version += 1
         (library, known, photos, settingsProblem, unreadable) = (nil, nil, nil, nil, [])
-        (files, knownFiles) = (CellFileTable(), CellFileTable())
+        (thumbnails, knownThumbnails) = (ThumbnailTable(), ThumbnailTable())
         noteHidden()
     }
 
@@ -404,9 +404,13 @@ import Synchronization
         if known == nil {
             let last = await Self.lastList(of: library, surroundings)
             isFirstTime = last.isFirstTime
-            guard let (list, files) = last.photos, !isLeft else { return }
+            if isLeft { return }
+            guard let (list, thumbnails) = last.photos else {
+                // The app can still say why the library could not be opened before.
+                return tell(self, .changed)
+            }
             known = KnownPhotos(last: list, restrictedTags: library.rules.restrictedTags + restrictedBySave)
-            knownFiles = files
+            knownThumbnails = thumbnails
             await makePhotos()
             if isLeft { return }
             tell(self, .changed)
@@ -460,7 +464,7 @@ import Synchronization
         var isTriedAgain = false
         switch result {
         case .success(let refreshed):
-            let (list, files, found) = await Self.contents(of: refreshed, last: known?.all, surroundings)
+            let (list, thumbnails, found) = await Self.contents(of: refreshed, last: known?.all, surroundings)
             var (library, records) = (refreshed.library, [PhotoItem]())
             // It can have read a record before the app changed it, or before another device did after that.
             var number = -1
@@ -476,7 +480,7 @@ import Synchronization
                 known?.take(records)
                 (saved, savedChanges) = (Saved(), [:])
                 changes.update(where: { $0.stage == .saved }, to: { $0.stage = .known })
-                (knownFiles, unreadable) = (files, refreshed.report.upToDate.unreadable)
+                (knownThumbnails, unreadable) = (thumbnails, refreshed.report.upToDate.unreadable)
                 (problem, settingsProblem, locks, restrictedBySave) = (nil, nil, 0, [])
                 isFirstTime = false
                 // The refresh has given the photos what a change lacked that failed.
@@ -1302,11 +1306,11 @@ extension OpenLibrary {
 
     /// The list of the last refresh, or nil where there is none that can be read, and whether there never was one.
     @concurrent private static func lastList(of library: Library, _ surroundings: Surroundings) async
-        -> (photos: (list: SortedPhotos, files: CellFileTable)?, isFirstTime: Bool)
+        -> (photos: (list: SortedPhotos, thumbnails: ThumbnailTable)?, isFirstTime: Bool)
     {
         guard let list = try? library.photoList() else { return (nil, !library.hasPhotoList) }
         let photos = SortedPhotos(list, locale: surroundings.locale)
-        return ((photos, CellFileTable(for: photos.items, in: library, surroundings.cloudDrive)), false)
+        return ((photos, ThumbnailTable(for: photos.items, in: library)), false)
     }
 
     @concurrent private static func bringUpToDate(_ library: inout Library, comparedWith known: KnownPhotos)
@@ -1358,12 +1362,12 @@ extension OpenLibrary {
     /// - Parameter last: The photos so far, which mostly are the same.
     @concurrent private static func contents(
         of refreshed: WatchedRefresh, last: SortedPhotos?, _ surroundings: Surroundings
-    ) async -> (list: SortedPhotos, files: CellFileTable, found: Restrictions) {
+    ) async -> (list: SortedPhotos, thumbnails: ThumbnailTable, found: Restrictions) {
         let list = refreshed.report.list
         let same = last.flatMap { $0.list == list && $0.list.hasFiles(of: list) ? $0 : nil }
         let photos = same ?? SortedPhotos(list, locale: surroundings.locale)
         return (
-            photos, CellFileTable(for: photos.items, in: refreshed.library, surroundings.cloudDrive),
+            photos, ThumbnailTable(for: photos.items, in: refreshed.library),
             Restrictions(in: refreshed.library, notMoved: refreshed.report.upToDate.notMoved)
         )
     }

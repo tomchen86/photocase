@@ -47,8 +47,11 @@ enum Package {
 
     /// Whether a path from a folder is that of a package, or of something in one.
     static func holds(_ path: String, in folder: URL) -> Bool {
-        var url = folder
         let names = path.split(separator: "/")
+        // The names mostly tell it. Where a program changes thousands of files in a package, asking the system about the
+        // folders of each would keep a core busy.
+        if names.dropLast().contains(where: { isPackage(named: String($0)) }) { return true }
+        var url = folder
         return names.indices.contains { index in
             url.appendPathComponent(String(names[index]))
             // The last name can be a file's.

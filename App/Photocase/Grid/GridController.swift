@@ -19,6 +19,9 @@ import SwiftUI
     private var grid: Grid?
     private var place: Place?
     private var library: LibraryEntry.ID?
+    private var index = 0
+    /// Whether it is All Photos from the oldest one to the newest.
+    private var isNewestLast = false
     private var layout = GridLayout(size: 0, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
     private var texts = GridPlan.Texts()
     private var typeSize = DynamicTypeSize.large
@@ -86,8 +89,14 @@ import SwiftUI
         // A photo that is asked for, as by an arrow key, does not wait for a glide.
         let isAsked = asked != nil && !isOtherSize && !isPinching
         if isElsewhere || isAsked || !view.isOnScreen { endZoom() }
+        if isElsewhere { keepStop() }
+        let order = model.sortMenu.order
+        let isNewestLast = index == 0 && place == .allPhotos && order.key == .taken && order.ascending
+        let staysAtNewest =
+            !isElsewhere && hasOtherPhotos && zoom == nil && self.isNewestLast && isNewestLast && isAtBeginning
+        (self.index, self.isNewestLast) = (index, isNewestLast)
         if isOtherSize, !isElsewhere, view.isOnScreen { hold(isPinching ? inView?.photo : asked) }
-        let kept = isElsewhere || zoom != nil ? nil : hasOtherPhotos && isAtTop ? [] : itemsToKeep()
+        let kept = isElsewhere || staysAtNewest || zoom != nil ? nil : hasOtherPhotos && isAtTop ? [] : itemsToKeep()
 
         var isMoved = false
         if hasOtherPhotos {
@@ -112,8 +121,19 @@ import SwiftUI
             view.reloadData()
         }
 
-        if zoom != nil { moveZoom(from: before) } else if isMoved { stay(at: kept) }
-        if let asked, zoom == nil { bring(asked, toMiddle: isElsewhere) }
+        if zoom != nil {
+            moveZoom(from: before)
+        } else if isElsewhere {
+            goToStop()
+        } else if staysAtNewest {
+            goToBeginning()
+        } else if isMoved {
+            stay(at: kept)
+        }
+        if let asked, zoom == nil {
+            arrival = nil
+            bring(asked, toMiddle: isElsewhere)
+        }
         if isMoved || zoom != nil { view.layOutNow() }
         showCells()
     }
@@ -128,6 +148,7 @@ import SwiftUI
 
     func viewHasSize() {
         if let waiting, view.viewport.height > 0 { update(waiting.index, waiting.typeSize, waiting.inset) }
+        if let arrival, grid != nil, zoom == nil, arrival != (view.insets.top, view.insets.bottom) { goToStop() }
     }
 
     /// Shows what the model has for each photo on the screen: also a thumbnail that was made meanwhile.
@@ -225,15 +246,16 @@ import SwiftUI
 
     /// Where a photo is drawn on the stage that lies over the grid. Nil where it is not on the screen.
     func place(of photo: PhotoPath, on stage: StageView) -> (frame: CGRect, radius: CGFloat)? {
+        // A symbol is not the photo, which fades in and out over it.
+        guard let face = view.faces.first(where: { $0.1.photo == photo })?.1, face.thumbnail != nil else { return nil }
         #if os(iOS)
-            guard let face = view.faces.first(where: { $0.1.photo == photo })?.1 else { return nil }
             return face.place(in: stage.layer)
         #else
-            return nil
+            return stage.layer.map(face.place)
         #endif
     }
 
-    /// Tells the model a little later which photos are on the screen, the one nearest the middle first.
+    /// Keeps a little later where the grid stands.
     func watch() {
         tellSection()
         guard watching == nil else { return }
@@ -242,11 +264,8 @@ import SwiftUI
             guard let self else { return }
             watching = nil
             guard behind.grid === self, view.isOnScreen else { return }
-            let middle = CGPoint(x: view.viewport.width / 2, y: view.top + view.viewport.height / 2)
-            let photos = view.faces.compactMap { place, face in
-                face.photo.map { (photo: $0, away: placing.frame(of: place).middle.distance(to: middle)) }
-            }
-            model.see(photos.sorted { $0.away < $1.away }.map(\.photo))
+            arrival = nil
+            keepStop()
         }
     }
 
@@ -308,13 +327,13 @@ import SwiftUI
     }
 
     /// What a person sees in the grid: a photo, or the line of a folder, a category, or a tag above the photos.
-    private enum Item {
+    enum Item: Hashable {
         case photo(PhotoPath)
         case place(Place)
     }
 
     /// Something in the grid, how far below the bar at the top it begins, and how high it is.
-    private typealias KeptItem = (item: Item, top: CGFloat, height: CGFloat)
+    typealias KeptItem = (item: Item, top: CGFloat, height: CGFloat)
 
     private func item(at place: IndexPath) -> Item? {
         if case .places(_, let rows) = parts[place.section] { return .place(rows[place.item].place) }
@@ -416,6 +435,64 @@ import SwiftUI
         if let kept { scroll(toKeep: kept) } else { scroll(to: range.lowerBound) }
     }
 
+    // MARK: Where a person stopped
+
+    /// A place of the sidebar in a library.
+    struct Stop: Hashable {
+        var library: LibraryEntry.ID?
+        var place: Place
+    }
+
+    /// What covered the grid when it came to a place. A new grid hears of the bars only once it is laid out, and then goes
+    /// there again. Nil once it has stood there for a moment.
+    private var arrival: (top: CGFloat, bottom: CGFloat)?
+
+    private func keepStop() {
+        guard index == 0, grid != nil, zoom == nil, let place else { return }
+        behind.stops[Stop(library: library, place: place)] = isAtBeginning ? nil : itemsToKeep()
+    }
+
+    /// Begins where a person stopped, or else where the place begins (BROWSE-54.1).
+    private func goToStop() {
+        arrival = (view.insets.top, view.insets.bottom)
+        guard index == 0, let place, let stop = behind.stops[Stop(library: library, place: place)] else {
+            return goToBeginning()
+        }
+        view.layOutNow()
+        // One look through all photos, however many of these are gone.
+        let seen = Set(stop.map(\.item))
+        var there: Set<Item> = []
+        for (section, part) in parts.enumerated() {
+            for item in 0..<part.count {
+                if let item = self.item(at: IndexPath(item: item, section: section)), seen.contains(item) {
+                    there.insert(item)
+                }
+            }
+        }
+        if there.isEmpty, !stop.isEmpty { return goToBeginning() }
+        scroll(toKeep: stop.filter { there.contains($0.item) })
+    }
+
+    private func goToBeginning() {
+        view.layOutNow()
+        scroll(to: beginning)
+        rest(on: nil)
+    }
+
+    /// The top, or where the newest photo is the last one on the screen. Those without a date come after it.
+    private var beginning: CGFloat {
+        let newest = parts.lastIndex {
+            if case .photos(let section) = $0 { section.items.first?.taken != nil } else { false }
+        }
+        guard isNewestLast, let newest else { return range.lowerBound }
+        let top = placing.plan.parts[newest].bottom + view.insets.bottom - view.viewport.height
+        return min(max(top, range.lowerBound), range.upperBound)
+    }
+
+    private var isAtBeginning: Bool {
+        abs(min(max(view.top, range.lowerBound), range.upperBound) - beginning) <= 1
+    }
+
     private func scroll(toKeep items: [KeptItem]) {
         let isTurned = isTurned
         for item in items {
@@ -441,6 +518,11 @@ import SwiftUI
         view.layOutNow()
         let frame = planned(place).insetBy(dx: 0, dy: -8)
         let (first, last) = (clearTop, view.top + view.viewport.height - view.insets.bottom)
+        #if os(macOS)
+            // One that is opened grows out of its cell where a person pressed that, and all of it is brought on the screen
+            // when it is closed, behind what covers the grid then.
+            if model.viewer != nil, emptied == nil, frame.maxY - 8 > first, frame.minY + 8 < last { return }
+        #endif
         let room = last - first
         if toMiddle || frame.maxY < first - room || frame.minY > last + room {
             scroll(to: view.top + frame.midY - (first + last) / 2)
