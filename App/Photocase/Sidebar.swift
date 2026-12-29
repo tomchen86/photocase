@@ -27,8 +27,18 @@ struct Sidebar: View {
                 }
             }
             if let text = model.sidebarText {
-                Section { Text(verbatim: text).font(.callout).foregroundStyle(.secondary) }
-                    .selectionDisabled().listRowBackground(Color.clear)
+                // Where the library cannot be opened there is no line, and the buttons are in the place of the photos.
+                Button {
+                    column = .detail
+                } label: {
+                    HStack {
+                        Text(verbatim: text).font(.callout)
+                        Spacer()
+                        Image(systemName: "chevron.forward").font(.footnote).accessibilityHidden(true)
+                    }
+                    .foregroundStyle(.secondary).contentShape(.rect)
+                }
+                .buttonStyle(.plain).listRowBackground(Color.clear)
             }
         }
         // Another library has a list of its own, in which nothing of the one before can be left. The open one is the first.

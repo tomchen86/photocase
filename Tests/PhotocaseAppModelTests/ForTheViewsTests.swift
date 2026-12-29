@@ -18,6 +18,22 @@ import Testing
         }
     }
 
+    /// There the sidebar covers the place where the reason and the buttons are.
+    @Test(arguments: [Surroundings.Device.iPhone, .iPad])
+    func saysInTheSidebarOfAnIPhoneWhyALibraryCannotBeOpened(device: Surroundings.Device) async throws {
+        try await withLibraryAndRestart(device) { _, library, startAgain in
+            try FileManager.default.removeItem(at: library)
+            let model = startAgain()
+            model.start()
+            await model.finishWork()
+            guard case .unavailable(let text) = model.main else {
+                Issue.record("the app shows \(model.main)")
+                return
+            }
+            #expect(model.sidebar.isEmpty && model.sidebarText == (device == .iPhone ? text : nil))
+        }
+    }
+
     @Test func saysOfAPlaceThatIsHiddenThatItIsNotThere() async throws {
         try await withLibrary { model, _ in
             if model.state(of: .hideRestricted).isOn == true { model.perform(.hideRestricted) }

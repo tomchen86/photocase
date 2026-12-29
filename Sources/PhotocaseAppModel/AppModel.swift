@@ -1124,7 +1124,11 @@ extension AppModel {
         canOpenWithoutFile = open?.lacksOneFile ?? false
         main = mainArea
         sidebarText =
-            if surroundings.device == .iPhone, case .reading(let text) = main, !text.isEmpty { text } else { nil }
+            switch main {
+            case .reading(let text), .unavailable(let text):
+                surroundings.device == .iPhone && !text.isEmpty ? text : nil
+            case .noLibrary, .photos, .allTags: nil
+            }
     }
 
     private var mainArea: MainArea {
