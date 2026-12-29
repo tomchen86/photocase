@@ -44,7 +44,12 @@
             Binding {
                 model.tab ?? .library
             } set: {
+                let isNew = $0 != model.tab
                 model.choose($0)
+                // The system puts the cursor into the field of an iPhone alone, and a second press does so on an iPad too.
+                if isNew, $0 == .search, UIDevice.current.userInterfaceIdiom == .pad, model.places.count == 1 {
+                    model.choose($0)
+                }
             }
         }
 

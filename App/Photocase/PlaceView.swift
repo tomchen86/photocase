@@ -138,7 +138,10 @@ struct PlaceView: View {
                 .toolbar {
                     if isFirstOfTab {
                         ToolbarItem(placement: .topBarLeading) {
-                            LargeTitle(name: title, grid: grid, sectionAtTop: sectionAtTop, isOverPhotos: isOverPhotos)
+                            LargeTitle(
+                                name: title, grid: grid, sectionAtTop: sectionAtTop, isOverPhotos: isOverPhotos,
+                                isAboveField: tab == .search && !isPhone
+                            )
                             // The bar would squeeze it. This is what the buttons leave, on an iPad with those of the
                             // window. With more, the bar leaves out the cross that ends selecting.
                             .frame(width: roomForTitle, alignment: .leading)
@@ -331,12 +334,14 @@ extension SectionAtTop {
         let grid: Grid?
         let sectionAtTop: SectionAtTop
         let isOverPhotos: Bool
+        /// Whether the search field is right under the bar, as on an iPad.
+        let isAboveField: Bool
 
         var body: some View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: name).font(.largeTitle.bold()).minimumScaleFactor(0.7)
-                    // Smaller only where it is too wide, and not because the bar is low.
-                    .fixedSize(horizontal: false, vertical: true)
+                    // Smaller where it is too wide, but because the bar is low only where nothing under that has room for it.
+                    .fixedSize(horizontal: false, vertical: !isAboveField)
                 Text(verbatim: sectionAtTop.subtitle(of: grid)).font(.subheadline.weight(.semibold)).monospacedDigit()
             }
             .lineLimit(1)
