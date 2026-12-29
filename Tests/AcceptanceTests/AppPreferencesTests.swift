@@ -39,7 +39,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_3_6_keepsThePreferencesAndTheOpenLibrary() async throws {
+    @Test func BROWSE_3_7_keepsThePreferencesAndTheOpenLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
@@ -77,7 +77,7 @@ import Testing
         #expect(app.photos == ["旅行/a.png"])
     }
 
-    @Test func BROWSE_3_6_beginsWithThreeColumnsOnAnIPhone() async throws {
+    @Test func BROWSE_3_7_beginsWithThreeColumnsOnAnIPhone() async throws {
         let folder = try TestFolder(named: "甲")
         try folder.makeLibrary()
         try folder.image("a.png")
@@ -95,7 +95,7 @@ import Testing
     }
 
     /// A preference that is new must not cost the list of libraries.
-    @Test func BROWSE_3_6_readsWhatAnEarlierVersionKept() async throws {
+    @Test func BROWSE_3_7_readsWhatAnEarlierVersionKept() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "甲")
         try folder.makeLibrary()
@@ -125,33 +125,62 @@ import Testing
         #expect(app.photos == ["旅行/a.png"])
     }
 
-    @Test func BROWSE_3_6_keepsAnOrderForEachLibrary() async throws {
+    @Test func BROWSE_3_7_keepsAnOrderForEachLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
-        for folder in [first, second] {
-            try folder.makeLibrary()
-            try folder.image("a.png")
-        }
+        for folder in [first, second] { try folder.makeLibrary(pages: 2, beside: "a") }
         try await app.add(first)
         app.model.sort(by: .filename)
         app.model.perform(.larger)
+        app.model.perform(.stackSets)
         try await app.add(second)
         #expect(app.model.sortMenu.order == PhotoOrder(.taken, ascending: false))
         app.model.sort(by: .rating)
+        // Off, and on again.
+        for _ in 1...2 { app.model.perform(.stackSets) }
 
         for _ in 0..<2 {
             try await app.open("甲")
             #expect(app.model.sortMenu.order == PhotoOrder(.filename, ascending: true))
             #expect(app.model.layout.size == 3)
+            #expect(app.model.state(of: .stackSets).isOn == false && app.things.count == 3)
             try await app.open("乙")
             #expect(app.model.sortMenu.order == PhotoOrder(.rating, ascending: false))
             #expect(app.model.layout.size == 3)
+            #expect(app.model.state(of: .stackSets).isOn == true && app.things.count == 2)
             await app.restart()
         }
     }
 
-    @Test func BROWSE_3_6_keepsOfALibraryOnlyWhatTheCoreDoes() async throws {
+    /// What an earlier version kept of a library says nothing of stacks.
+    @Test func BROWSE_3_7_stacksSetsWhereNothingIsKeptOfThem() async throws {
+        let app = try TestApp()
+        let folder = try TestFolder(named: "甲")
+        try folder.makeLibrary(pages: 2, beside: "a")
+        try await app.addSorted(folder)
+        app.model.perform(.stackSets)
+        await app.model.finishWork()
+
+        let file = try #require(app.own.contents.first { app.own.json($0)?["libraries"] != nil })
+        var kept = try #require(app.own.json(file))
+        let known: Set = ["id", "access", "name", "above", "isMissing", "path", "sortedBy", "isAscending"]
+        let libraries = try #require(kept["libraries"] as? [[String: Any]])
+        #expect(libraries.contains { !Set($0.keys).isSubset(of: known) }, "the switch is not kept")
+        kept["libraries"] = libraries.map { $0.filter { known.contains($0.key) } }
+        kept = kept.filter {
+            ["libraries", "size", "isSquare", "withSubfolders", "hidesRestricted", "folded"].contains($0.key)
+        }
+        try JSONSerialization.data(withJSONObject: kept).write(to: app.own.url.appendingPathComponent(file))
+        app.startAgain()
+        await app.model.finishWork()
+
+        #expect(app.libraries == ["*甲"])
+        #expect(app.model.sortMenu.order == PhotoOrder(.filename, ascending: true))
+        #expect(app.things == ["漫畫 2 頁", "a.png"])
+    }
+
+    @Test func BROWSE_3_7_keepsOfALibraryOnlyWhatTheCoreDoes() async throws {
         let app = try TestApp(.mac)
         let folder = try TestFolder(named: "照片")
         try folder.image("旅行/IMG_4711.png")

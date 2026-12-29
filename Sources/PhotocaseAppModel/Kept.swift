@@ -1,7 +1,7 @@
 import Foundation
 import PhotocaseCore
 
-/// What the app keeps on the device (BROWSE-3.6), beside the identifier and the copies of the libraries' small files that
+/// What the app keeps on the device (BROWSE-3.7), beside the identifier and the copies of the libraries' small files that
 /// the core keeps there. Nothing of what a library holds is in it.
 struct Kept: Codable, Equatable, Sendable {
     /// The one that was opened last comes first.
@@ -64,6 +64,8 @@ struct KeptLibrary: Codable, Equatable, Identifiable, Sendable {
     var path: String?
     private var sortedBy = PhotoOrder.Key.taken.rawValue
     private var isAscending = false
+    /// Nil until a person has turned `疊起套圖` off once, also in what an earlier version wrote, which had no stacks.
+    var stacksSets: Bool?
 
     init(access: Data, name: String) {
         (self.access, self.name) = (access, name)

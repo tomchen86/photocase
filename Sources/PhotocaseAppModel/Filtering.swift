@@ -375,7 +375,7 @@ extension AppModel {
         var panel: FilterPanel?
         if let facet = narrowing.facet, let shown, let place = places.last {
             let isThere = shown.isThere(
-                place, withSubfolders: kept.withSubfolders,
+                place, withSubfolders: kept.withSubfolders && !isSet(place),
                 found: looksForText ? narrowing.found.photos?.isFound : nil)
             panel = FilterPanel(facet, narrowing, in: shown, isThere: isThere)
         }

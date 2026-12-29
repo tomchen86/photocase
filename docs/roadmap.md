@@ -27,7 +27,7 @@ Nothing yet.
 - **Importing photos into a library of the app's own**: the user's folder is the library, and the photos never leave it.
 - **Tags kept only in the app's own database**: tags are kept in open files inside the user's folder and can be written into the photos, so they stay with the photos whichever app opens them next.
 - **AI built into the app**: users bring their own agent, so the app never calls or pays for an AI service.
-- **Collections and a reader for manga or photo books**: a set is a plain folder whose pages sort by filename.
+- **A reader for manga or photo books**: a set is a stack in the grid, and its pages are opened one by one, as photos are.
 - **An inbox folder**: new photos go at the top of the library, and Unfiled and Untagged are lists of what is actually there.
 - **Tags that contain other tags**: categories nest and hold tags, and tags hold nothing.
 - **Telling who a person is from their face**: names come only from the user.

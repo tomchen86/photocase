@@ -10,6 +10,8 @@ A window is narrow on an iPhone, however it is held, and on an iPad while the sy
 
 A photo here is an item of the photo list, so a video is one too. The shown photos are all photos, or, while restricted photos are hidden, those that are not hidden (BROWSE-28.2, BROWSE-29.2). Every number, section, cover, and place in the app is that of the shown photos, except in the settings of a library, which name every tag and count all photos.
 
+A set is a folder that a person made one (BROWSE-66.1), and its pages are the shown photos directly in it. Several of them can stand in the grid as one stack (BROWSE-67.1). Where a spec speaks of a photo of the grid that is pressed, reached, held, or brought on the screen, it means a stack too, which is there as its cover.
+
 The app refreshes a library as the core does (`docs/specs/photo-list/spec.md`), and saves its settings through the core (`docs/specs/library/spec.md`). The network shares are the folders that the system says are on another computer.
 
 Texts on the screen are in Traditional Chinese, as they stand here in code marks. There the restricted photos are the 私密 ones.
@@ -74,7 +76,7 @@ The app SHALL list its libraries at the top of the sidebar by the names of their
 - **THEN** the list is `甲`, which is open, and every file of `乙` is as it was
 - **AND** nothing is removed where the person does not agree, and once `甲` is removed too, the app shows that it has no library
 
-### Requirement: BROWSE-3.6 What the app keeps on the device
+### Requirement: BROWSE-3.7 What the app keeps on the device
 
 The app SHALL keep outside the libraries, in its own folder on the device, only its list of libraries with the system's saved access to each and where its folder was last, the identifier of the device (RECORDS-17.1), the preferences below, how many photos have a change that is not saved (EDITING-12.1), the copies that another app got (SELECTION-9.2), with what tells whether one was changed and whether the person has looked at it (SELECTION-14.1), what the core keeps there of the libraries in the list (LIBRARY-36.1), and, where its own file cannot be read, a copy of that file, SHALL have them again after a restart, also those that an earlier version of the app kept, with each preference that it did not have yet as at first, and SHALL then open the library that was open last.
 
@@ -87,6 +89,7 @@ The app SHALL keep outside the libraries, in its own folder on the device, only 
 | whether the row of capsules is hidden in a wide window (FILTERBAR-3.2) | the device | no |
 | which sections of the sidebar and of `選集` are folded | the device | none |
 | the order of the photos | each library | by date taken, the newest first |
+| whether sets are stacked (BROWSE-81.1) | each library | yes |
 
 #### Scenario: after a restart
 
@@ -101,8 +104,8 @@ The app SHALL keep outside the libraries, in its own folder on the device, only 
 
 #### Scenario: an order for each library
 
-- **WHEN** `甲` is sorted by filename and `乙` by rating, and the person switches between them
-- **THEN** each has its own order, also after a restart, and the size of the thumbnails is the same in both
+- **WHEN** `甲` is sorted by filename and `乙` by rating, `疊起套圖` is turned off in `甲`, and off and on again in `乙`, and the person switches between them
+- **THEN** each has its own order, and only `甲` has no stacks, also after a restart, and the size of the thumbnails is the same in both
 
 #### Scenario: what is kept of a library
 
@@ -136,7 +139,7 @@ WHEN a person removes a library from the list, also one that could not be opened
 
 ### Requirement: BROWSE-45.1 A device that cannot keep the switch is told of
 
-IF a person turns `隱藏私密照片` on and the app cannot keep that on the device (BROWSE-3.6), as where this has no room left, THEN the app SHALL hide restricted photos all the same, SHALL say at once, before every other text about a problem or a photo that went (VIEWER-4.1), that the device could not save it and that restricted photos show again the next time (`下次打開時，私密照片會顯示出來`), SHALL offer to try again, and SHALL take the text away once the app has kept it, also with another change of what it keeps, or once the switch is off.
+IF a person turns `隱藏私密照片` on and the app cannot keep that on the device (BROWSE-3.7), as where this has no room left, THEN the app SHALL hide restricted photos all the same, SHALL say at once, before every other text about a problem or a photo that went (VIEWER-4.1), that the device could not save it and that restricted photos show again the next time (`下次打開時，私密照片會顯示出來`), SHALL offer to try again, and SHALL take the text away once the app has kept it, also with another change of what it keeps, or once the switch is off.
 
 #### Scenario: a device without room
 
@@ -1390,3 +1393,147 @@ WHILE the window is narrow, the app SHALL have the system's own bar of tabs, whi
 
 - **WHEN** the steps of `Tests/Manual/browse.md` are done in the simulators of an iPhone and of an iPad with a narrow window
 - **THEN** each picture is as its step says
+
+### Requirement: BROWSE-67.1 The pages of a set stand in the grid as one stack
+
+WHILE `疊起套圖` is on (BROWSE-81.1), the app SHALL have in the grid of every place but the set itself, WHERE two or more pages of a set are among the photos of that place, one stack for them, SHALL take the first of them by filename as its cover and have the stack where that photo would stand, in every order and in the section of that photo, SHALL say on it how many pages it stands for, such as `18 頁`, or WHERE more pages of the set may be shown (BROWSE-28.2) than it stands for, also of how many, such as `2／18 頁`, SHALL call it for assistive technology with the name of the folder and that number, such as `套圖 第一話，18 頁`, SHALL say of it that it has a heart, as of a photo (BROWSE-58.1), WHILE each page that it stands for has one, and SHALL count photos and not stacks in every number, so that the number of a section has all pages of a stack that stands in it.
+
+#### Scenario: each order
+
+- **WHEN** the set `漫畫` holds `10.png`, `2.png`, and `1.png`, beside it are `a.png` and `z.png`, all are as the first table says, and All Photos is shown at the third size
+
+| Photo | Date | Title | Rating |
+|---|---|---|---|
+| `漫畫/1.png` | 2025-05-01 | `乙` | 3 |
+| `漫畫/2.png` | 2027-01-01 | | 5 |
+| `漫畫/10.png` | 2023-01-01 | | |
+| `a.png` | 2026-01-01 | `丙` | 1 |
+| `z.png` | 2024-01-01 | `甲` | 5 |
+
+- **THEN** the grid has the two photos and one stack, `漫畫`, of `1.png`, `2.png`, and `10.png` in this order, with `3 頁` and the name `套圖 漫畫，3 頁`, in the order of the second table, and the other way round in the second direction, with the same cover
+
+| Sorted by | The grid |
+|---|---|
+| `拍攝日期`, `新的在前` | `a.png`, `漫畫`, `z.png` |
+| `檔名`, `A 到 Z` | `漫畫`, `a.png`, `z.png` |
+| `標題`, `A 到 Z` | `漫畫`, `a.png`, `z.png` |
+| `星等`, `高的在前` | `z.png`, `漫畫`, `a.png` |
+
+- **AND** by date the labels are `2026年1月` `1 張`, `2025年5月` `3 張`, and `2024年1月` `1 張`, and All Photos has 5 in the sidebar
+
+#### Scenario: each place
+
+- **WHEN** the sets `書/第一話` with three pages and `書/第二話` with two, `書/c.png`, and the folder `旅行` with `a.png` and `b.png` are in the library, and only `書/第一話/1.png`, `書/第一話/3.png`, and `旅行/a.png` have the tag `原神`
+- **THEN** by filename each place has what its row says
+
+| Place | The grid |
+|---|---|
+| All Photos | `第一話` `3 頁`, `第二話` `2 頁`, `a.png`, `b.png`, `c.png` |
+| `書` | `第一話` `3 頁`, `第二話` `2 頁`, `c.png` |
+| `書`, without the photos of subfolders | `c.png` |
+| `原神` | `第一話` `2／3 頁`, `a.png` |
+| Untagged | `第二話` `2 頁`, `2.png` of `第一話`, `b.png`, `c.png` |
+| `旅行` | `a.png`, `b.png` |
+
+#### Scenario: what is found
+
+- **WHEN** `第一話` holds `1.png`, `2.png`, and `3.png`, of which the last two have the title `海邊`, `第二話` holds two pages, one of them with that title, and `海邊` is entered in the search field
+- **THEN** All Photos has a stack with `2／3 頁`, whose cover is `2.png`, and the page of `第二話` as a photo like any other, and where `只看沒有標籤的` is chosen too, `3 張` stands beside the capsules
+
+#### Scenario: pages that go
+
+- **WHEN** `第一話` holds `1.png`, `2.png`, and `3.png`, `b.png` is beside it, and another program deletes the pages one after another, the first one first
+- **THEN** after each refresh the grid has the stack with `2 頁` and the cover `2.png`, then `3.png` as a photo like any other, and then `b.png` alone
+
+#### Scenario: private pages
+
+- **WHEN** the first page of three has the restricted tag, then the first two, and then all three, All Photos is shown each time, also while a person pinches, and `隱藏私密照片` is turned on
+- **THEN** from the first moment on there is a stack with `2 頁` and the cover `2.png`, then `3.png` as a photo like any other, and then nothing of the set, and nothing on the screen has the name of a hidden page, or counts it
+- **AND** once the switch is off, the stack is as it was
+
+#### Scenario: a heart
+
+- **WHEN** the set `漫畫` holds `1.png` and `2.png`, `a.png` is beside it, and in All Photos `加入喜好項目` is chosen in the menu on the stack, and then `2.png` loses its heart in the set
+- **THEN** the stack has a heart at once, and `喜好項目` has the stack with `2 頁`, and then the stack has none, and `喜好項目` has `1.png` as a photo like any other
+
+### Requirement: BROWSE-68.1 (manual) A stack looks like a few playing cards
+
+The app SHALL draw a stack in its cell, at every size, as the cards of its first three pages by filename, or of both where it has two, the cover in front, each 0.56 times as wide and 0.75 times as high as the cell is wide, in the middle of the cell and 0.14 times that width below its upper edge, turned around the middle of its lower edge and moved as the table says, filled by the thumbnail of the page or with its symbol (BROWSE-18.3), with round corners, a white edge, and a shadow, also where thumbnails are whole, SHALL have the number of pages white on a dark ground at the lower right of the cell, but not at the two smallest sizes, where it would cover the cards, SHALL have on it no mark of a page, but its heart (BROWSE-67.1) as a photo has it, at the lower left of the cover, SHALL mark a selected one as it marks a photo, and WHEN an open photo is closed that is in a stack by then, SHALL only fade (VIEWER-18.2). It SHALL have `疊起套圖` after the orders, in the menu `排序` and in the menu bar of a Mac, and right after it the lines of BROWSE-83.1.
+
+| Card | Turned | To the right, in widths of the cell | Up |
+|---|---|---|---|
+| the cover | 3° to the left | 0 | 0 |
+| the second | 3° to the right | 0.02 | 0.01 |
+| the third | 8° to the right | 0.03 | 0.02 |
+
+#### Scenario: at each size
+
+- **WHEN** a set of 18 pages, one of two, and one that begins with a video are shown beside photos at each of the five sizes, square and whole, on a bright and on a dark ground, selected and not, on a Mac and on an iPhone (`Tests/Manual/browse.md`)
+- **THEN** each picture is as its step says
+
+### Requirement: BROWSE-69.1 A stack leads into its set
+
+WHEN a person opens a stack in one of the ways in which VIEWER-1.1 opens a photo, the app SHALL show the folder of the set, from where they can go back (BROWSE-10.1), and open no photo.
+
+#### Scenario: each way
+
+- **WHEN** All Photos has a stack of `漫畫`, and it is opened in one of these ways
+
+| Device | Way |
+|---|---|
+| Mac | a double click |
+| Mac, iPad | selected by an arrow key, and then Space, or ⌘↓ |
+| iPad | a tap |
+| iPhone | a tap at the third size, but not at the first |
+| all | `打開` in the menu |
+
+- **THEN** the app shows `漫畫` with its pages, no photo is open, and the person goes back to All Photos
+- **AND** where `海邊` is entered on a Mac, which finds two of its three pages, `漫畫` has these two
+
+### Requirement: BROWSE-80.1 A set shows its pages by filename
+
+WHILE a set is shown (BROWSE-66.1), the app SHALL show its pages, each as a photo of its own, by filename from `A 到 Z`, and no photo of a folder inside it, in the place of BROWSE-9.1 and BROWSE-16.1, SHALL count only these in the panel of a capsule (FILTERBAR-4.1), SHALL offer in the menu `排序` only that order, and `顯示子資料夾中的照片` as of no use, also WHILE `疊起套圖` is off, and SHALL leave the order of every other place as it is.
+
+#### Scenario: a set in a library by date
+
+- **WHEN** the library is sorted by date, the newest first, the set `漫畫` holds `10.png`, `2.png`, and `1.png`, of which `10.png` is the newest and `1.png` the oldest, and the folder `附錄` with `0.png`, and `漫畫` is chosen in the sidebar
+- **THEN** the grid has `1.png`, `2.png`, and `10.png`, without a label, below the folder `附錄` and `照片`, the menu has only `檔名` and `A 到 Z`, the panel of `種類` has `照片` 3, and `顯示子資料夾中的照片` cannot be used
+- **AND** All Photos is by date afterwards, also where `檔名` and `A 到 Z` were pressed in that menu, and has all four orders in its own
+- **AND** where `漫畫` is no set any more, it has `0.png` too, and is by date
+
+### Requirement: BROWSE-81.1 A person turns the stacks off and on
+
+The app SHALL have, beside the commands of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the switch `疊起套圖`, on at first, of use WHILE the library shows a set (BROWSE-66.1), SHALL have in the grid each page as a photo of its own as soon as it is off, and the stacks again as soon as it is on, and SHALL keep it as BROWSE-3.7 says.
+
+#### Scenario: off and on
+
+- **WHEN** a library with the set `漫畫` of two pages and `a.png` is open, by filename, and the switch is turned off, and on
+- **THEN** it has its name and a text that says more, and All Photos has the stack, then the two pages and `a.png`, and then the stack
+- **AND** it cannot be used in a library without a set, while no library is open, nor where every page of the only set is hidden
+
+### Requirement: BROWSE-82.1 The menu on a stack
+
+WHEN a person opens the menu on a stack, the app SHALL offer to open it (BROWSE-69.1), what BROWSE-20.7 offers for several photos, for all of its pages together, and `取消套圖`, which does what it does in the menu on the folder (BROWSE-66.1), and WHERE the stack is one of several selected things, only the second of these, for all selected photos.
+
+#### Scenario: the menus
+
+- **WHEN** the menu is opened on the stack of `漫畫` with two pages in All Photos, beside `a.png`, on a Mac, and on an iPhone
+- **THEN** it has the lines of its row, each but the first and the last with both files, and `取消套圖` leaves two pages in the grid
+
+| Device | Lines |
+|---|---|
+| Mac | `打開`, `拷貝`, `分享…`, `加入喜好項目`, `用其他 App 打開`, `在 Finder 中顯示`, `設為私密`, `取消套圖` |
+| iPhone | `打開`, `拷貝`, `分享…`, `加入喜好項目`, `設為私密`, `取消套圖` |
+
+- **AND** where the stack and `a.png` are selected on a Mac, the menu on either has `拷貝`, `分享…`, `加入喜好項目`, `用其他 App 打開`, and `設為私密`, with three files
+
+### Requirement: BROWSE-83.1 The open folder can be made a set
+
+WHILE a folder is shown, the app SHALL offer in the menu `排序`, on every device, the lines for sets that the menu on this folder has, `設為套圖` or `取消套圖` (BROWSE-66.1), which do the same there, and SHALL offer none in any other place.
+
+#### Scenario: a folder that is open
+
+- **WHEN** `漫畫` holds two photos and is no set, it is shown, and `設為套圖` is chosen in the menu `排序`, on a Mac and on an iPhone
+- **THEN** the menu has `取消套圖` in its place, and All Photos has the stack of `漫畫` with `2 頁`
+- **AND** once `取消套圖` is chosen in `漫畫`, the menu has `設為套圖` again, and All Photos has the two photos
+- **AND** the menu has neither in All Photos, in a folder without a photo of its own, nor in a set whose own photos are all private and hidden
