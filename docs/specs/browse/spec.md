@@ -1348,7 +1348,7 @@ The app SHALL say of each photo in the grid whether it has a heart, in every pla
 
 ### Requirement: BROWSE-66.1 A folder is made a set in its menu, and says that it is one
 
-The app SHALL offer in the menu on a folder, in the sidebar, above the photos (BROWSE-10.1), and on a card (BROWSE-61.2), on every device, `設為套圖`, or `取消套圖` where it is a set (RECORDS-68.1), WHERE the folder has a shown photo of its own, SHALL have for a set in each of these places another symbol than for other folders, and the word `套圖` in its text for the pointer and for assistive technology, from the moment on at which a person chooses one of the two, also before that is saved, and once a refresh has found it, and SHALL do and say of a folder without a shown photo of its own what it would where nobody had called it a set.
+The app SHALL offer in the menu on a folder, in the sidebar, above the photos (BROWSE-10.2), and on a card (BROWSE-61.2), on every device, `設為套圖`, or `取消套圖` where it is a set (RECORDS-68.1), WHERE the folder has a shown photo of its own, SHALL have for a set in each of these places another symbol than for other folders, and the word `套圖` in its text for the pointer and for assistive technology, from the moment on at which a person chooses one of the two, also before that is saved, and once a refresh has found it, and SHALL do and say of a folder without a shown photo of its own what it would where nobody had called it a set.
 
 #### Scenario: a set, and none again
 
