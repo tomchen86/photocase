@@ -95,8 +95,8 @@ import Synchronization
     /// What the refresh that runs has given so far, if it is a first one. Each has its own: one that was given up can go on
     /// for a while. Nil until one has begun to look at the files.
     private var early: EarlyReading?
-    /// Whether restricted photos were hidden when photos were last asked for. Until then nobody knows.
-    private var isHiding = true
+    /// Whether the app hides restricted photos now. Before it has said so, nobody knows.
+    var isHiding = true
 
     private var isLeft = false
     /// How much is under way in the library's folder.
@@ -288,7 +288,6 @@ import Synchronization
 
     /// The photos to show at one side of the switch, without those that a change makes private which is not saved yet.
     func photos(hiding: Bool) -> ShownPhotos? {
-        isHiding = hiding
         if hiding { photos?.take(changes.all) }
         return hiding ? photos?.whileHiding : photos?.whileShowing
     }

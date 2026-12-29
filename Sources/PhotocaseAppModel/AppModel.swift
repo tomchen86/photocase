@@ -1037,6 +1037,7 @@ extension AppModel {
 
     /// Shows the photos of `path`, where any may be shown, and what goes with them.
     func showPhotos() {
+        open?.isHiding = kept.hidesRestricted
         let photos = open?.photos(hiding: kept.hidesRestricted)
         if photos !== shown {
             shown = photos

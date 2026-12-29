@@ -21,8 +21,8 @@ struct KnownPhotos: Equatable, Sendable {
     private var candidates: [PhotoPath: Bool] = [:]
     /// Whether the library is up to date, so that the two above are all there is.
     private(set) var isUpToDate: Bool
-    /// The photos of `all` that are read, by a first refresh that goes on or has failed (BROWSE-49.1). Nil once one has
-    /// succeeded. No photo is among them because it can be shown: that is decided for each of them as for every other one.
+    /// The photos of `all` that are read, where they are those of a first refresh that goes on or has failed (BROWSE-49.1).
+    /// Nil once one has succeeded. That a photo is among them does not say that it may be shown.
     private(set) var read: Set<PhotoPath>?
 
     /// The list of the last refresh, in a library that was only just opened.
