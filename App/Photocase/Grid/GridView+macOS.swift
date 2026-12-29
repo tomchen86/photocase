@@ -37,13 +37,10 @@
     final class GridScroller: NSScrollView {
         /// Gone before the grid is, which the system still lays out while it leaves the window.
         private weak var controller: GridController?
-        private let fading = FadingView(rootView: Fading())
 
         init(_ controller: GridController) {
             self.controller = controller
             super.init(frame: .zero)
-            (fading.safeAreaRegions, fading.sizingOptions) = ([], [])
-            if TopEdge.isOwn { addSubview(fading, positioned: .above, relativeTo: contentView) }
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -57,7 +54,6 @@
             let more = max(0, bars.top - (safeAreaInsets.top - additionalSafeAreaInsets.top))
             if additionalSafeAreaInsets.top != more { additionalSafeAreaInsets.top = more }
             super.layout()
-            fading.frame = CGRect(x: 0, y: 0, width: bounds.width, height: bars.top + TopEdge.reach)
             controller?.viewHasSize()
         }
 
@@ -65,11 +61,6 @@
             super.reflectScrolledClipView(clip)
             controller?.watch()
         }
-    }
-
-    /// It takes no clicks.
-    private final class FadingView: NSHostingView<Fading> {
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 
     /// The system's collection view, with what the grid needs of it.

@@ -10,26 +10,32 @@ enum TopEdge {
 
 extension View {
     /// Lets the grid fade out at the top.
-    func fadesOut() -> some View {
-        scrollEdgeEffectStyle(.soft, for: .top).scrollEdgeEffectHidden(TopEdge.isOwn, for: .top)
+    /// - Parameter height: Of what the bars cover there.
+    func fadesOut(under height: CGFloat) -> some View {
+        scrollEdgeEffectStyle(.soft, for: .top)
+            .scrollEdgeEffectHidden(TopEdge.isOwn, for: .top)
+            .overlay(alignment: .top) {
+                if TopEdge.isOwn { Fading().frame(height: height + TopEdge.reach) }
+            }
     }
 }
 
-/// In the colour of the window. The title has nothing else behind it. It lies in the scroll view itself, under what the
-/// system has there: that makes the title white over dark photos, whatever lies over the scroll view.
-struct Fading: View {
+/// In the colour of the window. The title has nothing else behind it.
+private struct Fading: View {
     var body: some View {
         Rectangle().fill(.background)
             .mask {
                 LinearGradient(
                     stops: [
-                        .init(color: .black, location: 0), .init(color: .black.opacity(0.95), location: 0.35),
-                        .init(color: .black.opacity(0.8), location: 0.6),
-                        .init(color: .black.opacity(0.45), location: 0.8),
-                        .init(color: .black.opacity(0.12), location: 0.92), .init(color: .clear, location: 1),
+                        .init(color: .black, location: 0), .init(color: .black.opacity(0.96), location: 0.5),
+                        .init(color: .black.opacity(0.9), location: 0.7),
+                        .init(color: .black.opacity(0.76), location: 0.8),
+                        .init(color: .black.opacity(0.52), location: 0.88),
+                        .init(color: .black.opacity(0.2), location: 0.95), .init(color: .clear, location: 1),
                     ],
                     startPoint: .top, endPoint: .bottom)
             }
+            .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 }

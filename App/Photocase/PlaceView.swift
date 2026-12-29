@@ -9,6 +9,7 @@ struct PlaceView: View {
     let behind: GridBehind
     let index: Int
     @Binding var renamedLine: TagPath?
+    @Environment(\.colorScheme) private var scheme
     @State private var width = 0.0
     /// What the bars cover of the grid, with the row of capsules among them.
     @State private var bars = EdgeInsets()
@@ -164,7 +165,7 @@ struct PlaceView: View {
                     model: model, index: index, bars: bars, behind: behind, sectionAtTop: sectionAtTop,
                     inset: max(camera.leading, camera.trailing)
                 )
-                .fadesOut()
+                .fadesOut(under: bars.top)
                 .ignoresSafeArea(edges: camera.edges)
                 .onGeometryChange(for: EdgeInsets.self) {
                     $0.safeAreaInsets
@@ -175,12 +176,17 @@ struct PlaceView: View {
                     if let grid, grid.inside.isEmpty, let text = grid.emptyText { nothing(text) }
                 }
                 .safeAreaBar(edge: .top, spacing: 0) {
-                    if let bar = model.filterBar { FilterRow(model: model, bar: bar, isTop: isTop) }
+                    if let bar = model.filterBar {
+                        FilterRow(model: model, bar: bar, isTop: isTop).environment(\.colorScheme, scheme)
+                    }
                 }
                 #if os(macOS)
                     // With its background the system has a line of its own there.
                     .toolbarBackgroundVisibility(
                         TopEdge.isOwn && model.viewer == nil ? .hidden : .automatic, for: .windowToolbar)
+                #else
+                    // The system goes by the photos and not by the gradient: over dark ones it makes the title white.
+                    .toolbarColorScheme(TopEdge.isOwn && model.viewer == nil ? scheme : nil, for: .navigationBar)
                 #endif
                 // An open photo lies over the grid and over the row.
                 .accessibilityHidden(model.viewer != nil)
