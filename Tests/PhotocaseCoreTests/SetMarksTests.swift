@@ -109,6 +109,36 @@ import Testing
         #expect(try await sets(of: &mac) == [])
     }
 
+    /// The tag file that had the only word of a private tag is gone, such as while a drive replaces it. The mark begins a new
+    /// one without a record of the photo, which says nothing of the photo: its record stays unknown, and comes back with the
+    /// old file, whether the drive puts that over the new one or keeps both.
+    @Test(arguments: [false, true]) func isNoWordAboutAPhotoWhoseRecordIsLost(keepsBoth: Bool) async throws {
+        var mac = try library()
+        let (folder, file) = (Self.folders[0], "\(Self.folders[0])/\(TagFile.name)")
+        let old = Data(#"{"records": [{"filename": "1.jpg", "tags": ["分級|限制級"], "title": "頁"}]}"#.utf8)
+        func record() async throws -> ItemRecord? {
+            let list = try await mac.library.refresh().list
+            #expect(list.sets == [folder])
+            return list.items.first { $0.photo.folder == folder }?.record
+        }
+        try mac.restrict(["分級|限制級"], at: 0)
+        try mac.replace(file, with: old)
+        _ = try await mac.library.refresh()
+        try FileManager.default.removeItem(at: mac.folder.appendingPathComponent(file))
+
+        try mac.library.mark([folder], asSets: true, at: at(1))
+
+        #expect(try await record() == .unreadable)
+        #expect(try await record() == .unreadable)
+        if keepsBoth {
+            mac.drive.keep(old, of: "\(PhotoPath(folder).filename)/\(TagFile.name)")
+        } else {
+            try mac.replace(file, with: old)
+        }
+        #expect(try await record() == .values(RecordValues(tags: ["分級|限制級"], title: "頁")))
+        #expect(try mark(of: folder, in: mac)?.isSet == true)
+    }
+
     /// As the app does it, which has shown the folders a moment ago.
     @Test func leavesOutWhatCannotBeASet() throws {
         var mac = try library()
