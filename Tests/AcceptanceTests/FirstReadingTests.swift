@@ -120,7 +120,8 @@ import Testing
                 if log.read.count == 1 { _ = goesOn.wait(timeout: .now() + 60) }
             })
         }
-        while log.read.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0..<2000 where log.read.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        try #require(!log.read.isEmpty, "the core gives no item while it reads")
         refresh.cancel()
         goesOn.signal()
         await #expect(throws: CancellationError.self) { try await refresh.value }
