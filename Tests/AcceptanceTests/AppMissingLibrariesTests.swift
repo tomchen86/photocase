@@ -556,6 +556,23 @@ import Testing
         #expect(away.contents.contains("旅行/a.png"))
     }
 
+    @Test(arguments: [Surroundings.Device.iPhone, .mac])
+    func BROWSE_48_1_saysOnAnIPhoneWhyALibraryCannotBeOpened(device: Surroundings.Device) async throws {
+        let app = try TestApp(device)
+        try await app.add(folder)
+        let away = try TestFolder(moving: folder, to: "away")
+
+        await app.restart()
+
+        guard case .unavailable(let text) = app.model.main else {
+            Issue.record("the app shows \(app.model.main)")
+            return
+        }
+        #expect(text.contains("旅遊") && text.contains("找不到") && app.model.sidebar.isEmpty)
+        #expect(app.model.sidebarText == (device == .iPhone ? text : nil))
+        #expect(away.contents.contains("旅行/a.png"))
+    }
+
     @Test func BROWSE_6_2_keepsThePhotosWhenAShareListsNothing() async throws {
         try await app.add(folder)
         app.access.share(folder)
