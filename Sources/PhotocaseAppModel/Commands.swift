@@ -3,7 +3,10 @@ extension Command {
     ///   - isViewing: Whether a photo is open, which some commands are about then.
     ///   - isSelecting: Whether `select` ends the selecting.
     ///   - arePrivate: Whether `makePrivate` ends that (EDITING-18.1).
-    func title(isViewing: Bool, isSelecting: Bool = false, arePrivate: Bool = false) -> String {
+    ///   - areFavorite: Whether `favorite` takes the hearts away (EDITING-19.1).
+    func title(
+        isViewing: Bool, isSelecting: Bool = false, arePrivate: Bool = false, areFavorite: Bool = false
+    ) -> String {
         switch self {
         case .addLibrary: text("加入照片庫…")
         case .libraryMenu: text("照片庫")
@@ -48,6 +51,7 @@ extension Command {
         case .copy: text("拷貝")
         case .share: text("分享…")
         case .makePrivate: arePrivate ? text("取消私密") : text("設為私密")
+        case .favorite: areFavorite ? text("從喜好項目中移除") : text("加入喜好項目")
         }
     }
 
@@ -89,17 +93,21 @@ extension Command {
         case .selectAll: "⌘A"
         case .selectNone: "⇧⌘A"
         case .copy: "⌘C"
+        case .favorite: "."
         case .select, .share, .tags, .makePrivate: nil
         }
     }
 
     /// What it does, and its key (BROWSE-33.3).
-    func help(isViewing: Bool, isSelecting: Bool = false, arePrivate: Bool = false) -> String {
-        let explanation = explanation(isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate)
+    func help(
+        isViewing: Bool, isSelecting: Bool = false, arePrivate: Bool = false, areFavorite: Bool = false
+    ) -> String {
+        let explanation = explanation(
+            isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate, areFavorite: areFavorite)
         return key.map { text("\(explanation)（\($0)）") } ?? explanation
     }
 
-    private func explanation(isViewing: Bool, isSelecting: Bool, arePrivate: Bool) -> String {
+    private func explanation(isViewing: Bool, isSelecting: Bool, arePrivate: Bool, areFavorite: Bool) -> String {
         switch self {
         case .addLibrary: text("選一個資料夾，當作照片庫打開")
         case .libraryMenu: text("切換、加入或移除照片庫")
@@ -141,6 +149,7 @@ extension Command {
         case .share: isViewing ? text("把這張照片傳給別人或其他 App") : text("把選取的照片傳給別人或其他 App")
         case .makePrivate:
             arePrivate ? text("拿掉這些照片的私密標籤，之後不再隱藏") : text("給這些照片私密標籤，「隱藏私密照片」打開時就不顯示")
+        case .favorite: areFavorite ? text("拿掉這些照片的愛心") : text("給這些照片一顆愛心，之後在「喜好項目」裡找得到")
         }
     }
 }

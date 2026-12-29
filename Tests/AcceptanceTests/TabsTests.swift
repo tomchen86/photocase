@@ -204,7 +204,7 @@ import Testing
 
     // MARK: - What `選集` has
 
-    @Test func BROWSE_61_1_hasACardForEachPlace() async throws {
+    @Test func BROWSE_61_2_hasACardForEachPlace() async throws {
         try folder.photo("a.png", taken: "2026:08:14 09:00:00")
         try folder.photo("旅行/b.png", taken: "2025:08:14 09:00:00", .blue)
         try folder.photo("旅行/夜/c.png", taken: "2024:08:14 09:00:00")
@@ -234,7 +234,7 @@ import Testing
     }
 
     /// All Tags is where the first tag is made, so its section is always there.
-    @Test func BROWSE_61_1_leavesOutASectionWithoutCards() async throws {
+    @Test func BROWSE_61_2_leavesOutASectionWithoutCards() async throws {
         try folder.image("a.png")
         try folder.makeLibrary()
         let app = try TestApp(.iPhone)
@@ -244,7 +244,7 @@ import Testing
         #expect(app.cards(.tags).isEmpty && app.cards(.organizing) == ["未歸檔 1 : a.png", "沒有標籤 1 : a.png"])
     }
 
-    @Test func BROWSE_61_1_foldsASection() async throws {
+    @Test func BROWSE_61_2_foldsASection() async throws {
         let app = try await open(.iPad)
         app.setNarrow(true)
         #expect(app.model.collections.map(\.kind) == [.folders, .tags, .organizing])
@@ -263,7 +263,7 @@ import Testing
 
     // MARK: - Hidden photos
 
-    @Test func BROWSE_61_1_hasNoCardOfWhatIsHidden() async throws {
+    @Test func BROWSE_61_2_hasNoCardOfWhatIsHidden() async throws {
         let restricted: TagPath = "分級|限制級"
         try folder.photo("旅行/b.png", taken: "2026:08:14 09:00:00")
         try folder.photo("旅行/d.png", taken: "2025:08:14 09:00:00", .blue)
@@ -289,7 +289,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_61_1_showsAHiddenPhotoOnNoCardAtAnyMoment() async throws {
+    @Test func BROWSE_61_2_showsAHiddenPhotoOnNoCardAtAnyMoment() async throws {
         let restricted: TagPath = "分級|限制級"
         try folder.photo("旅行/d.png", taken: "2025:08:14 09:00:00", .blue)
         let size = try folder.image(

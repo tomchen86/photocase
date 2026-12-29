@@ -585,6 +585,7 @@ extension StoredPhotoList.Item {
         let stored = records.tags[item.photo.folder]?[item.photo.filename]
         changed = tagsOfOthers.isEmpty ? nil : stored?.record.changedInMilliseconds
         recordIsUndated = own.map { $0.changed == nil } == true ? true : nil
+        favorite = stored?.record.values.isFavorite == true ? true : nil
     }
 }
 

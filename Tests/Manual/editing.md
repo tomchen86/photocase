@@ -26,6 +26,27 @@ Steps for the requirement of `docs/specs/editing/spec.md` that is marked `(manua
 
 **A large library.** With `large` of `Tests/Manual/make-library.swift`, on the Mac and on the iPhone, with the details open: record, and give ten photos a rating with ⌥3 and →, one every second (on the iPhone tap a star and swipe). Press ⌘R, or pull the grid down, before the first. In the frames each star is there at most 0.1 seconds after the press, the next photo follows as quickly as without a rating, and after the refresh all ten records have their rating.
 
+## EDITING-20.1 The heart for everybody
+
+Use the same library. `10.png` is a photo, `11.png` one whose lower left corner is white (`sips -c 200 200 --padColor FFFFFF` makes one of any photo), and one of the videos is in the same grid. Take a screenshot of each.
+
+| On | Do | See |
+|---|---|---|
+| Mac | click `10.png` once, and press `.`; then the same with `11.png` and with the video | at the lower left of each thumbnail a small white heart, on the white corner too, which does not touch the mark of the video; the sidebar has `喜好項目` 3 right after `全部照片` |
+| Mac | open `10.png`, look at the bar, and press the heart there, twice | the button is right after `分享…`; the heart is filled, then an outline, then filled again, each time at once |
+| Mac | open the menu `照片` with ⌃F2 | the line is `從喜好項目中移除` with the key `.`, and `加入喜好項目` for a photo without a heart |
+| Mac | click into the search field, type `a.b`, and press Return; then the same in the field for the title of an open photo | the text has its `.`, and no photo has got or lost a heart |
+| Mac, where the system's French keyboard is there already: its `.` is ⇧ with the key that has `,` on a US keyboard | in the same two fields, type `a.b`; then hold ⇧ and this key for two seconds on a selected photo without a heart | the text has its `.`, and no photo has got or lost a heart; then the heart comes once, and stays |
+| Mac, and an iPad with a keyboard, where the system's Zhuyin input method (`注音`) is there already | in the same two fields, type `狗` with the keys e, `.`, and 3, and accept it with Return | the text has the word, and no photo has got or lost a heart |
+| Mac, and an iPad with a keyboard | select a photo without a heart, hold `.` for two seconds, and press it once more | the heart comes as the key goes down and stays; the second press takes it away; the log of the day has two new lines |
+| iPhone, iPad | press `10.png` for 0.7 seconds; then choose `選取`, tap two photos, and press one of them for 0.7 seconds | the menu has `從喜好項目中移除` right after `分享…`, and then `加入喜好項目` for the two |
+| iPhone, iPad | open `11.png`, and tap the heart below it, left of `資訊` | it is filled at once, and the photo stays open |
+| iPad with a keyboard | hold ⌘, and look at the list; then press `.` on a selected photo | the list has the command; the photo has a heart |
+| iPhone, iPad, Mac | make the thumbnails as small as they go, and select the photos with a heart | each heart is still there, beside the tick |
+| all | read the elements of the screen with a UI test | the thumbnail of `10.png` says that it is one of the `喜好項目`; the button of the open photo has the name of the command, and says whether it is on |
+
+**A large library.** With `large` of `Tests/Manual/make-library.swift`, on the Mac and on the iPhone: record, and give ten photos of the grid a heart, one every second (on the Mac with → and `.`, on the iPhone open the first, tap the heart, and swipe). Then select 1,000 photos, and choose `加入喜好項目`. In the frames each heart, and the number beside `喜好項目`, is there at most 0.1 seconds after the press (EDITING-14.1), and the next photo follows as quickly as without a heart. After a refresh every record has its heart. Once `喜好項目` is shown and one heart is taken away there, its photo is gone as quickly.
+
 ## What a person does
 
 With VoiceOver on a phone, once: change the rating by swiping up and down, add a tag, and write a title. The simulator has no VoiceOver.

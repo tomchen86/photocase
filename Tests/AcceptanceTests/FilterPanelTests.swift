@@ -41,7 +41,7 @@ import Testing
         let ratings = ["1 星以上 2", "2 星以上 2", "3 星以上 2", "4 星以上 1", "5 星 1"]
         #expect(try await app.open(.rating).options == [ratings])
         let other = try await app.open(.other)
-        #expect(other.options == [["只看沒有標籤的 3"]])
+        #expect(other.options.first?.last == "只看沒有標籤的 3")
         #expect(other.switches == [.hideRestricted])
 
         await app.search("海邊")

@@ -151,7 +151,7 @@ Steps 1 to 5 are at All Photos, at the third size, with the row of `篩選` show
 
 Where one fails, say which, and in which appearance.
 
-## BROWSE-63.1 The tabs, the cards, and the top look as in Apple Photos
+## BROWSE-63.2 The tabs, the cards, and the top look as in Apple Photos
 
 On an iPhone, and on an iPad in a window as narrow as an iPhone, with `small`, in which two categories and a tag are pinned. Look at each step in the light and in the dark appearance, and take a screenshot. Never open Apple Photos on a device with somebody's own photos: the simulator has some of its own.
 

@@ -74,7 +74,7 @@ extension HeldLibraryTests {
 
         /// A card has the newest photo that is read as its picture.
         @Test(arguments: [("2026/a.png", " : 2026/b.png", "2026/b.png"), ("2026/b.png", "", "2026/a.png")])
-        func BROWSE_61_1_hasNoPhotoOnACardBeforeItIsRead(held: String, tagged: String, newest: String) async throws {
+        func BROWSE_61_2_hasNoPhotoOnACardBeforeItIsRead(held: String, tagged: String, newest: String) async throws {
             try fourPhotos()
             let phone = try TestApp(.iPhone)
             phone.drive.hold(reading: "/" + held)
@@ -190,7 +190,7 @@ extension HeldLibraryTests {
         // MARK: - Changing
 
         private let commands: [Command] = [
-            .rate3, .makePrivate, .addTag, .addCategory, .saveAsTemplate, .importTemplate, .settings,
+            .rate3, .favorite, .makePrivate, .addTag, .addCategory, .saveAsTemplate, .importTemplate, .settings,
         ]
 
         private var canChange: [Bool] {
@@ -198,19 +198,19 @@ extension HeldLibraryTests {
         }
 
         @Test(arguments: [false, true])
-        func BROWSE_50_1_changesNothingUntilAllIsRead(hides: Bool) async throws {
+        func BROWSE_50_2_changesNothingUntilAllIsRead(hides: Bool) async throws {
             try fourPhotos()
             // While restricted photos are hidden, none comes before the library is up to date, and that is after these.
             for number in 0..<(hides ? 100 : 0) { try image("新/\(number).png", days: 0) }
             if hides { await app.perform(.hideRestricted) }
             try await open(holding: "2026/b.png")
-            #expect(app.model.menu(on: "d.png").allSatisfy { $0.title != "設為私密" })
+            #expect(app.model.menu(on: "d.png").allSatisfy { !["加入喜好項目", "設為私密"].contains($0.title) })
             try app.view("d.png")
             _ = try app.details()
             let before = folder.filesOutsideCache
 
-            #expect(canChange == [Bool](repeating: false, count: 8))
-            #expect(app.model.menu(on: "d.png").allSatisfy { $0.title != "設為私密" })
+            #expect(canChange == [Bool](repeating: false, count: 9))
+            #expect(app.model.menu(on: "d.png").allSatisfy { !["加入喜好項目", "設為私密"].contains($0.title) })
             #expect(app.model.activity?.text.contains("讀完以後才能更改") == true)
             #expect(app.model.activity?.text.contains(/[0-9]/) == !hides)
             app.model.rate(3)
@@ -222,14 +222,15 @@ extension HeldLibraryTests {
 
             await app.letGo()
             #expect(app.model.activity == nil && app.viewed == "d.png")
-            #expect(canChange == [Bool](repeating: true, count: 8))
+            #expect(canChange == [Bool](repeating: true, count: 9))
             #expect(app.model.menu(on: "d.png").last?.title == "設為私密")
+            #expect(app.model.menu(on: "d.png").contains { $0.title == "加入喜好項目" })
             app.model.rate(3)
             await app.model.finishWork()
             #expect(try folder.library(as: nil).values(of: "d.png")?.rating == 3)
         }
 
-        @Test func BROWSE_50_1_changesNothingAfterAFirstRefreshThatFailed() async throws {
+        @Test func BROWSE_50_2_changesNothingAfterAFirstRefreshThatFailed() async throws {
             try fourPhotos()
             try await open(holding: "2026/b.png")
             try app.view("d.png")
@@ -243,7 +244,7 @@ extension HeldLibraryTests {
 
             #expect(app.model.notice?.offersToTryAgain == true)
             #expect(Set(app.photos).isSuperset(of: photos) && app.viewed == "d.png")
-            #expect(canChange == [Bool](repeating: false, count: 8))
+            #expect(canChange == [Bool](repeating: false, count: 9))
 
             // What was there stays while it is read again.
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cache)
@@ -255,7 +256,7 @@ extension HeldLibraryTests {
             #expect(Set(app.photos).isSuperset(of: photos) && app.viewed == "d.png")
             await app.letGo()
             #expect(app.model.notice == nil && app.photos.count == 4)
-            #expect(canChange == [Bool](repeating: true, count: 8))
+            #expect(canChange == [Bool](repeating: true, count: 9))
         }
     }
 }

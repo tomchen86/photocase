@@ -19,6 +19,29 @@ import SwiftUI
         func applicationDidFinishLaunching(_ notification: Notification) {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(menuBarOpens), name: NSMenu.didBeginTrackingNotification, object: nil)
+            NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                self?.takesHeart(event) == true ? nil : event
+            }
+        }
+
+        /// The key `.` of the heart has no ⌘ (EDITING-20.1). The menu bar would take it before a field or its input method gets
+        /// it, also in a window of the system, such as the one to save a file, and again and again while a person holds it. And
+        /// it would not know it while an input method is on that has a sign of its own there: with 注音 the key gives ㄡ, and
+        /// with ⌘ still a dot.
+        private func takesHeart(_ event: NSEvent) -> Bool {
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            // A French keyboard, and some others, have the dot with ⇧, and the menu bar would take that too.
+            let isDot =
+                event.charactersIgnoringModifiers == "." && modifiers.isSubset(of: .shift)
+                || event.characters(byApplyingModifiers: .command) == "." && modifiers.isEmpty
+            guard let window = event.window, isDot else { return false }
+            if InputMethod.isInAField || window != NSApp.mainWindow {
+                window.sendEvent(event)
+                return true
+            }
+            guard let model, model.state(of: .favorite).isEnabled else { return false }
+            if !event.isARepeat { model.perform(.favorite) }
+            return true
         }
 
         /// The list at the side takes `全選`, and can do nothing with it, where a person was there last.

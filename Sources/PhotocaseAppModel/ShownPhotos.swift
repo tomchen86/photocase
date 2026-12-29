@@ -92,6 +92,17 @@ final class SortedPhotos: Sendable {
         return SortedPhotos(PhotoList(items: list.items.map(new)), items: items, places: places, dates: dates)
     }
 
+    /// The same photos, where these of `items` have a heart now, or none. No order and no date goes by that.
+    func giving(_ hearts: [Int: Bool]) -> SortedPhotos {
+        var items = items
+        for (place, hasOne) in hearts {
+            var values = items[place].record.values
+            values.isFavorite = hasOne
+            items[place].record = .values(values)
+        }
+        return SortedPhotos(PhotoList(items: items), items: items, places: places, dates: dates)
+    }
+
     func filter(_ isIncluded: (PhotoItem) -> Bool) -> SortedPhotos {
         var kept: [PhotoItem] = []
         let newPlaces = items.map { item -> Int? in
@@ -142,6 +153,7 @@ final class ShownPhotos: Sendable {
     /// Those of `folders`, in the same way.
     let namedFolders: [NamedPlace]
     private let rows: [RowKey: PlaceRow]
+    private let locale: Locale
 
     /// Two places that name one category or tag are one place.
     private enum RowKey: Hashable {
@@ -156,7 +168,7 @@ final class ShownPhotos: Sendable {
         _ photos: SortedPhotos, tagList: TagList, leavingOut hidden: [TagPath], read: Set<PhotoPath>? = nil,
         locale: Locale
     ) {
-        self.photos = photos
+        (self.photos, self.locale) = (photos, locale)
         isRead = read.map { read in photos.items.map { read.contains($0.photo) } }
         placeOfPhoto = Dictionary(
             // A list that is damaged can have a photo twice.
@@ -184,7 +196,7 @@ final class ShownPhotos: Sendable {
         if unfiled > 0 { library.append(PlaceRow(.unfiled, count: unfiled)) }
         let untagged = counts.count(.untagged)
         if untagged > 0 { library.append(PlaceRow(.untagged, count: untagged)) }
-        self.library = library + [PlaceRow(.allTags, count: nil)]
+        self.library = (library + [PlaceRow(.allTags, count: nil)]).with(favorites: counts.count(.favorite))
 
         var rows: [RowKey: PlaceRow] = [:]
         func add(_ row: PlaceRow) {
@@ -222,6 +234,8 @@ final class ShownPhotos: Sendable {
             return card(row)
         }
         cards = Cards(
+            favorites: Self.card(
+                ofFavorites: counts.indices(of: .favorite), among: photos.items, isRead: isRead, locale),
             pins: pins.map(card), folders: folders.map(card), tags: allTags.map(card),
             organizing: [
                 card(.unfiled, photos: placesInFolder[""] ?? []),
@@ -229,19 +243,60 @@ final class ShownPhotos: Sendable {
             ].compactMap(\.self))
     }
 
-    /// The cards of each section (BROWSE-61.1).
+    /// The cards of each section (BROWSE-61.2).
     struct Cards: Sendable {
+        /// Before the pins, where a photo has a heart.
+        fileprivate(set) var favorites: PlaceRow?
         let pins: [PlaceRow]
         let folders: [PlaceRow]
         let tags: [PlaceRow]
         let organizing: [PlaceRow]
     }
 
+    private static func card(ofFavorites places: [Int], among items: [PhotoItem], isRead: [Bool]?, _ locale: Locale)
+        -> PlaceRow?
+    {
+        if places.isEmpty { return nil }
+        var card = PlaceRow(favorites: places.count)
+        (card.symbol, card.hasMark) = ("heart.fill", true)
+        card.cardText = places.count.formatted(.number.locale(locale))
+        card.cover = places.first { isRead?[$0] != false }.map { items[$0] }
+        return card
+    }
+
+    /// The same photos with hearts that a person gave them, or took away. It counts nothing else anew, so that it is there at
+    /// once, also with tens of thousands of photos.
+    func giving(_ hearts: [PhotoPath: Bool]) -> ShownPhotos {
+        var new: [Int: Bool] = [:]
+        for (photo, hasOne) in hearts {
+            // Of a record that is not known, nobody knows whether it hides the photo.
+            guard let place = placeOfPhoto[photo], items[place].record != .unreadable else { continue }
+            if items[place].record.values.isFavorite != hasOne { new[place] = hasOne }
+        }
+        return new.isEmpty ? self : ShownPhotos(self, giving: new)
+    }
+
+    private init(_ other: ShownPhotos, giving hearts: [Int: Bool]) {
+        photos = other.photos.giving(hearts)
+        counts = other.counts.giving(hearts)
+        library = other.library.with(favorites: counts.count(.favorite))
+        (placeOfPhoto, placesInFolder, rows) = (other.placeOfPhoto, other.placesInFolder, other.rows)
+        (pins, folders, allTags) = (other.pins, other.folders, other.allTags)
+        (tags, categories, tagItems) = (other.tags, other.categories, other.tagItems)
+        (sameNames, tagPages, namedTags) = (other.sameNames, other.tagPages, other.namedTags)
+        (itemsByKey, itemsByName) = (other.itemsByKey, other.itemsByName)
+        (namedFolders, isRead, locale) = (other.namedFolders, other.isRead, other.locale)
+        var cards = other.cards
+        cards.favorites = Self.card(
+            ofFavorites: counts.indices(of: .favorite), among: photos.items, isRead: isRead, locale)
+        self.cards = cards
+    }
+
     private static func key(of place: Place) -> RowKey? {
         switch place {
         case .tag(let tag), .category(let tag): .tag(tag.key)
         case .folder(let folder): .folder(folder)
-        case .allPhotos, .unfiled, .untagged, .allTags, .sameNames: nil
+        case .allPhotos, .unfiled, .untagged, .allTags, .favorites, .sameNames: nil
         }
     }
 
@@ -306,6 +361,7 @@ final class ShownPhotos: Sendable {
         switch place {
         case .allPhotos: return Array(items.indices)
         case .allTags, .category, .sameNames: return []
+        case .favorites: return counts.indices(of: .favorite)
         case .unfiled: return placesInFolder[""] ?? []
         case .untagged: return counts.indices(of: .untagged)
         case .tag(let tag): return counts.indices(of: .tag(tag))
@@ -342,7 +398,7 @@ final class ShownPhotos: Sendable {
         switch place {
         case .allTags: tagPages[[]]
         case .category(let tag): tagPages[tag.key]
-        case .allPhotos, .unfiled, .untagged, .sameNames, .tag, .folder: nil
+        case .allPhotos, .unfiled, .untagged, .favorites, .sameNames, .tag, .folder: nil
         }
     }
 
@@ -410,6 +466,13 @@ extension PlaceRow {
         [.allPhotos, .unfiled, .untagged, .allTags].map { PlaceRow($0, count: nil) }
     }
 
+    /// That of the photos with a heart, which only a library with one has (BROWSE-57.1).
+    fileprivate init(favorites count: Int) {
+        self.init(
+            place: .favorites, title: Place.favorites.title, count: count, symbol: "heart",
+            help: text("顯示你加入喜好項目的照片"))
+    }
+
     /// The line of a place that every library has.
     fileprivate init(_ place: Place, count: Int?) {
         let (symbol, command): (String, Command) =
@@ -420,6 +483,14 @@ extension PlaceRow {
             default: ("photo.on.rectangle", .showAllPhotos)
             }
         self.init(place: place, title: place.title, count: count, symbol: symbol, help: command.help(isViewing: false))
+    }
+}
+
+extension [PlaceRow] {
+    /// The lines of the whole library with that of the photos with a heart, or without it where there is none.
+    fileprivate func with(favorites count: Int) -> [PlaceRow] {
+        let others = filter { $0.place != .favorites }
+        return others.prefix(1) + (count > 0 ? [PlaceRow(favorites: count)] : []) + others.dropFirst()
     }
 }
 
@@ -440,6 +511,7 @@ extension Place {
         case .untagged: text("未標籤")
         case .allTags: text("所有標籤")
         case .sameNames: text("同名的分類和標籤")
+        case .favorites: text("喜好項目")
         case .tag(let tag), .category(let tag): tag.shownName
         case .folder(let folder): PhotoPath(folder).filename
         }
@@ -459,7 +531,7 @@ extension Place {
         switch self {
         case .tag(let tag), .category(let tag): tag.names
         case .folder(let folder): folder.split(separator: "/").map(String.init)
-        case .allPhotos, .unfiled, .untagged, .allTags, .sameNames: []
+        case .allPhotos, .unfiled, .untagged, .allTags, .favorites, .sameNames: []
         }
     }
 

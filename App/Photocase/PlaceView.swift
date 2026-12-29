@@ -63,7 +63,7 @@ struct PlaceView: View {
     }
 
     /// Whether the app draws the band behind the title and the buttons itself (BROWSE-46.3), or in a narrow window what
-    /// tones the photos down there (BROWSE-63.1). On a Mac the system has the one of Apple Photos, but it would end above
+    /// tones the photos down there (BROWSE-63.2). On a Mac the system has the one of Apple Photos, but it would end above
     /// the row of capsules.
     private var hasOwnBand: Bool {
         #if os(macOS)

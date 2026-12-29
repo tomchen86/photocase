@@ -2,13 +2,14 @@ import PhotocaseAppModel
 import PhotocaseCore
 import SwiftUI
 
-/// What a photo of the grid looks like: its thumbnail or a symbol, its mark, and a ring and a tick where it is selected. Layers
-/// alone, since a screen has hundreds of them, and the same for each system.
+/// What a photo of the grid looks like: its thumbnail or a symbol, its mark, its heart, and a ring and a tick where it is
+/// selected. Layers alone, since a screen has hundreds of them, and the same for each system.
 @MainActor final class PhotoFace {
     let layer = StillLayer()
     private let picture = StillLayer()
     private let symbol = StillLayer()
     private let badge = StillLayer()
+    private let heart = StillLayer()
     private let tick = StillLayer()
 
     private(set) var photo: PhotoPath?
@@ -22,7 +23,7 @@ import SwiftUI
 
     init() {
         picture.masksToBounds = true
-        [picture, symbol, badge, tick].forEach(layer.addSublayer)
+        [picture, symbol, badge, heart, tick].forEach(layer.addSublayer)
     }
 
     /// - Parameter cell: Nil for a photo that is gone or hidden, of which nothing stays.
@@ -36,6 +37,7 @@ import SwiftUI
             symbol.show(cell.flatMap { Self.symbol($0.placeholder, scale) }, scale)
         }
         if cell?.badge != old?.badge { badge.show(cell?.badge.flatMap { Self.badge($0, scale) }, scale) }
+        if cell?.isFavorite != old?.isFavorite { heart.show(cell?.isFavorite == true ? Self.heart(scale) : nil, scale) }
         picture.borderWidth = isSelected ? 3 : 0
         picture.borderColor = Self.accent
         tick.contents = isSelected ? Self.tick(scale) : nil
@@ -78,6 +80,13 @@ import SwiftUI
         badge.isHidden = badge.bounds.width > size.width - 8 - room
         badge.position = CGPoint(
             x: picture.frame.maxX - 5 - room - badge.bounds.midX, y: picture.frame.maxY - 5 - badge.bounds.midY)
+        heart.position = CGPoint(
+            x: picture.frame.minX + 2 + heart.bounds.midX, y: picture.frame.maxY - 2 - heart.bounds.midY)
+        // A narrow picture has no room for all of them side by side.
+        let marks = [badge, tick].filter { $0.contents != nil && !$0.isHidden }.map(\.frame)
+        if marks.contains(where: heart.frame.intersects), let top = marks.map(\.minY).min() {
+            heart.position.y = top - heart.bounds.midY
+        }
     }
 
     /// Where the picture is in a frame that all of this has, without the room around it.
@@ -143,6 +152,14 @@ import SwiftUI
                 .background(.white, in: .circle)
                 .shadow(color: .black.opacity(0.5), radius: 1)
                 .padding(1.5)
+        }
+    }
+
+    /// Seen on a white photo by its shadow.
+    private static func heart(_ scale: CGFloat) -> CGImage? {
+        draw("heart", scale) {
+            Image(systemName: "heart.fill").font(.system(size: 12)).foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.6), radius: 2).padding(3)
         }
     }
 

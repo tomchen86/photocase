@@ -14,7 +14,7 @@
         let bars: EdgeInsets
         let behind: GridBehind
         let sectionAtTop: SectionAtTop
-        /// Whether the first photos are under the title of a tab (BROWSE-63.1).
+        /// Whether the first photos are under the title of a tab (BROWSE-63.2).
         let beginsAtEdge: Bool
         /// Whether the name of the place is in the grid, above everything else.
         let hasName: Bool
@@ -266,10 +266,15 @@
                     return command
                 }
             }
-            return arrows + [UIKeyCommand(input: " ", modifierFlags: [], action: #selector(pressSpace))]
+            return arrows + [
+                UIKeyCommand(input: " ", modifierFlags: [], action: #selector(pressSpace)),
+                UIKeyCommand(heart: #selector(pressHeart)),
+            ]
         }
 
         @objc private func pressSpace() { controller?.model.press(.space) }
+
+        @objc private func pressHeart() { controller?.model.perform(.favorite) }
 
         private static let arrows: [String: AppModel.Direction] = [
             UIKeyCommand.inputLeftArrow: .left, UIKeyCommand.inputRightArrow: .right,
@@ -489,6 +494,11 @@
 
         override var accessibilityLabel: String? {
             get { face.cell?.name }
+            set {}
+        }
+
+        override var accessibilityValue: String? {
+            get { face.cell?.isFavorite == true ? String(localized: "喜好項目") : nil }
             set {}
         }
 

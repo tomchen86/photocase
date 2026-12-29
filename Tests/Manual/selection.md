@@ -14,7 +14,7 @@ On the iPhone and on the iPad. Record, and choose `選取`:
 | Move a finger to the side, then to 20 points above the lower edge of the grid, rest there for 3 seconds, move it to the middle, rest for a second, and do the same at the upper edge | the grid scrolls by itself while the finger is at the edge, faster at 5 points than at 40, stands still when it is in the middle, and every photo between the first one and the finger is marked, also those that passed; at the end of the grid it stops |
 | Pinch from the third size to the first and back | the size changes as without `選取`, and the marks and the number stay |
 | Go into a folder first, choose `選取`, mark two photos, and swipe from the left edge of the screen | the place before, without a mark, and with the button `選取` |
-| Mark three photos, press one of them for 0.7 seconds, and lift the finger; press it again for 0.7 seconds, and move on by 100 points | the menu of BROWSE-20.4 for several photos; then the three hang on the finger |
+| Mark three photos, press one of them for 0.7 seconds, and lift the finger; press it again for 0.7 seconds, and move on by 100 points | the menu of BROWSE-20.5 for several photos; then the three hang on the finger |
 | On the iPad, press ⌘A, ⇧⌘A, and ⌘A on the keyboard | all marks, and the number of 30,000, are there at most 0.1 seconds after the key |
 
 While all 30,000 are marked, scroll for 10 seconds, and move a finger to the side over ten photos: no frame stays for longer than 0.1 seconds while something moves. Then press one of them for 0.7 seconds, which also begins a drag of all: the menu is there at most a second later, and the app goes on.

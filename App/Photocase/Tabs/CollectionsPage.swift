@@ -2,7 +2,7 @@
     import PhotocaseAppModel
     import SwiftUI
 
-    /// The page of `選集`, with a card for each place (BROWSE-61.1).
+    /// The page of `選集`, with a card for each place (BROWSE-61.2).
     struct CollectionsPage: View {
         let model: AppModel
         let picker: FolderPicker
@@ -147,7 +147,7 @@
         }
     }
 
-    /// A place, with its newest photo (BROWSE-63.1).
+    /// A place, with its newest photo (BROWSE-63.2).
     private struct Card: View {
         let model: AppModel
         let row: PlaceRow
@@ -242,6 +242,9 @@
     }
 
     extension AppModel {
-        fileprivate var pins: [PlaceRow] { collections.first { $0.kind == .pins }?.rows ?? [] }
+        /// Those that a person can put in order: `喜好項目` stays before them.
+        fileprivate var pins: [PlaceRow] {
+            (collections.first { $0.kind == .pins }?.rows ?? []).filter { $0.place != .favorites }
+        }
     }
 #endif

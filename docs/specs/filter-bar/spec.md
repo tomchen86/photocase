@@ -381,6 +381,21 @@ WHILE the cursor is in the search field and nothing is typed, the app SHALL offe
 - **WHEN** `a.png` has the tags `地點|京都` and `主題|夜景`, `b.png` `地點|京都` and `人物|家人`, `c.png` `地點|大阪`, and `d.png` `主題|夜景`, and each example is chosen after the field was emptied
 - **THEN** the search field has its text, there is no example any more, and the grid has `a`, then `a`, `b`, and `c`, then `a`, and then `a` and `c`
 
+### Requirement: FILTERBAR-19.1 Only photos with a heart
+
+The app SHALL have in the panel `其他`, before the option `只看沒有標籤的` (FILTERBAR-4.1), the option `只看喜好項目`, which finds the photos that have a heart (SEARCH-21.1), with their number as each option has, and WHILE it is set, SHALL have the capsule say `喜好項目`, and before the text for untagged only where both are set.
+
+#### Scenario: set, and taken off
+
+- **WHEN** `a.png` has a heart, `b.png` a heart and a tag, `c.png` neither, and in the panel `其他` `只看喜好項目` is pressed, then `只看沒有標籤的`, and then `只看喜好項目` again
+- **THEN** the option has 2, the grid has `a.png` and `b.png`, then `a.png` alone, and then `a.png` and `c.png`
+- **AND** the capsule says `喜好項目`, `喜好項目，沒有標籤的`, and `沒有標籤的`, and is marked each time
+
+#### Scenario: a hidden photo with a heart
+
+- **WHEN** only a photo with the restricted tag `分級|限制級` has a heart, and restricted photos are hidden
+- **THEN** the option has 0, and the grid is empty once it is pressed
+
 ### Requirement: FILTERBAR-25.1 In a narrow window the row is there while it is of use
 
 WHILE the window is narrow, the app SHALL have the row above the grid only WHILE a condition is set, WHILE the search text has signs (FILTERBAR-12.2), and after `篩選` or a press on a capsule until `篩選` is chosen again, `清除` is pressed, or another place is shown, and SHALL have `篩選` on while the row is there, and not let it be used WHILE a condition or the signs keep the row there.
