@@ -15,14 +15,14 @@ swift Tests/Manual/tag-library.swift <folder>/large
 
 In `small`, 1000 photos have the tag `京都`, 666 `夜景`, 40 `漫畫`, and 20 the restricted `限制級`; 500 have the title `海邊` with a number; 333 have the rating 5; and six are animated.
 
-## FILTERBAR-15.2 How the row, the panels, and the search field look
+## FILTERBAR-15.3 How the row, the panels, and the search field look
 
 With `small`, at All Photos, on the Mac, the iPhone, and the iPad, once in the light and once in the dark appearance (`xcrun simctl ui <udid> appearance dark`). A screenshot of each:
 
 | On | Do | See |
 |---|---|---|
 | all | nothing | the four capsules right under the toolbar, grey, each with a symbol before its text and a sign after it that something opens, with no line between them and the toolbar; and in the search field `搜尋` and no more |
-| all | scroll down by half a thumbnail | the photos fade out under the row and the toolbar as BROWSE-46.1 says, and every capsule can be read |
+| all | scroll down by half a thumbnail | the photos go under one frosted band behind the row and the toolbar, as BROWSE-46.2 says, and every capsule can be read |
 | Mac, iPad | put the cursor in the empty search field, type `海`, delete it, and press the second example | the four examples are where the system has its suggestions, each with what it finds, are gone while `海` is there, and come back; then the field has `京都 OR 大阪`, with the cursor after it, and the grid what that finds |
 | iPhone, and an iPad window as narrow as it can be | the same | the examples are in one line above the keyboard, which scrolls sideways, and the photos can be seen above it |
 | all | choose `動圖` and `3 星以上` | both capsules have the accent colour and white text, the others are grey, `0 張` and `清除` stand beside them, and the icon of `篩選` has the accent colour, also once it is pressed and the row is gone |

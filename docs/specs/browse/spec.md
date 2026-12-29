@@ -1109,9 +1109,9 @@ WHEN the window of a Mac or an iPad gets another size, the app SHALL still show 
 - **WHEN** All Photos is scrolled down by some screens, twice, to two places, and at each the window is drawn narrower, wider, and lower (`Tests/Manual/browse.md`)
 - **THEN** each time the photo that was the first at the top is in the first row of which at least half can be seen, and never one from a place at which the grid stood before
 
-### Requirement: BROWSE-46.1 (manual) The photos fade out under the top
+### Requirement: BROWSE-46.2 (manual) One frosted band is behind the top
 
-WHILE the grid is scrolled, the app SHALL let what goes under the title and the buttons above it, a photo as well as a folder, a category, a tag, or a label, fade out in one gradient, from its full picture below them to the colour of the window at the upper edge, and WHILE the row of `篩選` is there (FILTERBAR-3.1), from below that row, SHALL have no line, no edge, and no second band anywhere in it, nor a band behind a label between the photos, SHALL keep the title, the date under it (BROWSE-17.2), the buttons, and the capsules legible over bright and over dark photos, in the light and in the dark appearance, and WHILE nothing is scrolled, SHALL show there nothing but the colour of the window.
+WHILE the grid is scrolled, the app SHALL show what goes under the title and the buttons above it, a photo as well as a folder, a category, a tag, or a label, blurred and toned down through one band, which ends in a straight edge right below them, as in Apple Photos on a Mac with macOS 27, or WHILE the row of `篩選` is there (FILTERBAR-3.1), right below that row, SHALL show everything below that edge as it is, SHALL have no second band and no other line there, neither between the buttons and the row nor behind a label between the photos, and SHALL keep the title, the date under it (BROWSE-17.2), the buttons, and the capsules legible over bright and over dark photos, in the light and in the dark appearance.
 
 #### Scenario: on a Mac
 
