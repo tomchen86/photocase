@@ -74,7 +74,7 @@ What each press is for is there at most 0.3 seconds after the frame in which the
 
 The app has the lines of the folders from its own list and not from the system's outline (BROWSE-34.2). With `folders`, on the Mac:
 
-1. The arrow, the symbol, and the name of a folder stand where they do in an app with the system's own (Finder's sidebar has none; Photos has: its albums), in the light and in the dark appearance, and a folder without folders in it has no arrow. Press an arrow: it turns, and the folder is not chosen by that. Press the name: the folder is shown, and does not open in the sidebar.
+1. The symbol of a folder stands right under that of `全部照片`, and that of each level 12 points further in. A folder with folders in it has an arrow left of its symbol, small and grey like the one that the system draws for an album folder in Photos, in the light and in the dark appearance, and also seen where the line is marked. One without has none. Press an arrow: it turns, and the folder is not chosen by that. Press the name: the folder is shown, and does not open in the sidebar.
 2. Press `漫畫`, and then → and ←. It opens and closes. Press → and ↓ until `作品 0100` is marked, which has a folder in it, then →, ↓, ←, and ←: it opens, `特典` is marked, then `作品 0100`, and then that is closed. Another ← marks `漫畫`.
 3. Open three folders, choose another library, and come back: the three are still open. Fold the section `資料夾` and unfold it, press ⌘R, and press ⌃⌘S twice: the same. Start the app again: none is open.
 4. With VoiceOver, an open folder is read out with `已展開`, a closed one with `已收合`, and one without folders with neither, and the actions on it open and close it.

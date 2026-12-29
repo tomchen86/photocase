@@ -28,7 +28,7 @@ struct Sidebar: View {
                             // Each a line of its own (BROWSE-34.2). As `PlaceTree` has them, one inside another, the list works
                             // through all of them at each change: 1,400 folders in one took 1.5 seconds to open.
                             ForEach(section.rows.seen(open: openFolders.wrappedValue)) { seen in
-                                line(seen.row, FolderLabel(seen: seen, isOpen: isOpen(seen.id)))
+                                FolderLine(model: model, seen: seen, isOpen: isOpen(seen.id))
                             }
                         #else
                             PlaceTree(rows: section.rows) { row, _ in line(row) }
@@ -68,10 +68,12 @@ struct Sidebar: View {
         }
     }
 
-    private func line(_ row: PlaceRow) -> some View { line(row, PlaceLabel(row: row)) }
-
-    private func line(_ row: PlaceRow, _ label: some View) -> some View {
-        label.contextMenu { PlaceMenu(model: model, place: row.place) }
+    private func line(_ row: PlaceRow) -> some View {
+        PlaceLabel(row: row)
+            #if os(macOS)
+                .padding(.leading, FolderLine.edge)
+            #endif
+            .contextMenu { PlaceMenu(model: model, place: row.place) }
             #if os(macOS)
                 // Another line would stay marked while the app goes nowhere, and the open one is marked only where it can be
                 // chosen. On an iPhone, a press leads to the place of the photos.
@@ -138,25 +140,37 @@ struct Sidebar: View {
 }
 
 #if os(macOS)
-    /// As the system draws a line with others inside it: the arrow is left of where the lines of the other sections begin, and each
-    /// level is 12 further in.
-    private struct FolderLabel: View {
+    /// One line, whatever it has: with an `if` around it, the list would work through all of them to count its lines.
+    private struct FolderLine: View {
+        /// Where the lines begin that are inside no other, right of the arrow. As the system has it, and each level is 12 further in.
+        static let edge = 9.0
+
+        let model: AppModel
         let seen: SeenRow
         @Binding var isOpen: Bool
 
         var body: some View {
-            let inner = Double(seen.depth) * 12
-            if seen.row.inside.isEmpty {
-                PlaceLabel(row: seen.row).padding(.leading, inner)
-            } else {
+            HStack(spacing: 0) {
                 PlaceLabel(row: seen.row)
-                    .accessibilityValue(isOpen ? "已展開" : "已收合")
-                    .accessibilityAction(named: isOpen ? "收合「\(seen.row.title)」" : "展開「\(seen.row.title)」") {
-                        isOpen.toggle()
+                    .accessibilityValue(hasInside ? isOpen ? "已展開" : "已收合" : "")
+                    .accessibilityActions {
+                        if hasInside {
+                            Button(isOpen ? "收合「\(seen.row.title)」" : "展開「\(seen.row.title)」") { isOpen.toggle() }
+                        }
                     }
-                    .padding(.leading, inner)
-                    .overlay(alignment: .leading) { arrow.offset(x: inner - 18) }
             }
+            .padding(.leading, Self.edge + inner)
+            .overlay(alignment: .leading) { if hasInside { arrow.offset(x: inner - 7) } }
+            .contextMenu { PlaceMenu(model: model, place: seen.id) }
+            .selectionDisabled(isDisabled)
+        }
+
+        private var hasInside: Bool { !seen.row.inside.isEmpty }
+        private var inner: Double { Double(seen.depth) * 12 }
+
+        /// As `Sidebar.line` has it.
+        private var isDisabled: Bool {
+            if case .reading = model.main { seen.id != model.places.first } else { false }
         }
 
         private var arrow: some View {
@@ -164,7 +178,7 @@ struct Sidebar: View {
                 isOpen.toggle()
             } label: {
                 Image(systemName: "chevron.forward")
-                    .font(.caption.weight(.semibold))
+                    .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
                     .frame(width: 18, height: 24)
