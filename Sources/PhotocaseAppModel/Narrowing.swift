@@ -77,7 +77,7 @@ struct Narrowing {
         return rest
     }
 
-    /// Up to eight tags that shown photos have, and folders that are listed (FILTERBAR-10.2).
+    /// Up to eight tags that shown photos have, and folders that are listed (FILTERBAR-10.3).
     /// - Parameter place: The one that is shown.
     func suggestions(in shown: ShownPhotos, at place: Place?) -> [SearchSuggestion] {
         let words = suggestingWords

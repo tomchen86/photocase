@@ -183,9 +183,9 @@ WHILE restricted photos are hidden, the app SHALL from the first moment on count
 | `-限制級`, `-不存在` |
 | `#tag:限制級`, `#tag:不存在` |
 
-### Requirement: FILTERBAR-10.2 Tags and folders are suggested while a person types
+### Requirement: FILTERBAR-10.3 Tags and folders are suggested while a person types
 
-WHILE the search text is plain, the app SHALL suggest the tags and the folders of the table, where the last word has a `-` for that word, and otherwise for all words without a `-` together; at most eight, of which, where there are more, five are tags and three folders, or more of the one where there are fewer of the other; those first whose own name is the whole text, the tags among them before the folders, and then the others, again the tags before the folders, each time those with more photos first, and then in the order of All Tags or of the sidebar; a folder with the sign that it has in the sidebar and a tag with another one, and for assistive technology with `資料夾 ` before the path of a folder; and WHEN a person chooses a suggestion, SHALL do what the table says, and take the words that it was suggested for out of the search text.
+WHILE the search text is plain, the app SHALL suggest the tags and the folders of the table, where the last word has a `-` for that word, and otherwise for all words without a `-` together; at most eight, of which, where there are more, five are tags and three folders, or more of the one where there are fewer of the other; those first whose own name is the whole text, the tags among them before the folders, and then the others, again the tags before the folders, each time those with more photos first, and then in the order of All Tags or of the sidebar; a folder with the sign that it has in the sidebar and a tag with another one, and for assistive technology with `資料夾 ` before the path of a folder; and WHEN a person chooses a suggestion, SHALL do what the table says, and take the words that it was suggested for out of the search text, but in a narrow window leave the text as it is for a folder, where it narrows nothing down (FILTERBAR-26.1), and have the result again when the person goes back.
 
 | | Tags | Folders |
 |---|---|---|
@@ -249,6 +249,7 @@ WHILE the search text is plain, the app SHALL suggest the tags and the folders o
 - **WHEN** `旅行/京都` holds `a.png` with the tag `主題|夜景`, `b.png`, and the animated `c.gif`, `旅行` is chosen in the sidebar, the kind photo is chosen, `-夜景 京` is entered, and the folder `旅行 › 京都` is chosen
 - **THEN** the app shows `京都` with `旅行` under the title and only `b.png`, `-夜景` is left in the search field, the kind photo is still chosen, and no tag is
 - **AND** `京` suggests nothing there, and once the person has gone back, the app shows `旅行`, with nothing to go back to, and `京` suggests the folder again
+- **AND** on an iPhone, where `搜尋` is pressed in `旅行` before the text is entered, the app shows `京都` with `a.png` and `b.png`, `-夜景 京` stays, and once the person has gone back, the app shows the result, `b.png`, and suggests the folder again
 
 #### Scenario: a folder with restricted photos
 
@@ -333,7 +334,7 @@ WHILE a result is worked out, the app SHALL go on to do what a person asks, SHAL
 
 ### Requirement: FILTERBAR-15.4 (manual) How the row, the panels, and the search field look
 
-The app SHALL have the row right under the toolbar without a line between them, with one band behind both, through which the photos are seen as BROWSE-46.3 says, SHALL fill a marked capsule with the accent colour, and one with a mistake with red, both with white text, and leave the others grey, SHALL give the icon of `篩選` the accent colour while it is marked (FILTERBAR-3.2), SHALL open a panel under the leading edge of its capsule on a Mac and an iPad, where it stays when the text of the capsule changes, and as a sheet from the bottom on an iPhone and in a window as narrow, SHALL let the capsules scroll sideways where they do not fit, with the number and `清除` still on the screen, SHALL show each state by a sign too, and not by its colour alone, SHALL say in the empty search field of a wide window `搜尋` and no more, and SHALL show the examples of FILTERBAR-18.1 and the suggestions of FILTERBAR-10.2 where the system has its suggestions, but in a narrow window the examples as a list on the page of `搜尋`, each with what it finds below it, and the suggestions in one line above the keyboard, which scrolls sideways, so that the photos stay in sight.
+The app SHALL have the row right under the toolbar without a line between them, with one band behind both, through which the photos are seen as BROWSE-46.3 says, SHALL fill a marked capsule with the accent colour, and one with a mistake with red, both with white text, and leave the others grey, SHALL give the icon of `篩選` the accent colour while it is marked (FILTERBAR-3.2), SHALL open a panel under the leading edge of its capsule on a Mac and an iPad, where it stays when the text of the capsule changes, and as a sheet from the bottom on an iPhone and in a window as narrow, SHALL let the capsules scroll sideways where they do not fit, with the number and `清除` still on the screen, SHALL show each state by a sign too, and not by its colour alone, SHALL say in the empty search field of a wide window `搜尋` and no more, and SHALL show the examples of FILTERBAR-18.1 and the suggestions of FILTERBAR-10.3 where the system has its suggestions, but in a narrow window the examples as a list on the page of `搜尋`, each with what it finds below it, and the suggestions in one line above the keyboard, which scrolls sideways, so that the photos stay in sight.
 
 #### Scenario: on each kind of device
 
@@ -360,7 +361,7 @@ WHILE a library of 30,000 photos is shown, the app SHALL show each typed charact
 
 ### Requirement: FILTERBAR-18.1 Examples show what a search text can be
 
-WHILE the cursor is in the search field and nothing is typed, the app SHALL offer the examples below in the place of the suggestions of FILTERBAR-10.2, each with what it finds, the same ones in every library, so that they tell nothing of its tags (FILTERBAR-9.1), and WHEN a person chooses one, SHALL enter its text as if they had typed it, and leave the cursor in the field.
+WHILE the cursor is in the search field and nothing is typed, the app SHALL offer the examples below in the place of the suggestions of FILTERBAR-10.3, each with what it finds, the same ones in every library, so that they tell nothing of its tags (FILTERBAR-9.1), and WHEN a person chooses one, SHALL enter its text as if they had typed it, and leave the cursor in the field.
 
 | Example | What it finds |
 |---|---|
@@ -382,17 +383,18 @@ WHILE the cursor is in the search field and nothing is typed, the app SHALL offe
 
 ### Requirement: FILTERBAR-25.1 In a narrow window the row is there while it is of use
 
-WHILE the window is narrow, the app SHALL have the row above the grid only WHILE a condition is set, WHILE the search text has signs (FILTERBAR-12.2), and after `篩選` until it is chosen again, `清除` is pressed, or another place is shown, and SHALL have `篩選` on while the row is there, and not let it be used WHILE a condition or the signs keep the row there.
+WHILE the window is narrow, the app SHALL have the row above the grid only WHILE a condition is set, WHILE the search text has signs (FILTERBAR-12.2), and after `篩選` or a press on a capsule until `篩選` is chosen again, `清除` is pressed, or another place is shown, and SHALL have `篩選` on while the row is there, and not let it be used WHILE a condition or the signs keep the row there.
 
 #### Scenario: chosen, used, and cleared
 
 - **WHEN** a library is open on an iPhone, `篩選` is chosen, then `影片` in its panel, then `旅行` is shown, and `清除` is pressed
 - **THEN** there is no row at first, and `篩選` is off, then there are the four capsules without a condition, and `篩選` is on, then `種類` says `影片`, also in `旅行`, and `篩選` cannot be used, and after `清除` the row is gone and `篩選` is off
+- **AND** where another place is shown while `影片` is chosen, and `影片` is taken off there in its panel, the panel stays, and the row with it until `篩選` is chosen
 - **AND** the row is gone too where `篩選` is chosen twice, where `清除` is pressed in the place in which it was chosen, or where `旅行` is shown after it
 
 ### Requirement: FILTERBAR-26.1 `搜尋` looks where the person was
 
-WHILE the window is narrow, the app SHALL have the search field in the tab `搜尋` and nowhere else, SHALL look there for photos of the place that the person came from, or of All Photos where they came from the page of `選集` or from All Tags, SHALL say `在「旅行」中搜尋` in the empty field, or `搜尋` for All Photos, and have the path of that place under the title `搜尋`, SHALL have the examples of FILTERBAR-18.1, and no photo, WHILE nothing is typed, SHALL keep the text while the person is in another tab, SHALL show a place that is opened from the result with all of its photos that the conditions find, and WHEN a person chooses the command `搜尋` in any tab, SHALL go to the field with the cursor in it. WHEN the window gets narrow while a text is entered, the app SHALL be in `搜尋`, and WHEN it gets wide in another tab, SHALL have no search text any more.
+WHILE the window is narrow, the app SHALL have the search field in the tab `搜尋` and nowhere else, SHALL look there for photos of the place that the person came from, or of All Photos where they came from the page of `選集` or from All Tags, SHALL say `在「旅行」中搜尋` in the empty field, or `搜尋` for All Photos, and have the path of that place under the title `搜尋`, SHALL have the examples of FILTERBAR-18.1, and no photo, WHILE nothing is typed and no condition is set, and without a text the photos that the conditions find WHILE one is set, SHALL keep the text while the person is in another tab, SHALL show a place that is opened from the result with all of its photos that the conditions find, and WHEN a person chooses the command `搜尋` in any tab, SHALL go to the field with the cursor in it. WHEN the window gets narrow while a text is entered, also at All Tags, the app SHALL be in `搜尋`, with the place of before in its own tab, and WHEN it gets wide in another tab, SHALL have no search text any more.
 
 #### Scenario: in a folder, and in the library
 
@@ -401,6 +403,7 @@ WHILE the window is narrow, the app SHALL have the search field in the tab `搜�
 - **AND** `選集` still has `旅行` with both of its photos, and `圖庫` all three
 - **AND** where the person presses `搜尋` in `圖庫`, the field still has `海邊`, and the grid both photos with that title
 - **AND** where they show `旅行/a.png` in its folder from there, `旅行` has both of its photos, and they can go back to the result
+- **AND** where a kind is chosen and nothing is typed, the page has the photos of that kind and no example, and after `清除` the examples again
 
 #### Scenario: the command
 
@@ -412,3 +415,4 @@ WHILE the window is narrow, the app SHALL have the search field in the tab `搜�
 - **WHEN** on an iPad `旅行` is shown, `海邊` is typed, and the window gets narrow, and wide again
 - **THEN** the grid has `旅行/a.png` all the time, narrow in `搜尋`, with `海邊` in the field
 - **AND** where `圖庫` is pressed before the window gets wide, the field is empty, and the grid has all three photos
+- **AND** where All Tags is shown with `海邊` in the field of All Photos, and the window gets narrow, `搜尋` has both photos with that title, and `選集` All Tags

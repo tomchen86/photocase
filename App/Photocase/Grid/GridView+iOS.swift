@@ -87,6 +87,7 @@
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
         override func layoutSubviews() {
+            makeRoom()
             super.layoutSubviews()
             controller?.viewHasSize()
             controller?.viewWasLaidOut()
@@ -124,7 +125,8 @@
         var bars = EdgeInsets() {
             didSet { if bars != oldValue { makeRoom() } }
         }
-        /// Whether the first photos are under the bar at the top, also before a person scrolls.
+        /// Whether the first photos are under the bar at the top, also before a person scrolls, where all of them together
+        /// fill the screen.
         var beginsAtEdge = false {
             didSet { if beginsAtEdge != oldValue { makeRoom() } }
         }
@@ -134,9 +136,13 @@
         /// How far the bars reach into it from above.
         var covered: CGFloat { max(bars.top, insets.top) }
 
-        private func makeRoom() {
-            let new = (top: beginsAtEdge ? 0 : bars.top, bottom: bars.bottom)
-            guard new != room else { return }
+        func makeRoom() {
+            guard let placing = controller?.placing else { return }
+            // Not by what is left of the screen: the keyboard comes and goes.
+            let isFull = placing.plan.height > viewport.height
+            let new = (top: beginsAtEdge && isFull ? 0 : bars.top, bottom: bars.bottom)
+            // It must not scroll while it is drawn larger or smaller, and is laid out once more after that.
+            guard new != room, placing.zoom == nil else { return }
             let top = contentOffset
             var inset = contentInset
             inset.top += new.top - room.top

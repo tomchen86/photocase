@@ -252,6 +252,8 @@ extension AppModel {
             narrowing.set(tag, suggestion.isExcluded ? .excluded : .required)
         } else {
             enter(suggestion.place)
+            // The text narrows nothing down there, and has its result again when the person goes back (FILTERBAR-26.1).
+            if tab != nil { return }
         }
         search(rest)
     }
@@ -278,6 +280,8 @@ extension AppModel {
     /// A capsule was pressed.
     public func openPanel(_ facet: FilterFacet) {
         (narrowing.facet, narrowing.unfolded, narrowing.tagText) = (facet, [], "")
+        // The row, and the panel with it, stays when the last condition is taken off there.
+        if tab != nil { asksForRow = true }
         showFilters()
     }
 

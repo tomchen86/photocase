@@ -154,7 +154,7 @@ import Testing
 
     /// The last photo of the folder that is not private becomes so while the folder is offered.
     @Test func offersAFolderNoMoreOnceAllOfItIsPrivate() async throws {
-        try await withLibrary(more: ["山/c.png"]) { model, _ in
+        try await withLibrary(.iPad, more: ["山/c.png"]) { model, _ in
             if model.state(of: .hideRestricted).isOn == false { model.perform(.hideRestricted) }
             await model.finishWork()
             model.search("山")
@@ -174,7 +174,7 @@ import Testing
 
     /// The suggestions of the place that is shown, not of the one above it.
     @Test func offersTheFolderAboveFromTheOneInIt() async throws {
-        try await withLibrary(more: ["山/雪山/c.png"]) { model, _ in
+        try await withLibrary(.iPad, more: ["山/雪山/c.png"]) { model, _ in
             model.show(.folder("山/雪山"))
             model.search("山")
             #expect(model.suggestions.map(\.place) == [.folder("山")])

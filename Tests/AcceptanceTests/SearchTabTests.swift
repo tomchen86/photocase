@@ -68,6 +68,21 @@ import Testing
         expectNoRow("in another place")
     }
 
+    /// Without the row its panel, which is a sheet there, would go under the finger.
+    @Test func FILTERBAR_25_1_keepsTheOpenPanelWithoutACondition() async throws {
+        let app = try await open()
+        await app.toggle(.kind(.photo))
+        app.model.show(trips)
+
+        _ = try await app.open(.kind)
+        app.model.toggle(.kind(.photo))
+        #expect(!app.model.isFiltered && app.model.filterPanel?.facet == .kind)
+        app.model.closePanel()
+        #expect(app.capsules == unsetCapsules && app.model.state(of: .filter).isEnabled)
+        await app.perform(.filter)
+        #expect(app.model.filterBar == nil)
+    }
+
     /// The row of a wide window is hidden and shown apart from that.
     @Test func FILTERBAR_25_1_leavesTheRowOfAWideWindow() async throws {
         let app = try await open(.iPad)
@@ -136,6 +151,21 @@ import Testing
         #expect(Set(app.photos) == ["旅行/a.png", "b.png"])
     }
 
+    /// The examples stand in the place of the photos only while there is nothing to look for.
+    @Test func FILTERBAR_26_1_hasThePhotosOfAConditionWithoutAText() async throws {
+        try folder.fixture("phone.mov", to: "旅行/d.mov")
+        let app = try await open()
+        app.model.show(trips)
+        await app.toggle(.kind(.video))
+        app.model.choose(.search)
+        #expect(app.model.searchText.isEmpty && app.model.searchExamples.isEmpty)
+        #expect(app.photos == ["旅行/d.mov"] && app.model.grid.title == "搜尋")
+
+        app.model.clearFilters()
+        await app.model.finishWork()
+        #expect(app.photos.isEmpty && app.model.searchExamples == SearchFieldTests.examples)
+    }
+
     @Test func FILTERBAR_26_1_showsAPlaceFromTheResultWithAllOfItsPhotos() async throws {
         let app = try await open()
         app.model.choose(.search)
@@ -186,5 +216,15 @@ import Testing
         app.setNarrow(false)
         await app.model.finishWork()
         #expect(app.model.searchText.isEmpty && app.photos.count == 3)
+
+        // All Tags has no field, and leaves the text as it is.
+        await app.search("海邊")
+        app.model.show(.allTags)
+        app.setNarrow(true)
+        await app.model.finishWork()
+        #expect(app.model.tab == .search && app.model.places == [.allPhotos])
+        #expect(app.model.searchText == "海邊" && Set(app.photos) == ["旅行/a.png", "b.png"])
+        app.model.choose(.collections)
+        #expect(app.model.places == [.allTags])
     }
 }

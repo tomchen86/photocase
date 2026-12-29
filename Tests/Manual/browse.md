@@ -121,16 +121,17 @@ At one of the two places at least, the photo that was noted must not be the firs
 
 Each time the photo that was noted last is in the first row of which at least half is below the bar.
 
-## BROWSE-54.1 A place is shown where a person stopped
+## BROWSE-54.2 A place is shown where a person stopped
 
 On a Mac and on an iPhone, with `small`, at the third size. Read the places of the photos from the elements of the screen, as for BROWSE-43.2.
 
 1. Start the app. All Photos is at its top, with the newest photo.
 2. Scroll down by about four screens, wait until nothing moves, and note the first photo of which at least half is below the bar.
-3. Choose a folder in the sidebar that has more photos than the screen. It is at its top. Scroll it by about a screen, and note its first photo.
-4. Choose `全部照片`, then the folder, then `全部照片`. Each time the noted photo of the place is in the first row of which at least half is below the bar.
+3. Choose a folder that has more photos than the screen, on the Mac in the sidebar, and on the iPhone on its card in `選集`. It is at its top. Scroll it by about a screen, and note its first photo.
+4. Choose `全部照片`, on the iPhone `圖庫`, then the folder, on the iPhone from the page of `選集` once more, then `全部照片`. Each time the noted photo of the place is in the first row of which at least half is below the bar.
 5. Scroll All Photos to its very top, choose the folder, and choose `全部照片` again. It is at its very top.
 6. Scroll All Photos down once more, quit the app, and start it. It is at its top.
+   On the iPhone, scroll `圖庫` once more before that, press `搜尋`, enter a text that most photos have, and go back to `圖庫`: the result begins at its top, and `圖庫` is where it was.
 7. Sort by the date taken with the oldest first, quit the app, and start it. The newest photo is the last one on the screen, all of it above the lower edge, and any photos without a date are below it. Copy a photo that was taken today into the library: it is the last one then.
 
 ## BROWSE-46.3 One frosted band is behind the top
@@ -154,16 +155,17 @@ Where one fails, say which, and in which appearance.
 
 On an iPhone, and on an iPad in a window as narrow as an iPhone, with `small`, in which two categories and a tag are pinned. Look at each step in the light and in the dark appearance, and take a screenshot. Never open Apple Photos on a device with somebody's own photos: the simulator has some of its own.
 
-1. In `圖庫`, before anything is scrolled: three columns without a line between two months, `圖庫` large at the upper left, the number of photos below it, the button for `排序與篩選` and `選取` at the right, and at the bottom the system's tabs with `搜尋` apart from the other two. The photos reach the upper edge of the screen.
+1. In `圖庫`, before anything is scrolled: three columns without a line between two months, `圖庫` large at the upper left, the number of photos below it, the button for `排序與篩選` and `選取` at the right, and at the bottom the system's tabs with `搜尋` apart from the other two. The photos reach the upper edge of the screen. In a library with four photos the first row is below the title, which is black then, or white in the dark appearance.
 2. Scroll by some screens, and stop with bright photos under the title and then with dark ones. The date is in the place of the number, the title, the date, and the time of the system can be read, the photos get darker or lighter there without an edge, and the tabs are smaller. Scroll up a little: the tabs are as before.
 3. Choose `選取`: there are no tabs, and what SELECTION-12.2 says is there. End it: the tabs come back, and the grid has not moved. Open a photo and close it: the same.
 4. Go to `選集`. Each section has its name, a sign that folds it, and one row of cards, which scrolls sideways. The third card is cut off by the edge, so that a person sees that there are more. The names and the numbers can be read over a bright and over a dark picture. A category has its symbol at the upper right, and so have `未歸檔` and `沒有標籤`; a folder and a tag have none.
 5. Look at the card of a tag that no photo has, and at one whose newest photo has no thumbnail yet (remove the folder `_photocase/cache/thumbnails` of the library while the app is closed): grey, with the symbol of the place in the middle, and the name can be read. The second gets its picture without a jump.
 6. Press a card. The place slides in with its name large, and goes back with the button and with a swipe to the right that begins in the middle of a photo. `選集` is where it was, also as far as its rows were scrolled.
-7. Scroll `圖庫` by some screens, go to `選集`, open a folder, go to `圖庫`, and back: both are as they were left. Press `圖庫` twice: the newest photos are at the top.
-8. Turn the iPhone to its side in `圖庫`, in `選集`, and in `搜尋`: nothing is cut off, and the tabs are there.
-9. On the iPad, open a folder and a photo in it, and draw the window narrow and wide again: the photo stays open, and once it is closed, the folder is there, in the narrow window with its page below it.
-10. Set the largest text (`xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large`): the names on the cards, the titles, and the sections can be read. Read the elements of the screen: each card is one element, with its name and its number, and each section a heading that says whether it is folded.
+7. Press `搜尋`: the cursor is in the field, with the keyboard. Enter `海邊`, and press the cross beside the field: the tab of before is there again, and the field is empty the next time.
+8. Scroll `圖庫` by some screens, go to `選集`, open a folder, go to `圖庫`, and back: both are as they were left. Press `圖庫` twice: the newest photos are at the top.
+9. Turn the iPhone to its side in `圖庫`, in `選集`, and in `搜尋`: nothing is cut off, and the tabs are there.
+10. On the iPad, open a folder and a photo in it, and draw the window narrow and wide again: the photo stays open, and once it is closed, the folder is there, in the narrow window with its page below it. Scroll on by some screens, and draw the window wide: the grid does not go back to the photo that was open. In a window as narrow as it can be, choose `選取`: the cross that ends it is there.
+11. Set the largest text (`xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large`): the names on the cards, the titles, and the sections can be read. Read the elements of the screen: each card is one element, with its name and its number, and each section a heading that says whether it is folded.
 
 ## A first read shows in `選集` too (BROWSE-24.2)
 

@@ -157,6 +157,43 @@ import Testing
         #expect(app.model.tab == .library && app.model.places == [.allPhotos] && app.photos.count == 3)
     }
 
+    /// The grid of the other width stands where a person stopped, and goes to no photo that they closed before.
+    @Test func BROWSE_60_1_bringsNoClosedPhotoInAnotherWidth() async throws {
+        let app = try await open(.iPad)
+        try app.view("旅行/c.png")
+        app.setNarrow(true)
+        #expect(app.model.inView?.photo == "旅行/c.png")
+        app.model.perform(.back)
+        #expect(app.viewed == nil && app.model.inView?.photo == "旅行/c.png")
+
+        app.setNarrow(false)
+        #expect(app.model.inView == nil)
+    }
+
+    /// The window gets narrow while another device could have restricted anything that is not read yet.
+    @Test func BROWSE_60_1_hasAllPhotosAfterNothingCouldBeShown() async throws {
+        let restricted: TagPath = "分級|限制級"
+        for photo in ["a.png", "旅行/c.png"] { try folder.image(photo) }
+        try folder.makeLibrary(tags: [restricted], restricted: [restricted])
+        let app = try TestApp(.iPad)
+        try await app.add(folder)
+        app.model.show(trips)
+        try folder.writeLog(iPhone, [logLine(id: "1", time: at("09:00"), [])])
+        try folder.setReadable(folder.logFile(iPhone), false)
+        app.drive.setNotDownloaded([folder.logFile(iPhone)])
+        await app.refresh()
+        await app.perform(.hideRestricted)
+        try #require(app.photos.isEmpty)
+
+        app.setNarrow(true)
+        #expect(app.model.tab == .collections)
+        app.model.choose(.library)
+        await app.perform(.hideRestricted)
+
+        #expect(app.model.tab == .library && app.model.places == [.allPhotos] && app.photos.count == 2)
+        try folder.setReadable(folder.logFile(iPhone), true)
+    }
+
     @Test func BROWSE_60_1_hasNoTabsOnAMac() async throws {
         let app = try await open(.mac)
         app.setNarrow(true)

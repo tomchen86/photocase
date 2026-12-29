@@ -4,7 +4,7 @@
 
 What a person sees and does when one photo is open: opening it from the grid and going back, going on to the next one, zooming, playing, and reading what is known of it. The grid and the places are in `docs/specs/browse/spec.md`, whose words hold here too: a photo is an item of the photo list, so a video is one, the shown photos are those that are not hidden, and texts on the screen stand in code marks.
 
-The photos that a person can go to are, while a photo is open, those that the grid had when it was opened, so only the result where a search text or a condition is set (FILTERBAR-1.1), in their order then, without those that are gone or hidden since. When the photo is closed, too, the place has only the photos of its grid. A photo is restricted, or could be, as BROWSE-28.2 and BROWSE-29.2 say.
+The photos that a person can go to are, while a photo is open, those that the grid had when it was opened, so only the result where a search text or a condition is set (FILTERBAR-1.2), in their order then, without those that are gone or hidden since. When the photo is closed, too, the place has only the photos of its grid. A photo is restricted, or could be, as BROWSE-28.2 and BROWSE-29.2 say.
 
 The scale of a photo is how many points wide one pixel of it is on the screen. It is zoomed while its scale is above the one that fits (VIEWER-6.1).
 

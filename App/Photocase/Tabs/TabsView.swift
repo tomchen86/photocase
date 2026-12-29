@@ -26,6 +26,8 @@
                 }
             }
             .tabBarMinimizeBehavior(.onScrollDown)
+            // As in Apple Photos. Without it, iOS 27 has the tab for searching among the others.
+            .tabViewSearchActivation(.searchTabSelection)
             // An open photo lies over all of it.
             .accessibilityHidden(model.viewer != nil)
             .onChange(of: model.topRequest) {

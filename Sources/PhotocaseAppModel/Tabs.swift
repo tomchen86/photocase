@@ -26,7 +26,9 @@ extension AppModel {
             if path != beginning || viewer != nil { return move(to: beginning, in: tab) }
             if tab == .search { searchRequest += 1 } else { topRequest += 1 }
         } else {
-            move(to: tab == .search ? pathOfSearch : shown == nil ? otherPaths[tab] ?? [] : places(in: tab), in: tab)
+            // While nothing can be shown, what it had stays as it is.
+            let before = shown == nil ? otherPaths[tab] : nil
+            move(to: tab == .search ? pathOfSearch : before ?? places(in: tab), in: tab)
         }
     }
 
@@ -89,6 +91,8 @@ extension AppModel {
             (tab, otherPaths) = (nil, [:])
         }
         asksForRow = false
+        // The new grid stands where the last one did, and not at the photo that was open before.
+        if viewing == nil { inView = nil }
         showPhotos()
         showTexts()
     }

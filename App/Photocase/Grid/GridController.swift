@@ -26,7 +26,9 @@ import SwiftUI
     private var library: LibraryEntry.ID?
     /// Whether the name of the place is above everything else in the grid.
     var hasName = false
-    private var index = 0
+    /// Whether it begins again where a person stopped: not in a place over another one, and not in `搜尋`, whose result can
+    /// be of the same place as `圖庫` or a card.
+    private var hasStops = false
     /// Whether it is All Photos from the oldest one to the newest.
     private var isNewestLast = false
     private var layout = GridLayout(size: 0, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
@@ -104,7 +106,7 @@ import SwiftUI
         let isNewestLast = index == 0 && place == .allPhotos && order.key == .taken && order.ascending
         let staysAtNewest =
             !isElsewhere && hasOtherPhotos && zoom == nil && self.isNewestLast && isNewestLast && isAtBeginning
-        (self.index, self.isNewestLast) = (index, isNewestLast)
+        (hasStops, self.isNewestLast) = (index == 0 && model.tab != .search, isNewestLast)
         if isOtherSize, !isElsewhere, view.isOnScreen { hold(isPinching ? inView?.photo : asked) }
         let kept = isElsewhere || staysAtNewest || zoom != nil ? nil : hasOtherPhotos && isAtTop ? [] : itemsToKeep()
 
@@ -120,6 +122,9 @@ import SwiftUI
         if isOtherPlan || texts != self.texts {
             (self.typeSize, self.texts) = (typeSize, texts)
             placing.plan = GridPlan(parts, layout, texts, margin: margin(layout))
+            #if os(iOS)
+                view.makeRoom()
+            #endif
             if kept == nil { rest = nil }
             isMoved = true
         }
@@ -476,7 +481,7 @@ import SwiftUI
 
     // MARK: Where a person stopped
 
-    /// A place of the sidebar in a library.
+    /// A place of the sidebar, a card, or `圖庫`, in a library.
     struct Stop: Hashable {
         var library: LibraryEntry.ID?
         var place: Place
@@ -487,14 +492,14 @@ import SwiftUI
     private var arrival: (top: CGFloat, bottom: CGFloat)?
 
     private func keepStop() {
-        guard index == 0, grid != nil, zoom == nil, let place else { return }
+        guard hasStops, grid != nil, zoom == nil, let place else { return }
         behind.stops[Stop(library: library, place: place)] = isAtBeginning ? nil : itemsToKeep()
     }
 
-    /// Begins where a person stopped, or else where the place begins (BROWSE-54.1).
+    /// Begins where a person stopped, or else where the place begins (BROWSE-54.2).
     private func goToStop() {
         arrival = (view.insets.top, view.insets.bottom)
-        guard index == 0, let place, let stop = behind.stops[Stop(library: library, place: place)] else {
+        guard hasStops, let place, let stop = behind.stops[Stop(library: library, place: place)] else {
             return goToBeginning()
         }
         view.layOutNow()

@@ -93,7 +93,7 @@ struct PlaceView: View {
 
     private var roomForTitle: Double {
         // An iPhone on its side has more room than a title needs, and its bar begins beside the camera.
-        min(300, max(96, width - (isPhone ? 190 : 255) - (model.isSelecting ? 45 : 0)))
+        min(300, max(64, width - (isPhone ? 190 : 255) - (model.isSelecting ? 45 : 0)))
     }
 
     private var isPhone: Bool {
@@ -334,7 +334,7 @@ extension SectionAtTop {
 
         var body: some View {
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: name).font(.largeTitle.bold())
+                Text(verbatim: name).font(.largeTitle.bold()).minimumScaleFactor(0.7)
                 Text(verbatim: sectionAtTop.subtitle(of: grid)).font(.subheadline.weight(.semibold)).monospacedDigit()
             }
             .lineLimit(1)
