@@ -589,21 +589,21 @@ WHEN a person clicks a photo on a Mac, the app SHALL select it and no other, and
 - **WHEN** a photo is tapped on an iPad
 - **THEN** none is selected
 
-### Requirement: BROWSE-20.3 The menu on a photo and on a folder
+### Requirement: BROWSE-20.4 The menu on a photo and on a folder
 
-WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out the last where that folder itself is shown, SHALL offer the same for all selected photos together where the photo is one of several that are selected and none is open (SELECTION-8.1), but not to open them here or to show them in their folder, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder.
+WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out this one where that folder itself is shown, and, at the end, to make it private, or no longer so (EDITING-15.1, EDITING-18.1), SHALL offer the same for all selected photos together where the photo is one of several that are selected and none is open (SELECTION-8.1), but not to open them here or to show them in their folder, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder.
 
 #### Scenario: the menus
 
 - **WHEN** the menu is opened on `旅行/a.png` in All Photos, and in `旅行`
-- **THEN** it has `打開`, `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, and `在資料夾中顯示`, each with the file `旅行/a.png`, and in `旅行` not the last
+- **THEN** it has `打開`, `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file `旅行/a.png`, and in `旅行` not `在資料夾中顯示`
 - **AND** an iPhone and an iPad do not have `在 Finder 中顯示`
 - **AND** the menu on the folder `旅行` has only `在 Finder 中顯示` on a Mac, and is empty on an iPhone
 
 #### Scenario: several photos
 
 - **WHEN** `旅行/a.png` and `旅行/b.png` are selected, and the menu is opened on `旅行/a.png`, and on `z.png`
-- **THEN** the first has `拷貝`, `分享…`, `用其他 App 打開`, and `在 Finder 中顯示`, each with both files, and on an iPhone and an iPad only the first two
+- **THEN** the first has `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, and `設為私密`, each with both files, and on an iPhone and an iPad only the first two and the last
 - **AND** once `z.png` is selected too, it has not `在 Finder 中顯示`
 - **AND** the menu on `z.png`, while it is not selected, is about this photo alone, and so is the menu of an open photo, also of a selected one
 
@@ -1128,3 +1128,18 @@ WHILE the grid is scrolled, the app SHALL show what goes under the title and the
 
 - **WHEN** the same steps are done in the simulators
 - **THEN** each holds
+
+### Requirement: BROWSE-47.1 The switch says how a photo becomes private
+
+WHEN a person turns `隱藏私密照片` on while the open library restricts nothing, the app SHALL say that this library has no private photo yet (`還沒有私密照片`), and how one becomes private: `設為私密` in the menu on a photo, with a right click on a Mac (`按右鍵`), and with a long press on an iPhone and an iPad (`長按`); after every text about a problem, and until the library restricts something, the switch is off, or the person goes to another place or library.
+
+#### Scenario: a library without a private photo
+
+- **WHEN** a library restricts nothing, and the switch is turned on, on a Mac and on an iPhone
+- **THEN** every photo is still shown, and a text has `還沒有私密照片`, `設為私密`, and `按右鍵`, or `長按`
+- **AND** it is gone once another place is shown, the switch is turned off, or a photo is made private, and after a start with the switch on there is none
+
+#### Scenario: a library that restricts a tag
+
+- **WHEN** a library restricts `分級|限制級`, which no photo has, and the switch is turned on
+- **THEN** the app says nothing of it

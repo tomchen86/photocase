@@ -582,7 +582,7 @@ extension AppModel {
         open?.changes.ofTags?.mayAsk = false
         (editedTag, typedTemplate) = (nil, nil)
         switch wish?.kind {
-        case .change, .deleteTemplate, .share: begin(nil as Wish?)
+        case .change, .deleteTemplate, .share, .endPrivate: begin(nil as Wish?)
         default: break
         }
     }
