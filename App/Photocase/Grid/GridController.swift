@@ -453,9 +453,16 @@ import SwiftUI
         if abs(rest.top - clearTop) >= 1 { self.rest(on: nil) }
     }
 
+    /// Lays the grid out anew, before it scrolls to where it is to stand.
+    private func layOutPlan() {
+        // The system moves a grid back that reaches past its new end, and does it as far again after it stands elsewhere.
+        if view.top > range.upperBound { scroll(to: range.upperBound) }
+        view.layOutNow()
+    }
+
     /// Scrolls so that the first of these that is still there stands where it did.
     private func stay(at kept: [KeptItem]?) {
-        view.layOutNow()
+        layOutPlan()
         if let kept { scroll(toKeep: kept) } else { scroll(to: range.lowerBound) }
     }
 
@@ -482,7 +489,7 @@ import SwiftUI
         guard index == 0, let place, let left = behind.stops[Stop(library: library, place: place)] else {
             return goToBeginning()
         }
-        view.layOutNow()
+        layOutPlan()
         // A page can be in a stack by now.
         let photos = left.compactMap { if case .photo(let photo) = $0.item { photo } else { nil } }
         let covers = grid?.covers(of: photos) ?? [:]
@@ -505,7 +512,7 @@ import SwiftUI
     }
 
     private func goToBeginning() {
-        view.layOutNow()
+        layOutPlan()
         scroll(to: beginning)
         rest(on: nil)
     }
