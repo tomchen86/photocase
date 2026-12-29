@@ -9,6 +9,7 @@ import Testing
     private let root = FileManager.default.temporaryDirectory.appendingPathComponent("back-\(UUID().uuidString)")
     private static let photo: PhotoPath = "旅行/1.jpg"
     private static let secret: TagPath = "分級|限制級"
+    private static let tagFile = "旅行/_photocase.json"
 
     deinit { try? FileManager.default.removeItem(at: root) }
 
@@ -42,6 +43,25 @@ import Testing
         #expect(written == ["京都", "奈良", "旅行"].map { .writeTagFile(in: $0) })
     }
 
+    /// Somebody gives a photo a value, takes it away, and gives it again, or the other way round, and undoes the first of these
+    /// changes. That the photo has what this one gave is from the last.
+    @Test(
+        arguments: [
+            RecordValues(tags: [secret]), RecordValues(title: "清水寺"), RecordValues(description: "夜景"),
+            RecordValues(rating: 5), RecordValues(source: "https://example.com"), RecordValues(isNotRestricted: true),
+        ], [false, true])
+    func leavesWhatALaterChangeGaveAgain(values: RecordValues, isTakenAway: Bool) throws {
+        var mac = try library()
+        if isTakenAway { try mac.library.change([Self.photo], at: at(5)) { $1 = values } }
+        let (first, other) = isTakenAway ? (RecordValues(), values) : (values, RecordValues())
+        let line = try #require(try mac.library.change([Self.photo], at: at(10)) { $1 = first })
+        try mac.library.change([Self.photo], at: at(20)) { $1 = other }
+        try mac.library.change([Self.photo], at: at(30)) { $1 = first }
+
+        #expect(try mac.library.undo(line.id, at: at(40)).left == [Self.photo])
+        #expect(try mac.library.record(of: Self.photo)?.values == first)
+    }
+
     /// A change, its undo, the undo of that, and once more. Each line can be undone that nothing has undone itself.
     @Test func undoesOfUndosWhatStillStands() throws {
         var mac = try library()
@@ -65,6 +85,27 @@ import Testing
         let first = try undo(change, on: &mac, at: 20)
         _ = try undo(first, on: &mac, at: 30)
         _ = try undo(change, on: &mac, at: 40)
+
+        #expect(try mac.library.undo(first.id, at: at(50)).left == [Self.photo])
+        #expect(try mac.library.record(of: Self.photo)?.values.tags == [Self.secret])
+    }
+
+    /// Both devices undid the change that took the private tag off, and the iPhone undid its undo last, so the change counts
+    /// again. Then another program gives the photo the tag, and leaves the time.
+    @Test func leavesAnUndoOnceTheChangeCountsAgain() throws {
+        var mac = try library()
+        try mac.library.change([Self.photo], at: at(5)) { $1.tags = [Self.secret] }
+        let change = try mac.library.change([Self.photo], at: at(10)) { $1.tags = [] }
+        var phone = try mac.copy(to: root.appendingPathComponent("phone"), as: DeviceFolder.phone)
+        let first = try undo(change, on: &mac, at: 20)
+        let other = try undo(change, on: &phone, at: 25)
+        _ = try undo(other, on: &phone, at: 35)
+        try mac.replace(DeviceFolder.phone.log, with: phone.contents(DeviceFolder.phone.log))
+        try mac.library.bringUpToDate()
+        #expect(try mac.library.record(of: Self.photo)?.values.tags == [])
+        var file = try TagFile(json: JSONObject(data: mac.contents(Self.tagFile)))
+        file[Self.photo.filename]?.record.values.tags = [Self.secret]
+        try file.write(to: mac.folder.appendingPathComponent(Self.tagFile))
 
         #expect(try mac.library.undo(first.id, at: at(50)).left == [Self.photo])
         #expect(try mac.library.record(of: Self.photo)?.values.tags == [Self.secret])
