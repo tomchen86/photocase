@@ -124,6 +124,20 @@ import Testing
         #expect(try await folder.refresh(as: iPhone).list.sets == sets)
     }
 
+    @Test func ORGANIZE_38_1_takesASetAlongWhereATextFileStays() async throws {
+        try addSets()
+        try folder.write("共兩頁", to: "匯入/一/說明.txt")
+        #expect(try await folder.dryRun(Self.rows[0].items).newSets == ["漫畫/一"])
+
+        let run = try #require(try await folder.organize(Self.rows[0].items).run)
+
+        #expect(folder.contents.contains("匯入/一/說明.txt"))
+        #expect(folder.markedFolders == ["漫畫/一", "匯入/二"])
+        #expect(try await folder.refresh(as: iPhone).list.sets == ["漫畫/一", "匯入/二"])
+        #expect(try folder.undo(run.id).leftFolders == [])
+        #expect(folder.markedFolders == ["匯入/一", "匯入/二"])
+    }
+
     // MARK: - The tool
 
     /// The folders that `list` says are sets.

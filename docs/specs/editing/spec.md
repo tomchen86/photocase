@@ -416,7 +416,7 @@ WHERE each of the photos that the menu or the command is about is private by its
 
 ### Requirement: EDITING-25.1 A folder that is made a set is saved like a change of a photo
 
-WHEN a person chooses `設為套圖` or `取消套圖` (BROWSE-66.1), the app SHALL save it as one change (RECORDS-68.1) without waiting for a refresh to end, and before the app quits, and IF it cannot be saved, THEN SHALL keep it, say so, and save it later as EDITING-11.1 has it for a photo, with the name of the folder in the place of the photo's, not name a folder that is not shown, and ask nothing about it when the app quits.
+WHEN a person makes a folder a set, or the folders in a folder, or ends that (BROWSE-66.1, BROWSE-65.1), the app SHALL save it as one change (RECORDS-68.1), however many folders it is about, without waiting for a refresh to end, and before the app quits, SHALL leave out those that are gone by then, or have no photo of their own any more, save the others, and say this in one text, and IF it cannot be saved, THEN SHALL keep it, say so, and save it later as EDITING-11.1 has it for a photo. Each of these texts SHALL have the name of the folder in the place of the photo's, or, where it is about several, their number, and not name a folder that is not shown, and the app SHALL ask nothing about any of this when it quits.
 
 #### Scenario: while a refresh is held
 
@@ -438,3 +438,14 @@ WHEN a person chooses `設為套圖` or `取消套圖` (BROWSE-66.1), the app SH
 
 - **WHEN** another program has renamed `漫畫/第一話` to `漫畫/01`, which the app has not heard of yet, and `漫畫/第一話` is made a set
 - **THEN** a text has `第一話`, and after a refresh `漫畫/01` is no set, and nothing was made at the old place
+
+#### Scenario: some of many folders are gone
+
+- **WHEN** `漫畫` holds `第一話`, `第二話`, and `第三話`, each with a photo, another program has renamed one of them, or two, or all three, which the app has not heard of yet, and the folders in `漫畫` are made sets together
+- **THEN** the tag files of the others say so, by one change of the log, or none is written where no other is left, and one text has the name of the one that is gone, or `2 個資料夾`, or `3 個資料夾`
+
+#### Scenario: nothing can be written in one of many folders
+
+- **WHEN** nothing can be written in `漫畫/第二話`, and the folders in `漫畫` are made sets together
+- **THEN** a text has `還沒有存好`, and all three are sets on the screen, also after a refresh
+- **AND** once the folder can be written again, and the person tries again, the tag files of all three say so, by one change of the log, and the text is gone

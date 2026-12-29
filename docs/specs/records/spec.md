@@ -8,7 +8,7 @@ A photo here is any file under the library's folder, at any depth, other than th
 
 A device is one install of the app or of the tool.
 
-A set is a folder of which a person has said that its photos are one, such as a comic, a scanned book, or a series of one scene. What is said of a folder is about the photos in it, and not about those of a folder inside it, and only a folder that has a photo of its own, and is not the library's own, can be made a set. Its mark is what its tag file, another version of that file, or a log says of this (RECORDS-68.1).
+A set is a folder of which a person has said that its photos are one, such as a comic, a scanned book, or a series of one scene. What is said of a folder is about the photos in it, and not about those of a folder inside it, and only a folder that has a photo of its own, and is not the library's own, can be made a set. Wherever a set is spoken of, a photo of its own is a photo or a video by its name (`docs/specs/photo-list/spec.md`, Purpose), which a text file beside the pages is not. Its mark is what its tag file, another version of that file, or a log says of this (RECORDS-68.1).
 
 A photo has one identifier for good, whatever becomes of its name and its folder: the path, the size, and the modification time that its file had when the core first wrote about it, the time cut to whole seconds, with `/` between the three, as in `匯入/IMG_0001.jpg/1200/2026-08-14T15:30:05.000Z`, and with `/2`, `/3`, and so on after it where another photo has this identifier, with such a number or without one, or a logged move has brought another one with that size and time to that path. Whatever the core writes about a photo states it as `photo`: a record, an entry of a log, and a logged move. It also says there, as `"copies": 1`, how many other files of the library fit the photo (below) at that moment, where there are any. A record says this anew each time the library is brought up to date and the photo is there.
 
@@ -2882,7 +2882,7 @@ WHEN asked to make folders sets, or to end that they are, the core SHALL do so a
 
 #### Scenario: what cannot be a set
 
-- **WHEN** `旅行` is to be made a set together with the library's own folder, `不在`, which is not there, `空的`, which holds nothing, `漫畫`, whose photos are all in the folders inside it, `樂譜.pages`, `.隱藏`, `_photocase`, or `旅行/a.png`
+- **WHEN** `旅行` is to be made a set together with the library's own folder, `不在`, which is not there, `空的`, which holds nothing, `漫畫`, whose photos are all in the folders inside it, `筆記`, which holds only `說明.txt`, `樂譜.pages`, `.隱藏`, `_photocase`, or `旅行/a.png`
 - **THEN** the core refuses it with an error that names that folder, in Chinese, and nothing has changed
 
 #### Scenario: beside other changes

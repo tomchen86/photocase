@@ -580,7 +580,7 @@ WHEN a person clicks a photo on a Mac, the app SHALL select it and no other, and
 
 ### Requirement: BROWSE-20.7 The menu on a photo and on a folder
 
-WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out this one where that folder itself is shown, and, at the end, to make it private, or no longer so (EDITING-15.1, EDITING-18.1), SHALL offer the same for all selected photos together where the photo is one of several that are selected and none is open (SELECTION-8.1), but not to open them here or to show them in their folder, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder, and then what BROWSE-66.1 says.
+WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out this one where that folder itself is shown, and, at the end, to make it private, or no longer so (EDITING-15.1, EDITING-18.1), SHALL offer the same for all selected photos together where the photo is one of several that are selected and none is open (SELECTION-8.1), but not to open them here or to show them in their folder, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder, and then what BROWSE-66.1 and BROWSE-65.1 say.
 
 #### Scenario: the menus
 
@@ -1168,3 +1168,24 @@ The app SHALL offer in the menu on a folder, in the sidebar and above the photos
 - **WHEN** `私人` is a set, both its photos have the restricted tag `分級|限制級`, `私人/公開` holds another photo, and `隱藏私密照片` is turned on
 - **THEN** from the first moment on the lines and the menu of `私人` are those of a folder that nobody has called a set, and nothing else on the screen says that it is one
 - **AND** once the switch is off again, it is a set as before
+
+### Requirement: BROWSE-65.1 The folders in a folder are made sets together
+
+WHERE at least one of the folders directly inside a folder has a shown photo of its own, the app SHALL offer in the menu on the outer one (BROWSE-66.1), after what that has for this folder itself, `將裡面的資料夾設為套圖`, or, where each of those is a set already, `取消裡面的套圖`, SHALL make all of them sets by the first, and end that for all of them by the second, as one change (EDITING-25.1), without a question, and at once on the screen, as BROWSE-66.1 has it for one, and SHALL neither change nor tell of any other folder: not the outer one itself, not one further inside, and not one directly inside that has no shown photo of its own.
+
+#### Scenario: all of them, and none again
+
+- **WHEN** `漫畫` holds a photo, and the folders `第一話`, which is a set, and `第二話` with a photo each, and `特典`, which holds only the folder `海報` with a photo, `漫畫` is shown, a refresh is held, and `將裡面的資料夾設為套圖` is chosen in the menu on `漫畫`, on a Mac, an iPad, and an iPhone
+- **THEN** before that refresh ends, `漫畫/第一話` and `漫畫/第二話` are sets on the screen, and `漫畫`, `漫畫/特典`, and `漫畫/特典/海報` are none, and the menu on `漫畫` has `設為套圖` and `取消裡面的套圖`, and once all is saved, the tag files of these two alone say that they are sets, and one more change is in the log, which names `漫畫/第二話` alone
+- **AND** once `取消裡面的套圖` is chosen, neither is a set, by one change that names both, and the menu has `設為套圖` and `將裡面的資料夾設為套圖`
+
+#### Scenario: where it is offered
+
+- **WHEN** no folder of that library is a set
+- **THEN** the menu on `漫畫` has `設為套圖` and `將裡面的資料夾設為套圖`, that on `漫畫/特典` only the second, and that on `漫畫/第一話` only the first
+- **AND** the menu on All Photos, a category, or a tag has neither
+
+#### Scenario: private photos
+
+- **WHEN** both photos of `漫畫/私人` have the restricted tag `分級|限制級`, `隱藏私密照片` is on, `漫畫/私人` is a set or is none, and the folders in `漫畫` are made sets, and then none again
+- **THEN** the menu on `漫畫` has `取消裡面的套圖` after the first, `漫畫/私人` is what it was, and nothing on the screen names it at any moment
