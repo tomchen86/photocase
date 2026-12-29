@@ -1,0 +1,154 @@
+import Foundation
+import PhotocaseCore
+import Testing
+
+@testable import PhotocaseAppModel
+
+/// What happens to several photos at once beyond the spec: the order of the changes, and a save that ends in the middle.
+@MainActor @Suite struct MakingPrivateTogetherTests {
+    private let secret: TagPath = "分級|限制級"
+    private let tag = PrivateTag.plain
+
+    private func item(_ name: String, _ tags: TagPath...) -> PhotoItem {
+        PhotoItem(
+            photo: PhotoPath(name), files: [name], kind: .photo, format: "png", size: 1, contents: .read,
+            record: .values(RecordValues(tags: tags)))
+    }
+
+    private func tags(of photo: PhotoPath, in library: URL) throws -> [TagPath] {
+        let device = try Device.ofInstall(keptIn: library.deletingLastPathComponent(), name: "test")
+        return try Library.open(library, as: device).record(of: photo)?.values.tags ?? []
+    }
+
+    @Test func knowsItsTagByTheNameAlone() {
+        #expect(PrivateTag.made(among: [secret, "家人", "私密 3", "私密 2"]) == "私密 2")
+        #expect(PrivateTag.made(among: ["私密 2", "私密"], besides: ["私密"]) == "私密 2")
+        #expect(PrivateTag.made(among: ["文件|私密", "私密照", "私密 0", "私密 -2", "2", "私密 二"]) == nil)
+        let new = PrivateTag.new(besides: ["私密"], isUsed: { $0 == "私密 2" })
+        #expect(new == "私密 3")
+    }
+
+    // MARK: Before it is saved
+
+    /// The library restricts nothing yet.
+    @Test func namesAndShowsNothingOfWhatWillBePrivate() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("photocase-together-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = try Library.open(folder, as: Device.ofInstall(keptIn: folder, name: "test"))
+        let known = KnownPhotos(
+            refreshed: SortedPhotos(unsorted: [item("a.png"), item("b.png", "地點|京都")]),
+            Restrictions(in: library, notMoved: []))
+        var photos = PhotosToShow(known, [], tagList: TagList(), locale: Locale(identifier: "zh_Hant_TW"))
+        #expect(photos.whileHiding?.item("a.png") != nil)
+        let changes = [UnsavedChange(id: 1, photo: "a.png", change: .makePrivate(tag))]
+        photos.take(changes)
+        #expect(photos.whileHiding?.item("a.png") == nil && photos.whileHiding?.item("b.png") != nil)
+        #expect(photos.whileHiding?.kind(of: tag) == nil)
+        #expect(photos.arePrivate(["a.png"], with: changes) && !photos.arePrivate(["a.png", "b.png"], with: changes))
+        let ended = changes + [UnsavedChange(id: 2, photo: "a.png", change: .takeOff(tag))]
+        #expect(!photos.arePrivate(["a.png"], with: ended))
+        photos.take(ended)
+        #expect(photos.whileHiding?.item("a.png") != nil)
+    }
+
+    @Test func overtakesNoEarlierChange() {
+        let changes = PhotoChanges()
+        changes.add(.takeOff(tag), to: "a.png")
+        changes.add(together: ["a.png", "b.png", "c.png"].map { ($0, [.makePrivate(tag)]) })
+        changes.add(together: [("b.png", [.takeOff(tag)])])
+        let first = changes.all[1]
+        func group(without waiting: Set<PhotoPath> = []) -> [PhotoPath] {
+            changes.group(of: first, without: waiting).map(\.photo)
+        }
+        #expect(group() == ["b.png", "c.png"])
+        #expect(group(without: ["b.png"]) == ["c.png"])
+        changes.update(where: { $0.id == changes.all[0].id }, to: { $0.stage = .saved })
+        #expect(group() == ["a.png", "b.png", "c.png"])
+        changes.update(where: { $0.photo == "c.png" }, to: { $0.waits = .download })
+        #expect(group() == ["a.png", "b.png"])
+        // The one after it goes by itself, and takes off what the save has found out.
+        #expect(changes.group(of: changes.all[4], without: []).isEmpty)
+        changes.makePrivate(Set(changes.all[1...3].map(\.id)), with: "證件")
+        #expect(
+            changes.all.map(\.change) == [.takeOff(tag)] + [
+                .makePrivate("證件"), .makePrivate("證件"), .makePrivate("證件"), .takeOff("證件"),
+            ])
+    }
+
+    // MARK: Saving
+
+    /// One photo went, and the folder of another cannot be written.
+    @Test func savesThoseOfSeveralThatCanBe() async throws {
+        try await withLibrary(.mac, more: ["c.png", "d.png", "x/e.png"]) { model, library in
+            model.show(.allPhotos)
+            for photo: PhotoPath in ["c.png", "d.png", "x/e.png"] { model.press(photo, with: .command) }
+            try #require(model.selection.count == 3)
+            let folder = library.appendingPathComponent("x")
+            try FileManager.default.removeItem(at: library.appendingPathComponent("d.png"))
+            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path) }
+
+            model.perform(.makePrivate)
+            await model.finishWork()
+
+            #expect(try tags(of: "c.png", in: library) == [tag])
+            #expect(model.open?.changes.unsavedPhotos == ["x/e.png"])
+            #expect(model.notice?.text.contains("「d.png」已經不在原來的地方") == true)
+            model.show(.unfiled)
+            #expect(model.notice?.text.contains("「e.png」的更改還沒有存好") == true)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+            model.tryAgain()
+            await model.finishWork()
+            #expect(try tags(of: "x/e.png", in: library) == [tag])
+            #expect(model.open?.changes.all.isEmpty == true)
+        }
+    }
+
+    /// The first change is not saved yet when the second one is made.
+    @Test func endsWhatWasOnlyJustBegun() async throws {
+        try await withLibrary(.mac, more: ["c.png", "d.png"]) { model, library in
+            model.show(.allPhotos)
+            model.press("c.png")
+            model.press("d.png", with: .command)
+            try #require(model.state(of: .makePrivate).title == "設為私密")
+            model.perform(.makePrivate)
+            #expect(model.state(of: .makePrivate).title == "取消私密")
+            model.perform(.makePrivate)
+            #expect(model.question == nil && model.state(of: .makePrivate).title == "設為私密")
+            await model.finishWork()
+            for photo: PhotoPath in ["c.png", "d.png"] { #expect(try tags(of: photo, in: library) == []) }
+            #expect(model.open?.changes.all.isEmpty == true && model.notice == nil)
+        }
+    }
+
+    /// The question is about what the person has read, and not about what is there by then.
+    @Test func asksOnceMoreWhereSomethingElseWouldGo() async throws {
+        try await withLibrary(.mac, more: ["c.png"]) { model, library in
+            model.show(.allPhotos)
+            model.press("秘密/b.png")
+            model.perform(.makePrivate)
+            let asked = try #require(model.question)
+            #expect(asked.text.contains("分級 › 限制級"))
+            // Another device gives the photo one more.
+            let device = try Device.ofInstall(keptIn: library, name: "iPhone")
+            var other = try Library.open(library, as: device)
+            var rules = other.rules
+            rules.restrictedTags.append("家人")
+            try other.save(rules)
+            try other.change(["秘密/b.png"]) { $1.tags.append("家人") }
+            model.perform(.refresh)
+            await model.finishWork()
+
+            model.answer(agree: true)
+            #expect(model.question?.text.contains("家人") == true && model.question != asked)
+            await model.finishWork()
+            #expect(try tags(of: "秘密/b.png", in: library) == [secret, "家人"])
+            model.answer(agree: true)
+            #expect(model.question == nil)
+            await model.finishWork()
+            #expect(try tags(of: "秘密/b.png", in: library) == [])
+        }
+    }
+}

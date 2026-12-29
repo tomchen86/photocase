@@ -845,9 +845,10 @@ import Synchronization
             if saving.changedTagList { restrictedBySave = restricted }
             note(Array(saving.saved.values), savedIn: library)
         }
-        let isFirstTime = !there.contains(where: \.hasFailed)
+        // Each refresh tries again what failed, so that one after each try would go on for ever.
+        let isFirstTry = !there.contains(where: \.hasFailed)
         note(failed, of: there.filter { failed[$0.photo] != nil })
-        if saving.changedTagList, failed.isEmpty || isFirstTime {
+        if saving.changedTagList, !saving.saved.isEmpty || isFirstTry {
             refreshAfterTagList()
         } else if !isLeft, !saving.saved.isEmpty, there.contains(where: changesOthers) {
             refresh()
