@@ -90,8 +90,9 @@ struct PlaceView: View {
             } action: {
                 (camera, width) = ($0, $0.width)
             }
-            .onChange(of: width) { model.fit(width: width, isCompact: isCompact) }
-            .onChange(of: isCompact) { model.fit(width: width, isCompact: isCompact) }
+            .onChange(of: width) { fit() }
+            .onChange(of: isCompact) { fit() }
+            .onChange(of: isTop) { fit() }
             .safeAreaInset(edge: .bottom, spacing: 0) { Messages(model: model) }
             #if os(iOS)
                 .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -158,6 +159,11 @@ struct PlaceView: View {
                     .inspectorColumnWidth(min: 280, ideal: 320, max: 420)
                 }
             #endif
+    }
+
+    /// Only for the place that is shown: on a Mac one below it is measured again without the sidebar once it is covered.
+    private func fit() {
+        if isTop { model.fit(width: width, isCompact: isCompact) }
     }
 
     /// Whether the bar above is about the open photo. An iPhone and an iPad have one of its own over it.
