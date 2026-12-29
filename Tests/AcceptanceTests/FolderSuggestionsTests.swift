@@ -13,8 +13,8 @@ import Testing
 
     /// An app with a library of these photos, each with its tags.
     private func app(
-        _ device: Surroundings.Device = .iPad, tags: [TagPath] = [], restricted: [TagPath] = [],
-        _ photos: [PhotoPath: [TagPath]]
+        on device: Surroundings.Device = .iPad, tags: [TagPath] = [], restricted: [TagPath] = [],
+        photos: [PhotoPath: [TagPath]]
     ) async throws -> TestApp {
         let app = try TestApp(device)
         for photo in photos.keys.sorted(by: { $0.path < $1.path }) {
@@ -38,7 +38,7 @@ import Testing
         let (kyoto, tower): (TagPath, TagPath) = ("地點|京都", "主題|京都塔")
         let app = try await app(
             tags: [kyoto, tower],
-            [
+            photos: [
                 "0.png": [], "2026/京都/1.png": [kyoto], "2025/京都/2.png": [tower], "2025/京都/3.png": [tower],
                 "京都/夜景/4.png": [], "旅行/京都 夜/5.png": [], "旅行/京都 夜/6.png": [], "旅行/京都 夜/7.png": [],
             ])
@@ -55,7 +55,7 @@ import Testing
 
     /// A tag and a folder can have one name and one path.
     @Test func FILTERBAR_10_2_tellsAFolderFromATag() async throws {
-        let app = try await app(["京都/1.png": ["京都"]])
+        let app = try await app(photos: ["京都/1.png": ["京都"]])
         await app.search("京都")
 
         let suggestions = app.model.suggestions
@@ -71,7 +71,7 @@ import Testing
         var photos: [PhotoPath: [TagPath]] = ["0.png": []]
         for number in 0..<tags { photos[PhotoPath("\(number + 1).png")] = [TagPath("主題|夜\(number + 1)")] }
         for number in 0..<folders { photos[PhotoPath("夜市\(number + 1)/a.png")] = [] }
-        let app = try await app(tags: (0..<tags).map { TagPath("主題|夜\($0 + 1)") }, photos)
+        let app = try await app(tags: (0..<tags).map { TagPath("主題|夜\($0 + 1)") }, photos: photos)
         await app.search("夜")
 
         #expect(
@@ -81,8 +81,10 @@ import Testing
     @Test(arguments: [Surroundings.Device.mac, .iPhone, .iPad])
     func FILTERBAR_10_2_goesToTheFolderThatIsChosen(device: Surroundings.Device) async throws {
         let app = try await app(
-            device,
-            ["旅行/京都/a.png": ["主題|夜景"], "旅行/京都/b.png": [], "旅行/京都/c.gif": [], "旅行/d.png": [], "e.png": []])
+            on: device,
+            photos: [
+                "旅行/京都/a.png": ["主題|夜景"], "旅行/京都/b.png": [], "旅行/京都/c.gif": [], "旅行/d.png": [], "e.png": [],
+            ])
         app.model.show(.folder("旅行"))
         await app.toggle(.kind(.photo))
         await app.search("-夜景 京")
@@ -109,7 +111,7 @@ import Testing
     private func addRestricted() async throws -> TestApp {
         try await app(
             tags: [restricted], restricted: [restricted],
-            [
+            photos: [
                 "0.png": [], "秘密/1.png": [restricted], "秘密/2.png": [restricted], "海邊/3.png": [restricted],
                 "海邊/4.png": [restricted], "海邊/5.png": [], "海灘/6.png": [], "海灘/7.png": [],
             ])
@@ -169,7 +171,7 @@ import Testing
 
     /// The system tells the field what an input method is still at work on.
     @Test func FILTERBAR_14_1_suggestsNoFolderForAWordThatIsNotFinished() async throws {
-        let app = try await app(["旅行/1.png": [], "京都/2.png": []])
+        let app = try await app(photos: ["旅行/1.png": [], "京都/2.png": []])
         await app.search("旅")
         #expect(suggested(by: app) == ["/旅行"])
 
