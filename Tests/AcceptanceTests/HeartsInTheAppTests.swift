@@ -324,7 +324,7 @@ import Testing
         let app = try TestApp(.iPhone)
         try folder.photo("a.png", taken: "2026:08:14 09:00:00")
         try folder.photo("b.png", taken: "2025:08:14 09:00:00", .blue)
-        try folder.makeLibrary(tags: [restricted, "待整理"], restricted: [restricted])
+        try folder.makeLibrary(tags: [restricted], restricted: [restricted])
         try await app.add(folder)
         app.model.choose(.collections)
         #expect(!app.model.collections.contains { $0.kind == .pins })
@@ -352,11 +352,14 @@ import Testing
         #expect(app.cards(.pins) == ["喜好項目 1 : a.png"])
         #expect(try await afterAHeart(for: "a.png") == [[], []])
         #expect(!app.model.collections.contains { $0.kind == .pins })
+    }
 
-        // Before the pins.
+    @Test func BROWSE_61_2_hasTheCardOfTheHeartsBeforeThePins() async throws {
+        let app = try TestApp(.iPhone)
+        try folder.image("a.png")
+        try folder.makeLibrary(tags: ["待整理"], pins: ["待整理"])
         try give(["a.png"])
-        try folder.makeLibrary(tags: [restricted, "待整理"], restricted: [restricted], pins: ["待整理"])
-        await app.refresh()
+        try await app.add(folder)
         #expect(app.cards(.pins) == ["喜好項目 1 : a.png", "待整理 0"])
     }
 
