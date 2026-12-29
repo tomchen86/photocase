@@ -19,7 +19,7 @@ On the iPhone and on the iPad. Record, and choose `選取`:
 
 While all 30,000 are marked, scroll for 10 seconds, and move a finger to the side over ten photos: no frame stays for longer than 0.1 seconds while something moves. Then press one of them for 0.7 seconds, which also begins a drag of all: the menu is there at most a second later, and the app goes on.
 
-## SELECTION-12.1 Selecting for everybody
+## SELECTION-12.2 Selecting for everybody
 
 With `small`. A screenshot of each:
 
@@ -27,7 +27,7 @@ With `small`. A screenshot of each:
 |---|---|---|
 | iPhone, iPad, Mac | select two photos, and take the colour out of the screenshot (`sips -M` with a grey profile, or any other way) | a tick on each of the two, which a white, a black, and a many-coloured photo do not hide |
 | iPhone, iPad, Mac | read the elements of the screen | the two are selected (`isSelected` in the UI test), the others are not, and each selected and unselected photo has an action that takes it out or selects it, or is pressed for that |
-| iPhone, iPad | choose `選取` | above the grid `完成` in the place of `選取`, below it `分享…`, the number, and `拷貝`, the two buttons grey while nothing is selected, no button of a place under them, and the search field and the row of capsules at hand as before |
+| iPhone, iPad | choose `選取` | above the grid a cross in the place of `選取`, which a UI test reads as `完成`, and beside it `更多`, with `拷貝` and `設為私密` once a photo is selected; below it `分享…` at the left and the number in the middle; `更多` and `分享…` grey while nothing is selected, no button of a place under them, and the search field and the row of capsules at hand as before |
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | the number and the texts grow, and none is cut off |
 | iPad | hold ⌘ on the keyboard | the names and keys of SELECTION-7.1 |
 | iPad, Mac | select two photos, type `海邊` in the search field, press ⌘A, ⌘C, and then Delete; do the same in the title of an open photo, and in the form for a new tag | the word is marked, copied, and gone, and no other photo is selected or copied |

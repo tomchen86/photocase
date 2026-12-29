@@ -16,32 +16,33 @@ import Testing
     let downloads: TestDownloads
     let clock = TestClock()
     private(set) var model: AppModel
+    private let now: Date
 
     /// An iPad refreshes only when it is asked to, and a Mac also watches the files.
-    init(_ device: Surroundings.Device = .iPad) throws {
-        self.device = device
+    init(_ device: Surroundings.Device = .iPad, now: Date = Date()) throws {
+        (self.device, self.now) = (device, now)
         own = try TestFolder()
         drive = AppDrive()
         downloads = TestDownloads(from: drive)
-        model = Self.model(device, own, access, downloads, clock)
+        model = Self.model(device, own, access, downloads, clock, now)
     }
 
     private static func model(
         _ device: Surroundings.Device, _ own: TestFolder, _ access: TestFolderAccess, _ downloads: TestDownloads,
-        _ clock: TestClock
+        _ clock: TestClock, _ now: Date
     ) -> AppModel {
         let model = AppModel(
             Surroundings(
                 device: device, deviceName: "Test", ownFolder: own.url, folderAccess: access,
                 cloudDrive: downloads.drive, photoDownloads: downloads, clock: clock,
-                locale: Locale(identifier: "zh-Hant-TW")))
+                locale: Locale(identifier: "zh-Hant-TW"), now: { now }))
         model.fit(width: 1000, isCompact: false)
         return model
     }
 
     /// Quits the app and starts it again, without waiting for what it then does.
     func startAgain() {
-        model = Self.model(device, own, access, downloads, clock)
+        model = Self.model(device, own, access, downloads, clock, now)
         model.start()
     }
 

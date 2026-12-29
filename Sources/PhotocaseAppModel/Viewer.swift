@@ -10,6 +10,8 @@ public struct Viewer: Equatable, Sendable {
     /// The one before the open photo, which a swipe shows while the finger moves.
     public var previous: PhotoPath?
     public var next: PhotoPath?
+    /// What stands above it on an iPhone and an iPad. Nil on a Mac, which has its name there.
+    public var day: PhotoDay?
     /// Nil while they are closed.
     public var details: [DetailRow]?
     /// What the details say of a photo that is restricted only by its look. Nil for every other one, while restricted photos
@@ -36,6 +38,18 @@ public struct Viewer: Equatable, Sendable {
 
     public init(photo: PhotoPath, previous: PhotoPath? = nil, next: PhotoPath? = nil) {
         (self.photo, self.previous, self.next) = (photo, previous, next)
+    }
+}
+
+/// The two lines above an open photo (VIEWER-35.1).
+public struct PhotoDay: Equatable, Sendable {
+    /// Such as `8月14日`, or that nobody knows it.
+    public var day: String
+    /// The time, or that the day is only that of the file. Nil where the day is not known.
+    public var time: String?
+
+    public init(day: String, time: String? = nil) {
+        (self.day, self.time) = (day, time)
     }
 }
 

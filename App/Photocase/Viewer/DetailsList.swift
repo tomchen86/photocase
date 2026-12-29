@@ -7,6 +7,9 @@ import SwiftUI
 struct DetailsList: View {
     let model: AppModel
     let rows: [DetailRow]
+    /// How high the sheet with them is on an iPhone held upright. It covers the bar of the photo, so it has its own
+    /// (VIEWER-37.1).
+    var sheet: PresentationDetent?
     @FocusState private var focus: EditedText?
     /// The photo for which the tree of tags is open.
     @State private var picking: PhotoPath?
@@ -48,6 +51,18 @@ struct DetailsList: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
             }
+            #if os(iOS)
+                .safeAreaBar(edge: .bottom, spacing: 0) {
+                    if let sheet, let viewer = model.viewer, viewer.typing == nil, !viewer.isAlone {
+                        // At the place of the bar below, so that nothing jumps: the system draws a low sheet a little
+                        // smaller, and 8 points from the edges of the screen.
+                        ViewerTools(model: model)
+                        .scaleEffect(sheet == .medium ? 1 / 0.96 : 1)
+                        .padding(.bottom, sheet == .medium ? 22 : BarIcon.edge)
+                    }
+                }
+                .ignoresSafeArea(.container, edges: sheet == nil ? [] : .bottom)
+            #endif
             // The way out of a text of several lines on an iPhone, where Return begins a new line.
             .scrollDismissesKeyboard(.immediately)
             // The tags that are offered have the room above the keyboard. The field is not quite at the edge, where the
@@ -56,6 +71,8 @@ struct DetailsList: View {
                 if focus == .tag { list.scrollTo(TagsOfPhoto.fieldID, anchor: UnitPoint(x: 0.5, y: 0.08)) }
             }
         }
+        // `標籤` opens them for a person who is in a field at once.
+        .onAppear { focus = model.viewer?.typing }
         .onChange(of: focus) { follow(focus) }
         .onChange(of: model.viewer?.typing) { _, typing in if focus != typing { focus = typing } }
         // Not while it belongs to the input method.

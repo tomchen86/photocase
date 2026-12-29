@@ -94,7 +94,7 @@ import Testing
 
     // MARK: - Suggestions
 
-    @Test func FILTERBAR_10_1_suggestsTags() async throws {
+    @Test func FILTERBAR_10_2_suggestsTags() async throws {
         try await addLibrary(
             tags: ["類型|漫遊"], [[ofWorks, hutao], [ofWorks, hutao], [ofWorks, comic], [raiden]])
 
@@ -109,7 +109,7 @@ import Testing
         }
     }
 
-    @Test func FILTERBAR_10_1_suggestsEightAtMostAndNoneThatIsChosen() async throws {
+    @Test func FILTERBAR_10_2_suggestsEightAtMostAndNoneThatIsChosen() async throws {
         try await addLibrary((1...9).map { number in [TagPath("主題|夜\(number)")] } + [["主題|夜9"]])
         await app.search("夜")
         // The one with two photos, and then as in All Tags.
@@ -120,7 +120,7 @@ import Testing
         #expect(suggested == (1...8).map { "主題 › 夜\($0)" })
     }
 
-    @Test func FILTERBAR_10_1_makesAConditionOfASuggestion() async throws {
+    @Test func FILTERBAR_10_2_makesAConditionOfASuggestion() async throws {
         try await addLibrary([[comic], [raiden], [comic, raiden]])
 
         await app.search("海邊 -漫")
@@ -143,7 +143,7 @@ import Testing
     }
 
     /// The system tells the field what an input method is still at work on.
-    @Test func FILTERBAR_14_1_waitsForAWordThatIsNotFinished() async throws {
+    @Test func FILTERBAR_14_2_waitsForAWordThatIsNotFinished() async throws {
         try await addLibrary([[comic], [raiden]])
         await app.search("-漫畫 ")
         #expect(Set(app.photos) == ["0.png", "旅行/2.png"])
@@ -172,7 +172,7 @@ import Testing
 
     // MARK: - Return
 
-    @Test func FILTERBAR_11_1_excludesTheTagsThatAreNamed() async throws {
+    @Test func FILTERBAR_11_2_excludesTheTagsThatAreNamed() async throws {
         let ofCharacters: TagPath = "角色|原神"
         try await addLibrary(tags: [comic, "主題|夜景", ofWorks, ofCharacters, raiden])
 
@@ -197,6 +197,20 @@ import Testing
         await app.model.finishWork()
         #expect(try await app.chosenTags() == ["✕類型|漫畫"])
         #expect(app.model.filterBar?.count == "1 張")
+    }
+
+    /// A condition on the tag alone would bring back the photo of the folder.
+    @Test func FILTERBAR_11_2_leavesAWordThatIsInTheNameOfAFolder() async throws {
+        try folder.image("漫畫 2026/a.png")
+        try await addLibrary([[comic], [raiden]])
+        await app.search("-雷電 -漫画")
+        #expect(app.photos == ["0.png"])
+
+        app.model.submitSearch()
+        await app.model.finishWork()
+        #expect(app.model.searchText == "-雷電 -漫画")
+        #expect(app.photos == ["0.png"])
+        #expect(app.capsules == unsetCapsules)
     }
 
     // MARK: - Expressions
