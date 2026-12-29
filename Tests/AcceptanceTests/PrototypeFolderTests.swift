@@ -3,7 +3,7 @@ import PhotocaseCore
 import Testing
 
 /// The folder in which the prototype of the app kept its lists and small copies of all photos, which stays in a library that
-/// was converted.
+/// it was used with.
 @Suite struct PrototypeFolderTests {
     let folder: TestFolder
 
