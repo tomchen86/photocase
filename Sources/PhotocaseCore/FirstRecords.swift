@@ -36,14 +36,16 @@ extension UpToDateRecords {
         }
     }
 
-    /// Whether the folders list a photo at another place too, where it has its record, and it is no longer there: somebody
-    /// moved it meanwhile. The next update finds it only here, and a first record would keep its own from it then.
+    /// Whether the folders list a photo at another place too, where it has its record, or only its heart, and it is no longer
+    /// there: somebody moved it meanwhile. The next update finds it only here, and a first record would keep its own from it
+    /// then.
     private func hasLeftItsRecord(
         _ photo: PhotoPath, after changes: RecordChanges, in library: Library, _ files: KnownFiles
     ) -> Bool {
         guard let stamp = files[photo]?.stamp else { return false }
         return which.places(ofPhotosFitting: stamp).contains { other in
-            other != photo && record(at: other, after: changes)?.isNone == false
+            other != photo
+                && record(at: other, after: changes).map { !$0.isNone || $0.record.values.isFavorite } == true
                 && FileStamp(of: library.folder.appendingPathComponent(other.path)) != files[other]?.stamp
         }
     }

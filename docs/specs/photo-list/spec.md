@@ -1404,3 +1404,17 @@ Before 3 it SHALL write nothing but what the cache keeps, and it SHALL read no i
 
 - **WHEN** a first refresh is cancelled after some items were read, and the library is refreshed again
 - **THEN** the core gives the items again while it reads them, and makes no thumbnail again that was made before
+
+### Requirement: PHOTOLIST-43.1 An item has the heart of its photo
+
+The core SHALL say of each item, beside what PHOTOLIST-6.4 gives it, whether its photo has a heart (RECORDS-65.1), by the record of its main file alone, SHALL keep this in the photo list without another format for it (PHOTOLIST-14.2), and SHALL take a photo of which the list says nothing for one without a heart.
+
+#### Scenario: a library opened again
+
+- **WHEN** `a.jpg` has a heart, `b.jpg` has none, but the raw `b.CR2` beside it does, the heart of `c.png` was taken away, and the library is refreshed, and then opened again
+- **THEN** of the three items only `a.jpg` has a heart, each time
+
+#### Scenario: a list that says nothing of hearts
+
+- **WHEN** a version of the app that does not know of hearts has written the photo list of the same library, and the library is opened, and then refreshed
+- **THEN** the core has the list, in which no item has a heart, and after the refresh `a.jpg` has one, and no photo was read again

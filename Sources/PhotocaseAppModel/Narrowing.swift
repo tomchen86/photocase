@@ -77,7 +77,7 @@ struct Narrowing {
         return rest
     }
 
-    /// Up to eight tags that shown photos have, and folders that are listed (FILTERBAR-10.2).
+    /// Up to eight tags that shown photos have, and folders that are listed (FILTERBAR-10.3).
     /// - Parameter place: The one that is shown.
     func suggestions(in shown: ShownPhotos, at place: Place?) -> [SearchSuggestion] {
         let words = suggestingWords
@@ -103,7 +103,9 @@ struct Narrowing {
 
     // MARK: The result
 
-    func result(in shown: ShownPhotos) -> Narrowed {
+    /// - Parameter byText: Whether the search text narrows the place down too.
+    func result(in shown: ShownPhotos, byText: Bool = true) -> Narrowed {
+        let found = byText ? found : FoundByText()
         guard conditions.isSet || !found.isBlank else { return Narrowed() }
         var isFound = found.photos?.isFound
         if conditions.isSet {
@@ -120,8 +122,14 @@ struct Narrowing {
 struct Narrowed {
     /// Whether each of the shown photos is found. Nil where all are.
     var isFound: [Bool]?
-    /// What was looked for, in words. Nil while there is neither a search text nor a condition.
+    /// What was looked for, in words. Nil while there is neither a search text nor a condition, and empty while nobody
+    /// knows yet what a person looks for.
     var wanted: String?
+
+    /// For `搜尋` until the first word is typed and looked for (FILTERBAR-26.1).
+    static func nothingYet(_ shown: ShownPhotos) -> Narrowed {
+        Narrowed(isFound: [Bool](repeating: false, count: shown.items.count), wanted: "")
+    }
 }
 
 /// The photos that a search text finds.

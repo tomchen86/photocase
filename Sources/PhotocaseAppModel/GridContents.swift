@@ -8,8 +8,10 @@ struct Look: Equatable {
     var size: Int
     var withSubfolders: Bool
     var hidesRestricted: Bool
+    /// Nil in a wide window.
+    var tab: AppTab?
 
-    /// How long a section is (BROWSE-17.2), or nil where the grid is not divided.
+    /// How long a section is (BROWSE-17.3), or nil where the photos are not by date taken.
     var period: DatePeriod? {
         order.key != .taken ? nil : size < 2 ? .year : size < 4 ? .month : .day
     }
@@ -18,8 +20,12 @@ struct Look: Equatable {
 extension Grid {
     /// - Parameters:
     ///   - photos: Those of the place, in order.
-    ///   - wanted: What the photos were narrowed down with, in words, or nil where they were not.
-    init(_ place: Place, photos: [PhotoItem], in shown: ShownPhotos, _ look: Look, wanted: String?) {
+    ///   - wanted: `Narrowed.wanted`.
+    ///   - isSearched: Whether it is what `搜尋` finds in the place.
+    init(
+        _ place: Place, photos: [PhotoItem], in shown: ShownPhotos, _ look: Look, wanted: String?,
+        isSearched: Bool = false
+    ) {
         let row = shown.row(of: place)
         // Only what is directly inside: that has a grid of its own.
         var inside = (row?.inside ?? []).filter { ($0.count ?? 0) > 0 }.map { row in
@@ -28,7 +34,7 @@ extension Grid {
             return row
         }
         var emptyText: String?
-        if photos.isEmpty {
+        if photos.isEmpty, wanted != "" {
             let hasPhotos = wanted != nil && shown.isThere(place, withSubfolders: look.withSubfolders).contains(true)
             emptyText = hasPhotos ? nil : Self.emptyText(place, hasInside: !inside.isEmpty, look)
             if hasPhotos, let wanted { emptyText = text("沒有符合條件的照片") + "\n" + wanted }
@@ -41,12 +47,18 @@ extension Grid {
             insideTitle = text("資料夾")
             if look.withSubfolders { photosTitle = text("照片（含子資料夾）") }
         }
+        let isNarrow = look.tab != nil
         self.init(
-            title: row?.title ?? place.title, path: place.pathAbove, inside: inside,
+            title: isSearched ? AppTab.search.title : shown.title(of: place, isNarrow: isNarrow),
+            path: isSearched ? place.wholePath : place.pathAbove, inside: inside,
             insideTitle: inside.isEmpty ? nil : insideTitle,
             photosTitle: inside.isEmpty || photos.isEmpty ? nil : photosTitle,
-            sections: Self.sections(photos, look.period, shown.dates),
+            sections: Self.sections(photos, isNarrow ? nil : look.period, shown.dates),
             emptyText: emptyText)
+        // The page of All Tags has no photos to count.
+        if isNarrow, !place.isOfAllTags {
+            run = Run(count: wanted == "" ? nil : numberOfPhotos(photos.count), period: look.period)
+        }
     }
 
     private static func sections(_ photos: [PhotoItem], _ period: DatePeriod?, _ dates: DateTitles) -> [GridSection] {
@@ -66,6 +78,7 @@ extension Grid {
         let reason: String
         switch place {
         case .allTags, .category, .sameNames: return nil
+        case .favorites: reason = text("還沒有喜好項目。在照片的選單裡選「加入喜好項目」，那張照片就會出現在這裡。")
         case .allPhotos: reason = text("這裡還沒有照片。把照片放進這個照片庫的資料夾，就會出現在這裡。")
         case .unfiled: reason = text("沒有未歸檔的照片，每一張都在資料夾裡。")
         case .untagged: reason = text("每一張都有標籤了。")
@@ -76,6 +89,14 @@ extension Grid {
         }
         // Whether or not there are any.
         return look.hidesRestricted ? reason + text("「隱藏私密照片」打開時，私密照片不會出現。") : reason
+    }
+}
+
+extension Grid.Run {
+    /// The date of the section that a photo of it has in a wide window.
+    func date(of photo: PhotoPath, in photos: [PhotoItem]) -> String? {
+        guard let period, let item = photos.first(where: { $0.photo == photo }) else { return nil }
+        return [item].divided(by: period).first?.title
     }
 }
 
@@ -126,7 +147,7 @@ extension Cell {
             }
         self.init(
             thumbnail: thumbnail, placeholder: item.kind == .video ? "video" : "photo", isSquare: isSquare,
-            badge: badge, name: item.name)
+            badge: badge, name: item.name, isFavorite: item.record.values.isFavorite)
     }
 }
 

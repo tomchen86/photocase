@@ -63,6 +63,9 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var recordIsUnreadable: Bool?
         /// True when the record states no time of its last change, or else nil.
         var recordIsUndated: Bool?
+        /// True when the photo has a heart, or else nil. Not one of the `record`: a photo with nothing but a heart has none, for
+        /// this version as for one that does not know of hearts (RECORDS-65.1).
+        var favorite: Bool?
         var otherTags: [String]?
         /// The last change that the main file's record states, in milliseconds since 1970, where another file has tags.
         var changed: Int?
@@ -399,9 +402,22 @@ extension PhotoItem {
                 return Coordinates(latitude: latitude, longitude: longitude)
             },
             playback: format.family == .video ? Playback(known, format: format) : nil,
-            record: item.recordIsUnreadable == true ? .unreadable : item.record.map { .values($0.values) } ?? .none,
+            record: item.recordIsUnreadable == true ? .unreadable : ItemRecord(item),
             otherTags: (item.otherTags ?? []).map { TagPath($0) })
         state.stamp = main.stamp
+    }
+}
+
+extension ItemRecord {
+    /// "SHALL take a photo of which the list says nothing for one without a heart" (PHOTOLIST-43.1).
+    fileprivate init(_ item: StoredPhotoList.Item) {
+        guard item.record != nil || item.favorite == true else {
+            self = .none
+            return
+        }
+        var values = item.record?.values ?? RecordValues()
+        values.favorite = item.favorite
+        self = .values(values)
     }
 }
 

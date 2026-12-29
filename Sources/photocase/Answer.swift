@@ -65,7 +65,7 @@ private struct ItemFields: Encodable {
     enum Field: String, CodingKey {
         case path, restricted, downloaded, taken, takenFrom, place, coordinates, camera, record, preview, noPreview
         case latitude, longitude
-        case tags, title, description, rating, source
+        case tags, title, description, rating, source, favorite
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -85,6 +85,7 @@ private struct ItemFields: Encodable {
             try record.encode(values.description, forKey: .description)
             try record.encode(values.rating, forKey: .rating)
             try record.encode(values.source, forKey: .source)
+            if values.isFavorite { try record.encode(true, forKey: .favorite) }
         }
         if isOnlyRecord { return }
         if let taken = details.item.taken {

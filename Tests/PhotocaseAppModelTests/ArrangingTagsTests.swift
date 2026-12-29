@@ -222,7 +222,7 @@ import Testing
         model.closePanel()
     }
 
-    /// All its pages have lines and no photos (FILTERBAR-3.1), and their numbers are those of all photos.
+    /// All its pages have lines and no photos (FILTERBAR-3.2), and their numbers are those of all photos.
     @Test(arguments: [Surroundings.Device.mac, .iPad])
     func hasNoFilterBarOnThePagesOfAllTags(device: Surroundings.Device) async throws {
         try await withTags(device) { model, _ in
