@@ -158,18 +158,22 @@ private struct FolderLine: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            PlaceLabel(row: seen.row)
-                .accessibilityValue(isOpen ? "已展開" : "已收合", isEnabled: hasInside)
-                .accessibilityActions {
-                    if hasInside {
-                        Button(isOpen ? "收合「\(seen.row.title)」" : "展開「\(seen.row.title)」") { isOpen.toggle() }
-                    }
-                }
+            #if os(macOS)
+                PlaceLabel(row: seen.row).modifier(Opens(line: self))
+            #else
+                PlaceName(row: seen.row)
+                Spacer(minLength: 8)
+                // By hand: the list has the system's own number (`badge`) right of all else, and so of the arrow, too.
+                if let count = seen.row.count { Text(count, format: .number).foregroundStyle(.secondary) }
+            #endif
         }
         #if os(macOS)
             .padding(.leading, Self.edge + inner)
             .overlay(alignment: .leading) { if hasInside { arrow.padding(.leading, inner) } }
         #else
+            .accessibilityElement(children: .combine)
+            .modifier(Opens(line: self))
+            .help(Text(verbatim: seen.row.help))
             .padding(.leading, inner)
             .padding(.trailing, hasInside ? Self.edge : 0)
             .overlay(alignment: .trailing) { if hasInside { arrow } }
@@ -178,7 +182,7 @@ private struct FolderLine: View {
         .contextMenu { PlaceMenu(model: model, place: seen.id) }
     }
 
-    private var hasInside: Bool { !seen.row.inside.isEmpty }
+    fileprivate var hasInside: Bool { !seen.row.inside.isEmpty }
     private var inner: Double { Double(seen.depth) * Self.step }
 
     private var arrow: some View {
@@ -201,6 +205,23 @@ private struct FolderLine: View {
         }
         .buttonStyle(.plain)
         .accessibilityHidden(true)
+    }
+}
+
+/// What VoiceOver says of the arrow, and does instead of it.
+private struct Opens: ViewModifier {
+    let line: FolderLine
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityValue(line.isOpen ? "已展開" : "已收合", isEnabled: line.hasInside)
+            .accessibilityActions {
+                if line.hasInside {
+                    Button(line.isOpen ? "收合「\(line.seen.row.title)」" : "展開「\(line.seen.row.title)」") {
+                        line.isOpen.toggle()
+                    }
+                }
+            }
     }
 }
 

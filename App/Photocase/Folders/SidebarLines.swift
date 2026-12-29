@@ -135,13 +135,16 @@ struct SidebarLines: Equatable {
             for section in 0..<list.numberOfSections {
                 starts.append(starts[section] + list.numberOfItems(inSection: section))
             }
+            // Here the names of the sections are not among the lines.
+            let new = new.compactMap(\.self)
             guard starts.last == new.count else { return }
             let before = Dictionary(old.compactMap { $0.map { ($0.place, $0) } }) { first, _ in first }
             let top = list.bounds.minY + list.adjustedContentInset.top
             for cell in list.visibleCells.sorted(by: { $0.frame.minY < $1.frame.minY }) where cell.frame.midY >= top {
-                guard let index = list.indexPath(for: cell), let row = new[starts[index.section] + index.item],
-                    before[row.place].map(row.says) == true, let now = list.layoutAttributesForItem(at: index)
+                guard let index = list.indexPath(for: cell), let now = list.layoutAttributesForItem(at: index)
                 else { continue }
+                let row = new[starts[index.section] + index.item]
+                guard before[row.place].map(row.says) == true else { continue }
                 let lowest = -list.adjustedContentInset.top
                 let highest = max(
                     lowest, list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height)
