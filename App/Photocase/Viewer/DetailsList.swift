@@ -7,8 +7,9 @@ import SwiftUI
 struct DetailsList: View {
     let model: AppModel
     let rows: [DetailRow]
-    /// Whether the bar of the photo is over them, which they cover on an iPhone held upright (VIEWER-37.1).
-    var hasBar = false
+    /// How high the sheet with them is on an iPhone held upright. It covers the bar of the photo, so it has its own
+    /// (VIEWER-37.1).
+    var sheet: PresentationDetent?
     @FocusState private var focus: EditedText?
     /// The photo for which the tree of tags is open.
     @State private var picking: PhotoPath?
@@ -52,10 +53,15 @@ struct DetailsList: View {
             }
             #if os(iOS)
                 .safeAreaBar(edge: .bottom, spacing: 0) {
-                    if hasBar, let viewer = model.viewer, viewer.typing == nil, !viewer.isAlone {
+                    if let sheet, let viewer = model.viewer, viewer.typing == nil, !viewer.isAlone {
+                        // At the place of the bar below, so that nothing jumps: the system draws a low sheet a little
+                        // smaller, and 8 points from the edges of the screen.
                         ViewerTools(model: model)
+                        .scaleEffect(sheet == .medium ? 1 / 0.96 : 1)
+                        .padding(.bottom, sheet == .medium ? 22 : BarIcon.edge)
                     }
                 }
+                .ignoresSafeArea(.container, edges: sheet == nil ? [] : .bottom)
             #endif
             // The way out of a text of several lines on an iPhone, where Return begins a new line.
             .scrollDismissesKeyboard(.immediately)

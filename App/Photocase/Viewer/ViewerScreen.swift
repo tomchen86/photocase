@@ -46,7 +46,7 @@ struct ViewerScreen: View {
                     if !$0, model.viewer?.details != nil { model.perform(.details) }
                 }
             ) {
-                DetailsList(model: model, rows: model.viewer?.details ?? [], hasBar: true)
+                DetailsList(model: model, rows: model.viewer?.details ?? [], sheet: detent)
                     .presentationDetents([.medium, .large], selection: $detent)
                     // The photo above it can still be moved.
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
@@ -104,6 +104,8 @@ struct ViewerScreen: View {
         VStack(spacing: 10) {
             #if os(iOS)
                 ViewerBar(model: model, viewer: viewer)
+                    // Of a high sheet with the details, only their upper edges would stand out.
+                    .opacity(sheet > 0 && detent == .large ? 0 : 1)
                 Spacer()
             #else
                 HStack {
@@ -125,7 +127,7 @@ struct ViewerScreen: View {
             }
         }
         #if os(iOS)
-            .padding(.bottom, sheet == 0 ? BarBelow.edge : sheet + 34)
+            .padding(.bottom, sheet == 0 ? BarIcon.edge : sheet + 34)
             .ignoresSafeArea(.container, edges: .bottom)
         #else
             .padding(.bottom, 6)
@@ -289,18 +291,15 @@ struct ViewerScreen: View {
                 // So that the middle is that of the screen.
                 Color.clear.frame(width: BarIcon.sizeBelow, height: BarIcon.sizeBelow)
             }
-            .padding(.horizontal, BarBelow<EmptyView>.edge)
+            .padding(.horizontal, BarIcon.edge)
         }
-    }
-
-    extension BarBelow<EmptyView> {
-        /// How far it is from the edges of the screen.
-        static let edge = 28.0
     }
 
     struct BarIcon: ButtonStyle {
         static let size = 44.0
         static let sizeBelow = 48.0
+        /// How far the bar below is from the edges of the screen.
+        static let edge = 28.0
 
         var width = size
         var height = size
