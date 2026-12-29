@@ -56,7 +56,8 @@ extension Library {
                 }
                 report.takeTags(from: folders.folders.mapValues(\.tags))
                 let list = listWithoutReading(
-                    files, (report.notMoved, found), now, in: folders, after: records ?? last, and: own, comings)
+                    files, (report.notMoved, found), now, in: folders, after: records ?? last, and: own, comings
+                ).list
                 return RefreshReport(list: PhotoList(list, lacksListOfCache: lists.lacksListOfCache), upToDate: report)
             }
         }

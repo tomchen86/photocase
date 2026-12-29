@@ -47,7 +47,8 @@ extension HeldLibraryTests {
             try await app.add(other)
             try #require(app.model.sidebar.map(\.kind) == [.library, .pins, .folders])
             try folder.image("旅行/e.png")
-            try folder.makeLibrary(photos: ["旅行/e.png": ["海邊"]])
+            // Of a library that restricts a tag, nothing is shown before the end (PHOTOLIST-42.1).
+            try folder.makeLibrary(restricted: ["私人"], photos: ["旅行/e.png": ["海邊"]])
 
             app.drive.hold(endOfTheRefresh)
             app.model.choose(folder.url)
@@ -76,7 +77,8 @@ extension HeldLibraryTests {
             try folder.write(#"{"tags": ["待整理"]}"#, to: tagListFile)
             try await app.add(folder)
             try #require(app.model.canOpenWithoutFile && app.model.sidebar.isEmpty)
-            try folder.write("{}", to: settingsFile)
+            // Of a library that restricts a tag, nothing is shown before the end (PHOTOLIST-42.1).
+            try folder.write(#"{"restrictedTags": ["私人"]}"#, to: settingsFile)
 
             try await app.hold(endOfTheRefresh) { app.model.tryAgain() }
 
@@ -98,7 +100,7 @@ extension HeldLibraryTests {
         func BROWSE_48_1_saysOnceThatTheLibraryIsBeingRead(device: Surroundings.Device) async throws {
             let app = try TestApp(device)
             try folder.image("a.png")
-            try folder.makeLibrary()
+            try folder.makeLibrary(restricted: ["私人"])
 
             // No time passes for the app until it is asked for.
             try await app.hold(endOfTheRefresh) { app.model.choose(folder.url) }

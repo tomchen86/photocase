@@ -16,32 +16,33 @@ import Testing
     let downloads: TestDownloads
     let clock = TestClock()
     private(set) var model: AppModel
+    private let now: Date
 
     /// An iPad refreshes only when it is asked to, and a Mac also watches the files.
-    init(_ device: Surroundings.Device = .iPad) throws {
-        self.device = device
+    init(_ device: Surroundings.Device = .iPad, now: Date = Date()) throws {
+        (self.device, self.now) = (device, now)
         own = try TestFolder()
         drive = AppDrive()
         downloads = TestDownloads(from: drive)
-        model = Self.model(device, own, access, downloads, clock)
+        model = Self.model(device, own, access, downloads, clock, now)
     }
 
     private static func model(
         _ device: Surroundings.Device, _ own: TestFolder, _ access: TestFolderAccess, _ downloads: TestDownloads,
-        _ clock: TestClock
+        _ clock: TestClock, _ now: Date
     ) -> AppModel {
         let model = AppModel(
             Surroundings(
                 device: device, deviceName: "Test", ownFolder: own.url, folderAccess: access,
                 cloudDrive: downloads.drive, photoDownloads: downloads, clock: clock,
-                locale: Locale(identifier: "zh-Hant-TW")))
+                locale: Locale(identifier: "zh-Hant-TW"), now: { now }))
         model.fit(width: 1000, isCompact: false)
         return model
     }
 
     /// Quits the app and starts it again, without waiting for what it then does.
     func startAgain() {
-        model = Self.model(device, own, access, downloads, clock)
+        model = Self.model(device, own, access, downloads, clock, now)
         model.start()
     }
 
@@ -379,6 +380,7 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
     private var held: String?
     private var waiting = 0
     private var keeps = false
+    private var unread: String?
     private var failures: [String: any Error] = [:]
     private var asked = false
     private var questions: [String] = []
@@ -402,6 +404,15 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
         }
     }
 
+    /// Does not say either whether such a file is downloaded: a photo stays unread until `letGo`, or until this holds another
+    /// one. Nil holds none. The photo needs a record: the update looks into one that has none, and would be held too.
+    func hold(reading file: String?) {
+        condition.withLock {
+            unread = file
+            condition.broadcast()
+        }
+    }
+
     /// Goes on to hold those that wait now, until `letGo`, and answers all others.
     func holdNoOther() {
         condition.withLock {
@@ -412,7 +423,7 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
 
     func letGo() {
         condition.withLock {
-            held = nil
+            (held, unread) = (nil, nil)
             keeps = false
             condition.broadcast()
         }
@@ -443,7 +454,16 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
 
     func isDownloaded(_ file: URL) -> Bool {
         noteThread()
-        return condition.withLock { !missing.contains(where: file.path.contains) }
+        let isOnMain = Thread.isMainThread
+        return condition.withLock {
+            let limit = Date(timeIntervalSinceNow: 60)
+            while !isOnMain, unread.map(file.path.hasSuffix) ?? false {
+                waiting += 1
+                defer { waiting -= 1 }
+                guard condition.wait(until: limit) else { break }
+            }
+            return !missing.contains(where: file.path.contains)
+        }
     }
 
     func otherVersions(of file: URL) throws -> [FileVersion] {
