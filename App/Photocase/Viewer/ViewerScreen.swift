@@ -222,7 +222,7 @@ extension View {
     }
 }
 
-/// Sharing, the details, and a menu with the rest. On a Mac they are in the bar of the window.
+/// Sharing, the heart, the details, and a menu with the rest. On a Mac they are in the bar of the window.
 struct ViewerButtons: View {
     let model: AppModel
     let photo: PhotoPath
@@ -231,12 +231,13 @@ struct ViewerButtons: View {
     var body: some View {
         let items = model.menu(on: photo)
         ShareButton(model: model)
+        heart
         CommandButton(model: model, command: .details, symbol: "info.circle")
             .toggleStyle(.button)
             .onGlass(isOn: model.viewer?.details != nil)
         Menu {
             Section {
-                ForEach(items.filter { $0.action != .share }, id: \.action) { item in
+                ForEach(items.filter { ![.share, .favorite, .unfavorite].contains($0.action) }, id: \.action) { item in
                     Button(item.title, systemImage: item.action.symbol) {
                         if let view = anchor.view { model.perform(item, on: photo, from: view) }
                     }
@@ -261,6 +262,19 @@ struct ViewerButtons: View {
         .help("這張照片還可以做的事")
         .onGlass()
         .background { AnchorView(anchor: anchor) }
+    }
+
+    /// It tells by its form whether the photo has one, and is never drawn as pressed (EDITING-20.1). Unlike the key of the
+    /// command, it is of use too while the cursor is in a field of the details.
+    private var heart: some View {
+        let state = model.state(of: .favorite)
+        let isOn = state.isOn == true
+        return Button(state.title, systemImage: isOn ? "heart.fill" : "heart") {
+            model.choose(isOn ? .unfavorite : .favorite, on: photo)
+        }
+        .help(Text(verbatim: state.help))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .onGlass()
     }
 }
 

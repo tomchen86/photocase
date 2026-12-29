@@ -461,6 +461,11 @@
             set {}
         }
 
+        override var accessibilityValue: String? {
+            get { face.cell?.isFavorite == true ? String(localized: "喜好項目") : nil }
+            set {}
+        }
+
         override var accessibilityTraits: UIAccessibilityTraits {
             get { face.isSelected ? [.image, .selected] : .image }
             set {}

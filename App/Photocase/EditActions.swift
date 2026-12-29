@@ -19,6 +19,26 @@ import SwiftUI
         func applicationDidFinishLaunching(_ notification: Notification) {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(menuBarOpens), name: NSMenu.didBeginTrackingNotification, object: nil)
+            NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                self?.takesHeart(event) == true ? nil : event
+            }
+        }
+
+        /// The key `.` of the heart has no ⌘ (EDITING-20.1). The menu bar would take it before a field or its input method
+        /// gets it, and again and again while a person holds it, but not while an input method is on that has a sign of its
+        /// own there: with 注音 it is ㄡ, and with ⌘ still a dot.
+        private func takesHeart(_ event: NSEvent) -> Bool {
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard modifiers.isEmpty,
+                [event.charactersIgnoringModifiers, event.characters(byApplyingModifiers: .command)].contains(".")
+            else { return false }
+            if InputMethod.isInAField {
+                NSApp.keyWindow?.firstResponder?.keyDown(with: event)
+                return true
+            }
+            guard let model, model.state(of: .favorite).isEnabled else { return false }
+            if !event.isARepeat { model.perform(.favorite) }
+            return true
         }
 
         /// The list at the side takes `全選`, and can do nothing with it, where a person was there last.

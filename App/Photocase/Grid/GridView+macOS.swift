@@ -365,6 +365,9 @@
         }
 
         override func accessibilityLabel() -> String? { face.cell?.name }
+        override func accessibilityValue() -> Any? {
+            face.cell?.isFavorite == true ? String(localized: "喜好項目") : nil
+        }
         override func isAccessibilitySelected() -> Bool { face.isSelected }
         override func accessibilityPerformPress() -> Bool {
             press([])

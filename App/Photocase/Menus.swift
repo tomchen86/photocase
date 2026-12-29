@@ -307,6 +307,8 @@ struct MenuBar: Commands {
         }
         CommandMenu("照片") {
             CommandButton(model: model, command: .share) { model.share(from: nil) }
+            // On a Mac, `takesHeart` has the key.
+            item(.favorite).buttonRepeatBehavior(.disabled)
             Divider()
             item(.makePrivate)
             Divider()
