@@ -133,6 +133,27 @@ struct PlaceView: View {
                     #endif
                 }
             }
+            #if os(macOS)
+                // In the place itself: what is over the stack of places, or beside it, is not on the screen while another
+                // place than the first one is shown.
+                .overlay {
+                    if isTop, model.viewer != nil {
+                        // It goes at once, since the photo can be one that is hidden now.
+                        ViewerScreen(model: model, behind: behind).transition(
+                            .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.15)), removal: .identity))
+                    }
+                }
+                .inspector(
+                    isPresented: Binding {
+                        isTop && model.viewer?.details != nil
+                    } set: {
+                        if isTop, $0 != (model.viewer?.details != nil) { model.perform(.details) }
+                    }
+                ) {
+                    DetailsList(model: model, rows: model.viewer?.details ?? [])
+                    .inspectorColumnWidth(min: 280, ideal: 320, max: 420)
+                }
+            #endif
     }
 
     /// Whether the bar above is about the open photo. An iPhone and an iPad have one of its own over it.
