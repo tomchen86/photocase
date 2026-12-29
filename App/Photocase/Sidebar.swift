@@ -56,8 +56,9 @@ struct Sidebar: View {
     private func line(_ row: PlaceRow) -> some View {
         PlaceLabel(row: row).contextMenu { PlaceMenu(model: model, place: row.place) }
             #if os(macOS)
-                // It would stay marked while the app goes nowhere. On an iPhone, a press leads to the place of the photos.
-                .selectionDisabled(isReading)
+                // Another line would stay marked while the app goes nowhere, and the open one is marked only where it can be
+                // chosen. On an iPhone, a press leads to the place of the photos.
+                .selectionDisabled(isReading && row.place != model.places.first)
             #endif
     }
 
