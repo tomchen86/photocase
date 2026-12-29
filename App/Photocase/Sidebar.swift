@@ -38,7 +38,15 @@ struct Sidebar: View {
                         ForEach(section.rows, id: \.place) { line($0) }
                     }
                 } header: {
-                    Text(verbatim: section.title).sortsFolders(model, where: section.kind == .folders)
+                    #if os(macOS)
+                        Text(verbatim: section.title).sortsFolders(model, where: section.kind == .folders)
+                    #else
+                        if section.kind == .folders {
+                            FoldersName(model: model, section: section)
+                        } else {
+                            Text(verbatim: section.title)
+                        }
+                    #endif
                 }
             }
         }

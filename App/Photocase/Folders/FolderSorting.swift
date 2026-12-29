@@ -80,6 +80,29 @@ extension View {
     }
 }
 
+#if os(iOS)
+    /// The name of the section `資料夾` in the iPad's sidebar. A press folds the section, and a long press has the menu
+    /// `排序資料夾`: on the name of a section that folds, the system takes a long press for a press and opens no context menu.
+    struct FoldersName: View {
+        let model: AppModel
+        let section: SidebarSection
+
+        var body: some View {
+            Menu {
+                FolderSortChoices(model: model)
+            } label: {
+                Text(verbatim: section.title)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
+            } primaryAction: {
+                model.fold(section.kind, !section.isFolded)
+            }
+            .menuIndicator(.hidden)
+            .buttonStyle(.plain)
+        }
+    }
+#endif
+
 extension PlaceRow {
     /// Whether it has the same number and the same newest photo as another one of the same place.
     func says(theSameAs other: PlaceRow) -> Bool { count == other.count && cover?.photo == other.cover?.photo }
