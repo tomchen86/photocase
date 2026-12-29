@@ -31,7 +31,7 @@ import Testing
         let together = menu("旅行/a.png")
         #expect(
             together.map(\.title)
-                == ["拷貝", "分享…"] + (isMac ? ["用其他 App 打開", "在 Finder 中顯示"] : []) + ["設為私密"])
+                == ["拷貝", "分享…", "加入喜好項目"] + (isMac ? ["用其他 App 打開", "在 Finder 中顯示"] : []) + ["設為私密"])
         #expect(together.allSatisfy { names($0) == ["a.png", "b.png"] })
         let alone = menu("z.png")
         #expect(alone.first?.title == "打開" && alone.suffix(2).map(\.title) == ["在資料夾中顯示", "設為私密"])
@@ -39,7 +39,8 @@ import Testing
         #expect(app.marked == "a b")
 
         press("z.png")
-        #expect(menu("z.png").map(\.title) == ["拷貝", "分享…"] + (isMac ? ["用其他 App 打開"] : []) + ["設為私密"])
+        #expect(
+            menu("z.png").map(\.title) == ["拷貝", "分享…", "加入喜好項目"] + (isMac ? ["用其他 App 打開"] : []) + ["設為私密"])
         // The menu of an open photo is about this one, also where it is selected in the grid behind it.
         app.model.choose(.open, on: "旅行/c.png")
         #expect(menu("旅行/c.png").allSatisfy { names($0) == ["c.png"] })

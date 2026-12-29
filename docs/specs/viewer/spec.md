@@ -366,7 +366,7 @@ The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the 
 #### Scenario: the menu
 
 - **WHEN** `旅行/a.png` is open in `旅行` on a Mac, and `在資料夾中顯示` is chosen
-- **THEN** the menu had `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file, and the photo is closed and selected in `旅行`
+- **THEN** the menu had `拷貝`, `分享…`, `加入喜好項目`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file, and the photo is closed and selected in `旅行`
 
 ### Requirement: VIEWER-18.2 (manual) A photo grows out of its place and back into it
 
@@ -420,17 +420,17 @@ WHILE a video is open, the app SHALL give it the system's controls, or its own t
 - **THEN** it plays, and nobody asks for that address
 - **AND** nobody does either where a file with the name of a WebM is a page of HTML that shows a picture from that address, which the app says it cannot play
 
-### Requirement: VIEWER-22.2 (manual) An open photo for everybody
+### Requirement: VIEWER-22.3 (manual) An open photo for everybody
 
 The app SHALL let the text of the details and of the messages of an open photo grow with the size that the person has set, SHALL name each button, the photo, and each picture of the row for assistive technology, SHALL show for each button that is only an icon its text under the resting pointer, and SHALL have the commands of an open photo in these places.
 
 | Place | Commands |
 |---|---|
-| above the photo on a Mac | its name (BROWSE-18.3), back, `分享…`, `資訊`, and `更多`, a menu with the rest of what VIEWER-16.1 offers |
+| above the photo on a Mac | its name (BROWSE-18.3), back, `分享…`, `加入喜好項目` (EDITING-20.1), `資訊`, and `更多`, a menu with the rest of what VIEWER-16.1 offers |
 | beside it on a Mac | `上一張`, `下一張` |
 | below it on a Mac | the row of small pictures |
 | above the photo on an iPhone and an iPad | back at the left, the day and the time in the middle (VIEWER-35.1), and at the right `更多` |
-| below it there | the row of small pictures, and under it a bar with `分享…` at the left, and `資訊` and `標籤` (VIEWER-36.1) together in the middle |
+| below it there | the row of small pictures, and under it a bar with `分享…` at the left, and `加入喜好項目`, `資訊`, and `標籤` (VIEWER-36.1) together in the middle |
 | the menu bar of a Mac, and the list of an iPad while ⌘ is held | every command of VIEWER-16.1 |
 
 #### Scenario: on each kind of device

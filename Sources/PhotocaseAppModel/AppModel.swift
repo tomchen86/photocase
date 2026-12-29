@@ -124,8 +124,10 @@ public final class AppModel {
     private var canOpenSettings = false
     /// What `open` says of it, so that a view that asked is told when it changes.
     var canChangeTags = false
-    /// Whether the photos came before the end of the first refresh, so that nothing can be changed (BROWSE-50.2).
+    /// Whether the photos came before the end of the first refresh, so that nothing can be changed (BROWSE-50.3).
     private var isPartlyRead = false
+    /// Whether the first refresh has succeeded, for a view with a button of its own.
+    public var canChangePhotos: Bool { !isPartlyRead }
     /// The open photo, or nil while the grid is there.
     var viewing: Viewing?
     /// Whether `selection` has more than one, for whoever does not want to hear of each change of it.
@@ -134,6 +136,8 @@ public final class AppModel {
     private(set) var sets: Set<String> = []
     /// Whether the open photo, or all that are selected, are private by their tags, which `Command.makePrivate` ends then.
     var arePrivate = false
+    /// Whether they all have a heart, which `Command.favorite` takes away then.
+    var areFavorite = false
 
     /// What a person narrows the photos down with. What the screen has of it is made in `showResult` and `showFilters`.
     @ObservationIgnored var narrowing = Narrowing()
@@ -319,15 +323,18 @@ public final class AppModel {
             case .details: viewer?.details != nil
             case .row: viewer?.showsRow == true
             case .filter: tab == nil ? kept.hidesFilterBar != true : filterBar != nil
+            case .favorite: areFavorite
             default: nil
             }
         let isViewing = viewer != nil
         let isSelecting = command == .select && isSelecting
-        var help = command.help(isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate)
+        var help = command.help(
+            isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate, areFavorite: areFavorite)
         if command == .filter, let filterText { help += text("。現在的條件：\(filterText)") }
         return CommandState(
-            title: command.title(isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate), help: help,
-            key: command.key, isEnabled: isEnabled(command), isOn: isOn)
+            title: command.title(
+                isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate, areFavorite: areFavorite),
+            help: help, key: command.key, isEnabled: isEnabled(command), isOn: isOn)
     }
 
     /// Whether a person is typing in a form, or is asked something, over the rest of the app.
@@ -373,7 +380,7 @@ public final class AppModel {
         case .selectAll: return viewer == nil && !grid.sections.isEmpty
         case .selectNone: return viewer == nil && selected != nil
         case .copy, .share: return viewer != nil || selected != nil
-        case .makePrivate: return !isPartlyRead && (viewer != nil || selected != nil)
+        case .makePrivate, .favorite: return !isPartlyRead && (viewer != nil || selected != nil)
         }
     }
 
@@ -418,14 +425,19 @@ public final class AppModel {
         let isMac = surroundings.device == .mac
         var items = isAlone && !isOpen ? [item(.open, text("打開"))] : []
         items += [item(.copy, text("拷貝")), item(.share, text("分享…"))]
+        // A view that draws one of these menus hears when this changes.
+        if canChangePhotos {
+            let areFavorite = isOpen ? areFavorite : areFavorite(photos)
+            let heart = Command.favorite.title(isViewing: isOpen, areFavorite: areFavorite)
+            items.append(item(areFavorite ? .unfavorite : .favorite, heart))
+        }
         if isAlone || isMac { items.append(item(.openElsewhere, text("用其他 App 打開"))) }
         // The Finder opens a window for each folder.
         if isMac, photos.allSatisfy({ $0.folder == photo.folder }) { items.append(Self.showInFinder(files)) }
         if isOpen || isAlone && places.last != Place(folderOf: photo) {
             items.append(item(.showInFolder, text("在資料夾中顯示")))
         }
-        // A view that draws one of these menus hears when this changes.
-        if isPartlyRead { return items }
+        guard canChangePhotos else { return items }
         let title = Command.makePrivate.title(isViewing: isOpen, arePrivate: arePrivate)
         return items + [item(arePrivate ? .endPrivate : .makePrivate, title)]
     }
@@ -560,6 +572,7 @@ public final class AppModel {
         case .copy: take(.copy)
         case .share: take(.share)
         case .makePrivate: performMakePrivate()
+        case .favorite: changeHearts(of: viewer.map { [$0.photo] } ?? selectedPhotos, gives: !areFavorite)
         case .settings: open?.openSettings()
         case .back where viewer != nil: closePhoto()
         case .back: go(to: path.dropLast())
@@ -1285,7 +1298,7 @@ extension AppModel {
         if shown != nil {
             switch places.last {
             case .allTags, .category, .sameNames: return .allTags
-            case .allPhotos, .unfiled, .untagged, .tag, .folder, nil: return .photos
+            case .allPhotos, .unfiled, .untagged, .favorites, .tag, .folder, nil: return .photos
             }
         }
         guard let problem = open.problem else {

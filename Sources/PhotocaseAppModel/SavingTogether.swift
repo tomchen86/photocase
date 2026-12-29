@@ -2,7 +2,7 @@ import Foundation
 import PhotocaseCore
 
 /// What it takes to save as one change what a person did to several photos at once (EDITING-15.1), away from the main actor:
-/// to make them private, or to take their private tags off.
+/// to make them private, to take their private tags off, or to give them a heart or take it away.
 struct GroupSaving: Sendable {
     private let photos: [PhotoPath]
     private let changes: [PhotoPath: [PhotoChange]]
@@ -89,6 +89,10 @@ struct GroupSaving: Sendable {
             }
             return
         }
+        if case .favorite(let hasOne)? = left.values.first?.first {
+            try library.change(photos.filter { left[$0] != nil }) { $1.isFavorite = hasOne }
+            return
+        }
         var takenOff: [PhotoPath: [TagPath]] = [:]
         for (photo, changes) in left {
             for change in changes {
@@ -158,6 +162,7 @@ struct GroupSaving: Sendable {
             case .makePrivate: item.record.values.tags.contains(where: TagSet(restricted).covers)
             case .takeOff(let tag): !TagSet(item.record.values.tags).contains(tag)
             case .takeOffFile(let tag, let file): !TagSet(item.tagsOfOthers[file] ?? []).contains(tag)
+            case .favorite(let hasOne): item.record.values.isFavorite == hasOne
             default: false
             }
         }

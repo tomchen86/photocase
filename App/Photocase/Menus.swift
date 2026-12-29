@@ -235,6 +235,8 @@ extension FileMenuItem.Action {
         case .openElsewhere: "arrow.up.forward.app"
         case .makePrivate: "eye.slash"
         case .endPrivate: "eye"
+        case .favorite: "heart"
+        case .unfavorite: "heart.slash"
         case .makeSet: PlaceRow.symbolOfSet
         case .makeSetsInside: "rectangle.portrait.on.rectangle.portrait.angled"
         case .endSet, .endSetsInside: "folder"
@@ -317,6 +319,9 @@ struct MenuBar: Commands {
         }
         CommandMenu("照片") {
             CommandButton(model: model, command: .share) { model.share(from: nil) }
+            // The key itself is taken before the menu gets it, since the system goes on pressing it for as long as a person holds
+            // it: on a Mac by `takesHeart`, on an iPad by `UIKeyCommand(heart:)`.
+            item(.favorite)
             Divider()
             item(.makePrivate)
             Divider()

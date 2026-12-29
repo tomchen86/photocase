@@ -223,11 +223,11 @@ import Testing
         let file = folder.url.appendingPathComponent("旅行/a.png").standardizedFileURL.path
 
         let menu = app.model.menu(on: PhotoPath("旅行/a.png"))
-        let titles = ["打開", "拷貝", "分享…", "用其他 App 打開"] + (isMac ? ["在 Finder 中顯示"] : [])
+        let titles = ["打開", "拷貝", "分享…", "加入喜好項目", "用其他 App 打開"] + (isMac ? ["在 Finder 中顯示"] : [])
         #expect(menu.map(\.title) == titles + ["在資料夾中顯示", "設為私密"])
         #expect(
             menu.map(\.action)
-                == [.open, .copy, .share, .openElsewhere] + (isMac ? [.showInFinder] : []) + [
+                == [.open, .copy, .share, .favorite, .openElsewhere] + (isMac ? [.showInFinder] : []) + [
                     .showInFolder, .makePrivate,
                 ])
         #expect(menu.allSatisfy { $0.file.standardizedFileURL.path == file })

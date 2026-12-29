@@ -2,11 +2,11 @@
 
 ## Purpose
 
-What a person changes of an open photo, in its details (VIEWER-8.1): its tags, title, description, rating, and source; and how they make photos private, in the grid too. How a record is written, brought up to date, and merged is the core's (`docs/specs/records/spec.md`), and what a photo's details and the shown photos are, and which of them could be restricted, is in `docs/specs/viewer/spec.md` and `docs/specs/browse/spec.md`.
+What a person changes of an open photo, in its details (VIEWER-8.1): its tags, title, description, rating, and source; and how they make photos private or give them a heart, in the grid too. How a record is written, brought up to date, and merged is the core's (`docs/specs/records/spec.md`), and what a photo's details and the shown photos are, and which of them could be restricted, is in `docs/specs/viewer/spec.md` and `docs/specs/browse/spec.md`.
 
 A change is what a person did to one of these five: gave a rating, added or took off a tag, or left other words in a text than were there. It is saved once the photo's record has it. Texts on the screen are in Traditional Chinese, as they stand here in code marks.
 
-`設為私密` and `取消私密` are changes too, of the tags of each photo that they are about: that on which the menu is, or all selected ones where it is one of several (BROWSE-20.7), and for a command the open photo, or those that are selected. A photo is private by its tags where its record, or that of a file beside it (PHOTOLIST-34.1), has a restricted tag.
+`設為私密` and `取消私密` are changes too, of the tags of each photo that they are about: that on which the menu is, or all selected ones where it is one of several (BROWSE-20.7), and for a command the open photo, or those that are selected. A photo is private by its tags where its record, or that of a file beside it (PHOTOLIST-34.1), has a restricted tag. `加入喜好項目` is a change too, of whether each of the same photos has a heart (RECORDS-65.1).
 
 ## Requirements
 
@@ -144,7 +144,7 @@ WHEN a change gives the open photo a restricted tag while restricted photos are 
 
 ### Requirement: EDITING-8.1 Rating with the keys
 
-The app SHALL have, beside the commands of VIEWER-16.1, `評 1 顆星` to `評 5 顆星` with the keys ⌥1 to ⌥5, `清除星等` with ⌥0, and `少一顆星` and `多一顆星` with ⌥[ and ⌥], WHILE a photo is open whose record can be changed, whether or not its details are open; and WHILE a person is in the field of a text or of a tag, SHALL leave Space, ⌘↑, and the key of each command that has no ⌘ to the field, SHALL only leave the field at Esc, and SHALL let the buttons beside the photo (VIEWER-22.2) go on, as a swipe does.
+The app SHALL have, beside the commands of VIEWER-16.1, `評 1 顆星` to `評 5 顆星` with the keys ⌥1 to ⌥5, `清除星等` with ⌥0, and `少一顆星` and `多一顆星` with ⌥[ and ⌥], WHILE a photo is open whose record can be changed, whether or not its details are open; and WHILE a person is in the field of a text or of a tag, SHALL leave Space, ⌘↑, and the key of each command that has no ⌘ to the field, SHALL only leave the field at Esc, and SHALL let the buttons beside the photo (VIEWER-22.3) go on, as a swipe does.
 
 #### Scenario: keys
 
@@ -413,6 +413,63 @@ WHERE each of the photos that the menu or the command is about is private by its
 - **WHEN** nothing can be written in the folder of `a`, which has the tag `私密`, `取消私密` is chosen for it, and restricted photos are hidden
 - **THEN** a text has `還沒有存好`, and `a` is not shown
 - **AND** once the folder can be written again, and the person tries again, `a` is shown
+
+### Requirement: EDITING-19.1 Photos get a heart in one step
+
+WHEN a person chooses `加入喜好項目`, in the menu on a photo or as a command, the app SHALL give a heart to each photo that it is about, and leave those that have one as they are, or, WHERE all of them have one, SHALL take it away from all, SHALL show this at once, without a question, SHALL leave an open photo open, and SHALL save it as one change (RECORDS-7.2), with what the table of EDITING-15.1 says of a photo that waits for a download, whose record is not known or cannot be changed, or that is not saved. The command SHALL have the key `.`, SHALL be of use WHILE a photo is open or at least one is selected, and WHILE all of these photos have a heart, SHALL be marked as on, and be called `從喜好項目中移除`, as the line of the menu is where the menu is about such photos. The heart and the stars SHALL change nothing of each other.
+
+#### Scenario: each way
+
+- **WHEN** `a` and `b` of `a`, `b`, and `c` are selected on a Mac, an iPhone, and an iPad, and `加入喜好項目` is chosen in the menu on `b`, or as a command, or in the menu on `c`, or `c` is opened, and it is chosen in one of the two ways
+- **THEN** `a` and `b` have a heart, and in the other cases `c` alone, the app has asked nothing and says nothing, and one change in the log has an entry for each of them
+
+#### Scenario: some of them have one
+
+- **WHEN** `a.png` has a heart and the rating 4, `b.png` has neither, both are selected, and `.` is pressed three times
+- **THEN** the command is `加入喜好項目` at first, and both have a heart after the first press, `從喜好項目中移除` and marked as on, and neither has one after the second, and `加入喜好項目` again, and both have one after the third
+- **AND** the first of these changes has an entry for `b.png` alone, and `a.png` still has the rating 4
+
+#### Scenario: at once
+
+- **WHEN** `a` is open, `.` is pressed while the save is held, and is pressed again before it is let go
+- **THEN** the command is marked as on at once, and then no longer, `a` is still open, and once it is saved the record of `a` has no heart
+
+#### Scenario: photos of every kind together
+
+- **WHEN** `a.png` has the tag `地點|京都`, `旅行/d.png` had a record of which only the tag file told that was removed, `e.jpg` is not downloaded, has no record, and carries the title `稻妻的雷`, and all three get a heart
+- **THEN** `a.png` has the tag and a heart, `旅行/d.png` has no record, and a text has `1 張` and `讀不到`
+- **AND** once `e.jpg` has arrived, its record has the title and a heart
+
+#### Scenario: a folder in which nothing can be written
+
+- **WHEN** nothing can be written in `旅行`, and `c.png`, `旅行/a.png`, and `旅行/b.png` get a heart
+- **THEN** all three have one on the screen, the record of `c.png` has it, and a text has `還沒有存好` and `2 張`
+- **AND** once the folder can be written again, and the person tries again, all records have it, and the text is gone
+
+#### Scenario: a photo that turns out to be another one
+
+- **WHEN** the details of a photo offer `這就是那張照片` (VIEWER-30.1), the missing photo has a heart, and the person presses it
+- **THEN** the photo has the heart too
+
+### Requirement: EDITING-20.1 (manual) The heart for everybody
+
+The app SHALL draw the heart as Apple Photos does, SHALL have `加入喜好項目` in the places of the table, SHALL leave the key `.` to a text field WHILE the cursor is in it, the search field too, and with it to an input method, which can have a sign of its own on this key, SHALL take a press of `.` for one, however long the key is held, and SHALL tell assistive technology of a photo in the grid that has a heart that it has one.
+
+| Place | What is there |
+|---|---|
+| in the grid | at the lower left of the thumbnail of each photo that has one, a small white heart, which can be seen on a white photo too, and covers neither the mark of a video nor the tick of a selected photo |
+| with an open photo | a button with a heart, where VIEWER-22.3 has it, an outline while the photo has none, and filled while it has one |
+| the menu bar of a Mac, and the list of an iPad while ⌘ is held | the command, in the menu `照片` |
+
+#### Scenario: on each kind of device
+
+- **WHEN** the steps of `Tests/Manual/editing.md` are done on a Mac, an iPhone, and an iPad
+- **THEN** each is as the requirement says
+
+#### Scenario: a key that is held
+
+- **WHEN** a photo without a heart is selected, `.` is held for two seconds, and is then pressed once more
+- **THEN** the photo gets a heart as the key goes down, and has it until the second press, which takes it away, and the log has two changes
 
 ### Requirement: EDITING-25.1 A folder that is made a set is saved like a change of a photo
 
