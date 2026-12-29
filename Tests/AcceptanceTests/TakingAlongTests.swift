@@ -14,7 +14,7 @@ import Testing
     // MARK: - The menu
 
     @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
-    func BROWSE_20_3_offersWhatCanBeDoneWithSeveralPhotos(device: Surroundings.Device) async throws {
+    func BROWSE_20_4_offersWhatCanBeDoneWithSeveralPhotos(device: Surroundings.Device) async throws {
         for path in ["旅行/a.png", "旅行/b.png", "旅行/c.png", "z.png"] { try folder.image(path) }
         try folder.makeLibrary()
         let app = try TestApp(device)
@@ -29,22 +29,24 @@ import Testing
         press("旅行/a.png")
 
         let together = menu("旅行/a.png")
-        #expect(together.map(\.title) == ["拷貝", "分享…"] + (isMac ? ["用其他 App 打開", "在 Finder 中顯示"] : []))
+        #expect(
+            together.map(\.title)
+                == ["拷貝", "分享…"] + (isMac ? ["用其他 App 打開", "在 Finder 中顯示"] : []) + ["設為私密"])
         #expect(together.allSatisfy { names($0) == ["a.png", "b.png"] })
         let alone = menu("z.png")
-        #expect(alone.first?.title == "打開" && alone.last?.title == "在資料夾中顯示")
+        #expect(alone.first?.title == "打開" && alone.suffix(2).map(\.title) == ["在資料夾中顯示", "設為私密"])
         #expect(alone.allSatisfy { names($0) == ["z.png"] })
         #expect(app.marked == "a b")
 
         press("z.png")
-        #expect(menu("z.png").map(\.title) == ["拷貝", "分享…"] + (isMac ? ["用其他 App 打開"] : []))
+        #expect(menu("z.png").map(\.title) == ["拷貝", "分享…"] + (isMac ? ["用其他 App 打開"] : []) + ["設為私密"])
         // The menu of an open photo is about this one, also where it is selected in the grid behind it.
         app.model.choose(.open, on: "旅行/c.png")
         #expect(menu("旅行/c.png").allSatisfy { names($0) == ["c.png"] })
         app.model.perform(.previous)
         #expect(app.viewed == "旅行/b.png")
         #expect(menu("旅行/b.png").allSatisfy { names($0) == ["b.png"] })
-        #expect(menu("旅行/b.png").last?.title == "在資料夾中顯示")
+        #expect(menu("旅行/b.png").suffix(2).map(\.title) == ["在資料夾中顯示", "設為私密"])
         app.model.choose(.copy, on: "旅行/b.png")
         #expect(await app.handedOver() == "b")
     }
