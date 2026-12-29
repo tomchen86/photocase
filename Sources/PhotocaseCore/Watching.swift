@@ -5,7 +5,8 @@
 
     extension Library {
         /// Refreshes the library once, and again after another program or a cloud drive changed its files. A refresh
-        /// that failed is given as its error, and the watching goes on. `progress` and `found` are told about each refresh.
+        /// that failed is given as its error, and the watching goes on. `progress`, `found`, and `early` are told about each
+        /// refresh.
         ///
         /// It does not refresh for what this program writes, such as a tag that the app gives: show that yourself, or
         /// refresh. On a network share the system does not tell what another computer changes.
@@ -14,7 +15,8 @@
         /// also while nobody reads the stream, which then keeps only the newest result.
         /// Where the folder cannot be watched, the one result is an error that names it.
         public func watch(
-            progress: (@Sendable (RefreshProgress) -> Void)? = nil, found: (@Sendable (Int) -> Void)? = nil
+            progress: (@Sendable (RefreshProgress) -> Void)? = nil, found: (@Sendable (Int) -> Void)? = nil,
+            early: (@Sendable (EarlyPhotos) -> Void)? = nil
         ) -> AsyncStream<Result<WatchedRefresh, any Error>> {
             AsyncStream(bufferingPolicy: .bufferingNewest(1)) { results in
                 let task = Task {

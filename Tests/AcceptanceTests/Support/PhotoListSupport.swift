@@ -69,6 +69,35 @@ final class ProgressLog: @unchecked Sendable {
     }
 }
 
+/// Keeps what a refresh gives before it ends.
+final class EarlyLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var kept: [EarlyPhotos] = []
+
+    func add(_ photos: EarlyPhotos) {
+        lock.withLock { kept.append(photos) }
+    }
+
+    var isEmpty: Bool { lock.withLock { kept.isEmpty } }
+
+    /// The libraries that came with a list of which nothing was read yet.
+    var found: [WatchedRefresh] {
+        lock.withLock { kept }.compactMap { if case .found(let library) = $0 { library } else { nil } }
+    }
+
+    /// The items that were read, one after another.
+    var read: [PhotoItem] {
+        lock.withLock { kept }.compactMap { if case .read(let item) = $0 { item } else { nil } }
+    }
+
+    /// Whether a list came first, and nothing else but items after it.
+    var beginsWithTheList: Bool {
+        lock.withLock { kept }.enumerated().allSatisfy { index, photos in
+            if case .found = photos { index == 0 } else { index > 0 }
+        }
+    }
+}
+
 // MARK: - The cache
 
 let cacheFolder = "_photocase/cache"
@@ -391,8 +420,11 @@ final class WatchLog: @unchecked Sendable {
     private var ended = false
     private var task: Task<Void, Never>?
 
-    init(_ library: Library, progress: (@Sendable (RefreshProgress) -> Void)? = nil) {
-        let stream = library.watch(progress: progress)
+    init(
+        _ library: Library, progress: (@Sendable (RefreshProgress) -> Void)? = nil,
+        early: (@Sendable (EarlyPhotos) -> Void)? = nil
+    ) {
+        let stream = library.watch(progress: progress, early: early)
         task = Task { [weak self] in
             for await result in stream {
                 self?.add(result)

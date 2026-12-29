@@ -725,6 +725,56 @@ WHILE nothing of the open library can be shown yet, and nothing is wrong that th
 - **WHEN** a library on a network share is open on an iPhone, lists nothing when the app is started, and is not being refreshed at the moment
 - **THEN** the sidebar has its four lines, and says the same as the app says in the place of the photos
 
+### Requirement: BROWSE-49.1 The photos of a new library come while it is read
+
+WHILE the first refresh of a library has run for more than 2 seconds and gives photos before its end (PHOTOLIST-42.1), the app SHALL have all lines of BROWSE-7.3 in the sidebar, with the numbers of all photos of the library, and SHALL show in each place those of its photos that are read, each where the chosen order has it (BROWSE-16.1), with new ones at most every 2 seconds. WHERE none of the photos of a place is read yet, it SHALL say so (`還在讀取`) in the place of the text of BROWSE-21.1.
+
+#### Scenario: photos that come
+
+- **WHEN** `旅遊` holds `2026/a.png`, `2026/b.png` with the pinned category `地點` in `地點|京都`, `旅行/c.png`, and `d.png`, no device has refreshed it, it is opened, and the drive holds `2026/b.png` for more than 2 seconds
+- **THEN** the app shows the other three, with their thumbnails, and the sidebar has `全部照片` 4, `未歸檔` 1, `未標籤` 3, `地點` 1, `2026` 2, and `旅行` 1
+- **AND** `2026` shows `2026/a.png`, which can be opened, and `地點|京都` shows no photo and says `還在讀取`
+- **AND** once the drive lets go, `2026/b.png` is there too, and the person is still where they went
+
+#### Scenario: no more often than every two seconds
+
+- **WHEN** the app shows `a.png` while the first refresh goes on, and `b.png` is read just after that
+- **THEN** the app shows `b.png` about 2 seconds after `a.png`, and not before
+
+#### Scenario: a library that restricts a tag
+
+- **WHEN** a library that no device has refreshed restricts the tag `私人`, which one of its photos has, is opened, whether restricted photos are hidden or not, and its first refresh takes long
+- **THEN** the app shows no photo and no number of the library before that refresh has ended (BROWSE-48.1)
+
+#### Scenario: another library
+
+- **WHEN** the app shows photos of `旅遊` while its first refresh goes on, and `乙` is opened
+- **THEN** no photo, no number, and no folder of `旅遊` is shown from then on
+
+### Requirement: BROWSE-50.1 Nothing is changed before the first refresh has ended
+
+WHILE the app shows photos of a library whose first refresh has not succeeded yet (BROWSE-49.1), it SHALL let nobody change a photo, a category or a tag, a template, or the settings of the library, and SHALL say with the text of BROWSE-24.2 that this works once all is read (`讀完以後才能更改`).
+
+#### Scenario: while photos come
+
+- **WHEN** a photo is open that was read, while the first refresh of the library goes on
+- **THEN** neither its stars, its tags, nor its title can be changed, the commands for a new tag, a new category, a template, and the settings are off, and the text at the bottom has `讀完以後才能更改`, also while restricted photos are hidden
+- **AND** all of it works once the refresh has ended, and that text is gone
+
+#### Scenario: a first refresh that fails
+
+- **WHEN** the app shows photos while the first refresh goes on, and the refresh fails, since the photo list cannot be written
+- **THEN** the app goes on to show them and says what is wrong (BROWSE-26.2), and nothing can be changed until the person tries again and the refresh succeeds
+
+### Requirement: BROWSE-51.1 (manual) The photos that come move nothing that a person looks at
+
+WHILE photos come (BROWSE-49.1), the app SHALL keep the photo at the top of the grid where it is, however many come in above it, SHALL stay at the very top where the person is there, so that the first photo of the order is always on the screen, and SHALL let none come in while a finger or a glide moves the grid. The first refresh SHALL take at most a tenth longer than one that gives no photo before its end, and BROWSE-34.1 SHALL hold meanwhile.
+
+#### Scenario: 30,000 photos that are read for the first time
+
+- **WHEN** a library of 30,000 photos is opened for the first time, and is scrolled, pinched, and left alone at the top and in the middle while its photos come (`Tests/Manual/browse.md`)
+- **THEN** no photo on the screen moves but by the finger, and at the top new ones come in without the grid scrolling away
+
 ### Requirement: BROWSE-25.2 A result that is out of date is not shown
 
 WHEN a refresh ends, the app SHALL take over its photos and its rules only where the library was neither left nor its settings or its tag list saved since the refresh began, and SHALL refresh the library once more where one of them was; a save that failed counts too, since it can have changed files; and where only records of photos were changed meanwhile (EDITING-1.1), SHALL take over the photos, with those records as the tag files have them by then and the changes that are not saved yet, SHALL hide what the refresh or such a record restricts, and SHALL refresh once more only where a change failed.

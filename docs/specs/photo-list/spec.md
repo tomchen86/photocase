@@ -1360,3 +1360,33 @@ For this the list SHALL keep:
 - **WHEN** `匯入/IMG_0001.jpg` has the tag `分級|限制級`, `匯入/IMG_0002.jpg` has only `地點|京都`, a photo with the name of each, taken a second later, comes to `相機` on the `iPhone`, where neither is downloaded, and the library is refreshed there
 - **THEN** `相機/IMG_0001.jpg` looks like `匯入/IMG_0001.jpg` with the tag, and `相機/IMG_0002.jpg` like no photo
 - **AND** once the library is refreshed on the `MacBook`, which has the files, neither looks like a photo on either device
+
+### Requirement: PHOTOLIST-42.1 The first refresh gives the photos while it reads them
+
+WHEN asked to refresh a library that has no photo list yet, from no device, the core SHALL give, once the library is up to date (PHOTOLIST-26.2), that library with a list of all its items, none of them read, and then each item as soon as it is read, as the list at the end will have it, those first whose main files were changed last. IF the library has a photo list, or its rules restrict a tag once it is up to date, THEN the core SHALL give no item before the refresh has ended.
+
+#### Scenario: the first refresh
+
+- **WHEN** a library holds `a.jpg`, which carries tags and has no record, `b.png`, the Live Photo `旅行/c.jpg` with `旅行/c.mov`, and `旅行/d.m4v`, a video that does not play, beside `旅行/d.mp4`, which plays, and is refreshed for the first time
+- **THEN** the core gives four items with the names of their files and with their records, those that `a.jpg` carries among them, before it gives an item that it has read
+- **AND** then each of the four once, the same as in the list that the refresh gives at the end, `旅行/d.mp4` with `旅行/d.m4v` among them
+
+#### Scenario: the newest photos
+
+- **WHEN** a library holds 60 photos, whose files were each changed on another day, and is refreshed for the first time
+- **THEN** the core gives them from the last changed one to the first, but for those that it reads at the same time
+
+#### Scenario: a library that restricts a tag
+
+- **WHEN** a library without a photo list restricts the tag `私人` in its settings, or only the log of another device does, and is refreshed
+- **THEN** the core gives no item before the refresh has ended
+
+#### Scenario: a later refresh
+
+- **WHEN** a library was refreshed, `b.png` was added since, and another device refreshes it
+- **THEN** the core gives no item before the refresh has ended
+
+#### Scenario: a first refresh that is cut off
+
+- **WHEN** a first refresh is cancelled after some items were read, and the library is refreshed again
+- **THEN** the core gives the items again while it reads them, and makes no thumbnail again that was made before
