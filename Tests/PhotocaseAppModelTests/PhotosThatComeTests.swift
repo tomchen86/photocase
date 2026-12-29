@@ -212,7 +212,7 @@ private final class HoldingDrive: CloudDrive {
             drive.letGo()
             await model.finishWork()
             #expect(photos(model) == ["a.png", "旅行/b.png"] && model.selection == ["a.png"])
-            #expect(model.selectionMenu.map(\.action) == [.copy, .makePrivate])
+            #expect(model.selectionMenu.map(\.action) == [.copy, .favorite, .makePrivate])
         }
     }
 
