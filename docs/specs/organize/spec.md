@@ -595,6 +595,11 @@ IF a file that a run moved is neither where the run put it nor back where the ru
 - **WHEN** a run that moved a photo and gave it the rating 5 is undone, and then undone a second time
 - **THEN** the second time changes no file, logs nothing, and reports nothing
 
+#### Scenario: an undo that another device had begun
+
+- **WHEN** a run moved `IMG_0001.jpg` to `旅行` with the rating 5, the `iPhone` undoes it and is cut off before one of its steps, what it did has come to the `MacBook`, and this one undoes the run
+- **THEN** the photo is in the library's folder without a rating, and the core reports nothing
+
 #### Scenario: undone again, once a file is no longer locked
 
 - **WHEN** a run moved `IMG_0001.jpg` and `IMG_0002.jpg` to `旅行` and gave each the rating 5, its undo leaves `IMG_0001.jpg`, because it is locked in Finder, and the run is undone again once it is not

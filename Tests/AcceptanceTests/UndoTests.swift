@@ -303,6 +303,9 @@ import Testing
     @Test(arguments: [
         [RecordValues(rating: 5), RecordValues(rating: 3)],
         [RecordValues(tags: ["分級|限制級"], rating: 2), RecordValues(rating: 2)],
+        [RecordValues(title: "清水寺", rating: 2), RecordValues(rating: 2)],
+        [RecordValues(description: "夜景", rating: 2), RecordValues(rating: 2)],
+        [RecordValues(rating: 2, source: "https://example.com/1"), RecordValues(rating: 2)],
     ])
     func RECORDS_21_3_leavesARecordThatChangedAgainAndHoldsTheSameValues(values: [RecordValues]) throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
@@ -372,6 +375,7 @@ import Testing
         // The undo is undone already, and the change is not.
         #expect(try library.undo(undo.id, at: at("11:30")).left == [photo])
         #expect(try library.undo(change.id, at: at("12:00")).left == [])
+        #expect(try library.undo(undo.id, at: at("12:30")).left == [photo])
 
         for _ in 1...2 {
             #expect(try folder.allValues() == [photo.path: RecordValues(rating: 2)])
