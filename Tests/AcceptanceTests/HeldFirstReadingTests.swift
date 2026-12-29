@@ -75,9 +75,7 @@ extension HeldLibraryTests {
         /// Another device can have made a folder a set before.
         @Test func BROWSE_66_1_showsASetBeforeAllIsRead() async throws {
             try fourPhotos()
-            var library = try folder.library(as: iPhone)
-            _ = try library.mark(["2026"], asSets: true)
-            try FileManager.default.removeItem(at: folder.url.appendingPathComponent("_photocase/cache"))
+            try folder.mark(["2026"], at: at("09:00"), as: iPhone)
             try await open(holding: "2026/b.png")
             #expect(app.row(.folder("2026"))?.symbol == PlaceRow.symbolOfSet)
             await app.letGo()
