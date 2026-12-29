@@ -25,10 +25,21 @@ extension AppModel {
         kept.hidesRestricted && library.changes.hidden.contains(photo)
     }
 
+    /// How many photos have a change that was made together with this one, and of which the same is to be said.
+    private func count(with change: UnsavedChange, in library: OpenLibrary, where isSo: (UnsavedChange) -> Bool) -> Int
+    {
+        guard let group = change.group else { return 1 }
+        let changes = library.changes.unsaved(hiding: kept.hidesRestricted)
+        return Set(changes.filter { $0.group == group && isSo($0) }.map(\.photo)).count
+    }
+
     func words(_ change: UnsavedChange, of library: OpenLibrary) -> String {
         let (photo, isHidden, name) = (change.photo, isHidden(change.photo, in: library), name(of: library.id))
+        let count = count(with: change, in: library) { $0.problem != nil }
         let what =
             switch (library === open, isHidden) {
+            case (true, _) where count > 1: text("有 \(count) 張照片的更改還沒有存好。")
+            case (false, _) where count > 1: text("「\(name)」裡有 \(count) 張照片的更改還沒有存好。")
             case (true, false): text("「\(photo.filename)」的更改還沒有存好。")
             case (true, true): text("有一張照片的更改還沒有存好。")
             case (false, false): text("「\(name)」裡「\(photo.filename)」的更改還沒有存好。")
@@ -65,6 +76,8 @@ extension AppModel {
         for library in openLibraries {
             for change in library.changes.unsaved(hiding: kept.hidesRestricted) where change.waits == .download {
                 if library === open, change.photo == viewer?.photo { continue }
+                let count = count(with: change, in: library) { $0.waits == .download }
+                if count > 1 { return text("有 \(count) 張照片的更改，下載完才會存好，在那之前請不要關掉 App。") }
                 return isHidden(change.photo, in: library)
                     ? text("有一張照片的更改，下載完才會存好，在那之前請不要關掉 App。")
                     : text("「\(change.photo.filename)」的更改，下載完才會存好，在那之前請不要關掉 App。")
@@ -86,7 +99,7 @@ extension AppModel {
         switch wish.kind {
         case .remove(let library): openLibraries.filter { $0.id == library }
         case .quit: openLibraries
-        case .add, .locate, .make, .beginRecord, .change, .readTemplate, .deleteTemplate, .share: []
+        case .add, .locate, .make, .beginRecord, .change, .readTemplate, .deleteTemplate, .share, .endPrivate: []
         }
     }
 
@@ -107,7 +120,7 @@ extension AppModel {
         guard let wish, question == nil else { return }
         switch wish.kind {
         case .quit, .remove: if !libraries(of: wish).contains(where: \.changes.areUnderWay) { ask(about: wish) }
-        case .add, .locate, .make, .beginRecord, .change, .readTemplate, .deleteTemplate, .share: break
+        case .add, .locate, .make, .beginRecord, .change, .readTemplate, .deleteTemplate, .share, .endPrivate: break
         }
     }
 
@@ -126,7 +139,7 @@ extension AppModel {
             question = Question(
                 title: text("把「\(name(of: library))」從清單移除？"), text: lost + text("只會從清單移除，照片庫裡的檔案都不會更動。"),
                 agree: text("移除"))
-        case .add, .locate, .make, .beginRecord, .change, .readTemplate, .deleteTemplate, .share: break
+        case .add, .locate, .make, .beginRecord, .change, .readTemplate, .deleteTemplate, .share, .endPrivate: break
         }
     }
 

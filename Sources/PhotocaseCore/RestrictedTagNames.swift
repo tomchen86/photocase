@@ -17,6 +17,12 @@ public struct RestrictedTag: Equatable, Sendable {
 }
 
 extension Library {
+    /// The other names of a category or a tag, which are restricted once it is (LIBRARY-32.1). Reads the logs, and writes
+    /// nothing.
+    package func otherNames(of tag: TagPath) throws -> [TagPath] {
+        TagNames(try DeviceLogs(in: self)).restrictedBeside([tag])
+    }
+
     /// The restricted tags of this library, one entry for each category or tag, with its old names (LIBRARY-34.1).
     /// Reads the logs, which say which tag took the place of which, and writes nothing.
     public func restrictedTagNames() throws -> [RestrictedTag] {

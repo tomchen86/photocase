@@ -227,7 +227,7 @@ import Testing
         #expect(app.photos == ["a.png"])
 
         #expect(try await app.wait { Set(app.photos) == ["a.png", "new.png"] })
-        #expect(log.screens.allSatisfy { $0.notice == nil && !$0.photos.isEmpty })
+        #expect(log.screens.allSatisfy { $0.notice?.offersToTryAgain != true && !$0.photos.isEmpty })
     }
 
     @Test(arguments: [false, true])
@@ -239,7 +239,7 @@ import Testing
         try folder.image("new.png", .blue)
         app.drive.fail(tagListFile, CocoaError(.fileLocking))
         func isTold() -> Bool {
-            if case .unavailable = app.model.main { true } else { app.model.notice != nil }
+            if case .unavailable = app.model.main { true } else { app.model.notice?.offersToTryAgain == true }
         }
 
         await app.refresh()
