@@ -772,7 +772,7 @@ WHILE the app shows photos of a library whose first refresh has not succeeded ye
 
 ### Requirement: BROWSE-51.1 (manual) The photos come soon, and move nothing that a person looks at
 
-The app SHALL show the first photos of BROWSE-49.1 at most a second after the 2 seconds are over and the files are found, however many there are and whatever they carry. WHILE photos come, it SHALL keep the photo at the top of the grid where it is, however many come in above it, SHALL stay at the very top where the person is there, so that the first photo of the order is always on the screen, and SHALL let none come in while a finger or a glide moves the grid. The first refresh SHALL take at most a tenth longer than one that gives no photo before its end, and BROWSE-34.1 SHALL hold meanwhile.
+The app SHALL show the first photos of BROWSE-49.1 at most a second after the 2 seconds are over and the files are found, however many there are and whatever they carry. WHILE photos come, it SHALL keep the photo at the top of the grid where it is, however many come in above it, SHALL stay at the very top where the person is there, so that the first photo of the order is always on the screen, and SHALL let none come in while a finger or a glide moves the grid. The first refresh SHALL take at most a tenth longer than one that gives no photo before its end, and BROWSE-34.2 SHALL hold meanwhile.
 
 #### Scenario: 30,000 photos that are read for the first time
 
@@ -1084,14 +1084,19 @@ The app SHALL have the commands below with these names and keys on every device 
 - **WHEN** the app has no library
 - **THEN** only `加入照片庫…`, `照片庫`, and those for how thumbnails look, `放大縮圖`, `縮小縮圖`, `以正方形顯示縮圖`, and `隱藏私密照片`, can be used
 
-### Requirement: BROWSE-34.1 (manual) A large library stays quick
+### Requirement: BROWSE-34.2 (manual) A large library stays quick
 
-WHILE a library of 30,000 photos is shown, the app SHALL scroll and pinch without visible stutter, and SHALL show the first row of a folder at most 0.3 seconds after it is pressed, also while a refresh runs.
+WHILE a library of 30,000 photos is shown, on a Mac also one in which a folder that is open in the sidebar holds 1,400 folders, the app SHALL scroll the grid and the sidebar and pinch without visible stutter, SHALL show the first row of a place at most 0.3 seconds after it is pressed, and SHALL as quickly open and close a folder in the sidebar, also while a refresh runs, and while one after another gives a new list, as where another program writes tags beside the app.
 
 #### Scenario: 30,000 photos
 
 - **WHEN** a library of 30,000 photos in 100 folders is made by the script in `Tests/Manual`, is scrolled from the top for 10 seconds, pinched from the smallest to the largest size and back, and ten folders are pressed one after another, on a Mac and in the simulator of an iPhone, and the screen is recorded (`Tests/Manual/browse.md`)
 - **THEN** no picture of the recording stands still for longer than 0.1 seconds while a finger moves, and each folder has its first row at most 0.3 seconds after the press
+
+#### Scenario: 1,400 folders in one
+
+- **WHEN** a library of 35,000 photos, whose folder `漫畫` holds 1,400 folders, is made by the same script and shown on a Mac, `漫畫` is opened and closed in the sidebar, pressed, and scrolled, and then `全部照片` and `漫畫` are pressed in turn while it is open in the sidebar, once while nothing else goes on, and once while a program writes a tag file every three seconds
+- **THEN** each of these shows at most 0.3 seconds after the press, and no picture of the recording stands still for longer than 0.1 seconds while a finger moves
 
 ### Requirement: BROWSE-35.3 (manual) What the system gives stays
 
