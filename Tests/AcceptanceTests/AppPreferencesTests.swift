@@ -39,7 +39,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_3_7_keepsThePreferencesAndTheOpenLibrary() async throws {
+    @Test func BROWSE_3_8_keepsThePreferencesAndTheOpenLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
@@ -77,7 +77,7 @@ import Testing
         #expect(app.photos == ["旅行/a.png"])
     }
 
-    @Test func BROWSE_3_7_beginsWithThreeColumnsOnAnIPhone() async throws {
+    @Test func BROWSE_3_8_beginsWithThreeColumnsOnAnIPhone() async throws {
         let folder = try TestFolder(named: "甲")
         try folder.makeLibrary()
         try folder.image("a.png")
@@ -95,7 +95,7 @@ import Testing
     }
 
     /// A preference that is new must not cost the list of libraries.
-    @Test func BROWSE_3_7_readsWhatAnEarlierVersionKept() async throws {
+    @Test func BROWSE_3_8_readsWhatAnEarlierVersionKept() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "甲")
         try folder.makeLibrary()
@@ -105,13 +105,18 @@ import Testing
         app.model.perform(.square)
         app.model.fold(.folders, true)
         app.model.sort(by: .rating)
+        app.model.sortFolders(by: .count)
         await app.model.finishWork()
 
         let file = try #require(app.own.contents.first { app.own.json($0)?["libraries"] != nil })
         // What the version before the row of capsules wrote.
         let known: Set = ["libraries", "size", "isSquare", "withSubfolders", "hidesRestricted", "folded"]
-        let kept = try #require(app.own.json(file)).filter { known.contains($0.key) }
+        var kept = try #require(app.own.json(file)).filter { known.contains($0.key) }
         try #require(Set(kept.keys) == known)
+        // Those of a library, before the folders had an order.
+        let ofALibrary: Set = ["id", "access", "name", "above", "isMissing", "path", "sortedBy", "isAscending"]
+        let libraries = try #require(kept["libraries"] as? [[String: Any]])
+        kept["libraries"] = libraries.map { $0.filter { ofALibrary.contains($0.key) } }
         try JSONSerialization.data(withJSONObject: kept).write(to: app.own.url.appendingPathComponent(file))
         app.startAgain()
         await app.model.finishWork()
@@ -122,10 +127,58 @@ import Testing
                 == Shown(
                     size: 3, isSquare: false, withSubfolders: true, hidesRestricted: false, hasRow: true,
                     folded: [.folders], order: PhotoOrder(.rating, ascending: false)))
+        #expect(app.model.folderSortMenu.order == FolderOrder(.name, ascending: true))
         #expect(app.photos == ["旅行/a.png"])
     }
 
-    @Test func BROWSE_3_7_keepsAnOrderForEachLibrary() async throws {
+    /// Where a person wants the photos right below the title, they do not say so in each folder and at each start.
+    @Test func BROWSE_3_8_keepsHowTheFoldersAreShown() async throws {
+        let app = try TestApp()
+        let first = try TestFolder(named: "甲")
+        let second = try TestFolder(named: "乙")
+        for folder in [first, second] {
+            try folder.image("旅行/京都/a.png")
+            try folder.image("旅行/京都/b.png")
+            try folder.image("旅行/大阪/c.png")
+            try folder.image("作品/d.png")
+            try folder.makeLibrary(tags: ["地點|京都"], photos: ["作品/d.png": ["地點|京都"]])
+            try await app.add(folder)
+        }
+        /// Whether the folders above the photos are folded, whether the tags there are, and the order of the folders.
+        func shown() -> (folders: Bool, tags: Bool, order: FolderOrder) {
+            app.model.show(.tag("地點"))
+            let tags = app.model.grid.isInsideFolded
+            app.model.show(.folder("旅行"))
+            return (app.model.grid.isInsideFolded, tags, app.model.folderSortMenu.order)
+        }
+        #expect(shown() == (false, false, FolderOrder(.name, ascending: true)))
+
+        try await app.open("甲")
+        app.model.sortFolders(by: .count)
+        app.model.show(.folder("旅行"))
+        app.model.foldInside(true)
+
+        for _ in 0..<2 {
+            try await app.open("甲")
+            #expect(shown() == (true, false, FolderOrder(.count, ascending: false)))
+            #expect(app.model.grid.inside.map(\.title) == ["京都", "大阪"])
+            #expect(app.model.sidebar.last?.rows.map(\.title) == ["旅行", "作品"])
+            try await app.open("乙")
+            #expect(shown() == (true, false, FolderOrder(.name, ascending: true)))
+            await app.restart()
+        }
+        try await app.open("甲")
+        app.model.sortFolders(by: .newest)
+        app.model.sortFolders(ascending: true)
+        app.model.show(.tag("地點"))
+        app.model.foldInside(true)
+        app.model.show(.folder("旅行"))
+        app.model.foldInside(false)
+        await app.restart()
+        #expect(shown() == (false, true, FolderOrder(.newest, ascending: true)))
+    }
+
+    @Test func BROWSE_3_8_keepsAnOrderForEachLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
@@ -154,7 +207,7 @@ import Testing
     }
 
     /// What an earlier version kept of a library says nothing of stacks.
-    @Test func BROWSE_3_7_stacksSetsWhereNothingIsKeptOfThem() async throws {
+    @Test func BROWSE_3_8_stacksSetsWhereNothingIsKeptOfThem() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "甲")
         try folder.makeLibrary(pages: 2, beside: "a")
@@ -180,7 +233,7 @@ import Testing
         #expect(app.things == ["漫畫 2 頁", "a.png"])
     }
 
-    @Test func BROWSE_3_7_keepsOfALibraryOnlyWhatTheCoreDoes() async throws {
+    @Test func BROWSE_3_8_keepsOfALibraryOnlyWhatTheCoreDoes() async throws {
         let app = try TestApp(.mac)
         let folder = try TestFolder(named: "照片")
         try folder.image("旅行/IMG_4711.png")

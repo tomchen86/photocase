@@ -40,7 +40,7 @@ extension HeldLibraryTests {
         }
 
         /// What the sidebar has is on the screen from one moment to the next, so every one of them counts.
-        @Test func BROWSE_7_3_listsTheLinesOfALibraryThatIsBeingRead() async throws {
+        @Test func BROWSE_7_4_listsTheLinesOfALibraryThatIsBeingRead() async throws {
             let other = try TestFolder(named: "甲")
             try other.image("2025/b.png")
             try other.makeLibrary(tags: ["地點|京都"], pins: ["地點"], photos: ["2025/b.png": ["地點|京都"]])
@@ -72,7 +72,7 @@ extension HeldLibraryTests {
         }
 
         /// One of its two files had not arrived, and no device has read its photos.
-        @Test func BROWSE_7_3_listsTheLinesOnceALibraryCanBeOpened() async throws {
+        @Test func BROWSE_7_4_listsTheLinesOnceALibraryCanBeOpened() async throws {
             try folder.image("旅行/e.png")
             try folder.write(#"{"tags": ["待整理"]}"#, to: tagListFile)
             try await app.add(folder)

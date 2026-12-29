@@ -8,8 +8,8 @@ typealias GridLayout = PhotocaseAppModel.GridLayout
 
 /// What stands in the grid, from the top down. Each is one section of the collection view.
 enum GridPart {
-    /// The folders, or the categories and tags, inside the place.
-    case places(title: String?, [PlaceRow])
+    /// The folders, or the categories and tags, inside the place. None of them where they are folded.
+    case places(InsideTitle, [PlaceRow])
     case title(String)
     /// Why there is no photo, under the places.
     case note(String)
@@ -27,8 +27,8 @@ enum GridPart {
 
     static func parts(of grid: Grid, hasName: Bool) -> [GridPart] {
         var parts: [GridPart] = hasName ? [.name(grid.title, grid.subtitle(at: nil, isScrolled: false))] : []
-        if !grid.inside.isEmpty {
-            parts.append(.places(title: grid.insideTitle, grid.inside))
+        if let title = InsideTitle(grid) {
+            parts.append(.places(title, title.isFolded ? [] : grid.inside))
             if let text = grid.emptyText { parts.append(.note(text)) }
         }
         if let title = grid.photosTitle { parts.append(.title(title)) }
@@ -42,6 +42,8 @@ struct GridPlan {
     /// The heights of what is text, which only the system can tell.
     struct Texts: Equatable {
         var title: CGFloat = 0
+        /// Above the places.
+        var inside: CGFloat = 0
         var label: CGFloat = 0
         var note: CGFloat = 0
         /// Under the picture of a place.
@@ -95,14 +97,14 @@ struct GridPlan {
         for part in parts {
             var new = Part(top: top, headHeight: 0)
             switch part {
-            case .places(let title, let rows):
+            case .places(_, let rows):
                 let (gap, edge) = (CGFloat(16), margin)
                 let columns = max(1, Int((width - 2 * edge + gap) / (150 + gap)))
                 let picture = (width - 2 * edge - gap * CGFloat(columns - 1)) / CGFloat(columns)
-                new.headHeight = title == nil ? gap : texts.title
+                new.headHeight = texts.inside
                 (new.count, new.columns, new.spacing, new.edge) = (rows.count, columns, gap, edge)
                 new.item = CGSize(width: picture, height: picture + texts.place)
-                new.margin = gap
+                new.margin = rows.isEmpty ? 0 : gap
             case .title: new.headHeight = texts.title
             case .note: new.headHeight = texts.note
             case .name: new.headHeight = texts.name

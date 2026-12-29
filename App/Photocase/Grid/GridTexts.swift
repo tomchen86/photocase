@@ -18,7 +18,7 @@ struct GridLabel: View {
     }
 }
 
-/// What stands above the folders, or above the photos under them.
+/// What stands above the photos that are under the folders.
 struct GridTitle: View {
     let text: String
     let margin: CGFloat

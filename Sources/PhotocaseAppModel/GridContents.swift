@@ -11,8 +11,23 @@ struct Look: Equatable {
     /// The folders that the screen has as sets, and whether these are stacked.
     var sets: Set<String>
     var stacksSets: Bool
+    var folderOrder = FolderOrder.first
+    var folded = Folded([])
     /// Nil in a wide window.
     var tab: AppTab?
+
+    /// What a person folded above the photos (BROWSE-70.1).
+    struct Folded: Equatable {
+        /// The words for these in `Kept.folded`. `folders` is there the section of the sidebar.
+        static let (folders, tags) = ("foldersInside", "tagsInside")
+
+        var folders: Bool
+        var tags: Bool
+
+        init(_ kept: Set<String>) {
+            (folders, tags) = (kept.contains(Self.folders), kept.contains(Self.tags))
+        }
+    }
 
     /// How they look at one place: a set shows its own pages alone, by filename (BROWSE-80.1).
     func at(_ place: Place) -> Look {
@@ -58,9 +73,10 @@ extension Grid {
             if shown.isBeingRead(place, withSubfolders: look.withSubfolders) { emptyText = text("還在讀取這裡的照片。") }
         }
         if wanted != nil { inside = [] }
-        var (insideTitle, photosTitle) = (text("分類與標籤"), text("照片"))
+        var (insideTitle, photosTitle, isInsideFolded) = (text("分類與標籤"), text("照片"), look.folded.tags)
         if case .folder = place {
-            insideTitle = text("資料夾")
+            inside = inside.sorted(in: look.folderOrder)
+            (insideTitle, isInsideFolded) = (text("資料夾"), look.folded.folders)
             if look.withSubfolders { photosTitle = text("照片（含子資料夾）") }
         }
         let isNarrow = look.tab != nil
@@ -68,6 +84,7 @@ extension Grid {
             title: isSearched ? AppTab.search.title : shown.title(of: place, isNarrow: isNarrow),
             path: isSearched ? place.wholePath : place.pathAbove, inside: inside,
             insideTitle: inside.isEmpty ? nil : insideTitle,
+            insideCount: inside.isEmpty ? nil : text("\(inside.count) 個"), isInsideFolded: isInsideFolded,
             photosTitle: inside.isEmpty || photos.isEmpty ? nil : photosTitle,
             sections: Self.sections(photos, isNarrow ? nil : look.period, shown.dates),
             stacks: photos.stacks,

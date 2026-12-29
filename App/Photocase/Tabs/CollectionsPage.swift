@@ -143,6 +143,7 @@
                 .accessibilityAddTraits(.isHeader).accessibilityValue(state)
             } else {
                 title.accessibilityAddTraits(.isHeader).accessibilityValue(state)
+                    .sortsFolders(model, where: section.kind == .folders)
             }
         }
     }
