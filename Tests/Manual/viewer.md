@@ -13,11 +13,13 @@ and sort it by filename. Points are those of the screen, not pixels of the recor
 On the Mac, double-click a photo, open its details, close them, and go back, in each of these places:
 
 1. `全部照片`.
-2. A folder that was opened from the line of it above the photos of another one.
+2. A folder, or a tag, that was opened from its line above the photos of another one.
 3. The photos of a tag that were opened from `所有標籤`.
 4. `全部照片` again, right after going back from 3.
 
 Each time the photo covers the grid, the small pictures are below it, and the details are beside it. The system does not show what lies over its stack of places while another one than the first is shown.
+
+For VIEWER-31.1, scroll the grid first, so that photos are under the title and the buttons: while the photo is open, the bar above it has the colour of the window, and nothing is seen through it.
 
 ## VIEWER-18.1 A photo grows out of its place and back into it
 

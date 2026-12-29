@@ -139,8 +139,12 @@ struct PlaceView: View {
                 .overlay {
                     if isTop, model.viewer != nil {
                         // It goes at once, since the photo can be one that is hidden now.
-                        ViewerScreen(model: model, behind: behind).transition(
-                            .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.15)), removal: .identity))
+                        ViewerScreen(model: model, behind: behind)
+                        // Nothing of the grid is seen through the bar of the window (VIEWER-31.1).
+                        .background(.windowBackground, ignoresSafeAreaEdges: .top)
+                        .transition(
+                            .asymmetric(
+                                insertion: .opacity.animation(.easeOut(duration: 0.15)), removal: .identity))
                     }
                 }
                 .inspector(
