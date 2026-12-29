@@ -639,6 +639,7 @@ import SwiftUI
         if isMoved { view.reloadData() }
         view.layOutNow()
         scroll(to: goal.top)
+        zoom.stayOnScreen()
         if !hasCells { placing.made = goal.top }
         rest(on: nil)
     }

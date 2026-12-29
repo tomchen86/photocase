@@ -194,6 +194,7 @@ import SwiftUI
             let end = one == other ? start : rest(of: sheet(at: other), around: photo, at: height)
         else { return false }
         let (from, to) = (start.middle.y - start.top, end.middle.y - end.top)
+        stayOnScreen()
         let layers = model.layers
         let smallest = model.restingLayer(at: 0).layout.columns
         var drawn: Set<Int> = []
@@ -207,7 +208,7 @@ import SwiftUI
             _ = sheet.fill(heights(around: rest.middle, at: now, scale: scale))
             sheet.layer.zPosition = CGFloat(index)
             sheet.draw(
-                rest.middle, at: CGPoint(x: held.middle, y: view.top + now), scale: scale, strength: layer.strength)
+                rest.middle, at: CGPoint(x: held.middle, y: now), scale: scale, strength: layer.strength)
             drawn.insert(size)
         }
         for (size, sheet) in sheets where !drawn.contains(size) { sheet.layer.isHidden = true }
@@ -217,6 +218,9 @@ import SwiftUI
         _ = makeReady([one - 1, one, other, other + 1].filter { !drawn.contains($0) }, around: photo, at: height)
         return true
     }
+
+    /// All of it stands on the screen where it did, although the grid was scrolled.
+    func stayOnScreen() { layer.position.y = view.top }
 
     // MARK: While the grid is still
 
