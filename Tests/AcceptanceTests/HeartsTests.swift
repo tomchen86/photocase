@@ -354,7 +354,8 @@ import Testing
         let plan = try tool.plan([["path": "a.png", "folder": "旅行", "title": "清水寺"]])
         let run = try tool.run(["apply", plan], in: folder)
         #expect(run.status == 0)
-        let moved = try listed(tool)["旅行/a.png"]
+        // The list has only photos in no folder.
+        let moved = try tool.run(["show", "旅行/a.png"], in: folder).json?["record"] as? [String: Any]
         #expect(stated(moved) == true && textValue(moved, "title") == "清水寺")
         #expect(try tool.run(["undo", try #require(run.identifier)], in: folder).status == 0)
         #expect(stated(try listed(tool)["a.png"]) == true)
