@@ -138,12 +138,15 @@ public struct Grid: Equatable, Sendable {
     /// What stands above the photos. Nil where there is nothing inside, or no photo.
     public var photosTitle: String?
     public var sections: [GridSection]
+    /// Those of `sections` that stand for several photos, by their covers.
+    public var stacks: [PhotoPath: PhotoStack]
     /// What stands there when the place has no photo. The first of several lines is the title of the others.
     public var emptyText: String?
 
     public init(
         title: String = "", path: String? = nil, inside: [PlaceRow] = [], insideTitle: String? = nil,
-        photosTitle: String? = nil, sections: [GridSection] = [], emptyText: String? = nil
+        photosTitle: String? = nil, sections: [GridSection] = [], stacks: [PhotoPath: PhotoStack] = [:],
+        emptyText: String? = nil
     ) {
         self.title = title
         self.path = path
@@ -151,6 +154,7 @@ public struct Grid: Equatable, Sendable {
         self.insideTitle = insideTitle
         self.photosTitle = photosTitle
         self.sections = sections
+        self.stacks = stacks
         self.emptyText = emptyText
     }
 
@@ -164,6 +168,25 @@ public struct Grid: Equatable, Sendable {
         }
         let texts = [section?.label?.date, path].compactMap(\.self)
         return texts.isEmpty ? nil : texts.joined(separator: " · ")
+    }
+}
+
+/// Several pages of a set that stand in the grid as one (BROWSE-67.1). `GridSection.items` has only the cover.
+public struct PhotoStack: Equatable, Sendable {
+    /// The folder of the set.
+    public var place: Place
+    /// All that it stands for, by filename: the cover, and then those whose cards are behind it.
+    public var pages: [PhotoPath]
+    /// How many these are, such as `18 頁`.
+    public var count: String
+    /// What assistive technology calls it, such as `套圖 第一話，18 頁`.
+    public var name: String
+
+    public init(place: Place, pages: [PhotoPath], count: String, name: String) {
+        self.place = place
+        self.pages = pages
+        self.count = count
+        self.name = name
     }
 }
 
@@ -286,7 +309,7 @@ public struct FileMenuItem: Equatable, Sendable {
 public enum Command: Hashable, Sendable, CaseIterable {
     case addLibrary, libraryMenu, settings
     case back, showAllPhotos, showUnfiled, showUntagged, showAllTags
-    case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu
+    case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu, stackSets
     case addTag, addCategory, saveAsTemplate, importTemplate
     case openPhoto, previous, next, details, actualSize, playPause, row
     case rate0, rate1, rate2, rate3, rate4, rate5, fewerStars, moreStars

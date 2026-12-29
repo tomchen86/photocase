@@ -330,3 +330,43 @@ The app SHALL mark each selected photo with a tick on it beside a colour, and te
 
 - **WHEN** the steps of `Tests/Manual/selection.md` are done on a Mac, an iPhone, and an iPad
 - **THEN** each is as the requirement says, and photos that are dropped into the Finder, Files, and Mail arrive as their files
+
+### Requirement: SELECTION-20.1 A stack is selected as a whole
+
+WHEN a person presses, reaches, or touches a stack (BROWSE-67.1) in a way that selects a photo or takes it out, the app SHALL do so with all pages that it stands for, by filename at its place in the order of the grid, which every number and every command for the selected photos is about, but SHALL let one that is selected alone be opened (BROWSE-69.1), in the place of SELECTION-7.1; and WHERE only some of the pages that a stack stands for are selected, since others have come to it or the pages have only just become a stack, SHALL take these out of the selection.
+
+#### Scenario: one thing after another
+
+- **WHEN** a grid by filename has the stack of `1`, `2`, and `3`, and then `a`, `b`, and `c`, and a person does on a Mac what the rows say, one after another
+- **THEN** the photos of the row are selected, and the app says how many where there are several
+
+| What happens | Selected | It says |
+|---|---|---|
+| the stack is pressed | `1`, `2`, `3` | `已選取 3 張` |
+| ⌘ and `b` | `1`, `2`, `3`, `b` | `已選取 4 張` |
+| ⌘ and the stack | `b` | |
+| ⇧ and the stack | `1`, `2`, `3`, `a`, `b` | `已選取 5 張` |
+| `a`, and then ← | `1`, `2`, `3` | `已選取 3 張` |
+| ⇧ and → | `1`, `2`, `3`, `a` | `已選取 4 張` |
+| a frame touches the stack and `c` | `1`, `2`, `3`, `c` | `已選取 4 張` |
+| ⌘A | all | `已選取 6 張` |
+
+- **AND** on an iPad the stack is selected by a tap after `選取`, and taken out by another one, and by a finger that goes from it to `a`
+
+#### Scenario: taken along
+
+- **WHEN** `c` and the stack are selected, and ⌘C is pressed, or `c` is dragged, and then, with `c` selected alone, the stack is dragged
+- **THEN** the files of `1`, `2`, `3`, and `c` are given, in this order, each time, and then those of `1`, `2`, and `3`
+
+#### Scenario: pages that come and go
+
+- **WHEN** something of the table happens
+- **THEN** the photos of the row are selected
+
+| Before | What happens | Selected |
+|---|---|---|
+| the stack and `a` | another program deletes `1`, its cover, and the library is refreshed | `2`, `3`, `a` |
+| the stack and `a` | another program adds the page `0`, and the library is refreshed | `a` |
+| the stack without `2`, which is private and hidden, and `a` | `隱藏私密照片` is turned off | `a` |
+| `1`, `2`, and `a`, while `疊起套圖` is off | it is turned on | `a` |
+| `1`, `2`, `3`, and `a`, while it is off | it is turned on, and off again | the same four |

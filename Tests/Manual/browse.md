@@ -173,3 +173,16 @@ The tests check the lines and the texts, not what is left on the screen of those
 ## What the system keeps of the screen (BROWSE-40.1)
 
 The tests check when the window is covered. That the system's picture has the cover is to be seen: with a library whose settings restrict a tag, open a photo on the iPhone, press the home button, open the app switcher, and take a screenshot of it. It shows the cover, and so do the pictures in `Library/SplashBoard/Snapshots` of the app's folder (`xcrun simctl get_app_container <udid> <bundle identifier> data`). Do the same from the grid, and with restricted photos hidden.
+
+## BROWSE-68.1 A stack looks like a few playing cards
+
+Make a folder with 18 portrait pages, one with 2 landscape photos, and one whose first file by name is a video, each beside 20 other photos of about the same dates, and make the three folders sets in their menus.
+
+1. On a Mac and on an iPhone, take a screenshot of the stacks at each of the five sizes, with square and with whole thumbnails, on a light and on a dark screen, and of the second size and the third one once more with a stack selected.
+2. Measure in the screenshots of the third and the fifth size, in widths of the cell: the cover is 0.56 wide and 0.75 high and turned 3° to the left, and the corners of the two behind are where the table has them, within one pixel. The set of two pages has one card behind the cover. The video has neither its mark nor another shape.
+3. The number of pages is at the lower right at the three larger sizes, can be read on white and on black photos, and is not there at the two smaller ones. The tick and the colour of a selected stack are those of a photo beside it, and the number can still be read.
+4. Pinch from the third to the fourth size and back, slowly. The cards grow with the photos around them, and nothing jumps when the fingers are lifted.
+5. Open the photo before a stack, go on to the cover, and close it: it fades out over the grid, and the stack is there as before, whole.
+6. Let VoiceOver read a stack: `套圖`, its name, and the number of pages, and that it is selected where it is.
+7. Open the menu `排序`, on a Mac also in the menu bar: `疊起套圖` stands after the orders, with a mark while it is on, and is grey in a library without a set. Turn it off and on in the middle of a scrolled grid: what was at the top stays there, or the stack that it is in.
+8. Make all folders of `large` (BROWSE-34.1) sets with `photocase mark-sets`, and record on a Mac and on an iPhone: press All Photos, scroll for 10 seconds, pinch, and turn `疊起套圖` off and on. The grid comes, moves, and changes as quickly as BROWSE-34.1 says.

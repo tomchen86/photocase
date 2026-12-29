@@ -311,6 +311,7 @@ public final class AppModel {
         // Another library would take the place of the one whose settings a person is changing.
         case .addLibrary, .libraryMenu: return settings == nil
         case .square, .hideRestricted: return true
+        case .stackSets: return false
         case .filter, .search: return hasSearchField
         case .larger where viewer != nil: return zoom.map { $0.scale < Self.largestScale } ?? false
         case .smaller where viewer != nil: return zoom?.isZoomed ?? false
@@ -445,7 +446,7 @@ public final class AppModel {
         guard isEnabled(command) else { return }
         switch command {
         // The view opens the menu, or the system's picker.
-        case .addLibrary, .libraryMenu, .sortMenu, .importTemplate: break
+        case .addLibrary, .libraryMenu, .sortMenu, .importTemplate, .stackSets: break
         case .saveAsTemplate: askForTemplateName()
         case .addTag: addItem(.addTag)
         case .addCategory: addItem(.addCategory)
