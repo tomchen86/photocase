@@ -342,7 +342,7 @@
             let item = collectionView.makeItem(withIdentifier: name, for: place)
             (item as? PhotoItem)?.show(place, self)
             (item as? TileItem)?.show(tile(at: place))
-            if !isPhoto(place) { item.view.alphaValue = model.strengthOfTexts }
+            if !isPhoto(place) { item.view.alphaValue = wantedStrength }
             return item
         }
 
@@ -352,7 +352,7 @@
         ) -> NSView {
             let view = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: HeadView.name, for: place)
             (view as? HeadView)?.show(head(of: place.section), isPressed: isHeadPressed(of: place.section))
-            view.alphaValue = model.strengthOfTexts
+            view.alphaValue = wantedStrength
             return view
         }
 

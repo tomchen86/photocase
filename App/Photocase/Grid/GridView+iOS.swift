@@ -436,7 +436,7 @@
             if let cell = cell as? PhotoCell { show(place, in: cell.face) }
             if let cell = cell as? HostingCell {
                 cell.show(tile(at: place))
-                cell.alpha = model.strengthOfTexts
+                cell.alpha = wantedStrength
             }
             return cell
         }
@@ -449,7 +449,7 @@
             // It lies over the photos, which can be pressed through it, but for the title of the folders.
             head.isUserInteractionEnabled = isHeadPressed(of: place.section)
             (head as? HostingCell)?.show(self.head(of: place.section))
-            head.alpha = model.strengthOfTexts
+            head.alpha = wantedStrength
             return head
         }
 
@@ -458,7 +458,7 @@
         ) {
             if let cell = cell as? PhotoCell { show(place, in: cell.face) }
             // The system may have made it while the texts still faded in.
-            if cell is HostingCell { cell.alpha = model.strengthOfTexts }
+            if cell is HostingCell { cell.alpha = wantedStrength }
         }
 
         func collectionView(

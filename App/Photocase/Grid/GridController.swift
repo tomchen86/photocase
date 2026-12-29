@@ -56,6 +56,8 @@ import SwiftUI
     private var strengthOfTexts = 1.0 {
         didSet { if strengthOfTexts != oldValue { view.showTexts(strengthOfTexts) } }
     }
+    /// How strong everything that is no photo has to be now: all of it where a size changes and no photo is seen.
+    var wantedStrength: Double { model.isChangingSize && !zoom.isOn ? 1 : model.strengthOfTexts }
     /// Calls for each picture while something changes with time, or thumbnails are made ready.
     private var link: CADisplayLink?
     /// When the last picture was due.
@@ -186,12 +188,13 @@ import SwiftUI
         } else if isMoved {
             stay(at: kept)
         }
-        if let asked {
+        // Fingers ask for the photo nearest to them, which can be a thousand folders further down.
+        if let asked, !isPinching {
             arrival = nil
             bring(asked, toMiddle: isElsewhere)
         }
         if isMoved { view.layOutNow() }
-        strengthOfTexts = model.strengthOfTexts
+        strengthOfTexts = wantedStrength
         showCells()
     }
 
@@ -750,13 +753,16 @@ import SwiftUI
     }
 
     /// Draws the photos apart from their cells from now on.
-    /// - Returns: False where none is held.
+    /// - Returns: False where none is held, or it is not seen, as where folders fill the screen. They stay as they are then,
+    ///   and the photos have the other size at once (BROWSE-56.1).
     private func startZoom() -> Bool {
         if zoom.isOn, !isSettling { return true }
         guard let place = model.heldPhoto.flatMap(place) else { return false }
+        let frame = arrangement.frame(of: place)
+        guard frame.maxY > view.top + view.covered, frame.minY < view.top + view.viewport.height else { return false }
         view.stopScrolling()
         arrival = nil
-        zoom.begin(at: arrangement.frame(of: place).midY - view.top)
+        zoom.begin(at: frame.midY - view.top)
         if !isSettling { for (_, face) in view.faces { face.layer.isHidden = true } }
         isSettling = false
         return true
@@ -768,8 +774,9 @@ import SwiftUI
             settle()
         } else if !model.isChangingSize || !view.isOnScreen || !startZoom() || !zoom.draw() {
             endZoom()
+            if !isPinching { model.finishZoom() }
         }
-        strengthOfTexts = model.strengthOfTexts
+        strengthOfTexts = wantedStrength
         if isPinching || zoom.isOn || model.isZooming { runLink() }
     }
 
@@ -806,7 +813,7 @@ import SwiftUI
         view.layOutNow()
         // The next picture may come late, of which the texts that fade in must not know.
         shownAt = nil
-        strengthOfTexts = model.strengthOfTexts
+        strengthOfTexts = wantedStrength
         showCells()
     }
 
