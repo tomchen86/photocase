@@ -394,13 +394,13 @@ import Testing
             try tags.rename("人物|家人", to: "親人")
             try tags.rename("地點|京都", to: "奈良")
         }
-        try library.set("京都/IMG_0002.jpg", at: at("10:30")) { $0.rating = 3 }
+        try library.set("京都/IMG_0002.jpg", at: at("10:30")) { $0.tags = [] }
 
         let report = try library.undo(try #require(saved.change).id, at: at("11:00"))
 
-        // The second record changed again, so the undo leaves it.
+        // The second record has lost the tag, so the undo leaves it.
         #expect(report.left == ["京都/IMG_0002.jpg"])
-        #expect(try library.values(of: "京都/IMG_0002.jpg")?.tags == ["地點|奈良"])
+        #expect(try library.values(of: "京都/IMG_0002.jpg")?.tags == [])
         #expect(try loggedTagChanges() == [["from": "人物|親人", "to": "人物|家人"]])
     }
 

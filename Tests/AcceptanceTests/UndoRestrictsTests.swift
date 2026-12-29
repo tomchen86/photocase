@@ -308,12 +308,12 @@ import Testing
         var library = try makeLibrary(tags: ["分級|限制級"], restricted: [], photo: ["分級|限制級"])
         let id = try change(&library) { try $0.rename("分級|限制級", to: "R18") }
         try restrictWithoutOlderNames(["分級|R18"], in: &library)
-        try library.set("旅行/IMG_0001.jpg", at: at("09:40")) { $0.rating = 5 }
+        try library.set("旅行/IMG_0001.jpg", at: at("09:40")) { $0.tags = [] }
 
         let report = try library.undo(id, at: at("10:00"))
 
         #expect(report.left == ["旅行/IMG_0001.jpg"])
-        #expect(try tags(library) == ["分級|R18"])
+        #expect(try tags(library) == [])
         try folder.expectRestricted(["分級|R18"], in: library)
     }
 
@@ -327,12 +327,12 @@ import Testing
             try tags.rename("人物|家人", to: "親人")
         }
         try restrictWithoutOlderNames(["分級|R18", "人物|親人"], in: &library)
-        try library.set("旅行/IMG_0001.jpg", at: at("09:40")) { $0.rating = 5 }
+        try library.set("旅行/IMG_0001.jpg", at: at("09:40")) { $0.tags = [] }
 
         let report = try library.undo(id, at: at("10:00"))
 
         #expect(report.left == ["旅行/IMG_0001.jpg"])
-        #expect(try tags(library) == ["分級|R18"])
+        #expect(try tags(library) == [])
         #expect(try library.values(of: "旅行/IMG_0002.jpg")?.tags == ["人物|家人"])
         try folder.expectRestricted(["分級|R18", "人物|親人", "人物|家人"], in: library)
     }

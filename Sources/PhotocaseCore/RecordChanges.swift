@@ -70,46 +70,55 @@ extension Library {
     mutating func undoLogged(
         _ id: String, at time: Date, restricted: RestrictedPhotos, onStep: @escaping (OrganizingStep) -> Void
     ) throws -> UndoReport {
-        typealias Work = (logs: DeviceLogs, original: LoggedChange, records: UpToDateRecords, undo: UndoneRecords)
+        typealias Work = (
+            logs: DeviceLogs, original: LoggedChange, undo: UndoneRecords, records: UpToDateRecords,
+            changes: RecordChanges
+        )
         let work: Work? = try workingOut {
             let logs = try DeviceLogs(in: self)
-            guard let line = logs.lines.firstIndex(where: { $0.id == id }) else {
+            guard let number = logs.lines.firstIndex(where: { $0.id == id }) else {
                 throw RecordsError.noLoggedChange(id: id)
             }
             // The undo of a run finds out on its own what it changes.
-            guard logs.lines[line].moves.isEmpty else { return (nil, []) }
-            var records = UpToDateRecords(
-                try PhotoFolders(in: self), logs.lines, restricted: restrictedTags(after: logs))
-            var undo = try records.undo(line, of: logs, at: time)
-            records.followPhotos(
-                restrictedTags(after: logs, undoing: logs.lines[line], undo.entries), changedBy: undo.entries,
-                in: &undo.changes)
-            return ((logs, logs.lines[line], records, undo), undo.changes.files)
+            let original = logs.lines[number]
+            guard original.moves.isEmpty else { return (nil, []) }
+            let folders = try PhotoFolders(in: self)
+            var records = UpToDateRecords(folders, logs.lines, restricted: restrictedTags(after: logs))
+            let undo = try records.undo(original, number, at: time)
+            // As any update would have the records once the undo is in the log: the photo keeps what it also has from
+            // elsewhere (RECORDS-55.1).
+            let restricted = restrictedTags(after: logs, undoing: original, undo.entries)
+            let line = try line(undo.entries, undoing: id, at: time)
+            records = UpToDateRecords(folders, logs.lines + [line].compactMap(\.self), restricted: restricted)
+            var changes = RecordChanges()
+            for place in undo.places { changes.add(records.changes(at: place), ofPhotoAt: place) }
+            records.complete(&changes)
+            records.followPhotos(restricted, changedBy: undo.entries, in: &changes)
+            return ((logs, original, undo, records, changes), changes.files)
         }
-        guard let (logs, original, records, undo) = work else {
+        guard let (logs, original, undo, records, changes) = work else {
             return try undoMoves(of: id, at: time, restricted: restricted, onStep: onStep)
         }
         let line = try logUndo(
-            of: original, logs, undo.entries, tagChanges: undo.tagChanges.distinct, before: undo.changes.tags, at: time,
+            of: original, logs, undo.entries, tagChanges: undo.tagChanges.distinct, before: changes.tags, at: time,
             restricted: restricted, onStep: onStep)
-        try records.write(undo.changes, in: self) { onStep(.writeTagFile(in: $0)) }
+        try records.write(changes, in: self) { onStep(.writeTagFile(in: $0)) }
         return UndoReport(undo: line, left: undo.left)
     }
 }
 
-/// What the undo of a change that moved nothing does to records, how the log states it, and the photos that it leaves as they
-/// are.
+/// The photos of a change that moved nothing which are still where it had them, how the log states its undo, and the photos
+/// that this leaves as they are.
 private typealias UndoneRecords = (
-    changes: RecordChanges, entries: [LoggedRecord], tagChanges: [LoggedTagChange], left: [PhotoPath]
+    places: [PhotoPath], entries: [LoggedRecord], tagChanges: [LoggedTagChange], left: [PhotoPath]
 )
 
 extension UpToDateRecords {
-    /// What undoing a line of the logs does.
-    fileprivate mutating func undo(_ line: Int, of logs: DeviceLogs, at time: Date) throws -> UndoneRecords {
-        let original = logs.lines[line]
+    /// What undoing a line of the logs does, given by its number too.
+    fileprivate mutating func undo(_ original: LoggedChange, _ line: Int, at time: Date) throws -> UndoneRecords {
         try folders.checkTagFiles(of: original.records.map(\.photo))
+        var places: [PhotoPath] = []
         var left: [PhotoPath] = []
-        var changes = RecordChanges()
         var entries: [LoggedRecord] = []
         var tagChanges: [LoggedTagChange] = []
         for (entry, photo) in zip(original.records, which.stated.photos(ofEntriesIn: line)) {
@@ -119,10 +128,11 @@ extension UpToDateRecords {
                 left.append(entry.photo)
                 continue
             }
-            var own = self.changes(at: entry.photo)
+            places.append(entry.photo)
+            var own = changes(at: entry.photo)
             if which.stated.file(at: entry.photo)?.stamp.size == entry.size,
                 let current = record(at: entry.photo, after: own)?.record,
-                current.changed == entry.changed, entry.isStill(in: current.values)
+                which.stated.history(of: which.stated.photos[photo]).stands(line, in: current)
             {
                 let undo = try edit(entry.photo, at: time, in: &own, leavesNone: entry.state.hadNone) {
                     $0 = $0.changed(from: entry.after, to: entry.before)
@@ -136,10 +146,8 @@ extension UpToDateRecords {
             } else {
                 left.append(entry.photo)
             }
-            changes.add(own, ofPhotoAt: entry.photo)
         }
-        complete(&changes)
-        return (changes, entries, tagChanges, left)
+        return (places, entries, tagChanges, left)
     }
 }
 
@@ -162,8 +170,20 @@ extension RecordValues {
 }
 
 extension LoggedRecord {
-    /// Whether a record still has what the change gave it (RECORDS-21.2), whatever else it has got.
+    /// Whether a record still has what the change gave it (RECORDS-21.3), whatever else it has got.
     func isStill(in values: RecordValues) -> Bool {
         values.changed(from: before, to: after).isSame(as: values)
     }
+
+    /// Whether another change changed one of the values that this one did, or gave the photo one of its tags or took it off.
+    func changesTheSame(as other: LoggedRecord) -> Bool {
+        func bothChange<Value: Equatable>(_ value: KeyPath<RecordValues, Value>) -> Bool {
+            before[keyPath: value] != after[keyPath: value]
+                && other.before[keyPath: value] != other.after[keyPath: value]
+        }
+        return bothChange(\.title) || bothChange(\.description) || bothChange(\.rating) || bothChange(\.source)
+            || bothChange(\.isNotRestricted) || !changedTags.of(other.changedTags).isEmpty
+    }
+
+    private var changedTags: [TagPath] { after.tags.without(before.tags) + before.tags.without(after.tags) }
 }

@@ -280,7 +280,10 @@ struct StatedPhotos {
     /// What tells a photo from others in a photo list. Nil where nothing is stated of one any more.
     func name(of photo: Int) -> Comings.Name? {
         let photo = photos[photo]
-        let place = photo.records.first.map { records[$0].place } ?? photo.mentions.last.flatMap { places($0).first }
+        // One that has only just got its first record is where its identifier says.
+        let place =
+            photo.records.first.map { records[$0].place } ?? photo.mentions.last.flatMap { places($0).first }
+            ?? photo.identifier?.place
         return place.map {
             Comings.Name(
                 text: photo.identifier?.text ?? $0.path, identifier: photo.identifier,
