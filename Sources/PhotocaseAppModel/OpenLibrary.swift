@@ -1407,8 +1407,7 @@ extension OpenLibrary {
     {
         let (events, continuation) = AsyncStream.makeStream(of: RefreshEvent.self)
         let progress: @Sendable (RefreshProgress) -> Void = { progress in
-            // The screen need not hear of each of 30,000 photos.
-            if progress.done.isMultiple(of: max(1, progress.total / 100)) { continuation.yield(.progress(progress)) }
+            if progress.isTold { continuation.yield(.progress(progress)) }
         }
         let last = Mutex(0)
         let found: @Sendable (Int) -> Void = { files in
@@ -1606,4 +1605,10 @@ extension OpenLibrary {
         for old in [editing.opened] + editing.tried { try library.save(editing.entered, changedFrom: old) }
         return library
     }
+}
+
+extension RefreshProgress {
+    /// Whether the screen hears of it, which need not hear of each of 30,000 photos. It does of the first 100, which are on it
+    /// long before the next one is done (PHOTOLIST-42.1).
+    var isTold: Bool { done == 100 || done.isMultiple(of: max(1, total / 100)) }
 }

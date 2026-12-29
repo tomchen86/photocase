@@ -1,8 +1,24 @@
 import Foundation
 import PhotocaseCore
+import Synchronization
 import Testing
 
 @testable import PhotocaseAppModel
+
+/// Does not say whether `旅行/b.png` is downloaded before `letGo`, so that a refresh stands still there.
+private final class HoldingDrive: CloudDrive {
+    private let isHeld = Mutex(true)
+
+    func letGo() { isHeld.withLock { $0 = false } }
+
+    func isDownloaded(_ file: URL) -> Bool {
+        while file.path.hasSuffix("旅行/b.png"), isHeld.withLock({ $0 }) { Thread.sleep(forTimeInterval: 0.02) }
+        return true
+    }
+    func otherVersions(of file: URL) throws -> [FileVersion] { [] }
+    func remove(_ versions: [FileVersion], of file: URL) throws {}
+    func download(_ file: URL) throws {}
+}
 
 /// The photos of a library that come while it is read for the first time.
 @MainActor @Suite struct PhotosThatComeTests {
@@ -161,6 +177,43 @@ import Testing
         let known = KnownPhotos(begun: list, restrictedTags: []).reading([video("a.mp4", .read, tags: ["山"])], locale)
         #expect(known.read == ["a.mp4"] && known.all.items.map(\.photo) == ["a.mp4"])
         #expect(known.all.items.first?.otherTags == [secret])
+    }
+
+    /// The first 100 are on the screen long before the next one is done, and a hundredth of the photos can be more than those.
+    @Test func tellsHowManyAreDoneOnceTheFirstOnesAreThere() {
+        func told(_ total: Int) -> [Int] {
+            (0...total).filter { RefreshProgress(done: $0, total: total).isTold }
+        }
+        #expect(told(35_000).prefix(3) == [0, 100, 350] && told(35_000).last == 35_000)
+        #expect(told(35_000).count == 102)
+        #expect(told(301).contains(100) && told(3) == [0, 1, 2, 3] && told(0) == [0])
+    }
+
+    /// `更多` above the grid, which has the lines of the menu on a photo.
+    @Test func makesNoSelectedPhotoPrivateUntilAllIsRead() async throws {
+        let drive = HoldingDrive()
+        defer { drive.letGo() }
+        try await withLibrary(drive: drive) { model, library in
+            let folder = library.deletingLastPathComponent()
+            let (new, template) = (folder.appendingPathComponent("新"), folder.appendingPathComponent("空.json"))
+            try FileManager.default.createDirectory(
+                at: new.appendingPathComponent("旅行"), withIntermediateDirectories: true)
+            try Data(#"{"tagList": {"categories": []}}"#.utf8).write(to: template)
+            _ = try Library.create(in: new, from: Template(contentsOf: template))
+            for name in ["a.png", "旅行/b.png"] { try Data(name.utf8).write(to: new.appendingPathComponent(name)) }
+
+            // None would come before the library is up to date.
+            if model.state(of: .hideRestricted).isOn == true { model.perform(.hideRestricted) }
+            model.choose(new)
+            try #require(try await wait { photos(model) == ["a.png"] })
+            model.perform(.select)
+            model.press("a.png")
+            #expect(model.selectionMenu.map(\.action) == [.copy])
+            drive.letGo()
+            await model.finishWork()
+            #expect(photos(model) == ["a.png", "旅行/b.png"] && model.selection == ["a.png"])
+            #expect(model.selectionMenu.map(\.action) == [.copy, .makePrivate])
+        }
     }
 
     // MARK: - Under a finger

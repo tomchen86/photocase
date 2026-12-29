@@ -78,4 +78,53 @@ import Testing
         let next = try await library.refresh().list
         #expect(next.items.map(\.record) == [.values(RecordValues(source: "beside"))])
     }
+
+    /// Several are opened at the same time. One that was replaced since it was listed, or that cannot be read now, waits, and
+    /// no other one gets what it holds.
+    @Test func givesEachOfManyPhotosWhatItCarriesItself() async throws {
+        let all = Dictionary(uniqueKeysWithValues: (0..<60).map { ("旅行/\($0).jpg", RecordValues(source: "\($0)")) })
+        for number in 0..<60 {
+            try write("no photo", to: "旅行/\(number).jpg")
+            try write(xmp("\(number)"), to: "旅行/\(number).xmp")
+        }
+        let (replaced, locked) = (root.appendingPathComponent("旅行/7.xmp"), root.appendingPathComponent("旅行/8.xmp"))
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        func records(_ list: PhotoList) -> [String: RecordValues] {
+            let items = list.items.filter { $0.record.values != RecordValues() }
+            return Dictionary(uniqueKeysWithValues: items.map { ($0.photo.path, $0.record.values) })
+        }
+
+        var library = try Library.open(root, as: nil, cloudDrive: drive)
+        let text = xmp("another one")
+        let first = try await library.refresh(progress: { progress in
+            if progress.done == 0 { try? Data(text.utf8).write(to: replaced) }
+        }).list
+        #expect(first.items.count == 60)
+        #expect(records(first) == all.filter { !["旅行/7.jpg", "旅行/8.jpg"].contains($0.key) })
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path)
+        let next = try await library.refresh().list
+        #expect(records(next) == all.merging(["旅行/7.jpg": RecordValues(source: "another one")]) { $1 })
+    }
+
+    /// What a photo carries is written down only once the library is up to date (PHOTOLIST-42.1).
+    @Test func writesNothingBesideTheCacheBeforeTheUpdate() async throws {
+        try write("no photo", to: "旅行/a.jpg")
+        try write(xmp("here"), to: sidecar)
+        let root = self.root
+        let seen = Mutex<[[String]]>([])
+        @Sendable func files() -> [String] {
+            (FileManager.default.subpaths(atPath: root.path) ?? [])
+                .filter { $0 != "_photocase" && !$0.hasPrefix("_photocase/cache") }.sorted()
+        }
+        let before = files()
+        var library = try Library.open(root, as: nil, cloudDrive: drive)
+        _ = try await library.refresh(early: { photos in
+            if case .found = photos { return }
+            seen.withLock { $0.append(files()) }
+        })
+        let found = seen.withLock { $0 }
+        #expect(found == [before, before])
+        #expect(files().contains("旅行/_photocase.json"))
+    }
 }

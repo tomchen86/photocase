@@ -66,17 +66,25 @@ final class CarryingNothing: Sendable {
 }
 
 extension Library {
-    /// The same of each of several photos. Of a new library that is every one, and to open them takes most of the time that an
-    /// update needs, so several are opened at once.
+    /// What each of these photos carries. Of a new library that is every one, and to open them takes most of the time that an
+    /// update needs, so several are opened at once, but not where a file is not mapped: on a share, or on a drive that can be
+    /// taken away, the system reads all of it into memory, and a video can have gigabytes.
     fileprivate func carried(by photos: [PhotoPath], in folders: PhotoFolders, _ files: KnownFiles) -> [Carried] {
         let sidecars = photos.map { folders.folders[$0.folder]?.sidecars(of: $0.filename) ?? [] }
+        let volume = try? folder.resourceValues(
+            forKeys: [.volumeIsLocalKey, .volumeIsRemovableKey, .volumeIsEjectableKey])
+        let isMapped =
+            volume?.volumeIsLocal != false && volume?.volumeIsRemovable != true && volume?.volumeIsEjectable != true
+        let atOnce = isMapped ? photos.count : 1
         var found = [Carried](repeating: Carried(), count: photos.count)
         found.withUnsafeMutableBufferPointer { found in
             // Each writes only its own.
             nonisolated(unsafe) let found = found
-            DispatchQueue.concurrentPerform(iterations: photos.count) { index in
-                found[index] = carried(
-                    by: photos[index].filename, sidecars: sidecars[index], in: photos[index].folder, files)
+            DispatchQueue.concurrentPerform(iterations: atOnce) { first in
+                for index in stride(from: first, to: photos.count, by: atOnce) {
+                    found[index] = carried(
+                        by: photos[index].filename, sidecars: sidecars[index], in: photos[index].folder, files)
+                }
             }
         }
         return found
