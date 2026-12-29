@@ -442,7 +442,7 @@ The app SHALL sort the folders at each level of the sidebar, those above the pho
 #### Scenario: suggestions while photos are hidden
 
 - **WHEN** the folders are sorted by `最新的照片`, `京 1` has a photo of 2024 and a restricted one of January 2026, `京 2` one of 2025, and `京 3` only a restricted one of February 2026, `京` is in the search field, and restricted photos are hidden
-- **THEN** the suggestions (FILTERBAR-10.3) were `京 1`, `京 3`, `京 2`, and from then on they are `京 2`, `京 1`
+- **THEN** the suggestions (FILTERBAR-10.4) were `京 1`, `京 3`, `京 2`, and from then on they are `京 2`, `京 1`
 
 ### Requirement: BROWSE-11.1 A place that is gone
 

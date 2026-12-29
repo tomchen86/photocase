@@ -77,7 +77,7 @@ struct Narrowing {
         return rest
     }
 
-    /// Up to eight tags that shown photos have, and folders that are listed (FILTERBAR-10.3).
+    /// Up to eight tags that shown photos have, and folders that are listed (FILTERBAR-10.4).
     /// - Parameters:
     ///   - folders: Those that are listed, in the order of the sidebar.
     ///   - place: The one that is shown.
@@ -97,8 +97,11 @@ struct Narrowing {
         }
         let folders = isExcluded ? [] : found(in: folders).filter { $0.line.place != place }
         let folderCount = min(folders.count, max(3, 8 - tags.count))
-        let suggested = tags.prefix(8 - folderCount) + folders.prefix(folderCount)
-        return (suggested.filter(\.isWhole) + suggested.filter { !$0.isWhole }).map {
+        let suggested = [tags.prefix(8 - folderCount), folders.prefix(folderCount)]
+        let others = suggested.map { $0.filter { !$0.isWhole } }
+        // An iPhone has room for about three. The others are out of sight until the line is scrolled.
+        let inTurn = (0..<8).flatMap { turn in others.compactMap { $0.dropFirst(turn).first } }
+        return (suggested.joined().filter(\.isWhole) + inTurn).map {
             SearchSuggestion($0.line, isExcluded: isExcluded)
         }
     }
