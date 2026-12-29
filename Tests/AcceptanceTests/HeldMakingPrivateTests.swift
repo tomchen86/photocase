@@ -11,7 +11,7 @@ extension HeldLibraryTests {
         func EDITING_17_1_showsNoneOfThemAtAnyMoment(restrictsATag: Bool) async throws {
             let folder = try TestFolder(named: "旅遊")
             let app = try TestApp()
-            let tag: TagPath = restrictsATag ? "證件" : "私密"
+            let tag: TagPath = "私密"
             try folder.images("a.png", "b.png", "d.png")
             try folder.copy("a.png", to: "c.png")
             try folder.makeLibrary(tags: restrictsATag ? [tag] : [], restricted: restrictsATag ? [tag] : [])

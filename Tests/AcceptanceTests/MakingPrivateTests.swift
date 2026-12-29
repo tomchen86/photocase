@@ -156,6 +156,26 @@ import Testing
         #expect(!log.screens.contains { $0.photos != ["c.png"] || $0.activity?.text.contains("b.jpg") == true })
     }
 
+    /// As iOS ends an app that is not in front.
+    @Test func EDITING_15_1_saysThatAPhotoIsNotPrivateWhereTheAppEndedBefore() async throws {
+        let app = try TestApp(.iPhone)
+        try folder.fixture("tagged.jpg", to: "b.jpg")
+        try folder.image("c.png")
+        try folder.makeLibrary()
+        app.drive.setNotDownloaded(["b.jpg"])
+        try await app.addSorted(folder)
+        await app.perform(.hideRestricted)
+        app.model.choose(.makePrivate, on: "b.jpg")
+        try #require(app.photos == ["c.png"])
+        #expect(try await app.wait { app.downloads.underWay == ["b.jpg"] })
+
+        await app.restart()
+
+        let text = app.model.notice?.text
+        #expect(text?.contains("上次有 1 張照片的更改沒有存好") == true && text?.contains("b.jpg") == false)
+        #expect(folder.writtenRecord("b.jpg") == nil)
+    }
+
     @Test func EDITING_15_1_saysHowManyAreNotSaved() async throws {
         let app = try TestApp()
         try folder.images("旅行/a.png", "旅行/b.png", "c.png")
@@ -202,18 +222,20 @@ import Testing
 
     @Test(arguments: [
         Had(testDescription: "nothing", expected: "私密"),
-        Had(testDescription: "one in a category", restricted: ["分級|限制級"], tags: ["分級|限制級"], expected: "私密"),
         Had(
-            testDescription: "one in a category and two at the top", restricted: ["分級|限制級", "證件", "私密"],
-            tags: ["分級|限制級", "私密", "證件"], expected: "證件"),
-        Had(testDescription: "a category", restricted: ["分級"], tags: ["分級|限制級"], expected: "私密"),
-        Had(testDescription: "an old name", restricted: ["證件", "文件"], tags: ["文件"], expected: "文件"),
+            testDescription: "tags that say something", restricted: ["分級|限制級", "家人"], tags: ["分級|限制級", "家人"],
+            expected: "私密"),
+        Had(testDescription: "after another tag", restricted: ["家人", "私密"], tags: ["家人", "私密"], expected: "私密"),
+        Had(testDescription: "restricted, and no tag yet", restricted: ["私密"], expected: "私密"),
         Had(testDescription: "a tag that no photo has", tags: ["私密"], expected: "私密"),
         Had(testDescription: "a tag of another photo", tags: ["私密"], other: "私密", expected: "私密 2"),
+        Had(
+            testDescription: "the second one, once more", restricted: ["私密 2"], tags: ["私密", "私密 2"], other: "私密",
+            expected: "私密 2"),
         Had(testDescription: "a tag that only a photo has", other: "私密", expected: "私密 2"),
         Had(testDescription: "categories", categories: ["私密", "私密 2"], expected: "私密 3"),
     ])
-    func EDITING_16_1_givesTheFirstPrivateTagOrANewOne(had: Had) async throws {
+    func EDITING_16_1_givesATagThatSaysNothingElse(had: Had) async throws {
         let app = try TestApp()
         try folder.images("a.png", "b.png", "c.png")
         try folder.makeLibrary(
@@ -232,40 +254,42 @@ import Testing
         #expect(app.photos == ["b.png", "c.png"])
     }
 
-    @Test func EDITING_16_1_givesATagThatHasAnotherNameNow() async throws {
+    enum Since: CaseIterable { case renamed, renamedElsewhere, movedElsewhere }
+
+    /// Where another device did it, the app has not heard of it.
+    @Test(arguments: Since.allCases)
+    func EDITING_16_1_givesTheTagThatTookItsPlace(since: Since) async throws {
         let app = try TestApp()
         try folder.images("a.png", "b.png")
         try folder.makeLibrary()
         try await app.addSorted(folder)
         app.model.choose(.makePrivate, on: "a.png")
         await app.model.finishWork()
-        app.openAllTags()
-        try await app.rename("私密", to: "證件")
-        app.model.show(.allPhotos)
+        try #require(try recorded("a.png") == ["私密"])
+        switch since {
+        case .renamed:
+            app.openAllTags()
+            try await app.rename("私密", to: "證件")
+            app.model.show(.allPhotos)
+        case .renamedElsewhere:
+            var other = try folder.library(as: iPhone)
+            try other.editTagList(at: Date()) { try $0.rename("私密", to: "證件") }
+        case .movedElsewhere:
+            var other = try folder.library(as: iPhone)
+            try other.editTagList(at: Date()) {
+                try $0.addCategory("文件", in: nil)
+                try $0.move("私密", to: "文件")
+            }
+        }
 
         app.model.choose(.makePrivate, on: "b.png")
         await app.model.finishWork()
 
-        #expect(try recorded("a.png") == ["證件"] && recorded("b.png") == ["證件"])
-        #expect(try folder.tagList().tags == ["證件"])
-    }
-
-    /// The app has not heard of it, and only the log says that the tag is restricted.
-    @Test func EDITING_16_1_givesTheTagOfAnotherDevice() async throws {
-        let app = try TestApp()
-        try folder.images("a.png", "b.png")
-        try folder.makeLibrary()
-        try await app.addSorted(folder)
-        var other = try folder.library(as: iPhone)
-        try other.editTagList(at: at("09:00")) { try $0.addTag("證件", in: nil) }
-        let change = loggedRestricted(changed: at("09:01"), added: ["證件"])
-        try folder.writeLog(iPhone, [logLine(id: "1", time: at("09:01"), [], restrictedTags: change)])
-
-        app.model.choose(.makePrivate, on: "a.png")
-        await app.model.finishWork()
-
-        #expect(try recorded("a.png") == ["證件"])
-        #expect(try folder.tagList().tags == ["證件"])
+        let tag: TagPath = since == .movedElsewhere ? "文件|私密" : "證件"
+        #expect(try recorded("a.png") == [tag] && recorded("b.png") == [tag])
+        #expect(try folder.tagList().tags == [tag])
+        await app.perform(.hideRestricted)
+        #expect(app.photos.isEmpty)
     }
 
     @Test func EDITING_16_1_givesNoTagThatTheSettingsDoNotRestrict() async throws {
@@ -315,6 +339,34 @@ import Testing
         }
     }
 
+    private static let gone = "這張照片已設為私密，所以不再顯示。關掉「隱藏私密照片」就看得到。"
+
+    @Test(arguments: [Surroundings.Device.mac, .iPhone])
+    func EDITING_17_1_goesOnFromAnOpenPhoto(device: Surroundings.Device) async throws {
+        let app = try await TestApp.withPhotos("a b c", in: folder, on: device)
+        await app.perform(.hideRestricted)
+        app.model.choose(.open, on: "a.png")
+
+        app.model.perform(.makePrivate)
+        #expect(app.viewed == "b.png")
+        let first = app.model.notice?.text
+        #expect(first?.contains(Self.gone) == true && first?.contains("只有相匣會藏起來") == true)
+        await app.model.finishWork()
+        app.model.perform(.makePrivate)
+        for isSaved in [false, true] {
+            if isSaved { await app.model.finishWork() }
+            #expect(app.viewed == "c.png" && app.photos == ["c.png"])
+            #expect(app.model.notice?.text == Self.gone)
+        }
+
+        guard device == .iPhone else { return }
+        app.model.leaveFront()
+        app.model.comeToFront(wasAway: true)
+        await app.model.finishWork()
+        #expect(app.viewed == "c.png")
+        #expect(app.model.notice == nil)
+    }
+
     @Test(arguments: [Surroundings.Device.mac, .iPhone], [true, false])
     func EDITING_17_1_saysTheFirstTimeWhatHidesThePhoto(device: Surroundings.Device, hides: Bool) async throws {
         let app = try await TestApp.withPhotos("a b", in: folder, on: device)
@@ -339,7 +391,7 @@ import Testing
         }
         await app.perform(.hideRestricted)
         #expect(app.photos == ["b.png"])
-        #expect(app.model.notice?.text == "這張照片現在有私密標籤，所以不再顯示。關掉「隱藏私密照片」就看得到。")
+        #expect(app.model.notice?.text == Self.gone)
         #expect(app.model.notice?.offersToHide == false)
         app.model.show(.untagged)
         #expect(app.model.notice == nil)
@@ -369,40 +421,69 @@ import Testing
         }
     }
 
-    @Test func EDITING_18_1_takesEveryPrivateTagOffAPhotoAndTheFilesBesideIt() async throws {
+    @Test func EDITING_18_1_takesTheTagOffWithoutAQuestion() async throws {
         let app = try TestApp()
         try folder.image("a.jpg")
-        try folder.image("b.jpg")
-        try folder.photo("b.CR2", bytes: 2100)
         try folder.makeLibrary(
-            tags: ["私密", family], restricted: ["私密", family],
-            photos: ["a.jpg": ["地點|京都", "私密"], "b.CR2": ["相機|RAW", family]])
+            tags: ["私密", family], restricted: ["私密", family], photos: ["a.jpg": ["地點|京都", "私密"]])
         try await app.addSorted(folder)
-        #expect(lastLine(on: "b.jpg", in: app)?.title == "取消私密")
 
         app.model.choose(.endPrivate, on: "a.jpg")
+
+        #expect(app.model.question == nil)
         await app.model.finishWork()
         #expect(try recorded("a.jpg") == ["地點|京都"])
-        #expect(app.model.notice == nil)
+        #expect(app.model.question == nil && app.model.notice == nil)
+        #expect(lastLine(on: "a.jpg", in: app)?.title == "設為私密")
+    }
 
-        app.model.choose(.endPrivate, on: "b.jpg")
+    /// The tag of the raw says something else, and nothing brings it back.
+    @Test func EDITING_18_1_asksBeforeAnotherPrivateTagGoes() async throws {
+        let app = try TestApp()
+        try folder.image("b.jpg")
+        try folder.photo("b.CR2", bytes: 2100)
+        try folder.image("c.jpg", .blue)
+        try folder.makeLibrary(
+            tags: ["私密", family], restricted: ["私密", family],
+            photos: ["b.CR2": ["相機|RAW", family], "c.jpg": ["私密"]])
+        try await app.addSorted(folder)
+        let before = [folder.writtenRecord("b.CR2"), folder.writtenRecord("c.jpg")].map { $0.map(jsonText) }
+        let logged = try changes().count
+        func isAsked() async throws {
+            app.model.perform(.selectAll)
+            try #require(app.model.state(of: .makePrivate).title == "取消私密")
+            app.model.perform(.makePrivate)
+            #expect(try await app.wait { app.model.question != nil })
+            let question = app.model.question
+            let text = [question?.title, question?.text].compactMap(\.self).joined()
+            for part in ["2 張", "人物 › 家人", "在 App 裡不能還原"] { #expect(text.contains(part), "\(part)") }
+        }
+
+        try await isAsked()
+        app.model.answer(agree: false)
         await app.model.finishWork()
-        #expect(try recorded("b.CR2") == ["相機|RAW"])
-        #expect(folder.writtenRecord("b.jpg") == nil)
-        let text = app.model.notice?.text
-        #expect(text?.contains("拿掉了私密標籤") == true && text?.contains("人物 › 家人") == true)
-        #expect(lastLine(on: "b.jpg", in: app)?.title == "設為私密")
-
+        try await isAsked()
         await app.perform(.hideRestricted)
-        #expect(app.photos == ["a.jpg", "b.jpg"])
+        #expect(app.model.question == nil && app.photos.isEmpty)
         #expect(!Screen(app.model).names("家人"))
+        #expect([folder.writtenRecord("b.CR2"), folder.writtenRecord("c.jpg")].map { $0.map(jsonText) } == before)
+        await app.perform(.hideRestricted)
+
+        try await isAsked()
+        app.model.answer(agree: true)
+        await app.model.finishWork()
+        #expect(try recorded("b.CR2") == ["相機|RAW"] && recorded("c.jpg") == [])
+        #expect(folder.writtenRecord("b.jpg") == nil)
+        #expect(try changes().count == logged + 1 && changes().contains(["b.CR2", "c.jpg"]))
+        await app.perform(.hideRestricted)
+        #expect(app.photos == ["b.jpg", "c.jpg"])
     }
 
     /// A change only hides before it is saved.
     @Test func EDITING_18_1_showsNoPhotoBeforeItIsSaved() async throws {
         let app = try TestApp()
         try folder.images("旅行/a.png", "b.png")
-        try folder.makeLibrary(tags: [restricted], restricted: [restricted], photos: ["旅行/a.png": [restricted]])
+        try folder.makeLibrary(tags: ["私密"], restricted: ["私密"], photos: ["旅行/a.png": ["私密"]])
         try await app.addSorted(folder)
         try #require(lastLine(on: "旅行/a.png", in: app)?.title == "取消私密")
         try folder.setWritable("旅行", false)
