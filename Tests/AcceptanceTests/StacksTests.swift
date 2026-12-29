@@ -59,7 +59,7 @@ import Testing
 
         let rows: [(Place, [String])] = [
             (.allPhotos, ["第一話 3 頁", "第二話 2 頁", "旅行/a.png", "旅行/b.png", "書/c.png"]),
-            (.folder("書"), ["第一話 3 頁", "第二話 2 頁", "書/c.png"]), (.tag("原神"), ["第一話 2 頁", "旅行/a.png"]),
+            (.folder("書"), ["第一話 3 頁", "第二話 2 頁", "書/c.png"]), (.tag("原神"), ["第一話 2／3 頁", "旅行/a.png"]),
             (.untagged, ["第二話 2 頁", "書/第一話/2.png", "旅行/b.png", "書/c.png"]),
             (.folder("旅行"), ["旅行/a.png", "旅行/b.png"]),
         ]
@@ -88,10 +88,10 @@ import Testing
 
         await app.search("海邊")
 
-        #expect(app.things == ["第一話 2 頁", "第二話/2.png"])
+        #expect(app.things == ["第一話 2／3 頁", "第二話/2.png"])
         #expect(app.pages(of: "第一話/2.png") == "2 3")
         await app.toggle(.untagged)
-        #expect(app.things == ["第一話 2 頁", "第二話/2.png"])
+        #expect(app.things == ["第一話 2／3 頁", "第二話/2.png"])
         #expect(app.model.filterBar?.count == "3 張")
         await app.search("")
         #expect(app.things == ["第一話 3 頁", "第二話 2 頁"])
@@ -191,7 +191,7 @@ import Testing
         let app = try TestApp(.mac)
         try await app.addSorted(folder)
         await app.search("海邊")
-        #expect(app.things == ["漫畫 2 頁", "海邊.png"])
+        #expect(app.things == ["漫畫 2／3 頁", "海邊.png"])
 
         app.model.view("漫畫/2.png")
 

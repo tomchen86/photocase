@@ -177,7 +177,7 @@ public struct PhotoStack: Equatable, Sendable {
     public var place: Place
     /// All that it stands for, by filename: the cover, and then those whose cards are behind it.
     public var pages: [PhotoPath]
-    /// How many these are, such as `18 頁`.
+    /// How many these are, such as `18 頁`, or `2／18 頁` where the set has more that may be shown.
     public var count: String
     /// What assistive technology calls it, such as `套圖 第一話，18 頁`.
     public var name: String

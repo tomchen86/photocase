@@ -98,7 +98,7 @@ import Testing
         let found: PhotoPath = "漫畫/2.png"
         let app = try await open(beside: "a", bySea: [found, "漫畫/3.png", "a.png"])
         await app.search("海邊")
-        try #require(app.things == ["漫畫 2 頁", "a.png"])
+        try #require(app.things == ["漫畫 2／3 頁", "a.png"])
 
         #expect(await app.drop(app.model.photosToDrag(from: found)) == "2 3")
         let lines = app.model.menu(on: found).filter { $0.action != .open && $0.action != .endSet }
@@ -157,7 +157,7 @@ import Testing
         case .isNarrowed:
             select(cover, "a.png")
             await app.search("海邊")
-            #expect(app.things == ["漫畫 2 頁", "a.png"] && app.chosen == "2 3 a")
+            #expect(app.things == ["漫畫 2／3 頁", "a.png"] && app.chosen == "2 3 a")
             await app.search("")
             #expect(app.things.first == "漫畫 3 頁" && app.chosen == "a")
         case .pageIsShown:

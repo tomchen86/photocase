@@ -1174,7 +1174,7 @@ The app SHALL offer in the menu on a folder, in the sidebar and above the photos
 
 ### Requirement: BROWSE-67.1 The pages of a set stand in the grid as one stack
 
-WHILE `疊起套圖` is on (BROWSE-81.1), the app SHALL have in the grid of every place but the set itself, WHERE two or more pages of a set are among the photos of that place, one stack for them, SHALL take the first of them by filename as its cover and have the stack where that photo would stand, in every order and in the section of that photo, SHALL say on it how many pages it stands for, such as `18 頁`, SHALL call it for assistive technology with the name of the folder and that number, such as `套圖 第一話，18 頁`, and SHALL count photos and not stacks in every number, so that the number of a section has all pages of a stack that stands in it.
+WHILE `疊起套圖` is on (BROWSE-81.1), the app SHALL have in the grid of every place but the set itself, WHERE two or more pages of a set are among the photos of that place, one stack for them, SHALL take the first of them by filename as its cover and have the stack where that photo would stand, in every order and in the section of that photo, SHALL say on it how many pages it stands for, such as `18 頁`, or WHERE more pages of the set may be shown (BROWSE-28.2) than it stands for, also of how many, such as `2／18 頁`, SHALL call it for assistive technology with the name of the folder and that number, such as `套圖 第一話，18 頁`, and SHALL count photos and not stacks in every number, so that the number of a section has all pages of a stack that stands in it.
 
 #### Scenario: each order
 
@@ -1209,14 +1209,14 @@ WHILE `疊起套圖` is on (BROWSE-81.1), the app SHALL have in the grid of ever
 | All Photos | `第一話` `3 頁`, `第二話` `2 頁`, `a.png`, `b.png`, `c.png` |
 | `書` | `第一話` `3 頁`, `第二話` `2 頁`, `c.png` |
 | `書`, without the photos of subfolders | `c.png` |
-| `原神` | `第一話` `2 頁`, `a.png` |
+| `原神` | `第一話` `2／3 頁`, `a.png` |
 | Untagged | `第二話` `2 頁`, `2.png` of `第一話`, `b.png`, `c.png` |
 | `旅行` | `a.png`, `b.png` |
 
 #### Scenario: what is found
 
 - **WHEN** `第一話` holds `1.png`, `2.png`, and `3.png`, of which the last two have the title `海邊`, `第二話` holds two pages, one of them with that title, and `海邊` is entered in the search field
-- **THEN** All Photos has a stack with `2 頁`, whose cover is `2.png`, and the page of `第二話` as a photo like any other, and where `只看沒有標籤的` is chosen too, `3 張` stands beside the capsules
+- **THEN** All Photos has a stack with `2／3 頁`, whose cover is `2.png`, and the page of `第二話` as a photo like any other, and where `只看沒有標籤的` is chosen too, `3 張` stands beside the capsules
 
 #### Scenario: pages that go
 
