@@ -3,7 +3,7 @@ import PhotocaseCore
 import SwiftUI
 
 /// The open photo with what is around it. On an iPhone and an iPad it lies over the whole window, also while no photo is
-/// open, since a photo grows out of the grid there; on a Mac it is beside the sidebar.
+/// open, since a photo grows out of the grid; on a Mac it is beside the sidebar, and nothing is there without a photo.
 struct ViewerScreen: View {
     let model: AppModel
     let behind: GridBehind
@@ -54,7 +54,8 @@ struct ViewerScreen: View {
             .accessibilityHidden(model.viewer == nil)
             .accessibilityAction(.escape) { model.perform(.back) }
         #else
-            photo
+            // The pointer is the grid's again as soon as the photo begins to go back.
+            photo.allowsHitTesting(model.viewer != nil)
         #endif
     }
 
@@ -64,7 +65,9 @@ struct ViewerScreen: View {
                 StageArea(model: model, state: state, behind: behind, room: areBelow ? height / 4 : 0)
                     .ignoresSafeArea()
             #else
-                StageArea(model: model, state: state, behind: behind)
+                if model.viewer != nil || state.isThere {
+                    StageArea(model: model, state: state, behind: behind).transition(.identity)
+                }
             #endif
             if let viewer = model.viewer, !state.isLeaving {
                 // Without a layer of its own, what fades away does so below the stage.

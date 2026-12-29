@@ -155,12 +155,12 @@
                 }
 
                 func hear(_ paths: [String]) {
+                    let folder = URL(fileURLWithPath: root)
                     let isRelevant = paths.contains { path in
                         // A path that is not under the folder as it is written here: better a refresh too many.
                         guard path.hasPrefix(root) else { return true }
                         let inside = String(path.dropFirst(root.count).drop { $0 == "/" })
-                        return FolderChanges.matters(inside)
-                            && !Package.holds(inside, in: URL(fileURLWithPath: root))
+                        return FolderChanges.matters(inside) && !Package.holds(inside, in: folder)
                     }
                     if isRelevant { latest.note() }
                 }

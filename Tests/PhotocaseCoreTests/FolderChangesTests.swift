@@ -24,6 +24,14 @@
             #expect(!FolderChanges.matters(path))
         }
 
+        /// Nothing is there that the system could be asked about.
+        @Test func knowsMostPackagesByTheirNames() {
+            let nowhere = URL(fileURLWithPath: "/nowhere")
+            #expect(Package.holds("旅行/相片圖庫.photoslibrary/originals/1.jpg", in: nowhere))
+            #expect(Package.holds("旅行/手稿.rtfd/圖.jpg", in: nowhere))
+            #expect(!Package.holds("旅行/2026.12/1.jpg", in: nowhere))
+        }
+
         @Test func namesTheFolderThatCannotBeWatched() async throws {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
