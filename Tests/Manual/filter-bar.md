@@ -23,7 +23,7 @@ With `small`, at All Photos, on the Mac, the iPhone, and the iPad, once in the l
 |---|---|---|
 | all | nothing | the four capsules right under the toolbar, grey, each with a symbol before its text and a sign after it that something opens, with no line between them and the toolbar; and in the search field `搜尋` and no more |
 | all | scroll down by half a thumbnail | the photos fade out under the row and the toolbar as BROWSE-46.1 says, and every capsule can be read |
-| Mac, iPad | put the cursor in the empty search field, type `海`, delete it, and press the second example | the four examples are where the system has its suggestions, each with what it finds, are gone while `海` is there, and come back; then the field has `京都 OR 大阪`, with the cursor after it, and the grid 1000 photos |
+| Mac, iPad | put the cursor in the empty search field, type `海`, delete it, and press the second example | the four examples are where the system has its suggestions, each with what it finds, are gone while `海` is there, and come back; then the field has `京都 OR 大阪`, with the cursor after it, and the grid what that finds |
 | iPhone, and an iPad window as narrow as it can be | the same | the examples are in one line above the keyboard, which scrolls sideways, and the photos can be seen above it |
 | all | choose `動圖` and `3 星以上` | both capsules have the accent colour and white text, the others are grey, `0 張` and `清除` stand beside them, and the icon of `篩選` has the accent colour, also once it is pressed and the row is gone |
 | all | enter `#video`, then `#`, and then `#rating>=9` | the first capsule has the accent colour, then it is grey, and then red; the first and the last have white text, and each of the three another symbol |
