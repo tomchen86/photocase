@@ -325,10 +325,14 @@ public struct WatchedRefresh: Sendable {
 
 /// What the first refresh of a library gives before it ends (PHOTOLIST-42.1).
 public enum EarlyPhotos: Sendable {
-    /// The library as it was brought up to date, with a list of all items, none of which has been read. It comes before all
-    /// others, and once more where the refresh starts over: then what was given before counts no more.
+    /// The library before it is brought up to date, with a list of all items, none of which has been read, and the records
+    /// that the tag files have. It comes before all others, and once more where the refresh starts over.
+    case begun(WatchedRefresh)
+    /// The library as it was brought up to date, with a list of all items and their records. Those that were given before are
+    /// read in it.
     case found(WatchedRefresh)
-    /// An item that has been read since, as the list at the end will have it. Of several videos that are one item, another
-    /// one can be the main file than in `found`; its `files` are the same.
+    /// An item that has been read since. After `found` it is as the list at the end will have it, and before, all but its
+    /// record is. Of several videos that are one item, another one can be the main file than in the list that was given;
+    /// its `files` are the same.
     case read(PhotoItem)
 }

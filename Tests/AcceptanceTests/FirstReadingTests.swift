@@ -26,18 +26,27 @@ import Testing
         let list = try await library.refresh(early: { log.add($0) }).list
 
         #expect(list.paths == ["a.jpg", "b.png", "旅行/c.jpg", "旅行/d.mp4"])
-        #expect(log.beginsWithTheList)
+        #expect(log.isInOrder && log.begun.count == 1 && log.found.count == 1)
+        let begun = try #require(log.begun.first).report.list
         let found = try #require(log.found.first).report.list
         func names(_ items: [PhotoItem]) -> [[String]] {
             items.map { item in item.files.map { PhotoPath(folder: item.photo.folder, filename: $0).path }.sorted() }
                 .sorted { $0[0] < $1[0] }
         }
-        #expect(names(found.items) == names(list.items) && found.folders == list.folders)
-        #expect(found.items.allSatisfy { $0.contents == .pending })
+        #expect(names(begun.items) == names(list.items) && begun.folders == list.folders)
+        #expect(begun.items.allSatisfy { $0.contents == .pending })
+        // What a file carries is taken in only afterwards.
+        #expect(begun["a.jpg"]?.record == ItemRecord.none)
+        #expect(found.items.count == 4)
+        for item in found.items { #expect(item == list[item.photo.path]) }
         #expect(found["a.jpg"]?.record == .values(carriedByTaggedFiles))
         #expect(log.found.first?.library.tagList.tags == library.tagList.tags)
         #expect(sorted(log.read) == list.paths)
-        for item in log.read { #expect(item == list[item.photo.path]) }
+        for var item in log.read {
+            let last = try #require(list[item.photo.path])
+            if item.photo.path == "a.jpg" { item.record = last.record }
+            #expect(item == last)
+        }
         // The thumbnail can be asked for at once.
         #expect(log.read.allSatisfy { library.thumbnail(of: $0) == list[$0.photo.path].flatMap(library.thumbnail) })
     }
@@ -50,23 +59,33 @@ import Testing
         let watch = WatchLog(try folder.library(), early: { log.add($0) })
         #expect(try await watch.wait { !$0.refreshes.isEmpty })
 
-        #expect(log.beginsWithTheList && log.found.count == 1 && sorted(log.read) == ["a.png"])
+        #expect(log.isInOrder && log.begun.count == 1 && log.found.count == 1 && sorted(log.read) == ["a.png"])
     }
 
     @Test func PHOTOLIST_42_1_readsTheNewestPhotosFirst() async throws {
-        let newestFirst = (0..<60).shuffled().map { PhotoPath("\($0 % 7)/\($0).png") }
+        let newestFirst = (0..<130).shuffled().map { PhotoPath("\($0 % 7)/\($0).png") }
         for (days, photo) in newestFirst.enumerated() {
             try folder.image(photo.path, modified: at("08:00").addingTimeInterval(TimeInterval(-86_400 * days)))
         }
         let log = EarlyLog()
+        // It is among those that are read after the update, which takes in what it carries.
+        let old = "old.jpg"
+        try folder.fixture("tagged.jpg", to: old)
+        try FileManager.default.setAttributes(
+            [.modificationDate: at("08:00").addingTimeInterval(-86_400 * 200)],
+            ofItemAtPath: folder.url.appendingPathComponent(old).path)
         var library = try folder.library()
 
-        try await library.refresh(early: { log.add($0) })
+        let progress = ProgressLog()
+        let list = try await library.refresh(progress: { progress.add($0) }, early: { log.add($0) }).list
 
+        #expect(progress.steps == (0...131).map { RefreshProgress(done: $0, total: 131) })
         // Several are read at the same time, and the first one to begin need not be the first one to end.
         let atOnce = 2 * ProcessInfo.processInfo.activeProcessorCount
-        #expect(log.read.count == 60)
-        for (place, item) in log.read.enumerated() {
+        #expect(log.isInOrder && log.read.count == 131)
+        #expect(log.read.last { $0.photo.path == old }?.record == .values(carriedByTaggedFiles))
+        for item in log.read { #expect(item == list[item.photo.path]) }
+        for (place, item) in log.read.enumerated() where item.photo.path != old {
             let wanted = try #require(newestFirst.firstIndex(of: item.photo))
             #expect(wanted <= place + atOnce, "\(item.photo) came as number \(place), and not \(wanted)")
         }
@@ -94,6 +113,24 @@ import Testing
 
         #expect(library.rules.restrictedTags == ["私人"] && list.items.count == 2)
         #expect(log.isEmpty)
+    }
+
+    /// The log of another device comes as soon as the first list is given.
+    @Test func PHOTOLIST_42_1_givesNoMorePhotosOnceALogRestrictsATag() async throws {
+        for number in 0..<120 { try folder.image("\(number).png") }
+        let line = logLine(
+            id: "r1", time: at("09:00"), [],
+            restrictedTags: loggedRestricted(changed: at("09:00"), added: ["私人"]))
+        let (log, folder) = (EarlyLog(), folder)
+        var library = try folder.library()
+
+        let list = try await library.refresh(early: {
+            log.add($0)
+            if case .begun = $0 { #expect(throws: Never.self) { try folder.writeLog(iPhone, [line]) } }
+        }).list
+
+        #expect(library.rules.restrictedTags == ["私人"] && list.items.count == 120)
+        #expect(log.begun.count == 1 && log.found.isEmpty && log.read.count == 100)
     }
 
     @Test func PHOTOLIST_42_1_givesNoPhotoWhereThereIsAList() async throws {
@@ -132,7 +169,7 @@ import Testing
         var opened = try folder.library()
         let list = try await opened.refresh(early: { again.add($0) }).list
 
-        #expect(again.beginsWithTheList && sorted(again.read) == list.paths && list.items.count == 40)
+        #expect(again.isInOrder && sorted(again.read) == list.paths && list.items.count == 40)
         #expect(folder.cacheState.filter { before.keys.contains($0.key) } == before)
         #expect(list.items.allSatisfy { opened.thumbnail(of: $0) != nil })
     }

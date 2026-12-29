@@ -58,12 +58,56 @@ extension HeldLibraryTests {
             #expect(app.model.viewer?.next == nil && app.model.viewer?.previous == nil)
             app.model.perform(.back)
             app.model.sort(by: .filename)
+            // It can be the one that a person looks for.
+            app.model.search("b.png")
+            #expect(
+                try await app.wait { app.photos.isEmpty && app.model.grid.emptyText?.contains("還在讀取") == true })
+            app.model.search("")
+            #expect(try await app.wait { app.photos == ["2026/a.png"] })
 
             await app.letGo()
             #expect(app.photos == ["2026/a.png", "2026/b.png"] && app.model.places.last == .folder("2026"))
             app.model.show(.tag("地點|京都"))
             #expect(app.photos == ["2026/b.png"] && app.model.activity == nil)
             #expect(!app.drive.wasAskedOnTheMainThread)
+        }
+
+        /// To take in what the files carry means to open each of them, which can take minutes.
+        @Test(arguments: [false, true])
+        func BROWSE_49_1_showsTheNewestBeforeAllFilesWereOpened(hides: Bool) async throws {
+            let new = (0..<100).map { "旅行/\($0).png" }
+            for name in new { try image(name, days: 0) }
+            // It has no record, so the update opens it.
+            try image("old.png", days: 9)
+            try folder.makeLibrary()
+            if hides { await app.perform(.hideRestricted) }
+            let log = ScreenLog(app.model)
+
+            app.drive.hold(reading: "/old.png")
+            app.model.choose(folder.url)
+            try #require(
+                try await app.wait(seconds: 30) {
+                    app.drive.isHolding && app.model.activity?.text.contains("正在更新照片清單") == true
+                        && (hides || app.photos.count == 100)
+                })
+            app.clock.advance(by: .seconds(5))
+            try await Task.sleep(for: .milliseconds(300))
+
+            if !hides {
+                #expect(Set(app.photos) == Set(new))
+                #expect(app.model.activity?.progress == RefreshProgress(done: 100, total: 101))
+                #expect(app.lines(.library) == ["全部照片 101", "未歸檔 1", "未標籤 101", "所有標籤"])
+                #expect(app.lines(.folders) == ["旅行 100"])
+                // Nobody knows yet what the others carry (BROWSE-29.2).
+                app.model.perform(.hideRestricted)
+                #expect(try await app.wait { app.photos.isEmpty && Screen(app.model).count == nil })
+                app.model.perform(.hideRestricted)
+                #expect(try await app.wait { app.photos.count == 100 })
+            } else {
+                #expect(log.screens.allSatisfy { $0.photos.isEmpty && $0.count == nil && !$0.names("旅行") })
+            }
+            await app.letGo()
+            #expect(app.photos.count == 101 && app.model.activity == nil)
         }
 
         @Test func BROWSE_49_1_showsNewPhotosAtMostEveryTwoSeconds() async throws {
@@ -129,7 +173,9 @@ extension HeldLibraryTests {
 
         // MARK: - Changing
 
-        private let commands: [Command] = [.rate3, .addTag, .addCategory, .saveAsTemplate, .importTemplate, .settings]
+        private let commands: [Command] = [
+            .rate3, .makePrivate, .addTag, .addCategory, .saveAsTemplate, .importTemplate, .settings,
+        ]
 
         private var canChange: [Bool] {
             commands.map { app.model.state(of: $0).isEnabled } + [app.model.viewer?.canChange == true]
@@ -138,13 +184,17 @@ extension HeldLibraryTests {
         @Test(arguments: [false, true])
         func BROWSE_50_1_changesNothingUntilAllIsRead(hides: Bool) async throws {
             try fourPhotos()
+            // While restricted photos are hidden, none comes before the library is up to date, and that is after these.
+            for number in 0..<(hides ? 100 : 0) { try image("新/\(number).png", days: 0) }
             if hides { await app.perform(.hideRestricted) }
             try await open(holding: "2026/b.png")
+            #expect(app.model.menu(on: "d.png").allSatisfy { $0.title != "設為私密" })
             try app.view("d.png")
             _ = try app.details()
             let before = folder.filesOutsideCache
 
-            #expect(canChange == [Bool](repeating: false, count: 7))
+            #expect(canChange == [Bool](repeating: false, count: 8))
+            #expect(app.model.menu(on: "d.png").allSatisfy { $0.title != "設為私密" })
             #expect(app.model.activity?.text.contains("讀完以後才能更改") == true)
             #expect(app.model.activity?.text.contains(/[0-9]/) == !hides)
             app.model.rate(3)
@@ -152,11 +202,12 @@ extension HeldLibraryTests {
             app.model.addTypedTag()
             for command in commands { app.model.perform(command) }
             try await Task.sleep(for: .milliseconds(200))
-            #expect(app.model.settings == nil && folder.filesOutsideCache == before)
+            #expect(app.model.settings == nil && app.model.notice == nil && folder.filesOutsideCache == before)
 
             await app.letGo()
             #expect(app.model.activity == nil && app.viewed == "d.png")
-            #expect(canChange == [Bool](repeating: true, count: 7))
+            #expect(canChange == [Bool](repeating: true, count: 8))
+            #expect(app.model.menu(on: "d.png").last?.title == "設為私密")
             app.model.rate(3)
             await app.model.finishWork()
             #expect(try folder.library(as: nil).values(of: "d.png")?.rating == 3)
@@ -176,13 +227,19 @@ extension HeldLibraryTests {
 
             #expect(app.model.notice?.offersToTryAgain == true)
             #expect(Set(app.photos).isSuperset(of: photos) && app.viewed == "d.png")
-            #expect(canChange == [Bool](repeating: false, count: 7))
+            #expect(canChange == [Bool](repeating: false, count: 8))
 
+            // What was there stays while it is read again.
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cache)
+            app.drive.hold(reading: "/d.png")
             app.model.tryAgain()
-            await app.model.finishWork()
+            #expect(try await app.wait { app.drive.isHolding && app.model.activity != nil })
+            app.clock.advance(by: .seconds(5))
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(Set(app.photos).isSuperset(of: photos) && app.viewed == "d.png")
+            await app.letGo()
             #expect(app.model.notice == nil && app.photos.count == 4)
-            #expect(canChange == [Bool](repeating: true, count: 7))
+            #expect(canChange == [Bool](repeating: true, count: 8))
         }
     }
 }

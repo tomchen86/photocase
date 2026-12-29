@@ -77,7 +77,8 @@ extension HeldLibraryTests {
             try folder.write(#"{"tags": ["待整理"]}"#, to: tagListFile)
             try await app.add(folder)
             try #require(app.model.canOpenWithoutFile && app.model.sidebar.isEmpty)
-            try folder.write("{}", to: settingsFile)
+            // Of a library that restricts a tag, nothing is shown before the end (PHOTOLIST-42.1).
+            try folder.write(#"{"restrictedTags": ["私人"]}"#, to: settingsFile)
 
             try await app.hold(endOfTheRefresh) { app.model.tryAgain() }
 

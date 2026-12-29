@@ -162,7 +162,7 @@ The tests check the lines and the texts, not what is left on the screen of those
 
 With a copy of `large` that has no `_photocase/cache`, in the Release configuration, on a Mac and on the simulator of an iPhone. Time the first refresh first, from the choice of the folder until the text at the bottom is gone, with the tag `私人` restricted in `_photocase/settings.json`: then nothing comes before the end. Take that tag out and delete the cache again, for each run anew.
 
-1. Choose the folder, touch nothing, and record until the refresh has ended. New photos come at most every two seconds, the grid stays at the very top, and its first row is always the newest of what is there. The whole takes at most a tenth longer than the time before.
+1. Choose the folder, touch nothing, and record until the refresh has ended. The first photos are there at most a second after the text at the bottom says `正在更新照片清單`, and not only once the number in it has grown past 100. New photos come at most every two seconds, the grid stays at the very top, and its first row is always the newest of what is there. The whole takes at most a tenth longer than the time before.
 2. Do it again, and scroll down by about ten screens while photos come. Leave the grid alone for ten seconds, and look at the photo in the first row: it stays at its height, to the point, while the numbers of the dates above it grow.
 3. Scroll with one flick after another for ten seconds, and pinch twice, while photos come. No photo comes while the grid moves, no glide stops before its time, and no frame stays for longer than 0.1 seconds.
 4. Press ten folders in the sidebar, two seconds apart. Each has its first row, or says `還在讀取`, at most 0.3 seconds after the press.

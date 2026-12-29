@@ -81,6 +81,11 @@ final class EarlyLog: @unchecked Sendable {
     var isEmpty: Bool { lock.withLock { kept.isEmpty } }
 
     /// The libraries that came with a list of which nothing was read yet.
+    var begun: [WatchedRefresh] {
+        lock.withLock { kept }.compactMap { if case .begun(let library) = $0 { library } else { nil } }
+    }
+
+    /// Those that were up to date.
     var found: [WatchedRefresh] {
         lock.withLock { kept }.compactMap { if case .found(let library) = $0 { library } else { nil } }
     }
@@ -90,10 +95,17 @@ final class EarlyLog: @unchecked Sendable {
         lock.withLock { kept }.compactMap { if case .read(let item) = $0 { item } else { nil } }
     }
 
-    /// Whether a list came first, and nothing else but items after it.
-    var beginsWithTheList: Bool {
-        lock.withLock { kept }.enumerated().allSatisfy { index, photos in
-            if case .found = photos { index == 0 } else { index > 0 }
+    /// Whether a list came first, then the first 100 items, or all where there are fewer, then the library that was up to
+    /// date, and nothing else but items after it.
+    var isInOrder: Bool {
+        let kept = lock.withLock { kept }
+        let first = min(100, begun.first?.report.list.items.count ?? 0)
+        return kept.enumerated().allSatisfy { index, photos in
+            switch photos {
+            case .begun: index == 0
+            case .found: index == first + 1
+            case .read: index > 0 && index != first + 1
+            }
         }
     }
 }
