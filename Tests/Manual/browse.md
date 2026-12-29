@@ -57,27 +57,27 @@ With `large`, on the Mac and on the iPhone, after the first refresh has ended:
 
 Look at the frames. While something moves, no frame stays for longer than 0.1 seconds. The first row of each folder is there at most 0.3 seconds after the frame in which its line in the sidebar is marked. A thumbnail may still be missing then, but not its place.
 
-With `folders`, in which `漫畫` holds 1,400 folders, on the Mac and on the iPhone, after the first refresh has ended. Record, and wait two seconds after each press:
+With `folders`, in which `漫畫` holds 1,400 folders, on the Mac, after the first refresh has ended. Record, and wait two seconds after each press:
 
 1. Open `漫畫` in the sidebar with its arrow, close it, and open it again. Leave it open for all that follows.
 2. Scroll the sidebar to its end and back, with one flick after another.
 3. Press `漫畫`, `全部照片`, and `漫畫` again.
-4. Do 1 to 3 again while another program writes tags. On a Mac the app sees each of them by itself, and an iPhone does once the grid is pulled down:
+4. Do 1 to 3 again while another program writes tags. The app sees each of them by itself:
 
    ```
    for n in $(seq 1 59); do printf '{"records": [{"changed": "2026-01-01T00:%02d:00.000Z", "filename": "'"$(ls "<folder>/folders/漫畫/作品 0701" | grep -m 1 jpg)"'", "tags": ["試|%d"]}]}' "$n" "$n" > "<folder>/new.json"; mv "<folder>/new.json" "<folder>/folders/漫畫/作品 0701/_photocase.json"; sleep 3; done
    ```
 
-What each press is for is there at most 0.3 seconds after the frame in which the pointer or the finger goes down, and while something moves, no frame stays for longer than 0.1 seconds.
+What each press is for is there at most 0.3 seconds after the frame in which the pointer goes down, and while something moves, no frame stays for longer than 0.1 seconds.
 
 ## The folders in the sidebar of a Mac
 
 The app has the lines of the folders from its own list and not from the system's outline (BROWSE-34.2). With `folders`, on the Mac:
 
-1. The symbol of a folder stands right under that of `全部照片`, and that of each level 12 points further in. A folder with folders in it has an arrow left of its symbol, small and grey like the one that the system draws for an album folder in Photos, in the light and in the dark appearance, and also seen where the line is marked. One without has none. Press an arrow: it turns, and the folder is not chosen by that. Press the name: the folder is shown, and does not open in the sidebar.
-2. Press `漫畫`, and then → and ←. It opens and closes. Press → and ↓ until `作品 0100` is marked, which has a folder in it, then →, ↓, ←, and ←: it opens, `特典` is marked, then `作品 0100`, and then that is closed. Another ← marks `漫畫`.
+1. The symbol of a folder stands right under that of `全部照片`, and that of each level 12 points further in. A folder with folders in it has an arrow left of its symbol, small and grey like the one that the system draws for an album folder in Photos, in the light and in the dark appearance, and also seen where the line is marked. One without has none. Press an arrow, once in its middle and once at its left edge: it turns each time, and the folder is not chosen by that. Press the name: the folder is shown, and does not open in the sidebar.
+2. Press `漫畫`, and then → and ←. It opens and closes. Press → and ↓ until `作品 0100` is marked, which has a folder in it, then →, ↓, ←, and ←: it opens, `特典` is marked, then `作品 0100`, and then that is closed. Another ← marks `漫畫`. It is still open: scroll down to `作品 0700`, press that, and then ←: `漫畫` is marked, and is on the screen.
 3. Open three folders, choose another library, and come back: the three are still open. Fold the section `資料夾` and unfold it, press ⌘R, and press ⌃⌘S twice: the same. Start the app again: none is open.
-4. With VoiceOver, an open folder is read out with `已展開`, a closed one with `已收合`, and one without folders with neither, and the actions on it open and close it.
+4. With VoiceOver, each folder is read out with its name and its number, an open one also with `已展開`, a closed one with `已收合`, and one without folders with neither, and the actions on it open and close it.
 
 ## BROWSE-35.3 What the system gives stays
 

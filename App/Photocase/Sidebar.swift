@@ -11,6 +11,14 @@ struct Sidebar: View {
     #endif
 
     var body: some View {
+        #if os(macOS)
+            ScrollViewReader { list($0) }.navigationSplitViewColumnWidth(min: 210, ideal: 250)
+        #else
+            list()
+        #endif
+    }
+
+    private func list(_ scroll: ScrollViewProxy? = nil) -> some View {
         List(selection: chosen) {
             ForEach(model.sidebar, id: \.kind) { section in
                 Section(
@@ -54,15 +62,14 @@ struct Sidebar: View {
             }
         }
         #if os(macOS)
-            .onKeyPress(keys: [.leftArrow, .rightArrow]) { turn(isOpen: $0.key == .rightArrow) ? .handled : .ignored }
+            .onKeyPress(keys: [.leftArrow, .rightArrow]) {
+                turn(isOpen: $0.key == .rightArrow, scroll) ? .handled : .ignored
+            }
         #endif
         // Another library has a list of its own, in which nothing of the one before can be left. The open one is the first.
         .id(model.libraries.first?.id)
         .listStyle(.sidebar)
         .navigationTitle("照片庫")
-        #if os(macOS)
-            .navigationSplitViewColumnWidth(min: 210, ideal: 250)
-        #endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) { LibraryMenu(model: model, picker: picker) }
         }
@@ -101,7 +108,7 @@ struct Sidebar: View {
         }
 
         /// → opens the marked folder. ← closes it, and where there is nothing to close, goes to the folder that it is in.
-        private func turn(isOpen: Bool) -> Bool {
+        private func turn(isOpen: Bool, _ scroll: ScrollViewProxy?) -> Bool {
             guard let folders = model.sidebar.first(where: { $0.kind == .folders }), !folders.isFolded else {
                 return false
             }
@@ -114,6 +121,8 @@ struct Sidebar: View {
             } else if openFolders.wrappedValue.remove(row.place) == nil {
                 guard let outer = seen[..<index].last(where: { $0.depth < depth }) else { return false }
                 chosen.wrappedValue = outer.id
+                // It can be a thousand lines above, and the list does not go to a line that the app marks.
+                scroll?.scrollTo(outer.id)
             }
             return true
         }
@@ -140,10 +149,14 @@ struct Sidebar: View {
 }
 
 #if os(macOS)
-    /// One line, whatever it has: with an `if` around it, the list would work through all of them to count its lines.
+    /// One line, whatever it has, by the `HStack` around all of it. Never put anything around that of which there can be
+    /// none or several, such as an `if`, a `switch`, a `Group`, or a `ForEach`, neither here nor where the list has this
+    /// line: it would work through all of them to count its lines, and 1,400 took 1.65 seconds to open.
     private struct FolderLine: View {
-        /// Where the lines begin that are inside no other, right of the arrow. As the system has it, and each level is 12 further in.
-        static let edge = 9.0
+        /// How wide the arrow is. Right of it begin the lines that are inside no other, and each level is 12 further in.
+        /// The system has them 5 further left, but there a part of the arrow would be outside the line, and a press on
+        /// that would choose the folder.
+        static let edge = 14.0
 
         let model: AppModel
         let seen: SeenRow
@@ -152,7 +165,7 @@ struct Sidebar: View {
         var body: some View {
             HStack(spacing: 0) {
                 PlaceLabel(row: seen.row)
-                    .accessibilityValue(hasInside ? isOpen ? "已展開" : "已收合" : "")
+                    .accessibilityValue(isOpen ? "已展開" : "已收合", isEnabled: hasInside)
                     .accessibilityActions {
                         if hasInside {
                             Button(isOpen ? "收合「\(seen.row.title)」" : "展開「\(seen.row.title)」") { isOpen.toggle() }
@@ -160,18 +173,13 @@ struct Sidebar: View {
                     }
             }
             .padding(.leading, Self.edge + inner)
-            .overlay(alignment: .leading) { if hasInside { arrow.offset(x: inner - 7) } }
+            .overlay(alignment: .leading) { if hasInside { arrow.padding(.leading, inner) } }
+            // Never disabled as those of `Sidebar.line`: while nothing of a library can be shown, it has no folders here.
             .contextMenu { PlaceMenu(model: model, place: seen.id) }
-            .selectionDisabled(isDisabled)
         }
 
         private var hasInside: Bool { !seen.row.inside.isEmpty }
         private var inner: Double { Double(seen.depth) * 12 }
-
-        /// As `Sidebar.line` has it.
-        private var isDisabled: Bool {
-            if case .reading = model.main { seen.id != model.places.first } else { false }
-        }
 
         private var arrow: some View {
             Button {
@@ -181,7 +189,7 @@ struct Sidebar: View {
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
-                    .frame(width: 18, height: 24)
+                    .frame(width: Self.edge, height: 24)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)

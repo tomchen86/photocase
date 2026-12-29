@@ -1084,7 +1084,7 @@ The app SHALL have the commands below with these names and keys on every device 
 
 ### Requirement: BROWSE-34.2 (manual) A large library stays quick
 
-WHILE a library of 30,000 photos is shown, also one in which a folder that is open in the sidebar holds 1,400 folders, the app SHALL scroll the grid and the sidebar and pinch without visible stutter, SHALL show the first row of a place at most 0.3 seconds after it is pressed, and SHALL as quickly open and close a folder in the sidebar, also while a refresh runs, and while one after another gives a new list, as where another program writes tags beside the app.
+WHILE a library of 30,000 photos is shown, on a Mac also one in which a folder that is open in the sidebar holds 1,400 folders, the app SHALL scroll the grid and the sidebar and pinch without visible stutter, SHALL show the first row of a place at most 0.3 seconds after it is pressed, and SHALL as quickly open and close a folder in the sidebar, also while a refresh runs, and while one after another gives a new list, as where another program writes tags beside the app.
 
 #### Scenario: 30,000 photos
 
@@ -1093,7 +1093,7 @@ WHILE a library of 30,000 photos is shown, also one in which a folder that is op
 
 #### Scenario: 1,400 folders in one
 
-- **WHEN** a library of 35,000 photos, whose folder `漫畫` holds 1,400 folders, is made by the same script, `漫畫` is opened and closed in the sidebar, pressed, and scrolled, and then `全部照片` and `漫畫` are pressed in turn while it is open in the sidebar, once while nothing else goes on, and once while a program writes a tag file every three seconds
+- **WHEN** a library of 35,000 photos, whose folder `漫畫` holds 1,400 folders, is made by the same script and shown on a Mac, `漫畫` is opened and closed in the sidebar, pressed, and scrolled, and then `全部照片` and `漫畫` are pressed in turn while it is open in the sidebar, once while nothing else goes on, and once while a program writes a tag file every three seconds
 - **THEN** each of these shows at most 0.3 seconds after the press, and no picture of the recording stands still for longer than 0.1 seconds while a finger moves
 
 ### Requirement: BROWSE-35.3 (manual) What the system gives stays
