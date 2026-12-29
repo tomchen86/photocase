@@ -1,6 +1,6 @@
 # Manual checks: browse
 
-Steps for the requirements of `docs/specs/browse/spec.md` that are marked `(manual)`. An agent can do all of them but the two that say so. Keep the recordings and the screenshots outside the repository, and name them in the PR.
+Steps for the requirements of `docs/specs/browse/spec.md` that are marked `(manual)`. An agent can do all of them but those that say so. Keep the recordings and the screenshots outside the repository, and name them in the PR.
 
 ## Before
 
@@ -70,7 +70,6 @@ With `small`. A screenshot of each:
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the sidebar, the settings, and the messages grows, and none is cut off without a way to read it |
 | Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.3 |
 | all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each photo has its name, each line of the sidebar its name and number, and each button its text |
-| all | scroll slowly through a month at the third size | its label stays at the top until the next one pushes it away |
 | all | put `IMG_00300.gif` on the screen, and record two seconds | it moves in the grid. It stands still with Reduce Motion on (Settings, Accessibility, Motion) |
 | Mac | scroll halfway down, let another program copy a newer photo into the library, and wait | the photo at the top of the screen stays where it is |
 | all | open the settings and close them with the system's gesture or Esc | the library's rules have not changed |
@@ -90,6 +89,8 @@ Each time the app shows the photos without asking for the folder, with the folde
 
 With `small` and one more library. Take a screenshot of each menu of the requirement's table, open, on the Mac, the iPhone, and the iPad, once at All Photos and once in a folder, and compare it with its row. At All Photos `顯示子資料夾中的照片` is grey, and so is `返回` on the Mac, while the iPhone and the iPad do not show it there. The search field is in the toolbar on the Mac and the iPad, and where the system has it on the iPhone, at the bottom with iOS 26.
 
+Press the button before `排序` on the Mac and the iPad: the thumbnails are whole, and its two arrows, which pointed outward, point inward. It looks no more pressed than before, a resting pointer shows `以正方形或完整比例顯示縮圖`, and in the menu `以正方形顯示縮圖` has lost its mark. Press it again, and all is as before. In a window of the iPad as narrow as it can be, and on the iPhone, there is no such button, and the menu has the line.
+
 Start the app on the iPhone: the photos are on the screen, not the sidebar. Hold the app's icon on the iPad: it offers no new window.
 
 ## BROWSE-39.1 The photos reach both edges
@@ -101,10 +102,10 @@ On an iPhone with a camera in the screen, with `small`. Turn it to each side (`X
 On an iPhone with `small`, and with a folder in which 40 folders are, named `01` to `40`, each with a photo in it. Read the places of the lines and the photos from the elements of the screen with a UI test, before and after each turn (`XCUIDevice.shared.orientation`).
 
 1. In the folder with the 40, scroll to five places, from near the top to near the end. At each, wait until nothing moves, note the first folder of which at least half is below the row of the filters, turn the phone to its side, and turn it back. At two of them at least, that folder must not be the first of its row on the side, or the check says nothing: a grid that keeps the first of the row would pass.
-2. The same at All Photos, at the second and the third size, with the first photo of which at least half is below the row of the filters, and the label that is over it.
+2. The same at All Photos, at the second and the third size, with the first photo of which at least half is below the row of the filters, and the date under the title.
 3. At All Photos once more, at the third size: turn the phone to its side, scroll there by about two screens, note the first photo in the same way, and turn the phone back.
 
-After each turn the folder, or the photo, is in the first row of which at least half is below the row of the filters, unless the grid is at its end there, and so is it once the phone is upright again. The label says the same as before, at the second size a year and at the third a month.
+After each turn the folder, or the photo, is in the first row of which at least half is below the row of the filters, unless the grid is at its end there, and so is it once the phone is upright again. The date under the title is the same as before, at the second size a year and at the third a month.
 
 ## BROWSE-44.1 Another size of the window keeps the place
 
@@ -117,6 +118,23 @@ On a Mac, and on an iPad whose apps are in windows, with `small`, at All Photos 
 At one of the two places at least, the photo that was noted must not be the first of its row in the narrow window, or the check says nothing: a grid that keeps the first of the row would pass. Where it is, scroll on by one row and begin there.
 
 Each time the photo that was noted last is in the first row of which at least half is below the bar.
+
+## BROWSE-46.1 The photos fade out under the top
+
+On a Mac this is for a person, with macOS 27, whose toolbar no simulator and no other Mac here shows. A person can look at photos of their own for it. An agent does the same on an iPhone and an iPad with `small`, and takes a screenshot of each step.
+
+At All Photos, at the third size, with the row of `篩選` shown:
+
+1. Scroll to the very top. Above the first label there is only the colour of the window, and the label can be read as a whole. Under the title is the date of the first photos.
+2. Scroll down slowly by one row, and then by some screens. What goes up fades out in one gradient, from below the capsules to the upper edge. There is no line, no edge, and no second band, neither below the title nor below the capsules, and none behind a label, before it goes under the top or while it does.
+3. Stop where a new month begins. Its label goes up with its photos and does not stay, and the date under the title is that of the first row of which at least half can be seen.
+4. Stop with bright photos under the title and the capsules, and then with dark ones. The title, the date, each button, and each capsule can be read.
+5. Hide the row of `篩選` (⌥⌘F), and do 2 and 4 again: the gradient begins below the title now.
+6. Open a folder that has folders and photos, and scroll. The folders fade out in the same way, and as long as one of them is at the top, only the path is under the title, and then the date before it.
+7. On the Mac, click into the window of another app, and look at the window again. Do it once with the sidebar hidden.
+8. Do all of it in the other appearance (System Settings, Appearance).
+
+Where one fails, say which, and in which appearance.
 
 ## A first read shows below the list of places (BROWSE-24.2)
 
