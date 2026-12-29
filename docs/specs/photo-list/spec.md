@@ -1360,3 +1360,18 @@ For this the list SHALL keep:
 - **WHEN** `匯入/IMG_0001.jpg` has the tag `分級|限制級`, `匯入/IMG_0002.jpg` has only `地點|京都`, a photo with the name of each, taken a second later, comes to `相機` on the `iPhone`, where neither is downloaded, and the library is refreshed there
 - **THEN** `相機/IMG_0001.jpg` looks like `匯入/IMG_0001.jpg` with the tag, and `相機/IMG_0002.jpg` like no photo
 - **AND** once the library is refreshed on the `MacBook`, which has the files, neither looks like a photo on either device
+
+### Requirement: PHOTOLIST-46.1 The list says which folders are sets
+
+The core SHALL say in the photo list which of the folders that have a photo of their own are sets (RECORDS-69.1), SHALL keep this in the photo list without another format for it (PHOTOLIST-14.2), SHALL take a folder of which a photo list says nothing for one that is none, and SHALL read no photo again where only this has changed.
+
+#### Scenario: a library opened again
+
+- **WHEN** `漫畫/第一話` and `漫畫/第二話` are made sets, the second is ended, and the library is refreshed, and then opened again
+- **THEN** the list has only `漫畫/第一話` among its sets, each time
+- **AND** once that is ended too, and the library is refreshed, the list has none, and no photo was read again
+
+#### Scenario: a list that says nothing of sets
+
+- **WHEN** a version of the app that does not know of sets has written the photo list of a library with a set, and the library is opened, and then refreshed
+- **THEN** the core has the list, first without a set, and then with it, and no photo was read again

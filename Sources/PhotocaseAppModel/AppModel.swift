@@ -386,6 +386,9 @@ public final class AppModel {
         return [Self.showInFinder([folder])]
     }
 
+    /// Does what a line of the menu on a folder says, but for `showInFinder`, which the view does with its files.
+    public func choose(_ action: FileMenuItem.Action, on place: Place) {}
+
     private static func showInFinder(_ files: [URL]) -> FileMenuItem {
         FileMenuItem(action: .showInFinder, title: text("在 Finder 中顯示"), files: files)
     }

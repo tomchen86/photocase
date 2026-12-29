@@ -578,16 +578,16 @@ WHEN a person clicks a photo on a Mac, the app SHALL select it and no other, and
 - **WHEN** a photo is tapped on an iPad
 - **THEN** none is selected
 
-### Requirement: BROWSE-20.4 The menu on a photo and on a folder
+### Requirement: BROWSE-20.7 The menu on a photo and on a folder
 
-WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out this one where that folder itself is shown, and, at the end, to make it private, or no longer so (EDITING-15.1, EDITING-18.1), SHALL offer the same for all selected photos together where the photo is one of several that are selected and none is open (SELECTION-8.1), but not to open them here or to show them in their folder, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder.
+WHEN a person clicks a photo with the right button or presses it long, the app SHALL offer to open it (VIEWER-1.1), to copy and to share its file, to open the file in another app, on a Mac to show it in the Finder, and to show it in its folder, which shows that folder, or Unfiled for a photo in none, with the photo on the screen and, on a Mac, selected, and leaves out this one where that folder itself is shown, and, at the end, to make it private, or no longer so (EDITING-15.1, EDITING-18.1), SHALL offer the same for all selected photos together where the photo is one of several that are selected and none is open (SELECTION-8.1), but not to open them here or to show them in their folder, to open them in another app only on a Mac, and to show them in the Finder only where they are in one folder, SHALL leave the selection as it is, and on a folder it SHALL offer on a Mac to show it in the Finder, and then what BROWSE-66.1 says.
 
 #### Scenario: the menus
 
 - **WHEN** the menu is opened on `旅行/a.png` in All Photos, and in `旅行`
 - **THEN** it has `打開`, `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file `旅行/a.png`, and in `旅行` not `在資料夾中顯示`
 - **AND** an iPhone and an iPad do not have `在 Finder 中顯示`
-- **AND** the menu on the folder `旅行` has only `在 Finder 中顯示` on a Mac, and is empty on an iPhone
+- **AND** the menu on the folder `旅行` has `在 Finder 中顯示` and `設為套圖` on a Mac, and only the second on an iPhone
 
 #### Scenario: several photos
 
@@ -1146,3 +1146,25 @@ WHEN a person turns `隱藏私密照片` on while the open library restricts not
 
 - **WHEN** a library restricts `分級|限制級`, which no photo has, and the switch is turned on
 - **THEN** the app says nothing of it
+
+### Requirement: BROWSE-66.1 A folder is made a set in its menu, and says that it is one
+
+The app SHALL offer in the menu on a folder, in the sidebar and above the photos (BROWSE-10.1), on every device, `設為套圖`, or `取消套圖` where it is a set (RECORDS-68.1), WHERE the folder has a shown photo of its own, SHALL have for a set in both places another symbol than for other folders, and the word `套圖` in its text for the pointer and for assistive technology, from the moment on at which a person chooses one of the two, also before that is saved, and once a refresh has found it, and SHALL do and say of a folder without a shown photo of its own what it would where nobody had called it a set.
+
+#### Scenario: a set, and none again
+
+- **WHEN** `漫畫/第一話` and `漫畫/第二話` hold a photo each, `漫畫` holds none of its own, `漫畫` is shown, a refresh is held, and `設為套圖` is chosen in the menu on `漫畫/第一話`, on a Mac, an iPad, and an iPhone
+- **THEN** its line in the sidebar and the one above the photos have another symbol than those of `漫畫/第二話`, and a text with `套圖` and `第一話`, before that refresh ends, also after it, and after the app was started again, and the menu on it has `取消套圖`
+- **AND** once that is chosen, both lines are as they were at first
+- **AND** neither the menu on `漫畫` nor that on All Photos, a category, or a tag has one of the two
+
+#### Scenario: another device
+
+- **WHEN** another device makes `漫畫/第一話` a set, and the library is refreshed
+- **THEN** its lines say so, and the menu on it has `取消套圖`
+
+#### Scenario: private photos
+
+- **WHEN** `私人` is a set, both its photos have the restricted tag `分級|限制級`, `私人/公開` holds another photo, and `隱藏私密照片` is turned on
+- **THEN** from the first moment on the lines and the menu of `私人` are those of a folder that nobody has called a set, and nothing else on the screen says that it is one
+- **AND** once the switch is off again, it is a set as before

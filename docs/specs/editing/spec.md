@@ -6,7 +6,7 @@ What a person changes of an open photo, in its details (VIEWER-8.1): its tags, t
 
 A change is what a person did to one of these five: gave a rating, added or took off a tag, or left other words in a text than were there. It is saved once the photo's record has it. Texts on the screen are in Traditional Chinese, as they stand here in code marks.
 
-`設為私密` and `取消私密` are changes too, of the tags of each photo that they are about: that on which the menu is, or all selected ones where it is one of several (BROWSE-20.4), and for a command the open photo, or those that are selected. A photo is private by its tags where its record, or that of a file beside it (PHOTOLIST-34.1), has a restricted tag.
+`設為私密` and `取消私密` are changes too, of the tags of each photo that they are about: that on which the menu is, or all selected ones where it is one of several (BROWSE-20.7), and for a command the open photo, or those that are selected. A photo is private by its tags where its record, or that of a file beside it (PHOTOLIST-34.1), has a restricted tag.
 
 ## Requirements
 
@@ -413,3 +413,28 @@ WHERE each of the photos that the menu or the command is about is private by its
 - **WHEN** nothing can be written in the folder of `a`, which has the tag `私密`, `取消私密` is chosen for it, and restricted photos are hidden
 - **THEN** a text has `還沒有存好`, and `a` is not shown
 - **AND** once the folder can be written again, and the person tries again, `a` is shown
+
+### Requirement: EDITING-25.1 A folder that is made a set is saved like a change of a photo
+
+WHEN a person chooses `設為套圖` or `取消套圖` (BROWSE-66.1), the app SHALL save it as one change (RECORDS-68.1) without waiting for a refresh to end, and before the app quits, and IF it cannot be saved, THEN SHALL keep it, say so, and save it later as EDITING-11.1 has it for a photo, with the name of the folder in the place of the photo's, not name a folder that is not shown, and ask nothing about it when the app quits.
+
+#### Scenario: while a refresh is held
+
+- **WHEN** a refresh is held by the drive after it brought the library up to date, `旅行` is made a set, and then `漫畫/第一話`, each with a photo of its own
+- **THEN** both tag files say so before the refresh ends, in two changes of the log, and the refresh changes nothing of that
+
+#### Scenario: a folder in which nothing can be written
+
+- **WHEN** nothing can be written in `漫畫/第一話`, and it is made a set
+- **THEN** a text has `還沒有存好` and `第一話`, and the folder is a set on the screen, also after a refresh
+- **AND** once the folder can be written again, and the person tries again, its tag file says so, and the text is gone
+
+#### Scenario: the app quits
+
+- **WHEN** `漫畫/第一話` is made a set, and the person quits the app at once
+- **THEN** the app quits once the tag file says so, or, where nothing can be written in that folder, once it has found that out, and asks nothing
+
+#### Scenario: a folder that is gone
+
+- **WHEN** another program has renamed `漫畫/第一話` to `漫畫/01`, which the app has not heard of yet, and `漫畫/第一話` is made a set
+- **THEN** a text has `第一話`, and after a refresh `漫畫/01` is no set, and nothing was made at the old place

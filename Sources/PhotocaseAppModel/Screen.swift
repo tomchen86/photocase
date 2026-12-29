@@ -264,11 +264,13 @@ public struct FileMenuItem: Equatable, Sendable {
         case showInFolder
         /// Gives the photos a private tag, or takes all of theirs off (EDITING-15.1, EDITING-18.1).
         case makePrivate, endPrivate
+        /// Makes the folder a set, or ends that (BROWSE-66.1).
+        case makeSet, endSet
     }
 
     public var action: Action
     public var title: String
-    /// Those that the line is about, in the order of the grid: one, or all that are selected.
+    /// Those that the line is about, in the order of the grid: one, or all that are selected. For a folder, itself.
     public var files: [URL]
     /// The first of them.
     public var file: URL { files[0] }

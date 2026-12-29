@@ -197,6 +197,8 @@ extension AppModel {
         case .openElsewhere: take(.openElsewhere, together(with: photo))
         case .makePrivate: makePrivate(together(with: photo))
         case .endPrivate: endPrivate(together(with: photo))
+        // These are about a folder.
+        case .makeSet, .endSet: break
         }
     }
 

@@ -4,9 +4,12 @@
 public struct PhotoList: Equatable, Sendable {
     /// The items, each once.
     public var items: [PhotoItem]
+    /// The paths of the folders that are sets (PHOTOLIST-46.1).
+    public var sets: Set<String>
 
-    public init(items: [PhotoItem] = []) {
+    public init(items: [PhotoItem] = [], sets: Set<String> = []) {
         self.items = items
+        self.sets = sets
     }
 
     /// The items at the top of the library, in no folder.

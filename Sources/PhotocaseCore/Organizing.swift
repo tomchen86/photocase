@@ -153,10 +153,13 @@ public struct OrganizingPreview: Equatable, Sendable {
     public var items: [PlannedItem]
     /// The folders that the run would empty and remove, as paths from the library's folder.
     public var removedFolders: [String]
+    /// The folders that would become sets with the run, in the order of their paths (ORGANIZE-38.1).
+    public var newSets: [String]
 
-    public init(items: [PlannedItem] = [], removedFolders: [String] = []) {
+    public init(items: [PlannedItem] = [], removedFolders: [String] = [], newSets: [String] = []) {
         self.items = items
         self.removedFolders = removedFolders
+        self.newSets = newSets
     }
 }
 

@@ -14,7 +14,7 @@ import Testing
     // MARK: - The menu
 
     @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
-    func BROWSE_20_4_offersWhatCanBeDoneWithSeveralPhotos(device: Surroundings.Device) async throws {
+    func BROWSE_20_7_offersWhatCanBeDoneWithSeveralPhotos(device: Surroundings.Device) async throws {
         for path in ["旅行/a.png", "旅行/b.png", "旅行/c.png", "z.png"] { try folder.image(path) }
         try folder.makeLibrary()
         let app = try TestApp(device)
