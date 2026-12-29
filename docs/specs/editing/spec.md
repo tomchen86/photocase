@@ -294,8 +294,8 @@ WHEN a person chooses `設為私密`, in the menu on a photo or as a command, wh
 
 #### Scenario: photos of every kind together
 
-- **WHEN** restricted photos are shown, `a.png` has the tag `地點|京都`, `b.png` the restricted tag `人物|家人`, `c.png` is a copy of `b.png`, `旅行/d.png` had a record of which only the tag file told that was removed, the library also restricts `分級|限制級`, and before `人物|家人`, and all four are made private
-- **THEN** `a.png` has the tags `地點|京都` and `分級|限制級`, `c.png` has `分級|限制級`, the record of `b.png` is as it was, `旅行/d.png` has none, and a text has `1 張` and `讀不到標籤`
+- **WHEN** restricted photos are shown, `a.png` has the tag `地點|京都`, `b.png` the restricted tag `人物|家人`, `c.png` is a copy of `b.png`, `旅行/d.png` had a record of which only the tag file told that was removed, and all four are made private
+- **THEN** `a.png` has the tags `地點|京都` and `私密`, `c.png` has `私密`, the record of `b.png` is as it was, `旅行/d.png` has none, and a text has `1 張` and `讀不到標籤`
 
 #### Scenario: many photos
 
@@ -316,7 +316,7 @@ WHEN a person chooses `設為私密`, in the menu on a photo or as a command, wh
 
 ### Requirement: EDITING-16.1 Which tag makes a photo private
 
-WHEN photos are made private (EDITING-15.1), the app SHALL bring the library up to date first, and SHALL then give them the first of the restricted tags of its settings that its tag list has as a tag, and, where there is none, a tag `私密` at the top, which it SHALL restrict before the tag list gets it, and the tag list SHALL have before a record does (LIBRARY-26.2), so that no record has it where the settings could not be written. IF a category `私密` is at the top already, or a photo has such a tag that is not restricted, THEN the app SHALL take `私密 2` instead, or `私密 3` where the same is so of that one, and so on, so that no other photo becomes private by it.
+WHEN photos are made private (EDITING-15.1), the app SHALL bring the library up to date first, and SHALL then give them the first of the restricted tags of its settings that its tag list has as a tag at the top, and, where there is none, a tag `私密` there, which it SHALL restrict before the tag list gets it, and the tag list SHALL have before a record does (LIBRARY-26.2), so that no record has it where the settings could not be written. IF a category `私密` is at the top already, or a photo has such a tag that is not restricted, THEN the app SHALL take `私密 2` instead, or `私密 3` where the same is so of that one, and so on, so that no other photo becomes private by it.
 
 #### Scenario: what the library has
 
@@ -326,10 +326,10 @@ WHEN photos are made private (EDITING-15.1), the app SHALL bring the library up 
 | Restricted, in this order | In the tag list | Else | The tag |
 |---|---|---|---|
 | nothing | nothing | | `私密` |
-| `分級|限制級` | this tag | | `分級|限制級` |
-| `人物|家人`, `分級|限制級` | both | | `人物|家人` |
+| `分級|限制級` | this tag | | `私密` |
+| `分級|限制級`, `證件`, `私密` | all three | | `證件` |
 | the category `分級` | it, with the tag `限制級` | | `私密` |
-| `分級|限制級`, `分級|R18` | only `分級|R18`, the new name of the other | | `分級|R18` |
+| `證件`, `文件` | only `文件`, the new name of the other | | `文件` |
 | nothing | the tag `私密` | no photo has it | `私密` |
 | nothing | the tag `私密` | `c.png` has it | `私密 2` |
 | nothing | nothing | `c.png` has the tag `私密` | `私密 2` |
@@ -357,7 +357,7 @@ WHEN photos are made private (EDITING-15.1) WHILE restricted photos are hidden, 
 
 #### Scenario: while private photos are hidden
 
-- **WHEN** restricted photos are hidden, `c` is a copy of `a`, `a` and `b` of `a`, `b`, `c`, and `d` are selected and made private, and the save is held, in a library that restricts a tag, and in one that restricts none
+- **WHEN** restricted photos are hidden, `c` is a copy of `a`, `a` and `b` of `a`, `b`, `c`, and `d` are selected and made private, and the save is held, in a library that restricts a tag at the top, and in one that restricts none
 - **THEN** the grid has only `d` at once, with a text that has `這 2 張照片`, `隱藏私密照片`, and `只有相匣會藏起來`, and at no moment after that does the app show one of the others, its name, the name of a private tag, or a number that counts it, also after the save and a refresh, or after one that began before
 - **AND** all four are there once the switch is off, and the text is gone
 

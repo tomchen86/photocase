@@ -85,8 +85,7 @@ import Testing
         try folder.copy("b.png", to: "c.png")
         let size = try folder.image("旅行/d.png")
         try folder.makeLibrary(
-            tags: [restricted, family], restricted: [restricted, family],
-            photos: ["a.png": ["地點|京都"], "b.png": [family]])
+            tags: [family], restricted: [family], photos: ["a.png": ["地點|京都"], "b.png": [family]])
         try folder.writeTagFile(
             in: "旅行", [written("d.png", size: size, changed: at("09:00"), ["tags": ["海邊"]])])
         try await app.addSorted(folder)
@@ -100,8 +99,8 @@ import Testing
         await app.model.finishWork()
 
         #expect(app.model.question == nil)
-        #expect(try recorded("a.png") == ["地點|京都", restricted])
-        #expect(try recorded("c.png") == [restricted])
+        #expect(try recorded("a.png") == ["地點|京都", "私密"])
+        #expect(try recorded("c.png") == ["私密"])
         #expect(folder.writtenRecord("b.png").map(jsonText) == before)
         #expect(folder.writtenRecord("旅行/d.png") == nil)
         let text = app.model.notice?.text
@@ -124,7 +123,7 @@ import Testing
         #expect(try changes().map(\.count) == [300])
         for part in 0..<3 {
             let records = folder.writtenRecords(in: "\(part)")
-            #expect(records.count == 100 && records.allSatisfy { tagTexts($0) == [restricted.text] })
+            #expect(records.count == 100 && records.allSatisfy { tagTexts($0) == ["私密"] })
         }
     }
 
@@ -182,9 +181,9 @@ import Testing
 
         try folder.setWritable("旅行", true)
         app.model.tryAgain()
-        #expect(try await app.wait { (try? recorded("旅行/a.png")) == [restricted] })
+        #expect(try await app.wait { (try? recorded("旅行/a.png")) == ["私密"] })
         await app.model.finishWork()
-        #expect(try recorded("旅行/b.png") == [restricted])
+        #expect(try recorded("旅行/b.png") == ["私密"])
         #expect(app.model.notice?.text.contains("還沒有存好") != true)
         #expect(app.photos == ["c.png"])
     }
@@ -203,14 +202,12 @@ import Testing
 
     @Test(arguments: [
         Had(testDescription: "nothing", expected: "私密"),
-        Had(testDescription: "one", restricted: ["分級|限制級"], tags: ["分級|限制級"], expected: "分級|限制級"),
+        Had(testDescription: "one in a category", restricted: ["分級|限制級"], tags: ["分級|限制級"], expected: "私密"),
         Had(
-            testDescription: "two", restricted: ["人物|家人", "分級|限制級"], tags: ["分級|限制級", "人物|家人"],
-            expected: "人物|家人"),
+            testDescription: "one in a category and two at the top", restricted: ["分級|限制級", "證件", "私密"],
+            tags: ["分級|限制級", "私密", "證件"], expected: "證件"),
         Had(testDescription: "a category", restricted: ["分級"], tags: ["分級|限制級"], expected: "私密"),
-        Had(
-            testDescription: "an old name", restricted: ["分級|限制級", "分級|R18"], tags: ["分級|R18"],
-            expected: "分級|R18"),
+        Had(testDescription: "an old name", restricted: ["證件", "文件"], tags: ["文件"], expected: "文件"),
         Had(testDescription: "a tag that no photo has", tags: ["私密"], expected: "私密"),
         Had(testDescription: "a tag of another photo", tags: ["私密"], other: "私密", expected: "私密 2"),
         Had(testDescription: "a tag that only a photo has", other: "私密", expected: "私密 2"),
