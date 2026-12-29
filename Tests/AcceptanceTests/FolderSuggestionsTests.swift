@@ -67,6 +67,15 @@ import Testing
         #expect(suggestions.map(\.spokenTitle) == ["京都", "資料夾 京都"])
     }
 
+    /// Those with the whole name do not stand in turn.
+    @Test func FILTERBAR_10_4_suggestsEachNamedTagBeforeTheNamedFolder() async throws {
+        let tags: [TagPath] = ["主題|京都", "地點|京都"]
+        let app = try await app(tags: tags, photos: ["京都/1.png": tags])
+        await app.search("京都")
+
+        #expect(suggested(by: app) == ["主題 › 京都", "地點 › 京都", "/京都"])
+    }
+
     @Test(arguments: [(9, 4, 5, 3), (9, 1, 7, 1), (2, 9, 2, 6), (0, 9, 0, 8)])
     func FILTERBAR_10_4_suggestsEightAtMost(tags: Int, folders: Int, ofTags: Int, ofFolders: Int) async throws {
         var photos: [PhotoPath: [TagPath]] = ["0.png": []]
