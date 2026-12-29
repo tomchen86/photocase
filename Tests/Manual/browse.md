@@ -36,7 +36,7 @@ Fingers are played by a UI test. The repository has none, so make a throwaway pr
 A person does 1 to 6, with `small` in photocase and any library in Photos, the two windows side by side on the Mac, two iPhones or one after the other on an iPhone and an iPad. Scroll both to the middle first.
 
 1. Pinch in slowly from the third size, rest halfway, go on to the smallest, turn round, go to the largest, and lift the fingers halfway between two sizes. Do it over a photo in the middle and over one at the left edge.
-2. Do the same at the very top of the grid, and with a quick pinch.
+2. Do the same at the very top of the grid, and with a quick pinch, lifted while the fingers still move: both apps go on in that direction, mostly to the same size. Pinch quickly and rest a moment before lifting: both go to the nearest size.
 3. On the Mac press ⌘+ and ⌘− slowly, and then four times as fast as you can.
 4. Turn on Reduce Motion in the system's settings, and do 1 and 3 once more: nothing grows or shrinks, one size fades into the next.
 5. In photocase alone, by date at the third size, pinch over a month until its first row begins with empty places. Put two fingers on a photo of the month beside it and rest: nothing moves (BROWSE-55.1). Then scroll down slowly until nothing of the first month is seen, and with a quick flick once more, and back up: its first row begins at the left edge, and nothing on the screen jumped while it was put straight.

@@ -418,12 +418,12 @@ The app SHALL show the thumbnails in one of five sizes, in as many columns as fi
 
 ### Requirement: BROWSE-13.2 What a pinch shows
 
-WHILE two fingers are on the grid, the app SHALL draw the columns, each a thumbnail with the space beside it, as much wider or narrower than they were as the fingers are farther apart or closer than when they came down, but past the smallest and past the largest size only by 0.15 times as much as the fingers ask, to no less than 0.95 times the one and no more than 1.25 times the other, SHALL draw the two sizes between whose widths that is over each other, both with columns of that width and the one with more columns beneath, and past the smallest size, beneath it, one with two more columns, at which the grid never stays, so that no side of the grid is empty, and WHEN the fingers are lifted, SHALL glide to the size whose columns are nearest to that width by ratio, and of equally near ones to the one nearest to the size it had, slower and slower and never past it, with 1/e of the way left after 0.1 seconds and nothing after 0.6 seconds.
+WHILE two fingers are on the grid, the app SHALL draw the columns, each a thumbnail with the space beside it, as much wider or narrower than they were as the fingers are farther apart or closer than when they came down, but past the smallest and past the largest size only by 0.15 times as much as the fingers ask, to no less than 0.95 times the one and no more than 1.25 times the other, SHALL draw the two sizes between whose widths that is over each other, both with columns of that width and the one with more columns beneath, and past the smallest size, beneath it, one with two more columns, at which the grid never stays, so that no side of the grid is empty, and WHEN the fingers are lifted, SHALL glide to the one of the five sizes, however many away, whose columns are nearest by ratio to the width that they would have 0.1 seconds later at the speed that the fingers had in the last 0.05 seconds, and of equally near ones to the one nearest to the size it had, slower and slower and never past it, with 1/e of the way left after 0.1 seconds and nothing after 0.6 seconds. Fingers that rested, a tap, a menu, and a key have no speed, and with less motion (BROWSE-56.1) the grid goes to the same size.
 
 #### Scenario: fingers that move
 
 - **WHEN** the grid is 1000 points wide and has the third size, whose columns are 164 wide, beside 122.25 and 246, and the fingers are as far apart as the first column says, one after another without being lifted
-- **THEN** the grid is drawn as its row says, and would go to the size of its row
+- **THEN** the grid is drawn as its row says, and would go to the size of its row if they rested and were lifted
 
 | Fingers | Columns that are drawn, those beneath first | Width of a column | Size to go to |
 |---|---|---|---|
@@ -445,9 +445,24 @@ WHILE two fingers are on the grid, the app SHALL draw the columns, each a thumbn
 
 #### Scenario: the fingers are lifted
 
-- **WHEN** the grid that is 1000 points wide is pinched from the third size to 1.4, or to 1.2, and the fingers are lifted
+- **WHEN** the grid that is 1000 points wide is pinched from the third size to 1.4, or to 1.2, and the fingers rest and are lifted
 - **THEN** it has the fourth size with 4 columns, or the third with 6, and has it again after a restart
 - **AND** lifted at 1.375, where the four columns are drawn at 0.917 of their size, they are at 0.969 after 0.1 seconds, and at 1 after 0.6, and larger in each picture than in the one before
+
+#### Scenario: a quick pinch
+
+- **WHEN** the grid is 1200 points wide, where the five sizes have 14, 10, 7, 5, and 3 columns, is pinched from the size of the first column, and the fingers are lifted at the second while they move as much in a second as the third says, with and without less motion
+- **THEN** it goes to the size of its row
+
+| From | Fingers | In a second | Goes to |
+|---|---|---|---|
+| 3 columns | 0.565 | −2 | 7 columns |
+| 3 columns | 0.565 | 0 | 5 columns |
+| 3 columns | 0.626 | 1.7 | 3 columns |
+| 3 columns | 0.626 | 0 | 5 columns |
+| 3 columns | 0.7 | −4 | 10 columns |
+| 3 columns | 0.5 | −9 | 14 columns |
+| 14 columns | 1.5 | 40 | 3 columns |
 
 #### Scenario: fingers that come down while the grid glides
 
@@ -519,7 +534,7 @@ WHEN the size of the thumbnails changes, the app SHALL hold one photo until the 
 
 ### Requirement: BROWSE-56.1 One size fades into the next
 
-WHILE the size of the thumbnails changes, by fingers, a tap, a menu, or a key, the app SHALL, on a Mac, draw the two sizes (BROWSE-13.2) as strong as the first table says for the width of the columns, whether or not it changes just then, SHALL, on an iPhone and an iPad, draw the one with more columns whole from the first moment and let those with fewer come in over it or go, evenly in 0.7 seconds, also while the fingers rest, once the fingers have gone a tenth of the way to the next size, and the other way round once they have gone a tenth of the way back, SHALL let everything in the grid that is no photo, the labels and also the folders, the categories, and the tags above the photos, fade out in 0.15 seconds, and in again in 0.2 seconds once the size is reached, and WHILE the system asks for less motion, SHALL instead draw each size only as it is at rest, and fade in 0.25 seconds from one to the next as soon as that is the nearest.
+WHILE the size of the thumbnails changes, by fingers, a tap, a menu, or a key, the app SHALL, on a Mac, draw the two sizes (BROWSE-13.2) as strong as the first table says for the width of the columns, whether or not it changes just then, SHALL, on an iPhone and an iPad, draw the one with more columns whole from the first moment and let those with fewer come in over it or go, evenly in 0.7 seconds, also while the fingers rest, once the fingers have gone a tenth of the way to the next size, and the other way round once they have gone a tenth of the way back, SHALL let everything in the grid that is no photo, the labels and also the folders, the categories, and the tags above the photos, fade out in 0.15 seconds, and in again in 0.2 seconds once the size is reached, and WHILE the system asks for less motion, SHALL instead draw each size only as it is at rest, and fade in 0.25 seconds from one to the next as soon as that is the nearest, or the one to go to.
 
 On a Mac, of a way of 1 from the size with fewer columns to the one with more:
 

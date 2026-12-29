@@ -151,6 +151,36 @@ import Testing
         #expect(app.model.layout.scale == 1)
     }
 
+    /// The first four are how Photos was let go on a Mac, moving, and the same at rest.
+    @Test(
+        arguments: [
+            (from: 4, fingers: 0.565, speed: -2.0, to: 2), (4, 0.565, 0, 3), (4, 0.626, 1.7, 4), (4, 0.626, 0, 3),
+            (4, 0.7, -4, 1), (4, 0.5, -9, 0), (0, 1.5, 40, 4),
+        ], [false, true])
+    func BROWSE_13_2_goesOnAtTheSpeedOfTheFingers(
+        lift: (from: Int, fingers: Double, speed: Double, to: Int), reducesMotion: Bool
+    ) throws {
+        let app = try TestApp(.mac)
+        app.model.fit(width: 1200, isCompact: false)
+        try #require(Self.columns(app) == [14, 10, 7, 5, 3])
+        app.setSize(lift.from)
+        app.watch(for: 1)
+        app.model.reducesMotion = reducesMotion
+        app.model.pinch(to: 1, around: nil)
+        app.model.pinch(to: lift.fingers, around: nil)
+        let before = app.model.layers
+
+        app.model.endPinch(speed: lift.speed)
+
+        #expect(app.model.layout.size == lift.to)
+        #expect(app.model.layout.scale == 1)
+        // It begins where the fingers left it.
+        if !reducesMotion { #expect(app.model.layers == before) }
+        app.watch(for: 1)
+        #expect(app.drawn == [.init(size: lift.to, strength: 1)])
+        #expect(app.model.layers.map(\.layout) == [app.model.layout])
+    }
+
     @Test(arguments: [Surroundings.Device.mac, .iPad])
     func BROWSE_13_2_glidesToTheSize(device: Surroundings.Device) throws {
         let app = try TestApp(device)
