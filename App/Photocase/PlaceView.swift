@@ -164,7 +164,7 @@ struct PlaceView: View {
                     model: model, index: index, bars: bars, behind: behind, sectionAtTop: sectionAtTop,
                     inset: max(camera.leading, camera.trailing)
                 )
-                .fadesOut(under: bars.top)
+                .fadesOut()
                 .ignoresSafeArea(edges: camera.edges)
                 .onGeometryChange(for: EdgeInsets.self) {
                     $0.safeAreaInsets

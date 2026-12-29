@@ -40,6 +40,7 @@
         fileprivate var isDragged = false
         /// Of a refresh that a person pulls for.
         private let sign = UIRefreshControl()
+        private let fading = UIHostingConfiguration { Fading() }.margins(.all, 0).makeContentView()
         /// The finger that selects (SELECTION-4.1).
         fileprivate private(set) lazy var slide = UIPanGestureRecognizer(target: self, action: #selector(slid))
         /// Where that finger came down. The way that the system tells begins only once it has moved a little.
@@ -58,6 +59,9 @@
             contentInsetAdjustmentBehavior = .never
             topEdgeEffect.style = .soft
             topEdgeEffect.isHidden = TopEdge.isOwn
+            fading.isUserInteractionEnabled = false
+            fading.layer.zPosition = 1
+            if TopEdge.isOwn { addSubview(fading) }
             register(PhotoCell.self, forCellWithReuseIdentifier: "photo")
             register(HostingCell.self, forCellWithReuseIdentifier: "place")
             register(
@@ -80,6 +84,7 @@
 
         override func layoutSubviews() {
             super.layoutSubviews()
+            fading.frame = CGRect(x: bounds.minX, y: top, width: bounds.width, height: bars.top + TopEdge.reach)
             controller?.viewHasSize()
             controller?.viewWasLaidOut()
             controller?.watch()
