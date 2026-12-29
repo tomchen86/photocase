@@ -152,10 +152,15 @@ struct PlaceView: View {
                             SortMenu(model: model)
                             FilterButton(model: model)
                         }
+                        #if os(iOS)
+                            if model.isSelecting { SelectionMenu(model: model) }
+                        #endif
                     }
                     #if os(iOS)
                         ToolbarSpacer(placement: .primaryAction)
-                        ToolbarItem(placement: .primaryAction) { CommandButton(model: model, command: .select) }
+                        ToolbarItem(placement: .primaryAction) {
+                            CommandButton(model: model, command: .select, symbol: model.isSelecting ? "xmark" : nil)
+                        }
                     #endif
                 }
             }
@@ -337,21 +342,45 @@ private struct CameraRoom: Equatable {
         let model: AppModel
 
         var body: some View {
-            HStack(spacing: 12) {
-                ShareButton(model: model).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            BarBelow(model: model) {
                 Text(verbatim: model.selectionText ?? "")
                     .font(.headline)
                     .monospacedDigit()
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 20)
                     .padding(.vertical, 10)
-                    .glassEffect(in: .rect(cornerRadius: 22))
-                    .frame(maxWidth: .infinity)
-                CommandButton(model: model, command: .copy, symbol: FileMenuItem.Action.copy.symbol).onGlass()
-                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .frame(minHeight: BarIcon.sizeBelow)
+                    .glassEffect(in: .rect(cornerRadius: BarIcon.sizeBelow / 2))
             }
-            .padding(.horizontal, 16)
             .padding(.vertical, 8)
+        }
+    }
+
+    /// `更多` above the grid while the selecting goes on (SELECTION-17.1).
+    private struct SelectionMenu: View {
+        let model: AppModel
+
+        var body: some View {
+            Menu {
+                Lines(model: model)
+            } label: {
+                Label("更多", systemImage: "ellipsis")
+            }
+            .help("選取的照片還可以做的事")
+            .disabled(model.selected == nil)
+        }
+
+        /// By itself, so that nobody asks for the files of all that are selected while a finger goes over the grid.
+        private struct Lines: View {
+            let model: AppModel
+
+            var body: some View {
+                ForEach(model.selectionMenu, id: \.action) { item in
+                    Button(item.title, systemImage: item.action.symbol) {
+                        if let photo = model.selected { model.choose(item.action, on: photo) }
+                    }
+                }
+            }
         }
     }
 #endif

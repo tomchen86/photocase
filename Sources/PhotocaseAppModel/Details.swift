@@ -1,7 +1,7 @@
 import Foundation
 import PhotocaseCore
 
-// What the details of the open photo say (VIEWER-8.1).
+// What the details of the open photo say (VIEWER-8.1), and the day above it (VIEWER-35.1).
 
 extension AppModel {
     func details(of item: PhotoItem) -> [DetailRow] {
@@ -88,6 +88,16 @@ extension AppModel {
             kind: .date, name: text("日期"), text: taken.source == .file ? text("\(when)（檔案的修改時間）") : when)
     }
 
+    /// The day under which the grid has it, with its time as the details say it.
+    func day(of item: PhotoItem) -> PhotoDay {
+        guard let taken = item.taken else { return PhotoDay(day: text("沒有拍攝時間")) }
+        // The years of the photos are those of this calendar, whichever one the device is set to.
+        let year = Calendar(identifier: .gregorian).component(.year, from: surroundings.now())
+        return PhotoDay(
+            day: taken.time.day(withYear: taken.time.year != year),
+            time: taken.source == .file ? text("檔案的修改時間") : taken.time.time(in: surroundings.locale))
+    }
+
     private func fileDetails(of item: PhotoItem) -> [DetailRow] {
         let place = Place(folderOf: item.photo)
         let folder = item.photo.folder.isEmpty ? text("照片庫") : item.photo.folder
@@ -124,11 +134,20 @@ extension AppModel {
 extension LocalTime {
     /// The day and the time, such as `2026年8月14日 下午11:30`, wherever the device is.
     fileprivate func text(in locale: Locale) -> String {
-        let day = PhotocaseAppModel.text("\(String(year))年\(String(month))月\(String(day))日")
+        [day(withYear: true), time(in: locale)].compactMap(\.self).joined(separator: " ")
+    }
+
+    fileprivate func day(withYear: Bool) -> String {
+        let (month, day) = (String(month), String(day))
+        return withYear
+            ? PhotocaseAppModel.text("\(String(year))年\(month)月\(day)日") : PhotocaseAppModel.text("\(month)月\(day)日")
+    }
+
+    /// Nil for one that no clock has.
+    fileprivate func time(in locale: Locale) -> String? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
-        guard let time = calendar.date(from: DateComponents(hour: hour, minute: minute)) else { return day }
-        return day + " "
-            + time.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: .gmt))
+        return calendar.date(from: DateComponents(hour: hour, minute: minute))?
+            .formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: .gmt))
     }
 }
