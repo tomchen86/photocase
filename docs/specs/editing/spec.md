@@ -347,9 +347,9 @@ WHEN photos are made private (EDITING-15.1), the app SHALL bring the library up 
 
 #### Scenario: settings that cannot be written
 
-- **WHEN** a library restricts nothing, restricted photos are hidden, nothing can be written in `_photocase` but the logs, and `a.png` is made private
+- **WHEN** a library restricts nothing, restricted photos are hidden, its settings cannot be written, but its tag list and its tag files can, and `a.png` is made private
 - **THEN** the photo is not shown, also after a refresh, a text has `還沒有存好`, and neither the tag list nor a record has a tag `私密`
-- **AND** once it can be written again, and the person tries again, the record has the tag `私密`, and this is the only restricted one
+- **AND** once they can be written again, and the person tries again, the record has the tag `私密`, and this is the only restricted one
 
 ### Requirement: EDITING-17.1 A photo that was made private can be found again
 

@@ -276,17 +276,10 @@ import Testing
         try folder.images("a.png", "b.png")
         try folder.makeLibrary()
         try await app.addSorted(folder)
-        // The device has a log from now on, which can be written also while `_photocase` cannot.
-        try app.view("b.png")
-        app.model.rate(3)
-        app.model.perform(.back)
         await app.perform(.hideRestricted)
-        func setWritable(_ isWritable: Bool) throws {
-            try folder.setRights(isWritable ? 0o644 : 0o444, of: settingsFile)
-            try folder.setRights(isWritable ? 0o755 : 0o555, of: "_photocase")
-        }
-        try setWritable(false)
-        defer { try? setWritable(true) }
+        // The tag list and the records can still be written.
+        try folder.setReplaceable(settingsFile, false)
+        defer { try? folder.setReplaceable(settingsFile, true) }
 
         app.model.choose(.makePrivate, on: "a.png")
 
@@ -297,7 +290,7 @@ import Testing
         #expect(app.model.notice?.text.contains("還沒有存好") == true)
         #expect(folder.writtenRecord("a.png") == nil)
         #expect(try folder.tagList().tags == [])
-        try setWritable(true)
+        try folder.setReplaceable(settingsFile, true)
         app.model.tryAgain()
         #expect(try await app.wait { (try? recorded("a.png")) == ["私密"] })
         await app.model.finishWork()
