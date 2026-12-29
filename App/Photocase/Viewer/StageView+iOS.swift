@@ -163,7 +163,7 @@
                 UIKeyCommand(input: $0, modifierFlags: [], action: #selector(pressArrow))
             }
             for command in keys + arrows { command.wantsPriorityOverSystemBehavior = true }
-            return keys + arrows
+            return keys + arrows + [UIKeyCommand(heart: #selector(pressHeart))]
         }
 
         /// The menu bar has these keys too. But with one that it has no use for, such as ← at the first photo, the system
@@ -172,6 +172,8 @@
             UIKeyCommand.inputLeftArrow: .previous, UIKeyCommand.inputRightArrow: .next,
             UIKeyCommand.inputUpArrow: nil, UIKeyCommand.inputDownArrow: nil,
         ]
+
+        @objc private func pressHeart() { stage.model.perform(.favorite) }
 
         @objc private func pressArrow(_ key: UIKeyCommand) {
             if let command = key.input.flatMap({ Self.arrows[$0] ?? nil }) { stage.model.perform(command) }
@@ -185,6 +187,15 @@
         @objc private func pressed(_ command: UIKeyCommand) {
             let pressed = Self.keys.first { $0.input == command.input && $0.flags == command.modifierFlags }
             if let pressed { _ = stage.press(pressed.key) }
+        }
+    }
+
+    extension UIKeyCommand {
+        /// The key for the heart in a view that takes keys itself. One press counts once, however long a person holds the key
+        /// (EDITING-20.1): the system goes on pressing the one of the menu bar.
+        convenience init(heart action: Selector) {
+            self.init(input: ".", modifierFlags: [], action: action)
+            repeatBehavior = .nonRepeatable
         }
     }
 #endif

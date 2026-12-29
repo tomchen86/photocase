@@ -307,8 +307,9 @@ struct MenuBar: Commands {
         }
         CommandMenu("照片") {
             CommandButton(model: model, command: .share) { model.share(from: nil) }
-            // On a Mac, `takesHeart` has the key.
-            item(.favorite).buttonRepeatBehavior(.disabled)
+            // The key itself is taken before the menu gets it, since the system goes on pressing it for as long as a person holds
+            // it: on a Mac by `takesHeart`, on an iPad by `UIKeyCommand(heart:)`.
+            item(.favorite)
             Divider()
             item(.makePrivate)
             Divider()

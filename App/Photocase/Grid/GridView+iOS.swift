@@ -235,10 +235,15 @@
                     return command
                 }
             }
-            return arrows + [UIKeyCommand(input: " ", modifierFlags: [], action: #selector(pressSpace))]
+            return arrows + [
+                UIKeyCommand(input: " ", modifierFlags: [], action: #selector(pressSpace)),
+                UIKeyCommand(heart: #selector(pressHeart)),
+            ]
         }
 
         @objc private func pressSpace() { controller?.model.press(.space) }
+
+        @objc private func pressHeart() { controller?.model.perform(.favorite) }
 
         private static let arrows: [String: AppModel.Direction] = [
             UIKeyCommand.inputLeftArrow: .left, UIKeyCommand.inputRightArrow: .right,
