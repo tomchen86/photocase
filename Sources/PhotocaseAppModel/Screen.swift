@@ -69,7 +69,7 @@ public enum Place: Hashable, Sendable {
     }
 }
 
-/// The tabs of a narrow window (BROWSE-55.1).
+/// The tabs of a narrow window (BROWSE-60.1).
 public enum AppTab: Hashable, Sendable, CaseIterable {
     case library, collections, search
 
@@ -172,7 +172,7 @@ public struct Grid: Equatable, Sendable {
     /// - Parameters:
     ///   - photo: Nil while a folder, a category, or a tag is at the top.
     ///   - isScrolled: Whether the grid is not at its top. Only that of a narrow window says something else then
-    ///     (BROWSE-57.1).
+    ///     (BROWSE-62.1).
     public func subtitle(at photo: PhotoPath?, isScrolled: Bool = true) -> String? {
         let section = photo.flatMap { photo in
             // The view tells the first one of a section, which takes no look at the thousands before it.

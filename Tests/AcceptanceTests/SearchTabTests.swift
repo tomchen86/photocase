@@ -26,7 +26,7 @@ import Testing
 
     // MARK: - The row
 
-    @Test func FILTERBAR_19_1_hasTheRowWhileItIsOfUse() async throws {
+    @Test func FILTERBAR_25_1_hasTheRowWhileItIsOfUse() async throws {
         for photo in ["a.png", "旅行/b.png"] { try folder.image(photo) }
         try folder.fixture("phone.mov", to: "旅行/c.mov")
         try folder.makeLibrary()
@@ -64,7 +64,7 @@ import Testing
     }
 
     /// The row of a wide window is hidden and shown apart from that.
-    @Test func FILTERBAR_19_1_leavesTheRowOfAWideWindow() async throws {
+    @Test func FILTERBAR_25_1_leavesTheRowOfAWideWindow() async throws {
         let app = try await open(.iPad)
         #expect(app.model.filterBar != nil)
         app.setNarrow(true)
@@ -76,7 +76,7 @@ import Testing
         #expect(app.model.filterBar != nil && app.model.state(of: .filter).isOn == true)
     }
 
-    @Test func FILTERBAR_19_1_explainsASearchTextWithSigns() async throws {
+    @Test func FILTERBAR_25_1_explainsASearchTextWithSigns() async throws {
         let app = try await open()
         await app.perform(.search)
         await app.search("海邊 OR 山")
@@ -89,7 +89,7 @@ import Testing
 
     // MARK: - Where it looks
 
-    @Test func FILTERBAR_20_1_looksInThePlaceThatThePersonCameFrom() async throws {
+    @Test func FILTERBAR_26_1_looksInThePlaceThatThePersonCameFrom() async throws {
         let app = try await open()
         app.model.show(trips)
         app.model.choose(.search)
@@ -117,7 +117,7 @@ import Testing
         #expect(app.model.grid.subtitle(at: "b.png", isScrolled: false) == "2 張")
     }
 
-    @Test func FILTERBAR_20_1_looksInAllPhotosWhereThereWereNone() async throws {
+    @Test func FILTERBAR_26_1_looksInAllPhotosWhereThereWereNone() async throws {
         let app = try await open()
         app.model.choose(.collections)
         app.model.choose(.search)
@@ -131,7 +131,7 @@ import Testing
         #expect(Set(app.photos) == ["旅行/a.png", "b.png"])
     }
 
-    @Test func FILTERBAR_20_1_showsAPlaceFromTheResultWithAllOfItsPhotos() async throws {
+    @Test func FILTERBAR_26_1_showsAPlaceFromTheResultWithAllOfItsPhotos() async throws {
         let app = try await open()
         app.model.choose(.search)
         await app.search("海邊")
@@ -148,7 +148,7 @@ import Testing
         #expect(app.model.places == [.allPhotos] && Set(app.photos) == ["旅行/a.png", "b.png"])
     }
 
-    @Test func FILTERBAR_20_1_goesToTheFieldByTheCommand() async throws {
+    @Test func FILTERBAR_26_1_goesToTheFieldByTheCommand() async throws {
         let app = try await open()
         app.model.choose(.collections)
         var request = app.model.searchRequest
@@ -165,7 +165,7 @@ import Testing
         }
     }
 
-    @Test func FILTERBAR_20_1_keepsTheResultInAnotherWidth() async throws {
+    @Test func FILTERBAR_26_1_keepsTheResultInAnotherWidth() async throws {
         let app = try await open(.iPad)
         app.model.show(trips)
         await app.search("海邊")

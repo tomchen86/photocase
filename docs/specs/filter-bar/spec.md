@@ -10,7 +10,7 @@ The conditions are what a person sets in the panels: kinds and formats, a lowest
 
 ### Requirement: FILTERBAR-1.2 The grid has the result
 
-WHILE a search text is entered or a condition is set, the app SHALL have in the grid of each place only the photos that the search text finds (SEARCH-1.1) and the conditions find (SEARCH-15.1), and nothing of what is inside the place (BROWSE-10.1), SHALL have no photo selected that is not there, SHALL leave the numbers of the sidebar and of All Tags as they are, SHALL keep the search text and the conditions when a person goes to another place, but in a narrow window apply the search text only in `搜尋` (FILTERBAR-20.1), and SHALL write them nowhere, and have none after another library is opened or the app is started again.
+WHILE a search text is entered or a condition is set, the app SHALL have in the grid of each place only the photos that the search text finds (SEARCH-1.1) and the conditions find (SEARCH-15.1), and nothing of what is inside the place (BROWSE-10.1), SHALL have no photo selected that is not there, SHALL leave the numbers of the sidebar and of All Tags as they are, SHALL keep the search text and the conditions when a person goes to another place, but in a narrow window apply the search text only in `搜尋` (FILTERBAR-26.1), and SHALL write them nowhere, and have none after another library is opened or the app is started again.
 
 #### Scenario: in one place, and in another
 
@@ -58,7 +58,7 @@ WHILE the grid of a place is on the screen and the row is not hidden (FILTERBAR-
 
 ### Requirement: FILTERBAR-3.2 The row can be hidden
 
-The app SHALL hide the row and show it again by `篩選` (BROWSE-33.3), which stands above the grid and is on while it does not hide the row, and in a narrow window as FILTERBAR-19.1 says, SHALL keep and apply the conditions while the row is hidden, SHALL mark the icon of that button WHILE a condition is set, and then have its help text say what is set, and SHALL put the cursor into the search field by `搜尋`, in a narrow window as FILTERBAR-20.1 says; and WHILE there is no grid on the screen, as in All Tags, SHALL have neither the row, a panel, nor the search field, and let neither command be used; and WHILE a photo is open (VIEWER-1.1), SHALL leave the row as it is with the grid behind the photo, and have neither a panel nor the search field, nor let either command be used.
+The app SHALL hide the row and show it again by `篩選` (BROWSE-33.3), which stands above the grid and is on while it does not hide the row, and in a narrow window as FILTERBAR-25.1 says, SHALL keep and apply the conditions while the row is hidden, SHALL mark the icon of that button WHILE a condition is set, and then have its help text say what is set, and SHALL put the cursor into the search field by `搜尋`, in a narrow window as FILTERBAR-26.1 says; and WHILE there is no grid on the screen, as in All Tags, SHALL have neither the row, a panel, nor the search field, and let neither command be used; and WHILE a photo is open (VIEWER-1.1), SHALL leave the row as it is with the grid behind the photo, and have neither a panel nor the search field, nor let either command be used.
 
 #### Scenario: a hidden row
 
@@ -325,7 +325,7 @@ WHILE the cursor is in the search field and nothing is typed, the app SHALL offe
 - **WHEN** `a.png` has the tags `地點|京都` and `主題|夜景`, `b.png` `地點|京都` and `人物|家人`, `c.png` `地點|大阪`, and `d.png` `主題|夜景`, and each example is chosen after the field was emptied
 - **THEN** the search field has its text, there is no example any more, and the grid has `a`, then `a`, `b`, and `c`, then `a`, and then `a` and `c`
 
-### Requirement: FILTERBAR-19.1 In a narrow window the row is there while it is of use
+### Requirement: FILTERBAR-25.1 In a narrow window the row is there while it is of use
 
 WHILE the window is narrow, the app SHALL have the row above the grid only WHILE a condition is set, WHILE the search text has signs (FILTERBAR-12.2), and after `篩選` until it is chosen again, `清除` is pressed, or another place is shown, and SHALL have `篩選` on while the row is there, and not let it be used WHILE a condition or the signs keep the row there.
 
@@ -335,7 +335,7 @@ WHILE the window is narrow, the app SHALL have the row above the grid only WHILE
 - **THEN** there is no row at first, and `篩選` is off, then there are the four capsules without a condition, and `篩選` is on, then `種類` says `影片`, also in `旅行`, and `篩選` cannot be used, and after `清除` the row is gone and `篩選` is off
 - **AND** the row is gone too where `篩選` is chosen twice, or `旅行` is shown after it
 
-### Requirement: FILTERBAR-20.1 `搜尋` looks where the person was
+### Requirement: FILTERBAR-26.1 `搜尋` looks where the person was
 
 WHILE the window is narrow, the app SHALL have the search field in the tab `搜尋` and nowhere else, SHALL look there for photos of the place that the person came from, or of All Photos where they came from the page of `選集` or from All Tags, SHALL say `在「旅行」中搜尋` in the empty field, or `搜尋` for All Photos, and have the path of that place under the title `搜尋`, SHALL have the examples of FILTERBAR-18.1, and no photo, WHILE nothing is typed, SHALL keep the text while the person is in another tab, SHALL show a place that is opened from the result with all of its photos that the conditions find, and WHEN a person chooses the command `搜尋` in any tab, SHALL go to the field with the cursor in it. WHEN the window gets narrow while a text is entered, the app SHALL be in `搜尋`, and WHEN it gets wide in another tab, SHALL have no search text any more.
 

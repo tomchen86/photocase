@@ -6,7 +6,7 @@ What a person sees and does when they look through their libraries with the app:
 
 A place is what the main part of the window shows the photos of: All Photos, Unfiled, Untagged, a category or a tag, or a folder; All Tags is one too, and shows a list. Unfiled and Untagged are those of PHOTOLIST-27.1. The photos of a category are those that have a tag inside it at any depth.
 
-A window is narrow on an iPhone, however it is held, and on an iPad while the system gives it the layout of an iPhone. A narrow window has tabs (BROWSE-55.1) and no sidebar, and every other one is wide and has the sidebar.
+A window is narrow on an iPhone, however it is held, and on an iPad while the system gives it the layout of an iPhone. A narrow window has tabs (BROWSE-60.1) and no sidebar, and every other one is wide and has the sidebar.
 
 A photo here is an item of the photo list, so a video is one too. The shown photos are all photos, or, while restricted photos are hidden, those that are not hidden (BROWSE-28.2, BROWSE-29.2). Every number, section, cover, and place in the app is that of the shown photos, except in the settings of a library, which name every tag and count all photos.
 
@@ -499,7 +499,7 @@ The app SHALL sort the photos of every place in one of the orders below (SEARCH-
 
 ### Requirement: BROWSE-17.3 By date taken the grid is divided into sections
 
-WHILE the photos are sorted by date taken, and the window is wide (BROWSE-57.1), the app SHALL divide them into sections (SEARCH-19.1), by year at the two smallest sizes, by month at the two in the middle, and by day at the largest, each with a label above its photos, which is scrolled with them, with its date and its number of photos, and those without a date under `沒有拍攝時間` at the end, SHALL show under the title of the grid the date of the section whose photos are at the top, also while nothing is scrolled, before the path of the place where it has one (BROWSE-10.1), and only that path WHILE a folder, a category, or a tag is at the top, and WHILE they are sorted another way, SHALL do neither. At the top is the first row of which at least half can be seen (BROWSE-43.2). On a Mac the number of selected photos stands in the place of the date and the path while the app says it (SELECTION-6.1).
+WHILE the photos are sorted by date taken, and the window is wide (BROWSE-62.1), the app SHALL divide them into sections (SEARCH-19.1), by year at the two smallest sizes, by month at the two in the middle, and by day at the largest, each with a label above its photos, which is scrolled with them, with its date and its number of photos, and those without a date under `沒有拍攝時間` at the end, SHALL show under the title of the grid the date of the section whose photos are at the top, also while nothing is scrolled, before the path of the place where it has one (BROWSE-10.1), and only that path WHILE a folder, a category, or a tag is at the top, and WHILE they are sorted another way, SHALL do neither. At the top is the first row of which at least half can be seen (BROWSE-43.2). On a Mac the number of selected photos stands in the place of the date and the path while the app says it (SELECTION-6.1).
 
 #### Scenario: labels
 
@@ -1134,9 +1134,9 @@ WHILE the grid of a wide window is scrolled, the app SHALL show what goes under 
 - **WHEN** the same steps are done in the simulator
 - **THEN** each holds
 
-### Requirement: BROWSE-55.1 A narrow window has tabs
+### Requirement: BROWSE-60.1 A narrow window has tabs
 
-WHILE the window is narrow, the app SHALL have in the place of the sidebar the tabs `圖庫`, which is All Photos, `選集` (BROWSE-56.1), and `搜尋` (FILTERBAR-20.1), SHALL begin in `圖庫` with each library, SHALL show every other place that a person chooses on a card or by a command in `選集`, with its page to go back to, SHALL keep the places that were opened in a tab while a person is in another one, and WHEN they press the tab that they are in, SHALL go back to where it begins, or, where they are there already, scroll to its top, or in `搜尋` put the cursor into the field. WHEN the window gets narrow or wide, the app SHALL still show the same place, with those to go back to, and the same open photo, and All Photos where the page of `選集` was shown.
+WHILE the window is narrow, the app SHALL have in the place of the sidebar the tabs `圖庫`, which is All Photos, `選集` (BROWSE-61.1), and `搜尋` (FILTERBAR-26.1), SHALL begin in `圖庫` with each library, SHALL show every other place that a person chooses on a card or by a command in `選集`, with its page to go back to, SHALL keep the places that were opened in a tab while a person is in another one, and WHEN they press the tab that they are in, SHALL go back to where it begins, or, where they are there already, scroll to its top, or in `搜尋` put the cursor into the field. WHEN the window gets narrow or wide, the app SHALL still show the same place, with those to go back to, and the same open photo, and All Photos where the page of `選集` was shown.
 
 #### Scenario: from tab to tab
 
@@ -1152,7 +1152,7 @@ WHILE the window is narrow, the app SHALL have in the place of the sidebar the t
 - **THEN** `b.png` stays open, and behind it is `京都`, narrow in `選集`, from where the person can go back to `旅行` and to the page, and wide with `旅行` to go back to
 - **AND** All Photos is `圖庫` in the narrow window, and where the page of `選集` is shown when the window gets wide, the app shows All Photos
 
-### Requirement: BROWSE-56.1 What `選集` has
+### Requirement: BROWSE-61.1 What `選集` has
 
 WHILE the window is narrow, the app SHALL have on the page of `選集` the sections below, in this order, each with a card for each place, SHALL say on a card the name of the place, the path that BROWSE-7.3 has beside a pin, and the number of photos there, or for a category the number of tags in it at any depth, such as `12 個標籤`, SHALL give it the newest photo of the place as its picture, or none where the place has no photo, SHALL leave out a section without cards, but not `所有標籤`, SHALL let a person fold each section, one that the sidebar has too in both, and WHEN they press a card, SHALL show its place, and WHEN they press the name `所有標籤`, All Tags.
 
@@ -1188,7 +1188,7 @@ WHILE the window is narrow, the app SHALL have on the page of `選集` the secti
 - **THEN** the card `旅行` has 1 and the picture of `d.png`, `分級` has `1 個標籤` and no picture, and there is no card `秘密`
 - **AND** where `旅行/e.png` of 2027 was shown, another program gives it `分級|限制級`, and the app is started, no card has its picture, or counts it, at any moment
 
-### Requirement: BROWSE-57.1 The grid of a narrow window is one run
+### Requirement: BROWSE-62.1 The grid of a narrow window is one run
 
 WHILE the window is narrow, the app SHALL show the photos of a place one after another without sections and labels, SHALL call All Photos `圖庫` above them, and Untagged `沒有標籤`, SHALL say under the title how many photos there are, such as `12 張`, and WHILE the grid is scrolled, they are sorted by date taken, and a photo is at the top, SHALL say in the place of that number the date of the section that this photo has in a wide window (BROWSE-17.3), either before the path of the place where it has one (BROWSE-10.1).
 
@@ -1208,9 +1208,9 @@ WHILE the window is narrow, the app SHALL show the photos of a place one after a
 
 - **AND** All Photos has the title `圖庫`, and `3 張` under it, and Untagged the title `沒有標籤`
 
-### Requirement: BROWSE-58.1 (manual) The tabs, the cards, and the top look as in Apple Photos
+### Requirement: BROWSE-63.1 (manual) The tabs, the cards, and the top look as in Apple Photos
 
-WHILE the window is narrow, the app SHALL have the system's own bar of tabs, with `搜尋` apart from the others, as the system has it for a search, which gets small while a person scrolls down, SHALL have no tabs WHILE they select (SELECTION-12.2) or a photo is open, SHALL have each tab as it was left, also as far as it was scrolled, SHALL go back WHEN a person swipes to the right anywhere in a place, SHALL have the title large at the upper left, the line of BROWSE-57.1 under it, and the buttons at the right, all over the photos, which reach the upper edge of the screen and are toned down there without an edge, so that each text can be read over bright and over dark photos, SHALL have the cards of a section in a row that scrolls sideways, each a square with round corners that its picture fills, with the name and the number at the lower left, and at the upper right the symbol of a category, of `未歸檔`, and of `沒有標籤`, SHALL draw a card grey, with the symbol of its place large in the middle, where it has no picture or the picture is not there yet, SHALL let every text grow with the size that the person has set, and SHALL name each card for assistive technology with its name and its number.
+WHILE the window is narrow, the app SHALL have the system's own bar of tabs, with `搜尋` apart from the others, as the system has it for a search, which gets small while a person scrolls down, SHALL have no tabs WHILE they select (SELECTION-12.2) or a photo is open, SHALL have each tab as it was left, also as far as it was scrolled, SHALL go back WHEN a person swipes to the right anywhere in a place, SHALL have the title large at the upper left, the line of BROWSE-62.1 under it, and the buttons at the right, all over the photos, which reach the upper edge of the screen and are toned down there without an edge, so that each text can be read over bright and over dark photos, SHALL have the cards of a section in a row that scrolls sideways, each a square with round corners that its picture fills, with the name and the number at the lower left, and at the upper right the symbol of a category, of `未歸檔`, and of `沒有標籤`, SHALL draw a card grey, with the symbol of its place large in the middle, where it has no picture or the picture is not there yet, SHALL let every text grow with the size that the person has set, and SHALL name each card for assistive technology with its name and its number.
 
 #### Scenario: beside Apple Photos
 

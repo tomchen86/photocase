@@ -138,7 +138,7 @@ Steps 1 to 5 are at All Photos, at the third size, with the row of `篩選` show
 
 Where one fails, say which, and in which appearance.
 
-## BROWSE-58.1 The tabs, the cards, and the top look as in Apple Photos
+## BROWSE-63.1 The tabs, the cards, and the top look as in Apple Photos
 
 On an iPhone, and on an iPad in a window as narrow as an iPhone, with `small`, in which two categories and a tag are pinned. Look at each step in the light and in the dark appearance, and take a screenshot. Never open Apple Photos on a device with somebody's own photos: the simulator has some of its own.
 
@@ -146,7 +146,7 @@ On an iPhone, and on an iPad in a window as narrow as an iPhone, with `small`, i
 2. Scroll by some screens, and stop with bright photos under the title and then with dark ones. The date is in the place of the number, the title, the date, and the time of the system can be read, the photos get darker or lighter there without an edge, and the tabs are smaller. Scroll up a little: the tabs are as before.
 3. Choose `選取`: there are no tabs, and what SELECTION-12.2 says is there. End it: the tabs come back, and the grid has not moved. Open a photo and close it: the same.
 4. Go to `選集`. Each section has its name, a sign that folds it, and one row of cards, which scrolls sideways. The third card is cut off by the edge, so that a person sees that there are more. The names and the numbers can be read over a bright and over a dark picture. A category has its symbol at the upper right, and so have `未歸檔` and `沒有標籤`; a folder and a tag have none.
-5. Look at the card of a tag that no photo has, and at one whose newest photo has no thumbnail yet (remove `_photocase/cache/thumbnails` while the app is closed): grey, with the symbol of the place in the middle, and the name can be read. The second gets its picture without a jump.
+5. Look at the card of a tag that no photo has, and at one whose newest photo has no thumbnail yet (remove the folder `_photocase/cache/thumbnails` of the library while the app is closed): grey, with the symbol of the place in the middle, and the name can be read. The second gets its picture without a jump.
 6. Press a card. The place slides in with its name large, and goes back with the button and with a swipe to the right that begins in the middle of a photo. `選集` is where it was, also as far as its rows were scrolled.
 7. Scroll `圖庫` by some screens, go to `選集`, open a folder, go to `圖庫`, and back: both are as they were left. Press `圖庫` twice: the newest photos are at the top.
 8. Turn the iPhone to its side in `圖庫`, in `選集`, and in `搜尋`: nothing is cut off, and the tabs are there.

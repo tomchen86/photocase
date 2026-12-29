@@ -17,7 +17,7 @@ import Testing
     private func open(_ device: Surroundings.Device = .iPhone) async throws -> TestApp {
         try folder.image("a.png")
         try folder.image("旅行/京都/b.png", .blue)
-        try folder.image("旅行/c.png", .green)
+        try folder.image("旅行/c.png", width: 100)
         try folder.makeLibrary()
         let app = try TestApp(device)
         try await app.add(folder)
@@ -27,7 +27,7 @@ import Testing
     // MARK: - From tab to tab
 
     /// An iPhone has them however it is held, also where a large one has the system's wide layout.
-    @Test(arguments: [true, false]) func BROWSE_55_1_goesFromTabToTab(isUpright: Bool) async throws {
+    @Test(arguments: [true, false]) func BROWSE_60_1_goesFromTabToTab(isUpright: Bool) async throws {
         #expect(AppTab.allCases.map(\.title) == ["圖庫", "選集", "搜尋"])
         let app = try await open()
         app.setNarrow(isUpright)
@@ -55,7 +55,7 @@ import Testing
         #expect(!app.model.state(of: .back).isEnabled)
     }
 
-    @Test func BROWSE_55_1_goesBackToWhereATabBegins() async throws {
+    @Test func BROWSE_60_1_goesBackToWhereATabBegins() async throws {
         let app = try await open()
         app.model.show(trips)
         app.model.enter(kyoto)
@@ -77,7 +77,7 @@ import Testing
         #expect(app.model.places == [.allPhotos] && app.model.topRequest != top)
     }
 
-    @Test func BROWSE_55_1_showsAPlaceThatACommandChooses() async throws {
+    @Test func BROWSE_60_1_showsAPlaceThatACommandChooses() async throws {
         let app = try await open()
 
         app.model.perform(.showUnfiled)
@@ -92,7 +92,7 @@ import Testing
         #expect(app.photos.count == 3)
     }
 
-    @Test func BROWSE_55_1_beginsWithThePhotosOfEachLibrary() async throws {
+    @Test func BROWSE_60_1_beginsWithThePhotosOfEachLibrary() async throws {
         let app = try await open()
         let other = try TestFolder(named: "家裡")
         try other.image("旅行/d.png")
@@ -124,7 +124,7 @@ import Testing
 
     // MARK: - Another width
 
-    @Test func BROWSE_55_1_keepsThePlaceAndThePhotoInAnotherWidth() async throws {
+    @Test func BROWSE_60_1_keepsThePlaceAndThePhotoInAnotherWidth() async throws {
         let app = try await open(.iPad)
         #expect(app.model.tab == nil && app.model.collections.isEmpty)
         app.model.show(trips)
@@ -149,7 +149,7 @@ import Testing
         #expect(app.model.tab == .library && app.model.places == [.allPhotos] && app.photos.count == 3)
     }
 
-    @Test func BROWSE_55_1_hasNoTabsOnAMac() async throws {
+    @Test func BROWSE_60_1_hasNoTabsOnAMac() async throws {
         let app = try await open(.mac)
         app.setNarrow(true)
         #expect(app.model.tab == nil && app.model.collections.isEmpty)
@@ -159,10 +159,10 @@ import Testing
 
     // MARK: - What `選集` has
 
-    @Test func BROWSE_56_1_hasACardForEachPlace() async throws {
+    @Test func BROWSE_61_1_hasACardForEachPlace() async throws {
         try folder.photo("a.png", taken: "2026:08:14 09:00:00")
         try folder.photo("旅行/b.png", taken: "2025:08:14 09:00:00", .blue)
-        try folder.photo("旅行/夜/c.png", taken: "2024:08:14 09:00:00", .green)
+        try folder.photo("旅行/夜/c.png", taken: "2024:08:14 09:00:00")
         try folder.makeLibrary(
             tags: ["地點|京都", "地點|關西|大阪", "待整理"], pins: ["地點", "地點|京都"],
             photos: ["旅行/b.png": ["地點|京都"], "旅行/夜/c.png": ["地點|關西|大阪"]])
@@ -189,7 +189,7 @@ import Testing
     }
 
     /// All Tags is where the first tag is made, so its section is always there.
-    @Test func BROWSE_56_1_leavesOutASectionWithoutCards() async throws {
+    @Test func BROWSE_61_1_leavesOutASectionWithoutCards() async throws {
         try folder.image("a.png")
         try folder.makeLibrary()
         let app = try TestApp(.iPhone)
@@ -199,7 +199,7 @@ import Testing
         #expect(app.cards(.tags).isEmpty && app.cards(.organizing) == ["未歸檔 1 : a.png", "沒有標籤 1 : a.png"])
     }
 
-    @Test func BROWSE_56_1_foldsASection() async throws {
+    @Test func BROWSE_61_1_foldsASection() async throws {
         let app = try await open(.iPad)
         app.setNarrow(true)
         #expect(app.model.collections.map(\.kind) == [.folders, .tags, .organizing])
@@ -218,11 +218,11 @@ import Testing
 
     // MARK: - Hidden photos
 
-    @Test func BROWSE_56_1_hasNoCardOfWhatIsHidden() async throws {
+    @Test func BROWSE_61_1_hasNoCardOfWhatIsHidden() async throws {
         let restricted: TagPath = "分級|限制級"
         try folder.photo("旅行/b.png", taken: "2026:08:14 09:00:00")
         try folder.photo("旅行/d.png", taken: "2025:08:14 09:00:00", .blue)
-        try folder.photo("秘密/c.png", taken: "2024:08:14 09:00:00", .green)
+        try folder.photo("秘密/c.png", taken: "2024:08:14 09:00:00")
         try folder.makeLibrary(
             tags: [restricted, "分級|全年齡"], restricted: [restricted], pins: [restricted],
             photos: ["旅行/b.png": [restricted], "秘密/c.png": [restricted]])
@@ -240,7 +240,7 @@ import Testing
         #expect(app.cards(.organizing) == ["沒有標籤 1 : 旅行/d.png"])
     }
 
-    @Test func BROWSE_56_1_showsAHiddenPhotoOnNoCardAtAnyMoment() async throws {
+    @Test func BROWSE_61_1_showsAHiddenPhotoOnNoCardAtAnyMoment() async throws {
         let restricted: TagPath = "分級|限制級"
         try folder.photo("旅行/d.png", taken: "2025:08:14 09:00:00", .blue)
         let size = try folder.image(
@@ -266,11 +266,11 @@ import Testing
 
     // MARK: - The grid
 
-    @Test func BROWSE_57_1_isOneRunWithTheDateUnderTheTitle() async throws {
+    @Test func BROWSE_62_1_isOneRunWithTheDateUnderTheTitle() async throws {
         let second: PhotoPath = "旅行/京都/b.png"
         try folder.photo("旅行/京都/a.png", taken: "2026:08:14 09:00:00")
         try folder.photo(second.path, taken: "2025:08:02 09:00:00", .blue)
-        try folder.photo("旅行/京都/夜/c.png", taken: "2025:08:01 09:00:00", .green)
+        try folder.photo("旅行/京都/夜/c.png", taken: "2025:08:01 09:00:00")
         try folder.makeLibrary()
         let app = try TestApp(.iPhone)
         try await app.add(folder)
@@ -292,7 +292,7 @@ import Testing
         #expect(app.model.grid.subtitle(at: second, isScrolled: true) == "3 張 · 旅行")
     }
 
-    @Test func BROWSE_57_1_namesAllPhotosAndUntaggedAsInApplePhotos() async throws {
+    @Test func BROWSE_62_1_namesAllPhotosAndUntaggedAsInApplePhotos() async throws {
         let app = try await open(.iPad)
         #expect(app.model.grid.title == "全部照片" && app.labels != [nil])
 
