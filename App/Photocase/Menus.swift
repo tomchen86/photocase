@@ -306,6 +306,8 @@ struct MenuBar: Commands {
         CommandMenu("照片") {
             CommandButton(model: model, command: .share) { model.share(from: nil) }
             Divider()
+            item(.makePrivate)
+            Divider()
             item(.rate1)
             item(.rate2)
             item(.rate3)
