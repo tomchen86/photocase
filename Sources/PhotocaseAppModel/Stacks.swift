@@ -63,6 +63,11 @@ extension ShownPhotos {
         photos.items.allSatisfy { index(of: $0.photo) != nil } && photos.stacks.values.allSatisfy { now($0) == $0 }
     }
 
+    /// Whether each of some lines above the photos is still there, and counts no photo that is gone or hidden.
+    func hasLines(_ lines: [PlaceRow]) -> Bool {
+        lines.allSatisfy { line in row(of: line.place).map { ($0.count ?? 0) >= (line.count ?? 0) } ?? false }
+    }
+
     /// A stack of a grid that was made before, without what is hidden since. Nil where that leaves none.
     fileprivate func now(_ stack: PhotoStack) -> PhotoStack? {
         let pages = stack.pages.filter { index(of: $0) != nil }

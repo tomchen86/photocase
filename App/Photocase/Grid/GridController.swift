@@ -122,7 +122,8 @@ import SwiftUI
             let old = arrangement
             let size = old.layout.size
             arrangement = arrange(model.grid(at: size), model.restingLayer(at: size), from: old)
-            if arrangement.grid != old.grid {
+            // The name above the grid is a part of it, too, and goes when the row of capsules comes.
+            if arrangement.grid != old.grid || arrangement.hasName != old.hasName {
                 view.reloadData()
                 layOutPlan()
             }

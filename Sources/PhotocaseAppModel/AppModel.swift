@@ -1273,7 +1273,8 @@ extension AppModel {
         if let drawn, new.isElsewhere(than: drawn) { letGo() }
         let isPinching = fingers != nil
         if !isPinching, !atOnce, let drawn, drawn.isWaiting || drawn.shown !== shown || drawn.look.sets != sets,
-            new.isSameLook(as: drawn), isGridMoving?() == true, photos.allSatisfy(shown.hasAll)
+            new.isSameLook(as: drawn), isGridMoving?() == true, photos.allSatisfy(shown.hasAll),
+            !look.hidesRestricted || grids.allSatisfy({ shown.hasLines($0.inside) })
         {
             // The photos stay as they are under the finger, and while the grid glides (BROWSE-51.1). What is gone or hidden
             // goes at once.
@@ -1282,7 +1283,7 @@ extension AppModel {
             new.look.size = look.size
         } else if let drawn, new.hasPhotos(of: drawn), isPinching || !drawn.isWaiting {
             new.isWaiting = drawn.isWaiting
-        } else if isPinching, !atOnce, path == drawn?.path {
+        } else if isPinching, !atOnce, let drawn, path == drawn.path, look.tab == drawn.look.tab {
             // The photos stay until the fingers are lifted, but for those that are hidden now (BROWSE-23.1).
             if look.hidesRestricted { photos = zip(path, photos).map { shown.left(of: $1, at: $0, look) } }
             new.isWaiting = true

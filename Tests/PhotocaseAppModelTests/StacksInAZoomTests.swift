@@ -107,7 +107,41 @@ import Testing
         }
     }
 
+    /// Both look in the same place, and neither has the photos of the other while the fingers are still there.
+    @Test func hasTheThingsOfEachTabUnderTheFingers() async throws {
+        try await withASet(.iPhone) { model, _ in
+            model.fit(width: 402, isCompact: true)
+            let before = things(model)
+            model.pinch(to: 1, around: cover)
+            model.pinch(to: 1.1, around: cover)
+
+            model.choose(.search)
+            #expect(model.places == [.allPhotos] && things(model).isEmpty)
+            model.choose(.library)
+            #expect(things(model) == before)
+        }
+    }
+
     // MARK: - What comes meanwhile
+
+    /// The photos that are shown are all still there, but not the folder above them.
+    @Test func namesNoHiddenFolderWhileTheGridMoves() async throws {
+        try await withLibrary(.mac, more: ["書/1.png", "書/密/2.png"]) { model, library in
+            if model.state(of: .hideRestricted).isOn == false { model.perform(.hideRestricted) }
+            model.show(.folder("書"))
+            if model.state(of: .includeSubfolders).isOn == true { model.perform(.includeSubfolders) }
+            try #require(things(model) == ["書/1.png"])
+            try #require(model.grid.inside.map(\.title) == ["密"])
+            model.isGridMoving = { true }
+
+            try Data(#"{"records": [{"filename": "2.png", "tags": ["分級|限制級"]}]}"#.utf8)
+                .write(to: library.appendingPathComponent("書/密/_photocase.json"))
+            model.perform(.refresh)
+            await model.finishWork()
+
+            #expect((0..<5).allSatisfy { model.grid(at: $0).inside.isEmpty } && things(model) == ["書/1.png"])
+        }
+    }
 
     /// Neither when the fingers are lifted, nor with the next size, but once the grid is at rest.
     @Test func letsNothingInUntilTheGridIsAtRest() async throws {
