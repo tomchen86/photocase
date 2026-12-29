@@ -152,6 +152,37 @@ import Testing
         }
     }
 
+    /// The last photo of the folder that is not private becomes so while the folder is offered.
+    @Test func offersAFolderNoMoreOnceAllOfItIsPrivate() async throws {
+        try await withLibrary(more: ["山/c.png"]) { model, _ in
+            if model.state(of: .hideRestricted).isOn == false { model.perform(.hideRestricted) }
+            await model.finishWork()
+            model.search("山")
+            await model.finishWork()
+            let offered = try #require(model.suggestions.first)
+            #expect(model.suggestions.map(\.place) == [.folder("山")])
+
+            model.choose(.makePrivate, on: "山/c.png")
+            #expect(model.suggestions.isEmpty)
+            // A press that was on its way leads nowhere, and takes nothing out of the field.
+            model.accept(offered)
+            #expect(model.places == [.allPhotos] && model.searchText == "山")
+            await model.finishWork()
+            #expect(model.suggestions.isEmpty)
+        }
+    }
+
+    /// The suggestions of the place that is shown, not of the one above it.
+    @Test func offersTheFolderAboveFromTheOneInIt() async throws {
+        try await withLibrary(more: ["山/雪山/c.png"]) { model, _ in
+            model.show(.folder("山/雪山"))
+            model.search("山")
+            #expect(model.suggestions.map(\.place) == [.folder("山")])
+            model.show(.folder("山"))
+            #expect(model.suggestions.map(\.title) == ["山 › 雪山"])
+        }
+    }
+
     /// A photo that the search text no longer finds is in the folder, but not in the grid there.
     @Test func selectsNoPhotoOfTheFolderThatIsNotFound() async throws {
         try await withLibrary(.mac) { model, _ in

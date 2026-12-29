@@ -30,7 +30,7 @@ public struct OrganizingRules: Equatable, Sendable {
     }
 
     /// The rules of a library whose settings state none.
-    static let defaults = OrganizingRules(
+    package static let defaults = OrganizingRules(
         folderRule: "{yyyy}/{yyyy}-{mm} {event}",
         screenshotsFolderRule: "截圖與文件/{yyyy}",
         renaming: false,

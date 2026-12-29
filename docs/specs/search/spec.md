@@ -83,14 +83,14 @@ WHERE a text stands in double quotes, straight, curly, or full-width, any of whi
 | `海 -"海 邊"` | `邊 海`, `海  邊`, `海 OR 山`, `海 山` |
 | `#title:"海 邊"`, `#title:“海 邊”` | `海 邊` |
 
-### Requirement: SEARCH-4.1 Where a word is looked for
+### Requirement: SEARCH-4.2 Where a word is looked for
 
-The core SHALL find an item by a word that is in its filename, title, description, source, or the path of one of its tags, as TAGS-2.1 writes it, and SHALL look nowhere else.
+The core SHALL find an item by a word that is in its filename, title, description, source, the path of its folder, in which `#folder:` looks too (SEARCH-7.1), or the path of one of its tags, as TAGS-2.1 writes it, and SHALL look nowhere else.
 
 #### Scenario: one word in each place
 
 - **WHEN** the word `京都` is only in the filename of one item, and only in the title, the description, the source, the name of a tag, the name of a tag's category, the folder, the camera, and the tag of another file (PHOTOLIST-34.1) of one item each, and `京都` is asked for
-- **THEN** the first six are found, and the last three are not
+- **THEN** the first seven are found, and the last two are not
 
 #### Scenario: another file of an item
 
@@ -111,6 +111,19 @@ The core SHALL find an item by a word that is in its filename, title, descriptio
 
 - **WHEN** an item has the tag `角色|原神|雷電將軍`
 - **THEN** `"原神|雷電"` finds it, and `神雷` does not
+
+#### Scenario: the path of a folder
+
+- **WHEN** the items are `旅行/京都/夜/a.jpg`, `旅行/b.jpg`, and `c.jpg`, which is in no folder, and each expression is asked for
+- **THEN** it finds the items of its row
+
+| Expression | Finds |
+|---|---|
+| `旅行` | `a.jpg`, `b.jpg` |
+| `京都`, `旅行/京都`, `行/京`, `旅行 夜` | `a.jpg` |
+| `-京都` | `b.jpg`, `c.jpg` |
+| `-旅行` | `c.jpg` |
+| `旅行京都`, `夜/a`, `旅行/b.jpg` | none |
 
 ### Requirement: SEARCH-5.1 How a text is looked for in another
 
@@ -184,7 +197,7 @@ WHEN a condition is `#title`, `#caption`, `#source`, `#filename`, `#tag`, `#fold
 
 #### Scenario: the same word in each field
 
-- **WHEN** there are the items of SEARCH-4.1, each with the word `京都` in one place only, and each condition is asked for with `京都`, its name in small letters and in capitals
+- **WHEN** there are the items of SEARCH-4.2, each with the word `京都` in one place only, and each condition is asked for with `京都`, its name in small letters and in capitals
 - **THEN** it finds only the item that has the word in its field, and `#tag:京都` both the one with the tag and the one with the category
 
 #### Scenario: signs in the text

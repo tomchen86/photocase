@@ -137,21 +137,7 @@ struct PlaceView: View {
             #if os(macOS)
                 // In the place itself: what is over the stack of places, or beside it, is not on the screen while another
                 // place than the first one is shown.
-                .overlay {
-                    if isTop, model.viewer != nil {
-                        // It goes at once, since the photo can be one that is hidden now.
-                        ViewerScreen(model: model, behind: behind)
-                        // Nothing of the grid is seen through the bar of the window (VIEWER-31.1). On the way into full
-                        // screen and out of it that bar has a height, too, where the photo is alone on black.
-                        .background(
-                            model.viewer?.isAlone == true ? AnyShapeStyle(.black) : AnyShapeStyle(.windowBackground),
-                            ignoresSafeAreaEdges: .top
-                        )
-                        .transition(
-                            .asymmetric(
-                                insertion: .opacity.animation(.easeOut(duration: 0.15)), removal: .identity))
-                    }
-                }
+                .overlay { if isTop { ViewerScreen(model: model, behind: behind) } }
                 .inspector(
                     isPresented: Binding {
                         isTop && model.viewer?.details != nil
@@ -191,19 +177,16 @@ struct PlaceView: View {
                     .buttonStyle(.borderedProminent)
             }
         case .reading(let text):
-            ContentUnavailableView {
-                ProgressView()
-            } description: {
-                Text(verbatim: text)
-            }
+            // There also without a text: with no view here, `Messages` would have none to stand below.
+            Text(verbatim: text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(32)
         case .unavailable(let text):
             unavailable(text)
         case .photos, .allTags:
             if let tagPlace {
                 #if os(macOS)
-                    TagColumns(model: model, open: tagPlace, renamedLine: $renamedLine)
+                    TagColumns(model: model, picker: picker, open: tagPlace, renamedLine: $renamedLine)
                 #else
-                    TagLevel(model: model, place: tagPlace, index: index)
+                    TagLevel(model: model, picker: picker, place: tagPlace, index: index)
                 #endif
             } else {
                 PhotoGrid(
@@ -233,8 +216,7 @@ struct PlaceView: View {
                     }
                 }
                 #if os(macOS)
-                    .toolbarBackgroundVisibility(
-                        hasOwnBand && model.viewer == nil ? .hidden : .automatic, for: .windowToolbar)
+                    .toolbarBackgroundVisibility(hasOwnBand ? .hidden : .automatic, for: .windowToolbar)
                 #else
                     // The system goes by the photos and not by the band: over dark ones it makes the title white.
                     .toolbarColorScheme(model.viewer == nil ? scheme : nil, for: .navigationBar)
@@ -361,7 +343,7 @@ private struct CameraRoom: Equatable {
     }
 #endif
 
-/// What takes long, and what went wrong.
+/// What takes long, and what went wrong, or what a person should know.
 struct Messages: View {
     let model: AppModel
 
@@ -407,6 +389,9 @@ struct Messages: View {
             Button("再試一次") { model.tryAgain() }
                 .help("把剛才沒有完成的事再做一次")
         }
+        if notice.offersToHide {
+            CommandButton(model: model, command: .hideRestricted, isSwitch: false)
+        }
         #if os(macOS)
             if !notice.files.isEmpty {
                 Button("在 Finder 中顯示") {
@@ -422,7 +407,11 @@ struct Messages: View {
         Label {
             Text(verbatim: notice.text)
         } icon: {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            if notice.isOfProblem {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            } else {
+                Image(systemName: "info.circle").foregroundStyle(.secondary)
+            }
         }
     }
 }

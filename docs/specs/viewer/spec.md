@@ -12,7 +12,7 @@ The scale of a photo is how many points wide one pixel of it is on the screen. I
 
 ### Requirement: VIEWER-1.1 A photo is opened from the grid
 
-WHEN a person double-clicks a photo on a Mac, presses Space or ⌘↓ while a photo is selected on a Mac or an iPad, taps a photo on an iPad, or on an iPhone at a size at which BROWSE-15.1 does not zoom in, or chooses `打開` in its menu (BROWSE-20.3), the app SHALL show that photo alone, at the scale that fits, with its buttons, but in full screen on a Mac without them (VIEWER-7.1), and without its details.
+WHEN a person double-clicks a photo on a Mac, presses Space or ⌘↓ while a photo is selected on a Mac or an iPad, taps a photo on an iPad, or on an iPhone at a size at which BROWSE-15.1 does not zoom in, or chooses `打開` in its menu (BROWSE-20.4), the app SHALL show that photo alone, at the scale that fits, with its buttons, but in full screen on a Mac without them (VIEWER-7.1), and without its details.
 
 #### Scenario: each way
 
@@ -346,7 +346,7 @@ WHILE a photo is open, the app SHALL have below it a row with the thumbnails of 
 
 ### Requirement: VIEWER-16.1 The commands of an open photo
 
-The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL offer for the open photo what the menu on it in the grid has (BROWSE-20.3), without `打開`, and always with `在資料夾中顯示`.
+The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL offer for the open photo what the menu on it in the grid has (BROWSE-20.4), without `打開`, and always with `在資料夾中顯示`.
 
 | Command | Key | Of use while |
 |---|---|---|
@@ -366,17 +366,22 @@ The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the 
 #### Scenario: the menu
 
 - **WHEN** `旅行/a.png` is open in `旅行` on a Mac, and `在資料夾中顯示` is chosen
-- **THEN** the menu had `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, and `在資料夾中顯示`, each with the file, and the photo is closed and selected in `旅行`
+- **THEN** the menu had `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file, and the photo is closed and selected in `旅行`
 
-### Requirement: VIEWER-18.1 (manual) A photo grows out of its place and back into it
+### Requirement: VIEWER-18.2 (manual) A photo grows out of its place and back into it
 
-WHEN a photo is opened from the grid, or closed, on an iPhone or an iPad, the app SHALL let it grow out of its thumbnail, or shrink into that of the photo that was open last, with no other photo, no empty screen, and no jump in between, and SHALL do neither, and only fade, WHILE the system asks for less motion.
+WHEN a photo is opened from the grid, or closed, the app SHALL let it grow out of its thumbnail, or shrink into that of the photo that was open last, with no other photo, no empty screen, and no jump in between, WHILE the grid fades out behind it, or in again, together with what covers it behind the title and the buttons on a Mac (VIEWER-31.1), and SHALL do neither, and only fade, WHILE the system asks for less motion, and where the grid has no thumbnail of it on the screen.
 
 #### Scenario: opening and closing
 
 - **WHEN** photos of three shapes are opened and closed by the back button in the simulator of an iPhone and an iPad, and the screen is recorded (`Tests/Manual/viewer.md`)
 - **THEN** each is in its place after 0.25 to 0.4 seconds, and back in its cell after 0.2 to 0.3, and never goes past the end
 - **AND** a photo that was gone to since, and whose cell was not on the screen, shrinks into its own cell
+
+#### Scenario: on a Mac
+
+- **WHEN** a person does the same on a Mac, opening with a double click and with Space, and closing with a double click, Esc, and the back button
+- **THEN** it is the same, and a second double click or key that comes on the way there or back is not lost
 
 ### Requirement: VIEWER-19.1 (manual) What the fingers do
 

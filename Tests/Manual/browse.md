@@ -165,6 +165,15 @@ n=0; find <folder>/small -name '*.jpg' | head -30 | while read photo; do n=$((n 
 1. On an iPhone with `small` open, go back to the list of places, choose `加入照片庫…` in the menu of the libraries, choose `many`, and agree to make a library of it. After two seconds `正在找照片` is below the list, with a number of files that grows and `第一次會比較久`, then `正在更新照片清單` in its place, and nothing once the refresh has ended. Where the app goes to the photos by itself, it says this below them; go back to the list at once, and it is there too.
 2. Stop the app, start it, go back to the list, and scroll to its end while the app refreshes. It says the same there without `第一次會比較久`, and the last line of the list can be scrolled above it.
 
+## One sign while a library is read (BROWSE-48.1, BROWSE-7.3)
+
+The tests check the lines and the texts, not what is left on the screen of those before. With `many` of the section before, before any device has refreshed it, or with a copy of it without `_photocase`:
+
+1. On a Mac, open `small`, scroll its sidebar up and down, choose `many`, and agree. From the first moment on the sidebar has one header, `many`, with `全部照片`, `未歸檔`, `未標籤`, and `所有標籤` below it and no number, and nothing else: no `資料夾`, no `釘選`, no empty room of another height. The text in the place of the photos has no wheel, and goes once the text at the bottom is there, which has the only one. Press `未標籤` before the photos are there: `全部照片` is still the marked line, now and once they are.
+2. While `many` is still read, go to `small` and back three times, once quickly. Each time the sidebar has the lines of the one that is chosen, and no header twice.
+3. On an iPhone, do 1 and look at the sidebar: the text is below the lines, without a wheel, and goes once the one at the bottom is there.
+4. In the simulator of an iPhone, add a copy of `small` too, open `many`, remove the folder of the copy with `rm -r`, go back to the list of places, and choose the copy in the menu there. In the place of its lines the list says that the app cannot find it, and from there a person comes to `再試一次` and `找出資料夾…`.
+
 ## What the system keeps of the screen (BROWSE-40.1)
 
 The tests check when the window is covered. That the system's picture has the cover is to be seen: with a library whose settings restrict a tag, open a photo on the iPhone, press the home button, open the app switcher, and take a screenshot of it. It shows the cover, and so do the pictures in `Library/SplashBoard/Snapshots` of the app's folder (`xcrun simctl get_app_container <udid> <bundle identifier> data`). Do the same from the grid, and with restricted photos hidden.

@@ -93,9 +93,10 @@ import SwiftUI
         }
     }
 
-    /// Plays an animated image. Beside the open photo, where nobody sees it, it stands at its first frame.
+    /// Plays an animated image. Beside the open photo it stands still: at its first frame, or where it was gone from.
     private func play(_ file: URL, _ longerSide: CGFloat) {
         playing?.cancel()
+        guard isOpen || !hasPicture else { return }
         playing = Task { [weak self, isOpen] in
             let hasShown = await MovingImage.play(file, longerSide: Int(longerSide), isStill: !isOpen) { image in
                 if !Task.isCancelled { self?.show(image) }

@@ -92,7 +92,9 @@ final class ShownPhotos: Sendable {
     private let itemsByName: [String: [TagListItem]]
     private let tagPages: [[String]: TagPage]
     /// Those of `allTags`, one after another.
-    let namedTags: [NamedTag]
+    let namedTags: [NamedPlace]
+    /// Those of `folders`, in the same way.
+    let namedFolders: [NamedPlace]
     private let rows: [RowKey: PlaceRow]
 
     /// Two places that name one category or tag are one place.
@@ -114,12 +116,13 @@ final class ShownPhotos: Sendable {
         let tags = TagRows(
             tagList: tagList, hidden: TagSet(hidden), items: photos.items, counts: counts, locale: locale)
         allTags = tags.rows
-        namedTags = tags.rows.flatMap(NamedTag.all)
+        namedTags = tags.rows.flatMap(NamedPlace.all)
         pins = tags.pins
         (self.tags, categories) = (tags.tags, tags.categories)
         (tagItems, tagPages, sameNames) = (tags.items, tags.pages, tags.sameNames)
         (itemsByKey, itemsByName) = (tags.itemsByKey, tags.itemsByName)
         folders = FolderRows(items: photos.items, locale: locale).rows(in: list.folders)
+        namedFolders = folders.flatMap(NamedPlace.all)
 
         var library = [PlaceRow(.allPhotos, count: photos.items.count)]
         let unfiled = list.unfiled.count
@@ -256,7 +259,7 @@ extension Place {
 
 // MARK: - Lines
 
-/// The lines of the folders (BROWSE-7.2).
+/// The lines of the folders (BROWSE-7.3).
 private struct FolderRows {
     private let locale: Locale
     /// The newest photo of each folder and those inside it.
@@ -292,6 +295,11 @@ private struct FolderRows {
 }
 
 extension PlaceRow {
+    /// The lines of a library of which nobody knows the photos yet.
+    static var ofEveryLibrary: [PlaceRow] {
+        [.allPhotos, .unfiled, .untagged, .allTags].map { PlaceRow($0, count: nil) }
+    }
+
     /// The line of a place that every library has.
     fileprivate init(_ place: Place, count: Int?) {
         let (symbol, command): (String, Command) =
@@ -327,16 +335,17 @@ extension Place {
         }
     }
 
-    /// The path of the folder or the category that it is in, or nil at the top.
-    var pathAbove: String? {
-        let names: [String] =
-            switch self {
-            case .tag(let tag), .category(let tag): tag.names
-            case .folder(let folder): folder.split(separator: "/").map(String.init)
-            case .allPhotos, .unfiled, .untagged, .allTags, .sameNames: []
-            }
-        return names.count > 1 ? TagPath(names: names.dropLast()).title : nil
+    /// Those of the folders or the categories that it is in, and at the end its own. Empty for every other place.
+    var names: [String] {
+        switch self {
+        case .tag(let tag), .category(let tag): tag.names
+        case .folder(let folder): folder.split(separator: "/").map(String.init)
+        case .allPhotos, .unfiled, .untagged, .allTags, .sameNames: []
+        }
     }
+
+    /// The path of the folder or the category that it is in, or nil at the top.
+    var pathAbove: String? { names.count > 1 ? TagPath(names: names.dropLast()).title : nil }
 }
 
 extension TagPath {

@@ -202,6 +202,7 @@ extension AppModel {
         if areSeveralSelected != (count > 1) { areSeveralSelected = count > 1 }
         let new = isSelecting || count > 1 ? text("已選取 \(count) 張") : nil
         if selectionText != new { selectionText = new }
+        showArePrivate()
     }
 
     /// The selected photos in the order of the grid.

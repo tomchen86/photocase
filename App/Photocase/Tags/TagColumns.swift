@@ -7,6 +7,7 @@
     /// All Tags on a Mac: the categories at the left, and the tags of the open one at the right.
     struct TagColumns: View {
         let model: AppModel
+        let picker: FolderPicker
         /// All Tags is that of the tags in no category.
         let open: Place
         @Binding var renamedLine: TagPath?
@@ -153,7 +154,7 @@
                 let now = Set(selected.compactMap { $0.item.flatMap(model.now).map(Place.tag) })
                 selected = now.intersection(new.map(\.place))
             }
-            .overlay { TagsMissing(model: model, page: page) }
+            .overlay { TagsMissing(model: model, picker: picker, page: page) }
         }
 
         // MARK: - Dragging

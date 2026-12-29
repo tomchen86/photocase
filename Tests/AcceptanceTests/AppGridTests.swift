@@ -214,7 +214,7 @@ import Testing
     // MARK: - Menus
 
     @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
-    func BROWSE_20_3_offersWhatCanBeDoneWithAPhoto(device: Surroundings.Device) async throws {
+    func BROWSE_20_4_offersWhatCanBeDoneWithAPhoto(device: Surroundings.Device) async throws {
         let app = try TestApp(device)
         try folder.image("旅行/a.png")
         try folder.makeLibrary()
@@ -224,19 +224,21 @@ import Testing
 
         let menu = app.model.menu(on: PhotoPath("旅行/a.png"))
         let titles = ["打開", "拷貝", "分享…", "用其他 App 打開"] + (isMac ? ["在 Finder 中顯示"] : [])
-        #expect(menu.map(\.title) == titles + ["在資料夾中顯示"])
+        #expect(menu.map(\.title) == titles + ["在資料夾中顯示", "設為私密"])
         #expect(
             menu.map(\.action)
-                == [.open, .copy, .share, .openElsewhere] + (isMac ? [.showInFinder] : []) + [.showInFolder])
+                == [.open, .copy, .share, .openElsewhere] + (isMac ? [.showInFinder] : []) + [
+                    .showInFolder, .makePrivate,
+                ])
         #expect(menu.allSatisfy { $0.file.standardizedFileURL.path == file })
         #expect(app.model.menu(on: Place.folder("旅行")).map(\.title) == (isMac ? ["在 Finder 中顯示"] : []))
         #expect(app.model.menu(on: Place.allPhotos).isEmpty)
 
         app.model.show(.folder("旅行"))
-        #expect(app.model.menu(on: PhotoPath("旅行/a.png")).map(\.title) == titles)
+        #expect(app.model.menu(on: PhotoPath("旅行/a.png")).map(\.title) == titles + ["設為私密"])
     }
 
-    @Test func BROWSE_20_3_showsAPhotoInItsFolder() async throws {
+    @Test func BROWSE_20_4_showsAPhotoInItsFolder() async throws {
         let app = try TestApp(.mac)
         try folder.image("旅行/a.png")
         try folder.image("旅行/b.png")
