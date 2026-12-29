@@ -269,8 +269,6 @@ import SwiftUI
         var (first, last) = (clearTop, view.top + view.viewport.height)
         if let zoom {
             (first, last) = (zoom.height(inPlan: first, top: view.top), zoom.height(inPlan: last, top: view.top))
-        } else if isAtTop {
-            first = 0
         }
         for index in placing.plan.parts(from: first, to: last) {
             let part = placing.plan.parts[index]
@@ -441,7 +439,8 @@ import SwiftUI
     private func bring(_ photo: PhotoPath, toMiddle: Bool) {
         guard let place = place(of: photo) else { return }
         view.layOutNow()
-        let frame = planned(place).insetBy(dx: 0, dy: -8)
+        // Nothing of it fades there.
+        let frame = planned(place).insetBy(dx: 0, dy: -TopEdge.reach)
         let (first, last) = (clearTop, view.top + view.viewport.height - view.insets.bottom)
         let room = last - first
         if toMiddle || frame.maxY < first - room || frame.minY > last + room {
