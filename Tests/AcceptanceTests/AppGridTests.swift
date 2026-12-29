@@ -54,7 +54,7 @@ import Testing
 
     // MARK: - Sections
 
-    @Test func BROWSE_17_2_dividesThePhotosByDate() async throws {
+    @Test func BROWSE_17_3_dividesThePhotosByDate() async throws {
         try folder.photo("a.png", taken: "2026:08:14 09:00:00")
         try folder.photo("b.png", taken: "2026:08:14 23:30:05")
         try folder.photo("c.png", taken: "2026:08:02 09:00:00")
@@ -82,7 +82,7 @@ import Testing
         #expect(app.photos == ["a.png", "b.png", "c.png", "d.png", "e.png"])
     }
 
-    @Test func BROWSE_17_2_saysTheDateOfThePhotosAtTheTop() async throws {
+    @Test func BROWSE_17_3_saysTheDateOfThePhotosAtTheTop() async throws {
         let (first, second): (PhotoPath, PhotoPath) = ("旅行/京都/a.png", "旅行/京都/b.png")
         try folder.photo(first.path, taken: "2026:08:14 09:00:00")
         try folder.photo(second.path, taken: "2025:08:02 09:00:00")
@@ -223,11 +223,11 @@ import Testing
         let file = folder.url.appendingPathComponent("旅行/a.png").standardizedFileURL.path
 
         let menu = app.model.menu(on: PhotoPath("旅行/a.png"))
-        let titles = ["打開", "拷貝", "分享…", "用其他 App 打開"] + (isMac ? ["在 Finder 中顯示"] : [])
+        let titles = ["打開", "拷貝", "分享…", "加入喜好項目", "用其他 App 打開"] + (isMac ? ["在 Finder 中顯示"] : [])
         #expect(menu.map(\.title) == titles + ["在資料夾中顯示", "設為私密"])
         #expect(
             menu.map(\.action)
-                == [.open, .copy, .share, .openElsewhere] + (isMac ? [.showInFinder] : []) + [
+                == [.open, .copy, .share, .favorite, .openElsewhere] + (isMac ? [.showInFinder] : []) + [
                     .showInFolder, .makePrivate,
                 ])
         #expect(menu.allSatisfy { $0.file.standardizedFileURL.path == file })

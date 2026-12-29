@@ -494,7 +494,7 @@ extension UpToDateRecords {
         let hadNone = old?.isNone ?? true
         let states = LoggedState(
             since: old?.record.changed, hadNone: hadNone,
-            hasNone: after == RecordValues() && (hadNone || leavesNone), originalFilename: name)
+            hasNone: after.isNothingButAHeart && (hadNone || leavesNone), originalFilename: name)
         let changed = time.following(old?.record.changed)
         var record = old ?? .empty
         (record.record.values, record.record.changed) = (after, changed)
@@ -586,13 +586,14 @@ extension UpToDateRecords {
     }
 
     /// The first record of a photo that has none once `changes` are made, from what its file carries (RECORDS-28.4). Where a
-    /// record says that there is none, it gets the values, and stays what it is in all else (RECORDS-51.1).
+    /// record says that there is none, it gets the values, and stays what it is in all else (RECORDS-51.1), also in its heart.
     mutating func firstRecord(_ values: RecordValues, at place: PhotoPath, after changes: RecordChanges)
         -> RecordChange?
     {
         guard let file = stated.fileAt[place] else { return nil }
         let (stamp, none) = (stated.files[file].stamp, self.record(at: place, after: changes))
-        let own = Record(filename: place.filename, size: stamp.size, values: values, changed: none?.record.changed)
+        var own = Record(filename: place.filename, size: stamp.size, values: values, changed: none?.record.changed)
+        own.values.favorite = none?.record.values.favorite
         var record = none ?? StoredRecord(own)
         record.record = own
         record.modified = stamp.modified

@@ -41,6 +41,26 @@ extension HeldLibraryTests {
             #expect(app.saysSet(one) == false && folder.markedFolders == [])
         }
 
+        /// The list of the last refresh is older than the set, and the refresh after the start does not end.
+        @Test func BROWSE_66_1_saysSoOnceTheAppWasStartedAgain() async throws {
+            let app = try await TestApp.withComics(in: folder)
+            app.model.choose(.makeSet, on: one)
+            await app.model.finishWork()
+
+            try await app.hold(endOfTheRefresh) { app.startAgain() }
+
+            app.model.show(.folder("漫畫"))
+            #expect(app.saysSet(one) == true && app.saysSet(two) == false)
+            #expect(app.drive.isHolding)
+            await app.letGo()
+
+            // Now the list has it, and comes before the library is brought up to date.
+            try await app.hold(duringTheUpdate) { app.startAgain() }
+            app.model.show(.folder("漫畫"))
+            #expect(app.saysSet(one) == true && app.saysSet(two) == false)
+            await app.letGo()
+        }
+
         @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
         func BROWSE_65_1_makesTheFoldersInAFolderSets(device: Surroundings.Device) async throws {
             let comics = Place.folder("漫畫")
@@ -89,6 +109,26 @@ extension HeldLibraryTests {
             #expect(app.saysSet(one) == true)
             let new = try folder.logLines(ofApp: app).dropFirst(lines.count)
             #expect(new.map { marks($0).map(\.new?.folder) } == [["旅行"], ["漫畫/第一話"]])
+        }
+
+        /// The drive answers nothing while the set is saved, so that this neither ends nor fails.
+        @Test func EDITING_25_1_asksBeforeTheAppQuitsWhereASaveDoesNotEnd() async throws {
+            try folder.write(#"{"records": []}"#, to: "漫畫/第一話/_photocase.json")
+            let app = try await TestApp.withComics(in: folder)
+            app.drive.hold(reading: "漫畫/第一話/_photocase.json")
+            app.model.choose(.makeSet, on: one)
+            #expect(try await app.wait(passing: .zero) { app.drive.isHolding })
+
+            app.model.quit()
+
+            #expect(try await app.wait { app.model.question != nil })
+            let text = try #require(app.model.question?.text)
+            #expect(text.contains("還沒有存好") && text.contains("1 個資料夾") && !text.contains("張照片"))
+            #expect(app.drive.isHolding && !app.model.quits && folder.markedFolders == [])
+            app.model.answer(agree: true)
+            #expect(try await app.wait(passing: .zero) { app.model.quits })
+            #expect(app.drive.isHolding)
+            await app.letGo()
         }
     }
 }

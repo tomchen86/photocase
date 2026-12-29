@@ -191,7 +191,7 @@ import Testing
         #expect(try app.viewer().next == "旅行/b.png")
     }
 
-    /// The result, and not the whole place (FILTERBAR-1.1).
+    /// The result, and not the whole place (FILTERBAR-1.2).
     @Test func VIEWER_3_1_goesThroughTheResult() async throws {
         try makePhotos("a.png", "海邊1.png", "山.png", "海邊2.png")
         let app = try await open()
@@ -596,7 +596,9 @@ import Testing
 
         let menu = app.model.menu(on: PhotoPath("旅行/a.png"))
         #expect(
-            menu.map(\.title) == ["拷貝", "分享…", "用其他 App 打開", "在 Finder 中顯示", "在資料夾中顯示", "設為私密"])
+            menu.map(\.title) == [
+                "拷貝", "分享…", "加入喜好項目", "用其他 App 打開", "在 Finder 中顯示", "在資料夾中顯示", "設為私密",
+            ])
         #expect(menu.allSatisfy { $0.file.lastPathComponent == "a.png" })
 
         app.model.showInFolder("旅行/a.png")

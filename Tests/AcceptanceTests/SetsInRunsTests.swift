@@ -174,6 +174,27 @@ import Testing
         #expect(try sets(tool) == nil)
     }
 
+    /// The log has the change, so it was not refused, and can be undone.
+    @Test func ORGANIZE_39_1_saysWhatItDidWhereOneTagFileCannotBeWritten() async throws {
+        let tool = try Tool()
+        try folder.makeEmptyLibrary()
+        try folder.image("漫畫/第一話/1.png")
+        try folder.image("漫畫/第二話/1.png", .blue)
+        try folder.setWritable("漫畫/第二話", false)
+        defer { try? folder.setWritable("漫畫/第二話", true) }
+
+        let made = try tool.run(["mark-sets", "漫畫/第一話", "漫畫/第二話"], in: folder)
+
+        #expect(made.status == 1 && made.text.contains("photocase undo"))
+        let id = try #require(made.identifier)
+        #expect(made.text.contains("漫畫/第二話") && !made.text.contains("漫畫/第一話"))
+        #expect(folder.markedFolders == ["漫畫/第一話"])
+        try folder.setWritable("漫畫/第二話", true)
+        #expect(try await folder.refresh().list.sets == ["漫畫/第一話", "漫畫/第二話"])
+        #expect(try tool.run(["undo", id], in: folder).status == 0)
+        #expect(folder.markedFolders == [])
+    }
+
     @Test func ORGANIZE_39_1_refusesWhatCannotBeASet() throws {
         let tool = try Tool()
         try folder.makeEmptyLibrary()

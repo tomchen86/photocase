@@ -134,7 +134,7 @@ import Synchronization
     var restrictedTags: [TagPath] { known?.restrictedTags ?? [] }
 
     /// Whether the photos are those that a first refresh has given before its end. Nothing can be changed until one has
-    /// succeeded (BROWSE-50.2).
+    /// succeeded (BROWSE-50.3).
     var isPartlyRead: Bool { known?.read != nil }
 
     // MARK: - What a person does
@@ -290,10 +290,22 @@ import Synchronization
         }
     }
 
-    /// The photos to show at one side of the switch, without those that a change makes private which is not saved yet.
+    /// What `photos(hiding:)` gave last, and from what, while hearts are not saved yet.
+    private var withHearts: (made: ShownPhotos, from: ShownPhotos, hearts: [PhotoPath: Bool])?
+
+    /// The photos to show at one side of the switch, without those that a change makes private which is not saved yet, and
+    /// with the hearts that are not saved yet (BROWSE-58.1).
     func photos(hiding: Bool) -> ShownPhotos? {
         if hiding { photos?.take(changes.all) }
-        return hiding ? photos?.whileHiding : photos?.whileShowing
+        let (shown, hearts) = (hiding ? photos?.whileHiding : photos?.whileShowing, changes.hearts)
+        guard let shown, !hearts.isEmpty else {
+            withHearts = nil
+            return shown
+        }
+        if let last = withHearts, last.from === shown, last.hearts == hearts { return last.made }
+        let made = shown.giving(hearts)
+        withHearts = (made, shown, hearts)
+        return made
     }
 
     /// The same as `last` where nothing has changed, so that nothing is drawn again.
@@ -436,7 +448,7 @@ import Synchronization
                 return tell(self, .changed)
             }
             known = KnownPhotos(last: list, restrictedTags: library.rules.restrictedTags + restrictedBySave)
-            savedSets = list.list.sets
+            listedSets = list.list.sets
             knownThumbnails = thumbnails
             await makePhotos()
             if isLeft { return }
@@ -449,6 +461,8 @@ import Synchronization
         if isOutOfDate { return }
         self.library = library
         known?.hideToo(found)
+        // The last list knows nothing of a set that was made after it.
+        listedSets = found.sets
         await makePhotos()
         if !isLeft { tell(self, .changed) }
     }
@@ -533,9 +547,9 @@ import Synchronization
     ) async -> (Library, [PhotoItem], sets: [String: Bool]) {
         var (library, records, sets) = (library, [PhotoItem](), [String: Bool]())
         var number = -1
-        while !isLeft, !changedPhotos.isEmpty || !changedFolders.isEmpty, number != numberOfSaves {
+        while !isLeft, !changedPhotos.isEmpty || !savedSets.isEmpty, number != numberOfSaves {
             number = numberOfSaves
-            sets = await Self.setsNow(of: changedFolders, in: library)
+            sets = await Self.setsNow(of: Set(savedSets.keys), in: library)
             (library, records) = await Self.recordsNow(
                 of: changedPhotos, in: list, library, restricted, after: savedChanges)
         }
@@ -622,7 +636,7 @@ import Synchronization
         early.taken(given)
         if made.isUpToDateNow { self.library = made.library }
         switch given.list {
-        case .begun(let refreshed, _), .found(let refreshed): savedSets = refreshed.report.list.sets
+        case .begun(let refreshed, _), .found(let refreshed): listedSets = refreshed.report.list.sets
         case nil: break
         }
         (known, knownThumbnails) = (made.known, made.thumbnails)
@@ -869,7 +883,11 @@ import Synchronization
                 waiting.insert(change.photo)
             }
         }
-        for sets in changes.sets where !sets.waitsASecond { await changes.library?.save(sets) }
+        for id in changes.sets.map(\.id) {
+            // The person can have said something else of these folders meanwhile, or have agreed to lose this.
+            guard let sets = changes.sets.first(where: { $0.id == id }), !sets.waitsASecond else { continue }
+            await changes.library?.save(sets)
+        }
     }
 
     /// - Parameter list: What the one look at the library's files found in this round.
@@ -1107,14 +1125,15 @@ import Synchronization
 
     // MARK: - Folders that are sets
 
-    /// What the library's files say of folders, by the last list and what was saved since.
-    private var savedSets: Set<String> = []
-    /// The folders that were changed, until a refresh finds of them what their tag files say.
-    private var changedFolders: Set<String> = []
+    /// Those of the last list.
+    private var listedSets: Set<String> = []
+    /// What was saved of folders, also before that list came, until a refresh finds the same.
+    private var savedSets: [String: Bool] = [:]
 
     /// The folders that are sets, also by what is not saved yet (BROWSE-66.1).
     var sets: Set<String> {
-        changes.sets.reduce(into: savedSets) { sets, new in
+        let saved = listedSets.filter { savedSets[$0] == nil }.union(savedSets.filter { $0.value }.keys)
+        return changes.sets.reduce(into: saved) { sets, new in
             if new.areSets { sets.formUnion(new.folders) } else { sets.subtract(new.folders) }
         }
     }
@@ -1125,19 +1144,10 @@ import Synchronization
         saveChanges()
     }
 
-    /// - Parameter now: What the tag files of changed folders say after the refresh that has found `sets`: it can have read
-    ///   one before that was changed.
+    /// - Parameter now: What the tag files of those in `savedSets` say after the refresh that has found `sets`: it can have
+    ///   read one before that was changed.
     private func take(_ now: [String: Bool], after sets: Set<String>) {
-        savedSets = sets
-        for (folder, isSet) in now {
-            if sets.contains(folder) == isSet {
-                changedFolders.remove(folder)
-            } else if isSet {
-                savedSets.insert(folder)
-            } else {
-                savedSets.remove(folder)
-            }
-        }
+        (listedSets, savedSets) = (sets, now.filter { sets.contains($0.key) != $0.value })
     }
 
     private func save(_ new: UnsavedSets) async {
@@ -1167,10 +1177,9 @@ import Synchronization
         switch result {
         case .success((let marked, let now)):
             let left = marked.unsaved.map(\.folder)
-            let saved = Set(new.folders).subtracting(left + marked.gone)
-            let sets = saved.filter { now[$0] ?? new.areSets }
-            savedSets = savedSets.subtracting(saved).union(sets)
-            changedFolders.formUnion(saved)
+            for folder in Set(new.folders).subtracting(left + marked.gone) {
+                savedSets[folder] = now[folder] ?? new.areSets
+            }
             numberOfSaves += 1
             changes.updateSets(where: { $0.id == new.id }, to: { ($0.folders, $0.isLogged) = (left, true) })
             problem = marked.unsaved.first.map { self.problem($0.error) }

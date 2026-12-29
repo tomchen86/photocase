@@ -97,7 +97,7 @@ extension HeldLibraryTests {
         }
 
         @Test(arguments: [Surroundings.Device.mac, .iPhone, .iPad])
-        func BROWSE_48_1_saysOnceThatTheLibraryIsBeingRead(device: Surroundings.Device) async throws {
+        func BROWSE_48_2_saysOnceThatTheLibraryIsBeingRead(device: Surroundings.Device) async throws {
             let app = try TestApp(device)
             try folder.image("a.png")
             try folder.makeLibrary(restricted: ["私人"])
@@ -106,17 +106,23 @@ extension HeldLibraryTests {
             try await app.hold(endOfTheRefresh) { app.model.choose(folder.url) }
             let text = try #require(reading(app))
             #expect(text.contains("正在讀取") && text.contains("旅遊"))
-            // The sidebar of an iPhone covers the photos.
-            #expect(app.model.sidebarText == (device == .iPhone ? text : nil))
+            if device == .iPhone {
+                app.model.choose(.collections)
+                #expect(app.model.tab == .collections && app.model.places.isEmpty)
+                #expect(reading(app) == text && app.model.collections.isEmpty)
+            }
             #expect(app.model.activity == nil)
 
             #expect(try await app.wait { app.model.activity != nil })
             #expect(app.model.activity?.text.contains("正在更新照片清單") == true)
-            #expect(reading(app) == nil && app.model.sidebarText == nil)
+            #expect(reading(app) == nil && app.model.collections.isEmpty)
             #expect(app.photos.isEmpty && app.model.sidebar.map(\.kind) == [.library])
 
             await app.letGo()
-            #expect(app.photos == ["a.png"] && app.model.activity == nil && app.model.sidebarText == nil)
+            #expect(app.model.activity == nil && app.model.main == .photos)
+            #expect(app.model.collections.isEmpty == (device != .iPhone))
+            if device == .iPhone { app.model.choose(.library) }
+            #expect(app.photos == ["a.png"])
         }
 
         /// The list cannot say what a file carries that no device has read.

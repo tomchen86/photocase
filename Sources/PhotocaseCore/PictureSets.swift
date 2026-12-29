@@ -213,9 +213,11 @@ extension Library {
         try mark(folders, asSets: areSets, refusing: false, at: time)
     }
 
-    /// Reads the library once, however many folders these are.
-    private func mark(_ folders: [String], asSets areSets: Bool?, refusing: Bool, at time: Date) throws -> MarkedFolders
-    {
+    /// Reads the library once, however many folders these are. Where it is `refusing`, one that cannot be a set refuses all of
+    /// them, as in the first of the two above.
+    package func mark(
+        _ folders: [String], asSets areSets: Bool?, refusing: Bool, at time: Date = Date()
+    ) throws -> MarkedFolders {
         guard let device else { throw RecordsError.noDevice }
         return try whereItIsThere {
             let (now, line, changes, gone) = try workingOut {

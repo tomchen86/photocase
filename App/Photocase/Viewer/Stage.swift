@@ -16,7 +16,7 @@ import SwiftUI
 @MainActor final class GridBehind {
     /// The grid before it stays under this one, and the person may come back to it.
     weak var grid: GridController? { didSet { if grid !== oldValue { oldValue?.empty(nil) } } }
-    /// Where a person stopped in each place of the sidebar, for as long as the app runs (BROWSE-54.1).
+    /// Where a person stopped in each place of the sidebar, for as long as the app runs (BROWSE-54.2).
     var stops: [GridController.Stop: [GridController.KeptItem]] = [:]
 }
 

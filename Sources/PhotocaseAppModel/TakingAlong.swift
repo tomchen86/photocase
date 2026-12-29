@@ -198,6 +198,7 @@ extension AppModel {
         case .makePrivate: makePrivate(together(with: photo))
         case .endPrivate: endPrivate(together(with: photo))
         case .endSet: choose(.endSet, on: Place(folderOf: photo))
+        case .favorite, .unfavorite: changeHearts(of: together(with: photo), gives: action == .favorite)
         // These are about a folder.
         case .makeSet, .makeSetsInside, .endSetsInside: break
         }

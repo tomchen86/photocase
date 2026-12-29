@@ -9,10 +9,11 @@ extension AppModel {
         if arePrivate { endPrivate(photos) } else { makePrivate(photos) }
     }
 
-    /// Finds out which of the two the command does, for the photos that it is about now.
+    /// Finds out which of the two the command does, for the photos that it is about now, and also `Command.favorite`.
     func showArePrivate() {
         let new = viewer.map { open?.arePrivate([$0.photo]) } ?? open?.arePrivate(selection)
         if new != arePrivate { arePrivate = new ?? false }
+        showAreFavorite()
     }
 
     func makePrivate(_ photos: [PhotoPath]) {
@@ -59,13 +60,13 @@ extension AppModel {
     }
 
     /// Those of the photos that are shown and whose records are known and can be changed, and the others.
-    private func known(_ photos: [PhotoPath], in open: OpenLibrary) -> (known: [PhotoItem], notKnown: [PhotoItem]) {
+    func known(_ photos: [PhotoPath], in open: OpenLibrary) -> (known: [PhotoItem], notKnown: [PhotoItem]) {
         let items = photos.compactMap { shown?.item($0) }
         let places = items.map { $0.record != .unreadable && open.canChange($0.photo) }
         return (zip(items, places).filter(\.1).map(\.0), zip(items, places).filter { !$0.1 }.map(\.0))
     }
 
-    private func leaveOut(_ items: [PhotoItem], _ text: String, in open: OpenLibrary) {
+    func leaveOut(_ items: [PhotoItem], _ text: String, in open: OpenLibrary) {
         leftOut = items.isEmpty ? nil : LeftOut(text: text, items: items, library: open)
     }
 

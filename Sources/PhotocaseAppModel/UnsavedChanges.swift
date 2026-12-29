@@ -155,18 +155,31 @@ extension AppModel {
         }
     }
 
+    /// What would be lost with these libraries, photos and folders together (EDITING-25.1), or nil where that is nothing.
+    private func unsaved(in libraries: [OpenLibrary]) -> String? {
+        let photos = libraries.reduce(0) { $0 + $1.changes.unsavedPhotos.count }
+        let folders = libraries.reduce(0) { $0 + $1.changes.unsavedFolders.count }
+        return switch (photos, folders) {
+        case (0, 0): nil
+        case (_, 0): text("\(photos) 張照片的更改")
+        case (0, _): text("\(folders) 個資料夾的套圖設定")
+        default: text("\(photos) 張照片的更改和 \(folders) 個資料夾的套圖設定")
+        }
+    }
+
     /// Asks, or quits where nothing would be lost.
     private func ask(about wish: Wish) {
-        let count = libraries(of: wish).reduce(0) { $0 + $1.changes.unsavedPhotos.count }
+        let unsaved = unsaved(in: libraries(of: wish))
         switch wish.kind {
-        case .quit where count == 0:
-            begin(nil as Wish?)
-            endApp()
         case .quit:
+            guard let unsaved else {
+                begin(nil as Wish?)
+                return endApp()
+            }
             question = Question(
-                title: text("還是要結束嗎？"), text: text("有 \(count) 張照片的更改還沒有存好，結束就會失去這些更改。"), agree: text("結束"))
+                title: text("還是要結束嗎？"), text: text("有 \(unsaved)還沒有存好，結束就會失去這些更改。"), agree: text("結束"))
         case .remove(let library):
-            let lost = count == 0 ? "" : text("有 \(count) 張照片的更改還沒有存好，移除就會失去這些更改。")
+            let lost = unsaved.map { text("有 \($0)還沒有存好，移除就會失去這些更改。") } ?? ""
             question = Question(
                 title: text("把「\(name(of: library))」從清單移除？"), text: lost + text("只會從清單移除，照片庫裡的檔案都不會更動。"),
                 agree: text("移除"))
@@ -182,10 +195,8 @@ extension AppModel {
         Task {
             defer { work.end() }
             await writing?.value
-            // Nothing was asked about folders, so the app ends once they are saved, or cannot be (EDITING-25.1).
-            for library in openLibraries { await library.changes.saveOfSets() }
-            // A person can have changed one more photo just then.
-            let isSaved = openLibraries.allSatisfy(\.changes.unsaved.isEmpty)
+            // A person can have changed one more photo, or folder, just then.
+            let isSaved = unsaved(in: openLibraries) == nil
             if losesUnsaved || isSaved { (quits, isQuitting) = (true, false) } else { saveFirst(Wish(.quit)) }
         }
     }

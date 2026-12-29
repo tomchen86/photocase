@@ -76,7 +76,7 @@ The counter in the picture goes on in every frame until the pause. The controls 
 
 For the hostile name, start `python3 -m http.server 8123 --bind 127.0.0.1`, and check that it writes a line when `http://127.0.0.1:8123/control` is fetched. Open the last two files of `影片` on each device. The first plays, for the second, which is a page of HTML, the app says that it cannot play it, and the server has written nothing but the control. Look into the code as well: no filename is put into a page, the web view runs no script of a page (`allowsContentJavaScript`), keeps nothing (`nonPersistent`), may read the one file and go nowhere else, and gives the file the type of a video whatever is in it.
 
-## VIEWER-22.2 An open photo for everybody
+## VIEWER-22.3 An open photo for everybody
 
 A screenshot of each:
 

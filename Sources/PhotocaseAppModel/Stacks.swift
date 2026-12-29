@@ -98,7 +98,8 @@ extension AppModel {
         // At the two smallest sizes the number would cover the cards (BROWSE-68.1).
         return Cell(
             thumbnail: nil, placeholder: cell.placeholder, isSquare: true,
-            badge: size < 2 ? nil : .pages(stack.count), name: stack.name, cards: cards)
+            badge: size < 2 ? nil : .pages(stack.count), name: stack.name, cards: cards,
+            isFavorite: areFavorite(stack.pages))
     }
 
     /// Whether a place is a folder that the screen has as a set.

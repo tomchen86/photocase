@@ -1,7 +1,7 @@
 import Foundation
 
-// The title, the description, the rating, and the source of a photo, and what a person has said of it, each as its last change
-// left it (RECORDS-61.1). `ValueHistory.way` alone says from where a record has such a value, by the three steps in the Purpose
+// The title, the description, the rating, and the source of a photo, its heart, and what a person has said of it, each as its last
+// change left it (RECORDS-61.1). `ValueHistory.way` alone says from where a record has such a value, by the three steps in the Purpose
 // of `docs/specs/records/spec.md`.
 
 extension PhotoHistory {
@@ -30,12 +30,21 @@ extension PhotoHistory {
     func time<Value: Hashable>(
         of value: KeyPath<RecordValues, Value>, in newest: StoredRecord, isGiven: Bool
     ) -> Date? {
+        if value == \RecordValues.isFavorite { return heart?.time }
         guard isGiven else {
             let isEmpty = newest.record.values[keyPath: value] == RecordValues()[keyPath: value]
             return isEmpty ? nil : newest.record.changed
         }
         var history = ValueHistory(self) { $0[keyPath: value] }
         return history.latest(of: newest, isGiven: true).time
+    }
+
+    /// Whether the photo has a heart, and when it got it or lost it, or nil where nothing says anything of one (RECORDS-65.1).
+    var heart: (value: Bool, time: Date?)? {
+        guard let (hearts, newest) = ofHearts else { return nil }
+        var history = ValueHistory(hearts) { $0.isFavorite }
+        let latest = history.latest(of: newest, isGiven: true)
+        return (latest.value, latest.time)
     }
 
     /// "The newest of all that the library holds for the photo, of one time a record or a `before` first, but without undone
@@ -258,12 +267,13 @@ private struct ValueHistory<Value: Hashable> {
 }
 
 extension RecordValues {
+    /// Whether the two differ at most in their tags and in a heart, which is worked out alone (`PhotoHistory.ofHearts`).
     func isSameBesideTags(as other: RecordValues) -> Bool {
         title == other.title && description == other.description && rating == other.rating && source == other.source
             && isNotRestricted == other.isNotRestricted
     }
 
-    /// Whether the two differ at most in these tags.
+    /// Whether the two differ at most in these tags and in a heart.
     func isSame(as other: RecordValues, but tags: [TagPath] = []) -> Bool {
         isSameBesideTags(as: other) && self.tags.without(other.tags + tags).isEmpty
             && other.tags.without(self.tags + tags).isEmpty

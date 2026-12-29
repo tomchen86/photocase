@@ -119,6 +119,11 @@ struct StackPicture: Hashable, Sendable {
     /// How far the cards are below the upper edge of the cell.
     private static let top: CGFloat = 0.14
 
+    /// Where the cover is in a cell, before it is turned.
+    static func cover(in width: CGFloat) -> CGRect {
+        CGRect(x: (1 - card.width) / 2 * width, y: top * width, width: card.width * width, height: card.height * width)
+    }
+
     private static func draw(_ cards: [(image: CGImage?, symbol: CGImage?)], side: CGFloat) -> CGImage? {
         let space = cards.lazy.compactMap { $0.image?.colorSpace }.first { $0.model == .rgb && $0.supportsOutput }
         guard

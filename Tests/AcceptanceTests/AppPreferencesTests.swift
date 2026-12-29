@@ -77,6 +77,23 @@ import Testing
         #expect(app.photos == ["旅行/a.png"])
     }
 
+    @Test func BROWSE_3_7_beginsWithThreeColumnsOnAnIPhone() async throws {
+        let folder = try TestFolder(named: "甲")
+        try folder.makeLibrary()
+        try folder.image("a.png")
+        let app = try TestApp(.iPhone)
+        try await app.add(folder)
+        #expect(app.model.layout.size == 3 && app.model.layout.columns == 3)
+        app.model.perform(.smaller)
+        await app.restart()
+        #expect(app.model.layout.size == 2 && app.model.layout.columns == 4)
+
+        // The window of an iPad can be as narrow, and has one size for each width.
+        let iPad = try TestApp(.iPad)
+        iPad.setNarrow(true)
+        #expect(iPad.model.layout.size == 2)
+    }
+
     /// A preference that is new must not cost the list of libraries.
     @Test func BROWSE_3_7_readsWhatAnEarlierVersionKept() async throws {
         let app = try TestApp()

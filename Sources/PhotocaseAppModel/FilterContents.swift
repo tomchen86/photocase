@@ -19,7 +19,9 @@ extension PhotoFilter {
             return names.isEmpty ? nil : names.joined(separator: text("或"))
         case .rating: return minimumRating > 0 ? Self.text(ofRating: minimumRating) : nil
         case .tags: return textOfTags
-        case .other: return untaggedOnly ? text("沒有標籤的") : nil
+        case .other:
+            let parts = [favoritesOnly ? text("喜好項目") : nil, untaggedOnly ? text("沒有標籤的") : nil].compactMap(\.self)
+            return parts.isEmpty ? nil : parts.joined(separator: "，")
         }
     }
 
@@ -76,7 +78,7 @@ extension FilterFacet {
         case .kind: text("依種類和格式篩選，例如影片，或 JPG、PNG 這些格式")
         case .rating: text("只看幾星以上的")
         case .tags: text("選要有的標籤或分類，也可以選不要有的")
-        case .other: text("只看沒有標籤的，或是隱藏私密照片")
+        case .other: text("只看喜好項目或沒有標籤的，或是隱藏私密照片")
         }
     }
 }
@@ -164,7 +166,10 @@ extension FilterPanel {
             groups = [
                 Group(
                     title: facet.title,
-                    options: [option(.untagged, text("只看沒有標籤的"), isChosen: conditions.untaggedOnly)])
+                    options: [
+                        option(.favorite, text("只看喜好項目"), isChosen: conditions.favoritesOnly),
+                        option(.untagged, text("只看沒有標籤的"), isChosen: conditions.untaggedOnly),
+                    ])
             ]
             switches = [.hideRestricted]
         }

@@ -75,6 +75,34 @@ import Testing
         #expect(app.row(.folder("書"))?.count == 6)
     }
 
+    @Test func BROWSE_67_1_hasAHeartWhereEachPageHasOne() async throws {
+        try folder.makeLibrary(pages: 2, beside: "a")
+        let app = try TestApp()
+        try await app.addSorted(folder)
+        let hearts = {
+            app.model.grids.last.map { grid in
+                grid.sections.flatMap(\.items).map {
+                    app.model.cell(of: $0.photo, in: grid, size: 4)?.isFavorite
+                }
+            }
+        }
+        #expect(hearts() == [false, false])
+
+        app.model.choose(.favorite, on: "漫畫/1.png")
+        #expect(hearts() == [true, false])
+        await app.model.finishWork()
+        app.model.show(.favorites)
+        #expect(app.things == ["漫畫 2 頁"])
+
+        app.model.show(comic)
+        app.model.choose(.unfavorite, on: "漫畫/2.png")
+        app.model.show(.allPhotos)
+        #expect(hearts() == [false, false])
+        await app.model.finishWork()
+        app.model.show(.favorites)
+        #expect(app.things == ["漫畫/1.png"])
+    }
+
     @Test func BROWSE_67_1_standsForWhatIsFound() async throws {
         for page in ["第一話/1", "第一話/2", "第一話/3", "第二話/1", "第二話/2"] { try folder.image("\(page).png") }
         try folder.makeLibrary()
@@ -288,7 +316,7 @@ import Testing
         try folder.makeLibrary(pages: 2, beside: "a")
         let app = try TestApp(device)
         try await app.addSorted(folder)
-        let several = ["拷貝", "分享…"] + (device == .mac ? ["用其他 App 打開", "在 Finder 中顯示"] : []) + ["設為私密"]
+        let several = ["拷貝", "分享…", "加入喜好項目"] + (device == .mac ? ["用其他 App 打開", "在 Finder 中顯示"] : []) + ["設為私密"]
 
         #expect(app.photoMenu(on: "漫畫/1.png") == ["打開"] + several + ["取消套圖"])
         for item in app.model.menu(on: "漫畫/1.png") where item.action != .open && item.action != .endSet {
@@ -299,7 +327,7 @@ import Testing
             app.model.press("a.png")
             app.model.press("漫畫/1.png", with: .command)
             for photo in ["漫畫/1.png", "a.png"] as [PhotoPath] {
-                #expect(app.photoMenu(on: photo) == ["拷貝", "分享…", "用其他 App 打開", "設為私密"])
+                #expect(app.photoMenu(on: photo) == ["拷貝", "分享…", "加入喜好項目", "用其他 App 打開", "設為私密"])
                 #expect(app.model.menu(on: photo).allSatisfy { $0.files.count == 3 })
             }
         }

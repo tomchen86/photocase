@@ -53,6 +53,9 @@ public struct RecordValues: Equatable, Sendable {
     public var source: String
     /// Whether a person has said that the photo is not restricted, though it looks like one that is (RECORDS-49.1).
     public var isNotRestricted: Bool
+    /// Whether a person has given the photo a heart, or has taken it away again. Nil where nobody has done either
+    /// (RECORDS-65.1).
+    public var favorite: Bool?
 
     public init(
         tags: [TagPath] = [],
@@ -60,7 +63,8 @@ public struct RecordValues: Equatable, Sendable {
         description: String = "",
         rating: Int = 0,
         source: String = "",
-        isNotRestricted: Bool = false
+        isNotRestricted: Bool = false,
+        favorite: Bool? = nil
     ) {
         self.tags = tags
         self.title = title
@@ -68,7 +72,18 @@ public struct RecordValues: Equatable, Sendable {
         self.rating = rating
         self.source = source
         self.isNotRestricted = isNotRestricted
+        self.favorite = favorite
     }
+
+    /// Whether the photo has a heart. To take one away that it does not have changes nothing.
+    public var isFavorite: Bool {
+        get { favorite == true }
+        set { if newValue != isFavorite { favorite = newValue } }
+    }
+
+    /// Whether nothing is recorded but a heart, or that one was taken away. The photo counts as one without a record then, as
+    /// it does for a version of the app that does not know of hearts (RECORDS-65.1).
+    package var isNothingButAHeart: Bool { tags.isEmpty && isSameBesideTags(as: RecordValues()) }
 }
 
 /// A photo's record as its folder's tag file holds it.

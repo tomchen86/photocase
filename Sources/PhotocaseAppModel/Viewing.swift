@@ -450,7 +450,7 @@ extension AppModel {
     /// Whether the app draws the file of a shown photo (VIEWER-5.1): while restricted photos are hidden,
     /// only the one of which the last list tells, and none that could carry a tag of which no list tells.
     func mayDraw(_ item: PhotoItem, _ place: FileInPlace?) -> Bool {
-        !checksFiles || place.map(item.isStill) == true && !(item.contents == .pending && item.record == .none)
+        !checksFiles || place.map(item.isStill) == true && !item.isUnread
     }
 
     /// Whether a file that is not the one of the list, or that nobody has read, could be restricted.
