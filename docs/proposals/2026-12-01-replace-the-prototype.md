@@ -83,4 +83,4 @@ Does the owner organize and browse their real library with only the rebuilt app 
 - Does the Mac also copy tags to Finder tags in this phase? That does not rewrite a file's contents, but how the two cloud drives sync it is untested.
 - When does a folder's tag file get too big? A folder with thousands of photos rewrites its whole tag file on every change. It is split only if that proves slow in the owner's real library.
 - How do the prototype's libraries carry over: are its settings and tag list read as they are, or converted once? It depends on how far the specs move away from the prototype's formats.
-- Is the name free to use? The App Store has taken Picnook. Neither it nor 相匣 has been checked against trademarks.
+- Is the name free to use? The App Store accepted Picnook. Neither it nor 相匣 has been checked against trademarks.

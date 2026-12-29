@@ -1,11 +1,11 @@
 ---
 name: photocase
-description: Work on the photos of a photocase library (a folder of photos that the user looks at in the photocase app) with the photocase command-line tool. List and look at photos, move, rename, tag, rate, and describe them by a plan that the user agrees to first, undo that, and find videos that do not play. Use for any request about the photos in such a folder.
+description: Work on the photos of a photocase library (a folder of photos that the user looks at in the app Picnook) with the photocase command-line tool. List and look at photos, move, rename, tag, rate, and describe them by a plan that the user agrees to first, undo that, and find videos that do not play. Use for any request about the photos in such a folder.
 ---
 
 # photocase
 
-A library is a folder of the user's photos, which they look at in the app 相匣. `photocase --help` lists every command and option. Name the library in every command (`--library`), and answer in the user's language.
+A library is a folder of the user's photos, which they look at in the app Picnook (相匣 in Chinese). `photocase --help` lists every command and option. Name the library in every command (`--library`), and answer in the user's language.
 
 **How photos are sorted, named, and tagged is the user's to say.** What they have settled comes first in what `list` prints: `agentInstructions` in their own words, the other `rules`, and the `tags`. Follow it, and bring no system of your own. A new library has rules that nobody chose: the `folderRule` `{yyyy}/{yyyy}-{mm} {event}`, and `agentInstructions` about `{event}`. With only these, nothing is settled: use the skill `organize-photos`.
 
