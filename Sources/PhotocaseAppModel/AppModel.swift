@@ -68,7 +68,7 @@ public final class AppModel {
     /// What stands in the search field.
     public internal(set) var searchText = ""
     /// What is offered under it.
-    public internal(set) var suggestions: [TagSuggestion] = []
+    public internal(set) var suggestions: [SearchSuggestion] = []
     /// Another number each time that the view puts the cursor into the search field.
     public private(set) var searchRequest = 0
     /// The row above the grid, or nil while it is not there.
@@ -345,6 +345,7 @@ public final class AppModel {
         case .next: return viewer?.next != nil
         case .details: return viewer?.isFullScreen == false
         case .row: return viewer?.isFullScreen == false && surroundings.device == .mac
+        case .tags: return viewer?.canChange == true && surroundings.device != .mac
         case .actualSize: return zoom != nil
         case .playPause: return isVideoOpen
         case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5, .fewerStars, .moreStars: return viewer?.canChange == true
@@ -372,13 +373,29 @@ public final class AppModel {
     /// The menu on a photo, by a right click or a long press, or that of the open photo. On one of several selected photos,
     /// it is about all of them.
     public func menu(on photo: PhotoPath) -> [FileMenuItem] {
-        guard shown?.item(photo) != nil, let folder = open?.folder else { return [] }
         let photos = together(with: photo)
+        // A view that draws the menu of the open photo hears when this changes.
+        let arePrivate = viewer != nil ? arePrivate : open?.arePrivate(photos) == true
+        return menu(on: photos, isOpen: viewer != nil, isAlone: photos.count == 1, arePrivate: arePrivate)
+    }
+
+    /// What `更多` has while the selecting goes on (SELECTION-17.1). A line of it is done with `choose` on any of the
+    /// selected photos.
+    public var selectionMenu: [FileMenuItem] {
+        guard isSelecting else { return [] }
+        // A view draws this one too.
+        return menu(on: selectedPhotos, isOpen: false, isAlone: false, arePrivate: arePrivate)
+            .filter { $0.action != .share }
+    }
+
+    /// - Parameter isAlone: Whether it has the lines that are only about one photo.
+    private func menu(on photos: [PhotoPath], isOpen: Bool, isAlone: Bool, arePrivate: Bool) -> [FileMenuItem] {
+        guard let photo = photos.first, shown?.item(photo) != nil, let folder = open?.folder else { return [] }
         let files = photos.map { folder.appendingPathComponent($0.path, isDirectory: false) }
         func item(_ action: FileMenuItem.Action, _ title: String) -> FileMenuItem {
             FileMenuItem(action: action, title: title, files: files)
         }
-        let (isOpen, isAlone, isMac) = (viewer != nil, photos.count == 1, surroundings.device == .mac)
+        let isMac = surroundings.device == .mac
         var items = isAlone && !isOpen ? [item(.open, text("打開"))] : []
         items += [item(.copy, text("拷貝")), item(.share, text("分享…"))]
         if isAlone || isMac { items.append(item(.openElsewhere, text("用其他 App 打開"))) }
@@ -387,9 +404,8 @@ public final class AppModel {
         if isOpen || isAlone && places.last != Place(folderOf: photo) {
             items.append(item(.showInFolder, text("在資料夾中顯示")))
         }
-        // A view that draws the menu of the open photo hears when these two change.
+        // A view that draws one of these menus hears when this changes.
         if isPartlyRead { return items }
-        let arePrivate = isOpen ? arePrivate : open?.arePrivate(photos) == true
         let title = Command.makePrivate.title(isViewing: isOpen, arePrivate: arePrivate)
         return items + [item(arePrivate ? .endPrivate : .makePrivate, title)]
     }
@@ -471,6 +487,7 @@ public final class AppModel {
         case .next: viewer?.next.map(jump)
         case .details: toggleDetails()
         case .row: toggleRow()
+        case .tags: goToTags()
         case .actualSize: showActualSize()
         case .playPause: setPlaying(viewer?.isPlaying == false)
         case .rate0: rate(0)

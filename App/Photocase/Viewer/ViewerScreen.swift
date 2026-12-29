@@ -12,6 +12,9 @@ struct ViewerScreen: View {
     @State private var last: PhotoPath?
     #if os(iOS)
         @State private var height = 0.0
+        /// How high the details below the photo are, and how high they were before the person was in a field.
+        @State private var detent = PresentationDetent.medium
+        @State private var detentBefore = PresentationDetent.medium
         @Environment(\.horizontalSizeClass) private var width
         @Environment(\.verticalSizeClass) private var tallness
 
@@ -43,10 +46,16 @@ struct ViewerScreen: View {
                     if !$0, model.viewer?.details != nil { model.perform(.details) }
                 }
             ) {
-                DetailsList(model: model, rows: model.viewer?.details ?? [])
-                    .presentationDetents([.medium, .large])
+                DetailsList(model: model, rows: model.viewer?.details ?? [], sheet: detent)
+                    .presentationDetents([.medium, .large], selection: $detent)
                     // The photo above it can still be moved.
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            }
+            .onChange(of: model.viewer?.details == nil) { (detent, detentBefore) = (.medium, .medium) }
+            // The keyboard covers the lower half.
+            .onChange(of: model.viewer?.typing != nil) { _, isTyping in
+                if isTyping { detentBefore = detent }
+                detent = isTyping ? .large : detentBefore
             }
             .statusBarHidden(model.viewer?.isAlone == true)
             .persistentSystemOverlays(model.viewer?.isAlone == true ? .hidden : .automatic)
@@ -97,7 +106,9 @@ struct ViewerScreen: View {
     private func surroundings(_ viewer: Viewer) -> some View {
         VStack(spacing: 10) {
             #if os(iOS)
-                ViewerBar(model: model, photo: viewer.photo)
+                ViewerBar(model: model, viewer: viewer)
+                    // Of a high sheet with the details, only their upper edges would stand out.
+                    .opacity(sheet > 0 && detent == .large ? 0 : 1)
                 Spacer()
             #else
                 HStack {
@@ -113,9 +124,17 @@ struct ViewerScreen: View {
                     VideoControls(model: model, viewer: viewer, playback: playback).padding(.horizontal, 16)
                 }
                 if viewer.showsRow { PhotoRow(model: model) }
+                #if os(iOS)
+                    ViewerTools(model: model).padding(.top, 6)
+                #endif
             }
         }
-        .padding(.bottom, max(6, sheet))
+        #if os(iOS)
+            .padding(.bottom, sheet == 0 ? BarIcon.edge : sheet + 34)
+            .ignoresSafeArea(.container, edges: .bottom)
+        #else
+            .padding(.bottom, 6)
+        #endif
     }
 
     /// How much of the photo the details cover on an iPhone.
@@ -161,60 +180,156 @@ struct ViewerScreen: View {
 }
 
 #if os(iOS)
-    /// What is above the photo.
+    /// What is above the photo (VIEWER-35.1).
     private struct ViewerBar: View {
         let model: AppModel
-        let photo: PhotoPath
+        let viewer: Viewer
+        /// How far the middle of the photo is from the trailing edge of the room for the bar.
+        @State private var middle: Double?
         @Environment(\.verticalSizeClass) private var tallness
 
         var body: some View {
             // An iPhone held sideways has no room above it that the system keeps free, and much at its sides.
             let isSideways = tallness == .compact
-            HStack(spacing: 8) {
+            let trailing = isSideways && viewer.details == nil ? -24.0 : 16
+            InTheMiddle(middle: middle.map { $0 - trailing }) {
                 CommandButton(model: model, command: .back, symbol: "chevron.backward").onGlass()
-                Text(verbatim: model.drawing(of: photo)?.name ?? "")
-                    .font(.headline)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.horizontal, 14)
-                    .frame(height: BarIcon.size)
-                    .glassEffect()
-                    .frame(maxWidth: .infinity)
-                ViewerButtons(model: model, photo: photo)
+                day
+                ViewerButtons(model: model, photo: viewer.photo)
             }
             // As the system's bars do: a button that is pressed long shows its name large.
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             // Where the grid has its own.
             .padding(.leading, isSideways ? -24 : 16)
-            .padding(.trailing, isSideways && model.viewer?.details == nil ? -24 : 16)
+            .padding(.trailing, trailing)
             .padding(.top, isSideways ? 24 : 0)
             // Beside the buttons that the window of an iPad has there (VIEWER-26.1).
             .containerCornerOffset(.leading, sizeToFit: true)
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: Double.self) {
+                ($0.size.width + $0.safeAreaInsets.leading - $0.safeAreaInsets.trailing) / 2
+            } action: {
+                middle = $0
+            }
+        }
+
+        private var day: some View {
+            let lines = [viewer.day?.day, viewer.day?.time].compactMap(\.self)
+            return Button {
+                model.perform(.details)
+            } label: {
+                VStack(spacing: 0) {
+                    ForEach(lines.indices, id: \.self) { line in
+                        Text(verbatim: lines[line]).font(line == 0 ? .headline : .caption)
+                    }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 14)
+                .frame(minWidth: 122, minHeight: BarIcon.size)
+                .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .help(Text(verbatim: model.state(of: .details).help))
+            .accessibilityShowsLargeContentViewer { Text(verbatim: lines.joined(separator: "\n")) }
         }
     }
 
-    private struct BarIcon: ButtonStyle {
+    /// Has the second of three views in the middle of the screen, or as near to it as the two at the ends let it.
+    private struct InTheMiddle: Layout {
+        /// How far that is from the trailing end. Nil until it is known.
+        let middle: Double?
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+            return CGSize(
+                width: proposal.width ?? sizes.map(\.width).reduce(0, +), height: sizes.map(\.height).max() ?? 0)
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            guard subviews.count == 3 else { return }
+            let ends = [subviews[0], subviews[2]].map { $0.sizeThatFits(.unspecified).width + 8 }
+            let room = ProposedViewSize(width: max(0, bounds.width - ends[0] - ends[1]), height: nil)
+            let half = subviews[1].sizeThatFits(room).width / 2
+            let wanted = bounds.maxX - (middle ?? bounds.width / 2)
+            let x = max(min(wanted, bounds.maxX - ends[1] - half), bounds.minX + ends[0] + half)
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: .unspecified)
+            subviews[1].place(at: CGPoint(x: x, y: bounds.midY), anchor: .center, proposal: room)
+            subviews[2].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: .unspecified)
+        }
+    }
+
+    /// What is below the photo, and over its details on an iPhone held upright.
+    struct ViewerTools: View {
+        let model: AppModel
+
+        var body: some View {
+            let hasDetails = model.viewer?.details != nil
+            BarBelow(model: model) {
+                HStack(spacing: 0) {
+                    // Each shows its own name large.
+                    Group {
+                        CommandButton(
+                            model: model, command: .details, symbol: hasDetails ? "info.circle.fill" : "info.circle"
+                        )
+                        .toggleStyle(.button)
+                        CommandButton(model: model, command: .tags, symbol: "tag")
+                    }
+                    .accessibilityShowsLargeContentViewer()
+                }
+                .buttonStyle(BarIcon(width: 54, height: BarIcon.sizeBelow))
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            }
+        }
+    }
+
+    /// The bar at the bottom of the screen, where Apple Photos has it: sharing at the left, and `content` in the middle.
+    struct BarBelow<Content: View>: View {
+        let model: AppModel
+        @ViewBuilder let content: Content
+
+        var body: some View {
+            HStack(spacing: 12) {
+                ShareButton(model: model, size: BarIcon.sizeBelow).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                content.frame(maxWidth: .infinity)
+                // So that the middle is that of the screen.
+                Color.clear.frame(width: BarIcon.sizeBelow, height: BarIcon.sizeBelow)
+            }
+            .padding(.horizontal, BarIcon.edge)
+        }
+    }
+
+    struct BarIcon: ButtonStyle {
         static let size = 44.0
+        static let sizeBelow = 48.0
+        /// How far the bar below is from the edges of the screen.
+        static let edge = 28.0
+
+        var width = size
+        var height = size
+        @Environment(\.isEnabled) private var isEnabled
 
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
                 .labelStyle(.iconOnly)
                 .font(.body.weight(.medium))
-                .frame(width: Self.size, height: Self.size)
-                .contentShape(.circle)
+                // The system leaves that to a style of one's own.
+                .foregroundStyle(isEnabled ? .primary : .tertiary)
+                .frame(width: width, height: height)
+                .contentShape(.rect)
         }
     }
 #endif
 
 extension View {
-    /// A button above the photo, or below the grid. On a Mac the bar of the window draws it.
-    func onGlass(isOn: Bool = false) -> some View {
+    /// A button above the photo, or in the bar below. On a Mac the bar of the window draws it.
+    func onGlass(size: Double = 44) -> some View {
         #if os(iOS)
             menuStyle(.button)
-                .buttonStyle(BarIcon())
-                .glassEffect(.regular.tint(isOn ? .accentColor : nil).interactive(), in: .circle)
-                .foregroundStyle(isOn ? .white : .primary)
+                .buttonStyle(BarIcon(width: size, height: size))
+                .glassEffect(.regular.interactive(), in: .circle)
                 .accessibilityShowsLargeContentViewer()
         #else
             self
@@ -222,7 +337,8 @@ extension View {
     }
 }
 
-/// Sharing, the details, and a menu with the rest. On a Mac they are in the bar of the window.
+/// Sharing, the details, and a menu with the rest, in the bar of a Mac's window. An iPhone and an iPad have only the menu
+/// above the photo.
 struct ViewerButtons: View {
     let model: AppModel
     let photo: PhotoPath
@@ -230,10 +346,10 @@ struct ViewerButtons: View {
 
     var body: some View {
         let items = model.menu(on: photo)
-        ShareButton(model: model)
-        CommandButton(model: model, command: .details, symbol: "info.circle")
-            .toggleStyle(.button)
-            .onGlass(isOn: model.viewer?.details != nil)
+        #if os(macOS)
+            ShareButton(model: model)
+            CommandButton(model: model, command: .details, symbol: "info.circle").toggleStyle(.button)
+        #endif
         Menu {
             Section {
                 ForEach(items.filter { $0.action != .share }, id: \.action) { item in
@@ -268,13 +384,14 @@ struct ViewerButtons: View {
 /// them over.
 struct ShareButton: View {
     let model: AppModel
+    var size = 44.0
     @State private var anchor = Anchor()
 
     var body: some View {
         CommandButton(model: model, command: .share, symbol: FileMenuItem.Action.share.symbol) {
             model.share(from: anchor.view)
         }
-        .onGlass()
+        .onGlass(size: size)
         .background { AnchorView(anchor: anchor) }
     }
 }
@@ -312,6 +429,13 @@ private struct FileMessage: View {
     let kind: PhotoDrawing.Kind
     @State private var anchor = Anchor()
     @Environment(\.colorScheme) private var colorScheme
+
+    /// What is above the photo, and below it.
+    #if os(iOS)
+        private static let roomForBars = 106.0
+    #else
+        private static let roomForBars = 90.0
+    #endif
 
     var body: some View {
         switch kind {
@@ -357,6 +481,6 @@ private struct FileMessage: View {
         // The photo is alone on black, and the text is not in the glass, which would see to that.
         .environment(\.colorScheme, model.viewer?.isAlone == true ? .dark : colorScheme)
         .padding(.horizontal, 24)
-        .padding(.vertical, 90)
+        .padding(.vertical, Self.roomForBars)
     }
 }
