@@ -189,6 +189,16 @@ The tests check the lines and the texts, not what is left on the screen of those
 3. On an iPhone, do 1 and press `選集` at once: it has no card, and the text is in the middle, without a wheel, and goes once the one at the bottom is there.
 4. In the simulator of an iPhone, add a copy of `small` too, open `many`, remove the folder of the copy with `rm -r`, go to `選集`, and choose the copy in the menu there. In `圖庫` and in `選集` the app says that it cannot find it, both with `再試一次` and `找出資料夾…`, and the menu of the libraries can still be opened.
 
+## Photos that come while a library is read (BROWSE-51.1)
+
+With a copy of `large` that has no `_photocase/cache`, in the Release configuration, on a Mac and on the simulator of an iPhone. Time the first refresh first, from the choice of the folder until the text at the bottom is gone, with the tag `私人` restricted in `_photocase/settings.json`: then nothing comes before the end. Take that tag out and delete the cache again, for each run anew.
+
+1. Choose the folder, touch nothing, and record until the refresh has ended. The first photos are there at most a second after the text at the bottom says `正在更新照片清單`, and not only once the number in it has grown past 100. New photos come at most every two seconds, the grid stays at the very top, and its first row is always the newest of what is there. The whole takes at most a tenth longer than the time before.
+2. Do it again, and scroll down by about ten screens while photos come. Leave the grid alone for ten seconds, and look at the photo in the first row: it stays at its height, to the point, while the numbers of the dates above it grow.
+3. Scroll with one flick after another for ten seconds, and pinch twice, while photos come. No photo comes while the grid moves, no glide stops before its time, and no frame stays for longer than 0.1 seconds.
+4. Press ten folders in the sidebar, two seconds apart. Each has its first row, or says `還在讀取`, at most 0.3 seconds after the press.
+5. Quit the app half way, and start it again. The photos come once more from the newest on, faster than the first time.
+
 ## What the system keeps of the screen (BROWSE-40.1)
 
 The tests check when the window is covered. That the system's picture has the cover is to be seen: with a library whose settings restrict a tag, open a photo on the iPhone, press the home button, open the app switcher, and take a screenshot of it. It shows the cover, and so do the pictures in `Library/SplashBoard/Snapshots` of the app's folder (`xcrun simctl get_app_container <udid> <bundle identifier> data`). Do the same from the grid, and with restricted photos hidden.

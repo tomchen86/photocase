@@ -124,6 +124,8 @@ public final class AppModel {
     private var canOpenSettings = false
     /// What `open` says of it, so that a view that asked is told when it changes.
     var canChangeTags = false
+    /// Whether the photos came before the end of the first refresh, so that nothing can be changed (BROWSE-50.1).
+    private var isPartlyRead = false
     /// The open photo, or nil while the grid is there.
     var viewing: Viewing?
     /// Whether `selection` has more than one, for whoever does not want to hear of each change of it.
@@ -196,6 +198,11 @@ public final class AppModel {
     /// What the field in which the person is holds at this moment, also of a word that an input method has not finished.
     /// The view sets it for as long as somebody is there.
     @ObservationIgnored public var textInField: (() -> String)?
+    /// Whether a finger or a glide moves the grid of the last place at this moment. The view sets it for as long as that grid
+    /// is there.
+    @ObservationIgnored public var isGridMoving: (() -> Bool)?
+    /// Waits until nothing does, to draw what has come meanwhile (BROWSE-51.1).
+    @ObservationIgnored private var waitingForRest: Task<Void, Never>?
 
     /// What is copied, shared, or opened in another app, from the command until the system has the files.
     @ObservationIgnored var taking: Taking? {
@@ -227,12 +234,19 @@ public final class AppModel {
         var isFound: [[Bool]?]
         /// What each grid without photos says was looked for. Empty where it has some, and nil where nothing was.
         var wanted: [String?] = []
+        /// What was looked for in each place, in words.
+        var narrowedTo: [String?]
         /// Whether `photos` are older, since two fingers were on the grid.
         var isWaiting = false
 
         func hasPhotos(of other: Drawn) -> Bool {
             shown === other.shown && path == other.path && look.order == other.look.order
                 && look.withSubfolders == other.look.withSubfolders && isFound == other.isFound
+        }
+
+        /// Whether the person did nothing between the two, so that only the library can have other photos.
+        func isSameLook(as other: Drawn) -> Bool {
+            path == other.path && look == other.look && narrowedTo == other.narrowedTo
         }
 
         func hasGrids(of other: Drawn) -> Bool {
@@ -353,7 +367,8 @@ public final class AppModel {
         case .select: return surroundings.device != .mac && viewer == nil && (isSelecting || !grid.sections.isEmpty)
         case .selectAll: return viewer == nil && !grid.sections.isEmpty
         case .selectNone: return viewer == nil && selected != nil
-        case .copy, .share, .makePrivate: return viewer != nil || selected != nil
+        case .copy, .share: return viewer != nil || selected != nil
+        case .makePrivate: return !isPartlyRead && (viewer != nil || selected != nil)
         }
     }
 
@@ -404,6 +419,8 @@ public final class AppModel {
         if isOpen || isAlone && places.last != Place(folderOf: photo) {
             items.append(item(.showInFolder, text("在資料夾中顯示")))
         }
+        // A view that draws one of these menus hears when this changes.
+        if isPartlyRead { return items }
         let title = Command.makePrivate.title(isViewing: isOpen, arePrivate: arePrivate)
         return items + [item(arePrivate ? .endPrivate : .makePrivate, title)]
     }
@@ -1068,6 +1085,7 @@ extension AppModel {
 
     /// Shows the photos of `path`, where any may be shown, and what goes with them.
     func showPhotos() {
+        open?.isHiding = kept.hidesRestricted
         let photos = open?.photos(hiding: kept.hidesRestricted)
         if photos !== shown {
             shown = photos
@@ -1075,6 +1093,7 @@ extension AppModel {
             lookForText()
         }
         if let new = open?.thumbnails, new !== thumbnails { thumbnails = new }
+        if isPartlyRead != (open?.isPartlyRead == true) { isPartlyRead.toggle() }
         let order = order
         sortMenu = SortMenu(
             order: order, keys: PhotoOrder.Key.allCases.map { SortMenu.Choice($0, title: $0.title) },
@@ -1139,8 +1158,15 @@ extension AppModel {
             let looksForNothing = narrowing.found.text.isEmpty && !narrowing.conditions.isSet
             results[0] = looksForNothing ? .nothingYet(shown) : narrowing.result(in: shown)
         }
-        var new = Drawn(shown: shown, path: path, look: look, isFound: results.map(\.isFound))
+        var new = Drawn(
+            shown: shown, path: path, look: look, isFound: results.map(\.isFound), narrowedTo: results.map(\.wanted))
         let isPinching = sizeBeforePinch != nil
+        if !isPinching, let drawn, drawn.shown !== shown, new.isSameLook(as: drawn), isGridMoving?() == true,
+            photos.allSatisfy({ $0.allSatisfy { shown.index(of: $0.photo) != nil } })
+        {
+            // The grid stays as it is under the finger. What is gone or hidden goes at once.
+            return drawAtRest()
+        }
         if let drawn, new.hasPhotos(of: drawn), isPinching || !drawn.isWaiting {
             new.isWaiting = drawn.isWaiting
         } else if isPinching, path == drawn?.path {
@@ -1166,6 +1192,15 @@ extension AppModel {
     }
 
     func isFolded(_ section: SidebarSection.Kind) -> Bool { kept.folded.contains(section.rawValue) }
+
+    private func drawAtRest() {
+        if waitingForRest != nil { return }
+        waitingForRest = Task { [weak self] in
+            while self?.isGridMoving?() == true { try? await Task.sleep(for: .milliseconds(200)) }
+            self?.waitingForRest = nil
+            self?.showPhotos()
+        }
+    }
 
     private func showSidebar() {
         let rows: [(SidebarSection.Kind, String, [PlaceRow])]
@@ -1231,7 +1266,7 @@ extension AppModel {
                 $0, everything: open?.photos?.whileShowing, restricted: open?.restrictedTags ?? [],
                 isSaving: open?.isSaving ?? false)
         }
-        canOpenSettings = open?.library != nil
+        canOpenSettings = open?.library != nil && !isPartlyRead
     }
 
     func showTexts() {
@@ -1321,7 +1356,8 @@ extension AppModel {
         if open.isSaveSlow { return Activity(text: text("正在儲存…")) }
         if open.isTagChangeSlow { return changingTags(open.tagProgress) }
         guard open.isRefreshSlow else { return nil }
-        let firstTime = open.isFirstTime ? text("（第一次會比較久）") : ""
+        let firstTime =
+            isPartlyRead ? text("（第一次會比較久，讀完以後才能更改）") : open.isFirstTime ? text("（第一次會比較久）") : ""
         // The numbers count the hidden photos too.
         let hides = kept.hidesRestricted
         guard let progress = open.progress else {

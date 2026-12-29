@@ -83,6 +83,8 @@
             addGestureRecognizer(NSMagnificationGestureRecognizer(target: self, action: #selector(pinch)))
             NotificationCenter.default.addObserver(
                 self, selector: #selector(scrolls), name: NSScrollView.willStartLiveScrollNotification, object: nil)
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(isScrolled), name: NSScrollView.didLiveScrollNotification, object: nil)
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -100,6 +102,9 @@
         var pixels: CGFloat { window?.backingScaleFactor ?? 2 }
         var pictures: CALayer { layer ?? CALayer() }
         var isOnScreen: Bool { window?.occlusionState.contains(.visible) == true }
+        /// The wheel of a mouse tells of no end, so the grid is at rest once it has not moved for a moment.
+        var isMoving: Bool { lastScroll.map { ContinuousClock.now - $0 < .milliseconds(250) } ?? false }
+        private var lastScroll: ContinuousClock.Instant?
 
         var faces: [(IndexPath, PhotoFace)] {
             indexPathsForVisibleItems().compactMap { place in
@@ -208,6 +213,10 @@
 
         @objc private func scrolls(_ notification: Notification) {
             if notification.object as? NSScrollView == enclosingScrollView { controller?.endZoom() }
+        }
+
+        @objc private func isScrolled(_ notification: Notification) {
+            if notification.object as? NSScrollView === enclosingScrollView { lastScroll = .now }
         }
 
         override var acceptsFirstResponder: Bool { true }

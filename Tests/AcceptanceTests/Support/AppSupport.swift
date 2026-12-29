@@ -396,6 +396,7 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
     private var held: String?
     private var waiting = 0
     private var keeps = false
+    private var unread: String?
     private var failures: [String: any Error] = [:]
     private var asked = false
     private var questions: [String] = []
@@ -419,6 +420,15 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
         }
     }
 
+    /// Does not say either whether such a file is downloaded: a photo stays unread until `letGo`, or until this holds another
+    /// one. Nil holds none. The photo needs a record: the update looks into one that has none, and would be held too.
+    func hold(reading file: String?) {
+        condition.withLock {
+            unread = file
+            condition.broadcast()
+        }
+    }
+
     /// Goes on to hold those that wait now, until `letGo`, and answers all others.
     func holdNoOther() {
         condition.withLock {
@@ -429,7 +439,7 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
 
     func letGo() {
         condition.withLock {
-            held = nil
+            (held, unread) = (nil, nil)
             keeps = false
             condition.broadcast()
         }
@@ -460,7 +470,16 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
 
     func isDownloaded(_ file: URL) -> Bool {
         noteThread()
-        return condition.withLock { !missing.contains(where: file.path.contains) }
+        let isOnMain = Thread.isMainThread
+        return condition.withLock {
+            let limit = Date(timeIntervalSinceNow: 60)
+            while !isOnMain, unread.map(file.path.hasSuffix) ?? false {
+                waiting += 1
+                defer { waiting -= 1 }
+                guard condition.wait(until: limit) else { break }
+            }
+            return !missing.contains(where: file.path.contains)
+        }
     }
 
     func otherVersions(of file: URL) throws -> [FileVersion] {

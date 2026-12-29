@@ -113,6 +113,8 @@
         var pixels: CGFloat { traitCollection.displayScale }
         var pictures: CALayer { layer }
         var isOnScreen: Bool { window != nil }
+        /// Also while the menu of a photo is open, which stays where that photo was.
+        var isMoving: Bool { isDragging || isDecelerating || isMenuOpen }
 
         var faces: [(IndexPath, PhotoFace)] {
             indexPathsForVisibleItems.compactMap { place in

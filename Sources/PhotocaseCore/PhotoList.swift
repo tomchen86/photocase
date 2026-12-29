@@ -143,6 +143,21 @@ public struct PhotoItem: Equatable, Sendable {
         }
     }
 
+    /// This item, of which the main file was not read yet, with what `read` says of the photo. Its record stays, which can be
+    /// a newer one. Where `read` has another main file of the same item, that one is the main file.
+    package func asRead(in read: PhotoItem) -> PhotoItem {
+        if photo != read.photo {
+            var item = read
+            item.otherTags = (read.otherTags + record.values.tags + otherTags).distinct.without(read.record.values.tags)
+            return item
+        }
+        var item = self
+        (item.kind, item.contents, item.taken) = (read.kind, read.contents, read.taken)
+        (item.width, item.height, item.duration) = (read.width, read.height, read.duration)
+        (item.camera, item.place, item.playback) = (read.camera, read.place, read.playback)
+        return item
+    }
+
     /// Whether the main file's record has no tags. Not where the record is not known.
     var isUntagged: Bool {
         switch record {
@@ -321,4 +336,18 @@ public struct WatchedRefresh: Sendable {
         self.library = library
         self.report = report
     }
+}
+
+/// What the first refresh of a library gives before it ends (PHOTOLIST-42.1).
+public enum EarlyPhotos: Sendable {
+    /// The library before it is brought up to date, with a list of all items, none of which has been read, and the records
+    /// that the tag files have. It comes before all others, and once more where the refresh starts over.
+    case begun(WatchedRefresh)
+    /// The library as it was brought up to date, with a list of all items and their records. Those that were given before are
+    /// read in it.
+    case found(WatchedRefresh)
+    /// An item that has been read since. After `found` it is as the list at the end will have it, and before, all but its
+    /// record is. Of several videos that are one item, another one can be the main file than in the list that was given;
+    /// its `files` are the same.
+    case read(PhotoItem)
 }
