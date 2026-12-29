@@ -59,6 +59,11 @@ import Testing
         await app.perform(.filter)
         expectNoRow("chosen twice")
         await app.perform(.filter)
+        await app.toggle(.kind(.video))
+        app.model.clearFilters()
+        await app.model.finishWork()
+        expectNoRow("after 清除 in the same place")
+        await app.perform(.filter)
         app.model.choose(.library)
         expectNoRow("in another place")
     }

@@ -1144,7 +1144,7 @@ WHILE the window is narrow, the app SHALL have in the place of the sidebar the t
 - **THEN** the app shows `京都`, then All Photos with nothing to go back to, and then `京都` again, from where the person goes back to `旅行`, and to the page of `選集`
 - **AND** where `選集` is pressed once more in `京都`, the app shows its page, and where `圖庫` is pressed once more at All Photos, the top of the grid
 - **AND** `未歸檔` chosen with ⌘2 is shown in `選集`, and `全部照片` chosen with ⌘1 is `圖庫`
-- **AND** once another library is opened, the app is in `圖庫`, and `選集` at its page
+- **AND** once another library is opened, the app is at once in `圖庫`, and `選集` at its page, with no card of the library before
 
 #### Scenario: a window that gets narrow, and wide again
 
@@ -1185,7 +1185,7 @@ WHILE the window is narrow, the app SHALL have on the page of `選集` the secti
 #### Scenario: photos that are hidden
 
 - **WHEN** restricted photos are hidden, the restricted tag is `分級|限制級`, the tag list has `分級|限制級` and `分級|全年齡`, `旅行/b.png` of 2026 and `秘密/c.png` have `分級|限制級`, and `旅行/d.png` of 2025 has no tag
-- **THEN** the card `旅行` has 1 and the picture of `d.png`, `分級` has `1 個標籤` and no picture, and there is no card `秘密`
+- **THEN** at once, also while the library is refreshed, the card `旅行` has 1 and the picture of `d.png`, `分級` has `1 個標籤` and no picture, and there is no card `秘密`
 - **AND** where `旅行/e.png` of 2027 was shown, another program gives it `分級|限制級`, and the app is started, no card has its picture, or counts it, at any moment
 
 ### Requirement: BROWSE-62.1 The grid of a narrow window is one run

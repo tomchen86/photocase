@@ -104,8 +104,16 @@ import Testing
         #expect(app.model.tab == .library && app.photos == ["旅行/d.png"])
         app.model.choose(.collections)
         #expect(app.model.places.isEmpty)
-        try await app.open("旅遊")
+        app.model.show(trips)
+        let cards = app.cards(.folders)
+        #expect(cards == ["旅行 1 : 旅行/d.png"])
+
+        app.model.open(try app.entry("旅遊").id)
+        #expect(app.model.tab == .library && app.cards(.folders) != cards, "before anything of it is there")
+        await app.model.finishWork()
         #expect(app.model.tab == .library && app.photos.count == 3)
+        app.model.choose(.collections)
+        #expect(app.model.places.isEmpty && app.cards(.folders).count == 1 && app.cards(.folders) != cards)
     }
 
     /// Also where that tab was not on the screen when it went.
@@ -232,12 +240,16 @@ import Testing
         #expect(app.cards(.folders) == ["旅行 2 : 旅行/b.png", "秘密 1 : 秘密/c.png"])
         #expect(app.cards(.tags) == ["分級 2 個標籤 : 旅行/b.png"])
 
-        await app.perform(.hideRestricted)
-
-        #expect(app.model.collections.map(\.kind) == [.folders, .tags, .organizing])
-        #expect(app.cards(.folders) == ["旅行 1 : 旅行/d.png"])
-        #expect(app.cards(.tags) == ["分級 1 個標籤"])
-        #expect(app.cards(.organizing) == ["沒有標籤 1 : 旅行/d.png"])
+        // At once, also while the library is refreshed.
+        app.model.perform(.refresh)
+        app.model.perform(.hideRestricted)
+        for moment in ["at once", "after the refresh"] {
+            #expect(app.model.collections.map(\.kind) == [.folders, .tags, .organizing], "\(moment)")
+            #expect(app.cards(.folders) == ["旅行 1 : 旅行/d.png"], "\(moment)")
+            #expect(app.cards(.tags) == ["分級 1 個標籤"], "\(moment)")
+            #expect(app.cards(.organizing) == ["沒有標籤 1 : 旅行/d.png"], "\(moment)")
+            await app.model.finishWork()
+        }
     }
 
     @Test func BROWSE_61_1_showsAHiddenPhotoOnNoCardAtAnyMoment() async throws {

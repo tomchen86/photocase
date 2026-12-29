@@ -333,7 +333,7 @@ WHILE the window is narrow, the app SHALL have the row above the grid only WHILE
 
 - **WHEN** a library is open on an iPhone, `篩選` is chosen, then `影片` in its panel, then `旅行` is shown, and `清除` is pressed
 - **THEN** there is no row at first, and `篩選` is off, then there are the four capsules without a condition, and `篩選` is on, then `種類` says `影片`, also in `旅行`, and `篩選` cannot be used, and after `清除` the row is gone and `篩選` is off
-- **AND** the row is gone too where `篩選` is chosen twice, or `旅行` is shown after it
+- **AND** the row is gone too where `篩選` is chosen twice, where `清除` is pressed in the place in which it was chosen, or where `旅行` is shown after it
 
 ### Requirement: FILTERBAR-26.1 `搜尋` looks where the person was
 
