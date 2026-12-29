@@ -459,8 +459,10 @@ import Testing
         case taggedAndRenamed, sidecarNotDownloaded, recordGone
     }
 
-    @Test(arguments: Before.allCases)
-    func BROWSE_29_2_showsAHiddenPhotoAtNoMoment(before: Before) async throws {
+    /// A narrow window has the cards of `選集` too.
+    @Test(arguments: Before.allCases, [false, true])
+    func BROWSE_29_2_showsAHiddenPhotoAtNoMoment(before: Before, isNarrow: Bool) async throws {
+        app.setNarrow(isNarrow)
         let restricted: TagPath = "分級|限制級"
         try folder.image("a.png")
         let size = try folder.image("秘密/b.png", .blue, bytes: 3000, modified: at("07:00"))
@@ -520,6 +522,7 @@ import Testing
 
         #expect(app.photos == ["a.png"])
         #expect(app.lines(.library).first == "全部照片 1")
+        #expect(app.model.collections.isEmpty != isNarrow)
         #expect(!log.screens.contains { $0.names("秘密") || ($0.count ?? 0) > 1 })
     }
 

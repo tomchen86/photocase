@@ -8,11 +8,14 @@
     /// The grid of the photos of a place.
     struct PhotoGrid: NSViewRepresentable {
         let model: AppModel
-        let index: Int
+        let index: Int?
         /// What covers it. The system tells its scroll view only of the bar of the window.
         let bars: EdgeInsets
         let behind: GridBehind
         let sectionAtTop: SectionAtTop
+        /// Only a narrow window has these.
+        let beginsAtEdge: Bool
+        let hasName: Bool
         var inset: CGFloat = 0
         @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -94,6 +97,8 @@
         /// Nothing but the viewport changes with that of a Mac.
         var windowSize: CGSize { .zero }
         var insets: NSEdgeInsets { enclosingScrollView?.contentInsets ?? NSEdgeInsets() }
+        /// How far the bars reach into it from above.
+        var covered: CGFloat { insets.top }
         var pixels: CGFloat { window?.backingScaleFactor ?? 2 }
         var pictures: CALayer { layer ?? CALayer() }
         var isOnScreen: Bool { window?.occlusionState.contains(.visible) == true }

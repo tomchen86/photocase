@@ -191,7 +191,7 @@ import Testing
         #expect(try app.viewer().next == "旅行/b.png")
     }
 
-    /// The result, and not the whole place (FILTERBAR-1.1).
+    /// The result, and not the whole place (FILTERBAR-1.2).
     @Test func VIEWER_3_1_goesThroughTheResult() async throws {
         try makePhotos("a.png", "海邊1.png", "山.png", "海邊2.png")
         let app = try await open()

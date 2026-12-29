@@ -41,7 +41,7 @@ import SwiftUI
     }
 
     private var speed: CGFloat {
-        let (first, last) = (view.insets.top, view.viewport.height - view.insets.bottom)
+        let (first, last) = (view.covered, view.viewport.height - view.insets.bottom)
         let room = max(1, min(Self.room, (last - first) / 4))
         let (above, below) = (first + room - point.y, point.y - (last - room))
         let depth = min(max(above, below, 0) / room, 1)

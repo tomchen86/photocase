@@ -100,7 +100,7 @@ import Testing
 
     // MARK: - The row
 
-    @Test func FILTERBAR_3_1_hidesTheRowAndKeepsTheConditions() async throws {
+    @Test func FILTERBAR_3_2_hidesTheRowAndKeepsTheConditions() async throws {
         try folder.image("a.png")
         try folder.fixture("phone.mov", to: "b.mov")
         try folder.makeLibrary()
@@ -124,7 +124,7 @@ import Testing
         #expect(app.capsules == ["*影片", "星等", "標籤", "其他"])
     }
 
-    @Test func FILTERBAR_3_1_putsTheCursorIntoTheField() async throws {
+    @Test func FILTERBAR_3_2_putsTheCursorIntoTheField() async throws {
         try folder.image("a.png")
         try folder.makeLibrary()
         try await app.add(folder)
@@ -138,7 +138,7 @@ import Testing
         #expect(app.model.searchRequest != second)
     }
 
-    @Test func FILTERBAR_3_1_hasNoRowWithoutAGrid() async throws {
+    @Test func FILTERBAR_3_2_hasNoRowWithoutAGrid() async throws {
         #expect(app.model.filterBar == nil)
         try folder.image("a.png")
         try folder.makeLibrary()
@@ -158,7 +158,7 @@ import Testing
         #expect(commands.map { app.model.state(of: $0).isEnabled } == [true, true])
     }
 
-    @Test func FILTERBAR_3_1_leavesTheRowBehindAnOpenPhoto() async throws {
+    @Test func FILTERBAR_3_2_leavesTheRowBehindAnOpenPhoto() async throws {
         for photo in ["a.png", "b.png"] { try folder.image(photo) }
         try folder.makeLibrary()
         try await app.add(folder)

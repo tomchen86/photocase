@@ -4,7 +4,6 @@ import SwiftUI
 struct Sidebar: View {
     let model: AppModel
     let picker: FolderPicker
-    @Binding var column: NavigationSplitViewColumn
 
     var body: some View {
         List(selection: chosen) {
@@ -18,27 +17,13 @@ struct Sidebar: View {
                 ) {
                     if section.kind == .pins {
                         ForEach(section.rows, id: \.place) { line($0) }
-                            .onMove { from, to in movePin(of: section.rows, from, to) }
+                            .onMove { from, to in model.movePin(of: section.rows, from, to) }
                     } else {
                         PlaceTree(rows: section.rows) { row, _ in line(row) }
                     }
                 } header: {
                     Text(verbatim: section.title)
                 }
-            }
-            if let text = model.sidebarText {
-                // Where the library cannot be opened there is no line, and the buttons are in the place of the photos.
-                Button {
-                    column = .detail
-                } label: {
-                    HStack {
-                        Text(verbatim: text).font(.callout)
-                        Spacer()
-                        Image(systemName: "chevron.forward").font(.footnote).accessibilityHidden(true)
-                    }
-                    .foregroundStyle(.secondary).contentShape(.rect)
-                }
-                .buttonStyle(.plain).listRowBackground(Color.clear)
             }
         }
         // Another library has a list of its own, in which nothing of the one before can be left. The open one is the first.
@@ -57,7 +42,7 @@ struct Sidebar: View {
         PlaceLabel(row: row).contextMenu { PlaceMenu(model: model, place: row.place) }
             #if os(macOS)
                 // Another line would stay marked while the app goes nowhere, and the open one is marked only where it can be
-                // chosen. On an iPhone, a press leads to the place of the photos.
+                // chosen.
                 .selectionDisabled(isReading && row.place != model.places.first)
             #endif
     }
@@ -66,18 +51,12 @@ struct Sidebar: View {
         if case .reading = model.main { true } else { false }
     }
 
-    private func movePin(of rows: [PlaceRow], _ from: IndexSet, _ to: Int) {
-        guard let pin = from.first.flatMap({ rows[$0].place.item }) else { return }
-        model.movePin(pin, before: to < rows.count ? rows[to].place.item : nil)
-    }
-
     private var chosen: Binding<Place?> {
         Binding {
             model.places.first
         } set: { place in
             guard let place else { return }
             model.show(place)
-            column = .detail
         }
     }
 }
@@ -157,5 +136,13 @@ extension Color {
             "green": .green, "mint": .mint, "teal": .teal, "cyan": .cyan, "indigo": .indigo, "brown": .brown,
         ]
         self = name.flatMap { colors[$0] } ?? .gray
+    }
+}
+
+extension AppModel {
+    /// A person dragged a pin in a list of them.
+    func movePin(of rows: [PlaceRow], _ from: IndexSet, _ to: Int) {
+        guard let pin = from.first.flatMap({ rows[$0].place.item }) else { return }
+        movePin(pin, before: to < rows.count ? rows[to].place.item : nil)
     }
 }

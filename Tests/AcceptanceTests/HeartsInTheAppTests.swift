@@ -319,6 +319,47 @@ import Testing
         #expect(text != nil && app.model.grid.emptyText == text)
     }
 
+    /// The page of `選集` stays under an open photo, and is asked for its cards at every moment.
+    @Test func BROWSE_61_2_hasACardForThePhotosWithAHeart() async throws {
+        let app = try TestApp(.iPhone)
+        try folder.photo("a.png", taken: "2026:08:14 09:00:00")
+        try folder.photo("b.png", taken: "2025:08:14 09:00:00", .blue)
+        try folder.makeLibrary(tags: [restricted, "待整理"], restricted: [restricted])
+        try await app.add(folder)
+        app.model.choose(.collections)
+        #expect(!app.model.collections.contains { $0.kind == .pins })
+
+        /// What the card says before the save has begun, and what it says after that.
+        func afterAHeart(for photo: PhotoPath) async throws -> [[String]] {
+            app.model.choose(.library)
+            try app.view(photo)
+            app.model.perform(.favorite)
+            app.model.perform(.back)
+            app.model.choose(.collections)
+            let atOnce = app.cards(.pins)
+            await app.model.finishWork()
+            return [atOnce, app.cards(.pins)]
+        }
+        #expect(try await afterAHeart(for: "b.png") == [["喜好項目 1 : b.png"], ["喜好項目 1 : b.png"]])
+        #expect(try await afterAHeart(for: "a.png") == [["喜好項目 2 : a.png"], ["喜好項目 2 : a.png"]])
+        let card = app.model.collections.first?.rows.first
+        #expect(card?.symbol == "heart.fill" && card?.hasMark == true && card?.help.isEmpty == false)
+
+        await app.perform(.hideRestricted)
+        app.model.choose(.library)
+        try app.view("b.png")
+        await app.perform(.makePrivate)
+        #expect(app.cards(.pins) == ["喜好項目 1 : a.png"])
+        #expect(try await afterAHeart(for: "a.png") == [[], []])
+        #expect(!app.model.collections.contains { $0.kind == .pins })
+
+        // Before the pins.
+        try give(["a.png"])
+        try folder.makeLibrary(tags: [restricted, "待整理"], restricted: [restricted], pins: ["待整理"])
+        await app.refresh()
+        #expect(app.cards(.pins) == ["喜好項目 1 : a.png", "待整理 0"])
+    }
+
     /// While no photo that is shown has a heart, nothing leads to the place.
     @Test func BROWSE_57_1_hasNoLineForAPrivatePhotoAlone() async throws {
         let app = try await TestApp.withPhotos(

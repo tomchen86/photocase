@@ -141,6 +141,8 @@ final class ShownPhotos: Sendable {
     /// Every category and tag, in the same order.
     let tagItems: [TagListItem]
     let sameNames: SameNames
+    /// Those of `選集`.
+    let cards: Cards
     /// Whether each of `items` is read, or nil where all are (BROWSE-49.1). The others count, and no place shows them.
     private let isRead: [Bool]?
     private let itemsByKey: [[String]: TagListItem]
@@ -151,6 +153,7 @@ final class ShownPhotos: Sendable {
     /// Those of `folders`, in the same way.
     let namedFolders: [NamedPlace]
     private let rows: [RowKey: PlaceRow]
+    private let locale: Locale
 
     /// Two places that name one category or tag are one place.
     private enum RowKey: Hashable {
@@ -165,7 +168,7 @@ final class ShownPhotos: Sendable {
         _ photos: SortedPhotos, tagList: TagList, leavingOut hidden: [TagPath], read: Set<PhotoPath>? = nil,
         locale: Locale
     ) {
-        self.photos = photos
+        (self.photos, self.locale) = (photos, locale)
         isRead = read.map { read in photos.items.map { read.contains($0.photo) } }
         placeOfPhoto = Dictionary(
             // A list that is damaged can have a photo twice.
@@ -182,7 +185,10 @@ final class ShownPhotos: Sendable {
         (self.tags, categories) = (tags.tags, tags.categories)
         (tagItems, tagPages, sameNames) = (tags.items, tags.pages, tags.sameNames)
         (itemsByKey, itemsByName) = (tags.itemsByKey, tags.itemsByName)
-        folders = FolderRows(items: photos.items, locale: locale).rows(in: list.folders)
+        /// A photo that is not read yet is no picture of a place.
+        func canBeShown(_ item: PhotoItem) -> Bool { read?.contains(item.photo) != false }
+        folders = FolderRows(items: read == nil ? photos.items : photos.items.filter(canBeShown), locale: locale)
+            .rows(in: list.folders)
         namedFolders = folders.flatMap(NamedPlace.all)
 
         var library = [PlaceRow(.allPhotos, count: photos.items.count)]
@@ -200,6 +206,62 @@ final class ShownPhotos: Sendable {
         allTags.forEach(add)
         folders.forEach(add)
         self.rows = rows
+
+        /// Those at any depth.
+        func numberOfTags(in row: PlaceRow) -> Int {
+            row.inside.reduce(0) { count, row in
+                let isTag = row.place.tag.map { tags.itemsByKey[$0.key]?.kind == .tag } ?? false
+                return count + (isTag ? 1 : 0) + numberOfTags(in: row)
+            }
+        }
+        func card(_ row: PlaceRow) -> PlaceRow {
+            var card = row
+            card.cover = row.cover.flatMap { canBeShown($0) ? $0 : nil }
+            card.cardText = (row.count ?? 0).formatted(.number.locale(locale))
+            if let tag = row.place.tag, tags.itemsByKey[tag.key]?.kind == .category {
+                // The line of a pin has nothing inside it.
+                card.cardText = text("\(numberOfTags(in: rows[.tag(tag.key)] ?? row)) 個標籤")
+                card.hasMark = true
+            }
+            card.inside = []
+            return card
+        }
+        func card(_ place: Place, photos places: [Int]) -> PlaceRow? {
+            if places.isEmpty { return nil }
+            var row = PlaceRow(place, count: places.count)
+            (row.title, row.hasMark) = (place.title(isNarrow: true), true)
+            row.cover = places.sorted().lazy.map { photos.items[$0] }.first(where: canBeShown)
+            return card(row)
+        }
+        cards = Cards(
+            favorites: Self.card(
+                ofFavorites: counts.indices(of: .favorite), among: photos.items, isRead: isRead, locale),
+            pins: pins.map(card), folders: folders.map(card), tags: allTags.map(card),
+            organizing: [
+                card(.unfiled, photos: placesInFolder[""] ?? []),
+                card(.untagged, photos: counts.indices(of: .untagged)),
+            ].compactMap(\.self))
+    }
+
+    /// The cards of each section (BROWSE-61.2).
+    struct Cards: Sendable {
+        /// Before the pins, where a photo has a heart.
+        fileprivate(set) var favorites: PlaceRow?
+        let pins: [PlaceRow]
+        let folders: [PlaceRow]
+        let tags: [PlaceRow]
+        let organizing: [PlaceRow]
+    }
+
+    private static func card(ofFavorites places: [Int], among items: [PhotoItem], isRead: [Bool]?, _ locale: Locale)
+        -> PlaceRow?
+    {
+        if places.isEmpty { return nil }
+        var card = PlaceRow(favorites: places.count)
+        (card.symbol, card.hasMark) = ("heart.fill", true)
+        card.cardText = places.count.formatted(.number.locale(locale))
+        card.cover = places.first { isRead?[$0] != false }.map { items[$0] }
+        return card
     }
 
     /// The same photos with hearts that a person gave them, or took away. It counts nothing else anew, so that it is there at
@@ -223,7 +285,11 @@ final class ShownPhotos: Sendable {
         (tags, categories, tagItems) = (other.tags, other.categories, other.tagItems)
         (sameNames, tagPages, namedTags) = (other.sameNames, other.tagPages, other.namedTags)
         (itemsByKey, itemsByName) = (other.itemsByKey, other.itemsByName)
-        (namedFolders, isRead) = (other.namedFolders, other.isRead)
+        (namedFolders, isRead, locale) = (other.namedFolders, other.isRead, other.locale)
+        var cards = other.cards
+        cards.favorites = Self.card(
+            ofFavorites: counts.indices(of: .favorite), among: photos.items, isRead: isRead, locale)
+        self.cards = cards
     }
 
     private static func key(of place: Place) -> RowKey? {
@@ -255,6 +321,9 @@ final class ShownPhotos: Sendable {
     func row(of place: Place) -> PlaceRow? {
         Self.key(of: place).flatMap { rows[$0] }
     }
+
+    /// What a place is called above its photos.
+    func title(of place: Place, isNarrow: Bool) -> String { row(of: place)?.title ?? place.title(isNarrow: isNarrow) }
 
     /// Whether a person can be at a place.
     private func has(_ place: Place) -> Bool {
@@ -448,6 +517,15 @@ extension Place {
         }
     }
 
+    /// As Apple Photos calls them where the window is narrow (BROWSE-62.1).
+    func title(isNarrow: Bool) -> String {
+        switch self {
+        case .allPhotos where isNarrow: AppTab.library.title
+        case .untagged where isNarrow: text("沒有標籤")
+        default: title
+        }
+    }
+
     /// Those of the folders or the categories that it is in, and at the end its own. Empty for every other place.
     var names: [String] {
         switch self {
@@ -455,6 +533,12 @@ extension Place {
         case .folder(let folder): folder.split(separator: "/").map(String.init)
         case .allPhotos, .unfiled, .untagged, .allTags, .favorites, .sameNames: []
         }
+    }
+
+    /// The path with its own name, for `搜尋`. Nil for All Photos.
+    var wholePath: String? {
+        if self == .allPhotos { return nil }
+        return names.isEmpty ? title(isNarrow: true) : TagPath(names: names).title
     }
 
     /// The path of the folder or the category that it is in, or nil at the top.
