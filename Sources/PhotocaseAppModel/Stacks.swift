@@ -87,7 +87,8 @@ extension Grid {
 extension AppModel {
     /// How a photo of a grid is drawn, or the stack of which it is the cover, at a size of the thumbnails.
     public func cell(of photo: PhotoPath, in grid: Grid, size: Int) -> Cell? {
-        guard let cell = cell(of: photo), let shown, let drawn = grid.stacks[photo] else { return cell(of: photo) }
+        guard let cell = cell(of: photo) else { return nil }
+        guard let shown, let drawn = grid.stacks[photo] else { return cell }
         // A view can still have a grid of before.
         let isNow = photos.contains { $0.stacks[photo] == drawn }
         guard let stack = isNow ? drawn : shown.now(drawn) else { return cell }

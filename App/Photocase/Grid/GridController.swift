@@ -105,7 +105,8 @@ import SwiftUI
         let isAsked = asked != nil && !isOtherSize && !isPinching
         if isElsewhere || isAsked || !view.isOnScreen { endZoom() }
         if isElsewhere { keepStop() }
-        let order = model.sortMenu.order
+        // Not that of the menu, which is about the last place: a set can lie over this one.
+        let order = model.order
         let isNewestLast = index == 0 && place == .allPhotos && order.key == .taken && order.ascending
         let staysAtNewest =
             !isElsewhere && hasOtherPhotos && zoom == nil && self.isNewestLast && isNewestLast && isAtBeginning

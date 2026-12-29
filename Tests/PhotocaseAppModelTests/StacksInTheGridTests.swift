@@ -71,6 +71,108 @@ import Testing
         }
     }
 
+    /// The heart is that of all pages which the stack stands for, also of those behind the three cards, and of no other.
+    @Test func hasAHeartWhereEachOfItsPagesHasOne() async throws {
+        try await withLibrary(.iPad, more: ["漫畫/1海.png", "漫畫/2海.png", "漫畫/3海.png", "漫畫/4.png"]) { model, _ in
+            model.choose(.makeSet, on: .folder("漫畫"))
+            await model.finishWork()
+            let cover: PhotoPath = "漫畫/1海.png"
+            @MainActor func hasHeart() -> Bool? { model.cell(of: cover, in: model.grid, size: 2)?.isFavorite }
+            // Of a stack it would give all pages one.
+            model.perform(.stackSets)
+            for page in ["漫畫/1海.png", "漫畫/2海.png", "漫畫/3海.png"] as [PhotoPath] {
+                model.choose(.favorite, on: page)
+            }
+            #expect(hasHeart() == true)
+            model.perform(.stackSets)
+            #expect(model.grid.stacks[cover]?.count == "4 頁" && hasHeart() == false)
+
+            model.search("海")
+            await model.finishWork()
+            #expect(model.grid.stacks.values.map(\.name) == ["套圖 漫畫，3／4 頁"])
+            #expect(hasHeart() == true)
+            model.search("")
+            await model.finishWork()
+            #expect(hasHeart() == false)
+            model.choose(.favorite, on: cover)
+            #expect(hasHeart() == true)
+        }
+    }
+
+    // MARK: - An iPhone
+
+    /// What `搜尋` finds is stacked there too, and a set that is opened from it has all of its pages.
+    @Test func standsInTheTabsOfAnIPhone() async throws {
+        try await withLibrary(more: ["漫畫/1海.png", "漫畫/2海.png", "漫畫/3.png", "海.png"]) { model, _ in
+            model.fit(width: 402, isCompact: true)
+            let (set, cover) = (Place.folder("漫畫"), "漫畫/1海.png" as PhotoPath)
+            @MainActor func things() -> [PhotoPath] { model.grid.sections.flatMap(\.items).map(\.photo) }
+            // A card of `選集`.
+            model.show(set)
+            #expect(model.tab == .collections && model.setMenu.map(\.title) == ["設為套圖"])
+            model.choose(.makeSet, on: set)
+            await model.finishWork()
+            #expect(things().count == 3 && model.grid.stacks.isEmpty && model.setMenu.map(\.title) == ["取消套圖"])
+
+            model.choose(.library)
+            #expect(model.places == [.allPhotos] && model.grid.stacks[cover]?.count == "3 頁")
+            #expect(model.grid.subtitle(at: cover, isScrolled: false) == "6 張")
+            model.view(cover)
+            #expect(model.tab == .library && model.places == [.allPhotos, set] && things().count == 3)
+            // The order of the grid below is still that of the library.
+            #expect(model.sortMenu.order == .byFilename && model.order.key == .taken)
+            model.choose(.library)
+            #expect(model.places == [.allPhotos] && model.grid.stacks[cover]?.count == "3 頁")
+
+            model.choose(.search)
+            #expect(things().isEmpty && model.grid.stacks.isEmpty)
+            model.search("海")
+            await model.finishWork()
+            #expect(Set(things()) == [cover, "海.png"] && model.grid.stacks[cover]?.count == "2／3 頁")
+            #expect(model.grid.subtitle(at: cover, isScrolled: false) == "3 張")
+            #expect(model.state(of: .stackSets).isEnabled && model.setMenu.isEmpty)
+            model.view(cover)
+            #expect(model.tab == .search && things() == [cover, "漫畫/2海.png", "漫畫/3.png"])
+            model.choose(.search)
+            #expect(model.places == [.allPhotos] && model.grid.stacks[cover]?.count == "2／3 頁")
+            model.choose(.collections)
+            #expect(model.places == [set] && things().count == 3)
+        }
+    }
+
+    // MARK: - Sets of another device
+
+    @Test func stacksNothingWhileAFingerMovesTheGrid() async throws {
+        try await withLibrary(more: ["漫畫/1.png", "漫畫/2.png", "短/1.png", "短/2.png"]) { model, library in
+            let own = library.deletingLastPathComponent().appendingPathComponent("other", isDirectory: true)
+            try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+            var other = try Library.open(library, as: Device.ofInstall(keptIn: own, name: "other"))
+            @MainActor func markElsewhere(_ isSet: Bool) async throws {
+                _ = try await other.refresh()
+                _ = try other.mark(["漫畫"], asSets: isSet)
+                model.perform(.refresh)
+                await model.finishWork()
+            }
+            @MainActor func covers() -> Set<PhotoPath> { Set(model.grid.stacks.keys) }
+            var isMoving = true
+            model.isGridMoving = { isMoving }
+
+            let before = model.grid
+            try await markElsewhere(true)
+            #expect(covers().isEmpty && model.grid.sections == before.sections)
+            // What the person does counts at once, and with it what has come.
+            model.choose(.makeSet, on: .folder("短"))
+            #expect(covers() == ["漫畫/1.png", "短/1.png"])
+            await model.finishWork()
+
+            try await markElsewhere(false)
+            #expect(covers() == ["漫畫/1.png", "短/1.png"])
+            isMoving = false
+            for _ in 0..<100 where covers().count != 1 { try await Task.sleep(for: .milliseconds(50)) }
+            #expect(covers() == ["短/1.png"])
+        }
+    }
+
     // MARK: - Random checks
 
     /// What the grid has, by a rule that is as short as the spec and slow.

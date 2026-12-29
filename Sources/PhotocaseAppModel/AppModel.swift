@@ -256,9 +256,11 @@ public final class AppModel {
                 && look.stacksSets == other.look.stacksSets && look.sets == other.look.sets
         }
 
-        /// Whether the person did nothing between the two, so that only the library can have other photos.
+        /// Whether the person did nothing between the two, so that only the library can have other photos or sets.
         func isSameLook(as other: Drawn) -> Bool {
-            path == other.path && look == other.look && narrowedTo == other.narrowedTo
+            var look = look
+            look.sets = other.look.sets
+            return path == other.path && look == other.look && narrowedTo == other.narrowedTo
         }
 
         func hasGrids(of other: Drawn) -> Bool {
@@ -486,6 +488,8 @@ public final class AppModel {
         case .endSet, .endSetsInside: open?.change(folders, areSets: false)
         default: return
         }
+        // What the person does is there at once, also while the grid still glides.
+        drawn = nil
         showPhotos()
     }
 
@@ -1200,7 +1204,8 @@ extension AppModel {
         setMenu = lines.filter { $0.action != .showInFinder }
     }
 
-    private var order: PhotoOrder {
+    /// That of the library, which every place has but a set.
+    public var order: PhotoOrder {
         open == nil ? PhotoOrder(.taken, ascending: false) : kept.libraries[0].order
     }
 
@@ -1240,8 +1245,8 @@ extension AppModel {
         var new = Drawn(
             shown: shown, path: path, look: look, isFound: results.map(\.isFound), narrowedTo: results.map(\.wanted))
         let isPinching = sizeBeforePinch != nil
-        if !isPinching, let drawn, drawn.shown !== shown, new.isSameLook(as: drawn), isGridMoving?() == true,
-            photos.allSatisfy(shown.hasAll)
+        if !isPinching, let drawn, drawn.shown !== shown || drawn.look.sets != sets, new.isSameLook(as: drawn),
+            isGridMoving?() == true, photos.allSatisfy(shown.hasAll)
         {
             // The grid stays as it is under the finger. What is gone or hidden goes at once.
             return drawAtRest()

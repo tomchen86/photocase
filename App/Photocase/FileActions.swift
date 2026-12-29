@@ -11,6 +11,8 @@ extension AppModel {
         #if os(macOS)
             if item.action == .showInFinder { NSWorkspace.shared.activateFileViewerSelecting(item.files) }
         #endif
+        // The photo can have come into a stack since the menu was opened, whose other pages the line does not name.
+        guard item.files.count > 1 || menu(on: photo).first?.files.count == 1 else { return }
         FileActions.anchor = view
         choose(item.action, on: photo)
     }
