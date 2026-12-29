@@ -318,7 +318,7 @@ The app SHALL list in the sidebar the sections and lines below, in this order, e
 
 #### Scenario: a library that is being read
 
-- **WHEN** a library with a pin and a folder is open, `旅遊` with only `旅行/e.png`, which has a tag, is added, and the drive holds its first refresh
+- **WHEN** a library with a pin and a folder is open, `旅遊` with only `旅行/e.png`, which has a tag, is added, restricts another tag, so that no photo comes before the end (PHOTOLIST-42.1), and the drive holds its first refresh
 - **THEN** from the first moment on the sidebar has the one section `旅遊` with `全部照片`, `未歸檔`, `未標籤`, and `所有標籤`, none with a number, and the app still shows All Photos where `未標籤` is pressed
 - **AND** once the photos are there, the lines are `全部照片` 1 and `所有標籤`, and below them is the section `資料夾`
 
@@ -707,7 +707,7 @@ WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在找�
 
 ### Requirement: BROWSE-48.1 One sign that a library is being read
 
-WHILE nothing of the open library can be shown yet, and nothing is wrong that the app could tell (BROWSE-4.2, BROWSE-6.2), as during the first refresh, the app SHALL say in the place of the photos that the library is being read (`正在讀取`), with its name, until the text of BROWSE-24.2 is there, and SHALL then say it no longer. On an iPhone, where the sidebar covers the photos, it SHALL say below the lines of the sidebar what it says in the place of the photos that are not there yet, also of a share that lists nothing (BROWSE-6.2). Of all these, only the text of BROWSE-24.2 SHALL have the system's sign that something runs.
+WHILE nothing of the open library can be shown yet, and nothing is wrong that the app could tell (BROWSE-4.2, BROWSE-6.2), as at the beginning of the first refresh, the app SHALL say in the place of the photos that the library is being read (`正在讀取`), with its name, until the text of BROWSE-24.2 is there, and SHALL then say it no longer. On an iPhone, where the sidebar covers the photos, it SHALL say below the lines of the sidebar what it says in the place of the photos that are not there yet, also of a share that lists nothing (BROWSE-6.2). Of all these, only the text of BROWSE-24.2 SHALL have the system's sign that something runs.
 
 #### Scenario: a library that is added
 
@@ -727,7 +727,7 @@ WHILE nothing of the open library can be shown yet, and nothing is wrong that th
 
 ### Requirement: BROWSE-49.1 The photos of a new library come while it is read
 
-WHILE the first refresh of a library has run for more than 2 seconds and gives photos before its end (PHOTOLIST-42.1), the app SHALL have all lines of BROWSE-7.3 in the sidebar, with the numbers of all photos of the library, and SHALL show in each place those of its photos that are read, each where the chosen order has it (BROWSE-16.1), with new ones at most every 2 seconds. WHERE none of the photos of a place is read yet, it SHALL say so (`還在讀取`) in the place of the text of BROWSE-21.1.
+WHILE the first refresh of a library has run for more than 2 seconds and gives photos before its end (PHOTOLIST-42.1), the app SHALL have all lines of BROWSE-7.3 in the sidebar, with the numbers of all photos of the library, and SHALL show in each place those of its photos that are read, each where the chosen order has it (BROWSE-16.1), with new ones at most every 2 seconds. WHILE none of the photos of a place is read yet, it SHALL say so (`還在讀取`) in the place of the text of BROWSE-21.1.
 
 #### Scenario: photos that come
 
@@ -753,7 +753,7 @@ WHILE the first refresh of a library has run for more than 2 seconds and gives p
 
 ### Requirement: BROWSE-50.1 Nothing is changed before the first refresh has ended
 
-WHILE the app shows photos of a library whose first refresh has not succeeded yet (BROWSE-49.1), it SHALL let nobody change a photo, a category or a tag, a template, or the settings of the library, and SHALL say with the text of BROWSE-24.2 that this works once all is read (`讀完以後才能更改`).
+WHILE the app shows photos of a library whose first refresh has not succeeded yet (BROWSE-49.1), it SHALL let nobody change a photo, a category or a tag, a template, or the settings of the library, and SHALL add to the text of BROWSE-24.2, while that is there, that this works once all is read (`讀完以後才能更改`).
 
 #### Scenario: while photos come
 
