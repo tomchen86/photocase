@@ -8,11 +8,16 @@
     /// The grid of the photos of a place.
     struct PhotoGrid: UIViewRepresentable {
         let model: AppModel
-        let index: Int
+        /// Nil in a tab that a person is not in.
+        let index: Int?
         /// What covers it.
         let bars: EdgeInsets
         let behind: GridBehind
         let sectionAtTop: SectionAtTop
+        /// Whether the first photos are under the title of a tab (BROWSE-63.1).
+        let beginsAtEdge: Bool
+        /// Whether the name of the place is in the grid, above everything else.
+        let hasName: Bool
         var inset: CGFloat = 0
         @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -21,6 +26,10 @@
         }
         func makeUIView(context: Context) -> GridView { context.coordinator.view }
         func updateUIView(_ view: GridView, context: Context) {
+            // One that a person is not in stays as it was.
+            if let index, index < model.grids.count {
+                (view.beginsAtEdge, context.coordinator.hasName) = (beginsAtEdge, hasName)
+            }
             view.bars = bars
             view.isSelecting = model.isSelecting
             context.coordinator.update(index, typeSize, inset)
@@ -78,6 +87,7 @@
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
         override func layoutSubviews() {
+            makeRoom()
             super.layoutSubviews()
             controller?.viewHasSize()
             controller?.viewWasLaidOut()
@@ -115,17 +125,36 @@
         /// What covers the grid. The system tells its scroll views only of its own bars, or of none. It adds the room of the
         /// sign to the inset while a refresh runs that was pulled for, and takes as much away at the end.
         var bars = EdgeInsets() {
-            didSet {
-                guard bars != oldValue else { return }
-                let top = contentOffset
-                var inset = contentInset
-                inset.top += bars.top - oldValue.top
-                inset.bottom += bars.bottom - oldValue.bottom
-                contentInset = inset
-                // Under a finger the system would put it at its top for a moment.
-                if isDragging { contentOffset = top }
-                setNeedsLayout()
-            }
+            didSet { if bars != oldValue { makeRoom() } }
+        }
+        /// Whether the first photos are under the bar at the top, also before a person scrolls, where all of them together
+        /// fill the screen.
+        var beginsAtEdge = false {
+            didSet { if beginsAtEdge != oldValue { makeRoom() } }
+        }
+        /// What `contentInset` has of the bars.
+        private var room = (top: CGFloat(0), bottom: CGFloat(0))
+
+        /// How far the bars reach into it from above.
+        var covered: CGFloat { max(bars.top, insets.top) }
+
+        func makeRoom() {
+            guard let placing = controller?.placing else { return }
+            // Not by what is left of the screen: the keyboard comes and goes.
+            let isFull = placing.plan.height > viewport.height
+            // The line under the title of a tab ends where the bar does.
+            let new = (top: !beginsAtEdge ? bars.top : isFull ? 0 : bars.top + 8, bottom: bars.bottom)
+            // It must not scroll while it is drawn larger or smaller, and is laid out once more after that.
+            guard new != room, placing.zoom == nil else { return }
+            let top = contentOffset
+            var inset = contentInset
+            inset.top += new.top - room.top
+            inset.bottom += new.bottom - room.bottom
+            room = new
+            contentInset = inset
+            // Under a finger the system would put it at its top for a moment.
+            if isDragging { contentOffset = top }
+            setNeedsLayout()
         }
 
         func layOutNow() {
