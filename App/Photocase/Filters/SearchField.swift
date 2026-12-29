@@ -75,6 +75,19 @@ private struct SearchField: ViewModifier {
         return .automatic
     }
 
+    /// The example with what it finds, as one text: the system's list on an iPad shows no second one.
+    private func text(of example: SearchExample) -> Text {
+        #if os(macOS)
+            // Its list may have room for one line only.
+            let gap = "  "
+        #else
+            let gap = "\n"
+        #endif
+        var meaning = AttributedString(gap + example.meaning)
+        (meaning.font, meaning.foregroundColor) = (.caption, .secondary)
+        return Text(AttributedString(example.text) + meaning)
+    }
+
     /// The tags that are suggested, or the examples while nothing is typed: there are never both.
     @ViewBuilder private var suggestions: some View {
         ForEach(model.searchExamples, id: \.text) { example in
@@ -82,16 +95,11 @@ private struct SearchField: ViewModifier {
                 model.accept(example)
             } label: {
                 Label {
-                    VStack(alignment: .leading) {
-                        Text(verbatim: example.text)
-                        Text(verbatim: example.meaning).font(.caption).foregroundStyle(.secondary)
-                    }
+                    text(of: example)
                 } icon: {
                     Image(systemName: "magnifyingglass")
                 }
             }
-            // One element with both: without its meaning, an example can sound like its opposite.
-            .accessibilityLabel(Text(verbatim: "\(example.text)，\(example.meaning)"))
         }
         // Two tags of one name have different paths.
         ForEach(model.suggestions, id: \.title) { suggestion in
