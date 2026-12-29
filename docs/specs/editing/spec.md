@@ -6,7 +6,7 @@ What a person changes of an open photo, in its details (VIEWER-8.1): its tags, t
 
 A change is what a person did to one of these five: gave a rating, added or took off a tag, or left other words in a text than were there. It is saved once the photo's record has it. Texts on the screen are in Traditional Chinese, as they stand here in code marks.
 
-`設為私密` and `取消私密` are changes too, of the tags of each photo that they are about: that on which the menu is, or all selected ones where it is one of several (BROWSE-20.5), and for a command the open photo, or those that are selected. A photo is private by its tags where its record, or that of a file beside it (PHOTOLIST-34.1), has a restricted tag. `加入喜好項目` is a change too, of whether each of the same photos has a heart (RECORDS-65.1).
+`設為私密` and `取消私密` are changes too, of the tags of each photo that they are about: that on which the menu is, or all selected ones where it is one of several (BROWSE-20.7), and for a command the open photo, or those that are selected. A photo is private by its tags where its record, or that of a file beside it (PHOTOLIST-34.1), has a restricted tag. `加入喜好項目` is a change too, of whether each of the same photos has a heart (RECORDS-65.1).
 
 ## Requirements
 
@@ -470,3 +470,46 @@ The app SHALL draw the heart as Apple Photos does, SHALL have `加入喜好項�
 
 - **WHEN** a photo without a heart is selected, `.` is held for two seconds, and is then pressed once more
 - **THEN** the photo gets a heart as the key goes down, and has it until the second press, which takes it away, and the log has two changes
+
+### Requirement: EDITING-25.1 A folder that is made a set is saved like a change of a photo
+
+WHEN a person makes a folder a set, or the folders in a folder, or ends that (BROWSE-66.1, BROWSE-65.1), the app SHALL save it as one change (RECORDS-68.1), however many folders it is about, without waiting for a refresh to end, SHALL leave out those that are gone by then, or have no photo of their own any more, save the others, and say this in one text, and IF it cannot be saved, THEN SHALL keep it, say so, and save it later as EDITING-11.1 has it for a photo. Each of these texts SHALL have the name of the folder in the place of the photo's, or, where it is about several, their number, and not name a folder that is not shown. WHEN the person quits the app, or takes the library from the list, while this is not saved, the app SHALL save it first and, IF it cannot, or has not after five seconds, ask as EDITING-12.1 has it for photos, with the number of folders, and in one question where it asks about photos too.
+
+#### Scenario: while a refresh is held
+
+- **WHEN** a refresh is held by the drive after it brought the library up to date, `旅行` is made a set, and then `漫畫/第一話`, each with a photo of its own
+- **THEN** both tag files say so before the refresh ends, in two changes of the log, and the refresh changes nothing of that
+
+#### Scenario: a folder in which nothing can be written
+
+- **WHEN** nothing can be written in `漫畫/第一話`, and it is made a set
+- **THEN** a text has `還沒有存好` and `第一話`, and the folder is a set on the screen, also after a refresh
+- **AND** once the folder can be written again, and the person tries again, its tag file says so, and the text is gone
+
+#### Scenario: the app quits
+
+- **WHEN** `漫畫/第一話` is made a set, and the person quits the app at once
+- **THEN** the app quits once the tag file says so, and asks nothing
+- **AND** where nothing can be written in that folder, or the drive does not answer while the app saves, it asks, with `1 個資料夾` and `還沒有存好`, and stays open where the person does not agree
+- **AND** where the rating of a photo in that folder cannot be saved either, one question has `1 張照片` and `1 個資料夾`
+
+#### Scenario: a library that is taken from the list
+
+- **WHEN** nothing can be written in `漫畫/第一話`, it is made a set, and the library is to be taken from the list
+- **THEN** the question whether to do so has `1 個資料夾` and `還沒有存好`
+
+#### Scenario: a folder that is gone
+
+- **WHEN** another program has renamed `漫畫/第一話` to `漫畫/01`, which the app has not heard of yet, and `漫畫/第一話` is made a set
+- **THEN** a text has `第一話`, and after a refresh `漫畫/01` is no set, and nothing was made at the old place
+
+#### Scenario: some of many folders are gone
+
+- **WHEN** `漫畫` holds `第一話`, `第二話`, and `第三話`, each with a photo, another program has renamed one of them, or two, or all three, which the app has not heard of yet, and the folders in `漫畫` are made sets together
+- **THEN** the tag files of the others say so, by one change of the log, or none is written where no other is left, and one text has the name of the one that is gone, or `2 個資料夾`, or `3 個資料夾`
+
+#### Scenario: nothing can be written in one of many folders
+
+- **WHEN** nothing can be written in `漫畫/第二話`, and the folders in `漫畫` are made sets together
+- **THEN** a text has `還沒有存好`, and all three are sets on the screen, also after a refresh
+- **AND** once the folder can be written again, and the person tries again, the tag files of all three say so, by one change of the log, and the text is gone

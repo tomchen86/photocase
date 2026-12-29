@@ -59,7 +59,7 @@ extension Library {
                     photo: item.photo, isRestricted: hidden.contains(item.photo),
                     isDownloaded: downloaded.contains(item.photo), details: details[item.photo])
             }
-            return Listing(items: items, more: found.count - shown.count)
+            return Listing(items: items, more: found.count - shown.count, sets: report.list.sets.inOrder)
         }
     }
 
@@ -125,10 +125,13 @@ public struct Listing: Equatable, Sendable {
     public var items: [ListedItem]
     /// How many more items the part has.
     public var more: Int
+    /// The folders of the whole library that are sets, in the order of their paths.
+    public var sets: [String]
 
-    public init(items: [ListedItem] = [], more: Int = 0) {
+    public init(items: [ListedItem] = [], more: Int = 0, sets: [String] = []) {
         self.items = items
         self.more = more
+        self.sets = sets
     }
 }
 

@@ -28,6 +28,8 @@ extension RecordsError: LocalizedError {
         case .invalidTag(let tag): "標籤「\(tag.text)」裡有一個名稱是空的"
         case .invalidFilename(let name): "「\(name)」不能當照片的檔名"
         case .noLoggedChange(let id): "沒有任何記錄檔記著「\(id)」這次修改"
+        case .cannotBeASet(folder: ""): "圖庫自己的資料夾不能是套圖"
+        case .cannotBeASet(let folder): "「\(folder)」不能是套圖：圖庫裡沒有這個資料夾，或裡面沒有照片"
         }
     }
 }

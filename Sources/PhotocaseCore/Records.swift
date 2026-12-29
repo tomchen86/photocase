@@ -126,6 +126,8 @@ public struct LoggedChange: Equatable, Sendable {
     public var restrictedTags: LoggedRestrictedTags?
     /// The files that a run or its undo moves, item by item, the main file first. Empty for any other change.
     public var moves: [LoggedMove] = []
+    /// The folders that the change made sets, or no sets any more (RECORDS-68.1).
+    public internal(set) var sets: [LoggedSet] = []
     /// The tags that a save of the tag list, or its undo, put in the place of others in the records.
     var tagChanges: [LoggedTagChange] = []
 
@@ -317,10 +319,13 @@ public struct UndoReport: Equatable, Sendable {
     /// The photos that were left as they are: they or their records changed again, they are no longer there, or, where a
     /// run had moved them, they cannot go back.
     public var left: [PhotoPath]
+    /// The folders of which something else was said since, by their paths in the change (RECORDS-70.1).
+    public var leftFolders: [String]
 
-    public init(undo: LoggedChange? = nil, left: [PhotoPath] = []) {
+    public init(undo: LoggedChange? = nil, left: [PhotoPath] = [], leftFolders: [String] = []) {
         self.undo = undo
         self.left = left
+        self.leftFolders = leftFolders
     }
 }
 
@@ -388,6 +393,8 @@ public enum RecordsError: Error, Equatable, Sendable {
     case invalidFilename(String)
     /// No log holds a change with this `id`.
     case noLoggedChange(id: String)
+    /// No folder of the library that has a photo of its own is at this path, or it is the library's own.
+    case cannotBeASet(folder: String)
 }
 
 /// What the core asks the cloud drive that a library is in. `Library.open` asks the system unless it is given

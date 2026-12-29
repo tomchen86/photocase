@@ -15,7 +15,38 @@ extension AppModel {
         }.first
     }
 
+    /// The first folders of which the app says that it is not saved whether they are sets.
+    var unsavedSets: (OpenLibrary, UnsavedSets)? {
+        openLibraries.lazy.compactMap { library in
+            library.changes.sets.first { $0.problem != nil }.map { (library, $0) }
+        }.first
+    }
+
     // MARK: What the app says
+
+    func words(_ sets: UnsavedSets, of library: OpenLibrary) -> String {
+        let (shown, name) = (kept.hidesRestricted ? library.photos(hiding: true) : nil, name(of: library.id))
+        func mayName(_ folder: String) -> Bool { !kept.hidesRestricted || shown?.hasPhotos(inFolder: folder) == true }
+        let what = words(sets.folders, mayName: sets.folders.allSatisfy(mayName))
+        let why = sets.problem?.words(library: name, in: library.library?.folder ?? library.folder) { file in
+            !kept.hidesRestricted || shown.mayName(file)
+        }
+        return (library === open ? text("\(what)的套圖設定還沒有存好。") : text("「\(name)」裡\(what)的套圖設定還沒有存好。"))
+            + (why ?? "")
+    }
+
+    func words(_ lost: LostFolders) -> String {
+        let what = words(lost.folders, mayName: !(kept.hidesRestricted && lost.isHidden))
+        return lost.library == open?.id
+            ? text("\(what)不見了，或裡面已經沒有照片，套圖設定沒有存下來。")
+            : text("「\(name(of: lost.library))」裡\(what)不見了，或裡面已經沒有照片，套圖設定沒有存下來。")
+    }
+
+    /// The name of a folder, or how many there are.
+    private func words(_ folders: [String], mayName: Bool) -> String {
+        folders.count == 1 && mayName
+            ? text("「\(PhotoPath(folders[0]).filename)」") : text("\(folders.count) 個資料夾")
+    }
 
     func name(of library: KeptLibrary.ID) -> String {
         kept.libraries.first { $0.id == library }?.name ?? ""
@@ -124,18 +155,31 @@ extension AppModel {
         }
     }
 
+    /// What would be lost with these libraries, photos and folders together (EDITING-25.1), or nil where that is nothing.
+    private func unsaved(in libraries: [OpenLibrary]) -> String? {
+        let photos = libraries.reduce(0) { $0 + $1.changes.unsavedPhotos.count }
+        let folders = libraries.reduce(0) { $0 + $1.changes.unsavedFolders.count }
+        return switch (photos, folders) {
+        case (0, 0): nil
+        case (_, 0): text("\(photos) 張照片的更改")
+        case (0, _): text("\(folders) 個資料夾的套圖設定")
+        default: text("\(photos) 張照片的更改和 \(folders) 個資料夾的套圖設定")
+        }
+    }
+
     /// Asks, or quits where nothing would be lost.
     private func ask(about wish: Wish) {
-        let count = libraries(of: wish).reduce(0) { $0 + $1.changes.unsavedPhotos.count }
+        let unsaved = unsaved(in: libraries(of: wish))
         switch wish.kind {
-        case .quit where count == 0:
-            begin(nil as Wish?)
-            endApp()
         case .quit:
+            guard let unsaved else {
+                begin(nil as Wish?)
+                return endApp()
+            }
             question = Question(
-                title: text("還是要結束嗎？"), text: text("有 \(count) 張照片的更改還沒有存好，結束就會失去這些更改。"), agree: text("結束"))
+                title: text("還是要結束嗎？"), text: text("有 \(unsaved)還沒有存好，結束就會失去這些更改。"), agree: text("結束"))
         case .remove(let library):
-            let lost = count == 0 ? "" : text("有 \(count) 張照片的更改還沒有存好，移除就會失去這些更改。")
+            let lost = unsaved.map { text("有 \($0)還沒有存好，移除就會失去這些更改。") } ?? ""
             question = Question(
                 title: text("把「\(name(of: library))」從清單移除？"), text: lost + text("只會從清單移除，照片庫裡的檔案都不會更動。"),
                 agree: text("移除"))
@@ -151,8 +195,8 @@ extension AppModel {
         Task {
             defer { work.end() }
             await writing?.value
-            // A person can have changed one more photo just then.
-            let isSaved = openLibraries.allSatisfy(\.changes.unsaved.isEmpty)
+            // A person can have changed one more photo, or folder, just then.
+            let isSaved = unsaved(in: openLibraries) == nil
             if losesUnsaved || isSaved { (quits, isQuitting) = (true, false) } else { saveFirst(Wish(.quit)) }
         }
     }

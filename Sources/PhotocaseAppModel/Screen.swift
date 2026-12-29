@@ -315,11 +315,15 @@ public struct FileMenuItem: Equatable, Sendable {
         case makePrivate, endPrivate
         /// Gives the photos a heart, or takes all of theirs away (EDITING-19.1).
         case favorite, unfavorite
+        /// Makes the folder a set, or ends that (BROWSE-66.1).
+        case makeSet, endSet
+        /// The same for all folders directly in it that have a photo of their own (BROWSE-65.1).
+        case makeSetsInside, endSetsInside
     }
 
     public var action: Action
     public var title: String
-    /// Those that the line is about, in the order of the grid: one, or all that are selected.
+    /// Those that the line is about, in the order of the grid: one, or all that are selected. For a folder, itself.
     public var files: [URL]
     /// The first of them.
     public var file: URL { files[0] }
