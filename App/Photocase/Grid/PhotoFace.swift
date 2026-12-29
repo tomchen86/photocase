@@ -19,7 +19,6 @@ import SwiftUI
     private var size = CGSize.zero
     private var isResting = true
     private var loading: Task<Void, Never>?
-    private var playing: Task<Void, Never>?
 
     init() {
         picture.masksToBounds = true
@@ -33,7 +32,6 @@ import SwiftUI
         (self.photo, self.cell, self.radius, isResting) = (photo, cell, radius, false)
         self.isSelected = isSelected
         if isOther { load(cell?.thumbnail) }
-        if isOther || cell?.moving != old?.moving { play(cell?.moving) }
         if cell?.placeholder != old?.placeholder {
             symbol.show(cell.flatMap { Self.symbol($0.placeholder, scale) }, scale)
         }
@@ -53,7 +51,6 @@ import SwiftUI
 
     private func stop() {
         loading?.cancel()
-        playing?.cancel()
     }
 
     func layOut(in size: CGSize) {
@@ -118,18 +115,6 @@ import SwiftUI
         self.thumbnail = thumbnail
         picture.contents = thumbnail
         layOut(in: size)
-    }
-
-    private func play(_ file: URL?) {
-        playing?.cancel()
-        // Standing still, it is its thumbnail.
-        picture.contents = thumbnail
-        guard let file else { return }
-        playing = Task { [weak self] in
-            _ = await MovingImage.play(file, longerSide: 400) { image in
-                if !Task.isCancelled { self?.picture.contents = image }
-            }
-        }
     }
 
     // MARK: Symbols and marks

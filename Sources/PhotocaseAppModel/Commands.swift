@@ -2,7 +2,8 @@ extension Command {
     /// - Parameters:
     ///   - isViewing: Whether a photo is open, which some commands are about then.
     ///   - isSelecting: Whether `select` ends the selecting.
-    func title(isViewing: Bool, isSelecting: Bool = false) -> String {
+    ///   - arePrivate: Whether `makePrivate` ends that (EDITING-18.1).
+    func title(isViewing: Bool, isSelecting: Bool = false, arePrivate: Bool = false) -> String {
         switch self {
         case .addLibrary: text("加入照片庫…")
         case .libraryMenu: text("照片庫")
@@ -46,6 +47,7 @@ extension Command {
         case .selectNone: text("取消全選")
         case .copy: text("拷貝")
         case .share: text("分享…")
+        case .makePrivate: arePrivate ? text("取消私密") : text("設為私密")
         }
     }
 
@@ -87,17 +89,17 @@ extension Command {
         case .selectAll: "⌘A"
         case .selectNone: "⇧⌘A"
         case .copy: "⌘C"
-        case .select, .share, .tags: nil
+        case .select, .share, .tags, .makePrivate: nil
         }
     }
 
     /// What it does, and its key (BROWSE-33.3).
-    func help(isViewing: Bool, isSelecting: Bool = false) -> String {
-        let explanation = explanation(isViewing: isViewing, isSelecting: isSelecting)
+    func help(isViewing: Bool, isSelecting: Bool = false, arePrivate: Bool = false) -> String {
+        let explanation = explanation(isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate)
         return key.map { text("\(explanation)（\($0)）") } ?? explanation
     }
 
-    private func explanation(isViewing: Bool, isSelecting: Bool) -> String {
+    private func explanation(isViewing: Bool, isSelecting: Bool, arePrivate: Bool) -> String {
         switch self {
         case .addLibrary: text("選一個資料夾，當作照片庫打開")
         case .libraryMenu: text("切換、加入或移除照片庫")
@@ -119,7 +121,7 @@ extension Command {
         case .addTag: text("新增一個可以標在照片上的標籤")
         case .addCategory: text("新增一個用來放標籤的分類")
         case .filter: text("顯示或隱藏照片上面那一排篩選條件。隱藏時條件還是有效")
-        case .search: text("在現在看的地方找照片：檔名、標題、描述、來源和標籤")
+        case .search: text("在現在看的地方找照片：檔名、資料夾、標題、描述、來源和標籤")
         case .openPhoto: text("打開選取的照片")
         case .previous: text("看前面那一張")
         case .next: text("看後面那一張")
@@ -137,6 +139,8 @@ extension Command {
         case .selectNone: text("不再選取任何照片")
         case .copy: isViewing ? text("拷貝這張照片的檔案，可以貼到其他 App") : text("拷貝選取的照片，可以貼到其他 App")
         case .share: isViewing ? text("把這張照片傳給別人或其他 App") : text("把選取的照片傳給別人或其他 App")
+        case .makePrivate:
+            arePrivate ? text("拿掉這些照片的私密標籤，之後不再隱藏") : text("給這些照片私密標籤，「隱藏私密照片」打開時就不顯示")
         }
     }
 }

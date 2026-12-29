@@ -73,6 +73,22 @@ import Testing
         #expect(try app.view("a.png").day?.day == "2026年8月14日")
     }
 
+    @Test func VIEWER_35_1_goesAtOnceWithAPhotoThatIsMadePrivate() async throws {
+        try folder.photo("a.png", taken: "2026:03:05 08:15:00")
+        try folder.photo("b.png", taken: "2026:08:14 23:30:05", .blue)
+        try folder.makeLibrary()
+        let app = try await open(.iPhone, now: moment(2026, 12, 29, 12, 0))
+        await app.perform(.hideRestricted)
+        #expect(try app.view("a.png").day?.day == "3月5日")
+
+        app.model.choose(.makePrivate, on: "a.png")
+
+        let log = ScreenLog(app.model)
+        #expect(app.model.viewer?.day?.day == "8月14日")
+        await app.model.finishWork()
+        #expect(!log.screens.contains { $0.names("3月5日") })
+    }
+
     // MARK: - The tags
 
     @Test(arguments: [Surroundings.Device.iPhone, .iPad])
@@ -136,7 +152,7 @@ import Testing
 
         app.model.press("c.png")
         let one = app.model.selectionMenu
-        #expect(one.map(\.title).contains("拷貝"))
+        #expect(Set(one.map(\.title)).isSuperset(of: ["拷貝", "設為私密"]))
         #expect(one.allSatisfy { $0.files.map(\.lastPathComponent) == ["c.png"] })
 
         app.model.press("a.png")
@@ -148,5 +164,38 @@ import Testing
 
         app.model.perform(.select)
         #expect(app.model.selectionMenu.isEmpty)
+    }
+
+    /// As a view has it, which asks again only when the model tells that the answer changes.
+    @Test func SELECTION_17_1_saysAtOnceThatTheyArePrivate() async throws {
+        let app = try await TestApp.withPhotos("a b", in: folder, on: .iPhone)
+        try app.select("a b")
+        let menu = DrawnSelectionMenu(app.model)
+        #expect(menu.titles.contains("設為私密"))
+        try folder.setReplaceable(settingsFile, false)
+        defer { try? folder.setReplaceable(settingsFile, true) }
+
+        app.model.choose(.makePrivate, on: "a.png")
+
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
+        #expect(menu.titles.contains("取消私密") && !menu.titles.contains("設為私密"))
+    }
+}
+
+@MainActor private final class DrawnSelectionMenu {
+    private(set) var titles: [String] = []
+    private let model: AppModel
+
+    init(_ model: AppModel) {
+        self.model = model
+        draw()
+    }
+
+    private func draw() {
+        withObservationTracking {
+            titles = model.selectionMenu.map(\.title)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.draw() }
+        }
     }
 }

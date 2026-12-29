@@ -149,7 +149,7 @@ The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the 
 
 ### Requirement: SELECTION-8.1 The files are handed over together
 
-WHEN a person copies or shares the selected photos or the open one, or chooses that or `用其他 App 打開` in a menu (BROWSE-20.3), the app SHALL hand the system the files of the photos that these were then, together and in the order of the grid, as soon as each of them is on the device, SHALL download those that are not, and until it hands them over say `正在下載` and how many of how many are there, with a button that stops it, SHALL leave out those that it cannot give, and say for each reason how many, before every other message, until the person selects something else, goes to another place, or hands over something else, or one of these photos is hidden, SHALL hand over nothing where it can give none, and SHALL give up what is under way when the person stops it, copies or shares anew, goes to another place or library, or goes on from or closes the open photo that it is for.
+WHEN a person copies or shares the selected photos or the open one, or chooses that or `用其他 App 打開` in a menu (BROWSE-20.4), the app SHALL hand the system the files of the photos that these were then, together and in the order of the grid, as soon as each of them is on the device, SHALL download those that are not, and until it hands them over say `正在下載` and how many of how many are there, with a button that stops it, SHALL leave out those that it cannot give, and say for each reason how many, before every other message, until the person selects something else, goes to another place, or hands over something else, or one of these photos is hidden, SHALL hand over nothing where it can give none, and SHALL give up what is under way when the person stops it, copies or shares anew, goes to another place or library, or goes on from or closes the open photo that it is for.
 
 | Why a photo is left out | The text has |
 |---|---|
@@ -333,10 +333,11 @@ The app SHALL mark each selected photo with a tick on it beside a colour, and te
 
 ### Requirement: SELECTION-17.1 `更多` has what else can be done with the selected photos
 
-WHILE the selecting goes on, the app SHALL have in `更多` what the menu on one of several selected photos has (BROWSE-20.3), about all that are selected, also where that is only one, but not `分享…`, which has a button of its own (SELECTION-12.2), and nothing WHILE none is selected.
+WHILE the selecting goes on, the app SHALL have in `更多` what the menu on one of several selected photos has (BROWSE-20.4), about all that are selected, also where that is only one, but not `分享…`, which has a button of its own (SELECTION-12.2), and nothing WHILE none is selected.
 
 #### Scenario: none, one, and several
 
 - **WHEN** `選取` is chosen on an iPhone, and on an iPad, and `c` and then `a` are tapped
-- **THEN** `更多` has nothing at first, then `拷貝` with the file of `c`, and then the same lines with those of `a` and `c`
+- **THEN** `更多` has nothing at first, then `拷貝` and `設為私密` with the file of `c`, and then the same lines with those of `a` and `c`
+- **AND** once `設為私密` is chosen there while restricted photos are shown, it has `取消私密` in that place at once, also where that cannot be saved
 - **AND** at no time does it have `打開`, `在資料夾中顯示`, or `分享…`, and it has nothing any more after `完成`

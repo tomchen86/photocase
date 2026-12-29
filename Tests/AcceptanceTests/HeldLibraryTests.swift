@@ -371,7 +371,7 @@ import Testing
         try setWritable(false)
         defer { try? setWritable(true) }
         app.model.saveSettings()
-        #expect(try await app.wait { app.model.notice != nil })
+        #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
         try setWritable(true)
         #expect(app.drive.isHolding)
         #expect(app.photos == ["b.png"])

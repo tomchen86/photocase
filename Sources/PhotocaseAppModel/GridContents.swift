@@ -130,7 +130,7 @@ extension DateGroup {
 }
 
 extension Cell {
-    init(_ item: PhotoItem, files: CellFiles, isSquare: Bool, moves: Bool) {
+    init(_ item: PhotoItem, thumbnail: URL?, isSquare: Bool) {
         let badge: Badge? =
             switch item.kind {
             case .video: .video
@@ -138,13 +138,13 @@ extension Cell {
             case .photo, .raw: nil
             }
         self.init(
-            thumbnail: files.thumbnail, placeholder: item.kind == .video ? "video" : "photo", isSquare: isSquare,
-            badge: badge, moving: moves ? files.animation : nil, name: item.name)
+            thumbnail: thumbnail, placeholder: item.kind == .video ? "video" : "photo", isSquare: isSquare,
+            badge: badge, name: item.name)
     }
 }
 
 extension PhotoItem {
-    /// The title, or the filename of a photo without one (BROWSE-18.2).
+    /// The title, or the filename of a photo without one (BROWSE-18.3).
     var name: String {
         if case .values(let values) = record, !values.title.isEmpty { values.title } else { photo.filename }
     }
@@ -172,33 +172,15 @@ extension PhotoOrder.Key {
     }
 }
 
-/// The files that a photo of the grid is drawn from.
-struct CellFiles: Sendable {
-    var thumbnail: URL?
-    /// The photo itself, where it is an animated image that is downloaded.
-    var animation: URL?
-}
-
-/// Those of every photo of a library, as its last refresh found them. The app asks this table while a person scrolls,
+/// The thumbnail of every photo of a library, as its last refresh found them. The app asks this table while a person scrolls,
 /// and never the disk.
-final class CellFileTable: Sendable {
+final class ThumbnailTable: Sendable {
     private let thumbnails: [PhotoPath: URL]
-    private let animations: [PhotoPath: URL]
 
-    init() { (thumbnails, animations) = ([:], [:]) }
+    init() { thumbnails = [:] }
 
     /// Looks for the files.
-    init(for photos: [PhotoItem], in library: Library, _ cloudDrive: any CloudDrive) {
-        thumbnails = library.thumbnails(of: photos)
-        var animations: [PhotoPath: URL] = [:]
-        for item in photos where item.kind == .animated {
-            let file = library.folder.appendingPathComponent(item.photo.path, isDirectory: false)
-            if cloudDrive.isDownloaded(file) { animations[item.photo] = file }
-        }
-        self.animations = animations
-    }
+    init(for photos: [PhotoItem], in library: Library) { thumbnails = library.thumbnails(of: photos) }
 
-    subscript(photo: PhotoPath) -> CellFiles {
-        CellFiles(thumbnail: thumbnails[photo], animation: animations[photo])
-    }
+    subscript(photo: PhotoPath) -> URL? { thumbnails[photo] }
 }

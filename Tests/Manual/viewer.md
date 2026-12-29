@@ -21,7 +21,7 @@ Each time the last photo of a full row of the grid ends at the right edge of the
 
 For VIEWER-31.1, scroll the grid first, so that photos are under the title and the buttons: while the photo is open, the bar above it has the colour of the window, and nothing is seen through it. Then, in the light appearance, go into full screen and out of it with the photo open: it is on black up to the upper edge, with no strip in another colour there, also on a screen with a camera in it.
 
-## VIEWER-18.1 A photo grows out of its place and back into it
+## VIEWER-18.2 A photo grows out of its place and back into it
 
 On the iPhone and on the iPad, at the third size, three times each:
 
@@ -31,6 +31,8 @@ On the iPhone and on the iPad, at the third size, three times each:
 4. Open a photo, press its folder in the details, and go back: its cell is in the grid.
 
 Look at the frames from the first one in which the photo differs from its cell. In 1 the edges of the photo move from those of the cell to those of the fitting size in 0.25 to 0.4 seconds, and back in 0.2 to 0.3, in no frame past the end, and in no frame is the screen empty or another photo on it. In 2 the grid has that photo's cell on the screen, and the photo ends in it. In 3 nothing changes its place or its size.
+
+On a Mac, for a person, who can record the window (⇧⌘5): in `全部照片` and in the photos of a tag that were opened from another place, scrolled so that photos are under the bar, do 1 with a double click and Esc, then with Space and Space, then with a double click and another one while the photo still grows. Once, move the window while the photo is open, and once go into full screen and out of it. It is the same as above. The bar above the photo takes the colour of the window while the photo grows, and what is under it comes back while the photo shrinks. Then do 2 with → held down, and 3 with Reduce Motion of the Mac.
 
 ## VIEWER-19.1 What the fingers do
 
@@ -98,7 +100,9 @@ On the iPhone upright and sideways, and on the iPad, a screenshot of each, first
 |---|---|
 | Open a photo of this year, one of another year, and one that states no date | the day in the middle above, with the time or `檔案的修改時間` under it, and nothing cut off; back at the left, `更多` at the right |
 | Press the day, and press it again | the details are open, and closed; on the iPhone upright the bar is at the bottom of the screen over them, with `資訊` marked, and is gone while a field has the keyboard |
-| Press `標籤` | the details with the cursor in the field for a tag, which the keyboard does not cover |
+| Press `標籤` | the details with the cursor in the field for a tag, which the keyboard does not cover; on the iPhone upright they are at their full height, and nothing is above the photo |
+| Leave the field by scrolling, by drawing the details down until they close, and, from the title, with Return | the details are as high as before, or closed, and the buttons above and the bar are there again |
+| Open a photo in a folder whose `_photocase.json` holds `{"records": [` | `標籤` is grey |
 | Open `影片/a.mov` | from top to bottom the video's controls, the row of small pictures, and the bar |
 | With the video open, copy it while its file is in no place any more (move it away in Terminal, without a refresh) | the message above the controls, and the row and the bar below them |
 | Press back, the day, `更多`, and each button of the bar for a second, at the largest size of text | its text, large, in the middle of the screen |

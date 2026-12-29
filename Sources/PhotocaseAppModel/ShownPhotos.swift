@@ -94,7 +94,9 @@ final class ShownPhotos: Sendable {
     private let itemsByName: [String: [TagListItem]]
     private let tagPages: [[String]: TagPage]
     /// Those of `allTags`, one after another.
-    let namedTags: [NamedTag]
+    let namedTags: [NamedPlace]
+    /// Those of `folders`, in the same way.
+    let namedFolders: [NamedPlace]
     private let rows: [RowKey: PlaceRow]
 
     /// Two places that name one category or tag are one place.
@@ -116,12 +118,13 @@ final class ShownPhotos: Sendable {
         let tags = TagRows(
             tagList: tagList, hidden: TagSet(hidden), items: photos.items, counts: counts, locale: locale)
         allTags = tags.rows
-        namedTags = tags.rows.flatMap(NamedTag.all)
+        namedTags = tags.rows.flatMap(NamedPlace.all)
         pins = tags.pins
         (self.tags, categories) = (tags.tags, tags.categories)
         (tagItems, tagPages, sameNames) = (tags.items, tags.pages, tags.sameNames)
         (itemsByKey, itemsByName) = (tags.itemsByKey, tags.itemsByName)
         folders = FolderRows(items: photos.items, locale: locale).rows(in: list.folders)
+        namedFolders = folders.flatMap(NamedPlace.all)
 
         var library = [PlaceRow(.allPhotos, count: photos.items.count)]
         let unfiled = list.unfiled.count
@@ -385,7 +388,8 @@ extension Place {
         }
     }
 
-    private var names: [String] {
+    /// Those of the folders or the categories that it is in, and at the end its own. Empty for every other place.
+    var names: [String] {
         switch self {
         case .tag(let tag), .category(let tag): tag.names
         case .folder(let folder): folder.split(separator: "/").map(String.init)
@@ -393,14 +397,14 @@ extension Place {
         }
     }
 
-    /// The path of the folder or the category that it is in, or nil at the top.
-    var pathAbove: String? { names.count > 1 ? TagPath(names: names.dropLast()).title : nil }
-
     /// The path with its own name, for `搜尋`. Nil for All Photos.
     var wholePath: String? {
         if self == .allPhotos { return nil }
         return names.isEmpty ? title(isNarrow: true) : TagPath(names: names).title
     }
+
+    /// The path of the folder or the category that it is in, or nil at the top.
+    var pathAbove: String? { names.count > 1 ? TagPath(names: names.dropLast()).title : nil }
 }
 
 extension TagPath {

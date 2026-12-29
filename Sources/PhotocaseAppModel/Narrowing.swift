@@ -58,7 +58,7 @@ struct Narrowing {
 
     // MARK: Words
 
-    /// Those for which tags are suggested: the last one where it has a `-`, or else all without one.
+    /// Those for which something is suggested: the last one where it has a `-`, or else all without one.
     var suggestingWords: [SearchWord] {
         guard !expression.hasSigns, let last = expression.words.last else { return [] }
         return last.isExcluded ? [last] : expression.words.filter { !$0.isExcluded }
@@ -77,21 +77,27 @@ struct Narrowing {
         return rest
     }
 
-    /// Up to eight tags that shown photos have (FILTERBAR-10.1).
-    func suggestions(in shown: ShownPhotos) -> [TagSuggestion] {
+    /// Up to eight tags that shown photos have, and folders that are listed (FILTERBAR-10.2).
+    /// - Parameter place: The one that is shown.
+    func suggestions(in shown: ShownPhotos, at place: Place?) -> [SearchSuggestion] {
         let words = suggestingWords
         guard let isExcluded = words.first?.isExcluded else { return [] }
         let typed = words.map(\.text).joined(separator: " ")
         let looked = ComparedText(typed)
         let chosen = TagSet(isExcluded ? conditions.excludedTags : conditions.requiredTags)
-        let named = shown.namedTags.filter { tag in
-            tag.count > 0 && tag.names.contains(where: looked.isIn) && !chosen.contains(tag.tag)
+        /// Those with exactly the typed name first. Those with the same number stay in the order of their lines.
+        func found(in lines: [NamedPlace]) -> [(line: NamedPlace, isWhole: Bool)] {
+            lines.filter { $0.names.contains(where: looked.isIn) }.map { (line: $0, isWhole: $0.isNamed(typed)) }
+                .sorted { $0.isWhole == $1.isWhole ? $0.line.count > $1.line.count : $0.isWhole }
         }
-        let (whole, others) = (named.filter { $0.isNamed(typed) }, named.filter { !$0.isNamed(typed) })
-        // Those with the same number stay in the order of All Tags.
-        return [whole, others].flatMap { $0.sorted { $0.count > $1.count } }.prefix(8).map { named in
-            let path = named.tag.title
-            return TagSuggestion(tag: named.tag, isExcluded: isExcluded, title: isExcluded ? text("不含 \(path)") : path)
+        let tags = found(in: shown.namedTags).filter { tag in
+            tag.line.count > 0 && tag.line.place.tag.map(chosen.contains) == false
+        }
+        let folders = isExcluded ? [] : found(in: shown.namedFolders).filter { $0.line.place != place }
+        let folderCount = min(folders.count, max(3, 8 - tags.count))
+        let suggested = tags.prefix(8 - folderCount) + folders.prefix(folderCount)
+        return (suggested.filter(\.isWhole) + suggested.filter { !$0.isWhole }).map {
+            SearchSuggestion($0.line, isExcluded: isExcluded)
         }
     }
 
@@ -174,20 +180,37 @@ struct FoundByText: Sendable {
     }
 }
 
-/// A category or a tag of All Tags, for finding it by its name.
-struct NamedTag: Sendable {
-    let tag: TagPath
-    /// How many shown photos have it.
+/// A category or a tag of All Tags, or a folder of the sidebar, for finding it by its name.
+struct NamedPlace: Sendable {
+    let place: Place
+    /// How many shown photos it has.
     let count: Int
-    /// Those of the categories that it is in, and at the end its own.
+    let symbol: String
+    /// Where a text is looked for: in the name of a folder, and in that of a tag and of the categories that it is in.
     let names: [ComparedText]
 
-    /// Those of a line of All Tags and of the lines inside it, in their order.
-    static func all(in row: PlaceRow) -> [NamedTag] {
-        guard case .tag(let tag) = row.place else { return [] }
-        return [NamedTag(tag: tag, count: row.count ?? 0, names: tag.names.map(ComparedText.init))]
-            + row.inside.flatMap(all)
+    /// Those of a line and of the lines inside it, in their order.
+    static func all(in row: PlaceRow) -> [NamedPlace] {
+        let names = row.place.tag == nil ? row.place.names.suffix(1) : row.place.names
+        return [
+            NamedPlace(
+                place: row.place, count: row.count ?? 0, symbol: row.symbol, names: names.map(ComparedText.init))
+        ] + row.inside.flatMap(all)
     }
 
-    func isNamed(_ name: String) -> Bool { TagList.isSameName(tag.names.last ?? "", name) }
+    func isNamed(_ name: String) -> Bool { TagList.isSameName(place.names.last ?? "", name) }
+}
+
+extension SearchSuggestion {
+    fileprivate init(_ found: NamedPlace, isExcluded: Bool) {
+        let path = TagPath(names: found.place.names).title
+        if case .folder = found.place {
+            self.init(place: found.place, title: path, symbol: found.symbol, spokenTitle: text("資料夾 \(path)"))
+        } else {
+            let title = isExcluded ? text("不含 \(path)") : path
+            self.init(
+                place: found.place, isExcluded: isExcluded, title: title, symbol: isExcluded ? "nosign" : "tag",
+                spokenTitle: title)
+        }
+    }
 }

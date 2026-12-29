@@ -85,7 +85,7 @@ private struct SearchField: ViewModifier {
         return Text(AttributedString(example.text) + meaning)
     }
 
-    /// The tags that are suggested, or the examples while nothing is typed: there are never both.
+    /// The tags and folders that are suggested, or the examples while nothing is typed: there are never both.
     @ViewBuilder private var suggestions: some View {
         ForEach(model.searchExamples, id: \.text) { example in
             Button {
@@ -98,17 +98,20 @@ private struct SearchField: ViewModifier {
                 }
             }
         }
-        // Two tags of one name have different paths.
-        ForEach(model.suggestions, id: \.title) { suggestion in
+        // A tag and a folder can have one title.
+        ForEach(model.suggestions, id: \.self) { suggestion in
             Button {
                 model.accept(suggestion)
+                // No keyboard lies over the photos of a folder that was chosen.
+                if case .folder = suggestion.place { hasCursor = false }
             } label: {
                 Label {
                     Text(verbatim: suggestion.title)
                 } icon: {
-                    Image(systemName: suggestion.isExcluded ? "nosign" : "tag")
+                    Image(systemName: suggestion.symbol)
                 }
             }
+            .accessibilityLabel(suggestion.spokenTitle)
         }
     }
 }

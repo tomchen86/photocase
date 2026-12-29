@@ -275,8 +275,6 @@ public struct Cell: Equatable, Sendable {
     /// Whether the thumbnail is cut to a square. Otherwise all of it is seen.
     public var isSquare: Bool
     public var badge: Badge?
-    /// The animated image that moves in the grid, or nil for one that stands still.
-    public var moving: URL?
     /// What assistive technology calls the photo.
     public var name: String
 
@@ -287,13 +285,12 @@ public struct Cell: Equatable, Sendable {
     }
 
     public init(
-        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, moving: URL? = nil, name: String
+        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, name: String
     ) {
         self.thumbnail = thumbnail
         self.placeholder = placeholder
         self.isSquare = isSquare
         self.badge = badge
-        self.moving = moving
         self.name = name
     }
 }
@@ -308,6 +305,8 @@ public struct FileMenuItem: Equatable, Sendable {
         case openElsewhere
         /// Goes to the folder that the photo is in (`AppModel.showInFolder`).
         case showInFolder
+        /// Gives the photos a private tag, or takes all of theirs off (EDITING-15.1, EDITING-18.1).
+        case makePrivate, endPrivate
     }
 
     public var action: Action
@@ -341,6 +340,8 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case selectAll, selectNone
     /// The open photo, or all that are selected.
     case copy, share
+    /// `設為私密`, and `取消私密` where all of these are private by their tags.
+    case makePrivate
 }
 
 public struct CommandState: Equatable, Sendable {
@@ -418,7 +419,7 @@ public struct Activity: Equatable, Sendable {
     }
 }
 
-/// Something that went wrong, beside what is on the screen.
+/// Something that a person should know, beside what is on the screen: mostly, that something went wrong.
 public struct Notice: Equatable, Sendable {
     public var text: String
     /// Whether `AppModel.tryAgain` does it once more.
@@ -426,11 +427,19 @@ public struct Notice: Equatable, Sendable {
     /// Files that a button beside it shows in the Finder, where there are any. The view then calls
     /// `AppModel.endNoticeOfFiles`.
     public var files: [URL]
+    /// Whether a button beside it performs `Command.hideRestricted`, with the title of that (EDITING-17.1).
+    public var offersToHide: Bool
+    /// Whether something is wrong, so that a sign beside the text warns of it.
+    public var isOfProblem: Bool
 
-    public init(text: String, offersToTryAgain: Bool, files: [URL] = []) {
+    public init(
+        text: String, offersToTryAgain: Bool, files: [URL] = [], offersToHide: Bool = false, isOfProblem: Bool = true
+    ) {
         self.text = text
         self.offersToTryAgain = offersToTryAgain
         self.files = files
+        self.offersToHide = offersToHide
+        self.isOfProblem = isOfProblem
     }
 }
 

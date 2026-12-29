@@ -155,7 +155,9 @@
                 return controller.beginFrame(at: point(place), with: keys)
             }
             guard let photo = controller.photo(at: item) else { return }
-            if event.clickCount == 2, keys.isEmpty { controller.model.view(photo) } else { pressed = (photo, event) }
+            // The fourth click of a quick hand is a second double click.
+            let isDouble = event.clickCount.isMultiple(of: 2) && keys.isEmpty
+            if isDouble { controller.model.view(photo) } else { pressed = (photo, event) }
         }
 
         override func mouseDragged(with event: NSEvent) {

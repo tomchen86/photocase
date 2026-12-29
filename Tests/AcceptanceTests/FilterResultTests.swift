@@ -172,7 +172,7 @@ import Testing
         return isInPlace && screen.filters.bar?.count.map { $0 == "\(screen.photos.count) 張" } ?? true
     }
 
-    @Test func FILTERBAR_14_1_doesNotWaitForATextThatTakesLong() async throws {
+    @Test func FILTERBAR_14_2_doesNotWaitForATextThatTakesLong() async throws {
         // Of each word, every photo is asked to its end.
         let words = (0..<300).map { "字\($0)" }
         let long = String(repeating: "很長的說明，", count: 250) + words.joined(separator: "，")
@@ -221,7 +221,7 @@ import Testing
         #expect(after.allSatisfy { Set($0.photos) == result })
     }
 
-    @Test func FILTERBAR_14_1_keepsTheSearchTextAndThePanelInARefresh() async throws {
+    @Test func FILTERBAR_14_2_keepsTheSearchTextAndThePanelInARefresh() async throws {
         try folder.image("a.png")
         try folder.makeLibrary()
         try await app.add(folder)
@@ -243,7 +243,7 @@ import Testing
 
 extension HeldLibraryTests {
     /// Looking for photos needs none of the library's files.
-    @Test func FILTERBAR_14_1_looksForPhotosDuringARefresh() async throws {
+    @Test func FILTERBAR_14_2_looksForPhotosDuringARefresh() async throws {
         try folder.makeLibrary()
         try folder.image("a.png")
         try folder.image("海邊.png")

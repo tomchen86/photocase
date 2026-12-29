@@ -12,7 +12,7 @@ The scale of a photo is how many points wide one pixel of it is on the screen. I
 
 ### Requirement: VIEWER-1.1 A photo is opened from the grid
 
-WHEN a person double-clicks a photo on a Mac, presses Space or ⌘↓ while a photo is selected on a Mac or an iPad, taps a photo on an iPad, or on an iPhone at a size at which BROWSE-15.1 does not zoom in, or chooses `打開` in its menu (BROWSE-20.3), the app SHALL show that photo alone, at the scale that fits, with its buttons, but in full screen on a Mac without them (VIEWER-7.1), and without its details.
+WHEN a person double-clicks a photo on a Mac, presses Space or ⌘↓ while a photo is selected on a Mac or an iPad, taps a photo on an iPad, or on an iPhone at a size at which BROWSE-15.1 does not zoom in, or chooses `打開` in its menu (BROWSE-20.4), the app SHALL show that photo alone, at the scale that fits, with its buttons, but in full screen on a Mac without them (VIEWER-7.1), and without its details.
 
 #### Scenario: each way
 
@@ -346,7 +346,7 @@ WHILE a photo is open, the app SHALL have below it a row with the thumbnails of 
 
 ### Requirement: VIEWER-16.1 The commands of an open photo
 
-The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL offer for the open photo what the menu on it in the grid has (BROWSE-20.3), without `打開`, and always with `在資料夾中顯示`.
+The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL offer for the open photo what the menu on it in the grid has (BROWSE-20.4), without `打開`, and always with `在資料夾中顯示`.
 
 | Command | Key | Of use while |
 |---|---|---|
@@ -366,17 +366,22 @@ The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the 
 #### Scenario: the menu
 
 - **WHEN** `旅行/a.png` is open in `旅行` on a Mac, and `在資料夾中顯示` is chosen
-- **THEN** the menu had `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, and `在資料夾中顯示`, each with the file, and the photo is closed and selected in `旅行`
+- **THEN** the menu had `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file, and the photo is closed and selected in `旅行`
 
-### Requirement: VIEWER-18.1 (manual) A photo grows out of its place and back into it
+### Requirement: VIEWER-18.2 (manual) A photo grows out of its place and back into it
 
-WHEN a photo is opened from the grid, or closed, on an iPhone or an iPad, the app SHALL let it grow out of its thumbnail, or shrink into that of the photo that was open last, with no other photo, no empty screen, and no jump in between, and SHALL do neither, and only fade, WHILE the system asks for less motion.
+WHEN a photo is opened from the grid, or closed, the app SHALL let it grow out of its thumbnail, or shrink into that of the photo that was open last, with no other photo, no empty screen, and no jump in between, WHILE the grid fades out behind it, or in again, together with what covers it behind the title and the buttons on a Mac (VIEWER-31.1), and SHALL do neither, and only fade, WHILE the system asks for less motion, and where the grid has no thumbnail of it on the screen.
 
 #### Scenario: opening and closing
 
 - **WHEN** photos of three shapes are opened and closed by the back button in the simulator of an iPhone and an iPad, and the screen is recorded (`Tests/Manual/viewer.md`)
 - **THEN** each is in its place after 0.25 to 0.4 seconds, and back in its cell after 0.2 to 0.3, and never goes past the end
 - **AND** a photo that was gone to since, and whose cell was not on the screen, shrinks into its own cell
+
+#### Scenario: on a Mac
+
+- **WHEN** a person does the same on a Mac, opening with a double click and with Space, and closing with a double click, Esc, and the back button
+- **THEN** it is the same, and a second double click or key that comes on the way there or back is not lost
 
 ### Requirement: VIEWER-19.1 (manual) What the fingers do
 
@@ -421,7 +426,7 @@ The app SHALL let the text of the details and of the messages of an open photo g
 
 | Place | Commands |
 |---|---|
-| above the photo on a Mac | its name (BROWSE-18.2), back, `分享…`, `資訊`, and `更多`, a menu with the rest of what VIEWER-16.1 offers |
+| above the photo on a Mac | its name (BROWSE-18.3), back, `分享…`, `資訊`, and `更多`, a menu with the rest of what VIEWER-16.1 offers |
 | beside it on a Mac | `上一張`, `下一張` |
 | below it on a Mac | the row of small pictures |
 | above the photo on an iPhone and an iPad | back at the left, the day and the time in the middle (VIEWER-35.1), and at the right `更多` |
@@ -615,6 +620,7 @@ WHILE a photo is open on an iPhone or an iPad, the app SHALL show above it the d
 | is not downloaded, and no device has read it | `沒有拍攝時間` | |
 
 - **AND** once the last one has arrived and is read, its day and its time stand there
+- **AND** where one is made private while restricted photos are hidden, its day is at no moment after that on the screen
 
 #### Scenario: a new year
 
@@ -638,7 +644,7 @@ WHEN a person chooses `標籤` while a photo is open on an iPhone or an iPad, th
 
 ### Requirement: VIEWER-37.1 (manual) Everything around an open photo has its room
 
-WHILE a photo is open on an iPhone or an iPad, the app SHALL have the controls of a video, and over them its messages, above the row of small pictures, as in Apple Photos, SHALL, on an iPhone held upright, keep the bar with `分享…` at the bottom of the screen over the open details, with `資訊` marked, but not while a person types there, SHALL let no two of these overlap, nor cut one off, also at the largest size of text and on an iPhone held sideways, SHALL let the buttons and the day grow only as far as the bars of the system do, and show each large while it is pressed long, and SHALL let all of them go and come together (VIEWER-7.1).
+WHILE a photo is open on an iPhone or an iPad, the app SHALL have the controls of a video, and over them its messages, above the row of small pictures, as in Apple Photos, SHALL, on an iPhone held upright, keep the bar with `分享…` at the bottom of the screen over the open details, with `資訊` marked, but not while a person types there, SHALL have the details there at their full height for as long as they type, so that the keyboard covers neither the field nor the tags that are offered, and then as high as before, SHALL show nothing above the photo while they are at their full height, SHALL let no two of these overlap, nor cut one off, also at the largest size of text and on an iPhone held sideways, SHALL let the buttons and the day grow only as far as the bars of the system do, and show each large while it is pressed long, and SHALL let all of them go and come together (VIEWER-7.1).
 
 #### Scenario: on each kind of device
 

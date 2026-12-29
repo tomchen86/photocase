@@ -3,7 +3,7 @@ import PhotocaseCore
 import SwiftUI
 
 /// The open photo with what is around it. On an iPhone and an iPad it lies over the whole window, also while no photo is
-/// open, since a photo grows out of the grid there; on a Mac it is beside the sidebar.
+/// open, since a photo grows out of the grid; on a Mac it is beside the sidebar, and nothing is there without a photo.
 struct ViewerScreen: View {
     let model: AppModel
     let behind: GridBehind
@@ -51,7 +51,7 @@ struct ViewerScreen: View {
                     // The photo above it can still be moved.
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             }
-            .onChange(of: model.viewer?.details == nil) { detent = .medium }
+            .onChange(of: model.viewer?.details == nil) { (detent, detentBefore) = (.medium, .medium) }
             // The keyboard covers the lower half.
             .onChange(of: model.viewer?.typing != nil) { _, isTyping in
                 if isTyping { detentBefore = detent }
@@ -63,7 +63,8 @@ struct ViewerScreen: View {
             .accessibilityHidden(model.viewer == nil)
             .accessibilityAction(.escape) { model.perform(.back) }
         #else
-            photo
+            // The pointer is the grid's again as soon as the photo begins to go back.
+            photo.allowsHitTesting(model.viewer != nil)
         #endif
     }
 
@@ -73,7 +74,9 @@ struct ViewerScreen: View {
                 StageArea(model: model, state: state, behind: behind, room: areBelow ? height / 4 : 0)
                     .ignoresSafeArea()
             #else
-                StageArea(model: model, state: state, behind: behind)
+                if model.viewer != nil || state.isThere {
+                    StageArea(model: model, state: state, behind: behind).transition(.identity)
+                }
             #endif
             if let viewer = model.viewer, !state.isLeaving {
                 // Without a layer of its own, what fades away does so below the stage.
@@ -265,14 +268,17 @@ struct ViewerScreen: View {
             let hasDetails = model.viewer?.details != nil
             BarBelow(model: model) {
                 HStack(spacing: 0) {
-                    CommandButton(
-                        model: model, command: .details, symbol: hasDetails ? "info.circle.fill" : "info.circle"
-                    )
-                    .toggleStyle(.button)
-                    CommandButton(model: model, command: .tags, symbol: "tag")
+                    // Each shows its own name large.
+                    Group {
+                        CommandButton(
+                            model: model, command: .details, symbol: hasDetails ? "info.circle.fill" : "info.circle"
+                        )
+                        .toggleStyle(.button)
+                        CommandButton(model: model, command: .tags, symbol: "tag")
+                    }
+                    .accessibilityShowsLargeContentViewer()
                 }
                 .buttonStyle(BarIcon(width: 54, height: BarIcon.sizeBelow))
-                .accessibilityShowsLargeContentViewer()
                 .glassEffect(.regular.interactive(), in: .capsule)
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
@@ -303,11 +309,14 @@ struct ViewerScreen: View {
 
         var width = size
         var height = size
+        @Environment(\.isEnabled) private var isEnabled
 
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
                 .labelStyle(.iconOnly)
                 .font(.body.weight(.medium))
+                // The system leaves that to a style of one's own.
+                .foregroundStyle(isEnabled ? .primary : .tertiary)
                 .frame(width: width, height: height)
                 .contentShape(.rect)
         }

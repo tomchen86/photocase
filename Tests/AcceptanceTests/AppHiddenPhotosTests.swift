@@ -265,6 +265,48 @@ import Testing
         await app.perform(.hideRestricted)
 
         #expect(app.photos == ["a.png"])
+        #expect(app.model.notice?.text.contains("先不顯示") != true)
+    }
+
+    enum Over: CaseIterable { case anotherPlace, switchOff, madePrivate }
+
+    @Test(arguments: [Surroundings.Device.mac, .iPhone], Over.allCases)
+    func BROWSE_47_1_saysHowAPhotoBecomesPrivate(device: Surroundings.Device, over: Over) async throws {
+        let app = try await TestApp.withPhotos("a b", in: folder, on: device)
+        #expect(app.model.notice == nil)
+
+        await app.perform(.hideRestricted)
+
+        #expect(app.photos == ["a.png", "b.png"])
+        let text = app.model.notice?.text
+        for part in ["還沒有私密照片", "設為私密", device == .mac ? "按右鍵" : "長按"] {
+            #expect(text?.contains(part) == true, "\(part)")
+        }
+        await app.refresh()
+        #expect(app.model.notice?.text == text)
+        switch over {
+        case .anotherPlace: app.model.show(.untagged)
+        case .switchOff: app.model.perform(.hideRestricted)
+        case .madePrivate:
+            app.model.choose(.makePrivate, on: "a.png")
+            await app.model.finishWork()
+            #expect(app.photos == ["b.png"])
+        }
+        #expect(app.model.notice?.text.contains("還沒有私密照片") != true)
+
+        guard over == .anotherPlace else { return }
+        await app.restart()
+        #expect(app.photos == ["a.png", "b.png"])
+        #expect(app.model.notice == nil)
+    }
+
+    /// A tag that no photo has is enough, since a person knows by then how a photo becomes private.
+    @Test func BROWSE_47_1_saysNothingWhereTheLibraryRestrictsATag() async throws {
+        let app = try await TestApp.withPhotos("a", in: folder, restricted: ["分級|限制級"])
+
+        await app.perform(.hideRestricted)
+
+        #expect(app.photos == ["a.png"])
         #expect(app.model.notice == nil)
     }
 
