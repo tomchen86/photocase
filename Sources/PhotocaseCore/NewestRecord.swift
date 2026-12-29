@@ -298,13 +298,20 @@ struct PhotoHistory {
     /// Whether what a line did to the photo still stands in its `record`, so that an undo can take it back: all of RECORDS-21.3
     /// but where the photo is.
     func stands(_ line: Int, in record: Record) -> Bool {
-        guard let number = all.firstIndex(where: { $0.line == line }) else { return false }
+        // A line that follows the tag list states each record that the photo has, one that waits for its file too, all alike.
+        guard let number = all.lastIndex(where: { $0.line == line }) else { return false }
         let (change, times) = (all[number], Set(all.map { Optional($0.entry.changed) }))
         // What an undo did ends, too, where another line gives the change again.
         guard change.entry.isStill(in: record.values), times.contains(record.changed), !isUndone(line),
             undone.contains(change.root) == change.isUndoing
         else { return false }
         let given = change.entry.after.tags.without(change.entry.before.tags)
+        // Two devices can undo the same line. Then each of them gave the photo the tag.
+        if let undone = logged[line].undoes, !given.isEmpty,
+            all.contains(where: { $0.line != line && logged[$0.line].undoes == undone && !isUndone($0.line) })
+        {
+            return false
+        }
         return !all[(number + 1)...].contains { later in
             counts(later) && later.entry.changesTheSame(as: change.entry)
                 // "The photo has the tag from there too."

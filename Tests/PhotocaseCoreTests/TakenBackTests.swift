@@ -76,7 +76,7 @@ import Testing
     }
 
     /// Somebody gives a photo a value, takes it away, and gives it again, or the other way round, and undoes the first of these
-    /// changes. That the photo has what this one gave is from the last.
+    /// changes. That the photo has what this one gave is from the last, also where the clock has been set back in between.
     @Test(
         arguments: [
             RecordValues(tags: [secret]), RecordValues(title: "清水寺"), RecordValues(description: "夜景"),
@@ -87,8 +87,8 @@ import Testing
         if isTakenAway { try mac.library.change([Self.photo], at: at(5)) { $1 = values } }
         let (first, other) = isTakenAway ? (RecordValues(), values) : (values, RecordValues())
         let line = try #require(try mac.library.change([Self.photo], at: at(10)) { $1 = first })
-        try mac.library.change([Self.photo], at: at(20)) { $1 = other }
-        try mac.library.change([Self.photo], at: at(30)) { $1 = first }
+        try mac.library.change([Self.photo], at: at(9)) { $1 = other }
+        try mac.library.change([Self.photo], at: at(8)) { $1 = first }
 
         #expect(try mac.library.undo(line.id, at: at(40)).left == [Self.photo])
         #expect(try mac.library.record(of: Self.photo)?.values == first)
@@ -109,17 +109,20 @@ import Testing
         }
     }
 
-    /// The undo of 20 gave the private tag back and is undone itself. That the photo has the tag again is from the one of 40.
+    /// The undo of 20 gave the private tag back and is undone itself. That the photo has the tag again is from the one of 40,
+    /// which can be undone.
     @Test func leavesAnUndoThatIsUndoneBesideAnotherOne() throws {
         var mac = try library()
         try mac.library.change([Self.photo], at: at(5)) { $1.tags = [Self.secret] }
         let change = try mac.library.change([Self.photo], at: at(10)) { $1.tags = [] }
         let first = try undo(change, on: &mac, at: 20)
         _ = try undo(first, on: &mac, at: 30)
-        _ = try undo(change, on: &mac, at: 40)
+        let last = try undo(change, on: &mac, at: 40)
 
         #expect(try mac.library.undo(first.id, at: at(50)).left == [Self.photo])
         #expect(try mac.library.record(of: Self.photo)?.values.tags == [Self.secret])
+        #expect(try mac.library.undo(last.id, at: at(60)).left == [])
+        #expect(try mac.library.record(of: Self.photo)?.values.tags == [])
     }
 
     /// Both devices undid the change that took the private tag off, and the iPhone undid its undo last, so the change counts
