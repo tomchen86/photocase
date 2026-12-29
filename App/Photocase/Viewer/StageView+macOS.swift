@@ -67,9 +67,6 @@
             CGRect(x: 0, y: -height, width: bounds.width, height: bounds.height + height)
         }
 
-        /// From the moment on in which the photo closes, the pointer is the grid's.
-        override func hitTest(_ point: NSPoint) -> NSView? { stage.open == nil ? nil : super.hitTest(point) }
-
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if let monitor { NSEvent.removeMonitor(monitor) }

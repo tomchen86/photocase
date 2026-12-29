@@ -96,8 +96,9 @@ import SwiftUI
         let (viewer, isAway, zoom) = (model.viewer, model.isAway, model.zoom)
         guard let viewer else {
             leave()
-            // Nothing moves any more while the app is away, and the sound is given back at the end.
-            if isAway, closing != nil { finishClosing() }
+            // Nothing moves any more while the app is away, and the sound is given back at the end. One that is hidden on
+            // its way goes at once, also where no frame is drawn.
+            if let closing, isAway || model.drawing(of: closing.photo) == nil { finishClosing() }
             return
         }
         if open != viewer.photo {

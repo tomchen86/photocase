@@ -54,6 +54,7 @@ struct ViewerScreen: View {
             .accessibilityHidden(model.viewer == nil)
             .accessibilityAction(.escape) { model.perform(.back) }
         #else
+            // The pointer is the grid's again as soon as the photo begins to go back.
             photo.allowsHitTesting(model.viewer != nil)
         #endif
     }
