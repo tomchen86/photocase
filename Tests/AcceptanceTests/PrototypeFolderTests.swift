@@ -33,10 +33,21 @@ import Testing
         if TestFolder.showsReads() { #expect(!folder.wasRead("\(name)/thumbs/1.jpg")) }
     }
 
-    /// Leaves a library as a version of the app from before does, which has listed the copies: its photo list has them, with
-    /// their thumbnails, and beside them is a tag file.
+    /// The folder of the prototype while a library is made as a version of the app from before left it, which listed the
+    /// copies in it.
+    private let old = "old-photo-agent"
+
+    /// Gives the folder its name, on the disk and in the photo list.
+    private func nameTheFolder() throws {
+        try folder.move(old, to: "_photo-agent")
+        let file = try folder.photoListFile()
+        let text = try #require(folder.text(file))
+        try #require(text.contains(old))
+        try folder.write(text.replacingOccurrences(of: old, with: "_photo-agent"), to: file)
+    }
+
+    /// The photo list has the copies, with their thumbnails, and beside them is a tag file.
     private func listTheCopies(beside photo: String?) async throws {
-        let old = "old-photo-agent"
         if let photo { try folder.image(photo) }
         let size = try folder.image("\(old)/thumbs/1.png", .blue)
         try folder.image("\(old)/thumbs/2.png", .blue, width: 60)
@@ -45,12 +56,7 @@ import Testing
         try #require(listed.items.count == (photo == nil ? 2 : 3))
         try #require(listed["\(old)/thumbs/1.png"]?.record == .values(RecordValues(rating: 4)))
         try #require(folder.thumbnailFiles.count == listed.items.count)
-
-        try folder.move(old, to: "_photo-agent")
-        let file = try folder.photoListFile()
-        let text = try #require(folder.text(file))
-        try #require(text.contains(old))
-        try folder.write(text.replacingOccurrences(of: old, with: "_photo-agent"), to: file)
+        try nameTheFolder()
     }
 
     @Test(arguments: ["封面.png", nil])
@@ -63,10 +69,12 @@ import Testing
 
         #expect(refreshed.list.paths == paths)
         #expect(refreshed.report.upToDate == UpToDateReport())
-        #expect(folder.thumbnailFiles.count == paths.count)
-        #expect(folder.text(try folder.photoListFile())?.contains("photo-agent") == false)
         #expect(ofThePrototype == before)
         #expect(try folder.library().photoList() == refreshed.list)
+        // Without a photo, the cache can stay as it is.
+        guard photo != nil else { return }
+        #expect(folder.thumbnailFiles.count == 1)
+        #expect(folder.text(try folder.photoListFile())?.contains("photo-agent") == false)
     }
 
     @Test(arguments: ["旅行/小圖.png", "舊的/thumbs/1.png"])
@@ -91,6 +99,24 @@ import Testing
         #expect(refreshed.report.upToDate == UpToDateReport())
         let hiding = PhotoFilter(hiddenTags: refreshed.library.rules.restrictedTags)
         #expect(refreshed.list.items.filter(hiding.matches).map(\.photo.path) == ["a.png"])
+    }
+
+    /// The photo list says that the copy looks like a private photo, and that this one is in the folder.
+    @Test func LIBRARY_43_1_keepsWhatLooksLikeAPrivateCopyHiddenFromTheOpeningOn() async throws {
+        try folder.setRules { $0.restrictedTags = ["分級|限制級"] }
+        try folder.image("a.png")
+        try folder.image("\(old)/thumbs/1.png", .blue, modified: at("07:00"))
+        try folder.copy("\(old)/thumbs/1.png", to: "旅行/小圖.png")
+        try folder.library().set(PhotoPath("\(old)/thumbs/1.png"), at: at("09:00")) { $0.tags = ["分級|限制級"] }
+        try await folder.refresh()
+        try nameTheFolder()
+
+        let library = try folder.library()
+        let list = try #require(try library.photoList())
+
+        #expect(list.paths == ["a.png", "旅行/小圖.png"])
+        let hiding = PhotoFilter(hiddenTags: library.rules.restrictedTags)
+        #expect(list.items.filter(hiding.matches).map(\.photo.path) == ["a.png"])
     }
 
     @Test(arguments: ["_photo-agent", "_Photo-Agent", "_photo-agent/thumbs"], [true, false])

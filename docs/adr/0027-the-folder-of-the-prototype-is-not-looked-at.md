@@ -11,7 +11,7 @@ ADR-0007 gave the core no rule for the prototype's files: a library that the pro
 
 - **A folder `_photo-agent` at the top of a library is not photocase's business.** It is neither a folder nor photos of the library, nothing in it is read or written, and no plan can name it. Capital and small letters count as the same, as for `_photocase`.
 - **Only at the top.** The prototype made it nowhere else, and a folder of this name deeper down can hold photos.
-- **What a photo list from before says of it is not there.** The list is read without it. So the copies go without a word about missing photos, and this is no step that a library has to have been through.
+- **The files that a photo list from before has in it are left out as the list is read.** So the copies go without a word about missing photos, and this is no step that a library has to have been through. Only what looks like a private one of them stays hidden, also before the first refresh.
 - **The logs stay as they are.** What a log says of a photo in this folder it says of a file that is not there. If the file is copied or moved out, it is private as before.
 
 This narrows ADR-0007, by which the core has no rule for the prototype's files: it has this one, and still reads none of them.

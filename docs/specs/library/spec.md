@@ -1705,7 +1705,7 @@ WHEN a saved template is renamed, the core SHALL give its file the new name and 
 
 ### Requirement: LIBRARY-43.1 The folder of the prototype is left alone
 
-WHERE the folder of a library holds a folder `_photo-agent`, in any mix of capital and small letters, in which the prototype of the app kept its lists and small copies of the photos, the core SHALL take this folder, with everything in it, for neither a folder nor photos of the library, SHALL read and write nothing in it, SHALL not refresh a watched library for a change in it, SHALL refuse a plan that names it, or a folder in it, as the `folder` of an item, as it does with `_photocase` (ORGANIZE-2.1), SHALL go by each photo list as if that list named nothing in it, and SHALL take a photo that a log names in it for one whose file is not there (`docs/specs/records/spec.md`, Purpose); but SHALL take a folder of this name inside another one for a folder like any other.
+WHERE the folder of a library holds a folder `_photo-agent`, in any mix of capital and small letters, in which the prototype of the app kept its lists and small copies of the photos, the core SHALL take this folder, with everything in it, for neither a folder nor photos of the library, SHALL read and write nothing in it, SHALL not refresh a watched library for a change in it, SHALL refuse a plan that names it, or a folder in it, as the `folder` of an item, as it does with `_photocase` (ORGANIZE-2.1), SHALL take the files that a photo list has in it for neither items nor missing photos, but go on hiding what looks like a private one of them (`docs/specs/photo-list/spec.md`, PHOTOLIST-39.2), and SHALL take a photo that a log names in it for one whose file is not there (`docs/specs/records/spec.md`, Purpose); but SHALL take a folder of this name inside another one for a folder like any other.
 
 #### Scenario: small copies beside the photos
 
@@ -1723,6 +1723,7 @@ WHERE the folder of a library holds a folder `_photo-agent`, in any mix of capit
 
 - **WHEN** a log gave `_photo-agent/thumbs/1.png` the tag `分級|限制級`, which is restricted, another program copies that file, with its modification time, to `旅行/小圖.png`, or gives the folder `_photo-agent` the name `舊的`, and the library is refreshed
 - **THEN** the core reports nothing, and `旅行/小圖.png`, or `舊的/thumbs/1.png`, is an item that is left out while restricted items are hidden (SEARCH-16.2)
+- **AND** where the photo list that another version of the app has left has both `_photo-agent/thumbs/1.png` and its copy `旅行/小圖.png`, the copy is left out so from the opening of the library on, before any refresh
 
 #### Scenario: a plan that names it
 
