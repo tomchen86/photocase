@@ -30,9 +30,11 @@ import SwiftUI
         /// with ⌘ still a dot.
         private func takesHeart(_ event: NSEvent) -> Bool {
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-            guard let window = event.window, modifiers.isEmpty,
-                [event.charactersIgnoringModifiers, event.characters(byApplyingModifiers: .command)].contains(".")
-            else { return false }
+            // A French keyboard, and some others, have the dot with ⇧, and the menu bar would take that too.
+            let isDot =
+                event.charactersIgnoringModifiers == "." && modifiers.isSubset(of: .shift)
+                || event.characters(byApplyingModifiers: .command) == "." && modifiers.isEmpty
+            guard let window = event.window, isDot else { return false }
             if InputMethod.isInAField || window != NSApp.mainWindow {
                 window.sendEvent(event)
                 return true

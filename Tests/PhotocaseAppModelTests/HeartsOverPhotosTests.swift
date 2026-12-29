@@ -9,18 +9,28 @@ import Testing
 @Suite struct HeartsOverPhotosTests {
     private let locale = Locale(identifier: "zh_Hant_TW")
 
+    /// The same numbers in each run.
+    private struct RandomNumbers: RandomNumberGenerator {
+        var state: UInt64 = 13
+        mutating func next() -> UInt64 {
+            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return state ^ (state >> 29)
+        }
+    }
+
     private func item(_ name: String, _ record: ItemRecord, _ contents: ItemContents = .read) -> PhotoItem {
         PhotoItem(
             photo: PhotoPath(name), files: [PhotoPath(name).filename], kind: .photo, format: "png", size: 1,
             contents: contents, record: record)
     }
 
-    private func shown(_ items: [PhotoItem]) throws -> ShownPhotos {
+    private func shown(_ items: [PhotoItem], read: Set<PhotoPath>? = nil) throws -> ShownPhotos {
         var tagList = TagList()
         _ = try tagList.addCategory("地點", in: nil)
         _ = try tagList.addTag("京都", in: "地點")
         return ShownPhotos(
-            SortedPhotos(PhotoList(items: items), locale: locale), tagList: tagList, leavingOut: [], locale: locale)
+            SortedPhotos(PhotoList(items: items), locale: locale), tagList: tagList, leavingOut: [], read: read,
+            locale: locale)
     }
 
     /// A line with the photo of each cover alone, of which nothing else is shown.
@@ -32,7 +42,7 @@ import Testing
     }
 
     @Test func areAsIfThePhotosHadBeenListedWithThem() throws {
-        var random = SystemRandomNumberGenerator()
+        var random = RandomNumbers()
         for _ in 0..<60 {
             let items = (0..<14).map { number -> PhotoItem in
                 let values = RecordValues(
@@ -44,8 +54,10 @@ import Testing
             }
             var hearts: [PhotoPath: Bool] = ["gone.png": true]
             for item in items where Bool.random(using: &random) { hearts[item.photo] = Bool.random(using: &random) }
+            // While a library is read for the first time, some are not yet.
+            let read = Bool.random(using: &random) ? nil : Set(items.map(\.photo).shuffled(using: &random).prefix(9))
 
-            let given = try shown(items).giving(hearts)
+            let given = try shown(items, read: read).giving(hearts)
 
             let listed = try shown(
                 items.map { old in
@@ -54,7 +66,7 @@ import Testing
                     values.isFavorite = hasOne
                     if values != old.record.values { new.record = .values(values) }
                     return new
-                })
+                }, read: read)
             #expect(given.items == listed.items && given.library == listed.library)
             let options: [FilterOption] = [.favorite, .untagged, .minimumRating(3), .tag("地點|京都"), .kind(.photo)]
             for option in options { #expect(given.counts.count(option) == listed.counts.count(option), "\(option)") }
@@ -66,6 +78,8 @@ import Testing
                     given.photos(at: place, in: order, withSubfolders: true, found: found)
                         == listed.photos(at: place, in: order, withSubfolders: true, found: shouldBeFound), "\(place)")
                 #expect(line(given.row(of: place)) == line(listed.row(of: place)), "\(place)")
+                let areBeingRead = [given, listed].map { $0.isBeingRead(place, withSubfolders: true) }
+                #expect(areBeingRead[0] == areBeingRead[1], "\(place)")
             }
         }
     }
