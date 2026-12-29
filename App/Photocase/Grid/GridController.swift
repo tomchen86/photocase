@@ -188,8 +188,7 @@ import SwiftUI
         } else if isMoved {
             stay(at: kept)
         }
-        // Fingers ask for the photo nearest to them, which can be a thousand folders further down.
-        if let asked, !isPinching {
+        if let asked {
             arrival = nil
             bring(asked, toMiddle: isElsewhere)
         }
@@ -725,9 +724,13 @@ import SwiftUI
 
     /// Two fingers have come down at a point of the view, or moved.
     func pinch(to scale: CGFloat, at point: CGPoint) {
-        if !isPinching { (isPinching, movements) = (true, []) }
+        let isNew = !isPinching
+        if isNew { (isPinching, movements) = (true, []) }
         movements.append((CACurrentMediaTime(), scale))
         model.pinch(to: scale, around: model.isChangingSize ? nil : photo(nearestTo: point))
+        // It asks for the photo nearest to them, which can be a thousand folders further down and stays there, also where
+        // the fingers are gone before `update` hears of it.
+        if isNew { request = model.inView?.request }
         drawZoom()
     }
 
@@ -759,7 +762,8 @@ import SwiftUI
         if zoom.isOn, !isSettling { return true }
         guard let place = model.heldPhoto.flatMap(place) else { return false }
         let frame = arrangement.frame(of: place)
-        guard frame.maxY > view.top + view.covered, frame.minY < view.top + view.viewport.height else { return false }
+        // One behind the bar counts: next to a label it can be the nearest to the fingers, with photos all over the screen.
+        guard frame.maxY > view.top, frame.minY < view.top + view.viewport.height else { return false }
         view.stopScrolling()
         arrival = nil
         zoom.begin(at: frame.midY - view.top)
@@ -849,7 +853,8 @@ import SwiftUI
         }
         let seconds = link.targetTimestamp - (shownAt ?? link.timestamp)
         shownAt = link.targetTimestamp
-        if model.isZooming { model.advanceZoom(by: seconds) }
+        // Where no photo is seen nothing fades, or the texts would be gone for a moment once the fingers are lifted.
+        if model.isZooming, zoom.isOn || !model.isChangingSize { model.advanceZoom(by: seconds) }
         if zoom.isOn || model.isZooming { return drawZoom() }
         if isPinching || !isReady() { return }
         stopLink()

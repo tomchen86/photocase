@@ -105,7 +105,8 @@ struct GridPlan {
             switch part {
             case .places(_, let rows):
                 let (gap, edge) = (CGFloat(16), margin)
-                let columns = max(1, Int((width - 2 * edge + gap) / (150 + gap)))
+                // Whatever the last digit of the width says, which is another one at each size of the photos.
+                let columns = max(1, Int((width - 2 * edge + gap) / (150 + gap) + 1e-9))
                 let picture = (width - 2 * edge - gap * CGFloat(columns - 1)) / CGFloat(columns)
                 new.headHeight = texts.inside
                 (new.count, new.columns, new.spacing, new.edge) = (rows.count, columns, gap, edge)
