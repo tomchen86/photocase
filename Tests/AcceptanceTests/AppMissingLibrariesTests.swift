@@ -535,6 +535,27 @@ import Testing
         #expect(try await app.wait { app.photos == ["旅行/a.png"] })
     }
 
+    /// The sidebar of an iPhone covers the text in the place of the photos.
+    @Test(arguments: [Surroundings.Device.iPhone, .mac])
+    func BROWSE_48_1_saysOnAnIPhoneThatAShareListsNothing(device: Surroundings.Device) async throws {
+        let app = try TestApp(device)
+        try await app.add(folder)
+        app.access.share(folder)
+        let away = try TestFolder(moving: folder, to: "away")
+        try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
+
+        await app.restart()
+
+        guard case .reading(let text) = app.model.main else {
+            Issue.record("the app shows \(app.model.main)")
+            return
+        }
+        #expect(text.contains("旅遊") && app.model.sidebarText == (device == .iPhone ? text : nil))
+        #expect(app.lines(.library) == ["全部照片", "未歸檔", "未標籤", "所有標籤"])
+        #expect(app.model.sidebar.count == 1)
+        #expect(away.contents.contains("旅行/a.png"))
+    }
+
     @Test func BROWSE_6_2_keepsThePhotosWhenAShareListsNothing() async throws {
         try await app.add(folder)
         app.access.share(folder)

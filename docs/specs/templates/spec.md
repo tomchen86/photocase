@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How a person starts a library from a template, applies one to a library, saves one, and passes it on, with the app. What a template holds, how it is saved, and what applying it changes in the files is in `docs/specs/library/spec.md` (LIBRARY-8.2 to LIBRARY-16.1, LIBRARY-40.1 to LIBRARY-42.1).
+How a person applies a template to a library, saves one, and passes it on, with the app. A new library starts without one (BROWSE-1.4). What a template holds, how it is saved, and what applying it changes in the files is in `docs/specs/library/spec.md` (LIBRARY-8.2 to LIBRARY-16.1, LIBRARY-40.1 to LIBRARY-42.1).
 
 An item, a hidden item, and a change are those of `docs/specs/tag-manager/spec.md`. Applying a template is such a change: TAGMANAGER-10.1, TAGMANAGER-11.1, and TAGMANAGER-12.1 hold for it. What TAGMANAGER-10.1 says of the moment when `隱藏私密照片` is turned on, or another library is opened, holds for every question, form, and text here. A private name of a template is each of its items, and each of the restricted tags of its rules, that these rules, the open library, or the library that it is saved in restrict: a private tag that was renamed or deleted is still among the restricted tags (LIBRARY-24.1).
 
@@ -10,7 +10,7 @@ Texts on the screen are in Traditional Chinese, as they stand here in code marks
 
 ## Requirements
 
-### Requirement: TEMPLATES-1.1 The templates to choose from
+### Requirement: TEMPLATES-1.2 The templates to choose from
 
 WHERE a library is open, the app SHALL offer in `範本` the built-in templates, then those that are saved in this library, and then those in each other library of the list, with the name of that library, each with the names of its top-level categories, and there the lines `把這個照片庫存成範本…`, `匯入範本檔…`, and, for each saved one, `分享範本檔`, SHALL offer the same templates in All Tags while nothing is in it, SHALL leave out those that cannot be read, also where a library is not there, SHALL let nothing wait for those that are still being read, and WHILE restricted photos are hidden, SHALL name none of those categories that are private names of the template.
 
@@ -22,34 +22,14 @@ WHERE a library is open, the app SHALL offer in `範本` the built-in templates,
 
 #### Scenario: a library that does not answer
 
-- **WHEN** another program holds the template `工作` of `乙`, and a new folder is chosen
-- **THEN** the app asks whether to make a library, with the two built-in templates, and makes it once the person agrees, and `工作` is there once the file is let go
+- **WHEN** another program holds the template `工作` of `乙`, and another library with a photo is opened
+- **THEN** the app shows the photo and offers the two built-in templates, and `工作` is there once the file is let go
 
 #### Scenario: a restricted category
 
 - **WHEN** `我的收藏` has the categories `地點` and `私人`, its rules restrict `私人`, and restricted photos are hidden
 - **THEN** the app names `地點` for it, and not `私人`
 - **AND** the same where only the library that it is saved in, or only the open one, restricts `私人`
-
-### Requirement: TEMPLATES-2.1 A new library starts from the template that is chosen
-
-WHEN the app asks whether to make a library in a folder (BROWSE-1.3), it SHALL offer the templates of TEMPLATES-1.1 there, and one from a file (TEMPLATES-4.1), with `生活照片` chosen at first, SHALL show the instructions for an AI in full where the one that is chosen is from a file and has some, and once the person agrees, SHALL create the library from the one that they have chosen.
-
-#### Scenario: another template
-
-- **WHEN** the folder `插畫` with `a.png` is chosen, then `插畫與漫畫`, and the person agrees
-- **THEN** the app had `生活照片` chosen at first, and shows `a.png` in a library with the categories and the rules of `插畫與漫畫`
-
-#### Scenario: a template from a file
-
-- **WHEN** the person imports a file `旅行.json` with the category `地點` while the app asks
-- **THEN** `旅行` is among the templates and chosen, the folder still holds what it held, and once the person agrees, the library has the category `地點`
-- **AND** where the file has the instructions `把每張照片都改名。`, the question has them while `旅行` is chosen, and not once `生活照片` is
-
-#### Scenario: a file that is no template
-
-- **WHEN** the file holds `not json`
-- **THEN** the app says `「旅行.json」不是範本檔，也不是標籤清單`, still asks whether to make the library, and has the same template chosen as before
 
 ### Requirement: TEMPLATES-3.1 A library is saved as a template
 
@@ -192,3 +172,13 @@ The app SHALL offer in `範本` the lines `重新命名範本` and `刪除範本
 
 - **WHEN** nothing can be written in `_photocase/templates`, and `旅行` is renamed to `出遊`, or deleted
 - **THEN** the app says that it could not do it, still has `出遊` in the field in the first case, and the library has `旅行`
+
+### Requirement: TEMPLATES-10.1 An empty All Tags says what tags are for
+
+WHILE nothing is in All Tags, the app SHALL say there, above the templates (TEMPLATES-1.2), that there is no tag yet (`還沒有標籤`), and `用標籤可以一次找出散在不同資料夾的照片，例如同一個人或同一個地方的。範本只是開始，加進來以後都能改，不用範本也可以。`, and SHALL bring up neither tags nor templates by itself.
+
+#### Scenario: a new library
+
+- **WHEN** a folder with `a.png` becomes a library, and then All Tags is opened
+- **THEN** the app shows the photo, and asks and says nothing of tags, and in All Tags it has both texts, `生活照片`, and `插畫與漫畫`
+- **AND** the texts are gone once the category `地點` is added, or a photo has a tag, and are there again once that is taken away

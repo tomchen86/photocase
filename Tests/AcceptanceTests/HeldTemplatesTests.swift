@@ -4,7 +4,7 @@ import Testing
 
 /// Templates of a library that does not answer.
 extension HeldLibraryTests {
-    @Test func TEMPLATES_1_1_waitsForNoOtherLibrary() async throws {
+    @Test func TEMPLATES_1_2_waitsForNoOtherLibrary() async throws {
         let other = try TestFolder(named: "乙")
         try other.makeLibrary()
         try other.library(as: nil).saveAsTemplate(named: "工作")
@@ -13,12 +13,11 @@ extension HeldLibraryTests {
         defer { held.letGo() }
 
         try folder.image("a.png")
+        try folder.makeLibrary()
         app.model.choose(folder.url)
 
-        #expect(try await app.wait(seconds: 5) { app.model.question != nil })
-        #expect(app.model.templates.prefix(2).map(\.title) == ["生活照片", "插畫與漫畫"])
-        app.model.answer(agree: true)
         #expect(try await app.wait(seconds: 5) { app.photos == ["a.png"] })
+        #expect(app.model.templates.prefix(2).map(\.title) == ["生活照片", "插畫與漫畫"])
         held.letGo()
         await app.model.finishWork()
         #expect(app.model.templates.last?.title == "工作" && app.model.templates.last?.detail == "乙")

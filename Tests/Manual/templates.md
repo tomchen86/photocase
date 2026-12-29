@@ -19,9 +19,10 @@ On a Mac, an iPhone, and an iPad:
 
 | Do | See |
 |---|---|
-| choose the folder `new` | the question, with the templates and `生活照片` marked, each with its categories, and `匯入範本檔…`. No template is cut off that cannot be scrolled to |
-| choose `匯入範本檔…` there, and `壞的.json` | the text about it, and the question is still there |
-| the same with `旅行.json`, and agree | `旅行` is marked, and the library has `地點` with `京都` |
+| choose the folder `new`, and agree | a short question without a template, whose text can be read to its end, and then the photo |
+| open `所有標籤` there (TEMPLATES-10.1) | what tags are for, the buttons for a tag and a category, and the templates, each with its categories. None is cut off that cannot be scrolled to |
+| in `範本` choose `匯入範本檔…`, and `壞的.json` | the text about it |
+| the same with `旅行.json`, and `加入分類和標籤` | the library has `地點` with `京都`, and what tags are for is gone |
 | open `tagged`, and in `範本` choose `把這個照片庫存成範本…` | the name of the library, the text about what goes into it with `分級 › 限制級`, and the field above the keyboard |
 | save it, and choose `分享範本檔` for it | the question with `分級 › 限制級`, and then the share sheet with a file `tagged.json`, and on the Mac also a way to save it |
 | save the file, and compare it with `_photocase/templates/tagged.json` | the same bytes |
