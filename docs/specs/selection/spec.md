@@ -333,7 +333,7 @@ The app SHALL mark each selected photo with a tick on it beside a colour, and te
 
 ### Requirement: SELECTION-17.1 `更多` has what else can be done with the selected photos
 
-WHILE the selecting goes on, the app SHALL have in `更多` what the menu on one of several selected photos has (BROWSE-20.3), about all that are selected, also where that is only one, but not `分享…`, which has a button of its own (SELECTION-12.2), and nothing WHILE none is selected.
+WHILE the selecting goes on, the app SHALL have in `更多` what the menu on one of several selected photos has (BROWSE-20.4), about all that are selected, also where that is only one, but not `分享…`, which has a button of its own (SELECTION-12.2), and nothing WHILE none is selected.
 
 #### Scenario: none, one, and several
 
