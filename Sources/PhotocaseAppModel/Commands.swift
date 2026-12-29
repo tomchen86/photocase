@@ -126,7 +126,7 @@ extension Command {
         case .includeSubfolders: text("看一個資料夾時，也顯示它裡面各個資料夾的照片")
         case .hideRestricted: text("不顯示有私密標籤的照片，也不算進張數。剛加進來的照片，在讀到它的標籤以前可能會短暫出現")
         case .sortMenu: text("選擇照片的排列順序，以及縮圖怎麼顯示")
-        case .folderSortMenu: text("選擇資料夾的排列順序，側邊欄和照片上面都一樣")
+        case .folderSortMenu: text("選擇資料夾的排列順序，整個照片庫都一樣")
         case .stackSets: text("把每個套圖的照片疊成一格，打開來一頁一頁看")
         case .saveAsTemplate: text("把分類、標籤和整理規則存成範本，其他照片庫也可以套用")
         case .importTemplate: text("選一個範本檔，加進這個照片庫的範本")

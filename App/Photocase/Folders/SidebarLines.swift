@@ -16,10 +16,12 @@ struct SidebarLines: Equatable {
         }
     }
 
-    /// Whether the person did nothing between the two, so that only the library can have changed.
+    /// Whether the person did nothing between the two, so that only the library can have changed. The lines from before it can be
+    /// shown have no numbers, and are nothing to hold on to: they would take the sidebar along at each start.
     func isSameLook(as other: SidebarLines) -> Bool {
         func folded(_ lines: SidebarLines) -> [SidebarSection.Kind] { lines.sections.filter(\.isFolded).map(\.kind) }
-        return open == other.open && order == other.order && folded(self) == folded(other)
+        return other.sections.first?.rows.first?.count != nil && open == other.open && order == other.order
+            && folded(self) == folded(other)
     }
 
     /// Where the lines are that say the same in both, by where they were.
@@ -41,10 +43,19 @@ struct SidebarLines: Equatable {
 }
 
 extension PlatformView {
-    /// The nearest view of a kind. No other list is in the sidebar.
+    /// The nearest view of a kind in the sidebar, which has no other list. Where a later system has another view there, nil,
+    /// and not a list or the grid beside the sidebar.
     fileprivate func nearest<Wanted>(_ type: Wanted.Type) -> Wanted? {
         func first(in view: PlatformView) -> Wanted? { view as? Wanted ?? view.subviews.lazy.compactMap(first).first }
-        return sequence(first: self, next: \.superview).lazy.compactMap(first).first
+        return sequence(first: self, next: \.superview).lazy.prefix { !$0.hasColumns }.compactMap(first).first
+    }
+
+    private var hasColumns: Bool {
+        #if os(macOS)
+            self is NSSplitView
+        #else
+            next is UISplitViewController
+        #endif
     }
 }
 
@@ -86,9 +97,12 @@ extension PlatformView {
         /// Marks the line of the place that is shown. SwiftUI marks only a line that it has drawn: one far down has no mark
         /// where the app itself shows its folder, not even once a person scrolls there.
         func mark(_ place: Place?, in lines: SidebarLines) {
+            // One that the list never told of must not take the place of a press later.
+            if place != marked { marked = nil }
             let all = lines.all
             let places = all.places
-            guard let place, let table, table.numberOfRows == places.count,
+            // Under a button that is down the list has the pressed line already, and tells of it once the button is up.
+            guard let place, NSEvent.pressedMouseButtons == 0, let table, table.numberOfRows == places.count,
                 let row = places.firstIndex(where: { $0.map { all[$0[0]][$0[1]].place == place } ?? false }),
                 row != table.selectedRow
             else { return }

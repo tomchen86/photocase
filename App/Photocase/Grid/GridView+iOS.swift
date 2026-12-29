@@ -550,10 +550,10 @@
             contentConfiguration = UIHostingConfiguration { view.ignoresSafeArea() }.margins(.all, 0)
         }
 
-        /// What has gone under the bar is not pressed there.
+        /// What has gone under the bar is not pressed there. `covered` has the room of the sign too, while a refresh runs.
         override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
             guard let grid = superview as? GridView else { return super.point(inside: point, with: event) }
-            return super.point(inside: point, with: event) && convert(point, to: grid).y > grid.top + grid.covered
+            return super.point(inside: point, with: event) && convert(point, to: grid).y > grid.top + grid.bars.top
         }
     }
 #endif
