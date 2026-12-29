@@ -178,8 +178,8 @@ struct PlaceView: View {
                 .scrollEdgeEffectHidden(hasOwnBand, for: .top)
                 .overlay(alignment: .top) {
                     if hasOwnBand {
-                        // On a Mac this material looks inactive by itself while its window is.
-                        Rectangle().fill(.bar.materialActiveAppearance(.active)).frame(height: bars.top)
+                        // The thinnest one: a thicker one hides more than the band that a Mac's system has without the row.
+                        Rectangle().fill(.ultraThinMaterial.materialActiveAppearance(.active)).frame(height: bars.top)
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
