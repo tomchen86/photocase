@@ -103,6 +103,8 @@ import Testing
         let app = try TestApp(device)
         let photos = try await app.addNumbered(40)
         app.model.fit(width: grid.width, isCompact: grid.isCompact)
+        // Together, and apart again.
+        let together = Array(stride(from: 1, to: 0.2, by: -0.07)), apart = Array(stride(from: 0.3, to: 4, by: 0.31))
 
         for size in 0..<5 {
             for photo in photos[20...] {
@@ -110,8 +112,7 @@ import Testing
                 app.model.fit(width: grid.width, isCompact: grid.isCompact)
                 app.setSize(size)
                 app.watch(for: 1)
-                // Together, and apart again.
-                for fingers in stride(from: 1, to: 0.2, by: -0.07) + stride(from: 0.3, to: 4, by: 0.31) {
+                for fingers in together + apart {
                     app.model.pinch(to: fingers, around: photo)
                     app.watch(for: 0.05)
                     let layer = try #require(app.model.layers.first)

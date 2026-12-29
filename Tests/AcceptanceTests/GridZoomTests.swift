@@ -295,8 +295,9 @@ import Testing
         app.model.pinch(to: 1, around: nil)
         var before = app.drawn
         // Through all five sizes and back in half a second each way.
-        let steps = (1...30).map { 1 + Double($0) * 0.1 } + (0..<30).reversed().map { 1 + Double($0) * 0.1 }
-        for fingers in steps {
+        let steps = Array(1...30) + (0..<30).reversed()
+        for step in steps {
+            let fingers = 1 + Double(step) * 0.1
             app.model.pinch(to: fingers, around: nil)
             app.watch(for: 1.0 / 60)
             let now = app.drawn
