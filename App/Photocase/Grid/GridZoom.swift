@@ -13,6 +13,8 @@ import SwiftUI
     private var faces: [PhotoPath: PhotoFace] = [:]
     /// Between which heights of the plan every photo has its face.
     private var filled: ClosedRange<CGFloat>?
+    /// Whether the photos can look another way than when they were drawn, as after one was selected.
+    var isStale = false
 
     /// - Parameter show: Draws a photo.
     init(show: @escaping (PhotoPath, PhotoFace, GridArrangement) -> Void) {
@@ -63,7 +65,12 @@ import SwiftUI
         }
     }
 
-    func showAll() { for (photo, face) in faces { show(photo, face, arrangement) } }
+    /// Draws every photo as it is now. What is hidden now is gone from the sheet at once.
+    func refresh() {
+        guard isStale else { return }
+        isStale = false
+        for (photo, face) in faces { show(photo, face, arrangement) }
+    }
 
     /// Leaves only the photos between two heights of the plan.
     func keep(_ heights: ClosedRange<CGFloat>) {
@@ -106,8 +113,6 @@ import SwiftUI
     private var sheets: [Int: GridSheet] = [:]
     /// How far below the top of the view the middle of the held photo was when the change began. Nil while nothing changes.
     private var height: CGFloat?
-    /// Whether the photos can look another way than when they were drawn, as after one was selected.
-    private var isStale = false
 
     init(_ controller: GridController) {
         self.controller = controller
@@ -126,7 +131,6 @@ import SwiftUI
         self.height = height
         if layer.superlayer == nil { view.pictures.addSublayer(layer) }
         layer.isHidden = false
-        refresh()
     }
 
     func end() {
@@ -134,16 +138,12 @@ import SwiftUI
         for sheet in sheets.values { sheet.layer.isHidden = true }
     }
 
-    /// Something of the photos is new. What is hidden now is gone from every sheet at once.
+    /// Something of the photos is new. Sheets that nobody sees are drawn again only when they are needed.
     func change() {
-        isStale = true
-        if isOn { refresh() }
-    }
-
-    private func refresh() {
-        guard isStale else { return }
-        isStale = false
-        for sheet in sheets.values { sheet.showAll() }
+        for sheet in sheets.values {
+            sheet.isStale = true
+            if isOn, !sheet.layer.isHidden { sheet.refresh() }
+        }
     }
 
     // MARK: Sheets
@@ -157,6 +157,7 @@ import SwiftUI
             layer.addSublayer(sheet.layer)
         }
         arrange(sheet, as: model.restingLayer(at: size))
+        sheet.refresh()
         return sheet
     }
 
@@ -224,7 +225,6 @@ import SwiftUI
     func makeReady(around photo: PhotoPath, at height: CGFloat) -> Bool {
         guard !isOn else { return true }
         if layer.superlayer == nil { view.pictures.addSublayer(layer) }
-        refresh()
         let size = model.layout.size
         for other in sheets.keys where abs(other - size) > 1 { sheets.removeValue(forKey: other)?.remove() }
         return makeReady([size, size - 1, size + 1], around: photo, at: height, isStill: true)

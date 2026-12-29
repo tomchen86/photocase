@@ -14,6 +14,8 @@ final class GridPlacing: PlatformLayout {
     static let head = "head"
 
     var plan = GridPlan()
+    /// Down to which height of the plan photos have cells, while these are made. Nil once all have.
+    var made: CGFloat?
 
     override var collectionViewContentSize: CGSize { CGSize(width: plan.width, height: plan.height) }
 
@@ -40,7 +42,8 @@ final class GridPlacing: PlatformLayout {
     override func layoutAttributesForElements(in rect: CGRect) -> [PlatformAttributes] {
         plan.parts(from: rect.minY, to: rect.maxY).flatMap { index in
             let part = plan.parts[index]
-            let items = part.items(from: rect.minY, to: rect.maxY).map { item(IndexPath(item: $0, section: index)) }
+            let items = part.items(from: rect.minY, to: min(rect.maxY, made ?? rect.maxY))
+                .map { item(IndexPath(item: $0, section: index)) }
             return part.headHeight > 0 ? items + [head(of: index)] : items
         }
     }

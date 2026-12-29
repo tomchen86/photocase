@@ -33,6 +33,8 @@ import SwiftUI
     private var request: Int?
 
     private lazy var zoom = GridZoom(self)
+    /// Whether the size is reached, and the cells are made for it, under what the zoom draws.
+    private var isSettling = false
     /// While two fingers are on the grid.
     private(set) var isPinching = false
     /// Where the fingers were in the last moment, for their speed when they are lifted.
@@ -96,7 +98,8 @@ import SwiftUI
         let isAsked = asked != nil && !isOtherSize && !isPinching
         let isSameView = (typeSize, inset) == (self.typeSize, self.inset)
         zoom.change()
-        if isTop, !isElsewhere, !isAsked, isSameView, view.isOnScreen, model.isChangingSize, startZoom() {
+        let canZoom = isTop && !isElsewhere && !isAsked && isSameView && view.isOnScreen
+        if canZoom, model.isChangingSize, startZoom() {
             let old = arrangement
             let size = old.layout.size
             arrangement = arrange(model.grid(at: size), model.restingLayer(at: size), from: old)
@@ -105,6 +108,10 @@ import SwiftUI
                 view.layOutNow()
             }
             drawZoom()
+            return showCells()
+        }
+        if canZoom, isSettling, arrange(new, model.restingLayer(at: size), from: arrangement).hasPlaces(of: arrangement)
+        {
             return showCells()
         }
         endZoom()
@@ -154,6 +161,7 @@ import SwiftUI
     /// Leaves nothing of a place, neither its folders and their names nor its dates.
     private func clear() {
         zoom.forget()
+        (isSettling, placing.made) = (false, nil)
         (place, arrangement) = (nil, GridArrangement())
         view.reloadData()
         view.layOutNow()
@@ -166,7 +174,8 @@ import SwiftUI
 
     /// Shows what the model has for each photo on the screen: also a thumbnail that was made meanwhile.
     private func showCells() {
-        for (place, face) in view.faces { show(place, in: face) }
+        // Nobody sees the cells while the zoom draws the photos.
+        if !zoom.isOn { for (place, face) in view.faces { show(place, in: face) } }
         watch()
         #if os(iOS)
             if let photo = view.photoOfMenu, model.cell(of: photo) == nil { view.closeMenu() }
@@ -584,19 +593,60 @@ import SwiftUI
     /// Draws the photos apart from their cells from now on.
     /// - Returns: False where none is held.
     private func startZoom() -> Bool {
-        if zoom.isOn { return true }
+        if zoom.isOn, !isSettling { return true }
         guard let place = model.heldPhoto.flatMap(place) else { return false }
         view.stopScrolling()
         zoom.begin(at: arrangement.frame(of: place).midY - view.top)
-        for (_, face) in view.faces { face.layer.isHidden = true }
+        if !isSettling { for (_, face) in view.faces { face.layer.isHidden = true } }
+        isSettling = false
         return true
     }
 
     /// Draws the size as the model has it now, by the fingers or by the time.
     private func drawZoom() {
-        if !model.isChangingSize || !view.isOnScreen || !startZoom() || !zoom.draw() { endZoom() }
+        if !model.isChangingSize, zoom.isOn {
+            settle()
+        } else if !model.isChangingSize || !view.isOnScreen || !startZoom() || !zoom.draw() {
+            endZoom()
+        }
         view.showTexts(model.strengthOfTexts)
-        if isPinching || model.isZooming { runLink() }
+        if isPinching || zoom.isOn || model.isZooming { runLink() }
+    }
+
+    /// Makes the cells of the size that is reached, a few rows for each picture: for all that a large window shows, the
+    /// system takes up to half a second.
+    private func settle() {
+        if !isSettling { startSettling() }
+        let end = view.top + view.viewport.height
+        guard let made = placing.made else { return }
+        let rows = max(1, 40 / arrangement.layout.columns)
+        placing.made = made + CGFloat(rows) * CGFloat(arrangement.layout.column)
+        if made >= end { showCellsAgain() } else { view.layOutNow() }
+    }
+
+    private func startSettling() {
+        isSettling = true
+        guard let goal = zoom.goal else { return showCellsAgain() }
+        let isMoved = !goal.arrangement.hasPlaces(of: arrangement)
+        let hasCells = !isMoved && placing.made == nil
+        arrangement = goal.arrangement
+        // None while the grid is still scrolled as before.
+        placing.made = hasCells ? .infinity : 0
+        if isMoved { view.reloadData() }
+        view.layOutNow()
+        scroll(to: goal.top)
+        if !hasCells { placing.made = goal.top }
+        rest(on: nil)
+    }
+
+    private func showCellsAgain() {
+        (isSettling, placing.made) = (false, nil)
+        zoom.end()
+        view.layOutNow()
+        // The next picture may come late, of which the texts that fade in must not know.
+        shownAt = nil
+        view.showTexts(model.strengthOfTexts)
+        showCells()
     }
 
     /// Goes to the size at once, and shows the cells there.
@@ -606,21 +656,8 @@ import SwiftUI
             _ = zoom.draw()
             model.finishZoom()
         }
-        let goal = zoom.goal
-        zoom.end()
-        if let goal {
-            let isMoved = !goal.arrangement.hasPlaces(of: arrangement)
-            arrangement = goal.arrangement
-            if isMoved { view.reloadData() }
-            view.layOutNow()
-            scroll(to: goal.top)
-            view.layOutNow()
-            rest(on: nil)
-        }
-        // The next picture may come late, of which the texts that fade in must not know.
-        shownAt = nil
-        view.showTexts(model.strengthOfTexts)
-        showCells()
+        if !isSettling { startSettling() }
+        if isSettling { showCellsAgain() }
     }
 
     // MARK: Time
