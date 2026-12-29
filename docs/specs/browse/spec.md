@@ -428,6 +428,7 @@ WHILE two fingers are on the grid, the app SHALL draw the columns, each a thumbn
 | Fingers | Columns that are drawn, those beneath first | Width of a column | Size to go to |
 |---|---|---|---|
 | 1.2 | 6, 4 | 196.8 | third |
+| 1.24 | 6, 4 | 203.36 | fourth |
 | 1.4 | 6, 4 | 229.6 | fourth |
 | 1.5 | 4 | 246 | fourth |
 | 1.8 | 4, 3 | 295.2 | fifth |
@@ -487,12 +488,12 @@ WHEN the size of the thumbnails changes, the app SHALL hold one photo until the 
 #### Scenario: sections of another length
 
 - **WHEN** three photos were taken in February and five in January of 2026, newest first, and the grid is pinched from the third size to the second around the third photo of January
-- **THEN** it goes from the third of six columns to the fourth of eight, with six empty places before the first photo of 2026
+- **THEN** it goes from the third of six columns to the fourth of eight, with six empty places before the first photo of 2026, also while both sizes are drawn
 
 #### Scenario: the arrow keys
 
-- **WHEN** a section with `a1` to `a5` stands above one with `b10` to `b19`, in four columns with two empty places before `b10`
-- **THEN** the key down goes from `a5` to `b10` and from `b11` to `b15`, and the key up from `b12`, below an empty place, to `b10`, and from `b11` to `a5`
+- **WHEN** a section with `a1` to `a8` stands above one with `b10` to `b19`, in four columns with two empty places before `b10`
+- **THEN** the key down goes from `a5` to `b10` and from `b11` to `b15`, and the key up from `b12`, below an empty place, to `b10`, and from `b10` to `a7`
 
 #### Scenario: a key pressed twice
 

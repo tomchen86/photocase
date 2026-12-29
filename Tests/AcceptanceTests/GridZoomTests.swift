@@ -85,6 +85,9 @@ import Testing
         // The third of January is the sixth of the year.
         app.model.pinch(to: 1, around: "a3.png")
         #expect(app.model.layers.map(\.held) == [.init(column: 2, emptyPlaces: 0, middle: 418)])
+        app.model.pinch(to: 0.9, around: "a3.png")
+        #expect(app.model.layers.map(\.held?.column) == [3, 2])
+        #expect(app.model.layers.map(\.held?.emptyPlaces) == [6, 0])
         app.model.pinch(to: 0.76, around: "a3.png")
         #expect(try place(app, size: 1).column == 3)
         #expect(try place(app, size: 1).emptyPlaces == 6)
@@ -136,7 +139,7 @@ import Testing
     @Test func BROWSE_49_1_movesTheSelectionByTheColumnsAsTheyAre() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "旅遊")
-        for number in 1...5 { try folder.photo("a\(number).png", taken: "2026:02:0\(9 - number) 10:00:00") }
+        for number in 1...8 { try folder.photo("a\(number).png", taken: "2026:02:0\(9 - number) 10:00:00") }
         for number in 10..<20 { try folder.photo("b\(number).png", taken: "2026:01:\(29 - number) 10:00:00") }
         try folder.makeLibrary()
         try await app.add(folder)
@@ -149,7 +152,8 @@ import Testing
 
         app.model.moveSelection(.right)
         let steps: [(from: String, key: AppModel.Direction, to: String)] = [
-            ("a5", .down, "b10"), ("b10", .up, "a5"), ("b11", .up, "a5"), ("b10", .down, "b14"), ("b11", .down, "b15"),
+            ("a5", .down, "b10"), ("a8", .down, "b11"), ("b10", .up, "a7"), ("b11", .up, "a8"), ("a4", .down, "a8"),
+            ("b10", .down, "b14"), ("b11", .down, "b15"),
             ("b12", .up, "b10"), ("b13", .up, "b10"), ("b14", .up, "b10"), ("b15", .up, "b11"), ("b11", .right, "b12"),
             ("b16", .down, "b16"), ("b19", .up, "b15"),
         ]

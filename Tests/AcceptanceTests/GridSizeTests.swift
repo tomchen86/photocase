@@ -66,7 +66,7 @@ import Testing
     func BROWSE_13_2_followsTheFingers(device: Surroundings.Device) throws {
         let app = try TestApp(device)
         let expected: [(fingers: Double, size: Int, columns: Int, scale: Double)] = [
-            (1.0, 2, 6, 1), (1.2, 2, 6, 1.2), (1.3, 3, 4, 0.8667), (1.4, 3, 4, 0.9333), (1.1, 2, 6, 1.1),
+            (1.0, 2, 6, 1), (1.2, 2, 6, 1.2), (1.24, 3, 4, 0.8267), (1.4, 3, 4, 0.9333), (1.1, 2, 6, 1.1),
             (1.8, 4, 3, 0.9), (10, 4, 3, 1.25), (2.4, 4, 3, 1.03), (0.9, 2, 6, 0.9), (0.8, 1, 8, 1.0732),
             (0.5, 0, 11, 0.9883), (0.1, 0, 11, 0.95),
         ]
@@ -117,10 +117,12 @@ import Testing
                     app.watch(for: 0.05)
                     let layer = try #require(app.model.layers.first)
                     let held = try #require(layer.held)
-                    let (layout, column) = (layer.layout, layer.layout.width + layer.layout.spacing)
-                    let left = held.middle - (Double(held.column) * column + layout.width / 2) * layout.scale
-                    let right = left + (Double(layout.columns) * column - layout.spacing) * layout.scale
-                    let isWhole = left < layout.edge + 0.01 && right > grid.width - layout.edge - 0.01
+                    // Each column with half the space on both sides, as the grid is at rest.
+                    let (layout, space) = (layer.layout, layer.layout.spacing / 2)
+                    let column = (layout.width + layout.spacing) * layout.scale
+                    let left = held.middle - (Double(held.column) + 0.5) * column
+                    let right = left + Double(layout.columns) * column
+                    let isWhole = left < layout.edge - space + 0.01 && right > grid.width - layout.edge + space - 0.01
                     #expect(isWhole, "\(photo) from size \(size) at \(fingers): \(left) to \(right)")
                     if !isWhole { return }
                 }
@@ -154,6 +156,7 @@ import Testing
         let app = try TestApp(device)
         app.model.pinch(to: 1, around: nil)
         app.model.pinch(to: 1.375, around: nil)
+        app.watch(for: 0.1)
         let before = try #require(app.model.layers.last?.layout)
         #expect(before.columns == 4)
         #expect(abs(before.scale - 0.91667) < 0.0001)
