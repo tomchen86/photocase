@@ -243,10 +243,12 @@ extension AppModel {
     }
 
     /// The examples that stand in the place of the suggestions while the search field has the cursor.
-    public var searchExamples: [SearchExample] { [] }
+    public var searchExamples: [SearchExample] { hasSearchField && searchText.isEmpty ? SearchExample.all : [] }
 
     /// An example was chosen.
-    public func accept(_ example: SearchExample) {}
+    public func accept(_ example: SearchExample) {
+        if searchExamples.contains(example) { search(example.text) }
+    }
 
     /// A capsule was pressed.
     public func openPanel(_ facet: FilterFacet) {

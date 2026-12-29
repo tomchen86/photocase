@@ -101,7 +101,8 @@ extension FilterBar.Expression {
     /// Nil for a plain one.
     fileprivate init?(_ expression: SearchExpression) {
         guard expression.hasSigns else { return nil }
-        let help = PhotocaseAppModel.text("搜尋列的條件。空白＝而且，OR 或 |＝或，-＝不要，括號分組；「而且」先算。")
+        let examples = SearchExample.all.map { "\n\($0.text)：\($0.meaning)" }.joined()
+        let help = PhotocaseAppModel.text("搜尋列的條件。例如：") + examples
         if let mistake = expression.problems.first(where: { !$0.isUnfinished }) {
             self.init(text: mistake.explanation, state: .mistake, help: help)
         } else if expression.summary.isEmpty {
@@ -109,6 +110,18 @@ extension FilterBar.Expression {
         } else {
             self.init(text: expression.summary, state: .marked, help: help)
         }
+    }
+}
+
+extension SearchExample {
+    /// The same in every library, so that they tell nothing of its tags (FILTERBAR-18.1).
+    static var all: [SearchExample] {
+        [
+            SearchExample(text: "京都 夜景", meaning: PhotocaseAppModel.text("有京都，也有夜景")),
+            SearchExample(text: "京都 OR 大阪", meaning: PhotocaseAppModel.text("有京都，或有大阪")),
+            SearchExample(text: "京都 -人物", meaning: PhotocaseAppModel.text("有京都、沒有人物")),
+            SearchExample(text: "(京都 OR 大阪) -人物", meaning: PhotocaseAppModel.text("有京都或大阪、沒有人物")),
+        ]
     }
 }
 
