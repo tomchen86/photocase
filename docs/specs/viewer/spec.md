@@ -650,3 +650,20 @@ WHILE a photo is open on an iPhone or an iPad, the app SHALL have the controls o
 
 - **WHEN** the steps of `Tests/Manual/viewer.md` are done on an iPhone, upright and sideways, and on an iPad, with a photo, with a video, and with a message on the screen
 - **THEN** each is as the requirement says, and beside a picture of Apple Photos the back button, the day, `更多`, the row, and the bar are in the same places
+
+### Requirement: VIEWER-40.1 An open photo goes past a stack
+
+The app SHALL have among the photos that a person can go to from one that was opened beside a stack (BROWSE-67.1) only its cover, in the place of the stack, as a photo like any other, and WHEN the photo that is open last is a page of a stack once it is closed, SHALL have that stack on the screen, and selected where VIEWER-2.1 has the photo selected.
+
+#### Scenario: from one end to the other
+
+- **WHEN** All Photos has by filename `0.png`, the stack of `漫畫` with `1.png`, `2.png`, and `3.png`, and `a.png`, `0.png` is opened on a Mac, and → is pressed twice
+- **THEN** `漫畫/1.png` is open, and then `a.png`, and the row of small pictures has these three photos
+- **AND** where `a.png` is closed, it alone is selected
+- **AND** where `漫畫/1.png` is closed, the stack is on the screen and selected, with `已選取 3 張`
+- **AND** in `漫畫` → goes from `1.png` to `2.png`, and to `3.png`
+
+#### Scenario: a set that becomes one meanwhile
+
+- **WHEN** `漫畫/2.png` is opened in All Photos, where `漫畫` is no set, another device makes it one, the library is refreshed, and → is pressed, and the photo is closed
+- **THEN** `漫畫/2.png` is still open after the refresh, then `漫畫/3.png`, and then the stack is on the screen and selected

@@ -115,10 +115,11 @@ extension AppModel {
         case tab
     }
 
-    /// Opens a photo of the grid.
+    /// Opens a photo of the grid, or goes to the set of a stack (BROWSE-69.1).
     public func view(_ photo: PhotoPath) {
         guard viewer == nil, place(of: photo) != nil else { return }
-        viewedPhotos = photos.last?.map(\.photo) ?? []
+        if let stack = gridOrder.stack(with: photo) { return enter(stack.place) }
+        viewedPhotos = photos.last?.items.map(\.photo) ?? []
         begin(Viewing(photo, isMuted: surroundings.device != .mac))
     }
 
@@ -209,16 +210,16 @@ extension AppModel {
     /// Has a photo on the screen of the grid, or the nearest one that the place has (VIEWER-2.1). A selection of several,
     /// or that of the selecting, stays as it is (SELECTION-5.1).
     func keepInGrid(_ photo: PhotoPath) {
-        var nearest: PhotoPath? = photo
-        if place(of: photo) == nil {
-            let there = Set(photos.last?.map(\.photo) ?? [])
-            nearest = viewedPhotos.nearest(to: photo, where: there.contains)
-        }
+        // A stack that has just come is selected as a whole.
+        chosen.follow(gridOrder)
+        let nearest =
+            gridOrder.places[photo] != nil
+            ? photo : viewedPhotos.nearest(to: photo) { gridOrder.places[$0] != nil }
         if surroundings.device == .mac || selected != nil, !isSelecting, !areSeveralSelected {
             chosen.select(only: nearest)
             showSelection()
         }
-        if inView?.photo != nearest { inView = nil }
+        if inView?.photo != nearest.flatMap(gridOrder.cell) { inView = nil }
         if inView == nil, let nearest { bringInView(nearest) }
     }
 

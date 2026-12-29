@@ -115,21 +115,24 @@ final class SortedPhotos: Sendable {
             places: places.mapValues { $0.mapValues { $0.compactMap { newPlaces[$0] } } }, dates: dates)
     }
 
+    /// The places of the photos in `items`, in an order.
+    func places(in order: PhotoOrder) -> [Int] { places[order.key]?[order.ascending] ?? Array(items.indices) }
+
     /// Those of `items` that are included, in an order.
     func items(where isIncluded: [Bool], in order: PhotoOrder) -> [PhotoItem] {
-        (places[order.key]?[order.ascending] ?? []).compactMap { isIncluded[$0] ? items[$0] : nil }
+        places(in: order).compactMap { isIncluded[$0] ? items[$0] : nil }
     }
 }
 
 /// The photos that are shown, with their numbers and every line that leads to some of them. It is the same wherever a
 /// person is, and is made away from the main actor.
 final class ShownPhotos: Sendable {
-    private let photos: SortedPhotos
+    let photos: SortedPhotos
     private let placeOfPhoto: [PhotoPath: Int]
     /// Which of `items` each option of a filter finds.
     let counts: FilterCounts
-    /// The places of the photos directly in each folder.
-    private let placesInFolder: [String: [Int]]
+    /// The places of the photos directly in each folder, by filename.
+    let placesInFolder: [String: [Int]]
     /// The lines of the sidebar for the whole library.
     let library: [PlaceRow]
     let pins: [PlaceRow]
@@ -174,7 +177,7 @@ final class ShownPhotos: Sendable {
             // A list that is damaged can have a photo twice.
             photos.items.enumerated().map { ($0.element.photo, $0.offset) }, uniquingKeysWith: { first, _ in first })
         counts = FilterCounts(of: photos.items)
-        placesInFolder = Dictionary(grouping: photos.items.indices) { photos.items[$0].photo.folder }
+        placesInFolder = Dictionary(grouping: photos.places(in: .byFilename)) { photos.items[$0].photo.folder }
         let list = PhotoList(items: photos.items)
 
         let tags = TagRows(

@@ -43,6 +43,8 @@
         private weak var controller: GridController?
         /// The system draws it above everything else for as long as its menu is open.
         fileprivate(set) var photoOfMenu: PhotoPath?
+        /// What the stack is called whose cover that is.
+        fileprivate(set) var stackOfMenu: String?
         /// The system asks for a menu while it still lifts the photo, and may never open it.
         fileprivate var isMenuOpen = false
         fileprivate let drag: UIDragInteraction
@@ -369,6 +371,7 @@
             let parameters = UIDragPreviewParameters()
             let picture = cell.face.place(in: cell.face.layer)
             parameters.visiblePath = UIBezierPath(roundedRect: picture.frame, cornerRadius: picture.radius)
+            if cell.face.cell?.cards != nil { parameters.showCardsAlone() }
             return UITargetedDragPreview(view: cell, parameters: parameters)
         }
 
@@ -449,7 +452,8 @@
             guard let place = places.first, let photo = photo(at: place) else { return nil }
             let items = model.menu(on: photo)
             guard !items.isEmpty else { return nil }
-            view.photoOfMenu = photo
+            let cell = cell(of: photo)
+            (view.photoOfMenu, view.stackOfMenu) = (photo, cell?.cards == nil ? nil : cell?.name)
             return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
                 UIMenu(
                     children: items.map { item in
@@ -459,6 +463,29 @@
                         }
                     })
             })
+        }
+
+        /// Nil for a photo, for which the system has its own.
+        private func preview(at place: IndexPath) -> UITargetedPreview? {
+            guard let cell = view.cellForItem(at: place) as? PhotoCell, cell.window != nil, cell.face.cell?.cards != nil
+            else { return nil }
+            let parameters = UIPreviewParameters()
+            parameters.showCardsAlone()
+            return UITargetedPreview(view: cell, parameters: parameters)
+        }
+
+        func collectionView(
+            _ collectionView: UICollectionView, contextMenuConfiguration configuration: UIContextMenuConfiguration,
+            highlightPreviewForItemAt place: IndexPath
+        ) -> UITargetedPreview? {
+            preview(at: place)
+        }
+
+        func collectionView(
+            _ collectionView: UICollectionView, contextMenuConfiguration configuration: UIContextMenuConfiguration,
+            dismissalPreviewForItemAt place: IndexPath
+        ) -> UITargetedPreview? {
+            preview(at: place)
         }
 
         func collectionView(
@@ -473,6 +500,14 @@
             animator: (any UIContextMenuInteractionAnimating)?
         ) {
             view.isMenuOpen = false
+        }
+    }
+
+    extension UIPreviewParameters {
+        /// The cards of a stack have their own shadow, and nothing is behind them.
+        fileprivate func showCardsAlone() {
+            backgroundColor = .clear
+            shadowPath = UIBezierPath()
         }
     }
 

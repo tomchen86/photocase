@@ -142,6 +142,21 @@ private struct SortChoices: View {
         }
         .pickerStyle(.inline)
         .disabled(!model.state(of: .sortMenu).isEnabled)
+        Section {
+            CommandButton(model: model, command: .stackSets)
+            // For the folder that is open (BROWSE-83.1).
+            ForEach(model.setMenu, id: \.title) { item in
+                Button {
+                    if let place = model.places.last { model.choose(item.action, on: place) }
+                } label: {
+                    Label {
+                        Text(verbatim: item.title)
+                    } icon: {
+                        Image(systemName: item.action.symbol)
+                    }
+                }
+            }
+        }
     }
 }
 

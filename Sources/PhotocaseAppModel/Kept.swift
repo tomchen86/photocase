@@ -64,6 +64,8 @@ struct KeptLibrary: Codable, Equatable, Identifiable, Sendable {
     var path: String?
     private var sortedBy = PhotoOrder.Key.taken.rawValue
     private var isAscending = false
+    /// Nil until a person has turned `疊起套圖` off once, also in what an earlier version wrote, which had no stacks.
+    var stacksSets: Bool?
 
     init(access: Data, name: String) {
         (self.access, self.name) = (access, name)

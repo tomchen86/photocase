@@ -190,6 +190,8 @@ public struct Grid: Equatable, Sendable {
     /// What stands above the photos. Nil where there is nothing inside, or no photo.
     public var photosTitle: String?
     public var sections: [GridSection]
+    /// Those of `sections` that stand for several photos, by their covers.
+    public var stacks: [PhotoPath: PhotoStack]
     /// What stands there when the place has no photo. The first of several lines is the title of the others.
     public var emptyText: String?
     /// Nil in a wide window, whose sections have labels.
@@ -206,7 +208,7 @@ public struct Grid: Equatable, Sendable {
     public init(
         title: String = "", path: String? = nil, inside: [PlaceRow] = [], insideTitle: String? = nil,
         insideCount: String? = nil, isInsideFolded: Bool = false, photosTitle: String? = nil,
-        sections: [GridSection] = [], emptyText: String? = nil
+        sections: [GridSection] = [], stacks: [PhotoPath: PhotoStack] = [:], emptyText: String? = nil
     ) {
         self.title = title
         self.path = path
@@ -216,6 +218,7 @@ public struct Grid: Equatable, Sendable {
         self.isInsideFolded = isInsideFolded
         self.photosTitle = photosTitle
         self.sections = sections
+        self.stacks = stacks
         self.emptyText = emptyText
     }
 
@@ -241,6 +244,31 @@ public struct Grid: Equatable, Sendable {
         let texts = texts.compactMap(\.self)
         return texts.isEmpty ? nil : texts.joined(separator: " · ")
     }
+}
+
+/// Several pages of a set that stand in the grid as one (BROWSE-67.1). `GridSection.items` has only the cover.
+public struct PhotoStack: Equatable, Sendable {
+    /// The folder of the set.
+    public var place: Place
+    /// All that it stands for, by filename: the cover, and then those whose cards are behind it.
+    public var pages: [PhotoPath]
+    /// How many pages of the set may be shown, also where this place does not have them all.
+    public var total: Int
+
+    public init(place: Place, pages: [PhotoPath], total: Int) {
+        self.place = place
+        self.pages = pages
+        self.total = total
+    }
+
+    // Made only once somebody asks: a grid can have thousands of stacks.
+
+    /// How many pages it stands for, such as `18 頁`, or `2／18 頁` where the set has more that may be shown.
+    public var count: String {
+        pages.count < total ? text("\(pages.count)／\(total) 頁") : text("\(pages.count) 頁")
+    }
+    /// What assistive technology calls it, such as `套圖 第一話，18 頁`.
+    public var name: String { text("套圖 \(place.title)，\(count)") }
 }
 
 public struct GridSection: Equatable, Sendable {
@@ -308,8 +336,10 @@ public struct Cell: Equatable, Sendable {
     /// Whether the thumbnail is cut to a square. Otherwise all of it is seen.
     public var isSquare: Bool
     public var badge: Badge?
-    /// What assistive technology calls the photo.
+    /// What assistive technology calls the photo or the stack.
     public var name: String
+    /// Those of a stack, the cover first, which lie there instead of the thumbnail (BROWSE-68.1). Nil for a photo.
+    public var cards: [Card]?
     /// Whether the photo has a heart (BROWSE-58.1).
     public var isFavorite: Bool
 
@@ -317,10 +347,23 @@ public struct Cell: Equatable, Sendable {
         case video
         /// With its text, such as `GIF`.
         case animated(String)
+        /// How many pages a stack stands for, such as `18 頁`.
+        case pages(String)
+    }
+
+    /// One page of a stack, with its thumbnail or a symbol of the system's.
+    public struct Card: Hashable, Sendable {
+        public var thumbnail: URL?
+        public var placeholder: String
+
+        public init(thumbnail: URL?, placeholder: String) {
+            self.thumbnail = thumbnail
+            self.placeholder = placeholder
+        }
     }
 
     public init(
-        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, name: String,
+        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, name: String, cards: [Card]? = nil,
         isFavorite: Bool = false
     ) {
         self.thumbnail = thumbnail
@@ -328,6 +371,7 @@ public struct Cell: Equatable, Sendable {
         self.isSquare = isSquare
         self.badge = badge
         self.name = name
+        self.cards = cards
         self.isFavorite = isFavorite
     }
 }
@@ -370,7 +414,7 @@ public struct FileMenuItem: Equatable, Sendable {
 public enum Command: Hashable, Sendable, CaseIterable {
     case addLibrary, libraryMenu, settings
     case back, showAllPhotos, showUnfiled, showUntagged, showAllTags
-    case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu
+    case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu, stackSets
     /// The menu for the order of the folders.
     case folderSortMenu
     case addTag, addCategory, saveAsTemplate, importTemplate
