@@ -596,7 +596,7 @@ import Synchronization
     // MARK: - Photos before the end of the first refresh
 
     /// Shows what the first refresh of a library gives, until it ends: new photos at most every 2 seconds, and less often
-    /// where they take long to sort, so that the reading is not kept waiting (BROWSE-49.1, BROWSE-51.1).
+    /// where they take long to sort, so that the reading is not kept waiting (BROWSE-49.1, BROWSE-51.2).
     private func takeEarlyPhotos() async {
         while !Task.isCancelled, !isLeft, known == nil || isPartlyRead {
             let start = ContinuousClock.now

@@ -235,7 +235,7 @@ public final class AppModel {
     /// Whether a finger or a glide moves the grid of the last place at this moment. The view sets it for as long as that grid
     /// is there.
     @ObservationIgnored public var isGridMoving: (() -> Bool)?
-    /// Waits until nothing does, to draw what has come meanwhile (BROWSE-51.1).
+    /// Waits until nothing does, to draw what has come meanwhile (BROWSE-51.2).
     @ObservationIgnored private var waitingForRest: Task<Void, Never>?
 
     /// What is copied, shared, or opened in another app, from the command until the system has the files.
@@ -1315,7 +1315,7 @@ extension AppModel {
             new.isSameLook(as: drawn), isPinching || isGridMoving?() == true, photos.allSatisfy(shown.hasAll),
             grids.map(\.inside).allSatisfy(shown.hasAll)
         {
-            // The photos and the folders stay as they are under the finger, and while the grid glides (BROWSE-51.1). What is
+            // The photos and the folders stay as they are under the finger, and while the grid glides (BROWSE-51.2). What is
             // gone or hidden goes at once, and so does another order of these folders.
             new = drawn
             (new.look.size, new.look.folderOrder, new.look.folded) = (look.size, look.folderOrder, look.folded)

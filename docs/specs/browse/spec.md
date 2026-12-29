@@ -963,9 +963,9 @@ WHILE the app shows photos of a library whose first refresh has not succeeded ye
 - **THEN** the app goes on to show them and says what is wrong (BROWSE-26.2), and nothing can be changed until the person tries again and the refresh succeeds
 - **AND** the photos stay while it is tried again
 
-### Requirement: BROWSE-51.1 (manual) The photos come soon, and move nothing that a person looks at
+### Requirement: BROWSE-51.2 (manual) The photos come soon, and move nothing that a person looks at
 
-The app SHALL show the first photos of BROWSE-49.1 at most a second after the 2 seconds are over and the files are found, however many there are and whatever they carry. WHILE photos come, it SHALL keep the photo at the top of the grid where it is, however many come in above it, SHALL stay at the very top where the person is there, so that the first photo of the order is always on the screen, and SHALL let none come in while a finger or a glide moves the grid. The first refresh SHALL take at most a tenth longer than one that gives no photo before its end, and BROWSE-34.3 SHALL hold meanwhile.
+The app SHALL show the first photos of BROWSE-49.1 at most a second after the 2 seconds are over and the files are found, however many there are and whatever they carry. WHILE photos come, it SHALL keep the photo at the top of the grid where it is, however many come in above it, SHALL stay at the very top where the person is there, so that the first photo of the order is always on the screen, and SHALL let no photo and no folder come in while a finger or a glide moves the grid. The first refresh SHALL take at most a tenth longer than one that gives no photo before its end, and BROWSE-34.3 SHALL hold meanwhile.
 
 #### Scenario: 30,000 photos that are read for the first time
 
@@ -1291,9 +1291,9 @@ WHILE a library of 30,000 photos is shown, also one in which a folder that is op
 - **WHEN** a library of 35,000 photos, whose folder `漫畫` holds 1,400 folders, is made by the same script, `漫畫` is opened and closed in the sidebar, pressed, scrolled, folded, and sorted, and then `全部照片` and `漫畫` are pressed in turn while it is open in the sidebar, once while nothing else goes on, and once while a program writes a tag file every three seconds
 - **THEN** each of these shows at most 0.3 seconds after the press, and no picture of the recording stands still for longer than 0.1 seconds while a finger moves
 
-### Requirement: BROWSE-72.1 (manual) The folders stay open and in their place
+### Requirement: BROWSE-72.2 (manual) The folders stay open and in their place
 
-WHEN a refresh gives a new list, or the folders are sorted another way, the app SHALL leave open in the sidebar those that a person opened; WHEN a refresh gives a new list, SHALL leave at its height on the screen the first line of the sidebar that can be seen and has the same number and newest photo as before, and in the same way the first card that can be seen, but WHERE the sidebar or the grid is at its very top, SHALL leave that there; and WHEN a person folds the folders above the photos, shows them again, or sorts them by the menu at their title, SHALL leave that title at its height; each as far as can be scrolled.
+WHEN a refresh gives a new list, or the folders are sorted another way, the app SHALL leave open in the sidebar those that a person opened; WHEN a refresh gives a new list, SHALL leave at its height on the screen the first line of the sidebar that can be seen and has the same number and newest photo as before, and in the same way the first card that can be seen, but WHERE the sidebar or the grid is at its very top, SHALL leave that there; and WHEN a person folds the folders above the photos, shows them again, or sorts them by the menu at their title, SHALL leave that title at its height, but WHILE the size of the thumbnails changes, the held photo (BROWSE-55.1); each as far as can be scrolled.
 
 #### Scenario: tags that another program writes
 
@@ -1315,6 +1315,11 @@ WHEN a refresh gives a new list, or the folders are sorted another way, the app 
 
 - **WHEN** the grid is scrolled until the title `資料夾` of `漫畫` is right below the bar, the title is pressed twice, and `照片數量` is chosen there
 - **THEN** the title stays where it is each time, with the photos, the cards, and then the folders with the most photos right below it, and `漫畫` is still open in the sidebar
+
+#### Scenario: in the glide of a zoom
+
+- **WHEN** photos of `漫畫` are on the screen, ⌘+ is pressed on a Mac, and `照片數量` is chosen in the menu bar before the grid rests
+- **THEN** the cards are in the new order at once, and the photo nearest to the middle is still where the zoom leads it
 
 ### Requirement: BROWSE-35.3 (manual) What the system gives stays
 

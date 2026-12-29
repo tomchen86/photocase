@@ -77,7 +77,7 @@ With `folders`, in which `漫畫` holds 1,400 folders, on the Mac, on an iPad, a
 
 What each press is for is there at most 0.3 seconds after the frame in which the pointer or the finger goes down, and while something moves, no frame stays for longer than 0.1 seconds.
 
-## BROWSE-72.1 The folders stay open and in their place
+## BROWSE-72.2 The folders stay open and in their place
 
 With `folders` on the Mac, with `漫畫` open in the sidebar and shown. Scroll the sidebar and the cards to about their middle, rest the pointer on a line, and record.
 
@@ -86,6 +86,7 @@ With `folders` on the Mac, with `漫畫` open in the sidebar and shown. Scroll t
 3. Sort the folders by `照片數量`, scroll both to the middle, and copy forty photos into the folder whose line is the first that can be seen. It goes up, the line that was below it is where it was, and `漫畫` and every other folder that was open are still open.
 4. On an iPad, do 2 with the sidebar and with the cards, and on the iPhone with the cards, and pull the grid down for the refresh.
 5. On both, scroll the grid until the title `資料夾` is right below the bar, press it twice, and choose `照片數量` and then `名稱` by the button at it. The title does not move, the first folders of the new order are right below it, and `漫畫` is still open in the sidebar.
+6. On the Mac, scroll until the last cards and the first photos are on the screen, and let a script (`osascript` with System Events) press ⌘+ and, 0.1 seconds later, choose `照片數量` in `排序` of the menu bar. The cards change their order at once, none flashes up while the texts are faded out, and the photo in the middle goes on as if nothing had been chosen. Then press ⌘− and at once where the title `資料夾` was: nothing is folded.
 
 ## What stands above the photos is folded (BROWSE-70.1)
 
@@ -242,7 +243,7 @@ The tests check the lines and the texts, not what is left on the screen of those
 3. On an iPhone, do 1 and press `選集` at once: it has no card, and the text is in the middle, without a wheel, and goes once the one at the bottom is there.
 4. In the simulator of an iPhone, add a copy of `small` too, open `many`, remove the folder of the copy with `rm -r`, go to `選集`, and choose the copy in the menu there. In `圖庫` and in `選集` the app says that it cannot find it, both with `再試一次` and `找出資料夾…`, and the menu of the libraries can still be opened.
 
-## Photos that come while a library is read (BROWSE-51.1)
+## Photos that come while a library is read (BROWSE-51.2)
 
 With a copy of `large` that has no `_photocase/cache`, in the Release configuration, on a Mac and on the simulator of an iPhone. Time the first refresh first, from the choice of the folder until the text at the bottom is gone, with the tag `私人` restricted in `_photocase/settings.json`: then nothing comes before the end. Take that tag out and delete the cache again, for each run anew.
 

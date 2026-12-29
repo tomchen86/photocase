@@ -118,7 +118,7 @@ import SwiftUI
         }
 
         // The person folded what stands above the photos, or sorted it. The grid stays where it is then, with the title that
-        // was pressed (BROWSE-72.1): the first card or photo of before can be a thousand rows away now. While the size
+        // was pressed (BROWSE-72.2): the first card or photo of before can be a thousand rows away now. While the size
         // changes, the photo that is held stays instead.
         let isFolding = !isElsewhere && new.insideTitle != nil && new.isInsideFolded != arrangement.grid.isInsideFolded
         let isArranged = isFolding || !isElsewhere && hasOtherPhotos && folderOrder != model.folderSortMenu.order
@@ -222,7 +222,7 @@ import SwiftUI
     }
 
     /// Whether a finger or a glide moves the grid, or it goes to another size, so that no photo comes in at this moment
-    /// (BROWSE-51.1).
+    /// (BROWSE-51.2).
     private var isMoving: Bool { view.isMoving || zoom.isOn || stroke != nil }
 
     func viewHasSize() {
@@ -548,7 +548,7 @@ import SwiftUI
     }
 
     /// Without the cards that say something else in a new list where others do not: one that goes up with its new photos
-    /// must not take the grid along (BROWSE-72.1).
+    /// must not take the grid along (BROWSE-72.2).
     private func unchanged(_ items: [KeptItem], in new: Grid) -> [KeptItem] {
         let grid = arrangement.grid
         guard grid.inside != new.inside else { return items }
