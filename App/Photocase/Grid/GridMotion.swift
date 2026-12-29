@@ -48,9 +48,14 @@ import SwiftUI
     /// How wide a thumbnail of it was drawn.
     private let width: CGFloat
 
-    /// - Parameter width: Of a thumbnail before the zoom.
-    init(of pictures: [(frame: CGRect, face: PhotoFace)], in view: GridView, around zoom: GridZoom, width: Double) {
-        photos = pictures.compactMap(\.face.photo)
+    /// - Parameters:
+    ///   - photos: All that are seen in the pictures.
+    ///   - width: Of a thumbnail before the zoom.
+    init(
+        of pictures: [(frame: CGRect, face: PhotoFace)], showing photos: [PhotoPath], in view: GridView,
+        around zoom: GridZoom, width: Double
+    ) {
+        self.photos = photos
         self.width = width * zoom.scale
         let middle = CGPoint(x: zoom.middle.x, y: view.top + zoom.height)
         for (frame, face) in pictures {

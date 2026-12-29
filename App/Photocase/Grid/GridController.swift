@@ -163,17 +163,32 @@ import SwiftUI
         watch()
         if let ghost, !ghost.photos.allSatisfy({ model.cell(of: $0) != nil }) { removeGhost() }
         #if os(iOS)
-            if let photo = view.photoOfMenu, model.cell(of: photo) == nil { view.closeMenu() }
+            if let photo = view.photoOfMenu, isGone(photo, view.stackOfMenu) { view.closeMenu() }
         #endif
     }
+
+    /// What is drawn of a photo, or of the stack of which it is the cover.
+    func cell(of photo: PhotoPath) -> Cell? {
+        grid.map { model.cell(of: photo, in: $0, size: layout.size) } ?? model.cell(of: photo)
+    }
+
+    /// Whether a photo is hidden now, or a stack told of other pages than it does now.
+    private func isGone(_ photo: PhotoPath, _ nameOfStack: String?) -> Bool {
+        let cell = cell(of: photo)
+        return cell == nil || nameOfStack != nil && cell?.name != nameOfStack
+    }
+
+    /// All photos for which one of the grid stands: itself, or the pages of its stack.
+    func pages(of photo: PhotoPath) -> [PhotoPath] { grid?.stacks[photo]?.pages ?? [photo] }
 
     func show(_ place: IndexPath, in face: PhotoFace) {
         let photo = photo(at: place)
         // Without a cell the photo is gone or hidden, also where the list is still the old one.
         face.show(
-            photo, photo.flatMap(model.cell), isSelected: photo.map(model.selection.contains) == true,
-            radius: layout.edge == 0 ? 0 : layout.spacing > 2 ? 6 : 2, scale: view.pixels)
-        face.layer.isHidden = photo != nil && photo == emptied
+            photo, photo.flatMap(cell), isSelected: photo.map(model.selection.contains) == true,
+            radius: layout.edge == 0 ? 0 : layout.spacing > 2 ? 6 : 2, width: CGFloat(layout.width), scale: view.pixels)
+        // A photo does not come out of a stack, which stays whole.
+        face.layer.isHidden = photo != nil && photo == emptied && face.cell?.cards == nil
     }
 
     func photo(at place: IndexPath) -> PhotoPath? {
@@ -252,8 +267,10 @@ import SwiftUI
 
     /// Where a photo is drawn on the stage that lies over the grid. Nil where it is not on the screen.
     func place(of photo: PhotoPath, on stage: StageView) -> (frame: CGRect, radius: CGFloat)? {
-        // A symbol is not the photo, which fades in and out over it.
-        guard let face = view.faces.first(where: { $0.1.photo == photo })?.1, face.thumbnail != nil else { return nil }
+        // A symbol is not the photo, and no stack is, so it fades in and out over them.
+        guard let face = view.faces.first(where: { $0.1.photo == photo })?.1, face.thumbnail != nil,
+            face.cell?.cards == nil
+        else { return nil }
         #if os(iOS)
             return face.place(in: stage.layer)
         #else
@@ -325,7 +342,8 @@ import SwiftUI
                 return IndexPath(item: item, section: index)
             }
         }
-        return nil
+        // It is in a stack by now.
+        return grid?.covers(of: [photo])[photo].flatMap { $0 == photo ? nil : place(of: $0) }
     }
 
     private func planned(_ place: IndexPath) -> CGRect {
@@ -461,10 +479,17 @@ import SwiftUI
     /// Begins where a person stopped, or else where the place begins (BROWSE-54.1).
     private func goToStop() {
         arrival = (view.insets.top, view.insets.bottom)
-        guard index == 0, let place, let stop = behind.stops[Stop(library: library, place: place)] else {
+        guard index == 0, let place, let left = behind.stops[Stop(library: library, place: place)] else {
             return goToBeginning()
         }
         view.layOutNow()
+        // A page can be in a stack by now.
+        let photos = left.compactMap { if case .photo(let photo) = $0.item { photo } else { nil } }
+        let covers = grid?.covers(of: photos) ?? [:]
+        let stop = left.map { kept -> KeptItem in
+            guard case .photo(let photo) = kept.item, let cover = covers[photo] else { return kept }
+            return (.photo(cover), kept.top, kept.height)
+        }
         // One look through all photos, however many of these are gone.
         let seen = Set(stop.map(\.item))
         var there: Set<Item> = []
@@ -583,7 +608,9 @@ import SwiftUI
         guard let zoom else { return }
         ghost?.remove()
         let pictures = view.faces.map { (placing.frame(of: $0), $1) }
-        ghost = Ghost(of: pictures, in: view, around: zoom, width: layout.width)
+        // A stack shows its first three pages.
+        let photos = view.faces.compactMap(\.1.photo).flatMap { pages(of: $0).prefix(3) }
+        ghost = Ghost(of: pictures, showing: photos, in: view, around: zoom, width: layout.width)
     }
 
     private func startZoom(around photo: PhotoPath, at place: IndexPath) {

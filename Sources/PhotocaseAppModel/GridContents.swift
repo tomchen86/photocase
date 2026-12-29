@@ -8,6 +8,17 @@ struct Look: Equatable {
     var size: Int
     var withSubfolders: Bool
     var hidesRestricted: Bool
+    /// The folders that the screen has as sets, and whether these are stacked.
+    var sets: Set<String>
+    var stacksSets: Bool
+
+    /// How they look at one place: a set shows its own pages alone, by filename (BROWSE-80.1).
+    func at(_ place: Place) -> Look {
+        guard let folder = place.folder, sets.contains(folder) else { return self }
+        var look = self
+        (look.order, look.withSubfolders, look.stacksSets) = (.byFilename, false, false)
+        return look
+    }
 
     /// How long a section is (BROWSE-17.2), or nil where the grid is not divided.
     var period: DatePeriod? {
@@ -15,11 +26,16 @@ struct Look: Equatable {
     }
 }
 
+extension PhotoOrder {
+    static let byFilename = PhotoOrder(.filename, ascending: true)
+}
+
 extension Grid {
     /// - Parameters:
     ///   - photos: Those of the place, in order.
     ///   - wanted: What the photos were narrowed down with, in words, or nil where they were not.
-    init(_ place: Place, photos: [PhotoItem], in shown: ShownPhotos, _ look: Look, wanted: String?) {
+    init(_ place: Place, photos: GridPhotos, in shown: ShownPhotos, _ look: Look, wanted: String?) {
+        let look = look.at(place)
         let row = shown.row(of: place)
         // Only what is directly inside: that has a grid of its own.
         var inside = (row?.inside ?? []).filter { ($0.count ?? 0) > 0 }.map { row in
@@ -45,18 +61,24 @@ extension Grid {
             title: row?.title ?? place.title, path: place.pathAbove, inside: inside,
             insideTitle: inside.isEmpty ? nil : insideTitle,
             photosTitle: inside.isEmpty || photos.isEmpty ? nil : photosTitle,
-            sections: Self.sections(photos, look.period, shown.dates),
+            sections: Self.sections(photos, look.period, shown.dates), stacks: photos.stacks,
             emptyText: emptyText)
     }
 
-    private static func sections(_ photos: [PhotoItem], _ period: DatePeriod?, _ dates: DateTitles) -> [GridSection] {
+    private static func sections(_ photos: GridPhotos, _ period: DatePeriod?, _ dates: DateTitles) -> [GridSection] {
         guard !photos.isEmpty else { return [] }
-        guard let period else { return [GridSection(label: nil, items: photos)] }
+        guard let period else { return [GridSection(label: nil, items: photos.items)] }
         // Of thousands of days, most have one of a few numbers of photos.
         var numbers: [Int: String] = [:]
-        return photos.divided(by: period).map { group in
-            let count = numbers[group.items.count] ?? numberOfPhotos(group.items.count)
-            numbers[group.items.count] = count
+        var (end, stacks) = (0, photos.placesOfStacks[...])
+        return photos.items.divided(by: period).map { group in
+            end += group.items.count
+            let here = stacks.prefix { $0 < end }
+            stacks = stacks.dropFirst(here.count)
+            // All pages of a stack count, and not the stack (BROWSE-67.1).
+            let number = here.reduce(group.items.count) { $0 + photos.pages(of: photos.items[$1].photo).count - 1 }
+            let count = numbers[number] ?? numberOfPhotos(number)
+            numbers[number] = count
             return GridSection(label: GridSection.Label(date: dates.title(of: group), count: count), items: group.items)
         }
     }

@@ -13,41 +13,67 @@ public struct SelectionKeys: OptionSet, Sendable {
     public static let shift = SelectionKeys(rawValue: 2)
 }
 
-/// The photos of the grid on the screen, across its sections.
+/// The photos of the grid on the screen, across its sections. A stack stands there as its cover, and every page of it has the
+/// place of that (SELECTION-20.1).
 @MainActor final class GridOrder {
-    let items: [PhotoItem]
+    private let photos: GridPhotos
+    var items: [PhotoItem] { photos.items }
+    var stacks: some Collection<PhotoStack> { photos.stacks.values }
     /// Made once somebody asks: with 30,000 photos it takes some milliseconds.
-    private(set) lazy var places = Dictionary(
-        // A list that is damaged can have a photo twice.
-        items.enumerated().map { ($0.element.photo, $0.offset) }, uniquingKeysWith: { first, _ in first })
+    private(set) lazy var places = {
+        var places = Dictionary(
+            // A list that is damaged can have a photo twice.
+            items.enumerated().map { ($0.element.photo, $0.offset) }, uniquingKeysWith: { first, _ in first })
+        for place in photos.placesOfStacks {
+            for page in photos.pages(of: items[place].photo) { places[page] = place }
+        }
+        return places
+    }()
 
-    init(_ items: [PhotoItem]) { self.items = items }
+    init(_ photos: GridPhotos) { self.photos = photos }
+
+    /// The photo that stands in the grid for this one: itself, or the cover of its stack.
+    func cell(of photo: PhotoPath) -> PhotoPath? { places[photo].map { items[$0].photo } }
+
+    /// The stack that a photo is in.
+    func stack(with photo: PhotoPath) -> PhotoStack? { cell(of: photo).flatMap { photos.stacks[$0] } }
+
+    /// All that is pressed with a photo: itself, or its stack.
+    func pages(with photo: PhotoPath) -> [PhotoPath] { stack(with: photo)?.pages ?? [photo] }
+
+    /// Every photo from one place to another.
+    func photos(in places: some Sequence<Int>) -> [PhotoPath] {
+        places.flatMap { photos.pages(of: items[$0].photo) }
+    }
 
     /// A photo of the grid, where it is `included`, or else the next one after it that is, or the last one before.
     func nearest(to photo: PhotoPath, where isIncluded: (PhotoPath) -> Bool) -> PhotoPath? {
         guard let place = places[photo] else { return nil }
-        return items[place...].first { isIncluded($0.photo) }?.photo
-            ?? items[..<place].last { isIncluded($0.photo) }?.photo
+        if isIncluded(photo) { return photo }
+        for place in Array(items.indices[place...]) + items.indices[..<place].reversed() {
+            if let photo = photos.pages(of: items[place].photo).first(where: isIncluded) { return photo }
+        }
+        return nil
     }
 
     /// All from one photo to another, whichever comes first.
     func photos(from first: PhotoPath, to last: PhotoPath) -> [PhotoPath] {
         guard let first = places[first], let last = places[last] else { return [] }
-        return items[min(first, last)...max(first, last)].map(\.photo)
+        return photos(in: min(first, last)...max(first, last))
     }
 }
 
-/// Which photos of the grid are selected, and from which one the next press or key goes on.
+/// Which photos of the grid are selected, and from which one the next press or key goes on. Of a stack, all pages are, or none.
 @MainActor struct PhotoSelection {
     private(set) var photos: Set<PhotoPath> = []
-    /// The starting photo, from which ⇧ counts. It is one of `photos`, or nil where there is none.
+    /// The starting photo, from which ⇧ counts, or the cover of a stack. It is one of `photos`, or nil where there is none.
     private var start: PhotoPath?
     /// What was selected when `start` became that.
     private var before: Set<PhotoPath> = []
     /// The one that was pressed or reached last. It can be taken out since.
     private var last: PhotoPath?
     private var stroke: Stroke?
-    private var order = GridOrder([])
+    private var order = GridOrder(GridPhotos())
 
     /// A frame or a finger, until the button is let go or the finger is lifted.
     private struct Stroke {
@@ -64,28 +90,35 @@ public struct SelectionKeys: OptionSet, Sendable {
         if let last, photos.contains(last) { last } else { start }
     }
 
+    /// Whether these are more than one photo and more than one stack.
+    var areSeveral: Bool { photos.count > (current.map { order.pages(with: $0).count } ?? 1) }
+
     mutating func press(_ photo: PhotoPath, with keys: SelectionKeys = []) {
-        last = photo
+        last = order.cell(of: photo)
         if keys.contains(.shift), let start {
             photos = before.union(order.photos(from: start, to: photo))
             return
         }
+        let pages = order.pages(with: photo)
         if !keys.contains(.command) {
-            photos = [photo]
-        } else if photos.remove(photo) == nil {
-            photos.insert(photo)
+            photos = Set(pages)
+        } else if photos.contains(photo) {
+            photos.subtract(pages)
+        } else {
+            photos.formUnion(pages)
         }
         begin(at: photo)
     }
 
     /// Also one that the grid gets only in a moment.
     mutating func select(only photo: PhotoPath?) {
-        photos = Set([photo].compactMap(\.self))
-        (start, before, last) = (photo, photos, photo)
+        photos = Set(photo.map(order.pages) ?? [])
+        let cell = photo.map { order.cell(of: $0) ?? $0 }
+        (start, before, last) = (cell, photos, cell)
     }
 
     mutating func selectAll() {
-        photos = Set(order.items.map(\.photo))
+        photos = Set(order.photos(in: order.items.indices))
         begin(at: order.items.first?.photo)
     }
 
@@ -96,7 +129,7 @@ public struct SelectionKeys: OptionSet, Sendable {
     mutating func frame(touches touched: [PhotoPath], keepsOthers: Bool) {
         let stroke = stroke ?? Stroke(before: photos)
         self.stroke = stroke
-        photos = (keepsOthers ? stroke.before : []).union(touched.filter { order.places[$0] != nil })
+        photos = (keepsOthers ? stroke.before : []).union(order.photos(in: touched.compactMap { order.places[$0] }))
         begin(at: order.items.first?.photo)
     }
 
@@ -107,7 +140,7 @@ public struct SelectionKeys: OptionSet, Sendable {
         guard let first = stroke.first else { return }
         let run = order.photos(from: first, to: photo)
         photos = stroke.takesOut ? stroke.before.subtracting(run) : stroke.before.union(run)
-        last = first
+        last = order.cell(of: first)
         begin(at: first)
     }
 
@@ -117,21 +150,28 @@ public struct SelectionKeys: OptionSet, Sendable {
 
     /// Has the photo as the starting one, or else the next one after it that is selected, or the last one before it.
     private mutating func begin(at photo: PhotoPath?) {
-        start = photo.flatMap { order.nearest(to: $0, where: photos.contains) }
+        start = photo.flatMap { order.nearest(to: $0, where: photos.contains) }.flatMap(order.cell)
         before = photos
     }
 
     /// The grid has other photos now, or another order. What it does not have any more goes out of everything here, so that
-    /// nothing brings it back (SELECTION-5.1, SELECTION-10.1).
+    /// nothing brings it back (SELECTION-5.1, SELECTION-10.1), and so do the pages of a stack that is not selected as a whole
+    /// (SELECTION-20.1).
     mutating func follow(_ new: GridOrder) {
         let old = order
         order = new
         if photos.isEmpty && stroke == nil { return }
         func isThere(_ photo: PhotoPath) -> Bool { new.places[photo] != nil }
-        photos = photos.filter(isThere)
-        before = before.filter(isThere)
+        func left(of photos: Set<PhotoPath>) -> Set<PhotoPath> {
+            var left = photos.filter(isThere)
+            for stack in new.stacks where !stack.pages.allSatisfy(left.contains) { left.subtract(stack.pages) }
+            return left
+        }
+        photos = left(of: photos)
+        before = left(of: before)
+        last = last.flatMap(new.cell)
         if var stroke {
-            stroke.before = stroke.before.filter(isThere)
+            stroke.before = left(of: stroke.before)
             if let first = stroke.first, !isThere(first) { stroke.first = old.nearest(to: first, where: isThere) }
             self.stroke = stroke
         }
@@ -139,6 +179,7 @@ public struct SelectionKeys: OptionSet, Sendable {
             self.start = old.nearest(to: start, where: photos.contains)
             before = photos
         }
+        start = start.flatMap(new.cell)
     }
 }
 
@@ -199,7 +240,7 @@ extension AppModel {
         if selection != chosen.photos { selection = chosen.photos }
         if selected != chosen.current { selected = chosen.current }
         let count = selection.count
-        if areSeveralSelected != (count > 1) { areSeveralSelected = count > 1 }
+        if areSeveralSelected != chosen.areSeveral { areSeveralSelected = chosen.areSeveral }
         let new = isSelecting || count > 1 ? text("已選取 \(count) 張") : nil
         if selectionText != new { selectionText = new }
         showArePrivate()
@@ -207,6 +248,6 @@ extension AppModel {
 
     /// The selected photos in the order of the grid.
     var selectedPhotos: [PhotoPath] {
-        gridOrder.items.map(\.photo).filter(selection.contains)
+        gridOrder.photos(in: gridOrder.items.indices).filter(selection.contains)
     }
 }
