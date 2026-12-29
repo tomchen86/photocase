@@ -68,7 +68,7 @@ With `small`. A screenshot of each:
 | Mac | open each menu | the system's own lines are there (Hide, Quit, Close, Minimize, Enter Full Screen, Help), but none for a second window, and the app's have the names and keys of BROWSE-33.3 |
 | iPad | hold ⌘ on the keyboard | the same names and keys |
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the sidebar, the settings, and the messages grows, and none is cut off without a way to read it |
-| Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.3 |
+| Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.3, or for the one before `排序` that of BROWSE-37.3 |
 | all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each photo has its name, each line of the sidebar its name and number, and each button its text |
 | all | put `IMG_00300.gif` on the screen, and record two seconds | it moves in the grid. It stands still with Reduce Motion on (Settings, Accessibility, Motion) |
 | Mac | scroll halfway down, let another program copy a newer photo into the library, and wait | the photo at the top of the screen stays where it is |
@@ -89,7 +89,7 @@ Each time the app shows the photos without asking for the folder, with the folde
 
 With `small` and one more library. Take a screenshot of each menu of the requirement's table, open, on the Mac, the iPhone, and the iPad, once at All Photos and once in a folder, and compare it with its row. At All Photos `顯示子資料夾中的照片` is grey, and so is `返回` on the Mac, while the iPhone and the iPad do not show it there. The search field is in the toolbar on the Mac and the iPad, and where the system has it on the iPhone, at the bottom with iOS 26.
 
-Press the button before `排序` on the Mac and the iPad: the thumbnails are whole, and its two arrows, which pointed outward, point inward. It looks no more pressed than before, a resting pointer shows `以正方形或完整比例顯示縮圖`, and in the menu `以正方形顯示縮圖` has lost its mark. Press it again, and all is as before. In a window of the iPad as narrow as it can be, and on the iPhone, there is no such button, and the menu has the line.
+Press the button before `排序` on the Mac and the iPad: the thumbnails are whole, and its two arrows, which pointed outward, point inward. It looks no more pressed than before, a resting pointer shows `以正方形或完整比例顯示縮圖`, and in the menu `以正方形顯示縮圖` has lost its mark. Press it again, and all is as before. Its name among the elements of the screen is `以完整比例顯示縮圖` while the thumbnails are square, and `以正方形顯示縮圖` while they are whole. Draw the Mac's window so narrow that the system puts the button into its menu `»`: the line there has the same two names, and does what it says. In a window of the iPad as narrow as it can be, and on the iPhone, there is no such button, and the menu has the line.
 
 Start the app on the iPhone: the photos are on the screen, not the sidebar. Hold the app's icon on the iPad: it offers no new window.
 
@@ -123,16 +123,16 @@ Each time the photo that was noted last is in the first row of which at least ha
 
 On a Mac this is for a person, with macOS 27, whose toolbar no simulator and no other Mac here shows. A person can look at photos of their own for it. An agent does the same on an iPhone and an iPad with `small`, and takes a screenshot of each step.
 
-At All Photos, at the third size, with the row of `篩選` shown:
+Steps 1 to 5 are at All Photos, at the third size, with the row of `篩選` shown:
 
 1. Scroll to the very top. Above the first label there is only the colour of the window, and the label can be read as a whole. Under the title is the date of the first photos.
 2. Scroll down slowly by one row, and then by some screens. What goes up fades out in one gradient, from below the capsules to the upper edge. There is no line, no edge, and no second band, neither below the title nor below the capsules, and none behind a label, before it goes under the top or while it does.
 3. Stop where a new month begins. Its label goes up with its photos and does not stay, and the date under the title is that of the first row of which at least half can be seen.
-4. Stop with bright photos under the title and the capsules, and then with dark ones. The title, the date, each button, and each capsule can be read.
+4. Stop with bright photos under the title and the capsules, and then with dark ones. The title, the date, each button, and each capsule can be read. Click a photo right below the capsules, where it begins to fade: it is selected, or on an iPhone and an iPad opened, like any other.
 5. Hide the row of `篩選` (⌥⌘F), and do 2 and 4 again: the gradient begins below the title now.
-6. Open a folder that has folders and photos, and scroll. The folders fade out in the same way, and as long as one of them is at the top, only the path is under the title, and then the date before it.
-7. On the Mac, click into the window of another app, and look at the window again. Do it once with the sidebar hidden.
-8. Do all of it in the other appearance (System Settings, Appearance).
+6. Open a folder that is inside another one and has folders and photos, and scroll. The folders fade out in the same way, and as long as one of them is at the top, only the path is under the title, and then the date before it. (A folder at the top of the library has no path: there is nothing under the title at first, and then the date alone.)
+7. On the Mac, click into the window of another app: the top of this one is as in 2 and 4. Do it once with the sidebar hidden.
+8. Do 2 and 4 again in the other appearance (System Settings, Appearance).
 
 Where one fails, say which, and in which appearance.
 

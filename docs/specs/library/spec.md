@@ -1705,7 +1705,16 @@ WHEN a saved template is renamed, the core SHALL give its file the new name and 
 
 ### Requirement: LIBRARY-43.1 The folder of the prototype is left alone
 
-WHERE the folder of a library holds a folder `_photo-agent`, in any mix of capital and small letters, in which the prototype of the app kept its lists and small copies of the photos, the core SHALL take this folder, with everything in it, for neither a folder nor photos of the library, SHALL read and write nothing in it, SHALL not refresh a watched library for a change in it, SHALL refuse a plan that names it, or a folder in it, as the `folder` of an item, as it does with `_photocase` (ORGANIZE-2.1), SHALL take the files that a photo list has in it for neither items nor missing photos, but go on hiding what looks like a private one of them (`docs/specs/photo-list/spec.md`, PHOTOLIST-39.2), and SHALL take a photo that a log names in it for one whose file is not there (`docs/specs/records/spec.md`, Purpose); but SHALL take a folder of this name inside another one for a folder like any other.
+WHERE the folder of a library holds a folder `_photo-agent`, in any mix of capital and small letters, in which the prototype of the app kept its lists and small copies of the photos, the core SHALL treat it as the table says, and a folder of this name inside another one like any other.
+
+| What | The core |
+|---|---|
+| the folder and all that is in it | takes it for neither a folder nor photos of the library, and reads and writes nothing in it |
+| a change in it, while the library is watched | does not refresh the library for it |
+| a plan that names it, or a folder in it, as the `folder` of an item, also where there is none yet | refuses the plan, as it does with `_photocase` (ORGANIZE-2.1) |
+| a photo in it that the photo list has from before | takes it for neither an item nor a missing photo |
+| a photo in it that a log names | takes it for one whose file is not there (`docs/specs/records/spec.md`, Purpose) |
+| a photo elsewhere that looks like a private one of these two | goes on hiding it, also from the opening of the library on (`docs/specs/photo-list/spec.md`, PHOTOLIST-39.2) |
 
 #### Scenario: small copies beside the photos
 
