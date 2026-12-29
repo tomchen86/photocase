@@ -63,8 +63,17 @@ private struct SetStory {
     /// What a step said of folders, or where it took one.
     enum Said {
         case values
-        case sets([(folder: String, before: Bool)])
-        case run(from: String, to: String, wasSet: Bool)
+        case sets([Word])
+        /// It says something of both folders where it takes a set along.
+        case run(from: String, to: String, sets: [Word])
+    }
+
+    /// What a step said of a folder: the other thing than what was so before.
+    struct Word {
+        let folder: String
+        let before: Bool
+
+        var undone: Word { Word(folder: folder, before: !before) }
     }
 
     static let photos: [PhotoPath] = ["漫畫/一/1.jpg", "漫畫/一/2.jpg", "漫畫/二/3.jpg", "旅行/4.jpg"]
@@ -157,9 +166,15 @@ private struct SetStory {
         let marked = line?.sets.map(\.folder) ?? []
         if marked != new { end.problems.append("\(number): marks \(marked), not \(new)") }
         worlds[0].changes[number] = line?.id
-        if line != nil { said[number] = .sets(new.map { ($0, isSet[$0] ?? false) }) }
-        for folder in new { (isSet[folder], words[folder]) = (areSets, number) }
+        let said = new.map { Word(folder: $0, before: !areSets) }
+        if line != nil { self.said[number] = .sets(said) }
+        say(said)
         tell("\(program) sets \(some) to \(areSets), new: \(new)")
+    }
+
+    /// These are the last words on their folders, also while the photos of one are elsewhere, until another is said.
+    private mutating func say(_ said: [Word]) {
+        for word in said { (isSet[word.folder], words[word.folder]) = (!word.before, number) }
     }
 
     private mutating func undo(_ program: Int, _ time: Date) throws {
@@ -178,25 +193,27 @@ private struct SetStory {
             let left = marked.filter { words[$0.folder] != step || !folders.contains($0.folder) }.map(\.folder)
             let found = report.leftFolders
             if found != left { end.problems.append("\(number): leaves \(found), not \(left)") }
-            let back = marked.filter { !left.contains($0.folder) }
-            if !back.isEmpty {
-                worlds[0].changes[number] = report.undo?.id
-                said[number] = .sets(back.map { ($0.folder, isSet[$0.folder] ?? false) })
-            }
-            for (folder, before) in back { (isSet[folder], words[folder]) = (before, number) }
+            let back = marked.filter { !left.contains($0.folder) }.map(\.undone)
+            if !back.isEmpty { (worlds[0].changes[number], said[number]) = (report.undo?.id, .sets(back)) }
+            say(back)
             tell("\(program) undoes sets of \(step), but \(left)")
-        case .run(let from, let to, let wasSet):
+        case .run(let from, let to, let sets):
             guard let place = folders.firstIndex(of: to) else { return }
+            // What is so again by itself is not said, and what somebody said since stays.
+            let changed = sets.filter { isSet[$0.folder] ?? false != $0.before }
+            let left = changed.filter { words[$0.folder] != step }.map(\.folder)
             for index in worlds.indices {
                 guard let id = worlds[index].changes[step] else { continue }
                 let report = try worlds[index].programs[program].undo(id, at: time)
                 if !report.left.isEmpty { end.problems.append("\(number): world \(index) leaves \(report.left)") }
+                let found = report.leftFolders
+                if found != (index == 0 ? left : []) { end.problems.append("\(number): leaves \(found), not \(left)") }
                 worlds[index].changes[number] = report.undo?.id
             }
-            said[number] = .run(from: to, to: from, wasSet: isSet[to] ?? false)
+            let back = changed.filter { !left.contains($0.folder) }.map(\.undone)
+            said[number] = .run(from: to, to: from, sets: back)
             folders[place] = from
-            if wasSet { (isSet[from], words[from]) = (true, number) }
-            (isSet[to], words[to]) = (false, nil)
+            say(back)
             tell("\(program) undoes a run, that of \(step): \(to) to \(from)")
         }
     }
@@ -207,19 +224,18 @@ private struct SetStory {
         let (from, to) = (folders[place], "整理/\(number)")
         let items = places.filter { $0.folder == from }.map { ["path": $0.path, "folder": to] }
         let plan = try JSONSerialization.data(withJSONObject: ["items": items])
-        let wasSet = isSet[from] ?? false
+        let sets = isSet[from] == true ? [Word(folder: from, before: true), Word(folder: to, before: false)] : []
         for index in worlds.indices {
             let report = try await worlds[index].programs[program].organize(by: plan, at: time)
             worlds[index].changes[number] = report.run?.id
             if !report.left.isEmpty { end.problems.append("\(number): world \(index) leaves \(report.left)") }
-            let new = index == 0 && wasSet ? [to] : []
+            let new = index == 0 && !sets.isEmpty ? [to] : []
             if report.newSets != new { end.problems.append("\(number): new sets \(report.newSets), not \(new)") }
         }
-        said[number] = .run(from: from, to: to, wasSet: wasSet)
+        said[number] = .run(from: from, to: to, sets: sets)
         folders[place] = to
-        (isSet[from], isSet[to]) = (false, wasSet)
-        (words[from], words[to]) = (nil, wasSet ? number : nil)
-        tell("\(program) runs \(from) to \(to), a set: \(wasSet)")
+        say(sets)
+        tell("\(program) runs \(from) to \(to), a set: \(!sets.isEmpty)")
     }
 
     private mutating func rename() throws {
