@@ -208,7 +208,7 @@
 
     extension UTType {
         /// A category or a tag that is dragged in the app's own window. Info.plist has it too.
-        fileprivate static let draggedTag = UTType(exportedAs: "io.github.tomchen86.photocase.dragged-tag")
+        fileprivate static let draggedTag = UTType(exportedAs: "io.github.tomchen86.picnook.dragged-tag")
     }
 
     /// What the open category is, above its tags.

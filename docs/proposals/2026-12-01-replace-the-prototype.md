@@ -32,7 +32,7 @@ How:
 - **Tags already inside photo files are read once**, as the starting point for photos that have no record yet.
 - **Way back.** If merging proves unreliable on cloud drives, the same records move to one file per photo, kept in a subfolder of each folder. That is a conversion of files, not a redesign.
 
-The app is named Photocase, and 相匣 in Chinese.
+The app is named Picnook, and 相匣 in Chinese (ADR-0031). It was to be named Photocase, which is another app in the App Store.
 
 ## Motivation
 
@@ -83,4 +83,4 @@ Does the owner organize and browse their real library with only the rebuilt app 
 - Does the Mac also copy tags to Finder tags in this phase? That does not rewrite a file's contents, but how the two cloud drives sync it is untested.
 - When does a folder's tag file get too big? A folder with thousands of photos rewrites its whole tag file on every change. It is split only if that proves slow in the owner's real library.
 - How do the prototype's libraries carry over: are its settings and tag list read as they are, or converted once? It depends on how far the specs move away from the prototype's formats.
-- Is the name free to use? Neither Photocase nor 相匣 has been checked against the App Store or trademarks.
+- Is the name free to use? The App Store has taken Picnook. Neither it nor 相匣 has been checked against trademarks.
