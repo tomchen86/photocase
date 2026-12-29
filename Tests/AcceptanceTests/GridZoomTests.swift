@@ -344,6 +344,10 @@ import Testing
     @Test(arguments: [Surroundings.Device.iPhone, .iPad])
     func BROWSE_56_1_fadesByTheClockOnAnIPhoneAndAnIPad(device: Surroundings.Device) throws {
         let app = try TestApp(device)
+        // The width and the size of the scenarios, which an iPhone does not begin with.
+        app.setNarrow(false)
+        app.setSize(2)
+        app.watch(for: 1)
         app.model.pinch(to: 1, around: nil)
 
         // Apart: the size with fewer columns comes in over the other, which stays, for the sides.
