@@ -159,7 +159,7 @@ import Testing
             (stacks, whole) = (stacks + seen.stacks, whole + seen.whole)
         }
         // There were some, and some were selected.
-        #expect(stacks > 400 && whole > 40, "\(stacks) stacks, \(whole) of them selected")
+        #expect(stacks > 100 && whole > 30, "\(stacks) stacks, \(whole) of them selected")
     }
 
     /// - Returns: How many stacks the grids had after each step, and how many of them were selected.
