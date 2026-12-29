@@ -138,7 +138,8 @@ private struct SearchField: ViewModifier {
                         let field = (isThere ? UIResponder.first as? UITextField : nil).map {
                             $0.convert($0.bounds, to: nil).minY
                         }
-                        room = field.map { max(0, end - $0) } ?? 0
+                        // On an iPad it is at the upper edge.
+                        room = field.map { (0..<120).contains(end - $0) ? end - $0 : 0 } ?? 0
                     }
                 }
         }

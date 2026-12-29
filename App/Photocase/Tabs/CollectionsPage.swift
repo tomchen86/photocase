@@ -191,6 +191,8 @@
                 // Without an edge, and as dark as white text needs it over a white photo.
                 LinearGradient(
                     stops: [
+                        // For the symbol, which is white too.
+                        .init(color: .black.opacity(row.hasMark ? 0.3 : 0), location: 0),
                         .init(color: .clear, location: 0.35), .init(color: .black.opacity(0.3), location: 0.65),
                         .init(color: .black.opacity(0.6), location: 1),
                     ], startPoint: .top, endPoint: .bottom)
