@@ -21,7 +21,7 @@ Each time the photo covers the grid, the small pictures are below it, and the de
 
 For VIEWER-31.1, scroll the grid first, so that photos are under the title and the buttons: while the photo is open, the bar above it has the colour of the window, and nothing is seen through it.
 
-## VIEWER-18.1 A photo grows out of its place and back into it
+## VIEWER-18.2 A photo grows out of its place and back into it
 
 On the iPhone and on the iPad, at the third size, three times each:
 
@@ -31,6 +31,8 @@ On the iPhone and on the iPad, at the third size, three times each:
 4. Open a photo, press its folder in the details, and go back: its cell is in the grid.
 
 Look at the frames from the first one in which the photo differs from its cell. In 1 the edges of the photo move from those of the cell to those of the fitting size in 0.25 to 0.4 seconds, and back in 0.2 to 0.3, in no frame past the end, and in no frame is the screen empty or another photo on it. In 2 the grid has that photo's cell on the screen, and the photo ends in it. In 3 nothing changes its place or its size.
+
+On a Mac, for a person, who can record the window (⇧⌘5): in `全部照片` and in the photos of a tag that were opened from another place, scrolled so that photos are under the bar, do 1 with a double click and Esc, then with Space and Space, then with a double click and another one while the photo still grows. It is the same as above. The bar above the photo takes the colour of the window while the photo grows, and what is under it comes back while the photo shrinks. Then do 2 with → held down, and 3 with Reduce Motion of the Mac.
 
 ## VIEWER-19.1 What the fingers do
 
