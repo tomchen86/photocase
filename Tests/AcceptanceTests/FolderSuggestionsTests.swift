@@ -40,13 +40,13 @@ import Testing
             tags: [kyoto, tower],
             photos: [
                 "0.png": [], "2026/京都/1.png": [kyoto], "2025/京都/2.png": [tower], "2025/京都/3.png": [tower],
-                "京都/夜景/4.png": [], "旅行/京都 夜/5.png": [], "旅行/京都 夜/6.png": [], "旅行/京都 夜/7.png": [],
+                "京都/夜景/4.png": [], "京都/夜景/8.png": [], "旅行/京都 夜/5.png": [], "旅行/京都 夜/6.png": [], "旅行/京都 夜/7.png": [],
             ])
 
         for (text, titles) in [
-            ("京都", ["地點 › 京都", "/2025 › 京都", "/2026 › 京都", "/京都", "主題 › 京都塔", "/旅行 › 京都 夜"]),
-            ("京都 夜", ["/旅行 › 京都 夜"]), ("-海邊 夜", ["/旅行 › 京都 夜", "/京都 › 夜景"]), ("2025", ["/2025"]),
-            ("海邊 -京", ["不含 主題 › 京都塔", "不含 地點 › 京都"]), ("2025/京都", []), ("旅遊", []),
+            ("京都", ["地點 › 京都", "/2025 › 京都", "/京都", "/2026 › 京都", "主題 › 京都塔", "/旅行 › 京都 夜"]),
+            ("京都 夜", ["/旅行 › 京都 夜"]), ("-海邊 夜", ["/旅行 › 京都 夜", "/京都 › 夜景"]), ("2025", ["/2025"]), ("２０２５", ["/2025"]),
+            ("海邊 -京", ["不含 主題 › 京都塔", "不含 地點 › 京都"]), ("2025/京都", []), ("旅遊", []), ("(京都)", []),
         ] {
             await app.search(text)
             #expect(suggested(by: app) == titles, "for \(text)")
@@ -76,6 +76,18 @@ import Testing
 
         #expect(
             suggested(by: app) == (0..<ofTags).map { "主題 › 夜\($0 + 1)" } + (0..<ofFolders).map { "/夜市\($0 + 1)" })
+    }
+
+    /// The one that a person named is never among those that there is no room for.
+    @Test func FILTERBAR_10_2_suggestsTheNamedFolderBeforeThoseWithMorePhotos() async throws {
+        var photos: [PhotoPath: [TagPath]] = ["夜/a.png": []]
+        for number in 1...9 {
+            for name in ["a", "b"] { photos[PhotoPath("夜市\(number)/\(name).png")] = [] }
+        }
+        let app = try await app(photos: photos)
+        await app.search("夜")
+
+        #expect(suggested(by: app) == ["/夜"] + (1...7).map { "/夜市\($0)" })
     }
 
     @Test(arguments: [Surroundings.Device.mac, .iPhone, .iPad])
@@ -170,7 +182,7 @@ import Testing
     }
 
     /// The system tells the field what an input method is still at work on.
-    @Test func FILTERBAR_14_1_suggestsNoFolderForAWordThatIsNotFinished() async throws {
+    @Test func FILTERBAR_14_2_suggestsNoFolderForAWordThatIsNotFinished() async throws {
         let app = try await app(photos: ["旅行/1.png": [], "京都/2.png": []])
         await app.search("旅")
         #expect(suggested(by: app) == ["/旅行"])

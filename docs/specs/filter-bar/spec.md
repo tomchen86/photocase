@@ -210,17 +210,17 @@ WHILE the search text is plain, the app SHALL suggest the tags and the folders o
 
 #### Scenario: folders beside tags
 
-- **WHEN** the library `旅遊` has one photo in `2026/京都`, two in `2025/京都`, one in `京都/夜景`, three in `旅行/京都 夜`, and one in no folder, one of them has the tag `地點|京都`, two have `主題|京都塔`, and each text is entered while All Photos is shown
+- **WHEN** the library `旅遊` has one photo in `2026/京都`, two in `2025/京都`, two in `京都/夜景`, three in `旅行/京都 夜`, and one in no folder, one of them has the tag `地點|京都`, two have `主題|京都塔`, and each text is entered while All Photos is shown
 - **THEN** the suggestions are those of its row, in this order
 
 | Text | Suggestions |
 |---|---|
-| `京都` | the tag `地點 › 京都`; the folders `2025 › 京都`, `2026 › 京都`, and `京都`; the tag `主題 › 京都塔`; the folder `旅行 › 京都 夜` |
+| `京都` | the tag `地點 › 京都`; the folders `2025 › 京都`, `京都`, and `2026 › 京都`; the tag `主題 › 京都塔`; the folder `旅行 › 京都 夜` |
 | `京都 夜` | the folder `旅行 › 京都 夜` |
 | `-海邊 夜` | the folders `旅行 › 京都 夜` and `京都 › 夜景` |
-| `2025` | the folder `2025` |
+| `2025`, `２０２５` | the folder `2025` |
 | `海邊 -京` | `不含 主題 › 京都塔`, `不含 地點 › 京都` |
-| `2025/京都`, and `旅遊` | none |
+| `2025/京都`, `旅遊`, and `(京都)` | none |
 
 - **AND** where a tag and a folder, neither of them in another one, are both named `京都`, both are suggested as `京都`, the folder with the sign of its line in the sidebar and the tag with another, and only the folder is read out as `資料夾 京都`
 
@@ -235,6 +235,8 @@ WHILE the search text is plain, the app SHALL suggest the tags and the folders o
 | 9 | 1 | 7 | 1 |
 | 2 | 9 | 2 | 6 |
 | 0 | 9 | 0 | 8 |
+
+- **AND** where nine folders with `夜` in their names have two photos each, and the folder `夜` has one, `夜` is suggested first, and then seven of the others
 
 #### Scenario: a suggestion is chosen
 
@@ -255,9 +257,9 @@ WHILE the search text is plain, the app SHALL suggest the tags and the folders o
 - **AND** the app shows the same for `秘密` as for `不存在`, which no folder has as its name, but for the name that was typed
 - **AND** no folder is suggested while none of the library's photos may be shown (BROWSE-29.2)
 
-### Requirement: FILTERBAR-11.1 Return makes conditions of excluded words
+### Requirement: FILTERBAR-11.2 Return makes conditions of excluded words
 
-WHEN Return is pressed in the search field while the search text is plain, the app SHALL, for each word with a `-` that is the name of categories or tags of All Tags (TAGS-5.1), exclude all of that name and take the word out of the search text, and SHALL leave the rest of the text as it was typed.
+WHEN Return is pressed in the search field while the search text is plain, the app SHALL, for each word with a `-` that is the name of categories or tags of All Tags (TAGS-5.1) and is in the name of no folder that the sidebar lists (SEARCH-5.1, BROWSE-7.3), exclude all of that name and take the word out of the search text, and SHALL leave the rest of the text as it was typed.
 
 #### Scenario: words that name tags, and others
 
@@ -272,6 +274,11 @@ WHEN Return is pressed in the search field while the search text is plain, the a
 | `-"雷電 將軍"` | empty | `雷電 將軍` |
 | `-原神` | empty | both `原神` |
 | `-漫`, `漫畫`, and `海邊` | as it was | none |
+
+#### Scenario: a word that names a folder too
+
+- **WHEN** one photo has the tag `類型|漫畫`, one without a tag is in the folder `漫畫 2026`, one is in no folder, and Return is pressed after `-漫画`
+- **THEN** the search text and the conditions are as before, and the grid still has only the photo in no folder
 
 ### Requirement: FILTERBAR-12.2 A search text with signs is explained
 
@@ -304,7 +311,7 @@ WHILE the place has photos and the result has none, the app SHALL say in the gri
 - **THEN** the text has `沒有符合條件的照片`, `海邊`, and `5 星`
 - **AND** Unfiled without any photo still says what BROWSE-21.1 says
 
-### Requirement: FILTERBAR-14.1 The app never waits for a result
+### Requirement: FILTERBAR-14.2 The app never waits for a result
 
 WHILE a result is worked out, the app SHALL go on to do what a person asks, SHALL have in the search field what was typed and in the grid no photo that is not of the place that is shown, and SHALL give up the result of an earlier search text or condition for that of a later one, neither finishing it first nor showing it afterwards; WHILE an input method has not finished a word, SHALL have that word in the search field too, but neither look for it, suggest anything for it, nor do anything at Return; and WHEN a refresh ends, SHALL show the result of the same search text and conditions in the new list.
 
@@ -335,7 +342,7 @@ The app SHALL have the row right under the toolbar without a line between them, 
 
 ### Requirement: FILTERBAR-16.1 (manual) Typing is the system's
 
-The app SHALL learn from the system whether an input method has finished a word (FILTERBAR-14.1), SHALL leave an unfinished one as it stands, SHALL take the Return that finishes it for nothing else, and WHILE the cursor is in the search field, SHALL leave the arrow keys, Space, and Esc to the field.
+The app SHALL learn from the system whether an input method has finished a word (FILTERBAR-14.2), SHALL leave an unfinished one as it stands, SHALL take the Return that finishes it for nothing else, and WHILE the cursor is in the search field, SHALL leave the arrow keys, Space, and Esc to the field.
 
 #### Scenario: a word in Zhuyin
 

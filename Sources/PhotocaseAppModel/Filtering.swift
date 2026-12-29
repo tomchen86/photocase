@@ -235,6 +235,9 @@ extension AppModel {
         guard hasSearchField, !narrowing.isUnfinished, !narrowing.expression.hasSigns, let shown else { return }
         var taken: [SearchWord] = []
         for word in narrowing.expression.words where word.isExcluded {
+            // A condition on the tag alone would bring back the photos of such a folder.
+            let looked = ComparedText(word.text)
+            if shown.namedFolders.contains(where: { $0.names.contains(where: looked.isIn) }) { continue }
             let named = shown.namedTags.filter { $0.isNamed(word.text) }
             for tag in named.compactMap(\.place.tag) { narrowing.set(tag, .excluded) }
             if !named.isEmpty { taken.append(word) }
@@ -325,7 +328,7 @@ extension AppModel {
 
     private var hasGrid: Bool { shown != nil && places.last?.isOfAllTags != true }
 
-    /// Looks for the search text, and gives up any search before this one (FILTERBAR-14.1).
+    /// Looks for the search text, and gives up any search before this one (FILTERBAR-14.2).
     func lookForText() {
         searching?.cancel()
         let (text, expression) = (narrowing.sought, narrowing.expression)
