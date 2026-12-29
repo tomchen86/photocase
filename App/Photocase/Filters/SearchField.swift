@@ -90,6 +90,8 @@ private struct SearchField: ViewModifier {
                     Image(systemName: "magnifyingglass")
                 }
             }
+            // One element with both: without its meaning, an example can sound like its opposite.
+            .accessibilityLabel(Text(verbatim: "\(example.text)，\(example.meaning)"))
         }
         // Two tags of one name have different paths.
         ForEach(model.suggestions, id: \.title) { suggestion in
