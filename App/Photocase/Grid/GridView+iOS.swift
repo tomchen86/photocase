@@ -84,6 +84,9 @@
             sign.addAction(
                 UIAction { [unowned self] _ in self.controller?.model.perform(.refresh) }, for: .valueChanged)
             refreshControl = sign
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (grid: GridView, _) in
+                grid.controller?.zoom.change()
+            }
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -114,6 +117,8 @@
         var insets: UIEdgeInsets { adjustedContentInset }
         var pixels: CGFloat { traitCollection.displayScale }
         var pictures: CALayer { layer }
+        /// What is behind the photos.
+        var ground: CGColor { UIColor.systemBackground.resolvedColor(with: traitCollection).cgColor }
         var isOnScreen: Bool { window != nil }
         /// Also while the menu of a photo is open, which stays where that photo was.
         var isMoving: Bool { isDragging || isDecelerating || isMenuOpen }
