@@ -442,11 +442,16 @@
     private final class TileItem: NSCollectionViewItem {
         static let name = NSUserInterfaceItemIdentifier("place")
 
-        override func loadView() { view = NSHostingView(rootView: AnyView(EmptyView())) }
+        override func loadView() { view = TileView(rootView: AnyView(EmptyView())) }
 
         func show(_ tile: some View) {
             (view as? NSHostingView<AnyView>)?.fill(with: tile)
         }
+    }
+
+    private final class TileView: NSHostingView<AnyView> {
+        /// A card that has faded out for a zoom is not there. The system would still have it pressed.
+        override func hitTest(_ point: NSPoint) -> NSView? { alphaValue > 0 ? super.hitTest(point) : nil }
     }
 
     /// A text of the grid.
@@ -466,9 +471,10 @@
         private var isPressed = false
 
         /// It lies over the photos, which can be pressed through it, but for the title of the folders, where that is not under
-        /// the bar.
+        /// the bar, and has not faded out for a zoom.
         override func hitTest(_ point: NSPoint) -> NSView? {
-            guard isPressed, let grid = superview as? GridView, point.y > grid.top + grid.covered else { return nil }
+            guard isPressed, alphaValue > 0, let grid = superview as? GridView, point.y > grid.top + grid.covered
+            else { return nil }
             return super.hitTest(point)
         }
 
