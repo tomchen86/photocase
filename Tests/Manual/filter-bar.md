@@ -32,7 +32,7 @@ With `small`, at All Photos, on the Mac, the iPhone, and the iPad, once in the l
 | all | enter `海邊`, open a photo, and close it | above the open photo there is neither a capsule nor the search field, and the row comes back with the grid, without moving it |
 | iPhone | choose `照片`, `動圖`, `3 星以上`, and three tags | the capsules scroll sideways, and the number and `清除` are on the screen all the time |
 | all | press the box of `京都` once more, and look at the list in greyscale (`sips -m "/System/Library/ColorSync/Profiles/Generic Gray Profile.icc" <file> --out <file>`) | off, required, and excluded can still be told apart; in colour, a required box has the accent colour with a white ✓, and an excluded one is red with a white ✕ |
-| all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each box has its tag and `不管`, `要有`, or `不要有`, each option its name, its number, and whether it is chosen, and the button `篩選` what is set |
+| all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each box has its tag and `不管`, `要有`, or `不要有`, each option its name, its number, and whether it is chosen, and the button `篩選` what is set; and with the cursor in the empty search field each example is one element, with both its text and what it finds, since a `-` may not be read aloud |
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the row and of the panels grows, and none is cut off without a way to read it |
 
 ## FILTERBAR-16.1 Typing is the system's
