@@ -1154,13 +1154,13 @@ WHERE a run leaves a set (RECORDS-68.1) without a photo of its own, the core SHA
 
 ### Requirement: ORGANIZE-39.1 The tool says which folders are sets, and makes them
 
-The tool SHALL have, beside those of ORGANIZE-29.2, the commands `mark-sets <folder>…` and `unmark-sets <folder>…`, which make folders sets, or end that (RECORDS-68.1), and print as text how many these were, with the identifier of the change and how to undo it, or that nothing had to be done, SHALL print with `list` the field `sets`, the paths of all folders of the library that are sets, in the order of their paths, SHALL name in the text of `apply`, with `--dry-run` or without it, each folder that becomes a set with the run (ORGANIZE-38.1), SHALL say in `history` of a change of sets how many folders it was about, and SHALL name in the text of `undo` each folder that it left, and then end with 1.
+The tool SHALL have, beside those of ORGANIZE-29.2, the commands `mark-sets <folder>…` and `unmark-sets <folder>…`, which make folders sets, or end that (RECORDS-68.1), and print as text how many these were, with the identifier of the change and how to undo it, or that nothing had to be done, SHALL print with `list`, where the library has a set, the field `sets`, the paths of all its folders that are sets, in the order of their paths, SHALL name in the text of `apply`, with `--dry-run` or without it, each folder that becomes a set with the run (ORGANIZE-38.1), SHALL say in `history` of a change of sets how many folders it was about, and SHALL name in the text of `undo` each folder that it left, and then end with 1.
 
 #### Scenario: from the command to the undo
 
 - **WHEN** a library holds `漫畫/第一話` and `漫畫/第二話`, each with a photo, `mark-sets 漫畫/第二話 漫畫/第一話` is run, then `list`, `history`, `unmark-sets 漫畫/第一話`, `list`, and `undo` with the identifier that the first printed
 - **THEN** the first prints that identifier, the first list has `"sets": ["漫畫/第一話", "漫畫/第二話"]`, `history` prints the identifier and `2 個資料夾`, and the second list has `漫畫/第二話` alone
-- **AND** the undo names `漫畫/第一話`, which it leaves, and ends with 1, a third list has an empty `sets`, and all others end with 0
+- **AND** the undo names `漫畫/第一話`, which it leaves, and ends with 1, a third list has no `sets`, and all others end with 0
 
 #### Scenario: a folder that cannot be a set
 

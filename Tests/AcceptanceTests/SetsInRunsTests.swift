@@ -157,7 +157,7 @@ import Testing
         let undone = try tool.run(["undo", id], in: folder)
         #expect(undone.status == 1)
         #expect(undone.text.contains("漫畫/第一話") && !undone.text.contains("漫畫/第二話"))
-        #expect(try sets(tool) == [])
+        #expect(try sets(tool) == nil)
     }
 
     @Test func ORGANIZE_39_1_refusesWhatCannotBeASet() throws {
