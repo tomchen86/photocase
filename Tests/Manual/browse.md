@@ -128,10 +128,10 @@ Steps 1 to 5 are at All Photos, at the third size, with the row of `篩選` show
 1. Scroll to the very top. Above the first label there is only the colour of the window, and the label can be read as a whole. Under the title is the date of the first photos.
 2. Scroll down slowly by one row, and then by some screens. What goes up fades out in one gradient, from below the capsules to the upper edge. There is no line, no edge, and no second band, neither below the title nor below the capsules, and none behind a label, before it goes under the top or while it does.
 3. Stop where a new month begins. Its label goes up with its photos and does not stay, and the date under the title is that of the first row of which at least half can be seen.
-4. Stop with bright photos under the title and the capsules, and then with dark ones. The title, the date, each button, and each capsule can be read. Click a photo right below the capsules, where it begins to fade: it is selected, or on an iPhone and an iPad opened, like any other.
+4. Stop with bright photos under the title and the capsules, and then with dark ones. The title, the date, each button, and each capsule can be read. Click a photo right below the capsules, where it begins to fade: it is selected, or on an iPhone and an iPad opened, like any other. On the Mac, press ↑ until the grid scrolls: nothing of the selected photo fades.
 5. Hide the row of `篩選` (⌥⌘F), and do 2 and 4 again: the gradient begins below the title now.
 6. Open a folder that is inside another one and has folders and photos, and scroll. The folders fade out in the same way, and as long as one of them is at the top, only the path is under the title, and then the date before it. (A folder at the top of the library has no path: there is nothing under the title at first, and then the date alone.)
-7. On the Mac, click into the window of another app: the top of this one is as in 2 and 4. Do it once with the sidebar hidden.
+7. On the Mac, click into the window of another app: the top of this one is as in 2 and 4. Do it once with the sidebar hidden, and once in full screen. Scroll the sidebar, where it is long enough: the buttons above it can be read. Open a photo and close it: no line and no band flashes at the top.
 8. Do 2 and 4 again in the other appearance (System Settings, Appearance).
 
 Where one fails, say which, and in which appearance.

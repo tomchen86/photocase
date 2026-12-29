@@ -1721,6 +1721,7 @@ WHERE the folder of a library holds a folder `_photo-agent`, in any mix of capit
 - **WHEN** a library holds `封面.jpg`, `_photo-agent/index.json`, `_photo-agent/thumbs/1.jpg`, and `旅行/_photo-agent/海邊.jpg`, each of the photos carries tags, and the library is refreshed
 - **THEN** the items are `封面.jpg` and `旅行/_photo-agent/海邊.jpg`, both with their first record, and in the `_photo-agent` at the top no photo was read and there is no new file
 - **AND** it is the same where that one is called `_Photo-Agent`
+- **AND** where a tag file in there gives `thumbs/1.png` 4 stars, and `旅行/1.png` is a copy of that one, the copy has no record
 
 #### Scenario: a library whose photo list has them already
 
