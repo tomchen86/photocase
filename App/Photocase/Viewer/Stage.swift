@@ -247,7 +247,7 @@ import SwiftUI
         /// The system's view of the open video.
         var video: PlayerView? { open.flatMap { pages[$0] }?.playback?.view as? PlayerView }
 
-        /// The stage stands elsewhere on the screen: a photo on its way goes on from where a person saw it.
+        /// The stage stands elsewhere in the window: a photo on its way goes on from where a person saw it.
         func shift(by way: CGPoint) {
             guard let flight else { return }
             self.flight?.from = flight.from.offsetBy(dx: way.x, dy: way.y)
@@ -262,13 +262,14 @@ import SwiftUI
             for page in pages.values { page.close() }
             (open, pages, sides) = (nil, [:], [:])
             finishClosing()
-            behind.grid?.view.takeKeys()
+            // Where the place alone is another one, the photo is open on the stage of that by now.
+            if model.viewer == nil { behind.grid?.view.takeKeys() }
         }
     #endif
 
     private func finishClosing() {
         closing?.close()
-        (closing, flight) = (nil, nil)
+        (closing, flight, isFading) = (nil, nil, false)
         play()
         cover = Spring(pace: 24)
         behind.grid?.empty(nil)
@@ -285,8 +286,8 @@ import SwiftUI
     private func drawClosing(_ page: Page) {
         // It was hidden on its way.
         guard model.drawing(of: page.photo) != nil else { return finishClosing() }
-        // The grid needs a moment to have the cell on the screen.
-        let cell = reducesMotion ? nil : behind.grid?.place(of: page.photo, on: view)
+        // The grid needs a moment to have the cell on the screen. One that comes later is too late: the photo fades.
+        let cell = reducesMotion || isFading ? nil : behind.grid?.place(of: page.photo, on: view)
         if ticks < 4, cell == nil { flight?.left = Spring(value: 1, pace: 30) }
         guard let flight else { return }
         view.show(cover: cover.value)
@@ -296,6 +297,7 @@ import SwiftUI
             page.place(
                 flight.from.on(theWayTo: cell.frame, part), radius: cell.radius * part, window: view.bounds)
         } else if ticks >= 4 {
+            isFading = true
             view.fade(to: flight.left.value)
         }
         ticks += 1

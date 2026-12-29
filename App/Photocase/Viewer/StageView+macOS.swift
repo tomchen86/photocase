@@ -8,10 +8,13 @@
         let state: StageState
         let behind: GridBehind
         @Environment(\.accessibilityReduceMotion) private var reducesMotion
+        @Environment(\.colorScheme) private var scheme
 
         func makeCoordinator() -> Stage { Stage(model, state, behind) }
         func makeNSView(context: Context) -> StageView { context.coordinator.view }
         func updateNSView(_ view: StageView, context: Context) {
+            // Asked, so that SwiftUI calls again once the Mac turns dark or light: the background has a colour of its own.
+            _ = scheme
             context.coordinator.reducesMotion = reducesMotion
             context.coordinator.update()
             view.show(isFullScreen: model.viewer?.isFullScreen == true)
@@ -29,9 +32,7 @@
         /// SwiftUI puts it into the window and lays it out before it is where it belongs, and nobody can say yet where the
         /// cell of a photo is on it.
         private var isInPlace = false
-        /// How high the bar above the stage is.
-        private var bar: CGFloat = 0
-        /// Where the stage begins on the screen.
+        /// Where the stage begins in the window, from its upper left corner: `y` is how high the bar above it is.
         private var corner = CGPoint.zero
         private var monitor: Any?
         private var isDragging = false
@@ -54,11 +55,10 @@
             super.layout()
             guard isInPlace, let window else { return }
             let place = convert(bounds, to: nil)
-            bar = max(0, window.frame.height - place.maxY)
-            let corner = window.convertPoint(toScreen: CGPoint(x: place.minX, y: place.maxY))
-            stage.shift(by: CGPoint(x: self.corner.x - corner.x, y: corner.y - self.corner.y))
+            let corner = CGPoint(x: place.minX, y: max(0, window.frame.height - place.maxY))
+            stage.shift(by: CGPoint(x: self.corner.x - corner.x, y: self.corner.y - corner.y))
             self.corner = corner
-            background.frame = reaching(bar)
+            background.frame = reaching(corner.y)
             stage.arrange()
         }
 
@@ -71,9 +71,9 @@
             super.viewDidMoveToWindow()
             if let monitor { NSEvent.removeMonitor(monitor) }
             (monitor, isInPlace) = (nil, false)
-            guard window != nil else { return }
-            // SwiftUI can take the stage out and put it back, also while the photo closes.
-            takeKeys()
+            guard let window else { return }
+            // SwiftUI can take the stage out and put it back, also while the photo closes, whose keys are the grid's.
+            if stage.open != nil { window.makeFirstResponder(self) }
             DispatchQueue.main.async { [weak self] in
                 self?.isInPlace = true
                 self?.needsLayout = true
@@ -105,7 +105,7 @@
         func show(cover: CGFloat) {
             background.alphaValue = cover
             // In the places of the stage too.
-            photos.frame = reaching(bar * (1 - cover))
+            photos.frame = reaching(corner.y * (1 - cover))
             photos.bounds = photos.frame
         }
         func show(name: String?, on page: PageView) { page.show(name: name) }

@@ -225,12 +225,12 @@ import SwiftUI
 
     /// Where a photo is drawn on the stage that lies over the grid. Nil where it is not on the screen.
     func place(of photo: PhotoPath, on stage: StageView) -> (frame: CGRect, radius: CGFloat)? {
-        guard let face = view.faces.first(where: { $0.1.photo == photo })?.1 else { return nil }
+        // A symbol is not the photo, which fades in and out over it.
+        guard let face = view.faces.first(where: { $0.1.photo == photo })?.1, face.thumbnail != nil else { return nil }
         #if os(iOS)
             return face.place(in: stage.layer)
         #else
-            // A symbol is not the photo, which fades in and out over it.
-            return face.thumbnail == nil ? nil : stage.layer.map(face.place)
+            return stage.layer.map(face.place)
         #endif
     }
 
@@ -442,6 +442,11 @@ import SwiftUI
         view.layOutNow()
         let frame = planned(place).insetBy(dx: 0, dy: -8)
         let (first, last) = (clearTop, view.top + view.viewport.height - view.insets.bottom)
+        #if os(macOS)
+            // One that is opened grows out of its cell where a person pressed that, and all of it is brought on the screen
+            // when it is closed, behind what covers the grid then.
+            if model.viewer != nil, emptied == nil, frame.maxY - 8 > first, frame.minY + 8 < last { return }
+        #endif
         let room = last - first
         if toMiddle || frame.maxY < first - room || frame.minY > last + room {
             scroll(to: view.top + frame.midY - (first + last) / 2)
