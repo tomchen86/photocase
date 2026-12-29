@@ -125,8 +125,8 @@ public final class AppModel {
     /// Those that were open and have changes that are not saved. Each saves them itself.
     @ObservationIgnored private(set) var left: [OpenLibrary] = []
     /// The photos that are shown, from which everything about photos comes. `PhotosToShow` decides which these are.
-    private(set) var shown: ShownPhotos?
-    private(set) var thumbnails = ThumbnailTable()
+    private(set) var shown: ShownPhotos? { didSet { cellsOfStacks = [:] } }
+    private(set) var thumbnails = ThumbnailTable() { didSet { cellsOfStacks = [:] } }
     private var canOpenSettings = false
     /// What `open` says of it, so that a view that asked is told when it changes.
     var canChangeTags = false
@@ -163,11 +163,14 @@ public final class AppModel {
         didSet {
             let old = gridOrder
             gridOrder = GridOrder(photos.last ?? GridPhotos())
+            cellsOfStacks = [:]
             holdOn(from: old)
         }
     }
     /// Those of the last place.
     @ObservationIgnored private(set) var gridOrder = GridOrder(GridPhotos())
+    /// What was asked of stacks since the photos or their thumbnails were others: the zoom asks for hundreds in one picture.
+    @ObservationIgnored var cellsOfStacks: [PhotoPath: (stack: PhotoStack, cell: Cell)] = [:]
     /// What `selection` and `selected` are made from.
     @ObservationIgnored var chosen = PhotoSelection()
     @ObservationIgnored private var drawn: Drawn?

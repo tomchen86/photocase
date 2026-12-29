@@ -87,20 +87,31 @@ extension Grid {
 extension AppModel {
     /// How a photo of a grid is drawn, or the stack of which it is the cover, at a size of the thumbnails.
     public func cell(of photo: PhotoPath, in grid: Grid, size: Int) -> Cell? {
-        guard let cell = cell(of: photo) else { return nil }
-        guard let shown, let drawn = grid.stacks[photo] else { return cell }
-        // A view can still have a grid of before.
-        let isNow = photos.contains { $0.stacks[photo] == drawn }
-        guard let stack = isNow ? drawn : shown.now(drawn) else { return cell }
-        let cards = stack.pages.prefix(3).map { page in
-            let page = self.cell(of: page)
-            return Cell.Card(thumbnail: page?.thumbnail, placeholder: page?.placeholder ?? cell.placeholder)
+        guard let shown, let drawn = grid.stacks[photo], var cell = cell(ofStack: drawn, by: photo, in: shown) else {
+            return cell(of: photo)
         }
         // At the two smallest sizes the number would cover the cards (BROWSE-68.1).
-        return Cell(
-            thumbnail: nil, placeholder: cell.placeholder, isSquare: true,
-            badge: size < 2 ? nil : .pages(stack.count), name: stack.name, cards: cards,
-            isFavorite: areFavorite(stack.pages))
+        if size < 2 { cell.badge = nil }
+        return cell
+    }
+
+    /// Nil where only a photo is left of the stack, or nothing.
+    private func cell(ofStack drawn: PhotoStack, by cover: PhotoPath, in shown: ShownPhotos) -> Cell? {
+        // Asked each time, so that a view hears when it is another.
+        _ = thumbnails
+        if let known = cellsOfStacks[cover], known.stack == drawn { return known.cell }
+        // A view can still have a grid of before.
+        let isNow = photos.contains { $0.stacks[cover] == drawn }
+        guard let photo = cell(of: cover), let stack = isNow ? drawn : shown.now(drawn) else { return nil }
+        let cards = stack.pages.prefix(3).map { page in
+            let page = cell(of: page)
+            return Cell.Card(thumbnail: page?.thumbnail, placeholder: page?.placeholder ?? photo.placeholder)
+        }
+        let cell = Cell(
+            thumbnail: nil, placeholder: photo.placeholder, isSquare: true, badge: .pages(stack.count),
+            name: stack.name, cards: cards, isFavorite: areFavorite(stack.pages))
+        cellsOfStacks[cover] = (drawn, cell)
+        return cell
     }
 
     /// Whether a place is a folder that the screen has as a set.
