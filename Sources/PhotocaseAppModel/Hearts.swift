@@ -3,10 +3,9 @@ import PhotocaseCore
 // Giving photos a heart, and taking it away (EDITING-19.1).
 
 extension AppModel {
-    /// Gives a heart to each of the photos that has none, or takes it away from all where every one has it.
-    func changeHearts(of photos: [PhotoPath]) {
+    /// Gives a heart to each of the photos that has none, or takes it away from each that has one.
+    func changeHearts(of photos: [PhotoPath], gives: Bool) {
         guard let open else { return }
-        let gives = !areFavorite(photos)
         let (known, notKnown) = known(photos, in: open)
         let new = known.filter { $0.record.values.isFavorite != gives }.map(\.photo)
         leaveOut(
@@ -18,7 +17,7 @@ extension AppModel {
         if new.count > 1 {
             open.change(together: new.map { ($0, [.favorite(gives)]) })
         } else if let photo = new.first {
-            // As a star is saved: several are only once the whole library is up to date, which takes a while.
+            // As a star is saved. To save several as one change takes longer, since it brings the whole library up to date.
             open.change(photo, .favorite(gives))
         }
         showPhotos()

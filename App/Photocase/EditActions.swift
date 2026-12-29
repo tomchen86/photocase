@@ -24,16 +24,17 @@ import SwiftUI
             }
         }
 
-        /// The key `.` of the heart has no ⌘ (EDITING-20.1). The menu bar would take it before a field or its input method
-        /// gets it, and again and again while a person holds it, but not while an input method is on that has a sign of its
-        /// own there: with 注音 it is ㄡ, and with ⌘ still a dot.
+        /// The key `.` of the heart has no ⌘ (EDITING-20.1). The menu bar would take it before a field or its input method gets
+        /// it, also in a window of the system, such as the one to save a file, and again and again while a person holds it. And
+        /// it would not know it while an input method is on that has a sign of its own there: with 注音 the key gives ㄡ, and
+        /// with ⌘ still a dot.
         private func takesHeart(_ event: NSEvent) -> Bool {
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-            guard modifiers.isEmpty,
+            guard let window = event.window, modifiers.isEmpty,
                 [event.charactersIgnoringModifiers, event.characters(byApplyingModifiers: .command)].contains(".")
             else { return false }
-            if InputMethod.isInAField {
-                NSApp.keyWindow?.firstResponder?.keyDown(with: event)
+            if InputMethod.isInAField || window != NSApp.mainWindow {
+                window.sendEvent(event)
                 return true
             }
             guard let model, model.state(of: .favorite).isEnabled else { return false }

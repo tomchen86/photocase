@@ -481,7 +481,7 @@ public final class AppModel {
         case .copy: take(.copy)
         case .share: take(.share)
         case .makePrivate: performMakePrivate()
-        case .favorite: changeHearts(of: viewer.map { [$0.photo] } ?? selectedPhotos)
+        case .favorite: changeHearts(of: viewer.map { [$0.photo] } ?? selectedPhotos, gives: !areFavorite)
         case .settings: open?.openSettings()
         case .back where viewer != nil: closePhoto()
         case .back: go(to: path.dropLast())
