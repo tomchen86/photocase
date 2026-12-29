@@ -74,17 +74,16 @@ extension HeldLibraryTests {
             #expect(try await app.wait(seconds: 15) { app.photos.first == "a.png" })
             let first = app.photos
 
-            // Now `b.png` is read. No time passes for the app, but what `wait` looks at next is 200 milliseconds later.
-            app.drive.hold(reading: nil)
+            // Now `b.png` is read, and no time passes for the app meanwhile.
             app.drive.hold(endOfTheRefresh)
+            app.drive.hold(reading: nil)
             #expect(
                 try await app.wait(passing: .zero) { app.drive.isHolding && app.model.activity?.progress?.done == 3 })
-            app.clock.advance(by: .milliseconds(1700))
+            app.clock.advance(by: .milliseconds(1300))
             try await Task.sleep(for: .milliseconds(300))
             #expect(app.photos == first)
 
-            app.clock.advance(by: .milliseconds(400))
-            #expect(try await app.wait(passing: .zero) { app.photos == ["a.png", "b.png", "c.png"] })
+            #expect(try await app.wait { app.photos == ["a.png", "b.png", "c.png"] })
             #expect(app.drive.isHolding)
             await app.letGo()
         }
