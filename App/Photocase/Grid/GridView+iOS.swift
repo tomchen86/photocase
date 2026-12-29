@@ -303,7 +303,7 @@
         }
 
         func gestureRecognizer(_ finger: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
-            finger !== view.pressWithKeys || !SelectionKeys(event.modifierFlags).isEmpty || model.isChangingSize
+            finger !== view.pressWithKeys || !SelectionKeys(event.modifierFlags).isEmpty || zoom.isOn
         }
     }
 

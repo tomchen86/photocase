@@ -32,13 +32,17 @@ import SwiftUI
     /// The number of the last photo that the model asked for (`PhotoInView`).
     private var request: Int?
 
-    private lazy var zoom = GridZoom(self)
+    private(set) lazy var zoom = GridZoom(self)
     /// Whether the size is reached, and the cells are made for it, under what the zoom draws.
     private var isSettling = false
     /// While two fingers are on the grid.
     private(set) var isPinching = false
     /// Where the fingers were in the last moment, for their speed when they are lifted.
     private var movements: [(time: CFTimeInterval, scale: CGFloat)] = []
+    /// New texts get it when they come.
+    private var strengthOfTexts = 1.0 {
+        didSet { if strengthOfTexts != oldValue { view.showTexts(strengthOfTexts) } }
+    }
     /// Calls for each picture while something changes with time, or thumbnails are made ready.
     private var link: CADisplayLink?
     /// When the last picture was due.
@@ -148,7 +152,7 @@ import SwiftUI
             bring(asked, toMiddle: isElsewhere)
         }
         if isMoved { view.layOutNow() }
-        view.showTexts(model.strengthOfTexts)
+        strengthOfTexts = model.strengthOfTexts
         showCells()
     }
 
@@ -609,7 +613,7 @@ import SwiftUI
         } else if !model.isChangingSize || !view.isOnScreen || !startZoom() || !zoom.draw() {
             endZoom()
         }
-        view.showTexts(model.strengthOfTexts)
+        strengthOfTexts = model.strengthOfTexts
         if isPinching || zoom.isOn || model.isZooming { runLink() }
     }
 
@@ -645,7 +649,7 @@ import SwiftUI
         view.layOutNow()
         // The next picture may come late, of which the texts that fade in must not know.
         shownAt = nil
-        view.showTexts(model.strengthOfTexts)
+        strengthOfTexts = model.strengthOfTexts
         showCells()
     }
 
