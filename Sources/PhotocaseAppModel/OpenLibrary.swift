@@ -404,7 +404,11 @@ import Synchronization
         if known == nil {
             let last = await Self.lastList(of: library, surroundings)
             isFirstTime = last.isFirstTime
-            guard let (list, thumbnails) = last.photos, !isLeft else { return }
+            if isLeft { return }
+            guard let (list, thumbnails) = last.photos else {
+                // The app can still say why the library could not be opened before.
+                return tell(self, .changed)
+            }
             known = KnownPhotos(last: list, restrictedTags: library.rules.restrictedTags + restrictedBySave)
             knownThumbnails = thumbnails
             await makePhotos()

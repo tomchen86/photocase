@@ -14,15 +14,17 @@ Texts on the screen are in Traditional Chinese, as they stand here in code marks
 
 ## Requirements
 
-### Requirement: BROWSE-1.3 A chosen folder becomes a library once the person agrees
+### Requirement: BROWSE-1.4 A chosen folder becomes a library once the person agrees
 
-WHEN a person chooses a folder, the app SHALL add it to its list of libraries, once, SHALL open it, and SHALL show its photos without any other tool having run, except that BROWSE-4.2 holds where the folder has only settings or only a tag list, and that where it has neither, it SHALL first ask, with the name of the folder, that a folder `_photocase` is made in it, that tags are written in files `_photocase.json` beside the photos, and that the photos stay as they are, and, where it holds a folder `_photocase` or, at any depth but in no package (RECORDS-44.1), a tag file, that it `可能是還沒同步完的照片庫`, SHALL write nothing and list nothing before the person agrees, and SHALL then create the library (LIBRARY-9.2) from the template that the person has chosen there (TEMPLATES-2.1), or, where it cannot, say so and list nothing.
+WHEN a person chooses a folder, the app SHALL add it to its list of libraries, once, SHALL open it, and SHALL show its photos without any other tool having run, except that BROWSE-4.2 holds where the folder has only settings or only a tag list, and that where it has neither, it SHALL first ask, with the name of the folder, that a folder `_photocase` is made in it, that tags are written in files `_photocase.json` beside the photos, and that the photos stay as they are, and, where it holds a folder `_photocase` or, at any depth but in no package (RECORDS-44.1), a tag file, that it `可能是還沒同步完的照片庫`, SHALL write nothing and list nothing before the person agrees, and SHALL then create the library with no category, no tag, and the default of each organizing rule (LIBRARY-6.1, LIBRARY-7.1), or, where it cannot, say so and list nothing. It SHALL name no template in that question, and take none there.
 
 #### Scenario: the first library
 
 - **WHEN** the app is started for the first time, and the folder `旅遊` with `a.png`, `京都/b.png`, and `筆記.txt` is chosen
 - **THEN** the app shows that it has no library, and asks with a text that names `旅遊`, `_photocase`, and `_photocase.json`, while the folder holds what it held
-- **AND** once the person agrees, the app shows `a.png` and `京都/b.png`, the library has the categories and the rules of `生活照片`, which was chosen at first, and the three files are as they were
+- **AND** the text does not have `範本`
+- **AND** once the person agrees, the app shows `a.png` and `京都/b.png` and asks nothing more, the library has no category and no tag, its folder rule is `{yyyy}/{yyyy}-{mm} {event}`, renaming is off, no tag is restricted, and the three files are as they were
+- **AND** a category `地點` that is then added is among the pins (TAGS-15.1)
 
 #### Scenario: a library that has not arrived yet
 
@@ -293,9 +295,9 @@ IF a folder on a network share, a library's or one that a person chose, lists no
 - **WHEN** an empty folder that is on no network share is chosen, and the person agrees
 - **THEN** the app says that there are no photos yet
 
-### Requirement: BROWSE-7.2 What the sidebar lists
+### Requirement: BROWSE-7.3 What the sidebar lists
 
-WHILE nothing of the open library can be shown yet, the app SHALL say in the sidebar that it is being read (`正在讀取`), with its name, and otherwise SHALL list there the sections and lines below, in this order, each line but All Tags with its number of photos, which for a folder counts those of the folders inside it, SHALL leave out a section without lines, and Unfiled and Untagged while they have no photos, and SHALL let a person fold each section.
+The app SHALL list in the sidebar the sections and lines below, in this order, each line but All Tags with its number of photos, which for a folder counts those of the folders inside it, SHALL leave out a section without lines, and Unfiled and Untagged while they have no photos, and SHALL let a person fold each section. WHILE nothing of the open library can be shown yet (BROWSE-48.1), it SHALL list there the four lines of the first section alone, without numbers, which lead nowhere until then, and nothing of the library that was open before, and WHILE it says why it can show none (BROWSE-4.2, BROWSE-29.2), no line at all.
 
 | Section | Lines |
 |---|---|
@@ -316,8 +318,9 @@ WHILE nothing of the open library can be shown yet, the app SHALL say in the sid
 
 #### Scenario: a library that is being read
 
-- **WHEN** `旅遊` is added on an iPhone, and the drive holds its first refresh
-- **THEN** the sidebar has no section, and a text with `正在讀取` and `旅遊`, which is gone once the photos are there
+- **WHEN** a library with a pin and a folder is open, `旅遊` with only `旅行/e.png`, which has a tag, is added, and the drive holds its first refresh
+- **THEN** from the first moment on the sidebar has the one section `旅遊` with `全部照片`, `未歸檔`, `未標籤`, and `所有標籤`, none with a number, and the app still shows All Photos where `未標籤` is pressed
+- **AND** once the photos are there, the lines are `全部照片` 1 and `所有標籤`, and below them is the section `資料夾`
 
 #### Scenario: nothing to organize
 
@@ -691,6 +694,32 @@ WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在找�
 - **WHEN** the settings are saved while another program holds their file for longer than half a second
 - **THEN** the app shows `正在儲存`, and nothing again once the save has ended
 
+### Requirement: BROWSE-48.1 One sign that a library is being read
+
+WHILE nothing of the open library can be shown yet, and nothing is wrong that the app could tell (BROWSE-4.2, BROWSE-6.2, BROWSE-29.2), as during the first refresh, the app SHALL say in the place of the photos that the library is being read (`正在讀取`), with its name, whenever the text of BROWSE-24.2 is not there, and only then. On an iPhone, where the sidebar covers the photos, it SHALL say in the sidebar too, below its lines, what it says in the place of the photos that are not there, also of a share that lists nothing (BROWSE-6.2), and why it can show none (BROWSE-4.2, BROWSE-29.2). Of all these, only the text of BROWSE-24.2 SHALL have the system's sign that something runs.
+
+#### Scenario: a library that is added
+
+- **WHEN** `旅遊` is added on a Mac, and the drive holds its first refresh for more than 2 seconds
+- **THEN** the app says `正在讀取` with `旅遊` in the place of the photos and nowhere else, and once `正在更新照片清單` is there, only this
+- **AND** neither is there once the refresh has ended
+
+#### Scenario: on an iPhone
+
+- **WHEN** the same is done on an iPhone
+- **THEN** the sidebar says `正在讀取` with `旅遊` too, until `正在更新照片清單` is there
+
+#### Scenario: a share that lists nothing yet
+
+- **WHEN** a library on a network share is open on an iPhone, lists nothing when the app is started, and is not being refreshed at the moment
+- **THEN** the sidebar has its four lines, and says the same as the app says in the place of the photos
+
+#### Scenario: a library that cannot be opened
+
+- **WHEN** the folder of the library `旅遊` is gone, and the app is started on an iPhone
+- **THEN** the sidebar has no line, and says the same as the app says in the place of the photos, with `旅遊` and `找不到`
+- **AND** on a Mac the sidebar has neither
+
 ### Requirement: BROWSE-25.2 A result that is out of date is not shown
 
 WHEN a refresh ends, the app SHALL take over its photos and its rules only where the library was neither left nor its settings or its tag list saved since the refresh began, and SHALL refresh the library once more where one of them was; a save that failed counts too, since it can have changed files; and where only records of photos were changed meanwhile (EDITING-1.1), SHALL take over the photos, with those records as the tag files have them by then and the changes that are not saved yet, SHALL hide what the refresh or such a record restricts, and SHALL refresh once more only where a change failed.
@@ -720,7 +749,7 @@ WHEN a refresh ends, the app SHALL take over its photos and its rules only where
 
 ### Requirement: BROWSE-26.2 A problem leaves the photos and is told in words
 
-IF a refresh fails, THEN the app SHALL keep the photos and the rules that it has, SHALL, while restricted photos are hidden, hide until a refresh succeeds also what the library's files restrict by then, by their restricted tags and by the records of the photos, or all of them where BROWSE-29.2 says so, SHALL say what is wrong in words that name the file, or that it cannot find the library's photos where there is none any more (PHOTOLIST-36.1), not in those of a program, until a refresh ends without it, except that where another program held a file (`CocoaError.fileLocking`), it SHALL start the refresh again by itself after a second, twice at most, and say so only where the third one fails so too; and IF a refresh reports files that it cannot read (RECORDS-5.1), THEN the app SHALL name them, as far as BROWSE-28.2 lets it. Of several problems it SHALL tell first a library that could not be made or located (BROWSE-1.3, BROWSE-4.2), until a refresh ends, then a save that failed (BROWSE-32.1), then a refresh that failed, then files that cannot be read, and then photos whose records are not known (BROWSE-28.2).
+IF a refresh fails, THEN the app SHALL keep the photos and the rules that it has, SHALL, while restricted photos are hidden, hide until a refresh succeeds also what the library's files restrict by then, by their restricted tags and by the records of the photos, or all of them where BROWSE-29.2 says so, SHALL say what is wrong in words that name the file, or that it cannot find the library's photos where there is none any more (PHOTOLIST-36.1), not in those of a program, until a refresh ends without it, except that where another program held a file (`CocoaError.fileLocking`), it SHALL start the refresh again by itself after a second, twice at most, and say so only where the third one fails so too; and IF a refresh reports files that it cannot read (RECORDS-5.1), THEN the app SHALL name them, as far as BROWSE-28.2 lets it. Of several problems it SHALL tell first a library that could not be made or located (BROWSE-1.4, BROWSE-4.2), until a refresh ends, then a save that failed (BROWSE-32.1), then a refresh that failed, then files that cannot be read, and then photos whose records are not known (BROWSE-28.2).
 
 #### Scenario: settings that cannot be read
 
