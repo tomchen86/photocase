@@ -141,8 +141,11 @@ struct PlaceView: View {
                     if isTop, model.viewer != nil {
                         // It goes at once, since the photo can be one that is hidden now.
                         ViewerScreen(model: model, behind: behind)
-                        // Nothing of the grid is seen through the bar of the window (VIEWER-31.1).
-                        .background(.windowBackground, ignoresSafeAreaEdges: .top)
+                        // Nothing of the grid is seen through the bar of the window (VIEWER-31.1). On the way into full
+                        // screen and out of it that bar has a height, too, where the photo is alone on black.
+                        .background(
+                            model.viewer?.isAlone == true ? AnyShapeStyle(.black) : AnyShapeStyle(.windowBackground),
+                            ignoresSafeAreaEdges: .top)
                         .transition(
                             .asymmetric(
                                 insertion: .opacity.animation(.easeOut(duration: 0.15)), removal: .identity))

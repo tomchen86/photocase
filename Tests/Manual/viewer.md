@@ -19,7 +19,7 @@ On the Mac, double-click a photo, open its details, close them, and go back, in 
 
 Each time the last photo of a full row of the grid ends at the right edge of the window, and none is cut off there. The open photo covers the grid, the small pictures are below it once ⌥S was pressed, and the details are beside it. The system does not show what lies over its stack of places while another one than the first is shown.
 
-For VIEWER-31.1, scroll the grid first, so that photos are under the title and the buttons: while the photo is open, the bar above it has the colour of the window, and nothing is seen through it.
+For VIEWER-31.1, scroll the grid first, so that photos are under the title and the buttons: while the photo is open, the bar above it has the colour of the window, and nothing is seen through it. Then, in the light appearance, go into full screen and out of it with the photo open: it is on black up to the upper edge, with no strip in another colour there, also on a screen with a camera in it.
 
 ## VIEWER-18.1 A photo grows out of its place and back into it
 
