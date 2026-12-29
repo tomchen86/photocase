@@ -139,6 +139,28 @@ import Testing
 
     // MARK: - The grids of the other sizes
 
+    /// What a stack looks like is kept for the next picture, but not where its pages are others, also in a grid of before.
+    @Test func drawsAStackAsItsPagesAreNow() async throws {
+        try await withASet { model, _ in
+            if model.state(of: .hideRestricted).isOn == true { model.perform(.hideRestricted) }
+            model.perform(.stackSets)
+            model.choose(.makePrivate, on: "漫畫/2.png")
+            await model.finishWork()
+            model.perform(.stackSets)
+            let grid = model.grid
+            @MainActor func cell(_ size: Int = 3) -> Cell? { model.cell(of: cover, in: grid, size: size) }
+            let before = try #require(cell())
+            #expect(before == cell() && before.badge == .pages("4 頁") && !before.isFavorite)
+            #expect(cell(1)?.badge == nil && cell()?.badge != nil)
+
+            model.choose(.favorite, on: cover)
+            #expect(cell()?.isFavorite == true)
+
+            model.perform(.hideRestricted)
+            #expect(cell()?.badge == .pages("3 頁") && cell()?.name != before.name)
+        }
+    }
+
     @Test func marksTheLinesOfSetsAtEachSize() async throws {
         try await withLibrary(.mac, more: ["書/漫畫/1.png", "書/漫畫/2.png", "書/3.png"]) { model, _ in
             model.show(.folder("書"))
