@@ -43,6 +43,9 @@ final class Mover {
     private(set) var madeFolders: Set<String> = []
     /// The records that files have got at their new places, by their old ones.
     private var given: [PhotoPath: StoredRecord] = [:]
+    /// What the line says of folders, and what one more line says after it of those of which that is not so.
+    private var marks: [String: SetMark] = [:]
+    private var takenBack: [String] = []
     /// The tag files as they were last read or written here, what told that state of the file from another, and whether the file
     /// itself was read, and not only what this device remembers of it.
     private var tagFiles: [String: (tags: TagFile, state: FileState?, isFetched: Bool)] = [:]
@@ -53,6 +56,7 @@ final class Mover {
         self.library = library
         self.line = line
         moves = Dictionary((line?.moves ?? []).map { ($0.from, $0) }, uniquingKeysWith: { first, _ in first })
+        for set in line?.sets ?? [] { marks[set.folder] = set.mark }
         self.folders = folders
         self.onStep = onStep
     }
@@ -365,6 +369,24 @@ final class Mover {
         }
     }
 
+    // MARK: - Sets
+
+    /// Has the folders of the line that are there say in their tag files what it says of them, once it is known which of them
+    /// have a photo. What fails, the next update does, from the log. Returns those of which the line was taken back.
+    func writeMarks() throws -> [String] {
+        for (folder, mark) in marks.sorted(by: { $0.key < $1.key }) where isThere(folder) {
+            do {
+                try changeTags(in: folder) { tags in
+                    // One that got no photo has nothing to say.
+                    if tags.mark != nil || mark.isSet, mark.isNewer(than: tags.mark) { tags.mark = mark }
+                }
+            } catch {
+                try library.checkIsThere()
+            }
+        }
+        return takenBack
+    }
+
     // MARK: - What is left
 
     /// Says in one more line what is not so of what the first one says, and gives the photos that are left their records:
@@ -415,7 +437,12 @@ final class Mover {
                 entries.append(entry)
             }
         }
-        if let line = try library.line(entries, moves: back, undoing: line.id, at: line.time) {
+        // A set that still has a photo is one, and a folder that got none is no set (ORGANIZE-38.1).
+        let sets = line.sets.filter { now.hasPhoto($0.folder) != $0.isSet }
+            .map { LoggedSet(!$0.isSet, of: $0.folder, after: $0.mark, at: line.time) }
+        for set in sets { marks[set.folder] = set.mark }
+        takenBack = sets.map(\.folder)
+        if let line = try library.line(entries, moves: back, sets: sets, undoing: line.id, at: line.time) {
             onStep(.log)
             try library.log(line)
         }

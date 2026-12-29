@@ -23,10 +23,10 @@ private let templateWithAPrivateTag = """
 @MainActor func withLibrary(
     _ device: Surroundings.Device = .iPhone, more files: [String] = [], drive: any CloudDrive = SystemCloudDrive(),
     photoDownloads: any PhotoDownloads = SystemPhotoDownloads(), access: (any FolderAccess)? = nil,
-    _ body: (AppModel, URL) async throws -> Void
+    clock: any Clock<Duration> = ContinuousClock(), _ body: (AppModel, URL) async throws -> Void
 ) async throws {
     try await withLibraryAndRestart(
-        device, more: files, drive: drive, photoDownloads: photoDownloads, access: access
+        device, more: files, drive: drive, photoDownloads: photoDownloads, access: access, clock: clock
     ) { model, library, _ in
         try await body(model, library)
     }
@@ -39,6 +39,7 @@ private let templateWithAPrivateTag = """
 @MainActor func withLibraryAndRestart(
     _ device: Surroundings.Device = .iPhone, more files: [String] = [], drive: any CloudDrive = SystemCloudDrive(),
     photoDownloads: any PhotoDownloads = SystemPhotoDownloads(), access: (any FolderAccess)? = nil,
+    clock: any Clock<Duration> = ContinuousClock(),
     _ body: (AppModel, URL, _ startAgain: @MainActor () -> AppModel) async throws -> Void
 ) async throws {
     let folder = FileManager.default.temporaryDirectory
@@ -60,7 +61,7 @@ private let templateWithAPrivateTag = """
         .write(to: library.appendingPathComponent("秘密/_photocase.json"))
     let surroundings = Surroundings(
         device: device, deviceName: "iPhone", ownFolder: folder.appendingPathComponent("own"),
-        folderAccess: access ?? Paths(), cloudDrive: drive, photoDownloads: photoDownloads)
+        folderAccess: access ?? Paths(), cloudDrive: drive, photoDownloads: photoDownloads, clock: clock)
     let model = AppModel(surroundings)
     model.fit(width: 1000, isCompact: false)
     model.choose(library)

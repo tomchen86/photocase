@@ -191,11 +191,15 @@
             let pictures = Dictionary(
                 faces.compactMap { place, face in face.photo.map { ($0, (item(at: place)?.view.frame, face)) } },
                 uniquingKeysWith: { first, _ in first })
+            // Every page of a stack comes from where that stands.
+            let covers = Dictionary(
+                pictures.keys.flatMap { cover in (controller?.pages(of: cover) ?? []).map { ($0, cover) } },
+                uniquingKeysWith: { first, _ in first })
             let start = pictures[photo]?.0 ?? CGRect(origin: convert(event.locationInWindow, from: nil), size: .zero)
             let items = drag.dragged.photos.map { photo in
                 let item = NSDraggingItem(pasteboardWriter: PhotoPromise(photo, of: drag))
-                let (frame, face) = pictures[photo] ?? (nil, nil)
-                let picture = face?.thumbnail.map { NSImage(cgImage: $0, size: .zero) }
+                let (frame, face) = covers[photo].flatMap { pictures[$0] } ?? (nil, nil)
+                let picture = face?.photo == photo ? face?.thumbnail.map { NSImage(cgImage: $0, size: .zero) } : nil
                 item.setDraggingFrame(frame.map { face?.pictureFrame(in: $0) ?? $0 } ?? start, contents: picture)
                 return item
             }

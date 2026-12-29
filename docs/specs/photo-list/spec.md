@@ -1418,3 +1418,18 @@ The core SHALL say of each item, beside what PHOTOLIST-6.4 gives it, whether its
 
 - **WHEN** a version of the app that does not know of hearts has written the photo list of the same library, and the library is opened, and then refreshed
 - **THEN** the core has the list, in which no item has a heart, and after the refresh `a.jpg` has one, and no photo was read again
+
+### Requirement: PHOTOLIST-46.1 The list says which folders are sets
+
+The core SHALL say in the photo list which of the folders that have a photo of their own are sets (RECORDS-69.1), SHALL keep this in the photo list without another format for it (PHOTOLIST-14.2), SHALL take a folder of which a photo list says nothing for one that is none, and SHALL read no photo again where only this has changed.
+
+#### Scenario: a library opened again
+
+- **WHEN** `漫畫/第一話` and `漫畫/第二話` are made sets, the second is ended, and the library is refreshed, and then opened again
+- **THEN** the list has only `漫畫/第一話` among its sets, each time
+- **AND** once that is ended too, and the library is refreshed, the list has none, and no photo was read again
+
+#### Scenario: a list that says nothing of sets
+
+- **WHEN** a version of the app that does not know of sets has written the photo list of a library with a set, and the library is opened, and then refreshed
+- **THEN** the core has the list, first without a set, and then with it, and no photo was read again

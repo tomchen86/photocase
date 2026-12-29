@@ -142,6 +142,21 @@ private struct SortChoices: View {
         }
         .pickerStyle(.inline)
         .disabled(!model.state(of: .sortMenu).isEnabled)
+        Section {
+            CommandButton(model: model, command: .stackSets)
+            // For the folder that is open (BROWSE-83.1).
+            ForEach(model.setMenu, id: \.title) { item in
+                Button {
+                    if let place = model.places.last { model.choose(item.action, on: place) }
+                } label: {
+                    Label {
+                        Text(verbatim: item.title)
+                    } icon: {
+                        Image(systemName: item.action.symbol)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -211,13 +226,16 @@ struct PlaceMenu: View {
 
     var body: some View {
         if let item = place.item { TagMenu(model: model, item: item, rename: rename) }
-        #if os(macOS)
-            ForEach(model.menu(on: place), id: \.action) { item in
-                Button(item.title, systemImage: item.action.symbol) {
-                    NSWorkspace.shared.activateFileViewerSelecting(item.files)
-                }
+        ForEach(model.menu(on: place), id: \.action) { item in
+            Button(item.title, systemImage: item.action.symbol) {
+                #if os(macOS)
+                    if item.action == .showInFinder {
+                        return NSWorkspace.shared.activateFileViewerSelecting(item.files)
+                    }
+                #endif
+                model.choose(item.action, on: place)
             }
-        #endif
+        }
     }
 }
 
@@ -234,6 +252,9 @@ extension FileMenuItem.Action {
         case .endPrivate: "eye"
         case .favorite: "heart"
         case .unfavorite: "heart.slash"
+        case .makeSet: PlaceRow.symbolOfSet
+        case .makeSetsInside: "rectangle.portrait.on.rectangle.portrait.angled"
+        case .endSet, .endSetsInside: "folder"
         }
     }
 }

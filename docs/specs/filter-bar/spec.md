@@ -352,7 +352,7 @@ The app SHALL learn from the system whether an input method has finished a word 
 
 ### Requirement: FILTERBAR-17.1 (manual) A large library is narrowed down quickly
 
-WHILE a library of 30,000 photos is shown, the app SHALL show each typed character at most 0.1 seconds after its key, and the result and the numbers of an open panel at most 0.5 seconds after the last key or press, and SHALL scroll the result as BROWSE-34.1 says.
+WHILE a library of 30,000 photos is shown, the app SHALL show each typed character at most 0.1 seconds after its key, and the result and the numbers of an open panel at most 0.5 seconds after the last key or press, and SHALL scroll the result as BROWSE-34.2 says.
 
 #### Scenario: 30,000 photos
 

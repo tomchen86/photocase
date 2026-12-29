@@ -11,6 +11,7 @@ A person gives the agent's terminal these rights once, in System Settings, Priva
    ```
    swift Tests/Manual/make-library.swift <folder>/small 2000
    swift Tests/Manual/make-library.swift <folder>/large 30000
+   swift Tests/Manual/make-library.swift <folder>/folders 35000 folders
    ```
 
 2. Build the app, for the Mac and for the simulator, in the Release configuration, since a debug build scrolls worse:
@@ -45,7 +46,7 @@ On the Mac, scroll halfway down, and press ⌘+ twice and ⌘− twice, a second
 
 A person does the pinch with the trackpad of a Mac: no script can play that.
 
-## BROWSE-34.1 A large library stays quick
+## BROWSE-34.2 A large library stays quick
 
 With `large`, on the Mac and on the iPhone, after the first refresh has ended:
 
@@ -55,6 +56,28 @@ With `large`, on the Mac and on the iPhone, after the first refresh has ended:
 4. Press ⌘R, or pull the grid down, and do 1 and 3 again while the refresh runs.
 
 Look at the frames. While something moves, no frame stays for longer than 0.1 seconds. The first row of each folder is there at most 0.3 seconds after the frame in which its line in the sidebar is marked. A thumbnail may still be missing then, but not its place.
+
+With `folders`, in which `漫畫` holds 1,400 folders, on the Mac, after the first refresh has ended. Record, and wait two seconds after each press:
+
+1. Open `漫畫` in the sidebar with its arrow, close it, and open it again. Leave it open for all that follows.
+2. Scroll the sidebar to its end and back, with one flick after another.
+3. Press `漫畫`, `全部照片`, and `漫畫` again.
+4. Do 1 to 3 again while another program writes tags. The app sees each of them by itself:
+
+   ```
+   for n in $(seq 1 59); do printf '{"records": [{"changed": "2026-01-01T00:%02d:00.000Z", "filename": "'"$(ls "<folder>/folders/漫畫/作品 0701" | grep -m 1 jpg)"'", "tags": ["試|%d"]}]}' "$n" "$n" > "<folder>/new.json"; mv "<folder>/new.json" "<folder>/folders/漫畫/作品 0701/_photocase.json"; sleep 3; done
+   ```
+
+What each press is for is there at most 0.3 seconds after the frame in which the pointer goes down, and while something moves, no frame stays for longer than 0.1 seconds.
+
+## The folders in the sidebar of a Mac
+
+The app has the lines of the folders from its own list and not from the system's outline (BROWSE-34.2). With `folders`, on the Mac:
+
+1. The symbol of a folder stands right under that of `全部照片`, and that of each level 12 points further in. A folder with folders in it has an arrow left of its symbol, small and grey like the one that the system draws for an album folder in Photos, in the light and in the dark appearance, and also seen where the line is marked. One without has none. Press an arrow, once in its middle and once at its left edge: it turns each time, and the folder is not chosen by that. Press the name: the folder is shown, and does not open in the sidebar.
+2. Press `漫畫`, and then → and ←. It opens and closes. Press → and ↓ until `作品 0100` is marked, which has a folder in it, then →, ↓, ←, and ←: it opens, `特典` is marked, then `作品 0100`, and then that is closed. Another ← marks `漫畫`. It is still open: scroll down to `作品 0700`, press that, and then ←: `漫畫` is marked, and is on the screen.
+3. Open three folders, choose another library, and come back: the three are still open. Fold the section `資料夾` and unfold it, press ⌘R, and press ⌃⌘S twice: the same. Start the app again: none is open.
+4. With VoiceOver, each folder is read out with its name and its number, an open one also with `已展開`, a closed one with `已收合`, and one without folders with neither, and the actions on it open and close it.
 
 ## BROWSE-35.3 What the system gives stays
 
@@ -151,7 +174,7 @@ Steps 1 to 5 are at All Photos, at the third size, with the row of `篩選` show
 
 Where one fails, say which, and in which appearance.
 
-## BROWSE-63.2 The tabs, the cards, and the top look as in Apple Photos
+## BROWSE-63.3 The tabs, the cards, and the top look as in Apple Photos
 
 On an iPhone, and on an iPad in a window as narrow as an iPhone, with `small`, in which two categories and a tag are pinned. Look at each step in the light and in the dark appearance, and take a screenshot. Never open Apple Photos on a device with somebody's own photos: the simulator has some of its own.
 
@@ -202,3 +225,16 @@ With a copy of `large` that has no `_photocase/cache`, in the Release configurat
 ## What the system keeps of the screen (BROWSE-40.1)
 
 The tests check when the window is covered. That the system's picture has the cover is to be seen: with a library whose settings restrict a tag, open a photo on the iPhone, press the home button, open the app switcher, and take a screenshot of it. It shows the cover, and so do the pictures in `Library/SplashBoard/Snapshots` of the app's folder (`xcrun simctl get_app_container <udid> <bundle identifier> data`). Do the same from the grid, and with restricted photos hidden.
+
+## BROWSE-68.1 A stack looks like a few playing cards
+
+Make a folder with 18 portrait pages, one with 2 landscape photos, and one whose first file by name is a video, each beside 20 other photos of about the same dates, and make the three folders sets in their menus.
+
+1. On a Mac and on an iPhone, take a screenshot of the stacks at each of the five sizes, with square and with whole thumbnails, on a light and on a dark screen, and of the second size and the third one once more with a stack selected.
+2. Measure in the screenshots of the third and the fifth size, in widths of the cell: the cover is 0.56 wide and 0.75 high and turned 3° to the left, and the corners of the two behind are where the table has them, within one pixel. The set of two pages has one card behind the cover. The video has neither its mark nor another shape.
+3. The number of pages is at the lower right at the three larger sizes, has room there also as `10／18 頁` (search for ten of the pages), can be read on white and on black photos, and is not there at the two smaller ones. The tick and the colour of a selected stack are those of a photo beside it, and the number can still be read. A stack that gets a heart in its menu has it at the lower left of the cover at every size, and it can be seen on a light and on a dark screen, also beside the number and the tick.
+4. Pinch from the third to the fourth size and back, slowly. The cards grow with the photos around them, and nothing jumps when the fingers are lifted.
+5. Open the photo before a stack, go on to the cover, and close it: it fades out over the grid, and the stack is there as before, whole.
+6. Let VoiceOver read a stack: `套圖`, its name, and the number of pages, and that it is selected where it is.
+7. Open the menu `排序`, on a Mac also in the menu bar: `疊起套圖` stands after the orders, with a mark while it is on, and is grey in a library without a set. In an open folder with photos `設為套圖` or `取消套圖` stands right after it, in both menus, and changes to the other one once it is chosen (BROWSE-83.1). Turn `疊起套圖` off and on in the middle of a scrolled grid: what was at the top stays there, or the stack that it is in. Scroll All Photos down by some screens, open a stack, and go back: the stack is where it was.
+8. Make all folders of `large` (BROWSE-34.2) sets with `photocase mark-sets`, and record on a Mac and on an iPhone: press All Photos, scroll for 10 seconds, pinch, and turn `疊起套圖` off and on. The grid comes, moves, and changes as quickly as BROWSE-34.2 says.

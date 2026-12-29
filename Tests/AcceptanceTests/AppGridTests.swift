@@ -214,7 +214,7 @@ import Testing
     // MARK: - Menus
 
     @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone])
-    func BROWSE_20_5_offersWhatCanBeDoneWithAPhoto(device: Surroundings.Device) async throws {
+    func BROWSE_20_7_offersWhatCanBeDoneWithAPhoto(device: Surroundings.Device) async throws {
         let app = try TestApp(device)
         try folder.image("旅行/a.png")
         try folder.makeLibrary()
@@ -231,14 +231,15 @@ import Testing
                     .showInFolder, .makePrivate,
                 ])
         #expect(menu.allSatisfy { $0.file.standardizedFileURL.path == file })
-        #expect(app.model.menu(on: Place.folder("旅行")).map(\.title) == (isMac ? ["在 Finder 中顯示"] : []))
+        #expect(
+            app.model.menu(on: Place.folder("旅行")).map(\.title) == (isMac ? ["在 Finder 中顯示"] : []) + ["設為套圖"])
         #expect(app.model.menu(on: Place.allPhotos).isEmpty)
 
         app.model.show(.folder("旅行"))
         #expect(app.model.menu(on: PhotoPath("旅行/a.png")).map(\.title) == titles + ["設為私密"])
     }
 
-    @Test func BROWSE_20_5_showsAPhotoInItsFolder() async throws {
+    @Test func BROWSE_20_7_showsAPhotoInItsFolder() async throws {
         let app = try TestApp(.mac)
         try folder.image("旅行/a.png")
         try folder.image("旅行/b.png")

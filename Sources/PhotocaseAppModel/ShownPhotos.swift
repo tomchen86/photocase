@@ -115,21 +115,24 @@ final class SortedPhotos: Sendable {
             places: places.mapValues { $0.mapValues { $0.compactMap { newPlaces[$0] } } }, dates: dates)
     }
 
+    /// The places of the photos in `items`, in an order.
+    func places(in order: PhotoOrder) -> [Int] { places[order.key]?[order.ascending] ?? Array(items.indices) }
+
     /// Those of `items` that are included, in an order.
     func items(where isIncluded: [Bool], in order: PhotoOrder) -> [PhotoItem] {
-        (places[order.key]?[order.ascending] ?? []).compactMap { isIncluded[$0] ? items[$0] : nil }
+        places(in: order).compactMap { isIncluded[$0] ? items[$0] : nil }
     }
 }
 
 /// The photos that are shown, with their numbers and every line that leads to some of them. It is the same wherever a
 /// person is, and is made away from the main actor.
 final class ShownPhotos: Sendable {
-    private let photos: SortedPhotos
+    let photos: SortedPhotos
     private let placeOfPhoto: [PhotoPath: Int]
     /// Which of `items` each option of a filter finds.
     let counts: FilterCounts
-    /// The places of the photos directly in each folder.
-    private let placesInFolder: [String: [Int]]
+    /// The places of the photos directly in each folder, by filename.
+    let placesInFolder: [String: [Int]]
     /// The lines of the sidebar for the whole library.
     let library: [PlaceRow]
     let pins: [PlaceRow]
@@ -174,7 +177,7 @@ final class ShownPhotos: Sendable {
             // A list that is damaged can have a photo twice.
             photos.items.enumerated().map { ($0.element.photo, $0.offset) }, uniquingKeysWith: { first, _ in first })
         counts = FilterCounts(of: photos.items)
-        placesInFolder = Dictionary(grouping: photos.items.indices) { photos.items[$0].photo.folder }
+        placesInFolder = Dictionary(grouping: photos.places(in: .byFilename)) { photos.items[$0].photo.folder }
         let list = PhotoList(items: photos.items)
 
         let tags = TagRows(
@@ -331,6 +334,14 @@ final class ShownPhotos: Sendable {
         return Self.key(of: place).map { rows[$0] != nil } ?? true
     }
 
+    /// Whether a photo is directly in a folder, so that the folder can be a set (BROWSE-66.1).
+    func hasPhotos(inFolder folder: String) -> Bool { placesInFolder[folder] != nil }
+
+    /// The folders directly in another one with such a photo (BROWSE-65.1).
+    func foldersWithPhotos(in folder: String) -> [String] {
+        (row(of: .folder(folder))?.inside ?? []).compactMap(\.place.folder).filter(hasPhotos)
+    }
+
     /// Where a person is who came by these places: without those that are gone, and at the end the next one above that
     /// is there (BROWSE-11.1).
     func path(from places: [Place]) -> [Place] {
@@ -461,6 +472,9 @@ private struct FolderRows {
 }
 
 extension PlaceRow {
+    /// That of every other folder is `folder`.
+    public static let symbolOfSet = "square.stack"
+
     /// The lines of a library of which nobody knows the photos yet.
     static var ofEveryLibrary: [PlaceRow] {
         [.allPhotos, .unfiled, .untagged, .allTags].map { PlaceRow($0, count: nil) }
@@ -487,6 +501,22 @@ extension PlaceRow {
 }
 
 extension [PlaceRow] {
+    /// Has each line of a folder say whether that is one of these sets (BROWSE-66.1). Gives whether one says something else now.
+    mutating func mark(_ sets: Set<String>) -> Bool {
+        var isChanged = false
+        for index in indices {
+            if self[index].inside.mark(sets) { isChanged = true }
+            guard let folder = self[index].place.folder else { continue }
+            let (isSet, name) = (sets.contains(folder), self[index].title)
+            guard isSet != (self[index].symbol == PlaceRow.symbolOfSet) else { continue }
+            self[index].symbol = isSet ? PlaceRow.symbolOfSet : "folder"
+            self[index].hasMark = isSet
+            self[index].help = isSet ? text("顯示套圖「\(name)」的照片") : text("顯示資料夾「\(name)」的照片")
+            isChanged = true
+        }
+        return isChanged
+    }
+
     /// The lines of the whole library with that of the photos with a heart, or without it where there is none.
     fileprivate func with(favorites count: Int) -> [PlaceRow] {
         let others = filter { $0.place != .favorites }
@@ -495,6 +525,10 @@ extension [PlaceRow] {
 }
 
 extension Place {
+    var folder: String? {
+        if case .folder(let folder) = self { folder } else { nil }
+    }
+
     var tag: TagPath? {
         if case .tag(let tag) = self { tag } else { nil }
     }

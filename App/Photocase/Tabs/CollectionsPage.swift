@@ -147,7 +147,7 @@
         }
     }
 
-    /// A place, with its newest photo (BROWSE-63.2).
+    /// A place, with its newest photo (BROWSE-63.3).
     private struct Card: View {
         let model: AppModel
         let row: PlaceRow

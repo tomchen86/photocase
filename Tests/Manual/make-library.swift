@@ -3,16 +3,22 @@
 // years, with a number to recognize each fortieth of them by, and an animated GIF for each 300 photos.
 // With `tags` as a third argument it is a library already: each photo has one of 20 tags in four categories, every
 // tenth also `分級|限制級`, which is restricted.
+// With `folders` instead, the folder `漫畫` holds 1,400 folders, or half as many as there are photos: each with another
+// number of photos and other dates, so that they have another order by name, by number, and by their newest photo, and
+// every hundredth with a folder in it.
 
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
 
 let arguments = CommandLine.arguments
-guard arguments.count == 3 || arguments.count == 4 && arguments[3] == "tags", let count = Int(arguments[2]), count > 0
+guard arguments.count == 3 || arguments.count == 4 && ["tags", "folders"].contains(arguments[3]),
+    let count = Int(arguments[2]), count > 1
 else {
-    fatalError("usage: swift make-library.swift <folder that does not exist> <number of photos> [tags]")
+    fatalError("usage: swift make-library.swift <folder that does not exist> <number of photos> [tags | folders]")
 }
+let isOfFolders = arguments.last == "folders"
+
 let root = URL(fileURLWithPath: arguments[1], isDirectory: true)
 guard !FileManager.default.fileExists(atPath: root.path) else { fatalError("\(root.path) is there already") }
 
@@ -55,16 +61,30 @@ let animated = file(
     .gif, (1...8).map { picture($0, of: 8) },
     [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 0.2]])
 
-let folders = max(1, min(100, count / 20))
-for folder in 1...folders {
+let folders = isOfFolders ? min(1_400, count / 2) : max(1, min(100, count / 20))
+
+/// - Parameter folder: From 0.
+func path(of folder: Int) -> String {
+    guard isOfFolders else { return String(format: "相簿 %03d", folder + 1) }
+    return String(format: "漫畫/作品 %04d", folder + 1) + (folder % 100 == 99 ? "/特典" : "")
+}
+
+/// Each has a photo at first. More of the others go into some than into others.
+func folder(of index: Int) -> Int {
+    guard isOfFolders else { return index % folders }
+    let mixed = index * 7_919 % folders
+    return index < folders ? index : mixed * mixed / folders * 611 % folders
+}
+
+for folder in 0..<folders {
     try FileManager.default.createDirectory(
-        at: root.appendingPathComponent(String(format: "相簿 %03d", folder)), withIntermediateDirectories: true)
+        at: root.appendingPathComponent(path(of: folder)), withIntermediateDirectories: true)
 }
 var calendar = Calendar(identifier: .gregorian)
 calendar.timeZone = TimeZone(identifier: "UTC")!
 let first = calendar.date(from: DateComponents(year: 2016, month: 1, day: 1, hour: 8))!
 DispatchQueue.concurrentPerform(iterations: count) { index in
-    let folder = root.appendingPathComponent(String(format: "相簿 %03d", index % folders + 1))
+    let folder = root.appendingPathComponent(path(of: folder(of: index)))
     do {
         if index % 300 == 299 {
             return try animated.write(to: folder.appendingPathComponent(String(format: "IMG_%05d.gif", index + 1)))
@@ -82,7 +102,7 @@ DispatchQueue.concurrentPerform(iterations: count) { index in
     }
 }
 
-if arguments.count == 4 {
+if arguments.last == "tags" {
     func write(_ object: [String: Any], to path: String) throws {
         let file = root.appendingPathComponent(path)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

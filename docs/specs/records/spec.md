@@ -2,11 +2,13 @@
 
 ## Purpose
 
-What is recorded for each photo, its tags, title, description, rating, and source, whether a person has given it a heart, and whether one has said that it is not restricted, in the tag file of its folder: how a record is changed, how the changes of two devices meet, what each device's log is for, and how a record follows its file and the tag list.
+What is recorded for each photo, its tags, title, description, rating, and source, whether a person has given it a heart, and whether one has said that it is not restricted, in the tag file of its folder: how a record is changed, how the changes of two devices meet, what each device's log is for, and how a record follows its file and the tag list. Beside the records, a tag file says whether its folder is a set.
 
 A photo here is any file under the library's folder, at any depth, other than the library's own files and those of a library inside it (every folder whose name is `_photocase` in any mix of capital and small letters, at any depth, with what it holds, and every tag file), the folder `_photo-agent` in the library's folder with everything inside it (LIBRARY-43.1), a package with everything inside it (RECORDS-44.1), a file whose name ends in `.xmp`, in any case, and a file or a folder whose name starts with `.`, with everything inside such a folder. A symbolic link is not a photo, and nothing is looked for behind one. A photo is named by its path from the library's folder, with `/` between the names: `旅行/京都/IMG_0001.jpg`. A name is a file's when it is written as the folder lists the file, canonical equivalence aside: a name that differs in case is another name, also on a volume that ignores case.
 
 A device is one install of the app or of the tool.
+
+A set is a folder of which a person has said that its photos are one, such as a comic, a scanned book, or a series of one scene. What is said of a folder is about the photos in it, and not about those of a folder inside it, and only a folder that has a photo of its own, and is not the library's own, can be made a set. Wherever a set is spoken of, a photo of its own is a photo or a video by its name (`docs/specs/photo-list/spec.md`, Purpose), which a text file beside the pages is not. Its mark is what its tag file, another version of that file, or a log says of this (RECORDS-68.1).
 
 A photo has one identifier for good, whatever becomes of its name and its folder: the path, the size, and the modification time that its file had when the core first wrote about it, the time cut to whole seconds, with `/` between the three, as in `匯入/IMG_0001.jpg/1200/2026-08-14T15:30:05.000Z`, and with `/2`, `/3`, and so on after it where another photo has this identifier, with such a number or without one, or a logged move has brought another one with that size and time to that path. Whatever the core writes about a photo states it as `photo`: a record, an entry of a log, and a logged move. It also says there, as `"copies": 1`, how many other files of the library fit the photo (below) at that moment, where there are any. A record says this anew each time the library is brought up to date and the photo is there.
 
@@ -52,9 +54,9 @@ A line gives a photo each tag that only its `after` has, takes off each that onl
 
 ## Requirements
 
-### Requirement: RECORDS-1.1 A folder's records are in its `_photocase.json`
+### Requirement: RECORDS-1.2 A folder's records are in its `_photocase.json`
 
-The core SHALL keep the records of the photos in a folder in that folder's tag file, `_photocase.json`, a JSON file that is not hidden, with one record for each photo, found by the photo's filename, and SHALL create a tag file only with its first record.
+The core SHALL keep the records of the photos in a folder in that folder's tag file, `_photocase.json`, a JSON file that is not hidden, with one record for each photo, found by the photo's filename, and SHALL create a tag file only with its first record, or with the mark of the folder (RECORDS-68.1).
 
 #### Scenario: the first record in a folder
 
@@ -2920,3 +2922,104 @@ WHERE a person has given a photo a heart, the core SHALL state it with the photo
 
 - **WHEN** `a.png` has a heart and no other value, is moved to `旅行` in Finder, is then changed by another program there, is moved to `京都` by a run that gives it the title `清水寺`, and this run is undone, and the library is brought up to date after each step
 - **THEN** it has the heart each time
+
+### Requirement: RECORDS-68.1 A person can say that a folder is a set
+
+WHEN asked to make folders sets, or to end that they are, the core SHALL do so as one change, which it adds to the device's log first, as a line with an empty `records` and with `pictureSets` (RECORDS-15.3), and then states in the tag file of each folder, in the field `pictureSet` beside its records, each with the fields of the table and with a time that only goes forward (RECORDS-8.1), SHALL leave out a folder that is already what was asked, and write nothing where none is left (RECORDS-9.1), and SHALL refuse all of them, and name the folder, where one cannot be made a set (Purpose), and all where the library was opened without a device (RECORDS-34.1). A folder of which nothing is said is no set, and so is one whose mark has no `is`.
+
+| Field | What it states | Where |
+|---|---|---|
+| `is` | `true` for a set, `false` once that has ended | in the tag file and in the log |
+| `changed` | when this was said, as the time of a record | in both |
+| `folder` | the path of the folder at that moment | in both |
+| `before` | the mark that the folder had until then, with these three; absent where it had none | in the log |
+
+#### Scenario: said, and ended
+
+- **WHEN** `漫畫/第一話` holds `1.png` without a record and `2.png` with the rating 4, `漫畫/第二話` holds `1.png`, and neither photo of it has a record, both folders are made sets at 09:00, and `漫畫/第一話` is ended at 09:30
+- **THEN** after the first, the tag file of each has `pictureSet` with `is` `true`, `changed` `2026-12-20T09:00:00.000Z`, and its own path as `folder`, beside the same records as before, of which `漫畫/第二話` has none, and the log has one line, with an empty `records` and with two entries in `pictureSets`, which have these three and no `before`
+- **AND** then `漫畫/第一話` has `is` `false` and 09:30, and the entry of the second line has as its `before` what the tag file had
+- **AND** `漫畫` has no tag file, and is no set
+
+#### Scenario: what is so already
+
+- **WHEN** `漫畫/第一話` is a set since 09:00, and it and `漫畫/第二話`, which is none, are made sets at 09:10, and then once more, and `旅行`, of which nothing is said, is ended
+- **THEN** the second change names `漫畫/第二話` alone, and nothing is written after it
+
+#### Scenario: a clock that is behind
+
+- **WHEN** a folder is made a set at 09:05, and this is ended at 09:00 by the clock of another device
+- **THEN** it is none, and its mark has the time 09:05:00.001
+
+#### Scenario: what cannot be a set
+
+- **WHEN** `旅行` is to be made a set together with the library's own folder, `不在`, which is not there, `空的`, which holds nothing, `漫畫`, whose photos are all in the folders inside it, `筆記`, which holds only `說明.txt`, `樂譜.pages`, `.隱藏`, `_photocase`, or `旅行/a.png`
+- **THEN** the core refuses it with an error that names that folder, in Chinese, and nothing has changed
+
+#### Scenario: beside other changes
+
+- **WHEN** a tag file has `"x-folder": 1`, its folder is made a set, and a photo in it then gets the rating 5, also through a library that was opened before
+- **THEN** the tag file has all three
+- **AND** where `{"pictureSet": {"is": true}, "records": []}` was written by hand, the folder is a set, and one that ends it at 09:00 has this mark as its `before`
+
+### Requirement: RECORDS-69.1 The last thing that was said of a folder counts
+
+WHEN a library is brought up to date, the core SHALL take for each folder with a photo of its own the mark with the latest time of those that its tag file, the other versions of this file, and the logs state for it, of two with one time the one that says that it is a set, and SHALL have the tag file state it; and SHALL take a mark of a log for that of the folder at its path, but not where the tag file of another folder states the same `folder` and `changed`, since the folder of which this was said is elsewhere by now, nor where a later entry of the logs has it as its `before`.
+
+#### Scenario: two devices
+
+- **WHEN** the `MacBook` says of `漫畫/第一話` what a row says, and the `iPhone`, which has not heard of it, what the row says of that one, both logs have come, with the tag file of either, and the library is brought up to date on both
+- **THEN** the folder is on both what the row says, the tag file states it, and no log has a new line
+
+| The `MacBook` | The `iPhone` | The folder is |
+|---|---|---|
+| a set at 09:00 | none at 09:10, after it had been a set since 08:00 | none |
+| a set at 09:20 | none at 09:10, after it had been a set since 08:00 | a set |
+| a set at 09:00 | nothing, but it gave a photo in it the rating 5 at 09:10 | a set |
+| none at 09:00, after it had been a set since 08:00 | a set at 09:00 | a set |
+
+#### Scenario: another version of the tag file
+
+- **WHEN** the tag file of a folder says that it is a set since 09:00, the drive keeps another version of it, which says that this ended at 09:30 and holds a record that the first one lacks, or the two are the other way round, no log says anything, and the library is brought up to date
+- **THEN** the folder is none, the tag file has the later mark and the record, and the drive keeps no other version
+
+#### Scenario: a folder that is moved in Finder
+
+- **WHEN** `漫畫/第一話` is made a set, Finder renames it to `漫畫/01`, or moves it to `書櫃/第一話`, another folder with photos comes to `漫畫/第一話`, and the library is brought up to date
+- **THEN** the first is a set at its new place, and the other one is none, also where the first is ended there and the library is brought up to date once more
+- **AND** where two sets take each other's names, and one of them had ended, each still is what it was
+
+#### Scenario: a copy
+
+- **WHEN** Finder copies a set, and the copy is ended
+- **THEN** the first is still a set, and the copy is none
+
+#### Scenario: a mark that the drive has dropped
+
+- **WHEN** a folder is made a set, the drive puts an older version of its tag file, without the mark, in the place of this one, or removes the file, and the library is brought up to date
+- **THEN** the tag file has the mark again, with its time and its `folder`
+
+#### Scenario: a folder that is gone
+
+- **WHEN** a set is deleted in Finder, or all its photos are moved out of it and its tag file is removed, and the library is brought up to date
+- **THEN** no folder and no tag file has come back
+- **AND** where a photo comes to that path again, the folder is a set
+
+#### Scenario: nothing to say
+
+- **WHEN** a library with a set, a folder that was one, and a folder of which nothing is said is brought up to date twice
+- **THEN** no file has changed, and no log has a new line
+
+### Requirement: RECORDS-70.1 What was said of folders is undone
+
+WHEN asked to undo a change that made folders sets, or ended that, whichever device made it, the core SHALL give each of these folders back what the change found, a folder that had no mark `is` `false`, with a new time and as one change with `undoes` (RECORDS-20.2), which can be undone in the same way, and SHALL leave a folder whose mark is no longer that of the change, or that has none any more at this path, and report it (RECORDS-21.3).
+
+#### Scenario: two folders, and back again
+
+- **WHEN** the `MacBook` makes `漫畫/第一話`, which had ended at 08:00, and `漫畫/第二話`, of which nothing was said, sets at 09:00, and the `iPhone` undoes this at 10:00, and then undoes the undo at 10:10
+- **THEN** both are none after the first, with the time 10:00, and sets after the second, with 10:10, and the log of the `iPhone` has two lines, each with `undoes`, an empty `records`, and two entries in `pictureSets`
+
+#### Scenario: what changed since
+
+- **WHEN** three folders are made sets, the first is ended and made a set again, the second is renamed in Finder, and the change is undone
+- **THEN** the third is none, the other two are still sets, and the core reports the path of both as the change has it

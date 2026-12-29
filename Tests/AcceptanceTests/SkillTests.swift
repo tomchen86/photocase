@@ -3,7 +3,7 @@ import PhotocaseCore
 import Testing
 
 /// What an agent is told about the tool: it names only what is there. What else it says is for a person to read
-/// (ORGANIZE-32.2).
+/// (ORGANIZE-32.3).
 @Suite struct SkillTests {
     static let names = ["photocase", "organize-photos"]
     static let plan: Set = [
