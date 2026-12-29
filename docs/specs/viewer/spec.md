@@ -4,7 +4,7 @@
 
 What a person sees and does when one photo is open: opening it from the grid and going back, going on to the next one, zooming, playing, and reading what is known of it. The grid and the places are in `docs/specs/browse/spec.md`, whose words hold here too: a photo is an item of the photo list, so a video is one, the shown photos are those that are not hidden, and texts on the screen stand in code marks.
 
-The photos that a person can go to are, while a photo is open, those that the grid had when it was opened, so only the result where a search text or a condition is set (FILTERBAR-1.1), in their order then, without those that are gone or hidden since. When the photo is closed, too, the place has only the photos of its grid. A photo is restricted, or could be, as BROWSE-28.2 and BROWSE-29.2 say.
+The photos that a person can go to are, while a photo is open, those that the grid had when it was opened, so only the result where a search text or a condition is set (FILTERBAR-1.2), in their order then, without those that are gone or hidden since. When the photo is closed, too, the place has only the photos of its grid. A photo is restricted, or could be, as BROWSE-28.2 and BROWSE-29.2 say.
 
 The scale of a photo is how many points wide one pixel of it is on the screen. It is zoomed while its scale is above the one that fits (VIEWER-6.1).
 
@@ -12,7 +12,7 @@ The scale of a photo is how many points wide one pixel of it is on the screen. I
 
 ### Requirement: VIEWER-1.1 A photo is opened from the grid
 
-WHEN a person double-clicks a photo on a Mac, presses Space or ⌘↓ while a photo is selected on a Mac or an iPad, taps a photo on an iPad, or on an iPhone at a size at which BROWSE-15.1 does not zoom in, or chooses `打開` in its menu (BROWSE-20.4), the app SHALL show that photo alone, at the scale that fits, with its buttons, but in full screen on a Mac without them (VIEWER-7.1), and without its details.
+WHEN a person double-clicks a photo on a Mac, presses Space or ⌘↓ while a photo is selected on a Mac or an iPad, taps a photo on an iPad, or on an iPhone at a size at which BROWSE-15.1 does not zoom in, or chooses `打開` in its menu (BROWSE-20.7), the app SHALL show that photo alone, at the scale that fits, with its buttons, but in full screen on a Mac without them (VIEWER-7.1), and without its details.
 
 #### Scenario: each way
 
@@ -346,7 +346,7 @@ WHILE a photo is open, the app SHALL have below it a row with the thumbnails of 
 
 ### Requirement: VIEWER-16.1 The commands of an open photo
 
-The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL offer for the open photo what the menu on it in the grid has (BROWSE-20.4), without `打開`, and always with `在資料夾中顯示`.
+The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL offer for the open photo what the menu on it in the grid has (BROWSE-20.7), without `打開`, and always with `在資料夾中顯示`.
 
 | Command | Key | Of use while |
 |---|---|---|
@@ -366,7 +366,7 @@ The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the 
 #### Scenario: the menu
 
 - **WHEN** `旅行/a.png` is open in `旅行` on a Mac, and `在資料夾中顯示` is chosen
-- **THEN** the menu had `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file, and the photo is closed and selected in `旅行`
+- **THEN** the menu had `拷貝`, `分享…`, `加入喜好項目`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file, and the photo is closed and selected in `旅行`
 
 ### Requirement: VIEWER-18.2 (manual) A photo grows out of its place and back into it
 
@@ -420,15 +420,17 @@ WHILE a video is open, the app SHALL give it the system's controls, or its own t
 - **THEN** it plays, and nobody asks for that address
 - **AND** nobody does either where a file with the name of a WebM is a page of HTML that shows a picture from that address, which the app says it cannot play
 
-### Requirement: VIEWER-22.1 (manual) An open photo for everybody
+### Requirement: VIEWER-22.3 (manual) An open photo for everybody
 
 The app SHALL let the text of the details and of the messages of an open photo grow with the size that the person has set, SHALL name each button, the photo, and each picture of the row for assistive technology, SHALL show for each button that is only an icon its text under the resting pointer, and SHALL have the commands of an open photo in these places.
 
 | Place | Commands |
 |---|---|
-| above the photo | its name (BROWSE-18.3), back, sharing, `資訊`, and a menu with the rest of what VIEWER-16.1 offers |
+| above the photo on a Mac | its name (BROWSE-18.3), back, `分享…`, `加入喜好項目` (EDITING-20.1), `資訊`, and `更多`, a menu with the rest of what VIEWER-16.1 offers |
 | beside it on a Mac | `上一張`, `下一張` |
-| below it | the row of small pictures |
+| below it on a Mac | the row of small pictures |
+| above the photo on an iPhone and an iPad | back at the left, the day and the time in the middle (VIEWER-35.1), and at the right `更多` |
+| below it there | the row of small pictures, and under it a bar with `分享…` at the left, and `加入喜好項目`, `資訊`, and `標籤` (VIEWER-36.1) together in the middle |
 | the menu bar of a Mac, and the list of an iPad while ⌘ is held | every command of VIEWER-16.1 |
 
 #### Scenario: on each kind of device
@@ -510,12 +512,12 @@ WHILE the open video plays with its sound on, on an iPhone or an iPad, the app S
 
 ### Requirement: VIEWER-26.1 (manual) The window's own buttons cover none of the app's
 
-WHILE the app is in a window of an iPad that does not fill the screen, however narrow, the app SHALL keep the buttons and the name above an open photo clear of the window's own buttons, as the bars of the system do.
+WHILE the app is in a window of an iPad that does not fill the screen, however narrow, the app SHALL keep what stands above an open photo clear of the window's own buttons, as the bars of the system do.
 
 #### Scenario: a window as narrow as an iPhone
 
 - **WHEN** a photo is opened in a window of an iPad that is as narrow as an iPhone, and in one that is half as wide as the screen (`Tests/Manual/viewer.md`)
-- **THEN** no part of a button or of the name lies under the window's own buttons, and a finger on the middle of the button that goes back closes the photo
+- **THEN** no part of a button or of the day lies under the window's own buttons, and a finger on the middle of the button that goes back closes the photo
 
 ### Requirement: VIEWER-27.1 (manual) A video that the system stops is shown as paused
 
@@ -594,9 +596,74 @@ WHERE the open photo looks like another one only because it could be that photo 
 
 ### Requirement: VIEWER-31.1 (manual) Nothing of the grid is behind the bar of an open photo
 
-WHILE a photo is open on a Mac, and not in full screen, the app SHALL have the colour of the window behind the title and the buttons above the photo, in place of the band of BROWSE-46.2, as Apple Photos does, and SHALL let nothing of the grid be seen there, however far that is scrolled.
+WHILE a photo is open on a Mac, and not in full screen, the app SHALL have the colour of the window behind the title and the buttons above the photo, in place of the band of BROWSE-46.3, as Apple Photos does, and SHALL let nothing of the grid be seen there, however far that is scrolled.
 
 #### Scenario: over a scrolled grid
 
 - **WHEN** a photo is opened on a Mac while other photos are under the bar of the window, in a place from the sidebar and in one that was opened from it (`Tests/Manual/viewer.md`)
 - **THEN** nothing of them is seen through the bar until the photo is closed, and then they are there as before
+
+### Requirement: VIEWER-35.1 The day above an open photo
+
+WHILE a photo is open on an iPhone or an iPad, the app SHALL show above it the day on which it was taken, without the year where that is the present one, and under it the time, in the place of its name, SHALL say `檔案的修改時間` in the place of the time where the day is only that (VIEWER-8.1), and `沒有拍攝時間` alone where neither is known, SHALL bring each up to date with a refresh, and SHALL do what `資訊` does when a person presses it (VIEWER-9.1).
+
+#### Scenario: each kind of photo
+
+- **WHEN** it is 2026-12-29, and photos are opened that were taken when the rows say
+- **THEN** above each stand the two lines of its row
+
+| Photo | The day | Under it |
+|---|---|---|
+| taken on 2026-08-14 at 23:30 | `8月14日` | the time, as in the details |
+| taken on 2025-08-14 at 23:30 | `2025年8月14日` | the time |
+| states no date, and its file was changed on 2026-08-02 | `8月2日` | `檔案的修改時間` |
+| is not downloaded, and no device has read it | `沒有拍攝時間` | |
+
+- **AND** once the last one has arrived and is read, its day and its time stand there
+- **AND** where one is made private while restricted photos are hidden, its day is at no moment after that on the screen
+
+#### Scenario: a new year
+
+- **WHEN** it is half past midnight on 2027-01-01 where the device is, and the photo of 2026-08-14 is opened
+- **THEN** the day is `2026年8月14日`
+
+### Requirement: VIEWER-36.1 `標籤` leads to the tags of an open photo
+
+WHEN a person chooses `標籤` while a photo is open on an iPhone or an iPad, the app SHALL open the details where they are closed, and put the cursor into the field for a tag there (EDITING-4.1), after it has saved a text that was being typed; and SHALL have this command, which has no key, with the same texts for the pointer and for assistive technology as those of BROWSE-33.3, and of use only there, and while the photo's record can be changed.
+
+#### Scenario: from the photo to a new tag
+
+- **WHEN** `a.png` is open on an iPhone, and on an iPad, without its details, `標籤` is chosen, `海邊` is typed, and Return is pressed
+- **THEN** the details are open, and the photo has the tag `海邊`
+- **AND** where a title was being typed when `標籤` was chosen, the photo has that title, and the person is in the field for a tag
+
+#### Scenario: where it is of no use
+
+- **WHEN** no photo is open, one is open on a Mac, or one is open in a folder whose tag file cannot be read (EDITING-9.1)
+- **THEN** `標籤` cannot be chosen, and nothing happens
+
+### Requirement: VIEWER-37.1 (manual) Everything around an open photo has its room
+
+WHILE a photo is open on an iPhone or an iPad, the app SHALL have the controls of a video, and over them its messages, above the row of small pictures, as in Apple Photos, SHALL, on an iPhone held upright, keep the bar with `分享…` at the bottom of the screen over the open details, with `資訊` marked, but not while a person types there, SHALL have the details there at their full height for as long as they type, so that the keyboard covers neither the field nor the tags that are offered, and then as high as before, SHALL show nothing above the photo while they are at their full height, SHALL let no two of these overlap, nor cut one off, also at the largest size of text and on an iPhone held sideways, SHALL let the buttons and the day grow only as far as the bars of the system do, and show each large while it is pressed long, and SHALL let all of them go and come together (VIEWER-7.1).
+
+#### Scenario: on each kind of device
+
+- **WHEN** the steps of `Tests/Manual/viewer.md` are done on an iPhone, upright and sideways, and on an iPad, with a photo, with a video, and with a message on the screen
+- **THEN** each is as the requirement says, and beside a picture of Apple Photos the back button, the day, `更多`, the row, and the bar are in the same places
+
+### Requirement: VIEWER-40.1 An open photo goes past a stack
+
+The app SHALL have among the photos that a person can go to from one that was opened beside a stack (BROWSE-67.1) only its cover, in the place of the stack, as a photo like any other, and WHEN the photo that is open last is a page of a stack once it is closed, SHALL have that stack on the screen, and selected where VIEWER-2.1 has the photo selected.
+
+#### Scenario: from one end to the other
+
+- **WHEN** All Photos has by filename `0.png`, the stack of `漫畫` with `1.png`, `2.png`, and `3.png`, and `a.png`, `0.png` is opened on a Mac, and → is pressed twice
+- **THEN** `漫畫/1.png` is open, and then `a.png`, and the row of small pictures has these three photos
+- **AND** where `a.png` is closed, it alone is selected
+- **AND** where `漫畫/1.png` is closed, the stack is on the screen and selected, with `已選取 3 張`
+- **AND** in `漫畫` → goes from `1.png` to `2.png`, and to `3.png`
+
+#### Scenario: a set that becomes one meanwhile
+
+- **WHEN** `漫畫/2.png` is opened in All Photos, where `漫畫` is no set, another device makes it one, the library is refreshed, and → is pressed, and the photo is closed
+- **THEN** `漫畫/2.png` is still open after the refresh, then `漫畫/3.png`, and then the stack is on the screen and selected

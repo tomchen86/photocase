@@ -137,13 +137,48 @@ struct UpdatedLibrary {
         }
     }
 
+    // MARK: Sets (ORGANIZE-38.1)
+
+    /// What was said last of each folder.
+    var marks: SetMarks { SetMarks(folders, logs.lines) }
+
+    /// Tells whether a folder has a photo of its own once files are where they go.
+    func hasPhoto(after files: [PlannedFile]) -> (String) -> Bool {
+        let moved = files.filter { $0.from != $0.to && $0.from.isNamedAsPhoto }
+        let (gone, filled) = (Set(moved.map(\.from)), Set(moved.map(\.to.folder)))
+        return { folder in
+            filled.contains(folder)
+                || (folders.files[folder] ?? [:]).keys.contains { name in
+                    let photo = PhotoPath(folder: folder, filename: name)
+                    return photo.isNamedAsPhoto && !gone.contains(photo)
+                }
+        }
+    }
+
+    /// What a run that gives files other places says of folders, in the order of their paths: it ends each set that it leaves
+    /// "without a photo of its own", and makes one "of each folder that had no photo of its own before the run and then has only
+    /// photos from such sets".
+    func sets(by files: [PlannedFile], at time: Date) -> [LoggedSet] {
+        let (marks, hasPhoto) = (marks, hasPhoto(after: files))
+        let moved = files.filter { $0.from != $0.to && $0.from.isNamedAsPhoto }
+        let ended = Set(moved.map(\.from.folder)).filter { marks.isSet($0) && !hasPhoto($0) }
+        if ended.isEmpty { return [] }
+        let new = Dictionary(grouping: moved, by: \.to.folder).filter { folder, files in
+            !folder.isEmpty && !folders.hasPhoto(folder) && files.allSatisfy { ended.contains($0.from.folder) }
+        }.keys
+        return ended.union(new).inOrder.map { folder in
+            LoggedSet(!ended.contains(folder), of: folder, after: marks.last(of: folder), at: time)
+        }
+    }
+
     /// The photo list that a refresh at this moment would give, and the records that it goes by.
     func list(in library: Library) -> (records: RecordsNow, list: PhotoList) {
         let mains = items.indices.map { MainFile(photo: items[$0].photo(main(of: $0)), files: items[$0].files) }
         let now = RecordsNow(
             tags: folders.folders.mapValues(\.tags), reported: waiting, restricted: restricted, moves: logs.moves,
             looks: records.looks(restricted), edited: records.edited(mains, files, restricted, comings))
-        let list = library.list(of: mains, files: files, records: now, in: folders, after: lastRecords, and: ownList)
+        let list = library.list(
+            of: mains, files: files, records: now, in: folders, logs, after: lastRecords, and: ownList)
         return (now, PhotoList(list))
     }
 }
@@ -204,11 +239,13 @@ extension UpdatedLibrary {
         }
     }
 
-    /// The tag files that change, or go, where this is done to items: all that a run or an undo writes but its line in the
-    /// log. Of a tag file that stays as it is, it is enough what this device remembers (LIBRARY-31.2, LIBRARY-36.1).
-    func tagFiles(changedBy items: [MovedItem], in library: Library) -> [String] {
+    /// The tag files that change, or go, where this is done to items, and said of folders: all that a run or an undo writes but
+    /// its line in the log. Of a tag file that stays as it is, it is enough what this device remembers (LIBRARY-31.2,
+    /// LIBRARY-36.1).
+    func tagFiles(changedBy items: [MovedItem], _ sets: [LoggedSet], in library: Library) -> [String] {
         let files = items.flatMap(\.files)
         var changed = Set(removedFolders(by: files.map { PlannedFile(from: $0.from, to: $0.to) }, in: library))
+        changed.formUnion(sets.map(\.folder))
         for file in files where file.isMoved || file.before != file.after {
             if file.before != nil { changed.insert(file.from.folder) }
             if file.after != nil { changed.insert(file.to.folder) }

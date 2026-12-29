@@ -115,10 +115,11 @@ extension AppModel {
         case tab
     }
 
-    /// Opens a photo of the grid.
+    /// Opens a photo of the grid, or goes to the set of a stack (BROWSE-69.1).
     public func view(_ photo: PhotoPath) {
         guard viewer == nil, place(of: photo) != nil else { return }
-        viewedPhotos = photos.last?.map(\.photo) ?? []
+        if let stack = gridOrder.stack(with: photo) { return enter(stack.place) }
+        viewedPhotos = photos.last?.items.map(\.photo) ?? []
         begin(Viewing(photo, isMuted: surroundings.device != .mac))
     }
 
@@ -209,16 +210,16 @@ extension AppModel {
     /// Has a photo on the screen of the grid, or the nearest one that the place has (VIEWER-2.1). A selection of several,
     /// or that of the selecting, stays as it is (SELECTION-5.1).
     func keepInGrid(_ photo: PhotoPath) {
-        var nearest: PhotoPath? = photo
-        if place(of: photo) == nil {
-            let there = Set(photos.last?.map(\.photo) ?? [])
-            nearest = viewedPhotos.nearest(to: photo, where: there.contains)
-        }
+        // A stack that has just come is selected as a whole.
+        chosen.follow(gridOrder)
+        let nearest =
+            gridOrder.places[photo] != nil
+            ? photo : viewedPhotos.nearest(to: photo) { gridOrder.places[$0] != nil }
         if surroundings.device == .mac || selected != nil, !isSelecting, !areSeveralSelected {
             chosen.select(only: nearest)
             showSelection()
         }
-        if inView?.photo != nearest { inView = nil }
+        if inView?.photo != nearest.flatMap(gridOrder.cell) { inView = nil }
         if inView == nil, let nearest { bringInView(nearest) }
     }
 
@@ -250,6 +251,7 @@ extension AppModel {
         new.tagEntry = tagEntry(for: viewing.tagText)
         if place > 0 { new.previous = viewedPhotos[place - 1] }
         if place + 1 < viewedPhotos.count { new.next = viewedPhotos[place + 1] }
+        if surroundings.device != .mac { new.day = shown?.item(viewing.photo).map(day) }
         if viewing.hasDetails, !isFullScreen, let item = shown?.item(viewing.photo) {
             new.details = details(of: item)
             (new.restrictedLook, new.restrictedFile) = (restrictedLook(of: item), restrictedFile(of: item))
@@ -285,6 +287,12 @@ extension AppModel {
         leaveField()
         viewing?.hasDetails.toggle()
         showViewer()
+    }
+
+    /// The person goes to the field for a tag (VIEWER-36.1).
+    func goToTags() {
+        if viewer?.details == nil { toggleDetails() }
+        beginTyping(.tag)
     }
 
     func toggleRow() {
@@ -442,7 +450,7 @@ extension AppModel {
     /// Whether the app draws the file of a shown photo (VIEWER-5.1): while restricted photos are hidden,
     /// only the one of which the last list tells, and none that could carry a tag of which no list tells.
     func mayDraw(_ item: PhotoItem, _ place: FileInPlace?) -> Bool {
-        !checksFiles || place.map(item.isStill) == true && !(item.contents == .pending && item.record == .none)
+        !checksFiles || place.map(item.isStill) == true && !item.isUnread
     }
 
     /// Whether a file that is not the one of the list, or that nobody has read, could be restricted.

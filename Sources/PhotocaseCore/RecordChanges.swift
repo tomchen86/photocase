@@ -71,8 +71,8 @@ extension Library {
         _ id: String, at time: Date, restricted: RestrictedPhotos, onStep: @escaping (OrganizingStep) -> Void
     ) throws -> UndoReport {
         typealias Work = (
-            logs: DeviceLogs, original: LoggedChange, undo: UndoneRecords, records: UpToDateRecords,
-            changes: RecordChanges
+            logs: DeviceLogs, original: LoggedChange, undo: UndoneRecords, sets: (sets: [LoggedSet], left: [String]),
+            records: UpToDateRecords, changes: RecordChanges
         )
         let work: Work? = try workingOut {
             let logs = try DeviceLogs(in: self)
@@ -83,6 +83,8 @@ extension Library {
             let original = logs.lines[number]
             guard original.moves.isEmpty else { return (nil, []) }
             let folders = try PhotoFolders(in: self)
+            try folders.checkTagFiles(in: original.sets.map(\.folder))
+            let sets = SetMarks(folders, logs.lines).undo(original, at: time, hasPhoto: folders.canBeASet)
             var records = UpToDateRecords(folders, logs.lines, restricted: restrictedTags(after: logs))
             let undo = try records.undo(original, number, at: time)
             // As any update would have the records once the undo is in the log: the photo keeps what it also has from
@@ -94,16 +96,19 @@ extension Library {
             for place in undo.places { changes.add(records.changes(at: place), ofPhotoAt: place) }
             records.complete(&changes)
             records.followPhotos(restricted, changedBy: undo.entries, in: &changes)
-            return ((logs, original, undo, records, changes), changes.files)
+            for set in sets.sets { changes.marks[set.folder] = set.mark }
+            return ((logs, original, undo, sets, records, changes), changes.files)
         }
-        guard let (logs, original, undo, records, changes) = work else {
+        guard let (logs, original, undo, sets, records, changes) = work else {
             return try undoMoves(of: id, at: time, restricted: restricted, onStep: onStep)
         }
         let line = try logUndo(
-            of: original, logs, undo.entries, tagChanges: undo.tagChanges.distinct, before: changes.tags, at: time,
-            restricted: restricted, onStep: onStep)
+            of: original, logs, undo.entries, sets: sets.sets, tagChanges: undo.tagChanges.distinct,
+            before: changes.tags, at: time, restricted: restricted, onStep: onStep)
         try records.write(changes, in: self) { onStep(.writeTagFile(in: $0)) }
-        return UndoReport(undo: line, left: undo.left)
+        let unsaved = try records.folders.write(changes.marks, in: self) { onStep(.writeTagFile(in: $0)) }
+        if let error = unsaved.first?.error { throw error }
+        return UndoReport(undo: line, left: undo.left, leftFolders: sets.left)
     }
 }
 
@@ -164,6 +169,7 @@ extension RecordValues {
         change(\.rating)
         change(\.source)
         change(\.isNotRestricted)
+        change(\.isFavorite)
         values.tags = new.tags.without(old.tags.without(tags)) + tags.without(old.tags + new.tags)
         return values
     }
@@ -172,7 +178,8 @@ extension RecordValues {
 extension LoggedRecord {
     /// Whether a record still has what the change gave it (RECORDS-21.3), whatever else it has got.
     func isStill(in values: RecordValues) -> Bool {
-        values.changed(from: before, to: after).isSame(as: values)
+        let now = values.changed(from: before, to: after)
+        return now.isSame(as: values) && now.isFavorite == values.isFavorite
     }
 
     /// Whether another change changed one of the values that this one did, or gave the photo one of its tags or took it off.
@@ -182,7 +189,7 @@ extension LoggedRecord {
                 && other.before[keyPath: value] != other.after[keyPath: value]
         }
         return bothChange(\.title) || bothChange(\.description) || bothChange(\.rating) || bothChange(\.source)
-            || bothChange(\.isNotRestricted) || !changedTags.of(other.changedTags).isEmpty
+            || bothChange(\.isNotRestricted) || bothChange(\.isFavorite) || !changedTags.of(other.changedTags).isEmpty
     }
 
     private var changedTags: [TagPath] { after.tags.without(before.tags) + before.tags.without(after.tags) }

@@ -6,6 +6,8 @@ import SwiftUI
 @MainActor struct GridArrangement {
     private(set) var grid = Grid()
     private(set) var parts: [GridPart] = []
+    /// Whether the name of the place is above everything else.
+    private(set) var hasName = false
     private(set) var layout = GridLayout(size: 0, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
     /// How many places stay empty before the first photo of a part, where some do (BROWSE-55.1).
     private(set) var empty: [Int: Int] = [:]
@@ -24,16 +26,16 @@ import SwiftUI
     ///   - number: Which one of all photos of the grid a photo is.
     ///   - old: What takes time is taken from there where it is the same.
     init(
-        _ grid: Grid, _ layer: GridLayer, held: PhotoPath?, number: (PhotoPath) -> Int?, _ typeSize: DynamicTypeSize,
-        _ inset: CGFloat, from old: GridArrangement
+        _ grid: Grid, _ layer: GridLayer, held: PhotoPath?, number: (PhotoPath) -> Int?, hasName: Bool,
+        _ typeSize: DynamicTypeSize, _ inset: CGFloat, from old: GridArrangement
     ) {
         self = old
-        (self.grid, self.typeSize, self.inset) = (grid, typeSize, inset)
+        (self.grid, self.hasName, self.typeSize, self.inset) = (grid, hasName, typeSize, inset)
         layout = layer.layout
         layout.scale = 1
-        let hasOtherPhotos = grid != old.grid
+        let hasOtherPhotos = grid != old.grid || hasName != old.hasName
         if hasOtherPhotos {
-            parts = GridPart.parts(of: grid)
+            parts = GridPart.parts(of: grid, hasName: hasName)
             firsts = parts.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.photos.count) }
         }
         empty = [:]
@@ -52,7 +54,7 @@ import SwiftUI
     /// Whether everything stands where it does in another one.
     func hasPlaces(of other: GridArrangement) -> Bool {
         grid == other.grid && layout.hasPlaces(of: other.layout) && empty == other.empty && texts == other.texts
-            && inset == other.inset
+            && inset == other.inset && hasName == other.hasName
     }
 
     /// Where a photo is, by its number in the grid.
@@ -99,6 +101,7 @@ import SwiftUI
                 texts.place = height(PlaceTile.Caption(title: "旅", count: 1), in: 150)
             case .title(let title): texts.title = height(GridTitle(text: title, margin: margin))
             case .note(let text): texts.note = height(GridNote(text: text, margin: margin))
+            case .name(let name, let detail): texts.name = height(GridName(name: name, detail: detail, margin: margin))
             case .photos(let section):
                 guard let label = section.label else { continue }
                 if longest.map({ $0.length < label.length }) ?? true { longest = label }

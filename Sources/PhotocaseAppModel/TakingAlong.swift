@@ -197,6 +197,10 @@ extension AppModel {
         case .openElsewhere: take(.openElsewhere, together(with: photo))
         case .makePrivate: makePrivate(together(with: photo))
         case .endPrivate: endPrivate(together(with: photo))
+        case .endSet: choose(.endSet, on: Place(folderOf: photo))
+        case .favorite, .unfavorite: changeHearts(of: together(with: photo), gives: action == .favorite)
+        // These are about a folder.
+        case .makeSet, .makeSetsInside, .endSetsInside: break
         }
     }
 
@@ -205,9 +209,11 @@ extension AppModel {
         take(use, viewer.map { [$0.photo] } ?? selectedPhotos)
     }
 
-    /// What the menu on a photo is about: all that are selected where it is one of them, and none is open.
+    /// What the menu on a photo is about: all that are selected where it is one of them, and none is open, or else the
+    /// photo with all that is in its stack.
     func together(with photo: PhotoPath) -> [PhotoPath] {
-        viewer == nil && selection.contains(photo) ? selectedPhotos : [photo]
+        if viewer != nil { return [photo] }
+        return selection.contains(photo) ? selectedPhotos : gridOrder.pages(with: photo)
     }
 
     private func take(_ use: Handover.Use, _ photos: [PhotoPath]) {

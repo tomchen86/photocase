@@ -2,6 +2,8 @@
 enum Command: String, CaseIterable {
     case create, use, list, show, apply, undo, history
     case addTags = "add-tags"
+    case markSets = "mark-sets"
+    case unmarkSets = "unmark-sets"
     case refresh, videos, convert
 
     /// What follows the command, as the help shows it, and how many of it there can be.
@@ -14,6 +16,7 @@ enum Command: String, CaseIterable {
         case .undo: ("<代號>", 1...1)
         case .history, .refresh: ("", 0...0)
         case .addTags: ("<標籤>…", 1...Int.max)
+        case .markSets, .unmarkSets: ("<資料夾>…", 1...Int.max)
         case .convert: ("<路徑>…", 1...Int.max)
         }
     }
@@ -25,7 +28,7 @@ enum Command: String, CaseIterable {
         case .list: [.untagged, .limit, .noPreviews, .noPlaces, .restricted, .library]
         case .show, .undo: [.restricted, .library]
         case .apply: [.dryRun, .restricted, .library]
-        case .history, .addTags, .refresh, .videos: [.library]
+        case .history, .addTags, .markSets, .unmarkSets, .refresh, .videos: [.library]
         case .convert: [.reencode, .library]
         }
     }
@@ -40,6 +43,8 @@ enum Command: String, CaseIterable {
         case .undo: "復原一次整理，或 app 做的一次修改"
         case .history: "列出最近 20 次修改和它們的代號"
         case .addTags: "把標籤加進標籤清單，例如 地點|京都"
+        case .markSets: "把資料夾設成套圖，例如一話漫畫或一本掃描的書"
+        case .unmarkSets: "取消資料夾的套圖"
         case .refresh: "更新照片清單"
         case .videos: "看哪些影片不能播放，要怎麼轉檔"
         case .convert: "把不能播放的影片轉成新檔，原檔留著"
@@ -169,7 +174,7 @@ let help: String = {
           --help
               列出這些指令和選項
 
-        <路徑> 從圖庫的資料夾寫起，例如 旅行/IMG_0001.jpg。
+        <路徑> 從圖庫的資料夾寫起，例如 旅行/IMG_0001.jpg。套圖的 <資料夾> 也是，例如 漫畫/第一話。
         做完結束代碼是 0，有一部分沒做是 1，拒絕是 2。
 
         """

@@ -153,7 +153,7 @@ extension FilterOption {
         case .kind(.animated): "square.stack.3d.forward.dottedline"
         case .kind(.video): "video"
         case .kind(.raw): "camera.aperture"
-        case .format, .minimumRating, .tag, .untagged: nil
+        case .format, .minimumRating, .tag, .untagged, .favorite: nil
         }
     }
 }

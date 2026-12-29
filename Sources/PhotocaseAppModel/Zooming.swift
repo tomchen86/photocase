@@ -188,23 +188,25 @@ extension AppModel {
     }
 
     /// The photos of the grid are others now. Where the held one is gone, the next one of its section takes its place, or,
-    /// where it was the last, the one before it is held where it is.
+    /// where it was the last, the one before it is held where it is. A stack is held for as long as a page of it is there.
     func holdOn(from old: GridOrder) {
         sections = [:]
         guard holding != nil || heldBefore != nil else { return }
         func follow(_ holding: Holding) -> Holding? {
             guard gridOrder.places[holding.photo] == nil else { return holding }
             guard let place = old.places[holding.photo] else { return nil }
-            let section = old.section(of: place, by: period(at: restingLayout.size))
-            func isThere(_ place: Int) -> Bool { gridOrder.places[old.items[place].photo] != nil }
+            let section = old.section(of: place, by: sectionPeriod(at: restingLayout.size))
+            func left(at place: Int) -> PhotoPath? { old.photos(in: [place]).first { gridOrder.places[$0] != nil } }
             var holding = holding
-            if let next = (place..<section.upperBound).first(where: isThere) {
-                holding.photo = old.items[next].photo
-            } else if let before = (section.lowerBound..<place).last(where: isThere) {
+            if let next = (place..<section.upperBound).lazy.compactMap(left).first {
+                holding.photo = next
+            } else if let before = (section.lowerBound..<place).last(where: { left(at: $0) != nil }),
+                let photo = left(at: before)
+            {
                 // In the grid as it is at rest, or was when the change began, nothing moves.
                 let columns = sizes.layout(sizeChange?.start ?? restingLayout.size).columns
                 let column = (holding.column(of: columns) - place + before).modulo(columns)
-                holding = Holding(photo: old.items[before].photo, column: column, columns: columns)
+                holding = Holding(photo: photo, column: column, columns: columns)
             } else {
                 return nil
             }
@@ -237,12 +239,10 @@ extension AppModel {
         }
     }
 
-    private func period(at size: Int) -> DatePeriod? { sortMenu.order.period(at: size) }
-
     /// The places in the grid of the section that a photo is in at a size.
     private func section(of photo: PhotoPath, at size: Int) -> Range<Int>? {
         guard let place = gridOrder.places[photo] else { return nil }
-        let period = period(at: size)
+        let period = sectionPeriod(at: size)
         if let known = sections[period]?.first(where: { $0.contains(place) }) { return known }
         let section = gridOrder.section(of: place, by: period)
         sections[period, default: []].append(section)

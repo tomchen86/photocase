@@ -21,6 +21,9 @@ struct KnownPhotos: Equatable, Sendable {
     private var candidates: [PhotoPath: Bool] = [:]
     /// Whether the library is up to date, so that the two above are all there is.
     private(set) var isUpToDate: Bool
+    /// The photos of `all` that are read, where they are those of a first refresh that goes on or has failed (BROWSE-49.1).
+    /// Nil once one has succeeded. That a photo is among them does not say that it may be shown.
+    private(set) var read: Set<PhotoPath>?
 
     /// The list of the last refresh, in a library that was only just opened.
     init(last list: SortedPhotos, restrictedTags: [TagPath]) {
@@ -33,6 +36,52 @@ struct KnownPhotos: Equatable, Sendable {
     init(refreshed list: SortedPhotos, _ found: Restrictions) {
         (all, restrictedTags, privateTags, isUpToDate) = (list, found.tags, found.privateTags, true)
         (doubtful, candidates) = (found.files, found.candidates)
+    }
+
+    /// The list with which the first refresh of a library begins, before anything is up to date or read.
+    init(begun list: SortedPhotos, restrictedTags: [TagPath]) {
+        self.init(last: list, restrictedTags: restrictedTags)
+        read = []
+    }
+
+    /// The list of a first refresh that has brought the library up to date and goes on to read.
+    /// - Parameters:
+    ///   - read: The photos that it has read.
+    ///   - last: What was known before, of which every photo that was read and is still there stays one.
+    init(
+        found list: PhotoList, _ found: Restrictions, read: Set<PhotoPath>, after last: KnownPhotos?, _ locale: Locale
+    ) {
+        var (list, read) = (list, read)
+        if let last, let readBefore = last.read {
+            let before = PhotoList(items: last.all.items.filter { readBefore.contains($0.photo) }).byFile
+            for (index, item) in list.items.enumerated() where !read.contains(item.photo) {
+                guard let old = item.allFiles.lazy.compactMap({ before[$0] }).first, item.allFiles.contains(old.photo)
+                else { continue }
+                list.items[index] = item.asRead(in: old)
+                read.insert(old.photo)
+            }
+        }
+        self.init(
+            refreshed: last.map { SortedPhotos(list, after: $0.all, locale: locale) }
+                ?? SortedPhotos(list, locale: locale),
+            found)
+        self.read = read.intersection(list.items.map(\.photo))
+    }
+
+    /// The same with some more photos that the first refresh has read. It takes a while.
+    func reading(_ items: [PhotoItem], _ locale: Locale) -> KnownPhotos {
+        var new = settled(locale)
+        guard var read, !items.isEmpty else { return new }
+        // Of several videos, another one can be the main file than the list has.
+        let byFile = Dictionary(items.flatMap { item in item.allFiles.map { ($0, item) } }) { $1 }
+        let list = new.all.list.items.map { item -> PhotoItem in
+            guard let found = byFile[item.photo] else { return item }
+            read.insert(found.photo)
+            return item.asRead(in: found)
+        }
+        new.all = SortedPhotos(PhotoList(items: list), after: new.all, locale: locale)
+        new.read = read
+        return new
     }
 
     /// The library was brought up to date without a new list. What was hidden before stays so.
@@ -125,7 +174,7 @@ struct KnownPhotos: Equatable, Sendable {
         one.all === other.all && one.changed == other.changed && one.restrictedTags == other.restrictedTags
             && one.privateTags == other.privateTags && one.doubtful == other.doubtful
             && one.candidates == other.candidates
-            && one.isUpToDate == other.isUpToDate
+            && one.isUpToDate == other.isUpToDate && one.read == other.read
     }
 
     /// The photos that can be shown while restricted ones are hidden. Nil while nobody knows which.
@@ -202,7 +251,7 @@ struct PhotosToShow: Sendable {
 
     init(_ known: KnownPhotos, _ changes: [UnsavedChange], tagList: TagList, locale: Locale) {
         (self.known, self.tagList, self.locale) = (known, tagList, locale)
-        whileShowing = ShownPhotos(known.all, tagList: tagList, leavingOut: [], locale: locale)
+        whileShowing = ShownPhotos(known.all, tagList: tagList, leavingOut: [], read: known.read, locale: locale)
         hidesNotKnown =
             known.isUpToDate && !known.restrictedTags.isEmpty
             && known.all.items.contains { $0.record == .unreadable }
@@ -218,7 +267,7 @@ struct PhotosToShow: Sendable {
     private mutating func hide(_ new: MadePrivate) {
         (madePrivate, hiddenTags) = (new.photos, new.restrictedTags)
         whileHiding = known.notHidden(without: new).map {
-            ShownPhotos($0, tagList: tagList, leavingOut: hiddenTags, locale: locale)
+            ShownPhotos($0, tagList: tagList, leavingOut: hiddenTags, read: known.read, locale: locale)
         }
     }
 
@@ -291,6 +340,8 @@ struct Restrictions: Sendable {
     private(set) var files: Set<PhotoPath> = []
     /// The files that could take a record that waits for its own, and whether one of these is restricted, or may be.
     private(set) var candidates: [PhotoPath: Bool] = [:]
+    /// Beside that, the folders that are sets by these files, where the library was brought up to date for this.
+    private(set) var sets: Set<String> = []
 
     /// What is known right after a refresh, whose list has the records as they are: a record that waits for its file can
     /// be that of a photo which has none. Reads no file again, since the restricted tags could then be older than a record.
@@ -317,6 +368,7 @@ struct Restrictions: Sendable {
     /// - Parameter now: What the library was brought up to date with.
     init(in library: Library, broughtUpToDate now: RefreshReport, comparedWith known: KnownPhotos) {
         self.init(in: library, notMoved: now.upToDate.notMoved, before: known.restrictedTags)
+        sets = now.list.sets
         let filter = PhotoFilter(hiddenTags: tags + known.restrictedTags)
         var shown: [PhotoPath: PhotoItem] = [:]
         for item in now.list.items where filter.matches(item) { for file in item.allFiles { shown[file] = item } }

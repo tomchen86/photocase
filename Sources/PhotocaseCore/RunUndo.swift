@@ -1,7 +1,10 @@
 import Foundation
 
-/// A run, the library that it is undone in, what that does, or nil where it is nothing, and the items that stay as they are.
-private typealias UndoOfRun = (run: LoggedChange, now: UpdatedLibrary, work: WorkedOut?, left: [PhotoPath])
+/// A run, the library that it is undone in, what that does, or nil where it is nothing, and the items and the folders that
+/// stay as they are.
+private typealias UndoOfRun = (
+    run: LoggedChange, now: UpdatedLibrary, work: WorkedOut?, left: [PhotoPath], leftFolders: [String]
+)
 
 extension Library {
     /// Undoes a run, or the undo of one, as a run backwards (ADR-0012): what is still where the change put it goes back,
@@ -32,8 +35,8 @@ extension Library {
         let (run, now) = (undo.run, undo.now)
         let line = try undo.work.flatMap { work in
             try logUndo(
-                of: run, now.logs, work.line.records, moves: work.line.moves, before: work.tags, at: time,
-                restricted: restricted, onStep: onStep)
+                of: run, now.logs, work.line.records, moves: work.line.moves, sets: work.line.sets, before: work.tags,
+                at: time, restricted: restricted, onStep: onStep)
         }
         let mover = Mover(line, in: self, now.folders, onStep: onStep)
         if let work = undo.work { try mover.move(work.items) }
@@ -53,7 +56,10 @@ extension Library {
                     }
                 }
         }
-        return UndoReport(undo: line, left: undo.left + mover.left.map(\.item.name))
+        let leftFolders = Set(undo.leftFolders + (try mover.writeMarks()))
+        return UndoReport(
+            undo: line, left: undo.left + mover.left.map(\.item.name),
+            leftFolders: run.sets.map(\.folder).filter(leftFolders.contains))
     }
 
     /// Brings the library up to date, and finds what the undo of a run does.
@@ -69,7 +75,8 @@ extension Library {
                 item.files, undone.flatMap { old?.values.changed(from: $0.after, to: $0.before) },
                 leavesNone: undone?.state.hadNone == true, as: item.name, at: time)
         }
-        return (run, now, try workedOut(items, now, undoing: id, at: time), check.left)
+        let sets = now.marks.undo(run, at: time, hasPhoto: now.hasPhoto(after: items.flatMap(\.files)))
+        return (run, now, try workedOut(items, sets.sets, now, undoing: id, at: time), check.left, sets.left)
     }
 
     /// Throws where an undo would take a restricted tag off a photo and nobody has asked for that.
@@ -90,12 +97,13 @@ extension Library {
     /// about to get (LIBRARY-25.1, LIBRARY-26.2). Returns nil where there is nothing to log.
     mutating func logUndo(
         of undone: LoggedChange, _ logs: DeviceLogs, _ entries: [LoggedRecord], moves: [LoggedMove] = [],
-        tagChanges: [LoggedTagChange] = [], before tags: [TagPath], at time: Date, restricted: RestrictedPhotos,
+        sets: [LoggedSet], tagChanges: [LoggedTagChange] = [], before tags: [TagPath], at time: Date,
+        restricted: RestrictedPhotos,
         onStep: (OrganizingStep) -> Void
     ) throws -> LoggedChange? {
         try checkTags(entries, moves, logs, restricted)
         guard logs.canRestrict(tags) else {
-            let line = try line(entries, moves: moves, undoing: undone.id, at: time)
+            let line = try line(entries, moves: moves, sets: sets, undoing: undone.id, at: time)
             if let line {
                 onStep(.log)
                 try log(line)
@@ -103,8 +111,9 @@ extension Library {
             return line
         }
         return try logAndRestrict(
-            entries, moves: moves, tagChanges: tagChanges, undoing: undone.id, at: time, before: tags, after: logs,
-            own: { _, logs, restricted in logs.restricted(by: entries, undoing: undone, restricted) }, onStep: onStep)
+            entries, moves: moves, sets: sets, tagChanges: tagChanges, undoing: undone.id, at: time, before: tags,
+            after: logs, own: { _, logs, restricted in logs.restricted(by: entries, undoing: undone, restricted) },
+            onStep: onStep)
     }
 }
 

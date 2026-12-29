@@ -12,12 +12,18 @@ final class Thumbnail: @unchecked Sendable {
     /// The same memory, for all that take no surface.
     let image: CGImage
 
-    fileprivate init?(_ picture: CGImage) {
+    fileprivate convenience init?(_ picture: CGImage) {
         let space = picture.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpaceCreateDeviceRGB()
+        self.init(width: picture.width, height: picture.height, space) {
+            $0.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
+        }
+    }
+
+    /// - Parameter draw: Gets an empty picture.
+    init?(width: Int, height: Int, _ space: CGColorSpace, _ draw: (CGContext) -> Void) {
         guard
             let surface = IOSurface(properties: [
-                .width: picture.width, .height: picture.height, .bytesPerElement: 4,
-                .pixelFormat: kCVPixelFormatType_32BGRA,
+                .width: width, .height: height, .bytesPerElement: 4, .pixelFormat: kCVPixelFormatType_32BGRA,
             ])
         else { return nil }
         surface.lock(options: [], seed: nil)
@@ -26,18 +32,19 @@ final class Thumbnail: @unchecked Sendable {
         let info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
         guard
             let context = CGContext(
-                data: surface.baseAddress, width: picture.width, height: picture.height, bitsPerComponent: 8,
-                bytesPerRow: bytesPerRow, space: space, bitmapInfo: info),
+                data: surface.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: bytesPerRow,
+                space: space, bitmapInfo: info),
             // The image keeps the surface for as long as it is there.
             let provider = CGDataProvider(
                 dataInfo: Unmanaged.passRetained(surface).toOpaque(), data: surface.baseAddress, size: size,
                 releaseData: { surface, _, _ in surface.map { Unmanaged<IOSurface>.fromOpaque($0).release() } }),
             let image = CGImage(
-                width: picture.width, height: picture.height, bitsPerComponent: 8, bitsPerPixel: 32,
-                bytesPerRow: bytesPerRow, space: space, bitmapInfo: CGBitmapInfo(rawValue: info), provider: provider,
-                decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+                width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: bytesPerRow,
+                space: space, bitmapInfo: CGBitmapInfo(rawValue: info), provider: provider, decode: nil,
+                shouldInterpolate: true, intent: .defaultIntent)
         else { return nil }
-        context.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
+        context.clear(CGRect(x: 0, y: 0, width: width, height: height))
+        draw(context)
         if let colors = space.copyPropertyList() {
             IOSurfaceSetValue(surface, kIOSurfaceColorSpace, colors)
         }

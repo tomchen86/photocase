@@ -149,7 +149,7 @@ extension PhotoChange {
             follow(tag).flatMap { new in tags.contains { $0.key != tag.key && follow($0)?.key == new.key } ? nil : new }
         }
         return switch self {
-        case .rating, .text, .notRestricted: self
+        case .rating, .text, .notRestricted, .favorite: self
         case .isThatPhoto(let missing):
             .isThatPhoto(LookAlike(photo: missing.photo, tags: missing.tags.compactMap(follow)))
         case .add(let tag): follow(tag).map(PhotoChange.add)

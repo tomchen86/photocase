@@ -58,7 +58,8 @@ import SwiftUI
     func rearrange(_ number: (PhotoPath) -> Int?) {
         filled = nil
         for (photo, face) in faces {
-            if let place = number(photo).flatMap(arrangement.place) {
+            // A page that is in a stack now has the place of that, but no face.
+            if let place = number(photo).flatMap(arrangement.place), arrangement.photo(at: place) == photo {
                 put(face, at: place)
             } else {
                 remove(photo)
@@ -167,7 +168,10 @@ import SwiftUI
     private func arrange(_ sheet: GridSheet, as layer: GridLayer) {
         let old = sheet.arrangement
         sheet.arrangement = controller.arrange(model.grid(at: layer.layout.size), layer, from: old)
-        if !sheet.arrangement.hasPlaces(of: old) { sheet.rearrange(model.number) }
+        if sheet.arrangement.hasPlaces(of: old) { return }
+        sheet.rearrange(model.number)
+        // What was a photo can be a stack now, and the other way round.
+        if sheet.arrangement.grid != old.grid { sheet.isStale = true }
     }
 
     /// The middle of the held photo in the plan of a sheet, and from where on the view shows it once the grid has this size:

@@ -4,8 +4,13 @@ import SwiftUI
 
 /// Which section of a grid is at its top. Nothing but the text under the title is drawn again when it is another one.
 @MainActor @Observable final class SectionAtTop {
-    /// Nil where the top has no photo.
-    var firstPhoto: PhotoPath?
+    /// In a narrow window the first photo at the top itself. Nil where the top has no photo.
+    fileprivate(set) var firstPhoto: PhotoPath?
+    fileprivate(set) var isScrolled = false
+    /// Whether the title of a narrow window has something of the grid behind it. Nil until the grid is there.
+    fileprivate(set) var isUnderTitle: Bool?
+    /// Whether the grid has scrolled its own name away, so that the bar has it now.
+    fileprivate(set) var isNameGone = false
 }
 
 /// Draws one grid of the model in the system's collection view, brings photos on the screen, and lets the size change.
@@ -24,7 +29,11 @@ import SwiftUI
     /// Nil before the first grid.
     private var place: Place?
     private var library: LibraryEntry.ID?
-    private var index = 0
+    /// Whether the name of the place is above everything else in the grid.
+    var hasName = false
+    /// Whether it begins again where a person stopped: not in a place over another one, and not in `搜尋`, whose result can
+    /// be of the same place as `圖庫` or a card.
+    private var hasStops = false
     /// Whether it is All Photos from the oldest one to the newest.
     private var isNewestLast = false
     /// What `update` was asked for before the view had a size.
@@ -70,12 +79,15 @@ import SwiftUI
     // MARK: What the model has
 
     /// Draws what is new since the last time. SwiftUI calls it whenever something changes that it read.
-    /// - Parameter inset: How far the photos reach under the camera, on each side.
-    func update(_ index: Int, _ typeSize: DynamicTypeSize, _ inset: CGFloat) {
+    /// - Parameters:
+    ///   - index: Nil in a tab that a person is not in.
+    ///   - inset: How far the photos reach under the camera, on each side.
+    func update(_ index: Int?, _ typeSize: DynamicTypeSize, _ inset: CGFloat) {
         // A place that a person just left stays as it was while it slides away, but for what is hidden now.
-        guard index < model.grids.count, index < model.places.count else {
+        guard let index, index < model.grids.count, index < model.places.count else {
             // What the zoom draws would stay, also of a photo that is hidden now.
             endZoom()
+            zoom.forget()
             if let left = self.place, !model.isThere(left) { clear() }
             return showCells()
         }
@@ -92,12 +104,13 @@ import SwiftUI
         }
 
         let isElsewhere = self.place == nil || place != self.place || library != self.library
-        let hasOtherPhotos = isElsewhere || new != arrangement.grid
+        let hasOtherPhotos = isElsewhere || new != arrangement.grid || hasName != arrangement.hasName
         let isOtherSize = size != (zoom.goal?.size ?? arrangement.layout.size)
         let asked = isTop && inView?.request != request ? inView?.photo : nil
         if isTop {
             (request, behind.grid) = (inView?.request, self)
             model.photoInMiddle = { [weak self] in self.flatMap { $0.photo(nearestTo: $0.middle) } }
+            model.isGridMoving = { [weak self] in self?.isMoving == true }
         }
 
         // A photo that is asked for, as by an arrow key, does not wait for a glide.
@@ -111,7 +124,7 @@ import SwiftUI
             arrangement = arrange(model.grid(at: size), model.restingLayer(at: size), from: old)
             if arrangement.grid != old.grid {
                 view.reloadData()
-                view.layOutNow()
+                layOutPlan()
             }
             drawZoom()
             return showCells()
@@ -127,17 +140,21 @@ import SwiftUI
         var layer = model.restingLayer(at: size)
         // Nothing is held in a place below the last one.
         if !isTop { (layer.held, layer.earlier) = (nil, nil) }
-        let order = model.sortMenu.order
+        // Not that of the menu, which is about the last place: a set can lie over this one.
+        let order = model.order
         let isNewestLast = index == 0 && place == .allPhotos && order.key == .taken && order.ascending
         let staysAtNewest =
             !isElsewhere && hasOtherPhotos && self.isNewestLast && isNewestLast && isAtBeginning
-        (self.index, self.isNewestLast) = (index, isNewestLast)
+        (hasStops, self.isNewestLast) = (index == 0 && model.tab != .search, isNewestLast)
         let kept = isElsewhere || staysAtNewest ? nil : hasOtherPhotos && isAtTop ? [] : itemsToKeep()
 
         let old = arrangement
         (self.place, self.library, self.typeSize, self.inset) = (place, library, typeSize, inset)
         arrangement = arrange(new, layer, from: old)
         let isMoved = isElsewhere || !arrangement.hasPlaces(of: old)
+        #if os(iOS)
+            view.makeRoom()
+        #endif
         if isMoved, kept == nil { rest = nil }
         // The texts begin elsewhere where the photos do.
         if hasOtherPhotos || inset != old.inset || layer.layout.edge != old.layout.edge { view.reloadData() }
@@ -161,7 +178,8 @@ import SwiftUI
     /// Everything of a grid in the columns of a size.
     /// - Parameter old: How it stood before.
     func arrange(_ grid: Grid, _ layer: GridLayer, from old: GridArrangement) -> GridArrangement {
-        GridArrangement(grid, layer, held: model.heldPhoto, number: model.number, typeSize, inset, from: old)
+        GridArrangement(
+            grid, layer, held: model.heldPhoto, number: model.number, hasName: hasName, typeSize, inset, from: old)
     }
 
     /// Leaves nothing of a place, neither its folders and their names nor its dates.
@@ -184,6 +202,10 @@ import SwiftUI
         stopLink()
     }
 
+    /// Whether a finger or a glide moves the grid, or it goes to another size, so that no photo comes in at this moment
+    /// (BROWSE-51.1).
+    private var isMoving: Bool { view.isMoving || zoom.isOn || stroke != nil }
+
     func viewHasSize() {
         if let waiting, view.viewport.height > 0 { update(waiting.index, waiting.typeSize, waiting.inset) }
         if let arrival, place != nil, !zoom.isOn, arrival != (view.insets.top, view.insets.bottom) { goToStop() }
@@ -195,9 +217,25 @@ import SwiftUI
         if !zoom.isOn { for (place, face) in view.faces { show(place, in: face) } }
         watch()
         #if os(iOS)
-            if let photo = view.photoOfMenu, model.cell(of: photo) == nil { view.closeMenu() }
+            if let photo = view.photoOfMenu, isGone(photo, view.stackOfMenu) { view.closeMenu() }
         #endif
     }
+
+    /// What is drawn of a photo, or of the stack of which it is the cover.
+    func cell(of photo: PhotoPath) -> Cell? { cell(of: photo, in: arrangement) }
+
+    private func cell(of photo: PhotoPath, in arrangement: GridArrangement) -> Cell? {
+        model.cell(of: photo, in: arrangement.grid, size: arrangement.layout.size)
+    }
+
+    /// Whether a photo is hidden now, or a stack told of other pages than it does now.
+    private func isGone(_ photo: PhotoPath, _ nameOfStack: String?) -> Bool {
+        let cell = cell(of: photo)
+        return cell == nil || nameOfStack != nil && cell?.name != nameOfStack
+    }
+
+    /// All photos for which one of the grid stands: itself, or the pages of its stack.
+    func pages(of photo: PhotoPath) -> [PhotoPath] { arrangement.grid.stacks[photo]?.pages ?? [photo] }
 
     func show(_ place: IndexPath, in face: PhotoFace) {
         show(arrangement.photo(at: place), in: face, of: arrangement)
@@ -208,9 +246,11 @@ import SwiftUI
     func show(_ photo: PhotoPath?, in face: PhotoFace, of arrangement: GridArrangement) {
         // Without a cell the photo is gone or hidden, also where the list is still the old one.
         face.show(
-            photo, photo.flatMap(model.cell), isSelected: photo.map(model.selection.contains) == true,
-            radius: arrangement.radius, scale: view.pixels)
-        face.layer.isHidden = photo != nil && photo == emptied
+            photo, photo.flatMap { cell(of: $0, in: arrangement) },
+            isSelected: photo.map(model.selection.contains) == true, radius: arrangement.radius,
+            width: CGFloat(arrangement.layout.width), scale: view.pixels)
+        // A photo does not come out of a stack, which stays whole.
+        face.layer.isHidden = photo != nil && photo == emptied && face.cell?.cards == nil
     }
 
     /// Nil while the size changes: the photos are drawn elsewhere than where their cells are.
@@ -225,6 +265,7 @@ import SwiftUI
             case .places(let title?, _), .title(let title): GridTitle(text: title, margin: arrangement.margin)
             case .places: EmptyView()
             case .note(let text): GridNote(text: text, margin: arrangement.margin)
+            case .name(let name, let detail): GridName(name: name, detail: detail, margin: arrangement.margin)
             case .photos(let section):
                 if let label = section.label { GridLabel(label: label, margin: arrangement.margin) }
             }
@@ -253,8 +294,10 @@ import SwiftUI
     /// Where a photo is drawn on the stage that lies over the grid. Nil where it is not on the screen.
     func place(of photo: PhotoPath, on stage: StageView) -> (frame: CGRect, radius: CGFloat)? {
         endZoom()
-        // A symbol is not the photo, which fades in and out over it.
-        guard let face = view.faces.first(where: { $0.1.photo == photo })?.1, face.thumbnail != nil else { return nil }
+        // A symbol is not the photo, and no stack is, so it fades in and out over them.
+        guard let face = view.faces.first(where: { $0.1.photo == photo })?.1, face.thumbnail != nil,
+            face.cell?.cards == nil
+        else { return nil }
         #if os(iOS)
             return face.place(in: stage.layer)
         #else
@@ -284,30 +327,49 @@ import SwiftUI
         }
     }
 
-    /// Tells which section is at the top (BROWSE-17.2), at most ten times a second: at the largest size of the photos
+    /// Tells which section is at the top (BROWSE-17.3), at most ten times a second: at the largest size of the photos
     /// each picture of a fast scroll can have another one.
     private func tellSection() {
-        guard telling == nil, !zoom.isOn, firstPhotoOfSection != sectionAtTop.firstPhoto else { return }
+        guard telling == nil, place != nil, !zoom.isOn,
+            (firstPhotoAtTop, !isAtTop, isUnderTitle, isNameGone)
+                != (
+                    sectionAtTop.firstPhoto, sectionAtTop.isScrolled, sectionAtTop.isUnderTitle,
+                    sectionAtTop.isNameGone
+                )
+        else { return }
         // SwiftUI can be at work on the grid just now.
         telling = Task { [weak self] in
-            if let self, !zoom.isOn { sectionAtTop.firstPhoto = firstPhotoOfSection }
+            if let self, !zoom.isOn {
+                let new = (firstPhotoAtTop, !isAtTop, isUnderTitle, isNameGone)
+                if new.0 != sectionAtTop.firstPhoto { sectionAtTop.firstPhoto = new.0 }
+                if new.1 != sectionAtTop.isScrolled { sectionAtTop.isScrolled = new.1 }
+                if new.2 != sectionAtTop.isUnderTitle { sectionAtTop.isUnderTitle = new.2 }
+                if new.3 != sectionAtTop.isNameGone { sectionAtTop.isNameGone = new.3 }
+            }
             try? await Task.sleep(for: .milliseconds(100))
             self?.telling = nil
             self?.tellSection()
         }
     }
 
+    /// Below the name of the place.
+    private var firstItems: CGFloat { hasName ? placing.plan.parts.first?.bottom ?? 0 : 0 }
+    /// Nothing is there where the grid is empty, or pulled down.
+    private var isUnderTitle: Bool {
+        placing.plan.height > firstItems && firstItems - view.top < view.covered * 0.7
+    }
+    private var isNameGone: Bool { hasName && firstItems / 2 - view.top < view.covered }
+
     /// Of the section in whose photos the first row is of which at least half can be seen, or at the very top the first
-    /// row of all. Nil where that is one of folders, categories, or tags.
-    private var firstPhotoOfSection: PhotoPath? {
+    /// row of all, and in a narrow window of that row. Nil where it is one of folders, categories, or tags.
+    private var firstPhotoAtTop: PhotoPath? {
         let (first, last) = (clearTop, view.top + view.viewport.height)
         for index in placing.plan.parts(from: first, to: last) {
             let part = placing.plan.parts[index]
-            guard part.items(from: first, to: last).contains(where: { part.frame(of: $0).midY >= first }) else {
+            guard let item = part.items(from: first, to: last).first(where: { part.frame(of: $0).midY >= first }) else {
                 continue
             }
-            if case .photos(let section) = parts[index] { return section.items.first?.photo }
-            return nil
+            return arrangement.photo(at: IndexPath(item: model.tab == nil ? 0 : item, section: index))
         }
         return nil
     }
@@ -318,7 +380,7 @@ import SwiftUI
     private var range: ClosedRange<CGFloat> { range(of: placing.plan) }
 
     private func range(of plan: GridPlan) -> ClosedRange<CGFloat> {
-        let first = -view.insets.top
+        let first = -view.insetAtTop(of: plan)
         return first...max(first, plan.height + view.insets.bottom - view.viewport.height)
     }
 
@@ -328,13 +390,25 @@ import SwiftUI
         return min(max((top * view.pixels).rounded() / view.pixels, range.lowerBound), range.upperBound)
     }
 
+    #if os(iOS)
+        func scrollToTop() {
+            endZoom()
+            view.setContentOffset(CGPoint(x: 0, y: range.lowerBound), animated: true)
+        }
+
+        /// Whether what covers the grid may move it now: not while the zoom draws it, but again once the size is reached.
+        var canMakeRoom: Bool { !zoom.isOn || isSettling }
+    #endif
+
     func scroll(to top: CGFloat) {
         view.scroll(to: min(max(top, range.lowerBound), range.upperBound))
     }
 
     private func place(of photo: PhotoPath) -> IndexPath? {
         // The model counts the photos of its last grid, which can be a newer one.
-        if let place = model.number(of: photo).flatMap(arrangement.place), arrangement.photo(at: place) == photo {
+        if let place = model.number(of: photo).flatMap(arrangement.place),
+            arrangement.photo(at: place).map({ pages(of: $0).contains(photo) }) == true
+        {
             return place
         }
         for (index, part) in parts.enumerated() {
@@ -343,12 +417,13 @@ import SwiftUI
                 return IndexPath(item: item, section: index)
             }
         }
-        return nil
+        // It is in a stack by now.
+        return arrangement.grid.covers(of: [photo])[photo].flatMap { $0 == photo ? nil : place(of: $0) }
     }
 
     /// The middle of what nothing covers, from the top left corner of the view.
     private var middle: CGPoint {
-        CGPoint(x: view.viewport.width / 2, y: (view.viewport.height + view.insets.top - view.insets.bottom) / 2)
+        CGPoint(x: view.viewport.width / 2, y: (view.viewport.height + view.covered - view.insets.bottom) / 2)
     }
 
     private func visiblePhotos() -> [IndexPath] {
@@ -478,15 +553,22 @@ import SwiftUI
         if abs(rest.top - clearTop) >= 1 { self.rest(on: nil) }
     }
 
+    /// Lays the grid out anew, before it scrolls to where it is to stand.
+    private func layOutPlan() {
+        // The system moves a grid back that reaches past its new end, and does it as far again after it stands elsewhere.
+        if view.top > range.upperBound { scroll(to: range.upperBound) }
+        view.layOutNow()
+    }
+
     /// Scrolls so that the first of these that is still there stands where it did.
     private func stay(at kept: [KeptItem]?) {
-        view.layOutNow()
+        layOutPlan()
         if let kept { scroll(toKeep: kept) } else { scroll(to: range.lowerBound) }
     }
 
     // MARK: Where a person stopped
 
-    /// A place of the sidebar in a library.
+    /// A place of the sidebar, a card, or `圖庫`, in a library.
     struct Stop: Hashable {
         var library: LibraryEntry.ID?
         var place: Place
@@ -497,17 +579,24 @@ import SwiftUI
     private var arrival: (top: CGFloat, bottom: CGFloat)?
 
     private func keepStop() {
-        guard index == 0, !zoom.isOn, let place else { return }
+        guard hasStops, !zoom.isOn, let place else { return }
         behind.stops[Stop(library: library, place: place)] = isAtBeginning ? nil : itemsToKeep()
     }
 
-    /// Begins where a person stopped, or else where the place begins (BROWSE-54.1).
+    /// Begins where a person stopped, or else where the place begins (BROWSE-54.2).
     private func goToStop() {
         arrival = (view.insets.top, view.insets.bottom)
-        guard index == 0, let place, let stop = behind.stops[Stop(library: library, place: place)] else {
+        guard hasStops, let place, let left = behind.stops[Stop(library: library, place: place)] else {
             return goToBeginning()
         }
-        view.layOutNow()
+        layOutPlan()
+        // A page can be in a stack by now.
+        let photos = left.compactMap { if case .photo(let photo) = $0.item { photo } else { nil } }
+        let covers = arrangement.grid.covers(of: photos)
+        let stop = left.map { kept -> KeptItem in
+            guard case .photo(let photo) = kept.item, let cover = covers[photo] else { return kept }
+            return (.photo(cover), kept.top, kept.height)
+        }
         // One look through all photos, however many of these are gone.
         let seen = Set(stop.map(\.item))
         var there: Set<Item> = []
@@ -523,7 +612,7 @@ import SwiftUI
     }
 
     private func goToBeginning() {
-        view.layOutNow()
+        layOutPlan()
         scroll(to: beginning)
         rest(on: nil)
     }
@@ -566,7 +655,7 @@ import SwiftUI
         guard let place = place(of: photo) else { return }
         view.layOutNow()
         let frame = arrangement.frame(of: place).insetBy(dx: 0, dy: -8)
-        let (first, last) = (clearTop, view.top + view.viewport.height - view.insets.bottom)
+        let (first, last) = (view.top + view.covered, view.top + view.viewport.height - view.insets.bottom)
         #if os(macOS)
             // One that is opened grows out of its cell where a person pressed that, and all of it is brought on the screen
             // when it is closed, behind what covers the grid then.
@@ -657,7 +746,7 @@ import SwiftUI
         // None while the grid is still scrolled as before.
         placing.made = hasCells ? .infinity : 0
         if isMoved { view.reloadData() }
-        view.layOutNow()
+        layOutPlan()
         scroll(to: goal.top)
         zoom.stayOnScreen()
         if !hasCells { placing.made = goal.top }

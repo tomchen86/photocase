@@ -252,12 +252,25 @@ extension AppModel {
             narrowing.set(tag, suggestion.isExcluded ? .excluded : .required)
         } else {
             enter(suggestion.place)
+            // The text narrows nothing down there, and has its result again when the person goes back (FILTERBAR-26.1).
+            if tab != nil { return }
         }
         search(rest)
     }
 
-    /// The examples that stand in the place of the suggestions while the search field has the cursor.
-    public var searchExamples: [SearchExample] { hasSearchField && searchText.isEmpty ? SearchExample.all : [] }
+    /// What stands in the search field while it is empty.
+    public var searchPrompt: String {
+        guard tab != nil, let shown, let place = places(in: .search).first, place != .allPhotos else {
+            return text("搜尋")
+        }
+        return text("在「\(shown.title(of: place, isNarrow: true))」中搜尋")
+    }
+
+    /// The examples that stand in the place of the suggestions while the search field has the cursor, or in a narrow window
+    /// in that of the photos, which are there where a tag was chosen from the suggestions, or another condition is set.
+    public var searchExamples: [SearchExample] {
+        hasSearchField && searchText.isEmpty && (tab == nil || !isFiltered) ? SearchExample.all : []
+    }
 
     /// An example was chosen.
     public func accept(_ example: SearchExample) {
@@ -267,6 +280,8 @@ extension AppModel {
     /// A capsule was pressed.
     public func openPanel(_ facet: FilterFacet) {
         (narrowing.facet, narrowing.unfolded, narrowing.tagText) = (facet, [], "")
+        // The row, and the panel with it, stays when the last condition is taken off there.
+        if tab != nil { asksForRow = true }
         showFilters()
     }
 
@@ -284,6 +299,7 @@ extension AppModel {
             narrowing.conditions.minimumRating = rating == narrowing.conditions.minimumRating ? 0 : rating
         case .tag(let tag): return pressBox(of: tag)
         case .untagged: narrowing.conditions.untaggedOnly.toggle()
+        case .favorite: narrowing.conditions.favoritesOnly.toggle()
         }
         showResult()
     }
@@ -315,7 +331,7 @@ extension AppModel {
 
     /// Takes every condition off.
     public func clearFilters() {
-        narrowing.conditions = PhotoFilter()
+        (narrowing.conditions, asksForRow) = (PhotoFilter(), false)
         showResult()
     }
 }
@@ -323,10 +339,10 @@ extension AppModel {
 // MARK: - From there to what is on the screen
 
 extension AppModel {
-    /// Whether the grid is on the screen, with the search field above it (FILTERBAR-3.1).
-    var hasSearchField: Bool { hasGrid && viewer == nil }
+    /// Whether the grid is on the screen, with the search field above it (FILTERBAR-3.2), or on the page of `搜尋`.
+    var hasSearchField: Bool { hasGrid && viewer == nil && looksForText }
 
-    private var hasGrid: Bool { shown != nil && places.last?.isOfAllTags != true }
+    var hasGrid: Bool { shown != nil && places.last?.isOfAllTags == false }
 
     /// Looks for the search text, and gives up any search before this one (FILTERBAR-14.2).
     func lookForText() {
@@ -349,19 +365,24 @@ extension AppModel {
     /// Shows the row, the open panel, and what is offered under the search field.
     func showFilters() {
         var bar = hasGrid ? FilterBar(narrowing, count: photos.last?.count ?? 0) : nil
-        if kept.hidesFilterBar == true, bar?.expression == nil { bar = nil }
+        if !looksForText { bar?.expression = nil }
+        // In a narrow window it is there only while it is of use (FILTERBAR-25.1).
+        let isHidden = tab == nil ? kept.hidesFilterBar == true : !asksForRow && !narrowing.conditions.isSet
+        if isHidden, bar?.expression == nil { bar = nil }
         if bar != filterBar { filterBar = bar }
 
         if bar == nil || viewing != nil { narrowing.facet = nil }
         var panel: FilterPanel?
         if let facet = narrowing.facet, let shown, let place = places.last {
             let isThere = shown.isThere(
-                place, withSubfolders: kept.withSubfolders, found: narrowing.found.photos?.isFound)
+                place, withSubfolders: kept.withSubfolders && !isSet(place),
+                found: looksForText ? narrowing.found.photos?.isFound : nil)
             panel = FilterPanel(facet, narrowing, in: shown, isThere: isThere)
         }
         if panel != filterPanel { filterPanel = panel }
 
-        let suggestions = hasGrid ? shown.map { narrowing.suggestions(in: $0, at: places.last) } ?? [] : []
+        let suggestions =
+            hasGrid && looksForText ? shown.map { narrowing.suggestions(in: $0, at: places.last) } ?? [] : []
         if suggestions != self.suggestions { self.suggestions = suggestions }
 
         if narrowing.conditions.isSet != isFiltered { isFiltered.toggle() }

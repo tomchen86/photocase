@@ -67,7 +67,7 @@ extension KeyboardShortcut {
     }
 }
 
-/// Its name and its symbol tell what a press does. It is never drawn as pressed (BROWSE-37.3).
+/// Its name and its symbol tell what a press does. It is never drawn as pressed (BROWSE-37.4).
 struct SquareButton: View {
     let model: AppModel
 
@@ -83,11 +83,14 @@ struct SquareButton: View {
 /// The menu above the grid.
 struct SortMenu: View {
     let model: AppModel
+    /// Whether it has `篩選` too, as in a narrow window, where nothing else has it (BROWSE-37.4).
+    var hasFilter = false
 
     var body: some View {
         let state = model.state(of: .sortMenu)
         Menu {
             SortChoices(model: model)
+            if hasFilter { Section { CommandButton(model: model, command: .filter) } }
             Section {
                 CommandButton(model: model, command: .includeSubfolders)
                 CommandButton(model: model, command: .square)
@@ -99,11 +102,13 @@ struct SortMenu: View {
             }
         } label: {
             Label {
-                Text(verbatim: state.title)
+                if hasFilter { Text("排序與篩選") } else { Text(verbatim: state.title) }
             } icon: {
-                Image(systemName: "arrow.up.arrow.down")
+                Image(systemName: hasFilter ? "line.3.horizontal.decrease" : "arrow.up.arrow.down")
             }
         }
+        .tint(hasFilter && model.isFiltered ? .accentColor : nil)
+        .accessibilityValue(Text(verbatim: hasFilter ? model.filterText ?? "" : ""))
         .help(Text(verbatim: state.help))
     }
 }
@@ -137,6 +142,21 @@ private struct SortChoices: View {
         }
         .pickerStyle(.inline)
         .disabled(!model.state(of: .sortMenu).isEnabled)
+        Section {
+            CommandButton(model: model, command: .stackSets)
+            // For the folder that is open (BROWSE-83.1).
+            ForEach(model.setMenu, id: \.title) { item in
+                Button {
+                    if let place = model.places.last { model.choose(item.action, on: place) }
+                } label: {
+                    Label {
+                        Text(verbatim: item.title)
+                    } icon: {
+                        Image(systemName: item.action.symbol)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -144,6 +164,7 @@ private struct SortChoices: View {
 struct LibraryMenu: View {
     let model: AppModel
     let picker: FolderPicker
+    var symbol = "books.vertical"
 
     var body: some View {
         let state = model.state(of: .libraryMenu)
@@ -160,7 +181,7 @@ struct LibraryMenu: View {
             Label {
                 Text(verbatim: state.title)
             } icon: {
-                Image(systemName: "books.vertical")
+                Image(systemName: symbol)
             }
         }
         .disabled(!state.isEnabled)
@@ -205,13 +226,16 @@ struct PlaceMenu: View {
 
     var body: some View {
         if let item = place.item { TagMenu(model: model, item: item, rename: rename) }
-        #if os(macOS)
-            ForEach(model.menu(on: place), id: \.action) { item in
-                Button(item.title, systemImage: item.action.symbol) {
-                    NSWorkspace.shared.activateFileViewerSelecting(item.files)
-                }
+        ForEach(model.menu(on: place), id: \.action) { item in
+            Button(item.title, systemImage: item.action.symbol) {
+                #if os(macOS)
+                    if item.action == .showInFinder {
+                        return NSWorkspace.shared.activateFileViewerSelecting(item.files)
+                    }
+                #endif
+                model.choose(item.action, on: place)
             }
-        #endif
+        }
     }
 }
 
@@ -226,6 +250,11 @@ extension FileMenuItem.Action {
         case .openElsewhere: "arrow.up.forward.app"
         case .makePrivate: "eye.slash"
         case .endPrivate: "eye"
+        case .favorite: "heart"
+        case .unfavorite: "heart.slash"
+        case .makeSet: PlaceRow.symbolOfSet
+        case .makeSetsInside: "rectangle.portrait.on.rectangle.portrait.angled"
+        case .endSet, .endSetsInside: "folder"
         }
     }
 }
@@ -305,6 +334,9 @@ struct MenuBar: Commands {
         }
         CommandMenu("照片") {
             CommandButton(model: model, command: .share) { model.share(from: nil) }
+            // The key itself is taken before the menu gets it, since the system goes on pressing it for as long as a person holds
+            // it: on a Mac by `takesHeart`, on an iPad by `UIKeyCommand(heart:)`.
+            item(.favorite)
             Divider()
             item(.makePrivate)
             Divider()

@@ -8,11 +8,14 @@
     /// The grid of the photos of a place.
     struct PhotoGrid: NSViewRepresentable {
         let model: AppModel
-        let index: Int
+        let index: Int?
         /// What covers it. The system tells its scroll view only of the bar of the window.
         let bars: EdgeInsets
         let behind: GridBehind
         let sectionAtTop: SectionAtTop
+        /// Only a narrow window has these.
+        let beginsAtEdge: Bool
+        let hasName: Bool
         var inset: CGFloat = 0
         @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -98,9 +101,15 @@
         /// Nothing but the viewport changes with that of a Mac.
         var windowSize: CGSize { .zero }
         var insets: NSEdgeInsets { enclosingScrollView?.contentInsets ?? NSEdgeInsets() }
+        func insetAtTop(of plan: GridPlan) -> CGFloat { insets.top }
+        /// How far the bars reach into it from above.
+        var covered: CGFloat { insets.top }
         var pixels: CGFloat { window?.backingScaleFactor ?? 2 }
         var pictures: CALayer { layer ?? CALayer() }
         var isOnScreen: Bool { window?.occlusionState.contains(.visible) == true }
+        /// The wheel of a mouse tells of no end, so the grid is at rest once it has not moved for a moment.
+        var isMoving: Bool { lastScroll.map { ContinuousClock.now - $0 < .milliseconds(250) } ?? false }
+        private var lastScroll: ContinuousClock.Instant?
 
         var faces: [(IndexPath, PhotoFace)] {
             indexPathsForVisibleItems().compactMap { place in
@@ -196,11 +205,15 @@
             let pictures = Dictionary(
                 faces.compactMap { place, face in face.photo.map { ($0, (item(at: place)?.view.frame, face)) } },
                 uniquingKeysWith: { first, _ in first })
+            // Every page of a stack comes from where that stands.
+            let covers = Dictionary(
+                pictures.keys.flatMap { cover in (controller?.pages(of: cover) ?? []).map { ($0, cover) } },
+                uniquingKeysWith: { first, _ in first })
             let start = pictures[photo]?.0 ?? CGRect(origin: convert(event.locationInWindow, from: nil), size: .zero)
             let items = drag.dragged.photos.map { photo in
                 let item = NSDraggingItem(pasteboardWriter: PhotoPromise(photo, of: drag))
-                let (frame, face) = pictures[photo] ?? (nil, nil)
-                let picture = face?.thumbnail.map { NSImage(cgImage: $0, size: .zero) }
+                let (frame, face) = covers[photo].flatMap { pictures[$0] } ?? (nil, nil)
+                let picture = face?.photo == photo ? face?.thumbnail.map { NSImage(cgImage: $0, size: .zero) } : nil
                 item.setDraggingFrame(frame.map { face?.pictureFrame(in: $0) ?? $0 } ?? start, contents: picture)
                 return item
             }
@@ -222,6 +235,7 @@
         @objc private func scrolls(_ notification: Notification) {
             guard notification.object as? NSScrollView == enclosingScrollView else { return }
             let isStep = notification.name == NSScrollView.didLiveScrollNotification
+            if isStep { lastScroll = .now }
             if !isStep { isScrolling = notification.name == NSScrollView.willStartLiveScrollNotification }
             if isStep != isScrolling, controller?.isPinching == false { controller?.endZoom() }
         }
@@ -394,6 +408,9 @@
         }
 
         override func accessibilityLabel() -> String? { face.cell?.name }
+        override func accessibilityValue() -> Any? {
+            face.cell?.isFavorite == true ? String(localized: "喜好項目") : nil
+        }
         override func isAccessibilitySelected() -> Bool { face.isSelected }
         override func accessibilityPerformPress() -> Bool {
             press([])

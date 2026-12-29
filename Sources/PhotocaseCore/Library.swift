@@ -16,6 +16,7 @@ public struct Library: Sendable {
     private(set) var remembered: RememberedFiles?
     var changesMade = ChangesMade()
     let filesHad = FilesHad()
+    let carryingNothing = CarryingNothing()
     /// Has what this library value would write, where it writes nothing.
     var draft: Draft?
     /// Whether settings that this library was opened without are made only where a person saves them, and not from the

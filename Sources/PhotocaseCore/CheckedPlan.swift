@@ -167,7 +167,8 @@ private struct PlanCheck {
         let keywords = item["keywords"] == nil ? nil : attempt("keywords", of: item) { _ in try item.text("keywords") }
         let date = item["date"] == nil ? nil : attempt("date", of: item) { _ in try item.day("date") }
 
-        let before = found.flatMap { records[$0.main]?.record.values } ?? RecordValues()
+        // Also the heart of a photo that has no record but for this.
+        let before = found.flatMap { records.tags[$0.main.folder]?[$0.main.filename]?.record.values } ?? RecordValues()
         var after = before
         var newTags: [TagPath] = []
         for field in Self.values where item[field] != nil {

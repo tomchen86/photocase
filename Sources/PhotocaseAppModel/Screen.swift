@@ -40,6 +40,8 @@ public enum MainArea: Equatable, Sendable {
 /// Where a person looks.
 public enum Place: Hashable, Sendable {
     case allPhotos, unfiled, untagged, allTags
+    /// The photos with a heart (BROWSE-57.1).
+    case favorites
     /// What is in a category, to arrange it: a page of All Tags.
     case category(TagPath)
     /// The names that are used more than once: a page of All Tags.
@@ -56,7 +58,7 @@ public enum Place: Hashable, Sendable {
     public var isBesideCategories: Bool {
         switch self {
         case .category, .sameNames: true
-        case .allPhotos, .unfiled, .untagged, .allTags, .tag, .folder: false
+        case .allPhotos, .unfiled, .untagged, .allTags, .favorites, .tag, .folder: false
         }
     }
 
@@ -64,12 +66,26 @@ public enum Place: Hashable, Sendable {
     public var item: TagPath? {
         switch self {
         case .tag(let item), .category(let item): item
-        case .allPhotos, .unfiled, .untagged, .allTags, .sameNames, .folder: nil
+        case .allPhotos, .unfiled, .untagged, .allTags, .favorites, .sameNames, .folder: nil
         }
     }
 }
 
-/// A line that leads to a place: in the sidebar, among all tags, and above the photos of a folder or a category.
+/// The tabs of a narrow window (BROWSE-60.1).
+public enum AppTab: Hashable, Sendable, CaseIterable {
+    case library, collections, search
+
+    public var title: String {
+        switch self {
+        case .library: text("圖庫")
+        case .collections: text("選集")
+        case .search: text("搜尋")
+        }
+    }
+}
+
+/// A line that leads to a place: in the sidebar, among all tags, and above the photos of a folder or a category. On the
+/// page of `選集` it is a card.
 public struct PlaceRow: Equatable, Sendable, Identifiable {
     public var place: Place
     public var title: String
@@ -85,8 +101,12 @@ public struct PlaceRow: Equatable, Sendable, Identifiable {
     public var help: String
     /// Where else its name is used, for the mark that a Mac shows beside a tag in All Tags. Nil where it is nowhere else.
     public var namesakes: String?
-    /// The newest photo there, for a line above the photos.
+    /// The newest photo there, for a line above the photos, and for a card.
     public var cover: PhotoItem?
+    /// What stands under the name on a card, such as `1,204` or `12 個標籤`. Nil for a line.
+    public var cardText: String?
+    /// Whether a card has its symbol over the picture. A folder and a tag need none.
+    public var hasMark = false
     public var inside: [PlaceRow]
 
     public var id: Place { place }
@@ -108,15 +128,43 @@ public struct PlaceRow: Equatable, Sendable, Identifiable {
     }
 }
 
+/// A row of a tree among those that are seen, one after another.
+public struct SeenRow: Equatable, Sendable, Identifiable {
+    public var row: PlaceRow
+    /// How many rows it is inside.
+    public var depth: Int
+
+    public var id: Place { row.place }
+}
+
+extension [PlaceRow] {
+    /// Those that are seen, from the top down, where a person opened `open`. One of them inside a row that is not open is not seen.
+    public func seen(open: Set<Place>) -> [SeenRow] {
+        var seen: [SeenRow] = []
+        func add(_ rows: [PlaceRow], _ depth: Int) {
+            for row in rows {
+                seen.append(SeenRow(row: row, depth: depth))
+                if open.contains(row.place) { add(row.inside, depth + 1) }
+            }
+        }
+        add(self, 0)
+        return seen
+    }
+}
+
 public struct SidebarSection: Equatable, Sendable {
     public enum Kind: String, Sendable, CaseIterable {
         case library, pins, folders
+        /// These are only on the page of `選集`.
+        case tags, organizing
     }
 
     public var kind: Kind
     public var title: String
     public var isFolded: Bool
     public var rows: [PlaceRow]
+    /// Where a press on the title leads, on the page of `選集`. Nil where it leads nowhere.
+    public var place: Place?
 
     public init(kind: Kind, title: String, isFolded: Bool, rows: [PlaceRow]) {
         self.kind = kind
@@ -138,12 +186,25 @@ public struct Grid: Equatable, Sendable {
     /// What stands above the photos. Nil where there is nothing inside, or no photo.
     public var photosTitle: String?
     public var sections: [GridSection]
+    /// Those of `sections` that stand for several photos, by their covers.
+    public var stacks: [PhotoPath: PhotoStack]
     /// What stands there when the place has no photo. The first of several lines is the title of the others.
     public var emptyText: String?
+    /// Nil in a wide window, whose sections have labels.
+    var run: Run?
+
+    /// All photos of a narrow window one after another (BROWSE-62.1).
+    struct Run: Equatable, Sendable {
+        /// Such as `12 張`. Nil in `搜尋` until something was looked for.
+        var count: String?
+        /// How long the sections of a wide window are. Nil where that has none.
+        var period: DatePeriod?
+    }
 
     public init(
         title: String = "", path: String? = nil, inside: [PlaceRow] = [], insideTitle: String? = nil,
-        photosTitle: String? = nil, sections: [GridSection] = [], emptyText: String? = nil
+        photosTitle: String? = nil, sections: [GridSection] = [], stacks: [PhotoPath: PhotoStack] = [:],
+        emptyText: String? = nil
     ) {
         self.title = title
         self.path = path
@@ -151,20 +212,57 @@ public struct Grid: Equatable, Sendable {
         self.insideTitle = insideTitle
         self.photosTitle = photosTitle
         self.sections = sections
+        self.stacks = stacks
         self.emptyText = emptyText
     }
 
     /// What stands under the title while this photo is at the top, such as `2026年8月 · 旅行`.
-    /// - Parameter photo: Nil while a folder, a category, or a tag is at the top.
-    public func subtitle(at photo: PhotoPath?) -> String? {
+    /// - Parameters:
+    ///   - photo: Nil while a folder, a category, or a tag is at the top.
+    ///   - isScrolled: Whether the grid is not at its top. Only that of a narrow window says something else then
+    ///     (BROWSE-62.1).
+    public func subtitle(at photo: PhotoPath?, isScrolled: Bool = true) -> String? {
+        if let run {
+            let date = isScrolled ? photo.flatMap { run.date(of: $0, in: sections.first?.items ?? []) } : nil
+            return Self.oneLine(date ?? run.count, path)
+        }
         let section = photo.flatMap { photo in
             // The view tells the first one of a section, which takes no look at the thousands before it.
             sections.first { $0.items.first?.photo == photo }
                 ?? sections.first { $0.items.contains { $0.photo == photo } }
         }
-        let texts = [section?.label?.date, path].compactMap(\.self)
+        return Self.oneLine(section?.label?.date, path)
+    }
+
+    private static func oneLine(_ texts: String?...) -> String? {
+        let texts = texts.compactMap(\.self)
         return texts.isEmpty ? nil : texts.joined(separator: " · ")
     }
+}
+
+/// Several pages of a set that stand in the grid as one (BROWSE-67.1). `GridSection.items` has only the cover.
+public struct PhotoStack: Equatable, Sendable {
+    /// The folder of the set.
+    public var place: Place
+    /// All that it stands for, by filename: the cover, and then those whose cards are behind it.
+    public var pages: [PhotoPath]
+    /// How many pages of the set may be shown, also where this place does not have them all.
+    public var total: Int
+
+    public init(place: Place, pages: [PhotoPath], total: Int) {
+        self.place = place
+        self.pages = pages
+        self.total = total
+    }
+
+    // Made only once somebody asks: a grid can have thousands of stacks.
+
+    /// How many pages it stands for, such as `18 頁`, or `2／18 頁` where the set has more that may be shown.
+    public var count: String {
+        pages.count < total ? text("\(pages.count)／\(total) 頁") : text("\(pages.count) 頁")
+    }
+    /// What assistive technology calls it, such as `套圖 第一話，18 頁`.
+    public var name: String { text("套圖 \(place.title)，\(count)") }
 }
 
 public struct GridSection: Equatable, Sendable {
@@ -282,23 +380,43 @@ public struct Cell: Equatable, Sendable {
     /// Whether the thumbnail is cut to a square. Otherwise all of it is seen.
     public var isSquare: Bool
     public var badge: Badge?
-    /// What assistive technology calls the photo.
+    /// What assistive technology calls the photo or the stack.
     public var name: String
+    /// Those of a stack, the cover first, which lie there instead of the thumbnail (BROWSE-68.1). Nil for a photo.
+    public var cards: [Card]?
+    /// Whether the photo has a heart (BROWSE-58.1).
+    public var isFavorite: Bool
 
     public enum Badge: Equatable, Sendable {
         case video
         /// With its text, such as `GIF`.
         case animated(String)
+        /// How many pages a stack stands for, such as `18 頁`.
+        case pages(String)
+    }
+
+    /// One page of a stack, with its thumbnail or a symbol of the system's.
+    public struct Card: Hashable, Sendable {
+        public var thumbnail: URL?
+        public var placeholder: String
+
+        public init(thumbnail: URL?, placeholder: String) {
+            self.thumbnail = thumbnail
+            self.placeholder = placeholder
+        }
     }
 
     public init(
-        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, name: String
+        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, name: String, cards: [Card]? = nil,
+        isFavorite: Bool = false
     ) {
         self.thumbnail = thumbnail
         self.placeholder = placeholder
         self.isSquare = isSquare
         self.badge = badge
         self.name = name
+        self.cards = cards
+        self.isFavorite = isFavorite
     }
 }
 
@@ -314,11 +432,17 @@ public struct FileMenuItem: Equatable, Sendable {
         case showInFolder
         /// Gives the photos a private tag, or takes all of theirs off (EDITING-15.1, EDITING-18.1).
         case makePrivate, endPrivate
+        /// Gives the photos a heart, or takes all of theirs away (EDITING-19.1).
+        case favorite, unfavorite
+        /// Makes the folder a set, or ends that (BROWSE-66.1).
+        case makeSet, endSet
+        /// The same for all folders directly in it that have a photo of their own (BROWSE-65.1).
+        case makeSetsInside, endSetsInside
     }
 
     public var action: Action
     public var title: String
-    /// Those that the line is about, in the order of the grid: one, or all that are selected.
+    /// Those that the line is about, in the order of the grid: one, or all that are selected. For a folder, itself.
     public var files: [URL]
     /// The first of them.
     public var file: URL { files[0] }
@@ -334,9 +458,11 @@ public struct FileMenuItem: Equatable, Sendable {
 public enum Command: Hashable, Sendable, CaseIterable {
     case addLibrary, libraryMenu, settings
     case back, showAllPhotos, showUnfiled, showUntagged, showAllTags
-    case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu
+    case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu, stackSets
     case addTag, addCategory, saveAsTemplate, importTemplate
     case openPhoto, previous, next, details, actualSize, playPause, row
+    /// Leads to the field for a tag of the open photo, on an iPhone and an iPad.
+    case tags
     case rate0, rate1, rate2, rate3, rate4, rate5, fewerStars, moreStars
     /// Shows and hides the row of capsules, and puts the cursor into the search field.
     case filter, search
@@ -347,6 +473,8 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case copy, share
     /// `設為私密`, and `取消私密` where all of these are private by their tags.
     case makePrivate
+    /// `加入喜好項目`, and `從喜好項目中移除` where all of these have a heart.
+    case favorite
 }
 
 public struct CommandState: Equatable, Sendable {

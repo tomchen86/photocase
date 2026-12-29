@@ -56,7 +56,8 @@ extension Library {
                 }
                 report.takeTags(from: folders.folders.mapValues(\.tags))
                 let list = listWithoutReading(
-                    files, (report.notMoved, found), now, in: folders, after: records ?? last, and: own, comings)
+                    files, (report.notMoved, found), now, in: folders, after: records ?? last, and: own, comings
+                ).list
                 return RefreshReport(list: PhotoList(list, lacksListOfCache: lists.lacksListOfCache), upToDate: report)
             }
         }
@@ -107,6 +108,7 @@ extension Library {
         records.readFirstRecords(
             in: self, ended: settings.merged.ended(by: logs), tagList: tagLists.merged, files: &files, into: &changes)
         records.followPhotos(rules.restrictedTags, in: &changes)
+        changes.marks = SetMarks(snapshot, logs.lines).missing()
         let isLeft: Bool
         do {
             isLeft = try changesMade.hasTwice(changes, in: snapshot) || !fetchTagFiles(for: changes, in: snapshot)
@@ -137,6 +139,7 @@ extension Library {
             if !isLeft {
                 try writeVersions(in: snapshot)
                 try records.write(changes, in: self)
+                _ = try snapshot.write(changes.marks, in: self)
                 // Only now is all of what they hold in the tag files (RECORDS-4.2, RECORDS-51.1).
                 for folder in snapshot.ordered {
                     try removeVersions(folder.versions, of: TagFile.path(in: folder.path))
@@ -212,7 +215,7 @@ extension Library {
     /// Has the drive fetch every tag file that is to change, or to lose a version. Returns false where it cannot fetch one
     /// that is to change (RECORDS-43.2).
     private func fetchTagFiles(for changes: RecordChanges, in snapshot: PhotoFolders) throws -> Bool {
-        let changing = Set(changes.at.keys.map(\.folder))
+        let changing = changes.folders
         var (canChange, other): (Bool, String?) = (true, nil)
         for folder in snapshot.ordered where changing.contains(folder.path) || !folder.versions.isEmpty {
             let file = TagFile.path(in: folder.path)
