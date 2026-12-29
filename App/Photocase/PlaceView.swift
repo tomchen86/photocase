@@ -175,12 +175,12 @@ struct PlaceView: View {
                     model: model, index: index, bars: bars, behind: behind, sectionAtTop: sectionAtTop,
                     inset: max(camera.leading, camera.trailing)
                 )
-                #if os(iOS)
-                    .scrollEdgeEffectHidden(true, for: .top)
-                #endif
+                .scrollEdgeEffectHidden(hasOwnBand, for: .top)
                 .overlay(alignment: .top) {
                     if hasOwnBand {
-                        Rectangle().fill(.bar).frame(height: bars.top).allowsHitTesting(false).accessibilityHidden(true)
+                        // On a Mac this material looks inactive by itself while its window is.
+                        Rectangle().fill(.bar.materialActiveAppearance(.active)).frame(height: bars.top)
+                            .allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
                 .ignoresSafeArea(edges: camera.edges)

@@ -131,8 +131,8 @@ Steps 1 to 5 are at All Photos, at the third size, with the row of `篩選` show
 4. Stop with bright photos under the title and the capsules, and then with dark ones. The title, the date, each button, and each capsule can be read. Click a photo whose upper part is under the band: it is selected, or on an iPhone and an iPad opened, like any other. On the Mac, press ↑ until the grid scrolls: the selected photo is wholly below the band.
 5. Hide the row of `篩選` (⌥⌘F), and do 2 and 4 again: the band ends right below the title and the buttons now, and on the Mac it looks as in Apple Photos beside it.
 6. Open a folder that is inside another one and has folders and photos, and scroll. The folders go under the band in the same way, and as long as one of them is at the top, only the path is under the title, and then the date before it. (A folder at the top of the library has no path: there is nothing under the title at first, and then the date alone.)
-7. On the Mac, click into the window of another app: the top of this one is as in 2 and 4. Do it once with the sidebar hidden, and once in full screen. Scroll the sidebar, where it is long enough: the buttons above it can be read. Open a photo and close it: nothing flashes at the top.
-8. Do 2 and 4 again in the other appearance (System Settings, Appearance).
+7. On the Mac, with the row shown again, and then without it, since the band is another one then: click into the window of another app, and the top of this one is as in 2 and 4. Do it once with the sidebar hidden, and once in full screen. Scroll the sidebar, where it is long enough: the buttons above it can be read. Open a photo and close it: nothing flashes at the top.
+8. Show the row, and do 2, 4, and 5 again in the other appearance (System Settings, Appearance).
 
 Where one fails, say which, and in which appearance.
 
