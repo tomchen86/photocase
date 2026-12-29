@@ -420,15 +420,17 @@ WHILE a video is open, the app SHALL give it the system's controls, or its own t
 - **THEN** it plays, and nobody asks for that address
 - **AND** nobody does either where a file with the name of a WebM is a page of HTML that shows a picture from that address, which the app says it cannot play
 
-### Requirement: VIEWER-22.1 (manual) An open photo for everybody
+### Requirement: VIEWER-22.3 (manual) An open photo for everybody
 
 The app SHALL let the text of the details and of the messages of an open photo grow with the size that the person has set, SHALL name each button, the photo, and each picture of the row for assistive technology, SHALL show for each button that is only an icon its text under the resting pointer, and SHALL have the commands of an open photo in these places.
 
 | Place | Commands |
 |---|---|
-| above the photo | its name (BROWSE-18.3), back, sharing, `資訊`, and a menu with the rest of what VIEWER-16.1 offers |
+| above the photo on a Mac | its name (BROWSE-18.3), back, `分享…`, `加入喜好項目` (EDITING-20.1), `資訊`, and `更多`, a menu with the rest of what VIEWER-16.1 offers |
 | beside it on a Mac | `上一張`, `下一張` |
-| below it | the row of small pictures |
+| below it on a Mac | the row of small pictures |
+| above the photo on an iPhone and an iPad | back at the left, the day and the time in the middle (VIEWER-35.1), and at the right `更多` |
+| below it there | the row of small pictures, and under it a bar with `分享…` at the left, and `加入喜好項目`, `資訊`, and `標籤` (VIEWER-36.1) together in the middle |
 | the menu bar of a Mac, and the list of an iPad while ⌘ is held | every command of VIEWER-16.1 |
 
 #### Scenario: on each kind of device
@@ -510,12 +512,12 @@ WHILE the open video plays with its sound on, on an iPhone or an iPad, the app S
 
 ### Requirement: VIEWER-26.1 (manual) The window's own buttons cover none of the app's
 
-WHILE the app is in a window of an iPad that does not fill the screen, however narrow, the app SHALL keep the buttons and the name above an open photo clear of the window's own buttons, as the bars of the system do.
+WHILE the app is in a window of an iPad that does not fill the screen, however narrow, the app SHALL keep what stands above an open photo clear of the window's own buttons, as the bars of the system do.
 
 #### Scenario: a window as narrow as an iPhone
 
 - **WHEN** a photo is opened in a window of an iPad that is as narrow as an iPhone, and in one that is half as wide as the screen (`Tests/Manual/viewer.md`)
-- **THEN** no part of a button or of the name lies under the window's own buttons, and a finger on the middle of the button that goes back closes the photo
+- **THEN** no part of a button or of the day lies under the window's own buttons, and a finger on the middle of the button that goes back closes the photo
 
 ### Requirement: VIEWER-27.1 (manual) A video that the system stops is shown as paused
 
@@ -600,3 +602,51 @@ WHILE a photo is open on a Mac, and not in full screen, the app SHALL have the c
 
 - **WHEN** a photo is opened on a Mac while other photos are under the bar of the window, in a place from the sidebar and in one that was opened from it (`Tests/Manual/viewer.md`)
 - **THEN** nothing of them is seen through the bar until the photo is closed, and then they are there as before
+
+### Requirement: VIEWER-35.1 The day above an open photo
+
+WHILE a photo is open on an iPhone or an iPad, the app SHALL show above it the day on which it was taken, without the year where that is the present one, and under it the time, in the place of its name, SHALL say `檔案的修改時間` in the place of the time where the day is only that (VIEWER-8.1), and `沒有拍攝時間` alone where neither is known, SHALL bring each up to date with a refresh, and SHALL do what `資訊` does when a person presses it (VIEWER-9.1).
+
+#### Scenario: each kind of photo
+
+- **WHEN** it is 2026-12-29, and photos are opened that were taken when the rows say
+- **THEN** above each stand the two lines of its row
+
+| Photo | The day | Under it |
+|---|---|---|
+| taken on 2026-08-14 at 23:30 | `8月14日` | the time, as in the details |
+| taken on 2025-08-14 at 23:30 | `2025年8月14日` | the time |
+| states no date, and its file was changed on 2026-08-02 | `8月2日` | `檔案的修改時間` |
+| is not downloaded, and no device has read it | `沒有拍攝時間` | |
+
+- **AND** once the last one has arrived and is read, its day and its time stand there
+- **AND** where one is made private while restricted photos are hidden, its day is at no moment after that on the screen
+
+#### Scenario: a new year
+
+- **WHEN** it is half past midnight on 2027-01-01 where the device is, and the photo of 2026-08-14 is opened
+- **THEN** the day is `2026年8月14日`
+
+### Requirement: VIEWER-36.1 `標籤` leads to the tags of an open photo
+
+WHEN a person chooses `標籤` while a photo is open on an iPhone or an iPad, the app SHALL open the details where they are closed, and put the cursor into the field for a tag there (EDITING-4.1), after it has saved a text that was being typed; and SHALL have this command, which has no key, with the same texts for the pointer and for assistive technology as those of BROWSE-33.3, and of use only there, and while the photo's record can be changed.
+
+#### Scenario: from the photo to a new tag
+
+- **WHEN** `a.png` is open on an iPhone, and on an iPad, without its details, `標籤` is chosen, `海邊` is typed, and Return is pressed
+- **THEN** the details are open, and the photo has the tag `海邊`
+- **AND** where a title was being typed when `標籤` was chosen, the photo has that title, and the person is in the field for a tag
+
+#### Scenario: where it is of no use
+
+- **WHEN** no photo is open, one is open on a Mac, or one is open in a folder whose tag file cannot be read (EDITING-9.1)
+- **THEN** `標籤` cannot be chosen, and nothing happens
+
+### Requirement: VIEWER-37.1 (manual) Everything around an open photo has its room
+
+WHILE a photo is open on an iPhone or an iPad, the app SHALL have the controls of a video, and over them its messages, above the row of small pictures, as in Apple Photos, SHALL, on an iPhone held upright, keep the bar with `分享…` at the bottom of the screen over the open details, with `資訊` marked, but not while a person types there, SHALL have the details there at their full height for as long as they type, so that the keyboard covers neither the field nor the tags that are offered, and then as high as before, SHALL show nothing above the photo while they are at their full height, SHALL let no two of these overlap, nor cut one off, also at the largest size of text and on an iPhone held sideways, SHALL let the buttons and the day grow only as far as the bars of the system do, and show each large while it is pressed long, and SHALL let all of them go and come together (VIEWER-7.1).
+
+#### Scenario: on each kind of device
+
+- **WHEN** the steps of `Tests/Manual/viewer.md` are done on an iPhone, upright and sideways, and on an iPad, with a photo, with a video, and with a message on the screen
+- **THEN** each is as the requirement says, and beside a picture of Apple Photos the back button, the day, `更多`, the row, and the bar are in the same places

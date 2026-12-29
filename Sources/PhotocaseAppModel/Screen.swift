@@ -295,6 +295,8 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu
     case addTag, addCategory, saveAsTemplate, importTemplate
     case openPhoto, previous, next, details, actualSize, playPause, row
+    /// Leads to the field for a tag of the open photo, on an iPhone and an iPad.
+    case tags
     case rate0, rate1, rate2, rate3, rate4, rate5, fewerStars, moreStars
     /// Shows and hides the row of capsules, and puts the cursor into the search field.
     case filter, search

@@ -250,6 +250,7 @@ extension AppModel {
         new.tagEntry = tagEntry(for: viewing.tagText)
         if place > 0 { new.previous = viewedPhotos[place - 1] }
         if place + 1 < viewedPhotos.count { new.next = viewedPhotos[place + 1] }
+        if surroundings.device != .mac { new.day = shown?.item(viewing.photo).map(day) }
         if viewing.hasDetails, !isFullScreen, let item = shown?.item(viewing.photo) {
             new.details = details(of: item)
             (new.restrictedLook, new.restrictedFile) = (restrictedLook(of: item), restrictedFile(of: item))
@@ -285,6 +286,12 @@ extension AppModel {
         leaveField()
         viewing?.hasDetails.toggle()
         showViewer()
+    }
+
+    /// The person goes to the field for a tag (VIEWER-36.1).
+    func goToTags() {
+        if viewer?.details == nil { toggleDetails() }
+        beginTyping(.tag)
     }
 
     func toggleRow() {

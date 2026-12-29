@@ -39,7 +39,7 @@ Use the same library. `10.png` is a photo, `11.png` one whose lower left corner 
 | Mac, and an iPad with a keyboard, where the system's Zhuyin input method (`注音`) is there already | in the same two fields, type `狗` with the keys e, `.`, and 3, and accept it with Return | the text has the word, and no photo has got or lost a heart |
 | Mac, and an iPad with a keyboard | select a photo without a heart, hold `.` for two seconds, and press it once more | the heart comes as the key goes down and stays; the second press takes it away; the log of the day has two new lines |
 | iPhone, iPad | press `10.png` for 0.7 seconds; then choose `選取`, tap two photos, and press one of them for 0.7 seconds | the menu has `從喜好項目中移除` right after `分享…`, and then `加入喜好項目` for the two |
-| iPhone, iPad | open `11.png`, and tap the heart | it is filled at once, and the photo stays open |
+| iPhone, iPad | open `11.png`, and tap the heart below it, left of `資訊` | it is filled at once, and the photo stays open |
 | iPad with a keyboard | hold ⌘, and look at the list; then press `.` on a selected photo | the list has the command; the photo has a heart |
 | iPhone, iPad, Mac | make the thumbnails as small as they go, and select the photos with a heart | each heart is still there, beside the tick |
 | all | read the elements of the screen with a UI test | the thumbnail of `10.png` says that it is one of the `喜好項目`; the button of the open photo has the name of the command, and says whether it is on |

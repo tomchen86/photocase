@@ -2,7 +2,7 @@ import PhotocaseAppModel
 import SwiftUI
 
 // `拷貝` and `全選` are the system's own lines, which go to whoever has the cursor: a text field keeps them. Where nobody
-// takes them they end here, and are about the photos (SELECTION-12.1).
+// takes them they end here, and are about the photos (SELECTION-12.2).
 
 #if os(macOS)
     extension Quitting: NSMenuItemValidation {

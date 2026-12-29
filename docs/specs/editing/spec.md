@@ -144,7 +144,7 @@ WHEN a change gives the open photo a restricted tag while restricted photos are 
 
 ### Requirement: EDITING-8.1 Rating with the keys
 
-The app SHALL have, beside the commands of VIEWER-16.1, `評 1 顆星` to `評 5 顆星` with the keys ⌥1 to ⌥5, `清除星等` with ⌥0, and `少一顆星` and `多一顆星` with ⌥[ and ⌥], WHILE a photo is open whose record can be changed, whether or not its details are open; and WHILE a person is in the field of a text or of a tag, SHALL leave Space, ⌘↑, and the key of each command that has no ⌘ to the field, SHALL only leave the field at Esc, and SHALL let the buttons beside the photo (VIEWER-22.1) go on, as a swipe does.
+The app SHALL have, beside the commands of VIEWER-16.1, `評 1 顆星` to `評 5 顆星` with the keys ⌥1 to ⌥5, `清除星等` with ⌥0, and `少一顆星` and `多一顆星` with ⌥[ and ⌥], WHILE a photo is open whose record can be changed, whether or not its details are open; and WHILE a person is in the field of a text or of a tag, SHALL leave Space, ⌘↑, and the key of each command that has no ⌘ to the field, SHALL only leave the field at Esc, and SHALL let the buttons beside the photo (VIEWER-22.3) go on, as a swipe does.
 
 #### Scenario: keys
 
@@ -458,7 +458,7 @@ The app SHALL draw the heart as Apple Photos does, SHALL have `加入喜好項�
 | Place | What is there |
 |---|---|
 | in the grid | at the lower left of the thumbnail of each photo that has one, a small white heart, which can be seen on a white photo too, and covers neither the mark of a video nor the tick of a selected photo |
-| with an open photo | a button with a heart, right after `分享…`, an outline while the photo has none, and filled while it has one |
+| with an open photo | a button with a heart, where VIEWER-22.3 has it, an outline while the photo has none, and filled while it has one |
 | the menu bar of a Mac, and the list of an iPad while ⌘ is held | the command, in the menu `照片` |
 
 #### Scenario: on each kind of device

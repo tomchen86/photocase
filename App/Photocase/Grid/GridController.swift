@@ -84,7 +84,10 @@ import SwiftUI
         let isOtherSize = layout.size != self.layout.size
         let isTop = index == model.grids.count - 1
         let asked = isTop && inView?.request != request ? inView?.photo : nil
-        if isTop { (request, behind.grid) = (inView?.request, self) }
+        if isTop {
+            (request, behind.grid) = (inView?.request, self)
+            model.isGridMoving = { [weak self] in self?.isMoving == true }
+        }
 
         // A photo that is asked for, as by an arrow key, does not wait for a glide.
         let isAsked = asked != nil && !isOtherSize && !isPinching
@@ -145,6 +148,9 @@ import SwiftUI
         view.reloadData()
         view.layOutNow()
     }
+
+    /// Whether a finger or a glide moves the grid, so that no photo comes in at this moment (BROWSE-51.1).
+    private var isMoving: Bool { view.isMoving || zoom != nil || stroke != nil }
 
     func viewHasSize() {
         if let waiting, view.viewport.height > 0 { update(waiting.index, waiting.typeSize, waiting.inset) }

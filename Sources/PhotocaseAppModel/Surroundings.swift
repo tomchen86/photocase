@@ -21,11 +21,14 @@ public struct Surroundings: Sendable {
     public var clock: any Clock<Duration>
     /// The language and the region whose order names follow.
     public var locale: Locale
+    /// What day it is, for a day that is written without its year.
+    public var now: @Sendable () -> Date
 
     public init(
         device: Device, deviceName: String, ownFolder: URL, folderAccess: any FolderAccess,
         cloudDrive: any CloudDrive = SystemCloudDrive(), photoDownloads: any PhotoDownloads = SystemPhotoDownloads(),
-        clock: any Clock<Duration> = ContinuousClock(), locale: Locale = .current
+        clock: any Clock<Duration> = ContinuousClock(), locale: Locale = .current,
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.device = device
         self.deviceName = deviceName
@@ -35,6 +38,7 @@ public struct Surroundings: Sendable {
         self.photoDownloads = photoDownloads
         self.clock = clock
         self.locale = locale
+        self.now = now
     }
 }
 
