@@ -33,19 +33,21 @@ Fingers are played by a UI test. The repository has none, so make a throwaway pr
 
 ## BROWSE-14.2 The zoom of the grid looks like that of Apple Photos
 
-A person does 1 to 4, with `small` in photocase and any library in Photos, the two windows side by side on the Mac, two iPhones or one after the other on an iPhone and an iPad. Scroll both to the middle first.
+A person does 1 to 6, with `small` in photocase and any library in Photos, the two windows side by side on the Mac, two iPhones or one after the other on an iPhone and an iPad. Scroll both to the middle first.
 
 1. Pinch in slowly from the third size, rest halfway, go on to the smallest, turn round, go to the largest, and lift the fingers halfway between two sizes. Do it over a photo in the middle and over one at the left edge.
 2. Do the same at the very top of the grid, and with a quick pinch.
 3. On the Mac press ⌘+ and ⌘− slowly, and then four times as fast as you can.
 4. Turn on Reduce Motion in the system's settings, and do 1 and 3 once more: nothing grows or shrinks, one size fades into the next.
+5. In photocase alone, by date at the third size, pinch over a month until its first row begins with empty places. Put two fingers on a photo of the month beside it and rest: nothing moves (BROWSE-55.1). Then scroll down slowly until nothing of the first month is seen, and with a quick flick once more, and back up: its first row begins at the left edge, and nothing on the screen jumped while it was put straight.
+6. In photocase alone, in a folder with folders in it, at the very top, pinch with the fingers over the folders: the folders fade out and come back, and the photo nearest to the fingers keeps its column (BROWSE-56.1).
 
 In 1 to 3 both look the same: no side is ever empty, no photo jumps, the photo under the fingers stays under them until the grid is still, and it is never larger than before the lifting and after it. Only photocase has labels: they are gone while the size changes, and come back once the grid is still.
 
-An agent does 5 and 6.
+An agent does 7 and 8.
 
-5. Record 1 and 2 in the simulators with finger paths, and look at the frames: in each the columns reach both edges, and the middle of the held photo is within 2 points of the straight line from its first place to its last, which is level wherever the grid can be scrolled far enough.
-6. In time, with a Release build, `small`, square thumbnails, and on the Mac a window that fills the screen: record 10 seconds of pinching from the smallest size to the largest and back on an iPhone, and of ⌘− and ⌘+ on the Mac, with the template Animation Hitches of Instruments (`xcrun xctrace record --template 'Animation Hitches' --attach Photocase --time-limit 10s`). The sum of the hitches is under 50 milliseconds, the 5 in a second that Apple calls good. A simulator does not count: it draws late by itself.
+7. Record 1 and 2 in the simulators with finger paths, and look at the frames: in each the columns reach both edges, and the middle of the held photo is within 2 points of the straight line from its first place to its last, which is level wherever the grid can be scrolled far enough.
+8. In time, with a Release build, `small`, square thumbnails, and on the Mac a window that fills the screen: record 10 seconds of pinching from the smallest size to the largest and back on an iPhone, and of ⌘− and ⌘+ on the Mac, with the template Animation Hitches of Instruments (`xcrun xctrace record --template 'Animation Hitches' --attach Photocase --time-limit 10s`). The sum of the hitches is under 50 milliseconds, the 5 in a second that Apple calls good. A simulator does not count: it draws late by itself.
 
 ## BROWSE-34.1 A large library stays quick
 

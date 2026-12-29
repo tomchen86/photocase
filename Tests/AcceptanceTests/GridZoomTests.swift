@@ -19,7 +19,7 @@ import Testing
     @Test(arguments: [
         (fingers: 0.6, size: 0, column: 4, empty: 1), (0.6, 1, 3, 5), (1.0, 2, 2, 0), (1.7, 3, 1, 3), (1.7, 4, 1, 2),
     ])
-    func BROWSE_49_1_putsThePhotoIntoTheColumnAtItsPlace(fingers: Double, size: Int, column: Int, empty: Int)
+    func BROWSE_55_1_putsThePhotoIntoTheColumnAtItsPlace(fingers: Double, size: Int, column: Int, empty: Int)
         async throws
     {
         let app = try TestApp(.mac)
@@ -39,7 +39,7 @@ import Testing
     }
 
     @Test(arguments: [Surroundings.Device.mac, .iPad])
-    func BROWSE_49_1_leadsThePhotoInAStraightLine(device: Surroundings.Device) async throws {
+    func BROWSE_55_1_leadsThePhotoInAStraightLine(device: Surroundings.Device) async throws {
         let app = try TestApp(device)
         let photos = try await app.addNumbered(40)
         app.model.pinch(to: 1, around: photos[14])
@@ -54,7 +54,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_49_1_leavesTheColumnsSo() async throws {
+    @Test func BROWSE_55_1_leavesTheColumnsSo() async throws {
         let app = try TestApp()
         let photos = try await app.addNumbered(40)
         app.model.pinch(to: 1, around: photos[14])
@@ -66,6 +66,10 @@ import Testing
                 GridLayer(layout: app.model.layout, strength: 1, held: .init(column: 1, emptyPlaces: 3, middle: 377))
             ])
 
+        // The same width once more is no other width.
+        app.model.fit(width: 1000, isCompact: false)
+        #expect(app.model.heldPhoto == photos[14])
+
         // From there to the next size: back to the third of six.
         app.model.see([photos[14]])
         app.model.perform(.smaller)
@@ -73,7 +77,7 @@ import Testing
         #expect(app.model.layers.map(\.held) == [.init(column: 2, emptyPlaces: 0, middle: 418)])
     }
 
-    @Test func BROWSE_49_1_countsInTheSectionOfEachSize() async throws {
+    @Test func BROWSE_55_1_countsInTheSectionOfEachSize() async throws {
         let app = try TestApp(.mac)
         let folder = try TestFolder(named: "旅遊")
         for number in 1...3 { try folder.photo("b\(number).png", taken: "2026:02:0\(9 - number) 10:00:00") }
@@ -98,7 +102,7 @@ import Testing
     }
 
     @Test(arguments: Change.allCases)
-    func BROWSE_49_1_beginsInTheFirstColumnAgain(after change: Change) async throws {
+    func BROWSE_55_1_beginsInTheFirstColumnAgain(after change: Change) async throws {
         let app = try TestApp()
         let photos = try await app.addNumbered(40)
         app.model.pinch(to: 1, around: photos[14])
@@ -118,7 +122,7 @@ import Testing
         #expect(app.model.layers == [GridLayer(layout: app.model.layout, strength: 1, held: nil)])
     }
 
-    @Test func BROWSE_49_1_keepsTheColumnWhenPhotosCome() async throws {
+    @Test func BROWSE_55_1_keepsTheColumnWhenPhotosCome() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "旅遊")
         for number in 10..<50 { try folder.image("\(number).png") }
@@ -136,18 +140,120 @@ import Testing
         #expect(app.model.layers.map(\.held) == [.init(column: 1, emptyPlaces: 2, middle: 377)])
     }
 
-    @Test func BROWSE_49_1_movesTheSelectionByTheColumnsAsTheyAre() async throws {
+    @Test func BROWSE_55_1_putsTheColumnsStraightOutOfSight() async throws {
+        let app = try TestApp()
+        try await app.addTwoMonthsZoomed()
+        let places = app.model.layers
+        try #require(places.map(\.held?.emptyPlaces) == [2])
+
+        // Its last row is still seen, whose photos would move.
+        app.model.see(["a8.png", "a5.png", "b19.png"])
+        #expect(app.model.layers == places)
+        #expect(app.model.heldPhoto == "b15.png")
+
+        app.model.see(["a5.png", "a2.png"])
+        #expect(app.model.heldPhoto == nil)
+        #expect(app.model.layers == [GridLayer(layout: app.model.layout, strength: 1, held: nil)])
+        for _ in 1...8 { app.model.moveSelection(.right) }
+        try #require(app.model.selected == "a8.png")
+        app.model.moveSelection(.down)
+        #expect(app.model.selected == "b13.png")
+    }
+
+    @Test func BROWSE_55_1_holdsThePhotoWhateverIsSeenMeanwhile() async throws {
+        let app = try TestApp()
+        try await app.addTwoMonthsZoomed()
+        app.model.pinch(to: 1, around: "b15.png")
+        app.model.pinch(to: 0.8, around: "b15.png")
+        let places = app.model.layers
+
+        app.model.see(["a5.png", "a2.png"])
+
+        #expect(app.model.heldPhoto == "b15.png")
+        #expect(app.model.layers == places)
+    }
+
+    /// Two fingers on another month, while the one of before is still on the screen: nothing there may jump.
+    @Test(arguments: [Surroundings.Device.mac, .iPad])
+    func BROWSE_55_1_leavesTheSectionOfBefore(device: Surroundings.Device) async throws {
+        let app = try TestApp(device)
+        try await app.addTwoMonthsZoomed()
+        let before = app.model.layers
+        let earlier = GridLayer.EarlierPlaces(photo: "b15.png", emptyPlaces: 2)
+
+        app.model.pinch(to: 1, around: "a2.png")
+        #expect(app.model.heldPhoto == "a2.png")
+        #expect(app.model.layers.map(\.held) == [.init(column: 1, emptyPlaces: 0, middle: 377)])
+        #expect(app.model.layers.map(\.earlier) == [earlier])
+        app.model.pinch(to: 0.9, around: "a2.png")
+        #expect(app.model.layers.map(\.layout.columns) == [6, 4])
+        #expect(app.model.layers.map(\.earlier) == [nil, earlier])
+
+        // Back at the size where it began, the grid is as it was.
+        app.model.pinch(to: 1, around: "a2.png")
+        app.model.endPinch()
+        app.watch(for: 2)
+        #expect(app.model.layers == before)
+        #expect(app.model.heldPhoto == "b15.png")
+
+        app.model.pinch(to: 1, around: "a2.png")
+        app.model.pinch(to: 0.66, around: "a2.png")
+        app.model.endPinch()
+        app.watch(for: 2)
+        #expect(app.model.heldPhoto == "a2.png")
+        #expect(app.model.layers.map(\.held) == [.init(column: 2, emptyPlaces: 1, middle: 418)])
+        #expect(app.model.layers.map(\.earlier) == [nil])
+    }
+
+    @Test func BROWSE_55_1_holdsTheNextPhotoWhereOneLeaves() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "旅遊")
-        for number in 1...8 { try folder.photo("a\(number).png", taken: "2026:02:0\(9 - number) 10:00:00") }
-        for number in 10..<20 { try folder.photo("b\(number).png", taken: "2026:01:\(29 - number) 10:00:00") }
+        for number in 10..<50 { try folder.image("\(number).png") }
         try folder.makeLibrary()
         try await app.add(folder)
-        // From the last of six columns to the last of four, so that two places stay empty before the first of January.
-        app.model.pinch(to: 1, around: "b15.png")
-        app.model.pinch(to: 1.5, around: "b15.png")
+        app.model.sort(by: .filename)
+        app.model.pinch(to: 1, around: "24.png")
+        app.model.pinch(to: 1.7, around: "24.png")
         app.model.endPinch()
         app.watch(for: 1)
+        try #require(app.model.layers.map(\.held) == [.init(column: 1, emptyPlaces: 3, middle: 377)])
+
+        try folder.remove("24.png")
+        await app.perform(.refresh)
+        #expect(app.model.heldPhoto == "25.png")
+        #expect(app.model.layers.map(\.held) == [.init(column: 1, emptyPlaces: 3, middle: 377)])
+
+        for number in 25..<50 { try folder.remove("\(number).png") }
+        await app.perform(.refresh)
+        #expect(app.model.heldPhoto == "23.png")
+        #expect(app.model.layers.map(\.held) == [.init(column: 0, emptyPlaces: 3, middle: 131)])
+    }
+
+    @Test func BROWSE_55_1_holdsTheNextPhotoWhereOneIsHiddenUnderTheFingers() async throws {
+        let app = try TestApp()
+        let folder = try TestFolder(named: "旅遊")
+        for number in 10..<50 { try folder.image("\(number).png") }
+        try folder.makeLibrary(tags: ["分級|限制級"], restricted: ["分級|限制級"])
+        try await app.add(folder)
+        app.model.sort(by: .filename)
+        await app.perform(.hideRestricted)
+        app.model.pinch(to: 1, around: "24.png")
+        app.model.pinch(to: 0.9, around: "24.png")
+        let places = app.model.layers.map(\.held)
+        try #require(places.map(\.?.column) == [3, 2])
+
+        try folder.library().set("24.png", at: at("09:00")) { $0.tags = ["分級|限制級"] }
+        await app.refresh()
+
+        try #require(!app.photos.contains("24.png"))
+        #expect(app.model.heldPhoto == "25.png")
+        #expect(app.model.layers.map(\.held) == places)
+    }
+
+    @Test func BROWSE_55_1_movesTheSelectionByTheColumnsAsTheyAre() async throws {
+        let app = try TestApp()
+        try await app.addTwoMonthsZoomed()
+        // From the last of six columns to the last of four.
         try #require(app.model.layers.first?.held == .init(column: 3, emptyPlaces: 2, middle: 869))
 
         app.model.moveSelection(.right)
@@ -169,7 +275,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_49_1_holdsThePhotoInTheMiddleForAKey() async throws {
+    @Test func BROWSE_55_1_holdsThePhotoInTheMiddleForAKey() async throws {
         let app = try TestApp(.mac)
         let photos = try await app.addNumbered(40)
         app.model.see([photos[14], photos[13], photos[20]])
@@ -192,7 +298,7 @@ import Testing
         #expect(app.model.layers.map(\.held) == [.init(column: 1, emptyPlaces: 2, middle: 500)])
     }
 
-    @Test func BROWSE_49_1_holdsThePhotoThatIsTapped() async throws {
+    @Test func BROWSE_55_1_holdsThePhotoThatIsTapped() async throws {
         let app = try TestApp(.iPhone)
         let photos = try await app.addNumbered(40)
         app.model.fit(width: 402, isCompact: true)
@@ -215,7 +321,7 @@ import Testing
         (1.45, 0.1, 0.037, 0.99), (1.375, 0.25, 0.2, 0.938), (1.25, 0.5, 0.611, 0.75), (1.125, 0.75, 0.948, 0.438),
         (1.05, 0.9, 1, 0.19),
     ])
-    func BROWSE_50_1_fadesByTheWidthOnAMac(fingers: Double, way: Double, beneath: Double, above: Double) throws {
+    func BROWSE_56_1_fadesByTheWidthOnAMac(fingers: Double, way: Double, beneath: Double, above: Double) throws {
         let app = try TestApp(.mac)
         for start in [2, 3] {
             app.setSize(start)
@@ -236,7 +342,7 @@ import Testing
     }
 
     @Test(arguments: [Surroundings.Device.iPhone, .iPad])
-    func BROWSE_50_1_fadesByTheClockOnAnIPhoneAndAnIPad(device: Surroundings.Device) throws {
+    func BROWSE_56_1_fadesByTheClockOnAnIPhoneAndAnIPad(device: Surroundings.Device) throws {
         let app = try TestApp(device)
         app.model.pinch(to: 1, around: nil)
 
@@ -254,7 +360,7 @@ import Testing
         #expect(app.drawn == [.init(size: 3, strength: 1)])
     }
 
-    @Test func BROWSE_50_1_fillsTheSidesAtOnce() throws {
+    @Test func BROWSE_56_1_fillsTheSidesAtOnce() throws {
         let app = try TestApp()
         app.model.pinch(to: 1, around: nil)
 
@@ -270,7 +376,7 @@ import Testing
         #expect(app.drawn == [.init(size: 1, strength: 1)])
     }
 
-    @Test func BROWSE_50_1_beginsAfterATenthOfTheWay() throws {
+    @Test func BROWSE_56_1_beginsAfterATenthOfTheWay() throws {
         let app = try TestApp()
         app.model.pinch(to: 1, around: nil)
         app.model.pinch(to: 1.04, around: nil)
@@ -292,7 +398,7 @@ import Testing
         #expect(app.drawn == [.init(size: 2, strength: 1)])
     }
 
-    @Test func BROWSE_50_1_neverJumpsOnAFastPinch() throws {
+    @Test func BROWSE_56_1_neverJumpsOnAFastPinch() throws {
         let app = try TestApp()
         app.setSize(0)
         app.watch(for: 1)
@@ -317,7 +423,7 @@ import Testing
     }
 
     @Test(arguments: [Surroundings.Device.mac, .iPad])
-    func BROWSE_50_1_aKeyLooksLikeAPinch(device: Surroundings.Device) throws {
+    func BROWSE_56_1_aKeyLooksLikeAPinch(device: Surroundings.Device) throws {
         let app = try TestApp(device)
 
         app.model.perform(.larger)
@@ -333,8 +439,22 @@ import Testing
         #expect(!app.model.isZooming)
     }
 
+    /// A screen can show 120 pictures in a second, or miss some.
+    @Test(arguments: [Surroundings.Device.mac, .iPad], [10.0, 40, 120])
+    func BROWSE_56_1_goesByTheClockNotByThePictures(device: Surroundings.Device, pictures: Double) throws {
+        let app = try TestApp(device)
+        app.model.perform(.larger)
+
+        app.watch(for: 0.1, pictures: pictures)
+
+        let expected = device == .mac ? [0.385, 0.865] : [1, 0.143]
+        #expect(app.drawn == [.init(size: 2, strength: expected[0]), .init(size: 3, strength: expected[1])])
+        #expect(abs(try #require(app.model.layers.last).layout.scale - 0.87737) < 0.0001)
+        #expect(abs(app.model.strengthOfTexts - 0.333) < 0.001)
+    }
+
     @Test(arguments: [Surroundings.Device.mac, .iPad])
-    func BROWSE_50_1_hidesTheTextsMeanwhile(device: Surroundings.Device) throws {
+    func BROWSE_56_1_hidesTheTextsMeanwhile(device: Surroundings.Device) throws {
         let app = try TestApp(device)
         #expect(app.model.strengthOfTexts == 1)
         app.model.pinch(to: 1, around: nil)
@@ -363,7 +483,7 @@ import Testing
     }
 
     @Test(arguments: [Surroundings.Device.mac, .iPad])
-    func BROWSE_50_1_onlyFadesWithLessMotion(device: Surroundings.Device) async throws {
+    func BROWSE_56_1_onlyFadesWithLessMotion(device: Surroundings.Device) async throws {
         let app = try TestApp(device)
         let photos = try await app.addNumbered(40)
         app.model.reducesMotion = true

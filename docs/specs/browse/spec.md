@@ -459,9 +459,9 @@ WHILE two fingers are on the grid, the app SHALL draw the columns, each a thumbn
 - **WHEN** the grid is 300 points wide, has the fifth size, and two fingers come down and are lifted without moving
 - **THEN** it still has the fifth size
 
-### Requirement: BROWSE-49.1 The photo that is held keeps its place
+### Requirement: BROWSE-55.1 The photo that is held keeps its place
 
-WHEN the size of the thumbnails changes, the app SHALL hold one photo until the size is reached, the one nearest to the fingers, or the one that was tapped (BROWSE-15.1), or, by a menu or a key, the one nearest to the middle of the screen, SHALL put it, at each size, into the column in which its middle was when the change began, with as many empty places before the first photo of its section as that takes, SHALL lead its middle in a straight line, by the width of the columns, from its place at one size to its place at the next, and SHALL leave the photos in these columns, by which the arrow keys go too (BROWSE-19.1), until the size changes again or the grid gets another place, order, or width.
+WHEN the size of the thumbnails changes, the app SHALL hold one photo until the size is reached, the one nearest to the fingers, or the one that was tapped (BROWSE-15.1), or, by a menu or a key, the one nearest to the middle of the screen, SHALL put it, at each size, into the column in which its middle was when the change began, with as many empty places before the first photo of its section as that takes, SHALL lead its middle in a straight line, by the width of the columns, from its place at one size to its place at the next, SHALL draw the size at which the change began with every section as it was before, SHALL leave the photos in these columns, by which the arrow keys go too (BROWSE-19.1), from above or below an empty place to the first photo, until the size changes again, the grid gets another place, order, or width, or no photo of that section is on the screen any more, and SHALL then move none that is, and WHERE the held photo leaves the grid, SHALL hold in its place the next one of its section, or, where it was the last, the one before it.
 
 #### Scenario: the column at each size
 
@@ -485,6 +485,23 @@ WHEN the size of the thumbnails changes, the app SHALL hold one photo until the 
 - **THEN** the photo is still in the second column, with two empty places before the first one
 - **AND** in another place, sorted the other way round, or in a wider window, every section begins in the first column again
 
+#### Scenario: out of sight
+
+- **WHEN** a section with `a1` to `a8` stands above one with `b10` to `b19`, in four columns with two empty places before `b10`, and the grid is scrolled until only `b19` is seen of the second, and then until only photos of the first are
+- **THEN** the two places are still empty at first, and then `b10` is in the first column, and no photo that is on the screen has moved
+
+#### Scenario: another section after that
+
+- **WHEN** in the same grid, with the two empty places, two fingers come down on `a2`, move to 0.9, and back to 1, and are lifted
+- **THEN** the two places before `b10` are empty in the four columns all the time, and still are afterwards, and none is in the six columns beneath
+- **AND** lifted at 0.66 instead, at the third size, one place is empty before `a1` and none before `b10`
+
+#### Scenario: the held photo leaves
+
+- **WHEN** 40 photos `10` to `49` have three empty places before the first in four columns, for `24` in the second column, and `24` is deleted, and then all after it
+- **THEN** `25` is in the second column with three empty places, and then `23` in the first with three
+- **AND** where `24` is hidden while two fingers hold it, `25` is held in its place at once
+
 #### Scenario: sections of another length
 
 - **WHEN** three photos were taken in February and five in January of 2026, newest first, and the grid is pinched from the third size to the second around the third photo of January
@@ -500,9 +517,9 @@ WHEN the size of the thumbnails changes, the app SHALL hold one photo until the 
 - **WHEN** ⌘+ is pressed, and again 0.1 seconds later
 - **THEN** the photo that was nearest to the middle of the screen before the first press is held until the grid is still
 
-### Requirement: BROWSE-50.1 One size fades into the next
+### Requirement: BROWSE-56.1 One size fades into the next
 
-WHILE the size of the thumbnails changes, by fingers, a tap, a menu, or a key, the app SHALL, on a Mac, draw the two sizes (BROWSE-13.2) as strong as the first table says for the width of the columns, whether or not it changes just then, SHALL, on an iPhone and an iPad, draw the one with more columns whole from the first moment and let those with fewer come in over it or go, evenly in 0.7 seconds, also while the fingers rest, once the fingers have gone a tenth of the way to the next size, and the other way round once they have gone a tenth of the way back, SHALL let everything in the grid that is no photo fade out in 0.15 seconds, and in again in 0.2 seconds once the size is reached, and WHILE the system asks for less motion, SHALL instead draw each size only as it is at rest, and fade in 0.25 seconds from one to the next as soon as that is the nearest.
+WHILE the size of the thumbnails changes, by fingers, a tap, a menu, or a key, the app SHALL, on a Mac, draw the two sizes (BROWSE-13.2) as strong as the first table says for the width of the columns, whether or not it changes just then, SHALL, on an iPhone and an iPad, draw the one with more columns whole from the first moment and let those with fewer come in over it or go, evenly in 0.7 seconds, also while the fingers rest, once the fingers have gone a tenth of the way to the next size, and the other way round once they have gone a tenth of the way back, SHALL let everything in the grid that is no photo, the labels and also the folders, the categories, and the tags above the photos, fade out in 0.15 seconds, and in again in 0.2 seconds once the size is reached, and WHILE the system asks for less motion, SHALL instead draw each size only as it is at rest, and fade in 0.25 seconds from one to the next as soon as that is the nearest.
 
 On a Mac, of a way of 1 from the size with fewer columns to the one with more:
 

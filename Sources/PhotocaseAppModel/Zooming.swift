@@ -1,6 +1,6 @@
 import PhotocaseCore
 
-// What is drawn while the size of the thumbnails changes (BROWSE-13.2, BROWSE-49.1, BROWSE-50.1). Not built yet.
+// What is drawn while the size of the thumbnails changes (BROWSE-13.2, BROWSE-55.1, BROWSE-56.1). Not built yet.
 
 extension AppModel {
     /// The photos as they are drawn now, those beneath first.

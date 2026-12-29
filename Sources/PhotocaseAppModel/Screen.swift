@@ -231,8 +231,23 @@ public struct GridLayer: Equatable, Sendable {
     public var layout: GridLayout
     /// From 0 to 1, over what lies beneath.
     public var strength: Double
-    /// Where the photo is that is held (BROWSE-49.1), or nil where none is.
+    /// Where the photo is that is held (BROWSE-55.1), or nil where none is.
     public var held: HeldPlace?
+    /// Another section that has empty places from the change before, at the size at which this change began, or nil
+    /// (BROWSE-55.1).
+    public var earlier: EarlierPlaces?
+
+    public struct EarlierPlaces: Equatable, Sendable {
+        /// The photo that was held in that section.
+        public var photo: PhotoPath
+        /// How many places stay empty before the first photo of its section.
+        public var emptyPlaces: Int
+
+        public init(photo: PhotoPath, emptyPlaces: Int) {
+            self.photo = photo
+            self.emptyPlaces = emptyPlaces
+        }
+    }
 
     public struct HeldPlace: Equatable, Sendable {
         /// From 0.
@@ -249,10 +264,11 @@ public struct GridLayer: Equatable, Sendable {
         }
     }
 
-    public init(layout: GridLayout, strength: Double, held: HeldPlace?) {
+    public init(layout: GridLayout, strength: Double, held: HeldPlace?, earlier: EarlierPlaces? = nil) {
         self.layout = layout
         self.strength = strength
         self.held = held
+        self.earlier = earlier
     }
 }
 
