@@ -91,6 +91,10 @@ struct PlaceView: View {
     private var beginsAtEdge: Bool { isFirstOfTab && model.filterBar == nil && grid?.inside.isEmpty == true }
     private var hasName: Bool { tab != nil && !isFirstOfTab && model.filterBar == nil && tagPlace == nil }
 
+    private var roomForTitle: Double {
+        max(96, width - (isPhone ? 190 : 255) - (model.isSelecting ? 45 : 0))
+    }
+
     private var isPhone: Bool {
         #if os(iOS)
             UIDevice.current.userInterfaceIdiom == .phone
@@ -134,9 +138,9 @@ struct PlaceView: View {
                     if isFirstOfTab {
                         ToolbarItem(placement: .topBarLeading) {
                             LargeTitle(name: title, grid: grid, sectionAtTop: sectionAtTop, isOverPhotos: isOverPhotos)
-                            // The bar would squeeze it. This is what the buttons leave, also while a person selects, and
-                            // on an iPad those of the window.
-                            .frame(width: max(120, width - (isPhone ? 190 : 255)), alignment: .leading)
+                            // The bar would squeeze it. This is what the buttons leave, on an iPad with those of the
+                            // window. With more, the bar leaves out the cross that ends selecting.
+                            .frame(width: roomForTitle, alignment: .leading)
                             .allowsHitTesting(false)
                         }
                         .sharedBackgroundVisibility(.hidden)
