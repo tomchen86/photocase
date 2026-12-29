@@ -85,8 +85,8 @@ extension Library {
             // A container that is broken carries nothing, however often it is read.
             let packet = name == photo ? (try? EmbeddedXMP.packet(in: data)) ?? nil : data
             let values = packet.flatMap(XMPReader.read)
-            // After it was read, since it can be replaced until then.
-            guard isAsListed(name), values == nil || isAsListed(photo) else { return nil }
+            // After it was read, since it can be replaced until then. So can an `.xmp` file that was known to carry nothing.
+            guard isAsListed(name), values == nil || (sidecars + [photo]).allSatisfy(isAsListed) else { return nil }
             if let values { return values }
             if let stamp = files[path]?.stamp { carryingNothing.add(path, stamp) }
             files[path]?.known.carriesNothing = true

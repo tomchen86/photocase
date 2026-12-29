@@ -445,7 +445,7 @@ import Testing
 
     /// A library in which the iPhone's log gives `旅行/IMG_0001.jpg` the rating 5. `旅行/IMG_0002.jpg` has no record, so the
     /// core asks the drive for that photo once it has read the tag files, and then `meanwhile` runs with the number of the
-    /// time. Afterwards the core writes the record.
+    /// time, and another such photo comes: the core opens none twice. Afterwards the core writes the record.
     func library(_ meanwhile: @escaping (Int) throws -> Void) throws -> Library {
         try folder.photo("旅行/IMG_0001.jpg", bytes: 1200)
         try folder.photo("旅行/IMG_0002.jpg", bytes: 800)
@@ -464,9 +464,12 @@ import Testing
         let drive = TestCloudDrive(folder)
         var times = 0
         drive.whenAskedFor = { file in
-            guard file == "旅行/IMG_0002.jpg" else { return }
+            guard file == "旅行/IMG_000\(times + 2).jpg" else { return }
             times += 1
-            do { try meanwhile(times) } catch { Issue.record(error) }
+            do {
+                try meanwhile(times)
+                try folder.photo("旅行/IMG_000\(times + 2).jpg", bytes: 800 + times)
+            } catch { Issue.record(error) }
         }
         return try folder.library(in: drive)
     }
