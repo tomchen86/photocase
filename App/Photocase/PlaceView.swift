@@ -163,9 +163,9 @@ struct PlaceView: View {
         case .photos, .allTags:
             if let tagPlace {
                 #if os(macOS)
-                    TagColumns(model: model, open: tagPlace, renamedLine: $renamedLine)
+                    TagColumns(model: model, picker: picker, open: tagPlace, renamedLine: $renamedLine)
                 #else
-                    TagLevel(model: model, place: tagPlace, index: index)
+                    TagLevel(model: model, picker: picker, place: tagPlace, index: index)
                 #endif
             } else {
                 PhotoGrid(

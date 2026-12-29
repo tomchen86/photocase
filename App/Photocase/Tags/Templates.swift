@@ -93,6 +93,7 @@ private struct TemplateName: View {
 /// The templates as buttons, for a library that has no tags yet.
 struct TemplatesToStartFrom: View {
     let model: AppModel
+    let picker: FolderPicker
 
     var body: some View {
         Text("套用範本").foregroundStyle(.secondary).padding(.top, 8)
@@ -106,6 +107,7 @@ struct TemplatesToStartFrom: View {
             .help("把這個範本的分類和標籤加進照片庫，會先問過")
         }
         .disabled(!model.state(of: .importTemplate).isEnabled)
+        CommandButton(model: model, command: .importTemplate) { picker.open(to: .importTemplate) }
     }
 }
 
