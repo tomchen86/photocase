@@ -222,6 +222,8 @@ WHILE the search text is plain, the app SHALL suggest the tags and the folders o
 | `海邊 -京` | `不含 主題 › 京都塔`, `不含 地點 › 京都` |
 | `2025/京都`, and `旅遊` | none |
 
+- **AND** where a tag and a folder, neither of them in another one, are both named `京都`, both are suggested as `京都`, the folder with the sign of its line in the sidebar and the tag with another, and only the folder is read out as `資料夾 京都`
+
 #### Scenario: more than eight
 
 - **WHEN** as many tags and folders as a row says have `夜` in their names, each with one photo, and `夜` is entered
