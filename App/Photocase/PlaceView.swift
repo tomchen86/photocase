@@ -145,7 +145,8 @@ struct PlaceView: View {
                         // screen and out of it that bar has a height, too, where the photo is alone on black.
                         .background(
                             model.viewer?.isAlone == true ? AnyShapeStyle(.black) : AnyShapeStyle(.windowBackground),
-                            ignoresSafeAreaEdges: .top)
+                            ignoresSafeAreaEdges: .top
+                        )
                         .transition(
                             .asymmetric(
                                 insertion: .opacity.animation(.easeOut(duration: 0.15)), removal: .identity))
