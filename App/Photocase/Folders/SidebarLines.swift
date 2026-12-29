@@ -28,6 +28,8 @@ struct SidebarLines: Equatable {
     @MainActor final class SidebarList {
         fileprivate weak var anchor: NSView?
         private weak var known: NSTableView?
+        /// The line that this marks, for as long as the list can still say that a person chose it.
+        private var marked: Place?
 
         /// The nearest one: no other list is in the sidebar.
         private var table: NSTableView? {
@@ -69,6 +71,24 @@ struct SidebarLines: Equatable {
         }
     }
 
+    extension SidebarList {
+        /// Marks the line of the place that is shown. SwiftUI marks only a line that it has drawn: one far down has no mark
+        /// where the app itself shows its folder, not even once a person scrolls there.
+        func mark(_ place: Place?, in lines: [PlaceRow?]) {
+            guard let place, let table, table.numberOfRows == lines.count,
+                let row = lines.firstIndex(where: { $0?.place == place }), row != table.selectedRow
+            else { return }
+            marked = place
+            table.selectRowIndexes([row], byExtendingSelection: false)
+        }
+
+        /// Whether the list says only what `mark` did. Taken for a press, it would lead back to that folder from one inside it.
+        func isMarking(_ place: Place?) -> Bool {
+            defer { marked = nil }
+            return place != nil && place == marked
+        }
+    }
+
     /// Tells a `SidebarList` where it is.
     struct SidebarAnchor: NSViewRepresentable {
         let list: SidebarList
@@ -84,5 +104,65 @@ struct SidebarLines: Equatable {
 
     extension NSRange {
         fileprivate var lowerBound: Int { location == NSNotFound ? 0 : location }
+    }
+#else
+    /// The system's list behind that of SwiftUI, for what the latter does not do.
+    @MainActor final class SidebarList {
+        fileprivate weak var anchor: UIView?
+        private weak var known: UICollectionView?
+
+        /// The nearest one: no other list is in the sidebar.
+        private var list: UICollectionView? {
+            if let known, known.window != nil { return known }
+            func list(in view: UIView) -> UICollectionView? {
+                view as? UICollectionView ?? view.subviews.lazy.compactMap(list).first
+            }
+            var view = anchor?.superview
+            while let around = view {
+                if let found = list(in: around) {
+                    known = found
+                    return found
+                }
+                view = around.superview
+            }
+            return nil
+        }
+
+        /// Leaves at its height the first line that is seen and says the same as before (BROWSE-72.1).
+        func keep(_ old: [PlaceRow?], _ new: [PlaceRow?]) {
+            guard let list else { return }
+            var starts = [0]
+            for section in 0..<list.numberOfSections {
+                starts.append(starts[section] + list.numberOfItems(inSection: section))
+            }
+            guard starts.last == new.count else { return }
+            let before = Dictionary(old.compactMap { $0.map { ($0.place, $0) } }) { first, _ in first }
+            let top = list.bounds.minY + list.adjustedContentInset.top
+            for cell in list.visibleCells.sorted(by: { $0.frame.minY < $1.frame.minY }) where cell.frame.midY >= top {
+                guard let index = list.indexPath(for: cell), let row = new[starts[index.section] + index.item],
+                    before[row.place].map(row.says) == true, let now = list.layoutAttributesForItem(at: index)
+                else { continue }
+                let lowest = -list.adjustedContentInset.top
+                let highest = max(
+                    lowest, list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height)
+                let height = list.contentOffset.y + now.frame.minY - cell.frame.minY
+                list.contentOffset.y = min(max(height, lowest), highest)
+                return
+            }
+        }
+    }
+
+    /// Tells a `SidebarList` where it is.
+    struct SidebarAnchor: UIViewRepresentable {
+        let list: SidebarList
+
+        func makeUIView(context: Context) -> UIView {
+            let view = UIView()
+            view.isUserInteractionEnabled = false
+            list.anchor = view
+            return view
+        }
+
+        func updateUIView(_ view: UIView, context: Context) {}
     }
 #endif
