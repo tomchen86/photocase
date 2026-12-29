@@ -68,7 +68,7 @@ public final class AppModel {
     /// What stands in the search field.
     public internal(set) var searchText = ""
     /// What is offered under it.
-    public internal(set) var suggestions: [TagSuggestion] = []
+    public internal(set) var suggestions: [SearchSuggestion] = []
     /// Another number each time that the view puts the cursor into the search field.
     public private(set) var searchRequest = 0
     /// The row above the grid, or nil while it is not there.
@@ -118,10 +118,14 @@ public final class AppModel {
     private var canOpenSettings = false
     /// What `open` says of it, so that a view that asked is told when it changes.
     var canChangeTags = false
+    /// Whether the photos came before the end of the first refresh, so that nothing can be changed (BROWSE-50.2).
+    private var isPartlyRead = false
     /// The open photo, or nil while the grid is there.
     var viewing: Viewing?
     /// Whether `selection` has more than one, for whoever does not want to hear of each change of it.
     var areSeveralSelected = false
+    /// The folders that the screen has as sets.
+    private var sets: Set<String> = []
     /// Whether the open photo, or all that are selected, are private by their tags, which `Command.makePrivate` ends then.
     var arePrivate = false
 
@@ -160,6 +164,9 @@ public final class AppModel {
     @ObservationIgnored private var unsavedLastTime = 0
     /// The photos that went before their changes were saved, until the app has said so.
     @ObservationIgnored var lost: [LostPhoto] = []
+    @ObservationIgnored private var lostFolders: [LostFolders] = []
+    /// `shown.folders`, which say what is a set.
+    @ObservationIgnored private var folders: (of: ShownPhotos, rows: [PlaceRow])?
     /// The views are drawn once before `start`.
     @ObservationIgnored private var isStarted = false
 
@@ -185,6 +192,11 @@ public final class AppModel {
     /// What the field in which the person is holds at this moment, also of a word that an input method has not finished.
     /// The view sets it for as long as somebody is there.
     @ObservationIgnored public var textInField: (() -> String)?
+    /// Whether a finger or a glide moves the grid of the last place at this moment. The view sets it for as long as that grid
+    /// is there.
+    @ObservationIgnored public var isGridMoving: (() -> Bool)?
+    /// Waits until nothing does, to draw what has come meanwhile (BROWSE-51.1).
+    @ObservationIgnored private var waitingForRest: Task<Void, Never>?
 
     /// What is copied, shared, or opened in another app, from the command until the system has the files.
     @ObservationIgnored var taking: Taking? {
@@ -216,12 +228,19 @@ public final class AppModel {
         var isFound: [Bool]?
         /// What a grid without photos says was looked for. Empty where each grid has some, and nil where nothing was.
         var wanted: String?
+        /// What was looked for, in words.
+        var narrowedTo: String?
         /// Whether `photos` are older, since two fingers were on the grid.
         var isWaiting = false
 
         func hasPhotos(of other: Drawn) -> Bool {
             shown === other.shown && path == other.path && look.order == other.look.order
                 && look.withSubfolders == other.look.withSubfolders && isFound == other.isFound
+        }
+
+        /// Whether the person did nothing between the two, so that only the library can have other photos.
+        func isSameLook(as other: Drawn) -> Bool {
+            path == other.path && look == other.look && narrowedTo == other.narrowedTo
         }
 
         func hasGrids(of other: Drawn) -> Bool {
@@ -332,13 +351,15 @@ public final class AppModel {
         case .next: return viewer?.next != nil
         case .details: return viewer?.isFullScreen == false
         case .row: return viewer?.isFullScreen == false && surroundings.device == .mac
+        case .tags: return viewer?.canChange == true && surroundings.device != .mac
         case .actualSize: return zoom != nil
         case .playPause: return isVideoOpen
         case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5, .fewerStars, .moreStars: return viewer?.canChange == true
         case .select: return surroundings.device != .mac && viewer == nil && (isSelecting || !grid.sections.isEmpty)
         case .selectAll: return viewer == nil && !grid.sections.isEmpty
         case .selectNone: return viewer == nil && selected != nil
-        case .copy, .share, .makePrivate: return viewer != nil || selected != nil
+        case .copy, .share: return viewer != nil || selected != nil
+        case .makePrivate: return !isPartlyRead && (viewer != nil || selected != nil)
         }
     }
 
@@ -358,13 +379,29 @@ public final class AppModel {
     /// The menu on a photo, by a right click or a long press, or that of the open photo. On one of several selected photos,
     /// it is about all of them.
     public func menu(on photo: PhotoPath) -> [FileMenuItem] {
-        guard shown?.item(photo) != nil, let folder = open?.folder else { return [] }
         let photos = together(with: photo)
+        // A view that draws the menu of the open photo hears when this changes.
+        let arePrivate = viewer != nil ? arePrivate : open?.arePrivate(photos) == true
+        return menu(on: photos, isOpen: viewer != nil, isAlone: photos.count == 1, arePrivate: arePrivate)
+    }
+
+    /// What `更多` has while the selecting goes on (SELECTION-17.1). A line of it is done with `choose` on any of the
+    /// selected photos.
+    public var selectionMenu: [FileMenuItem] {
+        guard isSelecting else { return [] }
+        // A view draws this one too.
+        return menu(on: selectedPhotos, isOpen: false, isAlone: false, arePrivate: arePrivate)
+            .filter { $0.action != .share }
+    }
+
+    /// - Parameter isAlone: Whether it has the lines that are only about one photo.
+    private func menu(on photos: [PhotoPath], isOpen: Bool, isAlone: Bool, arePrivate: Bool) -> [FileMenuItem] {
+        guard let photo = photos.first, shown?.item(photo) != nil, let folder = open?.folder else { return [] }
         let files = photos.map { folder.appendingPathComponent($0.path, isDirectory: false) }
         func item(_ action: FileMenuItem.Action, _ title: String) -> FileMenuItem {
             FileMenuItem(action: action, title: title, files: files)
         }
-        let (isOpen, isAlone, isMac) = (viewer != nil, photos.count == 1, surroundings.device == .mac)
+        let isMac = surroundings.device == .mac
         var items = isAlone && !isOpen ? [item(.open, text("打開"))] : []
         items += [item(.copy, text("拷貝")), item(.share, text("分享…"))]
         if isAlone || isMac { items.append(item(.openElsewhere, text("用其他 App 打開"))) }
@@ -373,25 +410,51 @@ public final class AppModel {
         if isOpen || isAlone && places.last != Place(folderOf: photo) {
             items.append(item(.showInFolder, text("在資料夾中顯示")))
         }
-        // A view that draws the menu of the open photo hears when this changes.
-        let arePrivate = isOpen ? arePrivate : open?.arePrivate(photos) == true
+        // A view that draws one of these menus hears when this changes.
+        if isPartlyRead { return items }
         let title = Command.makePrivate.title(isViewing: isOpen, arePrivate: arePrivate)
         return items + [item(arePrivate ? .endPrivate : .makePrivate, title)]
     }
 
     /// The menu on a folder in the sidebar or above the photos. Empty for every other place.
     public func menu(on place: Place) -> [FileMenuItem] {
-        guard surroundings.device == .mac, case .folder(let path) = place, shown?.row(of: place) != nil,
+        guard case .folder(let path) = place, let shown, shown.row(of: place) != nil,
             let folder = open?.folder?.appendingPathComponent(path, isDirectory: true)
         else { return [] }
-        return [Self.showInFinder([folder])]
+        var items = surroundings.device == .mac ? [Self.showInFinder([folder])] : []
+        if isPartlyRead { return items }
+        if shown.hasPhotos(inFolder: path) {
+            let (action, title) = sets.contains(path) ? (Action.endSet, text("取消套圖")) : (.makeSet, text("設為套圖"))
+            items.append(FileMenuItem(action: action, title: title, files: [folder]))
+        }
+        let inside = shown.foldersWithPhotos(in: path)
+        if !inside.isEmpty {
+            let (action, title) =
+                sets.isSuperset(of: inside)
+                ? (Action.endSetsInside, text("取消裡面的套圖")) : (.makeSetsInside, text("將裡面的資料夾設為套圖"))
+            items.append(FileMenuItem(action: action, title: title, files: [folder]))
+        }
+        return items
     }
 
     /// The lines for sets of the menu on the folder that is open, for the menu `排序`. Empty in every other place.
     public var setMenu: [FileMenuItem] { [] }
 
     /// Does what a line of the menu on a folder says, but for `showInFinder`, which the view does with its files.
-    public func choose(_ action: FileMenuItem.Action, on place: Place) {}
+    public func choose(_ action: FileMenuItem.Action, on place: Place) {
+        guard let path = place.folder, let shown else { return }
+        let isOfOne = action == .makeSet || action == .endSet
+        let folders = isOfOne ? [path].filter(shown.hasPhotos) : shown.foldersWithPhotos(in: path)
+        switch action {
+        case .makeSet, .makeSetsInside: open?.change(folders, areSets: true)
+        case .endSet, .endSetsInside: open?.change(folders, areSets: false)
+        default: return
+        }
+        showSets()
+        showSidebar()
+    }
+
+    private typealias Action = FileMenuItem.Action
 
     private static func showInFinder(_ files: [URL]) -> FileMenuItem {
         FileMenuItem(action: .showInFinder, title: text("在 Finder 中顯示"), files: files)
@@ -462,6 +525,7 @@ public final class AppModel {
         case .next: viewer?.next.map(jump)
         case .details: toggleDetails()
         case .row: toggleRow()
+        case .tags: goToTags()
         case .actualSize: showActualSize()
         case .playPause: setPlaying(viewer?.isPlaying == false)
         case .rate0: rate(0)
@@ -769,7 +833,8 @@ public final class AppModel {
     /// Does once more what `notice` offers, or else tries again the library that is `unavailable`. One that is open stays
     /// open, with its settings.
     public func tryAgain() {
-        let isOfChanges = isHidingNotKept || unsavedChange != nil || unfinishedTagChange != nil
+        let isOfChanges =
+            isHidingNotKept || unsavedChange != nil || unfinishedTagChange != nil || unsavedSets != nil
         if isHidingNotKept { write(forgetting: []) }
         open?.tryTagsAgain()
         for library in openLibraries { library.saveChangesAgain() }
@@ -784,6 +849,7 @@ public final class AppModel {
         // The text about the last time does not stand before one that offers to try again (EDITING-12.1).
         if unsavedChange != nil { unsavedLastTime = 0 }
         if case .lost(let photo) = event { lost.append(photo) }
+        if case .lostFolders(let folders) = event { lostFolders.append(folders) }
         switch event {
         // The opening of a library that was removed meanwhile can have begun to keep it anew.
         case .closed(let folder): if !kept.paths.contains(folder.path) { write(forgetting: [folder.path]) }
@@ -804,7 +870,7 @@ public final class AppModel {
         case .cameBack(let tags) where library === open:
             tagTexts.back = tags
             showTexts()
-        case .changed, .refreshed, .lost, .progressed, .followed, .ended, .cameBack: showTexts()
+        case .changed, .refreshed, .lost, .lostFolders, .progressed, .followed, .ended, .cameBack: showTexts()
         }
         goOnWithWish()
     }
@@ -959,7 +1025,7 @@ public final class AppModel {
     private func leavePhoto() {
         forgetPhoto()
         (inView, leftOut, saysHowToMakePrivate) = (nil, nil, false)
-        (lost, unsavedLastTime, changedCopies) = ([], 0, [])
+        (lost, lostFolders, unsavedLastTime, changedCopies) = ([], [], 0, [])
     }
 
     // MARK: Settings
@@ -1028,6 +1094,7 @@ extension AppModel {
 
     /// Shows the photos of `path`, where any may be shown, and what goes with them.
     func showPhotos() {
+        open?.isHiding = kept.hidesRestricted
         let photos = open?.photos(hiding: kept.hidesRestricted)
         if photos !== shown {
             shown = photos
@@ -1035,6 +1102,7 @@ extension AppModel {
             lookForText()
         }
         if let new = open?.thumbnails, new !== thumbnails { thumbnails = new }
+        if isPartlyRead != (open?.isPartlyRead == true) { isPartlyRead.toggle() }
         let order = order
         sortMenu = SortMenu(
             order: order, keys: PhotoOrder.Key.allCases.map { SortMenu.Choice($0, title: $0.title) },
@@ -1050,6 +1118,7 @@ extension AppModel {
             // Not even where the person was is told, but `path` still has it.
             (places, grids, self.photos, drawn, allTags) = ([.allPhotos], [Grid()], [[]], nil, [])
         }
+        showSets()
         showOpenPhoto()
         leaveWhatIsGone()
         showFilters()
@@ -1065,6 +1134,7 @@ extension AppModel {
     /// Shows what the search text and the conditions find now. All that does not depend on them stays as it is.
     func showResult() {
         if let shown { draw(shown) }
+        showSets()
         if let photo = viewing?.photo { keepInGrid(photo) }
         leaveWhatIsGone()
         showFilters()
@@ -1087,8 +1157,14 @@ extension AppModel {
         let look = Look(
             order: order, size: layout.size, withSubfolders: kept.withSubfolders, hidesRestricted: kept.hidesRestricted)
         let result = narrowing.result(in: shown)
-        var new = Drawn(shown: shown, path: path, look: look, isFound: result.isFound)
+        var new = Drawn(shown: shown, path: path, look: look, isFound: result.isFound, narrowedTo: result.wanted)
         let isPinching = sizeBeforePinch != nil
+        if !isPinching, let drawn, drawn.shown !== shown, new.isSameLook(as: drawn), isGridMoving?() == true,
+            photos.allSatisfy({ $0.allSatisfy { shown.index(of: $0.photo) != nil } })
+        {
+            // The grid stays as it is under the finger. What is gone or hidden goes at once.
+            return drawAtRest()
+        }
         if let drawn, new.hasPhotos(of: drawn), isPinching || !drawn.isWaiting {
             new.isWaiting = drawn.isWaiting
         } else if isPinching, path == drawn?.path {
@@ -1109,12 +1185,34 @@ extension AppModel {
         grids = zip(path, photos).map { Grid($0, photos: $1, in: shown, look, wanted: result.wanted) }
     }
 
+    /// Has the lines of folders say which are sets: those with a shown photo of their own (BROWSE-66.1). It is worked out
+    /// here once for all of them.
+    private func showSets() {
+        let now: Set<String> = open?.sets.filter { shown?.hasPhotos(inFolder: $0) == true } ?? []
+        if now != sets { sets = now }
+        if folders?.of !== shown { folders = shown.map { ($0, $0.folders) } }
+        _ = folders?.rows.mark(now)
+        for index in grids.indices {
+            var inside = grids[index].inside
+            if inside.mark(now) { grids[index].inside = inside }
+        }
+    }
+
+    private func drawAtRest() {
+        if waitingForRest != nil { return }
+        waitingForRest = Task { [weak self] in
+            while self?.isGridMoving?() == true { try? await Task.sleep(for: .milliseconds(200)) }
+            self?.waitingForRest = nil
+            self?.showPhotos()
+        }
+    }
+
     private func showSidebar() {
         let rows: [(SidebarSection.Kind, String, [PlaceRow])]
         if let shown {
             rows = [
                 (.library, libraryName, shown.library), (.pins, text("釘選"), shown.pins),
-                (.folders, text("資料夾"), shown.folders),
+                (.folders, text("資料夾"), folders?.rows ?? shown.folders),
             ]
         } else if case .reading = mainArea, let library = kept.libraries.first {
             // Before `start` it is not open yet.
@@ -1178,7 +1276,7 @@ extension AppModel {
                 $0, everything: open?.photos?.whileShowing, restricted: open?.restrictedTags ?? [],
                 isSaving: open?.isSaving ?? false)
         }
-        canOpenSettings = open?.library != nil
+        canOpenSettings = open?.library != nil && !isPartlyRead
     }
 
     func showTexts() {
@@ -1211,9 +1309,8 @@ extension AppModel {
                 text: texts.joined(separator: "\n"), offersToTryAgain: false,
                 offersToHide: noticeOfPrivate?.offersToHide == true)
         }
-        if !lost.isEmpty {
-            return Notice(text: lost.map(words).joined(separator: "\n"), offersToTryAgain: false)
-        }
+        let losses = lost.map(words) + lostFolders.map(words)
+        if !losses.isEmpty { return Notice(text: losses.joined(separator: "\n"), offersToTryAgain: false) }
         if let gone { return notice(of: gone) }
         if unsavedLastTime > 0 {
             return Notice(text: text("上次有 \(unsavedLastTime) 張照片的更改沒有存好。"), offersToTryAgain: false)
@@ -1229,6 +1326,7 @@ extension AppModel {
                 offersToTryAgain: editing.isRefreshed && !open.isSaving)
         }
         if let noticeOfChanges { return noticeOfChanges }
+        if let (library, sets) = unsavedSets { return Notice(text: words(sets, of: library), offersToTryAgain: true) }
         if let notice = noticeOfTags { return notice }
         if let problem = open?.settingsProblem {
             return Notice(
@@ -1265,10 +1363,11 @@ extension AppModel {
 
     private var activityInTheLibrary: Activity? {
         guard let open else { return nil }
-        if open.isSaveSlow { return Activity(text: text("正在儲存…")) }
+        if open.isSaveSlow || open.isSaveOfSetsSlow { return Activity(text: text("正在儲存…")) }
         if open.isTagChangeSlow { return changingTags(open.tagProgress) }
         guard open.isRefreshSlow else { return nil }
-        let firstTime = open.isFirstTime ? text("（第一次會比較久）") : ""
+        let firstTime =
+            isPartlyRead ? text("（第一次會比較久，讀完以後才能更改）") : open.isFirstTime ? text("（第一次會比較久）") : ""
         // The numbers count the hidden photos too.
         let hides = kept.hidesRestricted
         guard let progress = open.progress else {

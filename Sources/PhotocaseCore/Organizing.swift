@@ -16,8 +16,10 @@ extension Library {
                 files: item.files, isRestricted: item.isRestricted, before: isShown ? item.before : nil,
                 after: isShown ? item.after : nil, newTags: item.newTags)
         }
+        let files = items.flatMap(\.files)
         return OrganizingPreview(
-            items: items, removedFolders: now.removedFolders(by: items.flatMap(\.files), in: library))
+            items: items, removedFolders: now.removedFolders(by: files, in: library),
+            newSets: now.sets(by: files, at: Date()).filter(\.isSet).map(\.folder))
     }
 
     /// Brings the library up to date and does what a plan says, as one change in the device's log. `plan` is the
@@ -71,19 +73,20 @@ extension Library {
             let files = item.isMoved ? item.files : [item.files[0]]
             return try now.log(files, item.after, as: item.files[0].from, at: time)
         }
-        return try workedOut(items, now, at: time)
+        return try workedOut(items, now.sets(by: items.flatMap(\.files), at: time), now, at: time)
     }
 
-    /// What a run or an undo does, once its items are known, or nil where that is nothing.
-    func workedOut(_ items: [LoggedItem], _ now: UpdatedLibrary, undoing id: String? = nil, at time: Date) throws
-        -> WorkedOut?
-    {
+    /// What a run or an undo does, once its items are known, and what it says of folders, or nil where that is nothing.
+    func workedOut(
+        _ items: [LoggedItem], _ sets: [LoggedSet], _ now: UpdatedLibrary, undoing id: String? = nil, at time: Date
+    ) throws -> WorkedOut? {
         let (entries, moves) = (items.compactMap(\.entry), items.flatMap(\.moves))
-        guard let line = try line(entries, moves: moves, undoing: id, at: time) else { return nil }
+        guard let line = try line(entries, moves: moves, sets: sets, undoing: id, at: time) else { return nil }
         let undone = id.flatMap { id in now.logs.lines.first { $0.id == id } }
         let restricted = restrictedTags(after: now.logs, undoing: undone, entries)
         let moved = now.items(items, by: line, restricted: restricted)
-        let files = now.tagFiles(changedBy: moved, in: self) + [DeviceLogs.file(of: line.device, at: line.time)]
+        let files =
+            now.tagFiles(changedBy: moved, sets, in: self) + [DeviceLogs.file(of: line.device, at: line.time)]
         return WorkedOut(now: now, items: moved, line: line, tags: now.tags(of: items), files: files)
     }
 
@@ -100,7 +103,10 @@ extension Library {
         try mover.move(work.items)
         let places = Set(mover.moved.map { FileName.key($0.path) })
         try mover.removeEmptiedFolders { now.missing.isAny(in: $0, but: places) }
-        return OrganizingReport(run: line, left: mover.left.map { LeftItem(photo: $0.item.name, reason: $0.reason) })
+        let takenBack = try mover.writeMarks()
+        return OrganizingReport(
+            run: line, left: mover.left.map { LeftItem(photo: $0.item.name, reason: $0.reason) },
+            newSets: line.sets.filter(\.isSet).map(\.folder).filter { !takenBack.contains($0) })
     }
 
     /// Undoes a change as `undo(_:at:)` does, which undoes a run in the same way. `onStep` is called as in a run. Where
@@ -205,10 +211,13 @@ public struct OrganizingReport: Equatable, Sendable {
     public var run: LoggedChange?
     /// The items that the run left as they were.
     public var left: [LeftItem]
+    /// The folders that became sets with the run, in the order of their paths (ORGANIZE-38.1).
+    public var newSets: [String]
 
-    public init(run: LoggedChange? = nil, left: [LeftItem] = []) {
+    public init(run: LoggedChange? = nil, left: [LeftItem] = [], newSets: [String] = []) {
         self.run = run
         self.left = left
+        self.newSets = newSets
     }
 }
 

@@ -127,6 +127,13 @@ struct KnownFiles {
     }
 }
 
+extension [ItemFiles] {
+    /// Puts those first whose main file, as far as that is known before it is read, was changed last.
+    mutating func sortNewestFirst(_ files: KnownFiles) {
+        self = map { ($0, files[$0.photo($0.candidates[0])]?.stamp.modified ?? 0) }.sorted { $0.1 > $1.1 }.map(\.0)
+    }
+}
+
 /// The files that are one item, before it is known which of several videos is the main file.
 struct ItemFiles: Sendable {
     var folder: String

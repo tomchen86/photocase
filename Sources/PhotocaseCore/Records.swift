@@ -111,6 +111,8 @@ public struct LoggedChange: Equatable, Sendable {
     public var restrictedTags: LoggedRestrictedTags?
     /// The files that a run or its undo moves, item by item, the main file first. Empty for any other change.
     public var moves: [LoggedMove] = []
+    /// The folders that the change made sets, or no sets any more (RECORDS-68.1).
+    public internal(set) var sets: [LoggedSet] = []
     /// The tags that a save of the tag list, or its undo, put in the place of others in the records.
     var tagChanges: [LoggedTagChange] = []
 

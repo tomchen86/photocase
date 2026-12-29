@@ -34,6 +34,7 @@ extension Command {
         case .actualSize: text("符合視窗／原始大小")
         case .playPause: text("播放／暫停")
         case .row: text("顯示縮圖列")
+        case .tags: text("標籤")
         case .rate0: text("清除星等")
         case .rate1: text("評 1 顆星")
         case .rate2: text("評 2 顆星")
@@ -89,7 +90,7 @@ extension Command {
         case .selectAll: "⌘A"
         case .selectNone: "⇧⌘A"
         case .copy: "⌘C"
-        case .select, .share, .makePrivate: nil
+        case .select, .share, .tags, .makePrivate: nil
         }
     }
 
@@ -122,7 +123,7 @@ extension Command {
         case .addTag: text("新增一個可以標在照片上的標籤")
         case .addCategory: text("新增一個用來放標籤的分類")
         case .filter: text("顯示或隱藏照片上面那一排篩選條件。隱藏時條件還是有效")
-        case .search: text("在現在看的地方找照片：檔名、標題、描述、來源和標籤")
+        case .search: text("在現在看的地方找照片：檔名、資料夾、標題、描述、來源和標籤")
         case .openPhoto: text("打開選取的照片")
         case .previous: text("看前面那一張")
         case .next: text("看後面那一張")
@@ -130,6 +131,7 @@ extension Command {
         case .actualSize: text("在整張都看得到和原始大小之間切換")
         case .playPause: text("播放影片，或是暫停")
         case .row: text("在照片下面顯示或隱藏一排縮圖")
+        case .tags: text("打開資訊，幫這張照片加標籤")
         case .rate0: text("拿掉這張照片的星等")
         case .rate1, .rate2, .rate3, .rate4, .rate5: text("給這張照片這麼多顆星")
         case .fewerStars: text("把這張照片的星等減一顆")

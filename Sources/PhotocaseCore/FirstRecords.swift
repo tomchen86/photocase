@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 extension UpToDateRecords {
     /// Adds to `changes` the first record of each photo that has none once they are made. The library already has the rules
@@ -15,10 +16,10 @@ extension UpToDateRecords {
         let restricted = Dictionary((tags + staying).map { ($0.key.last, $0) }) { $1 }
         let areHidden = TagSet(staying)
         let unread = Set(which.unread.map { which.stated.files[$0].place })
-        for photo in placesWithoutRecord(after: changes) {
-            let sidecars = folders.folders[photo.folder]?.sidecars(of: photo.filename) ?? []
-            guard let xmp = library.carried(by: photo.filename, sidecars: sidecars, in: photo.folder, files: &files),
-                !hasLeftItsRecord(photo, after: changes, in: library, files)
+        let photos = placesWithoutRecord(after: changes)
+        for (photo, carried) in zip(photos, library.carried(by: photos, in: folders, files)) {
+            for place in carried.nothing { files[place]?.known.carriesNothing = true }
+            guard let xmp = carried.values, !hasLeftItsRecord(photo, after: changes, in: library, files)
             else { continue }
             if unread.contains(photo) {
                 unreadWithoutRecord.insert(photo)
@@ -48,36 +49,81 @@ extension UpToDateRecords {
     }
 }
 
+/// What a look into a photo and its `.xmp` files found.
+private struct Carried {
+    var values: RecordValues?
+    /// The files that carry nothing.
+    var nothing: [PhotoPath] = []
+}
+
+/// The files that were opened for a first record and carry nothing, as they were then. All copies of a library value share
+/// this, so that the refresh after the update at its opening, or one that starts over, does not open them all once more.
+final class CarryingNothing: Sendable {
+    private let files = Mutex<[PhotoPath: FileStamp]>([:])
+
+    func add(_ file: PhotoPath, _ stamp: FileStamp) { files.withLock { $0[file] = stamp } }
+    func has(_ file: PhotoPath, _ stamp: FileStamp) -> Bool { files.withLock { $0[file] == stamp } }
+}
+
 extension Library {
+    /// What each of these photos carries. Of a new library that is every one, and to open them takes most of the time that an
+    /// update needs, so several are opened at once, but not where a file is not mapped: on a share, or on a drive that can be
+    /// taken away, the system reads all of it into memory, and a video can have gigabytes.
+    fileprivate func carried(by photos: [PhotoPath], in folders: PhotoFolders, _ files: KnownFiles) -> [Carried] {
+        let sidecars = photos.map { folders.folders[$0.folder]?.sidecars(of: $0.filename) ?? [] }
+        let volume = try? folder.resourceValues(
+            forKeys: [.volumeIsLocalKey, .volumeIsRemovableKey, .volumeIsEjectableKey])
+        let isMapped =
+            volume?.volumeIsLocal != false && volume?.volumeIsRemovable != true && volume?.volumeIsEjectable != true
+        let atOnce = isMapped ? photos.count : 1
+        var found = [Carried](repeating: Carried(), count: photos.count)
+        found.withUnsafeMutableBufferPointer { found in
+            // Each writes only its own.
+            nonisolated(unsafe) let found = found
+            DispatchQueue.concurrentPerform(iterations: atOnce) { first in
+                for index in stride(from: first, to: photos.count, by: atOnce) {
+                    found[index] = carried(
+                        by: photos[index].filename, sidecars: sidecars[index], in: photos[index].folder, files)
+                }
+            }
+        }
+        return found
+    }
+
     /// What the first of the `.xmp` files that carries anything holds, or else the photo itself. The drive fetches an `.xmp`
     /// file, and never a photo: check whether that is here before even opening it (RECORDS-32.2). One that cannot be read
     /// now means wait, unless it is known to carry nothing. So does one that is no longer the file that was listed: what it
     /// holds would be recorded for another one.
-    fileprivate func carried(by photo: String, sidecars: [String], in folder: String, files: inout KnownFiles)
-        -> RecordValues?
-    {
+    private func carried(by photo: String, sidecars: [String], in folder: String, _ files: KnownFiles) -> Carried {
+        var nothing: [PhotoPath] = []
         func isAsListed(_ name: String) -> Bool {
             let path = PhotoPath(folder: folder, filename: name)
             return files[path]?.stamp == FileStamp(of: self.folder.appendingPathComponent(path.path))
         }
         for name in sidecars + [photo] {
             let path = PhotoPath(folder: folder, filename: name)
-            if files[path]?.known.carriesNothing == true { continue }
+            if let file = files[path], file.known.carriesNothing == true || carryingNothing.has(path, file.stamp) {
+                nothing.append(path)
+                continue
+            }
             let file = self.folder.appendingPathComponent(path.path)
             func contents() throws -> Data? {
                 if cloudDrive.isDownloaded(file) { return try Data(contentsOf: file, options: .mappedIfSafe) }
                 return name == photo ? nil : try Coordination.access(file, reading: []) { try Data(contentsOf: $0) }
             }
-            guard let data = try? contents() else { return nil }
+            guard let data = try? contents() else { return Carried(nothing: nothing) }
             // A container that is broken carries nothing, however often it is read.
             let packet = name == photo ? (try? EmbeddedXMP.packet(in: data)) ?? nil : data
             let values = packet.flatMap(XMPReader.read)
-            // After it was read, since it can be replaced until then.
-            guard isAsListed(name), values == nil || isAsListed(photo) else { return nil }
-            if let values { return values }
-            files[path]?.known.carriesNothing = true
+            // After it was read, since it can be replaced until then. So can an `.xmp` file that was known to carry nothing.
+            guard isAsListed(name), values == nil || (sidecars + [photo]).allSatisfy(isAsListed) else {
+                return Carried(nothing: nothing)
+            }
+            if let values { return Carried(values: values, nothing: nothing) }
+            if let stamp = files[path]?.stamp { carryingNothing.add(path, stamp) }
+            nothing.append(path)
         }
-        return nil
+        return Carried(nothing: nothing)
     }
 }
 

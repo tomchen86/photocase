@@ -12,20 +12,21 @@ extension Library {
     /// Throws `LibraryError.notDownloaded` when one of the library's own files is in the cloud and cannot be fetched, also
     /// where that is so only at the end. Where that is the photo list, it goes by the one that the last refresh on this device
     /// gave, if there is one, and then the record of a photo that has none, or an undated one, is not known.
+    /// `early` is given the photos of a library that has no list yet while they are read, one call at a time (PHOTOLIST-42.1).
     /// `time` is when it begins (PHOTOLIST-41.1).
     @discardableResult
     public mutating func refresh(
         at time: Date = Date(), progress: (@Sendable (RefreshProgress) -> Void)? = nil,
-        found: (@Sendable (Int) -> Void)? = nil
+        found: (@Sendable (Int) -> Void)? = nil, early: (@Sendable (EarlyPhotos) -> Void)? = nil
     ) async throws -> RefreshReport {
-        try await refreshed(at: time, progress: progress, found: found).report
+        try await refreshed(at: time, progress: progress, found: found, early: early).report
     }
 
     /// Does the same, and gives the records that the list was made of too, and whether it went by the list of the last refresh
     /// here for want of the one in the cache.
     mutating func refreshed(
         at time: Date = Date(), progress: (@Sendable (RefreshProgress) -> Void)? = nil,
-        found: (@Sendable (Int) -> Void)? = nil
+        found: (@Sendable (Int) -> Void)? = nil, early: (@Sendable (EarlyPhotos) -> Void)? = nil
     ) async throws -> (report: RefreshReport, records: RecordsNow, lacksListOfCache: Bool) {
         try checkIsThere()
         do {
@@ -35,12 +36,12 @@ extension Library {
             var records: StoredPhotoList?
             do {
                 return try await refreshOnce(
-                    at: time, after: lists, records: &records, progress: progress, found: found)
+                    at: time, after: lists, records: &records, progress: progress, found: found, early: early)
             } catch LibraryError.concurrentChange {
                 // As when the app gives a photo a tag before its first record is written. Nobody did anything wrong, and
                 // the watching does not hear of what this program writes. The next look finds the record.
                 return try await refreshOnce(
-                    at: time, after: lists, records: &records, progress: progress, found: found)
+                    at: time, after: lists, records: &records, progress: progress, found: found, early: early)
             }
         } catch {
             try checkIsThere()
@@ -52,7 +53,8 @@ extension Library {
     /// found where it does not either.
     private mutating func refreshOnce(
         at time: Date, after lists: LastPhotoLists, records: inout StoredPhotoList?,
-        progress: (@Sendable (RefreshProgress) -> Void)?, found: (@Sendable (Int) -> Void)?
+        progress: (@Sendable (RefreshProgress) -> Void)?, found: (@Sendable (Int) -> Void)?,
+        early: (@Sendable (EarlyPhotos) -> Void)?
     ) async throws -> (report: RefreshReport, records: RecordsNow, lacksListOfCache: Bool) {
         // The folders are listed once, and what is read later is kept under the size and the time that a file has here,
         // where it still has them after it was read.
@@ -62,7 +64,7 @@ extension Library {
         let logs = try DeviceLogs(in: self)
         var folders = try PhotoFolders(in: self, found: found)
         var files = KnownFiles(folders.files, last: last, thumbnails: thumbnails, isUnlisted: folders.isUnlisted)
-        let items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
+        var items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
         if items.isEmpty, last?.folders.contains(where: { !$0.items.isEmpty }) == true {
             throw LibraryError.foundNoPhotos
         }
@@ -70,12 +72,43 @@ extension Library {
 
         let comings = Comings(
             after: last, and: own, files: folders.files, isUnlisted: folders.isUnlisted, at: time)
+
+        // Of a library that no device has refreshed, the newest photos come before the update, which opens every file for the
+        // tags that it carries, and the others after it (PHOTOLIST-42.1).
+        var (mains, earlyItems): ([MainFile], EarlyItems?) = ([], nil)
+        let isGivenEarly = try early != nil && last == nil && !hasPhotoList && restrictsNothing(logs)
+        if isGivenEarly {
+            items.sortNewestFirst(files)
+            let records = UpToDateRecords(folders, logs.lines, restricted: [], lists: (comings, files))
+            let begun = EarlyItems(
+                listWithoutReading(
+                    files, (records.withoutFile, records), logs, in: folders, after: nil, and: nil, comings,
+                    isUpToDate: false))
+            early?(.begun(WatchedRefresh(library: self, report: RefreshReport(list: begun.list, upToDate: .init()))))
+            earlyItems = begun
+            try await read(
+                items, upTo: min(100, items.count), into: &mains, files: &files, thumbnails: thumbnails,
+                progress: progress, given: &earlyItems, early: early)
+        }
         for item in itemsToReadFirst(items, files, folders, logs, comings) {
             _ = try await read(item, withDate: true, files: &files, thumbnails: thumbnails)
         }
         var upToDate = try bringUpToDate(
             logs: logs, folders: folders, files: &files, after: last, and: own, comings, records: &records)
-        let mains = try await read(items, files: &files, thumbnails: thumbnails, progress: progress)
+        earlyItems = nil
+        if isGivenEarly, rules.restrictedTags.isEmpty {
+            let found = EarlyItems(
+                listWithoutReading(
+                    files, (upToDate.report.notMoved, upToDate.records), upToDate.logs, in: folders, after: records,
+                    and: nil, comings, read: mains))
+            var report = upToDate.report
+            report.takeTags(from: folders.listedTags)
+            early?(.found(WatchedRefresh(library: self, report: RefreshReport(list: found.list, upToDate: report))))
+            earlyItems = found
+        }
+        try await read(
+            items, upTo: items.count, into: &mains, files: &files, thumbnails: thumbnails, progress: progress,
+            given: &earlyItems, early: early)
 
         // As if the library were brought up to date once more now (PHOTOLIST-6.4). The next refresh writes it.
         let before = folders.folders.mapValues(\.tags)
@@ -91,14 +124,14 @@ extension Library {
             upToDate.report.notMoved += unread
         }
         // A record that stays in a folder that listed nothing does not say where its photo is.
-        let tags = folders.folders.filter { !folders.isUnlisted($0.key) }.mapValues(\.tags)
+        let tags = folders.listedTags
         upToDate.report.takeTags(from: tags)
         var now = RecordsNow(
             tags: tags, reported: upToDate.report.notMoved, restricted: rules.restrictedTags, moves: logsNow.moves,
             looks: upToDate.records.looks(rules.restrictedTags),
             edited: upToDate.records.edited(mains, files, rules.restrictedTags, comings))
         if isNew { now.takeRestrictedOnesOfOthers(atPlaces, before, in: files) }
-        let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last, and: own)
+        let list = list(of: mains, files: files, records: now, in: folders, logsNow, after: records ?? last, and: own)
         // Where a drive lists no photo yet, the cache may be all that there is of them (PHOTOLIST-36.1).
         var isInCache = false
         if !items.isEmpty, let data = try list == last ? lists.data : list.data() {
@@ -115,6 +148,13 @@ extension Library {
         }
         let given = PhotoList(list, lacksListOfCache: lists.lacksListOfCache)
         return (RefreshReport(list: given, upToDate: upToDate.report), now, lists.lacksListOfCache)
+    }
+
+    /// Whether neither the settings, with their other versions, nor the logs restrict a tag.
+    private func restrictsNothing(_ logs: DeviceLogs) throws -> Bool {
+        var report = UpToDateReport()
+        return try rules.restrictedTags.isEmpty
+            && mergeSettings(logs, report: &report).merged.restrictedTags.isEmpty
     }
 
     /// The items that nobody has read, and whose main file has the filename of a photo that is missing: when it was taken can
@@ -151,7 +191,7 @@ extension Library {
             return try bringUpToDate(logs: logs, folders: folders, files: &files, comings)
         } catch LibraryError.concurrentChange(let file) {
             let found = workOutRecords(in: folders, logs, comings, files: &files)
-            records = listWithoutReading(files, found, logs, in: folders, after: last, and: own, comings)
+            records = listWithoutReading(files, found, logs, in: folders, after: last, and: own, comings).list
             throw LibraryError.concurrentChange(file: file)
         }
     }
@@ -171,32 +211,46 @@ extension Library {
         return (reported, records)
     }
 
-    /// A list with the records as `folders` have them, once these are up to date.
+    /// A list with the records as `folders` have them, once these are up to date, and those records.
+    /// - Parameters:
+    ///   - read: The items of which the main file is known.
+    ///   - isUpToDate: Whether what the photos and the `.xmp` files carry is in the records.
     func listWithoutReading(
         _ files: KnownFiles, _ found: (reported: [RecordWithoutFile], records: UpToDateRecords), _ logs: DeviceLogs,
-        in folders: PhotoFolders, after last: StoredPhotoList?, and own: StoredPhotoList?, _ comings: Comings
-    ) -> StoredPhotoList {
+        in folders: PhotoFolders, after last: StoredPhotoList?, and own: StoredPhotoList?, _ comings: Comings,
+        read: [MainFile] = [], isUpToDate: Bool = true
+    ) -> (list: StoredPhotoList, records: RecordsNow) {
         let items = folders.files.flatMap { ItemFiles.items(in: $0.key, names: $0.value.keys) }
-        let mains = items.map { MainFile(photo: $0.photo($0.candidates[0]), files: $0.files) }
+        let read = Dictionary(
+            uniqueKeysWithValues: read.map { (PhotoPath(folder: $0.photo.folder, filename: $0.files[0]), $0) })
+        let mains = items.map {
+            read[$0.photo($0.files[0])] ?? MainFile(photo: $0.photo($0.candidates[0]), files: $0.files)
+        }
         let now = RecordsNow(
             tags: folders.folders.mapValues(\.tags), reported: found.reported, restricted: rules.restrictedTags,
             moves: logs.moves, looks: found.records.looks(rules.restrictedTags),
             edited: found.records.edited(mains, files, rules.restrictedTags, comings))
-        return list(of: mains, files: files, records: now, in: folders, after: last, and: own)
+        let list = list(
+            of: mains, files: files, records: now, in: folders, logs, after: last, and: own, isUpToDate: isUpToDate)
+        return (list, now)
     }
 
     func list(
-        of items: [MainFile], files: KnownFiles, records: RecordsNow, in folders: PhotoFolders,
-        after last: StoredPhotoList?, and own: StoredPhotoList?
+        of items: [MainFile], files: KnownFiles, records: RecordsNow, in folders: PhotoFolders, _ logs: DeviceLogs,
+        after last: StoredPhotoList?, and own: StoredPhotoList?, isUpToDate: Bool = true
     ) -> StoredPhotoList {
         let restricted = Self.restrictedFiles(of: items, records)
-        return StoredPhotoList(
+        var list = StoredPhotoList(
             items: items, files: files, records: records, after: last, and: own, isUnlisted: folders.isUnlisted,
             apart: records.filesLeftApart(in: files, of: folder)
         ) {
-            records[$0] == nil && hasSidecarToRead($0, files, in: folders) || wasMoved($0, files, restricted)
+            isUpToDate && records[$0] == nil && hasSidecarToRead($0, files, in: folders)
+                || wasMoved($0, files, restricted)
                 || records.edited?.unreadWithoutRecord.contains($0) == true
         }
+        let sets = SetMarks(folders, logs.lines).sets
+        list.sets = sets.isEmpty ? nil : sets
+        return list
     }
 
     /// The photos and videos of the items with a restricted tag, by their names, and by the places where runs and undos have
@@ -290,14 +344,15 @@ extension Library {
         }
     }
 
-    /// Finds the main file of each item, and reads what is not known yet, a few files at a time.
+    /// Finds the main file of each item after those in `mains`, and reads what is not known yet, a few files at a time.
+    /// - Parameter given: The list that `early` was given, or nil where it gets no item.
     private func read(
-        _ items: [ItemFiles], files: inout KnownFiles, thumbnails: Thumbnails,
-        progress: (@Sendable (RefreshProgress) -> Void)?
-    ) async throws -> [MainFile] {
-        var mains: [MainFile] = []
+        _ items: [ItemFiles], upTo end: Int, into mains: inout [MainFile], files: inout KnownFiles,
+        thumbnails: Thumbnails, progress: (@Sendable (RefreshProgress) -> Void)?, given: inout EarlyItems?,
+        early: (@Sendable (EarlyPhotos) -> Void)?
+    ) async throws {
         try await withThrowingTaskGroup(of: ItemReader.self) { group in
-            var waiting = items.makeIterator()
+            var waiting = items[mains.count..<end].makeIterator()
             func start(_ item: ItemFiles) {
                 let reader = ItemReader(item, files: files, library: self, thumbnails: thumbnails)
                 group.addTask {
@@ -309,13 +364,14 @@ extension Library {
             for _ in 0..<filesReadAtOnce { waiting.next().map(start) }
             while let reader = try await group.next() {
                 for (name, file) in reader.files { files[reader.photo(name)] = file }
-                mains.append(MainFile(photo: reader.photo(reader.main), files: reader.item.files))
+                let main = MainFile(photo: reader.photo(reader.main), files: reader.item.files)
+                mains.append(main)
+                if let item = given?.item(main, of: reader.item, in: files) { early?(.read(item)) }
                 progress?(RefreshProgress(done: mains.count, total: items.count))
                 try Task.checkCancellation()
                 waiting.next().map(start)
             }
         }
-        return mains
     }
 
     /// Reads of one item only what a plan needs, and keeps it in `files` alone. Returns the main file.
@@ -515,7 +571,7 @@ extension StoredPhotoList {
 }
 
 extension StoredPhotoList.Item {
-    fileprivate init(_ item: MainFile, records: RecordsNow, isUnknown: Bool) {
+    init(_ item: MainFile, records: RecordsNow, isUnknown: Bool) {
         main = item.photo.filename
         let others = item.files.filter { $0 != item.photo.filename }
         self.others = others.isEmpty ? nil : others

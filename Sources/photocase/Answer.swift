@@ -43,6 +43,7 @@ extension Answer {
             "\"tags\":\(try json(library.tagList.tags.map(\.text)))", "\"items\":[\n\(items)\n]",
         ]
         if isLimited { fields.append("\"more\":\(listing.more)") }
+        if !listing.sets.isEmpty { fields.append("\"sets\":\(try json(listing.sets))") }
         return Answer(["{" + fields.joined(separator: ",\n") + "}"])
     }
 
@@ -150,6 +151,7 @@ extension Answer {
         if !preview.removedFolders.isEmpty {
             lines.append("搬完會空掉而移除的資料夾：" + preview.removedFolders.map(oneLine).joined(separator: "、"))
         }
+        lines += preview.newSets.map { "會變成套圖：" + oneLine($0) }
         return Answer(lines)
     }
 
@@ -174,6 +176,7 @@ extension Answer {
     static func run(_ report: OrganizingReport, of library: Library) -> Answer {
         guard let run = report.run else { return Answer(["照片已經是計畫要的樣子，什麼都沒有動"]) }
         var lines = ["整理好了：" + counts(of: run, without: report.left.map(\.photo))]
+        lines += report.newSets.map { "變成套圖：" + oneLine($0) }
         lines.append("要復原：" + command("undo \(run.id)", in: library))
         if !report.left.isEmpty {
             lines.append("這些照片沒有整理好：")
@@ -193,7 +196,7 @@ extension Answer {
     static func undo(_ report: UndoReport, in library: Library) -> Answer {
         var lines: [String] = []
         if let undo = report.undo {
-            lines = ["復原好了：" + counts(of: undo, without: report.left), "這次復原的代號：\(undo.id)"]
+            lines = ["復原好了：" + summary(of: undo, without: report.left), "這次復原的代號：\(undo.id)"]
             lines.append("要取消這次復原：" + command("undo \(undo.id)", in: library))
         } else {
             lines = ["沒有復原任何東西"]
@@ -202,7 +205,29 @@ extension Answer {
             lines.append("這些照片沒有復原，它們或它們的記錄後來又變了，或沒辦法回到原來的地方：")
             lines += report.left.map { "- " + name($0) }
         }
-        return Answer(lines, end: report.left.isEmpty ? .done : .leftAPart)
+        if !report.leftFolders.isEmpty {
+            lines.append("這些資料夾的套圖設定沒有復原，後來又改過，或裡面的照片已經不一樣了：")
+            lines += report.leftFolders.map { "- " + oneLine($0) }
+        }
+        return Answer(lines, end: report.left.isEmpty && report.leftFolders.isEmpty ? .done : .leftAPart)
+    }
+
+    static func marked(_ change: LoggedChange?, asSets areSets: Bool, in library: Library) -> Answer {
+        guard let change else { return Answer([areSets ? "這些資料夾已經是套圖，什麼都沒有動" : "這些資料夾本來就不是套圖，什麼都沒有動"]) }
+        return Answer([
+            "改好了：" + summary(of: change), "這次修改的代號：\(change.id)",
+            "要復原：" + command("undo \(change.id)", in: library),
+        ])
+    }
+
+    /// What a change did to photos, or, where it is about nothing but sets, to how many folders.
+    private static func summary(of change: LoggedChange, without left: [PhotoPath] = []) -> String {
+        guard !change.sets.isEmpty, change.moves.isEmpty, change.records.isEmpty else {
+            return counts(of: change, without: left)
+        }
+        let count = "\(change.sets.count) 個資料夾"
+        if change.sets.allSatisfy(\.isSet) { return count + "設成套圖" }
+        return count + (change.sets.contains(where: \.isSet) ? "改了套圖設定" : "取消套圖")
     }
 
     private static func counts(of change: LoggedChange, without left: [PhotoPath] = []) -> String {
@@ -217,7 +242,7 @@ extension Answer {
         let lines = changes.suffix(20).reversed().map { change in
             // Another program can have written the identifier too.
             oneLine("\(change.id)  \(change.time.formatted(format))  \(change.device.name)：")
-                + counts(of: change)
+                + summary(of: change)
                 + (change.undoes == nil ? "" : "（復原）")
         }
         return Answer(lines.isEmpty ? ["還沒有任何修改"] : lines)
