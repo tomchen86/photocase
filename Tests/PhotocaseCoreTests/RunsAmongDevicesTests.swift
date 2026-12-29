@@ -100,8 +100,8 @@ import Testing
         #expect(settingsWritten > 0)
     }
 
-    /// The iPhone, which knew of no restricted tag, gave the private tag another name. The undo of a rating leaves the
-    /// photo, whose record is another one by then, but writes that name into it.
+    /// The iPhone, which knew of no restricted tag, gave the private tag another name, and the photo another rating. The undo
+    /// of the first rating leaves the photo for that, but writes the name into its record.
     @Test func restrictsBeforeAnUndoWhatOnlyALogRestricts() throws {
         var mac = try library(["旅行/1.jpg": ["分級|限制級"]], restricting: ["分級|限制級"])
         let id = try #require(try mac.library.change(["旅行/1.jpg"], at: at(30)) { $1.rating = 5 }).id
@@ -110,6 +110,7 @@ import Testing
         try FileManager.default.removeItem(at: phone.folder.appendingPathComponent(DeviceFolder.mac.log))
         phone.library = try phone.open()
         try phone.save(at: 100) { try $0.rename("分級|限制級", to: "成人") }
+        _ = try phone.library.change(["旅行/1.jpg"], at: at(110)) { $1.rating = 3 }
         try mac.replace(DeviceFolder.phone.log, with: phone.contents(DeviceFolder.phone.log))
         let steps = Mutex<[OrganizingStep]>([])
 

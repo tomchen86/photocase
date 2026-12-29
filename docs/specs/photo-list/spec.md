@@ -1350,6 +1350,11 @@ For this the list SHALL keep:
 - **WHEN** `匯入/IMG_0001.jpg`, `匯入/image.png`, and `匯入/清水寺.jpg`, which was `匯入/IMG_0009.jpg` before, have the tag `分級|限制級`, are still there, `精選` holds a cropped version of each under the filename that it had first, and `精選/IMG_0002.jpg`, which was taken in the same second as the first, `相機/IMG_0001.jpg` was taken a second later, and the library is refreshed
 - **THEN** only `精選/IMG_0001.jpg` and `精選/IMG_0009.jpg` look like a photo, `匯入/IMG_0001.jpg` and `匯入/清水寺.jpg`, with its tags
 
+#### Scenario: a photo that is read in the same refresh
+
+- **WHEN** `匯入/IMG_0001.jpg`, with or without `匯入/IMG_0001.CR2` beside it, has no record, `匯入/IMG_0001.xmp` carries the tags `分級|限制級` and `地點|京都`, `精選/IMG_0001.jpg` is a cropped version of the photo that carries no tag, and the library is refreshed for the first time
+- **THEN** `精選/IMG_0001.jpg` looks like `匯入/IMG_0001.jpg` with both tags, no item shows while `分級|限制級` is hidden, and a second refresh gives the same list
+
 #### Scenario: a photo that nobody has read
 
 - **WHEN** `匯入/IMG_0001.jpg` has the tag `分級|限制級`, `匯入/IMG_0002.jpg` has only `地點|京都`, a photo with the name of each, taken a second later, comes to `相機` on the `iPhone`, where neither is downloaded, and the library is refreshed there

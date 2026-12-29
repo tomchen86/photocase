@@ -6,7 +6,7 @@ How an agent organizes the photos of a library through the command-line tool: wh
 
 An item, its main file, and the files that belong to it are those of the photo list (PHOTOLIST-7.1 to PHOTOLIST-9.1). An item's name is the filename of its main file up to the last `.`, which all its files share. A folder is written as its path from the library's folder, with `/` between the names, and the library's folder itself as an empty text. A photo is named by its path as `docs/specs/records/spec.md` has it, in the case in which its folder lists it. Whether something else has a name already is asked less strictly: there, two names of files or folders are the same when they differ only in case or in how their characters are composed, on every volume. At an item's turn (ORGANIZE-9.1) the volume says whether a file has a name, and a record counts only under exactly that name.
 
-A plan is a JSON object whose `items` are objects, each about one item. A run is what the core does with a plan, from the check to the last folder. An item's turn is the moment at which the run comes to it. A run that moves no file is a change like any other, in the log and when it is undone (RECORDS-15.3, RECORDS-20.2, RECORDS-21.2).
+A plan is a JSON object whose `items` are objects, each about one item. A run is what the core does with a plan, from the check to the last folder. An item's turn is the moment at which the run comes to it. A run that moves no file is a change like any other, in the log and when it is undone (RECORDS-15.3, RECORDS-20.2, RECORDS-21.3).
 
 A name is taken in a folder when one of these has it there:
 
@@ -537,9 +537,9 @@ WHEN asked to undo a run that a log holds with its moves (RECORDS-38.1), whichev
 - **WHEN** a run only moved `IMG_0001.jpg` to `旅行`, the photo then got the rating 5, and the run is undone
 - **THEN** the photo is `IMG_0001.jpg` in the library's folder, with the rating 5
 
-### Requirement: ORGANIZE-13.2 An undo leaves what changed since
+### Requirement: ORGANIZE-13.3 An undo leaves what changed since
 
-IF a file that a run moved is neither where the run put it nor back where the run found it, or has another size or modification time, the item has got another file, something has the name that one of its files would get back, a file, a record, or the folder cannot be moved, written, or made, or the record no longer has what the run gave it (RECORDS-21.2), with the time from the run or from a line that undoes an undo of it (RECORDS-42.1), nor what a cut-off undo of the run gave it, THEN the core SHALL leave the whole item as it is, but for a file to whose place something has come since the undo moved it, as in ORGANIZE-9.1, SHALL replace no file, SHALL state nothing of the item in the log where it finds this before it logs the undo, SHALL report the item, unless the run never came to it or an undo of the run has put it back already, and SHALL undo the rest of the run.
+IF a file that a run moved is neither where the run put it nor back where the run found it, or has another size or modification time, the item has got another file, something has the name that one of its files would get back, a file, a record, or the folder cannot be moved, written, or made, or what the run changed in the record was changed again (RECORDS-21.3), and the record no longer has what a cut-off undo of the run gave it either, THEN the core SHALL leave the whole item as it is, but for a file to whose place something has come since the undo moved it, as in ORGANIZE-9.1, SHALL replace no file, SHALL state nothing of the item in the log where it finds this before it logs the undo, SHALL report the item, unless the run never came to it or an undo of the run has put it back already, and SHALL undo the rest of the run.
 
 | After a run moved `IMG_0001.HEIC`, with its `.MOV`, and `IMG_0002.jpg` to `旅行` and gave each the rating 5 | When it is undone |
 |---|---|
@@ -547,7 +547,7 @@ IF a file that a run moved is neither where the run put it nor back where the ru
 | `旅行/IMG_0001.HEIC` was replaced by a file of another size, or by one of the same size with another modification time | the first item stays |
 | `旅行/IMG_0001.MOV` was moved to `京都` | the first item stays, and the `.MOV` is still in `京都` |
 | `旅行/IMG_0001.MOV` was replaced by a file of the same size with another modification time | the first item stays |
-| `旅行/IMG_0001.HEIC` got the title `夜景` in the app | the first item stays, with that title and the rating 5 |
+| `旅行/IMG_0001.HEIC` got the rating 3 in the app | the first item stays, with the rating 3 |
 | `旅行/IMG_0001.HEIC` got the rating 3 in the tag file, from another program that left the time of the record as it was | the first item stays, with the rating 3 |
 | another program put `IMG_0001.xmp` beside them in `旅行` | the first item stays, all three files |
 | `旅行/IMG_0001.MOV` is locked in Finder | the first item stays |
@@ -561,7 +561,7 @@ IF a file that a run moved is neither where the run put it nor back where the ru
 
 #### Scenario: a title that the run did not give
 
-- **WHEN** a run moved `IMG_0001.HEIC` to `旅行` with the rating 5, another program gives its record the title `夜景` in the tag file and leaves the time, or another device had given it this title before the run, which had not heard of that, and the run is undone
+- **WHEN** a run moved `IMG_0001.HEIC` to `旅行` with the rating 5, another program gives its record the title `夜景` in the tag file and leaves the time, or a person gives it this title in the app, or another device had given it before the run, which had not heard of that, and the run is undone
 - **THEN** the item is in the library's folder again, with the title and without a rating, also once the library is brought up to date, and the core reports nothing
 - **AND** the undo's entry in the log has an `after` with the title and without a rating
 
@@ -588,12 +588,17 @@ IF a file that a run moved is neither where the run put it nor back where the ru
 #### Scenario: another photo that has the name now
 
 - **WHEN** a run moved `IMG_0002.jpg` to `旅行` and gave `封面.png`, which had no rating, and `夜景.png`, a photo of the same size that had the rating 3, the rating 5, `封面.png` is then moved to `京都` in Finder and `夜景.png` renamed to `封面.png`, the library is brought up to date, and the run is undone
-- **THEN** `IMG_0002.jpg` is in the library's folder again, both other photos still have the rating 5, and the core reports `封面.png` and `夜景.png` and nothing else (RECORDS-21.2)
+- **THEN** `IMG_0002.jpg` is in the library's folder again, both other photos still have the rating 5, and the core reports `封面.png` and `夜景.png` and nothing else (RECORDS-21.3)
 
 #### Scenario: undone twice
 
 - **WHEN** a run that moved a photo and gave it the rating 5 is undone, and then undone a second time
 - **THEN** the second time changes no file, logs nothing, and reports nothing
+
+#### Scenario: an undo that another device had begun
+
+- **WHEN** a run moved `IMG_0001.jpg` to `旅行` with the rating 5, the `iPhone` undoes it and is cut off before one of its steps, what it did has come to the `MacBook`, and this one undoes the run
+- **THEN** the photo is in the library's folder without a rating, and the core reports nothing
 
 #### Scenario: undone again, once a file is no longer locked
 
@@ -1011,7 +1016,7 @@ A part is left where `apply` or `undo` left an item, or broke off after it had b
 - **THEN** the tool ends with 1, and its text names the command that undoes the run
 - **AND** once the folder is back, this command ends with 0, and `匯入/a.jpg` is there without a rating
 - **AND** it is the same where the folder goes away during the undo of such a run, as soon as the photo is in `匯入`, and the command is then the same one again
-- **AND** when `a.jpg` has got the rating 5 from a run and the title `夜景` since, `undo` with the identifier of that run ends with 1 and names `旅行/a.jpg`
+- **AND** when `a.jpg` has got the rating 5 from a run and the rating 3 since, `undo` with the identifier of that run ends with 1 and names `旅行/a.jpg`
 
 #### Scenario: a plan with mistakes
 

@@ -169,7 +169,7 @@ import Testing
     // MARK: - Before the library is brought up to date
 
     @Test(arguments: ["旅行/清水寺.jpg", "京都/IMG_0001.jpg"])
-    func RECORDS_21_2_leavesAPhotoWhoseNewerRecordWaitsUnderAnotherName(other: String) throws {
+    func RECORDS_21_3_leavesAPhotoWhoseNewerRecordWaitsUnderAnotherName(other: String) throws {
         try writeLoggedChange("m1", to: "旅行/IMG_0001.jpg", at: at("09:00"), ["rating": 3])
         try writeWaitingRecord(at: PhotoPath(other), changed: at("10:00"), ["rating": 5])
         var library = try folder.library(as: macBook)
