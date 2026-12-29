@@ -52,13 +52,13 @@ extension HeldLibraryTests {
             app.model.perform(.selectAll)
             app.model.perform(.favorite)
 
+            #expect(recorded("a.png") == nil)
             #expect(app.model.cell(of: "a.png")?.isFavorite == true)
             #expect(app.model.cell(of: "b.mov")?.isFavorite == true && app.model.cell(of: "b.mov")?.badge == .video)
             // The number and the place too (BROWSE-55.1).
             #expect(app.row(.favorites)?.count == 2)
             // The views hear of it.
             #expect(try await app.wait { cells.allSatisfy { $0.cell?.isFavorite == true } })
-            #expect(recorded("a.png") == nil)
             held.letGo()
             await app.model.finishWork()
             #expect(recorded("a.png") == true && recorded("b.mov") == true)
