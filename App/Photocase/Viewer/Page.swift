@@ -44,20 +44,17 @@ import SwiftUI
         size = size ?? new.pixels
         if old == nil || new.thumbnail != old?.thumbnail { fetch(new.thumbnail) }
         // The one beside the open video is its thumbnail.
-        guard new.kind != old?.kind || new.version != old?.version || isOpen != wasOpen && new.isVideo else { return }
+        guard new.kind != old?.kind || new.version != old?.version || isOpen != wasOpen && new.isVideo else {
+            if isOpen != wasOpen, case .animation(let file) = new.kind { play(file, longerSide) }
+            return
+        }
         // The app can be in front again before anything was drawn without it.
         if isOpen, wasOpen { keepPlace() }
         clear()
         switch new.kind {
         case .picture(let file):
             picture.open(file, longerSide: longerSide) { [weak self] in self?.has($0) }
-        case .animation(let file):
-            playing = Task { [weak self] in
-                let hasShown = await MovingImage.play(file, longerSide: Int(longerSide)) { image in
-                    if !Task.isCancelled { self?.show(image) }
-                }
-                if !Task.isCancelled, !hasShown { self?.has(nil) }
-            }
+        case .animation(let file): play(file, longerSide)
         case .video, .webVideo, .waiting, .downloading, .problem: break
         }
     }
@@ -93,6 +90,17 @@ import SwiftUI
         case .video(let file): { SystemPlayback(file) }
         case .webVideo(let file): { [begin] in WebPlayback(file, from: begin) }
         default: nil
+        }
+    }
+
+    /// Plays an animated image. Beside the open photo, where nobody sees it, it stands at its first frame.
+    private func play(_ file: URL, _ longerSide: CGFloat) {
+        playing?.cancel()
+        playing = Task { [weak self, isOpen] in
+            let hasShown = await MovingImage.play(file, longerSide: Int(longerSide), isStill: !isOpen) { image in
+                if !Task.isCancelled { self?.show(image) }
+            }
+            if !Task.isCancelled, !hasShown { self?.has(nil) }
         }
     }
 
