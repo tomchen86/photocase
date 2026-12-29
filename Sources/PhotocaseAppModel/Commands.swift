@@ -45,6 +45,7 @@ extension Command {
         case .selectNone: text("取消全選")
         case .copy: text("拷貝")
         case .share: text("分享…")
+        case .makePrivate: ""
         }
     }
 
@@ -86,7 +87,7 @@ extension Command {
         case .selectAll: "⌘A"
         case .selectNone: "⇧⌘A"
         case .copy: "⌘C"
-        case .select, .share: nil
+        case .select, .share, .makePrivate: nil
         }
     }
 
@@ -135,6 +136,7 @@ extension Command {
         case .selectNone: text("不再選取任何照片")
         case .copy: isViewing ? text("拷貝這張照片的檔案，可以貼到其他 App") : text("拷貝選取的照片，可以貼到其他 App")
         case .share: isViewing ? text("把這張照片傳給別人或其他 App") : text("把選取的照片傳給別人或其他 App")
+        case .makePrivate: ""
         }
     }
 }

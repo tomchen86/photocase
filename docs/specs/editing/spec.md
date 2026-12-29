@@ -2,9 +2,11 @@
 
 ## Purpose
 
-What a person changes of an open photo, in its details (VIEWER-8.1): its tags, title, description, rating, and source. How a record is written, brought up to date, and merged is the core's (`docs/specs/records/spec.md`), and what a photo's details and the shown photos are, and which of them could be restricted, is in `docs/specs/viewer/spec.md` and `docs/specs/browse/spec.md`.
+What a person changes of an open photo, in its details (VIEWER-8.1): its tags, title, description, rating, and source; and how they make photos private, in the grid too. How a record is written, brought up to date, and merged is the core's (`docs/specs/records/spec.md`), and what a photo's details and the shown photos are, and which of them could be restricted, is in `docs/specs/viewer/spec.md` and `docs/specs/browse/spec.md`.
 
 A change is what a person did to one of these five: gave a rating, added or took off a tag, or left other words in a text than were there. It is saved once the photo's record has it. Texts on the screen are in Traditional Chinese, as they stand here in code marks.
+
+`設為私密` and `取消私密` are changes too, of the tags of each photo that they are about: that on which the menu is, or all selected ones where it is one of several (BROWSE-20.4), and for a command the open photo, or those that are selected. A photo is private by its tags where its record, or that of a file beside it (PHOTOLIST-34.1), has a restricted tag.
 
 ## Requirements
 
@@ -280,3 +282,114 @@ The app SHALL let each change be made by touch, by pointer, by keyboard alone, a
 
 - **WHEN** the steps of `Tests/Manual/editing.md` are done on a Mac, an iPhone, and an iPad
 - **THEN** each holds
+
+### Requirement: EDITING-15.1 Photos are made private in one step
+
+WHEN a person chooses `設為私密`, in the menu on a photo or as a command, which is of use while a photo is open or at least one is selected, has no key, and stands in the menu `照片` of a Mac, the app SHALL give the tag of EDITING-16.1 to each of these photos whose own record has no restricted tag, SHALL ask nothing, SHALL save all of them as one change (RECORDS-7.2), but for those that wait for a download (EDITING-10.1), SHALL say how many they are where several are not saved (EDITING-11.1), and SHALL leave out each photo whose record is not known or cannot be changed, without the question of EDITING-9.1, and say how many these are (`讀不到標籤`), for as long as SELECTION-8.1 says why a photo is left out.
+
+#### Scenario: each way
+
+- **WHEN** a library restricts nothing, `a` and `b` of `a`, `b`, and `c` are selected on a Mac, an iPhone, and an iPad, and `設為私密` is chosen in the menu on `b`, or as a command, or in the menu on `c`, or `c` is opened, and it is chosen in one of the two ways
+- **THEN** the records of `a` and `b` have the tag `私密`, and in the other cases that of `c` alone, the app has asked nothing, and one change in the log has an entry for each of them
+
+#### Scenario: photos of every kind together
+
+- **WHEN** restricted photos are shown, `a.png` has the tag `地點|京都`, `b.png` the restricted tag `人物|家人`, `c.png` is a copy of `b.png`, `旅行/d.png` had a record of which only the tag file told that was removed, the library also restricts `分級|限制級`, and before `人物|家人`, and all four are made private
+- **THEN** `a.png` has the tags `地點|京都` and `分級|限制級`, `c.png` has `分級|限制級`, the record of `b.png` is as it was, `旅行/d.png` has none, and a text has `1 張` and `讀不到標籤`
+
+#### Scenario: many photos
+
+- **WHEN** 300 photos in three folders are selected and made private
+- **THEN** each record has the tag, and one change in the log has 300 entries
+
+#### Scenario: a photo that no device has read
+
+- **WHEN** restricted photos are hidden, `b.jpg` is not downloaded, has no record, and carries the tag `海邊`, and it and `a.png` are made private
+- **THEN** the grid has neither from that moment on, the record of `a.png` has the tag, and a text has `下載完才會存好`, and not `b.jpg`
+- **AND** once `b.jpg` has arrived, its record has `海邊` and the private tag
+
+#### Scenario: a folder in which nothing can be written
+
+- **WHEN** restricted photos are hidden, nothing can be written in `旅行`, and `旅行/a.png` and `旅行/b.png` are made private
+- **THEN** a text has `還沒有存好` and `2 張`, and nothing on the screen has the name of one of them, also after a refresh
+- **AND** once the folder can be written again, and the person tries again, both records have the tag, and the text is gone
+
+### Requirement: EDITING-16.1 Which tag makes a photo private
+
+WHEN photos are made private (EDITING-15.1), the app SHALL bring the library up to date first, and SHALL then give them the first of the restricted tags of its settings that its tag list has as a tag, and, where there is none, a tag `私密` at the top, which it SHALL restrict before the tag list gets it, and the tag list SHALL have before a record does (LIBRARY-26.2), so that no record has it where the settings could not be written. IF a category `私密` is at the top already, or a photo has such a tag that is not restricted, THEN the app SHALL take `私密 2` instead, or `私密 3` where the same is so of that one, and so on, so that no other photo becomes private by it.
+
+#### Scenario: what the library has
+
+- **WHEN** a library has what a row of the table says, and `a.png` is made private
+- **THEN** its record has the tag of the row, which is restricted then, and no photo but this one has become private
+
+| Restricted, in this order | In the tag list | Else | The tag |
+|---|---|---|---|
+| nothing | nothing | | `私密` |
+| `分級|限制級` | this tag | | `分級|限制級` |
+| `人物|家人`, `分級|限制級` | both | | `人物|家人` |
+| the category `分級` | it, with the tag `限制級` | | `私密` |
+| `分級|限制級`, `分級|R18` | only `分級|R18`, the new name of the other | | `分級|R18` |
+| nothing | the tag `私密` | no photo has it | `私密` |
+| nothing | the tag `私密` | `c.png` has it | `私密 2` |
+| nothing | nothing | `c.png` has the tag `私密` | `私密 2` |
+| nothing | the categories `私密` and `私密 2` | | `私密 3` |
+
+#### Scenario: a tag that gets another name
+
+- **WHEN** `a.png` is made private, the tag `私密` is renamed to `證件` in All Tags, and `b.png` is made private
+- **THEN** both records have the tag `證件`, and the tag list has no `私密`
+
+#### Scenario: what another device did
+
+- **WHEN** a library restricts nothing, another device adds the tag `證件` to it and restricts that, no refresh has run since, and `a.png` is made private
+- **THEN** its record has the tag `證件`, and the tag list has no `私密`
+
+#### Scenario: settings that cannot be written
+
+- **WHEN** a library restricts nothing, restricted photos are hidden, nothing can be written in `_photocase` but the logs, and `a.png` is made private
+- **THEN** the photo is not shown, also after a refresh, a text has `還沒有存好`, and neither the tag list nor a record has a tag `私密`
+- **AND** once it can be written again, and the person tries again, the record has the tag `私密`, and this is the only restricted one
+
+### Requirement: EDITING-17.1 A photo that was made private can be found again
+
+WHEN photos are made private (EDITING-15.1) WHILE restricted photos are hidden, the app SHALL show none of them any more, as EDITING-7.3 says of an open one, also where the grid is shown, and with `這 3 張照片現在有私密標籤，所以不再顯示。關掉「隱藏私密照片」就看得到。` where they are several, and WHILE restricted photos are shown, SHALL leave them where they are. Where no photo of the library was private by its tags before, the app SHALL also say that only it hides them (`只有相匣會藏起來`), and what still shows them (`在 Finder 和其他 App 裡還是看得到`, and on an iPhone and an iPad `在「檔案」和其他 App 裡還是看得到`), SHALL say this WHILE restricted photos are shown too, after `已設為私密`, and SHALL offer `隱藏私密照片` there, which turns the switch on, and after which it says in the grid what it says of photos that go. Each of these texts SHALL stand in the place of that of VIEWER-4.1, and for as long.
+
+#### Scenario: while private photos are hidden
+
+- **WHEN** restricted photos are hidden, `c` is a copy of `a`, `a` and `b` of `a`, `b`, `c`, and `d` are selected and made private, and the save is held, in a library that restricts a tag, and in one that restricts none
+- **THEN** the grid has only `d` at once, with a text that has `這 2 張照片`, `隱藏私密照片`, and `只有相匣會藏起來`, and at no moment after that does the app show one of the others, its name, the name of a private tag, or a number that counts it, also after the save and a refresh
+- **AND** all four are there once the switch is off, and the text is gone
+
+#### Scenario: every photo of a folder
+
+- **WHEN** restricted photos are hidden, the folder `證件` is shown, and its two photos are made private
+- **THEN** the app shows All Photos, with the text, and nothing on the screen has `證件`
+
+#### Scenario: the first photo while private photos are shown
+
+- **WHEN** restricted photos are shown, no photo of the library is private, and `a` is made private on a Mac, and on an iPhone
+- **THEN** `a` is still in the grid, and a text has `已設為私密`, `只有相匣會藏起來`, and `Finder`, or `檔案`, and offers `隱藏私密照片`
+- **AND** once that is pressed, the switch is on, `a` is gone, and the text is `這張照片現在有私密標籤，所以不再顯示。關掉「隱藏私密照片」就看得到。`
+- **AND** where `b` is made private after `a` instead, the text is gone, and the app says nothing
+
+### Requirement: EDITING-18.1 Photos are private no longer
+
+WHERE each of the photos that the menu or the command is about is private by its tags, the app SHALL have `取消私密` there in the place of `設為私密`, and WHEN a person chooses it, SHALL take every restricted tag off these photos and off the files beside them, and change nothing else, in the way in which EDITING-15.1 has them made private, and SHALL say which tags these were (`拿掉了私密標籤`) where one is another than that of EDITING-16.1, in the place of the text of VIEWER-4.1 and for as long, and not WHILE restricted photos are hidden. A photo that only looks like a private one has `設為私密`, and what VIEWER-23.1 to VIEWER-30.1 offer.
+
+#### Scenario: which of the two is offered
+
+- **WHEN** `a` and `b` have a restricted tag, `c` is a copy of `a`, `d` is another photo, and the menu is opened on each, on `a` with `a` and `b` selected, and on `a` with `a` and `d` selected
+- **THEN** it has `取消私密` for `a`, for `b`, and for these two together, and `設為私密` for `c`, for `d`, and for `a` and `d`, and so has the command
+
+#### Scenario: a photo with other tags, and a raw with one of its own
+
+- **WHEN** a library restricts `私密` and `人物|家人`, `a.jpg` has the tags `地點|京都` and `私密`, `b.jpg` has none, the raw `b.CR2` beside it has `相機|RAW` and `人物|家人`, and `取消私密` is chosen for `a.jpg`, and then for `b.jpg`
+- **THEN** `a.jpg` has the tag `地點|京都` alone, and the app says nothing, and then `b.CR2` has the tag `相機|RAW` alone, `b.jpg` has no record, and a text has `拿掉了私密標籤` and `人物 › 家人`
+- **AND** once restricted photos are hidden, both photos are shown, and nothing on the screen has `家人`
+
+#### Scenario: a change that is not saved
+
+- **WHEN** nothing can be written in the folder of `a`, `取消私密` is chosen for it, and restricted photos are hidden
+- **THEN** a text has `還沒有存好`, and `a` is not shown
+- **AND** once the folder can be written again, and the person tries again, `a` is shown

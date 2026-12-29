@@ -349,6 +349,7 @@ public final class AppModel {
         case .selectAll: return viewer == nil && !grid.sections.isEmpty
         case .selectNone: return viewer == nil && selected != nil
         case .copy, .share: return viewer != nil || selected != nil
+        case .makePrivate: return false
         }
     }
 
@@ -476,6 +477,7 @@ public final class AppModel {
         case .selectNone: select { $0.selectNone() }
         case .copy: take(.copy)
         case .share: take(.share)
+        case .makePrivate: break
         case .settings: open?.openSettings()
         case .back where viewer != nil: closePhoto()
         case .back: go(to: path.dropLast())

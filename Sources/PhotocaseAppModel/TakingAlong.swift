@@ -191,7 +191,7 @@ extension AppModel {
         switch action {
         case .open: view(photo)
         case .showInFolder: showInFolder(photo)
-        case .showInFinder: break
+        case .showInFinder, .makePrivate, .endPrivate: break
         case .copy: take(.copy, together(with: photo))
         case .share: take(.share, together(with: photo))
         case .openElsewhere: take(.openElsewhere, together(with: photo))

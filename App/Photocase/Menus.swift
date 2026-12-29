@@ -209,6 +209,8 @@ extension FileMenuItem.Action {
         case .showInFolder: "folder"
         case .open: "photo"
         case .openElsewhere: "arrow.up.forward.app"
+        case .makePrivate: "eye.slash"
+        case .endPrivate: "eye"
         }
     }
 }

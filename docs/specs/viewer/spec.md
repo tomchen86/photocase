@@ -12,7 +12,7 @@ The scale of a photo is how many points wide one pixel of it is on the screen. I
 
 ### Requirement: VIEWER-1.1 A photo is opened from the grid
 
-WHEN a person double-clicks a photo on a Mac, presses Space or ⌘↓ while a photo is selected on a Mac or an iPad, taps a photo on an iPad, or on an iPhone at a size at which BROWSE-15.1 does not zoom in, or chooses `打開` in its menu (BROWSE-20.3), the app SHALL show that photo alone, at the scale that fits, with its buttons, but in full screen on a Mac without them (VIEWER-7.1), and without its details.
+WHEN a person double-clicks a photo on a Mac, presses Space or ⌘↓ while a photo is selected on a Mac or an iPad, taps a photo on an iPad, or on an iPhone at a size at which BROWSE-15.1 does not zoom in, or chooses `打開` in its menu (BROWSE-20.4), the app SHALL show that photo alone, at the scale that fits, with its buttons, but in full screen on a Mac without them (VIEWER-7.1), and without its details.
 
 #### Scenario: each way
 
@@ -346,7 +346,7 @@ WHILE a photo is open, the app SHALL have below it a row with the thumbnails of 
 
 ### Requirement: VIEWER-16.1 The commands of an open photo
 
-The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL offer for the open photo what the menu on it in the grid has (BROWSE-20.3), without `打開`, and always with `在資料夾中顯示`.
+The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL offer for the open photo what the menu on it in the grid has (BROWSE-20.4), without `打開`, and always with `在資料夾中顯示`.
 
 | Command | Key | Of use while |
 |---|---|---|
@@ -366,7 +366,7 @@ The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the 
 #### Scenario: the menu
 
 - **WHEN** `旅行/a.png` is open in `旅行` on a Mac, and `在資料夾中顯示` is chosen
-- **THEN** the menu had `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, and `在資料夾中顯示`, each with the file, and the photo is closed and selected in `旅行`
+- **THEN** the menu had `拷貝`, `分享…`, `用其他 App 打開`, `在 Finder 中顯示`, `在資料夾中顯示`, and `設為私密`, each with the file, and the photo is closed and selected in `旅行`
 
 ### Requirement: VIEWER-18.1 (manual) A photo grows out of its place and back into it
 

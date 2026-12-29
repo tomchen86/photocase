@@ -257,6 +257,8 @@ public struct FileMenuItem: Equatable, Sendable {
         case openElsewhere
         /// Goes to the folder that the photo is in (`AppModel.showInFolder`).
         case showInFolder
+        /// Gives the photos a private tag, or takes all of theirs off (EDITING-15.1, EDITING-18.1).
+        case makePrivate, endPrivate
     }
 
     public var action: Action
@@ -288,6 +290,8 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case selectAll, selectNone
     /// The open photo, or all that are selected.
     case copy, share
+    /// `設為私密`, and `取消私密` where all of these are private by their tags.
+    case makePrivate
 }
 
 public struct CommandState: Equatable, Sendable {
@@ -373,11 +377,14 @@ public struct Notice: Equatable, Sendable {
     /// Files that a button beside it shows in the Finder, where there are any. The view then calls
     /// `AppModel.endNoticeOfFiles`.
     public var files: [URL]
+    /// Whether a button beside it performs `Command.hideRestricted`, with the title of that (EDITING-17.1).
+    public var offersToHide: Bool
 
-    public init(text: String, offersToTryAgain: Bool, files: [URL] = []) {
+    public init(text: String, offersToTryAgain: Bool, files: [URL] = [], offersToHide: Bool = false) {
         self.text = text
         self.offersToTryAgain = offersToTryAgain
         self.files = files
+        self.offersToHide = offersToHide
     }
 }
 
