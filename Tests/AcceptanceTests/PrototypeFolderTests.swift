@@ -152,9 +152,11 @@ import Testing
             [outside.url.path])
         // Waits for what must not come: five seconds is the time in which the core has to notice a change.
         let refreshedAgain = try await log.wait(seconds: 7) { $0.results.count > 1 }
-        try #require(!refreshedAgain)
+        #expect(!refreshedAgain)
 
+        // On a machine that is slow for a moment, such a refresh comes only now. It is not the one that finds this photo.
         try otherProgram(in: folder.url, #"cp "$1/new.png" ."#, [outside.url.path])
-        #expect(try await log.wait { $0.refreshes.last?.report.list.paths == ["a.png", "new.png"] })
+        try #require(try await log.wait { $0.refreshes.last?.report.list.paths.contains("new.png") == true })
+        #expect(log.refreshes.dropFirst().first?.report.list.paths == ["a.png", "new.png"])
     }
 }
