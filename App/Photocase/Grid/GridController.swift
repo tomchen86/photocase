@@ -31,6 +31,10 @@ import SwiftUI
     private var hasStops = false
     /// Whether it is All Photos from the oldest one to the newest.
     private var isNewestLast = false
+    /// The order of the folders that was drawn last.
+    private var folderOrder: FolderOrder?
+    /// When a person folded what stands above the photos, or showed it again: the arrow turns then.
+    private var folding: ContinuousClock.Instant?
     private var layout = GridLayout(size: 0, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
     private var texts = GridPlan.Texts()
     private var typeSize = DynamicTypeSize.large
@@ -101,9 +105,16 @@ import SwiftUI
             model.isGridMoving = { [weak self] in self?.isMoving == true }
         }
 
+        // The person folded what stands above the photos, or sorted it. The grid stays where it is then, with the title that
+        // was pressed (BROWSE-72.1): the first card or photo of before can be a thousand rows away now.
+        let isFolding = !isElsewhere && new.insideTitle != nil && new.isInsideFolded != grid?.isInsideFolded
+        let isArranged = isFolding || !isElsewhere && hasOtherPhotos && folderOrder != model.folderSortMenu.order
+        folderOrder = model.folderSortMenu.order
+        if isFolding { folding = .now }
+
         // A photo that is asked for, as by an arrow key, does not wait for a glide.
         let isAsked = asked != nil && !isOtherSize && !isPinching
-        if isElsewhere || isAsked || !view.isOnScreen { endZoom() }
+        if isElsewhere || isAsked || isArranged || !view.isOnScreen { endZoom() }
         if isElsewhere { keepStop() }
         // Not that of the menu, which is about the last place: a set can lie over this one.
         let order = model.order
@@ -112,7 +123,10 @@ import SwiftUI
             !isElsewhere && hasOtherPhotos && zoom == nil && self.isNewestLast && isNewestLast && isAtBeginning
         (hasStops, self.isNewestLast) = (index == 0 && model.tab != .search, isNewestLast)
         if isOtherSize, !isElsewhere, view.isOnScreen { hold(isPinching ? inView?.photo : asked) }
-        let kept = isElsewhere || staysAtNewest || zoom != nil ? nil : hasOtherPhotos && isAtTop ? [] : itemsToKeep()
+        let kept =
+            isElsewhere || staysAtNewest || zoom != nil
+            ? nil : hasOtherPhotos && isAtTop ? [] : unchanged(itemsToKeep(), in: new)
+        let top = view.top
 
         var isMoved = false
         if hasOtherPhotos {
@@ -146,6 +160,10 @@ import SwiftUI
             goToStop()
         } else if staysAtNewest {
             goToBeginning()
+        } else if isMoved, isArranged {
+            layOutPlan()
+            scroll(to: top)
+            rest(on: nil)
         } else if isMoved {
             stay(at: kept)
         }
@@ -221,8 +239,11 @@ import SwiftUI
         Magnified(magnification: magnification) {
             if parts.indices.contains(index) {
                 switch parts[index] {
-                case .places(let title?, _), .title(let title): GridTitle(text: title, margin: margin(layout))
-                case .places: EmptyView()
+                case .places(let title, _):
+                    let isPressed = folding.map { ContinuousClock.now - $0 < .milliseconds(200) } == true
+                    GridInsideTitle(model: model, title: title, margin: margin(layout), isPressed: isPressed)
+                        .id(title.isFolded)
+                case .title(let title): GridTitle(text: title, margin: margin(layout))
                 case .note(let text): GridNote(text: text, margin: margin(layout))
                 case .name(let name, let detail): GridName(name: name, detail: detail, margin: margin(layout))
                 case .photos(let section):
@@ -230,6 +251,11 @@ import SwiftUI
                 }
             }
         }
+    }
+
+    /// Whether what stands above a part can be pressed. Every other text lies over photos, which are pressed through it.
+    func isHeadPressed(of index: Int) -> Bool {
+        if parts.indices.contains(index), case .places = parts[index] { true } else { false }
     }
 
     /// A folder, a category, or a tag above the photos.
@@ -260,7 +286,7 @@ import SwiftUI
         for part in parts {
             switch part {
             case .places(let title, _):
-                texts.title = title.map { height(GridTitle(text: $0, margin: margin(layout))) } ?? 0
+                texts.inside = height(GridInsideTitle(model: model, title: title, margin: margin(layout)))
                 texts.place = height(PlaceTile.Caption(title: "旅", count: 1), in: 150)
             case .title(let title): texts.title = height(GridTitle(text: title, margin: margin(layout)))
             case .note(let text): texts.note = height(GridNote(text: text, margin: margin(layout)))
@@ -463,6 +489,25 @@ import SwiftUI
 
     private func itemsToKeep() -> [KeptItem] {
         if let rest, isMovedBySystem || abs(rest.top - clearTop) < 1 { rest.items } else { visibleItems() }
+    }
+
+    /// Without the cards that say something else in a new list where others do not: one that goes up with its new photos
+    /// must not take the grid along (BROWSE-72.1).
+    private func unchanged(_ items: [KeptItem], in new: Grid) -> [KeptItem] {
+        guard let grid, grid.inside != new.inside else { return items }
+        let places = Set(items.compactMap { if case .place(let place) = $0.item { place } else { nil } })
+        if places.isEmpty { return items }
+        func cards(_ grid: Grid) -> [Place: PlaceRow] {
+            let rows = grid.inside.filter { places.contains($0.place) }
+            return Dictionary(rows.map { ($0.place, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+        let (old, now) = (cards(grid), cards(new))
+        let same = items.filter { item in
+            guard case .place(let place) = item.item else { return true }
+            guard let before = old[place], let after = now[place] else { return false }
+            return before.says(theSameAs: after)
+        }
+        return same.isEmpty ? items : same
     }
 
     /// What is on the screen from the top down, without a first row of which less than half is seen. Empty at the very

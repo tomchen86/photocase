@@ -63,7 +63,7 @@ import Testing
             model.choose(.makeSet, on: .folder("作品/乙"))
             await model.finishWork()
             model.show(.folder("作品"))
-            func sets() -> [[String]] {
+            @MainActor func sets() -> [[String]] {
                 let sidebar = model.sidebar.first { $0.kind == .folders }?.rows.first { $0.title == "作品" }?.inside
                 return [sidebar ?? [], model.grid.inside].map { rows in
                     folders(rows.filter { $0.symbol == PlaceRow.symbolOfSet })

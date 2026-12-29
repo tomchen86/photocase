@@ -46,7 +46,7 @@ struct Sidebar: View {
                         #endif
                     }
                 } header: {
-                    Text(verbatim: section.title)
+                    Text(verbatim: section.title).sortsFolders(model, where: section.kind == .folders)
                 }
             }
         }

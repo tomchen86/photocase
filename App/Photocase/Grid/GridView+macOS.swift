@@ -316,7 +316,7 @@
             viewForSupplementaryElementOfKind kind: NSCollectionView.SupplementaryElementKind, at place: IndexPath
         ) -> NSView {
             let view = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: HeadView.name, for: place)
-            (view as? HeadView)?.show(head(of: place.section))
+            (view as? HeadView)?.show(head(of: place.section), isPressed: isHeadPressed(of: place.section))
             return view
         }
 
@@ -427,10 +427,19 @@
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-        /// It lies over the photos, which can be pressed through it.
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        private var isPressed = false
 
-        func show(_ text: some View) { host.fill(with: text) }
+        /// It lies over the photos, which can be pressed through it, but for the title of the folders, where that is not under
+        /// the bar.
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            guard isPressed, let grid = superview as? GridView, point.y > grid.top + grid.covered else { return nil }
+            return super.hitTest(point)
+        }
+
+        func show(_ text: some View, isPressed: Bool) {
+            self.isPressed = isPressed
+            host.fill(with: text)
+        }
     }
 
     extension NSHostingView<AnyView> {

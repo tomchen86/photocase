@@ -374,8 +374,14 @@ private struct SortMenuInMenuBar: View {
 
     var body: some View {
         let state = model.state(of: .sortMenu)
-        Menu(content: { SortChoices(model: model) }, label: { Text(verbatim: state.title) })
-            .disabled(!state.isEnabled)
-            .help(Text(verbatim: state.help))
+        Menu {
+            SortChoices(model: model)
+            // As one group under its name, below what is about the photos (BROWSE-37.5).
+            Section("資料夾") { FolderSortChoices(model: model) }
+        } label: {
+            Text(verbatim: state.title)
+        }
+        .disabled(!state.isEnabled)
+        .help(Text(verbatim: state.help))
     }
 }
