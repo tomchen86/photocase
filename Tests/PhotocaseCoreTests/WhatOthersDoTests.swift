@@ -492,6 +492,32 @@ import Testing
         #expect(try library.undo(id, at: time(3)) == UndoReport(undo: nil, left: []))
     }
 
+    /// The phone was cut off when it had logged the undo of a run and moved nothing. The record has its old rating again by that,
+    /// and an undo here still puts the photo back.
+    @Test func goesOnWithTheUndoOfAnotherDevice() async throws {
+        try photo("a.png")
+        let copy = base.appendingPathComponent("copy")
+        var library = try Library.open(folder, as: mac)
+        let run = try await library.organize(
+            by: plan(["path": "a.png", "folder": "旅行", "rating": 5]), at: time(0)
+        ).run
+        let id = try #require(run?.id)
+        var there = try Library.open(folder, as: phone)
+        _ = try there.undo(id, at: time(10)) { step in
+            guard case .move = step else { return }
+            #expect(throws: Never.self) { try FileManager.default.copyItem(at: self.folder, to: copy) }
+        }
+        try FileManager.default.removeItem(at: folder)
+        try FileManager.default.moveItem(at: copy, to: folder)
+        library = try Library.open(folder, as: mac)
+        try library.bringUpToDate()
+        #expect(try library.record(of: "旅行/a.png")?.values.rating == 0)
+
+        #expect(try library.undo(id, at: time(20)).left == [])
+
+        #expect(isThere("a.png") && !isThere("旅行"))
+    }
+
     /// The phone changes a photo just when a run is undone, and the undo leaves it, since it is locked. The line that takes this
     /// back gives the photo what the phone said. A second undo puts the photo back, and takes only the rating of the run.
     @Test func undoesNoChangeOfAnotherDevice() async throws {

@@ -76,7 +76,7 @@ IF the folder of a library is not there, or settings or a tag list that an open 
 - **WHEN** a run moves three photos, each to a folder of its own that is new, and gives each the rating 5, and `_photocase`, or the library's folder, is moved away just before the second of the three is moved, or just before the second is moved back when the run is undone
 - **THEN** the run, or the undo, fails and names what is missing, the third photo is still where it was, and there is no `_photocase` in the folder, or no folder at the old place
 - **AND** once it is back, and the library is brought up to date, each photo has its record where it is, and once the run is undone, or the undo is asked for again, every photo and every record is as before the run (ORGANIZE-11.1)
-- **AND** where the library's folder is moved away just before the only photo of a run is moved, or moved back, the run, or the undo, fails just the same, and reports no photo as left (ORGANIZE-9.1, ORGANIZE-13.2)
+- **AND** where the library's folder is moved away just before the only photo of a run is moved, or moved back, the run, or the undo, fails just the same, and reports no photo as left (ORGANIZE-9.1, ORGANIZE-13.3)
 
 #### Scenario: moved away while the library is watched
 
@@ -1072,8 +1072,8 @@ WHEN a record that an undo changed then has a tag in whose place the undone chan
 
 #### Scenario: no record is given a tag back
 
-- **WHEN** no tag is restricted, a save of the tag list renames `分級|限制級`, which a record has, to `R18`, `分級|R18` is then restricted, its older name, which that restricts too (LIBRARY-39.1), is taken off again, the record changes again, and the rename is undone
-- **THEN** the core leaves the record and reports it (RECORDS-21.2), and the restricted tag is `分級|R18` alone
+- **WHEN** no tag is restricted, a save of the tag list renames `分級|限制級`, which a record has, to `R18`, `分級|R18` is then restricted, its older name, which that restricts too (LIBRARY-39.1), is taken off again, the record loses the tag, and the rename is undone
+- **THEN** the core leaves the record and reports it (RECORDS-21.3), and the restricted tag is `分級|R18` alone
 - **AND** where the same save also renamed `人物|家人`, which another record has, to `親人`, which is then restricted too, and both older names are taken off again, that record has the tag `人物|家人` again, and the restricted tags are `分級|R18`, `人物|親人`, and `人物|家人`, in any order
 
 ### Requirement: LIBRARY-26.2 A tag is restricted before a record or the tag list has it
@@ -1721,6 +1721,7 @@ WHERE the folder of a library holds a folder `_photo-agent`, in any mix of capit
 - **WHEN** a library holds `封面.jpg`, `_photo-agent/index.json`, `_photo-agent/thumbs/1.jpg`, and `旅行/_photo-agent/海邊.jpg`, each of the photos carries tags, and the library is refreshed
 - **THEN** the items are `封面.jpg` and `旅行/_photo-agent/海邊.jpg`, both with their first record, and in the `_photo-agent` at the top no photo was read and there is no new file
 - **AND** it is the same where that one is called `_Photo-Agent`
+- **AND** where a tag file in there gives `thumbs/1.png` 4 stars, and `旅行/1.png` is a copy of that one, the copy has no record
 
 #### Scenario: a library whose photo list has them already
 

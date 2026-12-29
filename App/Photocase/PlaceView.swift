@@ -182,11 +182,10 @@ struct PlaceView: View {
                 }
                 #if os(macOS)
                     // With its background the system has a line of its own there.
-                    .toolbarBackgroundVisibility(
-                        TopEdge.isOwn && model.viewer == nil ? .hidden : .automatic, for: .windowToolbar)
+                    .toolbarBackgroundVisibility(model.viewer == nil ? .hidden : .automatic, for: .windowToolbar)
                 #else
                     // The system goes by the photos and not by the gradient: over dark ones it makes the title white.
-                    .toolbarColorScheme(TopEdge.isOwn && model.viewer == nil ? scheme : nil, for: .navigationBar)
+                    .toolbarColorScheme(model.viewer == nil ? scheme : nil, for: .navigationBar)
                 #endif
                 // An open photo lies over the grid and over the row.
                 .accessibilityHidden(model.viewer != nil)
@@ -310,7 +309,7 @@ private struct CameraRoom: Equatable {
     }
 #endif
 
-/// What takes long, and what went wrong, or what a person should know.
+/// What takes long, and what went wrong.
 struct Messages: View {
     let model: AppModel
 
@@ -356,9 +355,6 @@ struct Messages: View {
             Button("再試一次") { model.tryAgain() }
                 .help("把剛才沒有完成的事再做一次")
         }
-        if notice.offersToHide {
-            CommandButton(model: model, command: .hideRestricted, isSwitch: false)
-        }
         #if os(macOS)
             if !notice.files.isEmpty {
                 Button("在 Finder 中顯示") {
@@ -374,11 +370,7 @@ struct Messages: View {
         Label {
             Text(verbatim: notice.text)
         } icon: {
-            if notice.isOfProblem {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-            } else {
-                Image(systemName: "info.circle").foregroundStyle(.secondary)
-            }
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
         }
     }
 }

@@ -33,6 +33,23 @@ import Testing
         if TestFolder.showsReads() { #expect(!folder.wasRead("\(name)/thumbs/1.jpg")) }
     }
 
+    /// Otherwise the photo would get that record: it is the only file like the one that the record is about.
+    @Test func LIBRARY_43_1_readsNoTagFileInIt() async throws {
+        let size = try folder.image("_photo-agent/thumbs/1.png", modified: at("07:00"))
+        try folder.writeTagFile(
+            in: "_photo-agent/thumbs", [written("1.png", size: size, changed: at("08:00"), ["rating": 4])])
+        try folder.copy("_photo-agent/thumbs/1.png", to: "旅行/1.png")
+        let before = ofThePrototype
+
+        for _ in 1...2 {
+            let refreshed = try await folder.refresh()
+            #expect(refreshed.list.paths == ["旅行/1.png"])
+            #expect(refreshed.list["旅行/1.png"]?.record == ItemRecord.none)
+            #expect(refreshed.report.upToDate == UpToDateReport())
+        }
+        #expect(ofThePrototype == before)
+    }
+
     /// The folder of the prototype while a library is made as a version of the app from before left it, which listed the
     /// copies in it.
     private let old = "old-photo-agent"

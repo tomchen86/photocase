@@ -114,7 +114,7 @@ extension LoggedMove {
 }
 
 /// What the undo of a run puts back, and what it leaves. All of this is found before anything is logged: "SHALL state nothing
-/// of the item in the log where it finds this before it logs the undo" (ORGANIZE-13.2).
+/// of the item in the log where it finds this before it logs the undo" (ORGANIZE-13.3).
 struct CheckedUndo {
     struct Item {
         /// The main file, where the run had put it.
@@ -131,35 +131,23 @@ struct CheckedUndo {
 
     private let now: UpdatedLibrary
     private let run: LoggedChange
+    /// The numbers of its line in the logs, and of those that undo it.
+    private let (number, undos): (Int, [Int])
     /// The photo of each move and of each entry of the run, by its number in the line. An `.xmp` file is none.
     private let photos: (moves: [Int: Int], entries: [Int])
-    /// What undos of the run have put back already, and have not taken back since: the paths of a file, and a photo with what
-    /// its record got.
+    /// The paths of the files that undos of the run have put back already, and have not taken back since.
     private var movedBack: Set<[String]> = []
-    private var givenBack: [Int: [LoggedRecord]] = [:]
-    /// The times that a photo's record has got where an undo of the run was taken back, or undone.
-    private var givenAgain: [Int: [Date]] = [:]
 
     init(of run: LoggedChange, _ now: UpdatedLibrary) {
         (self.now, self.run) = (now, run)
         let (lines, stated) = (now.logs.lines, now.records.which.stated)
         func numbers(undoing id: String) -> [Int] { lines.indices.filter { lines[$0].undoes == id } }
-        let number = lines.firstIndex { $0.id == run.id } ?? 0
+        (number, undos) = (lines.firstIndex { $0.id == run.id } ?? 0, numbers(undoing: run.id))
         photos = (stated.photos(ofMovesIn: number), stated.photos(ofEntriesIn: number))
-        for undo in numbers(undoing: run.id) {
-            let takenBack = numbers(undoing: lines[undo].id)
-            let moves = Set(takenBack.flatMap { lines[$0].moves.map { Self.key($0.from, $0.to) } })
+        for undo in undos {
+            let takenBack = numbers(undoing: lines[undo].id).flatMap { lines[$0].moves }
+            let moves = Set(takenBack.map { Self.key($0.from, $0.to) })
             movedBack.formUnion(lines[undo].moves.map { Self.key($0.to, $0.from) }.filter { !moves.contains($0) })
-            for line in takenBack {
-                for (entry, photo) in zip(lines[line].records, stated.photos(ofEntriesIn: line)) {
-                    givenAgain[photo, default: []].append(entry.changed)
-                }
-            }
-            let photos = Set(takenBack.flatMap(stated.photos(ofEntriesIn:)))
-            for (entry, photo) in zip(lines[undo].records, stated.photos(ofEntriesIn: undo))
-            where !photos.contains(photo) {
-                givenBack[photo, default: []].append(entry)
-            }
         }
 
         for item in run.movesOfItems { check(item) }
@@ -173,26 +161,32 @@ struct CheckedUndo {
         [from, to].map { FileName.key($0.path) }
     }
 
-    /// Checks an item that the run did not move (RECORDS-21.2).
+    /// Checks an item that the run did not move (RECORDS-21.3).
     private mutating func check(_ entry: LoggedRecord, of photo: Int) {
         if now.records.place(of: photo) == entry.photo, now.stamp(of: entry.photo).size == entry.size,
-            isGiven(entry, to: photo, recordAt: entry.photo)
+            stands(number, for: photo, recordAt: entry.photo)
         {
             let file = PlannedFile(from: entry.photo, to: entry.photo)
             items.append(Item(name: entry.photo, files: [file], undone: entry))
-        } else if givenBack[photo] == nil {
+        } else if !isUndone(for: photo) {
             left.append(entry.photo)
         }
     }
 
-    /// Whether a record still has what the run gave it, or got again.
-    private func isGiven(_ entry: LoggedRecord, to photo: Int?, recordAt place: PhotoPath) -> Bool {
-        isGiven(entry, at: [entry.changed] + (photo.flatMap { givenAgain[$0] } ?? []), recordAt: place)
+    private func history(of photo: Int) -> PhotoHistory {
+        let stated = now.records.which.stated
+        return stated.history(of: stated.photos[photo])
     }
 
-    private func isGiven(_ entry: LoggedRecord, at times: [Date], recordAt place: PhotoPath) -> Bool {
-        guard let record = now.folders.folders[place.folder]?.tags[place.filename]?.record else { return false }
-        return times.contains { $0 == record.changed } && entry.isStill(in: record.values)
+    /// Whether an undo of the run has put back what a photo's record had.
+    private func isUndone(for photo: Int?) -> Bool { photo.map { history(of: $0).isUndone(number) } ?? false }
+
+    /// Whether a record still has what the run, or an undo of it, gave the photo.
+    private func stands(_ line: Int, for photo: Int?, recordAt place: PhotoPath) -> Bool {
+        guard let photo, let record = now.folders.folders[place.folder]?.tags[place.filename]?.record else {
+            return false
+        }
+        return history(of: photo).stands(line, in: record)
     }
 
     /// Checks an item of which the run was to move these files, given by the numbers of their moves.
@@ -204,10 +198,10 @@ struct CheckedUndo {
         guard let place = places[0], !places.contains(where: { $0 == nil }) else {
             // An undo states no move of a file that the run never came to, only the values that it gives back.
             let isBack = moves.allSatisfy { movedBack.contains(Self.key($0.from, $0.to)) }
-            if !isBack, photo.flatMap({ givenBack[$0] }) == nil { left.append(main.to) }
+            if !isBack, !isUndone(for: photo) { left.append(main.to) }
             return
         }
-        let hasGivenValues = entry.map { isGiven($0, to: photo, recordAt: place.path) } ?? false
+        let hasGivenValues = stands(number, for: photo, recordAt: place.path)
         let files = zip(moves, places).compactMap { move, place in place.map { (move, $0.path, isMoved: $0.isMoved) } }
         guard files.contains(where: \.isMoved) else {
             // The run never came to it, or an undo has put it back already.
@@ -217,11 +211,9 @@ struct CheckedUndo {
             }
             return
         }
-        let hasOtherValues = photo.flatMap { givenBack[$0] }?.contains {
-            isGiven($0, at: [$0.changed], recordAt: place.path)
-        }
+        let hasOtherValues = undos.contains { stands($0, for: photo, recordAt: place.path) }
         let own = Set(files.filter(\.isMoved).map(\.1))
-        guard entry == nil || hasGivenValues || hasOtherValues == true, let folder = oldFolder(of: main),
+        guard entry == nil || hasGivenValues || hasOtherValues, let folder = oldFolder(of: main),
             files.allSatisfy({ !$0.isMoved || canGoBack($0.0, to: folder, own) })
         else { return left.append(main.to) }
         items.append(

@@ -2,8 +2,6 @@ import SwiftUI
 
 /// How the photos fade out under the title, the buttons, and the row of capsules (BROWSE-46.1).
 enum TopEdge {
-    /// By a gradient of the app's own. Otherwise by the system's soft edge.
-    static let isOwn = true
     /// How far below the bars the photos begin to fade.
     static let reach: CGFloat = 16
 }
@@ -12,11 +10,9 @@ extension View {
     /// Lets the grid fade out at the top.
     /// - Parameter height: Of what the bars cover there.
     func fadesOut(under height: CGFloat) -> some View {
-        scrollEdgeEffectStyle(.soft, for: .top)
-            .scrollEdgeEffectHidden(TopEdge.isOwn, for: .top)
-            .overlay(alignment: .top) {
-                if TopEdge.isOwn { Fading().frame(height: height + TopEdge.reach) }
-            }
+        // The system's own edge does not fade to the colour of the window: over black photos it stays dark.
+        scrollEdgeEffectHidden(true, for: .top)
+            .overlay(alignment: .top) { Fading().frame(height: height + TopEdge.reach) }
     }
 }
 

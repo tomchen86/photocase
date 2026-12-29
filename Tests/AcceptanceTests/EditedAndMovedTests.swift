@@ -470,6 +470,26 @@ import Testing
             try folder.allValues().keys.sorted() == ["匯入/IMG_0001.jpg", "匯入/image.png", "匯入/清水寺.jpg"])
     }
 
+    /// Nobody has recorded anything yet: only an `.xmp` file says that the photo is private, as exiftool or a raw converter leaves
+    /// it, and the refresh that finds the edited copy is the one that reads it.
+    @Test(arguments: [false, true])
+    func PHOTOLIST_41_1_looksLikeAPhotoWhoseTagTheSameRefreshReads(hasRaw: Bool) async throws {
+        try photo("匯入/IMG_0001.jpg")
+        if hasRaw { try folder.photo("匯入/IMG_0001.CR2", bytes: 2100) }
+        try folder.write(exiftoolXMP(Carried(hierarchical: ["分級|限制級", "地點|京都"])), to: "匯入/IMG_0001.xmp")
+        try photo("精選/IMG_0001.jpg", width: 40)
+
+        let list = try await folder.refresh().list
+
+        #expect(try folder.allValues()["匯入/IMG_0001.jpg"]?.tags == ["分級|限制級", "地點|京都"])
+        let one = LookAlike(photo: "匯入/IMG_0001.jpg", tags: ["分級|限制級", "地點|京都"])
+        #expect(list.items.first { $0.photo == "精選/IMG_0001.jpg" }?.lookAlikes == [one])
+        #expect(list.items.filter(PhotoFilter(hiddenTags: [restricted]).matches).isEmpty)
+        let files = folder.files(under: "")
+        #expect(try await folder.refresh().list == list)
+        #expect(folder.files(under: "") == files)
+    }
+
     // MARK: - What exiftool leaves
 
     /// exiftool leaves what the photo was beside it, as `IMG_0001.jpg_original`: no photo by its name, and so no copy of one.
