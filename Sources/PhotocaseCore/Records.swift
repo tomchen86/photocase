@@ -80,6 +80,10 @@ public struct RecordValues: Equatable, Sendable {
         get { favorite == true }
         set { if newValue != isFavorite { favorite = newValue } }
     }
+
+    /// Whether nothing is recorded but a heart, or that one was taken away. The photo counts as one without a record then, as
+    /// it does for a version of the app that does not know of hearts (RECORDS-65.1).
+    package var isNothingButAHeart: Bool { tags.isEmpty && isSameBesideTags(as: RecordValues()) }
 }
 
 /// A photo's record as its folder's tag file holds it.

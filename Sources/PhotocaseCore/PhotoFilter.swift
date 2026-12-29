@@ -56,7 +56,7 @@ public struct PhotoFilter: Equatable, Sendable {
             && (requiredTags.isEmpty
                 || (requirement == .all ? requiredTags.allSatisfy(has) : requiredTags.contains(where: has)))
             && !excludedTags.contains(where: has)
-            && (!untaggedOnly || item.isUntagged)
+            && (!untaggedOnly || item.isUntagged) && (!favoritesOnly || values.isFavorite)
     }
 }
 
@@ -103,6 +103,7 @@ public struct FilterCounts: Sendable {
     /// By the keys of the tags and categories.
     private var tags: [[String]: [Int]] = [:]
     private var untagged: [Int] = []
+    private var favorites: [Int] = []
 
     /// - Parameter hiddenTags: The library's restricted tags while restricted items are hidden, which are then not
     ///   counted. Empty while they are shown.
@@ -132,6 +133,7 @@ public struct FilterCounts: Sendable {
             formats[item.format, default: []].append(index)
             ratings[values.rating, default: []].append(index)
             if item.isUntagged { untagged.append(index) }
+            if values.isFavorite { favorites.append(index) }
             for tag in values.tags {
                 // An item counts once, however many of its tags are in a category.
                 for place in places[tag] ?? findPlaces(of: tag) where lists[place].last != index {
@@ -140,6 +142,14 @@ public struct FilterCounts: Sendable {
             }
         }
         tags = placeOfKey.mapValues { lists[$0] }
+    }
+
+    /// The same after these of the given items, by their places, got a heart or lost it.
+    package func giving(_ hearts: [Int: Bool]) -> FilterCounts {
+        var new = self
+        let given = hearts.keys.filter { hearts[$0] == true && isCounted[$0] }
+        new.favorites = (favorites.filter { hearts[$0] == nil } + given).sorted()
+        return new
     }
 
     public func count(_ option: FilterOption) -> Int {
@@ -167,7 +177,7 @@ public struct FilterCounts: Sendable {
         case .minimumRating(let rating): ratings.filter { $0.key >= rating }.map(\.value)
         case .tag(let tag): [tags[tag.key] ?? []]
         case .untagged: [untagged]
-        case .favorite: []
+        case .favorite: [favorites]
         }
     }
 
@@ -190,6 +200,7 @@ public struct FilterCounts: Sendable {
         }
         for index in filter.excludedTags.flatMap({ indices(of: .tag($0)) }) { isFound[index] = false }
         if filter.untaggedOnly { keep([.untagged]) }
+        if filter.favoritesOnly { keep([.favorite]) }
         return isFound
     }
 }

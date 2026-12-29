@@ -520,7 +520,9 @@ extension StoredPhotoList.Item {
         let others = item.files.filter { $0 != item.photo.filename }
         self.others = others.isEmpty ? nil : others
         recordIsUnreadable = isUnknown ? true : nil
-        let own = records[item.photo]?.record
+        let stored = records.tags[item.photo.folder]?[item.photo.filename]
+        // "The core SHALL say that the photo has one WHILE it has the heart" (RECORDS-65.1).
+        let own = stored.flatMap { $0.isNone && !$0.record.values.isFavorite ? nil : $0.record }
         record = (own?.values).map(StoredPhotoList.Values.init)
         let tagsOfOthers = others.flatMap { name in
             records[PhotoPath(folder: item.photo.folder, filename: name)]?.record.values.tags ?? []
@@ -529,9 +531,8 @@ extension StoredPhotoList.Item {
             .without(own?.values.tags ?? [])
         self.otherTags = otherTags.isEmpty ? nil : otherTags.map(\.text)
         // Also that of a record which says that there is none: a later one tells that somebody saw to it since.
-        let stored = records.tags[item.photo.folder]?[item.photo.filename]
         changed = tagsOfOthers.isEmpty ? nil : stored?.record.changedInMilliseconds
-        recordIsUndated = own.map { $0.changed == nil } == true ? true : nil
+        recordIsUndated = own.map { $0.changed == nil || stored?.isNone == true } == true ? true : nil
     }
 }
 

@@ -2,8 +2,11 @@ import Foundation
 
 // The newest record of a photo by all that the library holds for it (RECORDS-18.3), with what that says of its tags
 // (RECORDS-39.2, RECORDS-55.1, RECORDS-64.1), of its other values (RECORDS-61.1, in `LatestValues.swift`), of its first record
-// (RECORDS-51.1), and of fields that the core does not recognize (RECORDS-4.2). What is undone, and from where a photo has a
-// tag: the Purpose of `docs/specs/records/spec.md`.
+// (RECORDS-51.1), of its heart (RECORDS-65.1), and of fields that the core does not recognize (RECORDS-4.2). What is undone,
+// and from where a photo has a tag: the Purpose of `docs/specs/records/spec.md`.
+//
+// The heart is worked out alone, and all else as if there were none: so it comes out as in a version of the app that does not
+// know of hearts, and no heart can take anything from a photo, or bring anything back.
 
 extension [LoggedChange] {
     /// Of each line that undoes another one, by its number: the change to which it goes back, and whether that is undone where
@@ -89,7 +92,8 @@ extension StatedPhotos {
             values.tags += history.tags(beside: values.tags, givenBy: last)
             values.tags = history.settled(values.tags, foundBy: last)
         }
-        isNone = isNone && values == RecordValues()
+        isNone = isNone && values.isNothingButAHeart
+        values.favorite = history.heart?.value
         if values != newest.record.values || newest.saysNone != isNone {
             // Always both: beside an answer it says nothing, but that can go again (RECORDS-49.1).
             newest.record.values = values
@@ -183,12 +187,12 @@ struct PhotoHistory {
     }
 
     /// In the order of the times that they gave the photo's record (RECORDS-39.2).
-    let all: [Change]
+    private(set) var all: [Change]
     /// Those that say which tags the photo has: all but the one that is taken back.
-    fileprivate let changes: [Change]
-    let records: [StoredRecord]
+    fileprivate var changes: [Change]
+    private(set) var records: [StoredRecord]
     /// The records that gave way to one of these where versions of a tag file were joined.
-    let versions: [StoredRecord]
+    private(set) var versions: [StoredRecord]
     /// In the order of the changes (RECORDS-35.1).
     private var moves: [Move] = []
     /// The changes that are undone, by the numbers of their lines.
@@ -445,6 +449,65 @@ struct PhotoHistory {
             }
         }
         return settled
+    }
+
+    // MARK: - The heart
+
+    /// All that says something of the photo's heart, with this as its only value, and the newest of the records and the changes
+    /// among that. Nil where nothing says anything of one (RECORDS-65.1).
+    var ofHearts: (history: PhotoHistory, newest: StoredRecord)? {
+        func saysOne(_ change: Change) -> Bool {
+            change.entry.before.favorite != nil || change.entry.after.favorite != nil
+        }
+        guard all.contains(where: saysOne) || (records + versions + recordsOfMoves).contains(where: \.saysHeart) else {
+            return nil
+        }
+        let isGiven = all.contains { change in
+            let (before, after) = (change.entry.before, change.entry.after)
+            return after.favorite != nil && before.isFavorite != after.isFavorite
+        }
+        /// "WHERE a line has given the photo a heart or taken one away, the core […] SHALL take a record or a `before` to which
+        /// only other lines gave its time for one that says nothing of a heart": it can have been carried along unknown.
+        func counts(_ time: Date?) -> Bool {
+            let givers = all[lines(at: time, before: all.count)]
+            return !isGiven || givers.isEmpty || givers.contains(where: saysOne)
+        }
+        func ofHearts(_ records: [StoredRecord]) -> [StoredRecord] {
+            records.filter { $0.saysHeart && counts($0.record.changed) }.map { record in
+                var record = record
+                record.saysNone = false
+                return record
+            }
+        }
+        func ofHearts(_ changes: [Change]) -> [Change] {
+            changes.filter(saysOne).map { change in
+                var entry = change.entry
+                entry.after.favorite = entry.after.favorite ?? entry.before.favorite
+                // Where the `before` says nothing, the photo had none that anything tells of. What it states stays: with the
+                // same in its `after`, the line "has only found it".
+                let isKnown = entry.before.favorite != nil && counts(entry.state.since)
+                if !isKnown { entry.state.since = nil }
+                (entry.state.hadNone, entry.state.hasNone) = (!isKnown, false)
+                return Change(entry: entry, line: change.line, root: change.root, isUndoing: change.isUndoing)
+            }
+        }
+        var history = self
+        (history.all, history.changes) = (ofHearts(all), ofHearts(changes))
+        (history.records, history.versions) = (ofHearts(records), ofHearts(versions))
+        history.moves = moves.map { move in
+            let record = ofHearts([move.record].compactMap(\.self)).first
+            return Move(line: move.line, root: move.root, time: move.time, record: record)
+        }
+        // What a version undoes that does not know of hearts, it undoes without them.
+        let isUndone = Dictionary(history.changes.map { ($0.root, $0.isUndoing) }, uniquingKeysWith: { $1 })
+        let takenBack = Set(all.map(\.line)).subtracting(changes.map(\.line))
+        history.undone = takenBack.union(isUndone.filter(\.value).keys)
+
+        var newest = history.records.newest
+        if let last = history.changes.last?.entry, Optional(last.changed).isLater(than: newest?.record.changed) {
+            newest = StoredRecord(last, over: nil)
+        }
+        return (history, newest ?? .empty)
     }
 
     // MARK: - Fields of later versions

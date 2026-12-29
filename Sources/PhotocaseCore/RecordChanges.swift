@@ -164,6 +164,7 @@ extension RecordValues {
         change(\.rating)
         change(\.source)
         change(\.isNotRestricted)
+        change(\.isFavorite)
         values.tags = new.tags.without(old.tags.without(tags)) + tags.without(old.tags + new.tags)
         return values
     }
@@ -172,7 +173,8 @@ extension RecordValues {
 extension LoggedRecord {
     /// Whether a record still has what the change gave it (RECORDS-21.3), whatever else it has got.
     func isStill(in values: RecordValues) -> Bool {
-        values.changed(from: before, to: after).isSame(as: values)
+        let now = values.changed(from: before, to: after)
+        return now.isSame(as: values) && now.isFavorite == values.isFavorite
     }
 
     /// Whether another change changed one of the values that this one did, or gave the photo one of its tags or took it off.
@@ -182,7 +184,7 @@ extension LoggedRecord {
                 && other.before[keyPath: value] != other.after[keyPath: value]
         }
         return bothChange(\.title) || bothChange(\.description) || bothChange(\.rating) || bothChange(\.source)
-            || bothChange(\.isNotRestricted) || !changedTags.of(other.changedTags).isEmpty
+            || bothChange(\.isNotRestricted) || bothChange(\.isFavorite) || !changedTags.of(other.changedTags).isEmpty
     }
 
     private var changedTags: [TagPath] { after.tags.without(before.tags) + before.tags.without(after.tags) }

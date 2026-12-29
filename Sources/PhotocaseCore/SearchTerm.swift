@@ -179,6 +179,7 @@ private struct Condition {
         "source": { !$0.record.values.source.isEmpty },
         "location": { $0.place != nil },
         "rating": { $0.record.values.rating > 0 },
+        "favorite": { $0.record.values.isFavorite },
         "camera": { $0.camera != nil },
     ]
 

@@ -334,8 +334,8 @@ extension LoggedRecord {
         after = try RecordValues(json: new ?? JSONObject())
         stated = try StatedIdentifier(json: json)
         state.since = try old?["changed"]?.date()
-        state.hadNone = try old?[StoredRecord.noRecord]?.boolean() == true && before == RecordValues()
-        state.hasNone = try new?[StoredRecord.noRecord]?.boolean() == true && after == RecordValues()
+        state.hadNone = try old?[StoredRecord.noRecord]?.boolean() == true && before.isNothingButAHeart
+        state.hasNone = try new?[StoredRecord.noRecord]?.boolean() == true && after.isNothingButAHeart
         state.originalFilename = try new?["originalFilename"]?.stringValue()
         if let new { state.unrecognized = new.removingKeys(StoredRecord.fields) }
     }
