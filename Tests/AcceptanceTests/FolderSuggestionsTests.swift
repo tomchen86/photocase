@@ -34,7 +34,7 @@ import Testing
 
     private func suggested(by app: TestApp) -> [String] { suggested(app.model.suggestions) }
 
-    @Test func FILTERBAR_10_3_suggestsFoldersBesideTags() async throws {
+    @Test func FILTERBAR_10_4_suggestsFoldersBesideTags() async throws {
         let (kyoto, tower): (TagPath, TagPath) = ("地點|京都", "主題|京都塔")
         let app = try await app(
             tags: [kyoto, tower],
@@ -45,6 +45,7 @@ import Testing
 
         for (text, titles) in [
             ("京都", ["地點 › 京都", "/2025 › 京都", "/京都", "/2026 › 京都", "主題 › 京都塔", "/旅行 › 京都 夜"]),
+            ("京", ["主題 › 京都塔", "/旅行 › 京都 夜", "地點 › 京都", "/2025 › 京都", "/京都", "/2026 › 京都"]),
             ("京都 夜", ["/旅行 › 京都 夜"]), ("-海邊 夜", ["/旅行 › 京都 夜", "/京都 › 夜景"]), ("2025", ["/2025"]), ("２０２５", ["/2025"]),
             ("海邊 -京", ["不含 主題 › 京都塔", "不含 地點 › 京都"]), ("2025/京都", []), ("旅遊", []), ("(京都)", []),
         ] {
@@ -54,7 +55,7 @@ import Testing
     }
 
     /// A tag and a folder can have one name and one path.
-    @Test func FILTERBAR_10_3_tellsAFolderFromATag() async throws {
+    @Test func FILTERBAR_10_4_tellsAFolderFromATag() async throws {
         let app = try await app(photos: ["京都/1.png": ["京都"]])
         await app.search("京都")
 
@@ -66,20 +67,31 @@ import Testing
         #expect(suggestions.map(\.spokenTitle) == ["京都", "資料夾 京都"])
     }
 
+    /// Those with the whole name do not stand in turn.
+    @Test func FILTERBAR_10_4_suggestsEachNamedTagBeforeTheNamedFolder() async throws {
+        let tags: [TagPath] = ["主題|京都", "地點|京都"]
+        let app = try await app(tags: tags, photos: ["京都/1.png": tags])
+        await app.search("京都")
+
+        #expect(suggested(by: app) == ["主題 › 京都", "地點 › 京都", "/京都"])
+    }
+
     @Test(arguments: [(9, 4, 5, 3), (9, 1, 7, 1), (2, 9, 2, 6), (0, 9, 0, 8)])
-    func FILTERBAR_10_3_suggestsEightAtMost(tags: Int, folders: Int, ofTags: Int, ofFolders: Int) async throws {
+    func FILTERBAR_10_4_suggestsEightAtMost(tags: Int, folders: Int, ofTags: Int, ofFolders: Int) async throws {
         var photos: [PhotoPath: [TagPath]] = ["0.png": []]
         for number in 0..<tags { photos[PhotoPath("\(number + 1).png")] = [TagPath("主題|夜\(number + 1)")] }
         for number in 0..<folders { photos[PhotoPath("夜市\(number + 1)/a.png")] = [] }
         let app = try await app(tags: (0..<tags).map { TagPath("主題|夜\($0 + 1)") }, photos: photos)
         await app.search("夜")
 
-        #expect(
-            suggested(by: app) == (0..<ofTags).map { "主題 › 夜\($0 + 1)" } + (0..<ofFolders).map { "/夜市\($0 + 1)" })
+        let inTurn = (0..<8).flatMap { turn in
+            (turn < ofTags ? ["主題 › 夜\(turn + 1)"] : []) + (turn < ofFolders ? ["/夜市\(turn + 1)"] : [])
+        }
+        #expect(suggested(by: app) == inTurn)
     }
 
     /// The one that a person named is never among those that there is no room for.
-    @Test func FILTERBAR_10_3_suggestsTheNamedFolderBeforeThoseWithMorePhotos() async throws {
+    @Test func FILTERBAR_10_4_suggestsTheNamedFolderBeforeThoseWithMorePhotos() async throws {
         var photos: [PhotoPath: [TagPath]] = ["夜/a.png": []]
         for number in 1...9 {
             for name in ["a", "b"] { photos[PhotoPath("夜市\(number)/\(name).png")] = [] }
@@ -91,7 +103,7 @@ import Testing
     }
 
     @Test(arguments: [Surroundings.Device.mac, .iPhone, .iPad])
-    func FILTERBAR_10_3_goesToTheFolderThatIsChosen(device: Surroundings.Device) async throws {
+    func FILTERBAR_10_4_goesToTheFolderThatIsChosen(device: Surroundings.Device) async throws {
         let app = try await app(
             on: device,
             photos: [
@@ -137,7 +149,7 @@ import Testing
     @Test(arguments: [
         ("秘", ["/秘密"], []), ("海", ["/海邊", "/海灘"], ["/海灘", "/海邊"]),
     ])
-    func FILTERBAR_10_3_tellsNothingOfAHiddenPhoto(text: String, before: [String], after: [String]) async throws {
+    func FILTERBAR_10_4_tellsNothingOfAHiddenPhoto(text: String, before: [String], after: [String]) async throws {
         let app = try await addRestricted()
         await app.search(text)
         #expect(suggested(by: app) == before)
@@ -152,7 +164,7 @@ import Testing
         #expect(!log.screens.contains { $0.names("秘密") })
     }
 
-    @Test func FILTERBAR_10_3_takesTheNameOfAHiddenFolderForNone() async throws {
+    @Test func FILTERBAR_10_4_takesTheNameOfAHiddenFolderForNone() async throws {
         let app = try await addRestricted()
         await app.search("秘密")
         #expect(Set(app.photos) == ["秘密/1.png", "秘密/2.png"])
@@ -169,7 +181,7 @@ import Testing
     }
 
     /// Another device could have restricted anything there.
-    @Test func FILTERBAR_10_3_suggestsNoFolderWhileNothingMayBeShown() async throws {
+    @Test func FILTERBAR_10_4_suggestsNoFolderWhileNothingMayBeShown() async throws {
         let app = try await addRestricted()
         await app.search("海")
         #expect(suggested(by: app) == ["/海邊", "/海灘"])
