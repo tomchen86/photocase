@@ -12,7 +12,7 @@ Texts on the screen are in Traditional Chinese, as they stand here in code marks
 
 ### Requirement: TEMPLATES-1.2 The templates to choose from
 
-WHERE a library is open, the app SHALL offer in `範本` the built-in templates, then those that are saved in this library, and then those in each other library of the list, with the name of that library, each with the names of its top-level categories, and there the lines `把這個照片庫存成範本…`, `匯入範本檔…`, and, for each saved one, `分享範本檔`, SHALL offer the same templates in All Tags while nothing is in it, SHALL leave out those that cannot be read, also where a library is not there, SHALL let nothing wait for those that are still being read, and WHILE restricted photos are hidden, SHALL name none of those categories that are private names of the template.
+WHERE a library is open, the app SHALL offer in `範本` the built-in templates, then those that are saved in this library, and then those in each other library of the list, with the name of that library, each with the names of its top-level categories, and there the lines `把這個照片庫存成範本…`, `匯入範本檔…`, and, for each saved one, `分享範本檔`, SHALL offer the same templates, and `匯入範本檔…` below them, in All Tags while nothing is in it, SHALL leave out those that cannot be read, also where a library is not there, SHALL let nothing wait for those that are still being read, and WHILE restricted photos are hidden, SHALL name none of those categories that are private names of the template.
 
 #### Scenario: from three places
 

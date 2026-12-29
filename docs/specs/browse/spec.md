@@ -297,7 +297,7 @@ IF a folder on a network share, a library's or one that a person chose, lists no
 
 ### Requirement: BROWSE-7.3 What the sidebar lists
 
-The app SHALL list in the sidebar the sections and lines below, in this order, each line but All Tags with its number of photos, which for a folder counts those of the folders inside it, SHALL leave out a section without lines, and Unfiled and Untagged while they have no photos, and SHALL let a person fold each section. WHILE nothing of the open library can be shown yet (BROWSE-48.1), it SHALL list there the four lines of the first section alone, without numbers, which lead nowhere until then, and nothing of the library that was open before.
+The app SHALL list in the sidebar the sections and lines below, in this order, each line but All Tags with its number of photos, which for a folder counts those of the folders inside it, SHALL leave out a section without lines, and Unfiled and Untagged while they have no photos, and SHALL let a person fold each section. WHILE nothing of the open library can be shown yet (BROWSE-48.1), it SHALL list there the four lines of the first section alone, without numbers, which lead nowhere until then, and nothing of the library that was open before, and WHILE it says why it can show none (BROWSE-4.2, BROWSE-29.2), no line at all.
 
 | Section | Lines |
 |---|---|
@@ -707,7 +707,7 @@ WHILE a refresh has run for more than 2 seconds, the app SHALL show `正在找�
 
 ### Requirement: BROWSE-48.1 One sign that a library is being read
 
-WHILE nothing of the open library can be shown yet, and nothing is wrong that the app could tell (BROWSE-4.2, BROWSE-6.2), as during the first refresh, the app SHALL say in the place of the photos that the library is being read (`正在讀取`), with its name, until the text of BROWSE-24.2 is there, and SHALL then say it no longer. On an iPhone, where the sidebar covers the photos, it SHALL say below the lines of the sidebar what it says in the place of the photos that are not there yet, also of a share that lists nothing (BROWSE-6.2). Of all these, only the text of BROWSE-24.2 SHALL have the system's sign that something runs.
+WHILE nothing of the open library can be shown yet, and nothing is wrong that the app could tell (BROWSE-4.2, BROWSE-6.2, BROWSE-29.2), as during the first refresh, the app SHALL say in the place of the photos that the library is being read (`正在讀取`), with its name, whenever the text of BROWSE-24.2 is not there, and only then. On an iPhone, where the sidebar covers the photos, it SHALL say in the sidebar too, below its lines, what it says in the place of the photos that are not there, also of a share that lists nothing (BROWSE-6.2), and why it can show none (BROWSE-4.2, BROWSE-29.2). Of all these, only the text of BROWSE-24.2 SHALL have the system's sign that something runs.
 
 #### Scenario: a library that is added
 
@@ -724,6 +724,12 @@ WHILE nothing of the open library can be shown yet, and nothing is wrong that th
 
 - **WHEN** a library on a network share is open on an iPhone, lists nothing when the app is started, and is not being refreshed at the moment
 - **THEN** the sidebar has its four lines, and says the same as the app says in the place of the photos
+
+#### Scenario: a library that cannot be opened
+
+- **WHEN** the folder of the library `旅遊` is gone, and the app is started on an iPhone
+- **THEN** the sidebar has no line, and says the same as the app says in the place of the photos, with `旅遊` and `找不到`
+- **AND** on a Mac the sidebar has neither
 
 ### Requirement: BROWSE-25.2 A result that is out of date is not shown
 
