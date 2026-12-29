@@ -59,6 +59,8 @@
 
         override func reflectScrolledClipView(_ clip: NSClipView) {
             super.reflectScrolledClipView(clip)
+            // A grid that still glides after a scroll goes on under the zoom.
+            controller?.zoom.stayOnScreen()
             controller?.watch()
         }
     }
@@ -78,8 +80,12 @@
             register(HeadView.self, forSupplementaryViewOfKind: GridPlacing.head, withIdentifier: HeadView.name)
             (dataSource, delegate) = (controller, controller)
             addGestureRecognizer(NSMagnificationGestureRecognizer(target: self, action: #selector(pinch)))
-            NotificationCenter.default.addObserver(
-                self, selector: #selector(scrolls), name: NSScrollView.willStartLiveScrollNotification, object: nil)
+            for name in [
+                NSScrollView.willStartLiveScrollNotification, NSScrollView.didLiveScrollNotification,
+                NSScrollView.didEndLiveScrollNotification,
+            ] {
+                NotificationCenter.default.addObserver(self, selector: #selector(scrolls), name: name, object: nil)
+            }
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -210,16 +216,25 @@
             }
         }
 
+        /// Between the beginning and the end of a scroll. The wheel of a mouse has neither.
+        private var isScrolling = false
+
         @objc private func scrolls(_ notification: Notification) {
-            guard notification.object as? NSScrollView == enclosingScrollView, controller?.isPinching == false
-            else { return }
-            controller?.endZoom()
+            guard notification.object as? NSScrollView == enclosingScrollView else { return }
+            let isStep = notification.name == NSScrollView.didLiveScrollNotification
+            if !isStep { isScrolling = notification.name == NSScrollView.willStartLiveScrollNotification }
+            if isStep != isScrolling, controller?.isPinching == false { controller?.endZoom() }
         }
 
         override var acceptsFirstResponder: Bool { true }
 
         /// A photo that was open before it has been closed.
         func takeKeys() { window?.makeFirstResponder(self) }
+
+        override func viewWillMove(toWindow window: NSWindow?) {
+            super.viewWillMove(toWindow: window)
+            if window == nil { controller?.viewLeavesWindow() }
+        }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()

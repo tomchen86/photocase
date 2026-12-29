@@ -74,6 +74,8 @@ import SwiftUI
     func update(_ index: Int, _ typeSize: DynamicTypeSize, _ inset: CGFloat) {
         // A place that a person just left stays as it was while it slides away, but for what is hidden now.
         guard index < model.grids.count, index < model.places.count else {
+            // What the zoom draws would stay, also of a photo that is hidden now.
+            endZoom()
             if let left = self.place, !model.isThere(left) { clear() }
             return showCells()
         }
@@ -169,6 +171,17 @@ import SwiftUI
         (place, arrangement) = (nil, GridArrangement())
         view.reloadData()
         view.layOutNow()
+    }
+
+    /// Perhaps for good. A link keeps this object, and a Mac calls none whose view is in no window, so that it would not end.
+    func viewLeavesWindow() {
+        endPinch(isCancelled: true)
+        if zoom.isOn {
+            endZoom()
+            keepStop()
+        }
+        zoom.forget()
+        stopLink()
     }
 
     func viewHasSize() {
@@ -606,6 +619,7 @@ import SwiftUI
         if zoom.isOn, !isSettling { return true }
         guard let place = model.heldPhoto.flatMap(place) else { return false }
         view.stopScrolling()
+        arrival = nil
         zoom.begin(at: arrangement.frame(of: place).midY - view.top)
         if !isSettling { for (_, face) in view.faces { face.layer.isHidden = true } }
         isSettling = false
@@ -679,14 +693,23 @@ import SwiftUI
         link?.add(to: .main, forMode: .common)
     }
 
+    private func stopLink() {
+        link?.invalidate()
+        (link, shownAt) = (nil, nil)
+    }
+
     @objc private func tick(_ link: CADisplayLink) {
+        // The time of the model is that of the place that is shown.
+        guard behind.grid === self else {
+            endZoom()
+            return stopLink()
+        }
         let seconds = link.targetTimestamp - (shownAt ?? link.timestamp)
         shownAt = link.targetTimestamp
         if model.isZooming { model.advanceZoom(by: seconds) }
         if zoom.isOn || model.isZooming { return drawZoom() }
         if isPinching || !isReady() { return }
-        link.invalidate()
-        (self.link, shownAt) = (nil, nil)
+        stopLink()
     }
 
     /// Makes a few thumbnails of the sizes beside this one ready, while nobody scrolls.

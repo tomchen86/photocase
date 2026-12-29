@@ -42,8 +42,9 @@ import SwiftUI
                 layer.addSublayer(face.layer)
             }
         }
-        filled =
-            filled.map { min($0.lowerBound, heights.lowerBound)...max($0.upperBound, heights.upperBound) } ?? heights
+        // Nothing between these and those of another place of the grid is there.
+        let old = filled.flatMap { $0.overlaps(heights) ? $0 : nil } ?? heights
+        filled = min(old.lowerBound, heights.lowerBound)...max(old.upperBound, heights.upperBound)
         return true
     }
 
@@ -76,7 +77,9 @@ import SwiftUI
     func keep(_ heights: ClosedRange<CGFloat>) {
         if filled?.overlaps(heights) == false { filled = nil }
         filled = filled?.clamped(to: heights)
-        let edges = (heights.lowerBound - origin.y, heights.upperBound - origin.y)
+        // And a row more: `fill` also adds one of which only the space below it is reached, and would do so without end.
+        let row = CGFloat(arrangement.layout.column)
+        let edges = (heights.lowerBound - origin.y - row, heights.upperBound - origin.y + row)
         for (photo, face) in faces where face.layer.frame.maxY < edges.0 || face.layer.frame.minY > edges.1 {
             remove(photo)
         }

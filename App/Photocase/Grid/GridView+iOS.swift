@@ -227,6 +227,11 @@
 
         override var canBecomeFirstResponder: Bool { true }
 
+        override func willMove(toWindow window: UIWindow?) {
+            super.willMove(toWindow: window)
+            if window == nil { controller?.viewLeavesWindow() }
+        }
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
             if window != nil { takeKeys() }
@@ -401,6 +406,8 @@
             _ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt place: IndexPath
         ) {
             if let cell = cell as? PhotoCell { show(place, in: cell.face) }
+            // The system may have made it while the texts still faded in.
+            if cell is HostingCell { cell.alpha = model.strengthOfTexts }
         }
 
         func collectionView(
