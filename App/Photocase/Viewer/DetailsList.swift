@@ -7,6 +7,8 @@ import SwiftUI
 struct DetailsList: View {
     let model: AppModel
     let rows: [DetailRow]
+    /// Whether the bar of the photo is over them, which they cover on an iPhone held upright (VIEWER-37.1).
+    var hasBar = false
     @FocusState private var focus: EditedText?
     /// The photo for which the tree of tags is open.
     @State private var picking: PhotoPath?
@@ -48,6 +50,13 @@ struct DetailsList: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
             }
+            #if os(iOS)
+                .safeAreaBar(edge: .bottom, spacing: 0) {
+                    if hasBar, let viewer = model.viewer, viewer.typing == nil, !viewer.isAlone {
+                        ViewerTools(model: model)
+                    }
+                }
+            #endif
             // The way out of a text of several lines on an iPhone, where Return begins a new line.
             .scrollDismissesKeyboard(.immediately)
             // The tags that are offered have the room above the keyboard. The field is not quite at the edge, where the
@@ -56,6 +65,8 @@ struct DetailsList: View {
                 if focus == .tag { list.scrollTo(TagsOfPhoto.fieldID, anchor: UnitPoint(x: 0.5, y: 0.08)) }
             }
         }
+        // `標籤` opens them for a person who is in a field at once.
+        .onAppear { focus = model.viewer?.typing }
         .onChange(of: focus) { follow(focus) }
         .onChange(of: model.viewer?.typing) { _, typing in if focus != typing { focus = typing } }
         // Not while it belongs to the input method.
