@@ -166,7 +166,7 @@ import Testing
         #expect(app.model.places == [.folder("漫畫")])
     }
 
-    /// The suggestions under the search field are those of the sidebar, in its order (FILTERBAR-10.2).
+    /// The suggestions under the search field are those of the sidebar, in its order (FILTERBAR-10.3).
     @Test func BROWSE_71_1_sortsTheSuggestionsLikeTheSidebar() async throws {
         try add(["甲/京 1/a.png": "2024:01:01", "甲/京 2/a.png": "2026:01:01", "甲/京 3/a.png": "2025:01:01"])
         try folder.makeLibrary()

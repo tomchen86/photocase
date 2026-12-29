@@ -33,6 +33,29 @@ import Testing
         #expect(try StoredPhotoList(data: try list.data()) == list)
     }
 
+    /// A photo with nothing but a heart has no record in the list, here as for a version that does not know of hearts: nobody
+    /// has said what else it carries.
+    @Test func keepsAHeartBesideTheRecord() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("photocase-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var mac = try DeviceFolder(folder, DeviceFolder.mac, photos: ["1.jpg", "2.jpg", "3.jpg"])
+        try mac.library.change(["1.jpg", "2.jpg"], at: at(0)) { photo, values in
+            values.isFavorite = true
+            if photo == "2.jpg" { values.rating = 4 }
+        }
+        _ = try await mac.library.refresh()
+
+        let list = try StoredPhotoList(data: mac.contents(PhotoListCache.list))
+        let items = list.folders.flatMap(\.items)
+        #expect(items.map { $0.record == nil } == [true, false, true])
+        #expect(items.map(\.favorite) == [true, true, nil])
+        let records = PhotoList(list).items.map(\.record)
+        #expect(
+            records == [
+                .values(RecordValues(favorite: true)), .values(RecordValues(rating: 4, favorite: true)), .none,
+            ])
+    }
+
     /// The same list gives another answer on a device whose system has the support.
     @Test func leavesTheAnswerOfThisDeviceToThisDevice() throws {
         // Another device read this one.

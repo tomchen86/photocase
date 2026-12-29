@@ -108,7 +108,7 @@ import Testing
 
     /// The row has the number of photos that the grid has, also while the grid waits for the fingers.
     @Test func leavesTheGridAsItIsUnderTwoFingers() async throws {
-        try await withLibrary(more: ["旅行/c.png"]) { model, _ in
+        try await withLibrary(.iPad, more: ["旅行/c.png"]) { model, _ in
             if model.state(of: .hideRestricted).isOn == true { model.perform(.hideRestricted) }
             await model.finishWork()
             @MainActor func photos() -> [String] { model.grid.sections.flatMap(\.items).map(\.photo.path).sorted() }
@@ -139,7 +139,7 @@ import Testing
     }
 
     @Test func offersNothingInAllTags() async throws {
-        try await withLibrary { model, _ in
+        try await withLibrary(.iPad) { model, _ in
             if model.state(of: .hideRestricted).isOn == true { model.perform(.hideRestricted) }
             await model.finishWork()
             model.search("限")
@@ -154,7 +154,7 @@ import Testing
 
     /// The last photo of the folder that is not private becomes so while the folder is offered.
     @Test func offersAFolderNoMoreOnceAllOfItIsPrivate() async throws {
-        try await withLibrary(more: ["山/c.png"]) { model, _ in
+        try await withLibrary(.iPad, more: ["山/c.png"]) { model, _ in
             if model.state(of: .hideRestricted).isOn == false { model.perform(.hideRestricted) }
             await model.finishWork()
             model.search("山")
@@ -174,7 +174,7 @@ import Testing
 
     /// The suggestions of the place that is shown, not of the one above it.
     @Test func offersTheFolderAboveFromTheOneInIt() async throws {
-        try await withLibrary(more: ["山/雪山/c.png"]) { model, _ in
+        try await withLibrary(.iPad, more: ["山/雪山/c.png"]) { model, _ in
             model.show(.folder("山/雪山"))
             model.search("山")
             #expect(model.suggestions.map(\.place) == [.folder("山")])

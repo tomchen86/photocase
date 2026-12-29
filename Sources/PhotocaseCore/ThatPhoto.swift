@@ -32,7 +32,8 @@ extension UpToDateRecords {
                 if time == last ? isEmpty : time.isLater(than: last) { values[keyPath: value] = new[keyPath: value] }
             }
         }
-        let others = [taking(\.title), taking(\.description), taking(\.source)] + [taking(\.rating)]
+        let others =
+            [taking(\.title), taking(\.description), taking(\.source)] + [taking(\.rating), taking(\.isFavorite)]
         return { values in
             for take in others { take(&values) }
             values.tags += new.tags.without(values.tags)

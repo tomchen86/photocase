@@ -142,6 +142,37 @@ import Testing
         #expect(found?.record.values == given)
     }
 
+    /// The device that made the photo private had not heard that a person gave the raw a heart, or took it away.
+    @Test(arguments: [false, true]) func keepsWhatAPersonDidWithItsHeart(hadOne: Bool) {
+        var (old, new) = (values, values)
+        (old.favorite, new.favorite) = (hadOne ? true : nil, !hadOne)
+        var following = old
+        following.tags.append(Self.secret)
+        let found = upToDate(
+            [
+                Self.photo: record(isPrivate, at: 60, from: Self.photo),
+                Self.raw: record(following, at: 60, from: Self.raw),
+            ],
+            [
+                line(Self.raw, at: 10, nil, old), line(Self.raw, at: 30, old, since: 10, new),
+                line(Self.photo, at: 60, nil, isPrivate),
+            ])
+        new.tags.append(Self.secret)
+        #expect(found?.record.values == new)
+        #expect(found?.record.changed == at(60))
+    }
+
+    /// The log with the heart has not come. The heart says nothing about the rest, which the raw gets back.
+    @Test func keepsAHeartThatNoLineStatesYet() {
+        let given = RecordValues(tags: [Self.secret], favorite: true)
+        let found = upToDate(
+            [Self.photo: record(isPrivate, at: 60, from: Self.photo), Self.raw: record(given, at: 60, from: Self.raw)],
+            versions: [record(values, at: 10, from: Self.raw)], [line(Self.photo, at: 60, nil, isPrivate)])
+        #expect(
+            found?.record.values
+                == RecordValues(tags: values.tags + [Self.secret], title: values.title, favorite: true))
+    }
+
     /// What became of the private tag of the photo, since the raw got it at 10.
     enum OfThePhoto: CaseIterable {
         case isThere, wentBefore, wentSince, wentSinceByItsRecord, wentSinceByABefore, wentWithoutALog, wentLater

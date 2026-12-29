@@ -26,6 +26,7 @@ import Testing
             EditingTests.commands.keys.map(\.self), AppTagsTests.commands.keys.map(\.self),
             AppTemplatesTests.commands.keys.map(\.self), SelectionTests.commands.keys.map(\.self),
             MakingPrivateTests.commands.keys.map(\.self), FolderOrderTests.commands.keys.map(\.self),
+            HeartsInTheAppTests.commands.keys.map(\.self), [.tags],
         ]
         #expect(Set(tables.joined()) == Set(Command.allCases))
         for (command, expected) in Self.names {

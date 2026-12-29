@@ -1119,3 +1119,18 @@ IF a plan gives a photo `tags` without a tag of its record that is one of the re
 
 - **WHEN** a run gives a photo the tag `分級|限制級`, and is undone
 - **THEN** the photo does not have the tag any more
+
+### Requirement: ORGANIZE-34.1 The tool says which photos have a heart, and gives none
+
+The tool SHALL print in the `record` of an item (ORGANIZE-29.2) `"favorite": true` where the photo has a heart (RECORDS-65.1), and no such field where it has none, SHALL refuse a plan in which an item has the field `favorite`, as it does any other field that no plan has (ORGANIZE-2.1), and SHALL leave the heart of each photo as it is in a run and in the undo of one. Only a person says which photos they like.
+
+#### Scenario: listed, moved, and given a title
+
+- **WHEN** `a.png` has a heart and the rating 4, `b.png` only a heart, and `c.png` the rating 3, and `list --no-places --no-previews` and `show b.png` are run, then `apply` with a plan that moves `a.png` to `旅行` and gives it the title `清水寺`, and then `undo` with its identifier
+- **THEN** the `record` of `a.png` and that of `b.png` have `"favorite": true`, and that of `c.png` has no such field
+- **AND** `旅行/a.png` still has its heart after the run, and `a.png` after the undo
+
+#### Scenario: a plan that gives a heart
+
+- **WHEN** a plan has `{"path": "c.png", "favorite": true}`, and one `{"path": "a.png", "title": "清水寺", "favorite": false}`, and `apply` is run with each, also with `--dry-run`
+- **THEN** each ends with 2, its text names `favorite`, and no file has changed

@@ -16,32 +16,41 @@ import Testing
     let downloads: TestDownloads
     let clock = TestClock()
     private(set) var model: AppModel
+    private let now: Date
+    /// Whether the window has the layout of an iPhone that is held upright.
+    private(set) var isNarrow: Bool
 
     /// An iPad refreshes only when it is asked to, and a Mac also watches the files.
-    init(_ device: Surroundings.Device = .iPad) throws {
-        self.device = device
+    init(_ device: Surroundings.Device = .iPad, now: Date = Date()) throws {
+        (self.device, self.now, isNarrow) = (device, now, device == .iPhone)
         own = try TestFolder()
         drive = AppDrive()
         downloads = TestDownloads(from: drive)
-        model = Self.model(device, own, access, downloads, clock)
+        model = Self.model(device, own, access, downloads, clock, now)
+        setNarrow(isNarrow)
+    }
+
+    /// Gives the window another width.
+    func setNarrow(_ isNarrow: Bool) {
+        self.isNarrow = isNarrow
+        model.fit(width: isNarrow ? 402 : 1000, isCompact: isNarrow)
     }
 
     private static func model(
         _ device: Surroundings.Device, _ own: TestFolder, _ access: TestFolderAccess, _ downloads: TestDownloads,
-        _ clock: TestClock
+        _ clock: TestClock, _ now: Date
     ) -> AppModel {
-        let model = AppModel(
+        AppModel(
             Surroundings(
                 device: device, deviceName: "Test", ownFolder: own.url, folderAccess: access,
                 cloudDrive: downloads.drive, photoDownloads: downloads, clock: clock,
-                locale: Locale(identifier: "zh-Hant-TW")))
-        model.fit(width: 1000, isCompact: false)
-        return model
+                locale: Locale(identifier: "zh-Hant-TW"), now: { now }))
     }
 
     /// Quits the app and starts it again, without waiting for what it then does.
     func startAgain() {
-        model = Self.model(device, own, access, downloads, clock)
+        model = Self.model(device, own, access, downloads, clock, now)
+        setNarrow(isNarrow)
         model.start()
     }
 
@@ -170,6 +179,14 @@ import Testing
         outline(model.sidebar.first { $0.kind == kind }?.rows ?? [])
     }
 
+    /// The cards of a section of `選集`, such as `地點 2 個標籤`, each with the photo that is its picture after a `:`.
+    func cards(_ kind: SidebarSection.Kind) -> [String] {
+        (model.collections.first { $0.kind == kind }?.rows ?? []).map { row in
+            let detail = row.detail.map { " (\($0))" } ?? ""
+            return "\(row.title)\(detail) \(row.cardText ?? "?")\(row.cover.map { " : \($0.photo.path)" } ?? "")"
+        }
+    }
+
     /// The line of the sidebar, of All Tags, or above the photos that leads to a place.
     func row(_ place: Place) -> PlaceRow? {
         func find(_ rows: [PlaceRow]) -> PlaceRow? {
@@ -229,6 +246,7 @@ func outline(_ rows: [PlaceRow]) -> [String] {
     var main: MainArea
     var libraries: [LibraryEntry]
     var sidebar: [SidebarSection]
+    var collections: [SidebarSection]
     var places: [Place]
     /// Of each place on the way back too: a swipe shows the one below.
     var grids: [Grid]
@@ -247,12 +265,12 @@ func outline(_ rows: [PlaceRow]) -> [String] {
     /// The open photo, and those that a swipe shows beside it.
     var drawings: [PhotoDrawing]
     var hasSound: Bool
-    var sidebarText: String?
 
     init(_ model: AppModel) {
         main = model.main
         libraries = model.libraries
         sidebar = model.sidebar
+        collections = model.collections
         places = model.places
         grids = model.grids
         marked = [model.selected, model.inView?.photo]
@@ -269,7 +287,6 @@ func outline(_ rows: [PlaceRow]) -> [String] {
         viewedPhotos = model.viewedPhotos
         drawings = [viewer?.photo, viewer?.previous, viewer?.next].compactMap { $0.flatMap(model.drawing) }
         hasSound = model.hasSound
-        sidebarText = model.sidebarText
     }
 
     var photos: [String] {
@@ -283,7 +300,7 @@ func outline(_ rows: [PlaceRow]) -> [String] {
 
     /// Whether anything but the settings, which name every tag, has a text in it.
     func names(_ text: String) -> Bool {
-        let shown = (main, sidebar, places, grids, marked, allTags, filters, activity, notice, question)
+        let shown = (main, sidebar, collections, places, grids, marked, allTags, filters, activity, notice, question)
         return "\((shown, viewer, viewedPhotos, drawings, selection, handover))".contains(text)
     }
 }
@@ -379,6 +396,7 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
     private var held: String?
     private var waiting = 0
     private var keeps = false
+    private var unread: String?
     private var failures: [String: any Error] = [:]
     private var asked = false
     private var questions: [String] = []
@@ -402,6 +420,15 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
         }
     }
 
+    /// Does not say either whether such a file is downloaded: a photo stays unread until `letGo`, or until this holds another
+    /// one. Nil holds none. The photo needs a record: the update looks into one that has none, and would be held too.
+    func hold(reading file: String?) {
+        condition.withLock {
+            unread = file
+            condition.broadcast()
+        }
+    }
+
     /// Goes on to hold those that wait now, until `letGo`, and answers all others.
     func holdNoOther() {
         condition.withLock {
@@ -412,7 +439,7 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
 
     func letGo() {
         condition.withLock {
-            held = nil
+            (held, unread) = (nil, nil)
             keeps = false
             condition.broadcast()
         }
@@ -443,7 +470,16 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
 
     func isDownloaded(_ file: URL) -> Bool {
         noteThread()
-        return condition.withLock { !missing.contains(where: file.path.contains) }
+        let isOnMain = Thread.isMainThread
+        return condition.withLock {
+            let limit = Date(timeIntervalSinceNow: 60)
+            while !isOnMain, unread.map(file.path.hasSuffix) ?? false {
+                waiting += 1
+                defer { waiting -= 1 }
+                guard condition.wait(until: limit) else { break }
+            }
+            return !missing.contains(where: file.path.contains)
+        }
     }
 
     func otherVersions(of file: URL) throws -> [FileVersion] {

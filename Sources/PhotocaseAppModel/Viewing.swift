@@ -250,6 +250,7 @@ extension AppModel {
         new.tagEntry = tagEntry(for: viewing.tagText)
         if place > 0 { new.previous = viewedPhotos[place - 1] }
         if place + 1 < viewedPhotos.count { new.next = viewedPhotos[place + 1] }
+        if surroundings.device != .mac { new.day = shown?.item(viewing.photo).map(day) }
         if viewing.hasDetails, !isFullScreen, let item = shown?.item(viewing.photo) {
             new.details = details(of: item)
             (new.restrictedLook, new.restrictedFile) = (restrictedLook(of: item), restrictedFile(of: item))
@@ -285,6 +286,12 @@ extension AppModel {
         leaveField()
         viewing?.hasDetails.toggle()
         showViewer()
+    }
+
+    /// The person goes to the field for a tag (VIEWER-36.1).
+    func goToTags() {
+        if viewer?.details == nil { toggleDetails() }
+        beginTyping(.tag)
     }
 
     func toggleRow() {
@@ -442,7 +449,7 @@ extension AppModel {
     /// Whether the app draws the file of a shown photo (VIEWER-5.1): while restricted photos are hidden,
     /// only the one of which the last list tells, and none that could carry a tag of which no list tells.
     func mayDraw(_ item: PhotoItem, _ place: FileInPlace?) -> Bool {
-        !checksFiles || place.map(item.isStill) == true && !(item.contents == .pending && item.record == .none)
+        !checksFiles || place.map(item.isStill) == true && !item.isUnread
     }
 
     /// Whether a file that is not the one of the list, or that nobody has read, could be restricted.

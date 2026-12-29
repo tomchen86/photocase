@@ -31,6 +31,24 @@ struct GridTitle: View {
     }
 }
 
+/// The name of a place, as large as the system draws that of a tab.
+struct GridName: View {
+    let name: String
+    let detail: String?
+    let margin: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: name).font(.largeTitle.bold())
+            if let detail { Text(verbatim: detail).font(.subheadline.weight(.semibold)).monospacedDigit() }
+        }
+        .padding(EdgeInsets(top: 4, leading: margin, bottom: 14, trailing: margin))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// Why there is no photo under the folders.
 struct GridNote: View {
     let text: String

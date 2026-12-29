@@ -33,7 +33,7 @@ extension RecordValues {
     func hasNone(but restricted: TagSet) -> Bool {
         var others = self
         others.tags.removeAll(where: restricted.covers)
-        return others == RecordValues()
+        return others.isNothingButAHeart && !others.isFavorite
     }
 }
 
@@ -366,8 +366,14 @@ extension UpToDateRecords {
         record.record.values.tags = tags + others.without(tags)
         record.record.values.isNotRestricted =
             old.values.isNotRestricted && newest.record.values.isNotRestricted
+        // Where only what follows a photo says something of a heart, the line that gave it has yet to come.
+        record.record.values.favorite = old.values.favorite ?? newest.record.values.favorite
         // The same tags in another order are no reason to write.
-        if record.record.values.isSame(as: newest.record.values) { record = newest }
+        if record.record.values.isSame(as: newest.record.values),
+            record.record.values.favorite == newest.record.values.favorite
+        {
+            record = newest
+        }
         record.add(without.unrecognized)
         return record
     }

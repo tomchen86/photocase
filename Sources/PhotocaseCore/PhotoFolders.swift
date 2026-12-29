@@ -80,8 +80,8 @@ extension Library {
     }
 
     /// Items with what the tag files hold now. The record of an item is not known where its tag file cannot be read, or
-    /// has none any more. One that the list did not know stays so unless it states a time: a first record can be there in the
-    /// place of a lost one.
+    /// has none any more, unless all that the list knew was a heart (RECORDS-65.1). One that the list did not know stays so
+    /// unless it states a time: a first record can be there in the place of a lost one.
     package func withRecordsNow(_ items: [PhotoItem]) -> [PhotoItem] {
         let folders = Set(items.map(\.photo.folder))
         let files = Dictionary(uniqueKeysWithValues: folders.map { ($0, try? readTagFile(in: $0)) })
@@ -91,11 +91,16 @@ extension Library {
                 item.record = .unreadable
                 return item
             }
-            if let own = file[item.photo.filename], !own.isNone,
-                item.record != .unreadable || own.record.changed != nil
-            {
-                item.record = .values(own.record.values)
-            } else if item.record != .none {
+            let (own, known) = (file[item.photo.filename], item.record.values)
+            // A list says nothing of a heart that was taken away.
+            let heart = own?.record.values.isFavorite == true ? true : nil
+            if let own, !own.isNone, item.record != .unreadable || own.record.changed != nil {
+                var values = own.record.values
+                values.favorite = heart
+                item.record = .values(values)
+            } else if item.record == .none || known.isFavorite && known.isNothingButAHeart {
+                item.record = heart == nil ? .none : .values(RecordValues(favorite: true))
+            } else {
                 item.record = .unreadable
             }
             let others = item.files.filter { $0 != item.photo.filename }
@@ -235,6 +240,9 @@ struct PhotoFolders {
     private(set) var unreadable: [String] = []
 
     var ordered: [PhotoFolder] { folders.values.sorted { $0.path < $1.path } }
+
+    /// The tag files of the folders that list something.
+    var listedTags: [String: TagFile] { folders.filter { !isUnlisted($0.key) }.mapValues(\.tags) }
 
     /// Whether a folder lists nothing at all, not even a hidden file.
     func isEmpty(_ folder: String) -> Bool { entries[folder]?.isEmpty == true }

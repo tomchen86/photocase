@@ -8,11 +8,14 @@
     /// The grid of the photos of a place.
     struct PhotoGrid: NSViewRepresentable {
         let model: AppModel
-        let index: Int
+        let index: Int?
         /// What covers it. The system tells its scroll view only of the bar of the window.
         let bars: EdgeInsets
         let behind: GridBehind
         let sectionAtTop: SectionAtTop
+        /// Only a narrow window has these.
+        let beginsAtEdge: Bool
+        let hasName: Bool
         var inset: CGFloat = 0
         @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -80,6 +83,8 @@
             addGestureRecognizer(NSMagnificationGestureRecognizer(target: self, action: #selector(pinch)))
             NotificationCenter.default.addObserver(
                 self, selector: #selector(scrolls), name: NSScrollView.willStartLiveScrollNotification, object: nil)
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(isScrolled), name: NSScrollView.didLiveScrollNotification, object: nil)
         }
 
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -92,9 +97,14 @@
         /// Nothing but the viewport changes with that of a Mac.
         var windowSize: CGSize { .zero }
         var insets: NSEdgeInsets { enclosingScrollView?.contentInsets ?? NSEdgeInsets() }
+        /// How far the bars reach into it from above.
+        var covered: CGFloat { insets.top }
         var pixels: CGFloat { window?.backingScaleFactor ?? 2 }
         var pictures: CALayer { layer ?? CALayer() }
         var isOnScreen: Bool { window?.occlusionState.contains(.visible) == true }
+        /// The wheel of a mouse tells of no end, so the grid is at rest once it has not moved for a moment.
+        var isMoving: Bool { lastScroll.map { ContinuousClock.now - $0 < .milliseconds(250) } ?? false }
+        private var lastScroll: ContinuousClock.Instant?
 
         var faces: [(IndexPath, PhotoFace)] {
             indexPathsForVisibleItems().compactMap { place in
@@ -203,6 +213,10 @@
 
         @objc private func scrolls(_ notification: Notification) {
             if notification.object as? NSScrollView == enclosingScrollView { controller?.endZoom() }
+        }
+
+        @objc private func isScrolled(_ notification: Notification) {
+            if notification.object as? NSScrollView === enclosingScrollView { lastScroll = .now }
         }
 
         override var acceptsFirstResponder: Bool { true }
@@ -365,6 +379,9 @@
         }
 
         override func accessibilityLabel() -> String? { face.cell?.name }
+        override func accessibilityValue() -> Any? {
+            face.cell?.isFavorite == true ? String(localized: "喜好項目") : nil
+        }
         override func isAccessibilitySelected() -> Bool { face.isSelected }
         override func accessibilityPerformPress() -> Bool {
             press([])

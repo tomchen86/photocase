@@ -67,7 +67,7 @@ extension KeyboardShortcut {
     }
 }
 
-/// Its name and its symbol tell what a press does. It is never drawn as pressed (BROWSE-37.3).
+/// Its name and its symbol tell what a press does. It is never drawn as pressed (BROWSE-37.5).
 struct SquareButton: View {
     let model: AppModel
 
@@ -83,11 +83,14 @@ struct SquareButton: View {
 /// The menu above the grid.
 struct SortMenu: View {
     let model: AppModel
+    /// Whether it has `篩選` too, as in a narrow window, where nothing else has it (BROWSE-37.5).
+    var hasFilter = false
 
     var body: some View {
         let state = model.state(of: .sortMenu)
         Menu {
             SortChoices(model: model)
+            if hasFilter { Section { CommandButton(model: model, command: .filter) } }
             Section {
                 CommandButton(model: model, command: .includeSubfolders)
                 CommandButton(model: model, command: .square)
@@ -99,11 +102,13 @@ struct SortMenu: View {
             }
         } label: {
             Label {
-                Text(verbatim: state.title)
+                if hasFilter { Text("排序與篩選") } else { Text(verbatim: state.title) }
             } icon: {
-                Image(systemName: "arrow.up.arrow.down")
+                Image(systemName: hasFilter ? "line.3.horizontal.decrease" : "arrow.up.arrow.down")
             }
         }
+        .tint(hasFilter && model.isFiltered ? .accentColor : nil)
+        .accessibilityValue(Text(verbatim: hasFilter ? model.filterText ?? "" : ""))
         .help(Text(verbatim: state.help))
     }
 }
@@ -144,6 +149,7 @@ private struct SortChoices: View {
 struct LibraryMenu: View {
     let model: AppModel
     let picker: FolderPicker
+    var symbol = "books.vertical"
 
     var body: some View {
         let state = model.state(of: .libraryMenu)
@@ -160,7 +166,7 @@ struct LibraryMenu: View {
             Label {
                 Text(verbatim: state.title)
             } icon: {
-                Image(systemName: "books.vertical")
+                Image(systemName: symbol)
             }
         }
         .disabled(!state.isEnabled)
@@ -226,6 +232,8 @@ extension FileMenuItem.Action {
         case .openElsewhere: "arrow.up.forward.app"
         case .makePrivate: "eye.slash"
         case .endPrivate: "eye"
+        case .favorite: "heart"
+        case .unfavorite: "heart.slash"
         }
     }
 }
@@ -305,6 +313,9 @@ struct MenuBar: Commands {
         }
         CommandMenu("照片") {
             CommandButton(model: model, command: .share) { model.share(from: nil) }
+            // The key itself is taken before the menu gets it, since the system goes on pressing it for as long as a person holds
+            // it: on a Mac by `takesHeart`, on an iPad by `UIKeyCommand(heart:)`.
+            item(.favorite)
             Divider()
             item(.makePrivate)
             Divider()

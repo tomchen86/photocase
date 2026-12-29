@@ -130,7 +130,8 @@ extension RecordValues {
             description: json["description"]?.stringValue() ?? "",
             rating: json["rating"]?.integer() ?? 0,
             source: json["source"]?.stringValue() ?? "",
-            isNotRestricted: json[Self.notRestricted]?.boolean() ?? false
+            isNotRestricted: json[Self.notRestricted]?.boolean() ?? false,
+            favorite: json[Self.heart]?.boolean()
         )
         try validate()
         tags = tags.distinct
@@ -145,6 +146,8 @@ extension RecordValues {
 
     /// The field that says that a photo is not restricted. It is there only where a person has said so.
     static let notRestricted = "notRestricted"
+    /// The field that says whether the photo has a heart. It is there only where a person has given it one (RECORDS-65.1).
+    static let heart = "favorite"
 
     var json: JSONObject {
         var json = JSONObject([
@@ -152,6 +155,7 @@ extension RecordValues {
             ("rating", .number(String(rating))), ("source", .string(source)),
         ])
         if isNotRestricted { json[Self.notRestricted] = .bool(true) }
+        json[Self.heart] = favorite.map(JSONValue.bool)
         return json
     }
 }
@@ -189,9 +193,10 @@ struct StoredRecord: Equatable, Sendable {
     var originalFilename: String? {
         didSet { edited = true }
     }
-    /// Whether it says that the photo has none (RECORDS-51.1), which one with a value does not.
+    /// Whether it says that the photo has none (RECORDS-51.1), which one with a value does not, but for a heart
+    /// (RECORDS-65.1).
     var saysNone: Bool {
-        get { statesNone && record.values == RecordValues() }
+        get { statesNone && record.values.isNothingButAHeart }
         set { (statesNone, edited) = (newValue, true) }
     }
     private var statesNone = false
@@ -205,7 +210,7 @@ struct StoredRecord: Equatable, Sendable {
     /// The fields that the core recognizes.
     static let fields: Set<String> = [
         "filename", "size", "modified", "photo", "copies", "originalFilename", "tags", "title", "description",
-        "rating", "source", RecordValues.notRestricted, "changed", noRecord,
+        "rating", "source", RecordValues.notRestricted, RecordValues.heart, "changed", noRecord,
     ]
 
     init(_ record: Record) {
@@ -284,6 +289,9 @@ struct StoredRecord: Equatable, Sendable {
             || record.changed == other.record.changed && other.saysNone && !saysNone
     }
 
+    /// Whether it says that the photo has a heart, or that it lost it.
+    var saysHeart: Bool { record.values.favorite != nil }
+
     /// Whether it states which photo it is about. Another program can write "a text that is none".
     var statesPhoto: Bool { stated.photo.flatMap(PhotoIdentifier.init) != nil }
 
@@ -310,6 +318,7 @@ struct StoredRecord: Equatable, Sendable {
         object["originalFilename"] = originalFilename.map(JSONValue.string)
         for (key, value) in record.values.json.entries { object[key] = value }
         if !record.values.isNotRestricted { object[RecordValues.notRestricted] = nil }
+        if record.values.favorite == nil { object[RecordValues.heart] = nil }
         object["changed"] = record.changed.map { .string($0.timestamp) }
         object[Self.noRecord] = saysNone ? .bool(true) : nil
         return .object(object)

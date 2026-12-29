@@ -1360,3 +1360,61 @@ For this the list SHALL keep:
 - **WHEN** `匯入/IMG_0001.jpg` has the tag `分級|限制級`, `匯入/IMG_0002.jpg` has only `地點|京都`, a photo with the name of each, taken a second later, comes to `相機` on the `iPhone`, where neither is downloaded, and the library is refreshed there
 - **THEN** `相機/IMG_0001.jpg` looks like `匯入/IMG_0001.jpg` with the tag, and `相機/IMG_0002.jpg` like no photo
 - **AND** once the library is refreshed on the `MacBook`, which has the files, neither looks like a photo on either device
+
+### Requirement: PHOTOLIST-42.1 The first refresh gives the photos while it reads them
+
+WHEN asked to refresh a library that has no photo list yet, from no device, and whose settings and logs restrict no tag, the core SHALL read those items first whose main files were changed last, and SHALL give, in this order:
+
+1. once it has found the files (PHOTOLIST-29.2), and before it brings the library up to date, the library with a list of all its items, none of them read, with the records that the tag files have;
+2. each of the first 100 items as soon as it is read, all but its record as the list at the end will have it;
+3. once the library is up to date (PHOTOLIST-26.2), that library with a list of all its items, those 100 as the list at the end will have them;
+4. each other item as soon as it is read, as the list at the end will have it.
+
+Before 3 it SHALL write nothing but what the cache keeps, and it SHALL read no item twice. IF the library has a photo list, or restricts a tag from the beginning, THEN the core SHALL give nothing before the refresh has ended, and IF its rules restrict one only once it is up to date, nothing after 2.
+
+#### Scenario: the first refresh
+
+- **WHEN** a library holds `a.jpg`, which carries tags and has no record, `b.png`, the Live Photo `旅行/c.jpg` with `旅行/c.mov`, and `旅行/d.m4v`, a video that does not play, beside `旅行/d.mp4`, which plays and has the tag `山`, and is refreshed for the first time
+- **THEN** the core gives four items with the names of their files, `a.jpg` without a record, before it gives an item that it has read
+- **AND** then each of the four once, the same as in the list that the refresh gives at the end but for the record of `a.jpg`, `旅行/d.mp4` with its tag and with `旅行/d.m4v` among them
+- **AND** then the library that is up to date, with the four items as in the list at the end, with what `a.jpg` carries
+
+#### Scenario: the newest photos
+
+- **WHEN** a library holds 131 photos, whose files were each changed on another day, the first of them `old.jpg`, which carries tags, and is refreshed for the first time
+- **THEN** the core gives them from the last changed one to the first, but for those that it reads at the same time, 100 of them before the library that is up to date, and 31 after it, `old.jpg` with its tags
+- **AND** it says of each number of items from 0 to 131 once that so many are done
+
+#### Scenario: a library that restricts a tag
+
+- **WHEN** a library without a photo list restricts the tag `私人` in its settings, or only the log of another device does, and is refreshed
+- **THEN** the core gives no item before the refresh has ended
+
+#### Scenario: a tag that is restricted while the first photos are read
+
+- **WHEN** a library with 120 photos restricts nothing, and the log of another device, which restricts `私人`, comes as soon as the core has given the first list
+- **THEN** the core gives 100 items, and nothing else before the refresh has ended
+
+#### Scenario: a later refresh
+
+- **WHEN** a library was refreshed, `b.png` was added since, and another device refreshes it
+- **THEN** the core gives no item before the refresh has ended
+
+#### Scenario: a first refresh that is cut off
+
+- **WHEN** a first refresh is cancelled after some items were read, and the library is refreshed again
+- **THEN** the core gives the items again while it reads them, and makes no thumbnail again that was made before
+
+### Requirement: PHOTOLIST-43.1 An item has the heart of its photo
+
+The core SHALL say of each item, beside what PHOTOLIST-6.4 gives it, whether its photo has a heart (RECORDS-65.1), by the record of its main file alone, SHALL keep this in the photo list without another format for it (PHOTOLIST-14.2), and SHALL take a photo of which the list says nothing for one without a heart.
+
+#### Scenario: a library opened again
+
+- **WHEN** `a.jpg` has a heart, `b.jpg` has none, but the raw `b.CR2` beside it does, the heart of `c.png` was taken away, and the library is refreshed, and then opened again
+- **THEN** of the three items only `a.jpg` has a heart, each time
+
+#### Scenario: a list that says nothing of hearts
+
+- **WHEN** a version of the app that does not know of hearts has written the photo list of the same library, and the library is opened, and then refreshed
+- **THEN** the core has the list, in which no item has a heart, and after the refresh `a.jpg` has one, and no photo was read again

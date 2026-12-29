@@ -129,7 +129,7 @@ import Testing
         #expect(grid.emptyText?.contains("子資料夾") == true)
     }
 
-    /// What is looked for is among the photos, and nothing stands above them then (FILTERBAR-1.1).
+    /// What is looked for is among the photos, and nothing stands above them then (FILTERBAR-1.2).
     @Test func BROWSE_70_1_hasNoTitleWhereNothingStandsAboveThePhotos() async throws {
         try await openALibrary()
         app.model.show(.folder("旅行"))
