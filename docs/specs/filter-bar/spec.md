@@ -189,7 +189,7 @@ WHILE the search text is plain, the app SHALL suggest the tags and the folders o
 
 | | Tags | Folders |
 |---|---|---|
-| Which | those that shown photos of the library have, but none that is chosen so already | those that the sidebar lists (BROWSE-7.2), whether they are folded there or not, but not the one that is shown, and none for a word with a `-` |
+| Which | those that shown photos of the library have, but none that is chosen so already | those that the sidebar lists (BROWSE-7.3), whether they are folded there or not, but not the one that is shown, and none for a word with a `-` |
 | The text is (SEARCH-5.1) | in the name of the tag, or of a category it is in | in the name of the folder itself |
 | Each by | its path, with `不含 ` before it for a word with a `-` | its path in the library |
 | Once it is chosen | the tag is required, or excluded for a word with a `-` | the folder is shown as one that is pressed above the photos (BROWSE-10.1), so that the person can go back, and the conditions stay |
