@@ -183,9 +183,16 @@ WHILE restricted photos are hidden, the app SHALL from the first moment on count
 | `-限制級`, `-不存在` |
 | `#tag:限制級`, `#tag:不存在` |
 
-### Requirement: FILTERBAR-10.1 Tags are suggested while a person types
+### Requirement: FILTERBAR-10.2 Tags and folders are suggested while a person types
 
-WHILE the search text is plain, the app SHALL suggest up to eight tags that shown photos of the library have: where the last word has a `-`, tags to exclude, for that word, and otherwise tags to require, for all words without a `-` together; each whose name, or that of a category it is in, has the text (SEARCH-5.1), but none that is chosen so already; those first whose own name is the whole text, then those with more photos, and then in the order of All Tags; each by its path, and one to exclude with `不含 ` before it; and WHEN a person chooses a suggestion, SHALL require or exclude the tag, and take the words that it was suggested for out of the search text.
+WHILE the search text is plain, the app SHALL suggest the tags and the folders of the table, where the last word has a `-` for that word, and otherwise for all words without a `-` together; at most eight, of which, where there are more, five are tags and three folders, or more of the one where there are fewer of the other; those first whose own name is the whole text, the tags among them before the folders, and then the others, again the tags before the folders, each time those with more photos first, and then in the order of All Tags or of the sidebar; a folder with the sign that it has in the sidebar and a tag with another one, and for assistive technology with `資料夾 ` before the path of a folder; and WHEN a person chooses a suggestion, SHALL do what the table says, and take the words that it was suggested for out of the search text.
+
+| | Tags | Folders |
+|---|---|---|
+| Which | those that shown photos of the library have, but none that is chosen so already | those that the sidebar lists (BROWSE-7.2), whether they are folded there or not, but not the one that is shown, and none for a word with a `-` |
+| The text is (SEARCH-5.1) | in the name of the tag, or of a category it is in | in the name of the folder itself |
+| Each by | its path, with `不含 ` before it for a word with a `-` | its path in the library |
+| Once it is chosen | the tag is required, or excluded for a word with a `-` | the folder is shown as one that is pressed above the photos (BROWSE-10.1), so that the person can go back, and the conditions stay |
 
 #### Scenario: what is suggested
 
@@ -201,11 +208,50 @@ WHILE the search text is plain, the app SHALL suggest up to eight tags that show
 | `-漫 胡` | `角色 › 原神 › 胡桃` |
 | `海邊`, `-`, and an empty text | none |
 
+#### Scenario: folders beside tags
+
+- **WHEN** the library `旅遊` has one photo in `2026/京都`, two in `2025/京都`, one in `京都/夜景`, three in `旅行/京都 夜`, and one in no folder, one of them has the tag `地點|京都`, two have `主題|京都塔`, and each text is entered while All Photos is shown
+- **THEN** the suggestions are those of its row, in this order
+
+| Text | Suggestions |
+|---|---|
+| `京都` | the tag `地點 › 京都`; the folders `2025 › 京都`, `2026 › 京都`, and `京都`; the tag `主題 › 京都塔`; the folder `旅行 › 京都 夜` |
+| `京都 夜` | the folder `旅行 › 京都 夜` |
+| `-海邊 夜` | the folders `旅行 › 京都 夜` and `京都 › 夜景` |
+| `2025` | the folder `2025` |
+| `海邊 -京` | `不含 主題 › 京都塔`, `不含 地點 › 京都` |
+| `2025/京都`, and `旅遊` | none |
+
+#### Scenario: more than eight
+
+- **WHEN** as many tags and folders as a row says have `夜` in their names, each with one photo, and `夜` is entered
+- **THEN** the first ones of each are suggested, as many as the row says, the tags before the folders
+
+| Tags | Folders | Suggested tags | Suggested folders |
+|---|---|---|---|
+| 9 | 4 | 5 | 3 |
+| 9 | 1 | 7 | 1 |
+| 2 | 9 | 2 | 6 |
+| 0 | 9 | 0 | 8 |
+
 #### Scenario: a suggestion is chosen
 
 - **WHEN** the one for `海邊 -漫` is chosen, and then the first one for `-夜 雷電 將`
 - **THEN** `漫畫` is excluded with `海邊` left in the search field, and then `雷電 將軍` is required with `-夜` left
 - **AND** `漫畫` is not suggested for `-漫` any more, but for `漫`
+
+#### Scenario: a folder is chosen
+
+- **WHEN** `旅行/京都` holds `a.png` with the tag `主題|夜景`, `b.png`, and the animated `c.gif`, `旅行` is chosen in the sidebar, the kind photo is chosen, `-夜景 京` is entered, and the folder `旅行 › 京都` is chosen
+- **THEN** the app shows `京都` with `旅行` under the title and only `b.png`, `-夜景` is left in the search field, the kind photo is still chosen, and no tag is
+- **AND** `京` suggests nothing there, and once the person has gone back, the app shows `旅行`, with nothing to go back to, and `京` suggests the folder again
+
+#### Scenario: a folder with restricted photos
+
+- **WHEN** both photos of `秘密`, two of the three in `海邊`, and none of the two in `海灘` have the restricted tag `分級|限制級`, and `隱藏私密照片` is turned on, once with `秘` in the search field and once with `海`
+- **THEN** `秘` suggested `秘密`, and `海` first `海邊` and then `海灘`, and at no moment after that is `秘密` suggested, or `海邊` before `海灘`
+- **AND** the app shows the same for `秘密` as for `不存在`, which no folder has as its name, but for the name that was typed
+- **AND** no folder is suggested while none of the library's photos may be shown (BROWSE-29.2)
 
 ### Requirement: FILTERBAR-11.1 Return makes conditions of excluded words
 
@@ -258,7 +304,7 @@ WHILE the place has photos and the result has none, the app SHALL say in the gri
 
 ### Requirement: FILTERBAR-14.1 The app never waits for a result
 
-WHILE a result is worked out, the app SHALL go on to do what a person asks, SHALL have in the search field what was typed and in the grid no photo that is not of the place that is shown, and SHALL give up the result of an earlier search text or condition for that of a later one, neither finishing it first nor showing it afterwards; WHILE an input method has not finished a word, SHALL have that word in the search field too, but neither look for it, suggest a tag for it, nor do anything at Return; and WHEN a refresh ends, SHALL show the result of the same search text and conditions in the new list.
+WHILE a result is worked out, the app SHALL go on to do what a person asks, SHALL have in the search field what was typed and in the grid no photo that is not of the place that is shown, and SHALL give up the result of an earlier search text or condition for that of a later one, neither finishing it first nor showing it afterwards; WHILE an input method has not finished a word, SHALL have that word in the search field too, but neither look for it, suggest anything for it, nor do anything at Return; and WHEN a refresh ends, SHALL show the result of the same search text and conditions in the new list.
 
 #### Scenario: a text that takes long
 
@@ -305,7 +351,7 @@ WHILE a library of 30,000 photos is shown, the app SHALL show each typed charact
 
 ### Requirement: FILTERBAR-18.1 Examples show what a search text can be
 
-WHILE the cursor is in the search field and nothing is typed, the app SHALL offer the examples below in the place of the suggestions of FILTERBAR-10.1, each with what it finds, the same ones in every library, so that they tell nothing of its tags (FILTERBAR-9.1), and WHEN a person chooses one, SHALL enter its text as if they had typed it, and leave the cursor in the field.
+WHILE the cursor is in the search field and nothing is typed, the app SHALL offer the examples below in the place of the suggestions of FILTERBAR-10.2, each with what it finds, the same ones in every library, so that they tell nothing of its tags (FILTERBAR-9.1), and WHEN a person chooses one, SHALL enter its text as if they had typed it, and leave the cursor in the field.
 
 | Example | What it finds |
 |---|---|

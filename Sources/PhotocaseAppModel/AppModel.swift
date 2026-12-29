@@ -70,7 +70,7 @@ public final class AppModel {
     /// What stands in the search field.
     public internal(set) var searchText = ""
     /// What is offered under it.
-    public internal(set) var suggestions: [TagSuggestion] = []
+    public internal(set) var suggestions: [SearchSuggestion] = []
     /// Another number each time that the view puts the cursor into the search field.
     public private(set) var searchRequest = 0
     /// The row above the grid, or nil while it is not there.

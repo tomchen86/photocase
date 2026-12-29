@@ -181,18 +181,24 @@ public struct TagChoices: Equatable, Sendable {
     }
 }
 
-/// A tag that is offered under the search field.
-public struct TagSuggestion: Equatable, Sendable {
-    public var tag: TagPath
-    /// Whether it is offered to be excluded, and not to be required.
+/// What is offered under the search field for a text that is typed there: a tag, or a folder.
+public struct SearchSuggestion: Hashable, Sendable {
+    public var place: Place
+    /// Whether the tag is offered to be excluded, and not to be required.
     public var isExcluded: Bool
-    /// Such as `不含 類型 › 漫畫`.
+    /// Such as `不含 類型 › 漫畫` or `旅行 › 京都`.
     public var title: String
+    /// The name of the system's symbol beside it. A tag and a folder can have one title.
+    public var symbol: String
+    /// What assistive technology says of it, such as `資料夾 旅行 › 京都`.
+    public var spokenTitle: String
 
-    public init(tag: TagPath, isExcluded: Bool, title: String) {
-        self.tag = tag
+    public init(place: Place, isExcluded: Bool = false, title: String, symbol: String, spokenTitle: String) {
+        self.place = place
         self.isExcluded = isExcluded
         self.title = title
+        self.symbol = symbol
+        self.spokenTitle = spokenTitle
     }
 }
 
@@ -236,9 +242,9 @@ extension AppModel {
         if !taken.isEmpty { search(narrowing.rest(without: taken)) }
     }
 
-    public func accept(_ suggestion: TagSuggestion) {
-        guard suggestions.contains(suggestion) else { return }
-        narrowing.set(suggestion.tag, suggestion.isExcluded ? .excluded : .required)
+    public func accept(_ suggestion: SearchSuggestion) {
+        guard suggestions.contains(suggestion), let tag = suggestion.place.tag else { return }
+        narrowing.set(tag, suggestion.isExcluded ? .excluded : .required)
         search(narrowing.rest(without: narrowing.suggestingWords))
     }
 

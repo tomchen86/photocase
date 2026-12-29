@@ -77,8 +77,8 @@ struct Narrowing {
         return rest
     }
 
-    /// Up to eight tags that shown photos have (FILTERBAR-10.1).
-    func suggestions(in shown: ShownPhotos) -> [TagSuggestion] {
+    /// Up to eight tags that shown photos have (FILTERBAR-10.2).
+    func suggestions(in shown: ShownPhotos) -> [SearchSuggestion] {
         let words = suggestingWords
         guard let isExcluded = words.first?.isExcluded else { return [] }
         let typed = words.map(\.text).joined(separator: " ")
@@ -91,7 +91,10 @@ struct Narrowing {
         // Those with the same number stay in the order of All Tags.
         return [whole, others].flatMap { $0.sorted { $0.count > $1.count } }.prefix(8).map { named in
             let path = named.tag.title
-            return TagSuggestion(tag: named.tag, isExcluded: isExcluded, title: isExcluded ? text("不含 \(path)") : path)
+            let title = isExcluded ? text("不含 \(path)") : path
+            return SearchSuggestion(
+                place: .tag(named.tag), isExcluded: isExcluded, title: title, symbol: isExcluded ? "nosign" : "tag",
+                spokenTitle: title)
         }
     }
 

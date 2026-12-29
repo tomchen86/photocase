@@ -109,7 +109,7 @@ private struct SearchField: ViewModifier {
                 Label {
                     Text(verbatim: suggestion.title)
                 } icon: {
-                    Image(systemName: suggestion.isExcluded ? "nosign" : "tag")
+                    Image(systemName: suggestion.symbol)
                 }
             }
         }
