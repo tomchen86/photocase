@@ -92,7 +92,7 @@ extension StatedPhotos {
             values.tags += history.tags(beside: values.tags, givenBy: last)
             values.tags = history.settled(values.tags, foundBy: last)
         }
-        isNone = isNone && values.isNothingButAHeart
+        isNone = isNone && values == RecordValues()
         values.favorite = history.heart?.value
         if values != newest.record.values || newest.saysNone != isNone {
             // Always both: beside an answer it says nothing, but that can go again (RECORDS-49.1).

@@ -49,7 +49,7 @@ private struct HeartsOnDevices {
         let mac = try DeviceFolder(root.appendingPathComponent("0"), DeviceFolder.mac, photos: Self.photos)
         devices = [mac]
         // Often there is a heart already that the older version carries along.
-        if lot.isDrawn(60) { try change(0, what: 0) }
+        if lot.isDrawn(60) { try change(0, what: lot.isDrawn(50) ? 0 : 3) }
         if lot.isDrawn(60) { try change(0) }
         if lot.isDrawn(30) { try change(0) }
         if isByHand, lot.isDrawn(60) { try write(0) }
@@ -109,8 +109,8 @@ private struct HeartsOnDevices {
         let tag = (["海邊", "京都", "家人"] as [TagPath]).randomElement(using: &lot) ?? "海邊"
         return { values in
             switch what {
-            case 0...3: values.isFavorite.toggle()
-            case 4: (values.isFavorite, values.rating) = (!values.isFavorite, rating)
+            case 0...2: values.isFavorite.toggle()
+            case 3, 4: (values.isFavorite, values.rating) = (!values.isFavorite, rating)
             case 5, 6: values.rating = rating
             case 7: values.title = title
             case 8, 9: values.tags = values.tags.without([tag]) + [tag]
