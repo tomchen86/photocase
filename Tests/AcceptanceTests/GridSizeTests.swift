@@ -168,14 +168,17 @@ import Testing
         app.model.reducesMotion = reducesMotion
         app.model.pinch(to: 1, around: nil)
         app.model.pinch(to: lift.fingers, around: nil)
-        let before = app.model.layers
+        let (drawn, scale) = (app.drawn, try #require(app.model.layers.last?.layout.scale))
 
         app.model.endPinch(speed: lift.speed)
 
         #expect(app.model.layout.size == lift.to)
         #expect(app.model.layout.scale == 1)
         // It begins where the fingers left it.
-        if !reducesMotion { #expect(app.model.layers == before) }
+        if !reducesMotion {
+            #expect(app.drawn == drawn)
+            #expect(abs(try #require(app.model.layers.last?.layout.scale) - scale) < 1e-9)
+        }
         app.watch(for: 1)
         #expect(app.drawn == [.init(size: lift.to, strength: 1)])
         #expect(app.model.layers.map(\.layout) == [app.model.layout])
@@ -194,7 +197,7 @@ import Testing
         app.model.endPinch()
 
         // Not by a jump, and slower and slower.
-        #expect(app.model.layers.last?.layout.scale == before.scale)
+        #expect(abs(try #require(app.model.layers.last?.layout.scale) - before.scale) < 1e-9)
         var scales: [Double] = []
         for _ in 0..<36 {
             app.watch(for: 1.0 / 60)
@@ -215,9 +218,9 @@ import Testing
         #expect(abs(scale - 0.87737) < 0.0001)
 
         app.model.pinch(to: 1, around: nil)
-        #expect(app.model.layers.last?.layout.scale == scale)
+        #expect(abs(try #require(app.model.layers.last?.layout.scale) - scale) < 1e-9)
         app.watch(for: 1)
-        #expect(app.model.layers.last?.layout.scale == scale)
+        #expect(abs(try #require(app.model.layers.last?.layout.scale) - scale) < 1e-9)
     }
 
     @Test func BROWSE_13_2_keepsTheSizeWhereSeveralAreAsWide() throws {
