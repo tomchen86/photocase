@@ -38,7 +38,7 @@ extension HeldLibraryTests {
             #expect(recorded("a.png") == true && app.viewed == "a.png")
         }
 
-        @Test func BROWSE_56_1_saysItBeforeItIsSaved() async throws {
+        @Test func BROWSE_58_1_saysItBeforeItIsSaved() async throws {
             let app = try TestApp(.mac)
             try folder.image("a.png")
             try folder.fixture("phone.mov", to: "b.mov")
@@ -55,7 +55,7 @@ extension HeldLibraryTests {
             #expect(recorded("a.png") == nil)
             #expect(app.model.cell(of: "a.png")?.isFavorite == true)
             #expect(app.model.cell(of: "b.mov")?.isFavorite == true && app.model.cell(of: "b.mov")?.badge == .video)
-            // The number and the place too (BROWSE-55.1).
+            // The number and the place too (BROWSE-57.1).
             #expect(app.row(.favorites)?.count == 2)
             // The views hear of it.
             #expect(try await app.wait { cells.allSatisfy { $0.cell?.isFavorite == true } })
@@ -70,7 +70,7 @@ extension HeldLibraryTests {
         }
 
         /// It has read the records before the heart was given.
-        @Test func BROWSE_56_1_keepsItAfterARefreshThatBeganBefore() async throws {
+        @Test func BROWSE_58_1_keepsItAfterARefreshThatBeganBefore() async throws {
             let app = try await TestApp.withPhotos("a b", in: folder)
             try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
 

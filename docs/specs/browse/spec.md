@@ -1115,7 +1115,7 @@ WHEN a person turns `隱藏私密照片` on while the open library restricts not
 - **WHEN** a library restricts `分級|限制級`, which no photo has, and the switch is turned on
 - **THEN** the app says nothing of it
 
-### Requirement: BROWSE-55.1 The photos with a heart are a place
+### Requirement: BROWSE-57.1 The photos with a heart are a place
 
 WHILE a shown photo has a heart, the app SHALL have in the sidebar, right after `全部照片` (BROWSE-7.2), the line `喜好項目`, with the number of those photos, SHALL show them there in the grid, in the order that is set, as Unfiled does with its own, SHALL bring the line, its number, and that grid up to date at once when a person gives a photo a heart or takes one away, and WHERE the last one goes while the place is shown, SHALL still show it (BROWSE-11.1), without the line, and say `還沒有喜好項目`, and how a photo gets there. WHILE restricted photos are hidden, it SHALL count and show none of them, and say the same where one of them has a heart as where none does.
 
@@ -1141,7 +1141,7 @@ WHILE a shown photo has a heart, the app SHALL have in the sidebar, right after 
 - **THEN** from the first moment on the line has 1 and the grid `a.png` alone, and then there is no such line, and the text is that of a library in which no photo has a heart
 - **AND** nothing on the screen says that there is another
 
-### Requirement: BROWSE-56.1 A thumbnail says that its photo has a heart
+### Requirement: BROWSE-58.1 A thumbnail says that its photo has a heart
 
 The app SHALL say of each photo in the grid whether it has a heart, in every place and at every size, beside what BROWSE-18.2 has, from the moment on at which a person gives it one or takes it away, also before that is saved.
 

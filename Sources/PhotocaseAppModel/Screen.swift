@@ -40,7 +40,7 @@ public enum MainArea: Equatable, Sendable {
 /// Where a person looks.
 public enum Place: Hashable, Sendable {
     case allPhotos, unfiled, untagged, allTags
-    /// The photos with a heart (BROWSE-55.1).
+    /// The photos with a heart (BROWSE-57.1).
     case favorites
     /// What is in a category, to arrange it: a page of All Tags.
     case category(TagPath)
@@ -238,7 +238,7 @@ public struct Cell: Equatable, Sendable {
     public var moving: URL?
     /// What assistive technology calls the photo.
     public var name: String
-    /// Whether the photo has a heart (BROWSE-56.1).
+    /// Whether the photo has a heart (BROWSE-58.1).
     public var isFavorite: Bool
 
     public enum Badge: Equatable, Sendable {

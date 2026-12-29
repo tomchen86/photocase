@@ -229,7 +229,7 @@ import Testing
 
     // MARK: - The place
 
-    @Test func BROWSE_55_1_isThereFromTheFirstHeartToTheLast() async throws {
+    @Test func BROWSE_57_1_isThereFromTheFirstHeartToTheLast() async throws {
         let app = try TestApp(.mac)
         for path in ["a.png", "旅行/b.png", "c.png"] { try folder.image(path) }
         try folder.makeLibrary()
@@ -257,7 +257,7 @@ import Testing
         #expect(app.model.places.last == .favorites)
     }
 
-    @Test func BROWSE_55_1_goesOnFromAPhotoThatIsOpenedThere() async throws {
+    @Test func BROWSE_57_1_goesOnFromAPhotoThatIsOpenedThere() async throws {
         let app = try TestApp()
         for path in ["a.png", "旅行/b.png", "c.png"] { try folder.image(path) }
         try folder.makeLibrary()
@@ -275,7 +275,7 @@ import Testing
         #expect(app.photos == ["旅行/b.png"])
     }
 
-    @Test func BROWSE_55_1_hearsOfAnotherDevice() async throws {
+    @Test func BROWSE_57_1_hearsOfAnotherDevice() async throws {
         let app = try TestApp()
         try folder.images("a.png", "c.png")
         try folder.makeLibrary()
@@ -293,7 +293,7 @@ import Testing
         #expect(app.photos.isEmpty && app.row(.favorites) == nil)
     }
 
-    @Test func BROWSE_55_1_saysNothingOfAPrivatePhoto() async throws {
+    @Test func BROWSE_57_1_saysNothingOfAPrivatePhoto() async throws {
         let app = try await TestApp.withPhotos(
             "a b", in: folder, tags: ["b": [restricted]], restricted: [restricted])
         app.model.perform(.selectAll)
@@ -320,7 +320,7 @@ import Testing
     }
 
     /// While no photo that is shown has a heart, nothing leads to the place.
-    @Test func BROWSE_55_1_hasNoLineForAPrivatePhotoAlone() async throws {
+    @Test func BROWSE_57_1_hasNoLineForAPrivatePhotoAlone() async throws {
         let app = try await TestApp.withPhotos(
             "a b", in: folder, tags: ["b": [restricted]], restricted: [restricted])
         app.model.press("b.png")
@@ -335,7 +335,7 @@ import Testing
 
     // MARK: - The thumbnail
 
-    @Test func BROWSE_56_1_saysWhichPhotosHaveAHeartInEveryPlace() async throws {
+    @Test func BROWSE_58_1_saysWhichPhotosHaveAHeartInEveryPlace() async throws {
         let app = try TestApp(.mac)
         try folder.image("旅行/a.png")
         try folder.fixture("phone.mov", to: "旅行/b.mov")
