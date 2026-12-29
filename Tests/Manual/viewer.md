@@ -61,21 +61,36 @@ The counter in the picture goes on in every frame until the pause. The controls 
 
 For the hostile name, start `python3 -m http.server 8123 --bind 127.0.0.1`, and check that it writes a line when `http://127.0.0.1:8123/control` is fetched. Open the last two files of `影片` on each device. The first plays, for the second, which is a page of HTML, the app says that it cannot play it, and the server has written nothing but the control. Look into the code as well: no filename is put into a page, the web view runs no script of a page (`allowsContentJavaScript`), keeps nothing (`nonPersistent`), may read the one file and go nowhere else, and gives the file the type of a video whatever is in it.
 
-## VIEWER-22.1 An open photo for everybody
+## VIEWER-22.2 An open photo for everybody
 
 A screenshot of each:
 
 | On | Do | See |
 |---|---|---|
-| all | open a photo, and the menu above it | the commands in the places of the requirement's table |
+| all | open a photo, and `更多` | the commands in the places of the requirement's table |
 | Mac | open each menu; rest the pointer on each button that is only an icon | the names and keys of VIEWER-16.1; its text with its key |
 | iPad | hold ⌘ on the keyboard | the same names and keys |
 | iPhone, iPad | open the details, and `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every line can be read to its end, if need be by scrolling |
 | all | read the elements of the screen with a UI test | the photo has its title or its filename, and so has each picture of the row; each button has its text |
-| all | open a photo with a title, and one without | the title, and the filename, above the photo |
-| iPhone, iPad | tap the photo | only the photo, on black |
+| Mac | open a photo with a title, and one without | the title, and the filename, above the photo |
+| iPhone, iPad | tap the photo, and again | only the photo, on black: neither the day nor the bar below; both are back together |
 | iPhone, iPad | with a tag restricted, leave the app from an open photo, from its details, and from the sharing of it, and open the app switcher | each time the picture of the app has no photo and no name (BROWSE-40.1) |
 | Mac | ⌃⌘F, →, Esc | only the photo, on black; the next photo; the window as before, with the photo open |
+
+## VIEWER-37.1 Everything around an open photo has its room
+
+On the iPhone upright and sideways, and on the iPad, a screenshot of each, first at the usual size of text and then at `accessibility-extra-extra-extra-large`:
+
+| Do | See |
+|---|---|
+| Open a photo of this year, one of another year, and one that states no date | the day in the middle above, with the time or `檔案的修改時間` under it, and nothing cut off; back at the left, `更多` at the right |
+| Press the day, and press it again | the details are open, and closed; on the iPhone upright the bar is at the bottom of the screen over them, with `資訊` marked, and is gone while a field has the keyboard |
+| Press `標籤` | the details with the cursor in the field for a tag, which the keyboard does not cover |
+| Open `影片/a.mov` | from top to bottom the video's controls, the row of small pictures, and the bar |
+| With the video open, copy it while its file is in no place any more (move it away in Terminal, without a refresh) | the message above the controls, and the row and the bar below them |
+| Press back, the day, `更多`, and each button of the bar for a second, at the largest size of text | its text, large, in the middle of the screen |
+
+Lay the screenshot of the photo on the iPhone beside `scr-photo.png` of Apple Photos, or one that you take there: the buttons, the day, the row, and the bar are in the same places. An empty place at the right end of the bar is right for as long as nothing stands there.
 
 ## VIEWER-25.1 The music of another app
 
@@ -89,7 +104,7 @@ A simulator has no headphones and gets no calls. See "What a person does".
 
 On the iPad, with windows that can be resized (Settings, Multitasking & Gestures, Windowed Apps). Make the window as narrow as it gets, and then half as wide as the screen, at the left edge of the screen and away from it. In each:
 
-1. Take a screenshot of an open photo with a long filename, without its details and with them. No part of a button or of the name lies under the window's own buttons (the three dots).
+1. Take a screenshot of an open photo of another year, without its details and with them. No part of a button or of the day lies under the window's own buttons (the three dots).
 2. Tap the middle of the button above the photo that goes back. The photo closes, and the window does not change.
 
 Before the first window, and again once the window is as large as the screen, take a screenshot of the open photo: the buttons above it are in the same places. In the narrowest window take one each of the grid of a folder, of `所有標籤`, of the settings, and with several photos selected, whose bars are the system's: nothing lies under the three dots there either.
