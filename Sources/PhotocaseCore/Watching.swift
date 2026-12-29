@@ -112,7 +112,7 @@
         /// Whether a change at a path, written from the library's folder, can change the photo list.
         static func matters(_ path: String) -> Bool {
             let names = path.split(separator: "/")
-            guard !names.contains(where: { $0.hasPrefix(".") }) else { return false }
+            guard !names.contains(where: { $0.hasPrefix(".") }), !Library.isOfPrototype(path) else { return false }
             guard let first = names.first, Library.isOwnFolder(first) else {
                 // The files of a library inside this one are its own affair.
                 return !names.contains(where: Library.isOwnFolder)

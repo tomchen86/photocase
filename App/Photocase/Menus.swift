@@ -8,6 +8,8 @@ struct CommandButton: View {
     let model: AppModel
     let command: Command
     var symbol: String?
+    /// Instead of the command's own, for a button that is named by what a press does.
+    var title: String?
     /// Only the menu bar has the keys, so that each works once.
     var hasKey = false
     /// Off where the look of a switch that is on would say something else.
@@ -38,12 +40,12 @@ struct CommandButton: View {
     @ViewBuilder private func label(_ state: CommandState) -> some View {
         if let symbol {
             Label {
-                Text(verbatim: state.title)
+                Text(verbatim: title ?? state.title)
             } icon: {
                 Image(systemName: symbol)
             }
         } else {
-            Text(verbatim: state.title)
+            Text(verbatim: title ?? state.title)
         }
     }
 }
@@ -62,6 +64,19 @@ extension KeyboardShortcut {
         let modifiers = SwiftUI.EventModifiers(sign[..<first].compactMap { signs[$0] })
         let key = sign[first...]
         self.init(keys[key] ?? KeyEquivalent(Character(key.lowercased())), modifiers: modifiers)
+    }
+}
+
+/// Its name and its symbol tell what a press does. It is never drawn as pressed (BROWSE-37.3).
+struct SquareButton: View {
+    let model: AppModel
+
+    var body: some View {
+        let isSquare = model.state(of: .square).isOn == true
+        CommandButton(
+            model: model, command: .square,
+            symbol: isSquare ? "rectangle.arrowtriangle.2.outward" : "rectangle.arrowtriangle.2.inward",
+            title: isSquare ? String(localized: "以完整比例顯示縮圖") : nil, isSwitch: false)
     }
 }
 

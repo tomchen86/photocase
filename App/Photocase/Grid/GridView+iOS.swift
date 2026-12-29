@@ -12,10 +12,13 @@
         /// What covers it.
         let bars: EdgeInsets
         let behind: GridBehind
+        let sectionAtTop: SectionAtTop
         var inset: CGFloat = 0
         @Environment(\.dynamicTypeSize) private var typeSize
 
-        func makeCoordinator() -> GridController { GridController(model: model, behind: behind) }
+        func makeCoordinator() -> GridController {
+            GridController(model: model, behind: behind, sectionAtTop: sectionAtTop)
+        }
         func makeUIView(context: Context) -> GridView { context.coordinator.view }
         func updateUIView(_ view: GridView, context: Context) {
             view.bars = bars
@@ -54,6 +57,7 @@
             // It knows itself what covers it, and the photos reach under the camera at the side.
             contentInsetAdjustmentBehavior = .never
             topEdgeEffect.style = .soft
+            topEdgeEffect.isHidden = TopEdge.isOwn
             register(PhotoCell.self, forCellWithReuseIdentifier: "photo")
             register(HostingCell.self, forCellWithReuseIdentifier: "place")
             register(

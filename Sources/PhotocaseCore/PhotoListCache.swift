@@ -28,8 +28,49 @@ struct LastPhotoLists {
     fileprivate(set) var last: StoredPhotoList?
     fileprivate(set) var data: Data?
     fileprivate var ownData: Data?
+    /// The tags that the library restricts.
+    fileprivate var restricted: [TagPath] = []
     /// The one that the last refresh on this device gave, where that is another one.
-    var own: StoredPhotoList? { ownData.flatMap { try? StoredPhotoList(data: $0) } }
+    var own: StoredPhotoList? {
+        ownData.flatMap { try? StoredPhotoList(data: $0) }.map { $0.withoutPrototype(restricted) ?? $0 }
+    }
+
+    /// Goes by the list in `data`, but for what that has of the prototype's folder. Returns whether it is one.
+    @discardableResult fileprivate mutating func take(_ data: Data?) -> Bool {
+        (self.data, last) = (data, data.flatMap { try? StoredPhotoList(data: $0) })
+        if let shorter = last?.withoutPrototype(restricted) { (self.data, last) = (try? shorter.data(), shorter) }
+        return last != nil
+    }
+}
+
+extension StoredPhotoList {
+    /// This list without the photos in the folder of the prototype, which a version of the app from before listed, or nil
+    /// where it has none (LIBRARY-43.1). What looks like a private one of them goes on doing so.
+    fileprivate func withoutPrototype(_ restricted: [TagPath]) -> StoredPhotoList? {
+        let left = allFolders.filter { Library.isOfPrototype($0.path) }
+        if left.isEmpty { return nil }
+        let restricted = TagSet(restricted + (self.restricted ?? []).map { TagPath($0) })
+        var list = self
+        list.folders.removeAll { Library.isOfPrototype($0.path) }
+        list.unlisted?.removeAll { Library.isOfPrototype($0.path) }
+        if list.unlisted?.isEmpty == true { list.unlisted = nil }
+        let looks = left.flatMap { folder in
+            let mains = Dictionary(uniqueKeysWithValues: folder.items.map { ($0.main, $0.record?.tags) })
+            return folder.files.compactMap { file -> Look? in
+                let tags = (mains[file.name] ?? file.tags)?.filter { restricted.covers(TagPath($0)) } ?? []
+                let place = PhotoPath(folder: folder.path, filename: file.name)
+                return tags.isEmpty ? nil : Look(photo: place.path, tags: tags, stamps: [file.stamp])
+            }
+        }
+        if !looks.isEmpty { list.looks = (list.looks ?? []) + looks }
+        return list
+    }
+
+    /// The looks of private photos in the folder of the prototype that only the list before this one tells of.
+    func looksOfPrototype(besides looks: [Look]) -> [Look] {
+        let known = Set(looks.map(\.photo))
+        return (self.looks ?? []).filter { Library.isOfPrototype($0.photo) && !known.contains($0.photo) }
+    }
 }
 
 extension Library {
@@ -40,22 +81,21 @@ extension Library {
     /// replace (PHOTOLIST-32.3), the one that this refresh gave. That one also stands in for a list that cannot be fetched and
     /// is not known, but not with `needsListOfCache`, which throws `notDownloaded` then, as this does where there is no such one.
     func lastPhotoLists(needsListOfCache: Bool = false) throws -> LastPhotoLists {
-        let inCache: Data?
+        var lists = LastPhotoLists(restricted: rules.restrictedTags)
         do {
-            inCache = try photoListData()
+            lists.inCache = try photoListData()
         } catch LibraryError.notDownloaded(let file, let error) {
             guard !needsListOfCache, let own = listOfLastRefresh(besides: nil)?.list,
-                let list = try? StoredPhotoList(data: own)
+                lists.take(own)
             else { throw LibraryError.notDownloaded(file: file, error: error) }
-            return LastPhotoLists(lacksListOfCache: true, last: list, data: own)
+            lists.lacksListOfCache = true
+            return lists
         }
-        let own = listOfLastRefresh(besides: inCache)
-        if let own, own.isLater, let list = try? StoredPhotoList(data: own.list) {
-            return LastPhotoLists(inCache: inCache, last: list, data: own.list)
-        }
-        return LastPhotoLists(
-            inCache: inCache, last: inCache.flatMap { try? StoredPhotoList(data: $0) }, data: inCache,
-            ownData: own?.list)
+        let own = listOfLastRefresh(besides: lists.inCache)
+        if let own, own.isLater, lists.take(own.list) { return lists }
+        lists.take(lists.inCache)
+        lists.ownData = own?.list
+        return lists
     }
 
     /// The list in the cache as the file holds it, or nil when there is none that may be read. Fetches a list that is not

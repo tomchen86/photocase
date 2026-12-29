@@ -9,9 +9,11 @@ struct PlaceView: View {
     let behind: GridBehind
     let index: Int
     @Binding var renamedLine: TagPath?
+    @Environment(\.colorScheme) private var scheme
     @State private var width = 0.0
     /// What the bars cover of the grid, with the row of capsules among them.
     @State private var bars = EdgeInsets()
+    @State private var sectionAtTop = SectionAtTop()
     /// How far the camera and the corners of an iPhone that is held sideways reach into it, on each side.
     @State private var camera = CameraRoom()
     /// What it showed last. It stays while the place that a person has just left slides away.
@@ -54,15 +56,6 @@ struct PlaceView: View {
         return last.flatMap { model.isThere($0.place) ? $0.title : nil } ?? ""
     }
 
-    /// Where the place is, or on a Mac how many photos are selected. An iPhone and an iPad say that below the grid.
-    private var subtitle: String {
-        if isPhotoInBar { return "" }
-        #if os(macOS)
-            if isTop, let selected = model.selectionText { return selected }
-        #endif
-        return grid?.path ?? ""
-    }
-
     private var isPhone: Bool {
         #if os(iOS)
             UIDevice.current.userInterfaceIdiom == .phone
@@ -99,7 +92,7 @@ struct PlaceView: View {
                 if let place, let grid { last = (place, grid.title) }
             }
             .navigationTitle(Text(verbatim: title))
-            .navigationSubtitle(Text(verbatim: subtitle))
+            .modifier(Subtitle(model: model, index: index, sectionAtTop: sectionAtTop))
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #else
@@ -120,6 +113,7 @@ struct PlaceView: View {
                     }
                 } else {
                     ToolbarItemGroup(placement: .primaryAction) {
+                        if !isCompact { SquareButton(model: model) }
                         SortMenu(model: model)
                         FilterButton(model: model)
                     }
@@ -168,8 +162,10 @@ struct PlaceView: View {
                 #endif
             } else {
                 PhotoGrid(
-                    model: model, index: index, bars: bars, behind: behind, inset: max(camera.leading, camera.trailing)
+                    model: model, index: index, bars: bars, behind: behind, sectionAtTop: sectionAtTop,
+                    inset: max(camera.leading, camera.trailing)
                 )
+                .fadesOut(under: bars.top)
                 .ignoresSafeArea(edges: camera.edges)
                 .onGeometryChange(for: EdgeInsets.self) {
                     $0.safeAreaInsets
@@ -180,8 +176,18 @@ struct PlaceView: View {
                     if let grid, grid.inside.isEmpty, let text = grid.emptyText { nothing(text) }
                 }
                 .safeAreaBar(edge: .top, spacing: 0) {
-                    if let bar = model.filterBar { FilterRow(model: model, bar: bar, isTop: isTop) }
+                    if let bar = model.filterBar {
+                        FilterRow(model: model, bar: bar, isTop: isTop).environment(\.colorScheme, scheme)
+                    }
                 }
+                #if os(macOS)
+                    // With its background the system has a line of its own there.
+                    .toolbarBackgroundVisibility(
+                        TopEdge.isOwn && model.viewer == nil ? .hidden : .automatic, for: .windowToolbar)
+                #else
+                    // The system goes by the photos and not by the gradient: over dark ones it makes the title white.
+                    .toolbarColorScheme(TopEdge.isOwn && model.viewer == nil ? scheme : nil, for: .navigationBar)
+                #endif
                 // An open photo lies over the grid and over the row.
                 .accessibilityHidden(model.viewer != nil)
                 .searchField(model, isTop: isTop)
@@ -231,6 +237,25 @@ struct PlaceView: View {
                 RemoveLibrary(model: model)
             }
         }
+    }
+}
+
+/// What stands under the title: the date of the photos at the top and where the place is, or on a Mac how many photos are
+/// selected. An iPhone and an iPad say that below the grid.
+private struct Subtitle: ViewModifier {
+    let model: AppModel
+    let index: Int
+    let sectionAtTop: SectionAtTop
+
+    func body(content: Content) -> some View { content.navigationSubtitle(Text(verbatim: text)) }
+
+    private var text: String {
+        #if os(macOS)
+            // The open photo has the bar of the window.
+            if model.viewer != nil { return "" }
+            if index == model.places.count - 1, let selected = model.selectionText { return selected }
+        #endif
+        return index < model.grids.count ? model.grids[index].subtitle(at: sectionAtTop.firstPhoto) ?? "" : ""
     }
 }
 
