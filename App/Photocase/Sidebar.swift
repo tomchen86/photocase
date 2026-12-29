@@ -55,13 +55,13 @@ struct Sidebar: View {
         }
         .background(SidebarAnchor(list: systemList))
         .onChange(of: lines) { old, new in
-            if new.isSameLook(as: old) { systemList.keep(old.all, new.all) }
+            if new.isSameLook(as: old) { systemList.keep(old, new) }
             #if os(macOS)
-                systemList.mark(model.places.first, in: new.all)
+                systemList.mark(model.places.first, in: new)
             #endif
         }
         #if os(macOS)
-            .onChange(of: model.places.first) { systemList.mark($1, in: lines.all) }
+            .onChange(of: model.places.first) { systemList.mark($1, in: lines) }
         #endif
         // Another library has a list of its own, in which nothing of the one before can be left. The open one is the first.
         .id(model.libraries.first?.id)
