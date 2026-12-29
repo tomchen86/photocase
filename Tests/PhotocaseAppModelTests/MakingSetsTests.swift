@@ -89,10 +89,12 @@ import Testing
             // The five seconds after which the app asks about photos are over long since.
             try await Task.sleep(for: .milliseconds(200))
             #expect(!model.quits && model.question == nil)
+            // So the person sees why the app is still there.
+            #expect(model.activity?.text == "正在儲存…")
             #expect(try isSet("旅行", in: library) == nil)
             drive.letGo()
             #expect(try await wait { model.quits })
-            #expect(model.question == nil)
+            #expect(model.question == nil && model.activity == nil)
             #expect(try isSet("旅行", in: library) == true)
         }
     }

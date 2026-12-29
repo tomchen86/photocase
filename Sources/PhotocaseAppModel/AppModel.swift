@@ -1308,7 +1308,7 @@ extension AppModel {
 
     private var activityInTheLibrary: Activity? {
         guard let open else { return nil }
-        if open.isSaveSlow { return Activity(text: text("正在儲存…")) }
+        if open.isSaveSlow || open.isSaveOfSetsSlow { return Activity(text: text("正在儲存…")) }
         if open.isTagChangeSlow { return changingTags(open.tagProgress) }
         guard open.isRefreshSlow else { return nil }
         let firstTime = open.isFirstTime ? text("（第一次會比較久）") : ""

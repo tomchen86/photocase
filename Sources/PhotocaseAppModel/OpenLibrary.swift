@@ -65,6 +65,8 @@ import Synchronization
 
     private(set) var isSaving = false
     private(set) var isSaveSlow = false
+    /// The same of a save of what was said of folders, which can go on beside one of the settings.
+    private(set) var isSaveOfSetsSlow = false
     private(set) var isRefreshSlow = false
     /// Nil until the refresh that runs knows how many photos there are.
     private(set) var progress: RefreshProgress?
@@ -1055,12 +1057,20 @@ import Synchronization
     private func save(_ new: UnsavedSets) async {
         begin()
         defer { end() }
+        let slow = Task {
+            try? await surroundings.clock.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            isSaveOfSetsSlow = true
+            tell(self, .progressed)
+        }
         let result: Result<(MarkedFolders, now: [String: Bool]), any Error>
         do {
             result = .success(try await Self.save(new, in: try await findLibrary()))
         } catch {
             result = .failure(error)
         }
+        slow.cancel()
+        isSaveOfSetsSlow = false
         guard changes.sets.contains(where: { $0.id == new.id }) else { return }
         if changes.library !== self {
             // It was opened again, maybe at another place, where this has to be too.
