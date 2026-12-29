@@ -182,11 +182,10 @@ struct PlaceView: View {
                 }
                 #if os(macOS)
                     // With its background the system has a line of its own there.
-                    .toolbarBackgroundVisibility(
-                        TopEdge.isOwn && model.viewer == nil ? .hidden : .automatic, for: .windowToolbar)
+                    .toolbarBackgroundVisibility(model.viewer == nil ? .hidden : .automatic, for: .windowToolbar)
                 #else
                     // The system goes by the photos and not by the gradient: over dark ones it makes the title white.
-                    .toolbarColorScheme(TopEdge.isOwn && model.viewer == nil ? scheme : nil, for: .navigationBar)
+                    .toolbarColorScheme(model.viewer == nil ? scheme : nil, for: .navigationBar)
                 #endif
                 // An open photo lies over the grid and over the row.
                 .accessibilityHidden(model.viewer != nil)
