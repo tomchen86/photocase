@@ -50,7 +50,7 @@ An agent does 7 and 8.
 7. Record 1 and 2 in the simulators with finger paths, and look at the frames: in each the columns reach both edges, and the middle of the held photo is within 2 points of the straight line from its first place to its last, which is level wherever the grid can be scrolled far enough.
 8. In time, with a Release build, `small`, square thumbnails, and on the Mac a window that fills the screen: record 10 seconds of pinching from the smallest size to the largest and back on an iPhone, and of ⌘− and ⌘+ on the Mac, with the template Animation Hitches of Instruments (`xcrun xctrace record --template 'Animation Hitches' --attach Photocase --time-limit 10s`). The sum of the hitches is under 50 milliseconds, the 5 in a second that Apple calls good. A simulator does not count: it draws late by itself.
 
-## BROWSE-34.2 A large library stays quick
+## BROWSE-34.3 A large library stays quick
 
 With `large`, on the Mac and on the iPhone, after the first refresh has ended:
 
@@ -61,22 +61,46 @@ With `large`, on the Mac and on the iPhone, after the first refresh has ended:
 
 Look at the frames. While something moves, no frame stays for longer than 0.1 seconds. The first row of each folder is there at most 0.3 seconds after the frame in which its line in the sidebar is marked. A thumbnail may still be missing then, but not its place.
 
-With `folders`, in which `漫畫` holds 1,400 folders, on the Mac, after the first refresh has ended. Record, and wait two seconds after each press:
+With `folders`, in which `漫畫` holds 1,400 folders, on the Mac, on an iPad, and, but for the sidebar, on the iPhone, after the first refresh has ended. Record, and wait two seconds after each press:
 
 1. Open `漫畫` in the sidebar with its arrow, close it, and open it again. Leave it open for all that follows.
 2. Scroll the sidebar to its end and back, with one flick after another.
 3. Press `漫畫`, `全部照片`, and `漫畫` again.
-4. Do 1 to 3 again while another program writes tags. The app sees each of them by itself:
+4. Scroll the cards to the photos below them and back to the top.
+5. Press `資料夾` above the photos twice.
+6. Choose each order of `排序資料夾`, and each second direction.
+7. Do 1 to 6 again while another program writes tags. On a Mac the app sees each of them by itself, and an iPad and an iPhone do once the grid is pulled down:
 
    ```
    for n in $(seq 1 59); do printf '{"records": [{"changed": "2026-01-01T00:%02d:00.000Z", "filename": "'"$(ls "<folder>/folders/漫畫/作品 0701" | grep -m 1 jpg)"'", "tags": ["試|%d"]}]}' "$n" "$n" > "<folder>/new.json"; mv "<folder>/new.json" "<folder>/folders/漫畫/作品 0701/_photocase.json"; sleep 3; done
    ```
 
-What each press is for is there at most 0.3 seconds after the frame in which the pointer goes down, and while something moves, no frame stays for longer than 0.1 seconds.
+What each press is for is there at most 0.3 seconds after the frame in which the pointer or the finger goes down, and while something moves, no frame stays for longer than 0.1 seconds.
+
+## BROWSE-72.1 The folders stay open and in their place
+
+With `folders` on the Mac, with `漫畫` open in the sidebar and shown. Scroll the sidebar and the cards to about their middle, rest the pointer on a line, and record.
+
+1. Run the loop of BROWSE-34.3 for half a minute, and touch nothing. No line and no card moves or flashes, and `漫畫` stays open. Press the mouse button: the place that opens is that of the line.
+2. Go back to `漫畫`, scroll as before, stop the loop, and copy `作品 0701` to `作品 0000` beside it. The app shows one folder more, and the line under the pointer and the first card that can be seen are at the height at which they were, to the point. Take the copy away, scroll both to their very top, take every photo out that is in no folder, make the copy again, and put a photo beside `漫畫`: both are still at their very top, and `未歸檔` is a line more.
+3. Sort the folders by `照片數量`, scroll both to the middle, and copy forty photos into the folder whose line is the first that can be seen. It goes up, the line that was below it is where it was, and `漫畫` and every other folder that was open are still open.
+4. On an iPad, do 2 with the sidebar and with the cards, and on the iPhone with the cards, and pull the grid down for the refresh.
+5. On both, scroll the grid until the title `資料夾` is right below the bar, press it twice, and choose `照片數量` and then `名稱` by the button at it. The title does not move, the first folders of the new order are right below it, and `漫畫` is still open in the sidebar.
+
+## What stands above the photos is folded (BROWSE-70.1)
+
+The tests check what is folded, not how it looks. With `folders`, on the Mac, the iPhone, and the iPad, in the light and in the dark appearance, and once with the largest text:
+
+1. Show `漫畫`. The first line above the cards is `資料夾`, the number `1,400 個` beside it as the number of a month stands beside its date, an arrow that points down, and at its other end the button of `排序資料夾`.
+2. Press the title, and once more its number and its arrow. Each time the cards go or come, the title stays where it is, and the arrow turns. Folded, `照片（含子資料夾）` and the first photos are right below it.
+3. Press a photo that is under the title, scroll until the title is under the bar, and press there. Nothing is folded by that.
+4. Fold it, choose a folder without folders in it, and come back. It is folded, and stands at its top.
+5. Turn `顯示子資料夾中的照片` off, and show `漫畫`, which has no photo of its own. Below the cards, and folded right below the title, is the text that has `子資料夾`, and the title can still be pressed.
+6. With VoiceOver on the Mac, or by the elements of the screen, the title is a heading that can be pressed, and says whether it is folded.
 
 ## The folders in the sidebar of a Mac
 
-The app has the lines of the folders from its own list and not from the system's outline (BROWSE-34.2). With `folders`, on the Mac:
+The app has the lines of the folders from its own list and not from the system's outline (BROWSE-34.3). With `folders`, on the Mac:
 
 1. The symbol of a folder stands right under that of `全部照片`, and that of each level 12 points further in. A folder with folders in it has an arrow left of its symbol, small and grey like the one that the system draws for an album folder in Photos, in the light and in the dark appearance, and also seen where the line is marked. One without has none. Press an arrow, once in its middle and once at its left edge: it turns each time, and the folder is not chosen by that. Press the name: the folder is shown, and does not open in the sidebar.
 2. Press `漫畫`, and then → and ←. It opens and closes. Press → and ↓ until `作品 0100` is marked, which has a folder in it, then →, ↓, ←, and ←: it opens, `特典` is marked, then `作品 0100`, and then that is closed. Another ← marks `漫畫`. It is still open: scroll down to `作品 0700`, press that, and then ←: `漫畫` is marked, and is on the screen.
@@ -95,7 +119,7 @@ With `small`. A screenshot of each:
 | Mac | open each menu | the system's own lines are there (Hide, Quit, Close, Minimize, Enter Full Screen, Help), but none for a second window, and the app's have the names and keys of BROWSE-33.3 |
 | iPad | hold ⌘ on the keyboard | the same names and keys |
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the sidebar, of `選集`, the settings, and the messages grows, and none is cut off without a way to read it |
-| Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.3, or for the one before `排序` that of BROWSE-37.4 |
+| Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.3, or for the one before `排序` that of BROWSE-37.5, and for the one at `資料夾` that of `排序資料夾` |
 | all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each photo has its name, each line of the sidebar its name and number, and each button its text |
 | all | put `IMG_00300.gif` on the screen, and record two seconds | it stands still, with its mark `GIF` |
 | Mac | scroll halfway down, let another program copy a newer photo into the library, and wait | the photo at the top of the screen stays where it is |
@@ -112,11 +136,13 @@ This is about the system's rights, so build both apps again without `CODE_SIGNIN
 
 Each time the app shows the photos without asking for the folder, with the folder's name of now, and after a rule is changed in the settings, `_photocase/settings.json` at the new place has it, and nothing was made at the old one.
 
-## BROWSE-37.4 Where the commands are
+## BROWSE-37.5 Where the commands are
 
 With `small` and one more library. Take a screenshot of each menu of the requirement's table, open, on the Mac, the iPhone, and the iPad, once at All Photos and once in a folder, and compare it with its row. At All Photos `顯示子資料夾中的照片` is grey, and so is `返回` on the Mac, while the iPhone and the iPad do not show it there. The search field is in the toolbar on the Mac and the iPad. Do it on the iPad once more in a window as narrow as an iPhone: everything is where the iPhone has it.
 
 Press the button before `排序` on the Mac and the iPad: the thumbnails are whole, and its two arrows, which pointed outward, point inward. It looks no more pressed than before, a resting pointer shows `以正方形或完整比例顯示縮圖`, and in the menu `以正方形顯示縮圖` has lost its mark. Press it again, and all is as before. Its name among the elements of the screen is `以完整比例顯示縮圖` while the thumbnails are square, and `以正方形顯示縮圖` while they are whole. Draw the Mac's window so narrow that the system puts the button into its menu `»`: the line there has the same two names, and does what it says. In a window of the iPad as narrow as it can be, and on the iPhone, there is no such button, and the menu has the line.
+
+Open the menu `排序資料夾` at the title `資料夾` above the photos, the one on the section `資料夾` of the sidebar, and `排序` in the menu bar of the Mac, in a library with folders and in one without. All three have the same three lines and two directions with the same marks, in the menu bar under `資料夾` and below the orders of the photos. Choosing one in one place marks it in the others, and changes no mark of the photos. Without folders the one in the menu bar is grey, and the other two are not there. The title `分類與標籤` has no such button.
 
 On the iPhone, open the menu above the page of `選集`: `收合全部` leaves only the names of the sections, and `顯示全部` brings the cards back. Choose `重新排列釘選…`, drag the last pin to the first place, and close the list: the cards stand in the new order, and so do the lines of the sidebar on another device. Press a card long: it has the menu of the line in the sidebar. With VoiceOver's actions, or a UI test, a pin can be moved without dragging.
 
@@ -207,7 +233,7 @@ n=0; find <folder>/small -name '*.jpg' | head -30 | while read photo; do n=$((n 
 1. On an iPhone with `small` open, go to `選集`, choose `加入照片庫…` in the menu of the libraries, choose `many`, and agree to make a library of it. The app is in `圖庫`; go to `選集` again at once. After two seconds `正在找照片` is above the tabs, with a number of files that grows and `第一次會比較久`, then `正在更新照片清單` in its place, and nothing once the refresh has ended. It says the same in `圖庫` and in `搜尋`, and covers no tab.
 2. Stop the app, start it, go to `選集`, and scroll to its end while the app refreshes. It says the same there without `第一次會比較久`, and the last cards can be scrolled above it.
 
-## One sign while a library is read (BROWSE-48.2, BROWSE-7.3)
+## One sign while a library is read (BROWSE-48.2, BROWSE-7.4)
 
 The tests check the lines and the texts, not what is left on the screen of those before. With `many` of the section before, before any device has refreshed it, or with a copy of it without `_photocase`:
 
@@ -241,4 +267,4 @@ Make a folder with 18 portrait pages, one with 2 landscape photos, and one whose
 5. Open the photo before a stack, go on to the cover, and close it: it fades out over the grid, and the stack is there as before, whole.
 6. Let VoiceOver read a stack: `套圖`, its name, and the number of pages, and that it is selected where it is.
 7. Open the menu `排序`, on a Mac also in the menu bar: `疊起套圖` stands after the orders, with a mark while it is on, and is grey in a library without a set. In an open folder with photos `設為套圖` or `取消套圖` stands right after it, in both menus, and changes to the other one once it is chosen (BROWSE-83.1). Turn `疊起套圖` off and on in the middle of a scrolled grid: what was at the top stays there, or the stack that it is in. Scroll All Photos down by some screens, open a stack, and go back: the stack is where it was.
-8. Make all folders of `large` (BROWSE-34.2) sets with `photocase mark-sets`, and record on a Mac and on an iPhone: press All Photos, scroll for 10 seconds, pinch, and turn `疊起套圖` off and on. The grid comes, moves, and changes as quickly as BROWSE-34.2 says.
+8. Make all folders of `large` (BROWSE-34.3) sets with `photocase mark-sets`, and record on a Mac and on an iPhone: press All Photos, scroll for 10 seconds, pinch, and turn `疊起套圖` off and on. The grid comes, moves, and changes as quickly as BROWSE-34.3 says.

@@ -446,8 +446,8 @@
         ) -> UICollectionReusableView {
             let head = collectionView.dequeueReusableSupplementaryView(
                 ofKind: kind, withReuseIdentifier: kind, for: place)
-            // It lies over the photos, which can be pressed through it.
-            head.isUserInteractionEnabled = false
+            // It lies over the photos, which can be pressed through it, but for the title of the folders.
+            head.isUserInteractionEnabled = isHeadPressed(of: place.section)
             (head as? HostingCell)?.show(self.head(of: place.section))
             head.alpha = model.strengthOfTexts
             return head
@@ -586,6 +586,12 @@
         func show(_ view: some View) {
             // The grid has given it its margins. The system would add the room beside the camera once more.
             contentConfiguration = UIHostingConfiguration { view.ignoresSafeArea() }.margins(.all, 0)
+        }
+
+        /// What has gone under the bar is not pressed there. `covered` has the room of the sign too, while a refresh runs.
+        override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+            guard let grid = superview as? GridView else { return super.point(inside: point, with: event) }
+            return super.point(inside: point, with: event) && convert(point, to: grid).y > grid.top + grid.bars.top
         }
     }
 #endif

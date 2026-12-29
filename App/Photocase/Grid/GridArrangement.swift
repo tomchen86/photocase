@@ -22,12 +22,11 @@ import SwiftUI
     init() {}
 
     /// - Parameters:
-    ///   - held: The photo that is held in `layer`.
-    ///   - number: Which one of all photos of the grid a photo is.
+    ///   - model: Has the photo that is held in `layer`, and the menu at the title of the folders.
     ///   - old: What takes time is taken from there where it is the same.
     init(
-        _ grid: Grid, _ layer: GridLayer, held: PhotoPath?, number: (PhotoPath) -> Int?, hasName: Bool,
-        _ typeSize: DynamicTypeSize, _ inset: CGFloat, from old: GridArrangement
+        _ grid: Grid, _ layer: GridLayer, _ model: AppModel, hasName: Bool, _ typeSize: DynamicTypeSize,
+        _ inset: CGFloat, from old: GridArrangement
     ) {
         self = old
         (self.grid, self.hasName, self.typeSize, self.inset) = (grid, hasName, typeSize, inset)
@@ -39,13 +38,15 @@ import SwiftUI
             firsts = parts.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.photos.count) }
         }
         empty = [:]
-        for (photo, places) in [(held, layer.held?.emptyPlaces), (layer.earlier?.photo, layer.earlier?.emptyPlaces)] {
-            if let places, places > 0, let place = photo.flatMap(number).flatMap(place) {
+        for (photo, places) in [
+            (model.heldPhoto, layer.held?.emptyPlaces), (layer.earlier?.photo, layer.earlier?.emptyPlaces),
+        ] {
+            if let places, places > 0, let place = photo.flatMap(model.number).flatMap(place) {
                 empty[place.section] = places
             }
         }
         let isOther = hasOtherPhotos || !layout.hasPlaces(of: old.layout) || inset != old.inset
-        if isOther || typeSize != old.typeSize { texts = measure() }
+        if isOther || typeSize != old.typeSize { texts = measure(model) }
         if isOther || texts != old.texts || empty != old.empty {
             plan = GridPlan(parts, layout, texts, margin: margin, empty: empty)
         }
@@ -86,7 +87,7 @@ import SwiftUI
     /// to side, the texts keep the distance that the system gives them, and stay clear of the camera (BROWSE-39.1).
     var margin: CGFloat { inset + (layout.edge > 0 ? CGFloat(layout.edge) : 16) }
 
-    private func measure() -> GridPlan.Texts {
+    private func measure(_ model: AppModel) -> GridPlan.Texts {
         let width = CGFloat(layout.columns) * CGFloat(layout.column) + 2 * CGFloat(layout.edge)
         func height(_ text: some View, in width: CGFloat = width) -> CGFloat {
             HostingController(rootView: text.dynamicTypeSize(typeSize))
@@ -97,7 +98,7 @@ import SwiftUI
         for part in parts {
             switch part {
             case .places(let title, _):
-                texts.title = title.map { height(GridTitle(text: $0, margin: margin)) } ?? 0
+                texts.inside = height(GridInsideTitle(model: model, title: title, margin: margin))
                 texts.place = height(PlaceTile.Caption(title: "旅", count: 1), in: 150)
             case .title(let title): texts.title = height(GridTitle(text: title, margin: margin))
             case .note(let text): texts.note = height(GridNote(text: text, margin: margin))

@@ -36,6 +36,10 @@ import SwiftUI
     private var hasStops = false
     /// Whether it is All Photos from the oldest one to the newest.
     private var isNewestLast = false
+    /// The order of the folders that was drawn last.
+    private var folderOrder: FolderOrder?
+    /// When a person folded what stands above the photos, or showed it again: the arrow turns then.
+    private var folding: ContinuousClock.Instant?
     /// What `update` was asked for before the view had a size.
     private var waiting: (index: Int, typeSize: DynamicTypeSize, inset: CGFloat)?
     /// The number of the last photo that the model asked for (`PhotoInView`).
@@ -113,6 +117,14 @@ import SwiftUI
             model.isGridMoving = { [weak self] in self?.isMoving == true }
         }
 
+        // The person folded what stands above the photos, or sorted it. The grid stays where it is then, with the title that
+        // was pressed (BROWSE-72.1): the first card or photo of before can be a thousand rows away now. While the size
+        // changes, the photo that is held stays instead.
+        let isFolding = !isElsewhere && new.insideTitle != nil && new.isInsideFolded != arrangement.grid.isInsideFolded
+        let isArranged = isFolding || !isElsewhere && hasOtherPhotos && folderOrder != model.folderSortMenu.order
+        folderOrder = model.folderSortMenu.order
+        if isFolding { folding = .now }
+
         // A photo that is asked for, as by an arrow key, does not wait for a glide.
         let isAsked = asked != nil && !isOtherSize && !isPinching
         let isSameView = (typeSize, inset) == (self.typeSize, self.inset)
@@ -147,7 +159,10 @@ import SwiftUI
         let staysAtNewest =
             !isElsewhere && hasOtherPhotos && self.isNewestLast && isNewestLast && isAtBeginning
         (hasStops, self.isNewestLast) = (index == 0 && model.tab != .search, isNewestLast)
-        let kept = isElsewhere || staysAtNewest ? nil : hasOtherPhotos && isAtTop ? [] : itemsToKeep()
+        let kept =
+            isElsewhere || staysAtNewest
+            ? nil : hasOtherPhotos && isAtTop ? [] : unchanged(itemsToKeep(), in: new)
+        let top = view.top
 
         let old = arrangement
         (self.place, self.library, self.typeSize, self.inset) = (place, library, typeSize, inset)
@@ -164,6 +179,10 @@ import SwiftUI
             goToStop()
         } else if staysAtNewest {
             goToBeginning()
+        } else if isMoved, isArranged {
+            layOutPlan()
+            scroll(to: top)
+            rest(on: nil)
         } else if isMoved {
             stay(at: kept)
         }
@@ -179,8 +198,7 @@ import SwiftUI
     /// Everything of a grid in the columns of a size.
     /// - Parameter old: How it stood before.
     func arrange(_ grid: Grid, _ layer: GridLayer, from old: GridArrangement) -> GridArrangement {
-        GridArrangement(
-            grid, layer, held: model.heldPhoto, number: model.number, hasName: hasName, typeSize, inset, from: old)
+        GridArrangement(grid, layer, model, hasName: hasName, typeSize, inset, from: old)
     }
 
     /// Leaves nothing of a place, neither its folders and their names nor its dates.
@@ -263,14 +281,22 @@ import SwiftUI
     @ViewBuilder func head(of index: Int) -> some View {
         if parts.indices.contains(index) {
             switch parts[index] {
-            case .places(let title?, _), .title(let title): GridTitle(text: title, margin: arrangement.margin)
-            case .places: EmptyView()
+            case .places(let title, _):
+                let isPressed = folding.map { ContinuousClock.now - $0 < .milliseconds(200) } == true
+                GridInsideTitle(model: model, title: title, margin: arrangement.margin, isPressed: isPressed)
+                    .id(title.isFolded)
+            case .title(let title): GridTitle(text: title, margin: arrangement.margin)
             case .note(let text): GridNote(text: text, margin: arrangement.margin)
             case .name(let name, let detail): GridName(name: name, detail: detail, margin: arrangement.margin)
             case .photos(let section):
                 if let label = section.label { GridLabel(label: label, margin: arrangement.margin) }
             }
         }
+    }
+
+    /// Whether what stands above a part can be pressed. Every other text lies over photos, which are pressed through it.
+    func isHeadPressed(of index: Int) -> Bool {
+        if parts.indices.contains(index), case .places = parts[index] { true } else { false }
     }
 
     /// A folder, a category, or a tag above the photos.
@@ -519,6 +545,26 @@ import SwiftUI
 
     private func itemsToKeep() -> [KeptItem] {
         if let rest, isMovedBySystem || abs(rest.top - clearTop) < 1 { rest.items } else { visibleItems() }
+    }
+
+    /// Without the cards that say something else in a new list where others do not: one that goes up with its new photos
+    /// must not take the grid along (BROWSE-72.1).
+    private func unchanged(_ items: [KeptItem], in new: Grid) -> [KeptItem] {
+        let grid = arrangement.grid
+        guard grid.inside != new.inside else { return items }
+        let places = Set(items.compactMap { if case .place(let place) = $0.item { place } else { nil } })
+        if places.isEmpty { return items }
+        func cards(_ grid: Grid) -> [Place: PlaceRow] {
+            let rows = grid.inside.filter { places.contains($0.place) }
+            return Dictionary(rows.map { ($0.place, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+        let (old, now) = (cards(grid), cards(new))
+        let same = items.filter { item in
+            guard case .place(let place) = item.item else { return true }
+            guard let before = old[place], let after = now[place] else { return false }
+            return before.says(theSameAs: after)
+        }
+        return same.isEmpty ? items : same
     }
 
     /// What is on the screen from the top down, without a first row of which less than half is seen. Empty at the very

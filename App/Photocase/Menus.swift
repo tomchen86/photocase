@@ -67,7 +67,7 @@ extension KeyboardShortcut {
     }
 }
 
-/// Its name and its symbol tell what a press does. It is never drawn as pressed (BROWSE-37.4).
+/// Its name and its symbol tell what a press does. It is never drawn as pressed (BROWSE-37.5).
 struct SquareButton: View {
     let model: AppModel
 
@@ -83,7 +83,7 @@ struct SquareButton: View {
 /// The menu above the grid.
 struct SortMenu: View {
     let model: AppModel
-    /// Whether it has `篩選` too, as in a narrow window, where nothing else has it (BROWSE-37.4).
+    /// Whether it has `篩選` too, as in a narrow window, where nothing else has it (BROWSE-37.5).
     var hasFilter = false
 
     var body: some View {
@@ -374,8 +374,14 @@ private struct SortMenuInMenuBar: View {
 
     var body: some View {
         let state = model.state(of: .sortMenu)
-        Menu(content: { SortChoices(model: model) }, label: { Text(verbatim: state.title) })
-            .disabled(!state.isEnabled)
-            .help(Text(verbatim: state.help))
+        Menu {
+            SortChoices(model: model)
+            // As one group under its name, below what is about the photos (BROWSE-37.5).
+            Section("資料夾") { FolderSortChoices(model: model) }
+        } label: {
+            Text(verbatim: state.title)
+        }
+        .disabled(!state.isEnabled)
+        .help(Text(verbatim: state.help))
     }
 }

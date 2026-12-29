@@ -183,6 +183,10 @@ public struct Grid: Equatable, Sendable {
     public var inside: [PlaceRow]
     /// What stands above `inside`, such as `資料夾`. Nil where there is nothing inside.
     public var insideTitle: String?
+    /// How many there are, beside that title, such as `1,400 個`.
+    public var insideCount: String?
+    /// Whether the view shows only the title of them, with the photos right below it. `inside` has them all the same.
+    public var isInsideFolded: Bool
     /// What stands above the photos. Nil where there is nothing inside, or no photo.
     public var photosTitle: String?
     public var sections: [GridSection]
@@ -203,13 +207,15 @@ public struct Grid: Equatable, Sendable {
 
     public init(
         title: String = "", path: String? = nil, inside: [PlaceRow] = [], insideTitle: String? = nil,
-        photosTitle: String? = nil, sections: [GridSection] = [], stacks: [PhotoPath: PhotoStack] = [:],
-        emptyText: String? = nil
+        insideCount: String? = nil, isInsideFolded: Bool = false, photosTitle: String? = nil,
+        sections: [GridSection] = [], stacks: [PhotoPath: PhotoStack] = [:], emptyText: String? = nil
     ) {
         self.title = title
         self.path = path
         self.inside = inside
         self.insideTitle = insideTitle
+        self.insideCount = insideCount
+        self.isInsideFolded = isInsideFolded
         self.photosTitle = photosTitle
         self.sections = sections
         self.stacks = stacks
@@ -459,6 +465,8 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case addLibrary, libraryMenu, settings
     case back, showAllPhotos, showUnfiled, showUntagged, showAllTags
     case refresh, larger, smaller, square, includeSubfolders, hideRestricted, sortMenu, stackSets
+    /// The menu for the order of the folders.
+    case folderSortMenu
     case addTag, addCategory, saveAsTemplate, importTemplate
     case openPhoto, previous, next, details, actualSize, playPause, row
     /// Leads to the field for a tag of the open photo, on an iPhone and an iPad.
@@ -514,6 +522,41 @@ public struct SortMenu: Equatable, Sendable {
     }
 
     public init(order: PhotoOrder, keys: [Choice<PhotoOrder.Key>], directions: [Choice<Bool>]) {
+        self.order = order
+        self.keys = keys
+        self.directions = directions
+    }
+}
+
+/// The order of the folders at each level of the sidebar, and above the photos. The photos have one of their own.
+public struct FolderOrder: Equatable, Sendable {
+    public enum Key: String, Sendable, CaseIterable {
+        case name
+        /// How many photos are in the folder and in those inside it.
+        case count
+        /// The date of the newest of these photos.
+        case newest
+    }
+
+    public var key: Key
+    public var ascending: Bool
+
+    public init(_ key: Key, ascending: Bool) {
+        self.key = key
+        self.ascending = ascending
+    }
+}
+
+/// The two groups of the menu for the order of the folders, each with one that is chosen.
+public struct FolderSortMenu: Equatable, Sendable {
+    public var order: FolderOrder
+    public var keys: [SortMenu.Choice<FolderOrder.Key>]
+    /// `true` is ascending.
+    public var directions: [SortMenu.Choice<Bool>]
+
+    public init(
+        order: FolderOrder, keys: [SortMenu.Choice<FolderOrder.Key>], directions: [SortMenu.Choice<Bool>]
+    ) {
         self.order = order
         self.keys = keys
         self.directions = directions

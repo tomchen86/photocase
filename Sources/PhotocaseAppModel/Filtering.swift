@@ -382,7 +382,8 @@ extension AppModel {
         if panel != filterPanel { filterPanel = panel }
 
         let suggestions =
-            hasGrid && looksForText ? shown.map { narrowing.suggestions(in: $0, at: places.last) } ?? [] : []
+            hasGrid && looksForText
+            ? folders.map { narrowing.suggestions(in: $0.shown, $0.named, at: places.last) } ?? [] : []
         if suggestions != self.suggestions { self.suggestions = suggestions }
 
         if narrowing.conditions.isSet != isFiltered { isFiltered.toggle() }

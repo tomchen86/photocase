@@ -55,6 +55,7 @@ public final class AppModel {
     var restingLayout = GridLayout(size: 2, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
     public private(set) var allTags: [PlaceRow] = []
     public private(set) var sortMenu = SortMenu(order: PhotoOrder(.taken, ascending: false), keys: [], directions: [])
+    public private(set) var folderSortMenu = FolderSortMenu(.first)
     /// The lines for sets of the menu on the folder that is open, which `排序` has too. Empty in every other place.
     public private(set) var setMenu: [FileMenuItem] = []
     /// The screen for the organizing rules, or nil while it is closed.
@@ -205,8 +206,7 @@ public final class AppModel {
     /// The photos that went before their changes were saved, until the app has said so.
     @ObservationIgnored var lost: [LostPhoto] = []
     @ObservationIgnored private var lostFolders: [LostFolders] = []
-    /// `shown.folders`, which say what is a set.
-    @ObservationIgnored private var folders: (of: ShownPhotos, rows: [PlaceRow])?
+    @ObservationIgnored private var sortedFolders: SortedFolders?
     /// The views are drawn once before `start`.
     @ObservationIgnored private var isStarted = false
 
@@ -298,7 +298,8 @@ public final class AppModel {
 
         /// Whether nothing but the length of the sections can differ.
         func hasPhotosAndTexts(of other: Drawn) -> Bool {
-            hasPhotos(of: other) && look.tab == other.look.tab && isWaiting == other.isWaiting && wanted == other.wanted
+            hasPhotos(of: other) && look.tab == other.look.tab && look.folderOrder == other.look.folderOrder
+                && look.folded == other.look.folded && isWaiting == other.isWaiting && wanted == other.wanted
         }
 
         /// The order of the last place. That of a set is its own.
@@ -410,6 +411,7 @@ public final class AppModel {
         case .refresh: return open != nil
         case .back: return viewer != nil || places.count > (tab == .collections ? 0 : 1)
         case .showAllPhotos, .showUnfiled, .showUntagged, .showAllTags, .sortMenu: return shown != nil
+        case .folderSortMenu: return shown?.folders.isEmpty == false
         // The form would take the place of what a person is typing or is asked.
         case .addTag, .addCategory, .saveAsTemplate, .importTemplate:
             return shown != nil && canChangeTags && !isAsking
@@ -598,7 +600,7 @@ public final class AppModel {
         guard isEnabled(command) else { return }
         switch command {
         // The view opens the menu, or the system's picker.
-        case .addLibrary, .libraryMenu, .sortMenu, .importTemplate: break
+        case .addLibrary, .libraryMenu, .sortMenu, .folderSortMenu, .importTemplate: break
         case .saveAsTemplate: askForTemplateName()
         case .addTag: addItem(.addTag)
         case .addCategory: addItem(.addCategory)
@@ -1035,6 +1037,29 @@ public final class AppModel {
         showSidebar()
     }
 
+    /// Folds the folders, or the categories and tags, above the photos of the place that is shown, or shows them again.
+    /// It is the same for every folder, and for every category.
+    public func foldInside(_ isFolded: Bool) {
+        guard grid.insideTitle != nil else { return }
+        let word = places.last?.folder == nil ? Look.Folded.tags : Look.Folded.folders
+        change { if isFolded { $0.folded.insert(word) } else { $0.folded.remove(word) } }
+        showPhotos()
+    }
+
+    public func sortFolders(by key: FolderOrder.Key) {
+        sortFolders(in: FolderOrder(key, ascending: key.directions[0].value))
+    }
+
+    public func sortFolders(ascending: Bool) {
+        sortFolders(in: FolderOrder(folderOrder.key, ascending: ascending))
+    }
+
+    private func sortFolders(in order: FolderOrder) {
+        guard isEnabled(.folderSortMenu) else { return }
+        change { $0.libraries[0].folderOrder = order }
+        showPhotos()
+    }
+
     // MARK: The grid
 
     public func sort(by key: PhotoOrder.Key) {
@@ -1225,6 +1250,7 @@ extension AppModel {
                 SortMenu.Choice($0, title: $0.title)
             },
             directions: order.key.directions.filter { !isInASet || $0.value == order.ascending })
+        folderSortMenu = FolderSortMenu(folderOrder)
         let lines = places.last.map(menu(on:)) ?? []
         setMenu = lines.filter { $0.action != .showInFinder }
     }
@@ -1232,6 +1258,17 @@ extension AppModel {
     /// That of the library, which every place has but a set.
     public var order: PhotoOrder {
         open == nil ? PhotoOrder(.taken, ascending: false) : kept.libraries[0].order
+    }
+
+    private var folderOrder: FolderOrder { open == nil ? .first : kept.libraries[0].folderOrder }
+
+    /// `shown.folders` as the person has them. It is made anew here where it is of other photos than are shown now, so that
+    /// no order and no number is ever that of photos which are hidden since.
+    var folders: SortedFolders? {
+        if sortedFolders?.shown !== shown || sortedFolders?.order != folderOrder {
+            sortedFolders = shown.map { SortedFolders($0, in: folderOrder) }
+        }
+        return sortedFolders
     }
 
     /// Shows what the search text and the conditions find now. All that does not depend on them stays as it is.
@@ -1260,7 +1297,8 @@ extension AppModel {
     private func draw(_ shown: ShownPhotos, atOnce: Bool = false) {
         let look = Look(
             order: order, size: restingLayout.size, withSubfolders: kept.withSubfolders,
-            hidesRestricted: kept.hidesRestricted, sets: sets, stacksSets: stacksSets, tab: tab)
+            hidesRestricted: kept.hidesRestricted, sets: sets, stacksSets: stacksSets,
+            folderOrder: folderOrder, folded: Look.Folded(kept.folded), tab: tab)
         // A place that is opened from what `搜尋` found has all of its photos.
         let others = narrowing.result(in: shown, byText: tab == nil)
         var results = path.map { _ in others }
@@ -1274,7 +1312,7 @@ extension AppModel {
         let isPinching = fingers != nil
         if !isPinching, !atOnce, let drawn, drawn.isWaiting || drawn.shown !== shown || drawn.look.sets != sets,
             new.isSameLook(as: drawn), isGridMoving?() == true, photos.allSatisfy(shown.hasAll),
-            !look.hidesRestricted || grids.allSatisfy({ shown.hasLines($0.inside) })
+            grids.map(\.inside).allSatisfy(shown.hasAll)
         {
             // The photos stay as they are under the finger, and while the grid glides (BROWSE-51.1). What is gone or hidden
             // goes at once.
@@ -1341,8 +1379,7 @@ extension AppModel {
 
     /// Has the lines of folders say it.
     private func showSets() {
-        if folders?.of !== shown { folders = shown.map { ($0, $0.folders) } }
-        _ = folders?.rows.mark(sets)
+        if folders != nil { sortedFolders?.mark(sets) }
         // Those for the other sizes, too, which the zoom draws.
         for (period, grid) in gridsByPeriod {
             var inside = grid.inside
@@ -1370,7 +1407,7 @@ extension AppModel {
         if let shown {
             rows = [
                 (.library, libraryName, shown.library), (.pins, text("釘選"), shown.pins),
-                (.folders, text("資料夾"), folders?.rows ?? shown.folders),
+                (.folders, text("資料夾"), folders?.rows ?? []),
             ]
         } else if case .reading = mainArea, let library = kept.libraries.first {
             // Before `start` it is not open yet.

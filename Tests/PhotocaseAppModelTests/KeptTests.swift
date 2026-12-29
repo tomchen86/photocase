@@ -55,6 +55,20 @@ import Testing
         }
     }
 
+    /// The direction of an order that nobody knows here would be that of another one.
+    @Test func sortsFoldersByNameWhereALaterVersionKeptAnotherOrder() throws {
+        try withFolder {
+            var library = KeptLibrary(access: Data("a".utf8), name: "照片")
+            library.folderOrder = FolderOrder(.newest, ascending: false)
+            try Kept(libraries: [library], size: 4).write(in: folder)
+            #expect(Kept.read(in: folder).libraries.first?.folderOrder == library.folderOrder)
+            let file = folder.appendingPathComponent("app.json")
+            let written = try String(contentsOf: file, encoding: .utf8)
+            try Data(written.replacingOccurrences(of: #""newest""#, with: #""size""#).utf8).write(to: file)
+            #expect(Kept.read(in: folder).libraries.first?.folderOrder == FolderOrder(.name, ascending: true))
+        }
+    }
+
     @Test func showsRestrictedPhotosOnlyWhereNobodyEverHidThem() throws {
         try withFolder {
             #expect(!Kept.read(in: folder).hidesRestricted)
