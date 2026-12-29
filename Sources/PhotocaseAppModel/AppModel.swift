@@ -51,10 +51,8 @@ public final class AppModel {
     public internal(set) var question: Question?
     /// What a person enters for a category or a tag, or nil while they do not.
     public internal(set) var tagForm: TagForm?
-    /// The templates to choose from, for the open library and for one that is to be made.
+    /// The templates to choose from.
     public internal(set) var templates: [TemplateRow] = []
-    /// The template that a library is made from, while `question` asks whether to make one.
-    public internal(set) var newLibraryTemplate: TemplateRow.ID?
     /// What a person enters to save the library as a template, or nil while they do not.
     public internal(set) var templateForm: TemplateForm?
     /// Whether and how to apply a template, while the app asks that.
@@ -88,7 +86,7 @@ public final class AppModel {
     public internal(set) var viewedPhotos: [PhotoPath] = []
     /// How large the open photo is. Nil until the view has told how large the picture and the window are.
     public internal(set) var zoom: Zoom?
-    /// What stands in the sidebar while it has no section.
+    /// What stands below the lines of the sidebar of an iPhone, which covers the place where `main` says it.
     public private(set) var sidebarText: String?
     /// Whether something else is in front of the app on an iPhone or an iPad. No video plays meanwhile (VIEWER-21.1).
     public private(set) var isAway = false
@@ -189,8 +187,6 @@ public final class AppModel {
     /// Whether the category or the tag that is being added is shown then: not where the person went on meanwhile.
     @ObservationIgnored var showsAddedItem = false
     @ObservationIgnored let savedTemplates: SavedTemplates
-    /// What is chosen for the library that is to be made, while `question` asks whether to make it.
-    @ObservationIgnored var newLibrary: NewLibrary?
     /// What `templateForm` is made from.
     @ObservationIgnored var typedTemplate: TypedTemplate?
     /// What the field in which the person is holds at this moment, also of a word that an input method has not finished.
@@ -642,12 +638,10 @@ public final class AppModel {
     /// Answers `question`.
     public func answer(agree: Bool) {
         guard let asked = question, let wish else { return }
-        let template = newLibrary?.template.template
         begin(agree ? wish : nil)
         guard agree else { return }
         switch wish.kind {
-        case .make(let name, let access):
-            if let template { makeLibrary(name, access, from: template, for: wish) }
+        case .make(let name, let access): makeLibrary(name, access, for: wish)
         case .share(let contents, let name): handOut(contents, named: name, for: wish)
         case .remove(let library):
             for library in libraries(of: wish) { library.forgetChanges() }
@@ -684,8 +678,7 @@ public final class AppModel {
 
     /// Takes a new wish in the place of the one before, of which nothing more comes.
     func begin(_ wish: Wish?) {
-        (self.wish, question, wishProblem) = (wish, nil, nil)
-        (templateQuestion, newLibrary, newLibraryTemplate) = (nil, nil, nil)
+        (self.wish, question, templateQuestion, wishProblem) = (wish, nil, nil, nil)
         if case .quit = wish?.kind { isQuitting = true } else { isQuitting = false }
         showTexts()
     }
@@ -750,18 +743,15 @@ public final class AppModel {
                 text: text("會在「\(name)」裡建立資料夾 _photocase，標籤會寫在照片旁邊的檔案 _photocase.json 裡。照片本身不會更動，也不會搬動。")
                     + (isPartOfALibrary ? warning : ""),
                 agree: text("變成照片庫"))
-            newLibrary = question.map { NewLibrary(text: $0.text) }
-            showNewLibrary()
-            readTemplates()
         }
     }
 
-    private func makeLibrary(_ name: String, _ access: Data, from template: Template, for wish: Wish) {
+    private func makeLibrary(_ name: String, _ access: Data, for wish: Wish) {
         work.begin()
         Task {
             defer { work.end() }
             do {
-                try await ChosenFolder.makeLibrary(access, from: template, surroundings.folderAccess)
+                try await ChosenFolder.makeLibrary(access, surroundings.folderAccess)
                 // A library that was opened meanwhile stays open, and this one is in the list.
                 if self.wish === wish { add(name, access) } else { list(name, access) }
             } catch {
@@ -1129,14 +1119,18 @@ extension AppModel {
     }
 
     private func showSidebar() {
-        guard let shown else {
-            sidebar = []
-            return
+        let rows: [(SidebarSection.Kind, String, [PlaceRow])]
+        if let shown {
+            rows = [
+                (.library, libraryName, shown.library), (.pins, text("釘選"), shown.pins),
+                (.folders, text("資料夾"), shown.folders),
+            ]
+        } else if case .reading = mainArea, let library = kept.libraries.first {
+            // Before `start` it is not open yet.
+            rows = [(.library, library.name, PlaceRow.ofEveryLibrary)]
+        } else {
+            rows = []
         }
-        let rows: [(SidebarSection.Kind, String, [PlaceRow])] = [
-            (.library, libraryName, shown.library), (.pins, text("釘選"), shown.pins),
-            (.folders, text("資料夾"), shown.folders),
-        ]
         sidebar = rows.filter { !$0.2.isEmpty }.map { kind, title, rows in
             SidebarSection(kind: kind, title: title, isFolded: kept.folded.contains(kind.rawValue), rows: rows)
         }
@@ -1145,7 +1139,12 @@ extension AppModel {
     private func showMain() {
         canOpenWithoutFile = open?.lacksOneFile ?? false
         main = mainArea
-        sidebarText = if sidebar.isEmpty, case .reading(let text) = main { text } else { nil }
+        sidebarText =
+            switch main {
+            case .reading(let text), .unavailable(let text):
+                surroundings.device == .iPhone && !text.isEmpty ? text : nil
+            case .noLibrary, .photos, .allTags: nil
+            }
     }
 
     private var mainArea: MainArea {
@@ -1159,7 +1158,10 @@ extension AppModel {
             case .allPhotos, .unfiled, .untagged, .tag, .folder, nil: return .photos
             }
         }
-        guard let problem = open.problem else { return .reading(text("正在讀取「\(libraryName)」…")) }
+        guard let problem = open.problem else {
+            // `activity` says it then, and more of it (BROWSE-48.1).
+            return .reading(currentActivity == nil ? text("正在讀取「\(libraryName)」…") : "")
+        }
         var words = words(problem, library: libraryName)
         if open.lacksOneFile { words += text("可以不等它就打開，但是私密照片可能會出現。") }
         // Where it is only the switch that keeps the photos away (BROWSE-29.2).

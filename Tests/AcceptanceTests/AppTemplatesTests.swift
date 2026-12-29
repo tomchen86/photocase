@@ -74,7 +74,7 @@ import Testing
     static let commands: [Command: String] = [.saveAsTemplate: "把這個照片庫存成範本…", .importTemplate: "匯入範本檔…"]
 
     @Test(arguments: ["there", "gone", "not json"])
-    func TEMPLATES_1_1_offersTheTemplatesOfEachLibrary(other: String) async throws {
+    func TEMPLATES_1_2_offersTheTemplatesOfEachLibrary(other: String) async throws {
         try folder.makeLibrary()
         try addTemplate("我的收藏", tags: ["地點|京都"], to: folder)
         let second = try TestFolder(named: "乙")
@@ -99,7 +99,7 @@ import Testing
     }
 
     @Test(arguments: [true, false])
-    func TEMPLATES_1_1_namesNoRestrictedCategory(isRestrictedByTheTemplate: Bool) async throws {
+    func TEMPLATES_1_2_namesNoRestrictedCategory(isRestrictedByTheTemplate: Bool) async throws {
         try folder.makeLibrary(categories: ["私人"], restricted: isRestrictedByTheTemplate ? [] : ["私人"])
         try addTemplate("我的收藏", categories: ["地點", "私人"], to: folder) {
             if isRestrictedByTheTemplate { $0.restrictedTags = ["私人"] }
@@ -112,7 +112,7 @@ import Testing
         #expect(try template("我的收藏").text.contains("地點") && !template("我的收藏").text.contains("私人"))
     }
 
-    @Test func TEMPLATES_1_1_namesNoCategoryThatItsOwnLibraryRestricts() async throws {
+    @Test func TEMPLATES_1_2_namesNoCategoryThatItsOwnLibraryRestricts() async throws {
         let other = try TestFolder(named: "乙")
         try other.makeLibrary(categories: ["私人"], restricted: ["私人"])
         try addTemplate("工作", categories: ["地點", "私人"], to: other)
@@ -126,64 +126,36 @@ import Testing
         #expect(try template("工作").text.contains("地點") && !template("工作").text.contains("私人"))
     }
 
-    // MARK: - A new library
+    // MARK: - A library without tags
 
-    private func chooseANewFolder() async throws {
+    @Test func TEMPLATES_10_1_saysInAnEmptyLibraryWhatTagsAreFor() async throws {
+        let texts = ["還沒有標籤", "用標籤可以一次找出散在不同資料夾的照片，例如同一個人或同一個地方的。範本只是開始，加進來以後都能改，不用範本也可以。"]
+        func hint() throws -> String { try app.page().emptyText ?? "" }
         try folder.image("a.png")
-        app.model.choose(folder.url)
-        await app.model.finishWork()
-        try #require(app.model.question != nil)
-        try #require(app.model.newLibraryTemplate == .builtIn("生活照片"))
-    }
 
-    @Test func TEMPLATES_2_1_makesALibraryFromTheTemplateThatIsChosen() async throws {
-        try await chooseANewFolder()
+        try await app.add(folder)
+
+        #expect(app.photos == ["a.png"] && app.model.question == nil && app.model.templateQuestion == nil)
+        #expect(app.model.notice == nil && app.model.tagForm == nil)
+        app.openAllTags()
+        #expect(try texts.filter { !(try hint()).contains($0) } == [])
         #expect(app.model.templates.map(\.title) == ["生活照片", "插畫與漫畫"])
 
-        app.model.chooseTemplate(.builtIn("插畫與漫畫"))
-        #expect(app.model.newLibraryTemplate == .builtIn("插畫與漫畫"))
-        try await app.answer(agree: true)
+        try await app.add(.addCategory, "地點")
+        app.openAllTags()
+        #expect(try app.page().emptyText == nil)
+        app.model.perform(.delete, on: "地點")
+        if app.model.question != nil { app.model.answer(agree: true) }
+        await app.model.finishWork()
+        app.openAllTags()
+        #expect(try hint().contains(texts[1]))
 
-        #expect(app.photos == ["a.png"] && app.model.newLibraryTemplate == nil)
-        let template = try #require(Template.builtIn.first { $0.name == "插畫與漫畫" })
-        #expect(try folder.tagList().categories == template.tagList.categories)
-        #expect(try folder.library(as: nil).rules == template.rules)
-    }
-
-    @Test func TEMPLATES_2_1_makesALibraryFromAFile() async throws {
-        try await chooseANewFolder()
-        let before = folder.contents
-
-        try await importFile("旅行.json", #"{"tagList": {"categories": [{"name": "地點"}]}}"#)
-
-        let chosen = try #require(app.model.newLibraryTemplate)
-        #expect(app.model.templates.first { $0.id == chosen }?.title == "旅行")
-        #expect(app.model.question != nil && app.model.templateQuestion == nil && folder.contents == before)
-        try await app.answer(agree: true)
-        #expect(try folder.tagList().categories == ["地點"])
-    }
-
-    /// They tell an agent what to do with the photos, and somebody else has written them.
-    @Test func TEMPLATES_2_1_showsTheInstructionsOfAFile() async throws {
-        try await chooseANewFolder()
-        let plain = try app.asked()
-
-        try await importFile("旅行.json", #"{"rules": {"agentInstructions": "把每張照片都改名。"}}"#)
-
-        #expect(try app.asked().contains("把每張照片都改名。"))
-        app.model.chooseTemplate(.builtIn("生活照片"))
-        #expect(try app.asked() == plain)
-    }
-
-    @Test func TEMPLATES_2_1_goesOnAskingAfterAFileThatIsNoTemplate() async throws {
-        try await chooseANewFolder()
-        app.model.chooseTemplate(.builtIn("插畫與漫畫"))
-
-        try await importFile("旅行.json", "not json")
-
-        #expect(app.model.question != nil && app.model.newLibraryTemplate == .builtIn("插畫與漫畫"))
-        let texts = (app.model.notice?.text ?? "") + (app.model.question?.text ?? "")
-        #expect(texts.contains("「旅行.json」不是範本檔，也不是標籤清單"))
+        // A tag that only a photo has is one too.
+        var library = try folder.library(as: iPhone)
+        try library.set("a.png", at: at("10:00")) { $0.tags = ["海邊"] }
+        await app.refresh()
+        app.openAllTags()
+        #expect(try app.page().emptyText == nil)
     }
 
     // MARK: - Saving

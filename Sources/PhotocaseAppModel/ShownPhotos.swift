@@ -256,7 +256,7 @@ extension Place {
 
 // MARK: - Lines
 
-/// The lines of the folders (BROWSE-7.2).
+/// The lines of the folders (BROWSE-7.3).
 private struct FolderRows {
     private let locale: Locale
     /// The newest photo of each folder and those inside it.
@@ -292,6 +292,11 @@ private struct FolderRows {
 }
 
 extension PlaceRow {
+    /// The lines of a library of which nobody knows the photos yet.
+    static var ofEveryLibrary: [PlaceRow] {
+        [.allPhotos, .unfiled, .untagged, .allTags].map { PlaceRow($0, count: nil) }
+    }
+
     /// The line of a place that every library has.
     fileprivate init(_ place: Place, count: Int?) {
         let (symbol, command): (String, Command) =

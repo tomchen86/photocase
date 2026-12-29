@@ -1,7 +1,7 @@
 import Foundation
 import PhotocaseCore
 
-/// The templates that are saved in the libraries of the list, as far as they are read (TEMPLATES-1.1).
+/// The templates that are saved in the libraries of the list, as far as they are read (TEMPLATES-1.2).
 ///
 /// A library can be on a disk that sleeps, or a file in a cloud that does not answer. So each file is read by itself,
 /// and nothing waits for it, not even the other templates of its library.
