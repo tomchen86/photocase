@@ -302,29 +302,80 @@ extension PhotoList {
     /// lost. So none is known that can be in the place of a lost one: a photo has it once its record is gone, or a first record,
     /// which states no time (PHOTOLIST-32.3).
     init(_ stored: StoredPhotoList, lacksListOfCache: Bool = false) {
-        var looks = Looks(of: stored)
-        let (stated, editions) = (stored.statedLooks, stored.editions)
+        var maker = ItemMaker(stored)
+        self.init(stored, &maker, lacksListOfCache: lacksListOfCache)
+    }
+
+    fileprivate init(_ stored: StoredPhotoList, _ maker: inout ItemMaker, lacksListOfCache: Bool = false) {
         items = stored.folders.flatMap { folder in
             let files = Dictionary(uniqueKeysWithValues: folder.files.map { ($0.name, $0) })
             return folder.items.compactMap { stored -> PhotoItem? in
-                guard let main = files[stored.main], var item = PhotoItem(stored, main: main, in: folder.path) else {
-                    return nil
-                }
+                var item = maker.item(stored, in: folder.path) { files[$0] }
                 if lacksListOfCache, stored.record == nil || stored.recordIsUndated == true {
-                    item.record = .unreadable
+                    item?.record = .unreadable
                 }
-                item.tagsOfOthers = PhotoItem.tagsOfOthers(stored.others ?? []) { name in
-                    files[name]?.tags.map { $0.map { TagPath($0) } }
-                }
-                item.state.others = (stored.others ?? []).filter { PhotoFormat(filename: $0) != nil }
-                    .compactMap { files[$0]?.stamp }
-                if !stated.isEmpty { item.state.stated = stated[item.photo.path] ?? [] }
-                if !editions.isEmpty { item.state.editions = editions[item.photo.path] ?? [] }
-                item.lookAlikes = looks.lookAlikes(of: item)
                 return item
             }
         }
         sets = Set(stored.sets ?? [])
+    }
+}
+
+/// Makes the items of a list, with what each of them looks like in it.
+private struct ItemMaker {
+    private var looks: Looks
+    private let stated: [String: [FileStamp]]
+    private let editions: [String: [PhotoPath]]
+
+    init(_ list: StoredPhotoList) {
+        (looks, stated, editions) = (Looks(of: list), list.statedLooks, list.editions)
+    }
+
+    mutating func item(
+        _ stored: StoredPhotoList.Item, in folder: String, _ file: (String) -> StoredPhotoList.File?
+    ) -> PhotoItem? {
+        guard let main = file(stored.main), var item = PhotoItem(stored, main: main, in: folder) else { return nil }
+        item.tagsOfOthers = PhotoItem.tagsOfOthers(stored.others ?? []) { name in
+            file(name)?.tags.map { $0.map { TagPath($0) } }
+        }
+        item.state.others = (stored.others ?? []).filter { PhotoFormat(filename: $0) != nil }
+            .compactMap { file($0)?.stamp }
+        if !stated.isEmpty { item.state.stated = stated[item.photo.path] ?? [] }
+        if !editions.isEmpty { item.state.editions = editions[item.photo.path] ?? [] }
+        item.lookAlikes = looks.lookAlikes(of: item)
+        return item
+    }
+}
+
+/// The list that a first refresh gives before it has read the photos, and each item of it once it is read
+/// (PHOTOLIST-42.1). To make the whole list anew for each would take minutes. What an item looks like stays as the list
+/// has it.
+struct EarlyItems {
+    let list: PhotoList
+    private var maker: ItemMaker
+    private let records: RecordsNow
+    /// The main files, as the list has them, whose records are not known.
+    private let notKnown: Set<PhotoPath>
+
+    init(_ made: (list: StoredPhotoList, records: RecordsNow)) {
+        (maker, records) = (ItemMaker(made.list), made.records)
+        list = PhotoList(made.list, &maker)
+        notKnown = Set(list.items.filter { $0.record == .unreadable }.map(\.photo))
+    }
+
+    /// - Parameter item: The files of which the list has the first candidate as the main one.
+    mutating func item(_ main: MainFile, of item: ItemFiles, in files: KnownFiles) -> PhotoItem? {
+        let folder = item.folder
+        let stored = StoredPhotoList.Item(
+            main, records: records, isUnknown: notKnown.contains(item.photo(item.candidates[0])))
+        return maker.item(stored, in: folder) { name in
+            let place = PhotoPath(folder: folder, filename: name)
+            return files[place].map { file in
+                StoredPhotoList.File(
+                    name: name, size: file.stamp.size, modified: file.stamp.modified, known: file.known,
+                    tags: records[place]?.record.values.tags.map(\.text))
+            }
+        }
     }
 }
 

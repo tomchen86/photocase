@@ -315,14 +315,14 @@ The app SHALL follow the pointer and the fingers in the grid as the table says, 
 - **WHEN** the steps of `Tests/Manual/selection.md` are done in the simulators with the library of 30,000 photos, and the screen is recorded
 - **THEN** each row holds in the frames, and so do those of a Mac on its own screen
 
-### Requirement: SELECTION-12.1 (manual) Selecting for everybody
+### Requirement: SELECTION-12.2 (manual) Selecting for everybody
 
 The app SHALL mark each selected photo with a tick on it beside a colour, and tell assistive technology that it is selected, SHALL let a person select and take out a photo with VoiceOver on every device, SHALL let the number and the texts grow with the size that the person has set, SHALL leave ⌘A, ⇧⌘A, and ⌘C to a text field WHILE the cursor is in it, and SHALL have the commands and the number in these places.
 
 | Place | What is there |
 |---|---|
-| above the grid on an iPhone and an iPad | `選取`, or `完成` |
-| below the grid there while the selecting goes on | `分享…`, the number, and `拷貝` |
+| above the grid on an iPhone and an iPad | `選取`, or in its place a cross, which is `完成`, and beside it `更多` (SELECTION-17.1) |
+| below the grid there while the selecting goes on | `分享…` at the left, and the number in the middle |
 | under the name of the place on a Mac | the number |
 | the menu bar of a Mac, and the list of an iPad while ⌘ is held | every command of SELECTION-7.1, but `選取` not on a Mac |
 
@@ -330,3 +330,14 @@ The app SHALL mark each selected photo with a tick on it beside a colour, and te
 
 - **WHEN** the steps of `Tests/Manual/selection.md` are done on a Mac, an iPhone, and an iPad
 - **THEN** each is as the requirement says, and photos that are dropped into the Finder, Files, and Mail arrive as their files
+
+### Requirement: SELECTION-17.1 `更多` has what else can be done with the selected photos
+
+WHILE the selecting goes on, the app SHALL have in `更多` what the menu on one of several selected photos has (BROWSE-20.7), about all that are selected, also where that is only one, but not `分享…`, which has a button of its own (SELECTION-12.2), and nothing WHILE none is selected.
+
+#### Scenario: none, one, and several
+
+- **WHEN** `選取` is chosen on an iPhone, and on an iPad, and `c` and then `a` are tapped
+- **THEN** `更多` has nothing at first, then `拷貝` and `設為私密` with the file of `c`, and then the same lines with those of `a` and `c`
+- **AND** once `設為私密` is chosen there while restricted photos are shown, it has `取消私密` in that place at once, also where that cannot be saved
+- **AND** at no time does it have `打開`, `在資料夾中顯示`, or `分享…`, and it has nothing any more after `完成`

@@ -96,6 +96,12 @@ import Synchronization
     /// What the last save restricted, or tried to, until a refresh that began after it succeeds (BROWSE-32.1).
     private var restrictedBySave: [TagPath] = []
 
+    /// What the refresh that runs has given so far, if it is a first one. Each has its own: one that was given up can go on
+    /// for a while. Nil until one has begun to look at the files.
+    private var early: EarlyReading?
+    /// Whether the app hides restricted photos now. Before it has said so, nobody knows.
+    var isHiding = true
+
     private var isLeft = false
     /// How much is under way in the library's folder.
     private var running = 0
@@ -127,6 +133,10 @@ import Synchronization
 
     var restrictedTags: [TagPath] { known?.restrictedTags ?? [] }
 
+    /// Whether the photos are those that a first refresh has given before its end. Nothing can be changed until one has
+    /// succeeded (BROWSE-50.2).
+    var isPartlyRead: Bool { known?.read != nil }
+
     // MARK: - What a person does
 
     /// Another library is opened. A save goes on until its end, and so do the changes of photos.
@@ -135,6 +145,7 @@ import Synchronization
         changes.remove { $0.stage != .unsaved }
         changes.ofTags?.mayAsk = false
         refreshing?.cancel()
+        takingEarly?.cancel()
         waiting?.cancel()
         closeFolder()
     }
@@ -317,6 +328,7 @@ import Synchronization
     /// Waits until it is time to refresh by itself.
     private var waiting: Task<Void, Never>?
     private var slowRefresh: Task<Void, Never>?
+    private var takingEarly: Task<Void, Never>?
 
     /// Refreshes the library where its folder is now, or once more after the refresh that runs (BROWSE-22.1).
     func refresh() {
@@ -338,6 +350,7 @@ import Synchronization
         // The watching that waits for a change: the one that begins now refreshes at once.
         refreshing?.cancel()
         number += 1
+        early = nil
         let number = number
         noteRefreshBegins()
         Task {
@@ -360,11 +373,16 @@ import Synchronization
             isRefreshSlow = true
             tell(self, .progressed)
         }
+        takingEarly = Task {
+            try? await surroundings.clock.sleep(for: .seconds(2))
+            await takeEarlyPhotos()
+        }
         if !isLeft { tell(self, .progressed) }
     }
 
     private func noteRefreshEnds() {
         slowRefresh?.cancel()
+        takingEarly?.cancel()
         (isRefreshing, isRefreshSlow, progress) = (false, false, nil)
         end()
     }
@@ -383,8 +401,9 @@ import Synchronization
         await showLastList()
         guard !isLeft, let library else { return }
 
-        let (events, task) = Self.refresh(library, watches: surroundings.device == .mac)
-        refreshing = task
+        let early = EarlyReading(surroundings.locale)
+        let (events, task) = Self.refresh(library, watches: surroundings.device == .mac, early)
+        (refreshing, self.early) = (task, early)
         for await event in events where number == self.number && !isLeft {
             // On a Mac, one begins by itself when a file has changed.
             if !isRefreshing { noteRefreshBegins() }
@@ -396,6 +415,8 @@ import Synchronization
                 self.progress = progress
                 if isRefreshSlow { tell(self, .progressed) }
             case .ended(let result):
+                // What it still makes is not shown any more.
+                takingEarly?.cancel()
                 await take(result)
             }
         }
@@ -404,7 +425,8 @@ import Synchronization
     /// Shows the list of the last refresh of a library that was just opened: at once where restricted photos are shown,
     /// and once the library is up to date where they are hidden.
     private func showLastList() async {
-        guard var library, known?.isUpToDate != true else { return }
+        // The refresh itself gives what a first one has not read yet, and brings the library up to date for it.
+        guard var library, known?.isUpToDate != true, !isPartlyRead else { return }
         if known == nil {
             let last = await Self.lastList(of: library, surroundings)
             isFirstTime = last.isFirstTime
@@ -470,15 +492,7 @@ import Synchronization
         switch result {
         case .success(let refreshed):
             let (list, thumbnails, found) = await Self.contents(of: refreshed, last: known?.all, surroundings)
-            var (library, records, sets) = (refreshed.library, [PhotoItem](), [String: Bool]())
-            // It can have read a record before the app changed it, or before another device did after that.
-            var number = -1
-            while !isLeft, !changedPhotos.isEmpty || !changedFolders.isEmpty, number != numberOfSaves {
-                number = numberOfSaves
-                sets = await Self.setsNow(of: changedFolders, in: library)
-                (library, records) = await Self.recordsNow(
-                    of: changedPhotos, in: list, library, found.tags, after: savedChanges)
-            }
+            let (library, records, sets) = await foundNow(in: list, refreshed.library, found.tags)
             if isLeft { return }
             if !isOutOfDate {
                 (self.library, known) = (library, KnownPhotos(refreshed: list, found))
@@ -512,11 +526,29 @@ import Synchronization
         refreshEnded(isTriedAgain: isTriedAgain)
     }
 
+    /// The records of the photos that were changed, and which of the changed folders are sets: a refresh can have read one
+    /// before the app changed it, or before another device did after that.
+    private func foundNow(
+        in list: SortedPhotos, _ library: Library, _ restricted: [TagPath]
+    ) async -> (Library, [PhotoItem], sets: [String: Bool]) {
+        var (library, records, sets) = (library, [PhotoItem](), [String: Bool]())
+        var number = -1
+        while !isLeft, !changedPhotos.isEmpty || !changedFolders.isEmpty, number != numberOfSaves {
+            number = numberOfSaves
+            sets = await Self.setsNow(of: changedFolders, in: library)
+            (library, records) = await Self.recordsNow(
+                of: changedPhotos, in: list, library, restricted, after: savedChanges)
+        }
+        return (library, records, sets)
+    }
+
     /// After a refresh that failed: the photos stay, but for those that the library's files restrict by now, or for all
     /// of them where that cannot be told. It is the same while restricted photos are shown, since the switch can be
     /// turned on at any moment.
     private func hideWhatTheFilesRestrict(isTriedAgain: Bool) async {
         guard var library, let before = known else { return }
+        // To bring it up to date takes as long as the refresh did that has failed. Nothing shows meanwhile that is hidden.
+        if isPartlyRead, !before.isUpToDate { return }
         do {
             let found = try await Self.bringUpToDate(&library, comparedWith: before)
             if isOutOfDate { return }
@@ -547,13 +579,67 @@ import Synchronization
         end()
     }
 
+    // MARK: - Photos before the end of the first refresh
+
+    /// Shows what the first refresh of a library gives, until it ends: new photos at most every 2 seconds, and less often
+    /// where they take long to sort, so that the reading is not kept waiting (BROWSE-49.1, BROWSE-51.1).
+    private func takeEarlyPhotos() async {
+        while !Task.isCancelled, !isLeft, known == nil || isPartlyRead {
+            let start = ContinuousClock.now
+            let hasNew = await takeEarly()
+            let pause = hasNew ? max(.seconds(2), (ContinuousClock.now - start) * 10) : .milliseconds(200)
+            try? await surroundings.clock.sleep(for: pause)
+        }
+    }
+
+    /// Whether photos may be shown that a refresh gives before its end: only in a library of which no refresh has succeeded.
+    /// Not after a save of the settings, of which this refresh can know nothing, nor while they are open: they could not
+    /// be changed then.
+    private var takesEarly: Bool {
+        !isLeft && !isOutOfDate && restrictedBySave.isEmpty && settings == nil && !isOpeningSettings && !isSaving
+            && (known == nil || isPartlyRead)
+    }
+
+    /// - Returns: Whether more photos are shown.
+    private func takeEarly() async -> Bool {
+        guard takesEarly, let early, let given = early.now else { return false }
+        if case .begun = given.list {
+            // Before the library is up to date, any photo could be one to hide. And where another refresh, or the same one
+            // before it started over, has shown photos, they stay until this one is as far.
+            guard !isHiding, known == nil else { return false }
+        }
+        let (before, library) = (known, library)
+        guard let library, var made = await Self.known(after: given, before, knownThumbnails, library, surroundings)
+        else { return false }
+        if made.isUpToDateNow {
+            let (library, records, _) = await foundNow(in: made.known.all, made.library, made.known.restrictedTags)
+            made.library = library
+            made.known.saved(restricting: library.rules.restrictedTags)
+            made.known.take(records)
+        }
+        // Otherwise it stays there for the next time.
+        guard !Task.isCancelled, takesEarly, known == before else { return false }
+        early.taken(given)
+        if made.isUpToDateNow { self.library = made.library }
+        switch given.list {
+        case .begun(let refreshed, _), .found(let refreshed): savedSets = refreshed.report.list.sets
+        case nil: break
+        }
+        (known, knownThumbnails) = (made.known, made.thumbnails)
+        await makePhotos()
+        if Task.isCancelled || isLeft { return false }
+        tell(self, .changed)
+        takeSaved()
+        return !given.read.isEmpty
+    }
+
     // MARK: - The settings
 
     private var isOpeningSettings = false
     private var slowSave: Task<Void, Never>?
 
     func openSettings() {
-        guard library != nil, settings == nil, !isOpeningSettings else { return }
+        guard library != nil, !isPartlyRead, settings == nil, !isOpeningSettings else { return }
         isOpeningSettings = true
         run { [self] in
             do {
@@ -679,7 +765,7 @@ import Synchronization
 
     /// Whether the open photo's record can be changed: not where the tag file of its folder cannot be read.
     func canChange(_ photo: PhotoPath) -> Bool {
-        library != nil && !unreadable.contains { Library.folder(ofTagFile: $0) == photo.folder }
+        library != nil && !isPartlyRead && !unreadable.contains { Library.folder(ofTagFile: $0) == photo.folder }
     }
 
     /// A person changed a photo.
@@ -1138,7 +1224,7 @@ import Synchronization
     var isWritingTags: Bool { changes.ofTags?.isSaving == true }
 
     /// Whether a person can change a category or a tag: not while another such change is saved.
-    var canChangeTags: Bool { library != nil && changes.ofTags?.isUnderWay != true }
+    var canChangeTags: Bool { library != nil && !isPartlyRead && changes.ofTags?.isUnderWay != true }
 
     /// Where a category or a tag is now that the person changed a moment ago, so that a line can still have the old one.
     /// Nil where it is gone. One that is there again is itself.
@@ -1436,13 +1522,12 @@ extension OpenLibrary {
     }
 
     /// Refreshes a library once, or, on a Mac, watches it, and tells how far each refresh is and how it ended.
-    private static func refresh(_ library: Library, watches: Bool)
+    private static func refresh(_ library: Library, watches: Bool, _ early: EarlyReading)
         -> (events: AsyncStream<RefreshEvent>, task: Task<Void, Never>)
     {
         let (events, continuation) = AsyncStream.makeStream(of: RefreshEvent.self)
         let progress: @Sendable (RefreshProgress) -> Void = { progress in
-            // The screen need not hear of each of 30,000 photos.
-            if progress.done.isMultiple(of: max(1, progress.total / 100)) { continuation.yield(.progress(progress)) }
+            if progress.isTold { continuation.yield(.progress(progress)) }
         }
         let last = Mutex(0)
         let found: @Sendable (Int) -> Void = { files in
@@ -1458,7 +1543,8 @@ extension OpenLibrary {
             defer { continuation.finish() }
             #if os(macOS)
                 if watches {
-                    for await result in library.watch(progress: progress, found: found) {
+                    for await result in library.watch(progress: progress, found: found, early: early.add) {
+                        early.end()
                         continuation.yield(.ended(result))
                     }
                     return
@@ -1466,23 +1552,65 @@ extension OpenLibrary {
             #endif
             var library = library
             do {
-                let report = try await library.refresh(progress: progress, found: found)
+                let report = try await library.refresh(progress: progress, found: found, early: early.add)
+                early.end()
                 continuation.yield(.ended(.success(WatchedRefresh(library: library, report: report))))
             } catch {
+                early.end()
                 continuation.yield(.ended(.failure(error)))
             }
         }
         return (events, task)
     }
 
-    /// - Parameter last: The photos so far, which mostly are the same.
+    /// What is known once the app has taken what a first refresh gave.
+    private struct KnownEarly: Sendable {
+        var known: KnownPhotos
+        var thumbnails: ThumbnailTable
+        /// As it was brought up to date, where it was just now.
+        var library: Library
+        var isUpToDateNow = false
+    }
+
+    /// - Parameter last: What was known before, or nil where that was nothing.
+    /// - Returns: Nil where there is nothing to add to, or once the task is cancelled.
+    @concurrent private static func known(
+        after given: EarlyReading.Given, _ last: KnownPhotos?, _ thumbnails: ThumbnailTable, _ library: Library,
+        _ surroundings: Surroundings
+    ) async -> KnownEarly? {
+        let locale = surroundings.locale
+        var made: KnownEarly
+        switch given.list {
+        case .begun(let refreshed, let sorted):
+            let known = KnownPhotos(
+                begun: await sorted.value, restrictedTags: refreshed.library.rules.restrictedTags)
+            made = KnownEarly(known: known, thumbnails: thumbnails, library: refreshed.library)
+        case .found(let refreshed):
+            let list = refreshed.report.list
+            let found = Restrictions(in: refreshed.library, notMoved: refreshed.report.upToDate.notMoved)
+            let known = KnownPhotos(found: list, found, read: given.read, after: last, locale)
+            let table = ThumbnailTable(ThumbnailTable(for: list.items, in: refreshed.library), after: thumbnails)
+            made = KnownEarly(known: known, thumbnails: table, library: refreshed.library, isUpToDateNow: true)
+        case nil:
+            guard let last else { return nil }
+            made = KnownEarly(known: last, thumbnails: thumbnails, library: library)
+        }
+        if Task.isCancelled { return nil }
+        made.known = made.known.reading(given.items, locale)
+        made.thumbnails = ThumbnailTable(made.thumbnails, adding: given.items, in: library)
+        return Task.isCancelled ? nil : made
+    }
+
+    /// - Parameter last: The photos so far, which mostly are the same, or in almost the same order.
     @concurrent private static func contents(
         of refreshed: WatchedRefresh, last: SortedPhotos?, _ surroundings: Surroundings
     ) async -> (list: SortedPhotos, thumbnails: ThumbnailTable, found: Restrictions) {
         let list = refreshed.report.list
         // Which folders are sets changes nothing of the photos.
         let same = last.flatMap { $0.list.items == list.items && $0.list.hasFiles(of: list) ? $0 : nil }
-        let photos = same ?? SortedPhotos(list, locale: surroundings.locale)
+        let photos =
+            same ?? last.map { SortedPhotos(list, after: $0, locale: surroundings.locale) }
+            ?? SortedPhotos(list, locale: surroundings.locale)
         return (
             photos, ThumbnailTable(for: photos.items, in: refreshed.library),
             Restrictions(in: refreshed.library, notMoved: refreshed.report.upToDate.notMoved)
@@ -1611,4 +1739,10 @@ extension OpenLibrary {
         for old in [editing.opened] + editing.tried { try library.save(editing.entered, changedFrom: old) }
         return library
     }
+}
+
+extension RefreshProgress {
+    /// Whether the screen hears of it, which need not hear of each of 30,000 photos. It does of the first 100, which are on it
+    /// long before the next one is done (PHOTOLIST-42.1).
+    var isTold: Bool { done == 100 || done.isMultiple(of: max(1, total / 100)) }
 }

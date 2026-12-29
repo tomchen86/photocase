@@ -9,6 +9,9 @@ public struct SystemCloudDrive: CloudDrive {
         // iCloud reports its download status. File Provider placeholders, including Google Drive's, can instead
         // be regular files with a logical size and the dataless flag. Neither check opens the file.
         guard hasContents(file) else { return false }
+        // Here a Mac has the drives that are not iCloud. The system takes longer to answer for one of their files than it
+        // takes to open it.
+        if file.path.contains("/Library/CloudStorage/") { return true }
         do {
             // A URL keeps what it was told before.
             var file = file

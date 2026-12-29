@@ -18,21 +18,33 @@ import Testing
 
     // MARK: - Words
 
-    @Test func SEARCH_4_1_looksForAWordInFivePlacesAndNowhereElse() {
+    @Test func SEARCH_4_2_looksForAWordInSixPlacesAndNowhereElse() {
         #expect(
             found("京都", in: Self.places) == [
                 "京都.jpg", "title.jpg", "description.jpg", "source.jpg", "tag.jpg", "category.jpg",
+                "旅行/京都/folder.jpg",
             ])
     }
 
-    @Test func SEARCH_4_1_looksOnlyAtTheNameOfTheMainFile() {
+    @Test(arguments: [
+        ("旅行", ["旅行/京都/夜/a.jpg", "旅行/b.jpg"]), ("京都", ["旅行/京都/夜/a.jpg"]), ("旅行/京都", ["旅行/京都/夜/a.jpg"]),
+        ("行/京", ["旅行/京都/夜/a.jpg"]), ("旅行 夜", ["旅行/京都/夜/a.jpg"]), ("-京都", ["旅行/b.jpg", "c.jpg"]),
+        ("-旅行", ["c.jpg"]), ("旅行京都", []), ("夜/a", []), ("旅行/b.jpg", []),
+    ])
+    func SEARCH_4_2_looksInThePathOfTheFolder(expression: String, paths: [String]) {
+        let items = [item("旅行/京都/夜/a.jpg"), item("旅行/b.jpg"), item("c.jpg")]
+
+        #expect(found(expression, in: items) == paths)
+    }
+
+    @Test func SEARCH_4_2_looksOnlyAtTheNameOfTheMainFile() {
         let items = [item("IMG_0001.jpg", files: ["IMG_0001.jpg", "IMG_0001.mov"])]
 
         #expect(found("jpg", in: items) == ["IMG_0001.jpg"])
         #expect(found("mov", in: items).isEmpty)
     }
 
-    @Test func SEARCH_4_1_findsWordsInDifferentPlaces() {
+    @Test func SEARCH_4_2_findsWordsInDifferentPlaces() {
         let items = [
             item("a.jpg", record: .holding(["主題|夜景"], title: "京都")),
             item("b.jpg", record: .holding(title: "京都")),
@@ -42,14 +54,14 @@ import Testing
     }
 
     @Test(arguments: ["\"京都 夜景\"", "京都夜景", "\"海邊 地點\"", "海邊地點", "#tag:\"海邊 地點\""])
-    func SEARCH_4_1_doesNotFindOneTextInTwoPlaces(expression: String) {
+    func SEARCH_4_2_doesNotFindOneTextInTwoPlaces(expression: String) {
         let items = [item("a.jpg", record: .holding(["主題|海邊", "地點|日本"], title: "京都", description: "夜景"))]
 
         #expect(found(expression, in: items).isEmpty)
         #expect(found("京都 夜景 海邊 地點", in: items) == ["a.jpg"])
     }
 
-    @Test func SEARCH_4_1_looksInThePathOfATagAsItIsWritten() {
+    @Test func SEARCH_4_2_looksInThePathOfATagAsItIsWritten() {
         let items = [item("a.jpg", record: .holding(["角色|原神|雷電將軍"]))]
 
         #expect(found("\"原神|雷電\"", in: items) == ["a.jpg"])

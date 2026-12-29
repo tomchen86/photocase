@@ -236,6 +236,9 @@ struct PhotoFolders {
 
     var ordered: [PhotoFolder] { folders.values.sorted { $0.path < $1.path } }
 
+    /// The tag files of the folders that list something.
+    var listedTags: [String: TagFile] { folders.filter { !isUnlisted($0.key) }.mapValues(\.tags) }
+
     /// Whether a folder lists nothing at all, not even a hidden file.
     func isEmpty(_ folder: String) -> Bool { entries[folder]?.isEmpty == true }
 
