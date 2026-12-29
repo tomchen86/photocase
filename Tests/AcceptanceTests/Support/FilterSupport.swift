@@ -9,7 +9,7 @@ import Testing
 @MainActor struct Filters {
     var bar: FilterBar?
     var panel: FilterPanel?
-    var suggestions: [TagSuggestion]
+    var suggestions: [SearchSuggestion]
     /// What the button for the row tells.
     var help: String
 

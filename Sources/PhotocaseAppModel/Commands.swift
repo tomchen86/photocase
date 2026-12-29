@@ -121,7 +121,7 @@ extension Command {
         case .addTag: text("新增一個可以標在照片上的標籤")
         case .addCategory: text("新增一個用來放標籤的分類")
         case .filter: text("顯示或隱藏照片上面那一排篩選條件。隱藏時條件還是有效")
-        case .search: text("在現在看的地方找照片：檔名、標題、描述、來源和標籤")
+        case .search: text("在現在看的地方找照片：檔名、資料夾、標題、描述、來源和標籤")
         case .openPhoto: text("打開選取的照片")
         case .previous: text("看前面那一張")
         case .next: text("看後面那一張")
