@@ -27,7 +27,7 @@ public struct LibraryEntry: Identifiable, Equatable, Sendable {
 public enum MainArea: Equatable, Sendable {
     /// The app has no library.
     case noLibrary
-    /// A library is open and nothing of it can be shown yet, with what the app is doing.
+    /// A library is open and nothing of it can be shown yet, with what the app is doing. Empty while `activity` says it.
     case reading(String)
     /// The library that was chosen cannot be opened, with the reason, which names it.
     case unavailable(String)

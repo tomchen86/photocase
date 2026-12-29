@@ -95,7 +95,7 @@ struct TemplatesToStartFrom: View {
     let model: AppModel
 
     var body: some View {
-        Text("或是選一個範本開始，之後都可以自己改：").foregroundStyle(.secondary).padding(.top, 8)
+        Text("套用範本").foregroundStyle(.secondary).padding(.top, 8)
         ForEach(model.templates) { template in
             Button {
                 model.applyTemplate(template.id)
@@ -113,7 +113,6 @@ struct TemplatesToStartFrom: View {
 
 /// What is asked or entered about templates, one at a time.
 enum TemplateSheet: Equatable {
-    case newLibrary(Question)
     case apply(TemplateQuestion)
     /// A question that is too long for the system's alert: on a Mac that grows out of the screen.
     case long(Question)
@@ -122,7 +121,7 @@ enum TemplateSheet: Equatable {
 
     var isShort: Bool {
         switch self {
-        case .newLibrary, .apply, .long: false
+        case .apply, .long: false
         case .save, .share: true
         }
     }
@@ -131,7 +130,6 @@ enum TemplateSheet: Equatable {
 extension AppModel {
     var templateSheet: TemplateSheet? {
         if let question {
-            if newLibraryTemplate != nil { return .newLibrary(question) }
             // Over the form for a tag, or the details of a photo, these ask.
             return question.text.count > 400 && tagForm == nil && viewer?.details == nil ? .long(question) : nil
         }
@@ -142,7 +140,7 @@ extension AppModel {
 
     fileprivate func close(_ sheet: TemplateSheet) {
         switch sheet {
-        case .newLibrary, .long: answer(agree: false)
+        case .long: answer(agree: false)
         case .apply: answerTemplate(nil)
         case .save: closeTemplateForm()
         case .share: endSharing()
@@ -167,7 +165,6 @@ struct TemplateSheets: ViewModifier {
         ) {
             Group {
                 switch model.templateSheet ?? last {
-                case .newLibrary(let question): NewLibraryView(model: model, question: question)
                 case .apply(let question):
                     QuestionView(
                         title: question.title, text: question.text,
@@ -256,100 +253,6 @@ private struct LongText: View {
         }
         return pieces
     }
-}
-
-/// Asks whether to make a library, and from which template.
-private struct NewLibraryView: View {
-    let model: AppModel
-    let question: Question
-    @State private var isImporting = false
-
-    var body: some View {
-        NavigationStack {
-            ScrollViewReader { reader in
-                choices
-                    // What is new in the text is at its beginning.
-                    .onChange(of: question.text) { reader.scrollTo(0, anchor: .top) }
-            }
-            .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json]) { result in
-                if case .success(let file) = result { model.importTemplate(file) }
-            }
-            #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { model.answer(agree: false) }
-                        .help("關閉，不更動")
-                }
-                #if os(macOS)
-                    ToolbarItem { importing.labelStyle(.titleAndIcon) }
-                #endif
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        model.answer(agree: true)
-                    } label: {
-                        Text(verbatim: question.agree)
-                    }
-                    .help("用選好的範本，把這個資料夾變成照片庫")
-                }
-            }
-        }
-    }
-
-    private var importing: some View {
-        Button("匯入範本檔…", systemImage: "tray.and.arrow.down") { isImporting = true }
-            .help("用別人給的範本檔")
-    }
-
-    private var text: some View {
-        LongText(title: question.title, text: question.text).id(0)
-    }
-
-    #if os(macOS)
-        /// The arrow keys go through the templates.
-        private var choices: some View {
-            List(
-                selection: Binding {
-                    model.newLibraryTemplate
-                } set: {
-                    if let template = $0 { model.chooseTemplate(template) }
-                }
-            ) {
-                Section { text.selectionDisabled() }
-                Section("範本") {
-                    ForEach(model.templates) { template in
-                        VStack(alignment: .leading) { TemplateName(template: template) }.tag(template.id)
-                    }
-                }
-            }
-        }
-    #else
-        private var choices: some View {
-            Form {
-                Section { text }
-                Section("範本") {
-                    ForEach(model.templates) { template in line(template) }
-                    importing
-                }
-            }
-        }
-
-        private func line(_ template: TemplateRow) -> some View {
-            let isChosen = template.id == model.newLibraryTemplate
-            return Button {
-                model.chooseTemplate(template.id)
-            } label: {
-                HStack {
-                    VStack(alignment: .leading) { TemplateName(template: template) }.foregroundStyle(Color.primary)
-                    Spacer()
-                    if isChosen { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true) }
-                }
-                .contentShape(.rect)
-            }
-            .accessibilityAddTraits(isChosen ? .isSelected : [])
-        }
-    #endif
 }
 
 /// The form for the name of a template.

@@ -156,11 +156,8 @@ struct PlaceView: View {
                     .buttonStyle(.borderedProminent)
             }
         case .reading(let text):
-            ContentUnavailableView {
-                ProgressView()
-            } description: {
-                Text(verbatim: text)
-            }
+            // There also without a text: with no view here, `Messages` would have none to stand below.
+            Text(verbatim: text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(32)
         case .unavailable(let text):
             unavailable(text)
         case .photos, .allTags:

@@ -430,30 +430,4 @@ import Testing
             #expect(!FileManager.default.fileExists(atPath: copy.path))
         }
     }
-
-    // MARK: - A library that is to be made
-
-    @Test func takesALaterFileInThePlaceOfOneOfTheSameName() async throws {
-        try await withLibrary { model, library in
-            let new = library.deletingLastPathComponent().appendingPathComponent("新的", isDirectory: true)
-            try FileManager.default.createDirectory(at: new, withIntermediateDirectories: true)
-            model.choose(new)
-            await model.finishWork()
-            #expect(model.newLibraryTemplate == .builtIn("生活照片"))
-
-            try await importFile(#"{"tags": ["海邊"]}"#, into: library, model)
-            try await importFile(#"{"tags": ["山"]}"#, into: library, model)
-            #expect(model.templates.filter { $0.id == .file("旅行") }.count == 1)
-            #expect(model.newLibraryTemplate == .file("旅行"))
-
-            // One that is not to choose changes nothing.
-            model.chooseTemplate(.file("沒有"))
-            #expect(model.newLibraryTemplate == .file("旅行"))
-            model.answer(agree: true)
-            await model.finishWork()
-            #expect(try Library.open(new).tagList.tags == ["山"])
-            // It was only for that question.
-            #expect(!model.templates.contains { $0.id == .file("旅行") })
-        }
-    }
 }

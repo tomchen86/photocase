@@ -26,16 +26,13 @@ struct Sidebar: View {
                     Text(verbatim: section.title)
                 }
             }
-        }
-        .overlay {
             if let text = model.sidebarText {
-                ContentUnavailableView {
-                    ProgressView()
-                } description: {
-                    Text(verbatim: text)
-                }
+                Section { Text(verbatim: text).font(.callout).foregroundStyle(.secondary) }
+                    .selectionDisabled().listRowBackground(Color.clear)
             }
         }
+        // Another library has a list of its own, in which nothing of the one before can be left. The open one is the first.
+        .id(model.libraries.first?.id)
         .listStyle(.sidebar)
         .navigationTitle("照片庫")
         #if os(macOS)

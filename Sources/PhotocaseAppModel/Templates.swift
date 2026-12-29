@@ -8,8 +8,6 @@ public struct TemplateRow: Identifiable, Equatable, Sendable {
     public enum ID: Hashable, Sendable {
         case builtIn(String)
         case saved(String, in: LibraryEntry.ID)
-        /// One that was read from a file while the app asks whether to make a library.
-        case file(String)
     }
 
     public var id: ID
@@ -86,38 +84,6 @@ extension TemplateQuestion {
     }
 }
 
-/// What a person has chosen for the library that is to be made.
-struct NewLibrary {
-    /// What the app tells whichever template it is.
-    let text: String
-    private(set) var id = TemplateRow.ID.builtIn("生活照片")
-    private(set) var template = OfferedTemplate.builtIn[0]
-    /// Those from files.
-    private(set) var files: [OfferedTemplate] = []
-    /// The name of a file that was none, until the person chooses something else.
-    var refused: String?
-
-    mutating func choose(_ id: TemplateRow.ID, _ template: OfferedTemplate) {
-        (self.id, self.template, refused) = (id, template, nil)
-    }
-
-    /// Takes one from a file, in the place of an earlier one of its name.
-    mutating func add(_ template: OfferedTemplate) {
-        let name = template.template.name
-        files.removeAll { $0.template.name == name }
-        files.append(template)
-        choose(.file(name), template)
-    }
-
-    /// What somebody else tells an agent to do with the photos. Nil where the file says nothing.
-    var instructions: String? {
-        guard case .file = id else { return nil }
-        let instructions = template.template.rules.agentInstructions
-        let isOwn = instructions == OfferedTemplate.builtIn[0].template.rules.agentInstructions
-        return instructions.isEmpty || isOwn ? nil : instructions
-    }
-}
-
 extension OfferedTemplate {
     static let builtIn = Template.builtIn.map { OfferedTemplate($0) }
 }
@@ -169,7 +135,6 @@ extension AppModel {
                 row(.saved($0.template.name, in: library.id), $0, in: library)
             }
         }
-        rows += newLibrary?.files.map { row(.file($0.template.name), $0) } ?? []
         if rows != templates { templates = rows }
     }
 
@@ -177,63 +142,28 @@ extension AppModel {
         switch id {
         case .builtIn(let name): OfferedTemplate.builtIn.first { $0.template.name == name }
         case .saved(let name, let library): savedTemplates.template(name, in: library)
-        case .file(let name): newLibrary?.files.first { $0.template.name == name }
         }
-    }
-
-    // MARK: For a library that is to be made
-
-    func showNewLibrary() {
-        guard let new = newLibrary else { return }
-        newLibraryTemplate = new.id
-        // The instructions can be long, so what is new comes before the rest.
-        let texts = [
-            new.refused.map(Self.notATemplate), new.text,
-            new.instructions.map { text("這個範本有給 AI 的說明，AI 會照著做，請先看過：") + "\n" + $0 },
-        ]
-        question?.text = texts.compactMap(\.self).joined(separator: "\n\n")
-        showTemplates()
-    }
-
-    private static func notATemplate(_ file: String) -> String {
-        text("「\(file)」不是範本檔，也不是標籤清單，或是讀不了。")
-    }
-
-    /// A person chose the template for the library that is to be made.
-    public func chooseTemplate(_ template: TemplateRow.ID) {
-        guard let offered = offered(template) else { return }
-        newLibrary?.choose(template, offered)
-        showNewLibrary()
     }
 
     // MARK: - Importing
 
-    /// A person chose a file, for the library that is to be made, or else for the open one.
+    /// A person chose a file, for the templates of the open library.
     public func importTemplate(_ file: URL) {
-        let isForNew = newLibrary != nil
-        if !isForNew {
-            guard state(of: .importTemplate).isEnabled else { return }
-            tagTexts = TagTexts()
-            begin(Wish(.readTemplate))
-        }
-        guard let wish else { return }
-        let library = open
+        guard state(of: .importTemplate).isEnabled, let library = open else { return }
+        let wish = Wish(.readTemplate)
+        tagTexts = TagTexts()
+        begin(wish)
         run { [self, surroundings] in
-            let read = try? await SavedTemplates.inAThreadOfItsOwn {
-                OfferedTemplate(try surroundings.folderAccess.readTemplate(file))
-            }
-            if !isForNew {
-                if let library, open === library { await take(read, from: file, in: library, for: wish) }
-            } else if self.wish === wish, newLibrary != nil {
-                if let read { newLibrary?.add(read) } else { newLibrary?.refused = file.lastPathComponent }
-                showNewLibrary()
-            }
+            let read = try? await SavedTemplates.inAThreadOfItsOwn { try surroundings.folderAccess.readTemplate(file) }
+            if open === library { await take(read, from: file, in: library, for: wish) }
         }
     }
 
-    private func take(_ read: OfferedTemplate?, from file: URL, in library: OpenLibrary, for wish: Wish) async {
+    private func take(_ read: Template?, from file: URL, in library: OpenLibrary, for wish: Wish) async {
         let name = file.lastPathComponent
-        guard var template = read?.template else { return refuse(Self.notATemplate(name), wish) }
+        guard var template = read else {
+            return refuse(text("「\(name)」不是範本檔，也不是標籤清單，或是讀不了。"), wish)
+        }
         do {
             template.name = try await library.add(template)
             readTemplates(of: library.id)
@@ -317,7 +247,7 @@ extension AppModel {
     private func templateForm(_ scene: TagScene) -> TemplateForm? {
         guard var typed = typedTemplate, let photos = open?.photos?.whileShowing else { return nil }
         if let renamed = typed.renamed { return form(toRename: renamed, typed) }
-        var texts = [text("分類、標籤和整理規則會存進範本，照片不會。之後建立新照片庫，或在其他照片庫，都能套用，也可以把檔案分享給別人。")]
+        var texts = [text("分類、標籤和整理規則會存進範本，照片不會。之後在其他照片庫也能套用，也可以把檔案分享給別人。")]
         if kept.hidesRestricted {
             texts.append(text("裡面可能有私密標籤的名稱，現在沒有列出來。"))
         } else {

@@ -72,11 +72,17 @@ struct TagsMissing: View {
         }
     }
 
+    /// - Parameter text: `TagPage.emptyText`, where the first of several lines says what is there.
     private func explanation(_ text: String) -> some View {
-        ContentUnavailableView {
-            Label("沒有標籤", systemImage: "tag")
+        let lines = text.split(separator: "\n", maxSplits: 1)
+        return ContentUnavailableView {
+            Label {
+                if lines.count > 1 { Text(verbatim: String(lines[0])) } else { Text("沒有標籤") }
+            } icon: {
+                Image(systemName: "tag")
+            }
         } description: {
-            Text(verbatim: text)
+            Text(verbatim: String(lines.last ?? ""))
         } actions: {
             // A Mac would put all of them side by side.
             VStack(spacing: 12) {
