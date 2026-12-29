@@ -119,19 +119,19 @@ At one of the two places at least, the photo that was noted must not be the firs
 
 Each time the photo that was noted last is in the first row of which at least half is below the bar.
 
-## BROWSE-46.1 The photos fade out under the top
+## BROWSE-46.2 One frosted band is behind the top
 
 On a Mac this is for a person, with macOS 27, whose toolbar no simulator and no other Mac here shows. A person can look at photos of their own for it. An agent does the same on an iPhone and an iPad with `small`, and takes a screenshot of each step.
 
 Steps 1 to 5 are at All Photos, at the third size, with the row of `篩選` shown:
 
-1. Scroll to the very top. Above the first label there is only the colour of the window, and the label can be read as a whole. Under the title is the date of the first photos.
-2. Scroll down slowly by one row, and then by some screens. What goes up fades out in one gradient, from below the capsules to the upper edge. There is no line, no edge, and no second band, neither below the title nor below the capsules, and none behind a label, before it goes under the top or while it does.
+1. Scroll to the very top. The first label can be read as a whole, right below the band. Under the title is the date of the first photos.
+2. Scroll down slowly by one row, and then by some screens. What goes up is seen blurred and toned down through one band, from the upper edge to a straight edge right below the capsules, and is as it is below that. There is no second band and no other line, neither between the title and the capsules nor behind a label.
 3. Stop where a new month begins. Its label goes up with its photos and does not stay, and the date under the title is that of the first row of which at least half can be seen.
-4. Stop with bright photos under the title and the capsules, and then with dark ones. The title, the date, each button, and each capsule can be read. Click a photo right below the capsules, where it begins to fade: it is selected, or on an iPhone and an iPad opened, like any other. On the Mac, press ↑ until the grid scrolls: nothing of the selected photo fades.
-5. Hide the row of `篩選` (⌥⌘F), and do 2 and 4 again: the gradient begins below the title now.
-6. Open a folder that is inside another one and has folders and photos, and scroll. The folders fade out in the same way, and as long as one of them is at the top, only the path is under the title, and then the date before it. (A folder at the top of the library has no path: there is nothing under the title at first, and then the date alone.)
-7. On the Mac, click into the window of another app: the top of this one is as in 2 and 4. Do it once with the sidebar hidden, and once in full screen. Scroll the sidebar, where it is long enough: the buttons above it can be read. Open a photo and close it: no line and no band flashes at the top.
+4. Stop with bright photos under the title and the capsules, and then with dark ones. The title, the date, each button, and each capsule can be read. Click a photo whose upper part is under the band: it is selected, or on an iPhone and an iPad opened, like any other. On the Mac, press ↑ until the grid scrolls: the selected photo is wholly below the band.
+5. Hide the row of `篩選` (⌥⌘F), and do 2 and 4 again: the band ends right below the title and the buttons now, and on the Mac it looks as in Apple Photos beside it.
+6. Open a folder that is inside another one and has folders and photos, and scroll. The folders go under the band in the same way, and as long as one of them is at the top, only the path is under the title, and then the date before it. (A folder at the top of the library has no path: there is nothing under the title at first, and then the date alone.)
+7. On the Mac, click into the window of another app: the top of this one is as in 2 and 4. Do it once with the sidebar hidden, and once in full screen. Scroll the sidebar, where it is long enough: the buttons above it can be read. Open a photo and close it: nothing flashes at the top.
 8. Do 2 and 4 again in the other appearance (System Settings, Appearance).
 
 Where one fails, say which, and in which appearance.
