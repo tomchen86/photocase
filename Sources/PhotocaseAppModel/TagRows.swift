@@ -98,7 +98,10 @@ struct TagRows {
                     : PlaceRow(
                         place: .sameNames, title: Place.sameNames.title, count: count, symbol: "square.on.square",
                         help: text("看有哪些名稱用了不只一次")),
-                emptyText: isEmpty ? text("還沒有標籤。先新增一個分類，再把標籤放進去；也可以直接新增標籤。") : nil)
+                emptyText: isEmpty
+                    ? text("還沒有標籤") + "\n"
+                        + text("用標籤可以一次找出散在不同資料夾的照片，例如同一個人或同一個地方的。範本只是開始，加進來以後都能改，不用範本也可以。")
+                    : nil)
             return nil
         }
         var numbers = [row.place.pathAbove, text("\(tags.count) 個標籤")].compactMap(\.self)

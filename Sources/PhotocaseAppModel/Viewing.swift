@@ -78,14 +78,24 @@ struct Scales {
     }
 }
 
-/// Why the open photo is another one than a person opened (VIEWER-4.1).
+/// Why the open photo is another one than a person opened (VIEWER-4.1), or what a person made private just now
+/// (EDITING-17.1).
 enum GonePhoto {
     case hidden, away
     /// By a tag that the person gave it (EDITING-7.3).
     case madePrivate
+    /// How many photos `設為私密` made private, whether they are gone from the screen, and whether the library had no private
+    /// photo before.
+    case setPrivate(Int, isHidden: Bool, isFirstTime: Bool)
+
+    /// Whether something is wrong, and not only as the person wants it.
+    var isOfProblem: Bool { if case .away = self { true } else { false } }
 
     var text: String {
         switch self {
+        case .setPrivate(1, _, _): PhotocaseAppModel.text("這張照片已設為私密，所以不再顯示。關掉「隱藏私密照片」就看得到。")
+        case .setPrivate(let count, _, _):
+            PhotocaseAppModel.text("這 \(count) 張照片已設為私密，所以不再顯示。關掉「隱藏私密照片」就看得到。")
         case .madePrivate: PhotocaseAppModel.text("這張照片現在有私密標籤，所以不再顯示。關掉「隱藏私密照片」就看得到。")
         case .hidden: PhotocaseAppModel.text("「隱藏私密照片」是打開的，所以不再顯示剛才那張照片。")
         case .away: PhotocaseAppModel.text("剛才那張照片已經不在原來的地方，可能是搬走、改了名，或是刪除了。")
@@ -155,7 +165,6 @@ extension AppModel {
         keepInGrid(viewing.photo)
         showViewer()
         closePanel()
-        playInGrid()
         look()
         showTexts()
     }
@@ -187,13 +196,13 @@ extension AppModel {
             keepInGrid(photo)
         }
         forgetPhoto()
-        playInGrid()
         showTexts()
     }
 
     func forgetPhoto() {
         leaveOpenPhoto()
         (viewing, viewer, viewedPhotos, zoom, gone) = (nil, nil, [], nil, nil)
+        showArePrivate()
         showSound()
     }
 
@@ -251,6 +260,7 @@ extension AppModel {
         new.isPlaying = !viewing.isPaused && isVideoOpen
         new.isMuted = viewing.isMuted
         if new != viewer { viewer = new }
+        showArePrivate()
         showSound()
     }
 
@@ -380,7 +390,7 @@ extension AppModel {
         let place = viewing?.places[photo]
         var drawing = PhotoDrawing(
             kind: kind(of: item, place, folder.appendingPathComponent(photo.path, isDirectory: false)),
-            thumbnail: cellFiles[photo].thumbnail, version: place.hashValue, name: item.name)
+            thumbnail: thumbnails[photo], version: place.hashValue, name: item.name)
         if let width = item.width, let height = item.height { drawing.pixels = CGSize(width: width, height: height) }
         return drawing
     }
@@ -429,7 +439,7 @@ extension AppModel {
         ["vp09": "VP9", "vp08": "VP8", "av01": "AV1", "hvc1": "HEVC", "hev1": "HEVC"][code] ?? code
     }
 
-    /// Whether the app draws the file of a shown photo (VIEWER-5.1, BROWSE-18.2): while restricted photos are hidden,
+    /// Whether the app draws the file of a shown photo (VIEWER-5.1): while restricted photos are hidden,
     /// only the one of which the last list tells, and none that could carry a tag of which no list tells.
     func mayDraw(_ item: PhotoItem, _ place: FileInPlace?) -> Bool {
         !checksFiles || place.map(item.isStill) == true && !(item.contents == .pending && item.record == .none)

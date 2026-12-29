@@ -8,9 +8,11 @@ import Testing
     @Test func saysBeforeItIsStartedThatItReadsTheLibrary() async throws {
         try await withLibraryAndRestart { _, _, startAgain in
             let model = startAgain()
+            let sidebar = model.sidebar
+            #expect(sidebar.map(\.title) == ["旅遊"] && sidebar.first?.rows.count == 4)
             #expect(model.main == .reading("正在讀取「旅遊」…"))
             model.start()
-            #expect(model.main == .reading("正在讀取「旅遊」…"))
+            #expect(model.main == .reading("正在讀取「旅遊」…") && model.sidebar == sidebar)
             await model.finishWork()
             #expect(model.main == .photos)
         }

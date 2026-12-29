@@ -224,6 +224,8 @@ extension FileMenuItem.Action {
         case .showInFolder: "folder"
         case .open: "photo"
         case .openElsewhere: "arrow.up.forward.app"
+        case .makePrivate: "eye.slash"
+        case .endPrivate: "eye"
         }
     }
 }
@@ -303,6 +305,8 @@ struct MenuBar: Commands {
         }
         CommandMenu("照片") {
             CommandButton(model: model, command: .share) { model.share(from: nil) }
+            Divider()
+            item(.makePrivate)
             Divider()
             item(.rate1)
             item(.rate2)

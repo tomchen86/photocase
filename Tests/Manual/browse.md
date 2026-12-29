@@ -56,7 +56,7 @@ With `large`, on the Mac and on the iPhone, after the first refresh has ended:
 
 Look at the frames. While something moves, no frame stays for longer than 0.1 seconds. The first row of each folder is there at most 0.3 seconds after the frame in which its line in the sidebar is marked. A thumbnail may still be missing then, but not its place.
 
-## BROWSE-35.2 What the system gives stays
+## BROWSE-35.3 What the system gives stays
 
 With `small`. A screenshot of each:
 
@@ -70,7 +70,7 @@ With `small`. A screenshot of each:
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the sidebar, the settings, and the messages grows, and none is cut off without a way to read it |
 | Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.3, or for the one before `排序` that of BROWSE-37.3 |
 | all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each photo has its name, each line of the sidebar its name and number, and each button its text |
-| all | put `IMG_00300.gif` on the screen, and record two seconds | it moves in the grid. It stands still with Reduce Motion on (Settings, Accessibility, Motion) |
+| all | put `IMG_00300.gif` on the screen, and record two seconds | it stands still, with its mark `GIF` |
 | Mac | scroll halfway down, let another program copy a newer photo into the library, and wait | the photo at the top of the screen stays where it is |
 | all | open the settings and close them with the system's gesture or Esc | the library's rules have not changed |
 
@@ -119,6 +119,18 @@ At one of the two places at least, the photo that was noted must not be the firs
 
 Each time the photo that was noted last is in the first row of which at least half is below the bar.
 
+## BROWSE-54.1 A place is shown where a person stopped
+
+On a Mac and on an iPhone, with `small`, at the third size. Read the places of the photos from the elements of the screen, as for BROWSE-43.2.
+
+1. Start the app. All Photos is at its top, with the newest photo.
+2. Scroll down by about four screens, wait until nothing moves, and note the first photo of which at least half is below the bar.
+3. Choose a folder in the sidebar that has more photos than the screen. It is at its top. Scroll it by about a screen, and note its first photo.
+4. Choose `全部照片`, then the folder, then `全部照片`. Each time the noted photo of the place is in the first row of which at least half is below the bar.
+5. Scroll All Photos to its very top, choose the folder, and choose `全部照片` again. It is at its very top.
+6. Scroll All Photos down once more, quit the app, and start it. It is at its top.
+7. Sort by the date taken with the oldest first, quit the app, and start it. The newest photo is the last one on the screen, all of it above the lower edge, and any photos without a date are below it. Copy a photo that was taken today into the library: it is the last one then.
+
 ## BROWSE-46.2 One frosted band is behind the top
 
 On a Mac this is for a person, with macOS 27, whose toolbar no simulator and no other Mac here shows. A person can look at photos of their own for it. An agent does the same on an iPhone and an iPad with `small`, and takes a screenshot of each step.
@@ -148,6 +160,15 @@ n=0; find <folder>/small -name '*.jpg' | head -30 | while read photo; do n=$((n 
 
 1. On an iPhone with `small` open, go back to the list of places, choose `加入照片庫…` in the menu of the libraries, choose `many`, and agree to make a library of it. After two seconds `正在找照片` is below the list, with a number of files that grows and `第一次會比較久`, then `正在更新照片清單` in its place, and nothing once the refresh has ended. Where the app goes to the photos by itself, it says this below them; go back to the list at once, and it is there too.
 2. Stop the app, start it, go back to the list, and scroll to its end while the app refreshes. It says the same there without `第一次會比較久`, and the last line of the list can be scrolled above it.
+
+## One sign while a library is read (BROWSE-48.1, BROWSE-7.3)
+
+The tests check the lines and the texts, not what is left on the screen of those before. With `many` of the section before, before any device has refreshed it, or with a copy of it without `_photocase`:
+
+1. On a Mac, open `small`, scroll its sidebar up and down, choose `many`, and agree. From the first moment on the sidebar has one header, `many`, with `全部照片`, `未歸檔`, `未標籤`, and `所有標籤` below it and no number, and nothing else: no `資料夾`, no `釘選`, no empty room of another height. The text in the place of the photos has no wheel, and goes once the text at the bottom is there, which has the only one. Press `未標籤` before the photos are there: `全部照片` is still the marked line, now and once they are.
+2. While `many` is still read, go to `small` and back three times, once quickly. Each time the sidebar has the lines of the one that is chosen, and no header twice.
+3. On an iPhone, do 1 and look at the sidebar: the text is below the lines, without a wheel, and goes once the one at the bottom is there.
+4. In the simulator of an iPhone, add a copy of `small` too, open `many`, remove the folder of the copy with `rm -r`, go back to the list of places, and choose the copy in the menu there. In the place of its lines the list says that the app cannot find it, and from there a person comes to `再試一次` and `找出資料夾…`.
 
 ## What the system keeps of the screen (BROWSE-40.1)
 

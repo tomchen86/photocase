@@ -177,19 +177,16 @@ struct PlaceView: View {
                     .buttonStyle(.borderedProminent)
             }
         case .reading(let text):
-            ContentUnavailableView {
-                ProgressView()
-            } description: {
-                Text(verbatim: text)
-            }
+            // There also without a text: with no view here, `Messages` would have none to stand below.
+            Text(verbatim: text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(32)
         case .unavailable(let text):
             unavailable(text)
         case .photos, .allTags:
             if let tagPlace {
                 #if os(macOS)
-                    TagColumns(model: model, open: tagPlace, renamedLine: $renamedLine)
+                    TagColumns(model: model, picker: picker, open: tagPlace, renamedLine: $renamedLine)
                 #else
-                    TagLevel(model: model, place: tagPlace, index: index)
+                    TagLevel(model: model, picker: picker, place: tagPlace, index: index)
                 #endif
             } else {
                 PhotoGrid(
@@ -346,7 +343,7 @@ private struct CameraRoom: Equatable {
     }
 #endif
 
-/// What takes long, and what went wrong.
+/// What takes long, and what went wrong, or what a person should know.
 struct Messages: View {
     let model: AppModel
 
@@ -392,6 +389,9 @@ struct Messages: View {
             Button("再試一次") { model.tryAgain() }
                 .help("把剛才沒有完成的事再做一次")
         }
+        if notice.offersToHide {
+            CommandButton(model: model, command: .hideRestricted, isSwitch: false)
+        }
         #if os(macOS)
             if !notice.files.isEmpty {
                 Button("在 Finder 中顯示") {
@@ -407,7 +407,11 @@ struct Messages: View {
         Label {
             Text(verbatim: notice.text)
         } icon: {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            if notice.isOfProblem {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            } else {
+                Image(systemName: "info.circle").foregroundStyle(.secondary)
+            }
         }
     }
 }

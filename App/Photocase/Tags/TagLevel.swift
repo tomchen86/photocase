@@ -6,6 +6,7 @@ import SwiftUI
     /// All Tags or an open category on an iPhone and an iPad, where one level slides over the last, as in Settings.
     struct TagLevel: View {
         let model: AppModel
+        let picker: FolderPicker
         let place: Place
         let index: Int
 
@@ -19,7 +20,7 @@ import SwiftUI
                     lines(page.tags)
                     if let names = page.sameNames { Section { link(to: names) { PlaceLabel(row: names) } } }
                 }
-                .overlay { TagsMissing(model: model, page: page) }
+                .overlay { TagsMissing(model: model, picker: picker, page: page) }
             }
         }
 
@@ -60,6 +61,7 @@ import SwiftUI
 /// What stands on a page that has nothing.
 struct TagsMissing: View {
     let model: AppModel
+    let picker: FolderPicker
     let page: TagPage
 
     var body: some View {
@@ -72,11 +74,17 @@ struct TagsMissing: View {
         }
     }
 
+    /// - Parameter text: `TagPage.emptyText`, where the first of several lines says what is there.
     private func explanation(_ text: String) -> some View {
-        ContentUnavailableView {
-            Label("沒有標籤", systemImage: "tag")
+        let lines = text.split(separator: "\n", maxSplits: 1)
+        return ContentUnavailableView {
+            Label {
+                if lines.count > 1 { Text(verbatim: String(lines[0])) } else { Text("沒有標籤") }
+            } icon: {
+                Image(systemName: "tag")
+            }
         } description: {
-            Text(verbatim: text)
+            Text(verbatim: String(lines.last ?? ""))
         } actions: {
             // A Mac would put all of them side by side.
             VStack(spacing: 12) {
@@ -85,7 +93,7 @@ struct TagsMissing: View {
                     CommandButton(model: model, command: .addCategory)
                 }
                 // Only All Tags has no line for its own photos.
-                if page.photos == nil { TemplatesToStartFrom(model: model) }
+                if page.photos == nil { TemplatesToStartFrom(model: model, picker: picker) }
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: 420)

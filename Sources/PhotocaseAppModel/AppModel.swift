@@ -51,10 +51,8 @@ public final class AppModel {
     public internal(set) var question: Question?
     /// What a person enters for a category or a tag, or nil while they do not.
     public internal(set) var tagForm: TagForm?
-    /// The templates to choose from, for the open library and for one that is to be made.
+    /// The templates to choose from.
     public internal(set) var templates: [TemplateRow] = []
-    /// The template that a library is made from, while `question` asks whether to make one.
-    public internal(set) var newLibraryTemplate: TemplateRow.ID?
     /// What a person enters to save the library as a template, or nil while they do not.
     public internal(set) var templateForm: TemplateForm?
     /// Whether and how to apply a template, while the app asks that.
@@ -88,7 +86,7 @@ public final class AppModel {
     public internal(set) var viewedPhotos: [PhotoPath] = []
     /// How large the open photo is. Nil until the view has told how large the picture and the window are.
     public internal(set) var zoom: Zoom?
-    /// What stands in the sidebar while it has no section.
+    /// What stands below the lines of the sidebar of an iPhone, which covers the place where `main` says it.
     public private(set) var sidebarText: String?
     /// Whether something else is in front of the app on an iPhone or an iPad. No video plays meanwhile (VIEWER-21.1).
     public private(set) var isAway = false
@@ -108,11 +106,6 @@ public final class AppModel {
     /// Whether the app still saves, or asks, after `quit`. Once it does not, `quits` says whether the app may end.
     public internal(set) var isQuitting = false
 
-    /// Whether the system asks for less motion.
-    public var reducesMotion = false { didSet { playInGrid() } }
-    /// Whether the device is in Low Power Mode.
-    public var savesPower = false { didSet { playInGrid() } }
-
     // MARK: What it is made from
 
     private(set) var kept: Kept
@@ -121,16 +114,16 @@ public final class AppModel {
     @ObservationIgnored private(set) var left: [OpenLibrary] = []
     /// The photos that are shown, from which everything about photos comes. `PhotosToShow` decides which these are.
     private(set) var shown: ShownPhotos?
-    private(set) var cellFiles = CellFileTable()
+    private(set) var thumbnails = ThumbnailTable()
     private var canOpenSettings = false
     /// What `open` says of it, so that a view that asked is told when it changes.
     var canChangeTags = false
     /// The open photo, or nil while the grid is there.
     var viewing: Viewing?
-    /// The animated images that play in the grid.
-    var moving: Set<PhotoPath> = []
     /// Whether `selection` has more than one, for whoever does not want to hear of each change of it.
     var areSeveralSelected = false
+    /// Whether the open photo, or all that are selected, are private by their tags, which `Command.makePrivate` ends then.
+    var arePrivate = false
 
     /// What a person narrows the photos down with. What the screen has of it is made in `showResult` and `showFilters`.
     @ObservationIgnored var narrowing = Narrowing()
@@ -175,6 +168,8 @@ public final class AppModel {
     @ObservationIgnored lazy var showsRow = surroundings.device != .mac
     @ObservationIgnored var scales: Scales?
     @ObservationIgnored var gone: GonePhoto?
+    /// Whether the switch was turned on, and the person has not gone on since (BROWSE-47.1).
+    @ObservationIgnored var saysHowToMakePrivate = false
     @ObservationIgnored var looking: Task<Void, Never>?
     @ObservationIgnored var downloading: Task<Void, Never>?
     @ObservationIgnored let downloads: Downloads
@@ -185,8 +180,6 @@ public final class AppModel {
     /// Whether the category or the tag that is being added is shown then: not where the person went on meanwhile.
     @ObservationIgnored var showsAddedItem = false
     @ObservationIgnored let savedTemplates: SavedTemplates
-    /// What is chosen for the library that is to be made, while `question` asks whether to make it.
-    @ObservationIgnored var newLibrary: NewLibrary?
     /// What `templateForm` is made from.
     @ObservationIgnored var typedTemplate: TypedTemplate?
     /// What the field in which the person is holds at this moment, also of a word that an input method has not finished.
@@ -213,12 +206,6 @@ public final class AppModel {
     @ObservationIgnored var changedCopies: [URL] = []
     /// Whoever waits for the end of a refresh.
     @ObservationIgnored var refreshes: [CheckedContinuation<Void, Never>] = []
-
-    /// The photos on the screen in the grid, the one nearest the middle first.
-    @ObservationIgnored var seen: [PhotoPath] = []
-    /// What was found of their files, while each is on the screen.
-    @ObservationIgnored var foundInGrid: [PhotoPath: FileInPlace] = [:]
-    @ObservationIgnored var isLookingAtGrid = false
 
     /// What `photos` and `grids` were made from.
     private struct Drawn {
@@ -263,6 +250,8 @@ public final class AppModel {
             case deleteTemplate(String)
             /// The app has asked whether to share this file of a template (TEMPLATES-7.1).
             case share(Data, named: String)
+            /// The app has asked whether to take other private tags off these photos too (EDITING-18.1).
+            case endPrivate([PhotoPath])
         }
         let kind: Kind
         /// The folder on a network share that lists nothing yet.
@@ -302,11 +291,11 @@ public final class AppModel {
             }
         let isViewing = viewer != nil
         let isSelecting = command == .select && isSelecting
-        var help = command.help(isViewing: isViewing, isSelecting: isSelecting)
+        var help = command.help(isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate)
         if command == .filter, let filterText { help += text("。現在的條件：\(filterText)") }
         return CommandState(
-            title: command.title(isViewing: isViewing, isSelecting: isSelecting), help: help, key: command.key,
-            isEnabled: isEnabled(command), isOn: isOn)
+            title: command.title(isViewing: isViewing, isSelecting: isSelecting, arePrivate: arePrivate), help: help,
+            key: command.key, isEnabled: isEnabled(command), isOn: isOn)
     }
 
     /// Whether a person is typing in a form, or is asked something, over the rest of the app.
@@ -348,16 +337,16 @@ public final class AppModel {
         case .select: return surroundings.device != .mac && viewer == nil && (isSelecting || !grid.sections.isEmpty)
         case .selectAll: return viewer == nil && !grid.sections.isEmpty
         case .selectNone: return viewer == nil && selected != nil
-        case .copy, .share: return viewer != nil || selected != nil
+        case .copy, .share, .makePrivate: return viewer != nil || selected != nil
         }
     }
 
     /// How a photo of the grid is drawn. It is asked for each thumbnail that scrolls in, so it answers from memory: each
-    /// refresh finds out which thumbnails there are and which files are downloaded. `Observation` tells a view that asked
-    /// when the answer changes, also where the refresh gave an equal list.
+    /// refresh finds out which thumbnails there are. `Observation` tells a view that asked when the answer changes, also
+    /// where the refresh gave an equal list.
     public func cell(of photo: PhotoPath) -> Cell? {
         guard let item = shown?.item(photo) else { return nil }
-        return Cell(item, files: cellFiles[photo], isSquare: kept.isSquare, moves: moving.contains(photo))
+        return Cell(item, thumbnail: thumbnails[photo], isSquare: kept.isSquare)
     }
 
     /// Whether a place is there, also one that a person has just left. One that is hidden is not (BROWSE-28.2).
@@ -383,7 +372,10 @@ public final class AppModel {
         if isOpen || isAlone && places.last != Place(folderOf: photo) {
             items.append(item(.showInFolder, text("在資料夾中顯示")))
         }
-        return items
+        // A view that draws the menu of the open photo hears when this changes.
+        let arePrivate = isOpen ? arePrivate : open?.arePrivate(photos) == true
+        let title = Command.makePrivate.title(isViewing: isOpen, arePrivate: arePrivate)
+        return items + [item(arePrivate ? .endPrivate : .makePrivate, title)]
     }
 
     /// The menu on a folder in the sidebar or above the photos. Empty for every other place.
@@ -422,6 +414,10 @@ public final class AppModel {
         lookAgainAtWebVideo()
         showSound()
         if wasAway {
+            if surroundings.device != .mac, case .setPrivate = gone {
+                gone = nil
+                showTexts()
+            }
             open?.comeToFront()
             readTemplates()
         }
@@ -476,6 +472,7 @@ public final class AppModel {
         case .selectNone: select { $0.selectNone() }
         case .copy: take(.copy)
         case .share: take(.share)
+        case .makePrivate: performMakePrivate()
         case .settings: open?.openSettings()
         case .back where viewer != nil: closePhoto()
         case .back: go(to: path.dropLast())
@@ -496,7 +493,7 @@ public final class AppModel {
             showPhotos()
         case .hideRestricted:
             change { $0.hidesRestricted.toggle() }
-            if !kept.hidesRestricted { gone = nil }
+            noteHidingChanged()
             tagTexts = TagTexts()
             if kept.hidesRestricted { dropTagWork() }
             showEverything()
@@ -628,12 +625,10 @@ public final class AppModel {
     /// Answers `question`.
     public func answer(agree: Bool) {
         guard let asked = question, let wish else { return }
-        let template = newLibrary?.template.template
         begin(agree ? wish : nil)
         guard agree else { return }
         switch wish.kind {
-        case .make(let name, let access):
-            if let template { makeLibrary(name, access, from: template, for: wish) }
+        case .make(let name, let access): makeLibrary(name, access, for: wish)
         case .share(let contents, let name): handOut(contents, named: name, for: wish)
         case .remove(let library):
             for library in libraries(of: wish) { library.forgetChanges() }
@@ -661,14 +656,16 @@ public final class AppModel {
         case .deleteTemplate(let name):
             begin(nil)
             deleteTemplate(named: name)
+        case .endPrivate(let photos):
+            begin(nil)
+            endPrivate(photos, agreed: asked)
         case .add, .locate, .readTemplate: break
         }
     }
 
     /// Takes a new wish in the place of the one before, of which nothing more comes.
     func begin(_ wish: Wish?) {
-        (self.wish, question, wishProblem) = (wish, nil, nil)
-        (templateQuestion, newLibrary, newLibraryTemplate) = (nil, nil, nil)
+        (self.wish, question, templateQuestion, wishProblem) = (wish, nil, nil, nil)
         if case .quit = wish?.kind { isQuitting = true } else { isQuitting = false }
         showTexts()
     }
@@ -733,18 +730,15 @@ public final class AppModel {
                 text: text("會在「\(name)」裡建立資料夾 _photocase，標籤會寫在照片旁邊的檔案 _photocase.json 裡。照片本身不會更動，也不會搬動。")
                     + (isPartOfALibrary ? warning : ""),
                 agree: text("變成照片庫"))
-            newLibrary = question.map { NewLibrary(text: $0.text) }
-            showNewLibrary()
-            readTemplates()
         }
     }
 
-    private func makeLibrary(_ name: String, _ access: Data, from template: Template, for wish: Wish) {
+    private func makeLibrary(_ name: String, _ access: Data, for wish: Wish) {
         work.begin()
         Task {
             defer { work.end() }
             do {
-                try await ChosenFolder.makeLibrary(access, from: template, surroundings.folderAccess)
+                try await ChosenFolder.makeLibrary(access, surroundings.folderAccess)
                 // A library that was opened meanwhile stays open, and this one is in the list.
                 if self.wish === wish { add(name, access) } else { list(name, access) }
             } catch {
@@ -792,7 +786,6 @@ public final class AppModel {
             showEverything()
             noteRefreshEnded()
             if library.isRefreshing == false { goOnAfterRefresh() }
-            lookAtGridAgain()
             savedTemplates.read(kept.libraries[0])
         case .lost where library === open:
             showViewer()
@@ -958,7 +951,7 @@ public final class AppModel {
     /// Leaves the open photo, and what the app says of photos, for another place.
     private func leavePhoto() {
         forgetPhoto()
-        (inView, leftOut) = (nil, nil)
+        (inView, leftOut, saysHowToMakePrivate) = (nil, nil, false)
         (lost, unsavedLastTime, changedCopies) = ([], 0, [])
     }
 
@@ -1034,7 +1027,7 @@ extension AppModel {
             if let photos { narrowing.follow(photos) }
             lookForText()
         }
-        if let files = open?.files, files !== cellFiles { cellFiles = files }
+        if let new = open?.thumbnails, new !== thumbnails { thumbnails = new }
         let order = order
         sortMenu = SortMenu(
             order: order, keys: PhotoOrder.Key.allCases.map { SortMenu.Choice($0, title: $0.title) },
@@ -1056,7 +1049,6 @@ extension AppModel {
         showSidebar()
         showMain()
         showCover()
-        playInGrid()
     }
 
     private var order: PhotoOrder {
@@ -1069,7 +1061,6 @@ extension AppModel {
         if let photo = viewing?.photo { keepInGrid(photo) }
         leaveWhatIsGone()
         showFilters()
-        playInGrid()
     }
 
     /// Selects no photo that the grid does not have, and brings none on the screen.
@@ -1080,8 +1071,7 @@ extension AppModel {
     }
 
     private func showCover() {
-        let restrictsSome = open?.restrictedTags.isEmpty == false
-        let covers = isAway && restrictsSome && surroundings.device != .mac
+        let covers = isAway && open?.restrictsSome == true && surroundings.device != .mac
         if covers != isCovered { isCovered = covers }
     }
 
@@ -1113,14 +1103,18 @@ extension AppModel {
     }
 
     private func showSidebar() {
-        guard let shown else {
-            sidebar = []
-            return
+        let rows: [(SidebarSection.Kind, String, [PlaceRow])]
+        if let shown {
+            rows = [
+                (.library, libraryName, shown.library), (.pins, text("釘選"), shown.pins),
+                (.folders, text("資料夾"), shown.folders),
+            ]
+        } else if case .reading = mainArea, let library = kept.libraries.first {
+            // Before `start` it is not open yet.
+            rows = [(.library, library.name, PlaceRow.ofEveryLibrary)]
+        } else {
+            rows = []
         }
-        let rows: [(SidebarSection.Kind, String, [PlaceRow])] = [
-            (.library, libraryName, shown.library), (.pins, text("釘選"), shown.pins),
-            (.folders, text("資料夾"), shown.folders),
-        ]
         sidebar = rows.filter { !$0.2.isEmpty }.map { kind, title, rows in
             SidebarSection(kind: kind, title: title, isFolded: kept.folded.contains(kind.rawValue), rows: rows)
         }
@@ -1129,7 +1123,12 @@ extension AppModel {
     private func showMain() {
         canOpenWithoutFile = open?.lacksOneFile ?? false
         main = mainArea
-        sidebarText = if sidebar.isEmpty, case .reading(let text) = main { text } else { nil }
+        sidebarText =
+            switch main {
+            case .reading(let text), .unavailable(let text):
+                surroundings.device == .iPhone && !text.isEmpty ? text : nil
+            case .noLibrary, .photos, .allTags: nil
+            }
     }
 
     private var mainArea: MainArea {
@@ -1143,7 +1142,10 @@ extension AppModel {
             case .allPhotos, .unfiled, .untagged, .tag, .folder, nil: return .photos
             }
         }
-        guard let problem = open.problem else { return .reading(text("正在讀取「\(libraryName)」…")) }
+        guard let problem = open.problem else {
+            // `activity` says it then, and more of it (BROWSE-48.1).
+            return .reading(currentActivity == nil ? text("正在讀取「\(libraryName)」…") : "")
+        }
         var words = words(problem, library: libraryName)
         if open.lacksOneFile { words += text("可以不等它就打開，但是私密照片可能會出現。") }
         // Where it is only the switch that keeps the photos away (BROWSE-29.2).
@@ -1173,6 +1175,7 @@ extension AppModel {
     }
 
     func showTexts() {
+        if open?.restrictsSome == true { saysHowToMakePrivate = false }
         showMain()
         showTagForm()
         showTemplateForm()
@@ -1181,17 +1184,30 @@ extension AppModel {
         isRefreshing = open?.isRefreshing ?? false
     }
 
-    /// The first of several problems (BROWSE-26.2).
-    private var currentNotice: Notice? {
+    private var currentNotice: Notice? { noticeOfProblem ?? noticeOfNoPrivatePhoto }
+
+    /// The first of several problems (BROWSE-26.2), or what the app says of photos that are gone from the screen.
+    private var noticeOfProblem: Notice? {
         if kept.hidesRestricted, isHidingNotKept {
             return Notice(
                 text: text("這台裝置沒能存下「隱藏私密照片」，可能是沒有空間了。下次打開時，私密照片會顯示出來。"), offersToTryAgain: true)
         }
-        if let leftOut { return Notice(text: leftOut.text, offersToTryAgain: false) }
+        var noticeOfPrivate: Notice?
+        if case .setPrivate = gone {
+            // A photo that is not saved is not private yet (EDITING-17.1).
+            if let noticeOfChanges { return noticeOfChanges }
+            noticeOfPrivate = gone.map(notice)
+        }
+        if let leftOut {
+            let texts = [leftOut.text, noticeOfPrivate?.text].compactMap(\.self)
+            return Notice(
+                text: texts.joined(separator: "\n"), offersToTryAgain: false,
+                offersToHide: noticeOfPrivate?.offersToHide == true)
+        }
         if !lost.isEmpty {
             return Notice(text: lost.map(words).joined(separator: "\n"), offersToTryAgain: false)
         }
-        if let gone { return Notice(text: gone.text, offersToTryAgain: false) }
+        if let gone { return notice(of: gone) }
         if unsavedLastTime > 0 {
             return Notice(text: text("上次有 \(unsavedLastTime) 張照片的更改沒有存好。"), offersToTryAgain: false)
         }
@@ -1205,9 +1221,7 @@ extension AppModel {
                 text: text("「\(libraryName)」的設定還沒有存好，剛才輸入的內容都還在。") + words(problem, library: libraryName),
                 offersToTryAgain: editing.isRefreshed && !open.isSaving)
         }
-        if let (library, change) = unsavedChange {
-            return Notice(text: words(change, of: library), offersToTryAgain: true)
-        }
+        if let noticeOfChanges { return noticeOfChanges }
         if let notice = noticeOfTags { return notice }
         if let problem = open?.settingsProblem {
             return Notice(
@@ -1227,6 +1241,11 @@ extension AppModel {
         return Notice(
             text: text("「\(libraryName)」裡有些照片的標籤還讀不到，所以先不顯示。關掉「隱藏私密照片」就看得到。"),
             offersToTryAgain: true)
+    }
+
+    /// The first change that is not saved.
+    private var noticeOfChanges: Notice? {
+        unsavedChange.map { Notice(text: words($1, of: $0), offersToTryAgain: true) }
     }
 
     /// What takes long (BROWSE-24.2).
