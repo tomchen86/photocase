@@ -79,6 +79,8 @@ extension PlatformView {
             let (before, now) = (old.all.places, new.all.places)
             guard let table, let scroller = table.enclosingScrollView, table.numberOfRows == now.count else { return }
             let clip = scroller.contentView
+            // At its very top it stays there.
+            guard clip.bounds.minY > 1 - clip.contentInsets.top else { return }
             let seen = clip.bounds.minY + clip.contentInsets.top..<clip.bounds.maxY
             let places = new.places(since: old)
             for index in before.indices.prefix(now.count).dropFirst(max(0, table.rows(in: clip.bounds).location)) {
@@ -155,6 +157,8 @@ extension PlatformView {
                 (0..<list.numberOfSections).map(list.numberOfItems(inSection:)) == new.all.map(\.count)
             else { return }
             let top = list.bounds.minY + list.adjustedContentInset.top
+            // At its very top it stays there.
+            guard top > 1 else { return }
             let seen = (list.collectionViewLayout.layoutAttributesForElements(in: list.bounds) ?? [])
                 .filter { $0.representedElementCategory == .cell && $0.frame.midY >= top }
                 .map { (index: $0.indexPath, height: $0.frame.minY) }

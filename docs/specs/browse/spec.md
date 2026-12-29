@@ -1168,7 +1168,7 @@ WHILE a library of 30,000 photos is shown, also one in which a folder that is op
 
 ### Requirement: BROWSE-72.1 (manual) The folders stay open and in their place
 
-WHEN a refresh gives a new list, or the folders are sorted another way, the app SHALL leave open in the sidebar those that a person opened; WHEN a refresh gives a new list, SHALL leave at its height on the screen the first line of the sidebar that can be seen and has the same number and newest photo as before, and in the same way the first card that can be seen, but WHERE the grid is at its very top, SHALL leave it there; and WHEN a person folds the folders above the photos, shows them again, or sorts them by the menu at their title, SHALL leave that title at its height; each as far as can be scrolled.
+WHEN a refresh gives a new list, or the folders are sorted another way, the app SHALL leave open in the sidebar those that a person opened; WHEN a refresh gives a new list, SHALL leave at its height on the screen the first line of the sidebar that can be seen and has the same number and newest photo as before, and in the same way the first card that can be seen, but WHERE the sidebar or the grid is at its very top, SHALL leave that there; and WHEN a person folds the folders above the photos, shows them again, or sorts them by the menu at their title, SHALL leave that title at its height; each as far as can be scrolled.
 
 #### Scenario: tags that another program writes
 
@@ -1179,7 +1179,7 @@ WHEN a refresh gives a new list, or the folders are sorted another way, the app 
 
 - **WHEN** the same is so, the folders are sorted by name, and a folder with a photo comes that stands above all that can be seen
 - **THEN** the line under the pointer and the first card that can be seen are still at their height, and `漫畫` has one more
-- **AND** where the grid was at its very top, it still is
+- **AND** where the sidebar or the grid was at its very top, it still is, also where `未歸檔` comes in above
 
 #### Scenario: a folder that goes up
 
