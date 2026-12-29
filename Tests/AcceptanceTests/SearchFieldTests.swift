@@ -31,6 +31,67 @@ import Testing
 
     private var suggested: [String] { app.model.suggestions.map(\.title) }
 
+    // MARK: - Examples
+
+    static let examples = [
+        SearchExample(text: "京都 夜景", meaning: "有京都，也有夜景"),
+        SearchExample(text: "京都 OR 大阪", meaning: "有京都，或有大阪"),
+        SearchExample(text: "京都 -人物", meaning: "有京都、沒有人物"),
+        SearchExample(text: "(京都 OR 大阪) -人物", meaning: "有京都或大阪、沒有人物"),
+    ]
+
+    @Test func FILTERBAR_18_1_offersExamplesWhileNothingIsTyped() async throws {
+        try await addLibrary([[comic]])
+        #expect(app.model.searchExamples == Self.examples)
+
+        await app.search("海")
+        #expect(app.model.searchExamples.isEmpty)
+        await app.search("")
+        #expect(app.model.searchExamples == Self.examples)
+        app.model.search("ㄏ", isFinished: false)
+        #expect(app.model.searchExamples.isEmpty)
+        await app.search("")
+
+        try app.view("旅行/1.png")
+        #expect(app.model.searchExamples.isEmpty)
+        await app.perform(.back)
+        #expect(app.model.viewer == nil && app.model.searchExamples == Self.examples)
+        app.model.show(.allTags)
+        #expect(app.model.searchExamples.isEmpty)
+    }
+
+    /// Whoever sees them learns nothing of the tags that a library has, or that are private.
+    @Test(arguments: [true, false])
+    func FILTERBAR_18_1_offersTheSameExamplesInEveryLibrary(hasPhotos: Bool) async throws {
+        if hasPhotos { try folder.image("a.png") }
+        try folder.makeLibrary(restricted: ["地點|京都"], photos: hasPhotos ? ["a.png": ["地點|京都"]] : [:])
+        try await app.add(folder)
+        await app.perform(.hideRestricted)
+
+        #expect(app.photos.isEmpty)
+        #expect(app.model.searchExamples == Self.examples)
+    }
+
+    @Test func FILTERBAR_18_1_entersTheExampleThatIsChosen() async throws {
+        for name in ["a", "b", "c", "d"] { try folder.image("\(name).png") }
+        try folder.makeLibrary(photos: [
+            "a.png": ["地點|京都", "主題|夜景"], "b.png": ["地點|京都", "人物|家人"], "c.png": ["地點|大阪"], "d.png": ["主題|夜景"],
+        ])
+        try await app.add(folder)
+
+        let found: [Set<String>] = [["a.png"], ["a.png", "b.png", "c.png"], ["a.png"], ["a.png", "c.png"]]
+        for (example, photos) in zip(Self.examples, found) {
+            await app.search("")
+            app.model.accept(example)
+            #expect(app.model.searchText == example.text)
+            await app.model.finishWork()
+            #expect(app.model.searchText == example.text)
+            #expect(app.model.searchExamples.isEmpty)
+            #expect(Set(app.photos) == photos, "\(example.text)")
+            #expect(app.capsules == unsetCapsules, "\(example.text)")
+        }
+    }
+
     // MARK: - Suggestions
 
     @Test func FILTERBAR_10_1_suggestsTags() async throws {
@@ -156,7 +217,8 @@ import Testing
             let said = state == .marked ? read.summary : read.problems.first?.explanation
             let capsule = try #require(app.model.filterBar?.expression)
             #expect(capsule.text == said && capsule.state == state, "for \(text)")
-            #expect(["OR", "-", "括號"].filter { !capsule.help.contains($0) } == [], "\(capsule.help)")
+            let explained = Self.examples.flatMap { [$0.text, $0.meaning] }
+            #expect(explained.filter { !capsule.help.contains($0) } == [], "\(capsule.help)")
             #expect(app.model.suggestions.isEmpty, "for \(text)")
             #expect(app.model.searchText == text)
             #expect(app.capsules == unsetCapsules, "for \(text)")

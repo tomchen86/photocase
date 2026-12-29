@@ -18,7 +18,7 @@ This narrows ADR-0007, by which the core has no rule for the prototype's files: 
 
 Other ways:
 
-- The owner deletes the folder. That ends the prototype, which is still in use, and the photos would be reported as missing.
+- The owner deletes the folder. That ends the prototype, which is still in use.
 - A setting of the library that names folders to leave out. It is a new field and something to explain, for a folder that only these libraries have.
 - The name is left out at every depth, as `_photocase` is. It is one line less, and would hide photos of a person without a word.
 

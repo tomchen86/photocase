@@ -196,6 +196,19 @@ public struct TagSuggestion: Equatable, Sendable {
     }
 }
 
+/// What a search text can be, and what it finds, for a person who has typed nothing yet.
+public struct SearchExample: Equatable, Sendable {
+    /// Such as `京都 OR 大阪`.
+    public var text: String
+    /// Such as `有京都，或有大阪`.
+    public var meaning: String
+
+    public init(text: String, meaning: String) {
+        self.text = text
+        self.meaning = meaning
+    }
+}
+
 // MARK: - What a person does
 
 extension AppModel {
@@ -228,6 +241,12 @@ extension AppModel {
         narrowing.set(suggestion.tag, suggestion.isExcluded ? .excluded : .required)
         search(narrowing.rest(without: narrowing.suggestingWords))
     }
+
+    /// The examples that stand in the place of the suggestions while the search field has the cursor.
+    public var searchExamples: [SearchExample] { [] }
+
+    /// An example was chosen.
+    public func accept(_ example: SearchExample) {}
 
     /// A capsule was pressed.
     public func openPanel(_ facet: FilterFacet) {

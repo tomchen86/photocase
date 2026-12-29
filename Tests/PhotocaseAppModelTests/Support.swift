@@ -11,6 +11,14 @@ private struct Paths: FolderAccess {
     func isOnNetworkShare(_ folder: URL) -> Bool { false }
 }
 
+/// What the library of these tests is made from, as a file.
+private let templateWithAPrivateTag = """
+    {"tagList": {"categories": [
+       {"name": "類型", "tags": ["插畫", "漫畫"]}, {"name": "作者"}, {"name": "人物"},
+       {"name": "分級", "tags": ["全年齡", "限制級"]}]},
+     "rules": {"restrictedTags": ["分級|限制級"]}}
+    """
+
 /// Runs `body` with an app that has one library open.
 @MainActor func withLibrary(
     _ device: Surroundings.Device = .iPhone, more files: [String] = [], drive: any CloudDrive = SystemCloudDrive(),
@@ -38,9 +46,10 @@ private struct Paths: FolderAccess {
     let library = folder.appendingPathComponent("旅遊", isDirectory: true)
     try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
-    // This one restricts the tag of b.png.
-    let template = try #require(Template.builtIn.first { $0.name == "插畫與動漫收藏" })
-    _ = try Library.create(in: library, from: template)
+    // It restricts the tag of b.png.
+    let template = folder.appendingPathComponent("範本.json")
+    try Data(templateWithAPrivateTag.utf8).write(to: template)
+    _ = try Library.create(in: library, from: Template(contentsOf: template))
     for (number, path) in (["旅行/a.png", "秘密/b.png"] + files).enumerated() {
         let file = library.appendingPathComponent(path)
         try FileManager.default.createDirectory(

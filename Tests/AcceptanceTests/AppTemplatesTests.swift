@@ -89,7 +89,7 @@ import Testing
 
         try await app.add(folder)
 
-        let all = ["生活照片", "插畫與動漫收藏", "我的收藏"] + (other == "there" ? ["工作"] : [])
+        let all = ["生活照片", "插畫與漫畫", "我的收藏"] + (other == "there" ? ["工作"] : [])
         #expect(app.model.templates.map(\.title) == all)
         #expect(app.model.templates.map(\.detail) == [nil, nil, nil] + (other == "there" ? ["乙"] : []))
         #expect(app.model.templates.map(\.canBeShared) == [false, false, true] + (other == "there" ? [true] : []))
@@ -138,14 +138,14 @@ import Testing
 
     @Test func TEMPLATES_2_1_makesALibraryFromTheTemplateThatIsChosen() async throws {
         try await chooseANewFolder()
-        #expect(app.model.templates.map(\.title) == ["生活照片", "插畫與動漫收藏"])
+        #expect(app.model.templates.map(\.title) == ["生活照片", "插畫與漫畫"])
 
-        app.model.chooseTemplate(.builtIn("插畫與動漫收藏"))
-        #expect(app.model.newLibraryTemplate == .builtIn("插畫與動漫收藏"))
+        app.model.chooseTemplate(.builtIn("插畫與漫畫"))
+        #expect(app.model.newLibraryTemplate == .builtIn("插畫與漫畫"))
         try await app.answer(agree: true)
 
         #expect(app.photos == ["a.png"] && app.model.newLibraryTemplate == nil)
-        let template = try #require(Template.builtIn.first { $0.name == "插畫與動漫收藏" })
+        let template = try #require(Template.builtIn.first { $0.name == "插畫與漫畫" })
         #expect(try folder.tagList().categories == template.tagList.categories)
         #expect(try folder.library(as: nil).rules == template.rules)
     }
@@ -177,11 +177,11 @@ import Testing
 
     @Test func TEMPLATES_2_1_goesOnAskingAfterAFileThatIsNoTemplate() async throws {
         try await chooseANewFolder()
-        app.model.chooseTemplate(.builtIn("插畫與動漫收藏"))
+        app.model.chooseTemplate(.builtIn("插畫與漫畫"))
 
         try await importFile("旅行.json", "not json")
 
-        #expect(app.model.question != nil && app.model.newLibraryTemplate == .builtIn("插畫與動漫收藏"))
+        #expect(app.model.question != nil && app.model.newLibraryTemplate == .builtIn("插畫與漫畫"))
         let texts = (app.model.notice?.text ?? "") + (app.model.question?.text ?? "")
         #expect(texts.contains("「旅行.json」不是範本檔，也不是標籤清單"))
     }
@@ -212,7 +212,7 @@ import Testing
 
         #expect(try library.templateNames() == ["旅遊"])
         #expect(try library.template(named: "旅遊").tagList.tags.contains("地點|大阪"))
-        #expect(app.model.templates.map(\.title) == ["生活照片", "插畫與動漫收藏", "旅遊"])
+        #expect(app.model.templates.map(\.title) == ["生活照片", "插畫與漫畫", "旅遊"])
     }
 
     @Test(arguments: [("旅行/2026", "名稱不能有「/」"), (".旅行", "名稱不能用「.」開頭"), ("  ", nil)] as [(String, String?)])
@@ -284,7 +284,7 @@ import Testing
         #expect(try asked().contains("旅行 2"))
         try await answer(nil)
         #expect(app.model.templateQuestion == nil && folder.data(tagListFile) == tagList)
-        #expect(app.model.templates.map(\.title) == ["生活照片", "插畫與動漫收藏", "旅行", "旅行 2"])
+        #expect(app.model.templates.map(\.title) == ["生活照片", "插畫與漫畫", "旅行", "旅行 2"])
     }
 
     @Test(arguments: ["not json", #"{"photos": []}"#, #"{"categories": [{"name": "地點|日本"}]}"#, "a folder"])
@@ -368,11 +368,17 @@ import Testing
 
     // MARK: - Private photos
 
+    /// Adds a template that restricts another tag than the library does.
+    private func addTemplateWithAPrivateTag() throws {
+        try addTemplate("我的收藏", tags: ["分級|限制級"], to: folder) { $0.restrictedTags = ["分級|限制級"] }
+    }
+
     private func addPrivatePhotos() async throws {
         try folder.images("a.png", "b.png", "c.png", "d.png")
         try folder.makeLibrary(
             tags: ["私人", "分級|限制級"], restricted: ["私人"],
             photos: ["a.png": ["私人"], "b.png": ["私人"], "c.png": ["分級|限制級"]])
+        try addTemplateWithAPrivateTag()
         try await app.add(folder)
     }
 
@@ -380,7 +386,7 @@ import Testing
     func TEMPLATES_6_1_saysWhichPhotosOtherRulesShowAndHide(use: TemplateUse) async throws {
         try await addPrivatePhotos()
 
-        try await apply("插畫與動漫收藏")
+        try await apply("我的收藏")
         let text = try asked()
         #expect(text.contains("2 張照片不再是私密照片") && text.contains("1 張照片會變成私密照片"))
         #expect(text.contains("私人") && text.contains("分級 › 限制級"))
@@ -397,11 +403,12 @@ import Testing
             try await addPrivatePhotos()
         } else {
             try folder.makeLibrary(tags: ["地點|京都"])
+            try addTemplateWithAPrivateTag()
             try await app.add(folder)
         }
         await app.perform(.hideRestricted)
 
-        try await apply("插畫與動漫收藏")
+        try await apply("我的收藏")
 
         #expect(app.model.templateQuestion?.uses.map(\.value) == [.categoriesAndTags])
         let text = try asked()
@@ -414,7 +421,7 @@ import Testing
 
     @Test func TAGMANAGER_10_1_asksAgainBeforeATemplateIsApplied() async throws {
         try await addPrivatePhotos()
-        try await apply("插畫與動漫收藏")
+        try await apply("我的收藏")
         #expect(try asked().contains("2 張照片不再是私密照片"))
         let tagList = folder.data(tagListFile)
 
@@ -435,18 +442,18 @@ import Testing
         try other.makeLibrary()
         try await app.add(other)
         try await app.open("旅遊")
-        try await save(as: "我的收藏")
+        try await save(as: "旅行")
         let before = folder.contents
         let settings = folder.data(settingsFile)
         switch what {
         case "apply":
-            try await apply("插畫與動漫收藏")
+            try await apply("我的收藏")
             #expect(try asked().contains("私人"))
         case "save":
             await app.perform(.saveAsTemplate)
             #expect(app.model.templateForm?.text.contains("私人") == true)
         default:
-            try await share("我的收藏")
+            try await share("旅行")
             #expect(try app.asked().contains("私人"))
         }
 

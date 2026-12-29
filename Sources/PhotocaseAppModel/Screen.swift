@@ -153,6 +153,10 @@ public struct Grid: Equatable, Sendable {
         self.sections = sections
         self.emptyText = emptyText
     }
+
+    /// What stands under the title while this photo is at the top, such as `2026年8月 · 旅行`.
+    /// - Parameter photo: Nil while a folder, a category, or a tag is at the top.
+    public func subtitle(at photo: PhotoPath?) -> String? { path }
 }
 
 public struct GridSection: Equatable, Sendable {

@@ -103,9 +103,9 @@ enum EverydayPhotos {
     static let rules = defaultRules
 }
 
-/// What the built-in template 插畫與動漫收藏 holds.
-enum IllustrationAndAnime {
-    static let topLevelCategories: [TagPath] = ["類型", "作品", "角色", "作者", "人物", "服裝", "主題", "分級"]
+/// What the built-in template 插畫與漫畫 holds.
+enum IllustrationsAndComics {
+    static let topLevelCategories: [TagPath] = ["類型", "作品", "角色", "作者", "人物", "主題"]
 
     static let styles: [(category: TagPath, style: CategoryStyle)] = [
         ("類型", CategoryStyle(color: "blue", icon: "square.stack.fill")),
@@ -113,38 +113,19 @@ enum IllustrationAndAnime {
         ("角色", CategoryStyle(color: "pink", icon: "theatermasks.fill")),
         ("作者", CategoryStyle(color: "orange", icon: "paintbrush.pointed.fill")),
         ("人物", CategoryStyle(color: "mint", icon: "person.fill")),
-        ("服裝", CategoryStyle(color: "teal", icon: "tshirt.fill")),
         ("主題", CategoryStyle(color: "indigo", icon: "sparkles")),
-        ("分級", CategoryStyle(color: "red", icon: "exclamationmark.shield.fill")),
     ]
 
     static let categories: Set<TagPath> = [
-        "類型",
-        "作品",
-        "角色", "角色|原創", "角色|原神", "角色|鬼滅之刃",
-        "作者",
-        "人物",
-        "服裝",
-        "主題", "主題|節日", "主題|季節", "主題|場景", "主題|人數",
-        "分級",
+        "類型", "作品", "角色", "作者", "人物", "主題", "主題|節日", "主題|季節", "主題|場景",
     ]
 
     static let tags: Set<TagPath> = [
-        "類型|插畫", "類型|漫畫", "類型|寫真", "類型|Cosplay", "類型|影片", "類型|動圖", "類型|設定集",
-        "作品|原創", "作品|原神", "作品|鬼滅之刃",
-        "角色|原神|雷電將軍", "角色|原神|胡桃",
-        "角色|鬼滅之刃|竈門禰豆子",
-        "服裝|水手服", "服裝|西裝制服", "服裝|泳裝", "服裝|和服", "服裝|浴衣", "服裝|女僕裝", "服裝|禮服", "服裝|便服", "服裝|運動服",
+        "類型|插畫", "類型|漫畫", "類型|影片", "類型|動圖", "類型|設定集",
         "主題|節日|聖誕", "主題|節日|萬聖節", "主題|節日|新年",
         "主題|季節|春", "主題|季節|夏", "主題|季節|秋", "主題|季節|冬",
         "主題|場景|海邊", "主題|場景|教室", "主題|場景|城市", "主題|場景|夜景",
-        "主題|人數|單人", "主題|人數|多人",
-        "分級|全年齡", "分級|限制級",
     ]
 
-    static var rules: OrganizingRules {
-        var rules = defaultRules
-        rules.restrictedTags = ["分級|限制級"]
-        return rules
-    }
+    static let rules = defaultRules
 }
