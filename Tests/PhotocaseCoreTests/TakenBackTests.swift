@@ -26,13 +26,18 @@ import Testing
         return try #require(undo)
     }
 
-    /// The photos of an album of several folders, in the order in which they were taken.
+    /// The photos of an album of several folders, in the order in which they were taken. An older version of the app has logged
+    /// them without an identifier, so the undo is the first to state one.
     @Test func writesEachTagFileOnce() throws {
         let photos = (1...12).map { PhotoPath(folder: ["旅行", "京都", "奈良"][$0 % 3], filename: "\($0).jpg") }
         var mac = try library(photos)
         try mac.library.change(photos.reversed(), at: at(10)) { $1.tags = [Self.secret] }
         let line = try #require(try mac.library.change(photos, at: at(20)) { $1.tags = [] })
         for photo in photos.prefix(5) { try mac.library.change([photo], at: at(30)) { $1.rating = 5 } }
+        for file in [DeviceFolder.mac.log] + Set(photos.map(\.folder)).map(TagFile.path) {
+            let text = String(decoding: try mac.contents(file), as: UTF8.self)
+            try mac.replace(file, with: Data(text.replacing(/"photo": ?"[^"]*", ?/, with: "").utf8))
+        }
         let steps = Mutex<[OrganizingStep]>([])
 
         let left = try mac.library.undo(line.id, at: at(40)) { step in steps.withLock { $0.append(step) } }.left
