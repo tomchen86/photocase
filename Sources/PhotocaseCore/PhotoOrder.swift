@@ -51,19 +51,23 @@ extension [PhotoItem] {
     }
 
     /// The places of the items in the list, in both orders by a key. To compare the names once is enough for both.
-    package func indices(by key: PhotoOrder.Key, locale: Locale) -> (ascending: [Int], descending: [Int]) {
+    /// - Parameter before: All places, in orders that are almost right already, which takes much less time.
+    package func indices(
+        by key: PhotoOrder.Key, locale: Locale, after before: (ascending: [Int], descending: [Int])? = nil
+    ) -> (ascending: [Int], descending: [Int]) {
+        let start = before?.ascending ?? [Int](0..<count)
         switch key {
         case .taken:
-            let items = ascending(locale, by: { $0.taken?.time.number ?? .max })
+            let items = ascending(locale, from: start, by: { $0.taken?.time.number ?? .max })
             // Those without a date are last in both directions.
             let end = items.firstIndex { self[$0].taken == nil } ?? items.count
             return (items, items[..<end].reversed() + items[end...].reversed())
         case .filename:
-            let items = ascending(locale)
+            let items = ascending(locale, from: start)
             return (items, items.reversed())
         case .title:
             let items = ascending(
-                locale,
+                locale, from: start,
                 name: { item in
                     let title = item.record.values.title
                     return title.isEmpty ? item.photo.filename : title
@@ -73,8 +77,9 @@ extension [PhotoItem] {
             // The newest first in both directions, and those without a date or without a rating last: so all of it is
             // the reverse of an order in which these are 0.
             func indices(ascending isAscending: Bool) -> [Int] {
-                ascending(
-                    locale,
+                let start = before.map { (isAscending ? $0.ascending : $0.descending).reversed() } ?? start
+                return ascending(
+                    locale, from: start,
                     by: { item in
                         let rating = item.record.values.rating
                         let place = isAscending && rating > 0 ? 6 - rating : rating
@@ -110,10 +115,11 @@ extension [PhotoItem] {
     /// The places of the items by a number, then by a name, then by their filenames and their folders, with names in the
     /// order that the Finder has.
     private func ascending(
-        _ locale: Locale, by number: (PhotoItem) -> Int = { _ in 0 }, name: (PhotoItem) -> String = \.photo.filename
+        _ locale: Locale, from start: [Int], by number: (PhotoItem) -> Int = { _ in 0 },
+        name: (PhotoItem) -> String = \.photo.filename
     ) -> [Int] {
         let finder = FinderOrder(locale)
-        let rows = indices.map { index in
+        let rows = start.map { index in
             (index: index, number: number(self[index]), name: finder.systemString(name(self[index])))
         }
         return rows.sorted { one, other in

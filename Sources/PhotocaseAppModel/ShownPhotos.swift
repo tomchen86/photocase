@@ -22,6 +22,52 @@ final class SortedPhotos: Sendable {
         dates = DateTitles(of: items)
     }
 
+    /// The same photos as in `last`, or most of them, of which some are not as they were: what is almost in order takes much
+    /// less time to sort.
+    init(_ list: PhotoList, after last: SortedPhotos, locale: Locale) {
+        let new = list.items
+        let places = Dictionary(zip(new.map(\.photo), new.indices), uniquingKeysWith: { first, _ in first })
+        // Where each photo of `last` is in the list now, and which ones of the list are none of these.
+        let now = last.items.map { places[$0.photo] }
+        var added = Set(new.indices)
+        for place in now { place.map { _ = added.remove($0) } }
+        func isOther(_ old: PhotoItem, _ item: PhotoItem, for key: PhotoOrder.Key) -> Bool {
+            switch key {
+            case .taken: old.taken != item.taken
+            case .filename: false
+            case .title: old.record.values.title != item.record.values.title
+            case .rating: old.taken != item.taken || old.record.values.rating != item.record.values.rating
+            }
+        }
+        func indices(by key: PhotoOrder.Key) -> (ascending: [Int], descending: [Int]) {
+            let moved = last.items.indices.filter { place in
+                now[place].map { isOther(last.items[place], new[$0], for: key) } ?? true
+            }
+            let isMoved = Set(moved)
+            func order(_ ascending: Bool) -> [Int] {
+                (last.places[key]?[ascending] ?? []).filter { !isMoved.contains($0) }.compactMap { now[$0] }
+                    + moved.compactMap { now[$0] } + added.sorted()
+            }
+            return new.indices(by: key, locale: locale, after: (order(true), order(false)))
+        }
+        let orders = PhotoOrder.Key.allCases.map { ($0, indices(by: $0)) }
+        let taken = orders.first { $0.0 == .taken }?.1.descending ?? []
+        var placeOfIndex = [Int](repeating: 0, count: new.count)
+        for (place, index) in taken.enumerated() { placeOfIndex[index] = place }
+        (self.list, items) = (list, taken.map { new[$0] })
+        self.places = Dictionary(
+            uniqueKeysWithValues: orders.map { key, indices in
+                (
+                    key,
+                    [
+                        true: indices.ascending.map { placeOfIndex[$0] },
+                        false: indices.descending.map { placeOfIndex[$0] },
+                    ]
+                )
+            })
+        dates = DateTitles(of: items, after: last.dates)
+    }
+
     /// Photos of which nobody asks for an order or for dates.
     init(unsorted items: [PhotoItem]) {
         (list, self.items, places, dates) = (PhotoList(items: items), items, [:], DateTitles(of: []))
@@ -88,6 +134,8 @@ final class ShownPhotos: Sendable {
     /// Every category and tag, in the same order.
     let tagItems: [TagListItem]
     let sameNames: SameNames
+    /// Whether each of `items` is read, or nil where all are (BROWSE-49.1). The others count, and no place shows them.
+    private let isRead: [Bool]?
     private let itemsByKey: [[String]: TagListItem]
     private let itemsByName: [String: [TagListItem]]
     private let tagPages: [[String]: TagPage]
@@ -101,9 +149,15 @@ final class ShownPhotos: Sendable {
         case folder(String)
     }
 
-    /// - Parameter leavingOut: The categories and tags that are named nowhere, with what is inside them.
-    init(_ photos: SortedPhotos, tagList: TagList, leavingOut hidden: [TagPath], locale: Locale) {
+    /// - Parameters:
+    ///   - leavingOut: The categories and tags that are named nowhere, with what is inside them.
+    ///   - read: The photos that are read, or nil where all are.
+    init(
+        _ photos: SortedPhotos, tagList: TagList, leavingOut hidden: [TagPath], read: Set<PhotoPath>? = nil,
+        locale: Locale
+    ) {
         self.photos = photos
+        isRead = read.map { read in photos.items.map { read.contains($0.photo) } }
         placeOfPhoto = Dictionary(
             // A list that is damaged can have a photo twice.
             photos.items.enumerated().map { ($0.element.photo, $0.offset) }, uniquingKeysWith: { first, _ in first })
@@ -184,23 +238,34 @@ final class ShownPhotos: Sendable {
         return path
     }
 
-    /// Whether each of `items` is one of a place, and one of those that are `found`. Nil finds every photo.
+    /// Whether each of `items` is one of a place that can be shown, and one of those that are `found`. Nil finds every photo.
     func isThere(_ place: Place, withSubfolders: Bool, found isFound: [Bool]? = nil) -> [Bool] {
-        let places: [Int]
+        var isThere = [Bool](repeating: false, count: items.count)
+        for place in places(of: place, withSubfolders) {
+            isThere[place] = isRead?[place] != false && isFound?[place] != false
+        }
+        return isThere
+    }
+
+    /// Whether a place has a photo that is not read yet (BROWSE-49.1).
+    func isBeingRead(_ place: Place, withSubfolders: Bool) -> Bool {
+        guard let isRead else { return false }
+        return places(of: place, withSubfolders).contains { !isRead[$0] }
+    }
+
+    /// Where the photos of a place are in `items`.
+    private func places(of place: Place, _ withSubfolders: Bool) -> [Int] {
         switch place {
-        case .allPhotos: return isFound ?? [Bool](repeating: true, count: items.count)
-        case .allTags, .category, .sameNames: places = []
-        case .unfiled: places = placesInFolder[""] ?? []
-        case .untagged: places = counts.indices(of: .untagged)
-        case .tag(let tag): places = counts.indices(of: .tag(tag))
+        case .allPhotos: return Array(items.indices)
+        case .allTags, .category, .sameNames: return []
+        case .unfiled: return placesInFolder[""] ?? []
+        case .untagged: return counts.indices(of: .untagged)
+        case .tag(let tag): return counts.indices(of: .tag(tag))
         case .folder(let folder):
             let inside = folder + "/"
-            places = placesInFolder.filter { $0.key == folder || withSubfolders && $0.key.hasPrefix(inside) }
+            return placesInFolder.filter { $0.key == folder || withSubfolders && $0.key.hasPrefix(inside) }
                 .flatMap(\.value)
         }
-        var isThere = [Bool](repeating: false, count: items.count)
-        for place in places { isThere[place] = isFound?[place] ?? true }
-        return isThere
     }
 
     /// The photos of a place that are `found`, in an order.

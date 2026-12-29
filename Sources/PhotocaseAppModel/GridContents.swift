@@ -32,6 +32,8 @@ extension Grid {
             let hasPhotos = wanted != nil && shown.isThere(place, withSubfolders: look.withSubfolders).contains(true)
             emptyText = hasPhotos ? nil : Self.emptyText(place, hasInside: !inside.isEmpty, look)
             if hasPhotos, let wanted { emptyText = text("沒有符合條件的照片") + "\n" + wanted }
+            // It can be one of these that a person looks for (BROWSE-49.1).
+            if shown.isBeingRead(place, withSubfolders: look.withSubfolders) { emptyText = text("還在讀取這裡的照片。") }
         }
         if wanted != nil { inside = [] }
         var (insideTitle, photosTitle) = (text("分類與標籤"), text("照片"))
@@ -86,9 +88,14 @@ func numberOfPhotos(_ count: Int) -> String {
 struct DateTitles: Sendable {
     private var titles: [[Int?]: String] = [:]
 
-    /// - Parameter photos: By date taken.
-    init(of photos: [PhotoItem]) {
-        for group in DatePeriod.allCases.flatMap(photos.divided) { titles[Self.key(of: group)] = group.title }
+    /// - Parameters:
+    ///   - photos: By date taken.
+    ///   - last: Titles that were made before.
+    init(of photos: [PhotoItem], after last: DateTitles? = nil) {
+        titles = last?.titles ?? [:]
+        for group in DatePeriod.allCases.flatMap(photos.divided) where titles[Self.key(of: group)] == nil {
+            titles[Self.key(of: group)] = group.title
+        }
     }
 
     func title(of group: DateGroup) -> String {
@@ -161,6 +168,17 @@ final class ThumbnailTable: Sendable {
 
     /// Looks for the files.
     init(for photos: [PhotoItem], in library: Library) { thumbnails = library.thumbnails(of: photos) }
+
+    /// Those of `last`, and those of some photos that were read since.
+    init(_ last: ThumbnailTable, adding photos: [PhotoItem], in library: Library) {
+        let new = photos.compactMap { photo in library.thumbnail(of: photo).map { (photo.photo, $0) } }
+        thumbnails = last.thumbnails.merging(new) { $1 }
+    }
+
+    /// Those of a newer table, and those of `last` that it lacks.
+    init(_ new: ThumbnailTable, after last: ThumbnailTable) {
+        thumbnails = last.thumbnails.merging(new.thumbnails) { $1 }
+    }
 
     subscript(photo: PhotoPath) -> URL? { thumbnails[photo] }
 }

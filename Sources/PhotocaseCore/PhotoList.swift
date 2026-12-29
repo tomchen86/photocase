@@ -143,6 +143,21 @@ public struct PhotoItem: Equatable, Sendable {
         }
     }
 
+    /// This item, of which the main file was not read yet, with what `read` says of the photo. Its record stays, which can be
+    /// a newer one. Where `read` has another main file of the same item, that one is the main file.
+    package func asRead(in read: PhotoItem) -> PhotoItem {
+        if photo != read.photo {
+            var item = read
+            item.otherTags = (read.otherTags + record.values.tags + otherTags).distinct.without(read.record.values.tags)
+            return item
+        }
+        var item = self
+        (item.kind, item.contents, item.taken) = (read.kind, read.contents, read.taken)
+        (item.width, item.height, item.duration) = (read.width, read.height, read.duration)
+        (item.camera, item.place, item.playback) = (read.camera, read.place, read.playback)
+        return item
+    }
+
     /// Whether the main file's record has no tags. Not where the record is not known.
     var isUntagged: Bool {
         switch record {
