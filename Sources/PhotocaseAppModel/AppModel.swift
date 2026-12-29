@@ -338,7 +338,7 @@ public final class AppModel {
         case .next: return viewer?.next != nil
         case .details: return viewer?.isFullScreen == false
         case .row: return viewer?.isFullScreen == false && surroundings.device == .mac
-        case .tags: return false
+        case .tags: return viewer?.canChange == true && surroundings.device != .mac
         case .actualSize: return zoom != nil
         case .playPause: return isVideoOpen
         case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5, .fewerStars, .moreStars: return viewer?.canChange == true
@@ -365,13 +365,25 @@ public final class AppModel {
     /// The menu on a photo, by a right click or a long press, or that of the open photo. On one of several selected photos,
     /// it is about all of them.
     public func menu(on photo: PhotoPath) -> [FileMenuItem] {
-        guard shown?.item(photo) != nil, let folder = open?.folder else { return [] }
         let photos = together(with: photo)
+        return menu(on: photos, isOpen: viewer != nil, isAlone: photos.count == 1)
+    }
+
+    /// What `更多` has while the selecting goes on (SELECTION-17.1). A line of it is done with `choose` on any of the
+    /// selected photos.
+    public var selectionMenu: [FileMenuItem] {
+        guard isSelecting else { return [] }
+        return menu(on: selectedPhotos, isOpen: false, isAlone: false).filter { $0.action != .share }
+    }
+
+    /// - Parameter isAlone: Whether it has the lines that are only about one photo.
+    private func menu(on photos: [PhotoPath], isOpen: Bool, isAlone: Bool) -> [FileMenuItem] {
+        guard let photo = photos.first, shown?.item(photo) != nil, let folder = open?.folder else { return [] }
         let files = photos.map { folder.appendingPathComponent($0.path, isDirectory: false) }
         func item(_ action: FileMenuItem.Action, _ title: String) -> FileMenuItem {
             FileMenuItem(action: action, title: title, files: files)
         }
-        let (isOpen, isAlone, isMac) = (viewer != nil, photos.count == 1, surroundings.device == .mac)
+        let isMac = surroundings.device == .mac
         var items = isAlone && !isOpen ? [item(.open, text("打開"))] : []
         items += [item(.copy, text("拷貝")), item(.share, text("分享…"))]
         if isAlone || isMac { items.append(item(.openElsewhere, text("用其他 App 打開"))) }
@@ -382,10 +394,6 @@ public final class AppModel {
         }
         return items
     }
-
-    /// What `更多` has while the selecting goes on (SELECTION-17.1). A line of it is done with `choose` on any of the
-    /// selected photos.
-    public var selectionMenu: [FileMenuItem] { [] }
 
     /// The menu on a folder in the sidebar or above the photos. Empty for every other place.
     public func menu(on place: Place) -> [FileMenuItem] {
@@ -460,7 +468,7 @@ public final class AppModel {
         case .next: viewer?.next.map(jump)
         case .details: toggleDetails()
         case .row: toggleRow()
-        case .tags: break
+        case .tags: goToTags()
         case .actualSize: showActualSize()
         case .playPause: setPlaying(viewer?.isPlaying == false)
         case .rate0: rate(0)

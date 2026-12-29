@@ -32,7 +32,7 @@ extension Command {
         case .actualSize: text("符合視窗／原始大小")
         case .playPause: text("播放／暫停")
         case .row: text("顯示縮圖列")
-        case .tags: ""
+        case .tags: text("標籤")
         case .rate0: text("清除星等")
         case .rate1: text("評 1 顆星")
         case .rate2: text("評 2 顆星")
@@ -127,7 +127,7 @@ extension Command {
         case .actualSize: text("在整張都看得到和原始大小之間切換")
         case .playPause: text("播放影片，或是暫停")
         case .row: text("在照片下面顯示或隱藏一排縮圖")
-        case .tags: ""
+        case .tags: text("打開資訊，幫這張照片加標籤")
         case .rate0: text("拿掉這張照片的星等")
         case .rate1, .rate2, .rate3, .rate4, .rate5: text("給這張照片這麼多顆星")
         case .fewerStars: text("把這張照片的星等減一顆")
