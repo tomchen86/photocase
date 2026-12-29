@@ -428,7 +428,7 @@ import Testing
             ["path": "a.jpg", "folder": "旅行", "rating": 5], ["path": "b.jpg", "folder": "旅行"],
         ])
         let run = try #require(try tool.run(["apply", plan], in: folder).identifier)
-        try folder.library().set("旅行/a.jpg", at: Date()) { $0.title = "夜景" }
+        try folder.library().set("旅行/a.jpg", at: Date()) { $0.rating = 3 }
 
         let undo = try tool.run(["undo", run], in: folder)
 

@@ -773,6 +773,25 @@ import Testing
         try expect(values, changed: isTitled ? "12:00" : "11:00")
     }
 
+    /// The log of the iPhone is there before the undo. A private photo does not show until the next update.
+    @Test(arguments: [false, true])
+    func RECORDS_55_1_keepsTheTagAsSoonAsAChangeIsUndone(isRated: Bool) throws {
+        try folder.photo(Self.photo.path, bytes: 1200)
+        let library = try folder.library()
+        let change = try #require(try library.set(Self.photo, at: at("10:00")) { $0.tags = [restricted] })
+        try folder.writeLog(
+            iPhone, [line("p1", "09:00", ["noRecord": true], since: nil, ["tags": [restricted.text]])])
+        try folder.bringUpToDate()
+        if isRated { try library.set(Self.photo, at: at("10:30")) { $0.rating = 4 } }
+
+        let report = try folder.undo(change.id, at: at("11:00"))
+
+        #expect(report.left == [])
+        #expect(entries(try folder.logLines(macBook).last).map { tagTexts($0["after"]) } == [[]])
+        #expect(folder.writtenRecord(Self.photo)?["tags"] as? [String] == [restricted.text])
+        try expect(RecordValues(tags: [restricted], rating: isRated ? 4 : 0), changed: "11:00")
+    }
+
     @Test func RECORDS_55_1_letsTheLastOfAllLinesDecide() throws {
         try undoInTurn(["tags": [restricted.text]]) { $0.tags = [restricted] }
     }

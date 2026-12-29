@@ -19,15 +19,15 @@ final class GridPlacing: PlatformLayout {
         didSet { if zoom == nil { heldHeight = nil } else if heldHeight == nil { heldHeight = plan.height } }
     }
     private var heldHeight: CGFloat?
-    /// The part of the view that no bar covers, from the top of its content.
-    var visible: () -> (top: CGFloat, clearTop: CGFloat) = { (0, 0) }
+    /// From where on the view shows its content.
+    var top: () -> CGFloat = { 0 }
 
     override var collectionViewContentSize: CGSize {
         CGSize(width: plan.width, height: heldHeight ?? plan.height)
     }
 
     override func shouldInvalidateLayout(forBoundsChange newBounds: CGRect) -> Bool {
-        // The labels that stay at the top move against the rest.
+        // What is drawn larger or smaller stands where it does on the screen, not in the content.
         true
     }
 
@@ -36,7 +36,7 @@ final class GridPlacing: PlatformLayout {
     }
 
     private func drawn(_ frame: CGRect) -> CGRect {
-        zoom?.place(frame, top: visible().top) ?? frame
+        zoom?.place(frame, top: top()) ?? frame
     }
 
     private func item(_ place: IndexPath) -> PlatformAttributes {
@@ -53,24 +53,14 @@ final class GridPlacing: PlatformLayout {
         let part = plan.parts[index]
         let attributes = PlatformAttributes(
             forSupplementaryViewOfKind: Self.head, with: IndexPath(item: 0, section: index))
-        var frame = drawn(CGRect(x: 0, y: part.top, width: plan.width, height: part.headHeight))
-        if part.isPinned {
-            let end = drawn(CGRect(x: 0, y: part.top, width: 1, height: part.bottom - part.top)).maxY
-            // It can be read while the grid is wider than the view. The next one pushes it away.
-            frame.origin.x = max(frame.minX, 0)
-            frame.origin.y = min(max(frame.minY, visible().clearTop), max(frame.minY, end - frame.height))
-            attributes.zIndex = 1
-        }
-        attributes.frame = frame
+        attributes.frame = drawn(CGRect(x: 0, y: part.top, width: plan.width, height: part.headHeight))
         return attributes
     }
 
     override func layoutAttributesForElements(in rect: CGRect) -> [PlatformAttributes] {
         var (top, bottom) = (rect.minY, rect.maxY)
         if let zoom {
-            (top, bottom) = (
-                zoom.height(inPlan: top, top: visible().top), zoom.height(inPlan: bottom, top: visible().top)
-            )
+            (top, bottom) = (zoom.height(inPlan: top, top: self.top()), zoom.height(inPlan: bottom, top: self.top()))
         }
         return plan.parts(from: top, to: bottom).flatMap { index in
             let part = plan.parts[index]

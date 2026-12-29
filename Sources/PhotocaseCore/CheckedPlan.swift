@@ -259,6 +259,7 @@ private struct PlanCheck {
 
     /// The folder that a plan names, "as that one is written" where it is there (ORGANIZE-4.1).
     private mutating func folder(_ text: String) throws -> String {
+        guard !Library.isOfPrototype(text) else { throw Mistake("資料夾「\(text)」是相匣的原型用的，圖庫不看裡面") }
         var path = ""
         for name in text.isEmpty ? [] : text.split(separator: "/", omittingEmptySubsequences: false).map(String.init) {
             guard !name.isEmpty, !name.contains("\0") else { throw Mistake("資料夾「\(text)」裡有一個名稱是空的") }

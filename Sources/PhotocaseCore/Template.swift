@@ -56,7 +56,7 @@ public struct Template: Sendable {
 
     /// The templates that come with the core.
     public static var builtIn: [Template] {
-        [everydayPhotos, illustrationAndAnime]
+        [everydayPhotos, illustrationsAndComics]
     }
 
     private static let everydayPhotos = Template(
@@ -109,37 +109,18 @@ public struct Template: Sendable {
         rules: .defaults
     )
 
-    private static let illustrationAndAnime = Template(
-        name: "插畫與動漫收藏",
+    private static let illustrationsAndComics = Template(
+        name: "插畫與漫畫",
         tagList: TagList(
             root: CategoryNode(
                 name: "",
                 categories: [
                     category(
-                        "類型",
-                        color: "blue",
-                        icon: "square.stack.fill",
-                        tags: ["插畫", "漫畫", "寫真", "Cosplay", "影片", "動圖", "設定集"]
-                    ),
-                    category("作品", color: "purple", icon: "books.vertical.fill", tags: ["原創", "原神", "鬼滅之刃"]),
-                    category(
-                        "角色",
-                        color: "pink",
-                        icon: "theatermasks.fill",
-                        categories: [
-                            category("原創"),
-                            category("原神", tags: ["雷電將軍", "胡桃"]),
-                            category("鬼滅之刃", tags: ["竈門禰豆子"]),
-                        ]
-                    ),
+                        "類型", color: "blue", icon: "square.stack.fill", tags: ["插畫", "漫畫", "影片", "動圖", "設定集"]),
+                    category("作品", color: "purple", icon: "books.vertical.fill"),
+                    category("角色", color: "pink", icon: "theatermasks.fill"),
                     category("作者", color: "orange", icon: "paintbrush.pointed.fill"),
                     category("人物", color: "mint", icon: "person.fill"),
-                    category(
-                        "服裝",
-                        color: "teal",
-                        icon: "tshirt.fill",
-                        tags: ["水手服", "西裝制服", "泳裝", "和服", "浴衣", "女僕裝", "禮服", "便服", "運動服"]
-                    ),
                     category(
                         "主題",
                         color: "indigo",
@@ -148,19 +129,13 @@ public struct Template: Sendable {
                             category("節日", tags: ["聖誕", "萬聖節", "新年"]),
                             category("季節", tags: ["春", "夏", "秋", "冬"]),
                             category("場景", tags: ["海邊", "教室", "城市", "夜景"]),
-                            category("人數", tags: ["單人", "多人"]),
                         ]
                     ),
-                    category("分級", color: "red", icon: "exclamationmark.shield.fill", tags: ["全年齡", "限制級"]),
                 ]
             ),
             pinned: nil
         ),
-        rules: {
-            var rules = OrganizingRules.defaults
-            rules.restrictedTags = ["分級|限制級"]
-            return rules
-        }()
+        rules: .defaults
     )
 
     private static func category(
