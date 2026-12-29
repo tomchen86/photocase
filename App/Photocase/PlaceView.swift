@@ -143,7 +143,7 @@ struct PlaceView: View {
                     ToolbarItemGroup(placement: .primaryAction) {
                         TagTools(model: model, picker: picker, place: tagPlace)
                     }
-                } else if tab == nil || model.searchExamples.isEmpty {
+                } else if tab != .search || model.searchExamples.isEmpty {
                     ToolbarItemGroup(placement: .primaryAction) {
                         if tab != nil {
                             SortMenu(model: model, hasFilter: true)
