@@ -60,6 +60,12 @@ import Testing
         try run(["use", library.path])
         try run(["create", library.path, "--template", "生活照片"], ends: 2)
         try run(["add-tags", "分級|限制級"], ends: 2)
+        // Of a folder whose photos are private nothing more than its name is said, and nothing of what cannot be a set.
+        let set = try #require(try run(["mark-sets", "搬過", "不見"]).identifier)
+        try run(["mark-sets", "壞"], ends: 2)
+        try look(at: Self.photos)
+        try run(["unmark-sets", "搬過"])
+        try run(["undo", set], ends: 1)
         try run(["convert", "影片.mp4", "標籤.jpg"], ends: 2)
 
         // Every mistake that a plan can have with such a photo.

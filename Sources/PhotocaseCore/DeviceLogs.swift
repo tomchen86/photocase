@@ -186,15 +186,17 @@ extension Library {
 
     /// The line with which this device logs a change, or nil where that changes nothing.
     func line(
-        _ records: [LoggedRecord], moves: [LoggedMove] = [], tagChanges: [LoggedTagChange] = [],
-        restrictions: LoggedRestrictedTags? = nil, undoing: String? = nil, at time: Date
+        _ records: [LoggedRecord], moves: [LoggedMove] = [], sets: [LoggedSet] = [],
+        tagChanges: [LoggedTagChange] = [], restrictions: LoggedRestrictedTags? = nil, undoing: String? = nil,
+        at time: Date
     ) throws -> LoggedChange? {
-        guard !records.isEmpty || !moves.isEmpty || restrictions != nil else { return nil }
+        guard !records.isEmpty || !moves.isEmpty || !sets.isEmpty || restrictions != nil else { return nil }
         guard let device else { throw RecordsError.noDevice }
         var change = LoggedChange(
             id: UUID().uuidString.lowercased(), device: device, time: time.atMillisecond, undoes: undoing,
             records: records, restrictedTags: restrictions)
         change.moves = moves
+        change.sets = sets
         change.tagChanges = tagChanges
         return change
     }
@@ -256,6 +258,7 @@ extension LoggedChange {
         restrictedTags = try json["restrictedTags"].map { try LoggedRestrictedTags(json: $0.objectValue()) }
         tagChanges = try json.objects("tagChanges").map(LoggedTagChange.init)
         moves = try json.objects("moves").map(LoggedMove.init)
+        sets = try json.objects("pictureSets").map(LoggedSet.init)
     }
 
     fileprivate var json: JSONValue {
@@ -265,6 +268,7 @@ extension LoggedChange {
         ])
         line["undoes"] = undoes.map(JSONValue.string)
         if !moves.isEmpty { line["moves"] = .array(moves.map(\.json)) }
+        if !sets.isEmpty { line["pictureSets"] = .array(sets.map(\.json)) }
         line["restrictedTags"] = restrictedTags?.json
         if !tagChanges.isEmpty { line["tagChanges"] = .array(tagChanges.map(\.json)) }
         return .object(line)

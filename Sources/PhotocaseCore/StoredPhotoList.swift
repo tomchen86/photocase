@@ -24,6 +24,9 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
     var gone: [Gone]?
     /// The photos that files could be after another program changed them. Nil when there are none.
     var edited: [Edited]?
+    /// The folders that are sets, in order (PHOTOLIST-46.1). Nil when there are none, and where the app that made the list does
+    /// not know of sets.
+    var sets: [String]?
 
     var allFolders: [Folder] { folders + (unlisted ?? []) }
 
@@ -321,6 +324,7 @@ extension PhotoList {
                 return item
             }
         }
+        sets = Set(stored.sets ?? [])
     }
 }
 

@@ -11,9 +11,12 @@ struct RecordChange {
 /// Changes to the tag files, one for each place.
 struct RecordChanges {
     private(set) var at: [PhotoPath: RecordChange] = [:]
+    /// What they get to say of their folders (RECORDS-69.1).
+    var marks: [String: SetMark] = [:]
 
-    /// The tag files that change.
-    var files: [String] { Set(at.keys.map(\.folder)).sorted().map(TagFile.path(in:)) }
+    /// The folders whose tag files change, and these files.
+    var folders: Set<String> { Set(at.keys.map(\.folder)).union(marks.keys) }
+    var files: [String] { folders.sorted().map(TagFile.path(in:)) }
 
     /// The tags of the records that places get.
     var tags: [TagPath] { at.values.flatMap { $0.record?.record.values.tags ?? [] }.distinct }
