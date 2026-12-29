@@ -88,6 +88,7 @@ import Testing
         app.model.perform(.square)
         app.model.fold(.folders, true)
         app.model.sort(by: .rating)
+        app.model.sortFolders(by: .count)
         await app.model.finishWork()
 
         let file = try #require(app.own.contents.first { app.own.json($0)?["libraries"] != nil })
@@ -109,6 +110,7 @@ import Testing
                 == Shown(
                     size: 3, isSquare: false, withSubfolders: true, hidesRestricted: false, hasRow: true,
                     folded: [.folders], order: PhotoOrder(.rating, ascending: false)))
+        #expect(app.model.folderSortMenu.order == FolderOrder(.name, ascending: true))
         #expect(app.photos == ["旅行/a.png"])
     }
 

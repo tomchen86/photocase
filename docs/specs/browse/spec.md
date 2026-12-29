@@ -389,8 +389,8 @@ WHILE folders, or categories and tags, stand above the photos of a place (BROWSE
 
 #### Scenario: photos that are hidden
 
-- **WHEN** `漫畫` holds 1,002 folders, all photos of three of them are restricted, and restricted photos are hidden
-- **THEN** the title said `1,002 個` and says `999 個` at once, folded or not
+- **WHEN** `旅行` holds the folders `甲`, `乙`, and `秘密`, all photos of `秘密` are restricted, and restricted photos are hidden
+- **THEN** the title said `3 個`, and from then on it says `2 個`, folded or not
 
 ### Requirement: BROWSE-71.1 The folders are sorted as chosen
 
@@ -405,7 +405,7 @@ The app SHALL sort the folders at each level of the sidebar, and those above the
 #### Scenario: each order
 
 - **WHEN** the library has at the top, and once more in `漫畫`, the folders `2025` with a photo of March 2026, `2026` with one of January 2026 and in its folder `夏` one of May 2026 and one of 2024, `A` with one of April 2026 and one of 2020, and `旅行` with one of February 2026, in Traditional Chinese as in Taiwan, and each row is chosen in turn, and then its second direction
-- **THEN** at the top and in `漫畫`, in the sidebar and above the photos, they are
+- **THEN** at the top, beside `漫畫` itself, and in `漫畫`, in the sidebar and above the photos, they are
 
 | Sort by | The first direction | The second |
 |---|---|---|
@@ -432,6 +432,12 @@ The app SHALL sort the folders at each level of the sidebar, and those above the
 
 - **WHEN** `甲` has a photo of 2020 and two restricted ones of 2026, `乙` two of 2024, `丙` one of 2022, and `秘密` only a restricted one, and restricted photos are hidden
 - **THEN** at once the folders are `乙`, `丙`, `甲` by `最新的照片`, `乙` is the first by `照片數量`, and `秘密` is nowhere
+- **AND** where every folder has only restricted photos, the menu `排序資料夾` cannot be used any more
+
+#### Scenario: suggestions while photos are hidden
+
+- **WHEN** the folders are sorted by `最新的照片`, `京 1` has a photo of 2024 and a restricted one of January 2026, `京 2` one of 2025, and `京 3` only a restricted one of February 2026, `京` is in the search field, and restricted photos are hidden
+- **THEN** the suggestions (FILTERBAR-10.2) were `京 1`, `京 3`, `京 2`, and from then on they are `京 2`, `京 1`
 
 ### Requirement: BROWSE-11.1 A place that is gone
 
@@ -1086,7 +1092,7 @@ The app SHALL have the commands below with these names and keys on every device 
 
 ### Requirement: BROWSE-34.2 (manual) A large library stays quick
 
-WHILE a library of 30,000 photos is shown, the app SHALL scroll and pinch without visible stutter, and SHALL show the first row of a folder at most 0.3 seconds after it is pressed, and WHERE a folder of it holds 1,400 folders, SHALL open and close that folder in the sidebar, show its cards above the photos, fold them (BROWSE-70.1), and sort the folders another way (BROWSE-71.1), each at most 0.3 seconds after the press, SHALL show any other place as quickly WHILE these 1,400 lines are open in the sidebar, and SHALL scroll the lines and the cards without visible stutter; all of this also while a refresh runs, and while one after another gives a new list, as where another program writes tags beside the app.
+WHILE a library of 30,000 photos is shown, also one in which a folder that is open in the sidebar holds 1,400 folders, the app SHALL scroll the grid and the sidebar and pinch without visible stutter, SHALL show the first row of a place at most 0.3 seconds after it is pressed, and SHALL as quickly open and close a folder in the sidebar, fold what stands above the photos (BROWSE-70.1), and sort the folders another way (BROWSE-71.1), also while a refresh runs, and while one after another gives a new list, as where another program writes tags beside the app.
 
 #### Scenario: 30,000 photos
 
@@ -1098,9 +1104,9 @@ WHILE a library of 30,000 photos is shown, the app SHALL scroll and pinch withou
 - **WHEN** a library of 35,000 photos, whose folder `漫畫` holds 1,400 folders, is made by the same script, `漫畫` is opened and closed in the sidebar, pressed, scrolled, folded, and sorted, and then `全部照片` and `漫畫` are pressed in turn while it is open in the sidebar, once while nothing else goes on, and once while a program writes a tag file every three seconds
 - **THEN** each of these shows at most 0.3 seconds after the press, and no picture of the recording stands still for longer than 0.1 seconds while a finger moves
 
-### Requirement: BROWSE-72.1 (manual) A new list leaves the folders where they are
+### Requirement: BROWSE-72.1 (manual) The folders stay open and in their place
 
-WHEN a refresh gives a new list, the app SHALL leave open in the sidebar the folders that a person opened, also where their order changes, SHALL leave the first line of the sidebar that can be seen, and the first card above the photos, at its height on the screen, as far as the list can be scrolled, and SHALL move nothing in the sidebar or among the cards WHERE the new list has the same folders with the same numbers and newest photos.
+WHEN a refresh gives a new list, or the folders are sorted another way, the app SHALL leave open in the sidebar those that a person opened; WHEN a refresh gives a new list, SHALL leave at its height on the screen the first line of the sidebar that can be seen and has the same number and newest photo as before, and in the same way the first card that can be seen, but WHERE the grid is at its very top, SHALL leave it there; and WHEN a person folds the folders above the photos, shows them again, or sorts them by the menu at their title, SHALL leave that title at its height; each as far as can be scrolled.
 
 #### Scenario: tags that another program writes
 
@@ -1110,7 +1116,18 @@ WHEN a refresh gives a new list, the app SHALL leave open in the sidebar the fol
 #### Scenario: a folder that comes
 
 - **WHEN** the same is so, the folders are sorted by name, and a folder with a photo comes that stands above all that can be seen
-- **THEN** the line under the pointer and the first card are still at their height, and `漫畫` has one more
+- **THEN** the line under the pointer and the first card that can be seen are still at their height, and `漫畫` has one more
+- **AND** where the grid was at its very top, it still is
+
+#### Scenario: a folder that goes up
+
+- **WHEN** the same is so, the folders are sorted by `照片數量`, and forty photos come into the folder whose line is the first that can be seen
+- **THEN** that line goes up, the one that was below it is still at its height, and `漫畫` is still open
+
+#### Scenario: at the title above the photos
+
+- **WHEN** the grid is scrolled until the title `資料夾` of `漫畫` is right below the bar, the title is pressed twice, and `照片數量` is chosen there
+- **THEN** the title stays where it is each time, with the photos, the cards, and then the folders with the most photos right below it, and `漫畫` is still open in the sidebar
 
 ### Requirement: BROWSE-35.3 (manual) What the system gives stays
 

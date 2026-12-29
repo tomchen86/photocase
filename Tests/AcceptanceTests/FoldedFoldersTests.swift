@@ -16,14 +16,14 @@ import Testing
     private var grid: Grid { app.model.grid }
 
     /// `旅行` with a photo of its own and two folders, of which one has another in it, `作品` with one folder and no photo of
-    /// its own, and the category `地點` with two tags that photos have.
+    /// its own, and the categories `地點` with two tags that photos have and `人物` with one.
     private func openALibrary() async throws {
         for path in ["旅行/c.png", "旅行/京都/a.png", "旅行/京都/夜/e.png", "旅行/大阪/b.png", "作品/原神/d.png"] {
             try folder.image(path)
         }
         try folder.makeLibrary(
-            tags: ["地點|京都", "地點|大阪", "地點|奈良"],
-            photos: ["旅行/京都/a.png": ["地點|京都"], "旅行/大阪/b.png": ["地點|大阪"]])
+            tags: ["地點|京都", "地點|大阪", "地點|奈良", "人物|小明"],
+            photos: ["旅行/京都/a.png": ["地點|京都"], "旅行/大阪/b.png": ["地點|大阪", "人物|小明"]])
         try await app.add(folder)
         app.model.sort(by: .filename)
     }
@@ -70,6 +70,9 @@ import Testing
         app.model.foldInside(true)
         #expect(grid.isInsideFolded)
         #expect(app.photos == ["旅行/京都/a.png", "旅行/大阪/b.png"])
+        app.model.show(.tag("人物"))
+        #expect(grid.insideCount == "1 個")
+        #expect(grid.isInsideFolded)
         app.model.show(.folder("旅行"))
         app.model.foldInside(false)
         #expect(!grid.isInsideFolded)
@@ -166,11 +169,13 @@ import Testing
         app.model.foldInside(true)
         #expect(grid.insideCount == "3 個")
 
-        // At once, before the refresh that the switch begins.
+        // At once, before the refresh that the switch begins, and at every moment after it.
         app.model.perform(.hideRestricted)
         #expect(grid.insideCount == "2 個")
+        let log = ScreenLog(app.model)
         await app.model.finishWork()
         #expect(grid.insideCount == "2 個")
+        #expect(log.screens.allSatisfy { $0.grids.allSatisfy { $0.insideCount != "3 個" } })
         #expect(grid.isInsideFolded)
         #expect(!Screen(app.model).names("秘密"))
     }

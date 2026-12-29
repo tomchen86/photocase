@@ -48,7 +48,7 @@ import Testing
         #expect(app.lines(.library) == ["全部照片 1", "所有標籤"])
     }
 
-    @Test func BROWSE_7_4_sortsFoldersAsTheFinderDoes() async throws {
+    @Test func BROWSE_71_1_sortsFoldersAsTheFinderDoes() async throws {
         for path in ["10 月", "9 月", "b", "A", "旅行/2", "旅行/10", "旅行/夏"] {
             try folder.image(path + "/a.png")
         }

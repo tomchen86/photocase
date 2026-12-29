@@ -68,19 +68,20 @@ With `folders`, in which `漫畫` holds 1,400 folders, on the Mac and on the iPh
 7. Do 1 to 6 again while another program writes tags. On a Mac the app sees each of them by itself, and an iPhone does once the grid is pulled down:
 
    ```
-   for n in $(seq 1 60); do printf '{"records": [{"changed": "2026-01-01T00:%02d:00.000Z", "filename": "'"$(ls "<folder>/folders/漫畫/作品 0701" | grep -m 1 jpg)"'", "tags": ["試|%d"]}]}' "$n" "$n" > "<folder>/new.json"; mv "<folder>/new.json" "<folder>/folders/漫畫/作品 0701/_photocase.json"; sleep 3; done
+   for n in $(seq 1 59); do printf '{"records": [{"changed": "2026-01-01T00:%02d:00.000Z", "filename": "'"$(ls "<folder>/folders/漫畫/作品 0701" | grep -m 1 jpg)"'", "tags": ["試|%d"]}]}' "$n" "$n" > "<folder>/new.json"; mv "<folder>/new.json" "<folder>/folders/漫畫/作品 0701/_photocase.json"; sleep 3; done
    ```
 
 What each press is for is there at most 0.3 seconds after the frame in which the pointer or the finger goes down, and while something moves, no frame stays for longer than 0.1 seconds.
 
-## BROWSE-72.1 A new list leaves the folders where they are
+## BROWSE-72.1 The folders stay open and in their place
 
 With `folders` on the Mac, with `漫畫` open in the sidebar and shown. Scroll the sidebar and the cards to about their middle, rest the pointer on a line, and record.
 
 1. Run the loop of BROWSE-34.2 for half a minute, and touch nothing. No line and no card moves or flashes, and `漫畫` stays open. Press the mouse button: the place that opens is that of the line.
-2. Go back to `漫畫`, scroll as before, stop the loop, and copy `作品 0701` to `作品 0000` beside it. The app shows one folder more, and the line under the pointer and the first card are where they were, to the point.
-3. Sort the folders by `照片數量`, scroll both to the middle, and copy forty photos into the last folder. It goes up, and `漫畫` and every other folder that was open are still open.
+2. Go back to `漫畫`, scroll as before, stop the loop, and copy `作品 0701` to `作品 0000` beside it. The app shows one folder more, and the line under the pointer and the first card that can be seen are at the height at which they were, to the point. Take the copy away, scroll the grid to its very top, and make the copy again: it is still at its very top.
+3. Sort the folders by `照片數量`, scroll both to the middle, and copy forty photos into the folder whose line is the first that can be seen. It goes up, the line that was below it is where it was, and `漫畫` and every other folder that was open are still open.
 4. On the iPhone, do 2 with the sidebar and with the cards, and pull the grid down for the refresh.
+5. On both, scroll the grid until the title `資料夾` is right below the bar, press it twice, and choose `照片數量` and then `名稱` by the button at it. The title does not move, the first folders of the new order are right below it, and `漫畫` is still open in the sidebar.
 
 ## What stands above the photos is folded (BROWSE-70.1)
 
@@ -90,7 +91,8 @@ The tests check what is folded, not how it looks. With `folders`, on the Mac, th
 2. Press the title, and once more its number and its arrow. Each time the cards go or come, the title stays where it is, and the arrow turns. Folded, `照片（含子資料夾）` and the first photos are right below it.
 3. Press a photo that is under the title, scroll until the title is under the bar, and press there. Nothing is folded by that.
 4. Fold it, choose a folder without folders in it, and come back. It is folded, and stands at its top.
-5. With VoiceOver on the Mac, or by the elements of the screen, the title is a heading that can be pressed, and says whether it is folded.
+5. Turn `顯示子資料夾中的照片` off, and show `漫畫`, which has no photo of its own. Below the cards, and folded right below the title, is the text that has `子資料夾`, and the title can still be pressed.
+6. With VoiceOver on the Mac, or by the elements of the screen, the title is a heading that can be pressed, and says whether it is folded.
 
 ## BROWSE-35.3 What the system gives stays
 

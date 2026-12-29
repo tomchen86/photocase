@@ -189,13 +189,19 @@ import Testing
         #expect(!app.model.state(of: .folderSortMenu).isEnabled)
 
         try folder.image("旅行/a.png")
-        try folder.makeLibrary()
+        let secret: [TagPath] = ["分級|限制級"]
+        try folder.makeLibrary(tags: secret, restricted: secret, photos: ["旅行/a.png": secret])
         try await app.add(folder)
 
         let state = app.model.state(of: .folderSortMenu)
         #expect(state.isEnabled)
         #expect(state.title == "排序資料夾" && state.key == nil)
         #expect(state.help.contains("資料夾") && state.help != state.title)
+
+        // It would tell that there is a folder that is not shown.
+        await app.perform(.hideRestricted)
+        #expect(folders.isEmpty)
+        #expect(!app.model.state(of: .folderSortMenu).isEnabled)
     }
 
     // MARK: - Hidden photos
@@ -229,5 +235,28 @@ import Testing
         await app.refresh()
         #expect(log.screens.allSatisfy { !$0.names("秘密") })
         #expect(folders == ["乙", "丙", "甲"])
+    }
+
+    /// An order from before the photos were hidden would put `京 1` first, which has as many photos then as `京 2`.
+    @Test func BROWSE_71_1_suggestsByThePhotosThatAreShown() async throws {
+        try add([
+            "京 1/a.png": "2024:01:01", "京 1/b.png": "2026:01:01", "京 2/a.png": "2025:01:01", "京 3/a.png": "2026:02:01",
+        ])
+        let secret: [TagPath] = ["分級|限制級"]
+        try folder.makeLibrary(
+            tags: secret, restricted: secret, photos: ["京 1/b.png": secret, "京 3/a.png": secret])
+        try await app.add(folder)
+        app.model.sortFolders(by: .newest)
+        await app.search("京")
+        #expect(app.model.suggestions.map(\.title) == ["京 1", "京 3", "京 2"])
+
+        app.model.perform(.hideRestricted)
+        let log = ScreenLog(app.model)
+        await app.model.finishWork()
+
+        // While nothing is shown yet, nothing is suggested either.
+        let suggested = log.screens.map { $0.filters.suggestions.map(\.title) }
+        #expect(suggested.allSatisfy { $0 == ["京 2", "京 1"] || $0.isEmpty })
+        #expect(app.model.suggestions.map(\.title) == ["京 2", "京 1"])
     }
 }
