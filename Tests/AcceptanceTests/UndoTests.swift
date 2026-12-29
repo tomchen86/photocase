@@ -422,6 +422,32 @@ import Testing
         }
     }
 
+    /// The iPhone found the tag in the photo itself, or in a record that another program had written, and gave a rating. Without
+    /// the undone change the photo is private too.
+    @Test(arguments: [nil, "08:30", "09:10"])
+    func RECORDS_21_3_leavesAPhotoThatHasTheTagFromElsewhereToo(since: String?) throws {
+        let photo: PhotoPath = "旅行/IMG_0001.jpg"
+        let change = try #require(
+            try folder.library().set(photo, at: at("09:00")) { $0.tags = ["分級|限制級"] })
+        var found: [String: Any] = ["tags": ["分級|限制級"]]
+        found["changed"] = since.map { stamp(at($0)) }
+        let rated = logged(
+            photo, size: 1200, changed: at("09:30"), before: found, after: ["tags": ["分級|限制級"], "rating": 5])
+        try folder.writeLog(iPhone, [logLine(id: "p1", time: at("09:30"), [rated])])
+        try folder.bringUpToDate()
+
+        let report = try folder.undo(change.id, at: at("10:00"))
+
+        #expect(report == UndoReport(undo: nil, left: [photo]))
+        let expected = Record(
+            filename: "IMG_0001.jpg", size: 1200, values: RecordValues(tags: ["分級|限制級"], rating: 5),
+            changed: at("09:30"))
+        for device in [macBook, iPhone] {
+            try folder.bringUpToDate(as: device)
+            #expect(try folder.library().record(of: photo) == expected)
+        }
+    }
+
     @Test func RECORDS_21_3_leavesARecordThatAnotherDevicesLogChangedAgain() throws {
         try folder.writeTagFile(in: "旅行", [written("IMG_0001.jpg", size: 1200, changed: at("08:00"), ["rating": 2])])
         var library = try folder.library(as: macBook)

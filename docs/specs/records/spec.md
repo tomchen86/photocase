@@ -790,8 +790,8 @@ IF one of these holds for a photo of the change that is to be undone, THEN the c
 - The photo is no longer in that folder under that name and with that size.
 - A value that the change changed is no longer as the change left it, or the record lacks a tag that the change gave it, or has one that the change took off.
 - A later change that counts (Purpose), in the order of RECORDS-39.2, has changed one of these values too, or given the photo one of these tags or taken it off.
-- For this photo, the change is undone already, or it is an undo itself, and what it undid counts again (Purpose). An undo that left the photo has undone nothing for it.
-- No logged change gave the record the time that it has, for example because another program has written it meanwhile, or because a log has not come yet.
+- For this photo, the change is undone already, or it is an undo itself, and the change to which it goes back counts again (Purpose). An undo that left the photo has undone nothing for it.
+- No logged change gave the record the time that it has, for example because another program has written it meanwhile, or because a log has not come yet. Or in such a record, or in one without a time, a later line has found a tag that the change gave: the photo has the tag from there too.
 
 #### Scenario: a photo that got something else since
 
@@ -854,6 +854,12 @@ IF one of these holds for a photo of the change that is to be undone, THEN the c
 - **THEN** the record still has that title, the rating 5, and the time 09:00, the core reports `旅行/IMG_0001.jpg`, and the log holds no undo
 - **AND** where the other program only adds the description `夜景`, the record has this description alone, and the core reports nothing, but where it also gives the record the time 09:30, the record stays as it is, and the core reports it
 - **AND** where the change put the tag `地點|奈良` in the place of `地點|京都`, and the other program takes the new one out or puts the old one back, the core leaves the record as it is and reports it
+
+#### Scenario: a tag that the photo also has from elsewhere
+
+- **WHEN** the `iPhone` has read the tag `分級|限制級` in `旅行/IMG_0001.jpg` itself, or has it in the record from another program, with the time 08:30, the `MacBook`, which has not heard of this, gives the photo the same tag at 09:00, the `iPhone` gives it the rating 5 at 09:30, both devices have synced since, and the change of 09:00 is undone at 10:00
+- **THEN** the record still has the tag, the rating 5, and the time 09:30, the core reports `旅行/IMG_0001.jpg`, and the log holds no undo
+- **AND** it is the same where another program has written the record with the tag at 09:10, before somebody gave the photo the rating
 
 #### Scenario: a newer record waits under another name
 
