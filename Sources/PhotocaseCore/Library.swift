@@ -32,6 +32,12 @@ public struct Library: Sendable {
         name.compare(ownFolder, options: .caseInsensitive) == .orderedSame
     }
 
+    /// Whether a path in a library is the folder in which the prototype of the app kept its lists and small copies of the
+    /// photos, or in there (ADR-0027). Only the one at the top is the prototype's.
+    static func isOfPrototype(_ path: String) -> Bool {
+        path.split(separator: "/").first?.compare("_photo-agent", options: .caseInsensitive) == .orderedSame
+    }
+
     static let settingsFile = "_photocase/settings.json"
     static let tagListFile = "_photocase/tag-list.json"
     static let templatesFolder = "_photocase/templates"

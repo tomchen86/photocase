@@ -135,12 +135,12 @@ import Testing
     // MARK: - Creating a library
 
     @Test func ORGANIZE_28_1_createsALibraryFromATemplate() throws {
-        let anime = tool.home.url.appendingPathComponent("收藏")
-        #expect(try tool.run(["create", anime.path, "--template", "插畫與動漫收藏"]).status == 0)
-        try #require(FileManager.default.fileExists(atPath: anime.path))
-        let created = try Library.open(anime)
-        #expect(Set(created.tagList.tags) == IllustrationAndAnime.tags)
-        #expect(created.rules == IllustrationAndAnime.rules)
+        let comics = tool.home.url.appendingPathComponent("收藏")
+        #expect(try tool.run(["create", comics.path, "--template", "插畫與漫畫"]).status == 0)
+        try #require(FileManager.default.fileExists(atPath: comics.path))
+        let created = try Library.open(comics)
+        #expect(Set(created.tagList.tags) == IllustrationsAndComics.tags)
+        #expect(created.rules == IllustrationsAndComics.rules)
 
         var library = try folder.library(as: nil)
         try library.save(rulesOfTheirOwn)
@@ -153,6 +153,9 @@ import Testing
         #expect(try travel.library().rules == rulesOfTheirOwn)
 
         #expect(try tool.run(["list"]).status == 2)
+
+        let help = try tool.run(["--help"]).output
+        for template in ["生活照片", "插畫與漫畫"] { #expect(help.contains(template), "\(template)") }
     }
 
     @Test func ORGANIZE_28_1_refusesWhatIsNoTemplateAndWhatIsALibrary() throws {

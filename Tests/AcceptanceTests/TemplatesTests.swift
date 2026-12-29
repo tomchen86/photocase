@@ -17,11 +17,11 @@ import Testing
 
     // MARK: - Built in
 
-    @Test func LIBRARY_8_1_offersTwoBuiltInTemplates() {
-        #expect(Template.builtIn.map(\.name) == ["生活照片", "插畫與動漫收藏"])
+    @Test func LIBRARY_8_2_offersTwoBuiltInTemplates() {
+        #expect(Template.builtIn.map(\.name) == ["生活照片", "插畫與漫畫"])
     }
 
-    @Test func LIBRARY_8_1_everydayPhotosHoldsItsCategoriesTagsAndRules() throws {
+    @Test func LIBRARY_8_2_everydayPhotosHoldsItsCategoriesTagsAndRules() throws {
         let template = try builtInTemplate("生活照片")
 
         #expect(topLevelCategories(of: template.tagList) == EverydayPhotos.topLevelCategories)
@@ -33,36 +33,36 @@ import Testing
         #expect(template.rules == EverydayPhotos.rules)
     }
 
-    @Test func LIBRARY_8_1_illustrationAndAnimeHoldsItsCategoriesTagsAndRules() throws {
-        let template = try builtInTemplate("插畫與動漫收藏")
+    @Test func LIBRARY_8_2_illustrationsAndComicsHoldItsCategoriesTagsAndRules() throws {
+        let template = try builtInTemplate("插畫與漫畫")
 
-        #expect(topLevelCategories(of: template.tagList) == IllustrationAndAnime.topLevelCategories)
-        for (category, style) in IllustrationAndAnime.styles {
+        #expect(topLevelCategories(of: template.tagList) == IllustrationsAndComics.topLevelCategories)
+        for (category, style) in IllustrationsAndComics.styles {
             #expect(template.tagList.style(of: category) == style)
         }
-        #expect(Set(template.tagList.categories) == IllustrationAndAnime.categories)
-        #expect(Set(template.tagList.tags) == IllustrationAndAnime.tags)
-        #expect(template.rules == IllustrationAndAnime.rules)
+        #expect(Set(template.tagList.categories) == IllustrationsAndComics.categories)
+        #expect(Set(template.tagList.tags) == IllustrationsAndComics.tags)
+        #expect(template.rules == IllustrationsAndComics.rules)
     }
 
     // MARK: - Creating a library
 
     @Test func LIBRARY_9_2_createsALibraryFromATemplate() throws {
         try folder.write("an image", to: "封面.png")
-        let template = try builtInTemplate("插畫與動漫收藏")
+        let template = try builtInTemplate("插畫與漫畫")
 
         let created = try Library.create(in: folder.url, from: template)
 
         #expect(folder.contents == ["_photocase/", "_photocase/settings.json", "_photocase/tag-list.json", "封面.png"])
-        #expect(created.rules == IllustrationAndAnime.rules)
+        #expect(created.rules == IllustrationsAndComics.rules)
         let library = try Library.open(folder.url)
-        #expect(topLevelCategories(of: library.tagList) == IllustrationAndAnime.topLevelCategories)
-        for (category, style) in IllustrationAndAnime.styles {
+        #expect(topLevelCategories(of: library.tagList) == IllustrationsAndComics.topLevelCategories)
+        for (category, style) in IllustrationsAndComics.styles {
             #expect(library.tagList.style(of: category) == style)
         }
-        #expect(Set(library.tagList.categories) == IllustrationAndAnime.categories)
-        #expect(Set(library.tagList.tags) == IllustrationAndAnime.tags)
-        #expect(library.rules == IllustrationAndAnime.rules)
+        #expect(Set(library.tagList.categories) == IllustrationsAndComics.categories)
+        #expect(Set(library.tagList.tags) == IllustrationsAndComics.tags)
+        #expect(library.rules == IllustrationsAndComics.rules)
     }
 
     @Test func LIBRARY_9_2_createsALibraryWithEachOfTheTemplatesRules() throws {
@@ -202,11 +202,11 @@ import Testing
 
     // MARK: - Applying a template
 
-    /// A library with the category 我的最愛, the category 類型 holding the tags cosplay and 照片, the tag
-    /// 角色|原神|刻晴, and the folder rule {yyyy}.
+    /// A library with the category 我的最愛, the category 類型 holding the tags 漫画 and 照片, the tag 主題|場景|森林, and
+    /// the folder rule {yyyy}.
     func libraryToApplyTo() throws -> Library {
         var library = try Library.open(folder.url)
-        let tags = try makeTagList(tags: ["類型|cosplay", "類型|照片", "角色|原神|刻晴"], categories: ["我的最愛"])
+        let tags = try makeTagList(tags: ["類型|漫画", "類型|照片", "主題|場景|森林"], categories: ["我的最愛"])
         try library.save(tags)
         var rules = library.rules
         rules.folderRule = "{yyyy}"
@@ -217,11 +217,11 @@ import Testing
     @Test func LIBRARY_13_2_addsWhatTheLibraryLacksAndKeepsItsRules() throws {
         var library = try libraryToApplyTo()
 
-        try library.apply(try builtInTemplate("插畫與動漫收藏"), replacingRules: false)
+        try library.apply(try builtInTemplate("插畫與漫畫"), replacingRules: false)
 
-        let categories = IllustrationAndAnime.categories.union(["我的最愛"])
-        let tags = IllustrationAndAnime.tags.subtracting(["類型|Cosplay"])
-            .union(["類型|cosplay", "類型|照片", "角色|原神|刻晴"])
+        let categories = IllustrationsAndComics.categories.union(["我的最愛"])
+        let tags = IllustrationsAndComics.tags.subtracting(["類型|漫畫"])
+            .union(["類型|漫画", "類型|照片", "主題|場景|森林"])
         var rules = defaultRules
         rules.folderRule = "{yyyy}"
         for applied in [library, try Library.open(folder.url)] {
@@ -236,20 +236,20 @@ import Testing
     @Test func LIBRARY_13_2_addsAfterWhatTheLibraryHasInTheTemplatesOrder() throws {
         var library = try libraryToApplyTo()
 
-        try library.apply(try builtInTemplate("插畫與動漫收藏"), replacingRules: false)
+        try library.apply(try builtInTemplate("插畫與漫畫"), replacingRules: false)
 
         for applied in [library, try Library.open(folder.url)] {
             #expect(
                 topLevelCategories(of: applied.tagList)
-                    == ["我的最愛", "類型", "角色", "作品", "作者", "人物", "服裝", "主題", "分級"]
+                    == ["我的最愛", "類型", "主題", "作品", "角色", "作者", "人物"]
             )
             #expect(
                 applied.tagList.tags.filter { parent(of: $0) == TagPath("類型") }
-                    == ["類型|cosplay", "類型|照片", "類型|插畫", "類型|漫畫", "類型|寫真", "類型|影片", "類型|動圖", "類型|設定集"]
+                    == ["類型|漫画", "類型|照片", "類型|插畫", "類型|影片", "類型|動圖", "類型|設定集"]
             )
             #expect(
-                applied.tagList.tags.filter { parent(of: $0) == TagPath("角色|原神") }
-                    == ["角色|原神|刻晴", "角色|原神|雷電將軍", "角色|原神|胡桃"]
+                applied.tagList.tags.filter { parent(of: $0) == TagPath("主題|場景") }
+                    == ["主題|場景|森林", "主題|場景|海邊", "主題|場景|教室", "主題|場景|城市", "主題|場景|夜景"]
             )
         }
     }
@@ -257,7 +257,7 @@ import Testing
     @Test func LIBRARY_13_2_givesTheCategoriesItAddsTheirColoursAndIcons() throws {
         var library = try libraryToApplyTo()
 
-        try library.apply(try builtInTemplate("插畫與動漫收藏"), replacingRules: false)
+        try library.apply(try builtInTemplate("插畫與漫畫"), replacingRules: false)
 
         for applied in [library, try Library.open(folder.url)] {
             #expect(applied.tagList.style(of: "作品") == CategoryStyle(color: "purple", icon: "books.vertical.fill"))
@@ -280,6 +280,19 @@ import Testing
             #expect(Set(applied.tagList.tags) == ["待整理", "人物|朋友", "精選", "人物|家人"])
             #expect(applied.tagList.tags.count == 4)
             #expect(applied.tagList.categories == ["人物"])
+        }
+    }
+
+    @Test func LIBRARY_13_2_addsNamesThatAreAlsoUsedElsewhere() throws {
+        var library = try folder.library()
+        let template = Template(
+            name: "遊戲", tagList: try makeTagList(tags: ["作品|原神"], categories: ["角色|原神"]), rules: defaultRules)
+
+        try library.apply(template, replacingRules: false)
+
+        for applied in [library, try folder.library()] {
+            #expect(applied.tagList.tags == ["作品|原神"])
+            #expect(Set(applied.tagList.categories) == ["作品", "角色", "角色|原神"])
         }
     }
 

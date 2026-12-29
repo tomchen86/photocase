@@ -16,7 +16,7 @@ extension HeldLibraryTests {
         app.model.choose(folder.url)
 
         #expect(try await app.wait(seconds: 5) { app.model.question != nil })
-        #expect(app.model.templates.prefix(2).map(\.title) == ["生活照片", "插畫與動漫收藏"])
+        #expect(app.model.templates.prefix(2).map(\.title) == ["生活照片", "插畫與漫畫"])
         app.model.answer(agree: true)
         #expect(try await app.wait(seconds: 5) { app.photos == ["a.png"] })
         held.letGo()

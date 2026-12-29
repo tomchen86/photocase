@@ -54,7 +54,7 @@ import Testing
 
     // MARK: - Sections
 
-    @Test func BROWSE_17_1_dividesThePhotosByDate() async throws {
+    @Test func BROWSE_17_2_dividesThePhotosByDate() async throws {
         try folder.photo("a.png", taken: "2026:08:14 09:00:00")
         try folder.photo("b.png", taken: "2026:08:14 23:30:05")
         try folder.photo("c.png", taken: "2026:08:02 09:00:00")
@@ -80,6 +80,40 @@ import Testing
         await app.model.finishWork()
         #expect(app.labels == [nil])
         #expect(app.photos == ["a.png", "b.png", "c.png", "d.png", "e.png"])
+    }
+
+    @Test func BROWSE_17_2_saysTheDateOfThePhotosAtTheTop() async throws {
+        let (first, second): (PhotoPath, PhotoPath) = ("旅行/京都/a.png", "旅行/京都/b.png")
+        try folder.photo(first.path, taken: "2026:08:14 09:00:00")
+        try folder.photo(second.path, taken: "2025:08:02 09:00:00")
+        try folder.photo("旅行/京都/夜/c.png", taken: "2025:08:01 09:00:00")
+        try folder.makeLibrary(restricted: ["私人"], photos: [first: ["私人"]])
+        try await app.add(folder)
+        app.model.show(.folder("旅行/京都"))
+        app.setSize(2)
+        #expect(app.model.grid.inside.map(\.title) == ["夜"])
+
+        #expect(app.model.grid.subtitle(at: nil) == "旅行")
+        #expect(app.model.grid.subtitle(at: first) == "2026年8月 · 旅行")
+        #expect(app.model.grid.subtitle(at: second) == "2025年8月 · 旅行")
+        app.setSize(0)
+        #expect(app.model.grid.subtitle(at: second) == "2025年 · 旅行")
+        app.setSize(2)
+        app.model.sort(by: .filename)
+        await app.model.finishWork()
+        #expect(app.model.grid.subtitle(at: second) == "旅行")
+        app.model.sort(by: .taken)
+        await app.model.finishWork()
+
+        app.model.perform(.hideRestricted)
+        #expect(app.model.grid.subtitle(at: first) == "旅行")
+        await app.model.finishWork()
+        #expect(app.model.grid.subtitle(at: first) == "旅行")
+        #expect(app.model.grid.subtitle(at: second) == "2025年8月 · 旅行")
+
+        await app.perform(.hideRestricted)
+        app.model.show(.allPhotos)
+        #expect(app.model.grid.subtitle(at: first) == "2026年8月")
     }
 
     // MARK: - Thumbnails

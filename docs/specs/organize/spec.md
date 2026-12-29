@@ -931,12 +931,13 @@ The tool SHALL work on the library whose folder is given with `--library`, or el
 
 ### Requirement: ORGANIZE-28.1 A library is created from a template
 
-WHEN `photocase create` is given a folder and a template, by the name of a built-in one (LIBRARY-8.1) or by the path of a template's file, the tool SHALL create the library from it (LIBRARY-9.2, LIBRARY-10.1), making the folder where it is missing, and SHALL leave the default library as it was.
+WHEN `photocase create` is given a folder and a template, by the name of a built-in one (LIBRARY-8.2) or by the path of a template's file, the tool SHALL create the library from it (LIBRARY-9.2, LIBRARY-10.1), making the folder where it is missing, and SHALL leave the default library as it was.
 
 #### Scenario: built in, and from a file
 
-- **WHEN** a library is created in the folder `收藏`, which is not there, with `--template 插畫與動漫收藏`, and one in `旅行` with `--template` and the path of a file `我的.json` that another library saved as a template
+- **WHEN** a library is created in the folder `收藏`, which is not there, with `--template 插畫與漫畫`, and one in `旅行` with `--template` and the path of a file `我的.json` that another library saved as a template
 - **THEN** each has the tags and the rules of its template, the tool ends with 0, and `photocase list` without `--library` still says that there is no default library
+- **AND** the help of `create` names both built-in templates
 
 #### Scenario: what is refused
 

@@ -1,7 +1,7 @@
 import PhotocaseAppModel
 import SwiftUI
 
-/// The label of a section, which stays at the top while its photos are scrolled.
+/// The label of a section, above its photos.
 struct GridLabel: View {
     let label: GridSection.Label
     let margin: CGFloat
@@ -13,17 +13,6 @@ struct GridLabel: View {
         }
         .padding(EdgeInsets(top: 14, leading: margin, bottom: 10, trailing: margin))
         .frame(maxWidth: .infinity, alignment: .leading)
-        // In the colour of the window, so it is seen only over photos, and the text can be read on any of them.
-        .background {
-            Rectangle().fill(.background.opacity(0.85)).mask {
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0), .init(color: .black, location: 0.25),
-                        .init(color: .black, location: 0.7), .init(color: .clear, location: 1),
-                    ],
-                    startPoint: .top, endPoint: .bottom)
-            }
-        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }

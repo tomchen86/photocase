@@ -15,14 +15,16 @@ swift Tests/Manual/tag-library.swift <folder>/large
 
 In `small`, 1000 photos have the tag `京都`, 666 `夜景`, 40 `漫畫`, and 20 the restricted `限制級`; 500 have the title `海邊` with a number; 333 have the rating 5; and six are animated.
 
-## FILTERBAR-15.1 How the row and the panels look
+## FILTERBAR-15.2 How the row, the panels, and the search field look
 
 With `small`, at All Photos, on the Mac, the iPhone, and the iPad, once in the light and once in the dark appearance (`xcrun simctl ui <udid> appearance dark`). A screenshot of each:
 
 | On | Do | See |
 |---|---|---|
-| all | nothing | the four capsules right under the toolbar, grey, each with a symbol before its text and a sign after it that something opens, with no line between them and the toolbar; and in the search field `搜尋：空白＝而且、OR、-不要、(括號)`, or as much of it as fits |
-| all | scroll down by half a thumbnail | the photos fade out under the row as they do under the toolbar, without an edge, and every capsule can be read |
+| all | nothing | the four capsules right under the toolbar, grey, each with a symbol before its text and a sign after it that something opens, with no line between them and the toolbar; and in the search field `搜尋` and no more |
+| all | scroll down by half a thumbnail | the photos fade out under the row and the toolbar as BROWSE-46.1 says, and every capsule can be read |
+| Mac, iPad | put the cursor in the empty search field, type `海`, delete it, and press the second example | the four examples are where the system has its suggestions, each with what it finds, are gone while `海` is there, and come back; then the field has `京都 OR 大阪`, with the cursor after it, and the grid what that finds |
+| iPhone, and an iPad window as narrow as it can be | the same | the examples are in one line above the keyboard, which scrolls sideways, and the photos can be seen above it |
 | all | choose `動圖` and `3 星以上` | both capsules have the accent colour and white text, the others are grey, `0 張` and `清除` stand beside them, and the icon of `篩選` has the accent colour, also once it is pressed and the row is gone |
 | all | enter `#video`, then `#`, and then `#rating>=9` | the first capsule has the accent colour, then it is grey, and then red; the first and the last have white text, and each of the three another symbol |
 | Mac, iPad | press `標籤`, press the box of `京都`, and then that of `夜景` | the panel is under the capsule, its leading edge in line with that of the capsule, and stays there while the text of the capsule grows |
@@ -30,7 +32,7 @@ With `small`, at All Photos, on the Mac, the iPhone, and the iPad, once in the l
 | all | enter `海邊`, open a photo, and close it | above the open photo there is neither a capsule nor the search field, and the row comes back with the grid, without moving it |
 | iPhone | choose `照片`, `動圖`, `3 星以上`, and three tags | the capsules scroll sideways, and the number and `清除` are on the screen all the time |
 | all | press the box of `京都` once more, and look at the list in greyscale (`sips -m "/System/Library/ColorSync/Profiles/Generic Gray Profile.icc" <file> --out <file>`) | off, required, and excluded can still be told apart; in colour, a required box has the accent colour with a white ✓, and an excluded one is red with a white ✕ |
-| all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each box has its tag and `不管`, `要有`, or `不要有`, each option its name, its number, and whether it is chosen, and the button `篩選` what is set |
+| all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each box has its tag and `不管`, `要有`, or `不要有`, each option its name, its number, and whether it is chosen, and the button `篩選` what is set; and with the cursor in the empty search field each example is one element, with both its text and what it finds, since a `-` may not be read aloud |
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the row and of the panels grows, and none is cut off without a way to read it |
 
 ## FILTERBAR-16.1 Typing is the system's

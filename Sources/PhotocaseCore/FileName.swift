@@ -18,6 +18,8 @@ final class ComparedNames {
     /// A folder as it is written where it is there, and the rest of the path as it stands here. Nil where something else than
     /// a folder that can hold photos has one of the names.
     func folder(_ path: String) -> String? {
+        // Also where that is gone: an undo would make it again, and nobody would see the photo there.
+        if Library.isOfPrototype(path) { return nil }
         var folder = ""
         for name in path.split(separator: "/").map(String.init) {
             let found = names(like: name, in: folder).first

@@ -280,7 +280,7 @@ import Testing
             await model.finishWork()
             #expect(model.tagPage(at: .category("作者")) == nil)
 
-            model.applyTemplate(.builtIn("插畫與動漫收藏"))
+            model.applyTemplate(try #require(model.templates.first { $0.text.contains("作者") }).id)
             await model.finishWork()
             model.answerTemplate(.categoriesAndTags)
             await model.finishWork()

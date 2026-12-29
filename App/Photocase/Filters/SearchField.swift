@@ -29,7 +29,7 @@ private struct SearchField: ViewModifier {
         content
             #if os(iOS)
                 .safeAreaBar(edge: .bottom, spacing: 0) {
-                    if isNarrow, hasCursor, !model.suggestions.isEmpty {
+                    if isNarrow, hasCursor, !model.suggestions.isEmpty || !model.searchExamples.isEmpty {
                         ScrollView(.horizontal) {
                             HStack(spacing: 8) { suggestions.buttonStyle(.glass) }.padding(.horizontal, 16)
                             .padding(.vertical, 8)
@@ -44,7 +44,7 @@ private struct SearchField: ViewModifier {
                 } set: {
                     typing.enter($0, in: model)
                 },
-                isPresented: $isOpen, placement: placement, prompt: Text("搜尋：空白＝而且、OR、-不要、(括號)")
+                isPresented: $isOpen, placement: placement, prompt: Text("搜尋")
             )
             .searchFocused($hasCursor)
             .searchSuggestions { if !isNarrow { suggestions } }
@@ -75,7 +75,32 @@ private struct SearchField: ViewModifier {
         return .automatic
     }
 
-    private var suggestions: some View {
+    /// The example with what it finds, as one text: the system's list on an iPad shows no second one.
+    private func text(of example: SearchExample) -> Text {
+        #if os(macOS)
+            // Its list may have room for one line only.
+            let gap = "  "
+        #else
+            let gap = "\n"
+        #endif
+        var meaning = AttributedString(gap + example.meaning)
+        (meaning.font, meaning.foregroundColor) = (.caption, .secondary)
+        return Text(AttributedString(example.text) + meaning)
+    }
+
+    /// The tags that are suggested, or the examples while nothing is typed: there are never both.
+    @ViewBuilder private var suggestions: some View {
+        ForEach(model.searchExamples, id: \.text) { example in
+            Button {
+                model.accept(example)
+            } label: {
+                Label {
+                    text(of: example)
+                } icon: {
+                    Image(systemName: "magnifyingglass")
+                }
+            }
+        }
         // Two tags of one name have different paths.
         ForEach(model.suggestions, id: \.title) { suggestion in
             Button {

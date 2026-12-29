@@ -273,9 +273,9 @@ WHERE a library's settings do not say whether renaming is on, the core SHALL tre
 - **WHEN** `_photocase/settings.json` holds `{"renaming": false, "folderRule": "{yyyy}"}`
 - **THEN** renaming is off, and the folder rule is `{yyyy}`
 
-### Requirement: LIBRARY-8.1 Two templates are built in
+### Requirement: LIBRARY-8.2 Two templates are built in
 
-The core SHALL offer two built-in templates, in this order: `生活照片` for everyday photos, and `插畫與動漫收藏` for illustration and anime collections.
+The core SHALL offer two built-in templates, in this order: `生活照片` for everyday photos, and `插畫與漫畫` for illustrations and comics, neither of which restricts a tag.
 
 #### Scenario: everyday photos
 
@@ -289,18 +289,14 @@ The core SHALL offer two built-in templates, in this order: `生活照片` for e
 - **AND** `類型` holds the tags `截圖`, `螢幕錄影`, `白板`, `筆記` and the category `文件` (`收據`, `發票`, `票券`)
 - **AND** its organizing rules are the defaults, with renaming off and no restricted tag
 
-#### Scenario: illustration and anime collections
+#### Scenario: illustrations and comics
 
-- **WHEN** the built-in template `插畫與動漫收藏` is read
-- **THEN** its top-level categories are, in this order, `類型` (colour `blue`, icon `square.stack.fill`), `作品` (`purple`, `books.vertical.fill`), `角色` (`pink`, `theatermasks.fill`), `作者` (`orange`, `paintbrush.pointed.fill`), `人物` (`mint`, `person.fill`), `服裝` (`teal`, `tshirt.fill`), `主題` (`indigo`, `sparkles`), and `分級` (`red`, `exclamationmark.shield.fill`)
-- **AND** `類型` holds the tags `插畫`, `漫畫`, `寫真`, `Cosplay`, `影片`, `動圖`, `設定集`
-- **AND** `作品` holds the tags `原創`, `原神`, `鬼滅之刃`
-- **AND** `角色` holds the categories `原創` (no tags), `原神` (tags `雷電將軍`, `胡桃`), `鬼滅之刃` (`竈門禰豆子`)
-- **AND** `作者` and `人物` hold nothing
-- **AND** `服裝` holds the tags `水手服`, `西裝制服`, `泳裝`, `和服`, `浴衣`, `女僕裝`, `禮服`, `便服`, `運動服`
-- **AND** `主題` holds the categories `節日` (`聖誕`, `萬聖節`, `新年`), `季節` (`春`, `夏`, `秋`, `冬`), `場景` (`海邊`, `教室`, `城市`, `夜景`), `人數` (`單人`, `多人`)
-- **AND** `分級` holds the tags `全年齡`, `限制級`
-- **AND** its organizing rules are the defaults, with renaming off and the restricted tag `分級|限制級`
+- **WHEN** the built-in template `插畫與漫畫` is read
+- **THEN** its top-level categories are, in this order, `類型` (colour `blue`, icon `square.stack.fill`), `作品` (`purple`, `books.vertical.fill`), `角色` (`pink`, `theatermasks.fill`), `作者` (`orange`, `paintbrush.pointed.fill`), `人物` (`mint`, `person.fill`), and `主題` (`indigo`, `sparkles`)
+- **AND** `類型` holds the tags `插畫`, `漫畫`, `影片`, `動圖`, `設定集`
+- **AND** `作品`, `角色`, `作者`, and `人物` hold nothing
+- **AND** `主題` holds the categories `節日` (`聖誕`, `萬聖節`, `新年`), `季節` (`春`, `夏`, `秋`, `冬`), `場景` (`海邊`, `教室`, `城市`, `夜景`)
+- **AND** its organizing rules are the defaults, with renaming off and no restricted tag
 
 ### Requirement: LIBRARY-9.2 A library is created from a template
 
@@ -308,9 +304,9 @@ WHEN a library is created from a template, the core SHALL write into it the temp
 
 #### Scenario: a new library for illustrations
 
-- **WHEN** a library is created from `插畫與動漫收藏` in a folder that holds only `封面.png`
+- **WHEN** a library is created from `插畫與漫畫` in a folder that holds only `封面.png`
 - **THEN** the folder holds `_photocase/settings.json`, `_photocase/tag-list.json`, and `封面.png`
-- **AND** opening the folder gives that template's categories, with their colours and icons, its tags, and its rules, with the restricted tag `分級|限制級`
+- **AND** opening the folder gives that template's categories, with their colours and icons, its tags, and its rules
 
 #### Scenario: a template with rules of its own
 
@@ -392,12 +388,12 @@ WHEN a template is applied to a library, the core SHALL add each category and ta
 
 #### Scenario: the library has some of the template's names
 
-- **WHEN** a library with the top-level category `我的最愛`, the category `類型` (no colour, no icon) holding the tags `cosplay` and `照片`, the tag `角色|原神|刻晴`, and the folder rule `{yyyy}` gets `插畫與動漫收藏` applied without replacing the rules
-- **THEN** `類型` holds `cosplay`, `照片`, `插畫`, `漫畫`, `寫真`, `影片`, `動圖`, and `設定集`, in this order, and no `Cosplay`
-- **AND** its top-level categories are, in this order, its own `我的最愛`, `類型`, and `角色`, then the template's `作品`, `作者`, `人物`, `服裝`, `主題`, and `分級`
-- **AND** the tag list has one category `角色|原神`, which holds `刻晴`, `雷電將軍`, and `胡桃`
+- **WHEN** a library with the top-level category `我的最愛`, the category `類型` (no colour, no icon) holding the tags `漫画` and `照片`, the tag `主題|場景|森林`, and the folder rule `{yyyy}` gets `插畫與漫畫` applied without replacing the rules
+- **THEN** `類型` holds `漫画`, `照片`, `插畫`, `影片`, `動圖`, and `設定集`, in this order, and no `漫畫`
+- **AND** its top-level categories are, in this order, its own `我的最愛`, `類型`, and `主題`, then the template's `作品`, `角色`, `作者`, and `人物`
+- **AND** the tag list has one category `主題|場景`, which holds `森林`, `海邊`, `教室`, `城市`, and `夜景`
 - **AND** `類型` still has no colour and no icon, and `作品` has the colour `purple` and the icon `books.vertical.fill`
-- **AND** the folder rule is still `{yyyy}`, and no tag counts as restricted
+- **AND** the folder rule is still `{yyyy}`
 - **AND** opening the folder again gives the same tag list and rules
 
 #### Scenario: tags outside every category
@@ -412,7 +408,7 @@ WHEN a template is applied to a library, the core SHALL add each category and ta
 
 #### Scenario: names that are also used elsewhere
 
-- **WHEN** `插畫與動漫收藏`, which has the tag `作品|原神` and the category `角色|原神`, is applied to a library
+- **WHEN** a template with the tag `作品|原神` and the category `角色|原神` is applied to a library
 - **THEN** both are added, and the core reports no name used elsewhere and nothing to merge
 
 #### Scenario: a template written by hand
@@ -1706,3 +1702,46 @@ WHEN a saved template is renamed, the core SHALL give its file the new name and 
 
 - **WHEN** `旅行` is renamed to `.旅行`, `旅行/2026`, a name of white space, or `travel`, or `工作`, which the library does not have, is renamed or deleted
 - **THEN** the core refuses, and the folder holds what it held
+
+### Requirement: LIBRARY-43.1 The folder of the prototype is left alone
+
+WHERE the folder of a library holds a folder `_photo-agent`, in any mix of capital and small letters, in which the prototype of the app kept its lists and small copies of the photos, the core SHALL treat it as the table says, and a folder of this name inside another one like any other.
+
+| What | The core |
+|---|---|
+| the folder and all that is in it | takes it for neither a folder nor photos of the library, and reads and writes nothing in it |
+| a change in it, while the library is watched | does not refresh the library for it |
+| a plan that names it, or a folder in it, as the `folder` of an item, also where there is none yet | refuses the plan, as it does with `_photocase` (ORGANIZE-2.1) |
+| a photo in it that the photo list has from before | takes it for neither an item nor a missing photo |
+| a photo in it that a log names | takes it for one whose file is not there (`docs/specs/records/spec.md`, Purpose) |
+| a photo elsewhere that looks like a private one of these two | goes on hiding it, also from the opening of the library on (`docs/specs/photo-list/spec.md`, PHOTOLIST-39.2) |
+
+#### Scenario: small copies beside the photos
+
+- **WHEN** a library holds `封面.jpg`, `_photo-agent/index.json`, `_photo-agent/thumbs/1.jpg`, and `旅行/_photo-agent/海邊.jpg`, each of the photos carries tags, and the library is refreshed
+- **THEN** the items are `封面.jpg` and `旅行/_photo-agent/海邊.jpg`, both with their first record, and in the `_photo-agent` at the top no photo was read and there is no new file
+- **AND** it is the same where that one is called `_Photo-Agent`
+- **AND** where a tag file in there gives `thumbs/1.png` 4 stars, and `旅行/1.png` is a copy of that one, the copy has no record
+
+#### Scenario: a library whose photo list has them already
+
+- **WHEN** the photo list that another version of the app has left in the cache has `封面.png`, `_photo-agent/thumbs/1.png`, and `_photo-agent/thumbs/2.png`, the library is opened, and then refreshed
+- **THEN** both times the list has only `封面.png`, the refresh reports nothing, and the cache then holds one thumbnail, and nowhere in the photo list the name `_photo-agent`
+- **AND** where that list has only the two copies, and there is no other photo, the refresh gives a list without items, and does not fail for want of photos (PHOTOLIST-36.1)
+
+#### Scenario: a copy that is private
+
+- **WHEN** a log gave `_photo-agent/thumbs/1.png` the tag `分級|限制級`, which is restricted, another program copies that file, with its modification time, to `旅行/小圖.png`, or gives the folder `_photo-agent` the name `舊的`, and the library is refreshed
+- **THEN** the core reports nothing, and `旅行/小圖.png`, or `舊的/thumbs/1.png`, is an item that is left out while restricted items are hidden (SEARCH-16.2)
+- **AND** where the photo list that another version of the app has left has both `_photo-agent/thumbs/1.png` and its copy `旅行/小圖.png`, the copy is left out so from the opening of the library on, before any refresh
+
+#### Scenario: a plan that names it
+
+- **WHEN** a plan moves `a.png` to `_photo-agent`, `_Photo-Agent`, or `_photo-agent/thumbs`, whether there is such a folder or not
+- **THEN** the core refuses the plan and names the `folder` of that item, and no file or folder has changed
+- **AND** a plan that moves it to `旅行/_photo-agent` is done
+
+#### Scenario: the prototype still runs
+
+- **WHEN** a library is watched, and another program writes `_photo-agent/index.json`, and puts a photo in `_photo-agent/thumbs`
+- **THEN** the core does not refresh the library for it

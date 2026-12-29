@@ -2,6 +2,12 @@ import PhotocaseAppModel
 import PhotocaseCore
 import SwiftUI
 
+/// Which section of a grid is at its top. Nothing but the text under the title is drawn again when it is another one.
+@MainActor @Observable final class SectionAtTop {
+    /// Nil where the top has no photo.
+    var firstPhoto: PhotoPath?
+}
+
 /// Draws one grid of the model in the system's collection view, brings photos on the screen, and lets the size glide.
 /// What only one of the systems has is in `GridView`.
 @MainActor final class GridController: NSObject {
@@ -38,17 +44,16 @@ import SwiftUI
     }
 
     private let behind: GridBehind
+    private let sectionAtTop: SectionAtTop
+    private var telling: Task<Void, Never>?
     /// The photo whose cell is empty, since it is open or on its way there.
     private var emptied: PhotoPath?
     private var watching: Task<Void, Never>?
 
-    init(model: AppModel, behind: GridBehind) {
-        (self.model, self.behind) = (model, behind)
+    init(model: AppModel, behind: GridBehind, sectionAtTop: SectionAtTop) {
+        (self.model, self.behind, self.sectionAtTop) = (model, behind, sectionAtTop)
         super.init()
-        placing.visible = { [weak self] in
-            guard let view = self?.view else { return (0, 0) }
-            return (view.top, view.top + view.insets.top)
-        }
+        placing.top = { [weak self] in self?.view.top ?? 0 }
     }
 
     // MARK: What the model has
@@ -230,6 +235,7 @@ import SwiftUI
 
     /// Tells the model a little later which photos are on the screen, the one nearest the middle first.
     func watch() {
+        tellSection()
         guard watching == nil else { return }
         watching = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(200))
@@ -242,6 +248,37 @@ import SwiftUI
             }
             model.see(photos.sorted { $0.away < $1.away }.map(\.photo))
         }
+    }
+
+    /// Tells which section is at the top (BROWSE-17.2), at most ten times a second: at the largest size of the photos
+    /// each picture of a fast scroll can have another one.
+    private func tellSection() {
+        guard telling == nil, firstPhotoOfSection != sectionAtTop.firstPhoto else { return }
+        // SwiftUI can be at work on the grid just now.
+        telling = Task { [weak self] in
+            if let self { sectionAtTop.firstPhoto = firstPhotoOfSection }
+            try? await Task.sleep(for: .milliseconds(100))
+            self?.telling = nil
+            self?.tellSection()
+        }
+    }
+
+    /// Of the section in whose photos the first row is of which at least half can be seen, or at the very top the first
+    /// row of all. Nil where that is one of folders, categories, or tags.
+    private var firstPhotoOfSection: PhotoPath? {
+        var (first, last) = (clearTop, view.top + view.viewport.height)
+        if let zoom {
+            (first, last) = (zoom.height(inPlan: first, top: view.top), zoom.height(inPlan: last, top: view.top))
+        }
+        for index in placing.plan.parts(from: first, to: last) {
+            let part = placing.plan.parts[index]
+            guard part.items(from: first, to: last).contains(where: { part.frame(of: $0).midY >= first }) else {
+                continue
+            }
+            if case .photos(let section) = parts[index] { return section.items.first?.photo }
+            return nil
+        }
+        return nil
     }
 
     // MARK: Where the photos are
@@ -298,7 +335,7 @@ import SwiftUI
 
     /// Where the grid stands, for as long as nobody scrolls it. While a phone turns, the view, what covers it, and the
     /// photos get other sizes one after another, and what is at the top must be the same through all of them
-    /// (BROWSE-43.1).
+    /// (BROWSE-43.2).
     private struct Rest {
         /// The first is what is kept. The others take its place once it is gone.
         var items: [KeptItem]
@@ -366,9 +403,8 @@ import SwiftUI
             return scroll(toKeep: rest.items)
         }
         if rest.bar != view.insets.top {
-            // The label at the top goes along with the bar, and the grid stays at its very top.
+            // The grid stays at its very top.
             self.rest?.bar = view.insets.top
-            placing.invalidateLayout()
             if abs(rest.top) < 1 { scroll(to: range.lowerBound) }
         }
         if abs(rest.top - clearTop) >= 1 { self.rest(on: nil) }
@@ -403,10 +439,9 @@ import SwiftUI
     private func bring(_ photo: PhotoPath, toMiddle: Bool) {
         guard let place = place(of: photo) else { return }
         view.layOutNow()
-        let frame = planned(place).insetBy(dx: 0, dy: -8)
-        // The label at the top covers photos too.
-        let label = placing.plan.parts[place.section].isPinned ? texts.label : 0
-        let (first, last) = (view.top + view.insets.top + label, view.top + view.viewport.height - view.insets.bottom)
+        // Nothing of it fades there.
+        let frame = planned(place).insetBy(dx: 0, dy: -TopEdge.reach)
+        let (first, last) = (clearTop, view.top + view.viewport.height - view.insets.bottom)
         let room = last - first
         if toMiddle || frame.maxY < first - room || frame.minY > last + room {
             scroll(to: view.top + frame.midY - (first + last) / 2)

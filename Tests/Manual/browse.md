@@ -1,6 +1,6 @@
 # Manual checks: browse
 
-Steps for the requirements of `docs/specs/browse/spec.md` that are marked `(manual)`. An agent can do all of them but the two that say so. Keep the recordings and the screenshots outside the repository, and name them in the PR.
+Steps for the requirements of `docs/specs/browse/spec.md` that are marked `(manual)`. An agent can do all of them but those that say so. Keep the recordings and the screenshots outside the repository, and name them in the PR.
 
 ## Before
 
@@ -56,7 +56,7 @@ With `large`, on the Mac and on the iPhone, after the first refresh has ended:
 
 Look at the frames. While something moves, no frame stays for longer than 0.1 seconds. The first row of each folder is there at most 0.3 seconds after the frame in which its line in the sidebar is marked. A thumbnail may still be missing then, but not its place.
 
-## BROWSE-35.1 What the system gives stays
+## BROWSE-35.2 What the system gives stays
 
 With `small`. A screenshot of each:
 
@@ -68,9 +68,8 @@ With `small`. A screenshot of each:
 | Mac | open each menu | the system's own lines are there (Hide, Quit, Close, Minimize, Enter Full Screen, Help), but none for a second window, and the app's have the names and keys of BROWSE-33.3 |
 | iPad | hold ⌘ on the keyboard | the same names and keys |
 | iPhone, iPad | `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every text of the sidebar, the settings, and the messages grows, and none is cut off without a way to read it |
-| Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.3 |
+| Mac | rest the pointer on each button that is only an icon | its text from BROWSE-33.3, or for the one before `排序` that of BROWSE-37.3 |
 | all | read the elements of the screen with a UI test (`XCUIApplication.debugDescription`) | each photo has its name, each line of the sidebar its name and number, and each button its text |
-| all | scroll slowly through a month at the third size | its label stays at the top until the next one pushes it away |
 | all | put `IMG_00300.gif` on the screen, and record two seconds | it moves in the grid. It stands still with Reduce Motion on (Settings, Accessibility, Motion) |
 | Mac | scroll halfway down, let another program copy a newer photo into the library, and wait | the photo at the top of the screen stays where it is |
 | all | open the settings and close them with the system's gesture or Esc | the library's rules have not changed |
@@ -86,9 +85,11 @@ This is about the system's rights, so build both apps again without `CODE_SIGNIN
 
 Each time the app shows the photos without asking for the folder, with the folder's name of now, and after a rule is changed in the settings, `_photocase/settings.json` at the new place has it, and nothing was made at the old one.
 
-## BROWSE-37.2 Where the commands are
+## BROWSE-37.3 Where the commands are
 
 With `small` and one more library. Take a screenshot of each menu of the requirement's table, open, on the Mac, the iPhone, and the iPad, once at All Photos and once in a folder, and compare it with its row. At All Photos `顯示子資料夾中的照片` is grey, and so is `返回` on the Mac, while the iPhone and the iPad do not show it there. The search field is in the toolbar on the Mac and the iPad, and where the system has it on the iPhone, at the bottom with iOS 26.
+
+Press the button before `排序` on the Mac and the iPad: the thumbnails are whole, and its two arrows, which pointed outward, point inward. It looks no more pressed than before, a resting pointer shows `以正方形或完整比例顯示縮圖`, and in the menu `以正方形顯示縮圖` has lost its mark. Press it again, and all is as before. Its name among the elements of the screen is `以完整比例顯示縮圖` while the thumbnails are square, and `以正方形顯示縮圖` while they are whole. Draw the Mac's window so narrow that the system puts the button into its menu `»`: the line there has the same two names, and does what it says. In a window of the iPad as narrow as it can be, and on the iPhone, there is no such button, and the menu has the line.
 
 Start the app on the iPhone: the photos are on the screen, not the sidebar. Hold the app's icon on the iPad: it offers no new window.
 
@@ -96,19 +97,19 @@ Start the app on the iPhone: the photos are on the screen, not the sidebar. Hold
 
 On an iPhone with a camera in the screen, with `small`. Turn it to each side (`XCUIDevice.shared.orientation`), at All Photos, at the second and the third size, and in a library with a folder in a folder, and take a screenshot of each. In the rows of pixels between two labels, the first and the last pixel at the left and at the right edge belong to a photo. The labels, the title, and the lines above the photos begin and end inside the safe area.
 
-## BROWSE-43.1 Turning an iPhone keeps the place
+## BROWSE-43.2 Turning an iPhone keeps the place
 
 On an iPhone with `small`, and with a folder in which 40 folders are, named `01` to `40`, each with a photo in it. Read the places of the lines and the photos from the elements of the screen with a UI test, before and after each turn (`XCUIDevice.shared.orientation`).
 
 1. In the folder with the 40, scroll to five places, from near the top to near the end. At each, wait until nothing moves, note the first folder of which at least half is below the row of the filters, turn the phone to its side, and turn it back. At two of them at least, that folder must not be the first of its row on the side, or the check says nothing: a grid that keeps the first of the row would pass.
-2. The same at All Photos, at the second and the third size, with the first photo of which at least half is below the row of the filters, and the label that is over it.
+2. The same at All Photos, at the second and the third size, with the first photo of which at least half is below the row of the filters, and the date under the title.
 3. At All Photos once more, at the third size: turn the phone to its side, scroll there by about two screens, note the first photo in the same way, and turn the phone back.
 
-After each turn the folder, or the photo, is in the first row of which at least half is below the row of the filters, unless the grid is at its end there, and so is it once the phone is upright again. The label says the same as before, at the second size a year and at the third a month.
+After each turn the folder, or the photo, is in the first row of which at least half is below the row of the filters, unless the grid is at its end there, and so is it once the phone is upright again. The date under the title is the same as before, at the second size a year and at the third a month.
 
 ## BROWSE-44.1 Another size of the window keeps the place
 
-On a Mac, and on an iPad whose apps are in windows, with `small`, at All Photos and the third size. Read the places of the photos from the elements of the screen, as for BROWSE-43.1.
+On a Mac, and on an iPad whose apps are in windows, with `small`, at All Photos and the third size. Read the places of the photos from the elements of the screen, as for BROWSE-43.2.
 
 1. Scroll down by about four screens, wait until nothing moves, and note the first photo of which at least half is below the bar above the photos.
 2. Draw the window by its edge to two thirds of its width, then to its old width, then to two thirds of its height, and wait after each until nothing moves.
@@ -117,6 +118,23 @@ On a Mac, and on an iPad whose apps are in windows, with `small`, at All Photos 
 At one of the two places at least, the photo that was noted must not be the first of its row in the narrow window, or the check says nothing: a grid that keeps the first of the row would pass. Where it is, scroll on by one row and begin there.
 
 Each time the photo that was noted last is in the first row of which at least half is below the bar.
+
+## BROWSE-46.1 The photos fade out under the top
+
+On a Mac this is for a person, with macOS 27, whose toolbar no simulator and no other Mac here shows. A person can look at photos of their own for it. An agent does the same on an iPhone and an iPad with `small`, and takes a screenshot of each step.
+
+Steps 1 to 5 are at All Photos, at the third size, with the row of `篩選` shown:
+
+1. Scroll to the very top. Above the first label there is only the colour of the window, and the label can be read as a whole. Under the title is the date of the first photos.
+2. Scroll down slowly by one row, and then by some screens. What goes up fades out in one gradient, from below the capsules to the upper edge. There is no line, no edge, and no second band, neither below the title nor below the capsules, and none behind a label, before it goes under the top or while it does.
+3. Stop where a new month begins. Its label goes up with its photos and does not stay, and the date under the title is that of the first row of which at least half can be seen.
+4. Stop with bright photos under the title and the capsules, and then with dark ones. The title, the date, each button, and each capsule can be read. Click a photo right below the capsules, where it begins to fade: it is selected, or on an iPhone and an iPad opened, like any other. On the Mac, press ↑ until the grid scrolls: nothing of the selected photo fades.
+5. Hide the row of `篩選` (⌥⌘F), and do 2 and 4 again: the gradient begins below the title now.
+6. Open a folder that is inside another one and has folders and photos, and scroll. The folders fade out in the same way, and as long as one of them is at the top, only the path is under the title, and then the date before it. (A folder at the top of the library has no path: there is nothing under the title at first, and then the date alone.)
+7. On the Mac, click into the window of another app: the top of this one is as in 2 and 4. Do it once with the sidebar hidden, and once in full screen. Scroll the sidebar, where it is long enough: the buttons above it can be read. Open a photo and close it: no line and no band flashes at the top.
+8. Do 2 and 4 again in the other appearance (System Settings, Appearance).
+
+Where one fails, say which, and in which appearance.
 
 ## A first read shows below the list of places (BROWSE-24.2)
 

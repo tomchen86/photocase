@@ -153,6 +153,18 @@ public struct Grid: Equatable, Sendable {
         self.sections = sections
         self.emptyText = emptyText
     }
+
+    /// What stands under the title while this photo is at the top, such as `2026年8月 · 旅行`.
+    /// - Parameter photo: Nil while a folder, a category, or a tag is at the top.
+    public func subtitle(at photo: PhotoPath?) -> String? {
+        let section = photo.flatMap { photo in
+            // The view tells the first one of a section, which takes no look at the thousands before it.
+            sections.first { $0.items.first?.photo == photo }
+                ?? sections.first { $0.items.contains { $0.photo == photo } }
+        }
+        let texts = [section?.label?.date, path].compactMap(\.self)
+        return texts.isEmpty ? nil : texts.joined(separator: " · ")
+    }
 }
 
 public struct GridSection: Equatable, Sendable {

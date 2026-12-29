@@ -32,7 +32,7 @@ enum Command: String, CaseIterable {
 
     var help: String {
         switch self {
-        case .create: "用範本建立圖庫。範本是內建的名稱（生活照片、插畫與動漫收藏），或一個範本檔的路徑"
+        case .create: "用範本建立圖庫。範本是內建的名稱（生活照片、插畫與漫畫），或一個範本檔的路徑"
         case .use: "設成預設圖庫，之後可以不寫 --library"
         case .list: "列出要整理的照片（JSON）：沒有放進資料夾的，或一個資料夾裡的全部，或一張"
         case .show: "列出一張照片的記錄（JSON）"

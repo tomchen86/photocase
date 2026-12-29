@@ -492,9 +492,9 @@ The app SHALL sort the photos of every place in one of the orders below (SEARCH-
 - **WHEN** `b.png` was taken in 2024 and has the title `甲` and the rating 5, `a.png` in 2026 with the title `丙` and the rating 1, and `c.png` in 2025 with the title `乙` and the rating 3, in Traditional Chinese as in Taiwan, and each row is chosen in turn, and then its second direction
 - **THEN** by date they are `a`, `c`, `b`, by filename `a`, `b`, `c`, by title `c`, `a`, `b`, and by rating `b`, `c`, `a`, and each time the other way round in the second direction
 
-### Requirement: BROWSE-17.1 By date taken the grid is divided into sections
+### Requirement: BROWSE-17.2 By date taken the grid is divided into sections
 
-WHILE the photos are sorted by date taken, the app SHALL divide them into sections (SEARCH-19.1), by year at the two smallest sizes, by month at the two in the middle, and by day at the largest, each with a label that stays at the top while its photos are scrolled, with its date and its number of photos, and those without a date under `沒有拍攝時間` at the end, and WHILE they are sorted another way, SHALL NOT divide them.
+WHILE the photos are sorted by date taken, the app SHALL divide them into sections (SEARCH-19.1), by year at the two smallest sizes, by month at the two in the middle, and by day at the largest, each with a label above its photos, which is scrolled with them, with its date and its number of photos, and those without a date under `沒有拍攝時間` at the end, SHALL show under the title of the grid the date of the section whose photos are at the top, also while nothing is scrolled, before the path of the place where it has one (BROWSE-10.1), and only that path WHILE a folder, a category, or a tag is at the top, and WHILE they are sorted another way, SHALL do neither. At the top is the first row of which at least half can be seen (BROWSE-43.2). On a Mac the number of selected photos stands in the place of the date and the path while the app says it (SELECTION-6.1).
 
 #### Scenario: labels
 
@@ -508,6 +508,22 @@ WHILE the photos are sorted by date taken, the app SHALL divide them into sectio
 | fifth | `2026年8月14日` `2 張`, `2026年8月2日` `1 張`, `2025年8月14日` `1 張`, `沒有拍攝時間` `1 張` |
 
 - **AND** sorted by filename, the grid is one section without a label
+
+#### Scenario: the date under the title
+
+- **WHEN** `旅行/京都` has a photo of 2026-08-14 and one of 2025-08-02, and the folder `夜` with one of 2025-08-01, it is shown at the third size, and what the table says is at the top
+- **THEN** under its title stands what the row says
+
+| At the top | Under the title |
+|---|---|
+| the folder `夜` | `旅行` |
+| the first photo | `2026年8月 · 旅行` |
+| the second photo | `2025年8月 · 旅行` |
+| the second photo, at the first size | `2025年 · 旅行` |
+| the second photo, sorted by filename | `旅行` |
+
+- **AND** in All Photos, with the first photo at the top, it is `2026年8月`
+- **AND** where the first photo has a restricted tag, and restricted photos are then hidden, its date is gone from the first moment on
 
 ### Requirement: BROWSE-18.2 What a thumbnail shows
 
@@ -1000,14 +1016,14 @@ WHILE a library of 30,000 photos is shown, the app SHALL scroll and pinch withou
 - **WHEN** a library of 30,000 photos in 100 folders is made by the script in `Tests/Manual`, is scrolled from the top for 10 seconds, pinched from the smallest to the largest size and back, and ten folders are pressed one after another, on a Mac and in the simulator of an iPhone, and the screen is recorded (`Tests/Manual/browse.md`)
 - **THEN** no picture of the recording stands still for longer than 0.1 seconds while a finger moves, and each folder has its first row at most 0.3 seconds after the press
 
-### Requirement: BROWSE-35.1 (manual) What the system gives stays
+### Requirement: BROWSE-35.2 (manual) What the system gives stays
 
 The app SHALL leave in place what the system gives such an app: the button and ⌃⌘S that hide the sidebar, the swipe that goes back, the tap on the status bar that scrolls to the top, the size of the text that the person has set, and the reading aloud of what is on the screen.
 
 #### Scenario: on each kind of device
 
 - **WHEN** the steps of `Tests/Manual/browse.md` are done on a Mac, an iPhone, and an iPad
-- **THEN** each of these works as it does in Apple Photos, every button that is only an icon shows its text under the resting pointer, the label of a section stays at the top while its photos are scrolled, and animated images move in the grid
+- **THEN** each of these works as it does in Apple Photos, every button that is only an icon shows its text under the resting pointer, and animated images move in the grid
 
 ### Requirement: BROWSE-36.1 (manual) Access to a folder outlasts a restart
 
@@ -1018,14 +1034,14 @@ WHEN the app is started again, it SHALL open a library that was chosen in the sy
 - **WHEN** a library is chosen in the picker on a Mac, and one in On My iPhone in the simulator, the app is quit, the folder is moved, and the app is started
 - **THEN** the app shows the photos of the library at its new place, and saves its settings there
 
-### Requirement: BROWSE-37.2 (manual) Where the commands are
+### Requirement: BROWSE-37.3 (manual) Where the commands are
 
 The app SHALL have one window, SHALL begin on an iPhone with the photos and not with the sidebar, and SHALL have the commands of BROWSE-33.3 in the places below, and those of the sidebar and of the grid in the same places on a Mac, an iPhone, and an iPad.
 
 | Place | Commands |
 |---|---|
 | above the sidebar, the menu `照片庫` | the libraries of the list, `加入照片庫…`, removing the open one from the list, and on an iPhone and an iPad `設定…` |
-| above the grid | `返回`, which on an iPhone and an iPad is the system's own button and is there only where there is a place to go back to, and the menu `排序` with what to sort by, the directions, `顯示子資料夾中的照片`, `以正方形顯示縮圖`, `隱藏私密照片`, `放大縮圖`, and `縮小縮圖`; `篩選`, and the search field, which on an iPhone is where the system has it |
+| above the grid | `返回`, which on an iPhone and an iPad is the system's own button and is there only where there is a place to go back to, and the menu `排序` with what to sort by, the directions, `顯示子資料夾中的照片`, `以正方形顯示縮圖`, `隱藏私密照片`, `放大縮圖`, and `縮小縮圖`; on a Mac and an iPad, but not in a window as narrow as an iPhone, a button for `以正方形顯示縮圖` before that menu, as the prototype has it: named by what a press does, `以完整比例顯示縮圖` with the symbol `rectangle.arrowtriangle.2.outward` while the thumbnails are square, and `以正方形顯示縮圖` with `rectangle.arrowtriangle.2.inward` while they are whole, also for assistive technology and where the system puts it into a menu, with the help `以正方形或完整比例顯示縮圖`, and never drawn as pressed; `篩選`, and the search field, which on an iPhone is where the system has it |
 | the menu bar of a Mac | every command of BROWSE-33.3, the libraries of the list, and removing the open one from the list |
 
 #### Scenario: on each kind of device
@@ -1052,20 +1068,34 @@ WHILE the app is not in front on an iPhone or an iPad, and the open library rest
 - **THEN** the window is covered while the app is away, also where a photo is open, and not after that
 - **AND** it is never covered where the library restricts nothing, nor on a Mac
 
-### Requirement: BROWSE-43.1 (manual) Turning an iPhone keeps the place in the grid
+### Requirement: BROWSE-43.2 (manual) Turning an iPhone keeps the place in the grid
 
-WHEN an iPhone is turned, the app SHALL still show at the top of the grid, as far as the grid can be scrolled, what stood there before, the photo with the label of its section (BROWSE-17.1), or the line of a folder, a category, or a tag above the photos, and SHALL show it there also after the iPhone is turned back, unless the person has scrolled meanwhile.
+WHEN an iPhone is turned, the app SHALL still show at the top of the grid, as far as the grid can be scrolled, what stood there before, the photo with the date of its section under the title (BROWSE-17.2), or the line of a folder, a category, or a tag above the photos, and SHALL show it there also after the iPhone is turned back, unless the person has scrolled meanwhile.
 
 #### Scenario: turned and turned back
 
 - **WHEN** a folder with 40 folders in it and All Photos are scrolled down, and the iPhone is turned to its side and back (`Tests/Manual/browse.md`)
-- **THEN** each time the folder that was the first at the top is in the first row of which at least half can be seen, and so is the photo with the label of its section
+- **THEN** each time the folder that was the first at the top is in the first row of which at least half can be seen, and so is the photo, with the date of its section under the title
 
 ### Requirement: BROWSE-44.1 (manual) Another size of the window keeps the place in the grid
 
-WHEN the window of a Mac or an iPad gets another size, the app SHALL still show at the top of the grid, as far as the grid can be scrolled, what stood there before, as BROWSE-43.1 says of an iPhone that is turned.
+WHEN the window of a Mac or an iPad gets another size, the app SHALL still show at the top of the grid, as far as the grid can be scrolled, what stood there before, as BROWSE-43.2 says of an iPhone that is turned.
 
 #### Scenario: narrower and wider
 
 - **WHEN** All Photos is scrolled down by some screens, twice, to two places, and at each the window is drawn narrower, wider, and lower (`Tests/Manual/browse.md`)
 - **THEN** each time the photo that was the first at the top is in the first row of which at least half can be seen, and never one from a place at which the grid stood before
+
+### Requirement: BROWSE-46.1 (manual) The photos fade out under the top
+
+WHILE the grid is scrolled, the app SHALL let what goes under the title and the buttons above it, a photo as well as a folder, a category, a tag, or a label, fade out in one gradient, from its full picture below them to the colour of the window at the upper edge, and WHILE the row of `篩選` is there (FILTERBAR-3.1), from below that row, SHALL have no line, no edge, and no second band anywhere in it, nor a band behind a label between the photos, SHALL keep the title, the date under it (BROWSE-17.2), the buttons, and the capsules legible over bright and over dark photos, in the light and in the dark appearance, and WHILE nothing is scrolled, SHALL show there nothing but the colour of the window.
+
+#### Scenario: on a Mac
+
+- **WHEN** the steps of `Tests/Manual/browse.md` are done by a person on a Mac with macOS 27
+- **THEN** each holds
+
+#### Scenario: on an iPhone and an iPad
+
+- **WHEN** the same steps are done in the simulators
+- **THEN** each holds
