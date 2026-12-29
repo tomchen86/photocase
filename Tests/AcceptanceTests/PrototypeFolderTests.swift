@@ -130,8 +130,9 @@ import Testing
             try await folder.organize([["path": "a.png", "folder": name]])
         }
 
-        #expect(error?.mistakes.map(\.field) == ["folder"])
-        #expect(error?.mistakes.first?.explanation.contains(name) == true)
+        let mistakes = try #require(error?.mistakes)
+        #expect(mistakes.map(\.field) == ["folder"])
+        #expect(mistakes.first?.explanation.contains(name) == true)
         #expect(folder.contents == contents && folder.allFiles == files)
 
         try await folder.organize([["path": "a.png", "folder": "旅行/_photo-agent"]])
@@ -151,7 +152,7 @@ import Testing
             [outside.url.path])
         // Waits for what must not come: five seconds is the time in which the core has to notice a change.
         let refreshedAgain = try await log.wait(seconds: 7) { $0.results.count > 1 }
-        #expect(!refreshedAgain)
+        try #require(!refreshedAgain)
 
         try otherProgram(in: folder.url, #"cp "$1/new.png" ."#, [outside.url.path])
         #expect(try await log.wait { $0.refreshes.last?.report.list.paths == ["a.png", "new.png"] })

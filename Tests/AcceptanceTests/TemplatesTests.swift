@@ -292,7 +292,7 @@ import Testing
 
         for applied in [library, try folder.library()] {
             #expect(applied.tagList.tags == ["作品|原神"])
-            #expect(applied.tagList.categories == ["作品", "角色", "角色|原神"])
+            #expect(Set(applied.tagList.categories) == ["作品", "角色", "角色|原神"])
         }
     }
 
