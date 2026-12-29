@@ -27,6 +27,17 @@ import Testing
             try FileManager.default.removeItem(at: folder)
         }
     }
+
+    /// Where two clocks are behind, two devices can give a photo the same time: one takes its heart away, and the other, with
+    /// the older version, gives it a tag and carries the heart along. The record that is kept can be from either.
+    @Test func bringsNoHeartBackWhereTwoDevicesGaveOneTime() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "photocase-hearts-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        var devices = try HeartsOnDevices(in: root)
+        try devices.workAtOneTime()
+        #expect(devices.problems.isEmpty, "\(devices.problems)\n\(devices.story.joined(separator: "\n"))")
+    }
 }
 
 private struct HeartsOnDevices {
@@ -53,6 +64,18 @@ private struct HeartsOnDevices {
         if lot.isDrawn(60) { try change(0) }
         if lot.isDrawn(30) { try change(0) }
         if isByHand, lot.isDrawn(60) { try write(0) }
+        try copyToTheOthers(in: root)
+    }
+
+    /// One photo has a heart, and the clocks of the two other devices are behind.
+    init(in root: URL) throws {
+        (lot, isByHand, offsets) = (TinyWorldTests.Lot(state: 1), false, [0, -7, -7])
+        devices = [try DeviceFolder(root.appendingPathComponent("0"), DeviceFolder.mac, photos: Self.photos)]
+        try change(0, of: [Self.photos[0]], what: 0)
+        try copyToTheOthers(in: root)
+    }
+
+    private mutating func copyToTheOthers(in root: URL) throws {
         let iPad = Device(id: "33333333-3333-4333-8333-333333333333", name: "iPad")
         for (number, device) in [DeviceFolder.phone, iPad].enumerated() {
             devices.append(try devices[0].copy(to: root.appendingPathComponent(String(number + 1)), as: device))
@@ -71,6 +94,14 @@ private struct HeartsOnDevices {
             }
         }
         try end()
+    }
+
+    mutating func workAtOneTime() throws {
+        try change(1, of: [Self.photos[0]], what: 0)
+        try change(Self.older, of: [Self.photos[0]], what: 8)
+        try end()
+        let times = try DeviceLogs(in: devices[0].open()).lines.flatMap(\.records).map(\.changed)
+        if times.count != 3 || Set(times).count != 2 { problems.append("not at one time: \(times)") }
     }
 
     // MARK: What happens
@@ -93,8 +124,8 @@ private struct HeartsOnDevices {
 
     private func time(_ number: Int) -> Date { at(minutes + offsets[number]) }
 
-    private mutating func change(_ number: Int, what: Int? = nil) throws {
-        let photos = lot.isDrawn(25) ? Self.photos : [Self.photos[Int.random(in: 0...1, using: &lot)]]
+    private mutating func change(_ number: Int, of these: [PhotoPath]? = nil, what: Int? = nil) throws {
+        let photos = these ?? (lot.isDrawn(25) ? Self.photos : [Self.photos[Int.random(in: 0...1, using: &lot)]])
         let what = what ?? Int.random(in: number == Self.older ? 5..<12 : 0..<12, using: &lot)
         let edit = edit(what)
         let time = time(number)
