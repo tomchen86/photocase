@@ -118,7 +118,7 @@ import Testing
 
     // MARK: - Thumbnails
 
-    @Test func BROWSE_18_2_showsEachKindOfPhoto() async throws {
+    @Test func BROWSE_18_3_showsEachKindOfPhoto() async throws {
         try folder.image("a.png")
         try folder.image("b.gif", frames: 3)
         try folder.image("c.png", frames: 3)
@@ -130,102 +130,27 @@ import Testing
         try library.set("a.png", at: at("08:30")) { $0.title = "清水寺" }
         app.drive.setNotDownloaded(["e.gif", "f.mov"])
         try await app.add(folder)
-        app.model.see(["a.png", "b.gif", "c.png", "d.mov", "e.gif", "f.mov"])
 
-        let rows: [(photo: PhotoPath, hasThumbnail: Bool, badge: Cell.Badge?, moves: Bool, name: String)] = [
-            ("a.png", true, nil, false, "清水寺"),
-            ("b.gif", true, .animated("GIF"), true, "b.gif"),
-            ("c.png", true, .animated("動圖"), true, "c.png"),
-            ("d.mov", true, .video, false, "d.mov"),
-            ("e.gif", false, .animated("GIF"), false, "e.gif"),
-            ("f.mov", false, .video, false, "f.mov"),
+        let rows: [(photo: PhotoPath, hasThumbnail: Bool, badge: Cell.Badge?, name: String)] = [
+            ("a.png", true, nil, "清水寺"),
+            ("b.gif", true, .animated("GIF"), "b.gif"),
+            ("c.png", true, .animated("動圖"), "c.png"),
+            ("d.mov", true, .video, "d.mov"),
+            ("e.gif", false, .animated("GIF"), "e.gif"),
+            ("f.mov", false, .video, "f.mov"),
         ]
         for row in rows {
             let cell = try #require(app.model.cell(of: row.photo))
             #expect((Thumbnail(cell.thumbnail) != nil) == row.hasThumbnail, "\(row.photo)")
             #expect(!cell.placeholder.isEmpty)
             #expect(cell.badge == row.badge, "\(row.photo)")
-            let file = folder.url.appendingPathComponent(row.photo.path)
-            #expect(cell.moving?.standardizedFileURL.path == (row.moves ? file.standardizedFileURL.path : nil))
             #expect(cell.name == row.name)
             #expect(cell.isSquare)
         }
         #expect(app.model.cell(of: "a.png")?.placeholder != app.model.cell(of: "f.mov")?.placeholder)
 
-        app.model.reducesMotion = true
-        #expect(app.model.cell(of: "b.gif")?.moving == nil)
-        #expect(app.model.cell(of: "b.gif")?.badge == .animated("GIF"))
-        app.model.reducesMotion = false
-        #expect(app.model.cell(of: "b.gif")?.moving != nil)
-        app.model.savesPower = true
-        #expect(app.model.cell(of: "b.gif")?.moving == nil)
-        app.model.savesPower = false
-        for size in 0...4 {
-            app.setSize(size)
-            app.model.see(["b.gif"])
-            #expect((app.model.cell(of: "b.gif")?.moving != nil) == (size > 1), "at size \(size)")
-        }
-
         app.model.perform(.square)
         #expect(rows.allSatisfy { app.model.cell(of: $0.photo)?.isSquare == false })
-    }
-
-    /// It was read while it was there, so the list knows all of it, and playing it would download it.
-    @Test func BROWSE_18_2_playsNoImageThatIsNotDownloadedAnyMore() async throws {
-        try folder.image("b.gif", frames: 3)
-        try folder.makeLibrary()
-        try await app.add(folder)
-        app.model.see(["b.gif"])
-        #expect(app.model.cell(of: "b.gif")?.moving != nil)
-        app.drive.setNotDownloaded(["b.gif"])
-
-        await app.refresh()
-
-        #expect(app.model.cell(of: "b.gif")?.moving == nil)
-        #expect(app.model.cell(of: "b.gif")?.badge == .animated("GIF"))
-    }
-
-    @Test func BROWSE_18_2_playsOnlyTheSixNearestTheMiddle() async throws {
-        let photos = (0..<20).map { PhotoPath(String(format: "p%02d.gif", $0)) }
-        for photo in photos { try folder.image(photo.path, frames: 2) }
-        try folder.image("still.png")
-        try folder.makeLibrary()
-        app.drive.setNotDownloaded(["p02.gif"])
-        try await app.add(folder)
-        func moving() -> [PhotoPath] { photos.filter { app.model.cell(of: $0)?.moving != nil } }
-        #expect(moving() == [])
-        let drawn = DrawnCell(app.model, "p00.gif")
-
-        app.model.see(["still.png"] + photos[..<10])
-        #expect(moving() == [0, 1, 3, 4, 5, 6].map { photos[$0] })
-        #expect(try await app.wait { drawn.cell?.moving != nil })
-
-        app.model.see(Array(photos[10...]))
-        #expect(moving() == Array(photos[10..<16]))
-        #expect(try await app.wait { drawn.cell?.moving == nil })
-    }
-
-    /// The list has the tags of the image that was there.
-    @Test func BROWSE_18_2_playsNoOtherFileInThePlaceOfAnImage() async throws {
-        let restricted: TagPath = "分級|限制級"
-        try folder.image("a.gif", frames: 3)
-        try folder.image("b.gif", .blue, frames: 3, bytes: 9000)
-        try folder.makeLibrary(tags: [restricted], restricted: [restricted], photos: ["b.gif": [restricted]])
-        try await app.add(folder)
-        await app.perform(.hideRestricted)
-        app.model.see(["a.gif"])
-        #expect(try await app.wait { app.model.cell(of: "a.gif")?.moving != nil })
-        let thumbnail = app.model.cell(of: "a.gif")?.thumbnail
-
-        app.model.see([])
-        try folder.remove("a.gif")
-        try folder.move("b.gif", to: "a.gif")
-        app.model.see(["a.gif"])
-
-        #expect(try await !app.wait(seconds: 0.5) { app.model.cell(of: "a.gif")?.moving != nil })
-        #expect(app.model.cell(of: "a.gif")?.thumbnail == thumbnail)
-        await app.refresh()
-        #expect(app.photos == [])
     }
 
     // MARK: - The selected photo

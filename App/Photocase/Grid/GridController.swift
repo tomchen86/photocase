@@ -254,7 +254,7 @@ import SwiftUI
         #endif
     }
 
-    /// Tells the model a little later which photos are on the screen, the one nearest the middle first.
+    /// Keeps a little later where the grid stands.
     func watch() {
         tellSection()
         guard watching == nil else { return }
@@ -265,11 +265,6 @@ import SwiftUI
             guard behind.grid === self, view.isOnScreen else { return }
             arrival = nil
             keepStop()
-            let middle = CGPoint(x: view.viewport.width / 2, y: view.top + view.viewport.height / 2)
-            let photos = view.faces.compactMap { place, face in
-                face.photo.map { (photo: $0, away: placing.frame(of: place).middle.distance(to: middle)) }
-            }
-            model.see(photos.sorted { $0.away < $1.away }.map(\.photo))
         }
     }
 

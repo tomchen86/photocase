@@ -525,36 +525,25 @@ WHILE the photos are sorted by date taken, the app SHALL divide them into sectio
 - **AND** in All Photos, with the first photo at the top, it is `2026年8月`
 - **AND** where the first photo has a restricted tag, and restricted photos are then hidden, its date is gone from the first moment on
 
-### Requirement: BROWSE-18.2 What a thumbnail shows
+### Requirement: BROWSE-18.3 What a thumbnail shows
 
-The app SHALL show each photo as its thumbnail, cut to a square or whole, as chosen, SHALL mark a video, and an animated image with `GIF` or, of another format, `動圖`, SHALL play in the grid, of the animated images on the screen that are downloaded, and whose file VIEWER-5.1 lets it draw, the six nearest its middle, but none at the two smallest sizes, in Low Power Mode, or while the system asks for less motion, SHALL show a symbol where there is no thumbnail, and SHALL call the photo by its title, or by its filename where it has none.
+The app SHALL show each photo as its thumbnail, cut to a square or whole, as chosen, SHALL mark a video, and an animated image with `GIF` or, of another format, `動圖`, SHALL let none of them move in the grid, as in Apple Photos, SHALL show a symbol where there is no thumbnail, and SHALL call the photo by its title, or by its filename where it has none.
 
 #### Scenario: photos of each kind
 
 - **WHEN** a library holds `a.png` with the title `清水寺`, the animated `b.gif` and `c.png`, the video `d.mov`, and `e.gif` and `f.mov`, which are not downloaded
-- **THEN** each is shown as its row says while all six are on the screen
+- **THEN** each is shown as its row says, and stands still
 
-| Photo | Thumbnail | Mark | Plays | Name |
-|---|---|---|---|---|
-| `a.png` | yes | | | `清水寺` |
-| `b.gif` | yes | `GIF` | yes | `b.gif` |
-| `c.png` | yes | `動圖` | yes | `c.png` |
-| `d.mov` | yes | video | | `d.mov` |
-| `e.gif` | a symbol | `GIF` | no | `e.gif` |
-| `f.mov` | a symbol | video | | `f.mov` |
+| Photo | Thumbnail | Mark | Name |
+|---|---|---|---|
+| `a.png` | yes | | `清水寺` |
+| `b.gif` | yes | `GIF` | `b.gif` |
+| `c.png` | yes | `動圖` | `c.png` |
+| `d.mov` | yes | video | `d.mov` |
+| `e.gif` | a symbol | `GIF` | `e.gif` |
+| `f.mov` | a symbol | video | `f.mov` |
 
-- **AND** no animated image plays while the system asks for less motion, in Low Power Mode, or at the first and the second size, nor does `b.gif` once it is not downloaded any more
 - **AND** all are square at first, and whole once `以正方形顯示縮圖` is switched off
-
-#### Scenario: many animated images
-
-- **WHEN** ten animated images are on the screen, of which the third from the middle is not downloaded, and then others are scrolled there
-- **THEN** the six nearest the middle that are downloaded play, and after that six of the others, and no more of the first ones
-
-#### Scenario: another animated image in the place of one
-
-- **WHEN** restricted photos are hidden, `a.gif` plays and `b.gif` has a restricted tag, `a.gif` is scrolled away, another program deletes it and renames `b.gif` to `a.gif`, and it is scrolled back before a refresh
-- **THEN** at no moment does it play there, and its thumbnail is the one of before
 
 ### Requirement: BROWSE-19.1 A photo is selected by a click and by the arrow keys
 
@@ -1016,14 +1005,14 @@ WHILE a library of 30,000 photos is shown, the app SHALL scroll and pinch withou
 - **WHEN** a library of 30,000 photos in 100 folders is made by the script in `Tests/Manual`, is scrolled from the top for 10 seconds, pinched from the smallest to the largest size and back, and ten folders are pressed one after another, on a Mac and in the simulator of an iPhone, and the screen is recorded (`Tests/Manual/browse.md`)
 - **THEN** no picture of the recording stands still for longer than 0.1 seconds while a finger moves, and each folder has its first row at most 0.3 seconds after the press
 
-### Requirement: BROWSE-35.2 (manual) What the system gives stays
+### Requirement: BROWSE-35.3 (manual) What the system gives stays
 
 The app SHALL leave in place what the system gives such an app: the button and ⌃⌘S that hide the sidebar, the swipe that goes back, the tap on the status bar that scrolls to the top, the size of the text that the person has set, and the reading aloud of what is on the screen.
 
 #### Scenario: on each kind of device
 
 - **WHEN** the steps of `Tests/Manual/browse.md` are done on a Mac, an iPhone, and an iPad
-- **THEN** each of these works as it does in Apple Photos, every button that is only an icon shows its text under the resting pointer, and animated images move in the grid
+- **THEN** each of these works as it does in Apple Photos, every button that is only an icon shows its text under the resting pointer, and no animated image moves in the grid
 
 ### Requirement: BROWSE-36.1 (manual) Access to a folder outlasts a restart
 

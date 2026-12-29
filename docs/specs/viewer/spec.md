@@ -421,7 +421,7 @@ The app SHALL let the text of the details and of the messages of an open photo g
 
 | Place | Commands |
 |---|---|
-| above the photo | its name (BROWSE-18.2), back, sharing, `資訊`, and a menu with the rest of what VIEWER-16.1 offers |
+| above the photo | its name (BROWSE-18.3), back, sharing, `資訊`, and a menu with the rest of what VIEWER-16.1 offers |
 | beside it on a Mac | `上一張`, `下一張` |
 | below it | the row of small pictures |
 | the menu bar of a Mac, and the list of an iPad while ⌘ is held | every command of VIEWER-16.1 |
