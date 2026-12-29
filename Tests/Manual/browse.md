@@ -119,6 +119,18 @@ At one of the two places at least, the photo that was noted must not be the firs
 
 Each time the photo that was noted last is in the first row of which at least half is below the bar.
 
+## BROWSE-54.1 A place is shown where a person stopped
+
+On a Mac and on an iPhone, with `small`, at the third size. Read the places of the photos from the elements of the screen, as for BROWSE-43.2.
+
+1. Start the app. All Photos is at its top, with the newest photo.
+2. Scroll down by about four screens, wait until nothing moves, and note the first photo of which at least half is below the bar.
+3. Choose a folder in the sidebar that has more photos than the screen. It is at its top. Scroll it by about a screen, and note its first photo.
+4. Choose `全部照片`, then the folder, then `全部照片`. Each time the noted photo of the place is in the first row of which at least half is below the bar.
+5. Scroll All Photos to its very top, choose the folder, and choose `全部照片` again. It is at its very top.
+6. Scroll All Photos down once more, quit the app, and start it. It is at its top.
+7. Sort by the date taken with the oldest first, quit the app, and start it. All Photos is at its end, and the newest photo is the last one on the screen.
+
 ## BROWSE-46.2 One frosted band is behind the top
 
 On a Mac this is for a person, with macOS 27, whose toolbar no simulator and no other Mac here shows. A person can look at photos of their own for it. An agent does the same on an iPhone and an iPad with `small`, and takes a screenshot of each step.

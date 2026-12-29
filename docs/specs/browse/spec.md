@@ -1086,6 +1086,20 @@ WHEN the window of a Mac or an iPad gets another size, the app SHALL still show 
 - **WHEN** All Photos is scrolled down by some screens, twice, to two places, and at each the window is drawn narrower, wider, and lower (`Tests/Manual/browse.md`)
 - **THEN** each time the photo that was the first at the top is in the first row of which at least half can be seen, and never one from a place at which the grid stood before
 
+### Requirement: BROWSE-54.1 (manual) A place is shown where a person stopped
+
+WHEN a person goes to a place by the sidebar in which they were since the app was started, the app SHALL show at the top of the grid, as far as the grid can be scrolled, what stood there when they left, as BROWSE-43.2 says of an iPhone that is turned, and where they were at the very top, the very top; and WHEN they go to a place for the first time, or none of what they saw there is in it any more, SHALL show the top of the grid, but in All Photos the end of it where the photos are sorted by the date taken with the oldest first, so that the newest ones are seen.
+
+#### Scenario: away and back
+
+- **WHEN** All Photos is scrolled down by some screens, a folder is chosen in the sidebar and scrolled, and All Photos and the folder are chosen once more, on a Mac and on an iPhone (`Tests/Manual/browse.md`)
+- **THEN** each time the photo that was the first at the top when the place was left is in the first row of which at least half can be seen
+
+#### Scenario: the app is started
+
+- **WHEN** the app is quit with All Photos scrolled down, and started again, once with the newest photos first and once with the oldest first
+- **THEN** the newest photo is on the screen both times
+
 ### Requirement: BROWSE-46.2 (manual) One frosted band is behind the top
 
 WHILE the grid is scrolled, the app SHALL show what goes under the title and the buttons above it, a photo as well as a folder, a category, a tag, or a label, blurred and toned down through one band, which ends in a straight edge right below them, as in Apple Photos on a Mac with macOS 27, or WHILE the row of `篩選` is there (FILTERBAR-3.1), right below that row, SHALL show everything below that edge as it is, SHALL have no second band and no other line there, neither between the buttons and the row nor behind a label between the photos, and SHALL keep the title, the date under it (BROWSE-17.2), the buttons, and the capsules legible over bright and over dark photos, in the light and in the dark appearance.

@@ -19,6 +19,7 @@ import SwiftUI
     private var grid: Grid?
     private var place: Place?
     private var library: LibraryEntry.ID?
+    private var index = 0
     private var layout = GridLayout(size: 0, columns: 1, width: 0, spacing: 0, edge: 0, scale: 1)
     private var texts = GridPlan.Texts()
     private var typeSize = DynamicTypeSize.large
@@ -82,6 +83,8 @@ import SwiftUI
         let isTop = index == model.grids.count - 1
         let asked = isTop && inView?.request != request ? inView?.photo : nil
         if isTop { (request, behind.grid) = (inView?.request, self) }
+        if isElsewhere { keepStop() }
+        self.index = index
 
         // A photo that is asked for, as by an arrow key, does not wait for a glide.
         let isAsked = asked != nil && !isOtherSize && !isPinching
@@ -112,7 +115,13 @@ import SwiftUI
             view.reloadData()
         }
 
-        if zoom != nil { moveZoom(from: before) } else if isMoved { stay(at: kept) }
+        if zoom != nil {
+            moveZoom(from: before)
+        } else if isElsewhere {
+            goToStop()
+        } else if isMoved {
+            stay(at: kept)
+        }
         if let asked, zoom == nil { bring(asked, toMiddle: isElsewhere) }
         if isMoved || zoom != nil { view.layOutNow() }
         showCells()
@@ -242,6 +251,7 @@ import SwiftUI
             guard let self else { return }
             watching = nil
             guard behind.grid === self, view.isOnScreen else { return }
+            keepStop()
             let middle = CGPoint(x: view.viewport.width / 2, y: view.top + view.viewport.height / 2)
             let photos = view.faces.compactMap { place, face in
                 face.photo.map { (photo: $0, away: placing.frame(of: place).middle.distance(to: middle)) }
@@ -308,13 +318,13 @@ import SwiftUI
     }
 
     /// What a person sees in the grid: a photo, or the line of a folder, a category, or a tag above the photos.
-    private enum Item {
+    enum Item {
         case photo(PhotoPath)
         case place(Place)
     }
 
     /// Something in the grid, how far below the bar at the top it begins, and how high it is.
-    private typealias KeptItem = (item: Item, top: CGFloat, height: CGFloat)
+    typealias KeptItem = (item: Item, top: CGFloat, height: CGFloat)
 
     private func item(at place: IndexPath) -> Item? {
         if case .places(_, let rows) = parts[place.section] { return .place(rows[place.item].place) }
@@ -414,6 +424,33 @@ import SwiftUI
     private func stay(at kept: [KeptItem]?) {
         view.layOutNow()
         if let kept { scroll(toKeep: kept) } else { scroll(to: range.lowerBound) }
+    }
+
+    // MARK: Where a person stopped
+
+    /// A place of the sidebar in a library.
+    struct Stop: Hashable {
+        var library: LibraryEntry.ID?
+        var place: Place
+    }
+
+    private func keepStop() {
+        guard index == 0, grid != nil, zoom == nil, let place else { return }
+        behind.stops[Stop(library: library, place: place)] = itemsToKeep()
+    }
+
+    /// Begins where a person stopped, or where the newest photos are, which is at the end where All Photos begins with the
+    /// oldest one (BROWSE-54.1).
+    private func goToStop() {
+        view.layOutNow()
+        let stop = index == 0 ? place.flatMap { behind.stops[Stop(library: library, place: $0)] } : nil
+        // Where none of the first ones is there any more, the others are not looked for among all photos either.
+        if let stop, stop.isEmpty || stop.prefix(20).contains(where: { self.place(of: $0.item) != nil }) {
+            return scroll(toKeep: stop)
+        }
+        let order = model.sortMenu.order
+        let isNewestLast = index == 0 && place == .allPhotos && order.key == .taken && order.ascending
+        scroll(to: isNewestLast ? range.upperBound : range.lowerBound)
     }
 
     private func scroll(toKeep items: [KeptItem]) {
