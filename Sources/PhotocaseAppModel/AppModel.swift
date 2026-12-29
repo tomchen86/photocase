@@ -109,9 +109,7 @@ public final class AppModel {
     public internal(set) var isQuitting = false
 
     /// Whether the system asks for less motion.
-    public var reducesMotion = false { didSet { playInGrid() } }
-    /// Whether the device is in Low Power Mode.
-    public var savesPower = false { didSet { playInGrid() } }
+    public var reducesMotion = false
 
     // MARK: What it is made from
 
@@ -121,14 +119,12 @@ public final class AppModel {
     @ObservationIgnored private(set) var left: [OpenLibrary] = []
     /// The photos that are shown, from which everything about photos comes. `PhotosToShow` decides which these are.
     private(set) var shown: ShownPhotos?
-    private(set) var cellFiles = CellFileTable()
+    private(set) var thumbnails = ThumbnailTable()
     private var canOpenSettings = false
     /// What `open` says of it, so that a view that asked is told when it changes.
     var canChangeTags = false
     /// The open photo, or nil while the grid is there.
     var viewing: Viewing?
-    /// The animated images that play in the grid.
-    var moving: Set<PhotoPath> = []
     /// Whether `selection` has more than one, for whoever does not want to hear of each change of it.
     var areSeveralSelected = false
 
@@ -216,9 +212,6 @@ public final class AppModel {
 
     /// The photos on the screen in the grid, the one nearest the middle first.
     @ObservationIgnored var seen: [PhotoPath] = []
-    /// What was found of their files, while each is on the screen.
-    @ObservationIgnored var foundInGrid: [PhotoPath: FileInPlace] = [:]
-    @ObservationIgnored var isLookingAtGrid = false
 
     /// What `photos` and `grids` were made from.
     private struct Drawn {
@@ -353,11 +346,11 @@ public final class AppModel {
     }
 
     /// How a photo of the grid is drawn. It is asked for each thumbnail that scrolls in, so it answers from memory: each
-    /// refresh finds out which thumbnails there are and which files are downloaded. `Observation` tells a view that asked
-    /// when the answer changes, also where the refresh gave an equal list.
+    /// refresh finds out which thumbnails there are. `Observation` tells a view that asked when the answer changes, also
+    /// where the refresh gave an equal list.
     public func cell(of photo: PhotoPath) -> Cell? {
         guard let item = shown?.item(photo) else { return nil }
-        return Cell(item, files: cellFiles[photo], isSquare: kept.isSquare, moves: moving.contains(photo))
+        return Cell(item, thumbnail: thumbnails[photo], isSquare: kept.isSquare)
     }
 
     /// Whether a place is there, also one that a person has just left. One that is hidden is not (BROWSE-28.2).
@@ -792,7 +785,6 @@ public final class AppModel {
             showEverything()
             noteRefreshEnded()
             if library.isRefreshing == false { goOnAfterRefresh() }
-            lookAtGridAgain()
             savedTemplates.read(kept.libraries[0])
         case .lost where library === open:
             showViewer()
@@ -893,7 +885,9 @@ public final class AppModel {
     }
 
     /// The fingers were lifted.
-    public func endPinch() {
+    /// - Parameter speed: How much `scale` grew in a second just before, or 0 for fingers that rested (BROWSE-13.2). Not
+    ///   used yet.
+    public func endPinch(speed: Double = 0) {
         sizeBeforePinch = nil
         setSize(layout.size)
     }
@@ -1034,7 +1028,7 @@ extension AppModel {
             if let photos { narrowing.follow(photos) }
             lookForText()
         }
-        if let files = open?.files, files !== cellFiles { cellFiles = files }
+        if let new = open?.thumbnails, new !== thumbnails { thumbnails = new }
         let order = order
         sortMenu = SortMenu(
             order: order, keys: PhotoOrder.Key.allCases.map { SortMenu.Choice($0, title: $0.title) },
@@ -1056,7 +1050,6 @@ extension AppModel {
         showSidebar()
         showMain()
         showCover()
-        playInGrid()
     }
 
     private var order: PhotoOrder {
@@ -1069,7 +1062,6 @@ extension AppModel {
         if let photo = viewing?.photo { keepInGrid(photo) }
         leaveWhatIsGone()
         showFilters()
-        playInGrid()
     }
 
     /// Selects no photo that the grid does not have, and brings none on the screen.

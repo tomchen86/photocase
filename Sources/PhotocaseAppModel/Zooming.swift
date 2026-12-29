@@ -3,6 +3,9 @@ import PhotocaseCore
 // What is drawn while the size of the thumbnails changes (BROWSE-13.2, BROWSE-55.1, BROWSE-56.1). Not built yet.
 
 extension AppModel {
+    /// These photos are on the screen in the grid, the one nearest the middle first.
+    public func see(_ photos: [PhotoPath]) { seen = photos }
+
     /// The photos as they are drawn now, those beneath first.
     public var layers: [GridLayer] { [GridLayer(layout: layout, strength: 1, held: nil)] }
     /// The photo that keeps its place while the size changes, and its column after that.

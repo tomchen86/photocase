@@ -280,8 +280,6 @@ public struct Cell: Equatable, Sendable {
     /// Whether the thumbnail is cut to a square. Otherwise all of it is seen.
     public var isSquare: Bool
     public var badge: Badge?
-    /// The animated image that moves in the grid, or nil for one that stands still.
-    public var moving: URL?
     /// What assistive technology calls the photo.
     public var name: String
 
@@ -292,13 +290,12 @@ public struct Cell: Equatable, Sendable {
     }
 
     public init(
-        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, moving: URL? = nil, name: String
+        thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, name: String
     ) {
         self.thumbnail = thumbnail
         self.placeholder = placeholder
         self.isSquare = isSquare
         self.badge = badge
-        self.moving = moving
         self.name = name
     }
 }
