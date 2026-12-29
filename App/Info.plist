@@ -6,9 +6,9 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>io.github.tomchen86.photocase.dragged-tag</string>
+			<string>io.github.tomchen86.picnook.dragged-tag</string>
 			<key>UTTypeDescription</key>
-			<string>Photocase tag</string>
+			<string>Picnook tag</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>
