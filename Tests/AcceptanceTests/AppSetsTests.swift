@@ -64,7 +64,8 @@ import Testing
 
     // MARK: - Saving
 
-    @Test func EDITING_25_1_keepsASetThatCannotBeSaved() async throws {
+    @Test(arguments: [true, false])
+    func EDITING_25_1_keepsASetThatCannotBeSaved(isRefreshed: Bool) async throws {
         let app = try await TestApp.withComics(in: folder)
         try folder.setWritable("漫畫/第一話", false)
         defer { try? folder.setWritable("漫畫/第一話", true) }
@@ -76,7 +77,7 @@ import Testing
         let text = "\(try #require(app.model.notice))"
         #expect(text.contains("還沒有存好") && text.contains("第一話"))
         #expect(app.saysSet(one) == true && app.setLines(of: one) == ["取消套圖"])
-        await app.refresh()
+        if isRefreshed { await app.refresh() }
         #expect(app.saysSet(one) == true)
         #expect("\(String(describing: app.model.notice))".contains("還沒有存好"))
         #expect(folder.markedFolders == [])
@@ -89,18 +90,36 @@ import Testing
         #expect(app.model.notice == nil && app.saysSet(one) == true)
     }
 
+    /// What the files say at the moment at which the app has quit, after which nothing runs any more.
+    @MainActor private final class AtTheEnd {
+        var sets: Set<String>?
+        var lines: Int?
+    }
+
     @Test(arguments: [true, false])
     func EDITING_25_1_savesASetBeforeTheAppQuits(canBeSaved: Bool) async throws {
         let app = try await TestApp.withComics(in: folder)
         if !canBeSaved { try folder.setWritable("漫畫/第一話", false) }
         defer { try? folder.setWritable("漫畫/第一話", true) }
+        let lines = try folder.logLines(ofApp: app).count
+        let (atTheEnd, folder) = (AtTheEnd(), folder)
+        withObservationTracking {
+            _ = app.model.quits
+        } onChange: {
+            MainActor.assumeIsolated {
+                atTheEnd.sets = folder.markedFolders
+                atTheEnd.lines = try? folder.logLines(ofApp: app).count
+            }
+        }
 
         app.model.choose(.makeSet, on: one)
         app.model.quit()
 
-        #expect(try await app.wait { app.model.quits })
+        #expect(try await app.wait(passing: .zero) { app.model.quits })
         #expect(app.model.question == nil)
-        #expect(folder.markedFolders == (canBeSaved ? ["漫畫/第一話"] : []))
+        #expect(atTheEnd.sets == (canBeSaved ? ["漫畫/第一話"] : []))
+        // It is in the log where the folder does not let it be written, so it was tried.
+        #expect(atTheEnd.lines == lines + 1)
     }
 
     @Test func EDITING_25_1_saysThatAFolderIsGone() async throws {
