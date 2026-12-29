@@ -12,6 +12,7 @@ struct PlaceView: View {
     @State private var width = 0.0
     /// What the bars cover of the grid, with the row of capsules among them.
     @State private var bars = EdgeInsets()
+    @State private var sectionAtTop = SectionAtTop()
     /// How far the camera and the corners of an iPhone that is held sideways reach into it, on each side.
     @State private var camera = CameraRoom()
     /// What it showed last. It stays while the place that a person has just left slides away.
@@ -99,7 +100,7 @@ struct PlaceView: View {
                 if let place, let grid { last = (place, grid.title) }
             }
             .navigationTitle(Text(verbatim: title))
-            .navigationSubtitle(Text(verbatim: subtitle))
+            .modifier(Subtitle(model: model, index: index, sectionAtTop: sectionAtTop))
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #else
@@ -169,7 +170,8 @@ struct PlaceView: View {
                 #endif
             } else {
                 PhotoGrid(
-                    model: model, index: index, bars: bars, behind: behind, inset: max(camera.leading, camera.trailing)
+                    model: model, index: index, bars: bars, behind: behind, sectionAtTop: sectionAtTop,
+                    inset: max(camera.leading, camera.trailing)
                 )
                 .ignoresSafeArea(edges: camera.edges)
                 .onGeometryChange(for: EdgeInsets.self) {
@@ -232,6 +234,25 @@ struct PlaceView: View {
                 RemoveLibrary(model: model)
             }
         }
+/// What stands under the title: the date of the photos at the top and where the place is, or on a Mac how many photos are
+/// selected. An iPhone and an iPad say that below the grid.
+private struct Subtitle: ViewModifier {
+    let model: AppModel
+    let index: Int
+    let sectionAtTop: SectionAtTop
+
+    func body(content: Content) -> some View { content.navigationSubtitle(Text(verbatim: text)) }
+
+    private var text: String {
+        #if os(macOS)
+            // The open photo has the bar of the window.
+            if model.viewer != nil { return "" }
+            if index == model.places.count - 1, let selected = model.selectionText { return selected }
+        #endif
+        return index < model.grids.count ? model.grids[index].subtitle(at: sectionAtTop.firstPhoto) ?? "" : ""
+    }
+}
+
     }
 }
 

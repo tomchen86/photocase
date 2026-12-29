@@ -50,8 +50,6 @@ struct GridPlan {
         var top: CGFloat
         /// Of what stands above the items.
         var headHeight: CGFloat
-        /// Whether that stays at the top of the screen while the items are scrolled.
-        var isPinned = false
         var count = 0
         var columns = 1
         var item = CGSize.zero
@@ -105,8 +103,8 @@ struct GridPlan {
             case .title: new.headHeight = texts.title
             case .note: new.headHeight = texts.note
             case .photos(let section):
-                new.headHeight = section.label == nil ? edge : texts.label
-                new.isPinned = section.label != nil
+                // The first photos begin where nothing of them fades while the grid is at its top.
+                new.headHeight = section.label != nil ? texts.label : top == 0 ? max(edge, TopEdge.reach) : edge
                 (new.count, new.columns, new.spacing, new.edge) = (section.items.count, layout.columns, spacing, edge)
                 new.item = CGSize(width: item, height: item)
                 new.margin = spacing
