@@ -1231,7 +1231,7 @@ WHILE `疊起套圖` is on (BROWSE-81.1), the app SHALL have in the grid of ever
 
 ### Requirement: BROWSE-68.1 (manual) A stack looks like a few playing cards
 
-The app SHALL draw a stack in its cell, at every size, as the cards of its first three pages by filename, or of both where it has two, the cover in front, each 0.56 times as wide and 0.75 times as high as the cell is wide, in the middle of the cell and 0.14 times that width below its upper edge, turned around the middle of its lower edge and moved as the table says, filled by the thumbnail of the page or with its symbol (BROWSE-18.3), with round corners, a white edge, and a shadow, also where thumbnails are whole, SHALL have the number of pages white on a dark ground at the lower right of the cell, but not at the two smallest sizes, where it would cover the cards, SHALL have on it no mark of a page, SHALL mark a selected one as it marks a photo, and WHEN an open photo is closed that is in a stack by then, SHALL only fade (VIEWER-18.2). It SHALL have `疊起套圖` after the orders, in the menu `排序` and in the menu bar of a Mac.
+The app SHALL draw a stack in its cell, at every size, as the cards of its first three pages by filename, or of both where it has two, the cover in front, each 0.56 times as wide and 0.75 times as high as the cell is wide, in the middle of the cell and 0.14 times that width below its upper edge, turned around the middle of its lower edge and moved as the table says, filled by the thumbnail of the page or with its symbol (BROWSE-18.3), with round corners, a white edge, and a shadow, also where thumbnails are whole, SHALL have the number of pages white on a dark ground at the lower right of the cell, but not at the two smallest sizes, where it would cover the cards, SHALL have on it no mark of a page, SHALL mark a selected one as it marks a photo, and WHEN an open photo is closed that is in a stack by then, SHALL only fade (VIEWER-18.2). It SHALL have `疊起套圖` after the orders, in the menu `排序` and in the menu bar of a Mac, and right after it the lines of BROWSE-83.1.
 
 | Card | Turned | To the right, in widths of the cell | Up |
 |---|---|---|---|
@@ -1271,7 +1271,7 @@ WHILE a set is shown (BROWSE-66.1), the app SHALL show its pages, each as a phot
 
 - **WHEN** the library is sorted by date, the newest first, the set `漫畫` holds `10.png`, `2.png`, and `1.png`, of which `10.png` is the newest and `1.png` the oldest, and the folder `附錄` with `0.png`, and `漫畫` is chosen in the sidebar
 - **THEN** the grid has `1.png`, `2.png`, and `10.png`, without a label, below the folder `附錄` and `照片`, the menu has only `檔名` and `A 到 Z`, the panel of `種類` has `照片` 3, and `顯示子資料夾中的照片` cannot be used
-- **AND** All Photos is by date afterwards, and has all four orders in the menu
+- **AND** All Photos is by date afterwards, also where `檔名` and `A 到 Z` were pressed in that menu, and has all four orders in its own
 - **AND** where `漫畫` is no set any more, it has `0.png` too, and is by date
 
 ### Requirement: BROWSE-81.1 A person turns the stacks off and on
@@ -1299,3 +1299,14 @@ WHEN a person opens the menu on a stack, the app SHALL offer to open it (BROWSE-
 | iPhone | `打開`, `拷貝`, `分享…`, `設為私密`, `取消套圖` |
 
 - **AND** where the stack and `a.png` are selected on a Mac, the menu on either has `拷貝`, `分享…`, `用其他 App 打開`, and `設為私密`, with three files
+
+### Requirement: BROWSE-83.1 The open folder can be made a set
+
+WHILE a folder is shown, the app SHALL offer in the menu `排序`, on every device, the lines for sets that the menu on this folder has, `設為套圖` or `取消套圖` (BROWSE-66.1), which do the same there, and SHALL offer none in any other place.
+
+#### Scenario: a folder that is open
+
+- **WHEN** `漫畫` holds two photos and is no set, it is shown, and `設為套圖` is chosen in the menu `排序`, on a Mac and on an iPhone
+- **THEN** the menu has `取消套圖` in its place, and All Photos has the stack of `漫畫` with `2 頁`
+- **AND** once `取消套圖` is chosen in `漫畫`, the menu has `設為套圖` again, and All Photos has the two photos
+- **AND** the menu has neither in All Photos, in a folder without a photo of its own, nor in a set whose own photos are all private and hidden

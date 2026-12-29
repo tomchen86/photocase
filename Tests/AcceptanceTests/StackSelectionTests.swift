@@ -15,12 +15,14 @@ import Testing
 
     /// `漫畫` with three pages, and then `a b c`, by filename.
     private func open(
-        _ device: Surroundings.Device = .mac, beside names: String = "a b c", isPrivate page: Int? = nil
+        _ device: Surroundings.Device = .mac, beside names: String = "a b c", isPrivate page: Int? = nil,
+        bySea titled: [PhotoPath] = []
     ) async throws -> TestApp {
         let tag: TagPath = "分級|限制級"
         try folder.makeLibrary(
             beside: names, restricted: page == nil ? [] : [tag],
             photos: page.map { [PhotoPath("漫畫/\($0).png"): [tag]] } ?? [:])
+        for photo in titled { try folder.library().set(photo, at: at("08:50")) { $0.title = "海邊" } }
         let app = try TestApp(device)
         try await app.addSorted(folder)
         return app
@@ -47,6 +49,8 @@ import Testing
             step.does()
             #expect(app.chosen == step.chosen, "\(step.what)")
             #expect(app.model.selectionText == step.says, "\(step.what)")
+            let isOne = ["1 2 3", "a", "b"].contains(app.chosen)
+            #expect(app.model.state(of: .openPhoto).isEnabled == isOne, "\(step.what)")
         }
         app.model.press("a.png")
         app.model.moveSelection(.left)
@@ -90,11 +94,38 @@ import Testing
         #expect(app.chosen == "c")
     }
 
-    enum Change: CaseIterable { case coverGoes, pageComes, pageIsShown, someBecomeAStack, allBecomeAStack }
+    @Test func SELECTION_20_1_isAboutThePagesThatAreFound() async throws {
+        let found: PhotoPath = "漫畫/2.png"
+        let app = try await open(beside: "a", bySea: [found, "漫畫/3.png", "a.png"])
+        await app.search("海邊")
+        try #require(app.things == ["漫畫 2 頁", "a.png"])
+
+        #expect(await app.drop(app.model.photosToDrag(from: found)) == "2 3")
+        let lines = app.model.menu(on: found).filter { $0.action != .open && $0.action != .endSet }
+        #expect(!lines.isEmpty && lines.allSatisfy { $0.files.map(\.lastPathComponent) == ["2.png", "3.png"] })
+        app.model.press(found)
+        #expect(app.chosen == "2 3" && app.model.selectionText == "已選取 2 張")
+        app.model.perform(.copy)
+        #expect(await app.handedOver() == "2 3")
+        app.model.endHandover()
+
+        app.model.press("a.png")
+        app.model.choose(.makePrivate, on: found)
+        await app.model.finishWork()
+        await app.search("")
+        await app.perform(.hideRestricted)
+        #expect(app.things == ["漫畫/1.png", "a.png"])
+    }
+
+    enum Change: CaseIterable {
+        case coverGoes, pageComes, pageComesInAFrame, isNarrowed, pageIsShown, someBecomeAStack, allBecomeAStack
+    }
 
     @Test(arguments: Change.allCases)
     func SELECTION_20_1_selectsNoPartOfAStack(change: Change) async throws {
-        let app = try await open(isPrivate: change == .pageIsShown ? 2 : nil)
+        let app = try await open(
+            isPrivate: change == .pageIsShown ? 2 : nil,
+            bySea: change == .isNarrowed ? ["漫畫/2.png", "漫畫/3.png", "a.png"] : [])
         func select(_ photos: PhotoPath...) {
             for photo in photos { app.model.press(photo, with: .command) }
         }
@@ -112,6 +143,23 @@ import Testing
             try folder.image("漫畫/0.png", .blue)
             await app.refresh()
             #expect(app.things.first == "漫畫 4 頁" && app.chosen == "a")
+            app.model.press("b.png", with: .shift)
+            #expect(app.chosen == "a b")
+        case .pageComesInAFrame:
+            select(cover)
+            app.model.frame(touches: ["a.png"], with: .command)
+            #expect(app.chosen == "1 2 3 a")
+            try folder.image("漫畫/0.png", .blue)
+            await app.refresh()
+            app.model.frame(touches: ["a.png", "b.png"], with: .command)
+            #expect(app.things.first == "漫畫 4 頁" && app.chosen == "a b")
+            app.model.endFrame()
+        case .isNarrowed:
+            select(cover, "a.png")
+            await app.search("海邊")
+            #expect(app.things == ["漫畫 2 頁", "a.png"] && app.chosen == "2 3 a")
+            await app.search("")
+            #expect(app.things.first == "漫畫 3 頁" && app.chosen == "a")
         case .pageIsShown:
             await app.perform(.hideRestricted)
             select(cover, "a.png")
@@ -148,6 +196,10 @@ import Testing
         #expect(app.viewed == cover.path)
         app.model.perform(.next)
         #expect(app.viewed == "a.png")
+        // The stack was selected on the way, and three pages are no several here.
+        app.model.perform(.back)
+        #expect(app.chosen == "a" && app.model.selected == "a.png")
+        try app.view("a.png")
         app.model.perform(.previous)
         app.model.perform(.back)
 

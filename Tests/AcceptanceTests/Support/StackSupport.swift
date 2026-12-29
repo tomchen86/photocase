@@ -38,6 +38,15 @@ extension TestApp {
         return model.selection.map { String($0.filename.prefix { $0 != "." }) }.sorted().joined(separator: " ")
     }
 
+    /// What the menu `排序` offers for sets, for the folder that is open.
+    var openFolderLines: [String] { model.setMenu.map(\.title) }
+
+    /// Chooses one of these lines.
+    func chooseInOpenFolder(_ title: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let line = try #require(model.setMenu.first { $0.title == title }, sourceLocation: sourceLocation)
+        model.choose(line.action, on: try #require(model.places.last, sourceLocation: sourceLocation))
+    }
+
     /// What the menu on a photo or a stack offers.
     func photoMenu(on photo: PhotoPath) -> [String] { model.menu(on: photo).map(\.title) }
 }

@@ -609,6 +609,7 @@ The app SHALL have among the photos that a person can go to from one that was op
 
 - **WHEN** All Photos has by filename `0.png`, the stack of `漫畫` with `1.png`, `2.png`, and `3.png`, and `a.png`, `0.png` is opened on a Mac, and → is pressed twice
 - **THEN** `漫畫/1.png` is open, and then `a.png`, and the row of small pictures has these three photos
+- **AND** where `a.png` is closed, it alone is selected
 - **AND** where `漫畫/1.png` is closed, the stack is on the screen and selected, with `已選取 3 張`
 - **AND** in `漫畫` → goes from `1.png` to `2.png`, and to `3.png`
 

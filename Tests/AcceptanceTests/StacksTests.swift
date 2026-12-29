@@ -226,7 +226,12 @@ import Testing
             #expect(!app.model.state(of: .includeSubfolders).isEnabled)
             #expect(try await app.open(.kind).options.first == ["照片 3"])
             app.model.closePanel()
+            // What the menu has can be pressed, and is about this place alone.
+            app.model.sort(by: .filename)
+            app.model.sort(ascending: true)
+            #expect(app.things == ["漫畫/1.png", "漫畫/2.png", "漫畫/10.png"])
             app.model.show(.allPhotos)
+            #expect(app.things.first == (isStacked ? "b.png" : "漫畫/10.png"))
             #expect(app.model.sortMenu.order == PhotoOrder(.taken, ascending: false))
             #expect(app.model.sortMenu.keys.count == 4 && app.model.sortMenu.directions.count == 2)
             app.model.perform(.stackSets)
@@ -303,5 +308,44 @@ import Testing
         #expect(app.things == ["漫畫/1.png", "漫畫/2.png", "a.png"])
         await app.model.finishWork()
         #expect(folder.markedFolders == [] && app.things.count == 3)
+    }
+
+    // MARK: - The open folder
+
+    @Test(arguments: [Surroundings.Device.mac, .iPhone])
+    func BROWSE_83_1_makesTheOpenFolderASet(device: Surroundings.Device) async throws {
+        let tag: TagPath = "分級|限制級"
+        for photo in ["漫畫/1", "漫畫/2", "旅行/京都/a", "私人/b", "私人/公開/c"] {
+            try folder.image("\(photo).png")
+        }
+        try folder.makeLibrary(tags: [tag], restricted: [tag], photos: ["私人/b.png": [tag]])
+        try folder.mark(["私人"], at: at("08:45"))
+        let app = try TestApp(device)
+        try await app.addSorted(folder)
+        #expect(app.openFolderLines == [])
+
+        for (line, other, first) in [
+            ("設為套圖", "取消套圖", "漫畫 2 頁"), ("取消套圖", "設為套圖", "漫畫/1.png"),
+        ] {
+            app.model.show(comic)
+            #expect(app.openFolderLines == [line])
+            try app.chooseInOpenFolder(line)
+            #expect(app.openFolderLines == [other])
+            await app.model.finishWork()
+            #expect(app.openFolderLines == [other])
+            app.model.show(.allPhotos)
+            #expect(app.things.first == first && app.openFolderLines == [])
+        }
+        #expect(folder.markedFolders == ["私人"])
+
+        let (outer, hidden) = (Place.folder("旅行"), Place.folder("私人"))
+        app.model.show(outer)
+        #expect(!app.openFolderLines.contains("設為套圖") && app.openFolderLines == app.setLines(of: outer))
+        app.model.show(hidden)
+        #expect(app.openFolderLines.first == "取消套圖")
+        app.model.perform(.hideRestricted)
+        #expect(Set(app.openFolderLines).isDisjoint(with: ["設為套圖", "取消套圖"]))
+        #expect(app.openFolderLines == app.setLines(of: hidden))
+        await app.model.finishWork()
     }
 }

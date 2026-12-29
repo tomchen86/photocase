@@ -387,6 +387,9 @@ public final class AppModel {
         return [Self.showInFinder([folder])]
     }
 
+    /// The lines for sets of the menu on the folder that is open, for the menu `排序`. Empty in every other place.
+    public var setMenu: [FileMenuItem] { [] }
+
     /// Does what a line of the menu on a folder says, but for `showInFinder`, which the view does with its files.
     public func choose(_ action: FileMenuItem.Action, on place: Place) {}
 
