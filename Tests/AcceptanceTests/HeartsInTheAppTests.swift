@@ -186,21 +186,21 @@ import Testing
         try await app.addSorted(folder)
         try folder.setWritable("旅行", false)
         defer { try? folder.setWritable("旅行", true) }
-        app.model.show(.folder("旅行"))
         app.model.perform(.selectAll)
 
         app.model.perform(.favorite)
 
         #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
         await app.refresh()
+        #expect(isSaved("c.png") && !isSaved("旅行/a.png") && !isSaved("旅行/b.png"))
         #expect(app.model.notice?.text.contains("2 張") == true && app.model.notice?.offersToTryAgain == true)
-        #expect(hearts(app) == ["旅行/a.png", "旅行/b.png"])
+        #expect(hearts(app).sorted() == ["c.png", "旅行/a.png", "旅行/b.png"])
         try folder.setWritable("旅行", true)
         app.model.tryAgain()
         #expect(try await app.wait { isSaved("旅行/a.png") && isSaved("旅行/b.png") })
         await app.model.finishWork()
         #expect(app.model.notice == nil)
-        #expect(hearts(app) == ["旅行/a.png", "旅行/b.png"])
+        #expect(hearts(app).sorted() == ["c.png", "旅行/a.png", "旅行/b.png"])
     }
 
     /// A person says that a photo is one that is missing (VIEWER-30.1).

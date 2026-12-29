@@ -442,9 +442,9 @@ WHEN a person chooses `喜好`, in the menu on a photo or as a command, the app 
 
 #### Scenario: a folder in which nothing can be written
 
-- **WHEN** nothing can be written in `旅行`, and `旅行/a.png` and `旅行/b.png` get a heart
-- **THEN** both have one on the screen, and a text has `還沒有存好` and `2 張`
-- **AND** once the folder can be written again, and the person tries again, both records have it, and the text is gone
+- **WHEN** nothing can be written in `旅行`, and `c.png`, `旅行/a.png`, and `旅行/b.png` get a heart
+- **THEN** all three have one on the screen, the record of `c.png` has it, and a text has `還沒有存好` and `2 張`
+- **AND** once the folder can be written again, and the person tries again, all records have it, and the text is gone
 
 #### Scenario: a photo that turns out to be another one
 
