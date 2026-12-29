@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 extension UpToDateRecords {
     /// Adds to `changes` the first record of each photo that has none once they are made. The library already has the rules
@@ -48,6 +49,15 @@ extension UpToDateRecords {
     }
 }
 
+/// The files that were opened for a first record and carry nothing, as they were then. All copies of a library value share
+/// this, so that the refresh after the update at its opening, or one that starts over, does not open them all once more.
+final class CarryingNothing: Sendable {
+    private let files = Mutex<[PhotoPath: FileStamp]>([:])
+
+    func add(_ file: PhotoPath, _ stamp: FileStamp) { files.withLock { $0[file] = stamp } }
+    func has(_ file: PhotoPath, _ stamp: FileStamp) -> Bool { files.withLock { $0[file] == stamp } }
+}
+
 extension Library {
     /// What the first of the `.xmp` files that carries anything holds, or else the photo itself. The drive fetches an `.xmp`
     /// file, and never a photo: check whether that is here before even opening it (RECORDS-32.2). One that cannot be read
@@ -62,7 +72,10 @@ extension Library {
         }
         for name in sidecars + [photo] {
             let path = PhotoPath(folder: folder, filename: name)
-            if files[path]?.known.carriesNothing == true { continue }
+            if let file = files[path], file.known.carriesNothing == true || carryingNothing.has(path, file.stamp) {
+                files[path]?.known.carriesNothing = true
+                continue
+            }
             let file = self.folder.appendingPathComponent(path.path)
             func contents() throws -> Data? {
                 if cloudDrive.isDownloaded(file) { return try Data(contentsOf: file, options: .mappedIfSafe) }
@@ -72,9 +85,10 @@ extension Library {
             // A container that is broken carries nothing, however often it is read.
             let packet = name == photo ? (try? EmbeddedXMP.packet(in: data)) ?? nil : data
             let values = packet.flatMap(XMPReader.read)
-            // After it was read, since it can be replaced until then.
-            guard isAsListed(name), values == nil || isAsListed(photo) else { return nil }
+            // After it was read, since it can be replaced until then. So can an `.xmp` file that was known to carry nothing.
+            guard isAsListed(name), values == nil || (sidecars + [photo]).allSatisfy(isAsListed) else { return nil }
             if let values { return values }
+            if let stamp = files[path]?.stamp { carryingNothing.add(path, stamp) }
             files[path]?.known.carriesNothing = true
         }
         return nil

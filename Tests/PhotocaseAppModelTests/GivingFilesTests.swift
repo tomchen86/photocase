@@ -56,9 +56,10 @@ private final class SlowDrive: CloudDrive {
     private func isThere(_ file: URL) -> Bool { FileManager.default.fileExists(atPath: file.path) }
 
     /// Many are asked about by their folders, and the answers are those that each of them gets alone.
-    @Test func tellsOfManyFilesWhatItTellsOfEach() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: folder) }
+    @Test(arguments: ["", "Library/CloudStorage/Drive"]) func tellsOfManyFilesWhatItTellsOfEach(place: String) throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appendingPathComponent(place)
         try FileManager.default.createDirectory(
             at: folder.appendingPathComponent("b"), withIntermediateDirectories: true)
         let files = ["a.png", "gone.png", "b/c.png", "none/d.png"].map { folder.appendingPathComponent($0) }
