@@ -181,6 +181,12 @@ private struct HeartsOnDevices {
         init(_ stored: StoredRecord) {
             (values, changed, isNone) = (stored.record.values, stored.record.changed, stored.saysNone)
         }
+
+        var withoutHeart: Outcome {
+            var other = self
+            other.values.favorite = nil
+            return other
+        }
     }
 
     /// What the photos have once a device is up to date, without their hearts.
@@ -204,38 +210,38 @@ private struct HeartsOnDevices {
         var outcomes: [String: Outcome] = [:]
         for photo in Self.photos {
             let kept = folders.folders[""]?.tags[photo.filename]
-            guard var record = changes.at[photo].map(\.record) ?? kept else { continue }
-            record.record.values.favorite = nil
-            outcomes[photo.path] = Outcome(record)
+            guard let record = changes.at[photo].map(\.record) ?? kept else { continue }
+            outcomes[photo.path] = Outcome(record).withoutHeart
         }
         return outcomes
     }
 
     /// All files have come to all.
     private mutating func end() throws {
-        let last = Int.random(in: devices.indices, using: &lot)
-        let file = try devices[last].files[TagFile.name]
+        let file = try devices.compactMap { try $0.files[TagFile.name] }.randomElement(using: &lot)
         for number in devices.indices {
             for other in devices.indices where other != number { try copyLog(of: other, to: number) }
             if let file { try devices[number].replace(TagFile.name, with: file) }
         }
-        story.append("all have the logs of all, and the tag file of \(last)")
+        story.append("all have the logs of all, and one tag file")
         for number in devices.indices { try update(number) }
-        let ends = try [0, 1].map { try outcomes($0) }
-        if ends[0] != ends[1] { problems.append("the devices do not agree: \(ends)") }
+        let ends = try outcomes(0)
+        if try outcomes(1) != ends { problems.append("the devices do not agree: \(try text(0)); \(try text(1))") }
 
-        // Neither version takes back what the other one wrote.
+        // Neither version takes back what the other one wrote. The older one can write another heart into a record, and this
+        // one puts it right again. What another program wrote, and left the record its time, can go with the next change.
         if let file = try devices[0].files[TagFile.name] { try devices[Self.older].replace(TagFile.name, with: file) }
-        try use(Self.older) { try $0.bringUpToDate() }
-        if try outcomes(Self.older) != ends[0] { problems.append("the older one changes it: \(try text(Self.older))") }
-        try use(0) { try $0.bringUpToDate() }
-        if try outcomes(0) != ends[0] { problems.append("it does not stay: \(try text(0))") }
-
+        try update(Self.older)
+        let isKept = try outcomes(Self.older).mapValues(\.withoutHeart) == ends.mapValues(\.withoutHeart)
+        if let file = try devices[Self.older].files[TagFile.name] { try devices[0].replace(TagFile.name, with: file) }
+        try update(0)
         guard !isByHand else { return }
+        if !isKept { problems.append("the older one changes it") }
+        if try outcomes(0) != ends { problems.append("it does not stay") }
         let lines = try DeviceLogs(in: devices[0].open()).lines
         for photo in Self.photos {
             let hasHeart = Self.hasHeart(photo, by: lines)
-            if hasHeart != (ends[0][photo.path]?.values.isFavorite == true) {
+            if hasHeart != (ends[photo.path]?.values.isFavorite == true) {
                 problems.append("\(photo.path) \(hasHeart ? "lost its heart" : "has a heart")")
             }
         }

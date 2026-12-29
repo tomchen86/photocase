@@ -61,8 +61,11 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var record: Values?
         /// True when nobody knows what is recorded, whatever the tag file has (PHOTOLIST-6.4), or else nil.
         var recordIsUnreadable: Bool?
-        /// True when the record states no time of its last change, or says that there is none beside a heart, or else nil.
+        /// True when the record states no time of its last change, or else nil.
         var recordIsUndated: Bool?
+        /// True when the photo has a heart, or else nil. Not one of the `record`: a photo with nothing but a heart has none, for
+        /// this version as for one that does not know of hearts (RECORDS-65.1).
+        var favorite: Bool?
         var otherTags: [String]?
         /// The last change that the main file's record states, in milliseconds since 1970, where another file has tags.
         var changed: Int?
@@ -186,8 +189,6 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
         var source: String?
         /// True or nil.
         var notRestricted: Bool?
-        /// True or nil, as in a list of a version that does not know of hearts (PHOTOLIST-43.1).
-        var favorite: Bool?
 
         init(_ values: RecordValues) {
             tags = values.tags.isEmpty ? nil : values.tags.map(\.text)
@@ -196,13 +197,12 @@ struct StoredPhotoList: Codable, Equatable, Sendable {
             rating = values.rating == 0 ? nil : values.rating
             source = values.source.isEmpty ? nil : values.source
             notRestricted = values.isNotRestricted ? true : nil
-            favorite = values.isFavorite ? true : nil
         }
 
         var values: RecordValues {
             RecordValues(
                 tags: (tags ?? []).map { TagPath($0) }, title: title ?? "", description: description ?? "",
-                rating: rating ?? 0, source: source ?? "", isNotRestricted: notRestricted == true, favorite: favorite)
+                rating: rating ?? 0, source: source ?? "", isNotRestricted: notRestricted == true)
         }
     }
 }
@@ -351,9 +351,22 @@ extension PhotoItem {
                 return Coordinates(latitude: latitude, longitude: longitude)
             },
             playback: format.family == .video ? Playback(known, format: format) : nil,
-            record: item.recordIsUnreadable == true ? .unreadable : item.record.map { .values($0.values) } ?? .none,
+            record: item.recordIsUnreadable == true ? .unreadable : ItemRecord(item),
             otherTags: (item.otherTags ?? []).map { TagPath($0) })
         state.stamp = main.stamp
+    }
+}
+
+extension ItemRecord {
+    /// "SHALL take a photo of which the list says nothing for one without a heart" (PHOTOLIST-43.1).
+    fileprivate init(_ item: StoredPhotoList.Item) {
+        guard item.record != nil || item.favorite == true else {
+            self = .none
+            return
+        }
+        var values = item.record?.values ?? RecordValues()
+        values.favorite = item.favorite
+        self = .values(values)
     }
 }
 

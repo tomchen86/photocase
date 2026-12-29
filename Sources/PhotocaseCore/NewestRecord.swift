@@ -467,10 +467,10 @@ struct PhotoHistory {
             return after.favorite != nil && before.isFavorite != after.isFavorite
         }
         /// "WHERE a line has given the photo a heart or taken one away, the core […] SHALL take a record or a `before` to which
-        /// only other lines gave its time for one that says nothing of a heart": it can have been carried along unknown.
+        /// only other lines gave its time for one that says nothing of a heart": it can have been carried along unknown. Also
+        /// where two devices gave it the same time: it can be from either, and the lines tell which heart is the last.
         func counts(_ time: Date?) -> Bool {
-            let givers = all[lines(at: time, before: all.count)]
-            return !isGiven || givers.isEmpty || givers.contains(where: saysOne)
+            !isGiven || all[lines(at: time, before: all.count)].allSatisfy(saysOne)
         }
         func ofHearts(_ records: [StoredRecord]) -> [StoredRecord] {
             records.filter { $0.saysHeart && counts($0.record.changed) }.map { record in
