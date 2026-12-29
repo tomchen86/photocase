@@ -18,6 +18,8 @@ import Testing
         try folder.fixture("phone.mov", to: "旅行/c.mov")
         try folder.fixture("vp9.mp4", to: "旅行/d.m4v")
         try folder.fixture("nodate.mp4", to: "旅行/d.mp4")
+        // Only the reading tells that it is the main file, and what belongs to it.
+        try folder.makeLibrary(tags: ["山"], photos: ["旅行/d.mp4": ["山"]])
         let log = EarlyLog()
         var library = try folder.library()
 

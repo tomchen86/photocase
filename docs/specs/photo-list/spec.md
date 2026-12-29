@@ -1367,9 +1367,9 @@ WHEN asked to refresh a library that has no photo list yet, from no device, the 
 
 #### Scenario: the first refresh
 
-- **WHEN** a library holds `a.jpg`, which carries tags and has no record, `b.png`, the Live Photo `旅行/c.jpg` with `旅行/c.mov`, and `旅行/d.m4v`, a video that does not play, beside `旅行/d.mp4`, which plays, and is refreshed for the first time
+- **WHEN** a library holds `a.jpg`, which carries tags and has no record, `b.png`, the Live Photo `旅行/c.jpg` with `旅行/c.mov`, and `旅行/d.m4v`, a video that does not play, beside `旅行/d.mp4`, which plays and has the tag `山`, and is refreshed for the first time
 - **THEN** the core gives four items with the names of their files and with their records, those that `a.jpg` carries among them, before it gives an item that it has read
-- **AND** then each of the four once, the same as in the list that the refresh gives at the end, `旅行/d.mp4` with `旅行/d.m4v` among them
+- **AND** then each of the four once, the same as in the list that the refresh gives at the end, `旅行/d.mp4` with its tag and with `旅行/d.m4v` among them
 
 #### Scenario: the newest photos
 

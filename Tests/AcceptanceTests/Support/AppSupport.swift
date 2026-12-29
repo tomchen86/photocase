@@ -404,7 +404,7 @@ final class AppDrive: CloudDrive, @unchecked Sendable {
     }
 
     /// Does not say either whether such a file is downloaded: a photo stays unread until `letGo`, or until this holds another
-    /// one. Nil holds none.
+    /// one. Nil holds none. The photo needs a record: the update looks into one that has none, and would be held too.
     func hold(reading file: String?) {
         condition.withLock {
             unread = file

@@ -68,7 +68,7 @@ extension HeldLibraryTests {
 
         @Test func BROWSE_49_1_showsNewPhotosAtMostEveryTwoSeconds() async throws {
             for (days, name) in ["a.png", "b.png", "c.png"].enumerated() { try image(name, days: days) }
-            try folder.makeLibrary()
+            try folder.makeLibrary(tags: ["山"], photos: ["b.png": ["山"]])
             app.drive.hold(reading: "/b.png")
             app.model.choose(folder.url)
             #expect(try await app.wait(seconds: 15) { app.photos.first == "a.png" })
@@ -168,14 +168,17 @@ extension HeldLibraryTests {
             try app.view("d.png")
             let photos = app.photos
 
-            app.drive.fail(endOfTheRefresh, CocoaError(.fileWriteNoPermission))
+            // The thumbnails can be written, and the photo list cannot.
+            let cache = folder.url.appendingPathComponent("_photocase/cache").path
+            try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: cache)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cache) }
             await app.letGo()
 
             #expect(app.model.notice?.offersToTryAgain == true)
             #expect(Set(app.photos).isSuperset(of: photos) && app.viewed == "d.png")
             #expect(canChange == [Bool](repeating: false, count: 7))
 
-            app.drive.stopFailing()
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cache)
             app.model.tryAgain()
             await app.model.finishWork()
             #expect(app.model.notice == nil && app.photos.count == 4)
