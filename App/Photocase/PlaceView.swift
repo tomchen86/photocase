@@ -78,10 +78,14 @@ struct PlaceView: View {
 
     /// Whether what goes under the title of a narrow window is there now, so that the title is white.
     private var isOverPhotos: Bool {
-        guard tab != nil, model.main == .photos, tagPlace == nil else { return false }
-        // The first photos are there from the first moment on.
-        return sectionAtTop.isUnderTitle
-            ?? (model.filterBar == nil && grid.map { $0.inside.isEmpty && !$0.sections.isEmpty } == true)
+        guard tab != nil, tagPlace == nil else { return false }
+        switch model.main {
+        case .noLibrary, .reading, .unavailable: return false
+        case .photos, .allTags:
+            // The first photos are there from the first moment on.
+            return sectionAtTop.isUnderTitle
+                ?? (model.filterBar == nil && grid.map { $0.inside.isEmpty && !$0.sections.isEmpty } == true)
+        }
     }
 
     private var isPhone: Bool {

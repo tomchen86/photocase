@@ -26,7 +26,11 @@
         }
 
         @ViewBuilder private var content: some View {
-            if case .photos = model.main { cards } else { NothingToShow(model: model, picker: picker) }
+            switch model.main {
+            // It stays as it is below a place, and below All Tags.
+            case .photos, .allTags: cards
+            case .noLibrary, .reading, .unavailable: NothingToShow(model: model, picker: picker)
+            }
         }
 
         private var cards: some View {
@@ -38,7 +42,7 @@
             }
             .scrollPosition($position)
             // Another library has cards of its own, and is seen from its first one on.
-            .id(model.libraries.first?.id)
+            .id(model.libraries.first(where: \.isOpen)?.id)
         }
 
         private var menu: some View {
