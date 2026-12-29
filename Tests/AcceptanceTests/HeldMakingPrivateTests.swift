@@ -20,10 +20,12 @@ extension HeldLibraryTests {
             #expect(Screen(app.model).count == 4)
             try app.select("a b")
             let held = await HeldFile(folder.url.appendingPathComponent("_photocase.json"))
+            defer { held.letGo() }
 
             app.model.choose(.makePrivate, on: "a.png")
 
-            #expect(app.photos == ["d.png"] && app.model.selection.isEmpty)
+            try #require(app.photos == ["d.png"])
+            #expect(app.model.selection.isEmpty)
             let text = app.model.notice?.text
             for part in ["這 2 張照片", "隱藏私密照片", "只有相匣會藏起來"] { #expect(text?.contains(part) == true, "\(part)") }
             let log = ScreenLog(app.model)

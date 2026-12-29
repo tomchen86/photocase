@@ -143,7 +143,7 @@ import Testing
 
         app.model.choose(.makePrivate, on: "a.png")
 
-        #expect(app.photos == ["c.png"])
+        try #require(app.photos == ["c.png"])
         let log = ScreenLog(app.model)
         #expect(try await app.wait { (try? recorded("a.png")) == ["私密"] })
         #expect(try await app.wait { app.model.activity?.text.contains("下載完才會存好") == true })
@@ -169,6 +169,7 @@ import Testing
 
         app.model.perform(.makePrivate)
 
+        try #require(app.photos == ["c.png"])
         let log = ScreenLog(app.model)
         #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
         await app.refresh()
@@ -289,8 +290,8 @@ import Testing
 
         app.model.choose(.makePrivate, on: "a.png")
 
+        try #require(!app.photos.contains("a.png"))
         #expect(try await app.wait { app.model.notice?.text.contains("還沒有存好") == true })
-        #expect(!app.photos.contains("a.png"))
         await app.refresh()
         #expect(!app.photos.contains("a.png"))
         #expect(app.model.notice?.text.contains("還沒有存好") == true)
@@ -413,6 +414,7 @@ import Testing
         try folder.images("旅行/a.png", "b.png")
         try folder.makeLibrary(tags: [restricted], restricted: [restricted], photos: ["旅行/a.png": [restricted]])
         try await app.addSorted(folder)
+        try #require(lastLine(on: "旅行/a.png", in: app)?.title == "取消私密")
         try folder.setWritable("旅行", false)
         defer { try? folder.setWritable("旅行", true) }
 
