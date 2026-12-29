@@ -134,6 +134,10 @@ struct PlaceView: View {
                     if isFirstOfTab {
                         ToolbarItem(placement: .topBarLeading) {
                             LargeTitle(name: title, grid: grid, sectionAtTop: sectionAtTop, isOverPhotos: isOverPhotos)
+                            // The bar would squeeze it. This is what the buttons leave, also while a person selects, and
+                            // on an iPad those of the window.
+                            .frame(width: max(120, width - (isPhone ? 190 : 255)), alignment: .leading)
+                            .allowsHitTesting(false)
                         }
                         .sharedBackgroundVisibility(.hidden)
                     }

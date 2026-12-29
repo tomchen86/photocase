@@ -251,8 +251,10 @@ extension AppModel {
     }
 
     /// The examples that stand in the place of the suggestions while the search field has the cursor, or in a narrow window
-    /// in that of the photos.
-    public var searchExamples: [SearchExample] { hasSearchField && searchText.isEmpty ? SearchExample.all : [] }
+    /// in that of the photos, which are there where a tag was chosen from the suggestions, or another condition is set.
+    public var searchExamples: [SearchExample] {
+        hasSearchField && searchText.isEmpty && (tab == nil || !isFiltered) ? SearchExample.all : []
+    }
 
     /// An example was chosen.
     public func accept(_ example: SearchExample) {

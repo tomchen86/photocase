@@ -35,6 +35,27 @@ import Testing
         }
     }
 
+    /// A tag that is chosen there takes its words out of the field, and its photos are what the person looks for.
+    @Test func showsThePhotosOfASuggestionInTheTabForSearching() async throws {
+        try await withLibrary { model, _ in
+            if model.state(of: .hideRestricted).isOn == true { model.perform(.hideRestricted) }
+            await model.finishWork()
+            model.choose(.search)
+            #expect(!model.searchExamples.isEmpty && model.grid.sections.isEmpty)
+
+            model.search("限制")
+            await model.finishWork()
+            model.accept(try #require(model.suggestions.first))
+            await model.finishWork()
+            let found = model.grid.sections.flatMap(\.items).map(\.photo.path)
+            #expect(model.searchText.isEmpty && model.searchExamples.isEmpty && found == ["秘密/b.png"])
+
+            model.clearFilters()
+            await model.finishWork()
+            #expect(!model.searchExamples.isEmpty && model.grid.sections.isEmpty)
+        }
+    }
+
     @Test func tellsWhileARefreshRuns() async throws {
         try await withLibrary { model, _ in
             #expect(model.main == .photos)

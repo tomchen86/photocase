@@ -1134,7 +1134,8 @@ extension AppModel {
         let others = narrowing.result(in: shown, byText: tab == nil)
         var results = path.map { _ in others }
         if tab == .search {
-            results[0] = narrowing.found.text.isEmpty ? .nothingYet(shown) : narrowing.result(in: shown)
+            let looksForNothing = narrowing.found.text.isEmpty && !narrowing.conditions.isSet
+            results[0] = looksForNothing ? .nothingYet(shown) : narrowing.result(in: shown)
         }
         var new = Drawn(shown: shown, path: path, look: look, isFound: results.map(\.isFound))
         let isPinching = sizeBeforePinch != nil
