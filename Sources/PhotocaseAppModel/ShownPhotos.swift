@@ -174,6 +174,14 @@ final class ShownPhotos: Sendable {
         return Self.key(of: place).map { rows[$0] != nil } ?? true
     }
 
+    /// Whether a photo is directly in a folder, so that the folder can be a set (BROWSE-66.1).
+    func hasPhotos(inFolder folder: String) -> Bool { placesInFolder[folder] != nil }
+
+    /// The folders directly in another one with such a photo (BROWSE-65.1).
+    func foldersWithPhotos(in folder: String) -> [String] {
+        (row(of: .folder(folder))?.inside ?? []).compactMap(\.place.folder).filter(hasPhotos)
+    }
+
     /// Where a person is who came by these places: without those that are gone, and at the end the next one above that
     /// is there (BROWSE-11.1).
     func path(from places: [Place]) -> [Place] {
@@ -292,6 +300,9 @@ private struct FolderRows {
 }
 
 extension PlaceRow {
+    /// That of every other folder is `folder`.
+    public static let symbolOfSet = "square.stack"
+
     /// The lines of a library of which nobody knows the photos yet.
     static var ofEveryLibrary: [PlaceRow] {
         [.allPhotos, .unfiled, .untagged, .allTags].map { PlaceRow($0, count: nil) }
@@ -310,7 +321,28 @@ extension PlaceRow {
     }
 }
 
+extension [PlaceRow] {
+    /// Has each line of a folder say whether that is one of these sets (BROWSE-66.1). Gives whether one says something else now.
+    mutating func mark(_ sets: Set<String>) -> Bool {
+        var isChanged = false
+        for index in indices {
+            if self[index].inside.mark(sets) { isChanged = true }
+            guard let folder = self[index].place.folder else { continue }
+            let (isSet, name) = (sets.contains(folder), self[index].title)
+            guard isSet != (self[index].symbol == PlaceRow.symbolOfSet) else { continue }
+            self[index].symbol = isSet ? PlaceRow.symbolOfSet : "folder"
+            self[index].help = isSet ? text("顯示套圖「\(name)」的照片") : text("顯示資料夾「\(name)」的照片")
+            isChanged = true
+        }
+        return isChanged
+    }
+}
+
 extension Place {
+    var folder: String? {
+        if case .folder(let folder) = self { folder } else { nil }
+    }
+
     var tag: TagPath? {
         if case .tag(let tag) = self { tag } else { nil }
     }

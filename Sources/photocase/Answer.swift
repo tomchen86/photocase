@@ -206,7 +206,7 @@ extension Answer {
             lines += report.left.map { "- " + name($0) }
         }
         if !report.leftFolders.isEmpty {
-            lines.append("這些資料夾是不是套圖沒有復原，後來又改過，或裡面的照片已經不一樣了：")
+            lines.append("這些資料夾的套圖設定沒有復原，後來又改過，或裡面的照片已經不一樣了：")
             lines += report.leftFolders.map { "- " + oneLine($0) }
         }
         return Answer(lines, end: report.left.isEmpty && report.leftFolders.isEmpty ? .done : .leftAPart)
@@ -227,7 +227,7 @@ extension Answer {
         }
         let count = "\(change.sets.count) 個資料夾"
         if change.sets.allSatisfy(\.isSet) { return count + "設成套圖" }
-        return count + (change.sets.contains(where: \.isSet) ? "改了是不是套圖" : "取消套圖")
+        return count + (change.sets.contains(where: \.isSet) ? "改了套圖設定" : "取消套圖")
     }
 
     private static func counts(of change: LoggedChange, without left: [PhotoPath] = []) -> String {

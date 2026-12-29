@@ -122,6 +122,8 @@ public final class AppModel {
     var viewing: Viewing?
     /// Whether `selection` has more than one, for whoever does not want to hear of each change of it.
     var areSeveralSelected = false
+    /// The folders that the screen has as sets.
+    private var sets: Set<String> = []
     /// Whether the open photo, or all that are selected, are private by their tags, which `Command.makePrivate` ends then.
     var arePrivate = false
 
@@ -160,6 +162,9 @@ public final class AppModel {
     @ObservationIgnored private var unsavedLastTime = 0
     /// The photos that went before their changes were saved, until the app has said so.
     @ObservationIgnored var lost: [LostPhoto] = []
+    @ObservationIgnored private var lostFolders: [LostFolders] = []
+    /// `shown.folders`, which say what is a set.
+    @ObservationIgnored private var folders: (of: ShownPhotos, rows: [PlaceRow])?
     /// The views are drawn once before `start`.
     @ObservationIgnored private var isStarted = false
 
@@ -380,14 +385,39 @@ public final class AppModel {
 
     /// The menu on a folder in the sidebar or above the photos. Empty for every other place.
     public func menu(on place: Place) -> [FileMenuItem] {
-        guard surroundings.device == .mac, case .folder(let path) = place, shown?.row(of: place) != nil,
+        guard case .folder(let path) = place, let shown, shown.row(of: place) != nil,
             let folder = open?.folder?.appendingPathComponent(path, isDirectory: true)
         else { return [] }
-        return [Self.showInFinder([folder])]
+        var items = surroundings.device == .mac ? [Self.showInFinder([folder])] : []
+        if shown.hasPhotos(inFolder: path) {
+            let (action, title) = sets.contains(path) ? (Action.endSet, text("取消套圖")) : (.makeSet, text("設為套圖"))
+            items.append(FileMenuItem(action: action, title: title, files: [folder]))
+        }
+        let inside = shown.foldersWithPhotos(in: path)
+        if !inside.isEmpty {
+            let (action, title) =
+                sets.isSuperset(of: inside)
+                ? (Action.endSetsInside, text("取消裡面的套圖")) : (.makeSetsInside, text("將裡面的資料夾設為套圖"))
+            items.append(FileMenuItem(action: action, title: title, files: [folder]))
+        }
+        return items
     }
 
     /// Does what a line of the menu on a folder says, but for `showInFinder`, which the view does with its files.
-    public func choose(_ action: FileMenuItem.Action, on place: Place) {}
+    public func choose(_ action: FileMenuItem.Action, on place: Place) {
+        guard let path = place.folder, let shown else { return }
+        let isOfOne = action == .makeSet || action == .endSet
+        let folders = isOfOne ? [path].filter(shown.hasPhotos) : shown.foldersWithPhotos(in: path)
+        switch action {
+        case .makeSet, .makeSetsInside: open?.change(folders, areSets: true)
+        case .endSet, .endSetsInside: open?.change(folders, areSets: false)
+        default: return
+        }
+        showSets()
+        showSidebar()
+    }
+
+    private typealias Action = FileMenuItem.Action
 
     private static func showInFinder(_ files: [URL]) -> FileMenuItem {
         FileMenuItem(action: .showInFinder, title: text("在 Finder 中顯示"), files: files)
@@ -765,7 +795,8 @@ public final class AppModel {
     /// Does once more what `notice` offers, or else tries again the library that is `unavailable`. One that is open stays
     /// open, with its settings.
     public func tryAgain() {
-        let isOfChanges = isHidingNotKept || unsavedChange != nil || unfinishedTagChange != nil
+        let isOfChanges =
+            isHidingNotKept || unsavedChange != nil || unfinishedTagChange != nil || unsavedSets != nil
         if isHidingNotKept { write(forgetting: []) }
         open?.tryTagsAgain()
         for library in openLibraries { library.saveChangesAgain() }
@@ -780,6 +811,7 @@ public final class AppModel {
         // The text about the last time does not stand before one that offers to try again (EDITING-12.1).
         if unsavedChange != nil { unsavedLastTime = 0 }
         if case .lost(let photo) = event { lost.append(photo) }
+        if case .lostFolders(let folders) = event { lostFolders.append(folders) }
         switch event {
         // The opening of a library that was removed meanwhile can have begun to keep it anew.
         case .closed(let folder): if !kept.paths.contains(folder.path) { write(forgetting: [folder.path]) }
@@ -800,7 +832,7 @@ public final class AppModel {
         case .cameBack(let tags) where library === open:
             tagTexts.back = tags
             showTexts()
-        case .changed, .refreshed, .lost, .progressed, .followed, .ended, .cameBack: showTexts()
+        case .changed, .refreshed, .lost, .lostFolders, .progressed, .followed, .ended, .cameBack: showTexts()
         }
         goOnWithWish()
     }
@@ -955,7 +987,7 @@ public final class AppModel {
     private func leavePhoto() {
         forgetPhoto()
         (inView, leftOut, saysHowToMakePrivate) = (nil, nil, false)
-        (lost, unsavedLastTime, changedCopies) = ([], 0, [])
+        (lost, lostFolders, unsavedLastTime, changedCopies) = ([], [], 0, [])
     }
 
     // MARK: Settings
@@ -1046,6 +1078,7 @@ extension AppModel {
             // Not even where the person was is told, but `path` still has it.
             (places, grids, self.photos, drawn, allTags) = ([.allPhotos], [Grid()], [[]], nil, [])
         }
+        showSets()
         showOpenPhoto()
         leaveWhatIsGone()
         showFilters()
@@ -1061,6 +1094,7 @@ extension AppModel {
     /// Shows what the search text and the conditions find now. All that does not depend on them stays as it is.
     func showResult() {
         if let shown { draw(shown) }
+        showSets()
         if let photo = viewing?.photo { keepInGrid(photo) }
         leaveWhatIsGone()
         showFilters()
@@ -1105,12 +1139,25 @@ extension AppModel {
         grids = zip(path, photos).map { Grid($0, photos: $1, in: shown, look, wanted: result.wanted) }
     }
 
+    /// Has the lines of folders say which are sets: those with a shown photo of their own (BROWSE-66.1). It is worked out
+    /// here once for all of them.
+    private func showSets() {
+        let now: Set<String> = open?.sets.filter { shown?.hasPhotos(inFolder: $0) == true } ?? []
+        if now != sets { sets = now }
+        if folders?.of !== shown { folders = shown.map { ($0, $0.folders) } }
+        _ = folders?.rows.mark(now)
+        for index in grids.indices {
+            var inside = grids[index].inside
+            if inside.mark(now) { grids[index].inside = inside }
+        }
+    }
+
     private func showSidebar() {
         let rows: [(SidebarSection.Kind, String, [PlaceRow])]
         if let shown {
             rows = [
                 (.library, libraryName, shown.library), (.pins, text("釘選"), shown.pins),
-                (.folders, text("資料夾"), shown.folders),
+                (.folders, text("資料夾"), folders?.rows ?? shown.folders),
             ]
         } else if case .reading = mainArea, let library = kept.libraries.first {
             // Before `start` it is not open yet.
@@ -1207,9 +1254,8 @@ extension AppModel {
                 text: texts.joined(separator: "\n"), offersToTryAgain: false,
                 offersToHide: noticeOfPrivate?.offersToHide == true)
         }
-        if !lost.isEmpty {
-            return Notice(text: lost.map(words).joined(separator: "\n"), offersToTryAgain: false)
-        }
+        let losses = lost.map(words) + lostFolders.map(words)
+        if !losses.isEmpty { return Notice(text: losses.joined(separator: "\n"), offersToTryAgain: false) }
         if let gone { return notice(of: gone) }
         if unsavedLastTime > 0 {
             return Notice(text: text("上次有 \(unsavedLastTime) 張照片的更改沒有存好。"), offersToTryAgain: false)
@@ -1225,6 +1271,7 @@ extension AppModel {
                 offersToTryAgain: editing.isRefreshed && !open.isSaving)
         }
         if let noticeOfChanges { return noticeOfChanges }
+        if let (library, sets) = unsavedSets { return Notice(text: words(sets, of: library), offersToTryAgain: true) }
         if let notice = noticeOfTags { return notice }
         if let problem = open?.settingsProblem {
             return Notice(

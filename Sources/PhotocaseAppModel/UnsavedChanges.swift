@@ -15,7 +15,38 @@ extension AppModel {
         }.first
     }
 
+    /// The first folders of which the app says that it is not saved whether they are sets.
+    var unsavedSets: (OpenLibrary, UnsavedSets)? {
+        openLibraries.lazy.compactMap { library in
+            library.changes.sets.first { $0.problem != nil }.map { (library, $0) }
+        }.first
+    }
+
     // MARK: What the app says
+
+    func words(_ sets: UnsavedSets, of library: OpenLibrary) -> String {
+        let (shown, name) = (kept.hidesRestricted ? library.photos(hiding: true) : nil, name(of: library.id))
+        func mayName(_ folder: String) -> Bool { !kept.hidesRestricted || shown?.hasPhotos(inFolder: folder) == true }
+        let what = words(sets.folders, mayName: sets.folders.allSatisfy(mayName))
+        let why = sets.problem?.words(library: name, in: library.library?.folder ?? library.folder) { file in
+            !kept.hidesRestricted || shown.mayName(file)
+        }
+        return (library === open ? text("\(what)的套圖設定還沒有存好。") : text("「\(name)」裡\(what)的套圖設定還沒有存好。"))
+            + (why ?? "")
+    }
+
+    func words(_ lost: LostFolders) -> String {
+        let what = words(lost.folders, mayName: !(kept.hidesRestricted && lost.isHidden))
+        return lost.library == open?.id
+            ? text("\(what)不見了，或裡面已經沒有照片，套圖設定沒有存下來。")
+            : text("「\(name(of: lost.library))」裡\(what)不見了，或裡面已經沒有照片，套圖設定沒有存下來。")
+    }
+
+    /// The name of a folder, or how many there are.
+    private func words(_ folders: [String], mayName: Bool) -> String {
+        folders.count == 1 && mayName
+            ? text("「\(PhotoPath(folders[0]).filename)」") : text("\(folders.count) 個資料夾")
+    }
 
     func name(of library: KeptLibrary.ID) -> String {
         kept.libraries.first { $0.id == library }?.name ?? ""
@@ -151,6 +182,8 @@ extension AppModel {
         Task {
             defer { work.end() }
             await writing?.value
+            // Nothing was asked about folders, so the app ends once they are saved, or cannot be (EDITING-25.1).
+            for library in openLibraries { await library.changes.saveOfSets() }
             // A person can have changed one more photo just then.
             let isSaved = openLibraries.allSatisfy(\.changes.unsaved.isEmpty)
             if losesUnsaved || isSaved { (quits, isQuitting) = (true, false) } else { saveFirst(Wish(.quit)) }

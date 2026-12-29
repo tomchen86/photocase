@@ -266,6 +266,8 @@ public struct FileMenuItem: Equatable, Sendable {
         case makePrivate, endPrivate
         /// Makes the folder a set, or ends that (BROWSE-66.1).
         case makeSet, endSet
+        /// The same for all folders directly in it that have a photo of their own (BROWSE-65.1).
+        case makeSetsInside, endSetsInside
     }
 
     public var action: Action

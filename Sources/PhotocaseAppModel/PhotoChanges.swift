@@ -149,14 +149,42 @@ struct UnsavedTagChange: Identifiable, Sendable {
     var isUnderWay: Bool { problem == nil }
 }
 
-/// What a person changed in one library: the changes of its photos, and one of its categories and tags. They stay where
-/// the library is left, opened again, or found in another place, and are saved by the opening of it that is the last one
-/// (EDITING-11.1), one after another.
+/// Folders of which a person said at once that they are sets, or are none any more, until the library's files say so
+/// (EDITING-25.1).
+struct UnsavedSets: Identifiable, Sendable {
+    let id: Int
+    /// Those that are left to save.
+    var folders: [String]
+    let areSets: Bool
+    /// Whether the log says it, and only the tag files of these do not.
+    var isLogged = false
+    var waitsASecond = false
+    /// How often it was tried again by itself.
+    var tries = 0
+    /// Why it is not saved, once the app says so.
+    var problem: Problem?
+}
+
+/// Folders that were gone, or had no photo any more, before a person's word about them was saved.
+struct LostFolders {
+    var library: KeptLibrary.ID
+    var folders: [String]
+    /// Whether one of them is not shown while restricted photos are hidden.
+    var isHidden: Bool
+}
+
+/// What a person changed in one library: the changes of its photos, one of its categories and tags, and which folders are
+/// sets. They stay where the library is left, opened again, or found in another place, and are saved by the opening of it
+/// that is the last one (EDITING-11.1), one after another.
 @MainActor final class PhotoChanges {
     /// Those of photos, in the order in which they were made.
     private(set) var all: [UnsavedChange] = []
     /// That of the categories and tags. It goes before those of photos that are not begun by then.
     var ofTags: UnsavedTagChange?
+    /// What was said of folders, in the order in which it was said.
+    private(set) var sets: [UnsavedSets] = []
+    /// Those who wait until all of that is saved, or cannot be.
+    private var waitingForSets: [CheckedContinuation<Void, Never>] = []
     private var lastID = 0
     weak var library: OpenLibrary?
     /// The photos with a record that is not known for which the person agreed to begin a new one (EDITING-9.1).
@@ -182,12 +210,14 @@ struct UnsavedTagChange: Identifiable, Sendable {
     }
 
     /// Whether nothing is left of them, not even what the app says.
-    var areDone: Bool { unsaved.isEmpty && ofTags == nil }
+    var areDone: Bool { unsaved.isEmpty && ofTags == nil && sets.isEmpty }
+
+    private var areSetsUnderWay: Bool { sets.contains { $0.problem == nil } }
 
     /// Whether some are being saved, or will be in a moment, and not only after a download or another try.
     var areUnderWay: Bool {
         var seen = Set<PhotoPath>()
-        return isSaving || ofTags?.isUnderWay == true
+        return isSaving || ofTags?.isUnderWay == true || areSetsUnderWay
             || unsaved.contains { seen.insert($0.photo).inserted && $0.problem == nil && $0.waits != .download }
     }
 
@@ -254,6 +284,25 @@ struct UnsavedTagChange: Identifiable, Sendable {
                 all[index].change = .takeOff(tag)
             }
         }
+    }
+
+    func add(_ folders: [String], areSets: Bool) {
+        lastID += 1
+        sets.append(UnsavedSets(id: lastID, folders: folders, areSets: areSets))
+    }
+
+    /// Changes what is known of folders that are not saved, and forgets those of which none is left.
+    func updateSets(where isIncluded: (UnsavedSets) -> Bool, to change: (inout UnsavedSets) -> Void) {
+        for index in sets.indices where isIncluded(sets[index]) { change(&sets[index]) }
+        sets.removeAll(where: \.folders.isEmpty)
+        guard !areSetsUnderWay else { return }
+        for waiting in waitingForSets { waiting.resume() }
+        waitingForSets = []
+    }
+
+    /// Returns once what was said of folders is saved, or cannot be.
+    func saveOfSets() async {
+        while areSetsUnderWay { await withCheckedContinuation { waitingForSets.append($0) } }
     }
 
     func update(where isIncluded: (UnsavedChange) -> Bool, to change: (inout UnsavedChange) -> Void) {
