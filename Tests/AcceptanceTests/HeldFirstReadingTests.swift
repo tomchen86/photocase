@@ -72,6 +72,16 @@ extension HeldLibraryTests {
             #expect(!app.drive.wasAskedOnTheMainThread)
         }
 
+        /// Another device can have made a folder a set before.
+        @Test func BROWSE_66_1_showsASetBeforeAllIsRead() async throws {
+            try fourPhotos()
+            try folder.mark(["2026"], at: at("09:00"), as: iPhone)
+            try await open(holding: "2026/b.png")
+            #expect(app.row(.folder("2026"))?.symbol == PlaceRow.symbolOfSet)
+            await app.letGo()
+            #expect(app.row(.folder("2026"))?.symbol == PlaceRow.symbolOfSet)
+        }
+
         /// A card has the newest photo that is read as its picture.
         @Test(arguments: [("2026/a.png", " : 2026/b.png", "2026/b.png"), ("2026/b.png", "", "2026/a.png")])
         func BROWSE_61_2_hasNoPhotoOnACardBeforeItIsRead(held: String, tagged: String, newest: String) async throws {
@@ -198,7 +208,7 @@ extension HeldLibraryTests {
         }
 
         @Test(arguments: [false, true])
-        func BROWSE_50_2_changesNothingUntilAllIsRead(hides: Bool) async throws {
+        func BROWSE_50_3_changesNothingUntilAllIsRead(hides: Bool) async throws {
             try fourPhotos()
             // While restricted photos are hidden, none comes before the library is up to date, and that is after these.
             for number in 0..<(hides ? 100 : 0) { try image("新/\(number).png", days: 0) }
@@ -211,12 +221,15 @@ extension HeldLibraryTests {
 
             #expect(canChange == [Bool](repeating: false, count: 9))
             #expect(app.model.menu(on: "d.png").allSatisfy { !["加入喜好項目", "設為私密"].contains($0.title) })
+            #expect(app.model.menu(on: .folder("2026")).allSatisfy { $0.action == .showInFinder })
             #expect(app.model.activity?.text.contains("讀完以後才能更改") == true)
             #expect(app.model.activity?.text.contains(/[0-9]/) == !hides)
             app.model.rate(3)
             app.model.typeTag("海邊")
             app.model.addTypedTag()
             for command in commands { app.model.perform(command) }
+            app.model.choose(.makeSet, on: .folder("2026"))
+            #expect(app.row(.folder("2026"))?.symbol != PlaceRow.symbolOfSet)
             try await Task.sleep(for: .milliseconds(200))
             #expect(app.model.settings == nil && app.model.notice == nil && folder.filesOutsideCache == before)
 
@@ -225,12 +238,13 @@ extension HeldLibraryTests {
             #expect(canChange == [Bool](repeating: true, count: 9))
             #expect(app.model.menu(on: "d.png").last?.title == "設為私密")
             #expect(app.model.menu(on: "d.png").contains { $0.title == "加入喜好項目" })
+            #expect(app.model.menu(on: .folder("2026")).last?.title == "設為套圖")
             app.model.rate(3)
             await app.model.finishWork()
             #expect(try folder.library(as: nil).values(of: "d.png")?.rating == 3)
         }
 
-        @Test func BROWSE_50_2_changesNothingAfterAFirstRefreshThatFailed() async throws {
+        @Test func BROWSE_50_3_changesNothingAfterAFirstRefreshThatFailed() async throws {
             try fourPhotos()
             try await open(holding: "2026/b.png")
             try app.view("d.png")

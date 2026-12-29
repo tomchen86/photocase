@@ -131,7 +131,7 @@ extension Library {
             looks: upToDate.records.looks(rules.restrictedTags),
             edited: upToDate.records.edited(mains, files, rules.restrictedTags, comings))
         if isNew { now.takeRestrictedOnesOfOthers(atPlaces, before, in: files) }
-        let list = list(of: mains, files: files, records: now, in: folders, after: records ?? last, and: own)
+        let list = list(of: mains, files: files, records: now, in: folders, logsNow, after: records ?? last, and: own)
         // Where a drive lists no photo yet, the cache may be all that there is of them (PHOTOLIST-36.1).
         var isInCache = false
         if !items.isEmpty, let data = try list == last ? lists.data : list.data() {
@@ -231,16 +231,16 @@ extension Library {
             moves: logs.moves, looks: found.records.looks(rules.restrictedTags),
             edited: found.records.edited(mains, files, rules.restrictedTags, comings))
         let list = list(
-            of: mains, files: files, records: now, in: folders, after: last, and: own, isUpToDate: isUpToDate)
+            of: mains, files: files, records: now, in: folders, logs, after: last, and: own, isUpToDate: isUpToDate)
         return (list, now)
     }
 
     func list(
-        of items: [MainFile], files: KnownFiles, records: RecordsNow, in folders: PhotoFolders,
+        of items: [MainFile], files: KnownFiles, records: RecordsNow, in folders: PhotoFolders, _ logs: DeviceLogs,
         after last: StoredPhotoList?, and own: StoredPhotoList?, isUpToDate: Bool = true
     ) -> StoredPhotoList {
         let restricted = Self.restrictedFiles(of: items, records)
-        return StoredPhotoList(
+        var list = StoredPhotoList(
             items: items, files: files, records: records, after: last, and: own, isUnlisted: folders.isUnlisted,
             apart: records.filesLeftApart(in: files, of: folder)
         ) {
@@ -248,6 +248,9 @@ extension Library {
                 || wasMoved($0, files, restricted)
                 || records.edited?.unreadWithoutRecord.contains($0) == true
         }
+        let sets = SetMarks(folders, logs.lines).sets
+        list.sets = sets.isEmpty ? nil : sets
+        return list
     }
 
     /// The photos and videos of the items with a restricted tag, by their names, and by the places where runs and undos have

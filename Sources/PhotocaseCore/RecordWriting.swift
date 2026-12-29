@@ -162,7 +162,15 @@ final class ChangesMade: Sendable {
         guard !times.isEmpty else { return false }
         func isTwice(_ change: TagFileChange) -> Bool { times[Self.number(change), default: 0] > 1 }
         let ofVersions = folders.folders.values.lazy.map(\.changesOfVersions).filter { !$0.isEmpty }
-        return !(changes.at.isEmpty && ofVersions.isEmpty) && ofVersions.allSatisfy { $0.allSatisfy(isTwice) }
+        return !(changes.folders.isEmpty && ofVersions.isEmpty) && ofVersions.allSatisfy { $0.allSatisfy(isTwice) }
+            && changes.marks.allSatisfy { path, mark in
+                let folder = folders.folders[path]
+                return isTwice(
+                    (
+                        PhotoPath(folder: path, filename: TagFile.name),
+                        folder?.tags.mark.map { .object($0.json) }, .object(mark.json)
+                    ))
+            }
             && changes.at.values.allSatisfy { change in
                 let before = folders.folders[change.place.folder]?.tags[change.place.filename]
                 return isTwice((change.place, before?.json, change.record?.json))

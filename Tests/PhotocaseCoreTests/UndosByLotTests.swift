@@ -6,7 +6,8 @@ import Testing
 /// Two or three devices work on one library, each in a folder of its own and with the whole core. They change photos, organize
 /// them, and undo what they or others did, and a drive brings what each of them writes to the others file by file, late, and
 /// in any order. Some of the photos carry a title and a private tag, which a device can read late. One device can have a later
-/// version, which gives each photo that it changes a field that the core does not know. What happens is drawn by lot from the seed.
+/// version, which gives each photo that it changes a field that the core does not know. In some stories they also say which
+/// folders are sets, which must cost no photo anything. What happens is drawn by lot from the seed.
 @Suite struct UndosByLotTests {
     /// For more stories, with their counts: `PHOTOCASE_SEEDS=1-2000 swift test -c release -Xswiftc -enable-testing --filter UndosByLotTests`.
     /// `PHOTOCASE_STORY=1` in front of that tells what happened in each.
@@ -17,8 +18,12 @@ import Testing
 
     enum Kind: CaseIterable, Sendable {
         /// Each device hears of everything before it does something.
-        case inTurn
-        case apart, withRuns
+        case inTurn, inTurnWithSets
+        case apart, withRuns, withRunsAndSets
+
+        var isInTurn: Bool { self == .inTurn || self == .inTurnWithSets }
+        var hasRuns: Bool { self == .withRuns || self == .withRunsAndSets }
+        var hasSets: Bool { self == .inTurnWithSets || self == .withRunsAndSets }
     }
 
     @Test(arguments: Kind.allCases) func nothingIsLostByAnUndo(kind: Kind) async throws {
@@ -46,7 +51,7 @@ import Testing
         for end in ends where !end.problems.isEmpty {
             Issue.record("\(kind), seed \(end.seed): \(end.problems.joined(separator: "; "))\n\(end.story)")
         }
-        if kind == .inTurn {
+        if kind.isInTurn {
             for end in ends where !end.losses.isEmpty {
                 Issue.record("\(kind), seed \(end.seed): \(end.losses.keys.sorted())\n\(end.story)")
             }
@@ -142,9 +147,9 @@ struct Story {
             try here.replace(Self.photos[0].path, with: Self.photo(carrying: carried), at: at(0))
             here.library = try here.open()
             // Without a network, a device cannot read what the photo carries.
-            if kind != .inTurn, lot.isDrawn(50) { here.drive.throwOut(Self.folders.map { "\($0)/1.jpg" }) }
+            if !kind.isInTurn, lot.isDrawn(50) { here.drive.throwOut(Self.folders.map { "\($0)/1.jpg" }) }
             let files = try here.files
-            let clock = kind == .inTurn ? 0 : Double(Int.random(in: -4...4, using: &lot)) + Double(devices.count) / 10
+            let clock = kind.isInTurn ? 0 : Double(Int.random(in: -4...4, using: &lot)) + Double(devices.count) / 10
             devices.append(
                 Here(folder: here, clock: clock, files: files, versions: files.mapValues { _ in 0 }, photos: places))
         }
@@ -170,7 +175,7 @@ struct Story {
     }
 
     mutating func tell() async throws {
-        if kind == .inTurn { try bringAll() }
+        if kind.isInTurn { try bringAll() }
         for _ in 0..<Int.random(in: 6...22, using: &lot) { try await step() }
         for device in devices { device.folder.drive.throwOut([]) }
         try bringAll()
@@ -185,15 +190,29 @@ struct Story {
         now += 1
         let device = devices.indices.randomElement(using: &lot)!
         let time = at(now + devices[device].clock)
+        if kind.hasSets, lot.isDrawn(35) {
+            try mark(on: device, at: time)
+            if kind.isInTurn { try bringAll() }
+            return
+        }
         switch Int.random(in: 0..<100, using: &lot) {
         case 0..<30: try change(on: device, at: time)
         case 30..<46: try undo(on: device, at: time)
-        case 46..<54 where kind == .withRuns: try await organize(on: device, at: time)
+        case 46..<54 where kind.hasRuns: try await organize(on: device, at: time)
         case 46..<62: try update(device)
         case 62..<66: devices[device].folder.drive.throwOut([])
         default: try bringOne(to: device)
         }
-        if kind == .inTurn { try bringAll() }
+        if kind.isInTurn { try bringAll() }
+    }
+
+    private mutating func mark(on device: Int, at time: Date) throws {
+        let (folder, areSets) = (Self.folders.randomElement(using: &lot)!, lot.isDrawn(60))
+        guard devices[device].photos.contains(where: { $0.place.folder == folder }),
+            let line = try devices[device].folder.library.mark([folder], asSets: areSets, at: time)
+        else { return }
+        try didWrite(line, on: device)
+        note("\(time.minutes) \(device) says of \(folder) that it is a set: \(areSets)")
     }
 
     private mutating func change(on device: Int, at time: Date) throws {
@@ -404,6 +423,15 @@ struct Story {
         note("in the end: \(records(on: 0))")
         for device in devices.indices.dropFirst() where devices[device].files != devices[0].files {
             end.problems.append("\(device) has other files than 0")
+        }
+        for folder in Set(devices[0].photos.map(\.place.folder)).sorted() {
+            let said = lines.flatMap(\.sets).filter { $0.folder == folder }.map(\.mark)
+            let last = said.max { $1.isNewer(than: $0) }
+            // Where nobody ever said anything there can be no tag file.
+            let mark = (try? library.readTagFile(in: folder))?.mark
+            if mark != last {
+                end.problems.append("\(folder): \(String(describing: mark)), not \(String(describing: last))")
+            }
         }
         /// Of each line the change to which it goes back, and in how many steps.
         let roots = Dictionary(

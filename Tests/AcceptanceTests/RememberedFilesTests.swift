@@ -611,6 +611,27 @@ import Testing
         #expect(folder.state == state)
     }
 
+    /// Only the tag file may hold the records that are beside the mark, so without the file nothing is written.
+    @Test func LIBRARY_31_2_makesNoSetWithoutItsTagFile() async throws {
+        var library = try open()
+        try library.bringUpToDate()
+        let state = folder.state
+
+        try await without([Self.tagFile]) { () async throws in
+            #expect(
+                try await reports(Self.tagFile) {
+                    try library.mark(["京都", "旅行"], asSets: true, at: at("09:00"))
+                })
+        }
+        #expect(folder.state == state)
+
+        drive.setNotDownloaded([Self.tagFile])
+        try library.mark(["旅行"], asSets: true, at: at("09:10"))
+        drive.setNotDownloaded([])
+        #expect(folder.mark(of: "旅行") == Mark(true, "旅行", at("09:10")))
+        #expect(try library.values(of: Self.photo) == RecordValues(tags: ["私人|日記"]))
+    }
+
     /// The tag file is not downloaded, and another program has written to it. The core does not see that by its size and
     /// its time, but the drive fetches the file.
     @Test func LIBRARY_36_1_changesTheFileAsTheDriveBringsIt() throws {

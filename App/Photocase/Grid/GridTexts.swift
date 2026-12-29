@@ -115,9 +115,10 @@ struct PlaceTile: View {
         }
     }
 
-    /// What a folder is needs no mark.
+    /// What a folder is needs no mark, but that it is a set does: the picture is where its symbol would be.
     @ViewBuilder private var mark: some View {
-        if case .tag = row.place {
+        let isTag = if case .tag = row.place { true } else { false }
+        if isTag || row.symbol == PlaceRow.symbolOfSet {
             Image(systemName: row.symbol).symbolVariant(.fill).font(.caption).foregroundStyle(.white)
                 .padding(6).background(Color(named: row.color), in: .circle).padding(6)
         }
