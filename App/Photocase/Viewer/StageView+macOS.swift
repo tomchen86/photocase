@@ -40,6 +40,8 @@
         init(_ stage: Stage) {
             self.stage = stage
             super.init(frame: .zero)
+            addTrackingArea(
+                NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
             for view in [self, background, photos] { view.wantsLayer = true }
             photos.layer?.masksToBounds = true
             subviews = [background, photos]
@@ -78,7 +80,7 @@
                 self?.isInPlace = true
                 self?.needsLayout = true
             }
-            // The system's view of a video takes them before the stage would get them.
+            // What lies over the stage would take them before it.
             monitor = NSEvent.addLocalMonitorForEvents(
                 matching: [.magnify, .smartMagnify, .scrollWheel, .leftMouseDown]
             ) { [weak self] event in
@@ -156,10 +158,7 @@
             case .smartMagnify: stage.doubleTap(at: point)
             case .scrollWheel: return scrolls(event)
             case .leftMouseDown:
-                guard event.clickCount.isMultiple(of: 2), stage.video?.hasControl(at: event.locationInWindow) != true
-                else {
-                    return false
-                }
+                guard event.clickCount.isMultiple(of: 2) else { return false }
                 stage.model.perform(.back)
             default: return false
             }
@@ -169,8 +168,6 @@
         private var growth: CGFloat = 1
 
         private func scrolls(_ event: NSEvent) -> Bool {
-            // The system's view moves its video by itself.
-            if stage.video != nil, stage.model.zoom?.isZoomed == true { return false }
             let step = CGPoint(x: event.scrollingDeltaX, y: event.scrollingDeltaY)
             if event.phase == .began { isDragging = false }
             if event.phase == .changed || event.phase == .began, step != .zero {
@@ -192,9 +189,13 @@
         /// Of the fingers on the trackpad, in points a second.
         private var speed = CGPoint.zero
 
+        /// Also where the pointer is over what lies on the stage.
+        override func mouseMoved(with event: NSEvent) { stage.model.movePointer() }
+
         override func mouseDown(with event: NSEvent) { isDragging = false }
 
         override func mouseDragged(with event: NSEvent) {
+            stage.model.movePointer()
             guard stage.model.zoom?.isZoomed == true else { return }
             let step = CGPoint(x: event.deltaX, y: event.deltaY)
             if !isDragging {

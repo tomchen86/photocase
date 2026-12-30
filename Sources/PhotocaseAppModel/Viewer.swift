@@ -26,7 +26,7 @@ public struct Viewer: Equatable, Sendable {
     public var isFullScreen = false
     /// Whether the row is there, unless `isAlone`.
     public var showsRow = true
-    /// Whether the video plays. The view follows it, and tells when the system's controls changed it.
+    /// Whether the video plays. The view follows it, and tells when the system changed it.
     public var isPlaying = false
     public var isMuted = false
     /// Whether the video begins again at its end (VIEWER-43.1). The view follows it.

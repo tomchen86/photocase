@@ -1,61 +1,165 @@
 import PhotocaseAppModel
 import SwiftUI
 
-/// The controls of a video where the system's cannot stay on the screen while it is zoomed (VIEWER-21.2): what those
-/// have, without picture in picture and AirPlay.
+/// The controls of every video (VIEWER-21.2). The model says when they are there (VIEWER-41.1).
 struct VideoControls: View {
     let model: AppModel
     let viewer: Viewer
     let playback: Playback
+    @State private var hasPointer = false
+    @State private var hasOpenMenu = false
+    /// Whether a person holds the knob of the line, also where the pointer has left the controls with it.
+    @State private var isMoved = false
+    @FocusState private var focus: Part?
+    @Environment(\.accessibilityVoiceOverEnabled) private var hasVoiceOver
+
+    private enum Part { case sound, back, play, forward, loop, line }
+
+    private var isHeld: Bool { hasPointer || hasOpenMenu || isMoved || focus != nil || hasVoiceOver }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Button {
-                model.setPlaying(!viewer.isPlaying)
-            } label: {
-                icon(viewer.isPlaying ? "pause.fill" : "play.fill", viewer.isPlaying ? "暫停" : "播放")
+        VStack(spacing: 2) {
+            HStack(spacing: 0) {
+                sound.focused($focus, equals: .sound)
+                Spacer(minLength: 0)
+                HStack(spacing: 12) {
+                    skip(.skipBack, "gobackward", by: -model.skipSeconds).focused($focus, equals: .back)
+                    play.focused($focus, equals: .play)
+                    skip(.skipForward, "goforward", by: model.skipSeconds).focused($focus, equals: .forward)
+                }
+                Spacer(minLength: 0)
+                loop.focused($focus, equals: .loop)
             }
-            .help(Text(verbatim: model.state(of: .playPause).help))
-            time(playback.time)
-            Slider(
-                value: Binding {
-                    min(playback.time, playback.length)
-                } set: {
-                    playback.seek(to: $0)
-                }, in: 0...max(playback.length, 0.1)
-            ) { Text("位置") }
-            .labelsHidden()
-            .controlSize(.mini)
-            .accessibilityValue(Text(Duration.seconds(playback.time.rounded(.down)), format: Self.clock))
-            time(playback.length)
-            Button {
-                model.setMuted(!viewer.isMuted)
-            } label: {
-                icon(viewer.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", viewer.isMuted ? "打開聲音" : "關掉聲音")
+            HStack(spacing: 10) {
+                time(playback.time)
+                line.focused($focus, equals: .line)
+                if playback.length > 0 { time(playback.length - playback.time, isLeft: true) }
             }
-            .help(viewer.isMuted ? "打開聲音" : "關掉聲音")
+            .padding(.horizontal, 8)
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .frame(maxWidth: 560)
-        .glassEffect()
+        .padding(.top, 4)
+        .padding(.bottom, 10)
+        .frame(maxWidth: 420)
+        // Between the buttons too: two quick presses there would close the photo.
+        .contentShape(.rect)
+        .onTapGesture {}
+        .glassEffect(in: .rect(cornerRadius: 20))
+        #if os(macOS)
+            .onHover { hasPointer = $0 }
+            // A menu of the menu bar is none of theirs.
+            .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in
+                hasOpenMenu = hasPointer
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in
+                hasOpenMenu = false
+            }
+            .onChange(of: isHeld, initial: true) { model.holdControls(isHeld) }
+            .onDisappear { model.holdControls(false) }
+        #endif
+    }
+
+    private var sound: some View {
+        Button {
+            model.setMuted(!viewer.isMuted)
+        } label: {
+            icon(viewer.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", viewer.isMuted ? "打開聲音" : "關掉聲音")
+        }
+        .help(viewer.isMuted ? "打開聲音" : "關掉聲音")
+    }
+
+    private var play: some View {
+        Button {
+            model.setPlaying(!viewer.isPlaying)
+            model.movePointer()
+        } label: {
+            icon(viewer.isPlaying ? "pause.fill" : "play.fill", viewer.isPlaying ? "暫停" : "播放").font(.title)
+        }
+        .help(Text(verbatim: model.state(of: .playPause).help))
+    }
+
+    /// It calls the model and not the command, which is off while a person types.
+    private func skip(_ command: Command, _ symbol: String, by seconds: Int) -> some View {
+        let state = model.state(of: command)
+        return Button {
+            model.skip(by: seconds)
+        } label: {
+            Label {
+                Text(verbatim: state.title)
+            } icon: {
+                Image(systemName: "\(symbol).\(model.skipSeconds)")
+            }
+            .modifier(Icon())
+        }
+        .help(Text(verbatim: state.help))
+        .contextMenu {
+            Picker(
+                "秒數",
+                selection: Binding {
+                    model.skipSeconds
+                } set: {
+                    model.setSkipSeconds($0)
+                }
+            ) {
+                ForEach(AppModel.skipChoices, id: \.self) { Text("\($0) 秒").tag($0) }
+            }
+            .pickerStyle(.inline)
+        }
+    }
+
+    private var loop: some View {
+        let state = model.state(of: .loop)
+        return Button {
+            model.setLoops(!viewer.loops)
+        } label: {
+            Label {
+                Text(verbatim: state.title)
+            } icon: {
+                Image(systemName: "repeat")
+            }
+            .modifier(Icon())
+            // Not by a colour alone.
+            .background { if viewer.loops { Circle().fill(.primary.opacity(0.2)).padding(4) } }
+        }
+        .help(Text(verbatim: state.help))
+        .accessibilityAddTraits(viewer.loops ? .isSelected : [])
+    }
+
+    private var line: some View {
+        Slider(
+            value: Binding {
+                min(playback.time, playback.length)
+            } set: {
+                playback.seek(to: $0)
+            }, in: 0...(playback.length > 0 ? playback.length : 1)
+        ) {
+            Text("位置")
+        } onEditingChanged: {
+            isMoved = $0
+        }
+        .labelsHidden()
+        .disabled(playback.length <= 0)
+        .controlSize(.mini)
+        .accessibilityValue(Text(Duration.seconds(playback.time.rounded(.down)), format: Self.clock))
     }
 
     private static let clock = Duration.TimeFormatStyle(pattern: .minuteSecond)
 
-    private func icon(_ symbol: String, _ name: LocalizedStringKey) -> some View {
-        Label(name, systemImage: symbol)
-            .labelStyle(.iconOnly)
-            .font(.title3)
-            .frame(width: 40, height: 40)
-            .contentShape(.rect)
+    private struct Icon: ViewModifier {
+        func body(content: Content) -> some View {
+            content.labelStyle(.iconOnly).font(.title3).frame(width: 40, height: 40).contentShape(.rect)
+        }
     }
 
-    private func time(_ seconds: Double) -> some View {
-        Text(Duration.seconds(seconds.rounded(.down)), format: Self.clock)
-            .font(.caption)
-            .monospacedDigit()
+    private func icon(_ symbol: String, _ name: LocalizedStringKey) -> some View {
+        Label(name, systemImage: symbol).modifier(Icon())
+    }
+
+    /// - Parameter isLeft: Whether it is what is left of the video, which has a minus before it.
+    private func time(_ seconds: Double, isLeft: Bool = false) -> some View {
+        let whole = Duration.seconds(isLeft ? max(0, seconds).rounded(.up) : seconds.rounded(.down))
+        return Text(verbatim: (isLeft ? "−" : "") + whole.formatted(Self.clock)).font(.caption).monospacedDigit()
     }
 }

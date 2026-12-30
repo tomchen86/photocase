@@ -318,6 +318,9 @@ struct MenuBar: Commands {
                 item(.row)
             #endif
             item(.playPause)
+            item(.skipBack)
+            item(.skipForward)
+            item(.loop)
             Divider()
         }
         CommandMenu("前往") {

@@ -13,6 +13,8 @@ struct Viewing {
 
     // These begin anew with each photo.
     var isPaused = false
+    /// Whether the video stands still without a person's having paused it.
+    var hasStopped = false
     var download = Download.notBegun
     var refresh = RefreshForIt.notBegun
     /// What is in the field for a tag.
@@ -39,7 +41,7 @@ struct Viewing {
 
     mutating func go(to photo: PhotoPath) {
         self.photo = photo
-        (isPaused, download, refresh, tagText) = (false, .notBegun, .notBegun, "")
+        (isPaused, hasStopped, download, refresh, tagText) = (false, false, .notBegun, .notBegun, "")
     }
 
     /// What was found of a photo that is not beside the open one any more is not kept.
@@ -172,6 +174,8 @@ extension AppModel {
 
     /// Saves what was typed for the photo that was open until now, and ends what only that one needs.
     private func leaveOpenPhoto() {
+        hidingControls?.cancel()
+        (hasPointer, areControlsHeld, player) = (false, false, nil)
         leaveField()
         if case .beginRecord = wish?.kind { begin(nil as Wish?) }
         looking?.cancel()
@@ -259,8 +263,12 @@ extension AppModel {
         new.isAlone = isFullScreen || viewing.hidesButtons
         new.isFullScreen = isFullScreen
         new.showsRow = showsRow
-        new.isPlaying = !viewing.isPaused && isVideoOpen
+        let canPlay = isVideoOpen
+        new.isPlaying = !viewing.isPaused && canPlay
         new.isMuted = viewing.isMuted
+        new.loops = loops
+        let isAsked = surroundings.device == .mac ? hasPointer || areControlsHeld || viewing.hasStopped : !new.isAlone
+        new.showsControls = canPlay && isAsked
         if new != viewer { viewer = new }
         showArePrivate()
         showSound()
@@ -325,6 +333,7 @@ extension AppModel {
     public func setPlaying(_ isPlaying: Bool) {
         guard isVideoOpen else { return }
         viewing?.isPaused = !isPlaying
+        if isPlaying { viewing?.hasStopped = false }
         showViewer()
     }
 
@@ -338,25 +347,51 @@ extension AppModel {
     /// The seconds from which a person chooses (VIEWER-42.1).
     nonisolated public static let skipChoices = [5, 10, 15, 30]
 
-    /// How many seconds `skipBack` and `skipForward` go.
-    public var skipSeconds: Int { 0 }
-
-    public func setSkipSeconds(_ seconds: Int) {}
-
-    /// Goes back, or on, in the open video. A button of the controls does it also while the keys are a field's.
-    public func skip(by seconds: Int) {}
-
-    public func setLoops(_ loops: Bool) {}
+    public func skip(by seconds: Int) {
+        guard let player, isVideoOpen else { return }
+        movePointer()
+        let end = player.length > 0 ? player.length : .infinity
+        let time = min(max(player.time + Double(seconds), 0), end)
+        let hasEnded = time == end && viewer?.isPlaying == true
+        player.seek(to: hasEnded && loops ? 0 : time)
+        if hasEnded, !loops { videoStopped() }
+    }
 
     /// The video came to its end, where it does not begin again, or the system stopped it.
-    public func videoStopped() {}
+    public func videoStopped() {
+        guard isVideoOpen else { return }
+        viewing?.hasStopped = true
+        setPlaying(false)
+    }
 
     /// The pointer moved over the open photo, on a Mac.
-    public func movePointer() {}
+    public func movePointer() {
+        guard surroundings.device == .mac, !areControlsHeld, let viewing,
+            shown?.item(viewing.photo)?.kind == .video
+        else { return }
+        hidingControls?.cancel()
+        hidingControls = Task { [weak self, clock = surroundings.clock] in
+            try? await clock.sleep(for: .seconds(3))
+            guard !Task.isCancelled, let self else { return }
+            hasPointer = false
+            showViewer()
+        }
+        if !hasPointer {
+            hasPointer = true
+            showViewer()
+        }
+    }
 
     /// Whether the controls have to stay: the pointer is on them, a menu of theirs is open, a button of theirs has the
     /// keys, or VoiceOver is on.
-    public func holdControls(_ areHeld: Bool) {}
+    public func holdControls(_ areHeld: Bool) {
+        guard surroundings.device == .mac, viewing != nil, areHeld != areControlsHeld else { return }
+        areControlsHeld = areHeld
+        if !areHeld { return movePointer() }
+        hidingControls?.cancel()
+        hasPointer = false
+        showViewer()
+    }
 
     // MARK: Zooming
 

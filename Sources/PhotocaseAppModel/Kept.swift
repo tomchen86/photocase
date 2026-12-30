@@ -16,6 +16,10 @@ struct Kept: Codable, Equatable, Sendable {
     /// Nil in what a version of the app kept that had no row of capsules yet: a file that lacks one of the others cannot be
     /// read.
     var hidesFilterBar: Bool?
+    /// Whether videos stop at their end, and how many seconds a person goes back and on in them (VIEWER-42.1). Nil in what an
+    /// earlier version wrote.
+    var stopsVideos: Bool?
+    var skip: Int?
     /// How many photos had a change that was not saved (EDITING-12.1). Nil for none, and in such a file too.
     var unsaved: Int?
 
@@ -35,6 +39,7 @@ struct Kept: Codable, Equatable, Sendable {
         do {
             var kept = try JSONDecoder().decode(Kept.self, from: Data(contentsOf: file))
             kept.size = min(max(kept.size, 0), GridSizes.largest)
+            if let skip = kept.skip, !AppModel.skipChoices.contains(skip) { kept.skip = nil }
             return kept
         } catch {
             // The next change writes over the file, so what it held stays beside it.

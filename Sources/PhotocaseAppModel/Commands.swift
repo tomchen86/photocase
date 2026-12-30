@@ -4,8 +4,9 @@ extension Command {
     ///   - isSelecting: Whether `select` ends the selecting.
     ///   - arePrivate: Whether `makePrivate` ends that (EDITING-18.1).
     ///   - areFavorite: Whether `favorite` takes the hearts away (EDITING-19.1).
+    ///   - skip: How many seconds to go back or forward in a video.
     func title(
-        isViewing: Bool, isSelecting: Bool = false, arePrivate: Bool = false, areFavorite: Bool = false
+        isViewing: Bool, isSelecting: Bool = false, arePrivate: Bool = false, areFavorite: Bool = false, skip: Int = 5
     ) -> String {
         switch self {
         case .addLibrary: text("加入照片庫…")
@@ -38,7 +39,9 @@ extension Command {
         case .actualSize: text("符合視窗／原始大小")
         case .playPause: text("播放／暫停")
         case .row: text("顯示縮圖列")
-        case .skipBack, .skipForward, .loop: ""
+        case .skipBack: text("倒轉 \(skip) 秒")
+        case .skipForward: text("快轉 \(skip) 秒")
+        case .loop: text("循環播放")
         case .tags: text("標籤")
         case .rate0: text("清除星等")
         case .rate1: text("評 1 顆星")
@@ -98,7 +101,9 @@ extension Command {
         case .copy: "⌘C"
         case .favorite: "."
         case .select, .share, .tags, .makePrivate: nil
-        case .skipBack, .skipForward, .loop: nil
+        case .skipBack: "⌥←"
+        case .skipForward: "⌥→"
+        case .loop: "⌥L"
         }
     }
 
@@ -143,7 +148,9 @@ extension Command {
         case .actualSize: text("在整張都看得到和原始大小之間切換")
         case .playPause: text("播放影片，或是暫停")
         case .row: text("在照片下面顯示或隱藏一排縮圖")
-        case .skipBack, .skipForward, .loop: ""
+        case .skipBack: text("回到影片前面一點的地方。按右鍵或長按可以選秒數")
+        case .skipForward: text("跳到影片後面一點的地方。按右鍵或長按可以選秒數")
+        case .loop: text("影片播完就從頭再播一次")
         case .tags: text("打開資訊，幫這張照片加標籤")
         case .rate0: text("拿掉這張照片的星等")
         case .rate1, .rate2, .rate3, .rate4, .rate5: text("給這張照片這麼多顆星")
