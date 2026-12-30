@@ -250,7 +250,7 @@ public struct Grid: Equatable, Sendable {
 public struct PhotoStack: Equatable, Sendable {
     /// The folder of the set.
     public var place: Place
-    /// All that it stands for, by filename: the cover, and then those whose cards are behind it.
+    /// All that it stands for, by filename, the cover first.
     public var pages: [PhotoPath]
     /// How many pages of the set may be shown, also where this place does not have them all.
     public var total: Int
@@ -390,8 +390,6 @@ public struct Cell: Equatable, Sendable {
     public var moving: URL?
     /// What assistive technology calls the photo or the stack.
     public var name: String
-    /// Those of a stack, the cover first, which lie there instead of the thumbnail (BROWSE-68.1). Nil for a photo.
-    public var cards: [Card]?
     /// Whether the photo has a heart (BROWSE-58.1).
     public var isFavorite: Bool
 
@@ -403,20 +401,10 @@ public struct Cell: Equatable, Sendable {
         case pages(String)
     }
 
-    /// One page of a stack, with its thumbnail or a symbol of the system's.
-    public struct Card: Hashable, Sendable {
-        public var thumbnail: URL?
-        public var placeholder: String
-
-        public init(thumbnail: URL?, placeholder: String) {
-            self.thumbnail = thumbnail
-            self.placeholder = placeholder
-        }
-    }
+    public var isStack: Bool { if case .pages = badge { true } else { false } }
 
     public init(
         thumbnail: URL?, placeholder: String, isSquare: Bool, badge: Badge? = nil, moving: URL? = nil, name: String,
-        cards: [Card]? = nil,
         isFavorite: Bool = false
     ) {
         self.thumbnail = thumbnail
@@ -425,7 +413,6 @@ public struct Cell: Equatable, Sendable {
         self.badge = badge
         self.moving = moving
         self.name = name
-        self.cards = cards
         self.isFavorite = isFavorite
     }
 }

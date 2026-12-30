@@ -117,8 +117,6 @@ import SwiftUI
     private var sheets: [Int: GridSheet] = [:]
     /// How far below the top of the view the middle of the held photo was when the change began. Nil while nothing changes.
     private var height: CGFloat?
-    /// What is behind the photos.
-    private lazy var ground = view.ground
 
     init(_ controller: GridController) {
         self.controller = controller
@@ -146,7 +144,6 @@ import SwiftUI
 
     /// Something of the photos is new. Sheets that nobody sees are drawn again only when they are needed.
     func change() {
-        ground = view.ground
         for sheet in sheets.values {
             sheet.isStale = true
             if isOn, !sheet.layer.isHidden { sheet.refresh() }
@@ -157,13 +154,7 @@ import SwiftUI
 
     /// The sheet of a size, with everything where it stands now.
     private func sheet(at size: Int) -> GridSheet {
-        let sheet =
-            sheets[size]
-            ?? GridSheet { [unowned self] photo, face, arrangement in
-                controller.show(photo, in: face, of: arrangement)
-                // Around its cards a stack has nothing. It hides the size beneath as a photo does, and fades as one.
-                face.layer.backgroundColor = face.cell?.cards == nil ? nil : ground
-            }
+        let sheet = sheets[size] ?? GridSheet { [unowned controller] in controller.show($0, in: $1, of: $2) }
         if sheets[size] == nil {
             sheets[size] = sheet
             sheet.layer.isHidden = true

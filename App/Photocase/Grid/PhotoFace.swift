@@ -3,8 +3,7 @@ import PhotocaseCore
 import SwiftUI
 
 /// What a photo of the grid looks like: its thumbnail or a symbol, its mark, its heart, and a ring and a tick where it is
-/// selected. Of a stack, its cards in one picture, and its number. Layers alone, since a screen has hundreds of them, and the
-/// same for each system.
+/// selected. Layers alone, since a screen has hundreds of them, and the same for each system.
 @MainActor final class PhotoFace {
     let layer = StillLayer()
     private let picture = StillLayer()
@@ -19,7 +18,6 @@ import SwiftUI
     private(set) var isSelected = false
     private var shown: Thumbnail?
     var thumbnail: CGImage? { shown?.image }
-    private var stack: StackPicture?
     private var radius: CGFloat = 0
     private var size = CGSize.zero
     private var isResting = true
@@ -44,24 +42,14 @@ import SwiftUI
         mark?.show(drawing, scale)
     }
 
-    /// - Parameters:
-    ///   - cell: Nil for a photo that is gone or hidden, of which nothing stays.
-    ///   - width: Of the cell at rest, however wide the zoom draws it.
-    func show(
-        _ photo: PhotoPath?, _ cell: Cell?, isSelected: Bool, radius: CGFloat, width: CGFloat, scale: CGFloat
-    ) {
-        let stack = cell?.cards.map { StackPicture($0, pixels: width * scale) }
-        let isSame = !isResting && photo == self.photo
-        let isOther = !isSame || cell?.thumbnail != self.cell?.thumbnail || stack != self.stack
+    /// - Parameter cell: Nil for a photo that is gone or hidden, of which nothing stays.
+    func show(_ photo: PhotoPath?, _ cell: Cell?, isSelected: Bool, radius: CGFloat, scale: CGFloat) {
+        let isOther = isResting || photo != self.photo || cell?.thumbnail != self.cell?.thumbnail
         if !isOther, cell == self.cell, radius == self.radius, !isSelected, !self.isSelected { return }
-        // Until its new picture is drawn, a stack has the one before, unless that shows a page that is gone from it.
-        let stays = isSame && self.stack.map { stack?.hasAll(of: $0) == true } == true
         let (old, wasSelected) = (self.cell, self.isSelected)
-        if (stack == nil) != (self.stack == nil) { picture.backgroundColor = stack == nil ? Self.ground : nil }
-        self.stack = stack
         (self.photo, self.cell, self.radius, isResting) = (photo, cell, radius, false)
         self.isSelected = isSelected
-        if isOther { if let stack { load(stack, stays: stays) } else { load(cell?.thumbnail) } }
+        if isOther { load(cell?.thumbnail) }
         if cell?.moving != old?.moving || isOther && cell?.moving != nil { play(cell?.moving) }
         if cell?.symbol != old?.symbol { show(cell?.symbol.flatMap { Self.symbol($0, scale) }, in: &symbol, scale) }
         if cell?.badge != old?.badge { show(cell?.badge.flatMap { Self.badge($0, scale) }, in: &badge, scale) }
@@ -128,24 +116,13 @@ import SwiftUI
         // Where it would cover the picture, the picture is too small for it.
         let room = isSelected ? side : 0
         if let badge {
-            let isTooWide = badge.bounds.width > size.width - 8 - room
-            badge.isHidden = stack == nil && isTooWide
-            badge.setAffineTransform(.identity)
+            badge.isHidden = badge.bounds.width > size.width - 8 - room
             badge.position = CGPoint(
                 x: picture.frame.maxX - 5 - room - badge.bounds.midX, y: picture.frame.maxY - 5 - badge.bounds.midY)
-            if stack != nil, isTooWide {
-                // The number of a stack is always there (BROWSE-68.1): above the tick, and as small as it must be.
-                let scale = min(1, max(0, size.width - 10) / badge.bounds.width)
-                badge.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
-                badge.position = CGPoint(
-                    x: size.width - 5 - badge.bounds.midX * scale,
-                    y: size.height - 5 - (isSelected ? side + gap : 0) - badge.bounds.midY * scale)
-            }
         }
         guard let heart, heart.contents != nil else { return }
-        // On the cover of a stack: around the cards there is nothing dark.
-        let ground = stack == nil ? picture.frame : StackPicture.cover(in: size.width)
-        heart.position = CGPoint(x: ground.minX + 2 + heart.bounds.midX, y: ground.maxY - 2 - heart.bounds.midY)
+        heart.position = CGPoint(
+            x: picture.frame.minX + 2 + heart.bounds.midX, y: picture.frame.maxY - 2 - heart.bounds.midY)
         // A narrow picture has no room for all of them side by side.
         let marks = [badge, tick].compactMap(\.self).filter { $0.contents != nil && !$0.isHidden }.map(\.frame)
         if marks.contains(where: heart.frame.intersects), let top = marks.map(\.minY).min() {
@@ -169,22 +146,6 @@ import SwiftUI
             let thumbnail = await Thumbnails.shared.thumbnail(file)
             guard !Task.isCancelled else { return }
             self?.show(thumbnail)
-        }
-    }
-
-    /// - Parameter stays: Whether the picture that is there stays until the new one is drawn.
-    private func load(_ stack: StackPicture, stays: Bool) {
-        stop()
-        if let known = stack.known { return show(known) }
-        if !stays { show(stack.knownInAnotherSize) }
-        let symbols = Dictionary(
-            // Also where there is a thumbnail, which may be one that cannot be read.
-            stack.cards.map { ($0.placeholder, Self.symbol($0.placeholder, 6)) },
-            uniquingKeysWith: { first, _ in first })
-        loading = Task { [weak self] in
-            let picture = await stack.picture(symbols: symbols.compactMapValues { $0 })
-            guard !Task.isCancelled else { return }
-            self?.show(picture)
         }
     }
 
@@ -240,17 +201,11 @@ import SwiftUI
                 Image(systemName: "video.fill").font(.system(size: 12)).foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.6), radius: 2).padding(2)
             }
-        case .animated(let text):
+        case .animated(let text), .pages(let text):
             draw("text \(text)", scale) {
                 Text(verbatim: text).font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                     .padding(.horizontal, 4).padding(.vertical, 1)
                     .background(.black.opacity(0.5), in: .rect(cornerRadius: 3))
-            }
-        case .pages(let text):
-            draw("pages \(text)", scale) {
-                Text(verbatim: text).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                    .padding(.horizontal, 8).padding(.vertical, 1)
-                    .background(.black.opacity(0.73), in: .rect(cornerRadius: 10))
             }
         }
     }
@@ -267,7 +222,7 @@ import SwiftUI
 
 extension Cell {
     /// What stands there without a thumbnail.
-    fileprivate var symbol: String? { thumbnail == nil && cards == nil ? placeholder : nil }
+    fileprivate var symbol: String? { thumbnail == nil ? placeholder : nil }
 }
 
 /// A layer that never moves by itself.

@@ -284,11 +284,9 @@ import SwiftUI
         // The sheets of the zoom are made even before the fingers come down.
         if cell?.moving != nil, !plays || behind.grid !== self || !view.isOnScreen { cell?.moving = nil }
         face.show(
-            photo, cell,
-            isSelected: photo.map(model.selection.contains) == true, radius: arrangement.radius,
-            width: CGFloat(arrangement.layout.width), scale: view.pixels)
-        // A photo does not come out of a stack, which stays whole.
-        face.layer.isHidden = photo != nil && photo == emptied && face.cell?.cards == nil
+            photo, cell, isSelected: photo.map(model.selection.contains) == true, radius: arrangement.radius,
+            scale: view.pixels)
+        face.layer.isHidden = photo != nil && photo == emptied
     }
 
     /// Nil while the size changes: the photos are drawn elsewhere than where their cells are.
@@ -340,10 +338,7 @@ import SwiftUI
     /// Where a photo is drawn on the stage that lies over the grid. Nil where it is not on the screen.
     func place(of photo: PhotoPath, on stage: StageView) -> (frame: CGRect, radius: CGFloat)? {
         endZoom()
-        // A symbol is not the photo, and no stack is, so it fades in and out over them.
-        guard let face = view.faces.first(where: { $0.1.photo == photo })?.1, face.thumbnail != nil,
-            face.cell?.cards == nil
-        else { return nil }
+        guard let face = view.faces.first(where: { $0.1.photo == photo })?.1, face.thumbnail != nil else { return nil }
         #if os(iOS)
             return face.place(in: stage.layer)
         #else

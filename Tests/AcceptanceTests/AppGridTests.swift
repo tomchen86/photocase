@@ -253,7 +253,7 @@ import Testing
         await app.perform(.playsAnimated)
         app.model.see(["漫畫/a.gif"] + others)
         let cell = try #require(app.model.cell(of: "漫畫/a.gif", in: app.model.grid, size: 2))
-        #expect(cell.cards != nil && cell.moving == nil)
+        #expect(cell.isStack && cell.moving == nil)
         #expect(others.allSatisfy { app.model.cell(of: $0)?.moving != nil })
         await app.perform(.stackSets)
         #expect(app.model.cell(of: "漫畫/a.gif")?.moving != nil)
