@@ -1767,7 +1767,7 @@ WHILE a folder is shown, the app SHALL offer in the menu `排序`, on every devi
 
 ### Requirement: BROWSE-84.1 A person lets animated images play in the grid
 
-The app SHALL have, beside the commands of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the switch `播放動圖`, off at first, right after `以正方形顯示縮圖` in every menu that has that one, and SHALL keep it as BROWSE-3.10 says. WHILE it is on, the app SHALL play in the grid, of the animated images on the screen that are downloaded, and whose file VIEWER-5.1 lets it draw, the six nearest its middle, and SHALL let every other one stand still, and all of them at the two smallest sizes, while the size of the thumbnails changes (BROWSE-13.2), while a photo is open, in Low Power Mode, and while the system asks for less motion. A stack (BROWSE-67.1) stands still.
+The app SHALL have, beside the commands of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the switch `播放動圖`, off at first, right after `以正方形顯示縮圖` in every menu that has that one, and SHALL keep it as BROWSE-3.10 says. WHILE it is on, the app SHALL play in the grid, of the animated images on the screen that are downloaded, and whose file VIEWER-5.1 lets it draw, the six nearest its middle, and SHALL let every other one stand still, and all of them at the two smallest sizes, while the size of the thumbnails changes (BROWSE-13.2), while a photo is open, while nothing of the window can be seen, as behind others, in the Dock, or with the app hidden, in Low Power Mode, and while the system asks for less motion. A stack (BROWSE-67.1) stands still.
 
 #### Scenario: off and on
 
@@ -1777,7 +1777,7 @@ The app SHALL have, beside the commands of BROWSE-33.3 and with the same texts f
 #### Scenario: when they stand still
 
 - **WHEN** the switch is on and `b.gif` is on the screen
-- **THEN** it does not play at the first and the second size, from the moment on in which two fingers begin to change the size until the grid is still, while a photo is open, in Low Power Mode, and while the system asks for less motion, and plays again after each of these
+- **THEN** it does not play at the first and the second size, from the moment on in which two fingers begin to change the size until the grid is still, while a photo is open, while nothing of the window can be seen, in Low Power Mode, and while the system asks for less motion, and plays again after each of these
 - **AND** it does not play once it is not downloaded any more
 
 #### Scenario: many animated images
