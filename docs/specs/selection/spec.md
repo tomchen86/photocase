@@ -98,7 +98,7 @@ WHILE the selecting goes on, WHEN a finger comes down on a photo and moves to th
 
 ### Requirement: SELECTION-5.1 What stays selected
 
-The app SHALL have selected only photos that the grid has, SHALL let a photo go out of the selection at the moment at which it goes out of the grid, and not select it again when it comes back, SHALL keep the others selected while the order, the size, the list of photos, or what the grid shows of its place changes, SHALL have none selected once another place or library is shown, and WHEN a photo that was opened is closed while the selecting goes on or several are selected, SHALL leave the selection as it is, in the place of VIEWER-2.1.
+The app SHALL have selected only photos that the grid has, SHALL let a photo go out of the selection at the moment at which it goes out of the grid, and not select it again when it comes back, SHALL keep the others selected while the order, the size, the list of photos, or what the grid shows of its place changes, SHALL have none selected once another place or library is shown, and WHEN a photo that was opened is closed while the selecting goes on or several are selected, SHALL leave the selection as it is, in the place of VIEWER-2.2.
 
 #### Scenario: what happens to the grid
 
@@ -315,9 +315,9 @@ The app SHALL follow the pointer and the fingers in the grid as the table says, 
 - **WHEN** the steps of `Tests/Manual/selection.md` are done in the simulators with the library of 30,000 photos, and the screen is recorded
 - **THEN** each row holds in the frames, and so do those of a Mac on its own screen
 
-### Requirement: SELECTION-12.2 (manual) Selecting for everybody
+### Requirement: SELECTION-12.3 (manual) Selecting for everybody
 
-The app SHALL mark each selected photo with a tick on it beside a colour, and tell assistive technology that it is selected, SHALL let a person select and take out a photo with VoiceOver on every device, SHALL let the number and the texts grow with the size that the person has set, SHALL leave ⌘A, ⇧⌘A, and ⌘C to a text field WHILE the cursor is in it, and SHALL have the commands and the number in these places.
+The app SHALL mark each selected photo with a frame in the system's accent colour, and on an iPhone and an iPad with a tick on it too, as Apple Photos does, and tell assistive technology that it is selected, SHALL let a person select and take out a photo with VoiceOver on every device, SHALL let the number and the texts grow with the size that the person has set, SHALL leave ⌘A, ⇧⌘A, and ⌘C to a text field WHILE the cursor is in it, and SHALL have the commands and the number in these places.
 
 | Place | What is there |
 |---|---|
@@ -333,7 +333,7 @@ The app SHALL mark each selected photo with a tick on it beside a colour, and te
 
 ### Requirement: SELECTION-17.1 `更多` has what else can be done with the selected photos
 
-WHILE the selecting goes on, the app SHALL have in `更多` what the menu on one of several selected photos has (BROWSE-20.7), about all that are selected, also where that is only one, but not `分享…`, which has a button of its own (SELECTION-12.2), and nothing WHILE none is selected.
+WHILE the selecting goes on, the app SHALL have in `更多` what the menu on one of several selected photos has (BROWSE-20.7), about all that are selected, also where that is only one, but not `分享…`, which has a button of its own (SELECTION-12.3), and nothing WHILE none is selected.
 
 #### Scenario: none, one, and several
 
@@ -344,7 +344,7 @@ WHILE the selecting goes on, the app SHALL have in `更多` what the menu on one
 
 ### Requirement: SELECTION-20.1 A stack is selected as a whole
 
-WHEN a person presses, reaches, or touches a stack (BROWSE-67.1) in a way that selects a photo or takes it out, or drags one that is not selected (SELECTION-9.2), the app SHALL do so with all pages that it stands for, and with no other page of the set, by filename at its place in the order of the grid, which every number and every command for the selected photos is about, but SHALL take one that is selected alone for one photo where SELECTION-5.1 and SELECTION-7.1 speak of several, so that it can be opened (BROWSE-69.1), and is no longer selected once another photo is closed (VIEWER-2.1); and WHERE only some of the pages that a stack stands for are selected, since others have come to it or the pages have only just become a stack, SHALL take these out of the selection, and out of what ⇧, a frame, or a finger adds to.
+WHEN a person presses, reaches, or touches a stack (BROWSE-67.1) in a way that selects a photo or takes it out, or drags one that is not selected (SELECTION-9.2), the app SHALL do so with all pages that it stands for, and with no other page of the set, by filename at its place in the order of the grid, which every number and every command for the selected photos is about, but SHALL take one that is selected alone for one photo where SELECTION-5.1 and SELECTION-7.1 speak of several, so that it can be opened (BROWSE-69.1), and is no longer selected once another photo is closed (VIEWER-2.2); and WHERE only some of the pages that a stack stands for are selected, since others have come to it or the pages have only just become a stack, SHALL take these out of the selection, and out of what ⇧, a frame, or a finger adds to.
 
 #### Scenario: one thing after another
 

@@ -258,7 +258,8 @@
                 }
             // Leave the photo alone until the window is out of full screen, which the model hears only at the end.
             let isFullScreen = window?.styleMask.contains(.fullScreen) == true
-            if key == .escape, isFullScreen || stage.model.viewer?.isFullScreen == true {
+            let viewer = stage.model.viewer
+            if key == .escape, isFullScreen ? viewer?.isOpenedInFullScreen != true : viewer?.isFullScreen == true {
                 if isFullScreen { window?.toggleFullScreen(nil) }
             } else if key.map(stage.press) != true {
                 super.keyDown(with: event)

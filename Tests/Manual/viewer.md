@@ -113,7 +113,7 @@ On the Mac, ⌃⌘F with a photo in the middle of others open, and again with `�
 | open `更多` there, and close it | the bar stays while the menu is open |
 | back to the middle | only the photo, or the video with its controls |
 
-Then press →, the back button in the bar, and open a photo of the grid: it is alone again. Esc leaves full screen, and the bar and both arrows are there as before.
+Then press →, the back button in the bar, and open a photo of the grid: it is alone again, without the bar. Esc closes it, and the grid is there, still in full screen (VIEWER-2.2). ⌃⌘F leaves full screen, and the bar is there as before. Do the same from a window with only the grid: ⌃⌘F, open a photo, Esc.
 
 Then three times ⌃⌘F and Esc with the photo open. The window is as large as at first, and where it was: `defaults read io.github.tomchen86.picnook 'NSWindow Frame main'` has the same first four numbers before and after.
 

@@ -24,6 +24,8 @@ public struct Viewer: Equatable, Sendable {
     public var isAlone = false
     /// Whether the window is in full screen. The view follows it, and tells when the system changed it.
     public var isFullScreen = false
+    /// Whether that was so when the photo was opened, and has been since. Esc then only closes the photo (VIEWER-2.2).
+    public var isOpenedInFullScreen = false
     /// Whether the row is there, unless `isAlone`.
     public var showsRow = true
     /// Whether the video plays. The view follows it, and tells when the system changed it.

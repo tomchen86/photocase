@@ -29,9 +29,9 @@ WHEN a person double-clicks a photo on a Mac, presses Space or ⌘↓ while a ph
 
 - **AND** a click on a Mac opens nothing, and neither does Space while no photo is selected
 
-### Requirement: VIEWER-2.1 Back to the grid
+### Requirement: VIEWER-2.2 Back to the grid
 
-WHEN a person presses the back button, or on a Mac or an iPad ⌘[, ⌘↑, Space, or Esc, or on a Mac double-clicks the photo, the app SHALL close it and show the place where it was opened, with the photo that was open last on the screen, or, where the place does not have it any more, the nearest one after it that it has, or before it where there is none after, and selected on a Mac, and on an iPad where a photo was selected before; except that Esc in full screen SHALL only leave full screen; and WHILE a photo is open, SHALL have it on the screen of the grid behind it, so that a drag down shows it there (VIEWER-19.1).
+WHEN a person presses the back button, or on a Mac or an iPad ⌘[, ⌘↑, Space, or Esc, or on a Mac double-clicks the photo, the app SHALL close it and show the place where it was opened, with the photo that was open last on the screen, or, where the place does not have it any more, the nearest one after it that it has, or before it where there is none after, and selected on a Mac, and on an iPad where a photo was selected before; except that Esc SHALL only leave full screen WHERE the photo was open before that began; and WHILE a photo is open, SHALL have it on the screen of the grid behind it, so that a drag down shows it there (VIEWER-19.1).
 
 #### Scenario: after going on
 
@@ -48,6 +48,12 @@ WHEN a person presses the back button, or on a Mac or an iPad ⌘[, ⌘↑, Spac
 
 - **WHEN** a photo is open in full screen, and Esc is pressed twice
 - **THEN** the first leaves full screen, with the photo open, and the second closes it
+
+#### Scenario: Esc for a photo that was opened in full screen
+
+- **WHEN** full screen begins with the grid, `a.png` is opened, the person goes on to `b.png`, and Esc is pressed
+- **THEN** the grid is there with `b.png` on the screen, still in full screen
+- **AND** where the person opens a photo in full screen, leaves that and goes back into it with the photo open, Esc leaves full screen, with the photo open
 
 ### Requirement: VIEWER-3.1 The previous and the next photo
 
@@ -756,7 +762,7 @@ WHILE a photo is open on an iPhone or an iPad, the app SHALL have the controls o
 
 ### Requirement: VIEWER-40.1 An open photo goes past a stack
 
-The app SHALL have among the photos that a person can go to from one that was opened beside a stack (BROWSE-67.1) only its cover, in the place of the stack, as a photo like any other, and WHEN the photo that is open last is a page of a stack once it is closed, SHALL have that stack on the screen, and selected where VIEWER-2.1 has the photo selected.
+The app SHALL have among the photos that a person can go to from one that was opened beside a stack (BROWSE-67.1) only its cover, in the place of the stack, as a photo like any other, and WHEN the photo that is open last is a page of a stack once it is closed, SHALL have that stack on the screen, and selected where VIEWER-2.2 has the photo selected.
 
 #### Scenario: from one end to the other
 
