@@ -30,9 +30,9 @@ extension AppModel {
             ? []
             : seen.compactMap { photo -> PhotoItem? in
                 guard cellFiles.animation(of: photo) != nil, gridOrder.cell(of: photo) == photo,
-                    grid.stacks[photo] == nil
+                    grid.stacks[photo] == nil, let item = shown?.item(photo), item.kind == .animated
                 else { return nil }
-                return shown?.item(photo)
+                return item
             }
         let new = Set(images.filter { mayDraw($0, foundInGrid[$0.photo]) }.prefix(Self.most).map(\.photo))
         if new != moving { moving = new }
@@ -54,6 +54,12 @@ extension AppModel {
             playInGrid()
             work.end()
         }
+    }
+
+    /// In another place each image is read anew, and can be another file since the last look.
+    func forgetFilesInGrid() {
+        lookingAtGrid?.removeAll()
+        foundInGrid = [:]
     }
 
     /// A new list, also part of one, can tell of other files than the last look found.

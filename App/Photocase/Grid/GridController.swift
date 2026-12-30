@@ -230,6 +230,11 @@ import SwiftUI
         for (_, face) in view.faces { face.stopPlaying() }
     }
 
+    /// The view is in a window again, or that can be seen. The model may have nothing new to say, so nobody else would call.
+    func goOnPlaying() {
+        if model.state(of: .playsAnimated).isOn == true { showCells() }
+    }
+
     /// Whether a finger or a glide moves the grid, or it goes to another size, so that no photo comes in at this moment
     /// (BROWSE-51.2).
     private var isMoving: Bool { view.isMoving || zoom.isOn || stroke != nil }

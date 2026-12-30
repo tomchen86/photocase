@@ -270,8 +270,7 @@
         @objc private func visibilityChanged() {
             guard let controller else { return }
             controller.model.isWindowVisible = isOnScreen
-            guard controller.model.state(of: .playsAnimated).isOn == true else { return }
-            if isOnScreen { controller.watch() } else { controller.stopPlaying() }
+            if isOnScreen { controller.goOnPlaying() } else { controller.stopPlaying() }
         }
 
         override func keyDown(with event: NSEvent) {
