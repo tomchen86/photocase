@@ -111,7 +111,7 @@ import Testing
                 app.model.fit(width: grid.width + 1, isCompact: grid.isCompact)
                 app.model.fit(width: grid.width, isCompact: grid.isCompact)
                 app.setSize(size)
-                app.watch(for: 1)
+                app.watch(for: 2)
                 for fingers in together + apart {
                     app.model.pinch(to: fingers, around: photo)
                     app.watch(for: 0.05)
@@ -127,7 +127,7 @@ import Testing
                     if !isWhole { return }
                 }
                 app.model.endPinch()
-                app.watch(for: 1)
+                app.watch(for: 2)
             }
         }
     }
@@ -199,11 +199,11 @@ import Testing
         // Not by a jump, and slower and slower.
         #expect(abs(try #require(app.model.layers.last?.layout.scale) - before.scale) < 1e-9)
         var scales: [Double] = []
-        for _ in 0..<36 {
+        for _ in 0..<54 {
             app.watch(for: 1.0 / 60)
             scales.append(try #require(app.model.layers.first { $0.layout.columns == 4 }?.layout.scale))
         }
-        #expect(abs(scales[5] - 0.96935) < 0.0001, "a tenth of a second later: \(scales[5])")
+        #expect(abs(scales[8] - 0.96935) < 0.0001, "0.15 seconds later: \(scales[8])")
         #expect(zip(scales, scales.dropFirst()).allSatisfy { $0 < $1 })
         #expect(scales.last == 1)
         app.watch(for: 0.2)
@@ -213,7 +213,7 @@ import Testing
     @Test func BROWSE_13_2_goesOnFromWhereTheGridIsDrawn() throws {
         let app = try TestApp(.mac)
         app.model.perform(.larger)
-        app.watch(for: 0.1)
+        app.watch(for: 0.15)
         let scale = try #require(app.model.layers.last?.layout.scale)
         #expect(abs(scale - 0.87737) < 0.0001)
 

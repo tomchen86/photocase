@@ -105,8 +105,9 @@ struct SizeChange {
     mutating func advance(by seconds: Double) {
         if let (from, before) = glide {
             let (time, end) = (before + seconds, sizes.layout(goal).column)
-            let isOver = time > 0.6 - 1e-9
-            width = isOver ? end : end + (from - end) * exp(-time / 0.1)
+            // Half as long again as in Apple Photos, for the owner of the app, to whom that was too quick.
+            let isOver = time > 0.9 - 1e-9
+            width = isOver ? end : end + (from - end) * exp(-time / 0.15)
             glide = isOver ? nil : (from, time)
         }
         comes = wanted

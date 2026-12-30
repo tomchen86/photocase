@@ -491,7 +491,7 @@ The app SHALL show the thumbnails in one of five sizes, in as many columns as fi
 
 ### Requirement: BROWSE-13.2 What a pinch shows
 
-WHILE two fingers are on the grid, the app SHALL draw the columns, each a thumbnail with the space beside it, as much wider or narrower than they were as the fingers are farther apart or closer than when they came down, but past the smallest and past the largest size only by 0.15 times as much as the fingers ask, to no less than 0.95 times the one and no more than 1.25 times the other, SHALL draw the two sizes between whose widths that is over each other, both with columns of that width and the one with more columns beneath, and past the smallest size, beneath it, one with two more columns, at which the grid never stays, so that no side of the grid is empty, and WHEN the fingers are lifted, SHALL glide to the one of the five sizes, however many away, whose columns are nearest by ratio to the width that they would have 0.1 seconds later at the speed that the fingers had in the last 0.05 seconds, and of equally near ones to the one nearest to the size it had, slower and slower and never past it, with 1/e of the way left after 0.1 seconds and nothing after 0.6 seconds. Fingers that rested, a tap, a menu, and a key have no speed, and with less motion (BROWSE-56.1) the grid goes to the same size.
+WHILE two fingers are on the grid, the app SHALL draw the columns, each a thumbnail with the space beside it, as much wider or narrower than they were as the fingers are farther apart or closer than when they came down, but past the smallest and past the largest size only by 0.15 times as much as the fingers ask, to no less than 0.95 times the one and no more than 1.25 times the other, SHALL draw the two sizes between whose widths that is over each other, both with columns of that width and the one with more columns beneath, and past the smallest size, beneath it, one with two more columns, at which the grid never stays, so that no side of the grid is empty, and WHEN the fingers are lifted, SHALL glide to the one of the five sizes, however many away, whose columns are nearest by ratio to the width that they would have 0.1 seconds later at the speed that the fingers had in the last 0.05 seconds, and of equally near ones to the one nearest to the size it had, slower and slower and never past it, with 1/e of the way left after 0.15 seconds and nothing after 0.9 seconds. Fingers that rested, a tap, a menu, and a key have no speed, and with less motion (BROWSE-56.1) the grid goes to the same size.
 
 #### Scenario: fingers that move
 
@@ -520,7 +520,7 @@ WHILE two fingers are on the grid, the app SHALL draw the columns, each a thumbn
 
 - **WHEN** the grid that is 1000 points wide is pinched from the third size to 1.4, or to 1.2, and the fingers rest and are lifted
 - **THEN** it has the fourth size with 4 columns, or the third with 6, and has it again after a restart
-- **AND** lifted at 1.375, where the four columns are drawn at 0.917 of their size, they are at 0.969 after 0.1 seconds, and at 1 after 0.6, and larger in each picture than in the one before
+- **AND** lifted at 1.375, where the four columns are drawn at 0.917 of their size, they are at 0.969 after 0.15 seconds, and at 1 after 0.9, and larger in each picture than in the one before
 
 #### Scenario: a quick pinch
 
@@ -642,7 +642,7 @@ At a way w between these, the one beneath has 3p² − 2p³, where p is w / 0.87
 #### Scenario: a key
 
 - **WHEN** ⌘+ is pressed at the third size
-- **THEN** the grid is drawn in that moment as before, and is at the fourth size after a second, and after 0.1 seconds the third has 0.385 and the fourth 0.865 on a Mac, and the third 1 and the fourth 0.143 on an iPad
+- **THEN** the grid is drawn in that moment as before, and is at the fourth size after a second, and after 0.15 seconds the third has 0.385 and the fourth 0.865 on a Mac, and the third 1 and the fourth 0.214 on an iPad
 
 #### Scenario: less motion
 

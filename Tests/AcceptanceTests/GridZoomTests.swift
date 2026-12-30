@@ -434,8 +434,8 @@ import Testing
 
         #expect(app.model.layout.columns == 4)
         #expect(app.drawn == [.init(size: 2, strength: 1)])
-        app.watch(for: 0.1)
-        let expected = device == .mac ? [0.385, 0.865] : [1, 0.143]
+        app.watch(for: 0.15)
+        let expected = device == .mac ? [0.385, 0.865] : [1, 0.214]
         #expect(app.drawn == [.init(size: 2, strength: expected[0]), .init(size: 3, strength: expected[1])])
         #expect(app.model.isZooming)
         app.watch(for: 1)
@@ -444,17 +444,19 @@ import Testing
     }
 
     /// A screen can show 120 pictures in a second, or miss some.
-    @Test(arguments: [Surroundings.Device.mac, .iPad], [10.0, 40, 120])
+    @Test(arguments: [Surroundings.Device.mac, .iPad], [20.0, 40, 120])
     func BROWSE_56_1_goesByTheClockNotByThePictures(device: Surroundings.Device, pictures: Double) throws {
         let app = try TestApp(device)
         app.model.perform(.larger)
 
+        app.watch(for: 0.05, pictures: pictures)
+        #expect(abs(app.model.strengthOfTexts - 0.667) < 0.001)
         app.watch(for: 0.1, pictures: pictures)
 
-        let expected = device == .mac ? [0.385, 0.865] : [1, 0.143]
+        let expected = device == .mac ? [0.385, 0.865] : [1, 0.214]
         #expect(app.drawn == [.init(size: 2, strength: expected[0]), .init(size: 3, strength: expected[1])])
         #expect(abs(try #require(app.model.layers.last).layout.scale - 0.87737) < 0.0001)
-        #expect(abs(app.model.strengthOfTexts - 0.333) < 0.001)
+        #expect(app.model.strengthOfTexts == 0)
     }
 
     @Test(arguments: [Surroundings.Device.mac, .iPad])
