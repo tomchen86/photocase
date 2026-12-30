@@ -142,7 +142,7 @@ import Testing
 
     // MARK: - What takes long
 
-    @Test func BROWSE_24_2_showsHowFarARefreshIs() async throws {
+    @Test func BROWSE_24_3_showsHowFarARefreshIs() async throws {
         try folder.makeLibrary()
         for name in ["a.png", "b.png", "c.png"] { try folder.image(name) }
         try await add(folder)
@@ -155,13 +155,56 @@ import Testing
 
         #expect(try await app.wait { app.model.activity != nil })
         let activity = try #require(app.model.activity)
-        #expect(activity.text.contains("正在更新照片清單") && activity.text.contains("3"))
+        #expect(activity.text.contains("正在更新照片清單") && activity.text.contains("再核對標籤，共 3"))
         #expect(activity.progress?.total == 3)
         await app.letGo()
         #expect(app.model.activity == nil)
     }
 
-    @Test func BROWSE_24_2_countsNoHiddenPhoto() async throws {
+    /// The app does not hear of each of many photos.
+    @Test func BROWSE_24_3_saysThatItChecksTheTagsOfManyPhotosToo() async throws {
+        try folder.makeLibrary()
+        try folder.image("1.png")
+        for number in 2...201 { try folder.copy("1.png", to: "\(number).png") }
+        try await add(folder)
+        try #require(app.photos.count == 201)
+
+        try await app.hold(endOfTheRefresh) { app.model.perform(.refresh) }
+        #expect(try await app.wait(seconds: 10) { activityHas("再核對標籤，共 201") }, "\(app.model.activity?.text ?? "-")")
+        await app.letGo()
+    }
+
+    /// The refresh stands still at a new photo, which it does not open before that, since it has a record.
+    @Test func BROWSE_24_3_countsThePhotosInBetween() async throws {
+        try folder.makeLibrary()
+        for name in ["a.png", "b.png"] { try folder.image(name) }
+        try await add(folder)
+        try folder.image("新的.png")
+        try folder.writeTagFile([written("新的.png", ["rating": 3])])
+        app.drive.hold(reading: "/新的.png")
+        app.model.perform(.refresh)
+
+        #expect(try await app.wait(seconds: 10) { activityHas("正在更新照片清單：2／3") }, "\(app.model.activity?.text ?? "-")")
+        await app.letGo()
+    }
+
+    /// The refresh stands still at a new photo that it opens for its tags, before it counts the first one.
+    @Test func BROWSE_24_3_saysThatItReadsTheTagsBeforeItCounts() async throws {
+        try folder.makeLibrary()
+        for name in ["a.png", "b.png"] { try folder.image(name) }
+        try await add(folder)
+        try folder.image("新的.png")
+        app.drive.hold(reading: "/新的.png")
+        app.model.perform(.refresh)
+
+        #expect(try await app.wait { app.drive.isHolding && app.model.activity?.progress?.done == 0 })
+        let text = try #require(app.model.activity?.text)
+        #expect(text.contains("正在更新照片清單") && text.contains("先讀標籤，共 3") && !text.contains("0"))
+        await app.letGo()
+        #expect(app.model.activity == nil && app.photos.count == 3)
+    }
+
+    @Test func BROWSE_24_3_countsNoHiddenPhoto() async throws {
         try await addHiddenPhoto()
         await app.perform(.hideRestricted)
 
@@ -177,7 +220,7 @@ import Testing
 
     /// The first refresh of a library stands still at the tag file of its second folder, where it has found three files.
     @Test(arguments: [false, true])
-    func BROWSE_24_2_countsTheFilesUntilItKnowsThePhotos(hides: Bool) async throws {
+    func BROWSE_24_3_countsTheFilesUntilItKnowsThePhotos(hides: Bool) async throws {
         try folder.makeLibrary()
         for name in ["a.png", "b.png", "旅行/c.png"] { try folder.image(name) }
         try folder.write("清水寺", to: "筆記.txt")
@@ -214,7 +257,7 @@ import Testing
         await app.letGo()
     }
 
-    @Test func BROWSE_24_2_saysNothingOfAFirstTimeWhereAnotherDeviceHasRefreshed() async throws {
+    @Test func BROWSE_24_3_saysNothingOfAFirstTimeWhereAnotherDeviceHasRefreshed() async throws {
         try folder.makeLibrary()
         for name in ["a.png", "旅行/c.png"] { try folder.image(name) }
         try folder.writeTagFile(in: "旅行", [])
@@ -234,7 +277,7 @@ import Testing
         texts.allSatisfy { $0.isEmpty || app.model.activity?.text.contains($0) == true }
     }
 
-    @Test func BROWSE_24_2_showsThatASaveRuns() async throws {
+    @Test func BROWSE_24_3_showsThatASaveRuns() async throws {
         try folder.makeLibrary()
         try folder.image("a.png")
         try await add(folder)

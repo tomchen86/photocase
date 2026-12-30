@@ -3,15 +3,17 @@ import Synchronization
 
 /// The system's answers: iCloud Drive's unresolved conflict versions, and whether a file is downloaded.
 public struct SystemCloudDrive: CloudDrive {
+    /// Whom it asks for conflict versions. A test gives another one, since only iCloud Drive makes any.
+    var conflicts: @Sendable (URL) -> [NSFileVersion]? = { NSFileVersion.unresolvedConflictVersionsOfItem(at: $0) }
+
     public init() {}
 
     public func isDownloaded(_ file: URL) -> Bool {
         // iCloud reports its download status. File Provider placeholders, including Google Drive's, can instead
         // be regular files with a logical size and the dataless flag. Neither check opens the file.
         guard hasContents(file) else { return false }
-        // Here a Mac has the drives that are not iCloud. The system takes longer to answer for one of their files than it
-        // takes to open it.
-        if file.path.contains("/Library/CloudStorage/") { return true }
+        // The system takes longer to answer for one of their files than it takes to open it.
+        if isOnOtherDrive(file) { return true }
         do {
             // A URL keeps what it was told before.
             var file = file
@@ -34,6 +36,11 @@ public struct SystemCloudDrive: CloudDrive {
             foldersOutside[folder] = isOutside
             return isOutside ? hasContents(file) : isDownloaded(file)
         }
+    }
+
+    /// Here a Mac has the drives that are not iCloud. A person can keep a copy of such a folder in iCloud Drive.
+    private func isOnOtherDrive(_ file: URL) -> Bool {
+        file.path.contains("/Library/CloudStorage/") && !file.path.contains("/Mobile Documents/")
     }
 
     private func isOutsideICloud(_ folder: URL) -> Bool {
@@ -61,9 +68,12 @@ public struct SystemCloudDrive: CloudDrive {
 
     private static let queue = OperationQueue()
 
+    /// Google Drive keeps none (ADR-0009), and the File Provider framework, by which every drive in that place works, has the
+    /// drive settle a conflict and gives it no way to tell of a version. To ask for one of their files takes some
+    /// milliseconds, and a refresh asks for the tag file of every folder, twice.
     public func otherVersions(of file: URL) throws -> [FileVersion] {
-        let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: file) ?? []
-        return try conflicts.map { version in
+        if isOnOtherDrive(file) { return [] }
+        return try (conflicts(file) ?? []).map { version in
             // Leave unavailable versions unresolved. The same validation as for an invalid file reports them.
             let local = version.hasLocalContents && isDownloaded(version.url)
             let contents = local ? try? Data(contentsOf: version.url) : nil

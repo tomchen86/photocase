@@ -1,5 +1,6 @@
 import Foundation
 import PhotocaseCore
+import Synchronization
 import Testing
 
 /// Noticing changes on a Mac. Every change that has to be noticed is made by another program (`otherProgram`).
@@ -22,7 +23,7 @@ import Testing
 
     // MARK: - What is noticed
 
-    @Test func PHOTOLIST_30_2_refreshesOnceAtTheStart() async throws {
+    @Test func PHOTOLIST_30_3_refreshesOnceAtTheStart() async throws {
         try folder.image("a.png")
 
         let log = try await watch()
@@ -36,7 +37,7 @@ import Testing
         ("mv a.png 旅行/a.png", ["旅行/a.png", "旅行/b.png"]),
         ("mv 旅行 京都", ["a.png", "京都/b.png"]),
     ])
-    func PHOTOLIST_30_2_noticesFilesThatComeGoAndMove(script: String, paths: [String]) async throws {
+    func PHOTOLIST_30_3_noticesFilesThatComeGoAndMove(script: String, paths: [String]) async throws {
         try folder.image("a.png")
         try folder.image("旅行/b.png")
         try outside.image("new.png", .blue)
@@ -47,7 +48,7 @@ import Testing
         #expect(try await log.wait { $0.refreshes.last?.report.list.paths == paths.sorted() })
     }
 
-    @Test func PHOTOLIST_30_2_noticesAPhotoThatWasReplaced() async throws {
+    @Test func PHOTOLIST_30_3_noticesAPhotoThatWasReplaced() async throws {
         try folder.image("a.png", .red, modified: utc("2026-03-05T20:15:30.000Z"))
         try outside.image("a.png", .blue, width: 60, height: 80)
         let log = try await watch()
@@ -60,7 +61,7 @@ import Testing
     }
 
     @Test(arguments: ["xmp", "aae", "srt"])
-    func PHOTOLIST_30_2_noticesAFileThatBelongsToAPhoto(ending: String) async throws {
+    func PHOTOLIST_30_3_noticesAFileThatBelongsToAPhoto(ending: String) async throws {
         try folder.fixture("plain.jpg", to: "a.jpg")
         try outside.write(lightroomXMP(Carried(rating: "3")), to: "a.\(ending)")
         let log = try await watch()
@@ -75,7 +76,7 @@ import Testing
             })
     }
 
-    @Test func PHOTOLIST_30_2_noticesAChangeOfATagFileThatTheCoreWrote() async throws {
+    @Test func PHOTOLIST_30_3_noticesAChangeOfATagFileThatTheCoreWrote() async throws {
         try folder.fixture("tagged.jpg", to: "旅行/a.jpg")
         try outside.writeTagFile([written("a.jpg", changed: at("09:00"), ["rating": 2])])
         let log = try await watch()
@@ -89,7 +90,7 @@ import Testing
             })
     }
 
-    @Test func PHOTOLIST_30_2_noticesARecordThatAnotherDeviceWrote() async throws {
+    @Test func PHOTOLIST_30_3_noticesARecordThatAnotherDeviceWrote() async throws {
         try folder.image("旅行/a.png")
         try outside.writeTagFile([written("a.png", changed: at("09:00"), ["rating": 4])])
         let log = try await watch()
@@ -102,7 +103,7 @@ import Testing
             })
     }
 
-    @Test func PHOTOLIST_30_2_noticesALogThatAnotherDeviceWrote() async throws {
+    @Test func PHOTOLIST_30_3_noticesALogThatAnotherDeviceWrote() async throws {
         let size = try folder.image("旅行/a.png")
         try outside.writeLog(
             iPhone,
@@ -122,7 +123,7 @@ import Testing
             })
     }
 
-    @Test func PHOTOLIST_30_2_noticesSettingsAndATagListThatAnotherDeviceWrote() async throws {
+    @Test func PHOTOLIST_30_3_noticesSettingsAndATagListThatAnotherDeviceWrote() async throws {
         try folder.image("a.png")
         try outside.write(#"{"folderRule": "{yyyy}"}"#, to: "settings.json")
         try outside.write(#"{"tags": ["待整理"]}"#, to: "tag-list.json")
@@ -136,7 +137,7 @@ import Testing
         #expect(try await log.wait { $0.refreshes.last?.library.tagList.tags == ["待整理"] })
     }
 
-    @Test func PHOTOLIST_30_2_noticesAChangeMadeDuringARefresh() async throws {
+    @Test func PHOTOLIST_30_3_noticesAChangeMadeDuringARefresh() async throws {
         try folder.image("a.png")
         try outside.image("晚到.png", .blue)
         // At the last item of the first refresh the files were listed already, so only another refresh finds the
@@ -153,7 +154,7 @@ import Testing
         #expect(try await log.wait { $0.refreshes.last?.report.list.paths == ["a.png", "晚到.png"] })
     }
 
-    @Test func PHOTOLIST_30_2_goesOnAfterARefreshThatFailed() async throws {
+    @Test func PHOTOLIST_30_3_goesOnAfterARefreshThatFailed() async throws {
         try folder.image("a.png")
         try outside.write(#"{"folderRule": "{yyyy}"}"#, to: "settings.json")
         let log = try await watch()
@@ -176,7 +177,7 @@ import Testing
     @Test(arguments: [
         settingsFile, tagListFile, "旅行/_photocase.json", "_photocase/logs/\(iPhone.id)/2026-12-20.jsonl",
     ])
-    func PHOTOLIST_30_2_refreshesOnceAFileHasComeThatCouldNotBeFetched(file: String) async throws {
+    func PHOTOLIST_30_3_refreshesOnceAFileHasComeThatCouldNotBeFetched(file: String) async throws {
         var best = Int.max
         for _ in 1...3 where best >= 100 {
             let folder = try TestFolder()
@@ -205,6 +206,39 @@ import Testing
 
             #expect(log.refreshes.last?.library.rules.restrictedTags == ["私人"])
             #expect(log.refreshes.last?.report.list["旅行/a.png"]?.record == .values(RecordValues(rating: 4)))
+        }
+
+        #expect(best < 100)
+    }
+
+    /// The refresh at the start takes longer than the five seconds before it fails, and the file comes right after it. Counted
+    /// in turns, and up to three libraries are watched, as above.
+    @Test func PHOTOLIST_30_3_doesNotRestAfterARefreshThatFailedForWantOfAFile() async throws {
+        var best = Int.max
+        for _ in 1...3 where best >= 100 {
+            let folder = try TestFolder()
+            try folder.image("a.png")
+            try folder.write(#"{"folderRule": "{yyyy}"}"#, to: settingsFile)
+            let drive = TestCloudDrive(folder)
+            let library = try folder.library(in: drive)
+            drive.setNotDownloaded([settingsFile])
+            try folder.setReadable(settingsFile, false)
+            let timesAsked = Mutex(0)
+            drive.whenAskedFor = { file in
+                guard file == settingsFile else { return }
+                let isFirst = timesAsked.withLock { times in
+                    times += 1
+                    return times == 1
+                }
+                if isFirst { Thread.sleep(forTimeInterval: 6) }
+            }
+            let log = WatchLog(library)
+            try #require(try await log.wait { !$0.results.isEmpty })
+            #expect(log.refreshes.isEmpty)
+
+            try folder.setReadable(settingsFile, true)
+            drive.setNotDownloaded([])
+            best = min(best, try #require(try await log.turns { !$0.refreshes.isEmpty }))
         }
 
         #expect(best < 100)
@@ -248,7 +282,7 @@ import Testing
     /// The best of five tries counts, so that a machine that is slow for a moment does not fail it. A core needs one
     /// second of quiet and the time of a small refresh. One that waits longer, or looks at the files on a slow beat,
     /// is late every time: each photo comes right after the refresh for the one before.
-    @Test func PHOTOLIST_30_2_refreshesWithinFiveSeconds() async throws {
+    @Test func PHOTOLIST_30_3_refreshesWithinFiveSeconds() async throws {
         try folder.image("a.png")
         try outside.image("new.png", .blue)
         let log = try await watch()
@@ -263,9 +297,10 @@ import Testing
         #expect(best < 100)
     }
 
-    /// The refresh at the start is held up at its beginning, for longer than the five seconds after a change. Up to
-    /// three libraries are watched one after another, so that a machine that is slow for a moment does not fail it.
-    @Test func PHOTOLIST_30_2_refreshesWithinFiveSecondsOfTheEndOfARefresh() async throws {
+    /// The refresh at the start is held up at its beginning, for longer than the five seconds after a change, and the core
+    /// rests for as long after it, also where another change comes meanwhile. Up to three libraries are watched one after
+    /// another, so that a machine that is slow for a moment does not fail it.
+    @Test func PHOTOLIST_30_3_restsAfterARefreshForAsLongAsThatTook() async throws {
         try outside.image("new.png", .blue)
         let photo = outside.url.appendingPathComponent("new.png").path
 
@@ -280,15 +315,43 @@ import Testing
                 try? otherProgram(in: url, #"cp "$1" 晚到.png; sleep 6"#, [photo])
             }
 
+            try #require(try await log.wait { !$0.refreshes.isEmpty })
+            try otherProgram(in: folder.url, #"cp "$1" 更晚.png"#, [photo])
             try #require(try await log.wait { $0.refreshes.count > 1 })
             #expect(log.refreshes[0].report.list.paths == ["a.png"])
-            #expect(log.refreshes[1].report.list.paths == ["a.png", "晚到.png"])
+            #expect(log.refreshes[1].report.list.paths == ["a.png", "晚到.png", "更晚.png"])
             // The first refresh ends after its last step, and the second starts before its first one.
             try #require(steps.steps.prefix(3).map(\.done) == [0, 1, 0])
-            best = min(best, steps.times[2] - steps.times[1])
+            let rest = steps.times[2] - steps.times[1] - (steps.times[1] - steps.times[0])
+            #expect(rest >= .zero)
+            best = min(best, rest)
         }
 
         #expect(best < .seconds(5))
+    }
+
+    /// The refresh at the start takes longer than the five seconds, and the photo comes right after it. Counted in turns,
+    /// and up to three libraries are watched, as above.
+    @Test func PHOTOLIST_30_3_doesNotRestWhereNothingCameDuringTheRefresh() async throws {
+        try outside.image("new.png", .blue)
+
+        var best = Int.max
+        for _ in 1...3 where best >= 100 {
+            let folder = try TestFolder()
+            try folder.image("a.png")
+            let steps = ProgressLog()
+            let log = WatchLog(try folder.library()) { step in
+                steps.add(step)
+                if steps.steps.count == 1 { Thread.sleep(forTimeInterval: 6) }
+            }
+            try #require(try await log.wait { !$0.refreshes.isEmpty })
+            try #require(steps.times[1] - steps.times[0] >= .seconds(6))
+
+            try otherProgram(in: folder.url, #"cp "$1/new.png" ."#, [outside.url.path])
+            best = min(best, try #require(try await log.turns { $0.refreshes.count > 1 }))
+        }
+
+        #expect(best < 100)
     }
 
     /// The copying takes longer than the five seconds in which a refresh has to start, so a core that looks at the
