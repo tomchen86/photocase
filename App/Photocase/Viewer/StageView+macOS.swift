@@ -16,8 +16,8 @@
             // Asked, so that SwiftUI calls again once the Mac turns dark or light: the background has a colour of its own.
             _ = scheme
             context.coordinator.reducesMotion = reducesMotion
+            view.updatePointer(for: model.viewer)
             context.coordinator.update()
-            view.show(isFullScreen: model.viewer?.isFullScreen == true)
         }
         static func dismantleNSView(_ view: StageView, coordinator: Stage) { view.close() }
     }
@@ -36,12 +36,18 @@
         private var corner = CGPoint.zero
         private var monitor: Any?
         private var isDragging = false
+        private var showedControls = false
+        /// Whether presses that follow each other quickly began on what lies over the stage: an arrow goes from under the
+        /// pointer at the last photo, and the next press is no double click on that.
+        private var beganOnButton = false
 
         init(_ stage: Stage) {
             self.stage = stage
             super.init(frame: .zero)
             addTrackingArea(
-                NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
+                NSTrackingArea(
+                    rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+                    owner: self))
             for view in [self, background, photos] { view.wantsLayer = true }
             photos.layer?.masksToBounds = true
             subviews = [background, photos]
@@ -118,12 +124,6 @@
             }
         }
 
-        /// Esc in full screen has only told the model.
-        func show(isFullScreen: Bool) {
-            guard let window, window.styleMask.contains(.fullScreen), !isFullScreen, stage.open != nil else { return }
-            window.toggleFullScreen(nil)
-        }
-
         /// Not from a button to which the person came with Tab.
         func takeKeys() {
             if let window, stage.isOpening || window.firstResponder === window { window.makeFirstResponder(self) }
@@ -140,9 +140,13 @@
         /// - Returns: Whether nobody else gets the event.
         private func takes(_ event: NSEvent) -> Bool {
             let point = convert(event.locationInWindow, from: nil)
-            guard event.window === window, bounds.contains(point), stage.open != nil,
-                let hit = window?.contentView?.hitTest(event.locationInWindow), hit.isDescendant(of: self)
-            else { return false }
+            let isPress = event.type == .leftMouseDown
+            if isPress, event.clickCount == 1 { beganOnButton = false }
+            guard event.window === window, bounds.contains(point), stage.open != nil else { return false }
+            guard let hit = window?.contentView?.hitTest(event.locationInWindow), hit.isDescendant(of: self) else {
+                if isPress { beganOnButton = true }
+                return false
+            }
             switch event.type {
             case .magnify:
                 switch event.phase {
@@ -158,7 +162,7 @@
             case .smartMagnify: stage.doubleTap(at: point)
             case .scrollWheel: return scrolls(event)
             case .leftMouseDown:
-                guard event.clickCount.isMultiple(of: 2) else { return false }
+                guard event.clickCount.isMultiple(of: 2), !beganOnButton else { return false }
                 stage.model.perform(.back)
             default: return false
             }
@@ -189,13 +193,41 @@
         /// Of the fingers on the trackpad, in points a second.
         private var speed = CGPoint.zero
 
+        /// Only when the controls go away over the same video. A bar may have a window of its own.
+        func updatePointer(for viewer: Viewer?) {
+            defer { showedControls = viewer?.showsControls == true }
+            guard showedControls, let viewer, !viewer.showsControls, viewer.isFullScreen, viewer.photo == stage.open,
+                let window, window.isKeyWindow, window.styleMask.contains(.fullScreen)
+            else { return }
+            let point = NSEvent.mouseLocation
+            let location = window.convertPoint(fromScreen: point)
+            guard NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == window.windowNumber,
+                window.contentLayoutRect.contains(location),
+                let hit = window.contentView?.hitTest(location), hit.isDescendant(of: self)
+            else { return }
+            NSCursor.setHiddenUntilMouseMoves(true)
+        }
+
+        private func edge(at event: NSEvent) -> ScreenEdge? {
+            let point = convert(event.locationInWindow, from: nil)
+            guard bounds.contains(point) else { return nil }
+            return point.x <= 100 ? .left : point.x >= bounds.width - 100 ? .right : nil
+        }
+
+        override func mouseEntered(with event: NSEvent) { stage.model.pointer(at: edge(at: event)) }
+
         /// Also where the pointer is over what lies on the stage.
-        override func mouseMoved(with event: NSEvent) { stage.model.movePointer() }
+        override func mouseMoved(with event: NSEvent) {
+            stage.model.pointer(at: edge(at: event))
+            stage.model.movePointer()
+        }
+
+        override func mouseExited(with event: NSEvent) { stage.model.pointer(at: nil) }
 
         override func mouseDown(with event: NSEvent) { isDragging = false }
 
         override func mouseDragged(with event: NSEvent) {
-            stage.model.movePointer()
+            mouseMoved(with: event)
             guard stage.model.zoom?.isZoomed == true else { return }
             let step = CGPoint(x: event.deltaX, y: event.deltaY)
             if !isDragging {
@@ -224,7 +256,14 @@
                 case (_, "\t") where modifiers.isEmpty: .tab
                 default: nil
                 }
-            if key.map(stage.press) != true { super.keyDown(with: event) }
+            // Leave the photo alone until the window is out of full screen, which the model hears only at the end.
+            let isFullScreen = window?.styleMask.contains(.fullScreen) == true
+            let viewer = stage.model.viewer
+            if key == .escape, isFullScreen ? viewer?.isOpenedInFullScreen != true : viewer?.isFullScreen == true {
+                if isFullScreen { window?.toggleFullScreen(nil) }
+            } else if key.map(stage.press) != true {
+                super.keyDown(with: event)
+            }
         }
     }
 #endif

@@ -66,7 +66,9 @@ struct ViewerScreen: View {
             .accessibilityAction(.escape) { model.perform(.back) }
         #else
             // The pointer is the grid's again as soon as the photo begins to go back.
-            photo.allowsHitTesting(model.viewer != nil)
+            photo
+                .ignoresSafeArea(.container, edges: isAlone ? .top : [])
+                .allowsHitTesting(model.viewer != nil)
         #endif
     }
 
@@ -134,10 +136,12 @@ struct ViewerScreen: View {
             .padding(.bottom, viewer.isAlone ? 28 : 6)
             // Not above what is below the photo: they would go from under the pointer each time a video follows a photo.
             .background {
-                if !viewer.isAlone {
-                    HStack {
+                HStack {
+                    if !viewer.isAlone || viewer.arrow == .left {
                         side(.previous, "chevron.left", to: viewer.previous)
-                        Spacer()
+                    }
+                    Spacer()
+                    if !viewer.isAlone || viewer.arrow == .right {
                         side(.next, "chevron.right", to: viewer.next)
                     }
                 }

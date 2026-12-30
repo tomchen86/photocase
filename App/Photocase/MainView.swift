@@ -19,6 +19,8 @@ struct MainView: View {
         @State private var wasAway = false
         /// What was there before the photo was alone in full screen.
         @State private var columnsBefore: NavigationSplitViewVisibility?
+        /// Of the window, before it went into full screen.
+        @State private var frameBefore: CGRect?
     #endif
 
     /// The line of a Mac in which the name of a category or a tag is a field now. Without one, a sheet asks for it.
@@ -99,13 +101,23 @@ struct MainView: View {
                     wasAway = false
                     model.comeToFront()
                 }
-                .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { _ in
+                .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) {
+                    frameBefore = ($0.object as? NSWindow)?.frame
+                }
+                // Leave the sidebar and the inspector alone while AppKit saves or restores the window's frame.
+                .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in
                     model.setFullScreen(true)
                 }
-                .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
+                .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) {
                     model.setFullScreen(false)
+                    // It came back lower each time (VIEWER-45.1). On another display it stays where AppKit has it.
+                    if let window = $0.object as? NSWindow, let frameBefore, window.frame != frameBefore,
+                        window.screen?.frame.intersects(frameBefore) == true
+                    {
+                        window.setFrame(frameBefore, display: true)
+                    }
                 }
-                .toolbarVisibility(model.viewer?.isAlone == true ? .hidden : .automatic, for: .windowToolbar)
+                .windowToolbarFullScreenVisibility(model.viewer == nil ? .automatic : .onHover)
                 .onChange(of: model.viewer?.isAlone == true) { _, isAlone in
                     if isAlone { columnsBefore = columns }
                     columns = isAlone ? .detailOnly : columnsBefore ?? columns

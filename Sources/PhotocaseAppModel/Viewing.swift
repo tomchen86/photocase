@@ -10,6 +10,8 @@ struct Viewing {
     var hasDetails = false
     var hidesButtons = false
     var isMuted: Bool
+    /// Esc then closes the photo, and full screen stays (VIEWER-2.2).
+    var isOpenedInFullScreen: Bool
 
     // These begin anew with each photo.
     var isPaused = false
@@ -35,8 +37,8 @@ struct Viewing {
         case done
     }
 
-    init(_ photo: PhotoPath, isMuted: Bool) {
-        (self.photo, self.isMuted) = (photo, isMuted)
+    init(_ photo: PhotoPath, isMuted: Bool, isInFullScreen: Bool) {
+        (self.photo, self.isMuted, isOpenedInFullScreen) = (photo, isMuted, isInFullScreen)
     }
 
     mutating func go(to photo: PhotoPath) {
@@ -122,7 +124,7 @@ extension AppModel {
         guard viewer == nil, place(of: photo) != nil else { return }
         if let stack = gridOrder.stack(with: photo) { return enter(stack.place) }
         viewedPhotos = photos.last?.items.map(\.photo) ?? []
-        begin(Viewing(photo, isMuted: surroundings.device != .mac))
+        begin(Viewing(photo, isMuted: surroundings.device != .mac, isInFullScreen: isFullScreen))
     }
 
     /// - Returns: Whether the app did something with it.
@@ -139,7 +141,11 @@ extension AppModel {
                 beginTyping(.title)
                 return true
             }
-            if key == .escape, viewer.isFullScreen { setFullScreen(false) } else { closePhoto() }
+            if key == .escape, viewer.isFullScreen, !viewer.isOpenedInFullScreen {
+                setFullScreen(false)
+            } else {
+                closePhoto()
+            }
             return true
         }
         guard key == .space, !areSeveralSelected, let selected else { return false }
@@ -208,12 +214,13 @@ extension AppModel {
 
     func forgetPhoto() {
         leaveOpenPhoto()
+        pointerEdge = nil
         (viewing, viewer, viewedPhotos, zoom, gone) = (nil, nil, [], nil, nil)
         showArePrivate()
         showSound()
     }
 
-    /// Has a photo on the screen of the grid, or the nearest one that the place has (VIEWER-2.1). A selection of several,
+    /// Has a photo on the screen of the grid, or the nearest one that the place has (VIEWER-2.2). A selection of several,
     /// or that of the selecting, stays as it is (SELECTION-5.1).
     func keepInGrid(_ photo: PhotoPath) {
         // A stack that has just come is selected as a whole.
@@ -263,7 +270,11 @@ extension AppModel {
             (new.restrictedLook, new.restrictedFile) = (restrictedLook(of: item), restrictedFile(of: item))
         }
         new.isAlone = isFullScreen || viewing.hidesButtons
-        new.isFullScreen = isFullScreen
+        (new.isFullScreen, new.isOpenedInFullScreen) = (isFullScreen, viewing.isOpenedInFullScreen)
+        if isFullScreen, let pointerEdge {
+            let beside = pointerEdge == .left ? new.previous : new.next
+            if beside != nil { new.arrow = pointerEdge }
+        }
         new.showsRow = showsRow
         let canPlay = isVideoOpen
         new.isPlaying = !viewing.isPaused && canPlay
@@ -320,6 +331,10 @@ extension AppModel {
 
     public func setFullScreen(_ isFullScreen: Bool) {
         self.isFullScreen = isFullScreen
+        if !isFullScreen {
+            pointerEdge = nil
+            viewing?.isOpenedInFullScreen = false
+        }
         if isFullScreen { leaveField() }
         showViewer()
     }
@@ -339,6 +354,11 @@ extension AppModel {
         showViewer()
     }
 
+    public func togglePlayback() {
+        setPlaying(viewer?.isPlaying == false)
+        showControls()
+    }
+
     public func setMuted(_ isMuted: Bool) {
         viewing?.isMuted = isMuted
         showViewer()
@@ -351,7 +371,7 @@ extension AppModel {
 
     public func skip(by seconds: Int) {
         guard let player, isVideoOpen else { return }
-        movePointer()
+        showControls()
         let end = player.length > 0 ? player.length : .infinity
         let time = min(max(player.time + Double(seconds), 0), end)
         let hasEnded = time == end && viewer?.isPlaying == true
@@ -368,6 +388,17 @@ extension AppModel {
 
     /// The pointer moved over the open photo, on a Mac.
     public func movePointer() {
+        if pointerEdge == nil { showControls() }
+    }
+
+    /// The pointer is within 100 points of this edge of the open photo, or of neither, on a Mac.
+    public func pointer(at edge: ScreenEdge?) {
+        guard isFullScreen, viewing != nil, edge != pointerEdge else { return }
+        pointerEdge = edge
+        showViewer()
+    }
+
+    func showControls() {
         guard surroundings.device == .mac, !areControlsHeld, let viewing,
             shown?.item(viewing.photo)?.kind == .video
         else { return }
@@ -389,7 +420,7 @@ extension AppModel {
     public func holdControls(_ areHeld: Bool) {
         guard surroundings.device == .mac, viewing != nil, areHeld != areControlsHeld else { return }
         areControlsHeld = areHeld
-        if !areHeld { return movePointer() }
+        if !areHeld { return showControls() }
         hidingControls?.cancel()
         hasPointer = false
         showViewer()

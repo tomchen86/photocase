@@ -42,7 +42,7 @@ Use the same library. `10.png` is a photo, `11.png` one whose lower left corner 
 | iPhone, iPad | press `10.png` for 0.7 seconds; then choose `選取`, tap two photos, and press one of them for 0.7 seconds | the menu has `從喜好項目中移除` right after `分享…`, and then `加入喜好項目` for the two |
 | iPhone, iPad | open `11.png`, and tap the heart below it, left of `資訊` | it is filled at once, and the photo stays open |
 | iPad with a keyboard | hold ⌘, and look at the list; then press `.` on a selected photo | the list has the command; the photo has a heart |
-| iPhone, iPad, Mac | make the thumbnails as small as they go, and select the photos with a heart | each heart is still there, beside the tick |
+| iPhone, iPad, Mac | make the thumbnails as small as they go, and select the photos with a heart | each heart is still there, on an iPhone and an iPad beside the tick |
 | all | read the elements of the screen with a UI test | the thumbnail of `10.png` says that it is one of the `喜好項目`; the button of the open photo has the name of the command, and says whether it is on |
 
 **A large library.** With `large` of `Tests/Manual/make-library.swift`, on the Mac and on the iPhone: record, and give ten photos of the grid a heart, one every second (on the Mac with → and `.`, on the iPhone open the first, tap the heart, and swipe). Then select 1,000 photos, and choose `加入喜好項目`. In the frames each heart, and the number beside `喜好項目`, is there at most 0.1 seconds after the press (EDITING-14.1), and the next photo follows as quickly as without a heart. After a refresh every record has its heart. Once `喜好項目` is shown and one heart is taken away there, its photo is gone as quickly.

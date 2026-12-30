@@ -2,8 +2,8 @@ import PhotocaseAppModel
 import PhotocaseCore
 import SwiftUI
 
-/// What a photo of the grid looks like: its thumbnail or a symbol, its mark, its heart, and a ring and a tick where it is
-/// selected. Layers alone, since a screen has hundreds of them, and the same for each system.
+/// What a photo of the grid looks like: its thumbnail or a symbol, its mark, its heart, and where it is selected a ring, and
+/// but on a Mac a tick, as in Apple Photos. Layers alone, since a screen has hundreds of them, and the same for each system.
 @MainActor final class PhotoFace {
     let layer = StillLayer()
     private let picture = StillLayer()
@@ -59,7 +59,9 @@ import SwiftUI
         if isSelected || wasSelected {
             picture.borderWidth = isSelected ? 3 : 0
             picture.borderColor = Self.accent
-            show(isSelected ? Self.tick(scale) : nil, in: &tick, scale)
+            #if os(iOS)
+                show(isSelected ? Self.tick(scale) : nil, in: &tick, scale)
+            #endif
         }
         layOut(in: size)
     }
@@ -113,12 +115,13 @@ import SwiftUI
         let (side, gap) = (min(26, size.width / 2), min(4, size.width / 12))
         tick?.frame = CGRect(
             x: picture.frame.maxX - gap - side, y: picture.frame.maxY - gap - side, width: side, height: side)
-        // Where it would cover the picture, the picture is too small for it.
-        let room = isSelected ? side : 0
+        // Where it would reach out of the cell, that is too small for it.
+        let room = tick?.contents == nil ? 0 : side
         if let badge {
-            badge.isHidden = badge.bounds.width > size.width - 8 - room
+            let edge = picture.frame.maxX - 5 - room
+            badge.isHidden = badge.bounds.width > edge - 3
             badge.position = CGPoint(
-                x: picture.frame.maxX - 5 - room - badge.bounds.midX, y: picture.frame.maxY - 5 - badge.bounds.midY)
+                x: edge - badge.bounds.midX, y: picture.frame.maxY - 5 - badge.bounds.midY)
         }
         guard let heart, heart.contents != nil else { return }
         heart.position = CGPoint(
@@ -173,18 +176,20 @@ import SwiftUI
         draw("symbol \(name)", scale) { Image(systemName: name).font(.system(size: 20)).foregroundStyle(.gray) }
     }
 
-    /// Seen on a white, a black, and a many-coloured photo, also without its colour.
-    private static func tick(_ scale: CGFloat) -> CGImage? {
-        draw("tick \(accent.components ?? [])", scale) {
-            Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white)
-                .frame(width: 20, height: 20)
-                .background(Color(cgColor: accent), in: .circle)
-                .padding(1.5)
-                .background(.white, in: .circle)
-                .shadow(color: .black.opacity(0.5), radius: 1)
-                .padding(1.5)
+    #if os(iOS)
+        /// Seen on a white, a black, and a many-coloured photo, also without its colour.
+        private static func tick(_ scale: CGFloat) -> CGImage? {
+            draw("tick \(accent.components ?? [])", scale) {
+                Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white)
+                    .frame(width: 20, height: 20)
+                    .background(Color(cgColor: accent), in: .circle)
+                    .padding(1.5)
+                    .background(.white, in: .circle)
+                    .shadow(color: .black.opacity(0.5), radius: 1)
+                    .padding(1.5)
+            }
         }
-    }
+    #endif
 
     /// Seen on a white photo by its shadow.
     private static func heart(_ scale: CGFloat) -> CGImage? {

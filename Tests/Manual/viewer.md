@@ -87,7 +87,7 @@ For the hostile name, start `python3 -m http.server 8123 --bind 127.0.0.1`, and 
 | Press `循環播放` | whether it is on can be seen, also in black and white |
 | Read the elements of the screen | each button has a name, those for the seconds with their number, and `循環播放` tells whether it is on |
 
-## VIEWER-41.1 When the controls of a video are there
+## VIEWER-41.2 When the controls of a video are there
 
 The tests check the times. On the Mac, with `影片/a.mov` and `影片/b.webm`, in a window and in full screen:
 
@@ -100,6 +100,22 @@ The tests check the times. On the Mac, with `影片/a.mov` and `影片/b.webm`, 
 7. With the details open and the cursor in the title, press ⌥← and ⌥→: the cursor moves by words, and the video plays on.
 
 On an iPad with a keyboard: ⌥←, ⌥→, and ⌥L do what the list behind ⌘ says.
+
+## VIEWER-45.1 What the pointer brings in full screen
+
+On the Mac, ⌃⌘F with a photo in the middle of others open, and again with `影片/a.mov`. Look at it beside Apple Photos in full screen. A screenshot of each:
+
+| Move the pointer | See |
+|---|---|
+| in the middle | nothing over the photo; over the video its controls, and 3 seconds later neither these nor the pointer (VIEWER-41.2) |
+| to the left edge, and to the right one | one arrow, where the pointer is (VIEWER-44.1), and none at the edge where no photo is left; a press goes on |
+| to the upper edge | the menu bar, and under it the bar of the window over the photo, which does not move; `資訊` is grey |
+| open `更多` there, and close it | the bar stays while the menu is open |
+| back to the middle | only the photo, or the video with its controls |
+
+Then press →, the back button in the bar, and open a photo of the grid: it is alone again, without the bar. Esc closes it, and the grid is there, still in full screen (VIEWER-2.2). ⌃⌘F leaves full screen, and the bar is there as before. Do the same from a window with only the grid: ⌃⌘F, open a photo, Esc.
+
+Then three times ⌃⌘F and Esc with the photo open. The window is as large as at first, and where it was: `defaults read io.github.tomchen86.picnook 'NSWindow Frame main'` has the same first four numbers before and after.
 
 ## VIEWER-22.3 An open photo for everybody
 
@@ -115,7 +131,7 @@ A screenshot of each:
 | Mac | open a photo with a title, and one without | the title, and the filename, above the photo |
 | iPhone, iPad | tap the photo, and again | only the photo, on black: neither the day nor the bar below; both are back together |
 | iPhone, iPad | with a tag restricted, leave the app from an open photo, from its details, and from the sharing of it, and open the app switcher | each time the picture of the app has no photo and no name (BROWSE-40.1) |
-| Mac | ⌃⌘F, →, Esc | only the photo, on black, also when the pointer moves over it; the next photo; the window as before, with the photo open |
+| Mac | ⌃⌘F, →, Esc | only the photo, on black; the next photo; the window as before, with the photo open |
 
 ## VIEWER-37.1 Everything around an open photo has its room
 

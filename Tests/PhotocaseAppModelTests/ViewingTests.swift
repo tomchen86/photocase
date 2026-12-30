@@ -1,8 +1,9 @@
 import Foundation
-import PhotocaseAppModel
 import PhotocaseCore
 import Synchronization
 import Testing
+
+@testable import PhotocaseAppModel
 
 /// Has every file, and does not say so while it is held.
 private final class SlowDrive: CloudDrive {
@@ -141,6 +142,57 @@ private final class SlowDrive: CloudDrive {
 
             let moving = images.filter { model.cell(of: PhotoPath($0))?.moving != nil }
             #expect(moving == Array(images[1...6]))
+        }
+    }
+
+    @Test func releasesTheControlsAtAnEdgeWithoutAnArrow() async throws {
+        try await withLibrary(.mac) { model, library in
+            let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            try FileManager.default.copyItem(
+                at: tests.appendingPathComponent("AcceptanceTests/Fixtures/phone.mov"),
+                to: library.appendingPathComponent("z.mov"))
+            model.perform(.refresh)
+            await model.finishWork()
+            model.sort(by: .filename)
+            model.setFullScreen(true)
+            model.view("z.mov")
+            await model.finishWork()
+
+            model.pointer(at: .right)
+            model.movePointer()
+            #expect(model.viewer?.next == nil && model.viewer?.arrow == nil)
+            #expect(model.viewer?.showsControls == false)
+            model.holdControls(true)
+            #expect(model.viewer?.showsControls == true)
+            model.holdControls(false)
+            #expect(model.viewer?.showsControls == true)
+            await model.hidingControls?.value
+            #expect(model.viewer?.showsControls == false)
+        }
+    }
+
+    @Test func forgetsTheEdgeOutOfFullScreen() async throws {
+        try await withLibrary(.mac) { model, library in
+            let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            try FileManager.default.copyItem(
+                at: tests.appendingPathComponent("AcceptanceTests/Fixtures/phone.mov"),
+                to: library.appendingPathComponent("z.mov"))
+            model.perform(.refresh)
+            await model.finishWork()
+            model.sort(by: .filename)
+            model.setFullScreen(true)
+            model.view("z.mov")
+            await model.finishWork()
+            model.pointer(at: .left)
+            #expect(model.viewer?.arrow == .left)
+
+            // The pointer is still at the edge, which is a part of the photo as any other there.
+            model.setFullScreen(false)
+            model.movePointer()
+            #expect(model.viewer?.showsControls == true)
+            // Nobody knows where the pointer is until it moves.
+            model.setFullScreen(true)
+            #expect(model.viewer?.arrow == nil)
         }
     }
 

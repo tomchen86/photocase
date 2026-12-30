@@ -1,7 +1,7 @@
 import PhotocaseAppModel
 import SwiftUI
 
-/// The controls of every video (VIEWER-21.2). The model says when they are there (VIEWER-41.1).
+/// The controls of every video (VIEWER-21.2). The model says when they are there (VIEWER-41.2).
 struct VideoControls: View {
     let model: AppModel
     let viewer: Viewer
@@ -81,8 +81,7 @@ struct VideoControls: View {
 
     private var play: some View {
         Button {
-            model.setPlaying(!viewer.isPlaying)
-            model.movePointer()
+            model.togglePlayback()
         } label: {
             icon(viewer.isPlaying ? "pause.fill" : "play.fill", viewer.isPlaying ? "暫停" : "播放", font: .title)
         }

@@ -83,7 +83,7 @@ import Testing
     enum WayBack: CaseIterable { case command, up, space, escape }
 
     @Test(arguments: [Surroundings.Device.mac, .iPad, .iPhone], WayBack.allCases)
-    func VIEWER_2_1_goesBackToThePhotoThatWasOpenLast(device: Surroundings.Device, way: WayBack) async throws {
+    func VIEWER_2_2_goesBackToThePhotoThatWasOpenLast(device: Surroundings.Device, way: WayBack) async throws {
         // An iPhone has the button alone.
         guard device != .iPhone || way == .command else { return }
         try makePhotos("旅行/a.png", "旅行/b.png", "旅行/c.png")
@@ -110,7 +110,7 @@ import Testing
         #expect(app.model.places == [.allPhotos])
     }
 
-    @Test func VIEWER_2_1_selectsOnAnIPadWhereAPhotoWasSelected() async throws {
+    @Test func VIEWER_2_2_selectsOnAnIPadWhereAPhotoWasSelected() async throws {
         try makePhotos("a.png", "b.png")
         let app = try await open(.iPad)
         app.model.moveSelection(.right)
@@ -124,7 +124,7 @@ import Testing
     }
 
     @Test(arguments: [("b.png", "c.png"), ("c.png", "b.png")])
-    func VIEWER_2_1_goesToTheNearestOneWhereThePlaceHasLostThePhoto(photo: PhotoPath, nearest: PhotoPath) async throws {
+    func VIEWER_2_2_goesToTheNearestOneWhereThePlaceHasLostThePhoto(photo: PhotoPath, nearest: PhotoPath) async throws {
         for name in ["a.png", "b.png", "c.png"] { try folder.image(name) }
         try folder.makeLibrary(photos: ["a.png": ["海邊"], "b.png": ["海邊"], "c.png": ["海邊"]])
         let app = try await open()
@@ -140,7 +140,7 @@ import Testing
         #expect(app.model.inView?.photo == nearest)
     }
 
-    @Test func VIEWER_2_1_goesToTheNearestOneOfTheResult() async throws {
+    @Test func VIEWER_2_2_goesToTheNearestOneOfTheResult() async throws {
         for name in ["a.png", "b.png", "c.png"] { try folder.image(name) }
         let title = RecordValues(title: "海邊")
         try folder.makeLibrary(records: ["a.png": title, "b.png": title, "c.png": title])
@@ -158,7 +158,7 @@ import Testing
         #expect(app.model.searchText == "海邊")
     }
 
-    @Test func VIEWER_2_1_leavesFullScreenFirst() async throws {
+    @Test func VIEWER_2_2_leavesFullScreenFirst() async throws {
         try makePhotos("a.png")
         let app = try await open(.mac)
         try app.view("a.png")
@@ -171,6 +171,27 @@ import Testing
 
         app.model.press(.escape)
         #expect(app.viewed == nil)
+    }
+
+    @Test func VIEWER_2_2_staysInFullScreenWhereThePhotoWasOpenedThere() async throws {
+        try makePhotos("a.png", "b.png")
+        let app = try await open(.mac)
+        app.model.setFullScreen(true)
+        try app.view("a.png")
+        app.model.perform(.next)
+        #expect(app.viewed == "b.png")
+
+        app.model.press(.escape)
+        #expect(app.viewed == nil)
+        #expect(app.model.selected == "b.png")
+
+        try app.view("b.png")
+        #expect(app.model.viewer?.isFullScreen == true)
+        app.model.setFullScreen(false)
+        app.model.setFullScreen(true)
+        app.model.press(.escape)
+        #expect(app.viewed == "b.png")
+        #expect(app.model.viewer?.isFullScreen == false)
     }
 
     // MARK: - Going on
@@ -346,7 +367,7 @@ import Testing
     // MARK: - Only the photo
 
     @Test(arguments: [Surroundings.Device.iPad, .iPhone])
-    func VIEWER_7_2_hidesTheButtonsWithATap(device: Surroundings.Device) async throws {
+    func VIEWER_7_3_hidesTheButtonsWithATap(device: Surroundings.Device) async throws {
         try makePhotos("a.png")
         let app = try await open(device)
         try app.view("a.png")
@@ -371,7 +392,7 @@ import Testing
         #expect(try !app.view("a.png").isAlone)
     }
 
-    @Test func VIEWER_7_2_showsOnlyThePhotoInFullScreen() async throws {
+    @Test func VIEWER_7_3_showsOnlyThePhotoInFullScreen() async throws {
         try makePhotos("a.png", "b.png")
         let app = try await open(.mac)
         try app.view("a.png")
