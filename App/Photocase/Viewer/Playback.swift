@@ -52,7 +52,7 @@ import SwiftUI
 // MARK: - The system's player
 
 /// A video that the system plays. On a Mac with the system's controls: `AVPlayerView` can be zoomed under them. On an
-/// iPhone and an iPad those of the system grow with the video, off the screen (VIEWER-21.1).
+/// iPhone and an iPad those of the system grow with the video, off the screen (VIEWER-21.2).
 final class SystemPlayback: Playback {
     @ObservationIgnored private let player: AVPlayer
     @ObservationIgnored private var observers: Set<AnyCancellable> = []

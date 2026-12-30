@@ -97,7 +97,7 @@ public final class AppModel {
     public internal(set) var viewedPhotos: [PhotoPath] = []
     /// How large the open photo is. Nil until the view has told how large the picture and the window are.
     public internal(set) var zoom: Zoom?
-    /// Whether something else is in front of the app on an iPhone or an iPad. No video plays meanwhile (VIEWER-21.1).
+    /// Whether something else is in front of the app on an iPhone or an iPad. No video plays meanwhile (VIEWER-21.2).
     public private(set) var isAway = false
     /// Whether the app has the sound of the device, for which the system stops the music of another app (VIEWER-25.1).
     ///
@@ -212,6 +212,8 @@ public final class AppModel {
     /// Whether a finger or a glide moves the grid of the last place at this moment. The view sets it for as long as that grid
     /// is there.
     @ObservationIgnored public var isGridMoving: (() -> Bool)?
+    /// The player of the open video. The view sets it for as long as there is one.
+    @ObservationIgnored public weak var player: (any VideoPlayer)?
     /// Waits until nothing does, to draw what has come meanwhile (BROWSE-51.1).
     @ObservationIgnored private var waitingForRest: Task<Void, Never>?
 
@@ -384,6 +386,7 @@ public final class AppModel {
         case .tags: return viewer?.canChange == true && surroundings.device != .mac
         case .actualSize: return zoom != nil
         case .playPause: return isVideoOpen
+        case .skipBack, .skipForward, .loop: return false
         case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5, .fewerStars, .moreStars: return viewer?.canChange == true
         case .select: return surroundings.device != .mac && viewer == nil && (isSelecting || !grid.sections.isEmpty)
         case .selectAll: return viewer == nil && !grid.sections.isEmpty
@@ -574,6 +577,7 @@ public final class AppModel {
         case .tags: goToTags()
         case .actualSize: showActualSize()
         case .playPause: setPlaying(viewer?.isPlaying == false)
+        case .skipBack, .skipForward, .loop: break
         case .rate0: rate(0)
         case .rate1: rate(1)
         case .rate2: rate(2)

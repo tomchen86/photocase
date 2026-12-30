@@ -62,19 +62,44 @@ The video goes on in every frame of all of these but where it closes.
 
 **A photo of 108 megapixels.** Open `形狀/g-large.jpg` on the iPhone, zoom to the largest size, drag through it for five seconds, go back two photos to the panorama, and to it again, three times, while the screen is recorded and `footprint <pid of the app>` runs once a second. The app is never ended, `footprint` stays below 600 MB (one picture of it is 432), and no two frames of the drag are the same.
 
-## VIEWER-21.1 Videos play as the system plays them
+## VIEWER-21.2 Every video has the same controls
 
 With `影片/a.mov` and `影片/b.webm`, on each device:
 
-1. Record. Open the video, zoom to twice the fitting size, wait three seconds, press the pause button of its controls, wait, move the position to the middle, and play. On the Mac move the pointer over the video first.
+1. Record. Open the video, zoom to twice the fitting size, wait three seconds, press the pause button of its controls, wait, move the position to the middle, and play. On the Mac move the pointer over the video first, and do it in a window and in full screen.
 2. Open the details while it plays, and close them.
 3. Open it once more from the grid, and leave it alone.
 4. Swipe to the next video while it plays, and wait two seconds. Nothing of the first one is heard, and back at it, it begins at its start.
 5. On the iPhone and the iPad, turn the sound on, and lock the simulator (Device, Lock) while the video plays, and go to the home screen while it plays: nothing is heard, no small player is there, and the lock screen has neither its name nor its picture. The controls have no button for picture in picture or for AirPlay. A simulator finds no device for AirPlay, so look into the code as well: the player (`allowsExternalPlayback`) and the web view (`allowsAirPlayForMediaPlayback`) are told not to use it.
 
-The counter in the picture goes on in every frame until the pause. The controls are all on the screen and as large as at the fitting size. On the iPhone and the iPad the sound is off until its button is pressed: read the state of that button in the elements of the screen.
+The counter in the picture goes on in every frame until the pause. The controls are all on the screen and as large as at the fitting size, and those of the two videos, and of an MP4 (`ffmpeg -i a.mov -c copy a.mp4`), look the same: the two rows of the requirement, and none of the system's. On the iPhone and the iPad the sound is off until its button is pressed: read the state of that button in the elements of the screen.
 
 For the hostile name, start `python3 -m http.server 8123 --bind 127.0.0.1`, and check that it writes a line when `http://127.0.0.1:8123/control` is fetched. Open the last two files of `影片` on each device. The first plays, for the second, which is a page of HTML, the app says that it cannot play it, and the server has written nothing but the control. Look into the code as well: no filename is put into a page, the web view runs no script of a page (`allowsContentJavaScript`), keeps nothing (`nonPersistent`), may read the one file and go nowhere else, and gives the file the type of a video whatever is in it.
+
+**From the end to the start.** Move the line to two seconds before the end, let the pointer go away, and record: with `循環播放` on, the counter goes from its last picture to its first, none stands for longer than 0.1 seconds, and the controls do not come. Do it three times with each video. Then turn `循環播放` off: the video stands at its last picture, and a press on `播放` begins at the start.
+
+**The buttons.** On each device:
+
+| Do | See |
+|---|---|
+| Press `快轉` three times quickly, and `倒轉` twice, while the video plays, and while it is paused | the time goes 15 seconds on at once, and 10 back; the picture follows, and the video plays, or stands, as before; no press closes the photo |
+| Right-click `快轉`, or press it long; choose 30 | 5, 10, 15, and 30 with a tick at 5; then both buttons have 30 in their symbol |
+| Press `循環播放` | whether it is on can be seen, also in black and white |
+| Read the elements of the screen | each button has a name, those for the seconds with their number, and `循環播放` tells whether it is on |
+
+## VIEWER-41.1 When the controls of a video are there
+
+The tests check the times. On the Mac, with `影片/a.mov` and `影片/b.webm`, in a window and in full screen:
+
+1. Open the video and do not touch the pointer: no controls. Move it over the video: they are there. Let it stand still beside them: they are gone after 3 seconds, and with them nothing jumps.
+2. Let the pointer stand still on them for ten seconds, and then open the menu of `快轉` and leave it open for ten seconds: they stay each time.
+3. With the keyboard navigation of the Mac on (System Settings, Keyboard), move the pointer, press Tab until a button of theirs is marked, and wait ten seconds: they stay, and Space presses the button.
+4. Pause with ⌥Space, wait, and move the pointer: they come and go as before.
+5. Turn `循環播放` off, press ⌥→ until the end, and wait ten seconds: they are there, with `播放`.
+6. Turn VoiceOver on (⌘F5) and open the video: they are there from the beginning, and stay.
+7. With the details open and the cursor in the title, press ⌥← and ⌥→: the cursor moves by words, and the video plays on.
+
+On an iPad with a keyboard: ⌥←, ⌥→, and ⌥L do what the list behind ⌘ says.
 
 ## VIEWER-22.3 An open photo for everybody
 
@@ -83,14 +108,14 @@ A screenshot of each:
 | On | Do | See |
 |---|---|---|
 | all | open a photo, and `更多` | the commands in the places of the requirement's table |
-| Mac | open each menu; rest the pointer on each button that is only an icon | the names and keys of VIEWER-16.1; its text with its key |
+| Mac | open each menu; rest the pointer on each button that is only an icon | the names and keys of VIEWER-16.2; its text with its key |
 | iPad | hold ⌘ on the keyboard | the same names and keys |
 | iPhone, iPad | open the details, and `xcrun simctl ui <udid> content_size accessibility-extra-extra-extra-large` | every line can be read to its end, if need be by scrolling |
 | all | read the elements of the screen with a UI test | the photo has its title or its filename, and so has each picture of the row; each button has its text |
 | Mac | open a photo with a title, and one without | the title, and the filename, above the photo |
 | iPhone, iPad | tap the photo, and again | only the photo, on black: neither the day nor the bar below; both are back together |
 | iPhone, iPad | with a tag restricted, leave the app from an open photo, from its details, and from the sharing of it, and open the app switcher | each time the picture of the app has no photo and no name (BROWSE-40.1) |
-| Mac | ⌃⌘F, →, Esc | only the photo, on black; the next photo; the window as before, with the photo open |
+| Mac | ⌃⌘F, →, Esc | only the photo, on black, also when the pointer moves over it; the next photo; the window as before, with the photo open |
 
 ## VIEWER-37.1 Everything around an open photo has its room
 

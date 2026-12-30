@@ -333,6 +333,31 @@ extension AppModel {
         showViewer()
     }
 
+    // MARK: The controls of a video
+
+    /// The seconds from which a person chooses (VIEWER-42.1).
+    nonisolated public static let skipChoices = [5, 10, 15, 30]
+
+    /// How many seconds `skipBack` and `skipForward` go.
+    public var skipSeconds: Int { 0 }
+
+    public func setSkipSeconds(_ seconds: Int) {}
+
+    /// Goes back, or on, in the open video. A button of the controls does it also while the keys are a field's.
+    public func skip(by seconds: Int) {}
+
+    public func setLoops(_ loops: Bool) {}
+
+    /// The video came to its end, where it does not begin again, or the system stopped it.
+    public func videoStopped() {}
+
+    /// The pointer moved over the open photo, on a Mac.
+    public func movePointer() {}
+
+    /// Whether the controls have to stay: the pointer is on them, a menu of theirs is open, a button of theirs has the
+    /// keys, or VoiceOver is on.
+    public func holdControls(_ areHeld: Bool) {}
+
     // MARK: Zooming
 
     /// The largest scale of a photo. The fingers can draw it larger until they are lifted.

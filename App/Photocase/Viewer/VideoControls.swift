@@ -1,7 +1,7 @@
 import PhotocaseAppModel
 import SwiftUI
 
-/// The controls of a video where the system's cannot stay on the screen while it is zoomed (VIEWER-21.1): what those
+/// The controls of a video where the system's cannot stay on the screen while it is zoomed (VIEWER-21.2): what those
 /// have, without picture in picture and AirPlay.
 struct VideoControls: View {
     let model: AppModel

@@ -127,7 +127,7 @@ WHILE the selecting goes on, or several photos are selected, the app SHALL say h
 
 ### Requirement: SELECTION-7.1 The commands for a selection
 
-The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL let Space and `打開照片` (VIEWER-16.1) open nothing WHILE several photos are selected.
+The app SHALL have, beside those of BROWSE-33.3 and with the same texts for the pointer and for assistive technology, the commands below, which SHALL be of use only where their row says, and SHALL let Space and `打開照片` (VIEWER-16.2) open nothing WHILE several photos are selected.
 
 | Command | Key | What it does | Of use while |
 |---|---|---|---|

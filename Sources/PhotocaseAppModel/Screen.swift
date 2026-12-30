@@ -419,6 +419,8 @@ public enum Command: Hashable, Sendable, CaseIterable {
     case folderSortMenu
     case addTag, addCategory, saveAsTemplate, importTemplate
     case openPhoto, previous, next, details, actualSize, playPause, row
+    /// Go back and on in the open video by `AppModel.skipSeconds`, and let every video begin again at its end.
+    case skipBack, skipForward, loop
     /// Leads to the field for a tag of the open photo, on an iPhone and an iPad.
     case tags
     case rate0, rate1, rate2, rate3, rate4, rate5, fewerStars, moreStars

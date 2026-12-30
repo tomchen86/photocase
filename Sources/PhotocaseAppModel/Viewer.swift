@@ -29,6 +29,10 @@ public struct Viewer: Equatable, Sendable {
     /// Whether the video plays. The view follows it, and tells when the system's controls changed it.
     public var isPlaying = false
     public var isMuted = false
+    /// Whether the video begins again at its end (VIEWER-43.1). The view follows it.
+    public var loops = false
+    /// Whether the controls of the video are on the screen (VIEWER-41.1).
+    public var showsControls = false
     /// Whether the photo's record can be changed now.
     public var canChange = false
     /// The field in which the person is. The text of its line in the details is what the field holds, so of a source the
@@ -39,6 +43,15 @@ public struct Viewer: Equatable, Sendable {
     public init(photo: PhotoPath, previous: PhotoPath? = nil, next: PhotoPath? = nil) {
         (self.photo, self.previous, self.next) = (photo, previous, next)
     }
+}
+
+/// The player of the open video, which the view has.
+@MainActor public protocol VideoPlayer: AnyObject {
+    /// Where the video is, in seconds: from `seek` on the place that was asked for, also while it is still on its way there.
+    var time: Double { get }
+    /// In seconds, or 0 while nobody knows it.
+    var length: Double { get }
+    func seek(to time: Double)
 }
 
 /// The two lines above an open photo (VIEWER-35.1).
@@ -106,7 +119,7 @@ public struct PhotoDrawing: Equatable, Sendable {
         case picture(URL)
         /// Plays without controls.
         case animation(URL)
-        /// With the system's player (VIEWER-21.1).
+        /// With the system's player (VIEWER-21.2).
         case video(URL)
         /// With the system's web engine.
         case webVideo(URL)

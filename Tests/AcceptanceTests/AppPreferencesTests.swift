@@ -39,7 +39,7 @@ import Testing
         }
     }
 
-    @Test func BROWSE_3_8_keepsThePreferencesAndTheOpenLibrary() async throws {
+    @Test func BROWSE_3_9_keepsThePreferencesAndTheOpenLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
@@ -77,7 +77,7 @@ import Testing
         #expect(app.photos == ["旅行/a.png"])
     }
 
-    @Test func BROWSE_3_8_beginsWithThreeColumnsOnAnIPhone() async throws {
+    @Test func BROWSE_3_9_beginsWithThreeColumnsOnAnIPhone() async throws {
         let folder = try TestFolder(named: "甲")
         try folder.makeLibrary()
         try folder.image("a.png")
@@ -95,7 +95,7 @@ import Testing
     }
 
     /// A preference that is new must not cost the list of libraries.
-    @Test func BROWSE_3_8_readsWhatAnEarlierVersionKept() async throws {
+    @Test func BROWSE_3_9_readsWhatAnEarlierVersionKept() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "甲")
         try folder.makeLibrary()
@@ -128,11 +128,34 @@ import Testing
                     size: 3, isSquare: false, withSubfolders: true, hidesRestricted: false, hasRow: true,
                     folded: [.folders], order: PhotoOrder(.rating, ascending: false)))
         #expect(app.model.folderSortMenu.order == FolderOrder(.name, ascending: true))
+        #expect(app.model.state(of: .loop).isOn == true && app.model.skipSeconds == 5)
         #expect(app.photos == ["旅行/a.png"])
     }
 
+    @Test func BROWSE_3_9_keepsHowVideosPlay() async throws {
+        let app = try TestApp()
+        let first = try TestFolder(named: "甲")
+        let second = try TestFolder(named: "乙")
+        for folder in [first, second] {
+            try folder.fixture("phone.mov", to: "a.mov")
+            try folder.makeLibrary()
+            try await app.add(folder)
+        }
+        func shown() -> (loops: Bool?, skip: Int) { (app.model.state(of: .loop).isOn, app.model.skipSeconds) }
+        #expect(shown() == (true, 5))
+        try app.view("a.mov")
+        _ = try await app.drawing()
+        app.model.perform(.loop)
+        app.model.setSkipSeconds(30)
+
+        await app.restart()
+        #expect(shown() == (false, 30))
+        try await app.open("甲")
+        #expect(shown() == (false, 30))
+    }
+
     /// Where a person wants the photos right below the title, they do not say so in each folder and at each start.
-    @Test func BROWSE_3_8_keepsHowTheFoldersAreShown() async throws {
+    @Test func BROWSE_3_9_keepsHowTheFoldersAreShown() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
@@ -178,7 +201,7 @@ import Testing
         #expect(shown() == (false, true, FolderOrder(.newest, ascending: true)))
     }
 
-    @Test func BROWSE_3_8_keepsAnOrderForEachLibrary() async throws {
+    @Test func BROWSE_3_9_keepsAnOrderForEachLibrary() async throws {
         let app = try TestApp()
         let first = try TestFolder(named: "甲")
         let second = try TestFolder(named: "乙")
@@ -207,7 +230,7 @@ import Testing
     }
 
     /// What an earlier version kept of a library says nothing of stacks.
-    @Test func BROWSE_3_8_stacksSetsWhereNothingIsKeptOfThem() async throws {
+    @Test func BROWSE_3_9_stacksSetsWhereNothingIsKeptOfThem() async throws {
         let app = try TestApp()
         let folder = try TestFolder(named: "甲")
         try folder.makeLibrary(pages: 2, beside: "a")
@@ -233,7 +256,7 @@ import Testing
         #expect(app.things == ["漫畫 2 頁", "a.png"])
     }
 
-    @Test func BROWSE_3_8_keepsOfALibraryOnlyWhatTheCoreDoes() async throws {
+    @Test func BROWSE_3_9_keepsOfALibraryOnlyWhatTheCoreDoes() async throws {
         let app = try TestApp(.mac)
         let folder = try TestFolder(named: "照片")
         try folder.image("旅行/IMG_4711.png")
