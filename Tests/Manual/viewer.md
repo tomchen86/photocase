@@ -115,6 +115,8 @@ On the Mac, ⌃⌘F with a photo in the middle of others open, and again with `�
 
 Then press →, the back button in the bar, and open a photo of the grid: it is alone again. Esc leaves full screen, and the bar and both arrows are there as before.
 
+Then three times ⌃⌘F and Esc with the photo open. The window is as large as at first, and where it was: `defaults read io.github.tomchen86.picnook 'NSWindow Frame main'` has the same first four numbers before and after.
+
 ## VIEWER-22.3 An open photo for everybody
 
 A screenshot of each:

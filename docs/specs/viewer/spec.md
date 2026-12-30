@@ -511,12 +511,17 @@ WHILE a photo is open in full screen on a Mac, the app SHALL show at the left ed
 
 ### Requirement: VIEWER-45.1 (manual) The bar above a full screen
 
-WHILE a photo is open in full screen on a Mac, the app SHALL show the bar of the window (VIEWER-22.3) over the photo, which stays where it is, together with the menu bar of the system once the pointer is at the upper edge, and SHALL hide it with that once the pointer has left them, or a menu of theirs is closed; and SHALL have `資訊` in it, but grey, since the details are not there in full screen (VIEWER-7.3).
+WHILE a photo is open in full screen on a Mac, the app SHALL show the bar of the window (VIEWER-22.3) over the photo, which stays where it is, together with the menu bar of the system once the pointer is at the upper edge, and SHALL hide it with that once the pointer has left them, or a menu of theirs is closed; and SHALL have `資訊` in it, but grey, since the details are not there in full screen (VIEWER-7.3). WHEN the window leaves full screen, it SHALL have the size and the place that it had before, each time.
 
 #### Scenario: up, and down again
 
 - **WHEN** a photo, and then a video, is open in full screen on a Mac, and the pointer goes to the upper edge, presses the heart, and goes back to the middle
 - **THEN** the bar comes with the menu bar, with the name, back, `分享…`, the heart, `資訊`, and `更多`, the photo has a heart and has not moved, and then both bars are gone
+
+#### Scenario: there and back
+
+- **WHEN** a photo is open in a window on a Mac, and the window goes into full screen and out of it three times
+- **THEN** it is as large as at first, and where it was
 
 ### Requirement: VIEWER-22.3 (manual) An open photo for everybody
 
