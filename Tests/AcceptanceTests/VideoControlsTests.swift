@@ -93,11 +93,14 @@ import Testing
         #expect(try await goInTime(app))
     }
 
-    @Test(arguments: ["a.mov", "a.webm"])
-    func VIEWER_41_1_saysThatAVideoHasEnded(name: String) async throws {
+    /// At its end, or with the loop on, where the system stops it.
+    @Test(arguments: ["a.mov", "a.webm"], [false, true])
+    func VIEWER_41_1_saysThatAVideoHasStopped(name: String, loops: Bool) async throws {
         let app = try await open(name, "b.mov", inFullScreen: true)
-        app.model.perform(.loop)
-        #expect(try await goInTime(app))
+        if !loops {
+            app.model.perform(.loop)
+            #expect(try await goInTime(app))
+        }
 
         app.model.videoStopped()
 
@@ -199,6 +202,19 @@ import Testing
         // At its end it says so for as long as it stands there.
         let hasStopped = skip.plays && !skip.playsThen
         #expect(try await secondsUntilGone(app).map { _ in false } ?? true == hasStopped)
+    }
+
+    @Test func VIEWER_42_1_goesOnWhereTheLengthIsNotKnownAndNowhereWithoutAPlayer() async throws {
+        let app = try await open("a.mov")
+        app.model.perform(.skipForward)
+        #expect(app.model.viewer?.isPlaying == true)
+
+        let player = TestPlayer(at: 20, of: 0)
+        app.model.player = player
+        app.model.perform(.skipForward)
+        #expect(player.time == 25 && app.model.viewer?.isPlaying == true)
+        app.model.perform(.skipBack)
+        #expect(player.time == 20)
     }
 
     @Test func VIEWER_42_1_goesAsManySecondsAsAPersonChose() async throws {

@@ -166,7 +166,7 @@ The app SHALL show a photo, and a video, at first at the scale at which all of i
 
 ### Requirement: VIEWER-7.2 Only the photo
 
-WHEN a person taps the open photo on an iPhone or an iPad, the app SHALL hide its buttons and the row of small pictures, and show them again with the next tap, and WHILE the window is in full screen on a Mac, also where it was before the photo was opened, SHALL show only the photo, and over a video its controls as VIEWER-41.1 says, in both cases on black; a tap SHALL change neither the scale nor whether a video plays, and SHALL never hide the buttons of a zoomed photo.
+WHEN a person taps the open photo on an iPhone or an iPad, the app SHALL hide its buttons and the row of small pictures, and show them again with the next tap, and WHILE the window is in full screen on a Mac, also where it was before the photo was opened, SHALL show only the photo, over a video its controls as VIEWER-41.1 says, and what the app says of a file that it cannot show or that comes (VIEWER-12.1, VIEWER-13.2), in both cases on black; a tap SHALL change neither the scale nor whether a video plays, and SHALL never hide the buttons of a zoomed photo.
 
 #### Scenario: taps
 
@@ -462,7 +462,7 @@ WHILE a video that can be played is open on a Mac, in and out of full screen, th
 
 ### Requirement: VIEWER-42.1 Some seconds back and on
 
-WHEN a person uses `倒轉` or `快轉`, the app SHALL go back or on in the video by the seconds that they have chosen, for each press from where the one before it leads, but not past the start or the end, and SHALL leave it paused or playing, but where one that plays comes to its end by this, SHALL do what VIEWER-43.1 says; and SHALL let them choose 5, 10, 15, or 30 seconds, 5 at first, in the menu that a right click or a long press on either button opens, for both buttons and every video, and show the number in both.
+WHEN a person uses `倒轉` or `快轉`, the app SHALL go back or on in the video by the seconds that they have chosen, for each press from where the one before it leads, but not past the start or the end, and SHALL leave it paused or playing, but where one that plays comes to its end by this, SHALL do what VIEWER-43.1 says; SHALL go on without an end where the length is not known, and do nothing where the video cannot be played yet; and SHALL let them choose 5, 10, 15, or 30 seconds, 5 at first, in the menu that a right click or a long press on either button opens, for both buttons and every video, and show the number in both.
 
 #### Scenario: from several places
 
