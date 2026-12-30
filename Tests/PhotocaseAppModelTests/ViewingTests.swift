@@ -171,6 +171,31 @@ private final class SlowDrive: CloudDrive {
         }
     }
 
+    @Test func forgetsTheEdgeOutOfFullScreen() async throws {
+        try await withLibrary(.mac) { model, library in
+            let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            try FileManager.default.copyItem(
+                at: tests.appendingPathComponent("AcceptanceTests/Fixtures/phone.mov"),
+                to: library.appendingPathComponent("z.mov"))
+            model.perform(.refresh)
+            await model.finishWork()
+            model.sort(by: .filename)
+            model.setFullScreen(true)
+            model.view("z.mov")
+            await model.finishWork()
+            model.pointer(at: .left)
+            #expect(model.viewer?.arrow == .left)
+
+            // The pointer is still at the edge, which is a part of the photo as any other there.
+            model.setFullScreen(false)
+            model.movePointer()
+            #expect(model.viewer?.showsControls == true)
+            // Nobody knows where the pointer is until it moves.
+            model.setFullScreen(true)
+            #expect(model.viewer?.arrow == nil)
+        }
+    }
+
     /// The list still tells of the image that was there. Where the grid shows it anew, its file is read anew.
     @Test(arguments: [false, true])
     func playsNoOtherFileWithoutANewLook(isHidingTurnedOn: Bool) async throws {

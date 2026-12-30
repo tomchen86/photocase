@@ -37,6 +37,9 @@
         private var monitor: Any?
         private var isDragging = false
         private var showedControls = false
+        /// Whether presses that follow each other quickly began on what lies over the stage: an arrow goes from under the
+        /// pointer at the last photo, and the next press is no double click on that.
+        private var beganOnButton = false
 
         init(_ stage: Stage) {
             self.stage = stage
@@ -137,9 +140,13 @@
         /// - Returns: Whether nobody else gets the event.
         private func takes(_ event: NSEvent) -> Bool {
             let point = convert(event.locationInWindow, from: nil)
-            guard event.window === window, bounds.contains(point), stage.open != nil,
-                let hit = window?.contentView?.hitTest(event.locationInWindow), hit.isDescendant(of: self)
-            else { return false }
+            let isPress = event.type == .leftMouseDown
+            if isPress, event.clickCount == 1 { beganOnButton = false }
+            guard event.window === window, bounds.contains(point), stage.open != nil else { return false }
+            guard let hit = window?.contentView?.hitTest(event.locationInWindow), hit.isDescendant(of: self) else {
+                if isPress { beganOnButton = true }
+                return false
+            }
             switch event.type {
             case .magnify:
                 switch event.phase {
@@ -155,7 +162,7 @@
             case .smartMagnify: stage.doubleTap(at: point)
             case .scrollWheel: return scrolls(event)
             case .leftMouseDown:
-                guard event.clickCount.isMultiple(of: 2) else { return false }
+                guard event.clickCount.isMultiple(of: 2), !beganOnButton else { return false }
                 stage.model.perform(.back)
             default: return false
             }
@@ -249,9 +256,10 @@
                 case (_, "\t") where modifiers.isEmpty: .tab
                 default: nil
                 }
-            // Leave the photo alone until the window is out of full screen.
-            if key == .escape, let window, window.styleMask.contains(.fullScreen) {
-                window.toggleFullScreen(nil)
+            // Leave the photo alone until the window is out of full screen, which the model hears only at the end.
+            let isFullScreen = window?.styleMask.contains(.fullScreen) == true
+            if key == .escape, isFullScreen || stage.model.viewer?.isFullScreen == true {
+                if isFullScreen { window?.toggleFullScreen(nil) }
             } else if key.map(stage.press) != true {
                 super.keyDown(with: event)
             }
