@@ -239,6 +239,7 @@ public final class AppModel {
     /// Whether a finger or a glide moves the grid of the last place at this moment. The view sets it for as long as that grid
     /// is there.
     @ObservationIgnored public var isGridMoving: (() -> Bool)?
+    @ObservationIgnored var pointerEdge: ScreenEdge?
     /// Whether the pointer moved, or one of the commands of a video was used, within the last 3 seconds, and whether the
     /// controls are held (VIEWER-41.2).
     @ObservationIgnored var hasPointer = false
@@ -637,9 +638,7 @@ public final class AppModel {
         case .row: toggleRow()
         case .tags: goToTags()
         case .actualSize: showActualSize()
-        case .playPause:
-            setPlaying(viewer?.isPlaying == false)
-            movePointer()
+        case .playPause: togglePlayback()
         case .skipBack: skip(by: -skipSeconds)
         case .skipForward: skip(by: skipSeconds)
         case .loop: setLoops(!loops)
@@ -714,7 +713,7 @@ public final class AppModel {
     public func setLoops(_ loops: Bool) {
         change { $0.stopsVideos = !loops }
         showViewer()
-        movePointer()
+        showControls()
     }
 
     /// Changes what the app keeps on the device, and writes it. What the core keeps of a library goes where no library in

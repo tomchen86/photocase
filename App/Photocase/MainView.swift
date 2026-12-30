@@ -99,13 +99,14 @@ struct MainView: View {
                     wasAway = false
                     model.comeToFront()
                 }
-                .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { _ in
+                // Leave the sidebar and the inspector alone while AppKit saves or restores the window's frame.
+                .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in
                     model.setFullScreen(true)
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
                     model.setFullScreen(false)
                 }
-                .toolbarVisibility(model.viewer?.isAlone == true ? .hidden : .automatic, for: .windowToolbar)
+                .windowToolbarFullScreenVisibility(model.viewer == nil ? .automatic : .onHover)
                 .onChange(of: model.viewer?.isAlone == true) { _, isAlone in
                     if isAlone { columnsBefore = columns }
                     columns = isAlone ? .detailOnly : columnsBefore ?? columns

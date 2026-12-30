@@ -81,8 +81,7 @@ struct VideoControls: View {
 
     private var play: some View {
         Button {
-            model.setPlaying(!viewer.isPlaying)
-            model.movePointer()
+            model.togglePlayback()
         } label: {
             icon(viewer.isPlaying ? "pause.fill" : "play.fill", viewer.isPlaying ? "暫停" : "播放", font: .title)
         }
