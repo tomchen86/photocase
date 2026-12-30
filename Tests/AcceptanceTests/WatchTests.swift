@@ -211,11 +211,11 @@ import Testing
         #expect(best < 100)
     }
 
-    /// The refresh at the start takes longer than the five seconds before it fails, and the file comes right after it. Up to
-    /// three libraries are watched, as above.
+    /// The refresh at the start takes longer than the five seconds before it fails, and the file comes right after it. Counted
+    /// in turns, and up to three libraries are watched, as above.
     @Test func PHOTOLIST_30_3_doesNotRestAfterARefreshThatFailedForWantOfAFile() async throws {
-        var best = Duration.seconds(60)
-        for _ in 1...3 where best >= .seconds(5) {
+        var best = Int.max
+        for _ in 1...3 where best >= 100 {
             let folder = try TestFolder()
             try folder.image("a.png")
             try folder.write(#"{"folderRule": "{yyyy}"}"#, to: settingsFile)
@@ -235,15 +235,13 @@ import Testing
             let log = WatchLog(library)
             try #require(try await log.wait { !$0.results.isEmpty })
             #expect(log.refreshes.isEmpty)
-            let end = ContinuousClock.now
 
             try folder.setReadable(settingsFile, true)
             drive.setNotDownloaded([])
-            try #require(try await log.wait { !$0.refreshes.isEmpty })
-            best = min(best, .now - end)
+            best = min(best, try #require(try await log.turns { !$0.refreshes.isEmpty }))
         }
 
-        #expect(best < .seconds(5))
+        #expect(best < 100)
     }
 
     /// A Mac that has only heard of a newer photo list goes by its own meanwhile. The system does not tell the core that the
@@ -332,13 +330,13 @@ import Testing
         #expect(best < .seconds(5))
     }
 
-    /// The refresh at the start takes longer than the five seconds, and the photo comes right after it. Up to three libraries
-    /// are watched, as above.
+    /// The refresh at the start takes longer than the five seconds, and the photo comes right after it. Counted in turns,
+    /// and up to three libraries are watched, as above.
     @Test func PHOTOLIST_30_3_doesNotRestWhereNothingCameDuringTheRefresh() async throws {
         try outside.image("new.png", .blue)
 
-        var best = Duration.seconds(60)
-        for _ in 1...3 where best >= .seconds(5) {
+        var best = Int.max
+        for _ in 1...3 where best >= 100 {
             let folder = try TestFolder()
             try folder.image("a.png")
             let steps = ProgressLog()
@@ -350,12 +348,10 @@ import Testing
             try #require(steps.times[1] - steps.times[0] >= .seconds(6))
 
             try otherProgram(in: folder.url, #"cp "$1/new.png" ."#, [outside.url.path])
-            let change = ContinuousClock.now
-            try #require(try await log.wait { $0.refreshes.count > 1 })
-            best = min(best, .now - change)
+            best = min(best, try #require(try await log.turns { $0.refreshes.count > 1 }))
         }
 
-        #expect(best < .seconds(5))
+        #expect(best < 100)
     }
 
     /// The copying takes longer than the five seconds in which a refresh has to start, so a core that looks at the
