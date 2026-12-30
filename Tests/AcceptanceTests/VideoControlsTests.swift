@@ -93,6 +93,22 @@ import Testing
         #expect(try await goInTime(app))
     }
 
+    /// The pointer can rest where they are while a key goes on to the next video.
+    @Test func VIEWER_41_1_holdsThemForOneVideoOnly() async throws {
+        let app = try await open("a.mov", "b.mov")
+        app.model.holdControls(true)
+        #expect(areThere(app) == true)
+
+        app.model.perform(.next)
+        _ = try await app.drawing()
+
+        #expect(app.viewed == "b.mov" && areThere(app) == false)
+        app.model.movePointer()
+        #expect(try await goInTime(app))
+        app.model.holdControls(true)
+        #expect(areThere(app) == true)
+    }
+
     /// At its end, or with the loop on, where the system stops it.
     @Test(arguments: ["a.mov", "a.webm"], [false, true])
     func VIEWER_41_1_saysThatAVideoHasStopped(name: String, loops: Bool) async throws {

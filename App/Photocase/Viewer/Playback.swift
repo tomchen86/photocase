@@ -46,7 +46,7 @@ import SwiftUI
 
 /// A video that the system plays, without the controls of the system, which would grow with it (VIEWER-21.2).
 final class SystemPlayback: Playback {
-    @ObservationIgnored private let player: AVPlayer
+    @ObservationIgnored private let player: AVQueuePlayer
     @ObservationIgnored private var observers: Set<AnyCancellable> = []
     @ObservationIgnored private var clock: Any?
     /// Where a finger wants to be while the player is still on its way to another moment.
@@ -64,7 +64,7 @@ final class SystemPlayback: Playback {
             url: file,
             options: [AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue])
         let item = AVPlayerItem(asset: asset)
-        player = AVPlayer(playerItem: item)
+        player = AVQueuePlayer(playerItem: item)
         player.allowsExternalPlayback = false
         player.actionAtItemEnd = .pause
         super.init(view: VideoSurface(player))
@@ -75,10 +75,14 @@ final class SystemPlayback: Playback {
         item.publisher(for: \.duration).receive(on: DispatchQueue.main).sink { [weak self] duration in
             MainActor.assumeIsolated { self?.length = duration.isNumeric ? duration.seconds : 0 }
         }.store(in: &observers)
-        NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification, object: item)
-            .receive(on: DispatchQueue.main).sink { [weak self] _ in
-                MainActor.assumeIsolated { self?.isAtItsEnd() }
+        NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)
+            .map { ($0.object as? AVPlayerItem).map(ObjectIdentifier.init) }
+            .receive(on: DispatchQueue.main).sink { [weak self] item in
+                MainActor.assumeIsolated { self?.hasEnded(item) }
             }.store(in: &observers)
+        player.publisher(for: \.currentItem).dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.queueNextRound() }
+        }.store(in: &observers)
         // Not at once: where the app itself stops it and plays it on, the player can stop once more for a moment.
         player.publisher(for: \.rate).dropFirst().debounce(for: .milliseconds(200), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -104,9 +108,23 @@ final class SystemPlayback: Playback {
         if item.presentationSize.width > 0 { hasPicture(item.presentationSize) }
     }
 
-    private func isAtItsEnd() {
-        // One that is paused stays where a person brought it.
-        guard isPlaying, !isSeeking || isAtEnd else { return }
+    /// Has the next round of a video that loops ready before this one is over: from its end back to its start the player
+    /// takes more than a tenth of a second, which a person sees. Not for one that is paused, which would go on to it.
+    private func queueNextRound() {
+        let (items, hasNext) = (player.items(), loops && isPlaying)
+        if hasNext, items.count == 1 {
+            player.insert(AVPlayerItem(asset: items[0].asset), after: items[0])
+        } else if !hasNext {
+            for item in items.dropFirst() { player.remove(item) }
+        }
+        player.actionAtItemEnd = player.items().count > 1 ? .advance : .pause
+    }
+
+    private func hasEnded(_ item: ObjectIdentifier?) {
+        // The next round is under way. Otherwise one that is paused stays where a person brought it.
+        guard item == player.currentItem.map(ObjectIdentifier.init), player.actionAtItemEnd == .pause, isPlaying,
+            !isSeeking || isAtEnd
+        else { return }
         if loops { return seek(to: 0) }
         time = length
         changed(false)
@@ -114,12 +132,13 @@ final class SystemPlayback: Playback {
 
     override func play(_ isPlaying: Bool, isMuted: Bool, loops: Bool) {
         (self.isMuted, player.isMuted) = (isMuted, isMuted)
-        // With `.none` it goes on without a stop once it is at its start again.
-        (self.loops, player.actionAtItemEnd) = (loops, loops ? .none : .pause)
-        guard isPlaying != self.isPlaying else { return }
-        self.isPlaying = isPlaying
-        if isPlaying, isAtEnd { seek(to: 0) }
-        if isPlaying { player.play() } else { player.pause() }
+        let changesPlay = isPlaying != self.isPlaying
+        (self.isPlaying, self.loops) = (isPlaying, loops)
+        queueNextRound()
+        guard changesPlay else { return }
+        guard isPlaying else { return player.pause() }
+        // At its end it would stop again at once. `seek` lets it play as soon as it is at its start.
+        if isAtEnd { seek(to: 0) } else { player.play() }
     }
 
     override func seek(to time: Double) {
@@ -136,6 +155,8 @@ final class SystemPlayback: Playback {
                 await player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
             }
             isSeeking = false
+            // It stood at its end, or came to it just before.
+            if isPlaying, !isAtEnd, player.rate == 0, player.currentItem != nil { player.play() }
         }
     }
 
@@ -144,7 +165,7 @@ final class SystemPlayback: Playback {
         if let clock { player.removeTimeObserver(clock) }
         clock = nil
         player.pause()
-        player.replaceCurrentItem(with: nil)
+        player.removeAllItems()
         super.stop()
     }
 }
@@ -154,18 +175,20 @@ private final class VideoSurface: PlatformView {
     init(_ player: AVPlayer) {
         super.init(frame: .zero)
         #if os(macOS)
-            layer = AVPlayerLayer(player: player)
             wantsLayer = true
+            layerContentsRedrawPolicy = .never
         #else
-            (layer as? AVPlayerLayer)?.player = player
             isUserInteractionEnabled = false
         #endif
+        (layer as? AVPlayerLayer)?.player = player
         (layer as? AVPlayerLayer)?.videoGravity = .resize
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     #if os(macOS)
+        /// The view's own one. A layer that a view is only given moves and grows with an animation of its own.
+        override func makeBackingLayer() -> CALayer { AVPlayerLayer() }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     #else
         override class var layerClass: AnyClass { AVPlayerLayer.self }
@@ -218,6 +241,8 @@ final class WebPlayback: Playback {
                 return seek(to: time)
             }
             (time, tries) = (answer[0], 0)
+            // The engine can stand at the end, and still say that it plays.
+            if loops, isPlaying, isAtEnd { return seek(to: 0) }
             // Near the end it still plays, also where it will begin again.
             let ended = !loops && answer[7] == 1
             if ended, length > 0 { time = length }
@@ -249,7 +274,8 @@ final class WebPlayback: Playback {
 
     private func apply(changingPlay: Bool) {
         revision += 1
-        var words = "v.muted = \(isMuted); v.loop = \(loops);"
+        // One that is paused would go from its end to its start too.
+        var words = "v.muted = \(isMuted); v.loop = \(loops && isPlaying);"
         if changingPlay { words += isPlaying ? "v.play().catch(() => 0)" : "v.pause()" }
         web.tell(words)
     }

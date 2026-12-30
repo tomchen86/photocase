@@ -15,6 +15,11 @@ struct VideoControls: View {
 
     private enum Part { case sound, back, play, forward, loop, line }
 
+    private struct Hold: Equatable {
+        var player: ObjectIdentifier
+        var isHeld: Bool
+    }
+
     private var isHeld: Bool { hasPointer || hasOpenMenu || isMoved || focus != nil || hasVoiceOver }
 
     var body: some View {
@@ -56,8 +61,12 @@ struct VideoControls: View {
             .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in
                 hasOpenMenu = false
             }
-            .onChange(of: isHeld, initial: true) { model.holdControls(isHeld) }
-            .onDisappear { model.holdControls(false) }
+            // For each video anew: the model forgets it with the photo, and this view can stay for the next video.
+            .onChange(of: Hold(player: ObjectIdentifier(playback), isHeld: isHeld), initial: true) {
+                model.holdControls(isHeld)
+            }
+            // They fade first, and by then the next video can have some that are held.
+            .onDisappear { if model.player == nil || model.player === playback { model.holdControls(false) } }
         #endif
     }
 
@@ -75,7 +84,7 @@ struct VideoControls: View {
             model.setPlaying(!viewer.isPlaying)
             model.movePointer()
         } label: {
-            icon(viewer.isPlaying ? "pause.fill" : "play.fill", viewer.isPlaying ? "暫停" : "播放").font(.title)
+            icon(viewer.isPlaying ? "pause.fill" : "play.fill", viewer.isPlaying ? "暫停" : "播放", font: .title)
         }
         .help(Text(verbatim: model.state(of: .playPause).help))
     }
@@ -148,13 +157,15 @@ struct VideoControls: View {
     private static let clock = Duration.TimeFormatStyle(pattern: .minuteSecond)
 
     private struct Icon: ViewModifier {
+        var font = Font.title3
+
         func body(content: Content) -> some View {
-            content.labelStyle(.iconOnly).font(.title3).frame(width: 40, height: 40).contentShape(.rect)
+            content.labelStyle(.iconOnly).font(font).frame(width: 40, height: 40).contentShape(.rect)
         }
     }
 
-    private func icon(_ symbol: String, _ name: LocalizedStringKey) -> some View {
-        Label(name, systemImage: symbol).modifier(Icon())
+    private func icon(_ symbol: String, _ name: LocalizedStringKey, font: Font = .title3) -> some View {
+        Label(name, systemImage: symbol).modifier(Icon(font: font))
     }
 
     /// - Parameter isLeft: Whether it is what is left of the video, which has a minus before it.

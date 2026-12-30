@@ -115,19 +115,8 @@ struct ViewerScreen: View {
                 ViewerBar(model: model, viewer: viewer)
                     // Of a high sheet with the details, only their upper edges would stand out.
                     .opacity(sheet > 0 && detent == .large ? 0 : 1)
-                Spacer(minLength: 0)
-            #else
-                if viewer.isAlone {
-                    Spacer()
-                } else {
-                    HStack {
-                        side(.previous, "chevron.left", to: viewer.previous)
-                        Spacer()
-                        side(.next, "chevron.right", to: viewer.next)
-                    }
-                    .frame(maxHeight: .infinity)
-                }
             #endif
+            Spacer(minLength: 0)
             if !viewer.isAlone { Messages(model: model) }
             if sheet == 0 {
                 controls(viewer)
@@ -141,7 +130,18 @@ struct ViewerScreen: View {
             .padding(.bottom, sheet == 0 ? BarIcon.edge : sheet + 34)
             .ignoresSafeArea(.container, edges: .bottom)
         #else
+            .frame(maxWidth: .infinity)
             .padding(.bottom, viewer.isAlone ? 28 : 6)
+            // Not above what is below the photo: they would go from under the pointer each time a video follows a photo.
+            .background {
+                if !viewer.isAlone {
+                    HStack {
+                        side(.previous, "chevron.left", to: viewer.previous)
+                        Spacer()
+                        side(.next, "chevron.right", to: viewer.next)
+                    }
+                }
+            }
             .environment(\.colorScheme, viewer.isAlone ? .dark : colorScheme)
         #endif
     }
