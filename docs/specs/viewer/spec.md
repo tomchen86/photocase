@@ -46,7 +46,7 @@ WHEN a person presses the back button, or on a Mac or an iPad ⌘[, ⌘↑, Spac
 
 #### Scenario: Esc in full screen
 
-- **WHEN** a photo is open in full screen, and Esc is pressed twice
+- **WHEN** a photo is open, full screen begins, and Esc is pressed twice
 - **THEN** the first leaves full screen, with the photo open, and the second closes it
 
 #### Scenario: Esc for a photo that was opened in full screen

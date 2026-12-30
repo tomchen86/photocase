@@ -310,10 +310,18 @@ private struct TagRow: View {
         .padding(.leading, Double(depth) * 22)
     }
 
+    /// The names begin at one place, however wide each symbol is.
+    #if os(macOS)
+        private let symbolWidth = 22.0
+    #else
+        @ScaledMetric private var symbolWidth = 30.0
+    #endif
+
     private var name: some View {
         CountedLine(count: line.count) {
             HStack(spacing: 8) {
                 Image(systemName: line.symbol).symbolVariant(.fill).foregroundStyle(Color(named: line.color))
+                    .frame(width: symbolWidth)
                     .accessibilityHidden(true)
                 Text(verbatim: line.title)
                 if line.chosenInside > 0 {

@@ -179,9 +179,11 @@ import Testing
         app.model.setFullScreen(true)
         try app.view("a.png")
         app.model.perform(.next)
+        #expect(app.viewed == "b.png")
 
         app.model.press(.escape)
         #expect(app.viewed == nil)
+        #expect(app.model.selected == "b.png")
 
         try app.view("b.png")
         #expect(app.model.viewer?.isFullScreen == true)

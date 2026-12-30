@@ -115,12 +115,13 @@ import SwiftUI
         let (side, gap) = (min(26, size.width / 2), min(4, size.width / 12))
         tick?.frame = CGRect(
             x: picture.frame.maxX - gap - side, y: picture.frame.maxY - gap - side, width: side, height: side)
-        // Where it would cover the picture, the picture is too small for it.
+        // Where it would reach out of the cell, that is too small for it.
         let room = tick?.contents == nil ? 0 : side
         if let badge {
-            badge.isHidden = badge.bounds.width > size.width - 8 - room
+            let edge = picture.frame.maxX - 5 - room
+            badge.isHidden = badge.bounds.width > edge - 3
             badge.position = CGPoint(
-                x: picture.frame.maxX - 5 - room - badge.bounds.midX, y: picture.frame.maxY - 5 - badge.bounds.midY)
+                x: edge - badge.bounds.midX, y: picture.frame.maxY - 5 - badge.bounds.midY)
         }
         guard let heart, heart.contents != nil else { return }
         heart.position = CGPoint(
