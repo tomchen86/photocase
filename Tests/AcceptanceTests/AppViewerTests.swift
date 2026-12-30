@@ -346,7 +346,7 @@ import Testing
     // MARK: - Only the photo
 
     @Test(arguments: [Surroundings.Device.iPad, .iPhone])
-    func VIEWER_7_2_hidesTheButtonsWithATap(device: Surroundings.Device) async throws {
+    func VIEWER_7_3_hidesTheButtonsWithATap(device: Surroundings.Device) async throws {
         try makePhotos("a.png")
         let app = try await open(device)
         try app.view("a.png")
@@ -371,7 +371,7 @@ import Testing
         #expect(try !app.view("a.png").isAlone)
     }
 
-    @Test func VIEWER_7_2_showsOnlyThePhotoInFullScreen() async throws {
+    @Test func VIEWER_7_3_showsOnlyThePhotoInFullScreen() async throws {
         try makePhotos("a.png", "b.png")
         let app = try await open(.mac)
         try app.view("a.png")

@@ -31,8 +31,10 @@ public struct Viewer: Equatable, Sendable {
     public var isMuted = false
     /// Whether the video begins again at its end (VIEWER-43.1). The view follows it.
     public var loops = false
-    /// Whether the controls of the video are on the screen (VIEWER-41.1).
+    /// Whether the controls of the video are on the screen (VIEWER-41.2).
     public var showsControls = false
+    /// The edge of a full screen at which an arrow is, on a Mac (VIEWER-44.1).
+    public var arrow: ScreenEdge?
     /// Whether the photo's record can be changed now.
     public var canChange = false
     /// The field in which the person is. The text of its line in the details is what the field holds, so of a source the
@@ -44,6 +46,9 @@ public struct Viewer: Equatable, Sendable {
         (self.photo, self.previous, self.next) = (photo, previous, next)
     }
 }
+
+/// A side of the window of a Mac.
+public enum ScreenEdge: Sendable { case left, right }
 
 /// The player of the open video, which the view has.
 @MainActor public protocol VideoPlayer: AnyObject {

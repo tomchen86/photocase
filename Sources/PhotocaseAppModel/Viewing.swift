@@ -384,6 +384,9 @@ extension AppModel {
         }
     }
 
+    /// The pointer is within 100 points of this edge of the open photo, or of neither, on a Mac.
+    public func pointer(at edge: ScreenEdge?) {}
+
     /// Whether the controls have to stay: the pointer is on them, a menu of theirs is open, a button of theirs has the
     /// keys, or VoiceOver is on.
     public func holdControls(_ areHeld: Bool) {

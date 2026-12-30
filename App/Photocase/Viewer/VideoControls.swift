@@ -1,7 +1,7 @@
 import PhotocaseAppModel
 import SwiftUI
 
-/// The controls of every video (VIEWER-21.2). The model says when they are there (VIEWER-41.1).
+/// The controls of every video (VIEWER-21.2). The model says when they are there (VIEWER-41.2).
 struct VideoControls: View {
     let model: AppModel
     let viewer: Viewer

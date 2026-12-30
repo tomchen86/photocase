@@ -240,7 +240,7 @@ public final class AppModel {
     /// is there.
     @ObservationIgnored public var isGridMoving: (() -> Bool)?
     /// Whether the pointer moved, or one of the commands of a video was used, within the last 3 seconds, and whether the
-    /// controls are held (VIEWER-41.1).
+    /// controls are held (VIEWER-41.2).
     @ObservationIgnored var hasPointer = false
     @ObservationIgnored var areControlsHeld = false
     @ObservationIgnored var hidingControls: Task<Void, Never>?

@@ -58,7 +58,7 @@ import Testing
     // MARK: - When they are there
 
     @Test(arguments: ["a.mov", "a.webm"], [false, true])
-    func VIEWER_41_1_comesAndGoesWithThePointer(name: String, inFullScreen: Bool) async throws {
+    func VIEWER_41_2_comesAndGoesWithThePointer(name: String, inFullScreen: Bool) async throws {
         let app = try await open(name, inFullScreen: inFullScreen)
         #expect(areThere(app) == false)
 
@@ -78,7 +78,7 @@ import Testing
         #expect(app.model.viewer?.isAlone == inFullScreen)
     }
 
-    @Test func VIEWER_41_1_staysWhileAPersonIsThere() async throws {
+    @Test func VIEWER_41_2_staysWhileAPersonIsThere() async throws {
         let app = try await open("a.mov")
         // The view tells it at first, too.
         app.model.holdControls(false)
@@ -94,7 +94,7 @@ import Testing
     }
 
     /// The pointer can rest where they are while a key goes on to the next video.
-    @Test func VIEWER_41_1_holdsThemForOneVideoOnly() async throws {
+    @Test func VIEWER_41_2_holdsThemForOneVideoOnly() async throws {
         let app = try await open("a.mov", "b.mov")
         app.model.holdControls(true)
         #expect(areThere(app) == true)
@@ -111,7 +111,7 @@ import Testing
 
     /// At its end, or with the loop on, where the system stops it.
     @Test(arguments: ["a.mov", "a.webm"], [false, true])
-    func VIEWER_41_1_saysThatAVideoHasStopped(name: String, loops: Bool) async throws {
+    func VIEWER_41_2_saysThatAVideoHasStopped(name: String, loops: Bool) async throws {
         let app = try await open(name, "b.mov", inFullScreen: true)
         if !loops {
             app.model.perform(.loop)
@@ -137,7 +137,7 @@ import Testing
     }
 
     @Test(arguments: [Command.playPause, .skipBack, .skipForward, .loop])
-    func VIEWER_41_1_comesWithAKey(command: Command) async throws {
+    func VIEWER_41_2_comesWithAKey(command: Command) async throws {
         let app = try await open("a.mov")
         let player = TestPlayer(at: 20)
         app.model.player = player
@@ -148,7 +148,7 @@ import Testing
         #expect(try await goInTime(app))
     }
 
-    @Test func VIEWER_41_1_isNotThereForAPhoto() async throws {
+    @Test func VIEWER_41_2_isNotThereForAPhoto() async throws {
         try folder.image("b.png")
         let app = try await open("a.mov")
         app.model.perform(.next)
@@ -168,7 +168,7 @@ import Testing
     }
 
     @Test(arguments: [Surroundings.Device.iPad, .iPhone])
-    func VIEWER_41_1_goesWithTheOtherButtonsOnAPhone(device: Surroundings.Device) async throws {
+    func VIEWER_41_2_goesWithTheOtherButtonsOnAPhone(device: Surroundings.Device) async throws {
         let app = try await open("a.mov", on: device)
         #expect(areThere(app) == true)
         #expect(try await secondsUntilGone(app) == nil)
